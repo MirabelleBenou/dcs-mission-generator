@@ -34,8 +34,10 @@ export function t(key, params = {}) {
     console.error(`no text for ${key} in ${current}`);
     return key;
   }
-  return text.replace(/\{(\w+)\}/g, (whole, name) => (name in params ? written(params[name]) : whole));
+  return text.replace(/\{(\w+)\}/g, (whole, name) => (name in params ? written(name, params[name]) : whole));
 }
 
 const pluralForm = n => (typeof n === 'number' && new Intl.PluralRules(current).select(n) === 'one' ? 'one' : 'other');
-const written = value => (typeof value === 'number' ? value.toLocaleString(current) : String(value));
+/** Years, ranks and marks: a number that counts nothing has no space between its thousands. */
+const NO_QUANTITY = ['year', 'model', 'from', 'to', 'id', 'index'];
+const written = (name, value) => (typeof value === 'number' && !NO_QUANTITY.includes(name) ? value.toLocaleString(current) : String(value));

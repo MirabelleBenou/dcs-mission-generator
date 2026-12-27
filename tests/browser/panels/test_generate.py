@@ -4,6 +4,8 @@ import re
 
 import pytest
 
+from checks import OVERFLOW
+
 
 def groups(mission):
     return mission.ask('list_objects', kind='group', limit=200)['items']
@@ -17,7 +19,7 @@ def test_an_order_gives_a_mission_that_can_be_flown_and_one_undo_takes_it_away(o
     mission = online().with_terrain()
     page = mission.page
     mission.start('generate')
-    assert page.locator('.mg-genre .mg-planned').count() == 3
+    assert mission.field('order.genre=strike').get_attribute('aria-checked') == 'true'
     mission.order('TIR-1', fighters=True)
     mission.button('order.generate').click()
     page.wait_for_function('missionGenerator.store')
@@ -30,6 +32,64 @@ def test_an_order_gives_a_mission_that_can_be_flown_and_one_undo_takes_it_away(o
     assert groups(mission) == [] and page.evaluate('missionGenerator.store.state.meta.generator') is None
     page.keyboard.press('Control+y')
     assert groups(mission) == placed
+
+
+SUCCESS = {'support': 'success.support.', 'interdiction': 'success.interdiction', 'airDefence': 'success.airDefence.'}
+
+
+@pytest.mark.parametrize('genre,language,width,touch', [
+    ('support', 'fr', 390, True), ('support', 'en', 1440, False), ('interdiction', 'en', 390, True), ('interdiction', 'fr', 1024, False),
+    ('airDefence', 'fr', 1440, False), ('airDefence', 'en', 1024, True)])
+def test_each_genre_is_drawn_as_it_comes_and_says_what_it_is_won_with_and_when(online, genre, language, width, touch):
+    mission = online(width, 844, language=language, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    choice, go = mission.field(f'order.genre={genre}'), mission.button('order.generate')
+    choice.tap() if touch else choice.click()
+    assert mission.text(f'genre.{genre}.draw') in page.locator('.mg-genres').inner_text()
+    go.tap() if touch else go.click()
+    page.wait_for_function('missionGenerator.store')
+    noted = page.evaluate('missionGenerator.store.state.meta.generator')
+    assert (noted['order']['genre'], noted['order']['lang']) == (genre, language)
+    if width < 1024:
+        mission.tab('mission')
+    said = page.locator('[data-fold="mission.draw"] .mg-notice').inner_text()
+    sentences = [text.split('{')[0] for key, text in mission.texts.items() if key.startswith(SUCCESS[genre])]
+    assert said.startswith(mission.text('success.title')) and any(sentence in said for sentence in sentences), said
+    assert re.search(r'\d\d:\d\d', said)
+    assert page.locator('.mg-checks .mg-wrong').count() == 0
+    if genre == 'support':
+        [smoke] = mission.ask('list_triggers')['sentences']
+        assert smoke['values']['menuText'] == {'fr': 'Demander le fumigène', 'en': 'Ask for smoke'}[language]
+
+
+def test_another_genre_has_its_own_objectives_and_the_arrows_choose_it(online):
+    mission = online().with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    kinds = lambda: set(mission.field('order.nature').evaluate('list => [...list.options].map(option => option.value)'))
+    mission.choose('order.nature', 'depot')
+    mission.field('order.genre=strike').focus()
+    mission.page.keyboard.press('ArrowRight')
+    assert mission.field('order.genre=support').get_attribute('aria-checked') == 'true'
+    assert mission.field('order.nature').input_value() == 'any' and kinds() == {'any', 'armour', 'mechanised'}
+    assert mission.field('order.friendly').count() == 0
+    mission.field('order.genre=airDefence').click()
+    assert kinds() == {'any', 'samSite', 'earlyWarning'}
+    mission.choose('order.nature', 'samSite')
+    mission.field('order.genre=strike').click()
+    assert mission.field('order.nature').input_value() == 'samSite', 'the strike has it too'
+
+
+def test_what_the_draw_is_won_with_is_no_longer_said_once_the_enemy_was_moved(online):
+    mission = online().with_terrain().draw('APP-1', genre='support')
+    notice = mission.page.locator('[data-fold="mission.draw"] .mg-notice')
+    assert notice.count() == 1
+    foe = mission.page.evaluate('missionGenerator.store.state.meta.objective.group')
+    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': foe}], 'byBearingDeg': 90, 'byDistanceM': 3000})
+    assert notice.count() == 0
+    mission.page.keyboard.press('Control+z')
+    assert notice.count() == 1
 
 
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):
@@ -115,6 +175,18 @@ def test_the_budget_is_the_same_number_wherever_it_is_said(online):
         assert mission.text('list.budget', points=spent, budget=summary['budget']) in said
         number = 'one' if left['points'] < 2 else 'other'
         assert (mission.text(f"unspent.{left['code']}.{number}", n=left['points']) in said) is (left['points'] > 0)
+
+
+@pytest.mark.parametrize('genre', ['strike', 'support', 'interdiction', 'airDefence'])
+def test_the_way_to_the_objective_has_one_length_wherever_it_is_said(online, genre):
+    mission = online().with_terrain()
+    mission.draw('TIR-1', genre=genre)
+    mission.unfold()
+    far, minutes = mission.page.locator('.mg-facts b').all_inner_texts()[:2]
+    [reason] = [why for why in mission.page.evaluate('missionGenerator.store.state.meta.generator.summary.objective.why')
+                if why['code'] == 'FLIGHT_FROM_BASE']
+    said = mission.page.locator('[data-fold="mission.draw"]').inner_text()
+    assert mission.text('why.FLIGHT_FROM_BASE', base=reason['params']['base'], distance=far, minutes=minutes.split()[0]) in said
 
 
 def test_a_site_of_medium_range_only_comes_when_it_is_asked_for(online):
@@ -223,3 +295,39 @@ def test_dragging_a_piece_takes_the_whole_site_unless_told_otherwise(with_sets):
     page.locator('[name=choose-together]').click()
     alone = drag()
     assert len(alone) == 1 and alone < set(names)
+
+
+# ---- several flights, each with its role
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1024, True), (1440, False)])
+def test_each_flight_has_a_role_and_someone_to_fly_it(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.unfold()
+    mission.choose('order.type.0', 'Mirage-F1CE')
+    mission.choose('order.role.0', 'cap')
+    mission.field('order.crew.0=ai').click()
+    note = page.get_by_text(mission.text('order.crew.nobody'))
+    assert note.is_visible()                                          # nobody could take a seat
+    mission.field('order.addFlight').click()
+    mission.field('order.crew.1=players').click()
+    assert note.count() == 0
+    mission.choose('order.type.1', 'F-16C_50')
+    assert page.get_by_text('ce modèle date de 1991').is_visible()
+    assert mission.field('order.role.1').input_value() == 'cap'       # it can do that too
+    mission.choose('order.type.1', 'Mi-24P')
+    roles = mission.field('order.role.1')
+    assert roles.input_value() == ''                                  # but a helicopter cannot
+    greyed = roles.locator('option:disabled').all_inner_texts()
+    assert len(greyed) == 3 and all('pas d’arme' in text or 'pas pour' in text for text in greyed), greyed
+    assert page.evaluate(OVERFLOW) == []
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    asked = page.evaluate('missionGenerator.store.state.meta.generator.order.players.flights')
+    assert asked == [{'type': 'Mirage-F1CE', 'count': 4, 'role': 'cap', 'crew': 'ai'}, {'type': 'Mi-24P', 'count': 4}]
+    if width < 1024:
+        mission.tab('mission')
+    mission.unfold()
+    mission.button('list.changeOrder').click()
+    assert '4 × Mirage F1CE (CAP, IA), 4 × Mi-24P' in page.locator('.mg-panel').inner_text()

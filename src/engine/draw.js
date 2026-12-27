@@ -103,9 +103,10 @@ function placeForces(world, scene, random, tries) {
   const airfield = objective.airfield && !filled.has('objective') ? furnishAirfield(objective, { ...world, ground }, approach.ip) : null;
   const parts = [...partsOf(objective), ...(airfield ? [airfield] : [])];
   const spent = parts.reduce((sum, part) => sum + (part.points ?? part.template?.threatPoints ?? 0), 0);
+  const budget = world.budgetAt(objective);
   const force = chooseForce(random('force'), {
     kind: scene.kind, defends: GENRES[order.genre].defends, template: objective.template?.id,
-    left: Math.max(0, world.budgetAt(objective) - spent), aircraft: players.aircraft, canSuppress: players.canSuppress,
+    budget, spent, left: Math.max(0, budget - spent), aircraft: players.aircraft, canSuppress: players.canSuppress,
     units: mission.keptUnits + parts.reduce((sum, part) => sum + (part.units ? part.units.length : 0), 0),
     extras: order.extras, covering: rangesOver(mission, objective, airfield), filled,
     baseM: Math.min(...scene.bases.map((b) => distance(b, objective))),
@@ -118,7 +119,7 @@ function placeForces(world, scene, random, tries) {
   const points = spent + groups.reduce((sum, plan) => sum + pointsOf(plan), 0) + (fighters ? fighterPoints(fighters.count) : 0);
   return {
     airfield, fighters, groups, points,
-    unspent: { points: Math.max(0, world.budgetAt(objective) - points), code: force.unspentCode },
+    unspent: { points: Math.max(0, budget - points), code: force.unspentCode },
     refused: [
       ...(airfield && !objective.level ? [{ role: 'airDefence', code: 'BUDGET_SPENT' }] : []), ...force.refused,
       ...notPlaced(plans), ...(force.fighters && !fighters ? [{ role: 'fighters', code: 'NO_PLACE' }] : []),

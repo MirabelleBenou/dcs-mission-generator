@@ -154,6 +154,22 @@ test('air defence: a hard site is covered by another system than its own, as lon
   assert.deepEqual(templates({ side: 'blue' }), ['east-sa8', 'east-sa8'], 'the East only has one in 1985');
 });
 
+test('air defence: what the players tick has its share before the fill, a quarter of the budget at most, and what gave way is said', () => {
+  const ticked = { fighters: true, patrols: true };
+  const pointsIn = (after, slot) => inSlot(after, slot).reduce((sum, g) => sum + (g.meta.threatPoints ?? 0), 0);
+  seeds(8).forEach((seed) => {
+    const { after, result: { summary, refused } } = fromBlank('airDefence', { seed, extras: ticked, players: { flights: [HINDS, HINDS] } });
+    const [fighters] = inSlot(after, 'fighters');
+    assert.ok(fighters && inSlot(after, 'patrol').length, JSON.stringify(refused));
+    const share = 2 * fighters.units.length + pointsIn(after, 'patrol') + pointsIn(after, 'convoy');
+    assert.ok(share <= summary.budget / 4, `${share} of ${summary.budget}`);
+  });
+  const small = fromBlank('airDefence', { difficulty: 'easy', extras: ticked, players: { flights: [{ ...HINDS, count: 2 }] } }).result;
+  const said = small.refused.find((r) => r.role === 'fighters');
+  assert.deepEqual([said.code, said.params.budget], ['SITE_FIRST', small.summary.budget]);
+  assert.ok(said.params.points > 0 && said.params.points <= small.summary.budget);
+});
+
 test('helicopters come to a site close to the ground, and to nothing else', () => {
   const heights = (genre) => {
     const { route } = inSlot(play(genreOf(genre), flatland).after, 'flight1')[0];

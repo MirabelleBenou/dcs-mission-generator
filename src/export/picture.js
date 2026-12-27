@@ -25,8 +25,8 @@
  *   objective: Objective | null, story: Told | null, threats: Threat[], seen: Seen[], fighters: string[], friends: Seen[],
  *   flights: import('./flights.js').Flight[], landmarks: { name: string, nameFr?: string, x: number, y: number }[],
  *   bases: { name: string, x: number, y: number }[], airfields: { name: string, x: number, y: number }[] }} Picture  `bases`: those of the
- *   side; `airfields`: all that have a runway; `seen`: the other groups of the enemy, for `exact` alone;
- *   `fighters`: the types that may come, for `known` alone
+ *   side; `airfields`: those that have a runway, but for the one where the objective is; `seen`: the other groups of the enemy, for
+ *   `exact` alone; `fighters`: the types that may come, for `known` alone
  */
 import { airbaseSides, briefing, clock, groupById, groups } from '../core/views.js';
 import { weatherOnBase } from '../core/weather-base.js';
@@ -50,6 +50,8 @@ const SITE_M = 3000;
 const FRIENDS_M = 20000;
 /** An hour of the enemy is known to five minutes. */
 const HOUR_STEP_S = { known: 300, exact: 60 };
+/** From the middle of an airfield, what stands this close is on it. */
+const ON_AIRFIELD_M = 5000;
 /** The roles of what the generator places against the players. */
 const ENEMY_ROLES = ['objective', 'close', 'airDefence', 'patrol', 'fighters'];
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
@@ -120,7 +122,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     flights: tellRoutes(flights, intel, site, secrets, warnings),
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
-    airfields: (terrain?.airfields ?? []).filter(({ runways }) => runways.length).map(({ name, x, y }) => ({ name, x, y })),
+    airfields: knownAirfields(terrain, site),
   };
   return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };
 }
@@ -141,6 +143,12 @@ function sideOfPlayers(state, all) {
 
 function nameOfBase({ tables, terrain, theatre }, id) {
   return tables.theatres.theatres[theatre]?.airports[id] ?? terrain?.airfields.find((a) => a.id === id)?.name ?? String(id);
+}
+
+/** Both sides read which region it is: an airfield that is struck, or that the objective stands on, would name the objective. */
+function knownAirfields(terrain, site) {
+  const isStruck = (airfield) => site && (airfield.id === site.target?.airfieldId || distance(airfield, site) < ON_AIRFIELD_M);
+  return (terrain?.airfields ?? []).filter((a) => a.runways.length && !isStruck(a)).map(({ name, x, y }) => ({ name, x, y }));
 }
 
 function basesOf(state, terrain, side) {

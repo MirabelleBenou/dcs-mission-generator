@@ -9,6 +9,8 @@ const OBJECTIVE_SHARE = 0.4;
 const SAM_OBJECTIVE_SHARE = 0.75;
 const AIRFIELD_SHARE = 0.5;
 const FIGHTERS_SHARE = 0.35;
+/** In air defence the site is dear: what the players ticked has this much of the budget before the rest is shared out. */
+const ASKED_SHARE = 0.25;
 const PATROL_SHARE = 1 / 2;
 const CONVOY_SHARE = 1 / 3;
 const SECOND_SHARE = 0.6;
@@ -106,13 +108,14 @@ function scaleOf(aircraft) {
 
 /**
  * Spends what is left of the budget, most useful first, and stops before going over it: what the players asked for, the guard of the
- * objective, then, as long as they are many, more of it and second objectives.
+ * objective, then, as long as they are many, more of it and second objectives. What found no point left is said, with what took them.
  *
  * @param {() => number} random
  * @param {{ kind: string, defends: import('./genres.js').Defends, template?: string, left: number, units: number, aircraft: number,
- *           canSuppress: boolean, extras: object, covering: number[], filled: Set<string>, baseM: number }} need template: that of the
- *   objective; units: those already there; covering: the ranges that already reach the objective; filled: the slots that need nothing,
- *   since a site of an earlier draw stays in them; baseM: from the objective to the nearest base
+ *           canSuppress: boolean, extras: object, covering: number[], filled: Set<string>, baseM: number, budget: number,
+ *           spent: number }} need template: that of the objective; budget: all of it, `spent` on the objective, `left` after it;
+ *   units: those already there; covering: the ranges that already reach the objective; filled: the slots that need nothing, since a site
+ *   of an earlier draw stays in them; baseM: from the objective to the nearest base
  * @param {Means} means
  * @returns {{ groups: (Choice & { slot: string, guard?: Choice[] })[], fighters: number, refused: object[], unspentCode: string }}
  */
@@ -125,18 +128,26 @@ export function chooseForce(random, need, means) {
   const { defends = {} } = need;
   const { close = need.kind !== 'samSite' } = defends;
   const refused = [];
-  const orRefuse = (role, isDone) => { if (!isDone) refused.push({ role, code: 'BUDGET_SPENT' }); };
+  const siteFirst = { code: 'SITE_FIRST', params: { points: need.spent, budget: need.budget } };
+  const noneLeft = defends.askedFirst && need.spent ? siteFirst : { code: 'BUDGET_SPENT' };
+  const orRefuse = (role, isDone) => { if (!isDone) refused.push({ role, ...noneLeft }); };
 
-  // what makes the genre comes before what the players may ask besides
+  // what makes the genre comes before what the players may ask besides, but for a share that is theirs when the site is dear
+  const asked = defends.askedFirst ? payAsked(purse, need, scale) : { fighters: 0, points: 0 };
   const isCovered = rank === 2 && defends.covered;
+  if (isCovered) purse.cover('guns', 0, purse.left() - purse.leastOf('short'));
   if (defends.guns) purse.cover('guns', isCovered ? 0 : rank);
   if (isCovered) purse.cover('short', rank);
   if (rank === 2 && defends.decoy) orRefuse('decoy', purse.add('decoy', 0));
-  const fighters = need.extras.fighters && !need.filled.has('fighters') ? purse.payFighters(scale.fighters) : null;
-  if (fighters !== null) orRefuse('fighters', fighters);
+  const upTo = (share) => purse.left() * (defends.askedFirst ? 1 : share);
+  let { fighters } = asked;
+  if (need.extras.fighters && !need.filled.has('fighters')) {
+    fighters = fighters || purse.payFighters(scale.fighters, upTo(FIGHTERS_SHARE));
+    orRefuse('fighters', fighters);
+  }
   if (need.extras.patrols) {
-    orRefuse('patrol', purse.add('patrol', 0, PATROL_SHARE));
-    if (defends.convoy !== false) orRefuse('convoy', purse.add('convoy', 0, CONVOY_SHARE));
+    orRefuse('patrol', purse.add('patrol', 0, upTo(PATROL_SHARE)));
+    if (defends.convoy !== false) orRefuse('convoy', purse.add('convoy', 0, upTo(CONVOY_SHARE)));
   }
   if (!onAirfield && close) purse.add('close', 0);
   const canBeMedium = rank === 2 && !hasMissiles && need.canSuppress && defends.medium !== false;
@@ -147,7 +158,7 @@ export function chooseForce(random, need, means) {
   if (rank > 0 && !missilesFirst) purse.cover('short', rank);
   if (rank > 0 && need.kind !== 'earlyWarning' && purse.hasMissiles()) purse.add('earlyWarning', 0);
   if (!onAirfield) purse.cover('light', rank > 0 ? 1 : 0);
-  refused.push(...missingDefence(purse, need, means));
+  refused.push(...missingDefence(purse, need, means, asked.points));
 
   // the units are counted too: what brings few points for many trucks comes light
   for (let round = 2; round < 2 + scale.rounds; round++) {
@@ -158,12 +169,27 @@ export function chooseForce(random, need, means) {
     if (need.extras.patrols) purse.add(`patrol${round}`, 0);
   }
   for (let i = 1; i <= scale.seconds; i++) purse.addSecond(`second${i}`, need.kind, rank);
-  return { groups: purse.groups, fighters: fighters || 0, refused, unspentCode: purse.isFull() ? 'ENOUGH_UNITS' : 'ENOUGH_COVER' };
+  return { groups: purse.groups, fighters, refused, unspentCode: purse.isFull() ? 'ENOUGH_UNITS' : 'ENOUGH_COVER' };
 }
 
-/** The air defence that a mission of this sort has, and that this one has not. */
-function missingDefence(purse, { covering, defends = {} }, { year, difficulty }) {
-  const why = (...slots) => (purse.isInService(...slots) ? { code: 'BUDGET_SPENT' } : { code: 'NOT_IN_SERVICE', params: { year } });
+/**
+ * What the players ticked, as far as its share of the budget goes: one of each, then more fighters.
+ * @returns {{ fighters: number, points: number }} how many fighters, and what all of it cost
+ */
+function payAsked(purse, { extras, filled, budget, defends }, scale) {
+  const before = purse.left();
+  const inShare = () => ASKED_SHARE * budget - (before - purse.left());
+  const first = extras.fighters && !filled.has('fighters') ? purse.payFighters(1, inShare()) : 0;
+  if (extras.patrols) purse.add('patrol', 0, inShare());
+  if (extras.patrols && defends.convoy !== false) purse.add('convoy', 0, inShare());
+  const more = first ? purse.payFighters(scale.fighters - 1, inShare()) : 0;
+  return { fighters: first + more, points: before - purse.left() };
+}
+
+/** The air defence that a mission of this sort has, and that this one has not. `askedPoints`: what the players ticked took them. */
+function missingDefence(purse, { covering, defends = {} }, { year, difficulty }, askedPoints) {
+  const noneLeft = askedPoints ? { code: 'GAVE_WAY', params: { points: askedPoints } } : { code: 'BUDGET_SPENT' };
+  const why = (...slots) => (purse.isInService(...slots) ? noneLeft : { code: 'NOT_IN_SERVICE', params: { year } });
   const isBare = !purse.hasAirDefence() && !covering.length;
   if (isBare && !purse.isInService('guns', 'light', 'short')) return [{ role: 'airDefence', ...why('guns', 'light', 'short') }];
   const isUncovered = defends.covered && difficulty === 'hard' && !purse.has('short') && !purse.has('medium');
@@ -201,9 +227,9 @@ function openPurse(need, means) {
   const isTwin = (id) => Boolean(need.defends?.covered) && id === need.template;
   const listOf = (slot) => available(lists[kindOfSlot(slot)], means).filter((id) => slot !== 'medium' || leavesWay(id))
     .sort((a, b) => isTwin(a) - isTwin(b));
-  const add = (slot, highest, share = 1) => {
+  const add = (slot, highest, most = left) => {
     if (need.filled.has(slot) || groups.some((g) => g.slot === slot)) return true;
-    const choice = choose(listOf(slot), highest, left * share);
+    const choice = choose(listOf(slot), highest, most);
     if (choice) groups.push({ slot, ...choice });
     return Boolean(choice);
   };
@@ -214,15 +240,17 @@ function openPurse(need, means) {
     left: () => left,
     isFull: () => wasShort,
     /** Air defence, as long as the ranges that cross stay few. */
-    cover: (slot, highest) => {
-      if (!need.filled.has(slot) && !isPlaced(slot) && covering < mostCovering && add(slot, highest)) covering++;
+    cover: (slot, highest, most) => {
+      if (!need.filled.has(slot) && !isPlaced(slot) && covering < mostCovering && add(slot, highest, most)) covering++;
     },
+    /** The points of the cheapest group of a sort; Infinity when none was in service. */
+    leastOf: (slot) => Math.min(...listOf(slot).map((id) => means.resolve(id, 'easy').threatPoints)),
     has: (slot) => need.filled.has(slot) || isPlaced(slot),
     hasMissiles: () => isPlaced('medium', 'short'),
     hasAirDefence: () => isPlaced('medium', 'short', 'guns', 'light'),
     isInService: (...slots) => slots.some((slot) => listOf(slot).length),
-    payFighters: (most) => {
-      const count = Array.from({ length: most }, (_, i) => most - i).find((n) => fighterPoints(n) <= left * FIGHTERS_SHARE) || 0;
+    payFighters: (most, points) => {
+      const count = Array.from({ length: most }, (_, i) => most - i).find((n) => fighterPoints(n) <= Math.min(points, left)) || 0;
       left -= fighterPoints(count);
       return count;
     },

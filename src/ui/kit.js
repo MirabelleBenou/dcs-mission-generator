@@ -279,13 +279,15 @@ export function moveByKey(event, buttons) {
 }
 
 /**
+ * @typedef {{ value: string, label: string, disabled?: boolean }} Option
+ *
  * A list to choose from. The Route Planner dresses it like every list of the family.
- * @param {{ label: string, value: string, options: ({ value: string, label: string } | { group: string, options: { value: string,
- *   label: string }[] })[], onChange: (value: string) => string|void, search?: boolean, name?: string, hideLabel?: boolean }} options
+ * @param {{ label: string, value: string, options: (Option | { group: string, options: Option[] })[],
+ *   onChange: (value: string) => string|void, search?: boolean, name?: string, hideLabel?: boolean }} options
  *   `onChange` may return the reason of a refusal: the list then goes back to its value
  */
 export function select({ label, value, options, onChange, search, name, hideLabel }) {
-  const line = option => el('option', { value: option.value }, option.label);
+  const line = option => el('option', { value: option.value, disabled: option.disabled }, option.label);
   const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => {
     if (control.value === value) return;
     const why = reasonOf(onChange(control.value));
