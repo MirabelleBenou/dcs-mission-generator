@@ -172,7 +172,7 @@ STORE = """() => {
   const tell = () => heard.forEach(fn => fn({ changed: [] }));
   missionGenerator.openMission(window.store = {
     state: {}, get canUndo() { return done > 0; }, get canRedo() { return undone > 0; },
-    undoLabel: 'Poser <b>un</b> char', redoLabel: 'Poser un char',
+    gesturing: false, undoLabel: 'Poser <b>un</b> char', redoLabel: 'Poser un char',
     undo() { done--; undone++; tell(); }, redo() { undone--; done++; tell(); }, subscribe: fn => heard.push(fn) });
 }"""
 
