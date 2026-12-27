@@ -1,36 +1,51 @@
 /** The page: puts the parts together. A new panel, tool, start or output is a module of src/ui and one line here. */
 import { createApp } from './ui/app.js';
+import { layersOutput, missionPlanOutput, mizOutput, packagesOutput } from './ui/finish.js';
 import { blankMap } from './ui/home.js';
 import { embeddedTexts, useLanguage } from './ui/i18n.js';
-import { briefingPanel, missionPanel, settingsPanel, triggersPanel } from './ui/panels.js';
+import { keepWork } from './ui/keep.js';
+import { drawMission } from './ui/map/map.js';
+import { buildingTool } from './ui/map/tools/building.js';
+import { chooseTool } from './ui/map/tools/choose.js';
+import { flightTool } from './ui/map/tools/flight.js';
+import { targetTool } from './ui/map/tools/target.js';
+import { templateTool } from './ui/map/tools/template.js';
+import { unitTool } from './ui/map/tools/unit.js';
+import { openFile } from './ui/open.js';
+import { briefingPanel } from './ui/panels/briefing.js';
+import { missionPanel } from './ui/panels/mission.js';
+import { createGenerator } from './ui/panels/order.js';
+import { settingsPanel } from './ui/panels/settings.js';
+import { triggersPanel } from './ui/panels/triggers.js';
+import { sayRefusal } from './ui/refusals.js';
 import { language, mapReady, onLanguage, prepareMap } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
+import { followTerrain } from './ui/terrain.js';
 
-const NEXT = 'MG-V0.1.0';
+const USUAL_THEATRE = 'Syria';
 const build = globalThis.MG_BUILD;
 const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
 
-const page = {
-  build,
-  panels: [missionPanel, triggersPanel, settingsPanel, briefingPanel],
-  starts: [{ id: 'generate', icon: 'dice', version: NEXT }, blankMap, { id: 'open', icon: 'folder', version: NEXT }],
-  tools: ['select', 'unit', 'template', 'building', 'target', 'flight'].map(id => ({ id, icon: id, version: NEXT })),
-  outputs: [
-    { id: 'miz', icon: 'file', version: NEXT },
-    { id: 'missionPlan', icon: 'briefing', version: NEXT },
-    { id: 'packages', icon: 'package', version: NEXT },
-    { id: 'layers', icon: 'layers', version: NEXT },
-  ],
-};
-
-prepareMap({ theatres: ['Syria'], texts, pictogram: build.pictogram });
-mapReady().then(() => {
-  const app = createApp();
+prepareMap({ theatres: [USUAL_THEATRE], texts, pictogram: build.pictogram });
+mapReady().then(async () => {
   useLanguage(language(), texts[language()]);
-  const shell = buildShell(app, page);
+  const app = createApp({ sayRefusal });
+  const keeper = keepWork(app), generator = createGenerator(app);
+  const terrain = followTerrain(app, { index: globalThis.MG_DATA['data/terrain/index.json'], usual: USUAL_THEATRE });
+  const shell = buildShell(app, {
+    build,
+    status: [terrain, keeper],
+    panels: [missionPanel({ keeper, generator }), triggersPanel, settingsPanel, briefingPanel],
+    starts: [generator.start, blankMap, openFile(keeper)],
+    tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
+    outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
+  });
+  drawMission(app, shell.tapGround);
   onLanguage(code => {
     useLanguage(code, texts[code]);
     shell.render();
   });
+  await keeper.start();
+  shell.render();
   globalThis.missionGenerator = app;       // for the console and the tests of the page
 });

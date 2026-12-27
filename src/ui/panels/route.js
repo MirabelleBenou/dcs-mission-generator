@@ -1,0 +1,112 @@
+/** The route of a group: its points in a table; on the map they are dragged. */
+import { MARCH_FORMATIONS, USUAL, roadLegs } from '../../core/route.js';
+import { act, tryTo } from './run.js';
+import { el } from '../dom.js';
+import { t } from '../i18n.js';
+import { button, note, section, tick } from '../kit.js';
+import { setMode, toMgrs } from '../rp.js';
+import { distanceText } from '../words.js';
+
+const MOST_ALTITUDE_M = 30000;
+const DETOUR = 3;
+
+/** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
+export function routeSection(app, group) {
+  const { route, category } = group, legs = roadLegs(route, app.terrain), long = legs.reduce((sum, { lengthM }) => sum + lengthM, 0);
+  const ground = category === 'vehicle', moves = route.length > 1;
+  return section({ id: 'group.route', title: t('route.title'), summary: moves ? distanceText(long) : t('route.stays'), body: [
+    ground && moves && tick({ label: t('route.followRoads'), value: group.followsRoads, name: 'route.roads',
+      onChange: follow => act(app, 'set_road_mode', { groupId: group.id, follow }, 'op.roads') }),
+    moves && pointsTable(app, group, legs),
+    category !== 'ship' && addButton(app, moves),
+    ...roadNotes(legs, app.terrain),
+    note(t(adding(app) ? 'route.adding' : moves ? 'route.help' : 'route.none')),
+  ].filter(Boolean) });
+}
+
+const adding = ({ session }) => Boolean(session.tool.get().options.addPoints);
+
+function addButton(app, moves) {
+  const on = adding(app);
+  return button({ label: on ? t('route.done') : t(moves ? 'route.addPoints' : 'route.draw'), icon: on ? undefined : 'plus', pressed: on,
+    name: 'route.add',
+    onClick: () => {
+      app.session.tool.set('choose', { addPoints: !on });
+      setMode('edit');
+      if (!on) app.show('map');
+    } });
+}
+
+/** What the roads do not say by themselves: no way between two points, or a long way round. */
+function roadNotes(legs, terrain) {
+  const lost = legs.find(({ kind }) => kind === 'unknown');
+  if (lost) return [note(`⚠ ${t(terrain ? 'route.noRoad' : 'route.noTerrain', { from: lost.from, to: lost.to })}`)];
+  const straight = ({ points }) => Math.hypot(points.at(-1).x - points[0].x, points.at(-1).y - points[0].y);
+  const round = legs.find(leg => leg.kind === 'road' && leg.points.length > 1 && leg.lengthM > DETOUR * Math.max(500, straight(leg)));
+  return round ? [note(`⚠ ${t('route.detour', { from: round.from, to: round.to, distance: distanceText(round.lengthM) })}`)] : [];
+}
+
+// ---- the points
+
+function pointsTable(app, group, legs) {
+  const flies = group.category === 'plane' || group.category === 'helicopter', ground = group.category === 'vehicle';
+  const middle = flies ? t('route.altitude') : ground ? t('route.pace') : '';
+  const head = el('div', { class: 'mg-leg mg-leg-head' }, el('span', {}), el('span', {}), el('span', {}, middle), el('span', {}, 'km/h'),
+    el('span', {}));
+  return el('div', { class: 'mg-legs' }, head, ...group.route.map((point, index) =>
+    pointRow(app, group, { point, index, leg: legs[index - 1], flies, ground })));
+}
+
+function pointRow(app, group, { point, index, leg, flies, ground }) {
+  const chosen = app.session.selection.get().point === index;
+  const set = (changes, label) => tryTo(app, 'set_waypoint', { groupId: group.id, index, ...changes }, label);
+  const name = point.name || (index ? t('route.point', { index }) : t('route.start'));
+  const ref = { kind: 'group', id: group.id, point: index };
+  const tied = point.airbaseId !== null || point.padUnitId !== null;
+  const reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true });
+  const say = (why, control, old) => {
+    if (!control.isConnected) return;
+    reason.textContent = why;
+    reason.hidden = !why;
+    if (why) control.value = old;
+  };
+  const speed = numberCell({ label: t('route.speed', { name }), name: `point.${index}.speed`, value: Math.round(point.speedKmh), min: 1,
+    max: USUAL[group.category].maxKmh, disabled: tied && !index, onChange: speedKmh => set({ speedKmh }, 'op.speed'), say });
+  const altitude = flies && numberCell({ label: t('route.altitudeOf', { name }), name: `point.${index}.alt`,
+    value: Math.round(point.altM), min: 0,
+    max: MOST_ALTITUDE_M, disabled: tied, onChange: altM => set({ altM }, 'op.altitude'), say });
+  return el('div', { class: 'mg-leg', 'aria-current': chosen ? 'true' : null },
+    el('button', { type: 'button', class: 'mg-leg-number', name: `point.${index}`, 'aria-label': t('route.show', { name }), onclick: () => {
+      app.session.selection.set(ref);
+      app.session.show(ref);
+    } }, String(index)),
+    el('span', { class: 'mg-leg-name' }, el('span', {}, name), el('small', {}, toMgrs(point), leg && `, ${distanceText(leg.lengthM)}`)),
+    altitude || (ground ? paceList(point, index, set, say) : el('span', {})),
+    speed,
+    index > 0 ? button({ label: t('route.remove', { name }), icon: 'close', iconOnly: true, quiet: true,
+      onClick: () => act(app, 'delete_waypoint', { groupId: group.id, index }, 'op.deletePoint') }) : el('span', {}),
+    reason);
+}
+
+function numberCell({ label, name, value, min, max, disabled, onChange, say }) {
+  const control = el('input', { type: 'text', inputmode: 'numeric', name, 'aria-label': label, title: label, disabled,
+    autocomplete: 'off' });
+  control.value = value;
+  control.addEventListener('change', () => {
+    const typed = Number(control.value.trim().replace(',', '.'));
+    const good = control.value.trim() && typed >= min && typed <= max;
+    say(good ? onChange(typed) : t('kit.between', { min, max }), control, value);
+  });
+  return control;
+}
+
+function paceList(point, index, set, say) {
+  const known = MARCH_FORMATIONS.includes(point.formation);
+  const options = [...(known ? [] : [point.formation]), ...MARCH_FORMATIONS]
+    .map(pace => el('option', { value: pace, selected: pace === point.formation },
+    known || pace !== point.formation ? t(`pace.${pace.replace(' ', '')}`) : pace));
+  const control = el('select', { name: `point.${index}.pace`, 'aria-label': t('route.paceOf', { index }),
+    onchange: () => control.value !== point.formation && say(set({ formation: control.value }, 'op.pace'), control,
+      point.formation) }, ...options);
+  return el('span', { class: 'mg-field mg-leg-pace' }, control);
+}

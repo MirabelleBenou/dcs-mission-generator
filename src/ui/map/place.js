@@ -1,0 +1,75 @@
+/** What the tools that put something on the map share. */
+import { headingTo } from '../../core/geo.js';
+import { groupById, groups } from '../../core/views.js';
+import { countryFor } from '../countries.js';
+import { el } from '../dom.js';
+import { language, t } from '../i18n.js';
+import { message, segmented, select } from '../kit.js';
+import { sayRefusal } from '../refusals.js';
+import { localName } from '../names.js';
+
+const OTHER = { blue: 'red', red: 'blue' };
+const GROUND = ['BAD_GROUND', 'OPERATION_FAILED'];
+
+/**
+ * Where a new group looks: to the objective when it is of the other side, or to the first flight of players of the other side; north when
+ * there is neither.
+ */
+export function facing(state, side, point) {
+  const { objective } = state.meta, aim = objective?.group && groupById(state, objective.group);
+  const foe = aim?.side === OTHER[side] ? aim : groups(state).find(group => group.side === OTHER[side] && group.players);
+  return foe ? Math.round(headingTo(point, foe)) : 0;
+}
+
+/**
+ * Puts something on the map, chooses it, and says so. When the ground does not take it, the next input is tried: turned another way.
+ * @param {import('../app.js').App} app
+ * @param {{ op: string, inputs: Object[], label: string, refOf: (result: Object) => { kind: string, id: number } }} order
+ * @returns {boolean}
+ */
+export function put({ session, store }, { op, inputs, label, refOf }) {
+  let result = null;
+  for (const input of inputs) {
+    result = store.run(op, input, label);
+    if (result.ok || !GROUND.includes(result.error.code)) break;
+  }
+  if (!result.ok) sayRefusal(result.error);
+  else {
+    session.selection.set(refOf(result));
+    message(t(store.terrain ? 'tool.placed' : 'tool.placed.unseen'), { kind: 'done' });
+  }
+  return result.ok;
+}
+
+/** The country of a side that owns these types; says so when there is none. */
+export function countryOf({ store }, tables, wanted) {
+  const country = countryFor(store.state, tables, wanted);
+  if (!country) message(t('tool.noCountry', { side: t(`side.${wanted.side}`) }), { kind: 'error' });
+  return country;
+}
+
+/** Changes an option of the tool in hand. */
+export const setOption = ({ session }, name, value) => session.tool.set(session.tool.get().name, { [name]: value });
+
+/** Blue or red. */
+export const sideField = (app, side) => segmented({ label: t('tool.side'), value: side, onChange: value => setOption(app, 'side', value),
+  options: ['blue', 'red'].map(value => ({ value, label: t(`side.${value}`) })) });
+
+/**
+ * A list of types, by family and in the order of their names.
+ * @param {{ label: string, types: Object<string, Object>, value: string, familyOf: (info: Object) => string }} options  `types`: as in the
+ *   tables; `familyOf` gives the title under which a type stands
+ */
+export function typeField(app, { label, types, value, familyOf }) {
+  const byName = new Intl.Collator(language(), { numeric: true }), families = new Map();
+  for (const [type, info] of Object.entries(types)) {
+    const family = familyOf(info);
+    families.set(family, [...(families.get(family) ?? []), { value: type, label: localName(info.name) ?? type }]);
+  }
+  const options = [...families].sort(([a], [b]) => byName.compare(a, b))
+    .map(([group, list]) => ({ group, options: list.sort((a, b) => byName.compare(a.label, b.label)) }));
+  return select({ label, value, options, search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
+}
+
+/** What a tap does, after the choices. */
+export const tapText = text => el('span', { class: 'mg-tool-text' }, text);

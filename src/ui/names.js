@@ -1,0 +1,21 @@
+/** The names shown for what the tables and the map of DCS know, in the language of the page. */
+import { typeInfo } from '../core/tables.js';
+import { language, t } from './i18n.js';
+
+/** What a table calls something: one name, or one for each language. */
+export const localName = name => (typeof name === 'object' ? name[language()] : name);
+
+/** The name of a type of vehicle, building or aircraft; the one DCS gives it when we have none. */
+export const typeName = (tables, category, type) => localName(typeInfo(tables, category, type)?.name) ?? type;
+
+/** The short name of a weapon system: what is in brackets in the name of its launcher, such as SA-8. */
+export function systemName(tables, type) {
+  const name = typeName(tables, 'vehicle', type);
+  return /\(([^)]+)\)$/.exec(name)?.[1] ?? name;
+}
+
+/** The name of a target of the map: the runway of an airfield, or what it is. @param {string} theatre  as in `state.theatre` */
+export function targetName({ kind, airfieldId }, { theatres }, theatre) {
+  const airfield = theatres.theatres[theatre]?.airports[airfieldId];
+  return airfield ? t('target.runway.of', { name: airfield }) : t(`target.${kind}`);
+}

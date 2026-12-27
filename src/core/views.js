@@ -11,9 +11,9 @@
  *   timeLocked: boolean, speedLocked: boolean, formation: string | null, airbaseId: number | null, padUnitId: number | null,
  *   tasks: number }} PointView
  * @typedef {{ id: number, name: string, side: string, country: string, countryId: number, category: string, x: number, y: number,
- *   headingDeg: number, units: UnitView[], route: PointView[], hidden: boolean, lateActivation: boolean, dead: boolean, followsRoads:
- *   boolean,
- *   players: number, task: string | null, frequencyMhz: number | null, orders: { roe?: number, alarm?: number, dispersalS?: number,
+ *   headingDeg: number, units: UnitView[], route: PointView[], hidden: boolean, lateActivation: boolean, dead: boolean,
+ *   followsRoads: boolean, players: number, task: string | null, frequencyMhz: number | null,
+ *   orders: { roe?: number, alarm?: number, dispersalS?: number,
  *   immortal?: boolean, invisible?: boolean }, meta: object | null }} GroupView  `orders`: what its first point says, and nothing else
  */
 import { get, isTable, keys, list, toJS } from './lua.js';

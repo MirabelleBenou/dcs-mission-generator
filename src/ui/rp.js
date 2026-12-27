@@ -7,8 +7,8 @@
  * so giving one of these names a new function is how the page hears of a change.
  */
 
-/* global RPMM, L, I18N, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender, layersChanged,
-   uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave */
+/* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
+   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField */
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -26,7 +26,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [] };
+const listeners = { tap: [], mode: [], language: [], display: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -54,12 +54,18 @@ export function prepareMap({ theatres, texts, pictogram }) {
   listen();
 }
 
+let allTheatres = [];
+
 function keepTheatres(ids) {
-  const all = RPMM.theatres();
-  const kept = ids.map(id => all.find(theatre => theatre.id === id));
-  all.splice(0, all.length, ...kept);
+  allTheatres = [...RPMM.theatres()];
+  offerTheatres(ids);
   if (!ids.includes(storedTheatre())) localStorage.setItem(THEATRE_KEY, JSON.stringify({ theatre: ids[0] }));
   RPMM.state().theatre = ids[0];
+}
+
+/** The list of the Route Planner is its own array: what is in it is what the bar offers. */
+function offerTheatres(ids) {
+  RPMM.theatres().splice(0, Infinity, ...allTheatres.filter(theatre => ids.includes(theatre.id)));
 }
 
 function storedTheatre() {
@@ -88,6 +94,17 @@ function listen() {
     innerMode(wanted, keep);
     if (mode() !== before) tell('mode', mode());
   };
+  const innerDisplay = saveDisplay;
+  saveDisplay = () => {
+    innerDisplay();
+    tell('display');
+  };
+  // on a phone it brings a field that takes the focus to the middle of the panel, above the keyboard; a box to tick has no keyboard, and
+  // it would go away between the press and the release: the click would be lost
+  const innerReveal = revealPanelField;
+  revealPanelField = field => {
+    if (!field.matches('[type=checkbox], [type=radio], [type=range]')) innerReveal(field);
+  };
   const innerLanguage = setLang;
   setLang = code => {
     const before = language();
@@ -112,6 +129,17 @@ export const theatre = () => RPMM.state().theatre;
 /** The theatres of the bar. */
 export const theatres = () => RPMM.theatres().map(item => item.id);
 export const setTheatre = id => RPMM.setTheatre(id);
+/** Can the map show this theatre? It needs the projection of DCS. */
+export const knowsTheatre = id => allTheatres.some(item => item.id === id) && id in TM_PARAMS;
+/** The name of a theatre in the language of the page. */
+export const theatreName = id => I18N[language()][`th.${id}`] ?? id;
+/** The map goes to the theatre of a mission, the only one that the bar then offers. */
+export function showTheatre(id) {
+  if (id === theatre()) return;
+  offerTheatres([id]);
+  renderTheatreOptions();
+  setTheatre(id);
+}
 
 /**
  * A layer group, and a pane of its own that keeps its drawings above or below the rest: give each of them `{ pane: group.options.pane }`.
@@ -125,10 +153,10 @@ export function overlay(name, zIndex) {
   return L.layerGroup([], { pane }).addTo(map());
 }
 
-/** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] */
-export function showOnMap(points = []) {
+/** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
+export function showOnMap(points = [], maxZoom = 13) {
   if (points.length) {
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom: 13 });
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());
@@ -166,7 +194,12 @@ export const onMode = fn => listeners.mode.push(fn);
  */
 export const onTap = fn => listeners.tap.push(fn);
 
-// ---- symbols and layers
+// ---- the Display menu, symbols and layers
+
+/** What the Display menu says. @returns {{ routes: 'all'|'active'|'none', threats: boolean, symbols: 'nato'|'sil' }} */
+export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet });
+/** @param {() => void} fn */
+export const onDisplay = fn => listeners.display.push(fn);
 
 /**
  * The drawing of a symbol, NATO or silhouette as the Display menu says.
@@ -188,6 +221,8 @@ export const symbolKinds = () => Object.keys(SYMBOLS);
 
 /** The layers of the map, drawn by hand or read from a file: { id, name, visible, items } each. */
 export const layers = () => RPMM.layers();
+/** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
+export const drawnLayers = () => structuredClone(layers().filter(({ source }) => source?.kind !== 'battleground'));
 
 /**
  * Adds the layers of a CombatFlite file to those of the map.

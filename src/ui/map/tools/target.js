@@ -1,0 +1,41 @@
+/** The tool that marks as a target something that is already on the map of DCS. Nothing is built. */
+import { distance } from '../../../core/geo.js';
+import { t } from '../../i18n.js';
+import { message, segmented } from '../../kit.js';
+import { SCENERY_KINDS, sceneryNear } from '../scenery.js';
+import { setOption, tapText } from '../place.js';
+
+const SAME_M = 5;
+const now = ({ session }) => session.tool.get().options.kind ?? 'bridge';
+
+/** @type {import('../../tools.js').Tool} */
+export const targetTool = {
+  id: 'target',
+  icon: 'target',
+  wording: ({ kind }) => kind,
+  options(app) {
+    const kind = now(app);
+    return [
+      segmented({ label: t('tool.target'), value: kind, onChange: value => setOption(app, 'kind', value),
+        options: SCENERY_KINDS.map(value => ({ value, label: t(`target.${value}`) })) }),
+      tapText(t(`tool.target.${kind}`)),
+    ];
+  },
+  tap({ store, session }, point) {
+    const { terrain } = store, kind = now({ session }), found = sceneryNear(terrain, kind, point);
+    if (!found) return void message(t(terrain ? `tool.target.none.${kind}` : 'tool.needsTerrain'), { kind: 'error' });
+    const { targets, objective } = store.state.meta;
+    const known = targets.find(target => target.kind === kind && distance(target, found.pos) < SAME_M);
+    if (known) {
+      session.selection.set({ kind: 'target', id: known.id });
+      return void message(t('tool.target.known'));
+    }
+    // the first target is what the mission is about
+    const operations = [{ op: 'add_target', input: { kind, ...found } }];
+    if (!objective) operations.push({ op: 'set_objective', input: { targetId: '$0.targetId' } });
+    const result = session.run('apply_batch', { label: 'op.addTarget', operations }, 'op.addTarget');
+    if (!result.ok) return;
+    session.selection.set({ kind: 'target', id: result.results[0].targetId });
+    message(t(objective ? 'tool.target.added' : 'tool.target.objective'), { kind: 'done' });
+  },
+};

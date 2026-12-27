@@ -22,10 +22,11 @@ src/terrain/                 reading a terrain file; ground, roads, bridges, bui
 src/engine/                  the generator: templates, threat budget, objective, placement
 src/export/                  Mission Plan work file, flight packages, layers, briefing (and its sentences, briefing_fr.json, briefing_en.json)
 src/ui/                      the screen; src/ui/rp.js is the only file that touches the Route Planner
+src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
-data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/
+data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline page of a release
 tools/                       makers of data/, release and housekeeping scripts
 tests/node/                  node --test: core, terrain, engine, export
 tests/browser/               pytest + Playwright: the built page
@@ -217,7 +218,7 @@ terrain.towns                                   // [{ name, x, y }], every named
 
 `measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. No ground is below the sea in our relief: the valley of the Jordan is flat and at 0. A town, for `ground`, is also any cell with a known building, and in the fine zones what the F10 map paints as a village; an airfield, also any cell with a taxiway. The horizon tells nine masks of more than 3° out of ten; nearer than 500 m it sees nothing. The side of an airfield is a matter of the mission, not of the terrain.
 
-The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
+The page takes its terrain from the page itself when it carries it (the offline page), else from the device, else downloads it, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 
 ## 8 · The generator — `src/engine/`
 
@@ -270,16 +271,45 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 | file | what it holds |
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)` |
+| `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
 | `src/ui/i18n.js` | `t('key', { n })` |
+
+**The session.** The map does not know the panels, the panels do not know the map: they meet in the state and in `app.session`, made by `openMission`.
+
+```js
+session.run(op, input, labelKey)     // store.run, and the refusal said in one sentence (`refusal.<code>`); a field that says it itself calls store.run
+session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
+session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point }, point: place of a waypoint in the route, or null
+session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
+                                     // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group
+session.show(ref)                    // the map goes there
+```
+
+The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
+
+**The map** — `src/ui/map/`. `map.js` makes one `scene` out of the state, the selection, the tool and the view, and gives it to each layer; a layer touches only what is not as before. A view of the core that did not change is the same object, so what is drawn from it is kept.
+
+| file | what it holds |
+|---|---|
+| `things.js` | what is shown (groups and targets), what folds under what, the range of a threat; pure |
+| `look.js` | the colour of a side, the symbol of a group; the lists of the panels draw the same ones |
+| `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
+| `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
+| `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
+| `gestures.js` | what a drag does: one operation of the core, run again at each step |
+| `scenery.js` | what is already on the map of DCS near a point; pure |
+| `tools/` | the six tools |
+
+`src/ui/actions.js` (take away, copy, one unit more or less) and `src/ui/countries.js` (the country of a new group) serve the map and the panels.
 
 **To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
 
 ```js
 panel  = { id, icon, render(app) }                 // → an element; called again after each operation
-tool   = { id, icon, options(app), tap(app, { x, y }, place) }
+tool   = { id, icon, options(app), tap(app, { x, y }, place), take(app), wording(options) }   // src/ui/tools.js
 start  = { id, icon, run(app) }                    // ends with app.openMission(createStore(state, { terrain, tables }))
 output = { id, icon, run(app) }
 ```
@@ -287,6 +317,8 @@ output = { id, icon, run(app) }
 An entry without its function (`tap`, `run`) is shown with "Planned for `version`", never as a dead button. A part acts through `app.store.run(op, input, label)` and shows a refusal with `message(…, { kind: 'error' })`; the frame redraws by itself. A field that must keep the focus while the panel is redrawn has a `name`.
 
 **A text** is a key in both `src/i18n/fr.json` and `en.json` (same keys, checked by a test). The frame builds some of them from an id: `tab.<id>`, `tab.<id>.short`, `tool.<id>`, `tool.<id>.text`, `start.<id>.title`, `start.<id>.text`, `output.<id>.title`, `output.<id>.text`. With a number, write `key.one` and `key.other` and call `t('key', { n })`. Whatever comes from the user or from a file enters the page as text (`el(…)` of `src/ui/dom.js`), never as HTML.
+
+**The offline page** is the same page with the terrain files of `data/terrain/index.json` at its end, as base64 in elements that the browser does not read; `embeddedFile(name)` of `src/ui/embedded.js` gives their bytes, or `null`. `build_mission_generator.py --offline <folder>` writes it outside the repository: it is made for each release by `tools/release.py`, and never committed.
 
 `globalThis.MG_BUILD` carries the version and `triedInDcs`, from `version_block.py`: until a mission has been flown, the home page and "Finish…" say so.
 

@@ -2,6 +2,7 @@
 import functools
 import http.server
 import threading
+import zipfile
 
 import pytest
 from playwright.sync_api import sync_playwright
@@ -69,3 +70,22 @@ def parts(open_page):
     page = open_page()
     page.add_script_tag(content=bundle.bundle(ROOT, 'tests/browser/parts.js'))
     return page
+
+
+@pytest.fixture(scope='session')
+def small_miz(tmp_path_factory):
+    """small_miz(name, theatre=…): the small mission of the tests of the core, as a .miz on the disk."""
+    folder, sources = tmp_path_factory.mktemp('miz'), ROOT / 'tests' / 'fixtures' / 'mission'
+
+    def make(name='Petite mission', theatre='Syria'):
+        path = folder / f'{name}.miz'
+        with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for source in sorted(sources.rglob('*.lua')):
+                inside = source.relative_to(sources).as_posix()
+                text = source.read_text(encoding='utf-8')
+                if inside == 'mission.lua':
+                    text = text.replace('["theatre"] = "Syria"', f'["theatre"] = "{theatre}"')
+                archive.writestr(inside if inside.endswith('script.lua') else inside.removesuffix('.lua'), text)
+            archive.writestr('theatre', theatre)
+        return path
+    return make

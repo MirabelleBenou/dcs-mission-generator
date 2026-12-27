@@ -99,6 +99,7 @@ test('a flight just placed gets a route; one with a route, or touched, keeps its
   const { result, after } = play({ ...ORDER, players }, flatland, before);
   const now = (id) => groups(after).find((g) => g.id === id);
   assert.ok(now(bare.id).route.length > 4);
+  assert.equal(now(bare.id).meta.touched, undefined, 'a draw is not the hand of the user');
   assert.deepEqual(now(bare.id).units.map((u) => u.stand), bare.units.map((u) => u.stand));
   assert.deepEqual(now(routed.id).route, routed.route);
   assert.deepEqual(result.refused.filter((r) => r.code === 'ROUTE_KEPT').map((r) => r.params), [{ groupId: routed.id }]);
