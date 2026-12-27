@@ -231,7 +231,7 @@ function objectiveOf(context, { x, y, main, target, groups: parts, ours }) {
 }
 
 /** The hour and the end of a column are not said without intelligence; those of our own troops always are. */
-function toldOf(context, { genre, friends, stance, atS, holdsMin, end, signal, waves, startUpMin }) {
+function toldOf(context, { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin }) {
   const { intel, tables, theatre } = context,
     round = (seconds, step) => Math.round(seconds / step) * step,
     isTold = genre !== 'interdiction' || intel !== 'none';
@@ -243,6 +243,7 @@ function toldOf(context, { genre, friends, stance, atS, holdsMin, end, signal, w
     troops: friends && { ...seenAs({ tables }, friends, named(theatre, friends.route.at(-1) ?? friends, 3)), moves: stance === 'advances' },
     end: end && isTold ? { place: placeOf(context, end), atS: round(end.atS, HOUR_STEP_S[intel]) } : null,
     signal: signal && { colour: signal.colour, menuText: signal.menuText },
+    stops,
     waves,
     startUpMin,
   };

@@ -2,10 +2,11 @@
 
 import { distance } from '../core/geo.js';
 import { runwayOf } from './airfield.js';
-import { candidateBases } from './bases.js';
+import { candidateBases, isInSession } from './bases.js';
 import { rangeOf } from '../core/budget.js';
 import { compared, friendsFacing, lineBetween } from './contact.js';
-import { followRoute } from './march.js';
+import { driveOf, firstHour } from './drive.js';
+import { TIME_ON_TARGET_MIN } from '../core/limits.js';
 import { runwayObjective } from './objective.js';
 import { strengthOf } from './strength.js';
 import { isLongArm, levelOf } from '../core/threats.js';
@@ -16,8 +17,11 @@ const FLIES = ['plane', 'helicopter'];
 const FACING_M = [1000, 4000];
 const DETOUR = 1.15;
 const SAME_PLACE_M = 500;
+const LOOK_EVERY_S = 20;
+/** With less than this before the end of its way, nobody stops a column: it is found where it goes. */
+const STOPPABLE_S = 5 * 60;
 
-/** What a genre asks of a group that was there: `(world, random, objective, base) => objective`, or a refusal. */
+/** What a genre asks of a group that was there: `(world, random, objective, base) => objective`, with a `base` of its own; or a refusal. */
 const OF_GENRE = { support: givenContact, interdiction: givenMarch, airDefence: givenDefence };
 
 /** @returns {import('./objective.js').Scene|{ code: string, params?: object }} */
@@ -27,9 +31,9 @@ export function givenScene(world, random) {
   if (complete && groupId === undefined) return { code: 'NOT_FOR_GENRE' };
   const found = groupId === undefined ? givenTarget(world, targetId) : givenGroup(world, groupId);
   if (found.code) return found;
-  const [base] = candidateBases(world, random, found);
-  if (!base) return { code: 'NO_BASE' };
-  const objective = complete ? complete(world, random, found, base) : found;
+  const [likeliest] = candidateBases(world, random, found);
+  if (!likeliest) return { code: 'NO_BASE' };
+  const { base = likeliest, ...objective } = complete ? complete(world, random, found, likeliest) : found;
   if (objective.code) return objective;
   return { kind: objective.airfield ? 'runway' : objective.kind || 'given', base, objective };
 }
@@ -86,18 +90,42 @@ function givenContact(world, random, objective, base) {
   return placed ? { ...place, ...placed } : { code: 'NO_PLACE' };
 }
 
-/** An interdiction needs a group that is on its way. The players meet it where it will be when they can be there. */
-function givenMarch(world, random, objective, base) {
+/**
+ * An interdiction needs a group that is on its way. The players meet it where it will be when they can be there, the soonest that they can:
+ * of the bases that they may leave from, the first that leaves them the time to stop it, or else the one that leaves them the most.
+ */
+function givenMarch(world, random, objective) {
   const { group, given } = objective;
   const { last } = world.mission;
-  const atS = Math.round((world.players.startUpMin + distance(base, objective) * DETOUR / 1000 / world.players.cruiseKmh * 60) * 60);
-  const route = followRoute(world.terrain, group, atS);
-  if (group.category !== 'vehicle' || !route) return notForGenre(objective);
+  const drive = driveOf(world.terrain, group);
+  if (group.category !== 'vehicle' || !drive) return notForGenre(objective);
+  const bases = candidateBases(world, random, objective).concat(candidateBases(world, random, { ...objective, ...drive.end }));
+  if (!bases.length) return { code: 'NO_BASE' };
+  const chances = bases.map((base) => {
+    const meeting = meetSoonest(world, drive, base);
+    return { base, meeting, leftS: drive.end.atS - meeting.atS };
+  }).filter(({ base, meeting }, i, all) => all.length === 1 || isInSession(world, meeting, base) || i === 0);
+  const best = chances.find(({ leftS }) => leftS >= TIME_ON_TARGET_MIN * 60)
+    || chances.reduce((most, one) => (one.leftS > most.leftS ? one : most));
   // the players keep the hour of the last draw, as long as nobody gave the column another way or another pace
-  const passes = last.meeting && followRoute(world.terrain, group, last.meeting.atS)?.at;
-  const isSame = world.order.objective.isKept && passes && distance(passes, last.meeting) < SAME_PLACE_M;
-  const meeting = isSame ? last.meeting : { ...route.at, atS };
-  return { x: meeting.x, y: meeting.y, radiusM: objective.radiusM, given, group, march: { meeting, end: route.end } };
+  const isSame = world.order.objective.isKept && last.meeting && distance(drive.at(last.meeting.atS), last.meeting) < SAME_PLACE_M
+    && bases[0].airfield?.id === last.baseId;
+  const { base, meeting } = isSame ? { base: bases[0], meeting: last.meeting } : best;
+  return { ...metOnTheWay({ radiusM: objective.radiusM, given, group, road: drive.points }, drive, meeting), base };
+}
+
+/** The objective where the players meet it: on its way, or at the end of it when they have no time to stop it before. */
+export function metOnTheWay(objective, { end }, { x, y, atS }) {
+  const isStopped = end.atS - atS < STOPPABLE_S;
+  const meeting = isStopped ? { x: end.x, y: end.y, atS: Math.max(atS, Math.round(end.atS)) } : { x, y, atS };
+  return { ...objective, x: meeting.x, y: meeting.y, march: { meeting, end, isStopped } };
+}
+
+/** The first hour at which the players can be where the group is; the end of its way when it gets there first. */
+function meetSoonest({ players }, drive, base) {
+  const comesS = (place) => (players.startUpMin + distance(base, place) * DETOUR / 1000 / players.cruiseKmh * 60) * 60;
+  const atS = Math.round(firstHour(drive, LOOK_EVERY_S, (hour) => comesS(drive.at(hour)) <= hour) ?? comesS(drive.end));
+  return { ...drive.at(atS), atS };
 }
 
 /** A site of missiles, guns that reach far, or a radar. */

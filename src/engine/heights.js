@@ -1,7 +1,7 @@
 /** Who stands high. A terrain without heights answers 0 everywhere: a radar is then as well in one place as in another. */
 
 import { distance, headingTo } from '../core/geo.js';
-import { travel } from './geometry.js';
+import { samplesOf, travel } from './geometry.js';
 
 const AROUND_M = 3000;
 const LOOK_M = 12000;
@@ -22,11 +22,14 @@ export function maskTowards(terrain, point, towards) {
 
 const EYE_M = 3;
 const SIGHT_STEP_M = 100;
+/** Nobody sees through these. */
+const COVER = ['forest', 'town'];
 /** The heights are known to about ten metres: a rise smaller than that is not a wall. */
 const DOUBT_M = 10;
 
-/** Do two places on the ground see each other, as far as the heights that we know can tell? */
+/** Do two places on the ground see each other, as far as the heights, the woods and the houses that we know can tell? */
 export function sees(terrain, a, b) {
+  if (samplesOf([a, b], SIGHT_STEP_M / 2).slice(2, -2).some((p) => COVER.includes(terrain.ground?.(p)))) return false;
   const [from, to] = [a, b].map((p) => terrain.altitudeM?.(p) ?? null);
   if (from === null || to === null) return true;
   const count = Math.ceil(distance(a, b) / SIGHT_STEP_M);

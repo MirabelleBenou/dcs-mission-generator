@@ -1,13 +1,14 @@
 /** Where a unit may stand: the terrain, what is already there, and the airfields and helicopter bases to keep away from. */
 
 import { distance, offset } from '../core/geo.js';
-import { roundDeg, roundM } from './geometry.js';
+import { roundDeg, roundM, samplesOf } from './geometry.js';
 import { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } from '../core/limits.js';
 
 const CELL_M = 1000;
 const ROAD_CLEARANCE_M = 12;
 const KERB_M = 5;
 const GAP_M = 30;
+const LANE_STEP_M = 100;
 const STATIC_EXTRA_M = 30;
 const SITE_MARGIN_M = 60;
 const OWN_AIRFIELD_M = 1500;
@@ -51,6 +52,10 @@ export function createGround(terrain, { airfields, helicopterBases, standing, ke
 
     /** Does this circle keep clear of the sites already drawn? */
     apart: (point, radiusM) => sites.every((s) => distance(s, point) >= s.radiusM + radiusM + SITE_MARGIN_M),
+
+    /** Keeps a lane clear, on so many metres on each side: somebody of the same side drives there. */
+    keepLane: (line, halfWidthM) => samplesOf(line, Math.min(LANE_STEP_M, halfWidthM / 2))
+      .forEach((p) => points.add(p, halfWidthM - GAP_M)),
 
     /** Keeps the ground of a plan, and of the groups that came with it, for them alone. */
     occupy(plan) {

@@ -44,7 +44,9 @@ const SUCCESS = { strike: 'DESTROY_OBJECTIVE', support: 'FRIENDS_HOLD', interdic
 
 /** The mission says what it is won with, and that thing is in it. */
 function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, say }) {
-  if (success.code !== SUCCESS[order.genre]) say('G1 success', null, success.code);
+  // a column that is there before the players is no longer to be stopped: `checkInterdiction` says whether that is so
+  const isTooLate = order.genre === 'interdiction' && isAsked && success.code === 'DESTROY_OBJECTIVE';
+  if (success.code !== SUCCESS[order.genre] && !isTooLate) say('G1 success', null, success.code);
   const target = after.meta.targets.find((t) => t.id === success.targetId);
   const group = byId(success.groupId);
   if (!target && !group) say('G1 nothing to win with');
@@ -116,8 +118,45 @@ function crossesSomething(terrain, a, b) {
     .some((p) => terrain.ground(p) === 'water' || terrain.roads.nearest(p, 150));
 }
 
+const RANGE_M = 3000;
+
+/** Where the units of a group are, so many seconds after the start: straight on, whatever the ground. */
+function placesAt(g, atS) {
+  let left = atS;
+  for (let i = 1; i < g.route.length; i++) {
+    const [a, b] = [g.route[i - 1], g.route[i]];
+    const share = left / legS(a, b);
+    if (share < 1) return moveBy(g, a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share);
+    left -= legS(a, b);
+  }
+  return atTheEnd(g);
+}
+
+const moveBy = (g, x, y) => g.units.map((u) => ({ ...u, x: u.x + x - g.x, y: u.y + y - g.y }));
+const shareOfPairs = (ours, theirs, test) => ours.flatMap((a) => theirs.map((b) => Number(test(a, b))))
+  .reduce((sum, one) => sum + one, 0) / (ours.length * theirs.length);
+
+/** The hour at which half of the vehicles, pair by pair, are in range of one another. */
+function fightFrom(foe, ours) {
+  const lastS = Math.max(0, ...[foe, ours].map((g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0)));
+  for (let s = 0; s < lastS; s += 10) {
+    if (shareOfPairs(placesAt(foe, s), placesAt(ours, s), (a, b) => distance(a, b) < RANGE_M) >= 0.5) return s;
+  }
+  return lastS;
+}
+
+/** Nothing but open ground between two vehicles, for all but the first and the last hundred metres. */
+function isInTheOpen(terrain, a, b) {
+  const steps = Math.ceil(distance(a, b) / 50);
+  return Array.from({ length: Math.max(0, steps - 4) }, (_, i) => (i + 2) / steps)
+    .every((k) => !['forest', 'town'].includes(terrain.ground({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k })));
+}
+
+/** With a gun of tank or a missile against tanks; the others hardly reach two kilometres. */
+const REACHES = /^(BMP|BMD|M-2 |M1045|M1134|VAB_M|BRDM-2_m)/;
+
 /** Two forces that see each other at 1.5 to 3 km over free ground, with something between them; ours is weaker and holds ten minutes. */
-function checkSupport({ drawn, byId, noted, order, after, terrain, tables, say, rangeOf, enemy, isAsked, told }) {
+function checkSupport({ all, drawn, byId, noted, order, after, terrain, tables, say, rangeOf, enemy, isAsked, told }) {
   const [foe, ours] = [byId(noted.success.groupId), byId(noted.success.friendsId)];
   if (!ours || ours.side !== order.side) { say('S1 nobody to help'); return; }
   const [theirPlaces, ourPlaces] = [foe, ours].map(atTheEnd);
@@ -130,6 +169,11 @@ function checkSupport({ drawn, byId, noted, order, after, terrain, tables, say, 
       const off = places.filter((u) => terrain.ground(u) !== 'free').length;
       if (off > places.length / 3) say('S3 no ground to fight on', ours, off);
     });
+    if (shareOfPairs(ourPlaces, theirPlaces, (a, b) => isInTheOpen(terrain, a, b)) < 0.4) say('S2 woods or houses between them', ours);
+    [foe, ours].filter((g) => drawn.includes(g)).forEach((g) => {
+      const reaches = ({ type }) => tables.vehicles.types[type].family === 'tank' || REACHES.test(type);
+      if (!g.units.some(reaches)) say('S12 nobody reaches the others', g);
+    });
     // from the middle of a force to that of the other, or to the leader of the one that comes
     const [a, b] = [ours, foe].map((g) => (g.route.length > 1 ? g.route.at(-1) : middleOf(g.units)));
     const lines = [[a, b], [ourPlaces, theirPlaces].map(middleOf)];
@@ -141,19 +185,27 @@ function checkSupport({ drawn, byId, noted, order, after, terrain, tables, say, 
   if (!isAsked && (against / own < 1.02 || against / own > 1.9)) say('S4 not a stronger enemy', foe, (against / own).toFixed(2));
   if (!isAsked && holdsFor(own, against) < 10) say('S5 gone before ten minutes', ours, holdsFor(own, against));
 
-  // the first shots: when the one that moves is there
   const moves = [foe, ours].filter((g) => g.route.length > 1);
-  const firstShots = Math.max(0, ...moves.map((g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0)));
+  const firstShots = fightFrom(foe, ours);
   const isTooNear = (g) => g.meta?.source === 'generated' && distance(g.route[0], g.route.at(-1)) < 2200;
   if (moves.some(isTooNear)) say('S6 too close at the start', ours);
   const arrivals = flightsOf(drawn).map(hourOver);
   const first = Math.min(...arrivals);
   const isMissed = !arrivals.length || isAsked || told.has('FRIENDS_GONE');
-  if (!isMissed && (first < firstShots + 120 || first > firstShots + 15 * 60)) {
+  if (!isMissed && (first < firstShots + 240 || first > firstShots + 9 * 60)) {
     say('S6 the players miss the fight', null, `${Math.round(firstShots / 60)} ${Math.round(first / 60)}`);
   }
   if (!isMissed && first > firstShots + holdsFor(own, against) * 60 + 90) say('S6 they come too late', ours);
 
+  // who comes drives over nobody, and least of all over his own guns
+  moves.filter((g) => drawn.includes(g)).forEach((g) => {
+    const [from, to] = [g.route[0], g.route.at(-1)];
+    all.filter((other) => other !== g && ['vehicle', 'static'].includes(other.category) && other.route.length < 2).forEach((other) => {
+      const nearest = Math.min(...other.units.flatMap((u) => g.units.map((v) => (
+        distanceToLeg(u, moveBy({ ...g, units: [v] }, from.x, from.y)[0], moveBy({ ...g, units: [v] }, to.x, to.y)[0])))));
+      if (nearest < 80) say('S11 drives over', g, `${other.name} ${Math.round(nearest)}`);
+    });
+  });
   drawn.filter((g) => g.side === enemy && g.category === 'vehicle' && rangeOf(g) > MEDIUM_RANGE_M)
     .forEach((g) => say('S7 a medium range', g));
   const [ourEnd, theirEnd] = [ours, foe].map((g) => g.route.at(-1) || g);
@@ -177,6 +229,13 @@ function checkSupport({ drawn, byId, noted, order, after, terrain, tables, say, 
     }
   });
 }
+
+function distanceToLeg(p, a, b) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const share = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return distance(p, { x: a.x + dx * share, y: a.y + dy * share });
+}
+const distanceToWay = (p, points) => Math.min(...points.slice(1).map((q, i) => distanceToLeg(p, points[i], q)));
 
 /** The whole way of a group on the roads: { points, lengthM, hourAt(metres) }. */
 function roadOf(g, terrain) {
@@ -209,7 +268,7 @@ function along(points, metres) {
 }
 
 /** A column on the roads, met by the players, with time left before it is through; short range at most rolls with it. */
-function checkInterdiction({ all, drawn, byId, noted, order, terrain, say, rangeOf, isAsked, enemy, told, refused }) {
+function checkInterdiction({ all, drawn, byId, noted, order, terrain, tables, say, rangeOf, isAsked, enemy, told, refused }) {
   const column = byId(noted.success.groupId);
   const { objective, end, base } = noted;
   const road = column.followsRoads && roadOf(column, terrain);
@@ -219,6 +278,14 @@ function checkInterdiction({ all, drawn, byId, noted, order, terrain, say, range
     const metres = distance(road.at(hourOver(g)), objective);
     if (metres > 3500 && !told.has('ROUTE_KEPT') && !told.has('COLUMN_PASSED')) say('I2 the players miss it', g, Math.round(metres));
   });
+  // nobody is asked to stop what is there already, nor told that it is late when it is not
+  const comes = flightsOf(drawn).map(hourOver);
+  const leftMin = comes.length ? (road.lastS - Math.min(...comes)) / 60 : (road.lastS - noted.meeting.atS) / 60;
+  const isToStop = noted.success.code === 'STOP_BEFORE';
+  if (isToStop && leftMin < 3) say('I9 to be stopped, and there already', column, Math.round(leftMin));
+  if (!isToStop && leftMin > 7) say('I9 there is time to stop it', column, Math.round(leftMin));
+  if (!isToStop !== told.has('COLUMN_ARRIVES_FIRST')) say('I9 not told', column);
+  checkRoad({ all, drawn, column, terrain, tables, order, say, told });
   if (distance(end, column.route.at(-1)) > 5) say('I3 another end is told', column);
   if (Math.abs(end.atS - road.lastS) > 60) say('I3 another hour is told', column, Math.round(end.atS - road.lastS));
   if (isAsked) return;
@@ -235,6 +302,7 @@ function checkInterdiction({ all, drawn, byId, noted, order, terrain, say, range
   if (noted.meeting.atS < 12 * 60 || farM < 2500) say('I3 there from the start', column, Math.round(farM));
 
   const escort = drawn.filter((g) => g.meta.site === column.meta.site && g !== column);
+  if (drawn.includes(column) && !escort.length && !refused.has('escort')) say('I4 no escort, and not told', column);
   escort.forEach((g) => {
     if (g.meta.role !== 'airDefence') say('I4 what is that', g, g.meta.role);
     if (rangeOf(g) > 9000) say('I4 the escort shoots far', g, rangeOf(g));
@@ -250,7 +318,32 @@ function checkInterdiction({ all, drawn, byId, noted, order, terrain, say, range
     if (!path || !g.followsRoads) { say('I5 the decoy is off the road', g); return; }
     if (![g, column].every((c) => drawn.includes(c))) return; // one of them stays from an earlier draw
     if (path.points.some((p) => distance(p, objective) < 4500)) say('I5 the decoy comes to the meeting', g);
+    const looks = Array.from({ length: 41 }, (_, i) => path.at(path.lastS * i / 40));
+    const shared = looks.filter((p) => distanceToWay(p, road.points) < 300).length / looks.length;
+    if (shared > 0.4) say('I5 the decoy is on the same road', g, shared.toFixed(2));
     if (!/^OBJ-\d+$/.test(g.name)) say('I5 its name tells', g);
+  });
+}
+
+const FIGHTS = ['tank', 'carrier', 'infantry', 'artillery', 'aaa', 'sam'];
+
+/** A column that we place meets no troops of the players on its way, and drives over nobody; that of the user may, and it is told. */
+function checkRoad({ all, drawn, column, terrain, tables, order, say, told }) {
+  const fights = (g) => g.units.some((u) => FIGHTS.includes(tables.vehicles.types[u.type]?.family));
+  const troops = all.filter((g) => g.side === order.side && g.category === 'vehicle' && fights(g));
+  const columns = all.filter((g) => (g === column || g.meta?.slot === 'decoy') && g.route.length > 1);
+  columns.forEach((g) => {
+    const points = [g, ...roadOf(g, terrain).points];
+    const nearest = troops.map((t) => ({ t, metres: distanceToWay(t, points) })).filter(({ metres }) => metres < 4600);
+    const isOurs = drawn.includes(g);
+    nearest.filter(({ t }) => isOurs || drawn.includes(t)).forEach(({ t, metres }) => (
+      say('I7 meets our troops', g, `${t.name} ${Math.round(metres)}`)));
+    if (!isOurs && g === column && nearest.length && !told.has('COLUMN_MEETS_FRIENDS')) say('I7 meets our troops, and not told', g);
+    if (!isOurs) return;
+    all.filter((other) => ['vehicle', 'static'].includes(other.category) && other.route.length < 2).forEach((other) => {
+      const metres = Math.min(...other.units.map((u) => distanceToWay(u, points)));
+      if (metres < 15) say('I8 drives over', g, `${other.name} ${Math.round(metres)}`);
+    });
   });
 }
 
@@ -283,7 +376,9 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf,
   };
   const hunters = flights.filter(isHunter);
   flights.forEach((g) => { if (g.task === 'SEAD' && !isHunter(g)) say('D4 no weapon against a radar', g); });
-  const canDoIt = hunters.length || flights.some((g) => g.category === 'helicopter');
+  // rockets and machine guns only: an old Huey or a Hip goes over the site to hit it
+  const canDoIt = hunters.length || flights.some((g) => g.category === 'helicopter' && !/^(UH-1H|Mi-8MT|CH-47|OH58D|SA342(L|Min|Mis))/
+    .test(g.units[0].type));
   if (flights.length && !canDoIt && !told.has('NOBODY_HUNTS_RADARS')) say('D4 nobody can, and not told');
   if (canDoIt && told.has('NOBODY_HUNTS_RADARS')) say('D4 told for nothing');
   if (hunters.length) {

@@ -61,6 +61,12 @@ export function escortFor(means, most) {
   return id ? bestLevel(id, most, means) : null;
 }
 
+/** What the lightest escort of that year costs; 0 when there is none. */
+export function leastEscort(means) {
+  const [id] = available(DEFENCES[means.family].escort, means);
+  return id ? means.resolve(id, LEVELS[0]).threatPoints : 0;
+}
+
 /**
  * The groups that can make an objective, likeliest first. One that would eat most of the budget comes after the others, at its easiest
  * level.

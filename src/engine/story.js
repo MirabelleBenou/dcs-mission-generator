@@ -1,17 +1,18 @@
 /** What happens and when, once the hour of the players is known: where the column starts, when the fight begins, who flies over first. */
 
 import { distance } from '../core/geo.js';
-import { contactOf, signalOf, timeAdvance } from './contact.js';
+import { contactOf, isFight, signalOf, timeAdvance } from './contact.js';
+import { driveOf } from './drive.js';
 import { GENRES } from './genres.js';
-import { CONTACT_LEAD_MIN, SESSION } from '../core/limits.js';
-import { followRoute, startMarch } from './march.js';
+import { metOnTheWay } from './given.js';
+import { CONTACT_LEAD_MIN, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
+import { startMarch } from './march.js';
 
-/** The way that is flown goes round what the enemy placed since, and nobody starts his engines in ten minutes sharp. */
-const ROUND_ABOUT_MIN = 4;
 /** The others come once the hunters have done their work, and before the smoke is gone. */
 const AFTER_HUNTERS_S = 6 * 60;
 /** Later than this, what is on its way has gone too far. */
 const LATE_S = 90;
+const LOOK_EVERY_S = 20;
 
 /**
  * @typedef {object} Story every hour is in seconds from the start of the mission
@@ -37,13 +38,29 @@ export function settleStory(world, scene, arrivalS = expectedS(world, scene)) {
  * back or goes slower, so that nobody comes after the battle. What the user placed keeps its hour.
  */
 export function waitForFlights(world, scene, flights) {
-  const { story: { meeting }, objective } = scene;
-  const firstS = Math.min(...flights.map((f) => f.overS));
-  if (!meeting || objective.given || !flights.length || firstS < meeting.atS + LATE_S) return scene;
-  return settleStory(world, scene, firstS) ?? scene;
+  const { objective: { given, advance, isThere } } = scene;
+  if (!isLate(scene, flights) || (given && (!advance || isThere))) return scene;
+  return settleStory(world, scene, firstOver(flights)) ?? scene;
 }
 
-const expectedS = (world, scene) => Math.round((world.players.startUpMin + ROUND_ABOUT_MIN + minutesToMeet(world, scene)) * 60);
+const firstOver = (flights) => Math.min(...flights.map((f) => f.overS));
+const isLate = ({ story: { meeting } }, flights) => Boolean(meeting) && flights.length > 0 && firstOver(flights) >= meeting.atS + LATE_S;
+
+/**
+ * A column of the user does not wait: when the way that is flown is longer than the one we reckoned with, the players meet it further on.
+ * @returns {object|null} the scene at that place, whose routes are to be drawn again; null when they are in time
+ */
+export function meetFurther({ terrain }, scene, flights) {
+  const { objective, story } = scene;
+  if (!objective.given || !objective.march || !isLate(scene, flights)) return null;
+  const drive = driveOf(terrain, objective.group);
+  const atS = firstOver(flights);
+  const met = metOnTheWay(objective, drive, { ...drive.at(atS), atS });
+  return { ...scene, objective: met, story: { ...story, ...met.march } };
+}
+
+/** When the last flight is there, by the way that it would take today. */
+export const expectedS = (world, scene) => Math.round((world.players.startUpMin + ROUND_ABOUT_MIN + minutesToMeet(world, scene)) * 60);
 
 /** The time to the objective of the last one there: a flight that found no room on the base of the others comes from further. */
 function minutesToMeet({ players }, { approach, base, objective, flights }) {
@@ -58,17 +75,32 @@ const startOf = ({ group, units }) => {
   return { x, y };
 };
 
+/** The hour at which two forces are at grips, wherever each comes from: 0 when they start so, that of their arrival at the latest. */
+function fightS(terrain, ...forces) {
+  const both = forces.map((force) => {
+    // one that was there starts from where it stands, and one that we place from its first vehicle
+    const { units, route = [] } = force.group ?? force;
+    const [first] = units;
+    const drive = driveOf(terrain, force.group ?? { route: [first, ...route], followsRoads: false });
+    return { units, first, drive, endS: drive ? drive.end.atS : 0 };
+  });
+  const placesAt = (atS) => both.map(({ units, first, drive }) => {
+    const { x, y } = drive ? drive.at(atS) : first;
+    return units.map((u) => ({ x: u.x + x - first.x, y: u.y + y - first.y }));
+  });
+  const lastS = Math.max(...both.map(({ endS }) => endS));
+  for (let atS = 0; atS < lastS; atS += LOOK_EVERY_S) if (isFight(...placesAt(atS))) return atS;
+  return Math.round(lastS);
+}
+
 const SETTLE = {
   support({ terrain }, { objective }, arrivalS) {
-    const { x, y, group, advance, isThere } = objective;
-    const endOf = (g) => followRoute(terrain, g, arrivalS)?.end.atS ?? 0;
-    const timed = advance && !isThere ? timeAdvance(objective, arrivalS)
-      : { objective, atS: Math.max(endOf(group), isThere ? endOf(objective.friends.group) : 0) };
-    const contact = contactOf(objective, Math.round(timed.atS));
+    const { x, y, advance, isThere } = objective;
+    const timed = advance && !isThere ? timeAdvance(objective, arrivalS) : objective;
+    const contact = contactOf(objective, fightS(terrain, timed, timed.friends));
     const meeting = { x, y, atS: Math.max(arrivalS, contact.atS + CONTACT_LEAD_MIN * 60) };
-    const { friends } = timed.objective;
-    const start = advance && startOf(advance.by === 'friends' ? friends : timed.objective);
-    return { objective: timed.objective, story: { meeting, contact, start, signal: signalOf(contact) } };
+    const start = advance && startOf(advance.by === 'friends' ? timed.friends : timed);
+    return { objective: timed, story: { meeting, contact, start, signal: signalOf(contact) } };
   },
   interdiction(world, { objective, base }, arrivalS) {
     const started = objective.way ? startMarch(world, objective, arrivalS, base) : objective;

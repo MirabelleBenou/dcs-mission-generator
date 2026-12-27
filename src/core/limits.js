@@ -32,6 +32,8 @@ export const FRONT_M = 150000;
 export const START_UP_MIN = 10;
 /** The first shots are fired this long before the players come: they arrive in a fight, not before it, nor once it is over. */
 export const CONTACT_LEAD_MIN = 5;
+/** The way that is flown goes round what the enemy placed since, and nobody starts his engines in ten minutes sharp. */
+export const ROUND_ABOUT_MIN = 4;
 /** What a force has to stand without help, whatever the players do. */
 export const HOLDS_AT_LEAST_MIN = 10;
 /** What the players need to find their target and to deal with it. */

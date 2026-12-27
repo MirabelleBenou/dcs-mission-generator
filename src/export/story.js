@@ -5,9 +5,10 @@
  * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
  *   holdsMin: number | null, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
- *   waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Story  `place`: where the players find the objective, when it
- *   is on its way; `atS`: the first shots, or the hour of the column at that place, in seconds from the start of the mission; `waves`: the
- *   flights that do not go over the objective together, the first ones first
+ *   stops: boolean, waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Story  `place`: where the players find the
+ *   objective, when it is on its way; `atS`: the first shots, or the hour of the column at that place, in seconds from the start of the
+ *   mission; `waves`: the flights that do not go over the objective together, the first ones first; `stops`: the column has reached the end
+ *   of its way, at that hour, before the players can stop it: it is to be destroyed there, and nobody is told that it must not reach it
  */
 import { distance } from '../core/geo.js';
 
@@ -36,7 +37,7 @@ export function storyOf(state, all, side) {
   return told && { genre: summary.genre, ...NOTHING, ...told, ...hoursOf(summary, all, side) };
 }
 
-const NOTHING = { place: null, friends: null, stance: null, atS: null, holdsMin: null, end: null, signal: null };
+const NOTHING = { place: null, friends: null, stance: null, atS: null, holdsMin: null, end: null, signal: null, stops: false };
 
 const TOLD = {
   strike: () => ({}),
@@ -55,9 +56,10 @@ const TOLD = {
       signal: signalOf(summary),
     };
   },
-  interdiction({ meeting, end, start }, group) {
+  interdiction({ meeting, end, start, success }, group) {
     if (!group || !isPlace(meeting) || !isAt(lastOf(group), end) || !isAt(group, start)) return null;
     if (!Number.isFinite(meeting.atS) || !Number.isFinite(end.atS)) return null;
+    if (success?.code === 'DESTROY_OBJECTIVE') return { place: { x: end.x, y: end.y }, atS: end.atS, stops: true };
     return { place: { x: meeting.x, y: meeting.y }, atS: meeting.atS, end: { x: end.x, y: end.y, atS: end.atS } };
   },
 };

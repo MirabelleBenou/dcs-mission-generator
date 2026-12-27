@@ -945,11 +945,13 @@
  "success.support.holds": "l’attaque est brisée et nos troupes tiennent encore.",
  "success.support.advances": "la position adverse tombe et nos troupes sont toujours là.",
  "success.interdiction": "la colonne est arrêtée avant {hour}.",
+ "success.interdiction.stops": "la colonne est détruite là où elle s’arrête.",
  "success.airDefence.site": "le site ne tire plus.",
  "success.airDefence.radar": "le radar n’émet plus.",
  "hours.support": "Premiers tirs à {hour}, vols sur place à {over}.",
  "hours.support.alone": "Premiers tirs à {hour}.",
  "hours.interdiction": "Rencontre à {hour}.",
+ "hours.interdiction.stops": "Elle y est à {hour}.",
  "hours.airDefence": "Premiers vols sur l’objectif à {over}.",
  "hours.later": "Les suivants {minutes} min plus tard.",
 
@@ -1107,6 +1109,9 @@
  "draw.OVER_FRIENDS": "Les vols arrivent par-dessus les forces amies : attention au tir.",
  "draw.FRIENDS_GONE": "Nos troupes tiendraient environ {holdsMin} min seules, et les vols arrivent {minutes} min après les premiers tirs.",
  "draw.COLUMN_PASSED": "La colonne sera passée depuis {minutes} min quand les vols arrivent : elle sera plus loin sur sa route.",
+ "draw.COLUMN_ARRIVES_FIRST": "Les vols n’arrivent pas à temps pour arrêter la colonne en route : elle est à détruire là où elle s’arrête.",
+ "draw.COLUMN_MEETS_FRIENDS": "La colonne passe à {distance} de nos troupes : elle peut avoir son combat sans les vols.",
+ "draw.FRIENDS_ON_THE_WAY": "Toute colonne passerait à moins de 5 km de nos troupes, et aurait son combat sans les vols : éloigne-les, ou demande un autre lieu.",
 
  "why.then": "{text} (au tirage)",
  "why.NEAR_PLACE": "À {distance} {towards} {ofPlace}",

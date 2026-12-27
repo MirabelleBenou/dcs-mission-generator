@@ -1,14 +1,15 @@
 /** Interdiction: a column on its way to the front, with its escort. The players meet it on the road, and it has to go on after that. */
 
-import { distance, headingTo, pathLength } from '../core/geo.js';
+import { distance, headingTo } from '../core/geo.js';
 import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
-import { bestLevel, escortFor, objectiveGroups } from './force.js';
+import { bestLevel, escortFor, leastEscort, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
-import { COLUMN_EXTRA_M, TIME_ON_TARGET_MIN } from '../core/limits.js';
+import { COLUMN_EXTRA_M, ROUND_ABOUT_MIN, TIME_ON_TARGET_MIN } from '../core/limits.js';
 import { drawPoint, inReach, isAllowed, ringTouches } from './search.js';
+import { ARMED_CLEARANCE_M, armedPlaces, isClearOfTroops, isFreeRoad, nearestM, sharedShare } from './troops.js';
 
 /** Most of the points of a coast are in the sea, and most of a desert has no road: they cost little, and there may be many. */
-const TRIES = { points: 3000, ways: 120, ends: 8, decoy: 160 };
+const TRIES = { points: 3000, ways: 120, ends: 8, decoy: 160, starts: 6 };
 /** How far the column comes from, and how far it still has to go, from the place where the players meet it. On an island, less will do. */
 const BEFORE_M = { drawn: [24000, 38000], path: [22000, 60000] };
 const BEFORE_LATE_M = { drawn: [14000, 38000], path: [13000, 60000] };
@@ -35,32 +36,55 @@ const MEETING_RADIUS_M = 250;
 /**
  * A road that goes to the front through a place within reach of the players, and what drives on it. Where it starts depends on the hour of
  * the players: `startMarch` says it.
- * @returns {object} an objective, at the meeting place
+ * @returns {object} an objective, at the meeting place; `road` is all that it may drive on
  */
 export function searchMarch(world, random, kind, base) {
   const { groups, code } = objectiveGroups(kind, world.budget, world.means, {});
   if (code) return { code, ...(code === 'NOT_IN_SERVICE' && { params: { year: world.means.year } }) };
-  const way = findWay(world, random, base);
-  if (!way) return { code: 'NO_ROAD' };
+  let spare = null;
+  for (let i = 0; i < TRIES.starts; i++) {
+    const way = findWay(world, random, base);
+    const found = way.code ? way : columnOn(world, random, { way, kind, groups });
+    if (found.code) return spare || found;
+    // on some roads, nobody finds a clear stretch to start from, or only one that does not come closer
+    const started = startMarch(world, found, arrivalAbout(world, way.meeting, base), base);
+    if (started && !started.isAlongTheFront) return found;
+    if (started) spare ??= found;
+  }
+  return spare || { code: 'NO_ROAD' };
+}
+
+/** What drives on a way: the column, as heavy as the budget lets it be there, and its escort. */
+function columnOn(world, random, { way, kind, groups }) {
   const { x, y } = way.meeting;
   const left = world.budgetAt(way.meeting);
-  const main = bestLevel(groups[0].templateId, Math.min(groups[0].points, left), world.means);
+  const [{ templateId, points }] = groups;
+  // a lighter column with its escort rather than a heavy one without
+  const main = bestLevel(templateId, Math.min(points, left - leastEscort(world.means)), world.means)
+    || bestLevel(templateId, Math.min(points, left), world.means);
   if (!main) return { code: 'BUDGET_SPENT' };
   const isTrucks = kind === 'convoy' && random() < 0.5;
   const template = world.means.resolve(main.templateId, main.level, isTrucks ? 'A' : 'B');
   const escort = escortFor(world.means, left - main.points);
-  return { x, y, radiusM: MEETING_RADIUS_M, template, escort: escort && { slot: 'escort', ...escort }, way };
+  return { x, y, radiusM: MEETING_RADIUS_M, template, escort: escort && { slot: 'escort', ...escort }, way, road: way.points };
 }
 
+/** A way for the column, or why there is none. It meets nobody before the players do, nor after: a battle of others is not theirs. */
 function findWay(world, random, base) {
-  const { terrain, order, players, ground, enemy } = world;
+  const { terrain, order, mission, ground, enemy } = world;
   const { near } = order.objective;
+  const troops = armedPlaces(mission, order.side, world.tables);
   let ways = 0;
+  let isBarred = false;
   for (let i = 0; i < TRIES.points && ways < TRIES.ways; i++) {
     const progress = Math.max(i / TRIES.points, ways / TRIES.ways);
     const isLate = progress > 0.5;
     const meeting = terrain.roads.nearest(drawPoint(random, progress, world, base), 2500);
     if (!meeting || !isMeetable(world, meeting, base, near)) continue;
+    if (nearestM(meeting, troops) < ARMED_CLEARANCE_M) {
+      isBarred = true;
+      continue;
+    }
     if (!isLate && !near && terrain.roads.coverage(meeting) !== 'fine') continue;
     if (isAmongHouses(terrain, meeting, isLate ? TOWN_CLEARANCE_M.late : TOWN_CLEARANCE_M.usual)) continue;
     if (!isLate && isInWoods(terrain, meeting)) continue;
@@ -78,11 +102,14 @@ function findWay(world, random, base) {
     if ([...before.milestones, ...after.milestones].some((p) => ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
     const points = [...before.points, ...after.points.slice(1)];
     const way = { meeting, points, meetM: before.lengthM, lengthM: before.lengthM + after.lengthM };
-    if (!isOnTheWay(terrain, way)) continue;
-    // the last tries take what there is: a road along the front is better than none
-    if (progress > 0.85 || comesCloser(way, drive(way, arrivalAbout(world, meeting, base), PACES_KMH[0]), base)) return way;
+    if (!isOnTheWay(terrain, way) || !isFreeRoad(points, mission.standing)) continue;
+    if (!isClearOfTroops(points, troops)) {
+      isBarred = true;
+      continue;
+    }
+    if (comesCloser(way, drive(way, arrivalAbout(world, meeting, base), PACES_KMH[0]), base)) return way;
   }
-  return null;
+  return { code: isBarred ? 'FRIENDS_ON_THE_WAY' : 'NO_ROAD' };
 }
 
 const isAmongHouses = (terrain, p, clearanceM) => terrain.ground(p) === 'town'
@@ -118,7 +145,7 @@ const comesCloser = ({ points }, { headM, endM }, base) => distance(alongPath(po
   < distance(alongPath(points, Math.max(0, headM)), base) - CLOSER_M;
 
 const arrivalAbout = ({ players }, place, base) => (
-  players.startUpMin + distance(place, base) * DETOUR / 1000 / players.cruiseKmh * 60) * 60;
+  players.startUpMin + ROUND_ABOUT_MIN + distance(place, base) * DETOUR / 1000 / players.cruiseKmh * 60) * 60;
 
 const isMeetable = (world, meeting, base, near) => isAllowed(world, meeting, base) && (Boolean(near) || inReach(world, meeting, base));
 
@@ -159,7 +186,7 @@ export function startMarch(world, objective, arrivalS, base) {
     if (comesCloser(way, { headM, endM }, base)) return started;
     alongTheFront ??= started;
   }
-  return alongTheFront;
+  return alongTheFront && { ...alongTheFront, isAlongTheFront: true };
 }
 
 /** From any place on it, DCS looks for the way again: it has to find the same one, or every hour is wrong; and it cuts across the bends. */
@@ -175,32 +202,15 @@ const pointAt = ({ points }, metres) => {
 
 const placedAt = (units) => ({ x: units[0].x, y: units[0].y, units, radiusM: 0 });
 
-/**
- * Where a column that is already in the mission will be at an hour, and where and when its road ends. It follows the roads we know from one
- * point of its route to the next, or goes straight.
- * @returns {{ at: { x: number, y: number }, end: { x: number, y: number, atS: number } }|null} null when it stands still
- */
-export function followRoute({ roads }, { route, followsRoads }, atS) {
-  const [start, ...points] = route;
-  if (!points.length || points.every((p) => distance(p, start) < 1)) return null;
-  let [from, hour, at] = [start, 0, null];
-  for (const to of points) {
-    const path = (followsRoads && roads.path(from, to)?.points) || [from, to];
-    const tookS = pathLength(path) / 1000 / Math.max(1, to.speedKmh) * 3600;
-    if (!at && atS <= hour + tookS) at = alongPath(path, (atS - hour) / 3.6 * to.speedKmh);
-    hour += tookS;
-    from = to;
-  }
-  const end = { x: from.x, y: from.y, atS: hour };
-  return { at: at ? { x: at.x, y: at.y } : { x: end.x, y: end.y }, end };
-}
-
-const DECOY_M = { from: [9000, 26000], to: [9000, 20000], path: [18000, 60000], apart: 5000 };
+const DECOY_M = { from: [9000, 26000], to: [9000, 20000], path: [18000, 60000], apart: 5000, beside: 500 };
+/** Two columns on the same road are one column. */
+const DECOY_SHARES_AT_MOST = 0.3;
 
 /** A second column, on another road, that comes to the same front at about the same hour. @returns {object|null} */
 export function placeDecoy(random, world, scene, group) {
-  const { terrain, ground, means, enemy } = world;
-  const { objective: { march }, bases } = scene;
+  const { terrain, ground, means, enemy, mission } = world;
+  const { objective: { march, road }, bases } = scene;
+  const troops = armedPlaces(mission, world.order.side, world.tables);
   const [head] = scene.objective.units ?? [scene.objective];
   const towards = headingTo(march.meeting, march.end);
   const template = means.resolve(group.templateId, group.level, 'B');
@@ -213,11 +223,13 @@ export function placeDecoy(random, world, scene, group) {
     if (!path || path.lengthM < DECOY_M.path[0] || path.lengthM > WINDING_AT_MOST * distance(from, to)) continue;
     if (path.milestones.some((p) => distance(p, march.meeting) < DECOY_M.apart
       || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    if (road && sharedShare(path.milestones, road, DECOY_M.beside) > DECOY_SHARES_AT_MOST) continue;
+    if (!isFreeRoad(path.points, mission.standing) || !isClearOfTroops(path.points, troops)) continue;
     const units = unitsOnPath(world, template, path.points, columnM);
     if (!units) continue;
     const speedKmh = Math.round(Math.min(45, Math.max(20, (path.lengthM - columnM) / march.end.atS * 3.6)));
     return {
-      ...placedAt(units), headingDeg: units[0].headingDeg, radiusM: columnM / 2, template, lengthM: path.lengthM,
+      ...placedAt(units), headingDeg: units[0].headingDeg, radiusM: columnM / 2, template, lengthM: path.lengthM, road: path.points,
       route: [{ ...pointAt(path, path.lengthM), speedKmh }],
     };
   }

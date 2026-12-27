@@ -48,7 +48,9 @@ export function writeOperations(world, scene, drawn, flights) {
   drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
   if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
   const routes = flights.map((flight) => writeFlight(context, flight)).filter(Boolean);
-  const success = { code: GENRES[world.order.genre].success, ...objective, ...(friends !== undefined && { friendsId: friends }) };
+  // a column that is there before the players is no longer to be stopped
+  const code = scene.objective.march?.isStopped ? 'DESTROY_OBJECTIVE' : GENRES[world.order.genre].success;
+  const success = { code, ...objective, ...(friends !== undefined && { friendsId: friends }) };
   return { operations, slots, notes: { airbases, routes, signals, success } };
 }
 
@@ -59,7 +61,8 @@ function writeSignal({ world, scene, push }, { site, friends, enemy }) {
   const { menuText } = startValues(world.tables, 'radioCommand', world.order.lang);
   const at = { kind: 'group', id: signal.on === 'friends' ? friends : enemy };
   const index = push('add_trigger', { recipe: 'radioCommand', values: { menuText, colour: signal.colour, at, side: world.order.side } });
-  return [{ sentenceId: `$${index}.sentenceId`, site, ...signal, menuText }];
+  // between two forces of the user, it belongs to no site of ours: the next draw takes it away
+  return [{ sentenceId: `$${index}.sentenceId`, site: site ?? '', ...signal, menuText }];
 }
 
 /**
