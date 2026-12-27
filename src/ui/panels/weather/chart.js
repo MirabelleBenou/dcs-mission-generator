@@ -47,7 +47,7 @@ function shape(tag, attributes) {
 }
 
 function centreMark({ centre, i, name, chart, middle, span, place, move }) {
-  const element = el('button', { type: 'button', class: 'mg-centre', name: `centre.${i}`, 'data-kind': centre.kind, title: name,
+  const element = el('button', { type: 'button', class: 'mg-pressure', name: `centre.${i}`, 'data-kind': centre.kind, title: name,
     'aria-label': t('weather.centre.moves', { name }) },
   el('b', {}, t(`weather.centre.${centre.kind}.letter`)), el('small', {}, String(i + 1)));
   const show = point => Object.assign(element.style, place(point));

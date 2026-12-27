@@ -45,8 +45,8 @@ export function weatherOnBase(state, terrain, side) {
 }
 
 /**
- * What to look at in the winds before one flies. WIND_STRONG: on the base, for the helicopters of the players. WIND_TURNS: `deg` between two
- * layers; `why` says which, `low` under 2000 m or `high` over it.
+ * What to look at in the winds before one flies. WIND_STRONG: on the base, for the helicopters of the players. WIND_TURNS: `deg` between
+ * two layers; `why` says which, `low` under 2000 m or `high` over it.
  * @param {import('./state.js').State} state
  * @param {import('./wind.js').Setting[]} winds
  * @param {number} groundM  the altitude of the base

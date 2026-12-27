@@ -34,13 +34,14 @@
 .mg-chart rect { stroke-width: 2; opacity: .7; }
 .mg-chart circle { stroke-dasharray: 4 4; opacity: .45; }
 .mg-chart-north { position: absolute; top: 8px; right: 10px; color: var(--mp-field-fg); font: 500 13px/1 var(--f-mono); }
-#mg .mg-centre {
+/* red and blue say what a centre is, in every theme: the themes dress every button otherwise */
+#mg .mg-pressure {
   position: absolute; display: grid; place-items: center; align-content: center; width: 44px; height: 44px; margin: -22px 0 0 -22px;
-  padding: 0; border: 2px solid #f4ecd8; border-radius: 50%; background: #b3261e; color: #fff; font: 700 17px/1 var(--f-ui);
-  cursor: grab; touch-action: none;
+  padding: 0; border: 2px solid #f4ecd8 !important; border-radius: 50% !important; background: #b3261e !important; color: #fff !important;
+  font: 700 17px/1 var(--f-ui); cursor: grab; touch-action: none;
 }
-#mg .mg-centre[data-kind="high"] { background: #1f5fa8; }
-.mg-centre small { font-size: 12px; font-weight: 500; line-height: 1; }
+#mg .mg-pressure[data-kind="high"] { background: #1f5fa8 !important; }
+#mg .mg-pressure small { color: #fff !important; font-size: 12px; font-weight: 500; line-height: 1; }
 .mg-centre-line { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 44px; gap: 0 6px; align-items: end; }
 .mg-centre-line .mg-field { margin: 0; }
 #mg .mg-centre-line .tbm-trigger.tbm-field { padding: 0 22px 0 8px; }

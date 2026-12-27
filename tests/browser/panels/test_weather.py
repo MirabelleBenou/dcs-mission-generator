@@ -1,5 +1,6 @@
 """The weather in the settings: the sky, the wind that one wants on the base, the fog, the centres of a dynamic weather, the sun."""
 import re
+import zipfile
 
 import pytest
 
@@ -60,19 +61,20 @@ def note(mission):
     return mission.page.locator('.mg-section[data-fold="settings.weather"]').inner_text().replace('\u202f', ' ').replace('\u00a0', ' ')
 
 
-def high_field(mission):
-    """An airfield where the wind blows harder than its setting: its id, its name, its altitude."""
-    return mission.page.evaluate("""() => {
-      const { terrain } = missionGenerator, high = field => terrain.altitudeM(field);
-      const { id, name, x, y } = terrain.airfields.find(field => high(field) > 600 && high(field) < 900);
-      return { id, name, altitude: Math.round(high({ x, y })) };
-    }""")
+def field_between(mission, low, high):
+    """An airfield whose altitude is between two others: its id, its name, its altitude."""
+    return mission.page.evaluate("""([low, high]) => {
+      const { terrain } = missionGenerator;
+      const { id, name, altitude } = terrain.airfields.map(({ id, name, x, y }) => ({ id, name, altitude: terrain.altitudeM({ x, y }) }))
+        .find(field => field.altitude > low && field.altitude < high);
+      return { id, name, altitude: Math.round(altitude) };
+    }""", [low, high])
 
 
 def test_the_wind_that_one_wants_on_the_base(settings):
     mission = settings()
     click(mission, 'weather.mode=preset')
-    field = high_field(mission)
+    field = field_between(mission, 600, 900)
     mission.choose('wind.field', str(field['id']))
     step(mission, lambda: mission.fill('wind.0.speed', 12))
     step(mission, lambda: mission.fill('wind.0.from', 270))
@@ -92,6 +94,17 @@ def test_the_wind_that_one_wants_on_the_base(settings):
     before = ground()
     mission.fill('wind.0.speed', 500)
     assert mission.field('wind.0.speed').get_attribute('aria-invalid') == 'true' and ground() == before
+
+
+def test_on_a_high_base_the_wind_of_2000_metres_is_set_with_it(settings):
+    mission = settings()
+    click(mission, 'weather.mode=preset')
+    mission.choose('wind.field', str(field_between(mission, 1300, 1600)['id']))
+    step(mission, lambda: mission.fill('wind.0.speed', 15))
+    assert number(mission, 'wind.0.speed') == 15 and 15 < number(mission, 'wind.2000.speed') < 18
+    assert mission.text('weather.wind.high').replace('\u00a0', ' ') in note(mission)
+    step(mission, lambda: mission.fill('wind.2000.speed', 30))    # the wind of the base follows
+    assert number(mission, 'wind.2000.speed') == 30 and number(mission, 'wind.0.speed') > 18
 
 
 @pytest.mark.parametrize('size', [(390, 844), (1024, 768), (1440, 900)])
@@ -228,6 +241,21 @@ def test_the_sun_at_the_hour_of_the_mission(settings):
     assert re.fullmatch(rf'Soleil {where} : lever à 7 h \d\d, coucher à 17 h \d\d\.', line()), line()
     mission.fill('settings.time', '05:00')
     assert mission.text('sun.night') in line()
+
+
+def test_a_file_whose_dynamic_weather_has_no_centre_takes_one(online, small_miz, tmp_path):
+    path = tmp_path / 'sans-centre.miz'
+    with zipfile.ZipFile(small_miz()) as source, zipfile.ZipFile(path, 'w') as target:
+        for name in source.namelist():
+            text = source.read(name).decode('utf-8')
+            target.writestr(name, text.replace('["atmosphere_type"] = 0', '["atmosphere_type"] = 1') if name == 'mission' else text)
+    mission = online()
+    open_miz(mission, path)
+    mission.with_terrain().tab('settings')
+    mission.unfold()
+    assert weather(mission)['centres'] == [] and mission.page.locator('.mg-pressure').count() == 0
+    step(mission, lambda: click(mission, 'weather.addCentre'))
+    assert [centre['kind'] for centre in weather(mission)['centres']] == ['low']
 
 
 def test_to_look_at_the_weather_of_a_file_writes_nothing(online, small_miz):

@@ -55,9 +55,9 @@ export function centreFields({ store: { state }, terrain }, { centres }, set) {
   ].filter(Boolean);
 }
 
-/** A high after a low and a low after a high, further round and further away. */
+/** A high after a low and a low after a high, further round. A file may have a dynamic weather without any centre. */
 function nextCentre(middle, centres) {
-  const kind = centres.at(-1).kind === 'low' ? 'high' : 'low', n = centres.length;
+  const kind = centres.at(-1)?.kind === 'low' ? 'high' : 'low', n = centres.length;
   return { kind, ...rounded(offset(middle, (NORTH_WEST + 3 * EIGHTH * n) % 360, USUAL_M * 2)) };
 }
 
