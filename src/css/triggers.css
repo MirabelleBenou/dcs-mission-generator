@@ -9,11 +9,15 @@
   text-align: left; cursor: pointer;
 }
 .mg-said > :is(.mg-filling, .mg-warnings, .mg-said-body) { margin-right: 10px; }
-.mg-phrase { margin: 0 5px 0 -5px !important; padding: 0 5px; font-size: 15px; line-height: 30px; overflow-wrap: anywhere; }
+/* its paddings hold what goes out of the words that can be touched, at the ends of a line */
+.mg-phrase { margin: 0 -4px 0 -14px !important; padding: 0 14px; font-size: 15px; line-height: 30px; overflow-wrap: anywhere; }
 
-/* a word that can be touched: as tall as a finger without pushing the lines apart */
+/* A word that can be touched: as large as a finger, without pushing the lines or the words apart. What a short one has too much
+   goes under its neighbours: 6.8 px for each letter on average, out of the 34 that are left between the paddings. */
 #mg .mg-blank {
-  display: inline-block; max-width: 100%; min-width: 44px; min-height: 0; margin: -9px -5px; padding: 12px 5px; border: 0 !important;
+  --under: clamp(-9px, (var(--letters, 5) * 6.8px - 34px) / 2, 0px);
+  display: inline-block; max-width: 100%; min-width: 44px; min-height: 0;
+  margin: -9px calc(var(--under) - 5px); padding: 12px 5px; border: 0 !important;
   background: transparent !important; color: var(--mg-text); font: 500 15px/20px var(--f-ui); text-align: center; letter-spacing: 0;
   text-transform: none; white-space: normal; overflow-wrap: anywhere; vertical-align: baseline; cursor: pointer;
   text-decoration: underline 2px; text-decoration-color: var(--mg-accent); text-underline-offset: 4px;
@@ -23,7 +27,7 @@
 #mg .mg-blank.mg-seen { min-height: 44px; margin: -13px -5px; font-size: 13px; text-decoration-thickness: 1px; }
 @media (pointer: coarse) {
   .mg-phrase { line-height: 38px; }
-  #mg .mg-blank { margin: -4px -5px; }
+  #mg .mg-blank { margin-block: -4px; }
 }
 
 .mg-filling { margin-top: 8px; padding: 2px 12px 12px; border-left: 3px solid var(--mg-accent); background: var(--mg-chosen); }

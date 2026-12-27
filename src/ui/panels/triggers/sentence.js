@@ -46,6 +46,7 @@ export function sentenceCard(app, sentence) {
 function blankButton(app, sentence, { field, text, missing }) {
   const isOpen = opened.id === sentence.id && opened.field === field;
   return el('button', { type: 'button', class: missing ? 'mg-blank mg-gone' : 'mg-blank', name: blankName(sentence, field),
+    style: `--letters: ${text.length}`,
     'aria-expanded': String(isOpen), title: t(`triggers.blank.${field}`), onpointerdown: aimed(sentence, field),
     onclick: () => open(app, sentence, isOpen ? null : field) }, missing ? `⚠ ${text}` : text);
 }
