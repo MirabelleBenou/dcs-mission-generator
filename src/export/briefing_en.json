@@ -7,6 +7,7 @@
     "situation": "Situation",
     "enemy": "Enemy",
     "objective": "Objective",
+    "team": "Who does what",
     "execution": "Execution",
     "flights": "Flights",
     "weather": "Weather",
@@ -143,6 +144,7 @@
     "tank": ["tank", "tanks"],
     "truck": ["vehicle", "vehicles"]
   },
+  "roles": { "strike": "strike", "support": "support", "sead": "SEAD", "cap": "air cover (CAP)", "escort": "escort" },
   "tasks": {
     "AFAC": "Forward air control",
     "Antiship Strike": "Anti-ship strike",
@@ -237,6 +239,19 @@
     "objective.moving": "In all: {counts}.",
     "objective.free": "No objective is named.",
 
+    "team.hour": "H-hour: {time}, the main flight is over the objective.",
+    "team.one": "{flight}: {aircraft}, {role}{base}.",
+    "team.byAi": "{flight}: {aircraft} (AI), {role}{base}.",
+    "team.base": ", {fromBase}",
+    "team.over": "Take-off at {takeOff}, over the objective at {over}.",
+    "team.overTarget": "Take-off at {takeOff}, over its target at {over}.",
+    "team.station": "Take-off at {takeOff}, on station from {from} to {to}.",
+    "team.target": "Target: {target}{at}.",
+    "team.radars": "the enemy radars",
+    "team.defences": "the defences of the objective",
+    "team.objective": "the objective",
+    "team.frequency": "{mhz} MHz {modulation}.",
+
     "execution.toCreate": "The flights remain to be created in Mission Plan.",
     "execution.nearestBase": "Nearest friendly base: {base}, {distance} from the objective.",
     "execution.toDraw": "{flights}: the route remains to be drawn.",
@@ -291,6 +306,7 @@
 
     "timings.start": "Start of the mission: {time}, local time.",
     "timings.flight": "{flights}: {list}.",
+    "timings.engine": "engine start at {time}",
     "timings.point": "{point} at {time}",
     "timings.target": "objective at {time}",
     "timings.landing": "landing at {time}",

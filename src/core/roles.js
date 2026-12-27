@@ -6,8 +6,8 @@
  * @typedef {{ role: FlightRole, why: { code: 'NO_TASK' | 'NO_WEAPON' | 'NOT_YET', params: { year?: number } } | null }} RoleOption  `why`:
  *   what keeps the type from it, or null when it can: DCS has no such task for it, nothing to arm it with, or not before that year
  */
-import { loadoutsOf } from '../../core/loadouts.js';
-import { taskOf } from '../../core/tasks.js';
+import { loadoutsOf } from './loadouts.js';
+import { taskOf } from './tasks.js';
 
 /** The role of the core that each one goes by, and the loadouts that will do. */
 const KNOWN_AS = {

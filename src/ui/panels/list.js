@@ -4,6 +4,7 @@ import { minutesOf } from '../../core/player-checks.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { storyOf } from '../../export/story.js';
+import { teamOf } from '../../export/team.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, notice, section } from '../kit.js';
@@ -17,6 +18,7 @@ import { distanceText } from '../units.js';
 import { composition, hourText, number } from '../words.js';
 import { checksSection } from './checks.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
+import { timelineSection } from './timeline.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
 const KINDS = { vehicle: 'vehicle', static: 'static', plane: 'air', helicopter: 'air', ship: 'ship' };
@@ -41,6 +43,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
+    timelineSection(app),
     checksSection(app),
     state.meta.generator && drawSection(app.store, { story, way }, generator),
     flights(ours, theirs, row),
@@ -101,9 +104,13 @@ function drawSection(store, { story, way }, generator) {
 
 // ---- the numbers
 
-/** From the first flight of players to the objective: how far, in how long once on its way there (or null), and from which airfield. */
+/**
+ * From the main flight of players, else the first one, to the objective: how far, in how long once on its way there (or null), and from
+ * which airfield.
+ */
 function wayThere(state, all, objective) {
-  const first = all.find(({ players }) => players > 0);
+  const team = teamOf(state, all), main = team?.members.find(({ group, atS }) => group.players && atS === team.atS)?.group;
+  const first = main ?? all.find(({ players }) => players > 0);
   if (!objective || !first) return null;
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
   return { distanceM: distance(first, objective), minutes: there > 0 ? minutesOf(first.route.slice(0, there + 1)) : null,

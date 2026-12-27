@@ -8,7 +8,7 @@ import { flightWarnings, packedRoute, startOf } from './packages.js';
 import { pictureOf } from './picture.js';
 import { legsOf, passesAtM, together } from './legs.js';
 import { togetherInTime } from './briefing_flights.js';
-import { wordsOf } from './words.js';
+import { clockText, wordsOf } from './words.js';
 
 const FORMAT = 'dcs-mission-plan-work-v1';
 /** What the Route Planner keeps; it drops the rest without a word. */
@@ -105,12 +105,6 @@ function routeOf({ theatre, date, startS }, { name }, points, rid, seed) {
   };
 }
 
-/** « 05:30:00 », of whatever day. */
-function clockText(seconds) {
-  const s = Math.round(seconds) % 86400;
-  return [s / 3600, (s / 60) % 60, s % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
-}
-
 function flightOf({ theatre, date }, flight, points, rid, fcId) {
   const { name, side, base, units } = flight,
     start = startOf(flight),
@@ -149,10 +143,11 @@ function unitOf({ name, type, known, callsign, rawCallsign, onboard, livery, rad
 
 // ---------------------------------------------------------------- briefing
 
+/** Nothing for a section that this mission has not. */
 const textOf = ({ sections }, id, keep = () => true) =>
   sections
-    .find((s) => s.id === id)
-    .lines.filter(keep)
+    .filter((s) => s.id === id)
+    .flatMap(({ lines }) => lines.filter(keep))
     .map((line) => line.text);
 
 /**
@@ -170,7 +165,7 @@ function briefingKey(picture, briefing, words, seed) {
       metar: metarOf(picture),
     },
     mission: {
-      objectives: ['objective', 'execution', 'timings'].flatMap((id) => textOf(briefing, id)),
+      objectives: ['objective', 'team', 'execution', 'timings'].flatMap((id) => textOf(briefing, id)),
       farp: fieldsOf(picture),
       threats: threatCells(picture, words),
       targets: targetsOf(picture, words),
@@ -252,7 +247,11 @@ function phaseOf(picture, briefing, words, flight) {
     execution: mine('execution', leader(together(picture.flights))).map((text) => ({ text, subtasks: [] })),
     flightPlan: route.map((p) => p.name).join(' – '),
     threatLevel: threatLevel(picture, flight),
-    notes: [...mine('flights', flight.id), ...mine('timings', leader(togetherInTime(picture.flights, words)))].join(' '),
+    notes: [
+      ...mine('team', flight.id),
+      ...mine('flights', flight.id),
+      ...mine('timings', leader(togetherInTime(picture.flights, words))),
+    ].join(' '),
     images: [],
     squadron: '',
     aircraft: units[0].type,
