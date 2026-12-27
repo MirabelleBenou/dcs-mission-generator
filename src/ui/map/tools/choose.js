@@ -25,7 +25,7 @@ export const chooseTool = {
   },
   tap({ session }, point) {
     const { selection, tool } = session, chosen = selection.get();
-    if (chosen?.kind === 'group' && tool.get().options.addPoints) return addPoint(session, chosen.id, point);
+    if (chosen?.kind === 'group' && tool.get().options.addPoints) return extendRoute(session, chosen.id, point);
     if (chosen?.kind === 'unit') return selection.set({ kind: 'group', id: groupOfRef(session.store.state, chosen).id });
     return selection.set(chosen?.kind === 'group' && chosen.point !== null ? { kind: 'group', id: chosen.id } : null);
   },
@@ -100,7 +100,7 @@ export function removePoint(session, { id, point }) {
 }
 
 /** The first point of a ground group makes it follow the roads, when there is a way. */
-function addPoint(session, id, pos) {
+function extendRoute(session, id, pos) {
   const { state, terrain } = session.store, { category, route } = groupById(state, id);
   const add = { op: 'add_waypoint', input: { groupId: id, point: { pos } } };
   const follows = category === 'vehicle' && route.length === 1 && terrain?.roads.path(route[0], pos);

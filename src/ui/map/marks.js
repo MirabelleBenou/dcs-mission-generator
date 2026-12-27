@@ -23,18 +23,18 @@ import { leaflet, overlay } from '../rp.js';
  * @param {string} className  of every mark
  */
 export function markLayer(name, zIndex, className) {
-  const L = leaflet(), layer = overlay(name, zIndex), { pane } = layer.options, marks = new Map();
+  const lib = leaflet(), layer = overlay(name, zIndex), { pane } = layer.options, marks = new Map();
 
   const put = (key, mark) => {
-    const icon = iconOf(L, className, mark);
-    const marker = L.marker(mark.at, { pane, icon, interactive: false, keyboard: false, zIndexOffset: mark.front ?? 0 }).addTo(layer);
+    const icon = iconOf(lib, className, mark);
+    const marker = lib.marker(mark.at, { pane, icon, interactive: false, keyboard: false, zIndexOffset: mark.front ?? 0 }).addTo(layer);
     marks.set(key, { marker, mark });
     dress(marker.getElement(), null, mark);
   };
   const change = (known, mark) => {
     const { marker, mark: old } = known;
     if (mark.at !== old.at) marker.setLatLng(mark.at);
-    if (mark.html !== old.html || mark.size !== old.size) marker.setIcon(iconOf(L, className, mark));
+    if (mark.html !== old.html || mark.size !== old.size) marker.setIcon(iconOf(lib, className, mark));
     if (mark.front !== old.front) marker.setZIndexOffset(mark.front ?? 0);
     dress(marker.getElement(), old, mark);
     known.mark = mark;
@@ -57,7 +57,7 @@ export function markLayer(name, zIndex, className) {
   };
 }
 
-const iconOf = (L, className, { html, size }) => L.divIcon({ className, html, iconSize: [size, size] });
+const iconOf = (lib, className, { html, size }) => lib.divIcon({ className, html, iconSize: [size, size] });
 
 function dress(element, old, mark) {
   const { look = '', turnDeg = 0, grip, title, focusable } = mark;

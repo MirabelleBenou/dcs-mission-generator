@@ -82,6 +82,8 @@ def test_a_target_that_is_on_the_map_already(editor):
     assert len(editor.targets()) == 1                            # the same one is not marked twice
     editor.undo()
     assert editor.targets() == []
+    editor.redo()
+    assert editor.targets() == [target]
 
 
 def test_a_runway_and_a_place_without_one(editor):

@@ -8,9 +8,9 @@ const SMALLEST_PX = 8;
 const FROM_INSIDE = 0.3;         // when the whole view is under the threat, the lines are everywhere: they must not hide the rest
 
 export function threatLayer() {
-  const L = leaflet(), layer = overlay('threats', 410), { pane } = layer.options, circles = new Map();
+  const lib = leaflet(), layer = overlay('threats', 410), { pane } = layer.options, circles = new Map();
   layer.getPane().style.pointerEvents = 'none';
-  const renderer = L.canvas({ pane, padding: 0.2 });
+  const renderer = lib.canvas({ pane, padding: 0.2 });
   const hatches = Object.fromEntries(Object.entries(SIDE_COLOURS).map(([side, colour]) => [side, hatch(colour)]));
 
   return {
@@ -27,7 +27,7 @@ export function threatLayer() {
         const { side, rangeM, view } = thing, fillOpacity = edgeInSight(where(view).at, rangeM, bounds) ? 1 : FROM_INSIDE;
         const known = circles.get(key)?.circle;
         if (!known) {
-          const circle = L.circle(where(view).at, { renderer, radius: rangeM, interactive: false, color: SIDE_COLOURS[side], weight: 2,
+          const circle = lib.circle(where(view).at, { renderer, radius: rangeM, interactive: false, color: SIDE_COLOURS[side], weight: 2,
             fillColor: hatches[side], fillOpacity });
           circles.set(key, { thing, circle: circle.addTo(layer) });
         } else if (known.options.fillOpacity !== fillOpacity) known.setStyle({ fillOpacity });

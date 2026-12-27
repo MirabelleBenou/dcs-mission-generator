@@ -1,6 +1,8 @@
 """Moving, turning, drawing a route: the same gestures for the mouse and for the finger, each one step of undo."""
 import math
 
+import pytest
+
 from editor import FIELD, SEA, TEXTS
 
 EAST = (FIELD[0], FIELD[1] + 1200)
@@ -41,6 +43,61 @@ def test_a_group_is_dragged_whole(editor):
     assert editor.group(group) == before
     editor.redo()
     assert editor.group(group) == after
+
+
+def press(key):
+    return lambda editor, group: editor.button(key).click()
+
+
+def drag(grip, to):
+    return lambda editor, group: editor.drag(grip.format(group=group), to)
+
+
+def drag_one_unit(editor, group):
+    editor.look(FIELD, 16)
+    unit = editor.group(group)['units'][1]
+    editor.choose('unit', unit['id'])
+    editor.drag(f'unit {unit["id"]}', (unit['x'], unit['y'] + 60))
+
+
+def with_route(then):
+    def run(editor, group):
+        editor.ask('add_waypoint', groupId=group, point={'pos': {'x': NORTH[0], 'y': NORTH[1]}})
+        editor.look((FIELD[0] + 700, FIELD[1]), 14)
+        then(editor, group)
+    return run
+
+
+def remove_point(editor, group):
+    editor.tap_mark('point 1')
+    editor.button('choose.removePoint').click()
+
+
+def add_point(editor, group):
+    editor.button('choose.points').click()
+    editor.tap(NORTH)
+
+
+GESTURES = {
+    'drag a group': drag('group {group}', EAST), 'drag a unit': drag_one_unit, 'turn': drag('heading', EAST), 'add a point': add_point,
+    'drag a point': with_route(drag('point 1', (NORTH[0], NORTH[1] + 500))), 'remove a point': with_route(remove_point),
+    'insert a point': with_route(lambda editor, group: editor.tap_mark('insert 0')), 'one more': press('choose.count.more'),
+    'one less': press('choose.count.less'), 'copy': press('choose.duplicate'), 'delete': press('choose.delete'),
+}
+
+
+@pytest.mark.parametrize('name', GESTURES)
+def test_every_gesture_goes_back_and_comes_again(desk, name):
+    group = desk.put_tanks()
+    GESTURES[name](desk, group)
+    after = desk.groups()
+    desk.undo()
+    before = desk.groups()
+    assert before != after
+    desk.redo()
+    assert desk.groups() == after
+    desk.undo()
+    assert desk.groups() == before
 
 
 def test_a_group_stops_at_the_shore_and_says_why(editor):
