@@ -1,12 +1,15 @@
 /* The window of the templates: the list, and the chosen one from above or in 3D. */
 
-.mg-templates { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 20px; }
+.mg-templates { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 20px; }
 .mg-templates > * { min-width: 0; }
 .mg-template-filters { display: grid; gap: 8px; }
 .mg-template-filters .mg-field { margin: 0; }
-.mg-template-search { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
+.mg-template-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mg-template-search .mg-field:only-child { grid-column: 1 / -1; }
 .mg-templates p:empty { display: none; }
+/* the name of a vehicle can be long: it goes to the next line rather than being cut */
+.mg-window .mg-templates .mg-field .tbm-trigger.tbm-field { line-height: 1.25; white-space: normal; }
+.mg-window .mg-templates .mg-field .tbm-trigger.tbm-field .tbm-lbl { white-space: normal; }
 
 .mg-template-list { display: flex; flex-direction: column; max-height: min(50vh, 560px); margin-top: 10px; overflow-y: auto; }
 .mg-template {
