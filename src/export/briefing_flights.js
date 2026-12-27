@@ -1,0 +1,135 @@
+/** The lines of the briefing about the flights of the players: the way, the aircraft, the hours, the frequencies. */
+import { distance, headingTo } from '../core/geo.js';
+import { legsOf, together } from './legs.js';
+
+const NEAR_BASE_M = 300000;
+const ENGINES_OFF = ['parking', 'ground'];
+const NEEDS_BASE = ['parking', 'parkingHot', 'runway'];
+
+const namesOf = (words, flights) => words.list(flights.map((f) => f.name));
+const pointsText = (words, points) => words.list(points.map((p) => p.name));
+
+// ---------------------------------------------------------------- execution
+
+export function executionLines(picture, words) {
+  const { flights } = picture;
+  if (!flights.length) return withoutFlights(picture, words);
+  return together(flights).flatMap((group) => {
+    const [{ id }] = group,
+      legs = legsOf(group[0].route);
+    if (!legs) return [[`execution.${id}.out`, words.say('execution.toDraw', { flights: namesOf(words, group) })]];
+    const lines = [[`execution.${id}.out`, outText(words, group, legs)]];
+    if (legs.attack) lines.push([`execution.${id}.attack`, attackText(words, legs)]);
+    return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)]];
+  });
+}
+
+function withoutFlights({ objective, bases }, words) {
+  const lines = [['execution.toCreate', words.say('execution.toCreate')]];
+  const near = objective ? bases.filter((b) => distance(b, objective.place) < NEAR_BASE_M) : [];
+  if (!near.length) return lines;
+  const base = near.reduce((a, b) => (distance(b, objective.place) < distance(a, objective.place) ? b : a)),
+    away = Math.round(distance(base, objective.place) / 1000) * 1000;
+  return [...lines, ['execution.base', words.say('execution.nearestBase', { base: base.name, distance: words.distance(away) })]];
+}
+
+function startText(words, { start, onPad, base }) {
+  if (onPad) return words.say('execution.fromPad');
+  if (base) return words.say('execution.fromBase', { fromBase: words.from(base.name) });
+  return words.say(start === 'air' ? 'execution.fromAir' : 'execution.fromGround');
+}
+
+function outText(words, group, { out, target, headingDeg }) {
+  const values = { flights: namesOf(words, group), start: startText(words, group[0]), heading: words.heading(headingDeg) };
+  if (out.length) return words.say('execution.out', { ...values, points: pointsText(words, out) });
+  return words.say(target ? 'execution.straight' : 'execution.direct', values);
+}
+
+function attackText(words, { attack: { from, headingDeg }, target }) {
+  return words.say('execution.attack', {
+    point: from.name,
+    distance: words.distance(Math.round(distance(target, from) / 1000) * 1000),
+    towards: words.towards(headingTo(target, from)),
+    heading: words.heading(headingDeg),
+  });
+}
+
+/** The way back, or where the route ends when it does not land. */
+function backText(words, { base, landsAt }, { back, end, target, lengthM }) {
+  const length = words.distance(Math.round(lengthM / 1000) * 1000);
+  if (!landsAt) return words.say('execution.end', { point: end.name, distance: length });
+  const home = base && landsAt.id === base.id,
+    values = { atBase: words.at(landsAt.name), toBase: words.to(landsAt.name), distance: length };
+  if (!home || !target) return words.say('execution.land', values);
+  return back.length
+    ? words.say('execution.back', { ...values, points: pointsText(words, back) })
+    : words.say('execution.backDirect', values);
+}
+
+// ---------------------------------------------------------------- flights
+
+export function flightLines({ flights }, words) {
+  if (!flights.length) return [['flights.none', words.say('flights.none')]];
+  return flights.map((flight) => {
+    const values = { flight: flight.name, aircraft: aircraftText(words, flight.units), start: parkedText(words, flight) };
+    return [`flights.${flight.id}`, words.say('flights.one', values)];
+  });
+}
+
+/** « 2 Mi-24P et 1 Mi-8MTV2 ». */
+function aircraftText(words, units) {
+  const names = units.map((u) => u.model),
+    types = [...new Set(names)];
+  return words.list(types.map((type) => `${names.filter((n) => n === type).length} ${type}`));
+}
+
+function parkedText(words, { start, onPad, base, units }) {
+  if (onPad) return words.say(start === 'parkingHot' ? 'flights.padHot' : 'flights.pad');
+  if (!base) return words.say(`flights.${NEEDS_BASE.includes(start) ? 'ground' : start}`);
+  const stands = units.filter((u) => u.stand).map((u) => u.stand.name),
+    places = stands.length ? words.say(`flights.stands.${stands.length > 1 ? 'many' : 'one'}`, { list: words.list(stands) }) : '';
+  return words.say(`flights.${start}`, { ofBase: words.of(base.name), atBase: words.at(base.name), stands: places });
+}
+
+// ---------------------------------------------------------------- timings
+
+/** The flights that go the same way at the same hours: as many minutes, that is what is told. */
+export const togetherInTime = (flights, words) => together(flights, (point) => words.time(point.etaS));
+
+export function timingLines({ flights, startS }, words) {
+  const lines = [['timings.start', words.say('timings.start', { time: words.time(startS) })]];
+  for (const group of togetherInTime(flights, words)) {
+    const hours = hoursOf(words, group[0], startS),
+      values = { flights: namesOf(words, group), list: words.list(hours) };
+    if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);
+  }
+  if (lines.length > 1 && flights.some((f) => ENGINES_OFF.includes(f.start))) lines.push(['timings.engines', words.say('timings.engines')]);
+  return lines;
+}
+
+/** The hours of the points that matter: the one before the objective, the objective, the end. A route without hours has none to tell. */
+function hoursOf(words, { route, landsAt }, startS) {
+  const legs = legsOf(route),
+    time = (point) => words.time(startS + point.etaS);
+  if (!legs) return [];
+  const { attack, target, end } = legs,
+    hours = [];
+  if (attack?.from.etaS) hours.push(words.say('timings.point', { point: attack.from.name, time: time(attack.from) }));
+  if (target?.etaS) hours.push(words.say('timings.target', { time: time(target) }));
+  if (end.etaS && end !== target) {
+    const at = { point: end.name, time: time(end) };
+    hours.push(words.say(landsAt ? 'timings.landing' : 'timings.point', at));
+  }
+  return hours;
+}
+
+// ---------------------------------------------------------------- frequencies
+
+export function frequencyLines({ flights }, words) {
+  const tuned = flights.filter((f) => f.frequencyMhz);
+  if (!tuned.length) return [['frequencies.none', words.say('frequencies.none')]];
+  return tuned.map(({ id, name, frequencyMhz, modulation }) => [
+    `frequencies.${id}`,
+    words.say('frequencies.one', { flight: name, mhz: words.number(frequencyMhz, 3), modulation }),
+  ]);
+}

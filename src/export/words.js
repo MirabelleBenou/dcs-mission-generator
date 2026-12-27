@@ -1,0 +1,112 @@
+/**
+ * How things are said in French and in English. The sentences are in briefing_fr.json and briefing_en.json; here is what a sentence cannot
+ * hold: numbers, hours, lists, and the « de » that becomes « d’ » or « du ».
+ */
+
+export const LANGUAGES = ['fr', 'en'];
+const NBSP = '\u00a0';
+const EIGHTH = 45;
+const VOWEL = /^[aeiouyàâäéèêëîïôöûü]/i;
+const loaded = {};
+
+/** The build embeds the two files in the page; in Node they are read from the repository, like the tables. */
+function textsOf(lang) {
+  const path = `src/export/briefing_${lang}.json`;
+  loaded[lang] ??=
+    globalThis.MG_DATA?.[path] ?? JSON.parse(globalThis.process.getBuiltinModule('node:fs').readFileSync(path, 'utf8'));
+  return loaded[lang];
+}
+
+/** The sentence with its blanks filled. A blank without a value is a fault of ours, never « undefined » in a briefing. */
+function fill(sentence, values, key) {
+  return sentence.replace(/\{(\w+)\}/g, (_, name) => {
+    const value = values[name];
+    if (value === undefined || value === null || Number.isNaN(value)) throw new Error(`${key}: nothing for {${name}}`);
+    return String(value);
+  });
+}
+
+/** What must not be cut at the end of a line: a number and what it counts, and in French the signs that take a space before them. */
+function typeset(text, lang) {
+  const kept = text.replace(/(\d) (?=\S)/g, `$1${NBSP}`);
+  return lang === 'fr' ? kept.replace(/ (?=[:;?!%])/g, NBSP) : kept;
+}
+
+const isPlural = { fr: (n) => n >= 2, en: (n) => n !== 1 };
+
+/** Of a name, in French: « de Homs », « d’Alep », « du Caire », « des Milles ». */
+function ofName(name) {
+  if (/^Les? /.test(name)) return name.replace(/^Les /, 'des ').replace(/^Le /, 'du ');
+  return VOWEL.test(name) ? `d’${name}` : `de ${name}`;
+}
+
+const atName = (name) => (/^Les? /.test(name) ? name.replace(/^Les /, 'aux ').replace(/^Le /, 'au ') : `à ${name}`);
+
+/**
+ * @param {'fr' | 'en'} lang
+ * @returns {object}  `say(key, values)` a sentence of `lines`, `text(…path)` any other text, and the ways to say a value
+ */
+export function wordsOf(lang) {
+  if (!LANGUAGES.includes(lang)) throw new RangeError(`no briefing in ${lang}`);
+  const texts = textsOf(lang),
+    french = lang === 'fr';
+  const number = (value, decimals = 0) => {
+    const [whole, part] = Math.abs(value).toFixed(decimals).split('.'),
+      grouped = whole.length > 3 ? whole.replace(/\B(?=(\d{3})+$)/g, french ? NBSP : ',') : whole;
+    const sign = value < 0 && Number(value.toFixed(decimals)) !== 0 ? '-' : '';
+    return sign + grouped + (part === undefined ? '' : (french ? ',' : '.') + part);
+  };
+  const text = (...path) => path.reduce((from, key) => (from && Object.hasOwn(from, key) ? from[key] : undefined), texts);
+
+  return {
+    lang,
+    text,
+    number,
+    typeset: (line) => typeset(line, lang),
+
+    say(key, values = {}) {
+      const sentence = text('lines', key);
+      if (sentence === undefined) throw new Error(`no sentence is called ${key}`);
+      return fill(sentence, values, key);
+    },
+    /** A sentence about a thing: `things.<thing>.<form>`. */
+    ofThing: (thing, form, values = {}) => fill(text('things', thing, form), values, `${thing}.${form}`),
+    /** « 10 chars »: a number and the noun of `counted`. */
+    count(what, n) {
+      return `${number(n)} ${text('counted', what)[Number(isPlural[lang](n))]}`;
+    },
+    plural: (n) => (isPlural[lang](n) ? 'many' : 'one'),
+    /** « a, b et c ». */
+    list(items) {
+      return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} ${text('and')} ${items.at(-1)}`;
+    },
+
+    /** Metres: « 400 m », « 2,5 km », « 53 km ». */
+    distance(metres) {
+      if (metres < 1000) return `${number(Math.round(metres / 10) * 10)} m`;
+      const km = metres / 1000;
+      return `${number(km, km < 9.95 && Math.round(km * 10) % 10 ? 1 : 0)} km`;
+    },
+    metres: (value) => `${number(value)} m`,
+    /** Seconds after midnight, of any day: « 5 h 30 », « 5 h », « 05:30 ». */
+    time(seconds) {
+      const minutes = Math.round(seconds / 60) % 1440,
+        [h, m] = [Math.floor(minutes / 60), String(minutes % 60).padStart(2, '0')];
+      if (french) return m === '00' ? `${h} h` : `${h} h ${m}`;
+      return `${String(h).padStart(2, '0')}:${m}`;
+    },
+    /** « 14 mai 1986 », « 1er juin 1985 », « 14 May 1986 ». */
+    date(iso) {
+      const [year, month, day] = iso.split('-').map(Number);
+      return `${day}${french && day === 1 ? 'er' : ''} ${text('months')[month - 1]} ${year}`;
+    },
+    /** A heading as pilots say it, from 001 to 360. */
+    heading: (deg) => String(((Math.round(deg) + 359) % 360) + 1).padStart(3, '0'),
+    /** « au nord », « north ». */
+    towards: (deg) => text('towards')[Math.round(deg / EIGHTH) % 8],
+    of: (name) => (french ? ofName(name) : `of ${name}`),
+    from: (name) => (french ? ofName(name) : `from ${name}`),
+    at: (name) => (french ? atName(name) : `at ${name}`),
+    to: (name) => (french ? atName(name) : `to ${name}`),
+  };
+}

@@ -1,0 +1,106 @@
+/**
+ * The flights of the players: the only aircraft that go to Mission Plan. HQ makes a seat for a player of each unit it receives, so what
+ * the AI flies stays here.
+ *
+ * @typedef {{ name: string, x: number, y: number, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
+ *   baseId: number | null, isTarget?: boolean }} RoutePoint  `baseId`: it lands there
+ * @typedef {{ number: number, name: string, x: number, y: number }} Stand
+ * @typedef {{ name: string, type: string, model: string, known: boolean, onboard: string, livery: string, callsign: string,
+ *   rawCallsign: unknown, radios: Record<string, Record<string, number>>, payload: object | null, properties: object | null,
+ *   stand: Stand | null }} FlightUnit
+ * @typedef {{ id: number, name: string, side: string, task: string | null, frequencyMhz: number | null, modulation: 'AM' | 'FM',
+ *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, base: { id: number, name: string } | null,
+ *   landsAt: { id: number, name: string } | null, units: FlightUnit[], route: RoutePoint[] }} Flight  `route` begins where the flight
+ *   starts; `known`: DCS lets a player fly this type, and Mission Plan knows it; `model` is its usual name
+ */
+import { rawGroup } from '../core/views.js';
+import { isAircraft, modelOf } from './things.js';
+
+/** The most units that DCS and Mission Plan put in a flight. */
+const MAX_UNITS = 4;
+const STARTS = {
+  parkingCold: 'parking',
+  parkingHot: 'parkingHot',
+  runway: 'runway',
+  groundCold: 'ground',
+  groundHot: 'groundHot',
+};
+
+/**
+ * @param {import('../core/state.js').State} state
+ * @param {import('../core/views.js').GroupView[]} groups  of the side of the players
+ * @param {{ tables: object, nameOfBase: (id: number) => string }} names
+ * @returns {{ flights: Flight[], warnings: object[] }}
+ */
+export function playerFlights(state, groups, names) {
+  const warnings = [],
+    flights = groups.filter((g) => isAircraft(g) && g.players > 0).map((group) => flightOf(state, group, names, warnings));
+  return { flights, warnings };
+}
+
+function flightOf(state, group, { tables, nameOfBase }, warnings) {
+  const raw = rawGroup(state, group.id),
+    [first] = group.route,
+    refs = [{ kind: 'group', id: group.id }];
+  const seats = group.units.map((unit, i) => [unit, raw.units[i]]).filter(([unit]) => unit.player);
+  if (seats.length < group.units.length)
+    warnings.push({ code: 'AI_IN_FLIGHT', params: { flight: group.name, left: group.units.length - seats.length }, refs });
+  if (seats.length > MAX_UNITS)
+    warnings.push({ code: 'TOO_MANY_UNITS', params: { flight: group.name, kept: MAX_UNITS, left: seats.length - MAX_UNITS }, refs });
+  const route = group.route.map((point, i) => pointOf(point, i, nameOfBase)),
+    base = (id) => (id === null ? null : { id, name: nameOfBase(id) });
+  return {
+    id: group.id,
+    name: group.name,
+    side: group.side,
+    task: group.task,
+    frequencyMhz: group.frequencyMhz,
+    modulation: raw.modulation === 1 ? 'FM' : 'AM',
+    start: STARTS[first?.type] ?? 'air',
+    onPad: Boolean(first?.padUnitId),
+    base: base(first?.airbaseId ?? null),
+    landsAt: base(route.at(-1)?.baseId ?? null),
+    units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables)),
+    route,
+  };
+}
+
+function unitOf(unit, raw, tables) {
+  const number = Number(raw.parking ?? NaN);
+  return {
+    name: unit.name,
+    type: unit.type,
+    model: modelOf(tables, unit.type),
+    known: Boolean(tables.aircraft.types[unit.type]?.name),
+    onboard: unit.onboard ?? '',
+    livery: unit.livery ?? '',
+    callsign: unit.callsign ?? '',
+    rawCallsign: raw.callsign ?? null,
+    radios: radiosOf(raw.Radio),
+    payload: raw.payload ? payloadOf(raw.payload) : null,
+    properties: raw.AddPropAircraft ?? null,
+    stand: Number.isInteger(number) ? { number, name: unit.stand ?? String(number), x: unit.x, y: unit.y } : null,
+  };
+}
+
+/** A list whose keys go from 1 to n comes out of the mission as an array: back to numbered entries. */
+function numbered(list) {
+  if (!list) return {};
+  return Array.isArray(list) ? Object.fromEntries(list.map((value, i) => [i + 1, value])) : list;
+}
+
+function radiosOf(radios) {
+  return Object.fromEntries(Object.entries(numbered(radios)).map(([radio, { channels }]) => [radio, numbered(channels)]));
+}
+
+function payloadOf({ pylons, fuel, flare, chaff, gun }) {
+  return { pylons: numbered(pylons), fuel: Number(fuel) || 0, flare: flare ?? 0, chaff: chaff ?? 0, gun: gun ?? 100 };
+}
+
+/** The first point has the name of its base when it has none of its own; the others are WP1, WP2… as in Mission Plan. */
+function pointOf(point, i, nameOfBase) {
+  const { x, y, altM, altRef, speedKmh, etaS, airbaseId } = point,
+    lands = i > 0 && airbaseId !== null ? airbaseId : null,
+    usual = airbaseId === null ? `WP${i}` : nameOfBase(airbaseId);
+  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, baseId: lands };
+}

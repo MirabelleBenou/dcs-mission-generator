@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENTRY = 'src/main.js'
-DATA_PATTERNS = ('data/tables/*.json', 'data/terrain/index.json', 'src/i18n/*.json')
+DATA_PATTERNS = ('data/tables/*.json', 'data/terrain/index.json', 'src/i18n/*.json', 'src/export/*.json')
 
 IDENT = r'[A-Za-z_$][\w$]*'
 RE_IMPORT = re.compile(r'import\s*\{([^{}]*)\}\s*from\s*([\'"])( *)\2[ \t]*;?(?=\s*?(?:\n|$))')
