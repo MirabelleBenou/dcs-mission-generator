@@ -227,6 +227,8 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
   .mg-bottom { display: flex; }
   .mg-panel > :not(.mg-signature) { width: 100%; max-width: 720px; margin-inline: auto; }
   .mg-commands { top: 60px; }
+  /* a phone on its side: in a row beside the search, or the editing bar covers them */
+  @media (max-height: 480px) { .mg-commands { top: 12px; left: 64px; flex-direction: row; } }
   .mg-tools { right: 8px; bottom: 8px; left: 8px; }
   html.ui-kb .mg-bottom { display: none; }
 }

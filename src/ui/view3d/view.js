@@ -25,6 +25,7 @@ import { unitsOnTable } from './units.js';
 
 const calmly = matchMedia('(prefers-reduced-motion: reduce)');
 const FINGER_PX = 24;
+const LOW_PX = 420, CARD_PX = 404;             // a phone on its side; what the card takes of its width
 const EDGE_M = 100;                            // nearer to the edge, what is chosen is as good as off the table
 const COARSE = 0.55, SLOW_MS = 42, QUICK_MS = 24;       // on a slow device, fewer pixels as long as something moves
 const NO_CIRCLE = [0, 0, 0, 0];
@@ -262,8 +263,10 @@ export class View {
   resize() {
     const { clientWidth: width, clientHeight: height } = this.element;
     this.element.classList.toggle('mg-3d-narrow', width < NARROW_PX);
+    const low = height < LOW_PX && width >= NARROW_PX;
+    this.element.classList.toggle('mg-3d-low', low);
     if (!width || !height || !this.camera) return;
-    this.camera.resize(width, height);
+    this.camera.resize(width, height, low ? Math.min(CARD_PX, width * 0.6) / 2 : 0);          // beside the card, not under it
     this.redraw();
   }
 
@@ -346,13 +349,20 @@ export class View {
   /** What follows the eye: the names, the compass, the scale, and what is in sight. */
   writeAround() {
     const { camera, place, units, chosen } = this, sight = chosen && sightText(camera, unit => this.hiddenBy(unit));
-    this.labels.write(this.named);
-    this.labels.place(this.named, camera, { chosen, isHidden: unit => this.hiddenBy(unit) !== null });
     this.needle.style.transform = `rotate(${camera.northDeg}deg)`;
     this.sight.hidden = !sight;
     if (sight) [...this.sight.children].forEach((child, i) => say(child, i ? ` · ${sight[i]}` : sight[i]));
+    this.labels.write(this.named);
+    this.labels.place(this.named, camera, { chosen, isHidden: unit => this.hiddenBy(unit) !== null, covered: this.covered() });
     this.ruler.show(camera, { growth: Math.max(1, ...units.map(unit => camera.growthOf(unit))),
       supposed: [place.buildings.some(building => building.onTable) && 'heights', this.trees.length > 0 && 'trees'].filter(Boolean) });
+  }
+
+  /** Where the words and the commands are: the names keep out of there. */
+  covered() {
+    const { left, top } = this.element.getBoundingClientRect();
+    return [this.sight, this.notes, this.commands, this.card, this.ruler.element].map(element => element.getBoundingClientRect())
+      .filter(({ width }) => width > 0).map(box => ({ left: box.left - left, top: box.top - top, wide: box.width, tall: box.height }));
   }
 
   paintBoard() {
@@ -363,6 +373,7 @@ export class View {
   /** The colours of the page have changed. */
   dress() {
     if (!this.place) return;
+    this.labels.measure();
     this.paintBoard();
     this.redraw();
   }

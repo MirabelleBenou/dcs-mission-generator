@@ -17,7 +17,7 @@ const SHELTER_ENDS_M = 20, SHELTER_WIDTH_M = 32, SHELTER_ROOF_M = 3;
 
 /**
  * The height of a building of which only the footprint is known: that of the kind that has the closest one. Around Homs, where DCS was
- * asked what stands there, four times out of five it is the right kind; a hall is taken for a hangar, which is as high.
+ * asked what stands there, it is the height of the right kind nine times out of ten.
  * @param {{ kind: string, footprintM: [number, number], heightM: number }[]} scenery  of unit_sizes.json
  */
 export function supposedHeightM(scenery, lengthM, widthM) {

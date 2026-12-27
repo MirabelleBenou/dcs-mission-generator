@@ -9,7 +9,6 @@ export function openGpu(canvas) {
 class Gpu {
   constructor(gl) {
     this.gl = gl;
-    this.anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
   }
 
   /**
@@ -99,12 +98,13 @@ class Gpu {
 
   /** A picture, sharp from afar and from the side. */
   picture(canvas) {
-    const { gl, anisotropy } = this, texture = gl.createTexture();
+    const { gl } = this, texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, canvas);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     this.#toTheEdge();
+    const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');        // asked again after a context comes back
     if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     return { texture, free: () => gl.deleteTexture(texture) };
   }

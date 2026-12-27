@@ -10,6 +10,7 @@ import { RADIANS } from './vectors.js';
 
 const MODELS = { ...GROUND_MODELS, ...AIR_MODELS };
 const IN_THE_AIR = ['turningPoint', 'flyOver'];
+const ALL_BARREL = ['gun', 'tube'];            // the box of a gun without a vehicle holds its barrel
 const HEAVY_M = 28;                            // a plane as long as this has engines under its wings
 
 /**
@@ -60,7 +61,7 @@ export function shapeOf(tables, category, { type, kind }) {
   if (!shapes.has(key)) {
     const { shape: name, boxM, gunInBox, ...size } = sizeOf(tables, category, { type, kind }), shape = new Shape();
     MODELS[name](shape, size);
-    if (boxM) shape.fit(boxM, gunInBox || name === 'gun');
+    if (boxM) shape.fit(boxM, gunInBox || ALL_BARREL.includes(name));
     shapes.set(key, Object.freeze({ key, kind: name, vertices: new Float32Array(shape.vertices), heightM: shape.heightM,
       radiusM: shape.radiusM }));
   }

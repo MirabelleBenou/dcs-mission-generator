@@ -44,6 +44,7 @@ export class Camera {
     this.mode = 'table';
     this.unit = null;                          // the ViewUnit that the two other modes are about
     this.width = this.height = 1;
+    this.aside = 0;
     this.orbit = { x: 0, z: 0, rise: 0, heading: 0, tilt: 0.7, distanceM: TABLE_M };
     this.look = { heading: 0, above: 0, fovDeg: 52 };
     this.helicopter = { azimuth: 0, fovDeg: 15, distanceM: HELICOPTER.usual };
@@ -52,9 +53,10 @@ export class Camera {
     this.frame = null;
   }
 
-  resize(width, height) {
+  /** @param {number} width @param {number} height @param {number} [aside]  how far to the right of the middle one looks, in pixels */
+  resize(width, height, aside = 0) {
     const first = !this.frame;
-    Object.assign(this, { width, height });
+    Object.assign(this, { width, height, aside });
     if (first) this.seeAll();
   }
 
@@ -107,7 +109,8 @@ export class Camera {
     const near = pose.outdoors === 0 ? Math.max(0.5, distanceM * 0.03) : this.mode === 'helicopter' && !this.journey ? 4 : 0.4;
     const far = (pose.outdoors > 0 ? AROUND_M : 4 * TABLE_M) + distanceM;
     this.frame = { ...pose, width, height, distanceM, direction, right, up: cross(right, direction), tangent, stretch: this.stretch,
-      focalPx: height / 2 / tangent, matrix: multiply(perspective(tangent, width / height, near, far), looking(pose.eye, direction)) };
+      focalPx: height / 2 / tangent, matrix: multiply(perspective(tangent, width / height, near, far, 2 * this.aside / width),
+        looking(pose.eye, direction)) };
     return this.frame;
   }
 
@@ -234,7 +237,7 @@ export class Camera {
   /** The direction of a pixel. */
   ray([px, py]) {
     const { width, height, focalPx, direction, right, up } = this.frame;
-    return unit(add(direction, add(times(right, (px - width / 2) / focalPx), times(up, (height / 2 - py) / focalPx))));
+    return unit(add(direction, add(times(right, (px - width / 2 - this.aside) / focalPx), times(up, (height / 2 - py) / focalPx))));
   }
 
   hitGround(way) {
