@@ -336,11 +336,14 @@ function patchedText(table, depth) {
     { text } = origin,
     { head, pieces, tail } = layoutOf(origin);
   const out = [head];
+  let place = 1; // the key that Lua would give to the next value written without one
   table.keys.forEach((key, i) => {
     const value = table.values[i],
       piece = pieces.get(key),
       before = piece && get(origin, key);
-    if (!piece || (value !== before && !swaps(before, value))) {
+    const slipped = piece?.bare && key !== place;
+    if (piece?.bare && !slipped) place++;
+    if (!piece || slipped || (value !== before && !swaps(before, value))) {
       if (piece) out.push(text.slice(piece.from, piece.keyStart).replace(/[ \t]*$/, ''));
       if (!endsLine(out)) out.push('\n');
       out.push(entryText(key, value, depth + 1));
@@ -382,7 +385,8 @@ function layoutOf(table) {
   const head = text.slice(start, from);
   for (let c = reader.next(); c !== 125; c = reader.next()) {
     const keyStart = reader.at,
-      key = reader.key(c) ?? nextIndex++;
+      said = reader.key(c),
+      key = said ?? nextIndex++;
     c = reader.next();
     const valueStart = reader.at;
     if (c !== 123) reader.scalar(c);
@@ -390,7 +394,7 @@ function layoutOf(table) {
     const valueEnd = reader.at,
       closed = reader.separator();
     const to = endOfLine(text, closed ? reader.at : valueEnd);
-    pieces.set(key, { from, keyStart, valueStart, valueEnd, closed, to });
+    pieces.set(key, { from, keyStart, valueStart, valueEnd, closed, to, bare: said === undefined });
     from = reader.at = to;
   }
   const layout = { head, pieces, tail: text.slice(from, end) };

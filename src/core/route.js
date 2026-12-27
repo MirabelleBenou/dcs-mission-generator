@@ -169,7 +169,7 @@ const sameSpot = (a, b) => sameLook(a, b, ['x', 'y', 'action']);
 const sameArrival = (a, b) =>
   sameLook(a, b, ['speed', 'speed_locked', 'ETA_locked']) && (get(a, 'ETA_locked') !== true || sameLook(a, b, ['ETA']));
 
-/** The old leg that goes the same way as the one that ends at point `i`, as its two ends, or null. The one in the same place comes first. */
+/** The old leg that goes the same way as the one that ends at point `i`, as its two ends, or null. That of the same place comes first. */
 function oldLeg(before, points, i) {
   const same = (k) => k > 0 && k < before.length && sameSpot(before[k], points[i]) && sameSpot(before[k - 1], points[i - 1]);
   const at = same(i) ? i : before.findIndex((_, k) => same(k));
