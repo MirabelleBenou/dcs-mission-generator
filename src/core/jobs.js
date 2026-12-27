@@ -95,12 +95,12 @@ export function isEndless(entry, category) {
 const text = (value) => (value === undefined ? undefined : String(value));
 const said = (fields) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
-/** When it stops, or null: `{ durationS, flag }`. Another reason that we do not know gives an empty object with `other`. */
+/** When it stops, or null: `{ durationS, atS, flag }`. Another reason that we do not know gives an empty object with `other`. */
 function untilOf(entry) {
   const stop = get(entry, 'params', 'stopCondition');
   if (get(entry, 'id') !== 'ControlledTask' || !isTable(stop)) return null;
-  const known = said({ durationS: get(stop, 'duration'), flag: text(get(stop, 'userFlag')) }),
-    more = stop.keys.some((key) => !['duration', 'userFlag'].includes(key));
+  const known = said({ durationS: get(stop, 'duration'), atS: get(stop, 'time'), flag: text(get(stop, 'userFlag')) }),
+    more = stop.keys.some((key) => !['duration', 'time', 'userFlag'].includes(key));
   return more ? { ...known, other: true } : known;
 }
 
@@ -137,8 +137,8 @@ const READ = {
     altM: get(p, 'altitude'),
     speedKmh: get(p, 'speed') === undefined ? undefined : get(p, 'speed') * KMH,
   }),
-  Escort: (p) => ({ ...group(p), engageWithinKm: get(p, 'engagementDistMax') / 1000, ...kinds(p), ...offset(p) }),
-  Follow: (p) => ({ ...group(p), ...offset(p) }),
+  Escort: (p) => ({ ...group(p), engageWithinKm: get(p, 'engagementDistMax') / 1000, ...kinds(p), ...offset(p), ...asFarAs(p) }),
+  Follow: (p) => ({ ...group(p), ...offset(p), ...asFarAs(p) }),
   Land: (p) => ({ ...pos(p), durationS: get(p, 'durationFlag') === true ? get(p, 'duration') : undefined }),
   Embarking: (p) => ({
     groupIds: list(get(p, 'groupsForEmbarking')),
@@ -167,6 +167,9 @@ const READ = {
   GoToWaypoint: toPoint('nWaypointIndx'),
   Script: (p) => ({ lua: get(p, 'command') }),
 };
+
+/** The point of the route of the other group where it lets it go. */
+const asFarAs = (p) => (get(p, 'lastWptIndexFlag') === true ? { untilIndex: get(p, 'lastWptIndex') - 1 } : {});
 
 function offset(p) {
   const at = get(p, 'pos');

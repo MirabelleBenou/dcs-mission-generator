@@ -195,11 +195,13 @@ test('a country without the trucks says so; the trucks go where the ground takes
   does('add_farp', { ...FARP, pos: at(30000, -21500), evenIfEnemyNear: true });
 });
 
+const UNCOUNTED = { aircraft: null, weapons: null, fuelT: null };
+
 test('an airfield open to those who come during the game has the list of the aircraft, as real missions do', async () => {
   const { store, does } = await smallStore(),
     before = textsOf(store.state);
   const { stock: now, side } = does('set_airbase', { airbaseId: 16, dynamicSpawn: true, hotStart: true });
-  assert.deepEqual([side, now], ['blue', { dynamicSpawn: true, hotStart: true, unlimited: true }]);
+  assert.deepEqual([side, now], ['blue', { dynamicSpawn: true, hotStart: true, unlimited: true, amounts: UNCOUNTED }]);
   const { aircrafts, dynamicSpawn, allowHotStart } = stock(store.state, 'airports', 16);
   assert.deepEqual([dynamicSpawn, allowHotStart, Object.keys(aircrafts)], [true, true, ['helicopters', 'planes']]);
   assert.deepEqual(aircrafts.helicopters['Mi-24P'], { initialAmount: 100, wsType: [1, 2, 6, 296], unlimited: false });

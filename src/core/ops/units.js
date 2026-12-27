@@ -1,8 +1,8 @@
 /** The settings of a unit, and one more unit in a group. */
 import { append, assign, get, list, setIn } from '../lua.js';
-import { checkName, findGroup, findUnit, freeName, nextIds, originOf, saveGroup, touch, usedNames } from '../edit.js';
+import { checkName, findGroup, findUnit, freeName, mapUnits, nextIds, originOf, saveGroup, touch, usedNames } from '../edit.js';
 import { aircraftUnit, hasStock, usualRadio, vehicleUnit } from '../build.js';
-import { callsignOf, nextCallsign } from '../callsigns.js';
+import { nextCallsign, withCallsign } from '../callsigns.js';
 import { hasFrequency, isAircraftStatic, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } from '../fitness.js';
 import { isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
@@ -10,7 +10,7 @@ import { offset } from '../geo.js';
 import { ON_ROAD, isAircraft, isPlayer, placeOf } from '../kinds.js';
 import { USUAL_SPACING_M, placesOf } from '../layout.js';
 import { chooseStands, onStand, standOf } from '../stands.js';
-import { groupById } from '../views.js';
+import { groupById, groups } from '../views.js';
 import { newPayload } from '../loadouts.js';
 import { roleOf, withGroundActions, withTask } from '../tasks.js';
 import { typeInfo } from '../tables.js';
@@ -82,10 +82,27 @@ function withUnit(ctx, placement, at, changes) {
 
 // ---------------------------------------------------------------- the settings
 
+/** The table of a flight after one of its aircraft was given another callsign. */
+function calledAs({ tables }, { category, country }, table, at, text) {
+  const units = list(get(table, 'units')),
+    said = units.map((unit) => get(unit, 'callsign')),
+    next = withCallsign(tables, { category, country, type: get(units[at], 'type') }, said, at, text);
+  return mapUnits(table, (_, i) => (next[i] === said[i] ? null : { callsign: next[i] }));
+}
+
+/** DCS lets two aircraft of a country have one number, but never gives it twice itself. */
+function onboardWarnings(state, { country }, unitId, onboard) {
+  const others = groups(state)
+    .filter((group) => isAircraft(group.category) && group.country === country)
+    .flatMap(({ units }) => units.filter((unit) => unit.id !== unitId && unit.onboard === onboard));
+  const refs = others.map(({ id }) => ({ kind: 'unit', id }));
+  return refs.length ? [{ code: 'ONBOARD_TAKEN', params: { onboard, country, name: others[0].name }, refs }] : [];
+}
+
 export const setUnit = defineOp({
   name: 'set_unit',
   touches: true,
-  summary: 'Changes the settings of a unit; what is not given stays.',
+  summary: 'Changes the settings of a unit; what is not given stays. A callsign with a name, « Enfield12 », is that of its whole flight.',
   input: fields({
     unitId: ID,
     'type?': NAME,
@@ -107,11 +124,11 @@ export const setUnit = defineOp({
     REFUSALS.playerTaken,
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
     { code: 'MIXED_FLIGHT', when: 'a flight of several aircraft has one type: change it with a flight of one, or put another' },
-    { code: 'BAD_CALLSIGN', when: 'the flights of this country do not have such a callsign' },
+    { code: 'BAD_CALLSIGN', when: 'the flights of this country do not have such a callsign, or its last figure is not `place`' },
     { code: 'KEPT_AS_IS', when: 'the type of a ship' },
   ],
   returns: { unit: 'the unit now, as in `groups(state)`' },
-  run(ctx, { unitId, name, ...wanted }) {
+  run(ctx, { unitId, name, callsign, ...wanted }) {
     const placement = findUnit(ctx.state, unitId),
       { table, side, path } = placement,
       unit = unitIn(table, unitId),
@@ -119,20 +136,23 @@ export const setUnit = defineOp({
     const at = ['units', list(get(table, 'units')).indexOf(unit) + 1],
       { type = get(unit, 'type') } = wanted,
       isNew = type !== get(unit, 'type');
-    const changes = fieldsOf(ctx, placement, unit, { ...wanted, type, isNew });
-    const { table: next, warnings } = withUnit(ctx, placement, at, changes);
+    const changes = fieldsOf(ctx, placement, unit, { ...wanted, callsign, type, isNew });
+    const { table: made, warnings } = withUnit(ctx, placement, at, changes),
+      next = callsign === undefined ? made : calledAs(ctx, placement, made, at[1] - 1, callsign);
     let saved = saveGroup(ctx.state, placement, next);
     if (hasStock(changes.category) && !get(saved.docs.warehouses?.root, 'warehouses', unitId)) saved = withStock(saved, unitId, side);
     const named = rename(saved, [...path, ...at], 'unit', ref, viewOf(ctx.state, table, unitId).name, name);
     const state = named.state === saved ? saved : touch(named.state, originOf(ctx.state, placement));
-    const strange = liveryWarnings(ctx.tables, type, wanted.livery, ref);
-    return { state, changed: [ref], warnings: [...warnings, ...strange, ...named.warnings], unit: viewOf(state, table, unitId) };
+    const now = viewOf(state, table, unitId),
+      strange = liveryWarnings(ctx.tables, type, wanted.livery, ref),
+      twice = wanted.onboard === undefined ? [] : onboardWarnings(state, placement, unitId, now.onboard);
+    return { state, changed: [ref], warnings: [...warnings, ...strange, ...twice, ...named.warnings], unit: now };
   },
 });
 
 /** The fields of the Lua table that the settings change, after what each of them must be. */
 function fieldsOf(ctx, placement, unit, { type, isNew, skill, onboard, callsign, livery, playerCanDrive }) {
-  const { category, country } = placement,
+  const { category } = placement,
     given = { onboard, callsign, playerCanDrive },
     wrong = Object.keys(ONLY_FOR).find((field) => given[field] !== undefined && !ONLY_FOR[field](category));
   if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
@@ -146,7 +166,6 @@ function fieldsOf(ctx, placement, unit, { type, isNew, skill, onboard, callsign,
     }),
     ...(skill !== undefined && { skill, ...(!isNew && isAircraft(category) && seated(ctx, category, unit, skill)) }),
     ...(onboard !== undefined && { onboard_num: onboard.padStart(3, '0') }),
-    ...(callsign !== undefined && { callsign: callsignOf(ctx.tables, country, category, type, callsign) }),
     ...(livery !== undefined && { livery_id: livery || undefined }),
     ...(playerCanDrive !== undefined && { playerCanDrive }),
   };

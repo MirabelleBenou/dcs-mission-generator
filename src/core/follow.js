@@ -30,7 +30,8 @@ const isDrawn = ({ id, meta }, state) => meta?.source === 'generated' || written
 function aimedAt(state, flight, place) {
   const named = isDrawn(flight, state);
   return flight.route.flatMap((point, index) => {
-    const isAimed = point.airbaseId === null && (distance(point, place) < AIMED_WITHIN_M || (named && point.name === NAME));
+    const isAimed =
+      point.airbaseId === null && point.padUnitId === null && (distance(point, place) < AIMED_WITHIN_M || (named && point.name === NAME));
     return index > 0 && isAimed ? [index] : [];
   });
 }

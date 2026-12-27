@@ -157,6 +157,43 @@ test('there is always a callsign: first one that nobody has, then one that the c
   assert.deepEqual(callsigns(store.state, groupId), ['Enfield121']);
 });
 
+test('where callsigns are names, that of an aircraft is that of its flight, and its last figure is its place', async () => {
+  const { store, does, refuses } = await scene();
+  const { groupId, unitIds } = does('add_flight', { ...TIGER, count: 3 });
+  does('set_unit', { unitId: unitIds[1], callsign: 'Colt72' });
+  assert.deepEqual(callsigns(store.state, groupId), ['Colt71', 'Colt72', 'Colt73']);
+  assert.deepEqual(toJS(get(list(get(tableOf(store.state, groupId), 'units'))[2], 'callsign')), { 1: 4, 2: 7, 3: 3, name: 'Colt73' });
+  assert.equal(refuses('set_unit', { unitId: unitIds[1], callsign: 'Colt71' }, 'BAD_CALLSIGN').place, 2);
+  refuses('set_unit', { unitId: unitIds[1], callsign: '102' }, 'BAD_CALLSIGN');
+  const { items } = does('list_equipment', { type: TIGER.type, what: 'callsigns', country: 'USA' });
+  assert.deepEqual([items[0], items.includes('Colt')], ['Enfield', true]);
+});
+
+test('where they are numbers, each aircraft has its own, of three figures at most', async () => {
+  const { store, does, refuses } = await scene();
+  const { groupId, unitIds } = does('add_flight', { ...FISHBED, count: 2 });
+  const [first] = callsigns(store.state, groupId);
+  does('set_unit', { unitId: unitIds[1], callsign: '517' });
+  assert.deepEqual(callsigns(store.state, groupId), [first, '517']);
+  assert.equal(refuses('set_unit', { unitId: unitIds[1], callsign: '1517' }, 'BAD_CALLSIGN').names, null);
+  refuses('set_unit', { unitId: unitIds[1], callsign: 'Colt72' }, 'BAD_CALLSIGN');
+  assert.deepEqual(does('list_equipment', { type: FISHBED.type, what: 'callsigns', country: FISHBED.country }).items, []);
+});
+
+test('a number on the hull is written with three figures, and said when another aircraft of the country has it', async () => {
+  const { store, does } = await scene();
+  const [a, b] = [does('add_flight', { ...FISHBED, count: 2 }), does('add_flight', TIGER)];
+  assert.deepEqual(does('set_unit', { unitId: a.unitIds[0], onboard: '7' }).warnings, []);
+  assert.deepEqual(does('set_unit', { unitId: b.unitIds[0], onboard: '7' }).warnings, [], 'another country');
+  const [warning] = does('set_unit', { unitId: a.unitIds[1], onboard: '07' }).warnings;
+  const { name } = groupById(store.state, a.groupId).units[0];
+  assert.deepEqual(warning, {
+    code: 'ONBOARD_TAKEN',
+    params: { onboard: '007', country: FISHBED.country, name },
+    refs: [{ kind: 'unit', id: a.unitIds[0] }],
+  });
+});
+
 // ---------------------------------------------------------------- copies
 
 test('the copy of a flight that starts on the runway starts there too, on no stand', async () => {
