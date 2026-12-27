@@ -1,0 +1,47 @@
+"""The offline page: the page of dist/ with its terrain inside, opened from the disk without a network."""
+import json
+
+import pytest
+
+from common import ROOT
+import build_mission_generator as builder
+import bundle
+
+INDEX = json.loads((ROOT / 'data' / 'terrain' / 'index.json').read_text(encoding='utf-8'))
+
+
+@pytest.fixture(scope='module')
+def offline_page(tmp_path_factory):
+    path = tmp_path_factory.mktemp('offline') / builder.OFFLINE_NAME
+    path.write_bytes(builder.with_terrain(builder.DIST.read_bytes()))
+    return path
+
+
+def test_it_has_its_terrain_without_a_network_and_without_the_device(open_page, offline_page):
+    page, asked = open_page(), []
+    page.on('request', lambda request: asked.append(request.url))
+    page.goto(offline_page.as_uri())
+    page.wait_for_function('window.missionGenerator?.terrain')
+    assert page.evaluate('[missionGenerator.terrain.theatre, missionGenerator.terrain.airfields.length > 50]') == ['Syria', True]
+    assert asked == [offline_page.as_uri()]
+    page.wait_for_timeout(300)
+    assert page.locator('.mg-status').all_inner_texts() == [''] * page.locator('.mg-status').count()      # nothing is missing
+
+
+def test_the_page_keeps_answering_while_it_reads_a_file_that_it_carries(open_page):
+    page = open_page()
+    page.add_script_tag(content=bundle.bundle(ROOT, 'tests/browser/parts.js'))
+    seen = page.evaluate("""async () => {
+      const slice = 'AAEC'.repeat(1 << 18), element = Object.assign(document.createElement('script'), { type: 'text/plain' });
+      element.dataset.file = 'a "file".mgt';
+      element.textContent = slice.repeat(6) + '/w==';
+      document.body.append(element);
+      let turns = 0, reading = true;
+      const turn = () => { if (reading) { turns++; setTimeout(turn); } };
+      setTimeout(turn);
+      const bytes = await parts.embeddedFile('a "file".mgt');
+      reading = false;
+      return [bytes.length, [...bytes.slice(0, 4)], bytes.at(-1), bytes.every((v, i) => i === bytes.length - 1 || v === i % 3), turns >= 5,
+        await parts.embeddedFile('another')];
+    }""")
+    assert seen == [6 * 3 * (1 << 18) + 1, [0, 1, 2, 0], 255, True, True, None]

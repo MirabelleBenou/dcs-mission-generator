@@ -26,7 +26,7 @@ src/page.css, src/css/       the frame and the bricks; then one sheet per part, 
 src/i18n/fr.json, en.json    every text shown to the user
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
-data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/
+data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline page of a release
 tools/                       makers of data/, release and housekeeping scripts
 tests/node/                  node --test: core, terrain, engine, export
 tests/browser/               pytest + Playwright: the built page
@@ -218,7 +218,7 @@ terrain.towns                                   // [{ name, x, y }], every named
 
 `measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. No ground is below the sea in our relief: the valley of the Jordan is flat and at 0. A town, for `ground`, is also any cell with a known building, and in the fine zones what the F10 map paints as a village; an airfield, also any cell with a taxiway. The horizon tells nine masks of more than 3° out of ten; nearer than 500 m it sees nothing. The side of an airfield is a matter of the mission, not of the terrain.
 
-The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
+The page takes its terrain from the page itself when it carries it (the offline page), else from the device, else downloads it, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 
 ## 8 · The generator — `src/engine/`
 
@@ -315,6 +315,8 @@ output = { id, icon, run(app) }
 An entry without its function (`tap`, `run`) is shown with "Planned for `version`", never as a dead button. A part acts through `app.store.run(op, input, label)` and shows a refusal with `message(…, { kind: 'error' })`; the frame redraws by itself. A field that must keep the focus while the panel is redrawn has a `name`.
 
 **A text** is a key in both `src/i18n/fr.json` and `en.json` (same keys, checked by a test). The frame builds some of them from an id: `tab.<id>`, `tab.<id>.short`, `tool.<id>`, `tool.<id>.text`, `start.<id>.title`, `start.<id>.text`, `output.<id>.title`, `output.<id>.text`. With a number, write `key.one` and `key.other` and call `t('key', { n })`. Whatever comes from the user or from a file enters the page as text (`el(…)` of `src/ui/dom.js`), never as HTML.
+
+**The offline page** is the same page with the terrain files of `data/terrain/index.json` at its end, as base64 in elements that the browser does not read; `embeddedFile(name)` of `src/ui/embedded.js` gives their bytes, or `null`. `build_mission_generator.py --offline <folder>` writes it outside the repository: it is made for each release by `tools/release.py`, and never committed.
 
 `globalThis.MG_BUILD` carries the version and `triedInDcs`, from `version_block.py`: until a mission has been flown, the home page and "Finish…" say so.
 

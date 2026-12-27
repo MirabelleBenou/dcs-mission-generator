@@ -1,543 +1,278 @@
-"""Publie une release GitHub a partir d'une branche release/** (bibliotheque standard seulement ; lance par
-.github/workflows/release.yml). Outil commun aux depots de la famille, repris de dcs-mission-map : une correction se porte
-d'un depot a l'autre.
+#!/usr/bin/env python3
+"""Publishes a release of Mission Generator from a release/** branch. Run by .github/workflows/release.yml, never by hand.
 
-  python3 tools/release.py        lit GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_TOKEN ; code 0 si tout va bien, 1 sinon
+The branch is a commit of main plus two files, and nothing else:
 
-Branche release/MG-V<x.y.z> : publication. Branche release/essai-<nom> : les memes controles, rien n'est cree.
-Un fichier trop gros pour un push arrive en morceaux <nom>.part001, .part002... : ils sont joints hors du depot, le fichier joint
-est controle puis televerse.
-Sans .release/manifest.json sur la branche : rien n'est fait. Le git et l'API passent par l'objet Deps, que les tests remplacent.
-Le jeton n'est jamais ecrit : tout texte sorti (journal, FAILED.md, CHECK.md) passe par Deps.scrub.
+    .release/manifest.json   {"tag": "MG-V0.1.0", "title": "MG-V0.1.0: edit and strike", "commit": "<the 40 characters of the commit>"}
+    .release/notes.md        the text of the release; it ends with "## Version numbers" and that paragraph of CHANGELOG.md, word for word
+
+release/MG-V<x.y.z>     every check, then the two pages are built from the commit and published with their SHA-256; the branch is deleted
+release/essai-<name>    the same checks and the same build; publishes nothing and writes the result in .release/CHECK.md (a trial, which may
+                        be done on another commit than the head of main)
+
+A check that fails publishes nothing and writes .release/FAILED.md. Without a manifest nothing happens. The token is never written.
+Reads GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_TOKEN and MG_MP (the clone of Mission Plan). Standard library only.
 """
 import base64
 import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import zipfile
 from pathlib import Path
 
-API_DEFAUT = 'https://api.github.com'
-BOT_NOM = 'github-actions[bot]'
-BOT_MAIL = '41898283+github-actions[bot]@users.noreply.github.com'
-TAILLE_MAX = 2 * 1024 ** 3
-RELEASE_DIR = '.release'
-CLES_MANIFESTE = ('tag', 'title', 'commit', 'assets')
-CLES_ASSET = ('name', 'size', 'sha256')
-RE_TAG = re.compile(r'MG-V\d+\.\d+\.\d+')
-RE_BRANCHE_PUB = re.compile(r'release/(MG-V\d+\.\d+\.\d+)')
-RE_BRANCHE_ESSAI = re.compile(r'release/essai-[A-Za-z0-9._-]+')
-MARQUE_DEV = b'data-dev-build'
+FOLDER = '.release'
+PAGE, OFFLINE = 'dcs_mission_generator.html', 'dcs_mission_generator_offline.html'
+RE_TAG = re.compile(r'MG-V(\d+\.\d+\.\d+)')
+RE_TRIAL = re.compile(r'release/essai-[A-Za-z0-9._-]+')
 RE_COMMIT = re.compile(r'[0-9a-f]{40}')
-RE_SHA = re.compile(r'[0-9a-f]{64}')
-RE_ASSET = re.compile(r'dcs_[a-z0-9_]+\.(?:html|zip)')      # la page, et son archive hors ligne quand elle existe
+NUMBERS = 'Version numbers'
+ROBOT = ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898283+github-actions[bot]@users.noreply.github.com']
 
 
-class Echec(Exception):
-    """Un controle ou une etape de la publication a echoue ; `quoi` le nomme."""
-
-    def __init__(self, quoi, message):
-        super().__init__(message)
-        self.quoi = quoi
-        self.message = message
+class Failure(Exception):
+    """A check or a step that failed; the message says what to do about it."""
 
 
-class Git:
-    def __init__(self, cwd):
-        self.cwd = str(cwd)
-
-    def run(self, *args, check=True):
-        p = subprocess.run(['git', *args], cwd=self.cwd, capture_output=True, text=True, encoding='utf-8', errors='replace')
-        if check and p.returncode != 0:
-            raise RuntimeError(f'git {args[0]} failed: {(p.stderr or p.stdout).strip()}')
-        return p
-
+# ---------------------------------------------------------------- git and GitHub
 
 class Api:
-    """API REST de GitHub. request(methode, chemin_ou_url, corps_json=None, fichier=None) -> (statut, objet JSON ou None)."""
+    """The REST API of GitHub: request(method, path or address) -> (status, answer)."""
 
-    def __init__(self, token, base=API_DEFAUT):
-        self.token = token
-        self.base = base
+    def __init__(self, token, base='https://api.github.com'):
+        self.token, self.base = token, base
 
-    def request(self, methode, chemin, corps=None, fichier=None):
-        url = chemin if chemin.startswith('https://') else self.base + chemin
-        h = {'Authorization': f'Bearer {self.token}', 'Accept': 'application/vnd.github+json',
-             'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'mission-generator-release'}
+    def request(self, method, path, body=None, file=None):
+        headers = {'Authorization': 'Bearer ' + self.token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+                   'User-Agent': 'mission-generator-release'}
         data = None
-        if corps is not None:
-            data = json.dumps(corps).encode('utf-8')
-            h['Content-Type'] = 'application/json'
-        elif fichier is not None:
-            data = open(fichier, 'rb')
-            h['Content-Type'] = 'application/zip' if str(fichier).endswith('.zip') else 'text/html'
-            h['Content-Length'] = str(os.path.getsize(fichier))
+        if body is not None:
+            data, headers['Content-Type'] = json.dumps(body).encode(), 'application/json'
+        if file is not None:
+            data, headers['Content-Type'] = file, 'text/html'
+        address = path if path.startswith('https://') else self.base + path
         try:
-            req = urllib.request.Request(url, data=data, headers=h, method=methode)
-            try:
-                with urllib.request.urlopen(req, timeout=600) as r:
-                    statut, brut = r.status, r.read()
-            except urllib.error.HTTPError as e:
-                statut, brut = e.code, e.read()
-        finally:
-            if hasattr(data, 'close'):
-                data.close()
+            with urllib.request.urlopen(urllib.request.Request(address, data, headers, method=method), timeout=600) as answer:
+                status, raw = answer.status, answer.read()
+        except urllib.error.HTTPError as error:
+            status, raw = error.code, error.read()
         try:
-            return statut, (json.loads(brut.decode('utf-8')) if brut else None)
+            return status, json.loads(raw) if raw else None
         except ValueError:
-            return statut, None
+            return status, None
 
 
-class Deps:
-    """Tout ce que les tests remplacent."""
+class Release:
+    """One run of the action, on the branch that is checked out in `root`."""
 
-    def __init__(self, git, api, repo, token='', now=time.time):
-        self.git = git
-        self.api = api
-        self.repo = repo
-        self.token = token
-        self.now = now
-        self.root = Path(git.cwd)
-        self.joints = {}        # nom d'asset -> fichier joint (temporaire, hors du depot)
-        self.tmp = None
+    def __init__(self, root, branch, repo, api, mission_plan, token=''):
+        self.root, self.branch, self.repo, self.api = Path(root), branch, repo, api
+        self.mission_plan, self.token = mission_plan, token
+        self.trial = bool(RE_TRIAL.fullmatch(branch))
+        self.tag = self.title = self.commit = self.draft = None
+        self.published = False
+        self.files = {}             # name -> bytes
 
-    def dossier_temp(self):
-        if self.tmp is None:
-            self.tmp = Path(tempfile.mkdtemp(prefix='release-', dir=os.environ.get('RUNNER_TEMP') or None))
-        return self.tmp
+    def git(self, *args, check=True):
+        r = subprocess.run(['git', *args], cwd=self.root, capture_output=True, text=True, encoding='utf-8')
+        if check and r.returncode:
+            raise Failure('git %s failed: %s' % (args[0], (r.stderr or r.stdout).strip()))
+        return r.stdout if r.returncode == 0 else None
 
-    def nettoyer(self):
-        """Supprime les fichiers joints (reussite ou echec)."""
-        if self.tmp is not None:
-            shutil.rmtree(self.tmp, ignore_errors=True)
-        self.tmp = None
-        self.joints = {}
-
-    def scrub(self, texte):
-        texte = str(texte)
-        if self.token:
-            for secret in (self.token, base64.b64encode(f'x-access-token:{self.token}'.encode()).decode()):
-                texte = texte.replace(secret, '***')
-        return texte
-
-    def log(self, texte):
-        print(self.scrub(texte), flush=True)
-
-    def utc(self):
-        return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.now()))
-
-
-def _msg_api(statut, objet):
-    m = objet.get('message') if isinstance(objet, dict) else None
-    return f'HTTP {statut}' + (f': {m}' if m else '')
-
-
-def _appel(deps, quoi, methode, chemin, corps=None, fichier=None, ok=(200, 201, 204)):
-    """Appel d'API ; un statut hors `ok` ou une exception reseau est un Echec(quoi)."""
-    try:
-        statut, objet = deps.api.request(methode, chemin, corps=corps, fichier=fichier)
-    except Exception as e:
-        raise Echec(quoi, f'{methode} request failed: {deps.scrub(e)}')
-    if statut not in ok:
-        raise Echec(quoi, f'{methode} request failed ({_msg_api(statut, objet)})')
-    return statut, objet
-
-
-# ------------------------------------------------------------------ les controles
-
-def _manifeste(brut, branche):
-    """Controle 1 : (manifeste, essai)."""
-    if RE_BRANCHE_PUB.fullmatch(branche):
-        essai = False
-    elif RE_BRANCHE_ESSAI.fullmatch(branche):
-        essai = True
-    else:
-        raise Echec('1', f'branch name "{branche}" is neither release/MG-V<x.y.z> nor release/essai-<name>')
-    try:
-        m = json.loads(brut)
-    except ValueError as e:
-        raise Echec('1', f'manifest.json is not valid JSON ({e})')
-    if not isinstance(m, dict) or set(m) != set(CLES_MANIFESTE):
-        raise Echec('1', f'manifest.json keys must be exactly {", ".join(CLES_MANIFESTE)}')
-    if not isinstance(m['tag'], str) or not RE_TAG.fullmatch(m['tag']):
-        raise Echec('1', 'manifest tag must look like MG-V<x.y.z>')
-    if not isinstance(m['title'], str) or not m['title'].strip():
-        raise Echec('1', 'manifest title must be a non-empty string')
-    if not isinstance(m['commit'], str) or not RE_COMMIT.fullmatch(m['commit']):
-        raise Echec('1', 'manifest commit must be 40 lowercase hex characters')
-    if not isinstance(m['assets'], list):
-        raise Echec('1', 'manifest assets must be a list')
-    for a in m['assets']:
-        if (not isinstance(a, dict) or set(a) != set(CLES_ASSET) or not isinstance(a['name'], str)
-                or isinstance(a['size'], bool) or not isinstance(a['size'], int) or not isinstance(a['sha256'], str)
-                or not RE_SHA.fullmatch(a['sha256'])):
-            raise Echec('1', 'each manifest asset must be {name, size (integer), sha256 (64 hex)} and nothing else')
-    if not essai and RE_BRANCHE_PUB.fullmatch(branche).group(1) != m['tag']:
-        raise Echec('1', f'branch {branche} does not match manifest tag {m["tag"]}')
-    return m, essai
-
-
-def _controle_commit(deps, m, essai):
-    """Controle 2 : (message, C est la tete de main)."""
-    git, c = deps.git, m['commit']
-    if git.run('cat-file', '-e', f'{c}^{{commit}}', check=False).returncode != 0:
-        raise Echec('2', f'commit {c} is not in the repository')
-    if git.run('merge-base', '--is-ancestor', c, 'HEAD', check=False).returncode != 0:
-        raise Echec('2', f'commit {c} is not an ancestor of the branch head')
-    noms = [n for n in git.run('diff', '--name-only', '--no-renames', '-z', c, 'HEAD').stdout.split('\0') if n]
-    hors = [n for n in noms if not n.startswith(RELEASE_DIR + '/')]
-    if hors:
-        raise Echec('2', f'the branch changes files outside {RELEASE_DIR}/: {", ".join(hors[:5])}')
-    p = git.run('fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main', check=False)
-    tete = git.run('rev-parse', 'refs/remotes/origin/main', check=False).stdout.strip() if p.returncode == 0 else ''
-    est_tete = tete == c
-    if not est_tete and not essai:
-        raise Echec('2', f'commit {c} is not the head of main ({tete or "main not readable"})')
-    return f'commit is an ancestor of the branch head, only {RELEASE_DIR}/ changed; commit is the head of main: ' + \
-        ('yes' if est_tete else 'no'), est_tete
-
-
-def _controle_changelog(deps, m):
-    p = deps.git.run('show', f'{m["commit"]}:CHANGELOG.md', check=False)
-    if p.returncode != 0:
-        raise Echec('3', 'CHANGELOG.md not found at the commit')
-    tag = m['tag']
-    re_ligne = re.compile(r'## ' + re.escape(tag) + r' — \d{4}-\d{2}-\d{2}')
-    for l in p.stdout.splitlines():
-        if re_ligne.fullmatch(l):
-            return f'CHANGELOG line "{l}" found for {m["tag"]}'
-    raise Echec('3', f'CHANGELOG.md at the commit has no line "## {tag} — YYYY-MM-DD"')
-
-
-def _controle_tag(deps, m):
-    tag, repo = m['tag'], deps.repo
-    try:
-        statut, objet = deps.api.request('GET', f'/repos/{repo}/git/ref/tags/{tag}')
-    except Exception as e:
-        raise Echec('4', f'GET request failed: {deps.scrub(e)}')
-    if statut == 200:
-        raise Echec('4', f'tag {tag} already exists')
-    if statut != 404:
-        raise Echec('4', f'cannot read tag {tag} ({_msg_api(statut, objet)})')
-    page = 1
-    while True:
-        _, lst = _appel(deps, '4', 'GET', f'/repos/{repo}/releases?per_page=100&page={page}', ok=(200,))
-        if not isinstance(lst, list):
-            raise Echec('4', 'unexpected answer when listing releases')
-        if any(r.get('tag_name') == tag for r in lst):
-            raise Echec('4', f'a release (maybe a draft) already carries the tag {tag}')
-        if len(lst) < 100:
-            break
-        page += 1
-    return f'tag {tag} is free'
-
-
-def _sha256(chemin):
-    h = hashlib.sha256()
-    with open(chemin, 'rb') as f:
-        for bloc in iter(lambda: f.read(1 << 20), b''):
-            h.update(bloc)
-    return h.hexdigest()
-
-
-def _flux_contient(f, marque):
-    """Lecture par blocs, avec recouvrement pour une marque a cheval sur deux blocs."""
-    reste = b''
-    for bloc in iter(lambda: f.read(1 << 20), b''):
-        tampon = reste + bloc
-        if marque in tampon:
-            return True
-        reste = tampon[-(len(marque) - 1):]
-    return False
-
-
-def _contient(chemin, marque):
-    """Le fichier contient-il `marque` (octets) ? Dans une archive, les pages se lisent une a une : comprimees, elles la cacheraient."""
-    if not str(chemin).endswith('.zip'):
-        with open(chemin, 'rb') as f:
-            return _flux_contient(f, marque)
-    try:
-        with zipfile.ZipFile(chemin) as z:
-            for nom in z.namelist():
-                if nom.endswith('.html'):
-                    with z.open(nom) as f:
-                        if _flux_contient(f, marque):
-                            return True
-    except zipfile.BadZipFile:
-        raise Echec('5', f'asset {Path(chemin).name} is not a readable archive')
-    return False
-
-
-def _morceaux(dossier, nom):
-    """Les morceaux `<nom>.partNNN` presents : liste triee de (numero, chemin)."""
-    re_p = re.compile(re.escape(nom) + r'\.part(\d{3})')
-    trouves = []
-    if dossier.is_dir():
-        for p in dossier.iterdir():
-            mo = re_p.fullmatch(p.name)
-            if mo and p.is_file():
-                trouves.append((int(mo.group(1)), p))
-    return sorted(trouves)
-
-
-def _joindre(deps, nom, morceaux):
-    cible = deps.dossier_temp() / nom
-    with open(cible, 'wb') as out:
-        for _, p in morceaux:
-            with open(p, 'rb') as f:
-                shutil.copyfileobj(f, out, 1 << 20)
-    return cible
-
-
-def _controle_assets(deps, m):
-    dossier = deps.root / RELEASE_DIR / 'assets'
-    assets = m['assets']
-    if not assets:
-        raise Echec('5', 'the manifest lists no asset')
-    noms = [a['name'] for a in assets]
-    if len(set(noms)) != len(noms):
-        raise Echec('5', 'an asset is listed twice')
-    attendus = set(noms)
-    en_parts = 0
-    for a in assets:
-        n = a['name']
-        if not RE_ASSET.fullmatch(n):
-            raise Echec('5', f'asset name "{n}" does not match dcs_<lowercase letters, digits, _>.html or .zip')
-        f = dossier / n
-        morceaux = _morceaux(dossier, n)
-        if f.is_file() and morceaux:
-            raise Echec('5', f'asset {n} is present both whole and in parts ({morceaux[0][1].name}...)')
-        if morceaux:
-            for i, (num, p) in enumerate(morceaux, 1):
-                if num != i:
-                    raise Echec('5', f'asset {n}: the parts are not a continuous run from part001 '
-                                     f'(expected {n}.part{i:03d}, found {p.name})')
-                attendus.add(p.name)
-            f = _joindre(deps, n, morceaux)
-            deps.joints[n] = f
-            en_parts += 1
-        elif not f.is_file():
-            raise Echec('5', f'asset {n} is not in {RELEASE_DIR}/assets/')
-        else:
-            attendus.add(n)
-        taille = f.stat().st_size
-        if taille != a['size']:
-            raise Echec('5', f'asset {n}: size {taille} differs from the manifest ({a["size"]})')
-        if taille >= TAILLE_MAX:
-            raise Echec('5', f'asset {n} is 2 GiB or more')
-        if _sha256(f) != a['sha256']:
-            raise Echec('5', f'asset {n}: SHA-256 differs from the manifest')
-        if _contient(f, MARQUE_DEV):
-            raise Echec('5', f'asset {n} carries a development build number (set DEV_BUILD = 0 in version_block.py and rebuild)')
-    en_trop = sorted(p.name for p in dossier.iterdir() if p.name not in attendus) if dossier.is_dir() else []
-    if en_trop:
-        raise Echec('5', f'files in {RELEASE_DIR}/assets/ not listed in the manifest: {", ".join(en_trop[:5])}')
-    return f'{len(assets)} asset(s) match the manifest' + (f' ({en_parts} joined from parts)' if en_parts else '')
-
-
-def _controle_notes(deps):
-    f = deps.root / RELEASE_DIR / 'notes.md'
-    if not f.is_file():
-        raise Echec('6', f'{RELEASE_DIR}/notes.md is missing')
-    try:
-        texte = f.read_text(encoding='utf-8')
-    except UnicodeDecodeError:
-        raise Echec('6', 'notes.md is not valid UTF-8')
-    if not texte.strip():
-        raise Echec('6', 'notes.md is empty')
-    return 'notes.md is not empty'
-
-
-def _paragraphe_changelog(deps, m):
-    """Le bloc qui suit la ligne `### Version numbers` du CHANGELOG au commit, jusqu'au titre `## ` suivant (`## Unreleased`, ou, une fois
-    la release nommee, `## MG-V<x.y.z> - AAAA-MM-JJ`), exclu, strip()."""
-    p = deps.git.run('show', f'{m["commit"]}:CHANGELOG.md', check=False)
-    manque = Echec('7', 'CHANGELOG.md at the commit has no "### Version numbers" block before "## Unreleased"')
-    if p.returncode != 0:
-        raise manque
-    bloc, dedans = [], False
-    for l in p.stdout.split('\n'):
-        if not dedans:
-            if l.rstrip() == '### Version numbers':
-                dedans = True
-            elif l.startswith('## '):
-                break
-        elif l.startswith('## '):
-            break
-        else:
-            bloc.append(l)
-    texte = '\n'.join(bloc).strip() if dedans else ''
-    if not texte:
-        raise manque
-    return texte
-
-
-def _controle_numerotation(deps, m):
-    source = _paragraphe_changelog(deps, m)
-    f = deps.root / RELEASE_DIR / 'notes.md'
-    lignes = f.read_text(encoding='utf-8').split('\n')
-    k = max((i for i, l in enumerate(lignes) if l.rstrip() == '## Version numbers'), default=-1)
-    if k < 0:
-        raise Echec('7', 'notes.md has no "## Version numbers" paragraph')
-    if '\n'.join(lignes[k + 1:]).strip() != source:
-        raise Echec('7', 'the "Version numbers" paragraph of notes.md differs from the CHANGELOG header')
-    return '"Version numbers" paragraph matches the CHANGELOG header'
-
-
-def controles(deps, branche, brut, lignes):
-    """Les sept controles dans l'ordre ; ajoute une ligne par controle execute a `lignes` ; leve Echec au premier defaut.
-    Renvoie (manifeste, essai)."""
-    def ligne(n, etat, msg):
-        lignes.append(f'{n}. {etat} - {msg}')
-
-    try:
-        m, essai = _manifeste(brut, branche)
-        ligne(1, 'OK', f'branch {branche}, tag {m["tag"]}')
-        msg, _ = _controle_commit(deps, m, essai)
-        ligne(2, 'OK', msg)
-        ligne(3, 'OK', _controle_changelog(deps, m))
-        ligne(4, 'OK', _controle_tag(deps, m))
-        ligne(5, 'OK', _controle_assets(deps, m))
-        ligne(6, 'OK', _controle_notes(deps))
-        ligne(7, 'OK', _controle_numerotation(deps, m))
-    except Echec as e:
-        ligne(e.quoi, 'FAILED', deps.scrub(e.message))
-        raise
-    return m, essai
-
-
-# ------------------------------------------------------------------ la publication
-
-def _tag_sur(deps, tag):
-    """Sha du commit vise par le tag (suit un tag annote)."""
-    repo = deps.repo
-    _, ref = _appel(deps, 'read-back', 'GET', f'/repos/{repo}/git/ref/tags/{tag}', ok=(200,))
-    obj = (ref or {}).get('object') or {}
-    if obj.get('type') == 'tag':
-        _, t = _appel(deps, 'read-back', 'GET', f'/repos/{repo}/git/tags/{obj.get("sha")}', ok=(200,))
-        obj = (t or {}).get('object') or {}
-    return obj.get('sha')
-
-
-def publier(deps, branche, m, etat):
-    """Les cinq etapes. `etat` : {'brouillon': id ou None} pour que l'appelant sache quoi nettoyer."""
-    repo, tag, c = deps.repo, m['tag'], m['commit']
-    notes = (deps.root / RELEASE_DIR / 'notes.md').read_text(encoding='utf-8')
-    _, rel = _appel(deps, 'step 1 (create the draft)', 'POST', f'/repos/{repo}/releases',
-                    corps={'tag_name': tag, 'target_commitish': c, 'name': m['title'], 'body': notes,
-                           'draft': True, 'prerelease': False})
-    rid = (rel or {}).get('id')
-    if not rid:
-        raise Echec('step 1 (create the draft)', 'the answer has no release id')
-    etat['brouillon'] = rid
-    haut = (rel.get('upload_url') or '').split('{')[0] or f'https://uploads.github.com/repos/{repo}/releases/{rid}/assets'
-    for a in m['assets']:
-        _appel(deps, f'step 2 (upload {a["name"]})', 'POST', f'{haut}?name={urllib.parse.quote(a["name"])}',
-               fichier=deps.joints.get(a['name']) or deps.root / RELEASE_DIR / 'assets' / a['name'])
-    _, lst = _appel(deps, 'step 2 (read back the files)', 'GET', f'/repos/{repo}/releases/{rid}/assets?per_page=100', ok=(200,))
-    vus = sorted((x.get('name'), x.get('size')) for x in (lst or []))
-    voulus = sorted((a['name'], a['size']) for a in m['assets'])
-    if vus != voulus:
-        raise Echec('step 2 (read back the files)', f'files on the draft {vus} differ from the manifest {voulus}')
-    _appel(deps, 'step 3 (publish)', 'PATCH', f'/repos/{repo}/releases/{rid}', corps={'draft': False, 'make_latest': 'true'})
-    etat['publiee'] = True
-    _, rel = _appel(deps, 'step 4 (read back the release)', 'GET', f'/repos/{repo}/releases/tags/{tag}', ok=(200,))
-    if not isinstance(rel, dict) or rel.get('draft') or rel.get('tag_name') != tag:
-        raise Echec('step 4 (read back the release)', 'the release is not published under the tag')
-    sha = _tag_sur(deps, tag)
-    if sha != c:
-        raise Echec('step 4 (read back the release)', f'tag {tag} points to {sha}, not to {c}')
-    p = deps.git.run('push', 'origin', '--delete', branche, check=False)
-    if p.returncode != 0:
-        raise Echec('step 5 (delete the branch)', f'git push --delete failed: {deps.scrub((p.stderr or p.stdout).strip())}')
-
-
-def _pousser_fichier(deps, branche, nom, texte, message):
-    """Committe .release/<nom> (auteur : le robot) et le pousse sur la branche, en avance rapide."""
-    dossier = deps.root / RELEASE_DIR
-    dossier.mkdir(exist_ok=True)
-    (dossier / nom).write_text(deps.scrub(texte), encoding='utf-8', newline='\n')
-    g = deps.git
-    g.run('add', '-f', '--', f'{RELEASE_DIR}/{nom}')
-    g.run('-c', f'user.name={BOT_NOM}', '-c', f'user.email={BOT_MAIL}', 'commit', '-q', '-m', message)
-    g.run('push', 'origin', f'HEAD:refs/heads/{branche}')
-
-
-def _tenter_pousser(deps, branche, nom, texte, message):
-    try:
-        _pousser_fichier(deps, branche, nom, texte, message)
-    except Exception as e:
-        deps.log(f'could not push {nom} to {branche}: {e}')
-
-
-def run(deps, branche):
-    """Code de sortie : 0 ou 1. Les fichiers joints sont supprimes a la fin, reussite ou echec."""
-    try:
-        return _run(deps, branche)
-    finally:
-        deps.nettoyer()
-
-
-def _run(deps, branche):
-    manifeste = deps.root / RELEASE_DIR / 'manifest.json'
-    if not manifeste.is_file():
-        deps.log('Waiting for the manifest (.release/manifest.json): nothing to do.')
-        return 0
-    lignes, etat = [], {}
-    essai = branche.startswith('release/essai-')
-    try:
+    def ask(self, method, path, ok=(200, 201, 204), **content):
+        address = path if path.startswith('https://') else '/repos/%s/%s' % (self.repo, path)
         try:
-            brut = manifeste.read_text(encoding='utf-8')
-        except UnicodeDecodeError:
-            brut = ''
-        m, essai = controles(deps, branche, brut, lignes)
-        for l in lignes:
-            deps.log(l)
-        if essai:
-            _tenter_pousser(deps, branche, 'CHECK.md', '\n'.join(lignes) + '\n', 'Release check: all controls passed')
+            status, answer = self.api.request(method, address, **content)
+        except OSError as error:
+            raise Failure('GitHub does not answer (%s)' % error)
+        if status not in ok:
+            why = answer.get('message', '') if isinstance(answer, dict) else ''
+            raise Failure('GitHub refused %s %s: %s %s' % (method, path.split('?')[0], status, why))
+        return status, answer
+
+    def of_commit(self, path):
+        """The text of a file at the commit."""
+        text = self.git('show', '%s:%s' % (self.commit, path), check=False)
+        if text is None:
+            raise Failure('%s is not in the commit' % path)
+        return text
+
+    def notes(self):
+        path = self.root / FOLDER / 'notes.md'
+        if not path.is_file():
+            raise Failure('%s/notes.md is missing' % FOLDER)
+        return path.read_text(encoding='utf-8')
+
+    def scrub(self, text):
+        for secret in filter(None, (self.token, self.token and base64.b64encode(('x-access-token:' + self.token).encode()).decode())):
+            text = text.replace(secret, '***')
+        return text
+
+    # ------------------------------------------------------------ the checks: each returns what it saw
+
+    def check_manifest(self):
+        try:
+            manifest = json.loads((self.root / FOLDER / 'manifest.json').read_text(encoding='utf-8'))
+        except ValueError as error:
+            raise Failure('manifest.json is not JSON (%s)' % error)
+        keys = {'tag', 'title', 'commit'}
+        if not isinstance(manifest, dict) or set(manifest) != keys or not all(isinstance(v, str) for v in manifest.values()):
+            raise Failure('manifest.json must have a tag, a title and a commit, three texts and nothing else')
+        self.tag, self.title, self.commit = manifest['tag'], manifest['title'].strip(), manifest['commit']
+        if not RE_TAG.fullmatch(self.tag) or not RE_COMMIT.fullmatch(self.commit) or not self.title:
+            raise Failure('the tag must be MG-V<x.y.z>, the commit 40 hexadecimal characters, the title not empty')
+        if not self.trial and self.branch != 'release/' + self.tag:
+            raise Failure('the branch %s is neither release/%s nor release/essai-<name>' % (self.branch, self.tag))
+        return '%s, at %s' % (self.tag, self.commit)
+
+    def check_commit(self):
+        if self.git('merge-base', '--is-ancestor', self.commit, 'HEAD', check=False) is None:
+            raise Failure('the branch does not start from the commit %s' % self.commit)
+        changed = self.git('diff', '--name-only', '--no-renames', self.commit, 'HEAD').split('\n')
+        others = [name for name in changed if name and not name.startswith(FOLDER + '/')]
+        if others:
+            raise Failure('the branch changes files outside %s/: %s' % (FOLDER, ', '.join(others[:5])))
+        self.git('fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main')
+        head = self.git('rev-parse', 'refs/remotes/origin/main').strip()
+        if head != self.commit and not self.trial:
+            raise Failure('the commit is not the head of main, which is %s' % head)
+        return 'only %s/ is added to the commit, which is %sthe head of main' % (FOLDER, '' if head == self.commit else 'not ')
+
+    def check_version(self):
+        text, number = self.of_commit('version_block.py'), RE_TAG.fullmatch(self.tag).group(1)
+        suite, dev = re.search(r"(?m)^SUITE_VERSION = '([^']*)'$", text), re.search(r'(?m)^DEV_BUILD = (\d+)$', text)
+        if not suite or not dev or suite.group(1) != number or dev.group(1) != '0':
+            raise Failure("version_block.py must say SUITE_VERSION = '%s' and DEV_BUILD = 0" % number)
+        return 'SUITE_VERSION = %s, DEV_BUILD = 0' % number
+
+    def check_changelog(self):
+        lines = self.of_commit('CHANGELOG.md').split('\n')
+        title = next((line for line in lines if re.fullmatch(r'## %s — \d{4}-\d\d-\d\d' % re.escape(self.tag), line)), None)
+        if not title:
+            raise Failure('CHANGELOG.md has no line "## %s — YYYY-MM-DD"' % self.tag)
+        return 'CHANGELOG.md has "%s"' % title
+
+    def check_notes(self):
+        wanted = section(self.of_commit('CHANGELOG.md'), '### ' + NUMBERS)
+        if not wanted or section(self.notes(), '## ' + NUMBERS) != wanted:
+            raise Failure('notes.md must end with "## %s" and that paragraph of CHANGELOG.md, word for word' % NUMBERS)
+        if not self.notes().split('## ' + NUMBERS)[0].strip():
+            raise Failure('notes.md says nothing of the release')
+        return 'notes.md says what is new and how versions are numbered'
+
+    def check_tag(self):
+        if self.ask('GET', 'git/ref/tags/' + self.tag, ok=(200, 404))[0] == 200:
+            raise Failure('the tag %s is already there' % self.tag)
+        if any(release['tag_name'] == self.tag for release in self.ask('GET', 'releases?per_page=100')[1]):
+            raise Failure('a release, maybe a draft, already has the tag %s' % self.tag)
+        return '%s is free' % self.tag
+
+    def check_tests(self):
+        runs = self.ask('GET', 'actions/workflows/tests.yml/runs?per_page=1&head_sha=' + self.commit)[1]['workflow_runs']
+        if not runs:
+            raise Failure('the action Tests has not run on the commit')
+        if runs[0]['conclusion'] != 'success':
+            raise Failure('the last run of the action Tests on the commit is not green: %s' % runs[0]['html_url'])
+        return 'the action Tests is green: %s' % runs[0]['html_url']
+
+    def build(self):
+        """The two pages, built here from the commit; the first one must be the page that the commit carries."""
+        with tempfile.TemporaryDirectory(prefix='release-') as folder:
+            for options in (['--check'], ['--offline', folder]):
+                command = [sys.executable, '-B', str(self.root / 'build_mission_generator.py'), '--mp', str(self.mission_plan), *options]
+                r = subprocess.run(command, capture_output=True, text=True)
+                if r.returncode:
+                    raise Failure('the build failed: %s' % (r.stderr or r.stdout).strip())
+            self.files = {PAGE: (self.root / 'dist' / PAGE).read_bytes(), OFFLINE: (Path(folder) / OFFLINE).read_bytes()}
+        return 'built: ' + '; '.join('%s, %d bytes, SHA-256 %s' % (name, len(data), sha256(data)) for name, data in self.files.items())
+
+    # ------------------------------------------------------------ publishing
+
+    def body(self):
+        """The notes, with the files and their SHA-256 before the paragraph on the numbers."""
+        rows = ''.join('| `%s` | %.1f MB | `%s` |\n' % (name, len(data) / 1e6, sha256(data)) for name, data in self.files.items())
+        news, numbers = self.notes().split('## ' + NUMBERS, 1)
+        return '%s\n\n## Files\n\n| file | size | SHA-256 |\n|---|---|---|\n%s\n## %s%s' % (news.rstrip(), rows, NUMBERS, numbers)
+
+    def publish(self):
+        """A draft first: nobody sees anything until the files on GitHub are ours."""
+        draft = self.ask('POST', 'releases', body={'tag_name': self.tag, 'target_commitish': self.commit, 'name': self.title,
+                                                   'body': self.body(), 'draft': True, 'prerelease': False})[1]
+        self.draft = 'releases/%d' % draft['id']
+        for name, data in self.files.items():
+            self.ask('POST', '%s?name=%s' % (draft['upload_url'].split('{')[0], urllib.parse.quote(name)), file=data)
+        there = {asset['name']: (asset['size'], asset.get('digest')) for asset in self.ask('GET', self.draft + '/assets')[1]}
+        for name, data in self.files.items():
+            size, digest = there.get(name, (None, None))
+            if size != len(data) or digest not in (None, 'sha256:' + sha256(data)):
+                raise Failure('%s is not on GitHub as it was sent' % name)
+        self.ask('PATCH', self.draft, body={'draft': False, 'make_latest': 'true'})
+        self.draft, self.published = None, True
+        tagged = self.ask('GET', 'git/ref/tags/' + self.tag)[1]['object']['sha']
+        if tagged != self.commit:
+            raise Failure('the tag is on %s' % tagged)
+        self.git('push', 'origin', '--delete', self.branch)
+
+    def answer(self, name, text):
+        """Writes the result on the branch."""
+        (self.root / FOLDER / name).write_text(text, encoding='utf-8', newline='\n')
+        self.git('add', '-f', '--', '%s/%s' % (FOLDER, name))
+        self.git(*ROBOT, 'commit', '-q', '-m', 'Release: %s' % name)
+        self.git('push', 'origin', 'HEAD:refs/heads/' + self.branch)
+
+    def run(self):
+        """The exit code of the action."""
+        if not (self.root / FOLDER / 'manifest.json').is_file():
+            print('No %s/manifest.json: nothing to do.' % FOLDER)
             return 0
-        publier(deps, branche, m, etat)
-        deps.log(f'Release {m["tag"]} published; branch {branche} deleted.')
-        return 0
-    except Echec as e:
-        message = deps.scrub(e.message)
-        for l in lignes:
-            deps.log(l)
-        deps.log(f'FAILED at {e.quoi}: {message}')
-        if essai:
-            _tenter_pousser(deps, branche, 'CHECK.md', '\n'.join(lignes) + '\n', 'Release check: a control failed')
-            return 1
-        suite = ''
-        if etat.get('brouillon') and not etat.get('publiee'):
+        said, name = [], ''
+        steps = [self.check_manifest, self.check_commit, self.check_version, self.check_changelog, self.check_notes, self.check_tag,
+                 self.check_tests, self.build] + ([] if self.trial else [self.publish])
+        try:
+            for step in steps:
+                name = step.__name__.replace('check_', '')
+                said.append('- OK, %s: %s' % (name, step() or 'done'))
+            failed = False
+        except Exception as failure:            # whatever it is, no draft may be left behind without a word
+            said.append('- **FAILED, %s**: %s' % (name, failure if isinstance(failure, Failure) else repr(failure)))
+            failed = True
+            if self.draft:
+                said.append(self.drop_draft())
+            if self.published:
+                said.append('- The release is published, and stays: finish by hand.')
+        text = self.scrub('\n'.join(said) + '\n')
+        print(text, flush=True)
+        if self.trial or failed:
             try:
-                _appel(deps, 'delete the draft', 'DELETE', f'/repos/{deps.repo}/releases/{etat["brouillon"]}')
-                suite = 'The draft release was deleted.'
-            except Echec as e2:
-                suite = f'The draft release could not be deleted: {deps.scrub(e2.message)}'
-        elif etat.get('publiee'):
-            suite = 'The release was already published and is left as it is.'
-        texte = (f'# Release failed\n\n- Control or step: {e.quoi}\n- Message: {message}\n'
-                 + (f'- {suite}\n' if suite else '') + f'- Time (UTC): {deps.utc()}\n')
-        _tenter_pousser(deps, branche, 'FAILED.md', texte, 'Release failed: see .release/FAILED.md')
-        return 1
+                self.answer('CHECK.md' if self.trial else 'FAILED.md', text)
+            except Failure as failure:
+                print(self.scrub('The branch could not be told: %s' % failure), flush=True)
+        return int(failed)
+
+    def drop_draft(self):
+        try:
+            self.ask('DELETE', self.draft)
+            return '- The draft was deleted: nothing is published.'
+        except Failure as failure:
+            return '- The draft is still there, delete it by hand: %s' % failure
 
 
-def main():
-    token = os.environ.get('GITHUB_TOKEN', '')
-    repo = os.environ['GITHUB_REPOSITORY']
-    branche = os.environ['GITHUB_REF_NAME']
-    deps = Deps(Git(os.getcwd()), Api(token, os.environ.get('GITHUB_API_URL', API_DEFAUT)), repo, token)
-    return run(deps, branche)
+def section(text, title):
+    """What is under a title, up to the next title of level two."""
+    match = re.search(r'(?ms)^%s *\n(.*?)(?=^## |\Z)' % re.escape(title), text)
+    return match.group(1).strip() if match else ''
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    env = os.environ
+    api = Api(env['GITHUB_TOKEN'], env.get('GITHUB_API_URL', 'https://api.github.com'))
+    sys.exit(Release(os.getcwd(), env['GITHUB_REF_NAME'], env['GITHUB_REPOSITORY'], api, env['MG_MP'], env['GITHUB_TOKEN']).run())

@@ -1,10 +1,12 @@
 /**
- * The terrain of the open mission: taken from the device, or downloaded once and checked by its fingerprint, or read from a file chosen by
- * hand. Without it the page still works; a line above the panel says what is missing and what to do about it.
+ * The terrain of the open mission: taken from the page when it carries it, else from the device, or downloaded once and checked by its
+ * fingerprint, or read from a file chosen by hand. Without it the page still works; a line above the panel says what is missing and what to
+ * do about it.
  */
 import { openTerrain } from '../terrain/terrain.js';
 import { keep, readKept } from './device.js';
 import { el } from './dom.js';
+import { embeddedFile } from './embedded.js';
 import { bytesOf, chooseFile } from './files.js';
 import { t } from './i18n.js';
 import { button, message } from './kit.js';
@@ -63,7 +65,8 @@ export function followTerrain(app, { index, usual }) {
       turn++;
       return say({ phase: 'unknown' });
     }
-    return take(theatre, async tell => await fromDevice(theatre, index[theatre]) ?? fromNetwork(index[theatre], tell));
+    return take(theatre, async tell => await fromPage(index[theatre]) ?? await fromDevice(theatre, index[theatre])
+      ?? fromNetwork(index[theatre], tell));
   }
 
   const choose = () => chooseFile('', file => {
@@ -84,6 +87,12 @@ export function followTerrain(app, { index, usual }) {
 }
 
 // ---- where it comes from: each gives the terrain, and its bytes when the device does not have them yet
+
+/** The offline page carries it: the build has checked it against the index. */
+async function fromPage({ file }) {
+  const bytes = await embeddedFile(file);
+  return bytes && { terrain: await openTerrain(bytes) };
+}
 
 /** What was kept was checked before; its own checksums tell if the device has damaged it since. */
 async function fromDevice(theatre, { file }) {
