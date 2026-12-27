@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **Three more kinds of mission**: close support (our troops hold or advance against a stronger force, with smoke on request from the radio menu), interdiction (a column and its escort to stop before it reaches the front, with a decoy when it is hard) and air defence (a site to silence; the flights armed against radars go first, helicopters stay close to the ground). Each flight has its hour over the objective, the engines counted. The draw and the briefing say what the mission is won with, and when it happens. How long our troops hold is an estimate, and none of this was tried in DCS yet.
+- **In air defence, what you tick comes first**: enemy fighters and patrols have their share of the threat before the rest is filled, and the draw says what found no room, and why.
 - **Equip and command by hand**: each flight has its start, loadout, livery, radio and settings, folded, with a summary. A loadout that is ready comes first, for the role and the year; then station by station, where only what DCS takes is offered, with the mass at take-off that follows. What one aircraft has can be copied to its flight in one touch. The start changes base, stand, pad or engines, or goes to a place shown on the map.
 - **Tasks in sentences**: "Escort …", "Attack …", "Circle at …": the target is shown on the map. The 31 tasks of the tool are there; 19 of them were written from the files of DCS and have not been seen in a real mission yet: the screen says which. The options of the AI are set from the start or from any point of the route.
 - What an airfield or a pad offers to players who come during the game: aircraft, running engines, unlimited stocks.
