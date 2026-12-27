@@ -1,17 +1,17 @@
 /** Moving things. */
 import { assign, get, list, relist, setIn } from '../lua.js';
 import { offset } from '../geo.js';
-import { findGroup, findUnit, findZone, putZone, saveGroup } from '../edit.js';
+import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
 import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { requireGround, requireInside } from '../ground.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { indexOf, memo } from '../walk.js';
+import { ON_ROAD, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { resolveRefs } from './refs.js';
 
 export const MOVABLE = ['group', 'unit', 'zone', 'target'];
-const placeOf = (table) => ({ x: get(table, 'x'), y: get(table, 'y') });
 const added = (point, by) => ({ x: point.x + by.x, y: point.y + by.y });
 
 /** Where a thing is: a group is where its first unit is. */
@@ -47,7 +47,7 @@ function requireFree(state, { table, category }, ref) {
 /** Refuses a group with a unit where it cannot stand. */
 export function requireStands(ctx, table, category) {
   const kind = get(table, 'units', 1, 'category'),
-    road = get(pointsOf(table)[0], 'action') === 'On Road';
+    road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   for (const unit of list(get(table, 'units'))) {
     const how = { road, aircraft: kind === 'Planes' || kind === 'Helicopters' };
     requireGround(ctx.terrain, category, placeOf(unit), how, { unitId: get(unit, 'unitId'), type: get(unit, 'type') });
@@ -68,12 +68,11 @@ export function moveGroup(ctx, state, ref, by, route) {
     { table, category } = placement;
   requireFree(state, placement, ref);
   if (category === 'static') return saved(state, placement, moveStatic(ctx, placement, by));
-  const units = get(table, 'units'),
-    [start, ...rest] = pointsOf(table),
+  const [start, ...rest] = pointsOf(table),
     shift = (t) => assign(t, added(placeOf(t), by));
   const result =
     route === 'keep' && rest.length
-      ? putRoute(ctx, { table: setIn(table, ['units'], relist(units, list(units).map(shift))), category }, [shift(start), ...rest])
+      ? putRoute(ctx, { table: mapUnits(table, (unit) => added(placeOf(unit), by)), category }, [shift(start), ...rest])
       : shiftGroup(ctx, placement, by);
   requireStands(ctx, result.table, category);
   return saved(state, placement, result);
@@ -87,23 +86,15 @@ function saved(state, placement, { table, legs }) {
 function moveUnit(ctx, state, ref, by) {
   const placement = findUnit(state, ref.id),
     { table, category } = placement,
-    unit = unitIn(table, ref.id),
-    units = get(table, 'units');
+    unit = unitIn(table, ref.id);
   if (category === 'static') return moveGroup(ctx, state, { kind: 'group', id: get(table, 'groupId') }, by);
   requireFree(state, placement, ref);
   const moved = assign(unit, added(placeOf(unit), by)),
-    road = get(pointsOf(table)[0], 'action') === 'On Road';
+    road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   requireGround(ctx.terrain, category, placeOf(moved), { road }, { unitId: ref.id, type: get(unit, 'type') });
-  const next = setIn(
-    table,
-    ['units'],
-    relist(
-      units,
-      list(units).map((u) => (u === unit ? moved : u)),
-    ),
-  );
+  const next = mapUnits(table, (u) => (u === unit ? placeOf(moved) : null));
   const loose = outOfFormation(state, get(table, 'groupId'));
-  if (get(units, 1) !== unit) return saved(loose, placement, { table: next, legs: [] });
+  if (get(table, 'units', 1) !== unit) return saved(loose, placement, { table: next, legs: [] });
   const [start, ...rest] = pointsOf(table);
   return saved(loose, placement, putRoute(ctx, { table: next, category }, [assign(start, placeOf(moved)), ...rest]));
 }
@@ -123,12 +114,12 @@ function moveZone(ctx, state, { id }, by) {
 }
 
 /** The zone around a target of the map goes with it. */
-function moveTarget(ctx, state, { id }, by, along) {
+function moveTarget(ctx, state, { id }, by) {
   const target = state.meta.targets.find((t) => t.id === id),
     place = added(target, by);
   requireInside(ctx.terrain, place);
   const next = withMeta(state, { targets: state.meta.targets.map((t) => (t === target ? { ...t, ...place } : t)) });
-  return target.zoneId && !along.has(`zone ${target.zoneId}`) ? moveZone(ctx, next, { id: target.zoneId }, by) : { state: next, legs: [] };
+  return target.zoneId ? moveZone(ctx, next, { id: target.zoneId }, by) : { state: next, legs: [] };
 }
 
 function shiftOf(state, first, { to, byBearingDeg, byDistanceM }) {
@@ -143,6 +134,7 @@ function shiftOf(state, first, { to, byBearingDeg, byDistanceM }) {
 
 export const moveObjects = defineOp({
   name: 'move_objects',
+  touches: true,
   summary: 'Moves groups, units, zones and targets together.',
   input: fields({
     refs: refs(MOVABLE),
@@ -164,8 +156,7 @@ export const moveObjects = defineOp({
   returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route' },
   run(ctx, { refs: wanted, route = 'shift', ...where }) {
     const found = resolveRefs(ctx.state, wanted),
-      by = shiftOf(ctx.state, found[0], where),
-      along = new Set(found.map((r) => `${r.kind} ${r.id}`));
+      by = shiftOf(ctx.state, found[0], where);
     const roadLegs = {};
     let { state } = ctx;
     for (const ref of found) {
@@ -176,7 +167,7 @@ export const moveObjects = defineOp({
             ? moveUnit(ctx, state, ref, by)
             : ref.kind === 'zone'
               ? moveZone(ctx, state, ref, by)
-              : moveTarget(ctx, state, ref, by, along);
+              : moveTarget(ctx, state, ref, by);
       state = step.state;
       if (step.legs.length) roadLegs[ref.kind === 'unit' ? get(findUnit(state, ref.id).table, 'groupId') : ref.id] = step.legs;
     }

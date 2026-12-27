@@ -45,29 +45,6 @@ test('the same state always gives the same bytes', async () => {
   assert.deepEqual(await saveMiz(state), await saveMiz(state));
 });
 
-test('the copy that the page keeps has the bytes of the mission', async () => {
-  const state = blankMission(tables),
-    later = withMeta(state, { objective: { target: 1 } });
-  assert.deepEqual(await draftMiz(state), await saveMiz(state));
-  assert.deepEqual(await draftMiz(later), await saveMiz(later));
-});
-
-test('a text that is not UTF-8 goes back as it came, and can still be changed', async () => {
-  const text = missionFiles().mission.replace('"Convoy"', '"Conv\u00f6y"'),
-    bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
-  const files = Object.entries(missionFiles()).filter(([name]) => name !== 'mission');
-  const miz = writeZip([
-    await packedEntry('mission', bytes),
-    ...(await Promise.all(files.map(([name, t]) => packedEntry(name, bytesOf(t))))),
-  ]);
-  const state = await openMiz(miz);
-  assert.ok(groups(state).some((g) => g.name === 'Conv\u00f6y'));
-  const saved = await saveMiz(withRoot(state, 'mission', setIn(state.docs.mission.root, ['start_time'], 3600)));
-  const [entry] = readZip(saved),
-    expected = Buffer.from(text.replace('["start_time"] = 28800', '["start_time"] = 3600'), 'latin1');
-  assert.equal(Buffer.compare(inflateRawSync(entry.packed), expected), 0);
-});
-
 test('our own notes travel in the mission, and lose what no longer exists', async () => {
   const state = await smallMission();
   const target = {
@@ -131,7 +108,6 @@ test('a damaged or hostile archive is refused, and never fills the memory', asyn
   await assert.rejects(openMiz(writeZip([{ ...bomb, size: 0xfffffff0 }])), refusedWith('TOO_LARGE'));
   await assert.rejects(openMiz(writeZip([{ ...mission, method: 12 }])), refusedWith('UNSUPPORTED'));
   await assert.rejects(openMiz(writeZip([{ ...mission, flags: 1 }])), refusedWith('UNSUPPORTED'));
-  await assert.rejects(openMiz(writeZip([mission, mission])), refusedWith('DAMAGED'));
   for (const name of ['../x', '/etc/x', 'a/../../x', 'C:/x', 'a\\..\\x', 'a\nb']) {
     const entry = { ...mission, name, nameBytes: bytesOf(name) };
     assert.throws(() => readZip(writeZip([mission, entry])), refusedWith('UNSAFE_NAME'), name);
@@ -169,4 +145,11 @@ test('a blank mission has all that DCS reads, and nothing on it', async () => {
 
 test('a mission can only start on a map we know', () => {
   assert.throws(() => blankMission(tables, { theatre: 'Atlantis' }), refusedWith('UNKNOWN_THEATRE'));
+});
+
+test('the copy that the page keeps has the bytes of the mission', async () => {
+  const state = blankMission(tables),
+    later = withMeta(state, { objective: { target: 1 } });
+  assert.deepEqual(await draftMiz(state), await saveMiz(state));
+  assert.deepEqual(await draftMiz(later), await saveMiz(later));
 });

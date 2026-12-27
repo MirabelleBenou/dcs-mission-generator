@@ -41,24 +41,17 @@ jobs:
       - name: Core, terrain and generator tests (Node)
         run: node --test 'tests/node/**/*.test.js'
 
-      # read only: the pinned commit alone, without the files of Git LFS
       - name: Fetch Mission Plan at the pinned commit
         run: |
-          repo=$(python3 -c "import json; print(json.load(open('mission_plan_base.json'))['repo'])")
-          commit=$(python3 -c "import json; print(json.load(open('mission_plan_base.json'))['commit'])")
-          mp="$RUNNER_TEMP/mp"
-          git init -q "$mp"
-          git -C "$mp" remote add origin "$repo"
-          GIT_LFS_SKIP_SMUDGE=1 git -C "$mp" fetch -q --depth 1 origin "$commit"
-          git -C "$mp" -c advice.detachedHead=false checkout -q FETCH_HEAD
-          echo "MG_MP=$mp" >> "$GITHUB_ENV"
+          python -B tools/fetch_mission_plan.py "$RUNNER_TEMP/mp"
+          echo "MG_MP=$RUNNER_TEMP/mp" >> "$GITHUB_ENV"
 
       - name: Check that dist/ is what the sources build
         run: python -B build_mission_generator.py --mp "$MG_MP" --check
 
       - name: Install the test tools
         run: |
-          pip install pytest==9.1.1 pytest-xdist==3.8.0 playwright==1.63.0
+          pip install pytest==9.1.1 pytest-xdist==3.8.0 playwright==1.63.0 numpy scipy opencv-python-headless scikit-image
           python -m playwright install --with-deps chromium
 
       - name: Build, tools and page tests (pytest)

@@ -113,10 +113,12 @@ def test_a_tap_in_edit_mode_gives_its_point_and_nothing_else(parts):
       rp.prepare();
       rp.onTap((...tap) => heard.push(tap));
       rp.onMode(m => heard.push(m));
-      rp.map().setView([34.6, 34.6], 10, { animate: false });      // at sea, far from any airfield
     }""")
     parts.mouse.click(1000, 450)
-    parts.evaluate("parts.rp.setMode('edit')")
+    parts.evaluate("""() => {
+      parts.rp.setMode('edit');                                            // which opens an empty mission, and shows it
+      parts.rp.map().setView([34.6, 34.6], 10, { animate: false });        // at sea, far from any airfield
+    }""")
     parts.mouse.click(1000, 300)
     (mode, (point, place)), box = heard(parts), parts.locator('#map').bounding_box()
     expected = parts.evaluate('at => parts.rp.toDcs(parts.rp.map().containerPointToLatLng(at))', [1000 - box['x'], 300 - box['y']])
@@ -139,7 +141,7 @@ def test_every_symbol_is_drawn_in_both_styles_and_the_side_changes_it(parts):
 
 def test_an_overlay_has_its_own_height_and_the_map_can_show_points(parts):
     seen = parts.evaluate("""() => {
-      const { rp } = parts, group = rp.overlay('test', 620), at = { x: 50000, y: 20000 };
+      const { rp } = parts, group = rp.overlay('of a test', 620), at = { x: 50000, y: 20000 };
       rp.leaflet().circleMarker(rp.toLatLng(at), { pane: group.options.pane }).addTo(group);
       rp.showOnMap([at, { x: 60000, y: 30000 }]);
       const zoom = rp.map().getZoom(), inside = rp.map().getBounds().contains(rp.toLatLng(at));

@@ -97,9 +97,10 @@ export function templateInput(resolved, { side, name, route = [], meta }) {
   const { id, level, country, threatPoints: points, units, moving, skill, alarm, dispersalS } = resolved;
   const vehicles = units.filter((u) => u.category === 'vehicle');
   const statics = units.filter((u) => u.category === 'static');
+  const facing = ({ headingDeg, ...piece }) => (route.length ? piece : { ...piece, headingDeg }); // on a route, DCS sets the headings
   const parts = moving ? [vehicles] : PARTS.map((part) => vehicles.filter((u) => u.part === part));
   const groups = parts.filter((list) => list.length).map((list, i) => ({
-    category: 'vehicle', name: i ? `${name}-${list[0].part}` : name, units: list.map((u) => ({ ...pieceOf(u), skill })),
+    category: 'vehicle', name: i ? `${name}-${list[0].part}` : name, units: list.map((u) => ({ ...facing(pieceOf(u)), skill })),
     ...(route.length && { route }), orders: { alarm, ...(dispersalS && { dispersalS }) },
   }));
   if (statics.length) {

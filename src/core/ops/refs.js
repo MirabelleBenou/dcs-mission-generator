@@ -6,11 +6,16 @@ import { Refusal } from '../refusal.js';
 
 const CLOSE = 5;
 
-/** The refs of an input, each by its id, without the doubles and without the units whose group is there too. */
+/**
+ * The refs of an input, each by its id, without the doubles and without what goes along with another: a unit whose group is there too, the
+ * zone of a target.
+ */
 export function resolveRefs(state, refs) {
   const byKey = new Map(refs.map((ref) => resolveRef(state, ref)).map((ref) => [`${ref.kind} ${ref.id}`, ref]));
   const found = [...byKey.values()];
-  return found.filter(({ kind, id }) => kind !== 'unit' || !byKey.has(`group ${groupIdOfUnit(state, id)}`));
+  const zonesOfTargets = found.filter(({ kind }) => kind === 'target').map(({ id }) => state.meta.targets.find((t) => t.id === id).zoneId);
+  const goesAlong = { unit: (id) => byKey.has(`group ${groupIdOfUnit(state, id)}`), zone: (id) => zonesOfTargets.includes(id) };
+  return found.filter(({ kind, id }) => !goesAlong[kind]?.(id));
 }
 
 /** One ref by its id. Refused: NOT_FOUND, AMBIGUOUS_NAME, AMBIGUOUS_ID. */

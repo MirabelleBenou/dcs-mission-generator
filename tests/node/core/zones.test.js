@@ -89,3 +89,23 @@ test('the objective goes away with the group that was it', async () => {
   assert.equal(store.state.meta.objective, null);
   assert.equal(get(store.state.docs.mission.root, 'theatre'), 'Syria');
 });
+
+test('a target and its zone, chosen together, go as one', async () => {
+  const { store, does } = await smallStore();
+  const made = () => does('add_target', { kind: 'bridge', pos: { x: 500, y: 500 }, headingDeg: 0, lengthM: 90, widthM: 10 }),
+    both = ({ targetId, zoneId }) => [
+      { kind: 'target', id: targetId },
+      { kind: 'zone', id: zoneId },
+    ];
+  const first = made(),
+    zoneOf = ({ zoneId }) => zones(store.state).find((z) => z.id === zoneId);
+  const [corner] = zoneOf(first).corners;
+  does('rotate_objects', { refs: both(first), byDeg: 90 });
+  const [turned] = zoneOf(first).corners;
+  // a quarter turn around the middle: north becomes east
+  assert.deepEqual([Math.round(turned.x - 500), Math.round(turned.y - 500)], [Math.round(500 - corner.y), Math.round(corner.x - 500)]);
+  does('move_objects', { refs: both(first), byBearingDeg: 0, byDistanceM: 100 });
+  assert.equal(Math.round(zoneOf(first).x), 600);
+  does('delete_objects', { refs: both(first) });
+  assert.deepEqual([store.state.meta.targets, zoneOf(first)], [[], undefined]);
+});

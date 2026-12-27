@@ -1,7 +1,7 @@
 /** Reading a terrain file: its header, and its sections, each compressed alone. The layout is described in tools/terrain/assemble.py. */
 
 const MAGIC = 'DMGT';
-const VERSION = 1;
+const VERSION = 2;
 const PROLOGUE = 16;
 
 /** A file that is not a terrain this version can read. `code`: 'notATerrain', 'otherVersion', 'truncated' or 'damaged'. */

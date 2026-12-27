@@ -7,6 +7,7 @@
  * @typedef {{ name: string, root: LuaTable, text: string }} LuaDoc
  */
 import { Reader } from './lua-reader.js';
+import { Refusal } from './refusal.js';
 
 const MAX_DEPTH = 200; // Lua 5.1 itself stops at 200 nested tables
 const SMALL = 12; // up to here, looking through the keys is faster than a Map
@@ -55,11 +56,12 @@ function positionOf(table, key) {
 // ---------------------------------------------------------------- reading
 
 /**
- * Reads `mission = { … }`.
+ * Reads `mission = { … }`. Refused: TOO_LARGE, for more tables than `budget` has left.
  * @param {string} text
+ * @param {{ tables: number }} [budget]  how many tables may still be read; what is read is taken from it
  * @returns {LuaDoc}
  */
-export function parseLua(text) {
+export function parseLua(text, budget = { tables: Infinity }) {
   const reader = new Reader(text, text.charCodeAt(0) === 0xfeff ? 1 : 0),
     known = new Map();
   reader.next();
@@ -67,13 +69,15 @@ export function parseLua(text) {
   if (!name) reader.fail('the name of a table is missing');
   reader.equals();
   if (reader.next() !== 123) reader.fail('a table is missing');
-  const root = readTable(reader, known, 1);
+  const root = readTable(reader, known, 1, budget);
+  while (reader.next() === 59) reader.at++;
   if (!Number.isNaN(reader.next())) reader.fail('something follows the table');
   return Object.freeze({ name, root, text });
 }
 
-function readTable(reader, known, depth) {
+function readTable(reader, known, depth, budget) {
   if (depth > MAX_DEPTH) reader.fail('too many tables one inside the other');
+  if (--budget.tables < 0) throw new Refusal('TOO_LARGE', { detail: 'too many tables' });
   const table = new LuaTable([], [], null);
   table.text = reader.text;
   table.start = reader.at++;
@@ -83,7 +87,7 @@ function readTable(reader, known, depth) {
     if (first === 125) break;
     const key = reader.key(first) ?? nextIndex++,
       c = reader.next();
-    const value = c === 123 ? readTable(reader, known, depth + 1) : reader.scalar(c);
+    const value = c === 123 ? readTable(reader, known, depth + 1, budget) : reader.scalar(c);
     if (value !== undefined) addRead(table, shared(known, key), typeof value === 'string' ? shared(known, value) : value);
     if (!reader.separator() && reader.next() !== 125) reader.fail('a comma or a closing brace is missing');
   }
@@ -382,7 +386,7 @@ function layoutOf(table) {
     c = reader.next();
     const valueStart = reader.at;
     if (c !== 123) reader.scalar(c);
-    else reader.at = inner.get(valueStart) ?? readTable(reader, new Map(), 1).end;
+    else reader.at = inner.get(valueStart) ?? readTable(reader, new Map(), 1, { tables: Infinity }).end;
     const valueEnd = reader.at,
       closed = reader.separator();
     const to = endOfLine(text, closed ? reader.at : valueEnd);

@@ -7,6 +7,7 @@ import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, dial, note, numberField, section, select } from '../kit.js';
+import { refsTogether } from '../sets.js';
 import { typeName } from '../names.js';
 
 const SHOWN = 24;
@@ -53,9 +54,10 @@ function picture(layout) {
   return svg;
 }
 
-/** A heading, as a number and as an arrow to turn. The map follows the arrow; letting go is one step of undo. */
+/** A heading, as a number and as an arrow to turn. The map follows the arrow; letting go is one step of undo. A set turns as one. */
 export function headingField(app, { headingDeg }, ref, label) {
-  const input = deg => ({ refs: [ref], headingDeg: deg });
+  const refs = refsTogether(app.session, ref), pivot = refs.length > 1 ? 'together' : 'each';
+  const input = deg => ({ refs, pivot, headingDeg: deg });
   let gesture = null;
   const number = numberField({ label, name: `${ref.kind}.heading`, bare: true, value: Math.round(headingDeg) % 360, min: 0,
     max: 359, unit: '°',

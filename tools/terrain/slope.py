@@ -14,11 +14,10 @@ STEPS_DEG = [3, 6, 10, 15, 25]
 
 
 def slope_deg(metres):
-    """The steepest slope at each cell, in degrees."""
-    north, east = np.zeros_like(metres), np.zeros_like(metres)
-    north[1:-1] = (metres[:-2] - metres[2:]) / (2 * CELL_M)
-    east[:, 1:-1] = (metres[:, 2:] - metres[:, :-2]) / (2 * CELL_M)
-    return np.degrees(np.arctan(np.hypot(north, east)))
+    """The steepest slope at each cell, in degrees; NaN where the relief is not known."""
+    slopes = np.degrees(np.arctan(np.hypot(*np.gradient(metres, CELL_M))))
+    slopes[np.isnan(metres)] = np.nan
+    return slopes
 
 
 def main():

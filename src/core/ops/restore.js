@@ -1,6 +1,7 @@
 /** A group as it was before the user changed it. */
-import { assign, get, list, relist, setIn } from '../lua.js';
-import { checkName, findGroup, insertGroup, mission, nextIds, saveGroup, setText, takeOutGroup, usedNames } from '../edit.js';
+import { get, list } from '../lua.js';
+import { checkName, findGroup, insertGroup, mapUnits, mission, nextIds, saveGroup, takeOutGroup, usedNames } from '../edit.js';
+import { setText } from '../dictionary.js';
 import { withMeta } from '../state.js';
 import { indexOf } from '../walk.js';
 import { groupById } from '../views.js';
@@ -16,18 +17,11 @@ export function canRestore(state, groupId) {
 /** The units that went away since may have left their ids to others: they come back under new ones. */
 function withFreeIds(state, table, groupId) {
   const { units } = indexOf(mission(state)),
-    first = nextIds(state).unit,
-    all = list(get(table, 'units'));
+    all = list(get(table, 'units')),
+    first = nextIds(state, all.length).unit;
   const isTaken = (unit) => units.has(get(unit, 'unitId')) && get(units.get(get(unit, 'unitId')).table, 'groupId') !== groupId;
   if (!all.some(isTaken)) return table;
-  return setIn(
-    table,
-    ['units'],
-    relist(
-      get(table, 'units'),
-      all.map((unit, i) => (isTaken(unit) ? assign(unit, { unitId: first + i }) : unit)),
-    ),
-  );
+  return mapUnits(table, (unit, i) => (isTaken(unit) ? { unitId: first + i } : null));
 }
 
 export const restoreGroup = defineOp({
@@ -55,7 +49,9 @@ export const restoreGroup = defineOp({
     const { [groupId]: touched, ...others } = named.meta.groups,
       { [groupId]: origins, ...kept } = named.origins ?? {};
     const groups = Object.freeze(meta ? { ...others, [groupId]: meta } : others);
-    return { state: Object.freeze({ ...withMeta(named, { groups }), origins: Object.freeze(kept) }),
-      changed: [{ kind: 'group', id: groupId }] };
+    return {
+      state: Object.freeze({ ...withMeta(named, { groups }), origins: Object.freeze(kept) }),
+      changed: [{ kind: 'group', id: groupId }],
+    };
   },
 });

@@ -66,6 +66,7 @@ function sidesSection(app, sides) {
 /** DCS gives a flight no start on an airfield of the other side. */
 function basesSection(app) {
   const { airbases } = app.store.run('list_airbases', { limit: 1000 }), bases = airbases.sort((a, b) => a.name.localeCompare(b.name));
+  if (!bases.length) return null;                              // the tables do not know the airfields of every theatre
   const names = side => bases.filter(base => base.side === side).map(({ name }) => name);
   return section({ id: 'settings.bases', title: t('bases.title'), open: false,
     summary: t('sides.count', { blue: names('blue').length, red: names('red').length }),

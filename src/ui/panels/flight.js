@@ -1,10 +1,12 @@
-/** A flight: its aircraft, where it starts from, who flies it. */
+/** A flight: its aircraft, where it starts from, who flies it, what it is for and what it carries. */
 import { tryTo } from './run.js';
 import { el } from '../dom.js';
-import { t } from '../i18n.js';
+import { hasText, language, t } from '../i18n.js';
 import { note, numberField, section, select } from '../kit.js';
+import { loadoutsOf, weaponInfo } from '../../core/loadouts.js';
 import { loadTables, typeInfo } from '../../core/tables.js';
 import { typeName } from '../names.js';
+import { number } from '../words.js';
 
 const MOST = 4;
 const PLAYERS = 'Client';
@@ -24,6 +26,9 @@ export function flightSection(app, group) {
         resize(app, group, wanted) })),
     flyable && pilots(app, group),
     note(startText(route[0], app)),
+    el('dl', { class: 'mg-load' }, el('dt', {}, t('flight.task')), el('dd', {}, taskText(group)),
+      el('dt', {}, t('flight.load')), ...loadTexts(app, group).map(text => el('dd', {}, text))),
+    note(t('flight.load.later')),
     units.length > 1 && note(t('flight.oneType')),
   ].filter(Boolean) });
 }
@@ -61,4 +66,35 @@ function startText({ type, airbaseId, padUnitId }, { store }) {
   const where = base ?? (padUnitId === null ? null : t('flight.pad'));
   const how = t(`flight.start.${['parkingCold', 'parkingHot', 'runway', 'groundCold', 'groundHot'].includes(type) ? type : 'air'}`);
   return t('flight.start', { how: where ? `${how}, ${where}` : how });
+}
+
+/** The task of DCS, as its editor names it. */
+function taskText({ task }) {
+  const key = `flight.task.${(task ?? 'Nothing').replaceAll(' ', '')}`;
+  return hasText(key) ? t(key) : task;
+}
+
+/** What each aircraft carries; aircraft that carry the same take one line. */
+function loadTexts({ store }, { id, units: [{ type }] }) {
+  const { payload } = store.run('get_object', { ref: { kind: 'group', id }, parts: ['payload'] }).object, texts = new Map();
+  for (const { pylons, fuel } of payload) {
+    const kilos = Number(fuel), text = [weaponsText(type, Object.values(pylons ?? {}).map(({ CLSID }) => CLSID)),
+      kilos > 0 && t('flight.fuel', { kilos: number(Math.round(kilos)) })].filter(Boolean).join(', ');
+    texts.set(text, (texts.get(text) ?? 0) + 1);
+  }
+  return texts.size === 1 ? [...texts.keys()] : [...texts].map(([text, count]) => t('flight.load.some', { count, text }));
+}
+
+/** One of our loadouts by its name, or the weapons one by one, as DCS names them. */
+function weaponsText(type, carried) {
+  if (!carried.length) return t('flight.unarmed');
+  const tables = loadTables(), same = ({ pylons }) => String(Object.values(pylons).sort()) === String(carried.toSorted());
+  const ours = loadoutsOf(tables, type).find(same);
+  if (ours) return ours.name[language()];
+  const count = new Map();
+  for (const clsid of carried) {
+    const name = weaponInfo(tables, clsid)?.name ?? t('flight.unknownWeapon');
+    count.set(name, (count.get(name) ?? 0) + 1);
+  }
+  return [...count].map(([name, n]) => `${n} × ${name}`).join(', ');
 }

@@ -2,35 +2,72 @@
 
 # DCS Mission Generator
 
-A mission editor for DCS World, in the browser: open a `.miz` or start from an empty map, place and move units, buildings and flights, have the generator add an objective and its defence if you want it, and write the `.miz` back without touching what you left alone.
+A mission editor for DCS World, in the browser, on a computer, a tablet or a phone. Open a `.miz` or start from an empty map, place and move what you want, have the generator build a strike around an objective if you like, and take the `.miz` back: what you did not touch comes out as it was.
 
-**Work in progress.** Nothing has been tried in DCS yet.
+**[Use it online](https://mirabellebenou.github.io/dcs-mission-generator/dist/dcs_mission_generator.html)** · **[Download the offline page](https://github.com/MirabelleBenou/dcs-mission-generator/releases)**
 
-## Use it
+> **Not tried in DCS yet.** The missions it writes are read back and compared, but none has been opened or flown in the game. Keep a copy of your mission before you replace it.
 
-Open [`dist/dcs_mission_generator.html`](dist/dcs_mission_generator.html) in a browser, from the disk or from a server. It is one file: nothing to install, no account. Only the map backgrounds come from the network; without it, the map keeps its grid.
+## What it does today
+
+- **Open a `.miz`**, edit it, save it. Your triggers, your scripts and what the tool cannot edit are kept, and listed.
+- **Place** ground groups (type, number, formation, side), 35 ready-made templates (SAM sites, columns, depots…), buildings, and player flights on a parking stand or in the air. Drag, turn, duplicate, remove; routes follow the roads.
+- **Mark a target** that is already on the map of DCS: a bridge, a building, a runway.
+- **Generate a strike**: thirteen kinds of objective, cold war or modern, three levels of difficulty. It adds to the mission, never moves what you placed, and the same order with the same seed gives the same mission.
+- **Checks** after every step, on what you touched: ground, slope, stands, threat to the players, objects one on the other. They warn; the mission stays yours.
+- **Date, hour, weather** (simple, or a DCS preset), the side of each country, and a **briefing** written from the mission, that you can correct.
+- **Undo and redo** everything. The work is kept on the device.
+- **Give** the `.miz`, a work file for DCS Mission Plan, a flight package per player flight, and map layers.
+
+**Not yet**: Syria is the only map with its ground, its roads and its stands (a mission of another map opens without them); close support, interdiction and air defence missions; tasks for AI flights; writing triggers and loading scripts.
+
+French and English, eight themes. Nothing leaves your device: your missions are read and written in the browser.
+
+## Open it
+
+**Online**: the link above. The terrain of Syria (6 MB) is downloaded once, then kept on the device.
+
+**Offline**: download `dcs_mission_generator_offline.html` (15 MB) from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
+
+Each release gives the SHA-256 of its two files. A browser of 2023 or later is needed: Chrome or Edge 105, Firefox 113, Safari 16.4.
+
+## Sources and licences
+
+The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The game data is not**:
+
+- **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
+- **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
+- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections.
+- The credits of the map backgrounds are under the small "i" of the map.
+- Squadron Ready Room insignia: original artwork of the project; lettering from Oswald (SIL Open Font License 1.1), converted to outlines. The licence of the font is in [`assets/brand/OFL-Oswald.txt`](assets/brand/OFL-Oswald.txt).
+
+*This project is not affiliated with or endorsed by Eagle Dynamics, the developers of DCS World.*
 
 ## Build it
 
-The map is the Route Planner of [DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan), at the commit pinned in `mission_plan_base.json`. Python 3.11 or later and Node 22 or later, no package.
+Python 3.11 or later, git, and Node 22 or later for the tests. No package is needed.
 
 ```
-git clone https://github.com/MirabelleBenou/dcs-mission-plan ../dcs-mission-plan
-git -C ../dcs-mission-plan checkout <commit of mission_plan_base.json>
-python3 -B build_mission_generator.py --mp ../dcs-mission-plan          # writes dist/
-python3 -B build_mission_generator.py --mp ../dcs-mission-plan --check  # compares with dist/
+python3 -B tools/fetch_mission_plan.py ../mission-plan                          # Mission Plan, at the pinned commit
+python3 -B build_mission_generator.py --mp ../mission-plan                      # writes dist/dcs_mission_generator.html
+python3 -B build_mission_generator.py --mp ../mission-plan --check              # compares dist/ with what the sources build
+python3 -B build_mission_generator.py --mp ../mission-plan --offline ../out     # writes the offline page, outside the repository
 ```
 
-Tests: `node --test 'tests/node/**/*.test.js'`, and `MG_MP=../dcs-mission-plan python3 -m pytest tests/` with pytest and Playwright.
+Tests: `node --test 'tests/node/**/*.test.js'`, then `MG_MP=../mission-plan python3 -m pytest tests/` with `pytest`, `playwright` and its Chromium, and `lupa`.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) says how the code is laid out and what the parts promise each other; [CHANGELOG.md](CHANGELOG.md) says what changed and how versions are numbered.
+
+### Publishing a release (maintainers)
+
+The action `Release` does it; nothing is uploaded by hand.
+
+1. On `main`: in `version_block.py`, the new `SUITE_VERSION` and `DEV_BUILD = 0`; in `CHANGELOG.md`, the line `## MG-V<x.y.z> — YYYY-MM-DD` under `## Unreleased`; build `dist/`, commit, push. Wait until the action `Tests` is green.
+2. From that commit, a branch `release/essai-<name>` with two files more: `.release/manifest.json` (`tag`, `title`, `commit`) and `.release/notes.md`, which ends with `## Version numbers` and that paragraph of the changelog. It checks and builds everything, publishes nothing, and writes `.release/CHECK.md`.
+3. The same two files on a branch `release/MG-V<x.y.z>`: the two pages are built from the commit and published with their SHA-256, and the branch is deleted. A check that fails publishes nothing and writes `.release/FAILED.md`.
 
 ## Family
 
 Part of the Squadron Ready Room family, with [DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan), [DCS Mission Tools](https://github.com/MirabelleBenou/dcs-mission-tools) and [DCS Mission Map](https://github.com/MirabelleBenou/dcs-mission-map).
 
-Squadron Ready Room insignia: original artwork of the project; lettering from Oswald (SIL Open Font License 1.1), converted to outlines. The licence of the font is in [`assets/brand/OFL-Oswald.txt`](assets/brand/OFL-Oswald.txt).
-
 Developed with the help of Claude AI.
-
-Licence: AGPL-3.0-or-later.

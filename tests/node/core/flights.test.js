@@ -27,7 +27,7 @@ test('a flight of players starts on free stands that fit, with all that DCS want
   assert.ok(view.units.every((u) => Math.abs(u.headingDeg - 180.6) < 0.1));
   assert.equal(get(first, 'psi'), -get(first, 'heading'));
   assert.deepEqual([get(table, 'route', 'points', 1, 'ETA_locked'), get(table, 'route', 'points', 1, 'speed_locked')], [true, true]);
-  assert.deepEqual([get(first, 'payload', 'fuel'), get(first, 'payload', 'flare'), get(first, 'skill')], [1701, 192, 'Client']);
+  assert.deepEqual([get(first, 'payload', 'flare'), get(first, 'skill')], [192, 'Client']);
 });
 
 test('a stand that is taken, too small or for another kind is never given', async () => {

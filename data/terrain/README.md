@@ -6,8 +6,9 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 
 | section | what | from |
 |---|---|---|
-| `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, buildings |
+| `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, taxiway files, buildings; in the fine zones, the woods and villages of the F10 map tiles, zoom 14 |
 | `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10 |
+| `altitude` | the altitude every 500 m, to the nearest 10 m | relief tiles, zoom 10 |
 | `roads` | the main roads of the whole theatre; every road inside the fine zones | map layers; F10 map tiles, zoom 14 |
 | `railways` | the railways | map layers |
 | `bridges` | the crossings of roads and railways with rivers; some decks measured one by one | map layers; F10 map tiles, zooms 15 and 16 |
@@ -15,12 +16,12 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | `airfields` | airfields, runways, parking stands | read in the mission editor |
 | `towns` | the named places | map layers |
 
-Not known: the relief of two corners, south-west and south-east (the slope is 90° there), the taxiways, isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs.
+Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs.
 
 ## Sources and licences
 
-- **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
-- The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`.
+- **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the taxiway files (`.rn5`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
+- The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`. So does the reading of the taxiway files (`capture/rn5.py`).
 - The parameters of the map projection are those published by [pydcs](https://github.com/pydcs/dcs).
 
 None of this has been checked by driving on it in DCS.
@@ -35,14 +36,16 @@ The tiles are PNGs of 256 pixels named `<zoom>_<column>_<row>.png`, all the tile
 cd tools/terrain
 python3 extract_roads.py     --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/roads_fine.npz
 python3 extract_buildings.py --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/buildings.npz
+python3 extract_cover.py     --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/cover.npz
 python3 elevation.py --tiles <relief tiles> --zoom 10 --out .work/elevation.npy
 ```
 
 Then one command a section, and the one that puts them together.
 
 ```sh
-python3 ground.py    --layers <edition> --airfields <game/Syria.json> --buildings .work/buildings.npz --out .work/sections
+python3 ground.py    --layers <edition> --airfields <game/Syria.json> --taxiways <AirfieldsTaxiways> --buildings .work/buildings.npz --cover .work/cover.npz --out .work/sections
 python3 slope.py     --elevation .work/elevation.npy --source "DCS relief tiles, zoom 10" --out .work/sections
+python3 altitude.py  --elevation .work/elevation.npy --source "DCS relief tiles, zoom 10" --out .work/sections
 python3 roads.py     --layers <edition> --fine .work/roads_fine.npz --out .work/sections
 python3 railways.py  --layers <edition> --out .work/sections
 python3 bridges.py   --layers <edition> --surveyed <bridges.json> --out .work/sections
@@ -53,3 +56,5 @@ python3 assemble.py  --sections .work/sections --edition syria-20261226 --out ..
 ```
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
+
+`tests/test_terrain_tools.py` runs all of them on a made-up square of 3.2 km.

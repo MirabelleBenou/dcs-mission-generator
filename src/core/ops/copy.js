@@ -1,57 +1,58 @@
 /** Copying things, and giving a group to another country. */
 import { assign, get, isTable, list, relist, removeIn, setIn } from '../lua.js';
 import {
-  findGroup, findZone, freeName, insertGroup, nextIds, originOf, putZone, sideOfCountry, takeOutGroup, touch, usedNames,
+  findGroup,
+  findZone,
+  freeName,
+  insertGroup,
+  mapUnits,
+  nextIds,
+  originOf,
+  putZone,
+  sideOfCountry,
+  takeOutGroup,
+  touch,
+  usedNames,
 } from '../edit.js';
-import { callsignNames, callsigns } from '../build.js';
+import { callsignNames, callsignsOfFlight } from '../callsigns.js';
+import { withNamesInFull } from '../dictionary.js';
 import { isParked, pointsOf, shiftGroup } from '../route.js';
 import { citationsOfGroup } from '../references.js';
 import { airbaseSides, groupById } from '../views.js';
 import { chooseStands, onStand } from '../stands.js';
 import { countryHas, countryInfo } from '../tables.js';
 import { withGroupMeta, withRoot } from '../state.js';
+import { isAircraft } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { ID, METRES, NAME, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { anchorOf, requireStands } from './place.js';
 import { resolveRefs } from './refs.js';
 
 const USUAL_GAP_M = 100;
-const isAircraft = (category) => category === 'plane' || category === 'helicopter';
 
 /** The table with new callsigns for all its units, in the form of a country. */
 function recalled(ctx, state, table, { country, category }) {
-  const units = get(table, 'units'),
-    all = list(units);
-  const called = callsigns(ctx.tables, state, { country, type: get(all[0], 'type'), category, count: all.length });
-  return setIn(
-    table,
-    ['units'],
-    relist(
-      units,
-      all.map((unit, i) => setIn(unit, ['callsign'], called[i])),
-    ),
-  );
+  const all = list(get(table, 'units'));
+  const called = callsignsOfFlight(ctx.tables, state, { country, type: get(all[0], 'type'), category, count: all.length });
+  return mapUnits(table, (unit, i) => ({ callsign: called[i] }));
 }
 
 /** The table with another stand for each unit, on the same airfield. A pad has no second stand, and neither has a carrier. */
 function onOtherStands(ctx, state, table, category) {
   const airbaseId = get(pointsOf(table)[0], 'airdromeId'),
-    units = get(table, 'units'),
-    all = list(units);
+    all = list(get(table, 'units'));
   if (airbaseId === undefined || !ctx.terrain) throw new Refusal('NO_FREE_STAND', { airbaseId: airbaseId ?? null });
   const stands = chooseStands({ ...ctx, state }, airbaseId, category, get(all[0], 'type'), all.length, {
     from: { x: get(all[0], 'x'), y: get(all[0], 'y') },
   });
-  const placed = setIn(
-      table,
-      ['units'],
-      relist(
-        units,
-        all.map((unit, i) => assign(unit, onStand(stands[i]))),
-      ),
-    ),
+  const placed = mapUnits(table, (unit, i) => onStand(stands[i])),
     { x, y } = stands[0];
   return setIn(assign(placed, { x, y }), ['route', 'points', 1], assign(pointsOf(table)[0], { x, y }));
+}
+
+/** The table of a copy that starts from the same base: on other stands, or on the same runway, where flights wait for one another. */
+function besideParked(ctx, state, { table, category }) {
+  return get(pointsOf(table)[0], 'action') === 'From Runway' ? table : onOtherStands(ctx, state, table, category);
 }
 
 /** One copy of a group. `ids` grows with the ids that were given, so that the copies cite each other and not the originals. */
@@ -62,19 +63,19 @@ function copyGroup(ctx, state, id, by, ids) {
   if (view.units.some((unit) => unit.linkedTo !== null) && category === 'static')
     throw new Refusal('KEPT_AS_IS', { kind: 'group', id, why: 'linked' });
   const parked = isParked(placement.table),
-    next = nextIds(state),
+    next = nextIds(state, view.units.length),
     used = usedNames(state),
     name = freeName(view.name, used.group);
-  const moved = parked ? onOtherStands(ctx, state, placement.table, category) : shiftGroup(ctx, placement, by).table,
-    units = get(moved, 'units');
+  const moved = parked ? besideParked(ctx, state, placement) : shiftGroup(ctx, placement, by).table;
   ids.group.set(id, next.group);
   view.units.forEach((unit, i) => ids.unit.set(unit.id, next.unit + i));
-  const renamed = list(units).map((unit, i) => {
+  const renamed = mapUnits(moved, (unit, i) => {
     const unitName = freeName(view.units[i].name === view.name ? name : `${name}-${i + 1}`, used.unit);
     used.unit.add(unitName);
-    return assign(unit, { unitId: next.unit + i, name: unitName });
+    return { unitId: next.unit + i, name: unitName };
   });
-  let table = removeIn(assign(setIn(moved, ['units'], relist(units, renamed)), { groupId: next.group, name }), ['dynSpawnTemplate']);
+  const named = withNamesInFull(state, assign(renamed, { groupId: next.group, name }));
+  let table = removeIn(named, ['dynSpawnTemplate']);
   if (!parked) requireStands(ctx, table, category);
   if (isAircraft(category)) table = recalled(ctx, state, table, { country, category });
   const { formation, spacingM } = view.meta ?? {},
@@ -141,7 +142,6 @@ export const duplicateObjects = defineOp({
     REFUSALS.noTime,
     { code: 'NO_STAND', when: 'no other stand is free for a flight that is on its own' },
     { code: 'NO_FREE_STAND', when: 'a flight on a pad or on a ship, or an airfield that we do not know' },
-    { code: 'NO_FREE_CALLSIGN', when: 'every callsign of the country is taken' },
     { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
   ],
   returns: { created: 'the refs of the copies, in the order they were asked for' },
@@ -167,6 +167,7 @@ export const duplicateObjects = defineOp({
 
 export const changeSide = defineOp({
   name: 'change_side',
+  touches: true,
   summary: 'Gives a group to another country, and to the side of that country.',
   input: fields({ groupId: ID, country: NAME }),
   refuses: [
@@ -174,7 +175,6 @@ export const changeSide = defineOp({
     REFUSALS.unknownCountry,
     REFUSALS.notInCountry,
     { code: 'COUNTRY_WITHOUT_SIDE', when: 'the country is neutral, or on no side' },
-    { code: 'NO_FREE_CALLSIGN', when: 'every callsign of the country is taken' },
   ],
   returns: { side: 'the side of the group now' },
   run(ctx, { groupId, country }) {

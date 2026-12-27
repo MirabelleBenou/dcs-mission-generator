@@ -6,13 +6,13 @@ import { headingFields, isParked, pointsOf } from '../route.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
+import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, ID, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { MOVABLE, anchorOf, requireStands, unitIn } from './place.js';
 import { resolveRefs } from './refs.js';
 
 const OWN_HEADING = ['groundCold', 'groundHot'];
-const placeOf = (table) => ({ x: get(table, 'x'), y: get(table, 'y') });
 
 /** The heading a thing has now: that of its first unit, for a group. */
 function headingOf(state, { kind, id }) {
@@ -35,16 +35,8 @@ function turnGroup(ctx, state, ref, pivot, byDeg) {
   if (isParked(table)) throw new Refusal('PARKED', ref);
   const turned = (t) => assign(t, turn(placeOf(t), pivot, byDeg)),
     heading = (t) => degrees(get(t, 'heading') ?? 0) + byDeg;
-  const units = get(table, 'units'),
-    point = pointsOf(table)[0];
-  let next = setIn(
-    table,
-    ['units'],
-    relist(
-      units,
-      list(units).map((unit) => assign(turned(unit), headingFields(category, heading(unit)))),
-    ),
-  );
+  const point = pointsOf(table)[0];
+  let next = mapUnits(table, (unit) => ({ ...turn(placeOf(unit), pivot, byDeg), ...headingFields(category, heading(unit)) }));
   next = setIn(assign(next, placeOf(get(next, 'units', 1))), ['route', 'points', 1], turned(point));
   if (category === 'static') next = setIn(next, ['heading'], get(next, 'units', 1, 'heading'));
   requireStands(ctx, next, category);
@@ -86,6 +78,7 @@ function turnTarget(state, { id }, pivot, byDeg) {
 
 export const rotateObjects = defineOp({
   name: 'rotate_objects',
+  touches: true,
   summary: 'Turns things: each on its own first unit, or all together around their middle.',
   input: fields({
     refs: refs(MOVABLE),
@@ -128,6 +121,7 @@ export const rotateObjects = defineOp({
 
 export const arrangeUnits = defineOp({
   name: 'arrange_units',
+  touches: true,
   summary: 'Lays out the units of a group from its first one.',
   input: fields({ groupId: ID, layout: { enum: LAYOUT_NAMES }, 'spacingM?': { type: 'number', minimum: 0 }, 'headingDeg?': DEGREES }),
   refuses: [

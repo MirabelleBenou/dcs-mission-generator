@@ -1,18 +1,18 @@
 /** The route of a group, point by point. A point is named by its place in `GroupView.route`: 0 is the start. */
 import { assign, get, list } from '../lua.js';
-import { findGroup, mapUnits, saveGroup } from '../edit.js';
-import { MARCH_FORMATIONS, isParked, pointFields, pointsOf, putRoute, roadLegs, waypoint } from '../route.js';
+import { findGroup, mapUnits, originOf, saveGroup, touch } from '../edit.js';
+import { setText } from '../dictionary.js';
+import { LANDS, MARCH_FORMATIONS, USUAL, isParked, pointFields, pointsOf, putRoute, roadLegs, waypoint } from '../route.js';
 import { namesWaypoints } from '../references.js';
 import { groupById } from '../views.js';
+import { KMH, ON_ROAD, isAircraft, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { ID, POINT, REFUSALS, WAYPOINT, WAYPOINT_FIELDS, YES_NO, defineOp, fields } from './define.js';
 import { moveGroup } from './place.js';
 
-const ON_ROAD = 'On Road';
 const ON_ROAD_M = 20; // further than this from a road we know, a point that follows the roads gets a word
 const SNAP_M = 2000;
 const INDEX = { type: 'integer', minimum: 0 };
-const isAircraft = (category) => category === 'plane' || category === 'helicopter';
 
 const RETURNS = {
   route: 'the points now, as in `GroupView.route`',
@@ -20,8 +20,10 @@ const RETURNS = {
 };
 const STATIC = { code: 'STATIC_HAS_NO_ROUTE', when: 'a static does not move' };
 const FIRST = { code: 'FIRST_POINT', when: 'the start has no hour, no type and no end: it is moved, or its group is' };
+const LANDING = { code: 'NEED_AIRBASE', when: 'a point that lands, without `airbaseId`' };
+const LONELY = { code: 'FEW_POINTS', when: 'a flight in the air would have nowhere to fly to' };
 const COMMON = [REFUSALS.notFound, REFUSALS.water, REFUSALS.noTime, STATIC];
-const NEW_POINTS = [...COMMON, REFUSALS.outside, REFUSALS.notForCategory, REFUSALS.speedAndTime];
+const NEW_POINTS = [...COMMON, REFUSALS.outside, REFUSALS.notForCategory, REFUSALS.speedAndTime, LANDING];
 const BAD_INDEX = { code: 'BAD_VALUE', when: 'no point has this index' };
 
 /** The group whose route changes. Refused: NOT_FOUND, STATIC_HAS_NO_ROUTE. */
@@ -36,7 +38,10 @@ function requireIndex(index, points) {
 }
 
 /** Saves the route, and says what the screen needs to draw it. */
-function saveRoute(ctx, { placement }, points, extra = {}) {
+function saveRoute(ctx, { placement, points: before }, points, extra = {}) {
+  // a flight that starts in the air needs somewhere to fly to, unless the file had it so
+  if (points.length < 2 && before.length > 1 && isAircraft(placement.category) && !isParked(placement.table))
+    throw new Refusal('FEW_POINTS', { minimum: 1 });
   const { table, legs } = putRoute(ctx, placement, points),
     groupId = get(table, 'groupId'),
     ref = { kind: 'group', id: groupId };
@@ -58,8 +63,7 @@ function roadWarnings({ terrain }, points, legs, ref) {
     .filter((leg) => leg.kind === 'unknown')
     .map((leg) => ({ code: 'NO_ROAD_PATH', params: { from: leg.from, to: leg.to }, refs: [ref] }));
   const far = points.flatMap((point, index) => {
-    const at = { x: get(point, 'x'), y: get(point, 'y') };
-    return get(point, 'action') === ON_ROAD && !terrain.roads.nearest(at, ON_ROAD_M)
+    return get(point, 'action') === ON_ROAD && !terrain.roads.nearest(placeOf(point), ON_ROAD_M)
       ? [{ code: 'FAR_FROM_ROAD', params: { index }, refs: [ref] }]
       : [];
   });
@@ -79,7 +83,7 @@ function numberWarnings(table) {
 
 /** What a new point takes from the one before it, when it does not say. */
 function likeBefore(category, before) {
-  const speedKmh = get(before, 'speed') * 3.6,
+  const speedKmh = get(before, 'speed') * KMH,
     formation = category === 'vehicle' ? { formation: get(before, 'action') } : {};
   const level =
     isAircraft(category) && get(before, 'alt') > 0
@@ -95,9 +99,10 @@ function newPointAfter(ctx, category, before, point) {
 
 export const setRoute = defineOp({
   name: 'set_route',
+  touches: true,
   summary: 'Gives a group another route. The start is not in it, and stays.',
   input: fields({ groupId: ID, points: { type: 'array', items: WAYPOINT }, 'followRoads?': YES_NO }),
-  refuses: [...NEW_POINTS, { code: 'NOT_A_GROUND_GROUP', when: '`followRoads` for something that is not on wheels' }],
+  refuses: [...NEW_POINTS, LONELY, { code: 'NOT_A_GROUND_GROUP', when: '`followRoads` for something that is not on wheels' }],
   returns: { ...RETURNS, removedTasks: 'the tasks of the points that went away' },
   run(ctx, { groupId, points, followRoads }) {
     const found = routeOf(ctx.state, groupId),
@@ -114,6 +119,7 @@ export const setRoute = defineOp({
 
 export const addWaypoint = defineOp({
   name: 'add_waypoint',
+  touches: true,
   summary: 'Adds a point to a route, at its end or after another.',
   input: fields({ groupId: ID, point: WAYPOINT, 'afterIndex?': INDEX }),
   refuses: [...NEW_POINTS, BAD_INDEX],
@@ -132,6 +138,7 @@ export const addWaypoint = defineOp({
 
 export const moveWaypoint = defineOp({
   name: 'move_waypoint',
+  touches: true,
   summary: 'Moves a point; the legs beside it and the hours follow. The start takes its group with it.',
   input: fields({ groupId: ID, index: INDEX, to: POINT, 'snapToRoad?': YES_NO }),
   refuses: [
@@ -172,28 +179,42 @@ export const moveWaypoint = defineOp({
 
 export const setWaypoint = defineOp({
   name: 'set_waypoint',
+  touches: true,
   summary: 'Changes the settings of a point: name, height, speed or hour, type, formation; what is not given stays.',
   input: fields({ groupId: ID, index: INDEX, ...WAYPOINT_FIELDS }),
-  refuses: [...COMMON, REFUSALS.notForCategory, REFUSALS.speedAndTime, FIRST, BAD_INDEX],
+  refuses: [...COMMON, REFUSALS.notForCategory, REFUSALS.speedAndTime, LANDING, FIRST, BAD_INDEX],
   returns: RETURNS,
-  run(ctx, { groupId, index, ...wanted }) {
+  run(ctx, { groupId, index, name, ...wanted }) {
     const found = routeOf(ctx.state, groupId),
       { placement, points } = found,
-      { table, category } = placement;
+      { category } = placement;
     requireIndex(index, points);
     const wrong = index === 0 && ['etaS', 'type', 'airbaseId'].find((field) => wanted[field] !== undefined);
     if (wrong) throw new Refusal('FIRST_POINT', { field: wrong });
-    const changes = pointFields(ctx, category, wanted);
-    if (index === 0) return setStart(ctx, found, changes);
-    // a point that no longer lands is no longer on an airfield
-    const leaves =
-      wanted.type && !['land', 'landRefuelRearm'].includes(wanted.type)
-        ? { airdromeId: undefined, helipadId: undefined, linkUnit: undefined }
-        : {};
+    const changes = pointFields(ctx, category, wanted, points[index]);
+    if (index === 0) return named(setStart(ctx, found, changes), groupId, index, name);
+    const leaves = wanted.type && !LANDS.includes(wanted.type) ? leftBase(category, points, index) : {};
     const result = saveRoute(ctx, found, points.with(index, assign(points[index], { ...leaves, ...changes })));
-    return table === findGroup(result.state, groupId).table ? { ...result, changed: [] } : result;
+    return named(result, groupId, index, name);
   },
 });
+
+/** What changes for a point that lands no more: it is on no airfield, and flies at the height of the one before it. */
+function leftBase(category, points, index) {
+  const { altM, altRef } = { ...USUAL[category], ...likeBefore(category, points[index - 1]) },
+    onBase = ['airdromeId', 'helipadId', 'linkUnit'].some((key) => get(points[index], key) !== undefined);
+  const level = onBase ? { alt: altM, alt_type: altRef === 'AGL' ? 'RADIO' : 'BARO' } : {};
+  return { airdromeId: undefined, helipadId: undefined, linkUnit: undefined, ...level };
+}
+
+/** The result with a point named: its name is changed where it is, in the dictionary or in the mission. */
+function named(result, groupId, index, name) {
+  const placement = findGroup(result.state, groupId);
+  if (name === undefined || name === groupById(result.state, groupId).route[index].name) return result;
+  const worded = setText(result.state, [...placement.path, 'route', 'points', index + 1, 'name'], name),
+    state = touch(worded, originOf(result.state, placement));
+  return { ...result, state, route: groupById(state, groupId).route };
+}
 
 /** The start of a flight in the air gives its height and its speed to the aircraft. */
 function setStart(ctx, { placement, points }, { ETA_locked, ...changes }) {
@@ -216,9 +237,10 @@ function setStart(ctx, { placement, points }, { ETA_locked, ...changes }) {
 
 export const deleteWaypoint = defineOp({
   name: 'delete_waypoint',
+  touches: true,
   summary: 'Takes a point away, and its tasks with it.',
   input: fields({ groupId: ID, index: INDEX }),
-  refuses: [...COMMON, FIRST, BAD_INDEX],
+  refuses: [...COMMON, LONELY, FIRST, BAD_INDEX],
   returns: { ...RETURNS, removedTasks: 'the tasks that went away with the point' },
   run(ctx, { groupId, index }) {
     const found = routeOf(ctx.state, groupId),
@@ -232,6 +254,7 @@ export const deleteWaypoint = defineOp({
 
 export const setRoadMode = defineOp({
   name: 'set_road_mode',
+  touches: true,
   summary: 'Makes a ground group follow the roads, or leave them, on all of its route or on a part of it.',
   input: fields({
     groupId: ID,

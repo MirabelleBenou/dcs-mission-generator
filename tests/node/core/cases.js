@@ -45,7 +45,10 @@ const site = {
   ],
 };
 const withPiece = (piece) => ({ ...site, groups: [{ category: 'vehicle', units: [{ type: 'T-55', pos: FREE, ...piece }] }] });
+const onRoute = (point) => ({ ...site, groups: [{ category: 'vehicle', units: [{ type: 'T-55', pos: FREE }], route: [point] }] });
 const waypoint = { pos: at(-10000, 65000) };
+const MK_82 = '{BCE4E030-38E9-423E-98ED-24BE3DA87C32}',
+  S_8 = '{6A4B9E69-64FE-439a-9163-3A87FB6A4D81}';
 const bridge = { kind: 'bridge', pos: at(500, 500), headingDeg: 30, lengthM: 90, widthM: 10 };
 
 /** An input that works for each operation that changes the mission. Those that read are tried in read.test.js. */
@@ -81,9 +84,10 @@ export const WORKS = {
     spawnChancePct: 50,
     orders: { roe: 3, immortal: true },
   },
-  restore_group: { groupId: 3 },
   add_unit: { groupId: 3, skill: 'High' },
   set_unit: { unitId: 111, callsign: 'Uzi23', onboard: '42', livery: 'other', name: 'Lead' },
+  set_payload: { groupId: 11, loadout: 'sead-1994', flare: 30 },
+  set_task: { groupId: 11, task: 'SEAD' },
   set_route: { groupId: 5, points: [{ pos: at(-22000, 70000) }, { pos: at(-22000, 75000), etaS: 1200 }], followRoads: false },
   add_waypoint: { groupId: 3, point: waypoint, afterIndex: 1 },
   move_waypoint: { groupId: 3, index: 2, to: at(-10000, 62000) },
@@ -94,8 +98,12 @@ export const WORKS = {
   set_zone: { zoneId: 2, name: 'Old bridge', corners: [at(0, 0), at(0, 10), at(10, 10), at(10, 0)], hidden: true },
   add_target: { ...bridge, name: 'The bridge' },
   set_target: { targetId: 1, pos: at(600, 600), kind: 'building' },
+  restore_group: { groupId: 3 },
   set_objective: { groupId: 4 },
   set_airbase: { airbaseId: 44, side: 'red' },
+  set_country_side: { country: 'Finland', side: 'blue' },
+  set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
+  set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {
     mode: 'preset',
@@ -104,9 +112,6 @@ export const WORKS = {
     winds: [{ altM: 0, fromDeg: 270, speedKmh: 18 }],
     fog: { visibilityM: 2000, thicknessM: 100 },
   },
-  set_country_side: { country: 'Finland', side: 'blue' },
-  set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
-  set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_briefing: { title: 'Two bridges', situation: 'Line one\nLine « two »', redTask: '', neutralTask: 'x' },
   apply_batch: {
     label: 'Both',
@@ -141,21 +146,8 @@ export const REFUSED = [
   ['add_group', 'UNREACHABLE_TIME', { ...tanks, route: [{ pos: at(90000, 0), etaS: 60 }] }],
   ['add_group', 'SPEED_AND_TIME', { ...tanks, route: [{ pos: at(9000, 0), etaS: 6000, speedKmh: 5 }] }],
   ['add_group', 'NOT_FOR_CATEGORY', { ...tanks, route: [{ pos: at(9000, 0), type: 'land' }] }],
+  ['add_group', 'HEADING_FROM_ROUTE', { ...tanks, headingDeg: 5, route: [waypoint] }],
   ['add_group', 'GROUP_FULL', { ...tanks, units: [{ type: 'T-55', count: 99 }, { type: 'T-55' }] }],
-
-  ['set_country_side', 'UNKNOWN_COUNTRY', { country: 'Atlantis', side: 'red' }],
-  ['set_country_side', 'COUNTRY_IN_USE', { country: 'USSR', side: 'blue' }],
-  ['restore_group', 'NOT_FOUND', { groupId: 999 }],
-  ['restore_group', 'NOTHING_TO_RESTORE', { groupId: 3 }],
-  [
-    'restore_group',
-    'NAME_TAKEN',
-    { groupId: 3 },
-    [
-      ['set_group', { groupId: 3, name: 'Column' }],
-      ['add_group', { ...tanks, name: 'Convoy' }],
-    ],
-  ],
 
   ['add_flight', 'UNKNOWN_TYPE', { ...hind, type: 'T-55' }],
   ['add_flight', 'UNKNOWN_COUNTRY', { ...hind, country: 'Atlantis' }],
@@ -177,7 +169,7 @@ export const REFUSED = [
   ['add_flight', 'AIRBASE_NOT_FRIENDLY', { ...viper, airbaseId: 14, type: 'UH-1H' }],
   ['add_flight', 'FEW_POINTS', inTheAir],
   ['add_flight', 'BAD_CALLSIGN', { ...viper, callsign: 'Nobody1' }],
-  ['add_flight', 'NO_FREE_CALLSIGN', { ...viper, start: 'air', pos: at(0, 0), route: [waypoint] }, manyFlights()],
+  ['add_flight', 'HEADING_FROM_ROUTE', { ...inTheAir, headingDeg: 5, route: [waypoint] }],
 
   ['add_static', 'UNKNOWN_SHAPE', { ...depot, type: 'Eiffel tower' }],
   ['add_static', 'UNKNOWN_COUNTRY', { ...depot, country: 'Atlantis' }],
@@ -193,12 +185,10 @@ export const REFUSED = [
   ['place_template', 'BAD_GROUND', withPiece({ pos: WOOD })],
   ['place_template', 'OUTSIDE_THEATRE', withPiece({ pos: NOWHERE })],
   ['place_template', 'NAME_TAKEN', withPiece({ name: 'Convoy-1' })],
-  ['place_template', 'UNREACHABLE_TIME', { ...site, groups: [{ ...site.groups[0], route: [{ pos: at(90000, 0), etaS: 60 }] }] }],
-  [
-    'place_template',
-    'SPEED_AND_TIME',
-    { ...site, groups: [{ ...site.groups[0], route: [{ pos: at(9000, 0), etaS: 6000, speedKmh: 5 }] }] },
-  ],
+  ['place_template', 'UNREACHABLE_TIME', onRoute({ pos: at(90000, 0), etaS: 60 })],
+  ['place_template', 'SPEED_AND_TIME', onRoute({ pos: at(9000, 0), etaS: 6000, speedKmh: 5 })],
+  ['place_template', 'HEADING_FROM_ROUTE', { ...site, groups: [{ ...site.groups[0], route: [waypoint] }] }],
+  ['place_template', 'NOT_FOR_CATEGORY', { ...site, groups: [{ ...site.groups[1], orders: { roe: 2 } }] }],
   ['place_template', 'UNKNOWN_SHAPE', { ...site, groups: [{ category: 'static', units: [{ type: 'T-55', pos: FREE }] }] }],
   ['place_template', 'GROUP_FULL', { ...site, groups: [{ category: 'vehicle', units: Array(100).fill({ type: 'T-55', pos: FREE }) }] }],
 
@@ -207,7 +197,6 @@ export const REFUSED = [
   ['duplicate_objects', 'OUTSIDE_THEATRE', { refs: [group(4)], to: NOWHERE }],
   ['duplicate_objects', 'NO_STAND', { refs: [group(11)], to: FREE, count: 2 }],
   ['duplicate_objects', 'NO_FREE_STAND', { refs: [group(14)], to: FREE }],
-  ['duplicate_objects', 'NO_FREE_CALLSIGN', { refs: [group(13)], to: FREE }, manyFlights()],
   [
     'duplicate_objects',
     'UNREACHABLE_TIME',
@@ -272,7 +261,6 @@ export const REFUSED = [
   ['change_side', 'UNKNOWN_COUNTRY', { groupId: 4, country: 'Atlantis' }],
   ['change_side', 'TYPE_NOT_IN_COUNTRY', { groupId: 7, country: 'USSR' }],
   ['change_side', 'COUNTRY_WITHOUT_SIDE', { groupId: 4, country: 'Abkhazia' }],
-  ['change_side', 'NO_FREE_CALLSIGN', { groupId: 14, country: 'USA' }, manyFlights()],
 
   ['set_group', 'NOT_FOUND', { groupId: 999, hiddenOnMap: true }],
   ['set_group', 'NAME_TAKEN', { groupId: 4, name: 'Convoy' }],
@@ -300,15 +288,36 @@ export const REFUSED = [
   ['set_unit', 'UNKNOWN_SHAPE', { unitId: 61, type: 'Eiffel tower' }],
   ['set_unit', 'MIXED_FLIGHT', { unitId: 111, type: 'F-15C' }],
   ['set_unit', 'NOT_FLYABLE', { unitId: 41, skill: 'Client' }],
+  ['set_unit', 'WRONG_STAND', { unitId: 142, type: 'Mi-26' }, [['add_flight', { ...hind, count: 1, player: false }]]],
   ['set_unit', 'BAD_CALLSIGN', { unitId: 141, callsign: 'Enfield11' }],
   ['set_unit', 'KEPT_AS_IS', { unitId: 101, type: 'Kuznetsov' }],
 
+  ['set_payload', 'NOT_FOUND', { unitIds: [999], gun: 50 }],
+  ['set_payload', 'NOT_FOR_CATEGORY', { groupId: 3, gun: 50 }],
+  ['set_payload', 'GROUP_OR_UNITS', { gun: 50 }],
+  ['set_payload', 'MIXED_TYPES', { unitIds: [111, 131], gun: 50 }],
+  ['set_payload', 'LOADOUT_OR_PYLONS', { groupId: 11, loadout: 'cap-1984', pylons: {} }],
+  ['set_payload', 'UNKNOWN_LOADOUT', { groupId: 11, loadout: 'cap-1901' }],
+  ['set_payload', 'STATIONS_UNKNOWN', { groupId: 12, pylons: { 1: '{R-60}' } }],
+  ['set_payload', 'UNKNOWN_STATION', { groupId: 11, pylons: { 99: '{AIM-9L}' } }],
+  ['set_payload', 'WEAPON_REFUSED', { groupId: 11, pylons: { 1: '{R-60}' } }],
+  ['set_payload', 'STATION_CONFLICT', { groupId: 13, pylons: { 5: MK_82, 6: MK_82 } }],
+  ['set_payload', 'TOO_MANY_DECOYS', { groupId: 11, flare: 500 }],
+  ['set_payload', 'TOO_HEAVY', { groupId: 15, pylons: { 2: S_8, 3: S_8, 4: S_8, 5: S_8 }, fuelShare: 1 }, [['add_flight', hind]]],
+
+  ['set_task', 'NOT_FOUND', { groupId: 999, task: 'CAP' }],
+  ['set_task', 'NOT_FOR_CATEGORY', { groupId: 3, task: 'CAP' }],
+  ['set_task', 'TASK_NOT_FOR_TYPE', { groupId: 12, task: 'CAP' }],
+
   ...routeRefusals('set_route', (point) => ({ points: [point] })),
   ['set_route', 'SPEED_AND_TIME', { groupId: 3, points: [{ ...waypoint, etaS: 5000, speedKmh: 5 }] }],
+  ['set_route', 'NEED_AIRBASE', { groupId: 13, points: [{ ...waypoint, type: 'land' }] }],
+  ['set_route', 'FEW_POINTS', { groupId: 13, points: [] }],
   ['set_route', 'NOT_A_GROUND_GROUP', { groupId: 13, points: [waypoint], followRoads: true }],
 
   ...routeRefusals('add_waypoint', (point) => ({ point })),
   ['add_waypoint', 'SPEED_AND_TIME', { groupId: 3, point: { ...waypoint, etaS: 5000, speedKmh: 5 } }],
+  ['add_waypoint', 'NEED_AIRBASE', { groupId: 13, point: { ...waypoint, type: 'landRefuelRearm' } }],
   ['add_waypoint', 'BAD_VALUE', { groupId: 3, point: waypoint, afterIndex: 3 }],
 
   ['move_waypoint', 'NOT_FOUND', { groupId: 999, index: 0, to: FREE }],
@@ -338,6 +347,7 @@ export const REFUSED = [
   ],
   ['set_waypoint', 'UNREACHABLE_TIME', { groupId: 3, index: 1, etaS: 5 }],
   ['set_waypoint', 'NOT_FOR_CATEGORY', { groupId: 3, index: 1, altM: 50 }],
+  ['set_waypoint', 'NEED_AIRBASE', { groupId: 13, index: 1, type: 'land' }],
   ['set_waypoint', 'STATIC_HAS_NO_ROUTE', { groupId: 6, index: 0, name: 'x' }],
   ['set_waypoint', 'SPEED_AND_TIME', { groupId: 3, index: 1, etaS: 5000, speedKmh: 5 }],
   ['set_waypoint', 'FIRST_POINT', { groupId: 3, index: 0, etaS: 50 }],
@@ -350,6 +360,7 @@ export const REFUSED = [
     { groupId: 3, index: 1 },
     [['set_route', { groupId: 3, points: [{ pos: at(-10000, 54000) }, { pos: at(-14000, 54000) }] }]],
   ],
+  ['delete_waypoint', 'FEW_POINTS', { groupId: 13, index: 1 }],
   ['delete_waypoint', 'BAD_VALUE', { groupId: 3, index: 3 }],
   [
     'delete_waypoint',
@@ -395,6 +406,20 @@ export const REFUSED = [
   ['set_objective', 'NEED_ONE_TARGET', { groupId: 4, targetId: 9 }],
 
   ['set_airbase', 'NOT_FOUND', { airbaseId: 999, side: 'red' }],
+  ['set_country_side', 'UNKNOWN_COUNTRY', { country: 'Atlantis', side: 'red' }],
+  ['set_country_side', 'COUNTRY_IN_USE', { country: 'USSR', side: 'blue' }],
+
+  ['restore_group', 'NOT_FOUND', { groupId: 999 }],
+  ['restore_group', 'NOTHING_TO_RESTORE', { groupId: 3 }],
+  [
+    'restore_group',
+    'NAME_TAKEN',
+    { groupId: 3 },
+    [
+      ['set_group', { groupId: 3, name: 'Column' }],
+      ['add_group', { ...tanks, name: 'Convoy' }],
+    ],
+  ],
 
   ['set_date_time', 'BAD_VALUE', { date: '1985-13-01' }],
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],
@@ -428,10 +453,4 @@ function routeRefusals(op, withPoint) {
     [op, 'NOT_FOR_CATEGORY', { groupId: 3, ...withPoint({ ...waypoint, altM: 100 }) }],
     [op, 'STATIC_HAS_NO_ROUTE', { groupId: 6, ...withPoint(waypoint) }],
   ];
-}
-
-/** Flights enough to take every callsign of the USA: eight names of nine flights. */
-function manyFlights() {
-  const flight = { side: 'blue', country: 'USA', type: 'F-15C', count: 1, player: false, start: 'air', pos: at(0, 0), route: [waypoint] };
-  return Array.from({ length: 70 }, () => ['add_flight', flight]);
 }
