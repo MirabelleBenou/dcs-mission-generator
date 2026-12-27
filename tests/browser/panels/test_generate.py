@@ -4,6 +4,8 @@ import re
 
 import pytest
 
+from checks import OVERFLOW
+
 
 def groups(mission):
     return mission.ask('list_objects', kind='group', limit=200)['items']
@@ -293,3 +295,38 @@ def test_dragging_a_piece_takes_the_whole_site_unless_told_otherwise(with_sets):
     page.locator('[name=choose-together]').click()
     alone = drag()
     assert len(alone) == 1 and alone < set(names)
+
+
+# ---- several flights, each with its role
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1024, True), (1440, False)])
+def test_each_flight_has_a_role_and_someone_to_fly_it(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.unfold()
+    mission.choose('order.type.0', 'Mirage-F1CE')
+    mission.choose('order.role.0', 'cap')
+    mission.field('order.crew.0=ai').click()
+    note = page.get_by_text(mission.text('order.crew.nobody'))
+    assert note.is_visible()                                          # nobody could take a seat
+    mission.field('order.addFlight').click()
+    mission.field('order.crew.1=players').click()
+    assert note.count() == 0
+    mission.choose('order.type.1', 'F-16C_50')
+    assert page.get_by_text('ce modèle date de 1991').is_visible()
+    assert mission.field('order.role.1').input_value() == 'cap'       # it can do that too
+    mission.choose('order.type.1', 'Mi-24P')
+    roles = mission.field('order.role.1')
+    assert roles.input_value() == ''                                  # but a helicopter cannot
+    greyed = roles.locator('option:disabled').all_inner_texts()
+    assert len(greyed) == 3 and all('pas d’arme' in text or 'pas pour' in text for text in greyed), greyed
+    assert page.evaluate(OVERFLOW) == []
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    asked = page.evaluate('missionGenerator.store.state.meta.generator.order.players.flights')
+    assert asked == [{'type': 'Mirage-F1CE', 'count': 4, 'role': 'cap', 'crew': 'ai'}, {'type': 'Mi-24P', 'count': 4}]
+    if width < 1024:
+        mission.tab('mission')
+    mission.button('list.changeOrder').click()
+    assert '4 × Mirage F1CE (CAP, IA), 4 × Mi-24P' in page.locator('.mg-panel').inner_text()
