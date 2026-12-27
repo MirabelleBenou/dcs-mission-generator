@@ -247,7 +247,8 @@ export function randomMission(n) {
     const size = maybe(0.7) ? { headingDeg: upTo(360), lengthM: 20 + upTo(3000), widthM: maybe(0.5) ? 12 : null } : {};
     m.target({ kind: pick(['bridge', 'building', 'runway', 'free']), ...at, ...size, airfieldId: maybe(0.5) ? 1 + upTo(40) : null });
   }
-  if (kind !== 'none' && kind !== 'ours' && maybe(0.5)) m.building(theirs, { x: at.x + 90, y: at.y }, 'Tank', { meta: { role: 'objective' } });
+  const beside = { x: at.x + 90, y: at.y };
+  if (kind !== 'none' && kind !== 'ours' && maybe(0.5)) m.building(theirs, beside, 'Tank', { meta: { role: 'objective' } });
 
   for (let i = upTo(7); i > 0; i--) {
     const patrol = maybe(0.3);

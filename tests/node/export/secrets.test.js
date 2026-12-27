@@ -6,53 +6,8 @@ import { exportLayers } from '../../../src/export/layers.js';
 import { exportPackages } from '../../../src/export/packages.js';
 import { mgrsOf, toLatLon } from '../../../src/export/projection.js';
 import { exportWork } from '../../../src/export/work.js';
+import { assertKeeps, contentsOf, outputsOf } from './checks.js';
 import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, randomMission, strike } from './missions.js';
-
-const RED_AND_BLUE = { blue: 'red', red: 'blue' };
-
-/** The four outputs, without the warnings, which are for whoever makes the mission. */
-function outputsOf(state, options) {
-  const all = { seed: 'a seed', terrain: PLACES, ...options };
-  return [exportWork, exportPackages, exportLayers, writeBriefing].map((write) => {
-    const { warnings, ...output } = write(state, all);
-    return output;
-  });
-}
-
-/** Every number and every text of a value, those of the JSON texts inside it too. */
-function contentsOf(value, found = { numbers: [], texts: [] }) {
-  if (typeof value === 'number') found.numbers.push(value);
-  else if (typeof value === 'string') {
-    if (value.startsWith('{')) contentsOf(JSON.parse(value), found);
-    else found.texts.push(value);
-  } else if (value && typeof value === 'object') {
-    for (const [key, inside] of Object.entries(value)) {
-      found.texts.push(key);
-      contentsOf(inside, found);
-    }
-  }
-  return found;
-}
-
-/** Fails if a file says where one of these groups is, how it is called or which number it has. */
-function assertKeeps(state, output, hidden) {
-  const { numbers, texts } = contentsOf(output),
-    text = texts.join('\n').toLowerCase().replaceAll('\u00a0', ' ');
-  for (const group of hidden) {
-    for (const [name, id] of [[group.name, group.id], ...group.units.map((u) => [u.name, u.id])]) {
-      assert.ok(!text.includes(name.toLowerCase()), `the name ${name}`);
-      assert.ok(!numbers.includes(id) && !text.includes(String(id)), `the id ${id}`);
-    }
-    for (const unit of [group, ...group.units]) {
-      const { lat, lon } = toLatLon(state.theatre, unit),
-        said = (value, within) => numbers.some((n) => Math.abs(n - value) < within);
-      assert.ok(!said(unit.x, 0.5) || !said(unit.y, 0.5), `the metres of ${unit.name}`);
-      assert.ok(!said(lat, 5e-6) || !said(lon, 5e-6), `the latitude of ${unit.name}`);
-      for (const digits of [3, 4, 5])
-        assert.ok(!text.includes(mgrsOf(state.theatre, unit, digits).toLowerCase()), `the MGRS of ${unit.name}`);
-    }
-  }
-}
 
 test('below « exact », no file has a place, a name or an id of the enemy', () => {
   const missions = [addSecrets(strike()), ...Array.from({ length: 150 }, (_, n) => randomMission(n))];
@@ -60,9 +15,10 @@ test('below « exact », no file has a place, a name or an id of the enemy', () 
     const all = groups(state),
       theirs = all.filter((g) => g.name.startsWith('Secret') || g.name.startsWith('Bandit')),
       side = theirs.length ? theirs[0].side : 'red',
+      ours = side === 'red' ? 'blue' : 'red',
       enemy = all.filter((g) => g.side === side);
     for (const intel of ['known', 'none'])
-      for (const output of outputsOf(state, { intel, side: RED_AND_BLUE[side] })) assertKeeps(state, output, enemy);
+      for (const output of outputsOf(state, { intel, side: ours, terrain: PLACES })) assertKeeps(state, output, enemy);
   }
 });
 

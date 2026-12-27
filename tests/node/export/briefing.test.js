@@ -4,26 +4,12 @@ import { test } from 'node:test';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { LEVELS } from '../../../src/export/picture.js';
 import { LANGUAGES } from '../../../src/export/words.js';
+import { FAULTS, FRENCH_FAULTS, assertSound } from './checks.js';
 import { GOAL, HOME, Mission, PLACES, addSecrets, randomMission, strike, tables } from './missions.js';
 
 const MISSIONS = 300;
-/** What never happens in a sentence of either language, then what never happens in French. */
-const FAULTS = [
-  /undefined|null|NaN|\[object|[{}]/,
-  / {2}|\u00a0{2}|\u00a0 | \u00a0/,
-  /[ \u00a0][.,)]|[.,]{2}|\(\s|: *\./,
-];
-const FRENCH_FAULTS = [
-  /(?<!\p{L})(de|à) les?(?!\p{L})/iu,
-  /(?<!\p{L})(de|le|la) [aeiouyàâéèêëîïôû]/iu,
-  /(?<!\p{L})d’[^aeiouyàâéèêëîïôûh]/iu,
-  /(?<!\p{L})(au|du) (l’|la |les )/iu,
-  /[^\u00a0][:;?!%](?!\/)/,
-  /\b[01] [\p{L} ’-]*(chars|blindés|armes|appareils|installations|véhicules|radars|navires|fantassins)\b/u,
-];
-
 test('the faults that we look for are found', () => {
-  const wrong = ['à le Caire', 'De les Milles', 'à 3 km de Alep', 'd’Homs'.replace('H', 'B'), 'au l’est', 'de  Homs', 'Portée: 3 km', '1 chars'];
+  const wrong = ['à le Caire', 'De les Milles', 'à 3 km de Alep', 'd’Batroun', 'au l’est', 'de  Homs', 'Portée: 3 km', '1 chars'];
   for (const text of wrong) assert.ok([...FAULTS, ...FRENCH_FAULTS].some((fault) => fault.test(text)), text);
 });
 
@@ -35,15 +21,7 @@ test('no briefing has a hole, a wrong contraction or a double space, in any lang
   for (let n = 0; n < MISSIONS; n++) {
     const { state } = randomMission(n);
     for (const lang of LANGUAGES)
-      for (const intel of LEVELS) {
-        const { sections } = writeBriefing(state, { lang, intel, terrain: PLACES }),
-          lines = sections.flatMap((s) => s.lines);
-        assert.equal(new Set(lines.map((line) => line.key)).size, lines.length, 'two lines with the same key');
-        for (const { text } of lines) {
-          for (const fault of [...FAULTS, ...(lang === 'fr' ? FRENCH_FAULTS : [])]) assert.doesNotMatch(text, fault, `mission ${n}`);
-          assert.match(text, /^[\p{Lu}\p{N}].*\.$/u, `mission ${n}`);
-        }
-      }
+      for (const intel of LEVELS) assertSound(writeBriefing(state, { lang, intel, terrain: PLACES }), `mission ${n}`);
   }
 });
 

@@ -67,7 +67,7 @@ test('a mission without a player flight gives a work file with the objective, th
   const m = new Mission();
   m.target({ kind: 'bridge', ...GOAL });
   m.vehicles('red', { x: GOAL.x + 2000, y: GOAL.y }, ['Osa 9A33 ln']);
-  const result = exportWork(m.state),
+  const result = exportWork(m.state, { side: 'blue' }),
     keys = keysOf(result);
   assert.deepEqual(Object.keys(keys).sort(), ['briefing_state_v2', 'mp_theatre_v1', 'route_layers_v1']);
   assert.deepEqual(keys.route_layers_v1.layers[0].items.map((i) => [i.type, i.name]), [
@@ -123,8 +123,12 @@ test('a flight on its stands leaves from them, in the work file and in the packa
   assert.deepEqual([packed.departure.start, packed.departure.airdromeId, packed.departure.airdrome], ['parking', 38, 'Taftanaz']);
   assert.deepEqual(packed.units.map((u) => u.stand.parking_id), ['17', '18']);
   assert.deepEqual(packed.departure.stands, packed.units.map((u) => u.stand));
-  const points = Object.values(packed.route.points);
-  assert.deepEqual([points[0].type, points[0].airdromeId, points.at(-1).type, points.at(-1).airdromeId], ['TakeOffParking', 38, 'Land', 38]);
+  const points = Object.values(packed.route.points),
+    onBase = [points[0], points.at(-1)].map((p) => [p.type, p.airdromeId]);
+  assert.deepEqual(onBase, [
+    ['TakeOffParking', 38],
+    ['Land', 38],
+  ]);
   assert.equal(Math.round(points[1].speed * 3.6), 220);
 });
 
@@ -193,6 +197,22 @@ test('the files are for the side of the players, or the one that is asked for', 
   assert.ok(!JSON.stringify(blue.files).includes('BANDIT'));
 });
 
+test('without a player flight, the side comes from what was placed; when nothing tells, the maker is warned', () => {
+  const sideOf = (m, options) => {
+    const result = exportLayers(m.state, options);
+    return [result.file.layers[0].items.map((i) => i.sidc?.[1]).filter(Boolean), codesOf(result)];
+  };
+  const drawn = new Mission();
+  drawn.target({ kind: 'bridge', ...GOAL });
+  drawn.vehicles('blue', { x: GOAL.x + 2000, y: GOAL.y }, ['Vulcan'], { meta: { role: 'airDefence' } });
+  assert.deepEqual(sideOf(drawn), [['H'], []]);
+  const bare = new Mission();
+  bare.target({ kind: 'bridge', ...GOAL });
+  bare.vehicles('blue', { x: GOAL.x + 2000, y: GOAL.y }, ['Vulcan']);
+  assert.deepEqual(sideOf(bare), [['F'], ['SIDE_ASSUMED']]);
+  assert.deepEqual(sideOf(bare, { side: 'red' }), [['H'], []]);
+});
+
 test('a friendly objective is told where it is, and is to be protected', () => {
   const m = new Mission();
   m.objective({ group: m.vehicles('blue', GOAL, ['M-60']) });
@@ -220,7 +240,8 @@ test('the METAR says what the mission sets, and nothing of a dynamic weather', (
   assert.equal(metar({}), '140530Z 00000KT 9999 NSC 20/XX Q1013');
   assert.equal(metar({ wind, season: { temperature: -4 } }), '140530Z 24008KT 9999 NSC M04/XX Q1013');
   const clouds = { base: 1500, thickness: 200, density: 9, iprecptns: 1 };
-  assert.equal(metar({ clouds, enable_fog: true, fog: { visibility: 800, thickness: 100 } }), '140530Z 00000KT 0800 RA FG OVC049 20/XX Q1013');
+  const fog = { enable_fog: true, fog: { visibility: 800, thickness: 100 } };
+  assert.equal(metar({ clouds, ...fog }), '140530Z 00000KT 0800 RA FG OVC049 20/XX Q1013');
   assert.equal(metar({ clouds: { base: 1680, density: 0, preset: 'Preset13' } }), '140530Z 00000KT 9999 BKN055 20/XX Q1013');
   assert.equal(metar({ atmosphere_type: 1 }), '');
 });

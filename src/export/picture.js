@@ -40,6 +40,8 @@ const OFF_CENTRE_M = [1500, 3500];
 /** The groups of the objective stand around the one that is designated. */
 const SITE_M = 3000;
 const FRIENDS_M = 20000;
+/** The roles of what the generator places against the players. */
+const ENEMY_ROLES = ['objective', 'close', 'airDefence', 'patrol', 'fighters'];
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
 /** The map of DCS also has the names of barracks, hotels and mosques: nobody finds his way by them. */
 const NOT_A_TOWN = new RegExp(
@@ -59,7 +61,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
   if (!LEVELS.includes(intel)) throw new RangeError(`no level of intelligence is called ${intel}`);
   const tables = loadTables(),
     all = groups(state).filter((g) => g.units.length),
-    side = wanted ?? sideOfPlayers(state, all),
+    found = wanted ?? sideOfPlayers(state, all),
+    side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
   const context = { state, tables, intel, theatre: state.theatre, terrain },
     site = siteOf(context, all, side),
@@ -70,6 +73,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     tables,
     nameOfBase: (id) => nameOfBase(context, id),
   });
+  if (!found) warnings.push({ code: 'SIDE_ASSUMED', params: { side }, refs: [] });
   warnOtherFlights(enemy, warnings);
   const objective = site && objectiveOf(context, site),
     secrets = {
@@ -98,13 +102,18 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
   return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };
 }
 
-/** The side that the files are for: that of the players, or the one that the objective does not belong to. */
+/**
+ * The side that the files are for, when nobody says: that of the players, that of the order given to the generator, that of the friends it
+ * placed, or the one that the enemy it placed or the objective does not belong to. Null when nothing tells.
+ */
 function sideOfPlayers(state, all) {
   const seats = (side) => all.filter((g) => g.side === side).reduce((sum, g) => sum + g.players, 0),
     [blue, red] = [seats('blue'), seats('red')];
   if (blue || red) return red > blue ? 'red' : 'blue';
-  const { group } = state.meta.objective ?? {};
-  return OTHER_SIDE[group && groupById(state, group)?.side] ?? state.meta.generator?.order?.side ?? 'blue';
+  const { objective, generator } = state.meta,
+    withRole = (roles) => all.find((g) => roles.includes(g.meta?.role))?.side,
+    theirs = withRole(ENEMY_ROLES) ?? (objective?.group && groupById(state, objective.group)?.side);
+  return generator?.order?.side ?? withRole(['friendly']) ?? OTHER_SIDE[theirs] ?? null;
 }
 
 function nameOfBase({ tables, terrain, theatre }, id) {
