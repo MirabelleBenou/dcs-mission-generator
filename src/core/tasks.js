@@ -8,6 +8,8 @@ import { indexOf } from './walk.js';
 import { countryInfo, typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
+const TASKS = ['task', 'params', 'tasks'];
+
 /** What a flight is for: the tasks of DCS that say so, the best first. The first five carry weapons. */
 const TASKS_OF_ROLE = {
   strike: ['Ground Attack', 'Pinpoint Strike', 'Runway Attack', 'Antiship Strike', 'CAS'],
@@ -159,9 +161,29 @@ function freeLink(state, plane, groupId) {
   return 0;
 }
 
-// ---------------------------------------------------------------- another task
+// ---------------------------------------------------------------- the radars on the ground
 
-const TASKS = ['task', 'params', 'tasks'];
+/** The radars that warn a whole side of what flies: DCS gives their group the action that makes them speak. Seen in real missions only. */
+const EARLY_WARNING = ['1L13 EWR', '55G6 EWR', 'FPS-117', 'FPS-117 Dome'];
+const WARN = 'EWR';
+
+/** The actions that DCS gives a ground group for the units it has, as plain JavaScript. */
+export function groundActions(types) {
+  return types.some((type) => EARLY_WARNING.includes(type)) ? [{ number: 1, auto: true, enabled: true, id: WARN, params: {} }] : [];
+}
+
+/** The table of a ground group whose units have changed: it warns if it has a radar for it, and no more if it has none. */
+export function withGroundActions(table, groupId) {
+  const wanted = groundActions(list(get(table, 'units')).map((unit) => get(unit, 'type'))),
+    point = get(table, 'route', 'points', 1),
+    auto = list(get(point, ...TASKS)).filter((entry) => get(entry, 'auto') === true),
+    others = auto.filter((entry) => get(entry, 'id') !== WARN);
+  if (wanted.length === auto.length - others.length) return table;
+  const actions = [...wanted, ...others].map((entry, i) => assign(fromJS(entry), { number: i + 1 }));
+  return setIn(table, ['route', 'points', 1], withActions(point, actions, groupId));
+}
+
+// ---------------------------------------------------------------- another task
 
 /** The tasks of a point: ours first, then those that somebody added, which keep their text but for their number. */
 function withActions(point, actions, groupId) {
@@ -180,9 +202,10 @@ function withActions(point, actions, groupId) {
  * somebody added stays. Refused: KEPT_AS_IS.
  * @param {{ state: object, tables: object }} ctx
  * @param {{ id: number, table: object, category: string, country: string }} placement
+ * @param {{ again?: boolean }} [how]  `again`: write the actions even for the same task, for the type has changed
  */
-export function withTask(ctx, { id, table, category, country }, task) {
-  if (get(table, 'task') === task) return table;
+export function withTask(ctx, { id, table, category, country }, task, { again = false } = {}) {
+  if (get(table, 'task') === task && !again) return table;
   const type = get(table, 'units', 1, 'type'),
     actions = automaticActions(ctx, { category, type, country, task }, id),
     points = get(table, 'route', 'points');

@@ -1,0 +1,67 @@
+/**
+ * What DCS refuses, or turns in silence into something else: one question for each kind of unit, the same when it is put, when it joins a
+ * group and when it is changed. An operation asks, builds, then puts away; it has no refusal of its own on the unit itself.
+ */
+import { staticLook } from './build.js';
+import { requireGround } from './ground.js';
+import { isAircraft, isPlayer } from './kinds.js';
+import { fits } from './stands.js';
+import { countryHas, typeInfo } from './tables.js';
+import { Refusal } from './refusal.js';
+
+/** Refused: UNKNOWN_TYPE for a type that DCS does not have, TYPE_NOT_IN_COUNTRY for one that the country does not. */
+function requireType(tables, category, type, country) {
+  if (!typeInfo(tables, category, type)) throw new Refusal('UNKNOWN_TYPE', { category, type });
+  if (!countryHas(tables, country, category, type)) throw new Refusal('TYPE_NOT_IN_COUNTRY', { country, type });
+}
+
+/** Can a player sit in it? */
+export function isFlyable(tables, category, type) {
+  return isAircraft(category) && Boolean(typeInfo(tables, category, type)?.task);
+}
+
+/** Who drives or flies. Refused: NOT_FOR_CATEGORY for a static, NOT_FLYABLE for a player where nobody can sit. */
+export function requireCrew(tables, category, type, skill) {
+  if (category === 'static') throw new Refusal('NOT_FOR_CATEGORY', { field: 'skill', category });
+  if (isPlayer(skill) && !isFlyable(tables, category, type)) throw new Refusal('NOT_FLYABLE', { type });
+}
+
+/** Has the aircraft a radio for this frequency? Where the tables do not know its radios, nobody can tell. */
+export function hasFrequency(tables, category, type, mhz) {
+  const bands = typeInfo(tables, category, type)?.bandsMhz ?? [];
+  return !bands.length || bands.some(([low, high]) => mhz >= low && mhz <= high);
+}
+
+/** Refused: BAD_FREQUENCY, for a frequency that no radio of the aircraft has: DCS would not save the mission. */
+export function requireFrequency(tables, category, type, mhz) {
+  if (!hasFrequency(tables, category, type, mhz))
+    throw new Refusal('BAD_FREQUENCY', { type, bandsMhz: typeInfo(tables, category, type).bandsMhz });
+}
+
+/** An aircraft, with who flies it and the stand it is on, if any. Refused too: WRONG_STAND. */
+export function requireAircraft({ tables }, { category, type, country, skill, stand = null }) {
+  requireType(tables, category, type, country);
+  requireCrew(tables, category, type, skill);
+  if (stand && !fits(stand, category, typeInfo(tables, category, type).sizeM))
+    throw new Refusal('WRONG_STAND', { stand: stand.name, type });
+}
+
+/**
+ * A vehicle, where it stands. `said` goes with the refusal of the ground: which unit it is.
+ * @param {{ x: number, y: number } | null} place  null: it does not move
+ */
+export function requireVehicle({ tables, terrain }, { type, country, skill }, place, { road = false, ...said } = {}) {
+  requireType(tables, 'vehicle', type, country);
+  requireCrew(tables, 'vehicle', type, skill);
+  if (place) requireGround(terrain, 'vehicle', place, { road }, { ...said, type });
+}
+
+/** A static, where it stands. Refused too: UNKNOWN_SHAPE. @returns {object} what DCS must know to draw it */
+export function requireStatic({ tables, terrain }, { type }, place) {
+  const look = staticLook(tables, type);
+  if (place) requireGround(terrain, 'static', place, { aircraft: isAircraftStatic(look.category) }, { type });
+  return look;
+}
+
+/** Is this static an aircraft, by its DCS category? It can stand on an airfield. */
+export const isAircraftStatic = (kind) => kind === 'Planes' || kind === 'Helicopters';

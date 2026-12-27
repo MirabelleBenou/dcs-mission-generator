@@ -1,6 +1,7 @@
 /** Trigger zones, the targets that are already on the map of DCS, and the objective. */
 import { assign, fromJS, get } from '../lua.js';
-import { checkName, findGroup, findZone, freeName, mission, nextIds, putZone, setText, usedNames } from '../edit.js';
+import { checkName, findGroup, findZone, freeName, mission, nextIds, putZone, usedNames } from '../edit.js';
+import { setText } from '../dictionary.js';
 import { requireInside } from '../ground.js';
 import { centre, distance, offset } from '../geo.js';
 import { TARGET_KINDS } from '../meta.js';

@@ -96,6 +96,10 @@ blankMission(tables, { theatre, date, startS, sides })
 
 `files` also holds `mission_generator_triggers.json`, the notes on our sentences (§11); no other module reads it.
 
+`draftMiz(state)` gives the same bytes without reading them again: for the copy that the page keeps while the user works. A mission that nobody changed is given back as the very file that came. What another tool left in the zip (comments, extra fields) stays.
+
+A mission may hold 512 MiB once unpacked and two million tables (TOO_LARGE); the biggest real one that we know has 13 MiB and 38 000. A file with bytes that are not UTF-8 is read and written back to the byte, and takes plain letters only: an operation that would put others there refuses with NOT_UTF8. Before version 19 the names are keys of the dictionary: ours are written so too (`src/core/dictionary.js`). `set_briefing` also writes in the other languages of the mission where they said the same as `DEFAULT`, and warns for the others (OTHER_LANGUAGE).
+
 A new mission takes the place of the one on the screen through `store.replace(state, label)`.
 
 `meta` holds what DCS has no place for, and only that:
@@ -108,11 +112,13 @@ meta = {
     touched, locked,
     role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
+    slot,                                // which group of the draw it is
+    set,                                 // the first group of its template
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
   } },
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
   objective: { group: groupId } | { target: id } | null,
-  generator: { order, tries } | null,
+  generator: { order, tries, slots, refused, summary } | null,   // the last draw: what was asked, the groups of each slot, what it said
   briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then (section 12)
 }
 ```
@@ -138,19 +144,31 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `check_mission` |
 | put | `add_group`, `add_flight`, `add_static`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `add_unit`, `set_unit`, `set_payload`, `set_task`, `change_side` |
+| settings | `set_group`, `add_unit`, `set_unit`, `set_payload`, `set_task`, `change_side`, `restore_group` |
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_briefing`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
 `set_airbase({ airbaseId, side })` puts an airfield on a side, or on none (`'neutrals'`). A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
 
+`restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
+
+**Who puts by batch.** Every operation that changes a group that is there takes `touch: false`: the group is then not marked as taken in hand by the user. For the generator only.
+
+**One question for each kind of unit** (`src/core/fitness.js`): what is refused when a unit is put is refused when it joins a group or changes, and the checks ask the same of what is there. An operation asks, builds, then puts away.
+
+**A route** compares its points by place, formation, speed and locks. A leg that goes the same way keeps the hours and the path that DCS gave it; naming a point changes its name and nothing else.
+
+**What names a thing** is in one list, `src/core/citations.js`. An id that is free again is not given to another thing as long as something in the file says that number, in a field that we know or not.
+
 **What a flight is for.** `add_flight` takes a `role`: `strike`, `cas`, `cap`, `sead`, `intercept`, `escort`, `afac`, `awacs`, `tanker`, `transport`, `recon`. Without one, players go on a `strike` and the others do what their type usually does. The role gives the task of DCS, the weapons of the year of the mission, and the fuel; the operation returns `role` and `loadout` (an id). A type that cannot take the role, or has no weapon for it yet, takes its usual one, with a warning when the role was asked for (`OTHER_ROLE`: `type`, `wanted`, `role`): a fighter on a strike goes as a fighter. A type that is armed in DCS and for which we have no weapon leaves with none and says so (`NO_LOADOUT`: `type`, `role`). This `role` is not that of `meta`.
 
 - `src/core/tasks.js`: `automaticActions(ctx, { category, type, country, task })`, the actions that the DCS editor puts at the first point of a flight for its task, marked `auto`; without them a patrol fires at nobody. `set_task({ groupId, task })` changes them with the task; the actions that somebody added stay, only their number follows. It leaves the weapons as they are. « Ground Attack », « Escort » and « Intercept » come with rules of behaviour and no target: somebody has to add one.
+- `set_unit({ type })` on a flight of one: the same role, with the task, the weapons and the fuel of the new type, and its frequency unless a radio takes the old one. In a flight that the file has with several types, only the aircraft is armed again.
+- A ground group with an early warning radar gets the action `EWR` that DCS gives it: without it, it warns nobody.
 - `src/core/loadouts.js`: `loadoutsOf(tables, type)`, the list for a screen; `defaultLoadout(tables, type, role, year)`, the newest that was there in that year, else the oldest; `stationsOf(tables, type)`, what each station takes; `weaponInfo(tables, clsid)`; `takeOffMass(tables, type, load)`.
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
 - `data/tables/loadouts.json` is ours: by type, `{ id, roles, from, name: { fr, en }, pylons, fuelShare?, origin }`. `data/tables/pylons.json` holds the stations, the rules between them and the masses of DCS. Both come from `tools/tables/build_loadouts.py`, which refuses a loadout that DCS would not take; the words are in `our_loadouts.py`.

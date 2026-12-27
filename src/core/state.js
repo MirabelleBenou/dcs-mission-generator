@@ -4,7 +4,10 @@
  * @typedef {import('./lua.js').LuaDoc} LuaDoc
  * @typedef {{ mission: LuaDoc, warehouses: LuaDoc | null, options: LuaDoc | null, dictionary: LuaDoc | null, mapResource: LuaDoc | null
  *   }} Docs
- * @typedef {{ theatre: string, docs: Docs, files: ReadonlyArray<import('./zip.js').ZipEntry>, meta: object, archive: object | null }} State
+ * @typedef {{ theatre: string, docs: Docs, files: ReadonlyArray<import('./zip.js').ZipEntry>, meta: object, archive: object | null,
+ *   origins?: Readonly<Record<number, Origin>> }} State
+ * @typedef {{ side: string, country: string, category: string, table: object, name: string, meta: object | undefined }} Origin  a group
+ *   as it was before the user changed it; kept as long as the page is open, never saved
  */
 import { emptyMeta } from './meta.js';
 
@@ -29,6 +32,13 @@ export function withRoot(state, doc, root) {
 /** The state with some fields of its meta changed. */
 export function withMeta(state, changes) {
   return Object.freeze({ ...state, meta: Object.freeze({ ...state.meta, ...changes }) });
+}
+
+/** The state that remembers what a group was, or forgets it (`origin` undefined). */
+export function withOrigin(state, groupId, origin) {
+  const { [groupId]: known, ...others } = state.origins ?? {};
+  if (known === origin) return state;
+  return Object.freeze({ ...state, origins: Object.freeze(origin ? { ...others, [groupId]: origin } : others) });
 }
 
 /** The state with some fields of the meta of a group changed. */

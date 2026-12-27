@@ -5,7 +5,7 @@
  * @typedef {{ name: string, loadAt: 'start' | 'afterLibraries' }} UserScript
  */
 import { freeName } from '../edit.js';
-import { keepScript } from '../scripts.js';
+import { keepScript, textOfScript } from '../scripts.js';
 import { Refusal } from '../refusal.js';
 import { storedEntry } from '../zip.js';
 import { checkLua } from './lua-check.js';
@@ -108,7 +108,7 @@ export function warningsOfScript(state, { name }) {
   const entry = state.files.find((one) => one.name === RESOURCE_FOLDER + name);
   if (!entry) return [{ code: 'FILE_GONE', params: { name } }];
   if (!warnings.has(entry)) {
-    const text = entry.method === 0 ? new TextDecoder().decode(entry.packed) : ''; // ours are never packed
+    const text = textOfScript(entry) ?? '';
     warnings.set(entry, warningsOf(name, text, checkLua(text).closed ?? []));
   }
   return warnings.get(entry);

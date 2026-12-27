@@ -328,3 +328,33 @@ test('a group that cannot be told from another, or that is not whole, stays as i
   assert.equal(hollow.refuses('set_group', { groupId: 5, hiddenOnMap: true }, 'KEPT_AS_IS').why, 'incomplete');
   hollow.does('delete_objects', { refs: [group(5)], evenIfReferenced: true });
 });
+
+test('a neutral country that has something on the map stays neutral', async () => {
+  const { store, does, refuses } = await smallStore();
+  const sweden = { ...TANKS, side: 'neutrals', country: 'Sweden', units: [{ type: 'Hummer' }] };
+  does('add_group', sweden);
+  const params = refuses('add_group', { ...sweden, side: 'blue' }, 'COUNTRY_ON_OTHER_SIDE');
+  assert.deepEqual(params, { country: 'Sweden', side: 'neutrals' });
+  does('add_group', { ...sweden, pos: { x: 5000, y: 0 } });
+  // one that has nothing there can still be called
+  does('add_group', { ...TANKS, side: 'blue', country: 'Norway', units: [{ type: 'Hummer' }] });
+  assert.equal(groups(store.state).filter((g) => g.country === 'Sweden' && g.side === 'neutrals').length, 2);
+});
+
+test('a column on a route is laid out along it, and headings that it would not keep are refused', async () => {
+  const { store, does, refuses } = await smallStore();
+  const route = [{ pos: { x: 1000, y: 9000 } }];
+  assert.equal(refuses('add_group', { ...TANKS, route, headingDeg: 180 }, 'HEADING_FROM_ROUTE').start, 'route');
+  refuses('add_group', { ...TANKS, route, units: [{ type: 'T-55', headingDeg: 180 }] }, 'HEADING_FROM_ROUTE');
+  const { groupId } = does('add_group', { ...TANKS, route });
+  assert.ok(groupById(store.state, groupId).units.every((unit) => Math.round(unit.headingDeg) === 90));
+});
+
+test('a unit that was moved by hand takes its group out of its layout, a group that moves whole keeps it', async () => {
+  const { store, does } = await smallStore();
+  const { groupId, unitIds } = does('add_group', { ...TANKS, layout: 'line' });
+  does('move_objects', { refs: [{ kind: 'group', id: groupId }], byBearingDeg: 0, byDistanceM: 100 });
+  assert.equal(groupById(store.state, groupId).meta.formation, 'line');
+  does('move_objects', { refs: [{ kind: 'unit', id: unitIds[1] }], byBearingDeg: 0, byDistanceM: 50 });
+  assert.equal(groupById(store.state, groupId).meta.formation, null);
+});
