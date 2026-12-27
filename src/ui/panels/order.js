@@ -163,7 +163,8 @@ function isKept(state, { kind, id }) {
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
   const state = app.store?.state ?? blankMission(tables, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
-  const order = engineOrder(form, state), drawn = draw(order, { terrain, state, tables, tries });
+  const order = engineOrder(form, state);
+  const drawn = draw(order, { terrain, state: withoutDrawnRoutes(state, { terrain, tables }), tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
   const store = app.store ?? createStore(state, { terrain, tables });
   const batch = { label: 'op.generate', operations: [...drawn.operations, ...notes(app, order, tries, drawn)] };
@@ -175,13 +176,24 @@ function place(app, form, tries = {}) {
   return results ? '' : t('refusal.other', { code: 'NOTHING' });
 }
 
+/** A flight that was there got its route from the last draw: the next one, which goes elsewhere, gives it another. */
+function withoutDrawnRoutes(state, context) {
+  const scratch = createStore(state, context);
+  for (const groupId of state.meta.generator?.order.routed ?? []) {
+    const flight = groupById(state, groupId);
+    if (flight?.players && !flight.meta?.touched && !flight.meta?.locked) scratch.run('set_route', { groupId, points: [], touch: false });
+  }
+  return scratch.state;
+}
+
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
 
 function notes(app, order, tries, { operations, name, refused, summary }) {
   const titled = app.store && titleOf(app);
   const slots = Object.fromEntries(Object.entries(summary.slots).filter(([, index]) => operations[index]?.input.meta)
     .map(([slot, index]) => [slot, `$${index}.${operations[index].op === 'place_template' ? 'groupIds' : 'groupId'}`]));
-  return [{ op: 'set_generator', input: { order, tries, slots, refused, summary } },
+  const routed = operations.filter(({ op }) => op === 'set_route').map(({ input }) => input.groupId);
+  return [{ op: 'set_generator', input: { order: { ...order, routed }, tries, slots, refused, summary } },
     ...(titled || !name ? [] : [{ op: 'set_briefing', input: { title: localName(name) } }])];
 }
 

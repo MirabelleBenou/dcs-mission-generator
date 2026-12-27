@@ -889,7 +889,7 @@
  "weather.dustVisibility": "Visibilité",
 
  "sides.title": "Camps",
- "sides.count": "{blue} en bleu, {red} en rouge",
+ "sides.count": "bleu {blue}, rouge {red}",
  "sides.text": "Un pays change de camp tant qu’il n’a rien dans la mission.",
  "sides.country": "Pays à déplacer",
  "sides.to": "En {side}",
