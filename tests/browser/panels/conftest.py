@@ -1,6 +1,5 @@
 """The page with its terrain, which a route serves in the place of the network."""
 import re
-import zipfile
 
 import pytest
 
@@ -37,22 +36,3 @@ def online(browser):
     for context in contexts:
         context.close()
     assert errors == []
-
-
-@pytest.fixture(scope='session')
-def small_miz(tmp_path_factory):
-    """small_miz(name, theatre=…): the small mission of the tests of the core, as a .miz on the disk."""
-    folder, sources = tmp_path_factory.mktemp('miz'), ROOT / 'tests' / 'fixtures' / 'mission'
-
-    def make(name='Petite mission', theatre='Syria'):
-        path = folder / f'{name}.miz'
-        with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as archive:
-            for source in sorted(sources.rglob('*.lua')):
-                inside = source.relative_to(sources).as_posix()
-                text = source.read_text(encoding='utf-8')
-                if inside == 'mission.lua':
-                    text = text.replace('["theatre"] = "Syria"', f'["theatre"] = "{theatre}"')
-                archive.writestr(inside if inside.endswith('script.lua') else inside.removesuffix('.lua'), text)
-            archive.writestr('theatre', theatre)
-        return path
-    return make

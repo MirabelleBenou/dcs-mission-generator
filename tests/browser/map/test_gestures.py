@@ -83,6 +83,15 @@ def test_from_close_a_unit_moves_and_turns_alone(editor):
     assert units[2]['headingDeg'] == 90 and units[0]['headingDeg'] == 0
 
 
+def test_the_route_stays_in_hand_while_a_unit_is_chosen(editor):
+    group = editor.put_tanks()
+    editor.look((FIELD[0] + 150, FIELD[1]), 16)
+    editor.ask('add_waypoint', groupId=group, point={'pos': {'x': FIELD[0] + 300, 'y': FIELD[1]}})
+    editor.tap_mark(f'unit {editor.group(group)["units"][2]["id"]}')
+    editor.drag('point 1', (FIELD[0] + 300, FIELD[1] + 100))
+    assert far(place(editor.group(group)['route'][1]), (FIELD[0] + 300, FIELD[1] + 100)) < 4
+
+
 def test_a_unit_that_is_not_chosen_takes_its_group_with_it(editor):
     group = editor.put_tanks()
     editor.page.evaluate('missionGenerator.session.selection.set(null)')

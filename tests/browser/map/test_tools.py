@@ -109,7 +109,7 @@ def test_a_flight_in_the_air_asks_where_it_goes(editor):
     editor.look((34000, 12000), 11)
     editor.tool('flight')
     editor.tap((32000, 12000))
-    assert editor.groups() == []
+    assert editor.groups() == [] and editor.page.locator('.mg-handle').count() == 1       # its start is shown
     editor.tap((36000, 14000))
     [flight] = editor.groups()
     assert len(flight['route']) == 2 and flight['route'][0]['airbaseId'] is None and flight['route'][0]['altM'] > 0

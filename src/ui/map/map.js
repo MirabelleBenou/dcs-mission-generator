@@ -5,7 +5,7 @@
 import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { t } from '../i18n.js';
-import { groupTitle, targetTitle } from '../titles.js';
+import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, showOnMap, toLatLng } from '../rp.js';
 import { createCard } from './card.js';
 import { createGestures } from './gestures.js';
@@ -54,7 +54,7 @@ export function drawMission(app, tapGround) {
       const { store, session } = app;
       store.subscribe(() => app.store === store && redraw());
       session.onShow(ref => goTo(app, ref));
-      showMission(app);
+      if (thingsOf(store.state, loadTables()).length) showMission(app);      // an empty one leaves the view where it was
     }
     if (what === 'selection') followChoice(app);
     if (what !== 'view') redraw();
@@ -90,8 +90,8 @@ function sceneOf({ store, session }) {
 }
 
 function keyOf(state, selection) {
-  if (selection?.kind === 'unit') return `group ${groupOfUnit(state, selection.id).id}`;
-  return selection && `${selection.kind} ${selection.id}`;
+  const group = selection && groupOfRef(state, selection);
+  return group ? `group ${group.id}` : selection && `${selection.kind} ${selection.id}`;
 }
 
 function nameOf({ kind, view }, state, count) {
@@ -106,13 +106,13 @@ function followChoice(app) {
 
 /** A tap on a mark chooses it; a second one lets it go. In edit mode, a unit is chosen alone. */
 function tap({ session }, grip) {
-  const [kind, number] = grip.split(' '), id = Number(number), { selection } = session, now = selection.get();
+  const [kind, number] = grip.split(' '), id = Number(number), { selection, store } = session, now = selection.get();
   const toggle = ref => selection.set(now?.kind === ref.kind && now.id === ref.id && mode() === 'edit' ? ref.instead ?? null : ref);
-  if (kind === 'point') selection.set({ kind: 'group', id: now.id, point: now.point === id ? null : id });
+  if (kind === 'point') selection.set({ kind: 'group', id: groupOfRef(store.state, now).id, point: now.point === id ? null : id });
   if (kind === 'insert') insertPoint(session, id);
   if (kind === 'group' || kind === 'target') toggle({ kind, id });
   if (kind !== 'unit') return;
-  const group = { kind: 'group', id: groupOfUnit(session.store.state, id).id };
+  const group = { kind: 'group', id: groupOfUnit(store.state, id).id };
   if (mode() === 'edit') toggle({ kind, id, instead: group });
   else selection.set(group);
 }

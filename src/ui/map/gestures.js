@@ -1,9 +1,10 @@
 /** What a drag does on the map: one operation of the core, run again at each step from where the gesture began, and one step of undo. */
 import { headingTo, normalDeg } from '../../core/geo.js';
-import { groupById, groupOfUnit } from '../../core/views.js';
+import { groupOfUnit } from '../../core/views.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
+import { groupOfRef } from '../titles.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 
@@ -70,14 +71,19 @@ export function createGestures(app, hint) {
   };
 }
 
+/** The group, or the unit, with its place and its heading. */
+function thingOf(state, ref) {
+  const group = groupOfRef(state, ref);
+  return ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
+}
+
 function objectMove(state, ref) {
-  const group = ref.kind === 'group' ? groupById(state, ref.id) : groupOfUnit(state, ref.id);
-  const at = ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
+  const at = thingOf(state, ref);
   return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs: [ref], to: { x, y }, route: 'keep' }) };
 }
 
-function pointMove(state, { id }, index) {
-  const at = groupById(state, id).route[index];
+function pointMove(state, chosen, index) {
+  const { id, route } = groupOfRef(state, chosen), at = route[index];
   return { ref: { kind: 'group', id, point: index }, at, op: 'move_waypoint', label: 'op.movePoint',
     inputAt: ({ x, y }) => ({ groupId: id, index, to: { x, y } }) };
 }
@@ -94,8 +100,7 @@ function targetMove({ store }, id) {
 }
 
 function turning(state, chosen) {
-  const group = chosen.kind === 'group' ? groupById(state, chosen.id) : groupOfUnit(state, chosen.id);
-  const at = chosen.kind === 'group' ? group : group.units.find(({ id }) => id === chosen.id);
+  const at = thingOf(state, chosen);
   const { kind, id } = chosen, inputOf = deg => ({ refs: [{ kind, id }], headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
   return { at, turns: true, op: 'rotate_objects', label: 'op.turn', inputAt: point => inputOf(headingTo(at, point)),
     inputBy: byDeg => inputOf(at.headingDeg + byDeg) };

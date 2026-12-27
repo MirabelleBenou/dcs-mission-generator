@@ -71,6 +71,12 @@ export function listenToHands({ hold, tap, nudge }) {
     release();
   });
   container.addEventListener('pointercancel', cancel);
+  // a long press on the ground gives its coordinates; on something that is held, it is only a slow hand
+  container.addEventListener('contextmenu', event => {
+    if (!held) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !held?.moving) return;
     event.stopPropagation();

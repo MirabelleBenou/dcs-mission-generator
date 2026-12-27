@@ -228,11 +228,26 @@ session.show(ref)                    // the map goes there
 
 The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
 
+**The map** — `src/ui/map/`. `map.js` makes one `scene` out of the state, the selection, the tool and the view, and gives it to each layer; a layer touches only what is not as before. A view of the core that did not change is the same object, so what is drawn from it is kept.
+
+| file | what it holds |
+|---|---|
+| `things.js` | what is shown (groups and targets), what folds under what, the range of a threat; pure |
+| `look.js` | the colour of a side, the symbol of a group; the lists of the panels draw the same ones |
+| `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
+| `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
+| `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
+| `gestures.js` | what a drag does: one operation of the core, run again at each step |
+| `scenery.js` | what is already on the map of DCS near a point; pure |
+| `tools/` | the six tools |
+
+`src/ui/actions.js` (take away, copy, one unit more or less) and `src/ui/countries.js` (the country of a new group) serve the map and the panels.
+
 **To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
 
 ```js
 panel  = { id, icon, render(app) }                 // → an element; called again after each operation
-tool   = { id, icon, options(app), tap(app, { x, y }, place) }
+tool   = { id, icon, options(app), tap(app, { x, y }, place), take(app), wording(options) }   // src/ui/tools.js
 start  = { id, icon, run(app) }                    // ends with app.openMission(createStore(state, { terrain, tables }))
 output = { id, icon, run(app) }
 ```
