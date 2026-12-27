@@ -316,21 +316,24 @@ export const listStands = readOp({
 
 export const checkMission = readOp({
   name: 'check_mission',
-  summary: 'Runs all the checks, and gives what they found.',
+  summary: 'Runs all the checks, and gives what they found, and what nobody could look at.',
   input: fields({ 'refs?': refs(['group', 'unit', 'zone', 'target']) }),
   refuses: [REFUSALS.notFound],
   returns: {
     findings: 'the checks that found something: `{ code, severity, params, refs }`; `blocking`: DCS refuses the mission or spoils it',
+    notLooked: 'the checks that could not look: `[{ code, why }]`, such as `noTerrain` or `noPlayers`',
   },
   run(ctx, { refs: wanted }) {
-    const found = check(ctx.state, ctx).filter((c) => !c.ok);
-    if (!wanted) return { findings: found };
+    const all = check(ctx.state, ctx),
+      found = all.filter((c) => c.state === 'toSee'),
+      notLooked = all.filter((c) => c.state === 'notLooked').map(({ code, why }) => ({ code, why }));
+    if (!wanted) return { findings: found, notLooked };
     const asked = new Set(
       resolveRefs(ctx.state, wanted).flatMap(({ kind, id }) => [
         `${kind} ${id}`,
         ...(kind === 'group' ? groupById(ctx.state, id).units.map((u) => `unit ${u.id}`) : []),
       ]),
     );
-    return { findings: found.filter((c) => c.refs.some(({ kind, id }) => asked.has(`${kind} ${id}`))) };
+    return { findings: found.filter((c) => c.refs.some(({ kind, id }) => asked.has(`${kind} ${id}`))), notLooked };
   },
 });

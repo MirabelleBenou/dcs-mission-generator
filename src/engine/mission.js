@@ -2,12 +2,11 @@
 
 import { distance } from '../core/geo.js';
 import { airbaseSides, countriesOfSides, groups } from '../core/views.js';
-import { rangeOf, threatPoints } from './budget.js';
 import { siteOf } from './clean.js';
-import { DEFAULT_COUNTRY, LEVELS } from './templates.js';
-import { circleOf, covers } from './threats.js';
+import { DEFAULT_COUNTRY } from './templates.js';
+import { CONCERNS_WITHIN_M } from '../core/limits.js';
+import { circleOf, covers, radiusOf, threatOf } from '../core/threats.js';
 
-const CONCERNS_WITHIN_M = 10000;
 const SAME_PLACE_M = 100;
 const HELICOPTER_BASE = /FARP|HELIPAD|PAD_|GG_TOP/i;
 
@@ -64,21 +63,6 @@ const isHelicopterBase = (g) => g.category === 'static' && g.units.some((u) => H
 
 const sideOf = (owner) => (owner === 'blue' || owner === 'red' ? owner : null);
 
-const radiusOf = (group) => Math.max(0, ...group.units.map((u) => distance(u, group)));
-
 /** One circle around each group of ours that stays: no other site is drawn inside. */
 const circlesOfSites = (kept) => kept.filter((g) => ['vehicle', 'static'].includes(g.category) && !g.followsRoads)
   .map((g) => ({ x: g.x, y: g.y, radiusM: radiusOf(g) }));
-
-/** A template notes what it costs on its first group; once somebody changed one of its groups, each counts for its units. */
-function threatOf(group, isAsPlaced, tables) {
-  const isNoted = isAsPlaced && typeof group.meta.threatPoints === 'number';
-  const points = isNoted ? group.meta.threatPoints : threatPoints(group.units, levelOf(group, tables), tables);
-  return { id: group.id, x: group.x, y: group.y, radiusM: radiusOf(group), rangeM: rangeOf(group.units, tables), points };
-}
-
-/** The level its crews stand for, from their skill. */
-function levelOf(group, tables) {
-  const skill = group.units[0] && group.units[0].skill;
-  return LEVELS.find((level) => tables.templates.skills[level] === skill) || 'normal';
-}

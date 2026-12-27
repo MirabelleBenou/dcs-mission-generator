@@ -1,7 +1,7 @@
 /** Whose airfields are whose, on a map where nobody said: the front runs between the base of the players and the objective. */
 
 import { distance } from '../core/geo.js';
-import { FOREIGN_AIRFIELD_M, FRONT_M } from './limits.js';
+import { FOREIGN_AIRFIELD_M, FRONT_M } from '../core/limits.js';
 
 /**
  * The base of the players and the airfields closer to it than to the objective are theirs; the one that is attacked and those beyond are

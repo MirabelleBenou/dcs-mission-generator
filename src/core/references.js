@@ -3,8 +3,11 @@
  * never fires.
  *
  * @typedef {{ kind: 'group' | 'unit' | 'zone', id: number, field: string }} Citation
- * @typedef {{ by: { kind: string, id: number | string, name: string }, field: string, breaks: boolean }} Reference
- *   `breaks` is false for a name found in a script: it may be another thing
+ * @typedef {{ by: { kind: string, id: number | string, name: string }, as: 'trigger' | 'goal' | 'task' | 'link' | 'stock' | 'objective' |
+ *   'target' | 'script', what: string | null, index: number | null, field: string, breaks: boolean }} Reference
+ *   `by.name` is what the user knows it by, empty for a trigger or an airfield that has no name here: its `id` then says which. `what`: the
+ *   DCS name of the task; `index`: the point of the route that gives it, as in `GroupView.route`. `breaks` is false for a name found in a
+ *   script: it may be another thing
  */
 import { forEach, get, isTable, keys, list } from './lua.js';
 import { citationsInGroup, citationsInRule, citationsInStock, numbersInStock, numbersInTasks, numbersInTriggers } from './citations.js';
@@ -125,21 +128,33 @@ export function referencesTo(state, refs) {
     .filter(Boolean);
   whole.forEach((g) => g.units.forEach((u) => wanted.unit.add(u.id)));
   const found = [];
-  for (const { kind, id, field, by } of citations(state)) {
-    const inside = wanted[by.kind]?.has(by.id);
-    if (wanted[kind].has(id) && !inside) found.push({ by: { ...by, name: nameOf(state, by) }, field, breaks: true });
+  for (const citation of citations(state)) {
+    const { kind, id, field, by } = citation,
+      inside = wanted[by.kind]?.has(by.id);
+    if (wanted[kind].has(id) && !inside) found.push({ by: { ...by, name: nameOf(state, by) }, ...howCited(citation), field, breaks: true });
   }
   return [...found, ...objectiveOf(state, wanted), ...namesInScripts(state, whole, wanted)];
+}
+
+const NOWHERE = { what: null, index: null };
+
+/** How a thing is named: by a trigger, a task of a point, a link or a stock. */
+function howCited({ by, field, path = [] }) {
+  if (by.kind === 'trigger' || by.kind === 'goal') return { as: by.kind, ...NOWHERE };
+  if (by.kind === 'airbase' || path[0] === 'warehouses') return { as: 'stock', ...NOWHERE };
+  if (!path.includes('tasks')) return { as: 'link', ...NOWHERE };
+  // the tasks of a point, or those that a trigger starts
+  return { as: 'task', what: field.includes('.') ? field.split('.')[0] : null, index: path[0] === 'route' ? path[2] - 1 : null };
 }
 
 function objectiveOf({ meta }, wanted) {
   const { objective, targets } = meta,
     found = [];
   if (wanted.group.has(objective?.group) || wanted.target.has(objective?.target))
-    found.push({ by: { kind: 'objective', id: 0, name: '' }, field: 'objective', breaks: false });
+    found.push({ by: { kind: 'objective', id: 0, name: '' }, as: 'objective', ...NOWHERE, field: 'objective', breaks: false });
   for (const target of targets) {
     if (wanted.zone.has(target.zoneId) && !wanted.target.has(target.id))
-      found.push({ by: { kind: 'target', id: target.id, name: '' }, field: 'zoneId', breaks: false });
+      found.push({ by: { kind: 'target', id: target.id, name: '' }, as: 'target', ...NOWHERE, field: 'zoneId', breaks: false });
   }
   return found;
 }
@@ -147,18 +162,24 @@ function objectiveOf({ meta }, wanted) {
 function namesInScripts(state, whole, wanted) {
   const units = [...wanted.unit].flatMap((id) => groupOfUnit(state, id)?.units.filter((u) => u.id === id) ?? []);
   const names = new Set([...whole, ...units, ...zones(state).filter((z) => wanted.zone.has(z.id))].map((o) => o.name).filter(Boolean));
-  const files = state.files
-    .filter(isScript)
-    .flatMap((entry) =>
-      [...names]
-        .filter((name) => scriptNames(entry, name))
-        .map((name) => ({ by: { kind: 'file', id: entry.name, name: entry.name.split('/').pop() }, field: name, breaks: false })),
-    );
+  const files = state.files.filter(isScript).flatMap((entry) =>
+    [...names]
+      .filter((name) => scriptNames(entry, name))
+      .map((name) => ({
+        by: { kind: 'file', id: entry.name, name: entry.name.split('/').pop() },
+        as: 'script',
+        ...NOWHERE,
+        field: name,
+        breaks: false,
+      })),
+  );
   const quoted = (text) => [...names].filter((name) => text.includes(`"${name}"`) || text.includes(`'${name}'`));
   const rules = get(state.docs.mission.root, 'trigrules');
   const inline = (isTable(rules) ? citationsOfRules(rules) : []).flatMap(({ texts }, i) =>
     texts.flatMap(quoted).map((name) => ({
       by: { kind: 'trigger', id: i + 1, name: nameOf(state, { kind: 'trigger', id: i + 1 }) },
+      as: 'script',
+      ...NOWHERE,
       field: name,
       breaks: false,
     })),
