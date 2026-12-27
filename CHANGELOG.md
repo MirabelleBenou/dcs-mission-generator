@@ -13,6 +13,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **Equip and command by hand**: each flight has its start, loadout, livery, radio and settings, folded, with a summary. A loadout that is ready comes first, for the role and the year; then station by station, where only what DCS takes is offered, with the mass at take-off that follows. What one aircraft has can be copied to its flight in one touch. The start changes base, stand, pad or engines, or goes to a place shown on the map.
+- **Tasks in sentences**: "Escort …", "Attack …", "Circle at …": the target is shown on the map. The 31 tasks of the tool are there; 19 of them were written from the files of DCS and have not been seen in a real mission yet: the screen says which. The options of the AI are set from the start or from any point of the route.
+- What an airfield or a pad offers to players who come during the game: aircraft, running engines, unlimited stocks.
 - **See in 3D**: a command on the map opens three kilometres around the chosen group, or around the middle of the map: the relief of DCS, the map lying on it, the buildings, the units at their size and heading, flights at their altitude. It follows what you change, and what you choose in it is chosen everywhere. "From the unit" and "From a helicopter" show what one sees from there; the second says whether the unit is in sight, or what hides it, 30 m above the ground and from 500 m to 5 km. The size of the vehicles is the one that DCS gives; the height of the buildings and the trees are supposed, and most houses are not recorded: the view says so.
 
 ## MG-V0.1.0 — 2026-12-27

@@ -788,6 +788,7 @@
  "skill.Random": "Random",
  "skill.Client": "Player",
  "skill.Player": "Player",
+ "skill.Cadet": "Cadet",
 
  "flight.title": "Aircraft",
  "flight.type": "Aircraft",
