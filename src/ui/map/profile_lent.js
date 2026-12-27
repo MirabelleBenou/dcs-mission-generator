@@ -9,6 +9,7 @@
  *   threats: { key: string, name: string, system: string, grid: Object }[] }} Profile  see profile_data.js; `groundTile`: our terrain, for
  *   when the relief of DCS does not answer
  */
+import { language } from '../i18n.js';
 import { readAlong, seenParts } from './profile_data.js';
 
 const COARSE = { ours: true, minZoom: 5, maxNativeZoom: 9, bounds: [[-85, -180], [85, 180]], elev: '{z}/{x}/{y}' };
@@ -17,9 +18,47 @@ const PATIENCE_MS = 8000;                      // a server that does not answer 
 const LONGEST_NAME = 26;
 const NOTHING = { key: '', name: '', rolls: false, points: [], wayOf: () => undefined, groundTile: null, threats: [] };
 
+const ROWS = [0, -1, 1, -2, 2, -3, 3];
+
+const areApart = (one, other) => one.x >= other.x + other.width || other.x >= one.x + one.width || one.y >= other.y + other.height
+  || other.y >= one.y + one.height;
+
+/** Does this line, from point to point, go through the box? */
+const crosses = (points, { x, y, width, height }) => points.slice(1).some(([toX, toY], i) => {
+  const [fromX, fromY] = points[i], left = Math.max(fromX, x), right = Math.min(toX, x + width);
+  if (left > right) return false;
+  const at = place => (toX > fromX ? fromY + (toY - fromY) * (place - fromX) / (toX - fromX) : toY);
+  return Math.max(at(left), at(right)) >= y && Math.min(at(left), at(right)) <= y + height;
+});
+
+/**
+ * The names of the threats whose zones lie one on the other, one above the other, clear of the safe heights and, if there is room, of the
+ * line of the flight. One that finds no room at all is taken away: the bubble of the cursor names them all.
+ * @param {Element} graph
+ */
+function spreadNames(graph) {
+  const frame = graph.querySelector('#prof-clip rect');
+  if (!frame) return;
+  const top = Number(frame.getAttribute('y')), bottom = top + Number(frame.getAttribute('height'));
+  const line = graph.querySelector('.prof-line').getAttribute('points').split(' ').map(point => point.split(',').map(Number));
+  const placed = [...graph.querySelectorAll('.prof-sv')].map(text => text.getBBox());
+  for (const name of graph.querySelectorAll('.prof-zname')) {
+    const { x, y, width, height } = name.getBBox();
+    const free = ROWS.map(row => ({ x, y: y + row * height, width, height }))
+      .filter(one => one.y >= top && one.y + height <= bottom && placed.every(other => areApart(one, other)));
+    const moved = free.find(one => !crosses(line, one)) ?? free[0];
+    if (!moved) name.remove();
+    else {
+      placed.push(moved);
+      name.setAttribute('y', Number(name.getAttribute('y')) + moved.y - y);
+    }
+  }
+}
+
 /** @param {Object} its  the functions and the state of the Route Planner, under the names used below */
 export function lendRoute(its, now = () => performance.now()) {
   const { state, kept, threats: threatState, systems, texts } = its;
+  let legend = { key: '', isShort: false };
   let shown = NOTHING, waiting = null, theirs = null, coarseUntil = -Infinity, drawn = '', words = '';
 
   // ---- lending
@@ -71,15 +110,19 @@ export function lendRoute(its, now = () => performance.now()) {
 
   /** Whose route it is, where its ground comes from, and for a convoy neither safe height nor zones of fire. */
   function writeTexts() {
-    const { name, rolls } = shown, title = name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME)}…` : name;
+    const { name, rolls } = shown, { isShort } = legend, title = name.length > LONGEST_NAME ? `${name.slice(0, LONGEST_NAME)}…` : name;
     for (const [code, all] of Object.entries(texts)) {
-      const own = itsTexts[code], source = isCoarse() && its.ourTexts[code]['profile.coarse'];
-      const legend = text => [source, rolls ? text.split(' · ')[0] : text];
+      const own = itsTexts[code], mine = its.ourTexts[code];
+      const source = isCoarse() && mine[isShort ? 'profile.coarse.short' : 'profile.coarse'];
       const line = parts => parts.filter(Boolean).join(' · ');
-      Object.assign(all, { 'prof.title': line([own['prof.title'], title]), 'prof.legend': line(legend(own['prof.legend'])),
-        'prof.legend.base': line(legend(own['prof.legend.base'])) });
+      const said = key => {
+        const text = isShort ? mine[key.replace('prof.', 'profile.')] : own[key];
+        return line([source, rolls ? text.split(' · ')[0] : text]);
+      };
+      Object.assign(all, { 'prof.title': line([own['prof.title'], title]), 'prof.legend': said('prof.legend'),
+        'prof.legend.base': said('prof.legend.base') });
     }
-    const written = JSON.stringify([name, rolls, isCoarse()]);
+    const written = JSON.stringify([name, rolls, isCoarse(), isShort]);
     if (written !== words) kept.rsig = '';                   // it draws again when what it compares has changed, and not for these
     words = written;
   }
@@ -88,10 +131,27 @@ export function lendRoute(its, now = () => performance.now()) {
     // while a point is dragged, the last picture stays until the ground of the new place is read: a blank would blink under the hand
     if (isReading() && drawn === shown.key && kept.el?.isConnected) return;
     drawn = shown.key;
+    const key = JSON.stringify([kept.el?.clientWidth, shown.name, shown.rolls, isCoarse(), shown.threats.length > 0, language()]);
+    if (key !== legend.key) legend = { key, isShort: false };
     writeTexts();
     if (shown.threats.length && !isReading() && kept.data?.flat) threatState.spans = seenNow();
     its.draw(keepsCursor);
-    kept.el?.classList.toggle('mg-prof-rolls', shown.rolls);
+    if (!kept.el) return;
+    shortenLegend(keepsCursor);
+    spreadNames(kept.el);
+    kept.el.classList.toggle('mg-prof-rolls', shown.rolls);
+  }
+
+  /** A legend that is cut says the same in fewer words; the whole one is then what it says to the mouse. */
+  function shortenLegend(keepsCursor) {
+    const line = kept.el.querySelector('.prof-leg');
+    if (legend.isShort) return;
+    line.removeAttribute('title');
+    if (line.scrollWidth <= line.clientWidth) return;
+    line.title = line.textContent;
+    legend.isShort = true;
+    writeTexts();
+    its.draw(keepsCursor);
   }
 
   /** Where the route is seen, in the form that it keeps for its own. */

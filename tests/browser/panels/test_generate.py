@@ -42,6 +42,8 @@ def test_a_base_and_a_place_too_far_for_the_session_the_draw_says_first_what_it_
     palmyra = mission.field('order.base.0').locator('option', has_text='Palmyra').first.get_attribute('value')
     mission.choose('order.base.0', palmyra)
     mission.choose('order.near', 'Hama')
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')                         # some draws find no base that would do
     mission.button('order.generate').click()
     page.wait_for_function('missionGenerator.store')
     [first, *_] = page.evaluate('missionGenerator.store.state.meta.generator.refused')
@@ -56,6 +58,32 @@ def test_a_base_and_a_place_too_far_for_the_session_the_draw_says_first_what_it_
     # once the flight is gone, or its way shorter, nobody says it any more
     mission.run('delete_objects', {'refs': [{'kind': 'group', 'id': g['id']} for g in groups(mission) if g['category'] == 'helicopter']})
     assert page.locator('.mg-far').count() == 0
+
+
+@pytest.mark.parametrize('width,height,touch', [(390, 844, True), (1440, 900, False)])
+def test_what_a_draw_says_first_is_in_sight_after_each_draw(online, width, height, touch):
+    mission = online(width, height, touch=touch).with_terrain()
+    page, far = mission.page, mission.page.locator('.mg-far')
+    press = lambda button: button.tap() if touch else button.click()
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    tiyas = mission.field('order.base.0').locator('option', has_text='Tiyas').first.get_attribute('value')
+    mission.choose('order.base.0', tiyas)
+    mission.choose('order.near', 'Homs')
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')
+    for draw in range(3):
+        press(mission.button('order.generate'))
+        page.wait_for_function('missionGenerator.store?.state.meta.generator')
+        far.wait_for()
+        panel, said = page.locator('.mg-panel').bounding_box(), far.bounding_box()
+        assert page.locator('.mg-panel').evaluate('panel => panel.scrollTop') == 0, draw
+        assert said['y'] >= panel['y'] and said['y'] + said['height'] <= panel['y'] + panel['height'], draw
+        base = page.evaluate('missionGenerator.store.state.meta.generator.refused')[0]['params']['base']
+        assert base == 'Al Qusayr' and 'partir d’Al Qusayr' in far.inner_text(), base
+        mission.unfold()
+        press(mission.in_panel('list.changeOrder'))              # low in the panel: that is where it was left
 
 
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):
