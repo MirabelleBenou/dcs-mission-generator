@@ -4,7 +4,7 @@
  */
 import { BOARD_M, GROWN_PX, MOST_GROWTH } from './camera.js';
 import { openGpu } from './gpu.js';
-import { TABLE_M } from './ground.js';
+import { AROUND_M, TABLE_M } from './ground.js';
 import {
   buildingBox, buildingPlaces, groundMesh, pins, square, tableSides, things, treeCrown, treePlaces, unitPlaces,
 } from './meshes.js';
@@ -29,7 +29,7 @@ const NOTHING = { draw() {}, free() {} };
  * @property {import('./ground.js').Ground} ground
  * @property {import('./buildings.js').Building[]} buildings
  * @property {HTMLCanvasElement} picture
- * @property {number[]} country   the colour of the ground around the table
+ * @property {number[]} country   the colour of the ground around the table, until its picture comes
  */
 
 /** @param {HTMLCanvasElement} canvas @param {() => void} onReturn  the context is back: a picture is needed */
@@ -71,6 +71,7 @@ class Renderer {
     };
     this.shadows = { near: gpu.depthMap(SHADOW_PX), far: gpu.depthMap(SHADOW_PX) };
     if (given.place) this.setPlace(given.place);
+    if (given.country) this.setCountry(given.country);
     if (given.trees) this.setTrees(given.trees);
     if (given.units) this.setUnits(given.units, given.colourOf);
     if (given.board) this.setBoard(given.board, given.colours);
@@ -94,6 +95,8 @@ class Renderer {
   setPlace(place) {
     const { gpu, given } = this, { ground, buildings, picture } = place;
     given.place = place;
+    given.country = null;
+    this.put('countryPicture', NOTHING);
     const table = groundMesh(ground.table), around = groundMesh(ground.around, (x, z) => ground.table.holds(x, z));
     this.put('table', gpu.mesh(table.lists, table), ['near', 'far']);
     this.put('around', gpu.mesh(around.lists, around));
@@ -104,6 +107,12 @@ class Renderer {
       const some = buildings.filter(building => building.onTable === onTable);
       this.put(name, this.many(buildingBox(), buildingPlaces(some)));
     }
+  }
+
+  /** The map of the country around the table. @param {HTMLCanvasElement} picture */
+  setCountry(picture) {
+    this.given.country = picture;
+    this.put('countryPicture', this.gpu.picture(picture));
   }
 
   setTrees(trees) {
@@ -145,11 +154,12 @@ class Renderer {
     const light = { uView: frame.matrix, uStretch: frame.stretch, uNearSun: shadows.near.sun, uFarSun: shadows.far.sun, uSun: SUN,
       uEye: frame.eye, uHaze: HAZE, uOutdoors: outdoors, uHazeM: frame.hazeM };
     this.drawThings(programs.thing, { ...light, ...growthOf(frame) }, { units: true, far: outdoors > 0 });
-    programs.ground.use(light, { uHalf: HALF_M, uAround: 0, uChosen: marks.ring, uRange: marks.range, uRangeColour: marks.rangeColour,
+    programs.ground.use(light, { uHalf: HALF_M, uPictured: 1, uChosen: marks.ring, uRange: marks.range, uRangeColour: marks.rangeColour,
       uAccent: given.colours.accent, uCountry: given.place.country });
     parts.table.draw();
     if (outdoors > 0) {
-      programs.ground.set({ uAround: 1 });
+      if (given.country) gpu.bind([parts.countryPicture.texture]);
+      programs.ground.set({ uHalf: AROUND_M / 2, uPictured: given.country ? 1 : 0 });
       parts.around.draw();
     }
     if (outdoors < 0.98) this.drawBoard(light);

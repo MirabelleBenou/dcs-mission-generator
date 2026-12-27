@@ -1,4 +1,5 @@
 /** The units of the mission in the view: which ones, where, how high, and what each looks like. No DOM. */
+import { distance, headingTo } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { groups } from '../../core/views.js';
 import { TABLE_M, toView } from './ground.js';
@@ -34,16 +35,21 @@ export function unitsOnTable(state, tables, centre, ground) {
   return groups(state).flatMap(group => group.units.flatMap(view => {
     const { x, z } = toView(centre, view);
     if (Math.max(Math.abs(x), Math.abs(z)) >= TABLE_M / 2) return [];
-    const groundY = ground.heightAt(x, z), y = heightInAir(group, groundY, ground.baseM) ?? groundY;
-    return [{ id: view.id, group, view, x, z, y, groundY, flying: y > groundY, turn: view.headingDeg * RADIANS,
+    const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), y = flying ? heightInAir(group, groundY, ground.baseM) : groundY;
+    return [{ id: view.id, group, view, x, z, y, groundY, flying, turn: headingOf(group, view, flying) * RADIANS,
       shape: shapeOf(tables, group.category, view) }];
   }));
 }
 
-/** How high a flight is that starts in the air, or null for what starts on the ground. */
-function heightInAir({ category, route: [start] }, groundY, baseM) {
-  if (!isAircraft(category) || !IN_THE_AIR.includes(start?.type)) return null;
-  return start.altRef === 'AGL' ? groundY + start.altM : Math.max(groundY, start.altM - baseM);
+const startsInTheAir = ({ category, route }) => isAircraft(category) && IN_THE_AIR.includes(route[0]?.type);
+
+const heightInAir = ({ route: [{ altM, altRef }] }, groundY, baseM) => (
+  altRef === 'AGL' ? groundY + altM : Math.max(groundY, altM - baseM));
+
+/** In the air, a flight goes to its next point, whatever the file says of its heading. */
+function headingOf({ route }, { headingDeg }, flying) {
+  const next = flying && route.find(point => distance(route[0], point) > 1);
+  return next ? headingTo(route[0], next) : headingDeg;
 }
 
 const shapes = new Map();
@@ -52,8 +58,9 @@ const shapes = new Map();
 export function shapeOf(tables, category, { type, kind }) {
   const key = `${category} ${kind ?? ''} ${type}`;
   if (!shapes.has(key)) {
-    const { shape: name, ...size } = sizeOf(tables, category, { type, kind }), shape = new Shape();
+    const { shape: name, boxM, gunInBox, ...size } = sizeOf(tables, category, { type, kind }), shape = new Shape();
     MODELS[name](shape, size);
+    if (boxM) shape.fit(boxM, gunInBox || name === 'gun');
     shapes.set(key, Object.freeze({ key, kind: name, vertices: new Float32Array(shape.vertices), heightM: shape.heightM,
       radiusM: shape.radiusM }));
   }
@@ -62,19 +69,28 @@ export function shapeOf(tables, category, { type, kind }) {
 
 const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined);
 
-/** What unit_sizes.json says of a type: its own line, else that of its family. Aircraft and buildings have their size in their table. */
+/**
+ * What unit_sizes.json says of a type: its shape, from its own line or that of its family, and the box that DCS gives it, when there is
+ * one. Aircraft have their size in their own table.
+ */
 export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics }, category, { type, kind }) {
   const line = own(sizes.types, type), flies = own(aircraft.types, type), rolls = own(vehicles.types, type);
   const stands = category === 'static' ? own(statics.types, type) : undefined;
-  if (stands) return building(sizes, stands, line);
-  if (flies) return flyer(sizes, flies, line);
-  const family = category === 'static' && kind === 'Heliports' ? null : sizes.families[rolls?.family ?? category] ?? sizes.families.truck;
-  return line ?? family ?? { ...sizes.roles.helipad, sizeM: [20, 20, sizes.heightsM.helipad] };
+  if (flies && !stands) return flyer(sizes, flies, line);
+  const boxM = own(sizes.boxesM, type), usual = stands ? building(sizes, stands) : family(sizes, rolls?.family ?? category, kind);
+  // a line with a shape of its own takes nothing from the family but its size
+  const size = line ? { sizeM: usual.sizeM, ...line } : usual;
+  if (!boxM) return size;
+  const [ahead, behind, right, left, up] = boxM;
+  return { ...size, sizeM: line?.sizeM ?? [ahead + behind, right + left, up], boxM };
 }
 
-function building({ families, roles, heightsM }, { role, sizeM }, line) {
+const family = ({ families, roles, heightsM }, name, kind) => (
+  kind === 'Heliports' ? { ...roles.helipad, sizeM: [20, 20, heightsM.helipad] } : families[name] ?? families.truck);
+
+function building({ families, roles, heightsM }, { role, sizeM }) {
   const usual = families.static, [length, width] = sizeM ?? usual.sizeM;
-  return { ...usual, ...roles[role], sizeM: [length, width, heightsM[role] ?? usual.sizeM[2]], ...line };
+  return { ...usual, ...roles[role], sizeM: [length, width, heightsM[role] ?? usual.sizeM[2]] };
 }
 
 /** The length that DCS gives to a helicopter goes from one end of the rotors to the other: its body is shorter. */

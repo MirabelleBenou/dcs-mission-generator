@@ -973,7 +973,7 @@
  "view3d.lack.relief.flat": "Unknown relief: the ground is flat.",
  "view3d.lack.map": "Simplified map.",
  "view3d.lack.buildings": "Buildings not recorded here.",
- "view3d.lack.houses": "Small houses not recorded.",
+ "view3d.lack.homes": "Most blocks and houses are not recorded.",
 
  "view3d.touch": "Tap a unit to choose it.",
  "view3d.unitOf": "unit {place} of {count}",

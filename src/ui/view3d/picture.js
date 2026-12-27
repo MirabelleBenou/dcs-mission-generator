@@ -42,6 +42,15 @@ export function paintGround({ base, terrain, centre, buildings, roads }) {
   return { picture: canvas, country: meanColour(work.canvas), isWood };
 }
 
+/** The map around the table, in the same tones. @param {{ canvas: HTMLCanvasElement, layer: string }} base @returns {HTMLCanvasElement} */
+export function paintCountry({ canvas, layer }) {
+  if (layer !== 'dcs') return canvas;
+  const pen = canvas.getContext('2d'), image = pen.getImageData(0, 0, canvas.width, canvas.height);
+  quieten(image.data);
+  pen.putImageData(image, 0, 0);
+  return canvas;
+}
+
 /** A square of paper, the table's size: a metre is `pxPerM` pixels, the centre is in its middle. */
 function sheet(sizePx) {
   const canvas = Object.assign(document.createElement('canvas'), { width: sizePx, height: sizePx });

@@ -17,7 +17,7 @@ import { cardOf, createRuler, say, sightText } from './card.js';
 import { TABLE_M, toView } from './ground.js';
 import { listenToHands } from './hands.js';
 import { createLabels } from './labels.js';
-import { gatherPlace } from './place.js';
+import { gatherCountry, gatherPlace } from './place.js';
 import { createRenderer } from './renderer.js';
 import { hiddenBy } from './sight.js';
 import { clearTrees } from './trees.js';
@@ -28,6 +28,7 @@ const FINGER_PX = 24;
 const EDGE_M = 100;                            // nearer to the edge, what is chosen is as good as off the table
 const COARSE = 0.55, SLOW_MS = 42, QUICK_MS = 24;       // on a slow device, fewer pixels as long as something moves
 const NO_CIRCLE = [0, 0, 0, 0];
+const SIDES = Object.fromEntries(Object.entries(SIDE_COLOURS).map(([side, colour]) => [side, numbersOf(colour)]));
 
 /** @param {import('../app.js').App} app @param {() => void} onClose */
 export class View {
@@ -101,6 +102,7 @@ export class View {
     this.renderer.setPlace(place);
     this.paintBoard();
     this.resize();
+    this.writeCommands();
     this.writeNotes();
     this.followState();
     this.goToChosen();
@@ -114,7 +116,7 @@ export class View {
     const same = (one, i) => one.group === units[i].group && one.view === units[i].view;
     if (this.trees && now.length === units.length && now.every(same)) return;
     this.units = now;
-    this.renderer.setUnits(now, side => numbersOf(SIDE_COLOURS[side]));
+    this.renderer.setUnits(now, side => SIDES[side]);
     const trees = clearTrees(place.trees, now);
     if (this.trees?.length !== trees.length || trees.some((tree, i) => tree !== this.trees[i])) this.renderer.setTrees(trees);
     this.trees = trees;
@@ -209,6 +211,18 @@ export class View {
     this.go({ table: () => camera.seeTable(), unit: () => camera.seeFromUnit(),
       helicopter: () => camera.seeFromHelicopter(() => this.hiddenBy(camera.unit) !== null) }[mode], 900);
     this.canvas.focus({ preventScroll: true });
+    if (mode !== 'table') this.fetchCountry();
+  }
+
+  /** From the table, nobody sees the country around it: its map is only asked for when somebody looks further. */
+  async fetchCountry() {
+    const { turn, place } = this;
+    if (this.country === place) return;
+    this.country = place;
+    const picture = await gatherCountry(place.centre);
+    if (!picture || turn !== this.turn) return;
+    this.renderer.setCountry(picture);
+    this.redraw();
   }
 
   setDistance(metres) {
@@ -282,7 +296,7 @@ export class View {
     if (!chosen) return { ring: NO_CIRCLE, range: NO_CIRCLE, rangeColour: [0, 0, 0] };
     const { x, z, group, shape } = chosen, rangeM = threatRange(group, loadTables());
     const radius = 1.44 * shape.radiusM * camera.growthOf(chosen);
-    return { ring: camera.mode === 'unit' ? NO_CIRCLE : [x, z, Math.max(radius, 2), 1], rangeColour: numbersOf(SIDE_COLOURS[group.side]),
+    return { ring: camera.mode === 'unit' ? NO_CIRCLE : [x, z, Math.max(radius, 2), 1], rangeColour: SIDES[group.side],
       range: rangeM > 0 && rangeM < TABLE_M * 0.8 ? [x, z, rangeM, Math.round(rangeM / 14)] : NO_CIRCLE };
   }
 

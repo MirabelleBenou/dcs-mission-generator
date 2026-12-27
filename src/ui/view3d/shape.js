@@ -21,14 +21,55 @@ export const SAND = [2, 0.95];
 /** The numbers of a vertex: its place, its normal, its place on its face (for the line along the edges), its paint. */
 export const VERTEX_NUMBERS = 10;
 
+const TURNING = 0.03;                          // how close to a square
 const CORNER_ORDER = [0, 1, 2, 0, 2, 3];
 const middleOf = points => times(points.reduce(add), 1 / points.length);
 
 export class Shape {
   constructor() {
     this.vertices = [];
-    this.heightM = 0;
+    this.barrels = new Set();                  // the vertices of the barrels, by the place of their first number
+    this.inBarrel = false;
     this.tilt = null;
+  }
+
+  /** How high it stands. */
+  get heightM() {
+    return this.reach(1)[1];
+  }
+
+  /** The least and the most of a coordinate: 0 to the right, 1 up, 2 behind. */
+  reach(axis, withBarrels = true) {
+    const { vertices, barrels } = this;
+    let [least, most] = [Infinity, -Infinity];
+    for (let i = 0; i < vertices.length; i += VERTEX_NUMBERS) {
+      if (!withBarrels && barrels.has(i)) continue;
+      least = Math.min(least, vertices[i + axis]);
+      most = Math.max(most, vertices[i + axis]);
+    }
+    return [least, most];
+  }
+
+  /**
+   * Stretches what was drawn to the box that DCS gives. As in DCS, a barrel goes past the box, unless `withBarrels`.
+   * @param {[number, number, number, number, number]} box  how far it goes ahead, behind, to the right, to the left, and up
+   */
+  fit([ahead, behind, right, left, up], withBarrels) {
+    const reaches = [0, 1, 2].map(axis => this.reach(axis, withBarrels)), sizes = reaches.map(([least, most]) => most - least);
+    const box = [[-left, right], [0, up], [-ahead, behind]], scales = box.map(([least, most], axis) => (most - least) / sizes[axis]);
+    if (Math.abs(right + left - ahead - behind) < TURNING * (right + left)) {
+      // a square box is the room that something needs to turn: the model keeps its proportions in it
+      scales[0] = scales[2] = (right + left) / Math.max(sizes[0], sizes[2]);
+    }
+    const middles = [0, 1, 2].map(axis => [box[axis], reaches[axis]].map(([least, most]) => (least + most) / 2));
+    for (let i = 0; i < this.vertices.length; i += VERTEX_NUMBERS) {
+      const normal = [0, 1, 2].map(axis => this.vertices[i + 3 + axis] / scales[axis]), long = Math.hypot(...normal);
+      for (let axis = 0; axis < 3; axis++) {
+        const [to, from] = middles[axis];
+        this.vertices[i + axis] = to + (this.vertices[i + axis] - from) * scales[axis];
+        this.vertices[i + 3 + axis] = normal[axis] / long;
+      }
+    }
   }
 
   /** Half the longest side of what was drawn, seen from above; at least that of a man. */
@@ -67,7 +108,7 @@ export class Shape {
   }
 
   vertex([ahead, up, right], [toAhead, toUp, toRight], onFace, paint) {
-    this.heightM = Math.max(this.heightM, up);
+    if (this.inBarrel) this.barrels.add(this.vertices.length);
     this.vertices.push(right, up, -ahead, toRight, toUp, -toAhead, ...onFace, ...paint);
   }
 
@@ -134,7 +175,9 @@ export class Shape {
 
   /** The barrel of a gun. */
   barrel(ahead, up, right, degrees, lengthM, radius) {
+    this.inBarrel = true;
     this.raised(ahead, up, degrees, () => this.bar(RUBBER, [0, 0, right], [lengthM, 0, right], [radius, radius * 0.8], { sides: 8 }));
+    this.inBarrel = false;
   }
 
   /** Two wings: the outline of the right one, [ahead, right] by [ahead, right]. */

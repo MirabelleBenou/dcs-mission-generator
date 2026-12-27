@@ -973,7 +973,7 @@
  "view3d.lack.relief.flat": "Relief inconnu : le sol est plat.",
  "view3d.lack.map": "Fond de carte simplifié.",
  "view3d.lack.buildings": "Bâtiments non relevés ici.",
- "view3d.lack.houses": "Petites maisons non relevées.",
+ "view3d.lack.homes": "La plupart des immeubles et des maisons ne sont pas relevés.",
 
  "view3d.touch": "Touche une unité pour la choisir.",
  "view3d.unitOf": "unité {place} sur {count}",

@@ -15,24 +15,25 @@ const SHELTER_ENDS_M = 20, SHELTER_WIDTH_M = 32, SHELTER_ROOF_M = 3;
  * @property {boolean} onTable
  */
 
-/** The height that a building of these dimensions usually has: only its footprint is known. */
-export function supposedHeightM(lengthM, widthM) {
-  const area = lengthM * widthM;
-  if (area < 170) return 4;                                          // a shed, a small house
-  if (lengthM < 1.9 * widthM && area <= 1000) return 12;             // a block of flats
-  if (area > 2600) return 11;                                        // a hall
-  return lengthM > 2.6 * widthM && widthM < 20 ? 6.5 : 8.5;          // a long low building, or the usual two floors
+/**
+ * The height of a building of which only the footprint is known: that of the kind that has the closest one. Around Homs, where DCS was
+ * asked what stands there, four times out of five it is the right kind; a hall is taken for a hangar, which is as high.
+ * @param {{ kind: string, footprintM: [number, number], heightM: number }[]} scenery  of unit_sizes.json
+ */
+export function supposedHeightM(scenery, lengthM, widthM) {
+  const away = ({ footprintM: [length, width] }) => Math.hypot(Math.log(length / lengthM), Math.log(width / widthM));
+  return scenery.reduce((best, kind) => (away(kind) < away(best) ? kind : best)).heightM;
 }
 
 /**
  * The buildings around the centre of the view, and the shelters of its airfields, as far as `reachM`.
- * @param {Object|null} terrain
+ * @param {Object|null} terrain @param {Object[]} scenery  of unit_sizes.json
  * @returns {Building[]}
  */
-export function buildingsAround(terrain, centre, ground, reachM) {
+export function buildingsAround(terrain, scenery, centre, ground, reachM) {
   if (!terrain) return [];
   const known = terrain.buildings.near(centre, reachM)
-    .map(building => ({ ...building, heightM: supposedHeightM(building.lengthM, building.widthM), shelter: false }));
+    .map(building => ({ ...building, heightM: supposedHeightM(scenery, building.lengthM, building.widthM), shelter: false }));
   const close = ({ x, y }) => Math.hypot(x - centre.x, y - centre.y) < reachM;
   const shelters = terrain.airfields.flatMap(({ stands }) => sheltersOf(stands.filter(stand => stand.sheltered && close(stand))));
   const free = shelters.filter(shelter => terrain.buildings.near(shelter, 0).length === 0);

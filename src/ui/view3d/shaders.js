@@ -19,6 +19,7 @@ float lookUp(sampler2DShadow map, vec3 at) {
 }
 bool covers(vec3 at) { return all(greaterThan(at.xy, vec2(.01))) && all(lessThan(at.xy, vec2(.99))); }
 float sunOn(vec3 spot, vec3 normal) {
+  if (dot(normal, uSun) <= 0.) return 0.;                         // turned away from the sun: no need to look for a shadow
   vec3 at = (uNearSun * vec4(spot + normal * .12, 1.)).xyz * .5 + .5;
   if (covers(at)) return lookUp(uNearShadow, at);
   at = (uFarSun * vec4(spot + normal * 1.5, 1.)).xyz * .5 + .5;
@@ -121,7 +122,7 @@ void main() {
 export const GROUND_FRAGMENT = `${HEAD}${LIGHT}
 in vec3 vSpot, vNormal;
 uniform sampler2D uPicture;
-uniform float uHalf, uAround;
+uniform float uHalf, uPictured;          // the side of the picture; 0 when the country has none yet
 uniform vec4 uChosen, uRange;          // x, z, radius; how many dashes, 0 for no circle
 uniform vec3 uAccent, uRangeColour, uCountry;
 out vec4 oColour;
@@ -139,11 +140,11 @@ float ring(float away, float pixels) { return 1. - smoothstep(pixels - .5, pixel
 void main() {
   vec3 normal = normalize(vNormal);
   vec2 at = vSpot.xz;
-  vec3 colour = uAround > .5 ? uCountry : texture(uPicture, at / (2. * uHalf) + .5).rgb;
+  vec3 colour = uPictured > .5 ? texture(uPicture, at / (2. * uHalf) + .5).rgb : uCountry;
   float width = max(length(fwidth(at)), 1e-3);
   if (width < .5) colour *= 1. + .24 * noise(at / .45) * (1. - smoothstep(.1, .5, width));
   if (width < 2.6) colour *= 1. + .13 * noise(at / 2.7) * (1. - smoothstep(.5, 2.6, width));
-  else if (uAround > .5) colour *= 1. + .1 * noise(at / 90.);
+  else if (uPictured < .5) colour *= 1. + .1 * noise(at / 90.);
   vec3 light = lit(colour, normal, sunOn(vSpot, normal));
   if (uRange.w > 0.) {
     vec2 away = at - uRange.xy;
@@ -227,7 +228,7 @@ void main() {
   vec3 spot = vec3(iPlace.x, iPlace.y * uStretch, iPlace.z);
   if (uPart > 1.5) {
     vec4 end = uView * vec4(spot.x, mix(iGround * uStretch, spot.y, vAt.y), spot.z, 1.);
-    end.x += vAt.x * uPixel * 2. / uScreen.x * end.w;
+    end.x += vAt.x * uPixel * 3. / uScreen.x * end.w;
     vChosen = 0.;
     vColour = vec4(iLook.rgb, .8);
     gl_Position = iPlace.y - iGround < 1. ? vec4(2.) : end;

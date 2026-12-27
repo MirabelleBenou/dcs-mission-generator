@@ -26,6 +26,15 @@ function cab(shape, length, width, height) {
   shape.block(RUBBER, [-length / 2, length / 2 - 0.4], [0.7, 1.05], width * 0.36);
 }
 
+const WIDEST_M = 3.2, OUTRIGGERS_M = 3.8;
+
+/** A vehicle is never wider than a road: what goes further is its antenna, or the legs that hold it still. Gives its width. */
+function roadWidth(shape, width, antennaM = 0) {
+  if (width < OUTRIGGERS_M) return width;
+  if (antennaM < width * 0.8) for (const ahead of [1, -1]) shape.block(METAL, [ahead - 0.15, ahead + 0.15], [0.2, 0.5], width / 2);
+  return WIDEST_M;
+}
+
 function twinGuns(shape, ahead, up) {
   shape.block(SIDE, [ahead - 0.7, ahead + 0.7], [up, up + 0.7], 0.6, { front: 0.2, back: 0.2, sides: 0.1 });
   for (const right of [0.22, -0.22]) shape.barrel(ahead, up + 0.8, right, 32, 2, 0.06);
@@ -130,9 +139,9 @@ function rockets(shape, { sizeM: [length, width, height], tubesM: [long, wide], 
 
 /** What a launcher stands on. Gives the place where its rail starts. */
 const CARRIAGES = {
-  ground(shape, { missileM: [long] }) {
+  ground(shape, { missileM: [long], sizeM }) {
     shape.block(SIDE_DARK, upTo(long * 0.32), [0, 0.35], 0.4);
-    shape.block(SIDE_DARK, upTo(0.4), [0, 0.35], long * 0.28);
+    shape.block(SIDE_DARK, upTo(0.4), [0, 0.35], sizeM ? sizeM[1] / 2 : long * 0.28);
     shape.post(SIDE_DARK, 0, 0, [0.2, 1.3], [0.95, 0.6], { sides: 8 });
     return [0, 1.3];
   },
@@ -151,7 +160,8 @@ const CARRIAGES = {
     shape.block(SIDE_DARK, [-1.4, -0.2], [1.3, 2.2], 0.5);
     return [-0.8, 2.2];
   },
-  trailer(shape, { sizeM: [length, width] }) {
+  trailer(shape, { sizeM: [length, all] }) {
+    const width = roadWidth(shape, all);
     wheels(shape, length, width, 2, 0.5);
     shape.block(SIDE_DARK, upTo(length / 2), [0.55, 1], width / 2);
     shape.post(SIDE_DARK, 0, 0, [1, 1.7], [0.7, 0.5], { sides: 8 });
@@ -194,13 +204,16 @@ function turret(shape, { sizeM: [length, width, height], axles, parts }) {
   panel(shape, -length * 0.12, height * 0.8, 0, width * 0.62, height * 0.2, 12);
 }
 
-/** Four missiles that stand in their tubes, at the back of a heavy truck. */
-function tubes(shape, { sizeM: [length] }) {
-  const back = -length / 2;
+/** Four missiles in their tubes at the back of a heavy truck: standing, or lying on it when the box of DCS is that of the road. */
+function tubes(shape, { sizeM: [length, , height] }) {
+  const back = -length / 2, lie = height < 6;
   wheels(shape, length, 3, 4, 0.62);
   cab(shape, length, 3, 2.9);
   shape.block(SIDE_DARK, [back, length / 2 - 0.3], [0.8, 1.3], 1.4);
-  for (const place of [0.5, 1.65]) shape.bars(SIDE_LIGHT, [back + place, 1, 0.68], [back + place, 8.8, 0.68], [0.5], { sides: 12 });
+  for (const place of [0.5, 1.65]) {
+    const foot = lie ? [back, 1.4 + place, 0.68] : [back + place, 1, 0.68], top = lie ? [back + 7.8, foot[1], 0.68] : [foot[0], 8.8, 0.68];
+    shape.bars(SIDE_LIGHT, foot, top, [0.5], { sides: 12 });
+  }
   shape.block(SIDE_DARK, [back, back + 2.2], [1.3, 2.2], 1.45);
 }
 
@@ -225,7 +238,7 @@ const ANTENNAS = {
 };
 
 function radar(shape, { antenna, antennaM: [wide, high], mastM, on, sizeM }) {
-  const [length, width] = sizeM ?? (on === 'truck' ? [8, 2.6] : [4.8, 2.3]);
+  const [length, all] = sizeM ?? (on === 'truck' ? [8, 2.6] : [4.8, 2.3]), width = roadWidth(shape, all, wide);
   let up = 0.9, ahead = -0.2;
   if (on === 'tracks') {
     tracks(shape, length, width, 1.8, length * 0.18);
@@ -250,7 +263,7 @@ function radar(shape, { antenna, antennaM: [wide, high], mastM, on, sizeM }) {
 
 // ---- guns and men
 
-function gun(shape, { barrels, gunM, sandbags }) {
+function gun(shape, { barrels, gunM, sandbags, elevationDeg = 32 }) {
   const bag = k => [Math.cos(k * 30 * RADIANS) * 3, 0.45, Math.sin(k * 30 * RADIANS) * 3];
   for (let k = 7; sandbags && k < 17; k++) shape.bar(SAND, bag(k), bag(k + 1), [0.6], { sides: 6 });
   const heavy = gunM > 3, radius = heavy ? 0.55 : 0.35;
@@ -261,7 +274,7 @@ function gun(shape, { barrels, gunM, sandbags }) {
     shape.block(SIDE_DARK, upTo(0.2), [0.25, 0.5], 2);
     panel(shape, 0.75, 0.7, 0, 2, 1.15, 12);
   }
-  for (let i = 0; i < barrels; i++) shape.barrel(0.1, 1.35, (i - (barrels - 1) / 2) * 0.42, 32, gunM, heavy ? 0.12 : 0.07);
+  for (let i = 0; i < barrels; i++) shape.barrel(0.1, 1.35, (i - (barrels - 1) / 2) * 0.42, elevationDeg, gunM, heavy ? 0.12 : 0.07);
 }
 
 /** A mortar, or what a crew serves on a tripod. */
@@ -288,6 +301,15 @@ function building(shape, { sizeM: [length, width, height] }) {
   shape.block(SIDE_LIGHT, upTo(length / 2 - 0.3), [height, height + 0.3], width / 2 - 0.3);
 }
 
+/** A factory: its chimney, or its mast, makes the height that DCS gives; that of its roof is supposed. */
+function works(shape, { sizeM: [length, width, height] }) {
+  const roof = Math.min(height * 0.4, 12), half = Math.min(length, width) * 0.06;
+  shape.block(SIDE, upTo(length / 2), [0, roof], width / 2);
+  shape.block(SIDE_LIGHT, [-length / 2 + 0.3, length * 0.1], [roof, roof * 1.15], width / 2 - 0.3,
+    { front: 1, back: 1, sides: width * 0.2 });
+  shape.post(CONCRETE, length * 0.3, width * 0.25, [0, height], [half, half * 0.6]);
+}
+
 function container(shape, { sizeM: [length, width, height] }) {
   shape.block(SIDE, upTo(length / 2), [0.1, height], width / 2);
 }
@@ -310,12 +332,14 @@ function reservoir(shape, { sizeM: [length, , height] }) {
   shape.post(METAL, 0, 0, [height, height + 0.7], [radius, 0.2], { sides: 18 });
 }
 
-function dump(shape, { sizeM: [length, width] }) {
+/** Things behind a bank of earth; what is taller than the bank is a mast. */
+function dump(shape, { sizeM: [length, width, height] }) {
   const end = length / 2 - 0.6;
   shape.pair(SAND, upTo(length / 2), [0, 1.5], [width / 2 - 1.2, width / 2], { front: 0.4, back: 0.4, sides: 0.35 });
   for (const at of [end, -end]) shape.block(SAND, [at - 0.6, at + 0.6], [0, 1.5], width / 2, { front: 0.3, back: 0.3, sides: 0.4 });
   shape.block(SIDE, upTo(length * 0.33), [0, 1.5], width * 0.25);
   shape.block(SIDE_LIGHT, upTo(length * 0.34), [1.5, 1.7], width * 0.28);
+  if (height > 3) shape.post(METAL, 0, 0, [1.7, height], [0.15, 0.08], { sides: 5 });
 }
 
 function pad(shape, { sizeM: [length, width] }) {
@@ -347,4 +371,4 @@ function ship(shape, { sizeM: [length, width, height] }) {
 }
 
 export const GROUND_MODELS = { tank, carrier, truck, car, howitzer, rockets, launcher, turret, tubes, radar, gun, tube, soldier, building,
-  container, tent, bunker, reservoir, dump, pad, mast, ship };
+  works, container, tent, bunker, reservoir, dump, pad, mast, ship };
