@@ -41559,8 +41559,13 @@ function rangeOf(units, tables) {
   return units.reduce((longest, u) => Math.max(longest, (tables.threatWeights.units[u.type] || {}).rangeM || 0), 0);
 }
 
+/** Two flights count in full, each other aircraft for half: thirty players do not meet four times what eight do in the same place. */
+const FULL_WEIGHT_UP_TO = 8;
+const beyondCounts = (aircraft) => Math.min(1, (aircraft + FULL_WEIGHT_UP_TO) / (2 * aircraft));
+
 /**
- * The points the enemy may spend: the weight of the players' aircraft times the difficulty.
+ * The points the enemy may spend: the weight of the players' aircraft times the difficulty. Past eight aircraft, the others count for half,
+ * whatever the order of the flights.
  * @param {{ type: string, count: number, category?: string }[]} flights
  * @param {{ expected?: number, kind?: string }} players used when no flight is placed
  */
@@ -41568,7 +41573,7 @@ function threatBudget(flights, players, difficulty, tables) {
   const weight = flights.length
     ? flights.reduce((sum, f) => sum + f.count * aircraftFacts(f.type, tables, f.category).weight, 0)
     : (players.expected || DEFAULT_PLAYERS) * DEFAULT_WEIGHT[players.kind || 'helicopter'];
-  return Math.floor(weight * tables.threatWeights.difficulty[difficulty] + EPSILON);
+  return Math.floor(weight * beyondCounts(countAircraft(flights, players)) * tables.threatWeights.difficulty[difficulty] + EPSILON);
 }
 
 /** How many aircraft the enemy will meet. */
@@ -42291,6 +42296,8 @@ const SHORT_ARM_M = 3000;
 const SAFE_MARGIN_M = 3000;
 /** Past this range a site is of medium range at least: a mission holds one at most, and only a flight that hunts radars can bear it. */
 const MEDIUM_RANGE_M = 13000;
+/** A site of medium range only defends an objective that leaves the players this much way outside its circle: room to turn around it. */
+const CLEAR_OF_MEDIUM_M = 15000;
 
 /** What the machines of the players, and the server, carry without a stutter. The enemy, the friends and the buildings all count. */
 const MAX_GROUND_UNITS = 120;
@@ -42305,7 +42312,7 @@ const TIME_ON_TARGET_MIN = 15;
 const ARRIVAL_SPREAD_DEG = 60;
 /** What the user asked near a place, and that stands further, is said. */
 const FAR_FROM_ASKED_M = 2000;
-return { FOREIGN_AIRFIELD_M, COLUMN_EXTRA_M, HELICOPTER_BASE_M, BASE_MARGIN_M, SHORT_ARM_M, SAFE_MARGIN_M, MEDIUM_RANGE_M, MAX_GROUND_UNITS, FRONT_M, START_UP_MIN, TIME_ON_TARGET_MIN, ARRIVAL_SPREAD_DEG, FAR_FROM_ASKED_M };
+return { FOREIGN_AIRFIELD_M, COLUMN_EXTRA_M, HELICOPTER_BASE_M, BASE_MARGIN_M, SHORT_ARM_M, SAFE_MARGIN_M, MEDIUM_RANGE_M, CLEAR_OF_MEDIUM_M, MAX_GROUND_UNITS, FRONT_M, START_UP_MIN, TIME_ON_TARGET_MIN, ARRIVAL_SPREAD_DEG, FAR_FROM_ASKED_M };
 })();
 
 /* src/engine/threats.js */
@@ -43485,7 +43492,7 @@ return { OBJECTIVES, OBJECTIVE_KINDS, DEFENCES, FAMILY_OF, forPeriod };
 /* src/engine/force.js */
 const $src_engine_force = (() => {
 const { DEFENCES, OBJECTIVES, forPeriod } = $src_engine_kinds;
-const { MAX_GROUND_UNITS, MEDIUM_RANGE_M } = $src_engine_limits;
+const { CLEAR_OF_MEDIUM_M, MAX_GROUND_UNITS, MEDIUM_RANGE_M } = $src_engine_limits;
 const { kindOfSlot } = $src_engine_names;
 const { LEVELS, findTemplate, inUse } = $src_engine_templates;
 /** What the enemy may field: groups and levels, inside the threat budget. The more the players, the more there is to meet. */
@@ -43594,8 +43601,8 @@ function scaleOf(aircraft) {
  *
  * @param {() => number} random
  * @param {{ kind: string, left: number, units: number, aircraft: number, canSuppress: boolean, extras: object, covering: number[],
- *           filled: Set<string> }} need units: those already there; covering: the ranges that already reach the objective; filled: the
- *   slots that need nothing, since a site of an earlier draw stays in them
+ *           filled: Set<string>, baseM: number }} need units: those already there; covering: the ranges that already reach the objective;
+ *   filled: the slots that need nothing, since a site of an earlier draw stays in them; baseM: from the objective to the nearest base
  * @param {Means} means
  * @returns {{ groups: (Choice & { slot: string, guard?: Choice[] })[], fighters: number, refused: object[], unspentCode: string }}
  */
@@ -43661,7 +43668,8 @@ function openPurse(need, means) {
     room -= choice.units;
     return choice;
   };
-  const listOf = (slot) => available(lists[kindOfSlot(slot)], means);
+  const leavesWay = (id) => means.resolve(id, 'easy').rangeM + CLEAR_OF_MEDIUM_M < need.baseM;
+  const listOf = (slot) => available(lists[kindOfSlot(slot)], means).filter((id) => slot !== 'medium' || leavesWay(id));
   const add = (slot, highest, share = 1) => {
     if (need.filled.has(slot)) return true;
     const choice = choose(listOf(slot), highest, left * share);
@@ -44891,6 +44899,7 @@ function placeForces(world, scene, random, tries) {
     kind: scene.kind, left: Math.max(0, world.budgetAt(objective) - spent), aircraft: players.aircraft, canSuppress: players.canSuppress,
     units: mission.keptUnits + [objective, airfield].reduce((sum, site) => sum + (site && site.units ? site.units.length : 0), 0),
     extras: order.extras, covering: rangesOver(mission, objective, airfield), filled,
+    baseM: Math.min(...scene.bases.map((b) => distance(b, objective))),
   }, means);
   const wanted = [...force.groups, ...(order.extras.friendly && !filled.has('friendly') ? [{ slot: 'friendly' }] : [])];
   const plans = placeSlots(world, scene, wanted, airfield, random, tries);

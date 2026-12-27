@@ -27,7 +27,7 @@ French and English, eight themes. Nothing leaves your device: your missions are 
 
 ## Open it
 
-**Online**: the link above. The terrain of Syria (6 MB) is downloaded once, then kept on the device.
+**Online**: the link above. The terrain of Syria (7 MB) is downloaded once, then kept on the device.
 
 **Offline**: download `dcs_mission_generator_offline.html` (15 MB) from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
 
@@ -39,7 +39,7 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
-- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections.
+- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, and what each pylon can carry (`data/tables/pylons.json`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
 - The credits of the map backgrounds are under the small "i" of the map.
 - Squadron Ready Room insignia: original artwork of the project; lettering from Oswald (SIL Open Font License 1.1), converted to outlines. The licence of the font is in [`assets/brand/OFL-Oswald.txt`](assets/brand/OFL-Oswald.txt).
 
