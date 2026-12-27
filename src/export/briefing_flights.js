@@ -77,7 +77,7 @@ export function flightLines({ flights }, words) {
 }
 
 /** « 2 Mi-24P et 1 Mi-8MTV2 ». */
-export function aircraftText(words, units) {
+function aircraftText(words, units) {
   const names = units.map((u) => u.model),
     types = [...new Set(names)];
   return words.list(types.map((type) => `${names.filter((n) => n === type).length} ${type}`));
