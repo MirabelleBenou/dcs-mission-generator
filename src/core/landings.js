@@ -5,16 +5,15 @@ import { distance } from './geo.js';
 import { isAircraft } from './kinds.js';
 import { pointsOf, putRoute } from './route.js';
 import { groupById, groups } from './views.js';
+import { indexOf } from './walk.js';
 
 const SAME_PLACE_M = 1;
 
-/** The pads among the groups that changed, by the id of their unit. */
+/** The pads among the groups that changed, by the id of their unit. It is asked after every operation: the statics alone are read. */
 function padsOf(state, changed) {
-  const units = changed
-    .filter(({ kind }) => kind === 'group')
-    .map(({ id }) => groupById(state, id))
-    .filter((group) => group?.category === 'static')
-    .flatMap((group) => group.units);
+  const { groups: all } = indexOf(state.docs.mission.root),
+    statics = changed.filter(({ kind, id }) => kind === 'group' && all.get(id)?.category === 'static');
+  const units = statics.flatMap(({ id }) => groupById(state, id).units);
   return new Map(units.filter(({ kind }) => kind === 'Heliports').map((unit) => [unit.id, unit]));
 }
 
