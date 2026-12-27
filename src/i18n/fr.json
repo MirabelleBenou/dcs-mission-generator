@@ -280,6 +280,7 @@
  "refusal.AIRBASE_OR_PAD": "Choisis une base ou un plot.",
  "refusal.STOCK_UNKNOWN": "Aucune liste ne dit ce que contient ce stock : seul l’éditeur de DCS sait la faire.",
  "refusal.ENEMY_TOO_CLOSE": "Un groupe adverse est à {distanceM} m : il prendrait le plot.",
+ "refusal.NO_PLAYER_ABOARD": "Les canaux se règlent pour un joueur ; un appareil de l’IA n’a que la fréquence de son vol.",
  "refusal.NO_SUCH_RADIO": "Cet appareil n’a pas ce poste radio.",
  "refusal.UNKNOWN_OPTION": "Cet appareil n’a pas ce réglage.",
  "refusal.OPTION_NOT_FOR_CATEGORY": "Ce groupe ne connaît pas cette consigne.",

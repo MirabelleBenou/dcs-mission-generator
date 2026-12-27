@@ -35,6 +35,22 @@ test('an aircraft whose file has no radio gets those of its type first', async (
   assert.deepEqual([radio[1].channels.length, radio[1].channels[1]], [20, 131]);
 });
 
+test('the radios are those of a player: the DCS editor takes them from the others', async () => {
+  const { store, does } = await smallStore();
+  const { unitIds, groupId } = does('add_flight', { ...HIND, player: false }),
+    radio = (id) => unitOf(store.state, id).Radio;
+  assert.equal(radio(unitIds[0]), undefined);
+  does('set_unit', { unitId: unitIds[0], skill: 'Client' });
+  assert.deepEqual(radio(unitIds[0])[0].channels.slice(0, 2), [127.5, 135]);
+  does('set_radio', { unitIds: [unitIds[0]], radio: 1, channels: [{ channel: 1, mhz: 124 }] });
+  does('set_unit', { unitId: unitIds[0], skill: 'Player' });
+  assert.equal(radio(unitIds[0])[0].channels[0], 124, 'from one player to the other, they stay');
+  const { unitId } = does('add_unit', { groupId, skill: 'Client' });
+  assert.equal(radio(unitId).length, 2);
+  does('set_unit', { unitId: unitIds[0], skill: 'High' });
+  assert.equal(radio(unitIds[0]), undefined);
+});
+
 test('the refusals say what the radio has', async () => {
   const { refuses } = await smallStore();
   const set = (radio, channel, mhz) => ({ unitIds: [111], radio, channels: [{ channel, mhz }] });

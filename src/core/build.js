@@ -3,6 +3,7 @@ import { get } from './lua.js';
 import { headingFields, newPoint } from './route.js';
 import { pointWithOrders } from './orders.js';
 import { radians } from './geo.js';
+import { isPlayer } from './kinds.js';
 import { typeInfo } from './tables.js';
 import { newPayload } from './loadouts.js';
 import { groundActions } from './tasks.js';
@@ -99,10 +100,17 @@ export function newStock(coalition) {
   };
 }
 
+/** The radios of an aircraft of its type, set as usual. The DCS editor writes them for a player alone, and takes them from the others. */
+export function usualRadio(tables, category, type, skill) {
+  const channels = Object.entries((isPlayer(skill) && typeInfo(tables, category, type)?.radios) || {});
+  if (!channels.length) return undefined;
+  return Object.fromEntries(channels.map(([radio, list0]) => [radio, { channels: list0, modulations: {}, channelsNames: {} }]));
+}
+
 /** An aircraft on the ground or in the air; `place` holds its stand, its height and its speed. Without a loadout it has no weapon. */
 export function aircraftUnit(tables, { id, name, type, category, x, y, headingDeg, skill, onboard, callsign, livery, place, loadout }) {
   const info = typeInfo(tables, category, type),
-    channels = Object.entries(info.radios ?? {});
+    Radio = usualRadio(tables, category, type, skill);
   return {
     unitId: id,
     name,
@@ -117,9 +125,7 @@ export function aircraftUnit(tables, { id, name, type, category, x, y, headingDe
     ...(livery && { livery_id: livery }),
     hardpoint_racks: true,
     ...(category === 'helicopter' && { ropeLength: 15 }),
-    ...(channels.length && {
-      Radio: Object.fromEntries(channels.map(([radio, list0]) => [radio, { channels: list0, modulations: {}, channelsNames: {} }])),
-    }),
+    ...(Radio && { Radio }),
     ...(info.properties && { AddPropAircraft: info.properties }),
     payload: newPayload(tables, category, type, loadout),
   };

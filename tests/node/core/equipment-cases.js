@@ -86,6 +86,7 @@ export const EQUIPMENT_REFUSED = [
 
   ['set_radio', 'NOT_FOUND', { ...channel(1, 300), unitIds: [999] }],
   ['set_radio', 'NOT_FOR_CATEGORY', { ...channel(1, 300), unitIds: [31] }],
+  ['set_radio', 'NO_PLAYER_ABOARD', { ...channel(1, 300), unitIds: [131] }],
   ['set_radio', 'NO_SUCH_RADIO', { ...channel(1, 300), radio: 3 }],
   ['set_radio', 'BAD_VALUE', channel(21, 300)],
   ['set_radio', 'BAD_FREQUENCY', channel(1, 131)],

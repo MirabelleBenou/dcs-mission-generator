@@ -80,6 +80,7 @@ export const setRadio = defineOp({
   refuses: [
     REFUSALS.notFound,
     REFUSALS.notForCategory,
+    { code: 'NO_PLAYER_ABOARD', when: 'DCS keeps the channels of a player alone; the others have the frequency of their group' },
     { code: 'NO_SUCH_RADIO', when: 'the mission does not set such a radio for this type; `radios` gives those it sets' },
     { code: 'BAD_VALUE', when: 'the radio has fewer channels; `maximum` says how many' },
     { code: 'BAD_FREQUENCY', when: 'the radio does not have it; `bandsMhz` gives what it has' },

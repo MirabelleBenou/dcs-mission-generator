@@ -280,6 +280,7 @@
  "refusal.AIRBASE_OR_PAD": "Choose an airfield or a pad.",
  "refusal.STOCK_UNKNOWN": "No list says what this stock holds: only the DCS editor can make one.",
  "refusal.ENEMY_TOO_CLOSE": "An enemy group is {distanceM} m away: it would take the pad.",
+ "refusal.NO_PLAYER_ABOARD": "Channels are set for a player; an aircraft of the AI only has the frequency of its flight.",
  "refusal.NO_SUCH_RADIO": "This aircraft does not have this radio.",
  "refusal.UNKNOWN_OPTION": "This aircraft does not have this setting.",
  "refusal.OPTION_NOT_FOR_CATEGORY": "This group cannot be told this.",

@@ -1,5 +1,6 @@
 /** What the aircraft of a player has to be set: its radios and the settings of its type. */
 import { assign, fromJS, get, isTable, setIn } from './lua.js';
+import { isPlayer } from './kinds.js';
 import { typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
@@ -35,11 +36,12 @@ export function settingsOf(tables, type) {
   });
 }
 
-/** The unit with some channels of a radio. Refused: NO_SUCH_RADIO, BAD_VALUE for a channel it has not, BAD_FREQUENCY. */
+/** The unit with some channels of a radio. Refused: NO_PLAYER_ABOARD, NO_SUCH_RADIO, BAD_VALUE for a channel it has not, BAD_FREQUENCY. */
 export function withRadio(tables, unit, radio, channels) {
   const type = get(unit, 'type'),
     all = radiosOf(tables, type),
     set = all.find((one) => one.radio === radio);
+  if (!isPlayer(get(unit, 'skill'))) throw new Refusal('NO_PLAYER_ABOARD', { type });
   if (!set) throw new Refusal('NO_SUCH_RADIO', { type, radio, radios: all.map((one) => one.radio) });
   const count = Object.keys(set.channels).length,
     usual = Object.fromEntries(all.map((one) => [one.radio, { channels: one.channels, modulations: {}, channelsNames: {} }]));
