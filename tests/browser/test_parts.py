@@ -1,5 +1,10 @@
 """The bricks of src/ui/kit.js and the map of src/ui/rp.js, one by one."""
+import io
+import zipfile
+
 import pytest
+
+from checks import set_theme
 
 HOSTILE = '<img src=x onerror="document.title=1"> & \\u003cb>'
 
@@ -142,3 +147,21 @@ def test_an_overlay_has_its_own_height_and_the_map_can_show_points(parts):
       return [rp.map().getPane(group.options.pane).style.zIndex, inside, zoom > rp.map().getZoom()];
     }""")
     assert seen == ['620', True, True]
+
+
+def test_a_layer_file_adds_to_the_layers_of_the_map(parts):
+    drawing = io.BytesIO()
+    with zipfile.ZipFile(drawing, 'w', zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr('mission.xml', """<Mission><Theater>Syria</Theater><Airspace><Tag>a1</Tag><Name>Zones</Name><Circles><Circle>
+          <Tag>c1</Tag><Name>SA-8</Name><Enabled>True</Enabled><Lat>35.4</Lat><Lon>35.9</Lon><Radius>5</Radius>
+          </Circle></Circles></Airspace></Mission>""")
+    add = """async bytes => [await parts.rp.addLayerFile(new Uint8Array(bytes), 'zones.cf'),
+      parts.rp.layers().map(l => [l.name, l.items.length])]"""
+    assert parts.evaluate(add, list(drawing.getvalue())) == [1, [['Zones', 1]]]
+
+
+def test_the_theatre_and_the_theme_can_be_read_and_heard(parts):
+    parts.evaluate('() => { parts.rp.onTheme(() => parts.heard.push(parts.rp.theme())); parts.rp.setTheatre("Syria"); }')
+    set_theme(parts, 'archives-nuit')
+    parts.wait_for_function('parts.heard.length')
+    assert heard(parts) == ['archives-nuit'] and parts.evaluate('[parts.rp.theatre(), parts.rp.theatres()]') == ['Syria', ['Syria']]

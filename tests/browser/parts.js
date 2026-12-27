@@ -5,7 +5,8 @@ import {
   button, confirmLoss, drawFoldAll, message, numberField, openWindow, section, segmented, select, textField,
 } from '../../src/ui/kit.js';
 import {
-  layers, leaflet, map, mode, onMode, onTap, overlay, prepareMap, setMode, showOnMap, symbol, symbolKinds, toDcs, toLatLng, toMgrs,
+  addLayerFile, layers, leaflet, map, mode, onMode, onTap, onTheme, overlay, prepareMap, setMode, setTheatre, showOnMap, symbol,
+  symbolKinds, theatre, theatres, theme, toDcs, toLatLng, toMgrs,
 } from '../../src/ui/rp.js';
 
 useLanguage('fr', embeddedTexts('fr'));
@@ -15,6 +16,7 @@ document.querySelector('.mg-panel').replaceChildren(host);
 globalThis.parts = {
   host, el, heard: [],
   kit: { button, confirmLoss, drawFoldAll, message, numberField, openWindow, section, segmented, select, textField },
-  rp: { layers, leaflet, map, mode, onMode, onTap, overlay, setMode, showOnMap, symbol, symbolKinds, toDcs, toLatLng, toMgrs,
+  rp: { addLayerFile, layers, leaflet, map, mode, onMode, onTap, onTheme, overlay, setMode, setTheatre, showOnMap, symbol, symbolKinds,
+    theatre, theatres, theme, toDcs, toLatLng, toMgrs,
     prepare: () => prepareMap({ theatres: ['Syria'], texts: { fr: embeddedTexts('fr'), en: embeddedTexts('en') }, pictogram: '' }) },
 };
