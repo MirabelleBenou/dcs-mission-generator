@@ -15,6 +15,7 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 - When the objective is an airfield, the part of the briefing that both sides read no longer names it: the region is that of another one.
 - "Why here": each group says its own heading, and the guards of a site no longer say "at the draw" when nothing has moved.
+- A year is written "1984", no longer "1 984".
 - French: "Piste d'Al Qusayr", "départ d'An Nasiriyah", "de Yabroud".
 
 ## MG-V0.1.0 — 2026-12-27
