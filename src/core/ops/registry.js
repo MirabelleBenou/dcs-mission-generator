@@ -5,9 +5,17 @@ import { problemWith } from '../schema.js';
 import { groups } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
-import { addGroup } from './add.js';
+import { addGroup, addStatic, placeTemplate } from './add.js';
+import { addFlight } from './flight.js';
+import { changeSide, duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
+import { arrangeUnits, rotateObjects } from './turn.js';
 import { deleteObjects } from './remove.js';
+import { addUnit, setGroup, setUnit } from './units.js';
+import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
+import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
+import { newMission, setBriefing, setDateTime, setWeather } from './frame.js';
+import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 
 const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
 
@@ -18,6 +26,7 @@ const applyBatch = defineOp({
   refuses: [
     { code: 'OPERATION_FAILED', when: 'an operation refuses: `index`, `op`, and its own `code` and `params`; nothing is changed' },
     { code: 'NESTED_BATCH', when: 'a batch inside a batch' },
+    { code: 'NOT_IN_A_BATCH', when: 'an operation that takes another mission' },
   ],
   returns: { results: 'what each operation returned', diff: 'the ids of the groups added, changed and removed' },
   run(ctx, { operations, dryRun = false }) {
@@ -27,6 +36,7 @@ const applyBatch = defineOp({
     let { state } = ctx;
     operations.forEach(({ op, input }, index) => {
       if (op === 'apply_batch') throw new Refusal('NESTED_BATCH', { index });
+      if (registry.get(op)?.kind === 'file') throw new Refusal('NOT_IN_A_BATCH', { index, op });
       const {
         state: next,
         changed: refs,
@@ -89,11 +99,51 @@ function diffOf(before, after) {
   };
 }
 
-const operations = new Map([addGroup, moveObjects, deleteObjects, applyBatch].map((op) => [op.name, op]));
+const registry = new Map(
+  [
+    newMission,
+    describeMission,
+    listObjects,
+    getObject,
+    findReferences,
+    listTypes,
+    listAirbases,
+    listStands,
+    checkMission,
+    addGroup,
+    addFlight,
+    addStatic,
+    placeTemplate,
+    duplicateObjects,
+    moveObjects,
+    rotateObjects,
+    arrangeUnits,
+    deleteObjects,
+    changeSide,
+    setGroup,
+    addUnit,
+    setUnit,
+    setRoute,
+    addWaypoint,
+    moveWaypoint,
+    setWaypoint,
+    deleteWaypoint,
+    setRoadMode,
+    addZone,
+    setZone,
+    addTarget,
+    setTarget,
+    setObjective,
+    setDateTime,
+    setWeather,
+    setBriefing,
+    applyBatch,
+  ].map((op) => [op.name, op]),
+);
 
 /** Every operation: `{ name, kind, summary, input, refuses, returns }`, as plain JSON. */
 export function listOperations() {
-  return [...operations.values()].map(({ run, ...said }) => said);
+  return [...registry.values()].map(({ run, ...said }) => said);
 }
 
 /**
@@ -104,7 +154,7 @@ export function listOperations() {
  * @returns {{ state: object, changed: object[], warnings: object[] }}  with the other values that the operation returns
  */
 export function runOperation(ctx, name, input) {
-  const op = operations.get(name);
+  const op = registry.get(name);
   if (!op) throw new Refusal('UNKNOWN_OPERATION', { op: name });
   const problem = problemWith(op.input, input);
   if (problem) throw new Refusal(problem.code, problem.params);

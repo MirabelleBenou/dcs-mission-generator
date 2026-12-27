@@ -69,7 +69,11 @@ export function refs(kinds) {
   return { type: 'array', minItems: 1, items: fields({ kind: { enum: kinds }, 'id?': { type: 'integer' }, 'name?': TEXT }) };
 }
 
-/** Refusals that several operations share. */
+/**
+ * Refusals that several operations share. Two more can come from any that changes a group: AMBIGUOUS_ID, when the file has two things with
+ * one id, and
+ * KEPT_AS_IS, when a group of the file has no unit, no point or no place.
+ */
 export const REFUSALS = {
   notFound: { code: 'NOT_FOUND', when: 'nothing has this id or this name; `close` gives the names that look like it' },
   badGround: { code: 'BAD_GROUND', when: 'a unit would stand in water, forest, a town, an airfield or on a steep slope; `why` says which' },

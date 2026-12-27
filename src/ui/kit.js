@@ -1,0 +1,231 @@
+/**
+ * The bricks of every screen: one function each, which returns an element. A brick keeps what the user types; the caller hears of it by
+ * `onChange` and keeps the state. Texts are given already translated (`t(key)`); all of them enter the page as text.
+ */
+import { el, icon } from './dom.js';
+import { t } from './i18n.js';
+import { askBeforeLoss, foldAllIcons, isOpen, keepOpen, showMessage } from './rp.js';
+
+let lastId = 0;
+const newId = () => `mg-${++lastId}`;
+
+/**
+ * @param {{ label: string, onClick: () => void, icon?: string, primary?: boolean, quiet?: boolean, iconOnly?: boolean, disabled?: boolean,
+ *   pressed?: boolean }} options  `iconOnly`: the label becomes the tooltip and the accessible name; one `primary` button per screen
+ */
+export function button({ label, onClick, icon: name, primary, quiet, iconOnly, disabled, pressed }) {
+  const look = ['mg-button', primary && 'mg-primary', quiet && 'mg-quiet', iconOnly && 'mg-icon-only'].filter(Boolean).join(' ');
+  return el('button', { type: 'button', class: look, onclick: onClick, disabled, title: iconOnly && label, 'aria-label': iconOnly && label,
+    'aria-pressed': pressed === undefined ? null : String(pressed) }, name && icon(name), !iconOnly && label);
+}
+
+/** A line of help or of state. @param {string} text */
+export const note = text => el('p', { class: 'mg-note' }, text);
+
+/** Something to know before going on. @param {{ title: string, text: string }} options */
+export const notice = ({ title, text }) => el('div', { class: 'mg-notice', role: 'note' }, el('b', {}, title), ' ', text);
+
+/** Says that a function is not there yet, and which version brings it. @param {string} version */
+export const planned = version => el('small', { class: 'mg-planned' }, t('planned', { version }));
+
+/**
+ * A choice with its explanation. Without `onClick` it is not a button: it says which version brings it.
+ * @param {{ icon: string, title: string, text: string, onClick?: () => void, version?: string }} options
+ */
+export function card({ icon: name, title, text, onClick, version }) {
+  const content = [icon(name), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && planned(version))];
+  if (!onClick) return el('div', { class: 'mg-card' }, ...content);
+  return el('button', { type: 'button', class: 'mg-card', onclick: onClick }, ...content);
+}
+
+// ---- folding sections
+
+/**
+ * A section that folds: the whole header is the button, and shows one line of summary when folded. Its state is kept on the device.
+ * @param {{ id: string, title: string, body: (Node|string)[], summary?: string, open?: boolean }} options  `open`: the first time (true)
+ */
+export function section({ id, title, body, summary = '', open = true }) {
+  const now = isOpen(id, open);
+  const content = el('div', { class: 'mg-section-body', id: newId(), hidden: !now }, ...body);
+  const head = el('button', { type: 'button', class: 'ui-fold-head', 'aria-expanded': String(now), 'aria-controls': content.id,
+    onclick: () => fold(element, head.getAttribute('aria-expanded') === 'false') },
+  el('span', { class: 'mg-section-title' }, title), summary && el('span', { class: 'ui-sum' }, summary));
+  const element = el('section', { class: 'mg-section', 'data-fold': id }, el('div', { class: 'ui-fa-box' }, head), content);
+  return element;
+}
+
+function fold(element, open) {
+  element.querySelector('.ui-fold-head').setAttribute('aria-expanded', String(open));
+  element.querySelector('.mg-section-body').hidden = !open;
+  keepOpen(element.dataset.fold, open);
+  drawFoldAll(element.parentElement);
+}
+
+/**
+ * Puts "Fold all" at the right of the headers of the sections of an element, from two of them on. To call once they are in the page.
+ * @param {Element} parent
+ */
+export function drawFoldAll(parent) {
+  const all = [...parent.querySelectorAll(':scope > .mg-section')];
+  const anyOpen = all.some(element => !element.querySelector('.mg-section-body').hidden);
+  foldAllIcons(all.map(element => element.querySelector('.ui-fold-head')), anyOpen, () => all.forEach(element => fold(element, !anyOpen)));
+}
+
+// ---- fields
+
+/**
+ * A control with its label, and the reason of a refusal right under it. `refuse(reason)` marks it, `refuse('')` clears the mark.
+ * @param {{ label: string, control: HTMLElement, around?: HTMLElement, help?: string }} options  `around`: what to show, when it
+ *   holds the control
+ * @returns {HTMLElement & { refuse: (reason: string) => void }}
+ */
+export function field({ label, control, around = control, help }) {
+  control.id ||= newId();
+  const reason = el('p', { class: 'mg-refusal', id: `${control.id}-why`, role: 'alert', hidden: true });
+  const element = el('div', { class: 'mg-field' }, el('label', { for: control.id }, label), around, help && note(help), reason);
+  element.refuse = why => {
+    reason.textContent = why;
+    reason.hidden = !why;
+    control.setAttribute('aria-invalid', String(Boolean(why)));
+    if (why) control.setAttribute('aria-describedby', reason.id);
+    else control.removeAttribute('aria-describedby');
+  };
+  control.addEventListener('input', () => element.refuse(''));
+  return element;
+}
+
+/**
+ * A line, or several, of text. A refused text stays in the field.
+ * @param {{ label: string, value?: string, onChange: (value: string) => void, check?: (value: string) => string, type?: string,
+ *   placeholder?: string, lines?: number, name?: string, help?: string }} options  `check` returns the reason of a refusal, or ''
+ */
+export function textField({ label, value = '', onChange, check = () => '', type = 'text', placeholder, lines = 1, name, help }) {
+  const control = lines > 1 ? el('textarea', { rows: lines, placeholder, name })
+    : el('input', { type, placeholder, name, autocomplete: 'off' });
+  control.value = value;
+  const element = field({ label, control, help });
+  control.addEventListener('change', () => {
+    const why = check(control.value);
+    element.refuse(why);
+    if (!why) onChange(control.value);
+  });
+  return element;
+}
+
+/**
+ * A number between − and +. A comma is read as a point; what is not a number between min and max is refused, with the reason.
+ * @param {{ label: string, value: number, onChange: (value: number) => void, min?: number, max?: number, step?: number, unit?: string,
+ *   name?: string }} options
+ */
+export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name }) {
+  const control = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', name, class: 'mg-number' });
+  const move = way => button({ label: t(way > 0 ? 'kit.more' : 'kit.less', { label }), icon: way > 0 ? 'plus' : 'minus', iconOnly: true,
+    onClick: () => take(Math.min(max, Math.max(min, value + way * step))) });
+  const [less, more] = [move(-1), move(1)];
+  const show = () => {
+    control.value = String(value);
+    less.disabled = value <= min;
+    more.disabled = value >= max;
+  };
+  const take = next => {
+    element.refuse('');
+    const changed = next !== value;
+    value = next;
+    show();
+    if (changed) onChange(value);
+  };
+  const around = el('div', { class: 'mg-stepper' }, less, control, unit && el('span', { class: 'mg-unit' }, unit), more);
+  const element = field({ label, control, around });
+  control.addEventListener('change', () => {
+    const typed = control.value.trim() === '' ? NaN : Number(control.value.trim().replace(',', '.'));
+    if (typed >= min && typed <= max && Number.isFinite(typed)) take(typed);
+    else element.refuse(max === Infinity ? t('kit.atLeast', { min }) : t('kit.between', { min, max }));
+  });
+  show();
+  return element;
+}
+
+/**
+ * A choice between a few values, all of them in sight.
+ * @param {{ label: string, value: string, options: { value: string, label: string }[], onChange: (value: string) => void }} options
+ */
+export function segmented({ label, value, options, onChange }) {
+  const buttons = options.map(option => el('button', { type: 'button', role: 'radio', onclick: () => choose(option.value) }, option.label));
+  const mark = () => options.forEach((option, i) => {
+    buttons[i].setAttribute('aria-checked', String(option.value === value));
+    buttons[i].tabIndex = option.value === value ? 0 : -1;
+  });
+  const choose = next => {
+    const changed = next !== value;
+    value = next;
+    mark();
+    if (changed) onChange(value);
+  };
+  const group = el('div', { class: 'mg-segmented', role: 'radiogroup', 'aria-label': label, onkeydown: event => {
+    const next = moveByKey(event, buttons);
+    if (next >= 0) choose(options[next].value);
+  } }, ...buttons);
+  mark();
+  return el('div', { class: 'mg-field' }, el('span', { class: 'mg-label', 'aria-hidden': 'true' }, label), group);
+}
+
+/** Moves the focus in a row of buttons with the arrows, Home and End. Returns the place of the button that takes it, or -1. */
+export function moveByKey(event, buttons) {
+  const at = buttons.indexOf(event.target.closest('button')), last = buttons.length - 1;
+  const to = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: last }[event.key];
+  if (at < 0 || to === undefined || event.altKey || event.ctrlKey || event.metaKey) return -1;
+  event.preventDefault();
+  const next = (to + buttons.length) % buttons.length;
+  buttons[next].focus();
+  return next;
+}
+
+/**
+ * A list to choose from. The Route Planner dresses it like every list of the family.
+ * @param {{ label: string, value: string, options: ({ value: string, label: string } | { group: string, options: { value: string,
+ *   label: string }[] })[], onChange: (value: string) => void, search?: boolean, name?: string }} options
+ */
+export function select({ label, value, options, onChange, search, name }) {
+  const line = option => el('option', { value: option.value }, option.label);
+  const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => onChange(control.value) },
+    ...options.map(item => (item.group === undefined ? line(item) : el('optgroup', { label: item.group }, ...item.options.map(line)))));
+  control.value = value;
+  return field({ label, control });
+}
+
+// ---- windows and messages
+
+/**
+ * A window above the page. Escape, the cross and the backdrop close it; the Route Planner keeps the focus inside, and it goes back where
+ * it was.
+ * @param {{ title: string, body: (Node|string)[], actions?: HTMLElement[], wide?: boolean, onClose?: () => void }} options
+ * @returns {{ element: HTMLElement, close: () => void }}
+ */
+export function openWindow({ title, body, actions = [], wide, onClose }) {
+  const before = document.activeElement;
+  const heading = el('h2', { class: 'ui-title', id: newId() }, title);
+  const close = () => {
+    if (!element.isConnected) return;
+    element.remove();
+    if (before?.isConnected) before.focus({ preventScroll: true });
+    onClose?.();
+  };
+  const cross = el('button', { type: 'button', class: 'ui-close', 'aria-label': t('kit.close'), onclick: close }, '×');
+  const element = el('div', { class: 'ui-modal mg-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': heading.id },
+    el('div', { class: 'ui-backdrop', onclick: close }),
+    el('div', { class: wide ? 'ui-panel ui-wide' : 'ui-panel' }, cross, heading, el('div', { class: 'mg-window-body' }, ...body),
+      actions.length > 0 && el('div', { class: 'mg-window-actions' }, ...actions)));
+  document.body.append(element);
+  (element.querySelector('.mg-primary') || cross).focus({ preventScroll: true });
+  return { element, close };
+}
+
+/**
+ * Asks before something is lost. The title is the question, the text says what will be lost, the verb is on the button.
+ * @param {{ title: string, text: string, verb: string, cancel?: string }} options
+ * @returns {Promise<boolean>}
+ */
+export const confirmLoss = options => askBeforeLoss(options);
+
+/** A short message at the bottom of the page. @param {string} text @param {{ kind?: 'info'|'done'|'error', action?: Object }} [options] */
+export const message = (text, options) => showMessage(text, options);

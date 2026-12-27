@@ -1,0 +1,247 @@
+/**
+ * The map. This is the only file that touches the Route Planner of DCS Mission Plan, which the page is built on: its names are listed
+ * below, the build stops if one of them is gone, and no other file uses them. What is exported speaks our own words and units
+ * (ARCHITECTURE.md, section 3).
+ *
+ * The Route Planner runs before this script and starts when the document is ready. Its functions call each other by their global names,
+ * so giving one of these names a new function is how the page hears of a change.
+ */
+
+/* global RPMM, L, I18N, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender, layersChanged,
+   uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave */
+
+const THEATRE_KEY = 'mp_theatre_v1';
+const FOLDS_KEY = 'folds_v1';
+const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
+// our texts (src/i18n) that take the place of its own in the bar and on the map
+const OUR_TEXTS = {
+  'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
+  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip',
+};
+const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
+const SYMBOLS = {
+  infantry: 'GPUCI---', mechanized: 'GPUCIZ--', armour: 'GPUCA---', recon: 'GPUCR---', artillery: 'GPUCF---', airDefence: 'GPUCD---',
+  helicopterUnit: 'GPUCVR--', engineers: 'GPUCE---', logistics: 'GPUSS---', tank: 'GPEVATH-', ifv: 'GPEVAI--', sam: 'GPEWMS--',
+  aaa: 'GPEWAH--', radar: 'GPESR---', plane: 'APMF----', fighter: 'APMFF---', attack: 'APMFA---', bomber: 'APMFB---',
+  transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
+};
+
+const listeners = { tap: [], mode: [], language: [] };
+const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
+let runOpen = null;
+
+// ---- before the Route Planner starts
+
+/**
+ * Prepares the Route Planner. To call while the page is being read, before it starts.
+ * @param {{ theatres: string[], texts: { fr: Object, en: Object }, pictogram: string }} options
+ *   theatres: the only maps offered, the first one being the default; texts: our dictionaries; pictogram: the image at the left of the name
+ */
+export function prepareMap({ theatres, texts, pictogram }) {
+  keepTheatres(theatres);
+  for (const code of ['fr', 'en']) {
+    for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
+      if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
+      I18N[code][theirs] = texts[code][ours];
+    }
+  }
+  const name = document.querySelector('.tb-brand');
+  name.querySelector('.tb-brand-main').textContent = texts.fr['page.name'].toUpperCase();
+  const image = document.createElement('img');
+  Object.assign(image, { className: 'mg-pictogram', alt: '', src: pictogram });
+  name.before(image);
+  setOpenButton(null);
+  listen();
+}
+
+function keepTheatres(ids) {
+  const all = RPMM.theatres();
+  const kept = ids.map(id => all.find(theatre => theatre.id === id));
+  all.splice(0, all.length, ...kept);
+  if (!ids.includes(storedTheatre())) localStorage.setItem(THEATRE_KEY, JSON.stringify({ theatre: ids[0] }));
+  RPMM.state().theatre = ids[0];
+}
+
+function storedTheatre() {
+  try {
+    return JSON.parse(localStorage.getItem(THEATRE_KEY)).theatre;
+  } catch {
+    return null;
+  }
+}
+
+function listen() {
+  // the Route Planner opens its own files with this button: ours goes first, and alone
+  document.getElementById('btn-open').addEventListener('click', event => {
+    event.stopImmediatePropagation();
+    runOpen();
+  }, true);
+  // in edit mode it adds a point to its route at each tap: here the tap goes to our tools
+  addPoint = (lat, lon, name) => {
+    tell('tap', toDcs({ lat, lng: lon }), name || '');
+    return null;
+  };
+  addRef = () => null;
+  const innerMode = setTapMode;
+  setTapMode = (wanted, keep) => {
+    const before = mode();
+    innerMode(wanted, keep);
+    if (mode() !== before) tell('mode', mode());
+  };
+  const innerLanguage = setLang;
+  setLang = code => {
+    const before = language();
+    innerLanguage(code);
+    if (language() !== before) tell('language', language());
+  };
+}
+
+/** Resolves when the map is there. */
+export function mapReady() {
+  return RPMM.ready;
+}
+
+// ---- the map and the theatre
+
+/** The Leaflet map. */
+export const map = () => RPMM.map();
+/** The Leaflet library. */
+export const leaflet = () => L;
+/** The current theatre, as the .miz names it. */
+export const theatre = () => RPMM.state().theatre;
+/** The theatres of the bar. */
+export const theatres = () => RPMM.theatres().map(item => item.id);
+export const setTheatre = id => RPMM.setTheatre(id);
+
+/**
+ * A layer group, and a pane of its own that keeps its drawings above or below the rest: give each of them `{ pane: group.options.pane }`.
+ * The Route Planner draws its layers at 390, airfields at 395, routes at 400 and labels up to 640.
+ * @param {string} name
+ * @param {number} zIndex
+ */
+export function overlay(name, zIndex) {
+  const pane = `mg-${name}`;
+  if (!map().getPane(pane)) map().createPane(pane).style.zIndex = zIndex;
+  return L.layerGroup([], { pane }).addTo(map());
+}
+
+/** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] */
+export function showOnMap(points = []) {
+  if (points.length) {
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom: 13 });
+    return;
+  }
+  const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());
+  map().setView(centre, zoom, { animate: false });
+}
+
+// ---- positions
+
+/** DCS metres, x north and y east, to a Leaflet position. */
+export function toLatLng({ x, y }) {
+  const { lat, lon } = RPMM.dcsToLl(theatre(), x, y);
+  return L.latLng(lat, lon);
+}
+
+/** A Leaflet position to DCS metres. */
+export const toDcs = ({ lat, lng }) => llToDcs(theatre(), lat, lng);
+
+/** The MGRS coordinates of a point in DCS metres, as text. */
+export function toMgrs(point) {
+  const { lat, lng } = toLatLng(point);
+  return RPMM.toMGRS(lat, lng);
+}
+
+// ---- what a tap on the map does
+
+/** 'read', 'edit', 'draw' or 'ruler'. */
+export const mode = () => Object.keys(MODES).find(name => MODES[name] === tapMode) || 'read';
+export const setMode = name => setTapMode(MODES[name]);
+/** @param {(mode: string) => void} fn */
+export const onMode = fn => listeners.mode.push(fn);
+/**
+ * A tap on the map in edit mode. On the mark of an airfield, or of an object of a layer, the point is that of the mark and `place` its
+ * name.
+ * @param {(point: { x: number, y: number }, place: string) => void} fn
+ */
+export const onTap = fn => listeners.tap.push(fn);
+
+// ---- symbols and layers
+
+/**
+ * The drawing of a symbol, NATO or silhouette as the Display menu says.
+ * @param {{ kind: string, side: 'blue'|'red'|'neutrals', sizePx?: number }} options
+ * @returns {{ svg: string, width: number, height: number, anchorX: number, anchorY: number }}
+ */
+export function symbol({ kind, side, sizePx = 30 }) {
+  const code = SYMBOLS[kind];
+  if (!code || !SIDE_LETTERS[side]) throw new Error(`no symbol for ${kind}, ${side}`);
+  const sidc = ((code[0] === 'C' ? 'G' : 'S') + SIDE_LETTERS[side] + code).padEnd(15, '-');
+  // a control measure has no frame to fill: only its line can take the colour of its side
+  const style = code[0] === 'C' ? 'line' : 'fill';
+  const drawing = symRender({ sidc, style, name: '', formation: '' }, sizePx);
+  return { svg: drawing.svg, width: drawing.w, height: drawing.h, anchorX: drawing.ax, anchorY: drawing.ay };
+}
+
+/** The kinds of symbol(). */
+export const symbolKinds = () => Object.keys(SYMBOLS);
+
+/** The layers of the map, drawn by hand or read from a file: { id, name, visible, items } each. */
+export const layers = () => RPMM.layers();
+
+/**
+ * Adds the layers of a CombatFlite file to those of the map.
+ * @param {Uint8Array} bytes
+ * @param {string} fileName
+ * @returns {Promise<number>} how many were added
+ */
+export async function addLayerFile(bytes, fileName) {
+  const { layers: read } = await RPMM.cfRead(bytes, fileName);
+  RPMM.cfMerge(read);
+  layersChanged();
+  return read.length;
+}
+
+// ---- the bar, the language, the theme, messages
+
+/** Shows the "Open" button of the bar, or hides it with null. @param {(() => void)|null} run */
+export function setOpenButton(run) {
+  runOpen = run;
+  document.getElementById('btn-open').hidden = !run;
+}
+
+/** 'fr' or 'en'. */
+export const language = () => RPMM.lang();
+/** @param {(code: string) => void} fn */
+export const onLanguage = fn => listeners.language.push(fn);
+export const theme = () => document.body.dataset.theme;
+/** @param {() => void} fn */
+export const onTheme = fn => uiThemeWatch(fn);
+
+/**
+ * A short message at the bottom of the page.
+ * @param {string} text
+ * @param {{ kind?: 'info'|'done'|'error', action?: { label: string, run: () => void } }} [options]
+ */
+export function showMessage(text, { kind = 'info', action } = {}) {
+  const type = { info: '', done: 'ok', error: 'err' }[kind];
+  RPMM.showToast(kind === 'error' ? `⚠ ${text}` : text, { type, action: action && { label: action.label, fn: action.run } });
+}
+
+/**
+ * Asks before a loss. Resolves to true for the verb, false for everything else.
+ * @param {{ title: string, text: string, verb: string, cancel?: string }} options
+ */
+export const askBeforeLoss = options => askConfirm({ ...options, danger: true });
+
+// ---- folding (the component of Mission Plan)
+
+export const isOpen = (id, byDefault) => uiFoldOpen(FOLDS_KEY, id, byDefault);
+export const keepOpen = (id, open) => uiFoldSave(FOLDS_KEY, id, open);
+/**
+ * The "fold all" icon at the right of each header, which must be in the page.
+ * @param {HTMLElement[]} heads
+ * @param {boolean} anyOpen
+ * @param {() => void} run
+ */
+export const foldAllIcons = (heads, anyOpen, run) => uiFoldAll(heads, { any: anyOpen, label: uiFoldAllLabel, go: run });

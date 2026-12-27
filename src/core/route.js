@@ -133,7 +133,7 @@ function pathBetween(terrain, a, b) {
  * @param {object | null} terrain
  * @returns {{ from: number, to: number, kind: 'road' | 'unknown' | 'offRoad', lengthM: number, points: { x: number, y: number }[] | null
  *   }[]}
- *   `unknown`: DCS will look for a road that we do not know; `points` is the path of a `road`
+ *   `unknown`: DCS will look for a road that we do not know. For a `road`, `points` is the path, and `lengthM` counts the way to it
  */
 export function roadLegs(points, terrain) {
   return points.slice(1).map((to, i) => {
@@ -141,7 +141,8 @@ export function roadLegs(points, terrain) {
       straight = { from: i, to: i + 1, kind: 'offRoad', lengthM: distance(from, to), points: null };
     if (from.formation !== ON_ROAD || to.formation !== ON_ROAD) return straight;
     const path = pathBetween(terrain, { x: from.x, y: from.y }, { x: to.x, y: to.y });
-    return path ? { ...straight, kind: 'road', lengthM: path.lengthM, points: path.points } : { ...straight, kind: 'unknown' };
+    if (!path) return { ...straight, kind: 'unknown' };
+    return { ...straight, kind: 'road', lengthM: path.lengthM + path.offRoadM[0] + path.offRoadM[1], points: path.points };
   });
 }
 

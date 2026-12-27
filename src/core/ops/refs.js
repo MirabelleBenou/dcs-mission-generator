@@ -1,6 +1,6 @@
 /** Finding what an operation is about. */
 import { groups, zones } from '../views.js';
-import { findGroup, findUnit } from '../edit.js';
+import { locate } from '../edit.js';
 import { Refusal } from '../refusal.js';
 
 const CLOSE = 5;
@@ -21,8 +21,7 @@ export function resolveRef(state, { kind, id, name }) {
 }
 
 function requireExists(state, kind, id) {
-  if (kind === 'group') findGroup(state, id);
-  else if (kind === 'unit') findUnit(state, id);
+  if (kind === 'group' || kind === 'unit') locate(state, kind, id);
   else if (!named(state, kind).some((thing) => thing.id === id)) throw new Refusal('NOT_FOUND', { kind, id });
 }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { get } from '../../../src/core/lua.js';
 import { countriesOfSides, groupById, groups, zones } from '../../../src/core/views.js';
-import { changedLines, handMadeTerrain, smallStore, textsOf, undoesAll } from './helpers.js';
+import { changedLines, handMadeTerrain, missionFiles, smallStore, textsOf, undoesAll } from './helpers.js';
 
 const group = (id) => ({ kind: 'group', id });
 const unit = (id) => ({ kind: 'unit', id });
@@ -119,6 +119,15 @@ test('a group that gets a route has the hours and speeds that DCS asks for', asy
     [0, 36, 72],
   );
   assert.ok(view.units.every((u) => u.headingDeg === 90));
+  assert.deepEqual(
+    places(view.units),
+    [
+      [1000, 2000],
+      [1000, 1960],
+      [1000, 1920],
+    ],
+    'the column is behind its first unit',
+  );
 });
 
 // ---------------------------------------------------------------- move_objects
@@ -232,7 +241,7 @@ test('move_objects refuses a place where a unit cannot stand, and an order that 
 test('a convoy on a road that we know says its path', async () => {
   const { does } = await smallStore({ terrain: handMadeTerrain() });
   const [first, second] = does('move_objects', { refs: [group(3)], byBearingDeg: 90, byDistanceM: 5000 }).roadLegs[3];
-  assert.deepEqual([first.kind, first.lengthM, first.points.length, second.kind], ['road', 6000, 2, 'offRoad']);
+  assert.deepEqual([first.kind, first.lengthM, first.points.length, second.kind], ['road', 9000, 2, 'offRoad']);
 });
 
 // ---------------------------------------------------------------- delete_objects
@@ -295,4 +304,27 @@ test('a country whose last group goes away goes too', async () => {
   const { groupId } = does('add_group', { ...TANKS, country: 'Syria' });
   does('delete_objects', { refs: [group(groupId)] });
   assert.equal(textsOf(store.state).mission, before.mission);
+});
+
+// ---------------------------------------------------------------- files that others wrote
+
+test('a group that cannot be told from another, or that is not whole, stays as it is', async () => {
+  const { mission } = missionFiles();
+  const { does, refuses } = await smallStore({
+    changes: { mission: mission.replace('["groupId"] = 5', '["groupId"] = 4').replace('["unitId"] = 33', '["unitId"] = 32') },
+  });
+  refuses('move_objects', { refs: [group(4)], to: { x: 0, y: 0 } }, 'AMBIGUOUS_ID');
+  refuses('set_unit', { unitId: 32, skill: 'High' }, 'AMBIGUOUS_ID');
+  does('move_objects', { refs: [group(3)], to: { x: 0, y: 0 } });
+
+  const hollow = await smallStore({
+    changes: {
+      mission: mission
+        .replace('["groupId"] = 5,', '["groupId"] = 5,\n["units"] = {},')
+        .replace(/(\["groupId"\] = 5,[^]*?)\["units"\] = \n[^]*?end of \["units"\]/, '$1'),
+    },
+  });
+  assert.equal(groupById(hollow.store.state, 5).units.length, 0);
+  assert.equal(hollow.refuses('set_group', { groupId: 5, hiddenOnMap: true }, 'KEPT_AS_IS').why, 'incomplete');
+  hollow.does('delete_objects', { refs: [group(5)], evenIfReferenced: true });
 });
