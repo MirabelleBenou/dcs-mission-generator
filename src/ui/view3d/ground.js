@@ -16,8 +16,8 @@ export const toDcs = (centre, { x, z }) => ({ x: centre.x - z, y: centre.y + x }
 
 /**
  * Where the heights come from: the relief of DCS, else the altitudes of the terrain file, else nothing.
- * @param {{ centre: { x: number, y: number }, relief: Object|null, terrain: Object|null }} given  `relief`: what reliefAround of rp.js
- *   gives
+ * @param {{ centre: { x: number, y: number }, relief: Object|null, terrain: Object|null }} given  `relief`: what
+ *   reliefAround of rp_ground.js gives
  * @returns {{ heightOf: (x: number, z: number) => number, quality: () => 'fine'|'coarse'|'flat' }}  metres above the sea; `quality` is that
  *   of the heights that were asked for
  */

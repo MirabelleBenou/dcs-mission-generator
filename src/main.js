@@ -6,6 +6,7 @@ import { embeddedTexts, useLanguage } from './ui/i18n.js';
 import { keepWork } from './ui/keep.js';
 import { followDrawings } from './ui/map/drawings.js';
 import { drawMission } from './ui/map/map.js';
+import { followProfile } from './ui/map/profile.js';
 import { buildingTool } from './ui/map/tools/building.js';
 import { chooseTool } from './ui/map/tools/choose.js';
 import { flightTool } from './ui/map/tools/flight.js';
@@ -17,7 +18,7 @@ import { briefingPanel } from './ui/panels/briefing.js';
 import { missionPanel } from './ui/panels/mission.js';
 import { createGenerator } from './ui/panels/order.js';
 import { settingsPanel } from './ui/panels/settings.js';
-import { triggersPanel } from './ui/panels/triggers.js';
+import { triggersPanel } from './ui/panels/triggers/panel.js';
 import { sayRefusal } from './ui/refusals.js';
 import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, units } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
@@ -47,6 +48,7 @@ mapReady().then(async () => {
   });
   drawMission(app, shell.tapGround);
   followDrawings(app);
+  followProfile(app);
   onLanguage(code => {
     useLanguage(code, texts[code]);
     shell.render();

@@ -1,6 +1,6 @@
 /** Everything that does not move in the view, around a point: the ground, its map, its buildings, its woods. */
 import { loadTables } from '../../core/tables.js';
-import { pictureOfGround, reliefAround } from '../rp.js';
+import { pictureOfGround, reliefAround } from '../rp_ground.js';
 import { buildingsAround } from './buildings.js';
 import { HELICOPTER } from './camera.js';
 import { AROUND_M, Ground, TABLE_M, heightSource, toDcs } from './ground.js';

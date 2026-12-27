@@ -16,7 +16,8 @@ def set_theme(page, theme):
 
 # our elements that are in sight, and a short name for each
 OURS = """
-const PLACES = ['#mg', '.mg-bottom', '.mg-tools', '.mg-commands', '.mg-window', '.mg-card-map', '.mg-folded-list', '.mg-pick', '.mg-3d'];
+const PLACES = ['#mg', '.mg-bottom', '.mg-tools', '.mg-commands', '.mg-window', '.mg-card-map', '.mg-folded-list', '.mg-pick', '.mg-3d',
+  '#rp-prof'];
 const shown = [...document.querySelectorAll(PLACES.map(place => `${place} *`).join())]
   .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('svg'));
 const name = e => `${e.tagName.toLowerCase()}.${e.className} "${e.textContent.trim().slice(0, 30)}"`;

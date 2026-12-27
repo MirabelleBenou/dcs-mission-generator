@@ -14,6 +14,8 @@ import { LOAD_AT, SCRIPTS } from './sentences.js';
 import { RESOURCE_FOLDER, addFileKey, dropFileKey } from './texts.js';
 
 const TRIGGER_NAME = 'Scripts';
+/** The few lines that the user types on the screen are a script like the others, which loads after all of them. */
+export const LINES_FILE = 'mission_lines.lua';
 const RE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_ .()-]*\.lua$/; // what every system, and DCS, can name
 const NOT_A_LETTER = '\ufffd'; // what stands in a text for the bytes that were not UTF-8
 
@@ -57,6 +59,32 @@ export function addScript(ctx, { name, text, loadAt = LOAD_AT[0] }) {
   return writeScripts(ctx, withFiles(state, [...state.files, entry]), scripts, { [name]: key });
 }
 
+/** The state with another text for a script of the user, or loaded at another time. Its place among those that load with it stays. */
+export function changeScript(ctx, { name, text, loadAt }) {
+  const old = sentenceOfScripts(ctx.state, ctx.tables),
+    scripts = scriptsOf(ctx.state, ctx.tables);
+  if (!scripts.some((script) => script.name === name)) throw notFound(old, name);
+  const path = RESOURCE_FOLDER + name,
+    entry = text === undefined ? null : entryOf(name, text);
+  const state = entry
+    ? withFiles(
+        ctx.state,
+        ctx.state.files.map((file) => (file.name === path ? entry : file)),
+      )
+    : ctx.state;
+  return writeScripts(
+    ctx,
+    state,
+    scripts.map((script) => (script.name === name && loadAt ? { name, loadAt } : script)),
+  );
+}
+
+/** The text of a script of the user, or undefined when its file is gone. */
+export function textOfUserScript(state, name) {
+  const entry = state.files.find((file) => file.name === RESOURCE_FOLDER + name);
+  return entry && textOfScript(entry);
+}
+
 /** The state without a script of the user. Refused: NOT_FOUND, for the files that came with the mission too. */
 export function removeScript(ctx, name) {
   const old = sentenceOfScripts(ctx.state, ctx.tables),
@@ -89,7 +117,9 @@ function notFound(old, name) {
 
 function writeScripts(ctx, state, scripts, newKeys = {}) {
   const old = sentenceOfScripts(ctx.state, ctx.tables),
-    files = LOAD_AT.flatMap((when) => scripts.filter(({ loadAt }) => loadAt === when));
+    isLines = ({ name }) => name === LINES_FILE,
+    ordered = [...scripts.filter((script) => !isLines(script)), ...scripts.filter(isLines)],
+    files = LOAD_AT.flatMap((when) => ordered.filter(({ loadAt }) => loadAt === when));
   const known = { ...old?.made.keys, ...newKeys },
     keys = Object.fromEntries(files.map(({ name }) => [name, known[name]]));
   const id = old?.id ?? nextSentenceId(state, ctx.tables);
@@ -116,7 +146,9 @@ export function warningsOfScript(state, { name }) {
 
 function warningsOf(name, text, libraries) {
   return [
-    ...(libraries.length ? [{ code: 'NEEDS_CLOSED_LIBRARY', params: { name, libraries } }] : []),
+    ...(libraries.length
+      ? [{ code: 'NEEDS_CLOSED_LIBRARY', params: { name, libraries: libraries.map((one) => one.name), line: libraries[0].line } }]
+      : []),
     ...(text.includes(NOT_A_LETTER) ? [{ code: 'NOT_UTF8', params: { name } }] : []),
   ];
 }

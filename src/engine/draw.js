@@ -2,12 +2,12 @@
 
 import { distance } from '../core/geo.js';
 import { clock } from '../core/views.js';
-import { candidateBases } from './bases.js';
+import { baseInSession, candidateBases } from './bases.js';
 import { placeDefence, placeSecond } from './defence.js';
 import { clearLastDraw } from './clean.js';
 import { furnishAirfield } from './airfield.js';
 import { placeFighters } from './fighters.js';
-import { chooseApproach, isOverFriends, routeFlights, settleFlights } from './flights.js';
+import { chooseApproach, flownM, isOverFriends, routeFlights, settleFlights } from './flights.js';
 import { chooseForce, fighterPoints } from './force.js';
 import { placeFriends } from './friends.js';
 import { drawFront, withFront } from './front.js';
@@ -15,6 +15,7 @@ import { GENRES } from './genres.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
 import { BRUSH_M, FAR_FROM_ASKED_M, START_UP_MIN } from '../core/limits.js';
+import { longestWayM, neededMin } from '../core/session.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
@@ -51,9 +52,10 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   // the world without the last draw
   const bare = createWorld({ ...read.order, objective: cleared.objective }, cleared, { terrain, tables });
 
-  const chosen = sceneOf({ ...bare, ground: createGround(terrain, bare.mission, tables) }, random('objective'));
+  const empty = { ...bare, ground: createGround(terrain, bare.mission, tables) };
+  const chosen = sceneOf(empty, random('objective'));
   if (chosen.code) return nothing('objective', chosen, bare.players.refused);
-  const settled = settleFlights(bare, chosen);
+  const settled = settleFlights(empty, chosen);
   const placed = { ...chosen, flights: settled.flights };
   placed.bases = settled.flights.length ? settled.flights.map((f) => f.base) : [chosen.base];
 
@@ -74,7 +76,9 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   // the reasons speak of the axis that is flown
   const flown = flights.length ? { ...scene, approach: flights[0].route } : scene;
   const written = writeOperations(world, flown, { ...forces, front, removals: cleared.removals, before: state }, flights);
-  const refused = [...bare.players.refused, ...settled.refused, ...forces.refused, ...warnings(world, scene, flights)];
+  const refused = [
+    ...tooFar(empty, scene, flights), ...bare.players.refused, ...settled.refused, ...forces.refused, ...warnings(world, scene, flights),
+  ];
   const summary = { ...summarize(world, flown, forces, flights), ...written.notes };
   return {
     operations: [...written.operations, noteDraw({ order, tries, refused, summary }, written)],
@@ -191,6 +195,23 @@ function sitesOf({ objective }, { airfield, groups }) {
 const circlesOf = (sites) => sites.filter((s) => s.template && isLongArm(s.template.rangeM))
   .map(({ x, y, radiusM, template }) => circleOf({ x, y, radiusM, rangeM: template.rangeM }));
 
+/**
+ * A way that the session does not hold, which only happens when the user asked for both ends of it: said before anything else, once, for
+ * the flight that lacks the most time, with the session that it takes and the nearest base that would do.
+ */
+function tooFar(world, { objective }, flights) {
+  const { sessionMin } = world.order;
+  const late = flights.map((flight) => ({ flight, lengthM: flownM(flight) }))
+    .filter(({ flight, lengthM }) => lengthM > longestWayM(flight, sessionMin))
+    .map((one) => ({ ...one, minutes: neededMin(one.flight, one.lengthM) ?? Infinity }));
+  if (!late.length) return [];
+  const { flight, lengthM, minutes } = late.reduce((worst, one) => (one.minutes > worst.minutes ? one : worst));
+  // the route of the user is his: another base would not make it shorter
+  const base = flight.group && !flight.routable ? null : baseInSession(world, flight, objective);
+  const params = { lengthM, sessionMin, neededMin: Number.isFinite(minutes) ? minutes : null, base: base && base.name };
+  return [{ role: 'flight', code: 'TOO_FAR_FOR_SESSION', params }];
+}
+
 /** What the players should know: said once per cause, whatever the number of flights. */
 function warnings({ mission, order, means }, { bases, objective, story: { contact, meeting } }, flights) {
   const { near } = order.objective;
@@ -211,7 +232,6 @@ function warnings({ mission, order, means }, { bases, objective, story: { contac
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
     ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
     ...said(!contact && lateMin >= COLUMN_PASSED_MIN, 'flight', 'COLUMN_PASSED', { minutes: lateMin }),
-    ...said(isAny((r) => !r.inTime), 'flight', 'OUT_OF_REACH'),
     ...said(isAny((r) => !r.ipSafe), 'flight', 'INITIAL_POINT_UNDER_FIRE'),
     ...said(isAny((r) => !r.exitSafe), 'flight', 'WAY_OUT_UNDER_FIRE'),
     ...said(avoidableM > BRUSH_M, 'flight', 'WAY_UNDER_FIRE', { distanceM: avoidableM }),
@@ -231,7 +251,7 @@ function summarize(world, scene, forces, flights) {
     threatPoints: forces.points,
     alreadyThere: world.budget - world.budgetAt(objective),
     unspent: forces.unspent,
-    base: { airfieldId: airfield ? airfield.id : null, name: airfield ? airfield.name : null, x: base.x, y: base.y },
+    base: { airfieldId: airfield ? airfield.id : null, name: airfield ? airfield.name : base.pad?.name ?? null, x: base.x, y: base.y },
     objective: { x: objective.x, y: objective.y, why: whyObjective(world, scene) },
     distanceM: Math.round(distance(base, objective)),
     arrivalDeg: Math.round(scene.approach.arrivalDeg),

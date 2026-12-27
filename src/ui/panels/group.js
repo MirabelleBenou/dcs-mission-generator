@@ -27,6 +27,7 @@ import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
 import { keepOwn, newOwn } from './templates/shelf.js';
+import { triggersOfGroup } from './triggers/of_group.js';
 import { formationSection, unitsSection } from './units.js';
 import { reasonsNow, whyList } from '../why.js';
 
@@ -45,6 +46,7 @@ export function groupPanel(app, generator) {
     unitsSection(app, group),
     category !== 'static' && conductSection(app, group),
     category !== 'static' && ordersSection(app, group),
+    triggersOfGroup(app, group),
     category === 'static' && padSection(app, group),
     category !== 'ship' && sideSection(app, group),
     actions(app, group, generator));

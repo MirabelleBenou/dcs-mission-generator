@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { zones } from '../../../src/core/views.js';
 import { scriptProblems, sentenceProblems, sentencesNaming } from '../../../src/core/triggers/check.js';
-import { tables } from '../core/helpers.js';
+import { smallStore, tables } from '../core/helpers.js';
 import { EXAMPLES, HAWK, RESERVE, TARGET, storeWithTriggers } from './helpers.js';
 
 const group = (id) => ({ kind: 'group', id });
@@ -59,6 +59,20 @@ test('a zone that its group has left is said, and writing the sentence again put
   does('set_trigger', { sentenceId });
   assert.deepEqual(codes(), []);
   assert.equal(zones(store.state).at(-1).x, 35000);
+});
+
+test('a zone that somebody moved stays there when a word changes, and goes with the place when that one changes', async () => {
+  const { store, does } = await smallStore();
+  const { sentenceId } = does('add_trigger', { recipe: 'playerNear', values: EXAMPLES.playerNear });
+  const zone = () => zones(store.state).at(-1),
+    before = zone();
+  does('move_objects', { refs: [{ kind: 'zone', id: before.id }], byBearingDeg: 90, byDistanceM: 2000 });
+  does('set_trigger', { sentenceId, values: { distanceM: 3000 } });
+  assert.deepEqual([zone().x, zone().y, zone().radiusM], [before.x, before.y + 2000, 3000]);
+  does('set_trigger', { sentenceId, values: { around: group(HAWK) } });
+  assert.notEqual(zone().x, before.x);
+  does('set_trigger', { sentenceId, values: { around: EXAMPLES.playerNear.around } });
+  assert.deepEqual([zone().x, zone().y], [before.x, before.y]);
 });
 
 test('a script that needs what a server keeps closed is said as long as it is there', async () => {

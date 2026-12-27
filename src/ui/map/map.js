@@ -9,6 +9,7 @@ import { t } from '../i18n.js';
 import { setOf } from '../sets.js';
 import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toDcs, toLatLng } from '../rp.js';
+import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
 import { contourLayer, contoursOf } from './contour.js';
 import { createFoldedList } from './folded.js';
@@ -23,6 +24,7 @@ import { liftAboveBar } from './lift.js';
 import { outlineLayer } from './outlines.js';
 import { routeLayer } from './routes.js';
 import { threatLayer } from './threats.js';
+import { zoneLayer } from './zone.js';
 import { thingsOf } from './things.js';
 import { createTouch, foldedUnder } from './touch.js';
 import { closeEnough, unitLayer } from './units.js';
@@ -37,7 +39,7 @@ const NEAR_ZOOM = 12, UNIT_ZOOM = 15;
  * @param {(point: { x: number, y: number }) => void} tapGround  what a finger on the ground does
  */
 export function drawMission(app, tapGround) {
-  const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList();
+  const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList(), secondTaps = followSecondTaps();
   let planned = false, scene = null, chosenAnew = false;
   const draw = () => {
     planned = false;
@@ -49,15 +51,18 @@ export function drawMission(app, tapGround) {
     document.body.classList.toggle('mg-placing', Boolean(scene?.editing && (scene.tool.name !== 'choose' || scene.tool.options.addPoints)));
     for (const layer of layers) layer.draw(scene ?? NOTHING);
     card.draw(scene ?? NOTHING);
-    if (!chosenAnew || scene?.gesturing) return;              // under a hand that moves something, the map stays
-    chosenAnew = false;
-    if (scene?.editing) liftAboveBar(scene);
+    if (chosenAnew && !scene?.gesturing) {                    // under a hand that moves something, the map stays
+      chosenAnew = false;
+      if (scene?.editing) liftAboveBar(scene);
+    }
+    secondTaps.look();
   };
   const redraw = () => {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
-  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), groupLayer(), unitLayer(), labelLayer(), handleLayer());
+  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), groupLayer(), unitLayer(), labelLayer(), handleLayer(),
+    zoneLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);
@@ -66,7 +71,10 @@ export function drawMission(app, tapGround) {
     if (what === 'mission' && app.store) {
       const { store, session } = app;
       store.subscribe(() => app.store === store && redraw());
-      session.onShow(ref => goTo(app, ref));
+      session.onShow(ref => {
+        secondTaps.forget();
+        goTo(app, ref);
+      });
       if (thingsOf(store.state, loadTables()).length) showMission(app);      // an empty one leaves the view where it was
     }
     if (what === 'selection') {
@@ -128,9 +136,10 @@ function nameOf({ kind, view }, state, count) {
   return count ? `${name} ${t('map.folded', { n: count })}` : name;
 }
 
-/** The panel shows what is chosen in edit mode, where there is room for both. */
+/** The panel shows what is chosen in edit mode, where there is room for both. A zone belongs to its sentence, in the triggers. */
 function followChoice(app) {
-  if (app.session.selection.get() && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
+  const chosen = app.session.selection.get();
+  if (chosen && chosen.kind !== 'zone' && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
 }
 
 /** Shows a thing of the mission; what is seen already does not move the map. */

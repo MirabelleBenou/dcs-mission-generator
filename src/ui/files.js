@@ -4,12 +4,13 @@ import { el } from './dom.js';
 /**
  * Asks for a file of the device. Nothing happens if the user gives up.
  * @param {string} accept  '.miz' for example
- * @param {(file: File) => void} run
+ * @param {(file: File | File[]) => void} run  hears of the file, or of all of them with `many`
+ * @param {{ many?: boolean }} [options]
  */
-export function chooseFile(accept, run) {
-  const input = el('input', { type: 'file', accept, hidden: true, 'data-choose': accept, onchange: () => {
+export function chooseFile(accept, run, { many = false } = {}) {
+  const input = el('input', { type: 'file', accept, multiple: many, hidden: true, 'data-choose': accept, onchange: () => {
     input.remove();
-    if (input.files.length) run(input.files[0]);
+    if (input.files.length) run(many ? [...input.files] : input.files[0]);
   }, oncancel: () => input.remove() });
   document.querySelectorAll('input[data-choose]').forEach(old => old.remove());
   document.body.append(input);          // Safari forgets an input that is not in the page

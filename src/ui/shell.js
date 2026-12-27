@@ -5,7 +5,7 @@ import { openFinish } from './finish.js';
 import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
-import { mode, onCredits, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
+import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap } from './rp.js';
 import { editingBar } from './tools.js';
 
 /**
@@ -77,6 +77,7 @@ export function buildShell(app, page) {
     } else render();
   });
   onCredits(() => openAbout(app, page.build));
+  onSave(() => app.store && openFinish(app, page));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();

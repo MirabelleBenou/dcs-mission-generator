@@ -10,6 +10,7 @@ import { sideOfPlayers } from '../titles.js';
 import { hourText, sideName, spoken } from '../words.js';
 import { noMission } from './empty.js';
 import { stockFields } from './equipment/stock.js';
+import { scriptsSection } from './scripts/section.js';
 import { weatherSection } from './weather/section.js';
 import { sunNote } from './weather/sun.js';
 
@@ -29,7 +30,7 @@ function settings(app) {
       placeholder: app.work.fileName, onChange: title => { act(app, 'set_briefing', { title: title.trim() }, 'op.title'); } }),
     segmented({ label: t('order.side'), name: 'settings.side', value: sideOfPlayers(app) ?? '', onChange: side => app.setWork({ side }),
       options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) })),
-    dateSection(app, clock(state)), weatherSection(app),
+    dateSection(app, clock(state)), weatherSection(app), scriptsSection(app),
     sidesSection(app, countriesOfSides(state)), basesSection(app));
 }
 

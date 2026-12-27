@@ -86,10 +86,38 @@ def test_what_the_draw_is_won_with_is_no_longer_said_once_the_enemy_was_moved(on
     notice = mission.page.locator('[data-fold="mission.draw"] .mg-notice')
     assert notice.count() == 1
     foe = mission.page.evaluate('missionGenerator.store.state.meta.objective.group')
-    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': foe}], 'byBearingDeg': 90, 'byDistanceM': 3000})
+    # wherever the ground takes it
+    assert mission.page.evaluate("""id => [90, 0, 180, 270].some(byBearingDeg => missionGenerator.store.run('move_objects',
+      { refs: [{ kind: 'group', id }], byBearingDeg, byDistanceM: 3000 }, 'op.move').ok)""", foe)
     assert notice.count() == 0
     mission.page.keyboard.press('Control+z')
     assert notice.count() == 1
+
+
+@pytest.mark.parametrize('language,width,touch', [('fr', 390, True), ('en', 1440, False)])
+def test_a_base_and_a_place_too_far_for_the_session_the_draw_says_first_what_it_would_take(online, language, width, touch):
+    mission = online(width, 844, language=language, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    palmyra = mission.field('order.base.0').locator('option', has_text='Palmyra').first.get_attribute('value')
+    mission.choose('order.base.0', palmyra)
+    mission.choose('order.near', 'Hama')
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    [first, *_] = page.evaluate('missionGenerator.store.state.meta.generator.refused')
+    assert (first['code'], first['params']['sessionMin']) == ('TOO_FAR_FOR_SESSION', 60)
+    if width < 1024:
+        mission.tab('mission')
+    said = page.locator('.mg-far').inner_text()
+    assert first['params']['base'] in said and re.search(r'\d+ km', said) and '{' not in said, said
+    mission.unfold()
+    assert mission.text('check.TOO_FAR') in page.locator('.mg-checks .mg-wrong').first.inner_text()
+    assert said not in page.locator('[data-fold="mission.draw"]').inner_text(), 'once is enough'
+    # once the flight is gone, or its way shorter, nobody says it any more
+    mission.run('delete_objects', {'refs': [{'kind': 'group', 'id': g['id']} for g in groups(mission) if g['category'] == 'helicopter']})
+    assert page.locator('.mg-far').count() == 0
 
 
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):

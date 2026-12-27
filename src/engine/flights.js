@@ -4,10 +4,12 @@ import { distance, headingTo } from '../core/geo.js';
 import { assignment } from '../core/loadouts.js';
 import { roleOf } from '../core/tasks.js';
 import { aircraftFacts } from '../core/budget.js';
-import { asBase, hasRoom, neighboursOf } from './bases.js';
+import { asBase, neighboursOf, roomAt } from './bases.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
+import { rowFrom } from './pads.js';
 import { planRoute } from './route.js';
+import { longestWayM, wayLengthM } from '../core/session.js';
 
 const ON_AIRFIELD_M = 5000;
 /** A route read back from the mission may differ from what was written by a rounding. */
@@ -77,22 +79,30 @@ const isSamePoint = (p, ours) => (p.type === 'land' ? p.airbaseId === ours.airba
 const comesTheSame = (p, ours) => (ours.etaS === undefined ? Math.abs(p.speedKmh - ours.speedKmh) < SAME.kmh
   : p.timeLocked && Math.abs(p.etaS - ours.etaS) < SAME.seconds);
 
-/** Gives each flight a base with room for it beside the others. The ones without any are refused. */
+/**
+ * Gives each flight a base with room for it beside the others. The ones without any are refused.
+ * @param {object} world with its ground: beside a pad, each flight takes its place
+ */
 export function settleFlights(world, scene) {
   const refused = [];
   const settled = [];
-  const isNew = (f) => !f.group;
   world.players.flights.forEach((flight) => {
     const wanted = flight.base || scene.base;
-    const roomAt = ({ airfield }) => airfield
-      && hasRoom(world, airfield, [...settled.filter((f) => isNew(f) && f.base.airfield === airfield), flight]);
-    if (!isNew(flight) || roomAt(wanted)) {
+    if (flight.group) {
       settled.push({ ...flight, base: wanted });
       return;
     }
-    const other = neighboursOf(world, wanted, scene.objective).find(roomAt);
-    if (other) settled.push({ ...flight, base: other, wantedBase: wanted });
-    else refused.push({ role: 'flight', code: 'NO_STAND', params: { type: flight.type, count: flight.count } });
+    const guestsOf = (place) => [...settled.filter((f) => !f.group && f.base.airfield === place), flight];
+    const roomIn = (place) => roomAt(world, place, place.runways ? guestsOf(place) : [flight]);
+    const first = wanted.airfield || wanted.pad;
+    const place = [first, ...neighboursOf(world, wanted, scene.objective, flight)].find(roomIn);
+    if (!place) {
+      refused.push({ role: 'flight', code: 'NO_STAND', params: { type: flight.type, count: flight.count } });
+      return;
+    }
+    const base = roomIn(place);
+    if (base.pad) world.ground.occupy({ ...base, radiusM: 0, units: rowFrom(base, flight.count) });
+    settled.push({ ...flight, base, ...(place !== first && { wantedBase: wanted }) });
   });
   return { flights: settled, refused };
 }
@@ -102,8 +112,8 @@ export function settleFlights(world, scene) {
  * @returns {ReturnType<typeof planRoute>}
  */
 export function chooseApproach(random, world, { base, objective }, circles) {
-  const { category, cruiseKmh } = world.players;
-  return planRoute(random, needOf(world, objective, circles, { base, category, cruiseKmh }));
+  const { category, cruiseKmh, reach } = world.players;
+  return planRoute(random, needOf(world, objective, circles, { base, category, cruiseKmh, longestM: reach.longestM }));
 }
 
 /** How high the ground stands between a site of missiles and helicopters that come from there, in degrees; undefined for any other case. */
@@ -133,7 +143,7 @@ export function routeFlights(random, world, scene, circles) {
   return scene.flights.map((flight) => {
     const key = `${flight.base.x}|${flight.base.y}|${flight.category}|${flight.cruiseKmh}`;
     if (!known.has(key)) {
-      const need = needOf(world, scene.objective, circles, flight);
+      const need = needOf(world, scene.objective, circles, { ...flight, longestM: longestWayM(flight, world.order.sessionMin) });
       known.set(key, planRoute(random(), { ...need, arrivalDeg: scene.approach.arrivalDeg }));
     }
     const route = known.get(key);
@@ -141,7 +151,12 @@ export function routeFlights(random, world, scene, circles) {
   });
 }
 
-const needOf = (world, objective, circles, { base, category, cruiseKmh }) => ({
-  base, objective, circles, category, cruiseKmh, sessionMin: world.order.sessionMin, terrain: world.terrain,
-  dislikes: dislikesOf(world, objective, category),
-});
+/** The way is counted from the middle of the airfield, as the session counts it. */
+const needOf = (world, objective, circles, { base, category, cruiseKmh, longestM }) => {
+  const { x, y } = base.airfield || base;
+  return { base: { x, y }, objective, circles, category, cruiseKmh, longestM, terrain: world.terrain,
+    dislikes: dislikesOf(world, objective, category) };
+};
+
+/** What a flight will really fly: the route that we drew, or its own when we leave it as it is. */
+export const flownM = ({ group, routable, route }) => (group && !routable ? wayLengthM(group.route) : Math.round(route.lengthM));

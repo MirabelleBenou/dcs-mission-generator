@@ -15,16 +15,29 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 - **Three more kinds of mission**: close support (our troops hold or advance against a stronger force, with smoke on request from the radio menu), interdiction (a column and its escort to stop before it reaches the front, with a decoy when it is hard) and air defence (a site to silence; the flights armed against radars go first, helicopters stay close to the ground). Each flight has its hour over the objective, the engines counted. The draw and the briefing say what the mission is won with, and when it happens. How long our troops hold is an estimate, and none of this was tried in DCS yet.
 - **In air defence, what you tick comes first**: enemy fighters and patrols have their share of the threat before the rest is filled, and the draw says what found no room, and why.
+- **Triggers in sentences**: "When a player comes within 8 km of the objective, make the patrol appear". Twelve sentences, by what you want to happen: surprise, bring in, react, say something, end. Each is shown as it would read in your mission; one touch adds it, and any underlined word changes where it stands, from a list or with a finger on the map. No script: they open in the mission editor of DCS. What DCS does with a sentence is said under it, and so is what nobody has seen play yet.
+- After a draw, two or three sentences that suit the mission are offered, each with a box to tick. A group can be made to appear from its own settings. The zone of the open sentence is on the map, and slides.
+- Taking away a group that a sentence names asks first, and can take the sentence with it. The triggers of your file are listed in plain words, kept to the byte, and their names lead to the map.
+- **Scripts**: add your own `.lua` files, change their order and when they load, type a few lines. Each is checked as DCS would read it. The tool gives none.
 - **Equip and command by hand**: each flight has its start, loadout, livery, radio and settings, folded, with a summary. A loadout that is ready comes first, for the role and the year; then station by station, where only what DCS takes is offered, with the mass at take-off that follows. What one aircraft has can be copied to its flight in one touch. The start changes base, stand, pad or engines, or goes to a place shown on the map.
 - **Tasks in sentences**: "Escort …", "Attack …", "Circle at …": the target is shown on the map. The 31 tasks of the tool are there; 19 of them were written from the files of DCS and have not been seen in a real mission yet: the screen says which. The options of the AI are set from the start or from any point of the route.
 - What an airfield or a pad offers to players who come during the game: aircraft, running engines, unlimited stocks.
-- **See in 3D**: a command on the map opens three kilometres around the chosen group, or around the middle of the map: the relief of DCS, the map lying on it, the buildings, the units at their size and heading, flights at their altitude. It follows what you change, and what you choose in it is chosen everywhere. "From the unit" and "From a helicopter" show what one sees from there; the second says whether the unit is in sight, or what hides it, 30 m above the ground and from 500 m to 5 km. The size of the vehicles is the one that DCS gives; the height of the buildings and the trees are supposed, and most houses are not recorded: the view says so.
-- **The templates, seen before they are placed**: each one from above, to scale, with the true size of its vehicles, or in 3D. The list is searched by name, role or vehicle, and filtered by period: the year of the mission, the Cold War, or today.
+- **See in 3D**: a command on the map opens three kilometres around the chosen group, or around the middle of the map: the relief of DCS, the map lying on it, the buildings, the units at their size and heading, flights at their altitude. It follows what you change, and what you choose in it is chosen everywhere: as on the map, the first touch takes the whole site or group, the next ones a group, then a unit. "From the unit" and "From a helicopter" show what one sees from there; the second says whether the unit is in sight, or what hides it, 30 m above the ground and from 500 m to 5 km. The size of the vehicles is the one that DCS gives; the height of the buildings and the trees are supposed, and most houses are not recorded: the view says so.
+- **The templates, 38 now, seen before they are placed**: each one from above, to scale, with the true size of its vehicles, or in 3D. The list is searched by name, role or vehicle, and filtered by period: the year of the mission, the Cold War, or today.
 - **Templates of your own**: start from one of ours, from a group of the map or from nothing; drag its units, turn them, add or take away, choose the DCS group of each. They are kept on the device, a file carries them to another one, and they are placed like ours. Ours never change.
-- When the objective is an airfield, the part of the briefing that both sides read no longer names it: the region is that of another one.
+- **Ctrl+S** opens "Finish…", with the files to take.
+
+## MG-V0.1.1 — 2026-12-27
+
+- **The session is now a limit**: a helicopter flies 105 km at most in an hour, there and back, 195 in an hour and a half, and never more than 220; a plane never more than 700. The time to start the engines and to work around the objective is taken off first, and detours count. Until now a mission of an hour could ask for 265 km.
+- When you choose a place, the base is the nearest from which there is enough time; for helicopters alone, the small helicopter fields count too, and the pads that you put on the map.
+- When you choose both and they are too far apart, the mission is made and the draw says first how long a session it takes, or from which base to leave. The check "Distance and time" follows the same rule.
+- **Display › Ground profile** works: it shows the route of the chosen group, a flight at the altitude of each point or a convoy on its road, or that of the first flight of players when nothing that moves is chosen. The enemy air defences that can fire on the flight are drawn in it, hidden by the relief, with the parts of the route that they see. Without a network it reads our terrain, and says so.
+- In the Display menu, "Ref. points" and "Imported layers" are gone, since nothing here makes any; "Routes" counts those of the mission; "Symbols" is now called "Drawn symbols", which is what it hides.
+- At the bottom of the map, two taps in the same place no longer take a tool or put something down.
+- When the objective is an airfield, the part of the briefing that both sides read no longer names it.
 - "Why here": each group says its own heading, and the guards of a site no longer say "at the draw" when nothing has moved.
-- A year is written "1984", no longer "1 984".
-- French: "Piste d'Al Qusayr", "départ d'An Nasiriyah", "de Yabroud".
+- The keyboard keeps its place when the terrain arrives; a year is written "1984"; French elisions ("Piste d'Al Qusayr").
 
 ## MG-V0.1.0 — 2026-12-27
 
@@ -38,7 +51,7 @@ The first version: open a mission or start from an empty map, edit, generate a s
 - Choose, Unit, Template, Building, Target, Flight, with a mouse or a finger: put, drag, turn, duplicate, remove. The first touch takes the whole group, the second one the unit; after a group is put, the tool goes back to Choose, unless you ask for several in a row.
 - An objective that moves takes with it the flights that go to it.
 - Routes: points added, inserted, dragged, removed; the path follows the roads of the map while you drag. Speed and formation at each point.
-- 35 templates of ground groups, East and NATO, at three levels, with the vehicles of the year of the mission.
+- 36 templates of ground groups, East and NATO, at three levels, with the vehicles of the year of the mission.
 - Bridges, buildings and runways that are already on the map of DCS can be marked as targets.
 - Player flights at a stand, on the ground or in the air, armed for their role and their year.
 
