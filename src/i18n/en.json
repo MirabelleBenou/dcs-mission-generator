@@ -979,6 +979,8 @@
  "draw.FAR_FROM_ASKED": "Nothing of the sort closer to the place you asked: the objective is {distance} from it.",
  "draw.DATE_OUT_OF_PERIOD": "{year} is not in the chosen period: the equipment follows the year.",
  "draw.BUDGET_SPENT": "{role}: too dear for what is left of the threat budget, so not placed.",
+ "draw.SITE_FIRST": "{role}: not placed, the site to silence takes {points} points of {budget}.",
+ "draw.GAVE_WAY": "{role}: not placed, what you ticked took {points} points of the budget.",
  "draw.NOT_IN_SERVICE": "{role}: not in service that year.",
  "draw.BASE_UNDER_THREAT": "The airfield of the players is within range of a SAM of the mission.",
  "draw.OUT_OF_REACH": "The way is too long for the length of the session.",

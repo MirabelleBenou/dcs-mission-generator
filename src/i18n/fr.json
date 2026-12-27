@@ -979,6 +979,8 @@
  "draw.FAR_FROM_ASKED": "Rien de ce genre plus près du lieu demandé : l’objectif en est à {distance}.",
  "draw.DATE_OUT_OF_PERIOD": "{year} n’est pas dans la période choisie : le matériel suit l’année.",
  "draw.BUDGET_SPENT": "{role} : trop cher pour ce qui reste du budget de menace, donc pas posé.",
+ "draw.SITE_FIRST": "{role} : pas posé, le site à neutraliser prend {points} points sur {budget}.",
+ "draw.GAVE_WAY": "{role} : pas posé, ce que tu as coché a pris {points} points du budget.",
  "draw.NOT_IN_SERVICE": "{role} : pas en service cette année-là.",
  "draw.BASE_UNDER_THREAT": "La base des joueurs est à portée d’un SAM de la mission.",
  "draw.OUT_OF_REACH": "Trajet trop long pour la durée de la séance.",
