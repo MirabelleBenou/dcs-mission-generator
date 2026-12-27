@@ -39,3 +39,47 @@ export function filesUnder(directory, extension) {
     .map((entry) => `${entry.parentPath}/${entry.name}`).sort();
 }
 
+/** The place of a road network nearest to a point, by looking at every segment. */
+export function nearestByHand(network, point) {
+  const { x, y, start, edges } = network;
+  let best = { distanceM: Infinity };
+  for (let e = 0; e < edges; e++) {
+    for (let k = start[e] + 1; k < start[e + 1]; k++) {
+      const u = { x: x[k] - x[k - 1], y: y[k] - y[k - 1] };
+      const square = u.x ** 2 + u.y ** 2;
+      const t = square ? Math.min(1, Math.max(0, ((point.x - x[k - 1]) * u.x + (point.y - y[k - 1]) * u.y) / square)) : 0;
+      const place = { x: x[k - 1] + t * u.x, y: y[k - 1] + t * u.y };
+      const distanceM = Math.hypot(place.x - point.x, place.y - point.y);
+      if (distanceM < best.distanceM) best = { ...place, distanceM, edge: e, alongM: along(network, e, k, place) };
+    }
+  }
+  return best;
+}
+
+function along(network, edge, k, place) {
+  const { x, y, start } = network;
+  let metres = Math.hypot(place.x - x[k - 1], place.y - y[k - 1]);
+  for (let i = start[edge] + 1; i < k; i++) metres += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
+  return metres;
+}
+
+/** The shortest way from one place to another by correcting costs until none changes: slow, and right by construction. */
+export function shortestByHand(network, a, b) {
+  const { nodes, edges, from, to, length } = network;
+  const cost = new Float64Array(nodes).fill(Infinity);
+  cost[from[a.edge]] = a.alongM;
+  cost[to[a.edge]] = Math.min(cost[to[a.edge]], length[a.edge] - a.alongM);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (let e = 0; e < edges; e++) {
+      for (const [p, q] of [[from[e], to[e]], [to[e], from[e]]]) {
+        if (cost[p] + length[e] < cost[q]) {
+          cost[q] = cost[p] + length[e];
+          changed = true;
+        }
+      }
+    }
+  }
+  const direct = a.edge === b.edge ? Math.abs(a.alongM - b.alongM) : Infinity;
+  return Math.min(direct, cost[from[b.edge]] + b.alongM, cost[to[b.edge]] + length[b.edge] - b.alongM);
+}
