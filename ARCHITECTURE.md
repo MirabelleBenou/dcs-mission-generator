@@ -261,6 +261,8 @@ A draw goes through one file per stage: `order`, `mission` (what is there), `bas
 
 `check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
 
+Those of the flights are in `src/core/flight-checks.js`. A stand is known by its place: several of an airfield may have one name painted on the ground (`UnitView.stand`), and their numbers (`standId`) change from one version of a map to the next. `TRIGGER_TO_SEE` and `SCRIPT_TO_SEE` give what `sentenceProblems` and `scriptProblems` find: `params.code` says what.
+
 ## 10 · The page
 
 `src/ui/rp.js` wraps the Route Planner; no other file names one of its globals. Its `/* global */` comment lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.

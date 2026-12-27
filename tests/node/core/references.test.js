@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { citationsInRule } from '../../../src/core/citations.js';
 import { fromJS, get, setIn, toJS } from '../../../src/core/lua.js';
+import { check } from '../../../src/core/checks.js';
 import { withRoot } from '../../../src/core/state.js';
 import { smallStore, tables } from './helpers.js';
 
@@ -90,4 +91,15 @@ test('a depot that supplies an airfield is named by it, and leaves its list when
   assert.deepEqual([reference.by.kind, reference.by.id, reference.field], ['airbase', 16, 'suppliers']);
   does('delete_objects', { refs: [group(first.groupId)], evenIfReferenced: true });
   assert.deepEqual(toJS(get(store.state.docs.warehouses.root, ...path)), suppliers.slice(1));
+});
+
+test('a stock that names a depot that is gone is found by the checks', async () => {
+  const { store, does } = await smallStore();
+  const { unitId } = does('add_static', { ...TENT, type: 'Warehouse' }),
+    path = ['airports', 16, 'suppliers'],
+    gone = [{ Id: unitId + 1, type: 'warehouses' }];
+  const [found] = check(withRoot(store.state, 'warehouses', setIn(store.state.docs.warehouses.root, path, gone)), { terrain: null, tables })
+    .filter((c) => c.code === 'NAMED_BUT_GONE')
+    .flatMap((c) => c.params.found);
+  assert.deepEqual([found.kind, found.id, found.field, found.by.kind], ['unit', unitId + 1, 'suppliers', 'airbase']);
 });
