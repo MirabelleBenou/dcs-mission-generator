@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { get, list, setIn, toJS } from '../../../src/core/lua.js';
+import { withRoot } from '../../../src/core/state.js';
+import { groupById } from '../../../src/core/views.js';
+import { indexOf } from '../../../src/core/walk.js';
+import { handMadeTerrain, smallStore } from './helpers.js';
+
+const group = (id) => ({ kind: 'group', id });
+const unit = (id) => ({ kind: 'unit', id });
+const at = (x, y) => ({ x, y });
+const TIGER = {
+  side: 'blue',
+  country: 'USA',
+  type: 'F-5E-3',
+  count: 1,
+  player: true,
+  start: 'air',
+  pos: at(0, 0),
+  route: [{ pos: at(9000, 0) }],
+};
+const FISHBED = { ...TIGER, side: 'red', country: 'USSR', type: 'MiG-21Bis', player: false };
+const PARKED = { ...TIGER, start: 'parkingCold', airbaseId: 16, stands: ['13'], player: false };
+const RUNWAY = { ...TIGER, start: 'runway', airbaseId: 16, player: false };
+const without = (input, ...names) => Object.fromEntries(Object.entries(input).filter(([name]) => !names.includes(name)));
+const scene = () => smallStore({ terrain: handMadeTerrain() });
+const tableOf = (state, id) => indexOf(state.docs.mission.root).groups.get(id).table;
+const callsigns = (state, id) => groupById(state, id).units.map((u) => u.callsign);
+
+// ---------------------------------------------------------------- what is refused when a flight is put is refused when it is changed
+
+test('a player keeps a seat in the aircraft that his becomes', async () => {
+  const { store, does, refuses } = await scene();
+  assert.equal(refuses('add_flight', { ...TIGER, type: 'B-52H' }, 'NOT_FLYABLE').type, 'B-52H');
+  const { unitIds, groupId } = does('add_flight', TIGER);
+  assert.equal(refuses('set_unit', { unitId: unitIds[0], type: 'B-52H' }, 'NOT_FLYABLE').type, 'B-52H');
+  refuses('set_unit', { unitId: unitIds[0], type: 'B-52H', skill: 'Player' }, 'NOT_FLYABLE');
+  does('set_unit', { unitId: unitIds[0], type: 'B-52H', skill: 'High' });
+  assert.deepEqual([groupById(store.state, groupId).units[0].type, groupById(store.state, groupId).players], ['B-52H', 0]);
+  refuses('set_unit', { unitId: unitIds[0], skill: 'Client' }, 'NOT_FLYABLE');
+});
+
+test('an aircraft on a stand becomes one that fits there', async () => {
+  const { does, refuses } = await scene();
+  const small = without(PARKED, 'pos');
+  refuses('add_flight', { ...small, type: 'B-52H' }, 'WRONG_STAND');
+  refuses('add_flight', small, 'WRONG_STAND');
+  const { unitIds } = does('add_flight', { ...small, stands: ['12'] });
+  assert.deepEqual(refuses('set_unit', { unitId: unitIds[0], type: 'B-52H' }, 'WRONG_STAND'), { stand: '12', type: 'B-52H' });
+  does('set_unit', { unitId: unitIds[0], type: 'F-15C' });
+});
+
+const TASK = ['route', 'points', 1, 'task', 'params', 'tasks'];
+const actionsOf = (table) => toJS(get(table, ...TASK)).map((t) => [t.auto, t.params.action?.params.name ?? t.key ?? t.id]);
+
+test('a flight that becomes another type does the same thing, with what that type has for it', async () => {
+  const { store, does } = await scene();
+  const { unitIds, groupId, role } = does('add_flight', { ...TIGER, role: 'cap' }),
+    [unitId] = unitIds,
+    table = () => tableOf(store.state, groupId),
+    said = () => ['frequency', 'task'].map((key) => get(table(), key)),
+    payload = () => toJS(get(table(), 'units', 1, 'payload'));
+  assert.deepEqual([role, said()], ['cap', [305, 'CAP']]);
+  assert.deepEqual(
+    does('set_unit', { unitId, type: 'MiG-21Bis' }).warnings.map((w) => w.code),
+    ['FREQUENCY_CHANGED'],
+  );
+  // exactly what the type has when it is put for that role, but for the names
+  const twin = does('add_flight', { ...FISHBED, player: true, role: 'cap' }),
+    twinTable = tableOf(store.state, twin.groupId);
+  assert.deepEqual(said(), [get(twinTable, 'frequency'), 'CAP']);
+  assert.deepEqual(payload(), toJS(get(twinTable, 'units', 1, 'payload')));
+  assert.deepEqual(actionsOf(table()), actionsOf(twinTable));
+  assert.ok(Object.keys(payload().pylons).length > 0 && payload().fuel > 0);
+  // a transport has no such role, and that is said
+  const { warnings } = does('set_unit', { unitId, type: 'C-130', skill: 'High' });
+  assert.deepEqual([warnings[0].code, get(table(), 'task')], ['OTHER_ROLE', 'Transport']);
+});
+
+test('a frequency that somebody chose stays as long as a radio takes it', async () => {
+  const { store, does } = await scene();
+  const { unitIds, groupId } = does('add_flight', TIGER),
+    frequency = () => get(tableOf(store.state, groupId), 'frequency');
+  does('set_group', { groupId, frequencyMhz: 251 });
+  assert.deepEqual(does('set_unit', { unitId: unitIds[0], type: 'MiG-21Bis' }).warnings, []);
+  assert.equal(frequency(), 251);
+  does('set_group', { groupId, frequencyMhz: 130 });
+  does('set_unit', { unitId: unitIds[0], type: 'F-5E-3' }); // no radio of a Tiger takes 130 MHz
+  assert.equal(frequency(), 305);
+});
+
+test('one aircraft of a flight does not change alone, unless the file has several types there already', async () => {
+  const { store, does, refuses } = await scene();
+  const { unitIds, groupId } = does('add_flight', { ...TIGER, count: 3, role: 'cap' });
+  refuses('set_unit', { unitId: unitIds[1], type: 'F-15C' }, 'MIXED_FLIGHT');
+  const { root } = store.state.docs.mission,
+    path = [...indexOf(root).groups.get(groupId).path, 'units', 1, 'type'];
+  store.replace(withRoot(store.state, 'mission', setIn(root, path, 'F-4E-45MC')), 'x');
+  const before = tableOf(store.state, groupId);
+  does('set_unit', { unitId: unitIds[1], type: 'F-15C' });
+  const after = tableOf(store.state, groupId);
+  assert.deepEqual([get(after, 'task'), get(after, 'frequency')], [get(before, 'task'), get(before, 'frequency')]);
+  assert.equal(get(after, ...TASK), get(before, ...TASK));
+  assert.notDeepEqual(toJS(get(after, 'units', 2, 'payload')), toJS(get(before, 'units', 2, 'payload')));
+  assert.equal(get(after, 'units', 3), get(before, 'units', 3));
+});
+
+// ---------------------------------------------------------------- stands that share a name
+
+test('of two stands with one name, a flight takes the one that is free', async () => {
+  const terrain = handMadeTerrain();
+  terrain.airfields[0].stands[2].name = '10'; // as at four airfields of Syria
+  const { store, does, refuses } = await smallStore({ terrain });
+  const input = { ...without(PARKED, 'pos'), stands: ['10'] };
+  const { groupId } = does('add_flight', input); // there is an aircraft on the first
+  assert.equal(groupById(store.state, groupId).units[0].standId, '9');
+  assert.equal(refuses('add_flight', input, 'STAND_TAKEN').stand, '10');
+  assert.deepEqual(does('check_mission', {}).findings, []);
+});
+
+// ---------------------------------------------------------------- callsigns
+
+test('one more aircraft takes the place that is free in its flight', async () => {
+  const { store, does } = await scene();
+  const { unitIds, groupId } = does('add_flight', { ...TIGER, count: 3 });
+  const [first] = callsigns(store.state, groupId);
+  does('delete_objects', { refs: [unit(unitIds[1])] });
+  does('add_unit', { groupId });
+  does('add_unit', { groupId });
+  assert.deepEqual(
+    callsigns(store.state, groupId).map((name) => [name.slice(0, -1), name.at(-1)]),
+    ['1', '3', '2', '4'].map((place) => [first.slice(0, -1), place]),
+  );
+});
+
+test('where a callsign is a number, one more aircraft takes one that nobody has', async () => {
+  const { store, does } = await scene();
+  const [a, b] = [does('add_flight', { ...FISHBED, count: 2 }), does('add_flight', FISHBED)];
+  does('add_unit', { groupId: a.groupId });
+  const all = [a, b].flatMap(({ groupId }) => callsigns(store.state, groupId));
+  assert.equal(new Set(all).size, 4);
+});
+
+test('there is always a callsign: first one that nobody has, then one that the country has not, then the numbers after nine', async () => {
+  const { store, does } = await scene();
+  const flights = (country, count) =>
+    does('apply_batch', {
+      label: 'x',
+      operations: Array.from({ length: count }, () => ({ op: 'add_flight', input: { ...TIGER, country, player: false } })),
+    }).results.map(({ groupId }) => callsigns(store.state, groupId)[0]);
+  const american = flights('USA', 80),
+    french = flights('France', 3);
+  assert.equal(new Set(american).size, 80);
+  assert.ok(american.some((name) => /\D10\d$/.test(name)));
+  assert.ok(french.every((name) => /\D[1-9]1$/.test(name)));
+  const { groupId } = does('add_flight', { ...TIGER, callsign: 'Enfield12', player: false });
+  assert.deepEqual(callsigns(store.state, groupId), ['Enfield121']);
+});
+
+// ---------------------------------------------------------------- copies
+
+test('the copy of a flight that starts on the runway starts there too, on no stand', async () => {
+  const { store, does } = await scene();
+  const { groupId } = does('add_flight', { ...without(RUNWAY, 'pos'), count: 2 });
+  const [copy] = does('duplicate_objects', { refs: [group(groupId)], to: at(0, 0) }).created;
+  const [first, second] = [groupId, copy.id].map((id) => tableOf(store.state, id));
+  const placeOf = (table) => list(get(table, 'units')).map((u) => ['x', 'y', 'parking', 'parking_id'].map((key) => get(u, key)));
+  assert.deepEqual(placeOf(second), placeOf(first));
+  assert.equal(get(second, 'route', 'points', 1, 'action'), 'From Runway');
+});

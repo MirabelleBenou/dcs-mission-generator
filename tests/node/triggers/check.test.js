@@ -68,3 +68,18 @@ test('a script that needs what a server keeps closed is said as long as it is th
   does('remove_file', { name: 'a.lua' });
   assert.deepEqual(scriptProblems({ state: store.state, tables }), []);
 });
+
+test('what the core answers takes our sentences into account', async () => {
+  const { store, does } = await storeWithTriggers();
+  const counted = () => does('describe_mission', {});
+  const before = counted().kept.find(({ what }) => what === 'triggers').count;
+  does('add_trigger', { recipe: 'playerNear', values: { ...EXAMPLES.playerNear, spawnId: RESERVE } });
+  does('add_file', { name: 'a.lua', text: 'x = 1' });
+  assert.equal(counted().kept.find(({ what }) => what === 'triggers').count, before);
+  assert.equal(counted().mission.sentences, 1);
+  assert.deepEqual(does('find_references', { ref: group(TARGET) }).references.filter((r) => r.field === 'around').length, 1);
+  const { warnings } = does('delete_objects', { refs: [group(TARGET)], evenIfReferenced: true });
+  assert.ok(warnings.some(({ code }) => code === 'SENTENCE_NAMES_IT'));
+  const seen = check(store.state, { terrain: null, tables }).find(({ code }) => code === 'TRIGGER_TO_SEE');
+  assert.deepEqual([seen.ok, seen.severity, seen.params.found[0].code], [false, 'warning', 'REFERENCE_GONE']);
+});

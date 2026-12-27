@@ -7,7 +7,7 @@ import { withRoot } from './state.js';
 import { typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
-const TAKEN_M = 10; // an aircraft this close to the middle of a stand is on it, whatever number the file gives it
+export const TAKEN_M = 10; // an aircraft this close to the middle of a stand is on it, whatever number the file gives it
 const STATIC_AIRCRAFT = ['Planes', 'Helicopters'];
 
 /** The airfield with this id. Refused: NO_TERRAIN_DATA, for without a terrain nobody knows where the stands are; NOT_FOUND. */
@@ -23,7 +23,7 @@ export function findAirfield(terrain, id) {
  * too.
  * A type whose size we do not know is judged on the marks alone.
  */
-function fits(stand, category, sizeM) {
+export function fits(stand, category, sizeM) {
   if (!stand[category]) return false;
   return !sizeM || [stand.lengthM, stand.widthM, stand.heightM].every((room, i) => !room || !sizeM[i] || room > sizeM[i]);
 }
@@ -46,7 +46,7 @@ const parkedIn = memo(({ category, all }) => {
  */
 export function standsFor({ state, terrain, tables }, airbaseId, category, type) {
   const near = indexOf(state.docs.mission.root).pieces.flatMap(parkedIn),
-    { sizeM } = typeInfo(tables, category, type);
+    sizeM = typeInfo(tables, category, type)?.sizeM;
   return findAirfield(terrain, airbaseId)
     .stands.filter((stand) => fits(stand, category, sizeM))
     .map((stand) => ({ ...stand, takenBy: near.find((aircraft) => distance(aircraft, stand) < TAKEN_M)?.groupId ?? null }));
@@ -59,7 +59,7 @@ export function standsFor({ state, terrain, tables }, airbaseId, category, type)
 export function chooseStands(ctx, airbaseId, category, type, count, { names, from } = {}) {
   const usable = standsFor(ctx, airbaseId, category, type),
     field = findAirfield(ctx.terrain, airbaseId);
-  if (names) return names.map((name) => namedStand(field, usable, name));
+  if (names) return names.reduce((chosen, name) => [...chosen, namedStand(field, usable, name, chosen)], []);
   const chosen = [];
   while (chosen.length < count) {
     const near = chosen.at(-1) ?? from ?? field,
@@ -70,12 +70,24 @@ export function chooseStands(ctx, airbaseId, category, type, count, { names, fro
   return chosen;
 }
 
-function namedStand(field, usable, name) {
+/** The stand with this name. Several may have it in one airfield: the first that is free, fits, and is not among those already chosen. */
+function namedStand(field, usable, name, chosen) {
   if (!field.stands.some((stand) => stand.name === name)) throw new Refusal('NOT_FOUND', { kind: 'stand', name });
-  const stand = usable.find((s) => s.name === name);
-  if (!stand) throw new Refusal('WRONG_STAND', { stand: name });
-  if (stand.takenBy !== null) throw new Refusal('STAND_TAKEN', { stand: name, groupId: stand.takenBy });
+  const fitting = usable.filter((stand) => stand.name === name);
+  if (!fitting.length) throw new Refusal('WRONG_STAND', { stand: name });
+  const stand = fitting.find((one) => one.takenBy === null && !chosen.includes(one));
+  if (!stand) throw new Refusal('STAND_TAKEN', { stand: name, groupId: fitting[0].takenBy });
   return stand;
+}
+
+/**
+ * The stand that an aircraft is on, or null when it is on none, or when we do not know its airfield. The place says it, not the number: DCS
+ * numbers its stands again from one version of a map to the next, and real missions have old numbers.
+ * @param {{ x: number, y: number }} place
+ */
+export function standOf(terrain, airbaseId, place) {
+  const field = terrain?.airfields.find(({ id }) => id === airbaseId);
+  return field?.stands.find((stand) => distance(stand, place) < TAKEN_M) ?? null;
 }
 
 /** The fields of a unit on its stand, as DCS writes them. */

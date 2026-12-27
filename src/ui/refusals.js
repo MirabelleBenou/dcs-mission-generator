@@ -2,7 +2,7 @@
 import { hasText, t } from './i18n.js';
 import { message } from './kit.js';
 import { theatreName } from './rp.js';
-import { anyTypeName, hourText, sideName } from './words.js';
+import { anyTypeName, hourText, number, sideName } from './words.js';
 
 /** How the params that are names of the program are written for the user; the others go in as they are. */
 const WRITTEN = {
@@ -12,6 +12,7 @@ const WRITTEN = {
   earliestS: hourText,
   minimum: Math.ceil,
   maximum: Math.floor,
+  detour: number,
   bandsMhz: bands => bands.map(([low, high]) => `${low}–${high}`).join(', '),
 };
 
@@ -29,7 +30,8 @@ function sentence(family, code, params) {
   return key ? t(key, written(params)) : t(`${family}.other`, { code });
 }
 
-function written(params) {
+/** The values of a sentence, as the user reads them. @param {Object} params */
+export function written(params) {
   return Object.fromEntries(Object.entries(params).map(([name, value]) =>
     [name, value !== null && WRITTEN[name] ? WRITTEN[name](value) : Array.isArray(value) ? value.join(', ') : value]));
 }

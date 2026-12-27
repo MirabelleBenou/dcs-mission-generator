@@ -7,7 +7,20 @@ import { distance } from './geo.js';
 import { groundProblem, waterOnLeg } from './ground.js';
 import { roadLegs } from './route.js';
 import { brokenCitations } from './references.js';
-import { airbaseSides, clock, countriesOfSides, groups, startsFrom } from './views.js';
+import {
+  airbaseNotFriendly,
+  badFrequency,
+  callsignTwice,
+  landsNowhere,
+  notFlyable,
+  routeWithoutHours,
+  standShared,
+  wrongStand,
+} from './flight-checks.js';
+import { isAircraftStatic } from './fitness.js';
+import { scriptProblems, sentenceProblems } from './triggers/check.js';
+import { airbaseSides, clock, countriesOfSides, groups } from './views.js';
+import { ON_ROAD } from './kinds.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
 
@@ -20,8 +33,6 @@ const MAX_GROUND_UNITS = 120; // a server starts to feel it above
 const AIRFIELD_M = 4000; // a ground unit this close may give the airfield to its side
 const SAME_PLACE_M = 4;
 const DETOUR = 3;
-const ON_ROAD = 'On Road';
-const isAircraft = ({ category }) => category === 'plane' || category === 'helicopter';
 const isGround = ({ category }) => category === 'vehicle' || category === 'static';
 const groupRef = ({ id }) => ({ kind: 'group', id });
 
@@ -32,7 +43,12 @@ const CHECKS = {
   UNKNOWN_TYPE: { blocking: true, find: unknownType },
   ROUTE_WITHOUT_HOURS: { blocking: true, find: routeWithoutHours },
   STAND_SHARED: { blocking: true, find: standShared },
+  WRONG_STAND: { blocking: true, needsTerrain: true, find: wrongStand },
   AIRBASE_NOT_FRIENDLY: { blocking: true, find: airbaseNotFriendly },
+  NOT_FLYABLE: { blocking: true, find: notFlyable },
+  BAD_FREQUENCY: { blocking: true, find: badFrequency },
+  LANDS_NOWHERE: { find: landsNowhere },
+  CALLSIGN_TWICE: { find: callsignTwice },
   BAD_GROUND: { needsTerrain: true, find: badGround },
   WATER_ON_ROUTE: { needsTerrain: true, find: waterOnRoute },
   NO_ROAD_PATH: { needsTerrain: true, find: noRoadPath },
@@ -41,6 +57,8 @@ const CHECKS = {
   NAMED_BUT_GONE: { find: namedButGone },
   TOO_RECENT: { find: tooRecent },
   MANY_UNITS: { find: manyUnits },
+  TRIGGER_TO_SEE: { find: sentenceProblems },
+  SCRIPT_TO_SEE: { find: scriptProblems },
 };
 
 const known = new WeakMap();
@@ -96,47 +114,6 @@ function unknownType({ tables, ours }) {
     );
 }
 
-/** DCS does not save a mission whose first point has no fixed hour, or whose hours go backwards. */
-function routeWithoutHours({ ours }) {
-  const wrong = ({ route }) => route.length && (!route[0].timeLocked || route.some((p, i) => i && !(p.etaS >= route[i - 1].etaS)));
-  return ours
-    .filter((group) => group.category !== 'static' && wrong(group))
-    .map((group) => ({ params: { name: group.name }, refs: [groupRef(group)] }));
-}
-
-function standShared({ state, ours }) {
-  const parked = (group) =>
-    isAircraft(group) && group.route[0]?.airbaseId !== null
-      ? group.units.map((unit) => ({ group, unit, field: group.route[0]?.airbaseId }))
-      : [];
-  const mine = ours.flatMap(parked),
-    all = groups(state).flatMap(parked);
-  return mine.flatMap(({ group, unit, field }) => {
-    const other = all.find(
-      (o) =>
-        o.unit.id !== unit.id &&
-        o.field === field &&
-        unit.stand !== null &&
-        o.unit.stand === unit.stand &&
-        !(o.group.meta && o.unit.id < unit.id),
-    );
-    return other ? [{ params: { stand: unit.stand, airbaseId: field }, refs: [groupRef(group), groupRef(other.group)] }] : [];
-  });
-}
-
-/** A flight on the airfield of another side. One that came with the file is judged too, if its airfield changed hands since. */
-function airbaseNotFriendly({ state }) {
-  const sides = airbaseSides(state),
-    before = state.archive ? airbaseSides(state.archive) : sides;
-  const wrong = (group) => {
-    const id = startsFrom(group);
-    return id !== null && (group.meta || sides[id] !== before[id]) && (sides[id] ?? group.side) !== group.side;
-  };
-  return groups(state)
-    .filter(wrong)
-    .map((group) => ({ params: { airbaseId: startsFrom(group), side: group.side }, refs: [groupRef(group)] }));
-}
-
 function badGround({ terrain, ours }) {
   return ours
     .filter((group) => isGround(group) || group.category === 'ship')
@@ -145,7 +122,7 @@ function badGround({ terrain, ours }) {
       return group.units
         .filter((unit) => unit.linkedTo === null)
         .flatMap((unit) => {
-          const why = groundProblem(terrain, group.category, unit, { road, aircraft: ['Planes', 'Helicopters'].includes(unit.kind) });
+          const why = groundProblem(terrain, group.category, unit, { road, aircraft: isAircraftStatic(unit.kind) });
           return why ? [{ params: { why, type: unit.type }, refs: [{ kind: 'unit', id: unit.id }] }] : [];
         });
     });
@@ -207,6 +184,8 @@ function samePlace({ state, ours }) {
           distance(o.unit, unit) < SAME_PLACE_M &&
           o.unit.linkedTo === null &&
           unit.linkedTo === null &&
+          !isOnPad(o.unit, unit) &&
+          !isOnPad(unit, o.unit) &&
           !(o.group.meta && o.unit.id < unit.id),
       )
       .map((o) => ({
@@ -218,6 +197,9 @@ function samePlace({ state, ours }) {
       })),
   );
 }
+
+/** An aircraft on a pad is where it should be. */
+const isOnPad = (aircraft, pad) => isAircraftStatic(aircraft.kind) && pad.kind === 'Heliports';
 
 const brokenBefore = new WeakMap();
 

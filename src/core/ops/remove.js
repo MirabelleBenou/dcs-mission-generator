@@ -1,9 +1,10 @@
 /** Taking things away, and saying who still names them. */
-import { assign, get, list, relist, removeIn, setIn } from '../lua.js';
+import { assign, get, list, relist, removeIn, renumber, setIn } from '../lua.js';
 import { findUnit, findZone, locate, putZone, saveGroup, takeOutGroup } from '../edit.js';
 import { pointsOf, putRoute } from '../route.js';
 import { citationsOfStocks, referencesTo } from '../references.js';
 import { withMeta, withRoot } from '../state.js';
+import { sentencesNaming } from '../triggers/check.js';
 import { Refusal } from '../refusal.js';
 import { REFUSALS, YES_NO, defineOp, fields, refs } from './define.js';
 import { groupIdOfUnit, resolveRefs } from './refs.js';
@@ -37,17 +38,28 @@ function dropUnit(ctx, state, id) {
   return withoutStocks(saveGroup(state, placement, table2), null, [id]);
 }
 
-/** The stock of a depot or a pad goes with it, and a dynamic spawn that copied the group copies nothing: DCS writes 0 there. */
+/**
+ * The stock of a depot or a pad goes with it. What the other stocks say of the things that go away goes too, as the DCS editor does: a
+ * dynamic spawn that copied the group copies nothing (0), and the depot supplies nobody.
+ */
 function withoutStocks(state, groupId, unitIds) {
   const root = state.docs.warehouses?.root;
   if (!root) return state;
-  const left = unitIds.reduce((t, id) => (get(t, 'warehouses', id) === undefined ? t : removeIn(t, ['warehouses', id])), root),
-    copies = groupId === null ? [] : citationsOfStocks(left).filter(({ id }) => id === groupId);
+  const left = unitIds.reduce((t, id) => (get(t, 'warehouses', id) === undefined ? t : removeIn(t, ['warehouses', id])), root);
+  const gone = citationsOfStocks(left).filter(({ kind, id }) => (kind === 'group' ? id === groupId : unitIds.includes(id))),
+    [models, suppliers] = [gone.filter((c) => c.kind === 'group'), gone.filter((c) => c.kind === 'unit')];
+  const next = models.reduce((t, { path }) => setIn(t, path, 0), left);
   return withRoot(
     state,
     'warehouses',
-    copies.reduce((t, { path }) => setIn(t, path, 0), left),
+    suppliers.reduceRight((t, { path }) => withoutPlace(t, path), next),
   );
+}
+
+/** The table without one entry of a list; those that follow it move up. */
+function withoutPlace(root, path) {
+  const place = path.slice(0, -1);
+  return setIn(root, place, renumber(removeIn(get(root, ...place), path.slice(-1))));
 }
 
 function withoutObjective(state, gone) {
@@ -73,6 +85,7 @@ function dropTarget(state, id) {
 
 export const deleteObjects = defineOp({
   name: 'delete_objects',
+  touches: true,
   summary: 'Takes things away, and says what still names them.',
   input: fields({ refs: refs(['group', 'unit', 'zone', 'target']), 'evenIfReferenced?': YES_NO }),
   refuses: [
@@ -83,28 +96,32 @@ export const deleteObjects = defineOp({
     },
     { code: 'KEPT_AS_IS', when: 'a zone that follows a unit' },
   ],
-  returns: { deleted: 'the refs that went away', broken: 'the references that now lead nowhere, left as they are' },
+  returns: {
+    deleted: 'the refs that went away',
+    broken: 'the references that led there: those of a stock went away too, the others now lead nowhere',
+  },
   run(ctx, { refs: wanted, evenIfReferenced = false }) {
     const asked = resolveRefs(ctx.state, wanted),
       found = withEmptiedGroups(ctx.state, asked);
     const zonesOfTargets = found
       .filter((r) => r.kind === 'target')
       .map((r) => ctx.state.meta.targets.find((t) => t.id === r.id).zoneId)
-      .filter((id) => id && !found.some((r) => r.kind === 'zone' && r.id === id))
+      .filter(Boolean)
       .map((id) => ({ kind: 'zone', id }));
-    const references = referencesTo(ctx.state, [...found, ...zonesOfTargets]),
+    const gone = [...found, ...zonesOfTargets],
+      references = referencesTo(ctx.state, gone),
       broken = references.filter((r) => r.breaks);
     if (broken.length && !evenIfReferenced) throw new Refusal('STILL_REFERENCED', { references });
     // a target takes its own zone with it, so the targets go first
     const drops = { target: dropTarget, group: dropGroup, unit: (state, id) => dropUnit(ctx, state, id), zone: dropZone };
     let { state } = ctx;
     for (const kind of Object.keys(drops)) for (const ref of found.filter((r) => r.kind === kind)) state = drops[kind](state, ref.id);
-    const maybe = references.filter((r) => !r.breaks && r.by.kind !== 'target');
-    const warnings = maybe.map(({ by, field }) => ({
-      code: by.kind === 'objective' ? 'OBJECTIVE_GONE' : 'NAME_IN_SCRIPT',
-      params: { by, name: field },
-      refs: [],
-    }));
+    const say = (code, { by, field }) => ({ code, params: { by, name: field }, refs: [] }),
+      maybe = references.filter((r) => !r.breaks && r.by.kind !== 'target');
+    const warnings = [
+      ...maybe.map((r) => say(r.by.kind === 'objective' ? 'OBJECTIVE_GONE' : 'NAME_IN_SCRIPT', r)),
+      ...sentencesNaming(ctx.state, ctx.tables, gone).map((r) => say('SENTENCE_NAMES_IT', r)),
+    ];
     return { state, changed: found, warnings, deleted: found, broken };
   },
 });

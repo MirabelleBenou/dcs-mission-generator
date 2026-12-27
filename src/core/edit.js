@@ -4,9 +4,10 @@
  */
 import { append, assign, fromJS, get, isTable, keys, list, relist, removeIn, setIn } from './lua.js';
 import { withGroupMeta, withMeta, withOrigin, withRoot } from './state.js';
+import { groupById } from './views.js';
 import { highestIds, highestOf, indexOf, zoneTables } from './walk.js';
-import { highestCited } from './references.js';
-import { groupById, translated } from './views.js';
+import { mentionedNumbers } from './references.js';
+import { translated, withNamesInKeys } from './dictionary.js';
 import { countryInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
@@ -63,14 +64,15 @@ export function putZone(state, before, after) {
 /** The state with a group changed by the user: from now on the generator leaves it alone. */
 export function saveGroup(state, placement, table) {
   if (table === placement.table) return state;
-  return touch(withRoot(state, 'mission', setIn(mission(state), placement.path, table)), originOf(state, placement));
+  const [worded, named] = withNamesInKeys(state, table, placement.table);
+  return touch(withRoot(worded, 'mission', setIn(mission(worded), placement.path, named)), originOf(state, placement));
 }
 
 /** What a group was before the user changed it for the first time: that is what `restore_group` puts back. */
-export function originOf(state, { side, country, category, table }) {
-  const id = get(table, 'groupId');
-  return state.origins?.[id] ?? Object.freeze({ side, country, category, table, name: groupById(state, id).name,
-    meta: state.meta.groups[id] });
+export function originOf(state, { id, side, country, category, table }) {
+  return (
+    state.origins?.[id] ?? Object.freeze({ side, country, category, table, name: groupById(state, id).name, meta: state.meta.groups[id] })
+  );
 }
 
 /** The state with a group marked as changed by the user. */
@@ -80,12 +82,27 @@ export function touch(state, origin) {
 }
 
 /**
+ * The state with its groups marked as they were before. For who puts by batch, as the generator does: a group that it changes is not one that
+ * the user has taken in hand. One of the file still gets an entry, so that the checks look at it.
+ */
+export function asUntouched(before, after) {
+  const old = before.meta.groups,
+    changed = Object.keys(after.meta.groups).filter((id) => after.meta.groups[id].touched && !old[id]?.touched);
+  const asOld = changed.map((id) => {
+    const { touched, ...notes } = after.meta.groups[id];
+    return [id, Object.freeze(old[id] ? { ...notes, ...(old[id].touched === false && { touched: false }) } : { ...notes, touched: false })];
+  });
+  const kept = changed.reduce((state, id) => withOrigin(state, id, before.origins?.[id]), after);
+  return withMeta(kept, { groups: Object.freeze({ ...after.meta.groups, ...Object.fromEntries(asOld) }) });
+}
+
+/**
  * The state with one more group. The country joins its side when no side has it yet; COUNTRY_ON_OTHER_SIDE if the other one does.
  * @param {{ tables: object }} ctx
  * @param {{ side: string, country: string, category: string }} where
  */
-export function insertGroup({ tables }, state, { side, country, category }, table, meta) {
-  const joined = joinSide(tables, state, side, country),
+export function insertGroup({ tables }, state, { side, country, category }, group, meta) {
+  const [joined, table] = withNamesInKeys(joinSide(tables, state, side, country), group),
     root = mission(joined);
   const countries = ['coalition', side, 'country'],
     id = countryInfo(tables, country)?.id;
@@ -106,7 +123,10 @@ function joinSide(tables, state, side, country) {
   if (!info) throw new Refusal('UNKNOWN_COUNTRY', { country });
   const other = sideOfCountry(state, info.id);
   if (other === side) return state;
-  if (other === 'blue' || other === 'red') throw new Refusal('COUNTRY_ON_OTHER_SIDE', { country, side: other });
+  // a neutral country that has something on the map stays neutral: changing sides would leave its groups on the wrong one
+  const standsIn = indexOf(mission(state)).pieces.find(({ where }) => where.countryId === info.id && where.side !== side)?.where.side;
+  const taken = other === 'blue' || other === 'red' ? other : standsIn;
+  if (taken) throw new Refusal('COUNTRY_ON_OTHER_SIDE', { country, side: taken });
   let root = mission(state);
   if (other)
     root = setIn(
@@ -165,13 +185,18 @@ function withCounter(root, top) {
 }
 
 /**
- * The first ids that nobody has, and that nobody still cites: a trigger that names a group that is gone must not find another in its place.
+ * The first ids that nobody has and that nothing in the file says any more: a trigger that names a group that is gone must not find another
+ * in its place. For the units, the first of `units` ids that follow one another.
  */
-export function nextIds(state) {
+export function nextIds(state, units = 1) {
   const used = highestIds(mission(state)),
-    cited = highestCited(state);
-  const next = (kind) => highestOf([used[kind], cited[kind]]) + 1;
-  return { group: next('group'), unit: next('unit'), zone: next('zone') };
+    mentioned = mentionedNumbers(state);
+  const next = (kind, count) => {
+    let first = used[kind] + 1;
+    for (let id = first; id < first + count; id++) if (mentioned.has(id)) first = id + 1;
+    return first;
+  };
+  return { group: next('group', 1), unit: next('unit', units), zone: next('zone', 1) };
 }
 
 /** The names that are taken, in several sets, and those that are being given. */
@@ -224,19 +249,6 @@ export function freeName(wanted, used) {
 /** Refuses a name that is taken, and gives one that is free. */
 export function checkName(kind, name, used) {
   if (used[kind].has(name)) throw new Refusal('NAME_TAKEN', { kind, name, free: freeName(name, used[kind]) });
-}
-
-/**
- * The state with a text of the mission changed. Briefings, and the names in old missions, are keys of the dictionary: the text changes
- * there.
- */
-export function setText(state, path, value) {
-  const old = get(mission(state), ...path),
-    { dictionary } = state.docs;
-  if (typeof old !== 'string' || !old.startsWith('DictKey_') || get(dictionary?.root, old) === undefined) {
-    return withRoot(state, 'mission', setIn(mission(state), path, value));
-  }
-  return withRoot(state, 'dictionary', setIn(dictionary.root, [old], value));
 }
 
 /** The table of a group with the same fields changed in every unit. `change` gives the new fields of a unit, or null to leave it. */

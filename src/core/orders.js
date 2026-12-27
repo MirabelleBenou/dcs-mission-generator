@@ -31,9 +31,9 @@ function orderTask(name, value, number) {
   return { number, auto: false, enabled: true, id: 'WrappedAction', params: { action: { id: command, params } } };
 }
 
-/** The tasks that give a new group its orders. */
-export function orderTasks(orders = {}) {
-  return names.filter((name) => isSaid(orders[name])).map((name, i) => orderTask(name, orders[name], i + 1));
+/** The tasks that give a new group its orders, after the `before` that it has already. */
+export function orderTasks(orders = {}, before = 0) {
+  return names.filter((name) => isSaid(orders[name])).map((name, i) => orderTask(name, orders[name], before + i + 1));
 }
 
 /**

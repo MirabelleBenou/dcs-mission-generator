@@ -3,10 +3,63 @@ import { test } from 'node:test';
 import { get, list } from '../../../src/core/lua.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
-import { handMadeTerrain, smallStore } from './helpers.js';
+import { changedLines, handMadeTerrain, smallStore, textsOf } from './helpers.js';
 
 const hours = (state, id) => groupById(state, id).route.map((p) => Math.round(p.etaS));
 const pointsOf = (state, id) => list(get(indexOf(state.docs.mission.root).groups.get(id).table, 'route', 'points'));
+
+const spanOf = (state, id) => get(indexOf(state.docs.mission.root).groups.get(id).table, 'route', 'spans', 1);
+
+/** The lines of the mission that an operation changes. */
+async function linesChanged(op, input, terrain = null) {
+  const { store, does } = await smallStore({ terrain }),
+    before = textsOf(store.state).mission;
+  does(op, input);
+  return { state: store.state, ...changedLines(before, textsOf(store.state).mission) };
+}
+
+test('naming a point changes its name and nothing else, wherever the points are', async () => {
+  const { gone, come } = await linesChanged('set_waypoint', { groupId: 3, index: 2, name: 'Ford' });
+  assert.deepEqual([gone, come], [[], ['["name"] = "Ford",']]);
+  const start = await linesChanged('set_waypoint', { groupId: 13, index: 0, name: 'Push' });
+  assert.deepEqual([start.gone, start.come], [[], ['["name"] = "Push",']]);
+  // a file may have points where we would not put one: its owner can still name them
+  const everywhereWater = { ...handMadeTerrain(), ground: () => 'water', slopeDeg: () => 90 };
+  assert.deepEqual((await linesChanged('set_waypoint', { groupId: 3, index: 2, name: 'End' }, everywhereWater)).come, [
+    '["name"] = "End",',
+  ]);
+});
+
+test('a point whose name is a key of the dictionary keeps its key', async () => {
+  const { store, does } = await smallStore(),
+    before = textsOf(store.state);
+  assert.equal(does('set_waypoint', { groupId: 3, index: 1, name: 'Ford' }).route[1].name, 'Ford');
+  const after = textsOf(store.state);
+  assert.equal(after.mission, before.mission);
+  assert.deepEqual(changedLines(before.dictionary, after.dictionary), {
+    gone: ['["DictKey_WptName_9"] = "Bridge",'],
+    come: ['["DictKey_WptName_9"] = "Ford",'],
+  });
+  assert.deepEqual(groupById(store.state, 3).meta, { touched: true });
+});
+
+test('another speed moves the hours from there on, by the time that DCS counted, and keeps the paths', async () => {
+  const { state, gone, come } = await linesChanged('set_waypoint', { groupId: 3, index: 1, speedKmh: 80 }, handMadeTerrain());
+  assert.deepEqual(hours(state, 3), [0, 270, 630]);
+  assert.deepEqual(gone.map((line) => line.split(' ')[0]).sort(), ['["ETA"]', '["ETA"]', '["speed"]']);
+  assert.equal(come.length, 3);
+  assert.notEqual(spanOf(state, 3), undefined);
+  const last = await linesChanged('set_waypoint', { groupId: 3, index: 2, speedKmh: 20 });
+  assert.deepEqual(hours(last.state, 3), [0, 540, 1260]);
+  const locked = await linesChanged('set_waypoint', { groupId: 3, index: 2, etaS: 1260 });
+  assert.deepEqual([hours(locked.state, 3), Math.round(groupById(locked.state, 3).route[2].speedKmh)], [[0, 540, 1260], 20]);
+});
+
+test('another formation is another way: the paths and the hour of the leg are made again', async () => {
+  const { state } = await linesChanged('set_waypoint', { groupId: 3, index: 2, formation: 'On Road' });
+  assert.equal(spanOf(state, 3), undefined);
+  assert.deepEqual(hours(state, 3), [0, 540, 900]);
+});
 
 test('a point that moves changes the two legs beside it: hours follow, speeds stay', async () => {
   const { store, does } = await smallStore();
@@ -16,11 +69,7 @@ test('a point that moves changes the two legs beside it: hours follow, speeds st
     groupById(store.state, 3).route.map((p) => Math.round(p.speedKmh)),
     [0, 40, 40],
   );
-  assert.equal(
-    get(indexOf(store.state.docs.mission.root).groups.get(3).table, 'route', 'spans', 1),
-    undefined,
-    'DCS makes the paths again',
-  );
+  assert.equal(spanOf(store.state, 3), undefined, 'DCS makes the paths again');
 });
 
 test('an hour that is fixed stays, and the speed follows from it', async () => {
@@ -54,8 +103,9 @@ test('a new point goes where it is asked, and does as the one before it', async 
 
 test('a point goes away with its tasks, which are named', async () => {
   const { store, does } = await smallStore();
+  does('add_waypoint', { groupId: 12, point: { pos: { x: 90000, y: -50000 } } });
   assert.deepEqual(does('delete_waypoint', { groupId: 12, index: 1 }).removedTasks, ['Orbit']);
-  assert.equal(groupById(store.state, 12).route.length, 1);
+  assert.equal(groupById(store.state, 12).route.length, 2);
   assert.deepEqual(does('set_route', { groupId: 12, points: [{ pos: { x: 0, y: 0 } }] }).removedTasks, []);
 });
 
@@ -119,9 +169,36 @@ test('a task that counts the points gets a word when their numbers change', asyn
         .mission.replace('["pattern"] = "Circle",', '["pattern"] = "Circle",\n["goToWaypointIndex"] = 1,'),
     },
   });
+  for (const groupId of [12, 13]) does('add_waypoint', { groupId, point: { pos: { x: 90000, y: -50000 } } });
   assert.deepEqual(
     does('delete_waypoint', { groupId: 12, index: 1 }).warnings.map((w) => w.code),
     ['WAYPOINT_NAMED_BY_TASK'],
   );
   assert.deepEqual(does('delete_waypoint', { groupId: 13, index: 1 }).warnings, []);
+});
+
+test('a point that lands is on an airfield that exists, with or without a terrain', async () => {
+  const { store, does, refuses } = await smallStore();
+  assert.deepEqual(refuses('set_waypoint', { groupId: 13, index: 1, airbaseId: 9999 }, 'NOT_FOUND'), { kind: 'airbase', id: 9999 });
+  assert.equal(refuses('set_waypoint', { groupId: 13, index: 1, type: 'land' }, 'NEED_AIRBASE').type, 'land');
+  does('set_waypoint', { groupId: 13, index: 1, type: 'land', airbaseId: 16 });
+  // one that has its airfield already can be asked to land again, or to take fuel there
+  does('set_waypoint', { groupId: 13, index: 1, type: 'landRefuelRearm' });
+  assert.equal(groupById(store.state, 13).route[1].airbaseId, 16);
+});
+
+test('a point that lands no more flies at the height of the one before it', async () => {
+  const { store, does } = await smallStore({ terrain: handMadeTerrain() });
+  does('set_waypoint', { groupId: 11, index: 2, type: 'turningPoint' });
+  const { altM, altRef, airbaseId, type } = groupById(store.state, 11).route[2];
+  assert.deepEqual([altM, altRef, airbaseId, type], [6000, 'MSL', null, 'turningPoint']);
+  does('add_waypoint', { groupId: 13, point: { pos: { x: 9000, y: 74000 }, type: 'land', airbaseId: 14 } });
+  does('set_waypoint', { groupId: 13, index: 2, type: 'flyOver', altM: 200, altRef: 'AGL' });
+  assert.deepEqual([groupById(store.state, 13).route[2].altM, groupById(store.state, 13).route[2].altRef], [200, 'AGL']);
+});
+
+test('nothing on wheels goes at the speed of a jet', async () => {
+  const { refuses } = await smallStore();
+  assert.deepEqual(refuses('set_waypoint', { groupId: 3, index: 1, speedKmh: 3000 }, 'BAD_VALUE'), { field: 'speedKmh', maximum: 120 });
+  refuses('add_waypoint', { groupId: 14, point: { pos: { x: 0, y: 0 }, speedKmh: 900 } }, 'BAD_VALUE');
 });

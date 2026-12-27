@@ -45,13 +45,6 @@ test('the same state always gives the same bytes', async () => {
   assert.deepEqual(await saveMiz(state), await saveMiz(state));
 });
 
-test('the copy that the page keeps has the bytes of the mission', async () => {
-  const state = blankMission(tables),
-    later = withMeta(state, { objective: { target: 1 } });
-  assert.deepEqual(await draftMiz(state), await saveMiz(state));
-  assert.deepEqual(await draftMiz(later), await saveMiz(later));
-});
-
 test('a text that is not UTF-8 goes back as it came, and can still be changed', async () => {
   const text = missionFiles().mission.replace('"Convoy"', '"Conv\u00f6y"'),
     bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
@@ -169,4 +162,11 @@ test('a blank mission has all that DCS reads, and nothing on it', async () => {
 
 test('a mission can only start on a map we know', () => {
   assert.throws(() => blankMission(tables, { theatre: 'Atlantis' }), refusedWith('UNKNOWN_THEATRE'));
+});
+
+test('the copy that the page keeps has the bytes of the mission', async () => {
+  const state = blankMission(tables),
+    later = withMeta(state, { objective: { target: 1 } });
+  assert.deepEqual(await draftMiz(state), await saveMiz(state));
+  assert.deepEqual(await draftMiz(later), await saveMiz(later));
 });

@@ -294,3 +294,6 @@ SIMPLE_WEATHER = {'clear': None, 'scattered': 'Preset5', 'overcast': 'Preset21',
 
 # The airfields that are the bullseye of the blue and of the red side in a new mission.
 BULLSEYES = ['Akrotiri', 'Damascus']
+
+# Types that a country has in DCS and that no table describes: the one whose fuel, countermeasures and tasks they take.
+FLIES_LIKE = {'F-16C': 'F-16C bl.50', 'FULCRUM-LAB': 'MiG-29 Fulcrum', 'MB-339A/PAN': 'MB-339APAN'}

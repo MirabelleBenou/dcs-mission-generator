@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
-import { get, setIn } from '../../../src/core/lua.js';
+import { assign, get, removeIn, setIn } from '../../../src/core/lua.js';
 import { withRoot } from '../../../src/core/state.js';
+import { groupById } from '../../../src/core/views.js';
+import { indexOf } from '../../../src/core/walk.js';
 import { handMadeTerrain, missionFiles, smallStore, tables } from './helpers.js';
 
 const terrain = handMadeTerrain();
@@ -76,7 +78,8 @@ test('two flights on one stand, a base of the other side, a country without a si
   const units = ['coalition', 'blue', 'country', 1, 'plane', 'group', 1, 'units'],
     root = () => store.state.docs.mission.root;
   const edited = (path, value) => withRoot(store.state, 'mission', setIn(root(), path, value));
-  assert.deepEqual(wrong(edited([...units, 2, 'parking_id'], get(root(), ...units, 1, 'parking_id'))), ['STAND_SHARED']);
+  const [first, second] = [1, 2].map((i) => get(root(), ...units, i));
+  assert.deepEqual(wrong(edited([...units, 2], assign(second, { x: get(first, 'x'), y: get(first, 'y') }))), ['STAND_SHARED']);
   assert.deepEqual(wrong(edited(['coalitions', 'blue'], { 1: 80 })), ['COUNTRY_WITHOUT_SIDE']);
   assert.deepEqual(wrong(edited(['coalition', 'blue', 'country', 1, 'plane', 'group', 1, 'route', 'points', 1, 'ETA_locked'], false)), [
     'ROUTE_WITHOUT_HOURS',
@@ -104,4 +107,84 @@ test('check_mission gives what the checks found, or only what they found about s
   );
   assert.equal(does('check_mission', { refs: [{ kind: 'group', id: groupId }] }).findings.length, 1);
   assert.equal(does('check_mission', { refs: [{ kind: 'group', id: 3 }] }).findings.length, 0);
+});
+
+// ---------------------------------------------------------------- the flights
+
+const FLIGHT = {
+  side: 'blue',
+  country: 'USA',
+  type: 'F-5E-3',
+  count: 1,
+  player: true,
+  start: 'air',
+  pos: at(0, 0),
+  route: [{ pos: at(9000, 0) }],
+};
+const { pos, route, ...anywhere } = FLIGHT;
+const PARKED = { ...anywhere, start: 'parkingCold', airbaseId: 16, stands: ['12'] };
+const tableOf = (state, id) => indexOf(state.docs.mission.root).groups.get(id);
+
+/** The state with something changed in a group, as another program could have. */
+function edited(state, id, path, value) {
+  return withRoot(state, 'mission', setIn(state.docs.mission.root, [...tableOf(state, id).path, ...path], value));
+}
+
+test('what cannot be put is found when it is there: a seat for nobody, a stand too small, a radio that has no such frequency', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const { groupId } = does('add_flight', PARKED);
+  assert.deepEqual(wrong(store.state), []);
+  const bomber = edited(store.state, groupId, ['units', 1, 'type'], 'B-52H');
+  assert.deepEqual(wrong(bomber), ['WRONG_STAND', 'NOT_FLYABLE']);
+  assert.deepEqual(wrong(bomber, null).includes('WRONG_STAND'), false);
+  assert.deepEqual(wrong(edited(store.state, groupId, ['units', 1, 'type'], 'Some-Mod')), ['UNKNOWN_TYPE']);
+  const [radio] = check(edited(store.state, groupId, ['frequency'], 30), { terrain, tables }).filter((c) => !c.ok);
+  assert.deepEqual([radio.code, radio.severity, radio.params.found], ['BAD_FREQUENCY', 'blocking', [{ frequencyMhz: 30, type: 'F-5E-3' }]]);
+});
+
+test('a static aircraft on the stand of a player is found, whichever came first; one on a pad is where it should be', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const { groupId } = does('add_flight', PARKED),
+    [{ x, y }] = groupById(store.state, groupId).units;
+  does('add_static', { side: 'blue', country: 'USA', type: 'F-16C_50', pos: at(x + 3, y) });
+  assert.deepEqual(wrong(store.state), ['STAND_SHARED']);
+  store.undo();
+  does('add_static', { side: 'red', country: 'USSR', type: 'Invisible FARP', pos: at(50000, 0) });
+  does('add_static', { side: 'red', country: 'USSR', type: 'Mi-24P', pos: at(50000, 0) });
+  assert.deepEqual(wrong(store.state), []);
+  does('add_static', { side: 'red', country: 'USSR', type: 'Warehouse', pos: at(50001, 0) });
+  assert.deepEqual(wrong(store.state), ['SAME_PLACE']);
+});
+
+test('a landing without an airfield and a callsign that two flights have are said', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const [a, b] = [0, 1].map(() =>
+    does('add_flight', { ...FLIGHT, route: [{ pos: at(9000, 0) }, { pos: at(0, 0), type: 'land', airbaseId: 16 }] }),
+  );
+  assert.deepEqual(wrong(store.state), []);
+  const points = get(tableOf(store.state, a.groupId).table, 'route', 'points');
+  assert.deepEqual(wrong(edited(store.state, a.groupId, ['route', 'points', 3], removeIn(get(points, 3), ['airdromeId']))), [
+    'LANDS_NOWHERE',
+  ]);
+  const { callsign } = groupById(store.state, a.groupId).units[0];
+  does('set_unit', { unitId: b.unitIds[0], callsign });
+  const [twice] = check(store.state, { terrain, tables }).filter((c) => !c.ok);
+  assert.deepEqual(
+    [twice.code, twice.severity, twice.params.found, twice.refs.map((r) => r.id)],
+    ['CALLSIGN_TWICE', 'warning', [{ callsign }], [a.groupId, b.groupId]],
+  );
+});
+
+test('DCS wants a fixed hour or a fixed speed at each point, and does not care whether the hours go up', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const { groupId } = does('add_flight', FLIGHT),
+    second = ['route', 'points', 2];
+  assert.deepEqual(wrong(edited(store.state, groupId, [...second, 'ETA'], -50)), []);
+  assert.deepEqual(wrong(edited(store.state, groupId, [...second, 'speed_locked'], false)), ['ROUTE_WITHOUT_HOURS']);
+});
+
+test('the checks say what the triggers and the scripts have to say', async () => {
+  const { store, does } = await smallStore({ terrain });
+  does('add_file', { name: 'a.lua', text: 'os.exit()' });
+  assert.deepEqual(wrong(store.state), ['SCRIPT_TO_SEE']);
 });

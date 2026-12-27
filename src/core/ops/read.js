@@ -2,6 +2,7 @@
 import { get, isTable, keys, list, toJS } from '../lua.js';
 import { check } from '../checks.js';
 import { distance } from '../geo.js';
+import { NAMES_IN_FULL } from '../dictionary.js';
 import { mission } from '../edit.js';
 import { referencesTo } from '../references.js';
 import { isScript } from '../scripts.js';
@@ -11,6 +12,9 @@ import { airbaseSides, briefing, clock, drawings, groupById, groupOfUnit, groups
 import { SIDES } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { CATEGORY, ID, METRES, NAME, POINT, REFUSALS, SIDE, TEXT, YES_NO, defineOp, fields, refs } from './define.js';
+import { sentencesNaming } from '../triggers/check.js';
+import { sentencesOf } from '../triggers/ours.js';
+import { SCRIPTS } from '../triggers/sentences.js';
 import { aircraftCategory } from './flight.js';
 import { resolveRef, resolveRefs } from './refs.js';
 
@@ -24,10 +28,10 @@ function countBy(items, keyOf) {
 }
 
 /** What the mission holds that no operation changes: it goes back into the file as it came. */
-function keptAsIs(state) {
+function keptAsIs(state, sentences) {
   const root = mission(state),
     counts = {
-      triggers: triggers(state).length,
+      triggers: triggers(state).length - sentences.reduce((n, { places }) => n + places.length, 0),
       goals: list(get(root, 'goals')).length,
       drawings: drawings(state).length,
       scripts: state.files.filter(isScript).length,
@@ -49,6 +53,7 @@ function strangeThings(state, tables) {
     version = get(root, 'version');
   if (isTable(modules) && keys(modules).length)
     found.push({ code: 'MODULES_REQUIRED', params: { modules: keys(modules).map(String) }, refs: [] });
+  if (version < NAMES_IN_FULL) found.push({ code: 'OLD_VERSION', params: { version, namesInFull: NAMES_IN_FULL }, refs: [] });
   if (version > NEWEST_VERSION) found.push({ code: 'NEWER_VERSION', params: { version, known: NEWEST_VERSION }, refs: [] });
   const strange = groups(state)
     .filter((g) => ['vehicle', 'plane', 'helicopter'].includes(g.category))
@@ -64,6 +69,7 @@ export const describeMission = readOp({
   returns: { mission: 'the summary', kept: 'what goes back into the file as it came: `[{ what, count }]`' },
   run({ state, tables }) {
     const all = groups(state),
+      sentences = sentencesOf(state, tables),
       { title } = briefing(state),
       { preset, temperatureC, winds, dynamic } = weather(state);
     const flights = all
@@ -93,9 +99,10 @@ export const describeMission = readOp({
       playerFlights: flights.slice(0, USUAL_LIMIT),
       objective: state.meta.objective,
       targets: state.meta.targets.length,
+      sentences: sentences.filter(({ recipe }) => recipe !== SCRIPTS).length,
       weather: { dynamic, preset, temperatureC, groundWind: winds[0] },
     };
-    return { mission: summary, kept: keptAsIs(state), warnings: strangeThings(state, tables) };
+    return { mission: summary, kept: keptAsIs(state, sentences), warnings: strangeThings(state, tables) };
   },
 });
 
@@ -223,7 +230,10 @@ export const findReferences = readOp({
   input: fields({ ref: refs(['group', 'unit', 'zone', 'target']).items }),
   refuses: [REFUSALS.notFound],
   returns: { references: '`[{ by, field, breaks }]`; `breaks` is false for what may be another thing, as a name in a script' },
-  run: ({ state }, { ref }) => ({ references: referencesTo(state, [resolveRef(state, ref)]) }),
+  run({ state, tables }, { ref }) {
+    const found = [resolveRef(state, ref)];
+    return { references: [...referencesTo(state, found), ...sentencesNaming(state, tables, found)] };
+  },
 });
 
 // ---------------------------------------------------------------- what there is to put
