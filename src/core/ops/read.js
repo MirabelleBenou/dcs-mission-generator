@@ -333,12 +333,14 @@ export const checkMission = readOp({
   refuses: [REFUSALS.notFound],
   returns: {
     findings: 'the checks that found something: `{ code, severity, params, refs }`; `blocking`: DCS refuses the mission or spoils it',
-    notLooked: 'the checks that could not look: `[{ code, why }]`, such as `noTerrain` or `noPlayers`',
+    notLooked: 'the checks that could not look: `[{ code, why, types? }]`, such as `noTerrain`, or `unknownType` with the types',
   },
   run(ctx, { refs: wanted }) {
     const all = check(ctx.state, ctx),
       found = all.filter((c) => c.state === 'toSee'),
-      notLooked = all.filter((c) => c.state === 'notLooked').map(({ code, why }) => ({ code, why }));
+      notLooked = all
+        .filter((c) => c.state === 'notLooked')
+        .map(({ code, why, params: { types } }) => ({ code, why, ...(types && { types }) }));
     if (!wanted) return { findings: found, notLooked };
     const asked = new Set(
       resolveRefs(ctx.state, wanted).flatMap(({ kind, id }) => [

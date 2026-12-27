@@ -79,6 +79,10 @@ export function refs(kinds) {
   return { type: 'array', minItems: 1, items: fields({ kind: { enum: kinds }, 'id?': { type: 'integer' }, 'name?': TEXT }) };
 }
 
+/** What an operation says of the flights that followed the objective. Any that moves it gives it, whether it says so here or not. */
+export const FOLLOWED =
+  'the flights whose points moved with the objective: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in their route';
+
 /**
  * Refusals that several operations share. NOT_UTF8 can come from any that writes a text, when the file is in another encoding. Two more can
  * come from any that changes a group: AMBIGUOUS_ID, when the file has two things with one id, and
