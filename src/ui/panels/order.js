@@ -12,7 +12,7 @@ import { refusalText } from '../refusals.js';
 import { showOnMap, theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, newSeed, orderFor, redrawnIn } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn } from './asked.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -91,13 +91,13 @@ export function createGenerator(app, terrain) {
   }
 
   /** Another draw of the same order: what was placed, opened or touched stays. */
-  const again = () => whenReady(() => generate({ ...order, ...app.store.state.meta.generator.order.form, seed: newSeed() }));
+  const again = () => whenReady(() => generate({ ...order, ...lastForm(app.store.state), seed: newSeed() }));
 
   /** One group of the last draw goes somewhere else; the others stay where they are. */
   function another(groupId) {
-    const { order: last, tries } = app.store.state.meta.generator, slot = slotOf(app.store.state, groupId);
+    const { tries } = app.store.state.meta.generator, last = lastForm(app.store.state), slot = slotOf(app.store.state, groupId);
     whenReady(() => {
-      generate(last.form, { ...tries, [slot]: (tries[slot] ?? 0) + 1 });
+      generate(last, { ...tries, [slot]: (tries[slot] ?? 0) + 1 });
       const [id] = [app.store.state.meta.generator.slots[slot]].flat();
       if (id === undefined) return message(t('order.noOtherPlace'));
       app.session.selection.set({ kind: 'group', id });

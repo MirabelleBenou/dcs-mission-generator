@@ -1,5 +1,6 @@
 /** The names shown for what the tables and the map of DCS know, in the language of the page. */
 import { typeInfo } from '../core/tables.js';
+import { wordsOf } from '../export/words.js';
 import { language, t } from './i18n.js';
 
 /** What a table calls something: one name, or one for each language. */
@@ -19,5 +20,5 @@ export function systemName(tables, type) {
 /** The name of a target of the map: the runway of an airfield, or what it is. @param {string} theatre  as in `state.theatre` */
 export function targetName({ kind, airfieldId }, { theatres }, theatre) {
   const airfield = theatres.theatres[theatre]?.airports[airfieldId];
-  return airfield ? t('target.runway.of', { name: airfield }) : t(`target.${kind}`);
+  return airfield ? t('target.runway.of', { ofName: wordsOf(language()).of(airfield) }) : t(`target.${kind}`);
 }

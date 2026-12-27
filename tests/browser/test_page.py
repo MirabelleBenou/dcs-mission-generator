@@ -91,8 +91,8 @@ def test_the_language_changes_everywhere_at_once(open_page):
 def test_what_is_not_there_yet_is_not_a_button_and_says_when_it_comes(open_page):
     page = open_page()
     page.get_by_role('button', name=TEXTS['fr']['start.generate.title']).click()
-    genres = page.locator('.mg-genre')
-    assert genres.count() == 4 and genres.locator('.mg-planned').count() == 3 and page.locator('button.mg-genre').count() == 0
+    genres = page.locator('.mg-genres')                     # the four of them are there: each can be chosen, none is announced
+    assert genres.get_by_role('radio').count() == 4 and genres.locator('.mg-planned').count() == 0
     page.locator('#tapmode [data-tap=wp]').click()          # editing without a mission starts an empty one
     assert page.locator('.mg-heading h2').inner_text() == TEXTS['fr']['mission.unnamed']
     show(page, 'triggers')

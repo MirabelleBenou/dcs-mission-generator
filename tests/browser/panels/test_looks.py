@@ -48,6 +48,9 @@ def screens(mission):
     mission.in_panel('list.changeOrder').click()
     mission.unfold()
     yield 'order'
+    for genre in ('support', 'airDefence'):
+        mission.field(f'order.genre={genre}').click()
+        yield f'order of {genre}'
     mission.button('order.back').click()
     page.locator('.mg-foot .mg-primary').click()
     yield 'finish'
