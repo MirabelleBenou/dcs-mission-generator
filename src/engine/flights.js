@@ -1,7 +1,7 @@
 /** The players' flights: where they start and the way they go. */
 
 import { distance } from '../core/geo.js';
-import { aircraftFacts } from './budget.js';
+import { aircraftFacts } from '../core/budget.js';
 import { asBase, hasRoom, neighboursOf } from './bases.js';
 import { planRoute } from './route.js';
 

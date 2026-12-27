@@ -5,6 +5,7 @@ import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../
 import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { requireGround, requireInside } from '../ground.js';
 import { withGroupMeta, withMeta } from '../state.js';
+import { followObjective } from '../follow.js';
 import { indexOf, memo } from '../walk.js';
 import { ON_ROAD, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
@@ -132,10 +133,14 @@ function shiftOf(state, first, { to, byBearingDeg, byDistanceM }) {
   return { x: end.x - from.x, y: end.y - from.y };
 }
 
+/** What an operation that may move the objective says of the flights that follow it. */
+export const FOLLOWED =
+  'the flights whose points moved with the objective: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in their route';
+
 export const moveObjects = defineOp({
   name: 'move_objects',
   touches: true,
-  summary: 'Moves groups, units, zones and targets together.',
+  summary: 'Moves groups, units, zones and targets together. The flights that were going to the objective follow it.',
   input: fields({
     refs: refs(MOVABLE),
     'to?': POINT,
@@ -153,7 +158,7 @@ export const moveObjects = defineOp({
     { code: 'CARRIES_OBJECTS', when: 'other groups stand on this ship or this pad' },
     { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
   ],
-  returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route' },
+  returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route', followed: FOLLOWED },
   run(ctx, { refs: wanted, route = 'shift', ...where }) {
     const found = resolveRefs(ctx.state, wanted),
       by = shiftOf(ctx.state, found[0], where);
@@ -171,6 +176,11 @@ export const moveObjects = defineOp({
       state = step.state;
       if (step.legs.length) roadLegs[ref.kind === 'unit' ? get(findUnit(state, ref.id).table, 'groupId') : ref.id] = step.legs;
     }
-    return { state, changed: found, moved: found, roadLegs };
+    const { objective } = ctx.state.meta,
+      isObjective = ({ kind, id }) => id === objective?.[kind],
+      groupIds = new Set(found.filter(({ kind }) => kind === 'group').map(({ id }) => id));
+    const { state: next, followed } = found.some(isObjective) ? followObjective(ctx, ctx.state, state, groupIds) : { state, followed: [] };
+    const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
+    return { state: next, changed: [...found, ...flights], moved: found, roadLegs, followed };
   },
 });
