@@ -3,6 +3,7 @@
  */
 import { problemWith } from '../schema.js';
 import { asUntouched } from '../edit.js';
+import { requireWritable } from '../foreign.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
@@ -178,5 +179,6 @@ export function runOperation(ctx, name, input) {
   if (problem) throw new Refusal(problem.code, problem.params);
   const { touch = true, ...asked } = input,
     result = { state: ctx.state, changed: [], warnings: [], ...op.run(ctx, asked) };
+  requireWritable(ctx.state, result.state, asked);
   return touch ? result : { ...result, state: asUntouched(ctx.state, result.state) };
 }

@@ -77,8 +77,8 @@ export function refs(kinds) {
 }
 
 /**
- * Refusals that several operations share. Two more can come from any that changes a group: AMBIGUOUS_ID, when the file has two things with
- * one id, and
+ * Refusals that several operations share. NOT_UTF8 can come from any that writes a text, when the file is in another encoding. Two more can
+ * come from any that changes a group: AMBIGUOUS_ID, when the file has two things with one id, and
  * KEPT_AS_IS, when a group of the file has no unit, no point or no place, or no list of tasks where one is needed.
  */
 export const REFUSALS = {

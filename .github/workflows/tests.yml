@@ -58,7 +58,7 @@ jobs:
 
       - name: Install the test tools
         run: |
-          pip install pytest==9.1.1 pytest-xdist==3.8.0 playwright==1.63.0
+          pip install pytest==9.1.1 pytest-xdist==3.8.0 playwright==1.63.0 numpy scipy opencv-python-headless scikit-image
           python -m playwright install --with-deps chromium
 
       - name: Build, tools and page tests (pytest)
