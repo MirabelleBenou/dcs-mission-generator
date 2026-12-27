@@ -66,7 +66,7 @@ HIND 2 : 2 Mi-24P, au parking de Taftanaz, places 19 et 20, moteurs coupés.
 
 Météo
 Ciel clair.
-Vent nul au sol.
+Vent nul à 10 m, au niveau de la mer.
 Température : 20 °C. QNH : 1013 hPa, soit 760 mmHg.
 
 Horaires
