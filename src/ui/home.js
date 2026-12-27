@@ -26,6 +26,7 @@ export const blankMap = {
     app.openMission(createStore(blankMission(tables), { terrain: app.terrain, tables }));
     app.show('map');
     setMode('edit');
+    document.querySelector('.mg-tool-row button')?.focus({ preventScroll: true });       // the button that was pressed is gone
   },
 };
 

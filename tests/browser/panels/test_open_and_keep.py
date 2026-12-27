@@ -169,3 +169,48 @@ def test_leaving_right_after_a_change_asks_until_it_is_kept(online, server):
     assert asked == ['beforeunload']
     page.reload()
     page.wait_for_function('window.missionGenerator?.store')
+
+
+# ---- where the page puts what it says, and the focus
+
+COVERED = """() => {
+  const toast = document.querySelector('#toast').getBoundingClientRect();
+  const over = other => other.width > 0 && toast.left < other.right && other.left < toast.right && toast.top < other.bottom
+    && other.top < toast.bottom;
+  const inSight = button => {
+    const { x, y, width, height } = button.getBoundingClientRect(), under = document.elementsFromPoint(x + width / 2, y + height / 2);
+    return button.contains(under.find(element => !element.closest('#toast')));
+  };
+  return [...document.querySelectorAll('.mg-foot button, .mg-bottom button, .mg-tools button')]
+    .filter(button => over(button.getBoundingClientRect()) && inSight(button)).map(button => button.textContent);
+}"""
+
+
+@pytest.mark.parametrize('width', [360, 390, 768, 1024, 1440])
+def test_a_message_covers_no_button_of_the_foot_nor_of_the_bar(online, width):
+    mission = online(width, 844, touch=width < 1024).with_terrain().draw('TIR-1')
+    page = mission.page
+    toast = page.locator('#toast.show')
+
+    def says(run):
+        run()
+        toast.wait_for()
+        page.wait_for_timeout(400)                                # it slides in
+        assert page.evaluate(COVERED) == [], toast.inner_text()
+    says(lambda: mission.button('order.again').click())
+    if width < 1024:
+        page.locator('[data-tab=map]:visible').click()
+        assert page.evaluate(COVERED) == []
+        mission.tab('mission')
+    mission.run('delete_objects', {'refs': [{'kind': 'group', 'id': item['id']} for item in
+                                            mission.ask('list_objects', kind='group', limit=200)['items']]})
+    page.evaluate("""missionGenerator.session.run('set_group', { groupId: 9999, name: 'x' }, 'op.rename')""")      # a refusal
+    says(lambda: None)
+
+
+@pytest.mark.parametrize('width', [390, 1440])
+def test_after_an_empty_map_the_keyboard_is_on_the_first_tool(online, width):
+    mission = online(width, 844)
+    mission.page.get_by_role('button', name=mission.texts['start.blank.title']).focus()
+    mission.page.keyboard.press('Enter')
+    assert mission.page.evaluate("document.activeElement.textContent") == mission.texts['tool.choose']

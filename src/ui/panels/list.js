@@ -68,10 +68,11 @@ function strangeThings(store) {
 function drawSection({ order, refused = [], summary }, generator) {
   const why = summary?.objective?.why ?? [];
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
-    summary: summary ? t('list.budget', { points: summary.threatPoints, budget: summary.budget })
+    summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
       : t('order.seed.short', { seed: order.seed }), body: [
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
+      summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { points: summary.unspent.points })),
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }
 

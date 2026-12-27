@@ -86,6 +86,34 @@ def test_a_flight_put_by_hand_is_led_to_the_objective_of_each_draw(online):
     assert far_from_objective() < 5000 and len(mission.group(flight)['units']) == 2
 
 
+def test_the_budget_is_the_same_number_wherever_it_is_said(online):
+    mission = online().with_terrain()
+    for seed in ('TIR-1', 'TIR-2', 'TIR-3', 'TIR-4'):
+        mission.draw(seed) if seed == 'TIR-1' else mission.button('order.again').click()
+        summary = mission.page.evaluate('missionGenerator.store.state.meta.generator.summary')
+        spent, left = summary['threatPoints'] + summary['alreadyThere'], summary['unspent']
+        assert spent + left['points'] == summary['budget']
+        mission.unfold()
+        said = mission.page.locator('.mg-section', has_text=mission.text('list.draw')).inner_text()
+        assert mission.text('list.budget', points=spent, budget=summary['budget']) in said
+        assert (mission.text(f"unspent.{left['code']}", points=left['points']) in said) is (left['points'] > 0)
+
+
+def test_a_site_of_medium_range_only_comes_when_it_is_asked_for(online):
+    mission = online().with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    assert mission.field('order.mediumRange').count() == 0
+    mission.choose('order.nature', 'samSite')
+    mission.field('order.mediumRange').set_checked(True)
+    mission.order('TIR-6')
+    mission.button('order.generate').click()
+    mission.page.wait_for_function('missionGenerator.store')
+    noted = mission.page.evaluate('missionGenerator.store.state.meta.generator')
+    assert noted['order']['objective'] == {'kind': 'samSite', 'sam': 'medium'}
+    assert 'MEDIUM_RANGE_ASKED' in [reason['code'] for reason in noted['summary']['objective']['why']]
+
+
 def test_the_whole_way_with_the_keyboard(online):
     mission = online().with_terrain()
     page, press = mission.page, mission.page.keyboard.press

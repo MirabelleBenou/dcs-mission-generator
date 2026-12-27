@@ -46,6 +46,8 @@ export function buildShell(app, page) {
   document.getElementById('panel').append(el('div', { id: 'mg' }, sideTabs, ...page.status.map(({ element }) => element), content, foot));
   document.querySelector('.mapwrap').append(commands, tools.element);
   document.body.append(bottomTabs);
+  // the messages go above it
+  new ResizeObserver(() => document.documentElement.style.setProperty('--mg-foot-height', `${foot.offsetHeight}px`)).observe(foot);
 
   const start = id => page.starts.find(item => item.id === id);
   const render = () => {
@@ -123,7 +125,8 @@ function signature(app, build) {
 function drawFoot(app, page, foot, generate) {
   const panel = page.panels.find(item => item.id === app.panel);
   const buttons = panel.foot?.(app) ?? [
-    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app),
+    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, name: 'generate',
+      onClick: () => generate.run(app),
       ...generate.inFoot?.(app) }),
     app.store && button({ label: t('foot.finish'), icon: 'finish', primary: true, onClick: () => openFinish(app, page) }),
   ].filter(Boolean);

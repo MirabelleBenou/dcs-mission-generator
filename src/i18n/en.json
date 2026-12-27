@@ -771,6 +771,12 @@
  "order.placed.other": "{n} groups placed.",
  "order.newDate": "The mission will move to {date}: the year chooses the equipment.",
  "order.noOtherPlace": "No other place for this group: it is no longer placed. Undo to bring it back.",
+ "order.waiting": "Terrain: {percent}%",
+ "order.cannot": "Nothing can be generated here.",
+ "order.cannot.missing": "The generator needs the terrain: try again, or open its file, with the buttons at the top of the panel.",
+ "order.cannot.unknown": "The terrain of this theatre ({name}) is not in the tool yet. Syria is the only map where it generates.",
+ "order.mediumRange": "A site of medium range (SA-6, Hawk)",
+ "order.mediumRange.help": "Without this box, the site stays of short range, unless a flight of the mission hunts radars.",
 
  "objective.family.forces": "Troops and equipment",
  "objective.family.airDefence": "Air defence",
@@ -803,6 +809,8 @@
  "draw.role.convoy": "Convoy",
  "draw.role.friendly": "Friendly force",
  "draw.role.flight": "Flight",
+ "draw.role.light": "Very short range SAM",
+ "draw.role.second": "Second objective",
  "draw.BAD_ORDER": "The order cannot be read ({field}).",
  "draw.GENRE_NOT_YET": "This kind of mission does not exist yet.",
  "draw.NO_TERRAIN": "The generator needs the terrain, which is not there.",
@@ -819,7 +827,7 @@
  "draw.OBJECTIVE_NEUTRAL": "The chosen objective is on no side.",
  "draw.FAR_FROM_ASKED": "Nothing of the sort closer to the place you asked: the objective is {distance} from it.",
  "draw.DATE_OUT_OF_PERIOD": "{year} is not in the chosen period: the equipment follows the year.",
- "draw.BUDGET_SPENT": "{role}: the threat budget is spent, so not placed.",
+ "draw.BUDGET_SPENT": "{role}: too dear for what is left of the threat budget, so not placed.",
  "draw.NOT_IN_SERVICE": "{role}: not in service that year.",
  "draw.BASE_UNDER_THREAT": "The airfield of the players is within range of a SAM of the mission.",
  "draw.OUT_OF_REACH": "The way is too long for the length of the session.",
@@ -976,5 +984,8 @@
  "inDcs.no.title": "Not tried in DCS yet.",
  "inDcs.no.text": "Keep a copy of your mission before you replace it.",
  "inDcs.opened.title": "First version.",
- "inDcs.opened.text": "A strike opens and plays in DCS; the rest is still to be tried. Keep a copy of your mission before you replace it."
+ "inDcs.opened.text": "A strike opens and plays in DCS; the rest is still to be tried. Keep a copy of your mission before you replace it.",
+
+ "unspent.ENOUGH_COVER": "{points} points are left: enough ranges cross already.",
+ "unspent.ENOUGH_UNITS": "{points} points are left: the limit of ground vehicles is reached."
 }

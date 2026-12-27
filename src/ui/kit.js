@@ -21,6 +21,9 @@ export function button({ label, onClick, icon: picture, primary, quiet, iconOnly
   picture && icon(picture), !iconOnly && label);
 }
 
+/** The button says something else, without being drawn again. @param {HTMLElement} element @param {string} label */
+export const relabel = (element, label) => { element.lastChild.data = label; };
+
 /** A line of help or of state. @param {string} text */
 export const note = text => el('p', { class: 'mg-note' }, text);
 

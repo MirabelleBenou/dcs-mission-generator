@@ -17,24 +17,26 @@ export function setsOf(state) {
   const all = groups(state), last = known.get(all);
   if (last) return last;
   const byKey = new Map(), byGroup = new Map();
-  for (const group of all) {
+  for (const group of all.toSorted((a, b) => a.id - b.id)) {
     const key = keyOf(state, group), set = byKey.get(key) ?? { key, main: group, members: [] };
     set.members.push(group);
     byKey.set(key, set);
     byGroup.set(group.id, set);
   }
+  // an objective comes before the guns that guard it, whichever was placed first
+  for (const set of byKey.values()) set.main = set.members.find(({ meta }) => meta?.role === 'objective') ?? set.main;
   known.set(all, byGroup);
   return byGroup;
 }
 
-function keyOf(state, { id, side, meta }) {
+function keyOf(state, { id, meta }) {
+  if (meta?.site) return `site ${meta.site}`;
   if (meta?.set) {
     // once the main group is gone, DCS and the core may give its id to another
     const isMain = groupById(state, meta.set)?.meta?.template === meta.template;
     return `${isMain ? 'group' : 'rest'} ${meta.set}`;
   }
-  const onAirfield = meta?.source === 'generated' && !meta.template && meta.why?.find(({ code }) => code === 'ON_AIRFIELD');
-  return onAirfield && meta.role === 'objective' ? `airfield ${onAirfield.params.airfield} ${side}` : `group ${id}`;
+  return `group ${id}`;
 }
 
 /** The set that a group belongs to. */
@@ -89,4 +91,5 @@ export function piecesText(members) {
 }
 
 /** What a set is called: by its template, « Section SA-8 »; what stands on an airfield has no template. */
-export const setTitle = ({ key, main }) => (key.startsWith('airfield') ? t('list.onAirfield') : groupTitle(main));
+export const setTitle = ({ main }) => (!main.meta?.template && main.meta?.why?.some(({ code }) => code === 'ON_AIRFIELD')
+  ? t('list.onAirfield') : groupTitle(main));

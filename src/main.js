@@ -30,8 +30,8 @@ prepareMap({ theatres: [USUAL_THEATRE], texts, pictogram: build.pictogram });
 mapReady().then(async () => {
   useLanguage(language(), texts[language()]);
   const app = createApp({ sayRefusal });
-  const keeper = keepWork(app), generator = createGenerator(app);
   const terrain = followTerrain(app, { index: globalThis.MG_DATA['data/terrain/index.json'], usual: USUAL_THEATRE });
+  const keeper = keepWork(app), generator = createGenerator(app, terrain);
   const shell = buildShell(app, {
     build,
     status: [terrain, keeper],

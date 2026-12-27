@@ -31,15 +31,25 @@ class NoTerrain extends Error {
  * @param {import('./app.js').App} app
  * @param {{ index: Object<string, { file: string, bytes: number, sha256: string }>, usual: string }} options  `usual`: the theatre of
  *   the home page
- * @returns {{ element: HTMLElement, render: () => void }}  the line that says where things stand, empty when all is well
+ * @returns {Follower}
+ *
+ * @typedef {{ phase: 'none'|'loading'|'ready'|'missing'|'unknown', theatre: string, received?: number, total?: number,
+ *   why?: string }} Status  'unknown': there is no file for this theatre
+ * @typedef {Object} Follower
+ * @property {HTMLElement} element   the line that says where things stand, empty when all is well
+ * @property {() => void} render
+ * @property {() => Status} status
+ * @property {(fn: (status: Status) => void) => void} onStatus
  */
 export function followTerrain(app, { index, usual }) {
   const element = el('div', { class: 'mg-status', role: 'status' });
+  const listeners = [];
   let status = { phase: 'none', theatre: null }, turn = 0;
 
   const say = next => {
     status = { theatre: status.theatre, ...next };
     render();
+    listeners.forEach(fn => fn(status));
   };
   const render = () => element.replaceChildren(...lineOf(status, index[status.theatre], { retry: () => load(status.theatre), choose }));
 
@@ -83,7 +93,7 @@ export function followTerrain(app, { index, usual }) {
   });
   addEventListener('online', () => status.phase === 'missing' && NETWORK.includes(status.why) && load(status.theatre));
   load(usual);
-  return { element, render };
+  return { element, render, status: () => status, onStatus: fn => listeners.push(fn) };
 }
 
 // ---- where it comes from: each gives the terrain, and its bytes when the device does not have them yet
