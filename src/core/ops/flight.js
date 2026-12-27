@@ -12,7 +12,7 @@ import { PLAYER_SKILLS } from '../kinds.js';
 import { typeInfo } from '../tables.js';
 import { ROLES, automaticActions } from '../tasks.js';
 import { assignment } from '../loadouts.js';
-import { liveryWarnings } from '../liveries.js';
+import { defaultLivery, liveryWarnings } from '../liveries.js';
 import { clock } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, ID, META, NAME, POINT, REFUSALS, SIDE, TEXT, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
@@ -32,7 +32,8 @@ const given = (from, names) => Object.fromEntries(names.filter((name) => from?.[
 /** The aircraft of a new flight and its first point, as the tables that `flightGroup` takes. */
 function buildFlight(ctx, flight, places) {
   const { state, tables } = ctx,
-    { category, type, country, count, start, headingDeg, skills, name, callsign, task, loadout, livery } = flight;
+    { category, type, country, count, start, headingDeg, skills, name, callsign, task, loadout } = flight,
+    livery = flight.livery ?? defaultLivery(tables, type, flight);
   const firstId = nextIds(state, count).unit,
     level = levelAtStart(ctx, { ...flight, level: given(flight.route[0], ['altM', 'altRef', 'speedKmh']) }),
     called = callsignsOfFlight(tables, state, flight, callsign);

@@ -23,3 +23,17 @@ export function liveryWarnings(tables, type, livery, ref) {
   if (liveriesOf(tables, type).some(({ id }) => id.toLowerCase() === livery.toLowerCase())) return [];
   return [{ code: 'LIVERY_UNKNOWN', params: { type, livery }, refs: [ref] }];
 }
+
+/**
+ * The livery of an aircraft when nobody chose one, or undefined when we know none: without it, the DCS editor would write the first that it
+ * offers, and a Mi-24P of the joint task force leaves in the colours of Azerbaijan.
+ */
+export function defaultLivery(tables, type, { country, side }) {
+  const { types, countries, defaults } = tables.liveries,
+    own = Object.hasOwn(defaults, type) ? defaults[type] : null;
+  if (!own) return undefined;
+  const code = Object.keys(countries).find((key) => countries[key] === country),
+    [his, others] = side === 'red' ? ['RED', 'BLUE'] : ['BLUE', 'RED'];
+  const place = own[code] ?? own['*'] ?? own[his] ?? own[others];
+  return place === undefined ? undefined : [types[type][place]].flat()[0];
+}

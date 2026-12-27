@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { get, list, toJS } from '../../../src/core/lua.js';
 import { radiosOf, settingsOf } from '../../../src/core/equipment.js';
-import { liveriesOf } from '../../../src/core/liveries.js';
+import { defaultLivery, liveriesOf } from '../../../src/core/liveries.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { changedLines, handMadeTerrain, smallStore, tables, textsOf, undoesAll } from './helpers.js';
@@ -87,6 +87,46 @@ test('every type that a player can fly has its radios, its settings and its live
   }
   const without = Object.keys(tables.aircraft.types).filter((type) => tables.aircraft.types[type].task && !liveriesOf(tables, type).length);
   assert.deepEqual(without, ['P-47D-30bl1', 'P-47D-40', 'P-51D-30-NA']);
+});
+
+test('an aircraft leaves in the colours of its country, or in those of its side, unless somebody chose', async () => {
+  const { store, does } = await smallStore();
+  const worn = (input) => {
+    const { unitIds } = does('add_flight', { ...HIND, player: false, ...input });
+    return unitOf(store.state, unitIds[0]).livery_id;
+  };
+  assert.equal(worn({}), 'AF USSR');
+  assert.equal(worn({ country: 'Syria' }), 'SyAAF');
+  // a blue Mi-24P used to become an Azerbaijani one when the DCS editor saved the mission
+  assert.equal(worn({ side: 'blue', country: 'CJTF Blue' }), 'Polish 49PSB');
+  assert.equal(worn({ side: 'blue', country: 'CJTF Blue', livery: 'United Nations' }), 'United Nations');
+  assert.equal(worn({ livery: '' }), undefined, 'the plain colours of DCS');
+  const { unitIds, groupId } = does('add_flight', { ...HIND, player: false, count: 1, type: 'MiG-21Bis' });
+  assert.equal(unitOf(store.state, unitIds[0]).livery_id, 'VVS - 115 GvIAP');
+  does('set_unit', { unitId: unitIds[0], type: 'MiG-29A' });
+  assert.equal(unitOf(store.state, unitIds[0]).livery_id, 'Air Force Standard');
+  does('change_side', { groupId, country: 'Syria' });
+  assert.equal(unitOf(store.state, unitIds[0]).livery_id, 'SyAAF');
+  does('set_unit', { unitId: unitIds[0], livery: 'IRIAF Blue-Grey' });
+  does('change_side', { groupId, country: 'USSR' });
+  assert.equal(unitOf(store.state, unitIds[0]).livery_id, 'IRIAF Blue-Grey');
+  const parked = { side: 'red', country: 'USSR', pos: { x: 40000, y: 0 } };
+  const [aircraft, building] = ['Mi-24P', 'Warehouse'].map((type) => does('add_static', { ...parked, type }).unitId);
+  assert.deepEqual(
+    [aircraft, building].map((id) => unitOf(store.state, id).livery_id),
+    ['AF USSR', undefined],
+  );
+});
+
+test('every default livery is in the list of its type, for a country that we know', () => {
+  const { types, defaults, countries } = tables.liveries;
+  for (const [type, own] of Object.entries(defaults)) {
+    for (const [code, place] of Object.entries(own)) assert.ok(types[type][place] && (code === '*' || countries[code]), `${type} ${code}`);
+  }
+  const flying = Object.keys(tables.aircraft.types).filter((type) => types[type]);
+  for (const type of flying) {
+    for (const side of ['blue', 'red']) assert.ok(defaultLivery(tables, type, { country: 'Insurgents', side }), type);
+  }
 });
 
 test('a livery that DCS does not bring is said, and written: the player may have it', async () => {

@@ -18,6 +18,8 @@ import re
 import sys
 from pathlib import Path
 
+from default_liveries import defaults
+
 TABLES = Path(__file__).resolve().parents[2] / 'data' / 'tables'
 PLACE = re.compile(r'^(?P<owner>.*?)/liveries/(?P<type>[^/]+)/(?P<livery>[^/]+)/(?:.*/)?description\.lua$', re.I)
 # the folder of these types has another name than the type
@@ -53,8 +55,8 @@ def said(text, field):
     """The value of a field of the description, a text or a list of texts; comments are left out."""
     text = re.sub(r'--\[\[.*?\]\]|--[^\n]*', '', text, flags=re.S)
     if field == 'name':
-        found = re.search(r'^\s*name\s*=\s*(["\'])(.*?)\1', text, re.M)
-        return found.group(2).strip() if found else None
+        found = re.search(r'^\s*name\s*=\s*(["\'])((?:\\.|(?!\1).)*)\1', text, re.M)
+        return re.sub(r'\\(.)', r'\1', found.group(2)).strip() if found else None
     found = re.search(r'^\s*countries\s*=\s*\{(.*?)\}', text, re.M | re.S)
     return re.findall(r'["\'](\w+)["\']', found.group(1)) if found else None
 
@@ -78,7 +80,8 @@ def liveries(survey, codes):
 
 
 def of_types(survey, plan):
-    codes, types = countries(), list(read('aircraft')['types']) + list(read('vehicles')['types'])
+    codes, aircraft = countries(), read('aircraft')['types']
+    types = list(aircraft) + list(read('vehicles')['types'])
     found, table = liveries(survey, codes), {}
     more = json.loads((plan / 'data/liveries_default.json').read_text(encoding='utf-8'))
     for name in dict.fromkeys(types):
@@ -91,8 +94,10 @@ def of_types(survey, plan):
     return {
         'note': 'By type, the liveries that DCS 2.9.32 brings: the name that a mission file holds, or that name, the name shown (empty if '
         'it is the same) and the short names of the countries that it is offered to (none: all). Facts read from the game. A player may '
-        'have others.',
+        'have others. defaults: by type of aircraft, the place in its list of the livery that we give to each country when nobody chose; '
+        'BLUE and RED, for a country of that side without any; *, for any country.',
         'countries': codes,
+        'defaults': defaults({name: own for name, own in table.items() if name in aircraft}, codes, read('countries')['sides']),
         'types': table,
     }
 

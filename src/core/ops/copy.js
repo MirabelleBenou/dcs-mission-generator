@@ -21,6 +21,7 @@ import { citationsOfGroup } from '../references.js';
 import { airbaseSides, groupById } from '../views.js';
 import { chooseStands, onStand } from '../stands.js';
 import { countryHas, countryInfo } from '../tables.js';
+import { defaultLivery } from '../liveries.js';
 import { withGroupMeta, withRoot } from '../state.js';
 import { isAircraft, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
@@ -195,9 +196,9 @@ export const changeSide = defineOp({
       without = takeOutGroup(state, placement),
       warnings = [],
       ref = { kind: 'group', id: groupId };
-    let moved = table;
+    let moved = repainted(tables, table, placement, { country, side });
     if (isAircraft(category) && !fitsForm(tables, table, country, category)) {
-      moved = recalled(ctx, without, table, { country, category });
+      moved = recalled(ctx, without, moved, { country, category });
       warnings.push({ code: 'CALLSIGNS_CHANGED', params: { country }, refs: [ref] });
     }
     const airbaseId = get(pointsOf(table)[0], 'airdromeId'),
@@ -208,6 +209,13 @@ export const changeSide = defineOp({
     return { state: withStockSide(next, table, side), changed: [ref], warnings, side };
   },
 });
+
+/** An aircraft that wore the usual colours of its country takes those of the other; a livery that was chosen stays. */
+function repainted(tables, table, from, to) {
+  const isUsual = (unit) => get(unit, 'livery_id') && get(unit, 'livery_id') === defaultLivery(tables, get(unit, 'type'), from);
+  if (!list(get(table, 'units')).some(isUsual)) return table;
+  return mapUnits(table, (unit) => (isUsual(unit) ? { livery_id: defaultLivery(tables, get(unit, 'type'), to) } : null));
+}
 
 /** Are the callsigns already in the form of this country: numbers, or names it uses? */
 function fitsForm(tables, table, country, category) {

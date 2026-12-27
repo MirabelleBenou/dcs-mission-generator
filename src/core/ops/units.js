@@ -3,7 +3,7 @@ import { append, assign, get, list, setIn } from '../lua.js';
 import { checkName, findGroup, findUnit, freeName, nextIds, originOf, saveGroup, touch, usedNames } from '../edit.js';
 import { aircraftUnit, hasStock, vehicleUnit } from '../build.js';
 import { callsignOf, nextCallsign } from '../callsigns.js';
-import { hasFrequency, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } from '../fitness.js';
+import { hasFrequency, isAircraftStatic, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } from '../fitness.js';
 import { isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
@@ -14,7 +14,7 @@ import { groupById } from '../views.js';
 import { newPayload } from '../loadouts.js';
 import { roleOf, withGroundActions, withTask } from '../tasks.js';
 import { typeInfo } from '../tables.js';
-import { liveryWarnings } from '../liveries.js';
+import { defaultLivery, liveryWarnings } from '../liveries.js';
 import { Refusal } from '../refusal.js';
 import { ID, NAME, POINT, REFUSALS, SKILL, TEXT, YES_NO, defineOp, fields } from './define.js';
 import { withStock } from './add.js';
@@ -139,13 +139,22 @@ function fieldsOf(ctx, placement, unit, { type, isNew, skill, onboard, callsign,
   if (skill !== undefined) requireCrew(ctx.tables, category, type, skill);
   requireSeat(ctx, skill, get(unit, 'unitId'));
   return {
-    ...(isNew && { type, livery_id: undefined, ...fieldsOfType(ctx, placement, unit, { type, skill: skill ?? get(unit, 'skill') }) }),
+    ...(isNew && {
+      type,
+      livery_id: usualLivery(ctx, placement, unit, type),
+      ...fieldsOfType(ctx, placement, unit, { type, skill: skill ?? get(unit, 'skill') }),
+    }),
     ...(skill !== undefined && { skill }),
     ...(onboard !== undefined && { onboard_num: onboard.padStart(3, '0') }),
     ...(callsign !== undefined && { callsign: callsignOf(ctx.tables, country, category, type, callsign) }),
     ...(livery !== undefined && { livery_id: livery || undefined }),
     ...(playerCanDrive !== undefined && { playerCanDrive }),
   };
+}
+
+/** The livery of the new type of an aircraft; the vehicles and the buildings go without. */
+function usualLivery({ tables }, { category, country, side }, unit, type) {
+  return isAircraft(category) || isAircraftStatic(get(unit, 'category')) ? defaultLivery(tables, type, { country, side }) : undefined;
 }
 
 function viewOf(state, table, unitId) {
