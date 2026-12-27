@@ -97,8 +97,8 @@ function buildFlight(ctx, flight, places) {
 }
 
 /**
- * What a flight is for: `{ role, task, loadout, warnings }`. Without a `role`, the `usual` one, else that of the type. Said: a role that the
- * type cannot take, and a type for which we have no weapon.
+ * What a flight is for: `{ role, task, loadout, warnings }`. Without a `role`, the `usual` one, else that of the type. Said: a role
+ * that the type cannot take, and a type for which we have no weapon.
  */
 export function missionOf({ state, tables }, { category, type, role, usual }, ref) {
   const year = Number(clock(state).date.slice(0, 4)),

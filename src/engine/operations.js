@@ -130,7 +130,7 @@ function writeFlight({ world, push, nameFor }, flight) {
     ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
   }));
   if (flight.group) {
-    push('set_route', { groupId: flight.group.id, points });
+    push('set_route', { groupId: flight.group.id, points, touch: false });
     return;
   }
   const { side } = world.order;

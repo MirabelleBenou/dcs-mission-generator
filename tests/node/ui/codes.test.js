@@ -17,10 +17,10 @@ const codesOf = (folder, pattern, wanted = () => true) => readdirSync(new URL(fo
   .flatMap(name => [...readFileSync(new URL(`${folder}${name}`, root), 'utf8').matchAll(pattern)].map(([, code]) => code));
 
 /** Mistakes of a caller, which no user can make; OPERATION_FAILED carries the refusal of an operation, and that one is said. */
-const CALLER = ['MISSING_FIELD', 'UNKNOWN_FIELD', 'NESTED_BATCH', 'NOT_IN_A_BATCH', 'RADIUS_WITHOUT_CENTER', 'OPERATION_FAILED'];
+const CALLER = ['UNKNOWN_OPERATION', 'MISSING_FIELD', 'UNKNOWN_FIELD', 'NESTED_BATCH', 'NOT_IN_A_BATCH', 'RADIUS_WITHOUT_CENTER',
+  'OPERATION_FAILED'];
 /** No screen has them yet: the sentences for what they refuse come with it. */
 const later = name => /trigger|file|payload|task/.test(name);
-const refusedLater = listOperations().filter(({ name }) => later(name)).flatMap(({ refuses }) => refuses.map(({ code }) => code));
 const others = codes => codes.filter(code => !CALLER.includes(code));
 
 test('what an operation refuses is said', () => {
@@ -30,8 +30,7 @@ test('what an operation refuses is said', () => {
 });
 
 test('what the core notes in passing is said', () => {
-  const noted = codesOf('core/', /(?:code: |say\()'([A-Z_]+)'/g, name => !name.startsWith('triggers/'))
-    .filter(code => !refusedLater.includes(code));
+  const noted = codesOf('core/', /(?:code: |say\(|new Refusal\()'([A-Z_]+)'/g, name => !/trigger|payload|task|loadout/.test(name));
   allHave(others(noted), code => [`refusal.${code}`, `warning.${code}`, `check.${code}`]);
 });
 

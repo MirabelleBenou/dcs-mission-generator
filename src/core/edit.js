@@ -82,8 +82,8 @@ export function touch(state, origin) {
 }
 
 /**
- * The state with its groups marked as they were before. For who puts by batch, as the generator does: a group that it changes is not one that
- * the user has taken in hand. One of the file still gets an entry, so that the checks look at it.
+ * The state with its groups marked as they were before. For who puts by batch, as the generator does: a group that it changes is not
+ * one that the user has taken in hand. One of the file still gets an entry, so that the checks look at it.
  */
 export function asUntouched(before, after) {
   const old = before.meta.groups,
