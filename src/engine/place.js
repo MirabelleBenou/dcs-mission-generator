@@ -7,6 +7,7 @@ import { between } from './random.js';
 
 const TRIES = 700;
 const WIDER_AFTER = 400;
+const SHORT_LOOK_M = 200;
 const TURNS_DEG = [0, 15, -15, 30, -30, 45, -45];
 
 /**
@@ -27,19 +28,23 @@ const TURNS_DEG = [0, 15, -15, 30, -30, 45, -45];
 export function siteAt(world, resolved, point, rules) {
   const { ground, terrain } = world;
   if (!rules.around && (terrain.ground(point) !== 'free' || !ground.apart(point, resolved.radiusM))) return null;
-  if (ground.tooCloseToBase(point, rules.side, rules.nearOwn) || (rules.accept && !rules.accept(point))) return null;
-  const road = rules.roadWithinM ? terrain.roads.nearest(point, rules.roadWithinM) : null;
-  if (rules.roadWithinM && !road) return null;
+  if (ground.tooCloseToBase(point, rules.side, { radiusM: resolved.radiusM, nearOwn: rules.nearOwn })) return null;
+  if (rules.accept && !rules.accept(point)) return null;
   const straight = headingTo(point, rules.face);
   for (const turn of TURNS_DEG) {
     const headingDeg = normalDeg(straight + turn);
     const units = placeUnits(resolved.units, point, headingDeg);
-    if (units.every((u) => ground.holds(u))) {
-      return { ...point, headingDeg, units, radiusM: resolved.radiusM, roadM: road ? road.distanceM : null };
-    }
+    if (!ground.holds(units)) continue;
+    const road = rules.roadWithinM ? roadNear(terrain, point, rules.roadWithinM) : null;
+    if (rules.roadWithinM && !road) return null;
+    return { ...point, headingDeg, units, radiusM: resolved.radiusM, roadM: road ? road.distanceM : null };
   }
   return null;
 }
+
+/** A short look first: near a town, thousands of streets lie within a kilometre. */
+const roadNear = (terrain, point, withinM) => terrain.roads.nearest(point, Math.min(SHORT_LOOK_M, withinM))
+  || terrain.roads.nearest(point, withinM);
 
 /**
  * Draws places in a ring, or in a sector of it, until one holds.

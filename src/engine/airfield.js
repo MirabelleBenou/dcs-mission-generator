@@ -1,7 +1,8 @@
 /** An enemy airfield as an objective: guns and missiles along its runway, stores, and aircraft parked in the open. */
 
-import { distance, headingTo, normalDeg, offset } from '../core/geo.js';
-import { roundM, travel } from './geometry.js';
+import { distance, headingTo, offset } from '../core/geo.js';
+import { standsFor } from '../core/stands.js';
+import { roundDeg, roundM, travel } from './geometry.js';
 import { rangeOf, threatPoints } from './budget.js';
 import { LEVELS, typeInYear } from './templates.js';
 
@@ -49,10 +50,12 @@ export function furnishAirfield(airfield, level, means, world, playersBase) {
     if (!spot) return;
     (category === 'static' ? stores : defence).push({ ...spot, headingDeg: category === 'static' ? frame.headingDeg : headingDeg });
   });
-  const parked = parkedAircraft(airfield, frame, level, means, world.ground);
+  const parked = parkedAircraft(airfield, frame, level, means, world);
   return {
     frame, defence, stores, parked, headingDeg,
-    points: threatPoints(defence, level, means.tables), rangeM: rangeOf(defence, means.tables),
+    points: threatPoints(defence, level, means.tables),
+    /** How far from the middle of the runway its weapons reach. */
+    reachM: rangeOf(defence, means.tables) + Math.max(0, ...defence.map((u) => distance(u, airfield))),
   };
 }
 
@@ -63,23 +66,19 @@ function freeSpot(wanted, unit, ground, placed) {
     for (let a = 0; a < 360; a += r ? 45 : 360) {
       const at = travel(wanted, a, r);
       const candidate = { ...unit, x: roundM(at.x), y: roundM(at.y) };
-      if (ground.holds(candidate) && placed.every((p) => distance(p, candidate) >= gap)) return candidate;
+      if (ground.holds([candidate]) && placed.every((p) => distance(p, candidate) >= gap)) return candidate;
     }
   }
   return null;
 }
 
 /** Aircraft on open stands, nose away from the runway. */
-function parkedAircraft(airfield, frame, level, means, ground) {
+function parkedAircraft(airfield, frame, level, means, world) {
   const { airfield: table } = means.tables.templates;
   const { types } = table[means.family].parked.find((p) => p.to === null || means.year <= p.to);
-  const inService = types.filter((t) => means.tables.serviceYears.aircraft[t][0] <= means.year);
-  const type = inService[0] || types[0];
-  const nose = normalDeg(frame.headingDeg + 90 * frame.standSide);
-  return airfield.stands.filter((s) => standTakes(s, 'plane') && !s.sheltered && ground.isClear(s, 15))
+  const type = types.find((t) => means.tables.serviceYears.aircraft[t][0] <= means.year) || types[0];
+  const nose = roundDeg(frame.headingDeg + 90 * frame.standSide);
+  return standsFor(world, airfield.id, 'plane', type).filter((s) => !s.sheltered && s.takenBy === null)
     .slice(0, table.parkedCount[level])
-    .map((s) => ({ type, category: 'static', part: 'parked', x: roundM(s.x), y: roundM(s.y), headingDeg: nose }));
+    .map((s) => ({ type, category: 'static', part: 'parked', x: s.x, y: s.y, headingDeg: nose }));
 }
-
-/** May an aircraft of this category use this stand? */
-export const standTakes = (stand, category) => (category === 'helicopter' ? stand.helicopter !== false : stand.plane !== false);

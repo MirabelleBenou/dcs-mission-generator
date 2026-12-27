@@ -31,21 +31,20 @@ export function createGround(terrain, { airfields, helicopterBases, standing }) 
   standing.forEach((u) => points.add(u, u.category === 'static' ? STATIC_EXTRA_M : 0));
 
   const gapOf = (unit) => GAP_M + (unit.category === 'static' ? STATIC_EXTRA_M : 0);
+  const isFree = (unit) => terrain.ground(unit) === 'free' && terrain.slopeDeg(unit) <= MAX_SLOPE_DEG[unit.part]
+    && !points.anyWithin(unit, gapOf(unit));
 
   return {
-    /** May this unit stand here, on this ground and beside these neighbours? */
-    holds(unit) {
-      return terrain.ground(unit) === 'free' && terrain.slopeDeg(unit) <= MAX_SLOPE_DEG[unit.part]
-        && !points.anyWithin(unit, gapOf(unit)) && !terrain.roads.nearest(unit, ROAD_CLEARANCE_M);
-    },
+    /** May these units stand here, on this ground, beside these neighbours and off the roads? The roads come last: they take the longest. */
+    holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, ROAD_CLEARANCE_M)),
 
     /** No neighbour close to this point, whatever the ground. */
     isClear: (point, gapM) => !points.anyWithin(point, gapM),
 
     /** A group near an airfield of another side would take it. */
-    tooCloseToBase(point, side, nearOwn = false) {
-      if (helicopterBases.some((b) => b.side !== side && distance(b, point) < HELICOPTER_BASE_M)) return true;
-      return airfieldIndex.anyWithin(point, FOREIGN_AIRFIELD_M, (a) => !isOf(a, side))
+    tooCloseToBase(point, side, { radiusM = 0, nearOwn = false } = {}) {
+      if (helicopterBases.some((b) => b.side !== side && distance(b, point) < HELICOPTER_BASE_M + radiusM)) return true;
+      return airfieldIndex.anyWithin(point, FOREIGN_AIRFIELD_M + radiusM, (a) => !isOf(a, side))
         || (!nearOwn && airfieldIndex.anyWithin(point, OWN_AIRFIELD_M));
     },
 

@@ -23,7 +23,8 @@ export function readMission(state, terrain, tables, { enemy, keep }) {
   const gone = new Set(removed.map((g) => g.id));
   const staying = all.filter((g) => !gone.has(g.id));
   const owners = airbaseSides(state);
-  const airfields = terrain.airfields.map((a) => ({ ...a, side: sideOf(owners[a.id]) }));
+  const lent = basesOf(removed, staying);
+  const airfields = terrain.airfields.map((a) => ({ ...a, side: lent.has(a.id) ? null : sideOf(owners[a.id]), lent: lent.has(a.id) }));
   const threats = staying.filter((g) => g.side === enemy && !g.dead && g.category !== 'static').map((g) => threatOf(g, tables))
     .filter((t) => t.points > 0 || t.rangeM > 0);
   return {
@@ -37,6 +38,11 @@ export function readMission(state, terrain, tables, { enemy, keep }) {
     group: (id) => staying.find((g) => g.id === id),
     countryOf: (side) => countryOf(side, countriesOfSides(state), tables),
     hasSide: (side) => airfields.some((a) => a.side === side),
+    /** The airfields a side may fly from: its own, or the neutral ones while it has none. */
+    basesFor: (side) => {
+      const own = airfields.filter((a) => a.side === side);
+      return own.length ? [...own, ...airfields.filter((a) => a.lent)] : airfields.filter((a) => a.side === null);
+    },
     nearestAirfieldM: (point, side) => Math.min(...airfields.filter((a) => a.side === side).map((a) => distance(a, point))),
 
     /** Points of the enemy groups already there that the players would meet at this place. */
@@ -56,6 +62,13 @@ function countryOf(side, members, { countries }) {
 }
 
 const isHelicopterBase = (g) => g.category === 'static' && g.units.some((u) => HELICOPTER_BASE.test(u.type));
+
+/** The airfields that only took a side for a flight that is drawn again: the next draw must find the map as the first one did. */
+function basesOf(removed, staying) {
+  const idsOf = (list) => new Set(list.map((g) => g.route.length && g.route[0].airbaseId).filter(Boolean));
+  const kept = idsOf(staying);
+  return new Set([...idsOf(removed)].filter((id) => !kept.has(id)));
+}
 
 const sideOf = (owner) => (owner === 'blue' || owner === 'red' ? owner : null);
 

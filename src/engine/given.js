@@ -26,7 +26,7 @@ function givenGroup({ mission, order, tables }, id) {
   if (!group) return { code: 'NOT_FOUND', params: { groupId: id } };
   if (group.side === order.side) return { code: 'TARGET_FRIENDLY', params: { groupId: id } };
   const radiusM = Math.max(POINT_RADIUS_M, ...group.units.map((u) => distance(u, group)));
-  return { x: group.x, y: group.y, radiusM, rangeM: rangeOf(group.units, tables), given: { group: id } };
+  return { x: group.x, y: group.y, radiusM, rangeM: rangeOf(group.units, tables), given: { groupId: id } };
 }
 
 function givenTarget({ state, mission }, id) {
@@ -34,7 +34,7 @@ function givenTarget({ state, mission }, id) {
   if (!target) return { code: 'NOT_FOUND', params: { targetId: id } };
   const airfield = target.kind === 'runway' && target.airfieldId ? mission.airfields.find((a) => a.id === target.airfieldId) : null;
   return {
-    x: target.x, y: target.y, radiusM: Math.max(POINT_RADIUS_M, (target.lengthM || 0) / 2), given: { target: id },
+    x: target.x, y: target.y, radiusM: Math.max(POINT_RADIUS_M, (target.lengthM || 0) / 2), given: { targetId: id },
     ...(airfield && { airfield }),
   };
 }

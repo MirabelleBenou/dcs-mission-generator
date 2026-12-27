@@ -20,6 +20,7 @@ import { readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { resolverFor } from './templates.js';
+import { whyObjective } from './why.js';
 
 const THREAT_RANGE_M = 3000;
 const ON_ROADS = new Set(['patrol', 'convoy']);
@@ -161,9 +162,10 @@ function placeSlots(world, scene, slots, airfield, random, tries) {
 
 /** Every circle the players should keep out of. */
 function sitesWithRange({ objective }, { airfield, groups }) {
-  const sites = groups.filter((g) => g.slot !== 'friendly').map((g) => ({ x: g.x, y: g.y, rangeM: g.template.rangeM }));
-  if (objective.template) sites.push({ x: objective.x, y: objective.y, rangeM: objective.template.rangeM });
-  if (airfield) sites.push({ x: objective.x, y: objective.y, rangeM: airfield.rangeM + objective.radiusM });
+  const circle = ({ x, y, radiusM, template }) => ({ x, y, rangeM: template.rangeM && template.rangeM + radiusM });
+  const sites = groups.filter((g) => g.slot !== 'friendly').map(circle);
+  if (objective.template) sites.push(circle(objective));
+  if (airfield) sites.push({ x: objective.x, y: objective.y, rangeM: airfield.reachM });
   return sites;
 }
 
@@ -176,7 +178,8 @@ function warnings({ mission }, { bases }, flights) {
     if (!route.ipSafe) codes.add('INITIAL_POINT_UNDER_FIRE');
     if (!route.exitSafe) codes.add('WAY_OUT_UNDER_FIRE');
   });
-  return [...codes].map((code) => ({ role: 'flight', code }));
+  const kept = flights.filter((f) => f.group && !f.routable).map((f) => ({ code: 'ROUTE_KEPT', params: { groupId: f.group.id } }));
+  return [...[...codes].map((code) => ({ code })), ...kept].map((warning) => ({ role: 'flight', ...warning }));
 }
 
 function summarize(world, scene, forces, flights) {
@@ -189,7 +192,7 @@ function summarize(world, scene, forces, flights) {
     threatPoints: forces.points,
     alreadyThere: world.budget - world.budgetAt(objective),
     base: { airfieldId: airfield ? airfield.id : null, name: airfield ? airfield.name : null, x: base.x, y: base.y },
-    objective: { x: objective.x, y: objective.y },
+    objective: { x: objective.x, y: objective.y, why: whyObjective(world, scene) },
     distanceM: Math.round(distance(base, objective)),
     network: world.terrain.roads.coverage(objective),
     flights: flights.map(({ slot, route }) => ({ slot, lengthM: Math.round(route.lengthM), minutes: Math.round(route.minutes) })),

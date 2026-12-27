@@ -1,15 +1,15 @@
 /** Where the players fly from, and how far they can go. */
 
 import { distance } from '../core/geo.js';
-import { standTakes } from './airfield.js';
+import { standsFor } from '../core/stands.js';
 
 const REACH_SHARE = 0.3;
 const REACH_MAX_M = { helicopter: 120000, plane: 200000 };
 const NEAREST_SHARE = 0.5;
 const NEAREST_MAX_M = { helicopter: 45000, plane: 80000 };
 const THREAT_MARGIN_M = 4000;
-const STANDS_IN_USE_M = 15;
 const BASES_TO_TRY = 12;
+const BASES_NEAR_A_PLACE = 3;
 const COVERED_WITHIN_M = 40000;
 const NEIGHBOUR_M = 60000;
 
@@ -19,18 +19,14 @@ export function reachOf(cruiseKmh, sessionMin, category) {
   return { minM: Math.min(maxM * NEAREST_SHARE, NEAREST_MAX_M[category]), maxM };
 }
 
-/** Stands of an airfield where nothing is parked yet, for one kind of aircraft. */
-export const freeStands = (airfield, category, ground) => airfield.stands
-  .filter((s) => standTakes(s, category) && ground.isClear(s, STANDS_IN_USE_M)).length;
-
-/** Has this airfield room for all these flights at once? */
-export function hasRoom(airfield, flights, ground) {
-  const wanted = { plane: 0, helicopter: 0 };
-  flights.forEach((f) => { wanted[f.category] += f.count; });
-  const planes = freeStands(airfield, 'plane', ground);
-  const all = airfield.stands.filter((s) => ground.isClear(s, STANDS_IN_USE_M)).length;
-  return wanted.plane <= planes && wanted.helicopter <= freeStands(airfield, 'helicopter', ground)
-    && wanted.plane + wanted.helicopter <= all;
+/** Has this airfield room for all these flights at once, whichever stands the first ones take? */
+export function hasRoom(world, airfield, flights) {
+  let taken = 0;
+  return flights.every((f) => {
+    const free = standsFor(world, airfield.id, f.category, f.type).filter((s) => s.takenBy === null).length;
+    taken += f.count;
+    return free >= taken;
+  });
 }
 
 /**
@@ -39,27 +35,30 @@ export function hasRoom(airfield, flights, ground) {
  * @returns {{ x: number, y: number, airfield: object|null }[]}
  */
 export function candidateBases(world, random, given) {
-  const { mission, order, ground, terrain, reach, flights } = world;
+  const { mission, order, terrain, reach, flights } = world;
   const placed = flights.find((f) => f.base);
   if (placed) return [placed.base];
   const target = given || order.objective.near;
-  const ours = mission.hasSide(order.side) ? order.side : null;
-  const usable = mission.airfields.filter((a) => a.side === ours && a.runways.length && hasRoom(a, flights, ground)
-    && !mission.threats.some((t) => distance(t, a) < t.rangeM + THREAT_MARGIN_M));
+  const isSafe = (a) => !mission.threats.some((t) => distance(t, a) < t.rangeM + THREAT_MARGIN_M);
   const score = (a) => {
     if (target) return Math.max(0, reach.minM - distance(a, target), distance(a, target) - reach.maxM) / 1000 + random() * 20;
     return random() - (isCovered(terrain, a) ? 1 : 0);
   };
-  return usable.map((airfield) => ({ airfield, score: score(airfield) })).sort((a, b) => a.score - b.score)
-    .slice(0, BASES_TO_TRY).map(({ airfield }) => asBase(airfield));
+  const ranked = mission.basesFor(order.side).filter((a) => a.runways.length && isSafe(a))
+    .map((airfield) => ({ airfield, score: score(airfield) })).sort((a, b) => a.score - b.score);
+  const usable = [];
+  for (const { airfield } of ranked) {
+    if (hasRoom(world, airfield, flights)) usable.push(asBase(airfield));
+    if (usable.length === (target ? BASES_NEAR_A_PLACE : BASES_TO_TRY)) break;
+  }
+  return usable;
 }
 
 export const asBase = (airfield) => ({ x: airfield.x, y: airfield.y, airfield });
 
 /** The other friendly airfields a short flight away, nearest first. */
 export function neighboursOf({ mission, order }, base) {
-  const ours = mission.hasSide(order.side) ? order.side : null;
-  return mission.airfields.filter((a) => a.side === ours && a.id !== base.airfield.id && distance(a, base) <= NEIGHBOUR_M)
+  return mission.basesFor(order.side).filter((a) => a !== base.airfield && distance(a, base) <= NEIGHBOUR_M)
     .sort((a, b) => distance(a, base) - distance(b, base)).map(asBase);
 }
 

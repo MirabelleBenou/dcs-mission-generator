@@ -45,17 +45,18 @@ function flightInMission(group, slot, mission) {
 export function settleFlights(world, flights, commonBase) {
   const refused = [];
   const settled = [];
+  const isNew = (f) => !f.group;
   flights.forEach((flight) => {
     const wanted = flight.base || commonBase;
-    const beside = (base) => settled.filter((f) => !f.group && f.base.airfield === base.airfield);
-    const roomAt = (base) => hasRoom(base.airfield, [flight, ...beside(base)], world.ground);
-    if (flight.group || !wanted.airfield || roomAt(wanted)) {
+    const roomAt = ({ airfield }) => airfield
+      && hasRoom(world, airfield, [...settled.filter((f) => isNew(f) && f.base.airfield === airfield), flight]);
+    if (!isNew(flight) || roomAt(wanted)) {
       settled.push({ ...flight, base: wanted });
       return;
     }
     const other = neighboursOf(world, wanted).find(roomAt);
     if (other) settled.push({ ...flight, base: other, wantedBase: wanted });
-    else refused.push({ role: 'flight', code: 'NO_STAND', params: { type: flight.type, count: flight.count, base: wanted.airfield.name } });
+    else refused.push({ role: 'flight', code: 'NO_STAND', params: { type: flight.type, count: flight.count } });
   });
   return { flights: settled, refused };
 }

@@ -38,7 +38,8 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
 
   drawn.filter(onGround).forEach((g) => checkGround(g, terrain, say));
   checkNeighbours(drawn.filter(onGround), all, say);
-  checkAirfields(drawn.filter(onGround), airbaseSides(after), terrain, say);
+  const target = result.summary.kind === 'runway' && objective;
+  checkAirfields(drawn.filter(onGround), { sides: airbaseSides(after), target, enemy }, terrain, say);
   checkHelicopterBases(ofEnemy.filter(onGround), all, order.side, say);
   checkBudget(ofEnemy, all.filter((g) => old.has(g.id) && g.side === enemy), result.summary, weights, rangeOf, say);
   checkYears(ofEnemy, Number(order.date.slice(0, 4)), tables.serviceYears.vehicles, say);
@@ -94,9 +95,11 @@ function checkNeighbours(drawn, all, say) {
   }));
 }
 
-function checkAirfields(drawn, sides, terrain, say) {
-  drawn.forEach((g) => terrain.airfields.forEach((a) => {
-    if (sides[a.id] !== g.side && distance(a, g) < 4000) say('M3 near an airfield', g, `${a.name} ${Math.round(distance(a, g))}`);
+/** The enemy holds the airfield that it defends, and the pads around it. Elsewhere, no group near an airfield that is not of its side. */
+function checkAirfields(drawn, { sides, target, enemy }, terrain, say) {
+  const held = (a) => target && sides[a.id] === 'neutrals' && distance(a, target) < 6000;
+  drawn.forEach((g) => terrain.airfields.filter((a) => sides[a.id] !== g.side && !(g.side === enemy && held(a))).forEach((a) => {
+    if (distance(a, g) < 4000) say('M3 near an airfield', g, `${a.name} ${Math.round(distance(a, g))}`);
   }));
 }
 

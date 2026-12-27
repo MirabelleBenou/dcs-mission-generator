@@ -20,6 +20,8 @@ const TOWN_RADIUS_M = 1800;
 const BUILDING = { minLengthM: 30, maxLengthM: 160, minWidthM: 14 };
 const BASE_CLEARANCE_M = 6000;
 const BASE_MARGIN_M = 4000;
+/** The decks that were measured are 15 or 16 m wide. */
+const DECK_WIDTH_M = 16;
 
 /**
  * @typedef {object} Scene
@@ -100,7 +102,7 @@ function searchBridge(world, random, kind, base) {
   if (!found) return { code: 'NO_BRIDGE' };
   return {
     x: found.x, y: found.y, radiusM: found.lengthM / 2,
-    target: { kind, x: found.x, y: found.y, headingDeg: found.headingDeg, lengthM: found.lengthM, bridge: found },
+    target: { kind, x: found.x, y: found.y, headingDeg: found.headingDeg, lengthM: found.lengthM, widthM: DECK_WIDTH_M },
   };
 }
 
