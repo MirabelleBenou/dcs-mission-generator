@@ -198,6 +198,44 @@ mission =
 				["type"] = 0,
 				["linkUnit"] = 101,
 			}, -- end of [3]
+			[4] = 
+			{
+				["radius"] = 100,
+				["zoneId"] = 4,
+				["color"] = 
+				{
+					[1] = 1,
+					[2] = 1,
+					[3] = 1,
+					[4] = 0.15,
+				}, -- end of ["color"]
+				["properties"] = {},
+				["hidden"] = false,
+				["y"] = 1000,
+				["x"] = 1000,
+				["name"] = "Same",
+				["heading"] = 0,
+				["type"] = 0,
+			}, -- end of [4]
+			[5] = 
+			{
+				["radius"] = 100,
+				["zoneId"] = 5,
+				["color"] = 
+				{
+					[1] = 1,
+					[2] = 1,
+					[3] = 1,
+					[4] = 0.15,
+				}, -- end of ["color"]
+				["properties"] = {},
+				["hidden"] = false,
+				["y"] = 1000,
+				["x"] = 2000,
+				["name"] = "Same",
+				["heading"] = 0,
+				["type"] = 0,
+			}, -- end of [5]
 		}, -- end of ["zones"]
 	}, -- end of ["triggers"]
 	["map"] = 
