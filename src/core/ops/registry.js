@@ -16,6 +16,7 @@ import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWa
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
 import { newMission, setBriefing, setDateTime, setWeather } from './frame.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
+import { TRIGGER_OPS } from './triggers.js';
 
 const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
 
@@ -138,6 +139,7 @@ const registry = new Map(
     setWeather,
     setBriefing,
     applyBatch,
+    ...TRIGGER_OPS,
   ].map((op) => [op.name, op]),
 );
 
