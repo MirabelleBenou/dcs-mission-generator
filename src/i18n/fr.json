@@ -429,7 +429,7 @@
  "target.size": "{length} sur {width}",
  "target.measures": "Taille : {size}.",
  "target.heading": "Cap : {heading}°.",
- "target.zoneCount": "Rien n’est posé : une zone dira à DCS si elle est détruite. Vu en jeu sur des ponts, des immeubles et un hangar ; pas encore sous les bombes d’un joueur.",
+ "target.zoneCount": "Rien n’est posé : une zone dira à DCS si elle est détruite. Vu en jeu sur des ponts, des immeubles et un hangar ; pas encore sous les bombes d’un joueur.",
  "target.runwayCount": "DCS n’a aucune condition qui lise l’état d’une piste : le compte se fait sur les avions et les dépôts du terrain.",
 
  "layout.column": "Colonne",
@@ -1128,7 +1128,7 @@
  "inDcs.no.title": "Pas encore essayé dans DCS.",
  "inDcs.no.text": "Garde une copie de ta mission avant de la remplacer.",
  "inDcs.opened.title": "Première version.",
- "inDcs.opened.text": "Ses missions s’ouvrent et se jouent dans DCS 2.9.32 ; personne n’en a encore volé une. Garde une copie de ta mission avant de la remplacer.",
+ "inDcs.opened.text": "Ses missions s’ouvrent et se jouent dans DCS 2.9.32 ; personne n’en a encore volé une. Garde une copie de ta mission avant de la remplacer.",
 
  "unspent.ENOUGH_COVER": "Il reste {points} points : assez de portées se croisent déjà.",
  "unspent.ENOUGH_UNITS": "Il reste {points} points : la limite de véhicules au sol est atteinte.",
