@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { test } from 'node:test';
+import { t, useLanguage } from '../../../src/ui/i18n.js';
+
+const root = new URL('../../../', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
+const texts = { fr: JSON.parse(read('src/i18n/fr.json')), en: JSON.parse(read('src/i18n/en.json')) };
+
+test('both languages have the same keys, each with a text and the same parameters', () => {
+  assert.deepEqual(Object.keys(texts.fr).sort(), Object.keys(texts.en).sort());
+  const parameters = text => (text.match(/\{\w+\}/g) || []).sort();
+  for (const [key, french] of Object.entries(texts.fr)) {
+    assert.ok(french.trim() && texts.en[key].trim(), key);
+    assert.deepEqual(parameters(french), parameters(texts.en[key]), key);
+  }
+});
+
+test('French has its thin spaces and its curved apostrophes', () => {
+  for (const [key, text] of Object.entries(texts.fr)) {
+    assert.doesNotMatch(text, / [;:?!»]|« |[^\s\u00a0\u202f][?!»;]|'/, `${key}: ${text}`);
+  }
+});
+
+test('every key written in the code has a text', () => {
+  const files = readdirSync(new URL('src/', root), { recursive: true }).filter(name => name.endsWith('.js'));
+  const known = key => key in texts.fr || `${key}.other` in texts.fr;
+  for (const file of files) {
+    for (const [, key] of read(`src/${file}`).matchAll(/(?<![\w$.])t\('([^']+)'/g)) assert.ok(known(key), `${file}: ${key}`);
+  }
+});
+
+test('a text takes its parameters, its numbers and its plural from the language', () => {
+  useLanguage('fr', { 'groups.one': '{n} groupe', 'groups.other': '{n} groupes de {name}', plain: 'Déjà {n} fois' });
+  assert.equal(t('groups', { n: 1 }), '1 groupe');
+  assert.equal(t('groups', { n: 0 }), '0 groupe');
+  assert.equal(t('groups', { n: 1316, name: '{n} $& <b>' }), '1\u202f316 groupes de {n} $& <b>');
+  assert.equal(t('plain', { n: 2 }), 'Déjà 2 fois');
+  useLanguage('en', { 'groups.one': '{n} group', 'groups.other': '{n} groups' });
+  assert.equal(t('groups', { n: 0 }), '0 groups');
+  assert.equal(t('groups', { n: 1316 }), '1,316 groups');
+});
+
+test('a missing text is said in the console and shows its key', context => {
+  const said = context.mock.method(console, 'error', () => {});
+  assert.equal(t('nowhere'), 'nowhere');
+  assert.equal(said.mock.callCount(), 1);
+});

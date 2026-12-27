@@ -1,0 +1,43 @@
+# Every day, deletes the branches that are finished (merged, or released) and whose last commit is DELAI_JOURS days old; the whole rule is at the head
+# of the script. Run by hand it only shows what it would do, unless "essai" is unticked. It fails only when it cannot do its work: then nothing is deleted.
+name: menage-branches
+
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Dry run: same decisions, nothing is deleted (untick to delete for good)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: menage-branches
+  cancel-in-progress: false
+
+env:
+  SCRIPT: tools/menage_branches.py
+  DELAI_JOURS: "7"
+
+jobs:
+  menage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Delete the finished branches
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ESSAI: ${{ github.event_name == 'workflow_dispatch' && inputs.essai || 'false' }}
+        run: |
+          args=(--delai-jours "$DELAI_JOURS")
+          if [ "$ESSAI" = "true" ]; then args+=(--essai); fi
+          python3 -B "$SCRIPT" "${args[@]}"

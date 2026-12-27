@@ -1,0 +1,215 @@
+/* What Mission Generator adds to the page of the Route Planner. Colours come from its tokens (--mp-*), so the eight themes follow. */
+
+body {
+  --mg-surface: var(--olive-deep);
+  --mg-field: var(--mp-field-bg);
+  --mg-line: var(--khaki);
+  --mg-text: var(--mp-text);
+  --mg-text-2: var(--mp-text-2);
+  --mg-accent: var(--mp-action);
+  --mg-chosen: rgba(208, 160, 70, .13);
+  --mg-bottom: 60px;
+}
+body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); }
+
+/* The surfaces of the page */
+#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-window-body, .mg-window-actions {
+  box-sizing: border-box;
+  color: var(--mg-text);
+  font: 500 14px/1.45 var(--f-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#mg *, .mg-bottom *, .mg-tools *, .mg-commands *, .mg-window * { box-sizing: border-box; }
+#mg [hidden], .mg-tools[hidden], .mg-tools [hidden], #btn-open[hidden] { display: none !important; }
+.mg-icon {
+  width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mg-note, .mg-card small, .mg-planned { color: var(--mg-text-2); font-size: 12px; }
+
+/* ---------- the bar ---------- */
+.mg-pictogram { flex: none; width: 26px; height: 26px; margin-right: -2px; }
+.tb-brand { margin-right: 6px; }
+#tapmode { display: flex; }
+#tapmode .tb-btn[data-tap="wp"] { order: 1; display: inline-flex !important; align-items: center; gap: 6px; }
+#tapmode [data-tap="draw"] { order: 2; }
+#tapmode [data-tap="ruler"] { order: 3; }
+#tapmode [data-tap="wp"]::before {
+  content: ''; width: 14px; height: 14px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='red' \
+stroke-width='2'%3E%3Cpath d='\
+M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- the panel ---------- */
+#panel > :not(#mg) { display: none !important; }
+body[data-theme] aside#panel#panel {
+  overflow: hidden !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important;
+  background: var(--mg-surface) !important;
+}
+#mg { display: flex; flex-direction: column; height: 100%; background: var(--mg-surface); }
+.mg-tabs { display: flex; flex: none; border-bottom: 1px solid var(--mg-line); }
+.mg-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mg-foot { display: flex; flex: none; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--mg-line); }
+.mg-foot > * { flex: 1; }
+.mg-foot > .mg-primary { flex: 2; }
+.mg-signature {
+  display: flex; align-items: center; gap: 6px; margin: auto 0 0; padding: 16px 18px 12px; color: var(--mg-text-2); font-size: 12px;
+}
+
+.mg-heading { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px 14px; border-bottom: 1px solid var(--mg-line); }
+.mg-heading > div { flex: 1; min-width: 0; }
+.mg-heading-home { align-items: center; }
+.mg-heading img { flex: none; }
+.mg-heading h2, .mg-empty h2 { margin: 0; color: var(--mg-text); font: 500 24px/1.15 var(--f-condensed); overflow-wrap: anywhere; }
+.mg-heading h2:focus, .mg-empty h2:focus { outline: none; }
+.mg-heading p { margin: 6px 0 0; color: var(--mg-text-2); font-size: 13px; }
+
+.mg-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px; text-align: center; }
+.mg-empty > .mg-icon { width: 32px; height: 32px; color: var(--mg-accent); }
+.mg-empty h2 { font-size: 18px; }
+.mg-empty p { max-width: 42ch; margin: 0; color: var(--mg-text-2); }
+
+/* ---------- bricks (src/ui/kit.js) ---------- */
+.mg-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--mg-line); border-radius: 4px; background: transparent; color: var(--mg-text); font: inherit;
+  white-space: nowrap; cursor: pointer;
+}
+.mg-button:hover { border-color: var(--mg-text-2); }
+.mg-button:disabled { opacity: .45; cursor: default; }
+.mg-button.mg-icon-only { flex: none; width: 44px; padding: 0; }
+#mg .mg-button.mg-quiet, .mg-tools .mg-button.mg-quiet { border-color: transparent !important; color: var(--mg-text-2) !important; }
+#mg .mg-button.mg-primary, .mg-window .mg-button.mg-primary {
+  border-color: var(--mp-action) !important; background: var(--mp-action) !important; color: var(--mp-on-action) !important;
+  font-weight: 700;
+}
+#mg .mg-button[aria-pressed="true"] { border-color: var(--mg-accent) !important; color: var(--mg-accent) !important; }
+
+.mg-cards { display: grid; gap: 10px; padding: 14px 18px; }
+.mg-cards-wide { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); padding: 14px 0 0; }
+.mg-card {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 12px 14px; border: 1px dashed var(--mg-line);
+  border-radius: 6px;
+  background: transparent; color: var(--mg-text); font: inherit; text-align: left;
+}
+.mg-card > .mg-icon { width: 26px; height: 26px; color: var(--mg-text-2); }
+.mg-card b, .mg-card small { display: block; }
+.mg-card small { margin-top: 2px; }
+button.mg-card { border-style: solid; cursor: pointer; }
+button.mg-card:hover { border-color: var(--mg-accent) !important; }
+button.mg-card > .mg-icon { color: var(--mg-accent); }
+.mg-planned { font-style: italic; white-space: nowrap; }
+
+.mg-notice {
+  margin: 0 18px 14px; padding: 10px 12px; border-left: 3px solid var(--mg-accent); background: var(--mg-chosen); font-size: 13px;
+}
+.mg-window .mg-notice { margin: 0; }
+
+.mg-section { border-bottom: 1px solid var(--mg-line); }
+.mg-section > .ui-fa-box { position: relative; }
+#mg .mg-section .ui-fold-head {
+  width: 100%; min-height: 52px; padding: 6px 56px 6px 18px; border: 0 !important; background: transparent !important;
+  color: var(--mg-text) !important;
+  font: 500 15px/1.2 var(--f-ui); letter-spacing: .06em; text-align: left; text-transform: uppercase;
+}
+.mg-section-body { padding: 0 18px 16px; }
+.mg-section-body p { margin: 0 0 4px; }
+
+.mg-field { margin-top: 12px; }
+.mg-field > label, .mg-label { display: block; margin-bottom: 6px; color: var(--mg-text-2); font-size: 13px; letter-spacing: .02em; }
+.mg-field :is(input, textarea) {
+  width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 2px solid var(--mg-line); border-radius: 4px 4px 0 0;
+  background: var(--mg-field);
+  color: var(--mp-field-fg); font: 400 14px/1.4 var(--f-mono); letter-spacing: 0; text-transform: none;
+}
+.mg-field textarea { padding: 10px; resize: vertical; }
+.mg-field [aria-invalid="true"] { border-bottom-color: var(--mp-warn); }
+.mg-refusal { margin: 4px 0 0; font-size: 13px; }
+.mg-refusal::before { content: '⚠ '; color: var(--mp-warn); }
+.mg-stepper { display: flex; align-items: stretch; gap: 4px; }
+.mg-stepper input { flex: 1; min-width: 0; text-align: center; }
+.mg-unit { align-self: center; color: var(--mg-text-2); }
+.mg-segmented { display: flex; border: 1px solid var(--mg-line); border-radius: 4px; }
+.mg-segmented button {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0 !important; background: transparent; color: var(--mg-text-2);
+  font: inherit; cursor: pointer;
+}
+.mg-segmented button + button { border-left: 1px solid var(--mg-line) !important; }
+.mg-segmented button[aria-checked="true"] {
+  background: var(--mg-chosen) !important; box-shadow: inset 0 -3px 0 var(--mg-accent); color: var(--mg-text) !important;
+}
+.mg-window-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* ---------- tabs ---------- */
+/* the themes of the Route Planner dress the buttons of its panel: the ids give ours the last word */
+#panel #mg .mg-tabs button, .mg-bottom button {
+  flex: 1 1 auto; min-width: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  color: var(--mg-text-2) !important; font: inherit;
+  cursor: pointer;
+}
+#panel #mg .mg-tabs button { min-height: 52px; padding: 0 6px; border-bottom: 3px solid transparent !important; }
+.mg-bottom button {
+  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0;
+  border-top: 3px solid transparent !important; font-size: 12px;
+}
+#panel #mg .mg-tabs button[aria-selected="true"] { border-bottom-color: var(--mg-accent) !important; color: var(--mg-text) !important; }
+.mg-bottom button[aria-selected="true"] { border-top-color: var(--mg-accent) !important; color: var(--mg-text) !important; }
+.mg-bottom {
+  display: none; position: fixed; right: 0; bottom: 0; left: 0; z-index: 1200; height: var(--mg-bottom);
+  border-top: 1px solid var(--mg-line); background: var(--mg-surface);
+}
+
+/* ---------- on the map ---------- */
+.mg-commands { position: absolute; top: 104px; left: 12px; z-index: 900; display: flex; flex-direction: column; gap: 8px; }
+.mg-commands .mg-button { border-color: var(--mg-line); background: var(--mg-surface); }
+.mg-commands .mg-button:disabled { opacity: 1; }
+.mg-commands .mg-button:disabled .mg-icon { opacity: .45; }
+.mg-tools {
+  position: absolute; right: 12px; bottom: 14px; left: 12px; z-index: 1100; max-width: 860px; margin: 0 auto;
+  border: 1px solid var(--mg-line); border-radius: 8px;
+  background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); container-type: inline-size;
+}
+/* the credits of the map stay in sight above the bar */
+.mapwrap .leaflet-bottom { bottom: var(--mg-tools-height, 0px); }
+.mg-tool-head { display: flex; }
+.mg-tool-row { display: flex; flex: 1; min-width: 0; }
+.mg-tool-row button {
+  display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 48px; padding: 0 6px; border: 0;
+  border-bottom: 3px solid transparent; background: transparent; color: var(--mg-text-2); font: inherit; cursor: pointer;
+}
+.mg-tool-row button[aria-checked="true"] { border-bottom-color: var(--mg-accent); background: var(--mg-chosen); color: var(--mg-text); }
+@container (max-width: 640px) {
+  .mg-tool-row button { flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 44px; padding: 0 2px; font-size: 12px; }
+}
+.mg-tool-options {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 56px; padding: 8px 14px;
+  border-top: 1px solid var(--mg-line);
+}
+.mg-tool-options p { margin: 0; }
+
+/* ---------- focus: two pixels of accent, everywhere ---------- */
+:is(#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-window) :focus-visible {
+  outline: 2px solid var(--mg-accent) !important; outline-offset: 2px !important;
+}
+:is(.mg-tabs, .mg-bottom, .mg-tool-row, .mg-segmented) :focus-visible, #mg .ui-fold-head:focus-visible { outline-offset: -4px !important; }
+
+/* ---------- below 1024 px: the panel or the map, five tabs at the bottom ---------- */
+@media (max-width: 1023.98px) {
+  #app { position: relative; display: block !important; height: calc(100dvh - var(--mp-top, 60px) - var(--mg-bottom)) !important; }
+  #app > .mapwrap, #app > #panel {
+    position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; max-height: none !important;
+  }
+  #app > :is(.rp-split, .ui-vsplit), .rp-full, .mg-tabs { display: none !important; }
+  body[data-mg-view="panel"] #app > .mapwrap, body[data-mg-view="map"] #app > #panel { visibility: hidden; }
+  .mg-bottom { display: flex; }
+  .mg-panel > :not(.mg-signature) { width: 100%; max-width: 720px; margin-inline: auto; }
+  .mg-commands { top: 60px; }
+  .mg-tools { right: 8px; bottom: 8px; left: 8px; }
+  #toast { bottom: calc(var(--mg-bottom) + 12px) !important; }
+  html.ui-kb .mg-bottom { display: none; }
+}
+@media (max-width: 719.98px) {
+  .mg-field :is(input, textarea) { font-size: 16px; }
+}
