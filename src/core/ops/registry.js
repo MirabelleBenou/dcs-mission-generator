@@ -17,6 +17,7 @@ import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js
 import { correctBriefing, newMission, setBriefing, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
+import { TRIGGER_OPS } from './triggers.js';
 
 const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
 
@@ -143,6 +144,7 @@ const registry = new Map(
     setCountrySide,
     setGenerator,
     applyBatch,
+    ...TRIGGER_OPS,
   ].map((op) => [op.name, op]),
 );
 

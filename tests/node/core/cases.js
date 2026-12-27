@@ -3,6 +3,8 @@
  * so an
  * operation or a refusal that is added without a case fails.
  */
+import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
+
 const at = (x, y) => ({ x, y });
 const group = (id) => ({ kind: 'group', id });
 const unit = (id) => ({ kind: 'unit', id });
@@ -100,12 +102,14 @@ export const WORKS = {
       { op: 'add_static', input: depot },
     ],
   },
+  ...TRIGGER_WORKS,
 };
 
 /** What must be done first on a mission for some of the inputs. */
 export const BEFORE = {
   set_target: [['add_target', bridge]],
   restore_group: [['set_waypoint', { groupId: 3, index: 1, name: 'Halt' }]],
+  ...TRIGGER_BEFORE,
 };
 
 /** `[operation, code, input, operations to run first]`. The terrain is there, unless the code says that it is not. */
@@ -395,6 +399,7 @@ export const REFUSED = [
   ['apply_batch', 'OPERATION_FAILED', { label: 'x', operations: [{ op: 'add_unit', input: { groupId: 999 } }] }],
   ['apply_batch', 'NESTED_BATCH', { label: 'x', operations: [{ op: 'apply_batch', input: { label: 'y', operations: [] } }] }],
   ['apply_batch', 'NOT_IN_A_BATCH', { label: 'x', operations: [{ op: 'new_mission', input: { theatre: 'Syria' } }] }],
+  ...TRIGGER_REFUSED,
 ];
 
 /** The refusals that every operation on a route has in common. */

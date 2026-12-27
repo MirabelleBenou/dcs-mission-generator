@@ -1,0 +1,77 @@
+{
+"note":"The twelve sentences of the assistant: their blanks, what each one takes and starts with, and what one must know. Distances are in metres and times in seconds; shownIn says what the screen shows. What each sentence writes in the mission is in src/core/triggers/sentences.js.",
+"traps":{
+"EMPTY_SEATS_COUNT_AS_DEAD":{"fr":"Un groupe de joueurs sans personne à bord compte pour détruit : à réserver aux groupes de l’IA.","en":"A player group with nobody aboard counts as destroyed: keep this for AI groups."},
+"WATCHES_THE_SIDE":{"fr":"La phrase regarde les aéronefs du camp, IA comprise, pas un vol : elle marche aussi pour des vols ajoutés plus tard.","en":"The sentence watches the aircraft of the side, AI included, not one flight: it also works for flights added later."},
+"CLOCK_STARTS_WITH_MISSION":{"fr":"Le temps part du lancement de la mission : un serveur vide le consomme aussi.","en":"Time starts with the mission: an empty server uses it up too."},
+"DRAWN_ONCE":{"fr":"Le sort est tiré une fois, au départ.","en":"Chance is drawn once, at the start."},
+"COUNTS_THE_LIVING":{"fr":"DCS compte ce qui est encore en vie dans le groupe, pas ce qui peut encore tirer.","en":"DCS counts what is still alive in the group, not what can still shoot."},
+"CONVOY_DOES_NOT_FIGHT_BACK":{"fr":"Pris sous le feu, un convoi de DCS continue sans riposter.","en":"Under fire, a DCS convoy drives on and does not fight back."},
+"NEEDS_A_FLIGHT":{"fr":"Il faut un vol posé dans la mission : DCS ne sait pas dire « un appareil du camp s’est posé ».","en":"The mission must hold the flight: DCS cannot say “an aircraft of the side has landed”."},
+"SMOKE_LASTS_FIVE_MINUTES":{"fr":"La fumée tient environ cinq minutes ; la commande ressert.","en":"The smoke lasts about five minutes; the command can be used again."},
+"WHOLE_SIDE_SEES_IT":{"fr":"Tout le camp voit la commande, et elle reste au menu après usage.","en":"The whole side sees the command, and it stays in the menu once used."},
+"LATECOMERS_MISS_IT":{"fr":"Un joueur qui arrive plus tard ne voit pas le message.","en":"A player who joins later does not see the message."},
+"ENDS_FOR_THE_SERVER":{"fr":"Sur un serveur, la fin passe à la mission suivante de sa liste : à ne poser que si tu le veux.","en":"On a server, the end moves on to the next mission of its list: use it only if you want that."}
+},
+"recipes":{
+"groupDestroyed":{"title":{"fr":"Un groupe est détruit","en":"A group is destroyed"},"fr":"À la destruction de {target}, afficher {text} et compter {points} points.","en":"When {target} is destroyed, show {text} and count {points} points.","traps":["EMPTY_SEATS_COUNT_AS_DEAD"],"fields":{
+"target":{"type":"target"},
+"text":{"type":"text","optional":true,"start":{"fr":"Objectif détruit. Retour à la base.","en":"Objective destroyed. Return to base."}},
+"points":{"type":"number","min":0,"max":10000,"default":100},
+"side":{"type":"side"}}},
+"playerNear":{"title":{"fr":"Un joueur approche","en":"A player comes near"},"fr":"Quand {flightId} arrive à moins de {distanceM} de {around}, faire apparaître {spawnId}.","en":"When {flightId} comes within {distanceM} of {around}, make {spawnId} appear.","traps":["WATCHES_THE_SIDE"],"fields":{
+"flightId":{"type":"group","categories":["plane","helicopter"],"optional":true,"none":{"fr":"un joueur","en":"a player"}},
+"distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":8000},
+"around":{"type":"place"},
+"spawnId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
+"side":{"type":"side"}}},
+"ambush":{"title":{"fr":"Une embuscade","en":"An ambush"},"fr":"{groupId} reste muet et se réveille quand un joueur arrive à moins de {distanceM}.","en":"{groupId} stays silent and wakes when a player comes within {distanceM}.","traps":["WATCHES_THE_SIDE"],"fields":{
+"groupId":{"type":"group","categories":["vehicle","ship"]},
+"distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":5000},
+"side":{"type":"side"}}},
+"reinforceAtTime":{"title":{"fr":"Des renforts à l’heure dite","en":"Reinforcements on time"},"fr":"À {afterS} de mission, faire apparaître {spawnId} et afficher {text}.","en":"After {afterS} of mission, make {spawnId} appear and show {text}.","traps":["CLOCK_STARTS_WITH_MISSION"],"fields":{
+"afterS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"default":1200},
+"spawnId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
+"text":{"type":"text","optional":true,"start":{"fr":"Des renforts arrivent.","en":"Reinforcements are coming."}},
+"side":{"type":"side"}}},
+"reinforceMaybe":{"title":{"fr":"Des renforts, peut-être","en":"Reinforcements, maybe"},"fr":"À {afterS} de mission, avec {chancePercent} chances sur 100, faire apparaître {spawnId}.","en":"After {afterS} of mission, with {chancePercent} chances in 100, make {spawnId} appear.","traps":["DRAWN_ONCE"],"fields":{
+"afterS":{"type":"seconds","shownIn":"min","min":2,"max":86400,"default":900},
+"chancePercent":{"type":"percent","min":1,"max":99,"default":50},
+"spawnId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]}}},
+"reactToLosses":{"title":{"fr":"L’adversaire réagit à ses pertes","en":"The enemy reacts to its losses"},"fr":"Quand il reste moins de {remainingPercent} de {groupId}, faire apparaître {spawnId} {delayS} plus tard.","en":"When less than {remainingPercent} of {groupId} is left, make {spawnId} appear {delayS} later.","traps":["COUNTS_THE_LIVING"],"fields":{
+"remainingPercent":{"type":"percent","min":1,"max":99,"default":60},
+"groupId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
+"spawnId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
+"delayS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"default":300}}},
+"convoyLeaves":{"title":{"fr":"Un convoi se met en route","en":"A convoy sets off"},"fr":"{groupId} attend et part quand un joueur arrive à moins de {distanceM}, ou à {afterS} au plus tard.","en":"{groupId} waits and leaves when a player comes within {distanceM}, or after {afterS} at the latest.","traps":["CONVOY_DOES_NOT_FIGHT_BACK","WATCHES_THE_SIDE"],"fields":{
+"groupId":{"type":"group","categories":["vehicle"]},
+"distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":15000},
+"afterS":{"type":"seconds","shownIn":"min","min":3,"max":86400,"default":1800},
+"side":{"type":"side"}}},
+"flightLanded":{"title":{"fr":"Un vol se pose","en":"A flight lands"},"fr":"Quand {flightId} se pose à moins de {distanceM} de {around}, afficher {text}.","en":"When {flightId} lands within {distanceM} of {around}, show {text}.","traps":["NEEDS_A_FLIGHT"],"fields":{
+"flightId":{"type":"group","categories":["plane","helicopter"]},
+"distanceM":{"type":"metres","shownIn":"m","min":10,"max":20000,"default":300},
+"around":{"type":"place"},
+"text":{"type":"text","start":{"fr":"Équipe embarquée.","en":"Team aboard."}},
+"side":{"type":"side"}}},
+"radioCommand":{"title":{"fr":"Une commande radio F10","en":"An F10 radio command"},"fr":"Ajouter au menu radio {menuText}, qui pose une fumée {colour} sur {at}.","en":"Add {menuText} to the radio menu, which puts {colour} smoke on {at}.","traps":["SMOKE_LASTS_FIVE_MINUTES"],"fields":{
+"menuText":{"type":"text","start":{"fr":"Demander le fumigène","en":"Ask for smoke"}},
+"colour":{"type":"choice","default":"red","choices":{"red":{"fr":"rouge","en":"red"},"green":{"fr":"verte","en":"green"},"white":{"fr":"blanche","en":"white"},"orange":{"fr":"orange","en":"orange"},"blue":{"fr":"bleue","en":"blue"}}},
+"at":{"type":"place"},
+"side":{"type":"side"}}},
+"threatSwitchedOff":{"title":{"fr":"Couper une menace en vol","en":"Switch a threat off in flight"},"fr":"Ajouter au menu radio {menuText}, qui éteint {groupId}.","en":"Add {menuText} to the radio menu, which switches {groupId} off.","traps":["WHOLE_SIDE_SEES_IT"],"fields":{
+"menuText":{"type":"text","start":{"fr":"Couper la menace","en":"Switch the threat off"}},
+"groupId":{"type":"group","categories":["vehicle","ship"]},
+"side":{"type":"side"}}},
+"messageAtStart":{"title":{"fr":"Un message au départ","en":"A message at the start"},"fr":"Au démarrage, afficher {text} pendant {durationS}.","en":"At the start, show {text} for {durationS}.","traps":["LATECOMERS_MISS_IT"],"fields":{
+"text":{"type":"text","start":{"fr":"Bonne chasse.","en":"Good hunting."}},
+"durationS":{"type":"seconds","shownIn":"s","min":1,"max":1000,"default":20},
+"side":{"type":"side"}}},
+"endMission":{"title":{"fr":"La fin de la mission","en":"The end of the mission"},"fr":"À la destruction de {target}, et pas avant {afterS}, afficher {text} et finir la mission {delayS} plus tard.","en":"When {target} is destroyed, and not before {afterS}, show {text} and end the mission {delayS} later.","traps":["ENDS_FOR_THE_SERVER"],"fields":{
+"target":{"type":"target"},
+"afterS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"default":600},
+"text":{"type":"text","start":{"fr":"Mission accomplie.","en":"Mission accomplished."}},
+"delayS":{"type":"seconds","shownIn":"s","min":0,"max":100,"default":60},
+"side":{"type":"side"}}}
+}
+}
