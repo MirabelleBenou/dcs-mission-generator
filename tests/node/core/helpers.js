@@ -56,7 +56,8 @@ const WOOD = { x: [-26000, -25000], y: [60000, 66000] };
 const inside = (box, { x, y }) => x >= box.x[0] && x <= box.x[1] && y >= box.y[0] && y <= box.y[1];
 
 /**
- * A flat land with a lake, a wood, a hill, one road along x = -10000 and one airfield; south of x = -300000 the sea, east of y = 400000
+ * A flat land with a lake, a wood, a hill, two airfields, and one road along x = -10000 that winds (half as long again as the straight
+ * line); south of x = -300000 the sea, east of y = 400000
  * nothing.
  */
 export function handMadeTerrain() {
@@ -77,7 +78,7 @@ export function handMadeTerrain() {
     roads: {
       nearest,
       path: (a, b) =>
-        nearest(a, 200) && nearest(b, 200) ? { points: [a, b], lengthM: Math.hypot(a.x - b.x, a.y - b.y), offRoadM: [0, 0] } : null,
+        nearest(a, 200) && nearest(b, 200) ? { points: [a, b], lengthM: 1.5 * Math.hypot(a.x - b.x, a.y - b.y), offRoadM: [0, 0] } : null,
     },
     airfields: [
       {
@@ -133,5 +134,18 @@ export async function smallStore({ terrain = null, changes } = {}) {
 /** Undoes everything: the texts must be those of the start, to the byte. */
 export function undoesAll(store, before) {
   while (store.undo());
-  assert.deepEqual(textsOf(store.state), before);
+  sameTexts(textsOf(store.state), before);
+}
+
+/** Two sets of texts are the same, to the byte; if not, says the first line that differs, and not the whole of a mission. */
+export function sameTexts(actual, expected) {
+  assert.deepEqual(Object.keys(actual), Object.keys(expected));
+  for (const [name, text] of Object.entries(expected)) {
+    if (actual[name] === text) continue;
+    const lines = String(actual[name]).split('\n'),
+      at = String(text)
+        .split('\n')
+        .findIndex((line, i) => line !== lines[i]);
+    assert.fail(`${name}, line ${at + 1}: ${JSON.stringify(lines[at])}, not ${JSON.stringify(String(text).split('\n')[at])}`);
+  }
 }
