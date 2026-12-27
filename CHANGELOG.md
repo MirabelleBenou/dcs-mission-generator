@@ -15,7 +15,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## MG-V0.1.1 — 2026-12-27
 
-- **The length of the session is a limit, no longer a warning.** For helicopters the generator counts ten minutes before take-off and fifteen around the objective, and flies the rest at 180 km/h: 105 km of route at most for 60 minutes, 195 for 90, detours included. With a place that you ask for, it takes a base that is close enough; when nothing is, it says how long the mission would have to be. The check "Range and duration" follows the same rule.
+- **The session is now a limit**: a helicopter flies 105 km at most in an hour, there and back, 195 in an hour and a half, and never more than 220; a plane never more than 700. The time to start the engines and to work around the objective is taken off first, and detours count. Until now a mission of an hour could ask for 265 km.
+- When you choose a place, the base is the nearest from which there is enough time; for helicopters alone, the small helicopter fields count too, and the pads that you put on the map.
+- When you choose both and they are too far apart, the mission is made and the draw says first how long a session it takes, or from which base to leave. The check "Distance and time" follows the same rule.
 - **Display › Ground profile** works: it shows the route of the chosen group, a flight at the altitude of each point or a convoy on its road, or that of the first flight of players when nothing that moves is chosen. The enemy air defences that can fire on the flight are drawn in it, hidden by the relief, with the parts of the route that they see. Without a network it reads our terrain, and says so.
 - In the Display menu, "Ref. points" and "Imported layers" are gone, since nothing here makes any; "Routes" counts those of the mission; "Symbols" is now called "Drawn symbols", which is what it hides.
 - At the bottom of the map, two taps in the same place no longer take a tool or put something down.

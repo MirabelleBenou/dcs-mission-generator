@@ -3,22 +3,44 @@
 import { distance } from '../core/geo.js';
 import { standsFor } from '../core/stands.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
+import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
+import { besidePad } from './pads.js';
 
-const REACH_SHARE = 0.3;
-const REACH_MAX_M = { helicopter: 120000, plane: 200000 };
+/** A way back that is not the way in makes this much more than the straight line, there and back; a site to go round takes the rest. */
+const LOOP = 1.15;
+/** At the very most, the way there and the way back still part, a few kilometres on each side of the straight line. */
+const TIGHT_LOOP = 1.07;
+/** The map is not larger. */
+const FARTHEST_M = 200000;
 const NEAREST_SHARE = 0.5;
 const NEAREST_MAX_M = { helicopter: 45000, plane: 80000 };
+/** Closer to the place that was asked, an airfield is on the front line, and the flight is over before it began. */
+const NEAREST_BASE_M = { helicopter: 15000, plane: 40000 };
 const BASES_TO_TRY = 12;
 const BASES_NEAR_A_PLACE = 3;
 const COVERED_WITHIN_M = 40000;
 const NEIGHBOUR_M = 60000;
 
-/** Nearest and farthest objective, from the cruise speed and the time they have. */
-export function reachOf(cruiseKmh, sessionMin, category) {
-  const maxM = Math.min(cruiseKmh * 1000 * sessionMin / 60 * REACH_SHARE, REACH_MAX_M[category]);
-  return { minM: Math.min(maxM * NEAREST_SHARE, NEAREST_MAX_M[category]), maxM };
+/** How far an objective may be for one flight, at the very most. */
+export const farthestM = (pace, sessionMin) => longestWayM(pace, sessionMin) / 2 / TIGHT_LOOP;
+
+/**
+ * Nearest and farthest objective for flights that go together: the one that goes the least far in the session decides.
+ * @param {import('../core/session.js').Pace[]} paces
+ * @returns {{ minM: number, maxM: number, mostM: number, longestM: number }} maxM: with room for a way back that is another one; mostM: the
+ *   furthest that the session allows at all; longestM: the whole way
+ */
+export function reachOf(paces, sessionMin, category) {
+  const longestM = Math.min(...paces.map((pace) => longestWayM(pace, sessionMin)));
+  const maxM = Math.min(longestM / 2 / LOOP, FARTHEST_M);
+  const minM = Math.min(maxM * NEAREST_SHARE, NEAREST_MAX_M[category]);
+  return { minM, maxM, mostM: longestM / 2 / TIGHT_LOOP, longestM };
 }
+
+/** Does a mission to this place fit in the session, from this base, and from those that some flights have already? */
+export const isInSession = ({ players: { reach, flights } }, point, base) => (flights.length
+  ? flights.every((f) => distance(point, f.base ?? base) <= f.farthestM) : distance(point, base) <= reach.mostM);
 
 /** Has this airfield room for all these flights at once, whichever stands the first ones take? */
 export function hasRoom(world, airfield, flights) {
@@ -33,33 +55,26 @@ export function hasRoom(world, airfield, flights) {
 const isAttacked = (airfield, objective) => Boolean(objective && objective.airfield) && objective.airfield.id === airfield.id;
 
 /**
- * The bases to try, likeliest first: the one of the flights when they have one, otherwise the friendly airfields that have room for all of
- * them, or for the first one when there is none: the others then go to the next airfields.
+ * The bases to try, likeliest first. When flights have theirs, that of the one that goes the least far; otherwise the friendly airfields
+ * that have room for all of them, or for the first one when there is none: the others then go to the next airfields. For a place that is
+ * already chosen, the nearest that will do, helicopter fields and pads included when nobody flies a plane; then the others, by `tier`, for
+ * the places where nothing can be done from those.
  * @param {object} [given] an objective that is already chosen
- * @returns {{ x: number, y: number, airfield: object|null }[]}
+ * @returns {{ x: number, y: number, airfield: object|null, tier?: number }[]}
  */
 export function candidateBases(world, random, given) {
-  const { mission, order, terrain } = world;
-  const { flights, reach } = world.players;
-  const placed = flights.find((f) => f.base);
+  const { flights } = world.players;
+  const [placed] = flights.filter((f) => f.base).toSorted((a, b) => a.farthestM - b.farthestM);
   if (placed) return [placed.base];
-  const target = given || order.objective.near;
-  const isSafe = (a) => !mission.threats.some((t) => t.rangeM > 0 && covers(circleOf(t), a, BASE_MARGIN_M));
-  const score = (a) => {
-    // the objective of the last draw is still there: so is the base it was flown from
-    if (order.objective.isKept && a.id === mission.last.baseId) return -1;
-    if (target) return Math.max(0, reach.minM - distance(a, target), distance(a, target) - reach.maxM) / 1000 + random() * 20;
-    return random() - (isCovered(terrain, a) ? 1 : 0);
-  };
-  const ranked = mission.airfields.filter((a) => a.runways.length && isOpenTo(order.side, a) && !isAttacked(a, given) && isSafe(a))
-    .map((airfield) => ({ airfield, score: score(airfield) }))
-    .sort((a, b) => ownFirst(a.airfield, b.airfield) || a.score - b.score);
+  const target = given || world.order.objective.near;
+  const ranked = target ? nearestFirst(world, target, given) : anyOf(world, random);
+  const most = target ? BASES_NEAR_A_PLACE : BASES_TO_TRY;
   const usableBy = (guests) => {
     const usable = [];
-    for (const { airfield } of ranked) {
-      if (usable.length && ownFirst(usable[0].airfield, airfield)) break;
-      if (hasRoom(world, airfield, guests)) usable.push(asBase(airfield));
-      if (usable.length === (target ? BASES_NEAR_A_PLACE : BASES_TO_TRY)) break;
+    for (const { place, tier } of ranked) {
+      const isEnough = usable.filter((b) => b.tier === tier).length === most || (!target && usable.length && usable[0].tier !== tier);
+      const base = isEnough ? null : roomAt(world, place, guests);
+      if (base) usable.push({ ...base, tier });
     }
     return usable;
   };
@@ -67,16 +82,67 @@ export function candidateBases(world, random, given) {
   return forAll.length || flights.length < 2 ? forAll : usableBy(flights.slice(0, 1));
 }
 
+/** As a base for all these flights, or null: an airfield with the stands, or open ground beside a pad. */
+export function roomAt(world, place, flights) {
+  if (place.runways) return hasRoom(world, place, flights) ? asBase(place) : null;
+  return besidePad(world.ground, place, flights.reduce((sum, f) => sum + f.count, 0));
+}
+
+const isSafe = ({ mission }, a) => !mission.threats.some((t) => t.rangeM > 0 && covers(circleOf(t), a, BASE_MARGIN_M));
+
+/** Any airfield will do; first those where the map is known best. A better tier goes before all the others. */
+function anyOf(world, random) {
+  const { mission, order, terrain } = world;
+  return mission.airfields.filter((a) => a.runways.length && isOpenTo(order.side, a) && isSafe(world, a))
+    .map((place) => ({ place, tier: tierOf(place), score: random() - (isCovered(terrain, place) ? 1 : 0) }))
+    .sort((a, b) => a.tier - b.tier || a.score - b.score);
+}
+
+/**
+ * The nearest to a place, of those that the session allows. The objective of the last draw keeps the base that it was flown from, as long
+ * as that one is still allowed.
+ */
+function nearestFirst(world, target, given) {
+  const { mission, order, players: { reach, flights, category } } = world;
+  const isForRotors = flights.length > 0 && flights.every((f) => f.category === 'helicopter');
+  const leastM = Math.min(reach.minM, NEAREST_BASE_M[category]);
+  const airfields = mission.airfields.filter((a) => (a.runways.length || isForRotors) && isOpenTo(order.side, a) && !isAttacked(a, given));
+  const pads = isForRotors ? mission.pads.filter((p) => p.side === order.side) : [];
+  return [...airfields, ...pads].filter((a) => isSafe(world, a)).map((place) => {
+    const metres = distance(place, target);
+    const isLast = order.objective.isKept && place.id !== undefined && place.id === mission.last.baseId && metres <= reach.mostM;
+    const [isTooNear, isTooFar] = [metres < leastM, metres > reach.mostM];
+    const tier = tierOf(place) + (isTooNear ? TIER.tooNear : isTooFar ? TIER.tooFar : 0);
+    // of those that are too near, the least so
+    return { place, tier: isLast ? -1 : tier, score: isTooNear ? -metres : metres };
+  }).sort((a, b) => a.tier - b.tier || a.score - b.score);
+}
+
 /** A side flies from its own airfields; from a neutral one only when none of them will do. */
 const isOpenTo = (side, airfield) => airfield.side === side || airfield.side === null;
-const ownFirst = (a, b) => Number(a.side === null) - Number(b.side === null);
+/** What a base is worth: ours before a neutral one, and before both, one that suits the place that was asked. */
+const TIER = { tooNear: 2, tooFar: 4 };
+const tierOf = ({ side }) => Number(side === null);
+const ownFirst = (a, b) => tierOf(a) - tierOf(b);
 
 export const asBase = (airfield) => ({ x: airfield.x, y: airfield.y, airfield });
 
-/** The other friendly airfields a short flight away, nearest first. */
-export function neighboursOf({ mission, order }, base, objective) {
+/** The other friendly airfields a short flight away, nearest first, from which a flight still does its mission in the session. */
+export function neighboursOf({ mission, order }, base, objective, flight) {
+  // when even this base is too far, the user wants it so, and it is said: no further, then
+  const mostM = Math.max(flight.farthestM, distance(base, objective));
   return mission.airfields.filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
-    && !isAttacked(a, objective)).sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base)).map(asBase);
+    && distance(a, objective) <= mostM && !isAttacked(a, objective))
+    .sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base));
+}
+
+/** The base nearest to the objective from which this flight would do its mission in the session, or null. */
+export function baseInSession(world, flight, objective) {
+  const { players, order } = world;
+  const alone = { ...players, flights: [{ ...flight, base: null }], category: flight.category, reach: reachOf([flight], order.sessionMin,
+    flight.category) };
+  const fits = nearestFirst({ ...world, players: alone }, objective, objective).filter(({ tier }) => tier < TIER.tooFar);
+  return fits.map(({ place }) => place).find((place) => roomAt(world, place, [flight])) ?? null;
 }
 
 /** Are the small roads known somewhere within a flight of here? */

@@ -3,8 +3,8 @@
  * the form of the other checks, `[{ params, refs }]`, and by the rules of the generator (`threats.js`, `budget.js`, `limits.js`): what it
  * draws is never called wrong here. What our tables do not know is given as `{ unknown, refs }`: nobody can say then that all is well.
  */
-import { canSuppress, rangeOf, threatBudget } from './budget.js';
-import { distance, lengthInCircle, pathLength } from './geo.js';
+import { aircraftFacts, canSuppress, rangeOf, threatBudget } from './budget.js';
+import { distance, lengthInCircle } from './geo.js';
 import { isAircraft } from './kinds.js';
 import {
   BRUSH_M,
@@ -13,8 +13,8 @@ import {
   HELICOPTER_WIND_KMH,
   MEDIUM_RANGE_M,
   OFF_ROUTE_M,
-  TIME_ON_TARGET_MIN,
 } from './limits.js';
+import { longestWayM, neededMin, wayLengthM } from './session.js';
 import { circleOf, covers, isLongArm, threatOf, underFire } from './threats.js';
 import { roleOf } from './tasks.js';
 import { groupById, groups, weather } from './views.js';
@@ -214,7 +214,7 @@ export function noOneForSam(ctx) {
   });
 }
 
-/** A way that is longer than the session, or than the fuel. */
+/** A way that is longer than the fuel lets, or than the session, or than anybody flies: `minutes` is the session that it would take. */
 export function tooFar({ state, tables, flights }) {
   const { sessionMin } = state.meta.generator?.order ?? {};
   return flights
@@ -223,12 +223,15 @@ export function tooFar({ state, tables, flights }) {
       const { aircraft } = tables.threatWeights,
         unknown = unknownAircraft(flight, tables),
         rangeKm = Math.min(...flight.units.map(({ type }) => aircraft[type]?.rangeKm ?? Infinity)),
-        lengthM = Math.round(pathLength(flight.route)),
-        minutes = Math.round((flight.route.at(-1).etaS - flight.route[0].etaS) / 60);
+        lengthM = wayLengthM(flight.route),
+        pace = aircraftFacts(flight.units[0].type, tables, flight.category);
       const refs = [groupRef(flight)],
         said = (why, params) => [{ params: { why, name: flight.name, ...params }, refs }];
       if (lengthM > rangeKm * 1000 * FUEL_ON_THE_WAY) return said('fuel', { lengthM, rangeM: rangeKm * 1000 });
-      if (sessionMin && minutes + TIME_ON_TARGET_MIN > sessionMin) return said('time', { minutes, sessionMin });
+      if (sessionMin && lengthM > longestWayM(pace, sessionMin)) {
+        const minutes = neededMin(pace, lengthM);
+        return minutes === null ? said('distance', { lengthM }) : said('time', { lengthM, minutes, sessionMin });
+      }
       return unknown.length ? [{ unknown, refs }] : [];
     });
 }

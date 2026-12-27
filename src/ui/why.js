@@ -128,6 +128,10 @@ export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(r
   el('li', {}, reason.old ? t('why.then', { text: whyText(reason) }) : whyText(reason))));
 
 /** What the generator could not do, or wants the players to know. @param {{ role: string, code: string, params?: Object }} refused */
-export const drawnText = ({ role, code, params = {} }) => t(`draw.${code}`,
+export const drawnText = ({ role, code, params = {} }) => t(`draw.${code}${code === 'TOO_FAR_FOR_SESSION' ? wayOut(params) : ''}`,
   { ...params, role: t(`draw.role.${role}`), type: params.type && anyTypeName(params.type),
-    ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }) });
+    ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
+    ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }) });
+
+/** What would make a way fit: a longer session, another base, one of the two, or nothing. */
+const wayOut = ({ neededMin, base }) => `.${neededMin ? 'time' : 'never'}${base ? 'OrBase' : ''}`;

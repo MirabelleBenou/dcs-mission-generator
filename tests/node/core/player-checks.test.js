@@ -122,8 +122,12 @@ test('a way longer than the fuel, or than the session, is said', () => {
   does('set_route', { groupId, points: [{ pos: at(140000, 0) }, { pos: at(200000, 0) }] });
   assert.equal(said('TOO_FAR').state, 'good');
   does('set_generator', { order: { genre: 'strike', sessionMin: 45 }, refused: [], summary: {} });
-  const [{ why, minutes, sessionMin }] = said('TOO_FAR').params.found;
-  assert.ok(why === 'time' && minutes > 30 && minutes < 45 && sessionMin === 45, JSON.stringify([why, minutes, sessionMin]));
+  // ten minutes to start, fifteen over the objective, and 120 km at 180 km/h
+  assert.deepEqual(said('TOO_FAR').params.found, [{ why: 'time', name: 'HIND', lengthM: 120000, minutes: 65, sessionMin: 45 }]);
+  does('set_generator', { order: { genre: 'strike', sessionMin: 65 }, refused: [], summary: {} });
+  assert.equal(said('TOO_FAR').state, 'good');
+  does('set_route', { groupId, points: [{ pos: at(140000, 0) }, { pos: at(-100000, 0) }] });
+  assert.deepEqual(said('TOO_FAR').params.found, [{ why: 'distance', name: 'HIND', lengthM: 300000 }], 'whatever the session');
 });
 
 test('more than twenty knots on the ground is said for helicopters, and for nobody else', () => {

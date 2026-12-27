@@ -2,7 +2,7 @@
 
 import { distance, headingTo, offset, pathLength } from '../core/geo.js';
 import { angleBetween, crossingOf, distanceToPath, samplesOf, travel } from './geometry.js';
-import { SAFE_MARGIN_M, TIME_ON_TARGET_MIN } from '../core/limits.js';
+import { SAFE_MARGIN_M } from '../core/limits.js';
 import { between } from './random.js';
 import { covers, underFire } from '../core/threats.js';
 
@@ -12,7 +12,7 @@ const BOW = { usual: 0.24, most: 0.5, usualTries: 150 };
 const IP_NEAREST_M = { helicopter: 7000, plane: 15000 };
 const IP_WANTED_M = { helicopter: 10000, plane: 25000 };
 /** The initial point is this close to the axis of arrival; without one yet, anywhere on the side of the base. */
-const SPREAD_DEG = { onAxis: 20, wider: 50, free: 80 };
+const SPREAD_DEG = { onAxis: 20, wider: 50, free: 80, ofWidest: 1.6 };
 const OTHER_WAY_DEG = 35;
 /** Near the base both ways meet, and nothing can be done about it. */
 const MEET_NEAR_BASE_M = 8000;
@@ -22,7 +22,7 @@ const LOOK_EVERY_M = 1000;
 const DETOURS = { most: 4, perWay: 3, stepsOut: [1.15, 1.4, 1.8] };
 /** What each fault is worth, in metres of detour. */
 const COST_M = {
-  late: 1000000, sameWay: 400000, crossing: 300000, underFire: 80000, sharedWay: 600000, offAxisPerDeg: 3000, perMetreUnderFire: 3,
+  late: 10000000, sameWay: 400000, crossing: 300000, underFire: 80000, sharedWay: 600000, offAxisPerDeg: 3000, perMetreUnderFire: 3,
   perMetreAvoidable: 2,
 };
 
@@ -31,29 +31,34 @@ const COST_M = {
  *
  * @param {() => number} random
  * @param {{ base: object, objective: object, circles: { x: number, y: number, reachM: number }[], category: string,
- *           cruiseKmh: number, sessionMin: number, terrain: object, arrivalDeg?: number }} need
+ *           cruiseKmh: number, longestM: number, terrain: object, arrivalDeg?: number }} need
+ *   longestM: what the session allows, detours included; it is only passed when the straight line there and back is longer
  *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses
  * @returns {{ points: { name: string, x: number, y: number }[], ip: { x: number, y: number }, arrivalDeg: number, lengthM: number,
  *   minutes: number, minutesToObjective: number, underFireM: number, avoidableM: number, ipSafe: boolean, exitSafe: boolean,
  *   inTime: boolean }} underFireM: all of it; avoidableM: without the attack itself, when the objective is what is covered
  */
 export function planRoute(random, need) {
-  let best = null;
+  // whatever the detours cost, there is always this one
+  let best = measure(need, straightLine(need), Infinity);
   for (let i = 0; i < TRIES; i++) {
     const line = drawLine(random, need, i < BOW.usualTries);
     const route = line && measure(need, line, best ? best.score : Infinity);
     if (route) best = route;
   }
-  return described(need, goAround(need, best || measure(need, straightLine(need), Infinity)));
+  return described(need, goAround(need, best));
 }
 
-/** A loop: both ways bow to the right, or both to the left, so that they part and do not cross. */
-function drawLine(random, { base, objective, terrain, category, arrivalDeg }, isUsual) {
+/** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
+function drawLine(random, { base, objective, terrain, category, arrivalDeg, longestM }, isUsual) {
   const leg = distance(base, objective);
+  // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
+  const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;
   const farthest = Math.max(nearestIp(category, leg), leg * 0.7);
-  const spread = arrivalDeg === undefined ? SPREAD_DEG.free : SPREAD_DEG[isUsual ? 'onAxis' : 'wider'];
+  const spread = Math.min(arrivalDeg === undefined ? SPREAD_DEG.free : SPREAD_DEG[isUsual ? 'onAxis' : 'wider'],
+    Math.atan(2 * widest) * 180 / Math.PI * SPREAD_DEG.ofWidest);
   const axis = arrivalDeg === undefined ? headingTo(objective, base) : arrivalDeg;
-  const turn = (random() < 0.5 ? 1 : -1) * leg * BOW[isUsual ? 'usual' : 'most'];
+  const turn = (random() < 0.5 ? 1 : -1) * leg * Math.min(widest, BOW[isUsual ? 'usual' : 'most']);
   const ip = travel(objective, axis + between(random, -spread, spread), between(random, nearestIp(category, leg), farthest));
   const there = [beside(base, ip, between(random, 0.35, 0.65), turn * random())];
   const back = [beside(objective, base, between(random, 0.2, 0.75), turn * random())];
@@ -73,7 +78,7 @@ const beside = (a, b, share, rightM) => offset(a, headingTo(a, b), distance(a, b
 
 /** Scores a line. The slow questions come last, and null as soon as it cannot beat the best. */
 function measure(need, line, toBeat) {
-  const { base, objective, circles, category, cruiseKmh, sessionMin, arrivalDeg } = need;
+  const { base, objective, circles, category, cruiseKmh, longestM, arrivalDeg } = need;
   const { there, ip, back } = line;
   const wayIn = [base, ...there, ip, objective];
   const wayOut = [objective, ...back, base];
@@ -81,7 +86,7 @@ function measure(need, line, toBeat) {
   const minutes = lengthM / 1000 / cruiseKmh * 60;
   const leg = distance(base, objective);
   const isSafe = (p) => !circles.some((c) => covers(c, p, SAFE_MARGIN_M));
-  const flags = { inTime: minutes + TIME_ON_TARGET_MIN <= sessionMin, ipSafe: isSafe(ip), exitSafe: isSafe(back[0]) };
+  const flags = { inTime: lengthM <= longestM, ipSafe: isSafe(ip), exitSafe: isSafe(back[0]) };
   const comesFrom = headingTo(objective, ip);
   const wantedIpM = Math.min(IP_WANTED_M[category], Math.max(nearestIp(category, leg), leg * 0.7));
   const offAxisDeg = arrivalDeg === undefined ? 0 : Math.max(0, angleBetween(comesFrom, arrivalDeg) - SPREAD_DEG.onAxis);

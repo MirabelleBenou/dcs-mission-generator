@@ -18,7 +18,7 @@ const AREAS = {
   light: { minM: 250, maxM: 1100, spreadDeg: 90 },
   short: { minM: 1600, maxM: 3800, spreadDeg: 55 },
   medium: { fromCentre: true, minM: 7000, maxM: 15000, behind: true, spreadDeg: 100 },
-  earlyWarning: { fromCentre: true, minM: 9000, maxM: 24000, behind: true, spreadDeg: 65 },
+  earlyWarning: { fromCentre: true, minM: 9000, maxM: 24000, behind: true, spreadDeg: 60 },
 };
 const ROAD_WITHIN_M = { short: 2500, guns: 2500, medium: 2500, earlyWarning: 3500 };
 
