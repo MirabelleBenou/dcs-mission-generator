@@ -96,6 +96,10 @@ blankMission(tables, { theatre, date, startS, sides })
 
 `files` also holds `mission_generator_triggers.json`, the notes on our sentences (§11); no other module reads it.
 
+`draftMiz(state)` gives the same bytes without reading them again: for the copy that the page keeps while the user works. A mission that nobody changed is given back as the very file that came. What another tool left in the zip (comments, extra fields) stays.
+
+A mission may hold 512 MiB once unpacked and two million tables (TOO_LARGE); the biggest real one that we know has 13 MiB and 38 000. A file with bytes that are not UTF-8 is read and written back to the byte, and takes plain letters only: an operation that would put others there refuses with NOT_UTF8. Before version 19 the names are keys of the dictionary: ours are written so too (`src/core/dictionary.js`). `set_briefing` also writes in the other languages of the mission where they said the same as `DEFAULT`, and warns for the others (OTHER_LANGUAGE).
+
 A new mission takes the place of the one on the screen through `store.replace(state, label)`.
 
 `meta` holds what DCS has no place for, and only that:

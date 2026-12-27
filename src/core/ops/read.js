@@ -53,6 +53,8 @@ function strangeThings(state, tables) {
     version = get(root, 'version');
   if (isTable(modules) && keys(modules).length)
     found.push({ code: 'MODULES_REQUIRED', params: { modules: keys(modules).map(String) }, refs: [] });
+  for (const name of state.archive?.doubles ?? []) found.push({ code: 'FILE_TWICE', params: { name }, refs: [] });
+  if (Object.values(state.docs).some((doc) => doc?.foreign)) found.push({ code: 'NOT_UTF8', params: {}, refs: [] });
   if (version < NAMES_IN_FULL) found.push({ code: 'OLD_VERSION', params: { version, namesInFull: NAMES_IN_FULL }, refs: [] });
   if (version > NEWEST_VERSION) found.push({ code: 'NEWER_VERSION', params: { version, known: NEWEST_VERSION }, refs: [] });
   const strange = groups(state)
