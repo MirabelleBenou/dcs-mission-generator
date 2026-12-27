@@ -114,6 +114,22 @@ def test_they_move_together_in_one_step_by_the_disc_or_by_one_of_them(editor, gr
     assert places(editor, groups) == before
 
 
+def test_among_them_a_patrol_takes_its_round_along_and_a_convoy_still_goes_where_it_was_going(editor):
+    patrol, convoy = row(editor, 2)
+    rounds = {patrol: ((900, 0), (900, 600), (0, 0)), convoy: ((900, 0), (1500, 0))}
+    before = {}
+    for group, legs in rounds.items():
+        x, y = places(editor, [group])[0]
+        editor.ask('set_route', groupId=group, points=[{'pos': {'x': x + north, 'y': y + east}} for north, east in legs])
+        before[group] = editor.group(group)['route']
+    editor.page.evaluate('ids => missionGenerator.session.many.set(ids)', [patrol, convoy])
+    editor.drag('several', (FIELD[0] - 350, FIELD[1] + 900))
+    after = {group: editor.group(group)['route'] for group in rounds}
+    moved = {group: shifts(*([(point['x'], point['y']) for point in route[group]] for route in (before, after))) for group in rounds}
+    assert len(set(moved[patrol])) == 1 and moved[patrol][0] != (0, 0)
+    assert moved[convoy][0] != (0, 0) and moved[convoy][1:] == [(0, 0), (0, 0)]
+
+
 def test_the_handle_turns_them_around_their_middle(editor):
     groups = row(editor)
     editor.page.evaluate("ids => { missionGenerator.setTerrain(null); missionGenerator.session.many.set(ids); }", groups)
