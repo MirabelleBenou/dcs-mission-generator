@@ -42,7 +42,7 @@ SMALL_TARGETS = '() => {' + OURS + """
   }).map(name);
 }"""
 
-# a text under 4.5:1 against what is really behind it, or under 12 pixels
+# a text under 4.5:1 against what is really behind it, or under 12 pixels; the signs that a style puts before a text count as well
 CONTRAST = '() => {' + OURS + """
   const rgba = text => { const [r, g, b, a = 1] = text.match(/[\\d.]+/g).map(Number); return { r, g, b, a }; };
   const over = (top, under) => {
@@ -57,13 +57,16 @@ CONTRAST = '() => {' + OURS + """
     .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
   const out = [];
   for (const e of shown) {
-    const writes = [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim());
-    if (!writes || e.closest(':disabled')) continue;
-    const style = getComputedStyle(e), back = behind(e);
-    const [low, high] = [light(over(rgba(style.color), back)), light(back)].sort((a, b) => a - b);
-    const ratio = (high + .05) / (low + .05);
-    if (ratio < 4.5) out.push(`${ratio.toFixed(2)}:1 ${name(e)}`);
-    if (parseFloat(style.fontSize) < 12) out.push(`${style.fontSize} ${name(e)}`);
+    if (e.closest(':disabled')) continue;
+    const writes = [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()), sign = getComputedStyle(e, '::before');
+    const isSeen = /^"[^"]*\\S[^"]*"$/.test(sign.content);
+    for (const [style, what] of [[writes && getComputedStyle(e), ''], [isSeen && sign, `${sign.content} `]]) {
+      if (!style) continue;
+      const back = behind(e), [low, high] = [light(over(rgba(style.color), back)), light(back)].sort((a, b) => a - b);
+      const ratio = (high + .05) / (low + .05);
+      if (ratio < 4.5) out.push(`${ratio.toFixed(2)}:1 ${what}${name(e)}`);
+      if (parseFloat(style.fontSize) < 12) out.push(`${style.fontSize} ${what}${name(e)}`);
+    }
   }
   return out;
 }"""

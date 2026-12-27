@@ -17,7 +17,7 @@ def test_every_distance_of_the_map_and_of_the_panel_follows_the_display_menu(des
                        units=[{'type': 'Osa 9A33 ln'}])['groupId']
     desk.ask('set_route', groupId=battery, followRoads=False, points=[{'pos': {'x': FIELD[0] + 1500, 'y': FIELD[1]}}])
     desk.choose('group', battery)
-    panel, card, threat = (desk.page.locator(at) for at in ('.mg-panel', '.mg-card-map', '.mg-tag:has-text("SA-8")'))
+    panel, card, threat = (desk.page.locator(at) for at in ('.mg-panel', '.mg-card-map', '.mg-tag:has-text("SA-8 ·")'))
     assert '1,5 km' in panel.inner_text() and 'km' in threat.inner_text()
     units(desk, 'nm', 'ft')
     assert '0,8 NM' in panel.inner_text() and 'NM' in threat.inner_text()

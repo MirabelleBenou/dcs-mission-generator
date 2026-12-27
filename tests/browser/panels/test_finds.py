@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from checks import OVERFLOW, THEMES, set_theme
+from checks import CONTRAST, OVERFLOW, THEMES, set_theme
 from user import open_miz
 
 HERE = {'x': 40400, 'y': 7600}
@@ -73,6 +73,28 @@ def test_what_nobody_could_look_at_is_not_good(online, small_miz):
     assert mission.text('check.notLooked.noTerrain') in head.inner_text()
     good = page.locator('.mg-checks li:not(.mg-unlooked):not(.mg-wrong)').count()
     assert mission.text('check.allGood', good=good) in head.inner_text() or good == 0
+
+
+def test_what_is_wrong_can_be_read_in_every_theme(online):
+    mission = online()
+    page = mission.page
+    mission.start('blank')
+    for _ in range(2):                                            # one on the other
+        id = mission.ask('add_group', side='red', country='USSR', pos=HERE, units=[{'type': 'T-55'}])['groupId']
+    mission.tab('mission')
+    mission.unfold()
+    assert page.locator('.mg-checks .mg-wrong').count() > 0
+
+    def measured():
+        return {theme: found for theme in THEMES if not set_theme(page, theme) and (found := page.evaluate(CONTRAST))}
+    assert measured() == {}
+    page.locator('.mg-foot .mg-primary').click()
+    assert measured() == {}
+    page.keyboard.press('Escape')
+    mission.select('group', id)
+    mission.edit()
+    mission.fill('group.name', '')                                # a refusal under its field
+    assert page.locator('.mg-refusal:visible').count() == 1 and measured() == {}
 
 
 def test_who_names_a_group_is_said_before_it_goes_away(online, small_miz):

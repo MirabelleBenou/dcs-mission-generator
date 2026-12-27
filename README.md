@@ -8,7 +8,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 
 > ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou). A big thank you for your support!
 
-> **First version.** A strike opens and plays in DCS; the rest is still to be tried, and nobody has flown one yet. Keep a copy of your mission before you replace it.
+> **First version.** Its missions open and play in DCS World 2.9.32, but nobody has flown one from the cockpit yet. Keep a copy of your mission before you replace it.
 
 ## What it does today
 

@@ -429,7 +429,7 @@
  "target.size": "{length} sur {width}",
  "target.measures": "Taille : {size}.",
  "target.heading": "Cap : {heading}°.",
- "target.zoneCount": "Rien n’est posé : une zone dira à DCS si elle est détruite. Le jeu n’est pas toujours fiable là-dessus : à essayer avant de compter dessus.",
+ "target.zoneCount": "Rien n’est posé : une zone dira à DCS si elle est détruite. Vu en jeu sur des ponts, des immeubles et un hangar ; pas encore sous les bombes d’un joueur.",
  "target.runwayCount": "DCS n’a aucune condition qui lise l’état d’une piste : le compte se fait sur les avions et les dépôts du terrain.",
 
  "layout.column": "Colonne",
@@ -930,7 +930,7 @@
  "why.MEDIUM_RANGE_ASKED": "De moyenne portée, comme tu l’as demandé",
  "why.SECOND_OBJECTIVE": "Objectif secondaire, à {distance} {towards} du premier",
  "why.ALREADY_ON_MAP": "Déjà sur la carte de DCS : {length} sur {width}",
- "why.COUNT_UNSURE": "Sa destruction se compte par une zone : à essayer en jeu",
+ "why.COUNT_UNSURE": "Sa destruction se compte par une zone posée dessus",
  "why.RUNWAY_TARGET": "Piste {runway} {ofAirfield}, {length}",
  "why.RUNWAY_NOT_COUNTED": "DCS ne sait pas compter une piste : les avions et les dépôts comptent",
  "why.FROM_OBJECTIVE": "À {distance} {towards} de l’objectif",
@@ -1128,7 +1128,7 @@
  "inDcs.no.title": "Pas encore essayé dans DCS.",
  "inDcs.no.text": "Garde une copie de ta mission avant de la remplacer.",
  "inDcs.opened.title": "Première version.",
- "inDcs.opened.text": "Une frappe s’ouvre et se joue dans DCS ; le reste est encore à essayer. Garde une copie de ta mission avant de la remplacer.",
+ "inDcs.opened.text": "Ses missions s’ouvrent et se jouent dans DCS 2.9.32 ; personne n’en a encore volé une. Garde une copie de ta mission avant de la remplacer.",
 
  "unspent.ENOUGH_COVER": "Il reste {points} points : assez de portées se croisent déjà.",
  "unspent.ENOUGH_UNITS": "Il reste {points} points : la limite de véhicules au sol est atteinte.",
@@ -1137,7 +1137,7 @@
  "cited.trigger": "déclencheur « {name} »",
  "cited.goal": "but « {name} »",
  "cited.task": "tâche de « {name} »",
- "cited.task.at": "tâche de « {name} », point {index}",
+ "cited.task.what": "tâche « {what} » de « {name} »",
  "cited.link": "lien de « {name} »",
  "cited.stock": "stock de « {name} »",
  "cited.objective": "objectif de la mission",
@@ -1145,6 +1145,7 @@
  "cited.script": "script « {name} »",
  "cited.more.one": "{n} autre",
  "cited.more.other": "{n} autres",
+ "cited.at": "{said}, point {index}",
 
  "count.groups.one": "{n} groupe",
  "count.groups.other": "{n} groupes",

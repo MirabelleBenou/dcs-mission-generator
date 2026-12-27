@@ -429,7 +429,7 @@
  "target.size": "{length} by {width}",
  "target.measures": "Size: {size}.",
  "target.heading": "Heading: {heading}°.",
- "target.zoneCount": "Nothing is placed: a zone will tell DCS if it is destroyed. The game is not always reliable there: try it before you count on it.",
+ "target.zoneCount": "Nothing is placed: a zone will tell DCS if it is destroyed. Seen in the game on bridges, buildings and a hangar; not yet under the bombs of a player.",
  "target.runwayCount": "DCS has no condition that reads the state of a runway: the count is made on the aircraft and the stores of the airfield.",
 
  "layout.column": "Column",
@@ -930,7 +930,7 @@
  "why.MEDIUM_RANGE_ASKED": "Of medium range, as you asked",
  "why.SECOND_OBJECTIVE": "Second objective, {distance} {towards} of the first",
  "why.ALREADY_ON_MAP": "Already on the DCS map: {length} by {width}",
- "why.COUNT_UNSURE": "Its destruction is counted by a zone: to be tried in the game",
+ "why.COUNT_UNSURE": "Its destruction is counted by a zone put on it",
  "why.RUNWAY_TARGET": "Runway {runway} {ofAirfield}, {length}",
  "why.RUNWAY_NOT_COUNTED": "DCS cannot count a runway: the aircraft and the stores count",
  "why.FROM_OBJECTIVE": "{distance} {towards} of the objective",
@@ -1128,7 +1128,7 @@
  "inDcs.no.title": "Not tried in DCS yet.",
  "inDcs.no.text": "Keep a copy of your mission before you replace it.",
  "inDcs.opened.title": "First version.",
- "inDcs.opened.text": "A strike opens and plays in DCS; the rest is still to be tried. Keep a copy of your mission before you replace it.",
+ "inDcs.opened.text": "Its missions open and play in DCS 2.9.32; nobody has flown one yet. Keep a copy of your mission before you replace it.",
 
  "unspent.ENOUGH_COVER": "{points} points are left: enough ranges cross already.",
  "unspent.ENOUGH_UNITS": "{points} points are left: the limit of ground vehicles is reached.",
@@ -1137,7 +1137,7 @@
  "cited.trigger": "trigger \"{name}\"",
  "cited.goal": "goal \"{name}\"",
  "cited.task": "task of \"{name}\"",
- "cited.task.at": "task of \"{name}\", point {index}",
+ "cited.task.what": "task \"{what}\" of \"{name}\"",
  "cited.link": "link of \"{name}\"",
  "cited.stock": "stock of \"{name}\"",
  "cited.objective": "objective of the mission",
@@ -1145,6 +1145,7 @@
  "cited.script": "script \"{name}\"",
  "cited.more.one": "{n} more",
  "cited.more.other": "{n} more",
+ "cited.at": "{said}, point {index}",
 
  "count.groups.one": "{n} group",
  "count.groups.other": "{n} groups",

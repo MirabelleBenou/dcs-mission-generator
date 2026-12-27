@@ -8,9 +8,11 @@ body {
   --mg-text-2: var(--mp-text-2);
   --mg-accent: var(--mp-action);
   --mg-chosen: rgba(208, 160, 70, .13);
+  --mg-warn: var(--mp-warn);
   --mg-bottom: 60px;
 }
-body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); }
+/* the red of the Route Planner is made for dark surfaces */
+body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); --mg-warn: #a3331f; }
 
 /* The surfaces of the page */
 #mg, .mg-bottom, .mg-tools, .mg-commands, .mg-window-body, .mg-window-actions {
@@ -146,9 +148,9 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
   content: ''; position: absolute; top: 50%; right: 12px; width: 8px; height: 8px; margin-top: -7px; border: solid var(--mg-accent);
   border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
-.mg-field [aria-invalid="true"] { border-bottom-color: var(--mp-warn); }
+.mg-field [aria-invalid="true"] { border-bottom-color: var(--mg-warn); }
 .mg-refusal { margin: 4px 0 0; font-size: 13px; }
-.mg-refusal::before { content: '⚠ '; color: var(--mp-warn); }
+.mg-refusal::before { content: '⚠ '; color: var(--mg-warn); }
 .mg-stepper { display: flex; align-items: stretch; gap: 4px; }
 .mg-stepper input { flex: 1; min-width: 0; text-align: center; }
 .mg-unit { align-self: center; color: var(--mg-text-2); }
