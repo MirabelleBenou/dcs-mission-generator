@@ -3,7 +3,7 @@ import zipfile
 
 import pytest
 
-from user import open_miz
+from user import ANY_ORIGIN, TERRAIN, open_miz
 
 BROKEN_STORAGE = "Object.defineProperty(window, 'indexedDB', { value: undefined });"
 
@@ -213,6 +213,17 @@ def test_after_an_empty_map_the_keyboard_is_on_the_first_tool(online, width):
     mission = online(width, 844)
     mission.page.get_by_role('button', name=mission.texts['start.blank.title']).focus()
     mission.page.keyboard.press('Enter')
+    assert mission.page.evaluate("document.activeElement.textContent") == mission.texts['tool.choose']
+
+
+def test_the_terrain_that_comes_leaves_the_keyboard_on_the_button_that_it_was_on(online):
+    held = []
+    mission = online(390, 844, terrain=lambda route: held.append(route))
+    mission.page.get_by_role('button', name=mission.texts['start.blank.title']).focus()
+    while not held:
+        mission.page.wait_for_timeout(20)
+    held[0].fulfill(body=TERRAIN.read_bytes(), headers=ANY_ORIGIN)
+    mission.with_terrain().page.keyboard.press('Enter')
     assert mission.page.evaluate("document.activeElement.textContent") == mission.texts['tool.choose']
 
 
