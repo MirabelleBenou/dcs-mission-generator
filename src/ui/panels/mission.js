@@ -35,8 +35,8 @@ export function missionPanel({ keeper, generator }) {
   return {
     id: 'mission',
     icon: 'list',
-    shows: app => `${shown(app)} ${app.work?.id ?? ''} ${shown(app) === 'group' ? groupOfRef(app.store.state,
-      app.session.selection.get()).id : ''}`,
+    shows: app => `${shown(app)} ${app.work?.id ?? ''} ${{ group: () => groupOfRef(app.store.state, app.session.selection.get()).id,
+      list: () => generator.draws }[shown(app)]?.() ?? ''}`,
     render: (app, page) => views[shown(app)](app, page),
     foot: app => (generator.isOpen ? generator.foot(app) : null),
   };

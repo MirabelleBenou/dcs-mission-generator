@@ -19,6 +19,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - When you choose a place, the base is the nearest from which there is enough time; for helicopters alone, the small helicopter fields count too, and the pads that you put on the map.
 - When you choose both and they are too far apart, the mission is made and the draw says first how long a session it takes, or from which base to leave. The check "Distance and time" follows the same rule.
 - **Display â€º Ground profile** works: it shows the route of the chosen group, a flight at the altitude of each point or a convoy on its road, or that of the first flight of players when nothing that moves is chosen. The enemy air defences that can fire on the flight are drawn in it, hidden by the relief, with the parts of the route that they see. Without a network it reads our terrain, and says so.
+- After each draw the panel goes back to its top, where the draw says first what matters most.
 - In the Display menu, "Ref. points" and "Imported layers" are gone, since nothing here makes any; "Routes" counts those of the mission; "Symbols" is now called "Drawn symbols", which is what it hides.
 - At the bottom of the map, two taps in the same place no longer take a tool or put something down.
 - When the objective is an airfield, the part of the briefing that both sides read no longer names it.
