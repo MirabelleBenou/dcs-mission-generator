@@ -11,6 +11,7 @@ import { isSiteLocked, setOf } from '../sets.js';
 import { add, groupsInHand, middleOf, movable } from '../several.js';
 import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toDcs, toLatLng } from '../rp.js';
+import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
 import { createFoldedList } from './folded.js';
@@ -43,7 +44,7 @@ const MOST_LINED = 40;            // groups in hand that have a line around them
  * @param {(point: { x: number, y: number }) => void} tapGround  what a finger on the ground does
  */
 export function drawMission(app, tapGround) {
-  const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList();
+  const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList(), afterDrawing = followSecondTaps();
   let planned = false, scene = null, chosenAnew = false;
   const draw = () => {
     planned = false;
@@ -57,9 +58,11 @@ export function drawMission(app, tapGround) {
     document.body.classList.toggle('mg-choosing-several', Boolean(scene?.editing && scene.tool.options.several));
     for (const layer of layers) layer.draw(scene ?? NOTHING);
     card.draw(scene ?? NOTHING);
-    if (!chosenAnew || scene?.gesturing) return;              // under a hand that moves something, the map stays
-    chosenAnew = false;
-    if (scene?.editing) liftAboveBar(scene);
+    if (chosenAnew && !scene?.gesturing) {                    // under a hand that moves something, the map stays
+      chosenAnew = false;
+      if (scene?.editing) liftAboveBar(scene);
+    }
+    afterDrawing();
   };
   const redraw = () => {
     if (!planned) queueMicrotask(draw);

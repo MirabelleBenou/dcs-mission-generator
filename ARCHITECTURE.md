@@ -412,6 +412,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `handles.js` | the points of the route in hand, and what turns it; a point that lies on its own group gives way to it, unless the points are in hand |
 | `gestures.js` | what a drag does: one operation of the core, run again at each step |
 | `lift.js` | moves the map just enough for what was chosen to stand above the editing bar |
+| `again.js` | two taps in the same place are for the same thing, even when the first one made the bar grow or the map slide |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
 | `several.js`, `carried.js`, `frame.js` | what a drag does to several groups, the picture of them that goes along, the frame that takes them |

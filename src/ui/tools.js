@@ -64,6 +64,15 @@ export function editingBar(app, tools) {
     focus();
   };
 
+  // a finger that came down on the map takes nothing in the bar that grew under it before it was lifted
+  let cameDownHere = false;
+  document.addEventListener('pointerdown', event => { cameDownHere = element.contains(event.target); }, true);
+  element.addEventListener('click', event => {
+    if (cameDownHere || !event.detail) return;               // a key is no finger
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+
   // what the map keeps at its bottom goes above the bar, whose height follows its text; so do the messages
   new ResizeObserver(() => {
     const height = element.hidden ? 0 : element.offsetHeight + 14;
