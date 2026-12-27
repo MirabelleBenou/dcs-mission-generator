@@ -176,10 +176,8 @@ export const moveObjects = defineOp({
       state = step.state;
       if (step.legs.length) roadLegs[ref.kind === 'unit' ? get(findUnit(state, ref.id).table, 'groupId') : ref.id] = step.legs;
     }
-    const { objective } = ctx.state.meta,
-      isObjective = ({ kind, id }) => id === objective?.[kind],
-      groupIds = new Set(found.filter(({ kind }) => kind === 'group').map(({ id }) => id));
-    const { state: next, followed } = found.some(isObjective) ? followObjective(ctx, ctx.state, state, groupIds) : { state, followed: [] };
+    const groupIds = new Set(found.filter(({ kind }) => kind === 'group').map(({ id }) => id)),
+      { state: next, followed } = followObjective(ctx, ctx.state, state, groupIds);
     const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
     return { state: next, changed: [...found, ...flights], moved: found, roadLegs, followed };
   },

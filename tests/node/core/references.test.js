@@ -58,6 +58,41 @@ test('every field that the catalog of the triggers calls a group, a unit, a load
   }
 });
 
+test('whoever names a thing is given by name, with the way it names it', async () => {
+  const { store, does, refuses } = await smallStore();
+  const said = (ref) =>
+    does('find_references', { ref }).references.map(({ by, as, what, index }) => [
+      as,
+      by.kind,
+      by.name,
+      ...(as === 'task' ? [what, index] : []),
+    ]);
+  assert.deepEqual(said(group(4)), [
+    ['task', 'group', 'Strike', 'AttackGroup', 0],
+    ['trigger', 'trigger', 'Reserve comes'],
+    ['trigger', 'trigger', 'Reserve comes'],
+    ['script', 'file', 'script.lua'],
+  ]);
+  assert.deepEqual(said({ kind: 'zone', id: 1 }), [['trigger', 'trigger', 'Into the zone']]);
+  assert.deepEqual(said(group(10)), [
+    ['link', 'group', 'Deck truck'],
+    ['link', 'zone', 'Escort'],
+  ]);
+  assert.deepEqual(said(group(14)), [['stock', 'unit', 'Pad']]);
+  does('set_objective', { groupId: 5 });
+  assert.deepEqual(said(group(5)).at(1), ['trigger', 'trigger', 'Reserve comes']);
+  assert.ok(said(group(5)).some(([as]) => as === 'objective'));
+  const goal = { comment: 'Hold the pass', rules: [{ predicate: 'c_group_dead', group: 3 }], score: 100 };
+  store.replace(withRoot(store.state, 'mission', setIn(store.state.docs.mission.root, ['goals', 1], goal)), 'x');
+  assert.ok(said(group(3)).some((r) => r.join() === 'goal,goal,Hold the pass'));
+  // the refusal says the same, and so does the check once the thing is gone
+  const { references } = refuses('delete_objects', { refs: [group(4)] }, 'STILL_REFERENCED');
+  assert.deepEqual([...new Set(references.map(({ by }) => by.name))], ['Strike', 'Reserve comes', 'script.lua']);
+  does('delete_objects', { refs: [group(3)], evenIfReferenced: true });
+  const [gone] = check(store.state, { terrain: null, tables }).find(({ code }) => code === 'NAMED_BUT_GONE').params.found;
+  assert.deepEqual([gone.why, gone.name], ['named', 'Hold the pass']);
+});
+
 test('an id that a field we do not know still says is not given to another thing', async () => {
   const { does, groupId, unitId } = await withRule('actions', (made) => ({
     predicate: 'a_new_thing',

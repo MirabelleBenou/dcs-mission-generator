@@ -4,7 +4,7 @@
  * draws is never called wrong here.
  */
 import { canSuppress, rangeOf, threatBudget } from './budget.js';
-import { distance, pathLength } from './geo.js';
+import { distance, lengthInCircle, pathLength } from './geo.js';
 import { isAircraft } from './kinds.js';
 import {
   BRUSH_M,
@@ -45,8 +45,25 @@ function armsOf(group, tables, isAsPlaced) {
 
 const siteOf = ({ id, meta }) => meta?.site ?? id;
 
-/** Those who fire at a side. If neither they nor the flights came here by our hand, what they do to one another is not our affair. */
-function enemiesOf({ state, tables, flights }, side) {
+const lists = new WeakMap(),
+  lastLists = new WeakMap();
+
+/** Those who fire at a side, worked out once for a state; the same list as for the state before when none of them has changed. */
+function enemiesOf(ctx, side) {
+  const { state, tables } = ctx,
+    known = lists.get(state) ?? {},
+    last = lastLists.get(tables) ?? {};
+  if (known[side]?.tables === tables) return known[side].enemies;
+  const found = findEnemies(ctx, side),
+    before = last[side] ?? [];
+  const enemies = found.length === before.length && found.every((arms, i) => arms === before[i]) ? before : found;
+  lists.set(state, { ...known, [side]: { tables, enemies } });
+  lastLists.set(tables, { ...last, [side]: enemies });
+  return enemies;
+}
+
+/** If neither they nor the flights came here by our hand, what they do to one another is not our affair. */
+function findEnemies({ state, tables, flights }, side) {
   const all = groups(state),
     everyone = flights.some(({ meta }) => meta),
     changed = new Set(all.filter(({ meta }) => meta?.touched).map(siteOf));
@@ -77,7 +94,7 @@ const namesOf = (arms) => arms.map(({ group }) => group.name);
 export function baseUnderFire(ctx) {
   return bySide(ctx, (own, enemies) =>
     own.flatMap((flight) => {
-      const over = enemies.filter(({ circles }) => circles.some((circle) => covers(circle, flight)));
+      const over = enemies.filter(({ reach, circles }) => covers(reach, flight) && circles.some((circle) => covers(circle, flight)));
       if (!over.length) return [];
       return [{ params: { name: flight.name, by: namesOf(over) }, refs: [flight, ...over.map(({ group }) => group)].map(groupRef) }];
     }),
@@ -90,19 +107,35 @@ function legsOf(route, objective) {
   return route.slice(1).map((to, i) => ({ from: route[i], to, isAttack: isThere(route[i]) || isThere(to) }));
 }
 
+/** Those that reach a way at all: the slow questions are for them. */
+const nearLegs = (enemies, legs) =>
+  enemies.filter(({ circles, reach }) => circles.length && legs.some(({ from, to }) => lengthInCircle(from, to, reach, reach.reachM) > 0));
+
+const ways = new WeakMap();
+
 /** How far a flight goes under fire without need: what covers the objective is met there, whatever the way. */
 export function routeUnderFire(ctx) {
-  const objective = objectivePlace(ctx.state);
+  const objective = objectivePlace(ctx.state),
+    at = objective && `${objective.x} ${objective.y}`;
   return bySide(ctx, (own, enemies) =>
     own.flatMap((flight) => {
-      const legs = legsOf(flight.route, objective),
-        fire = (arms) => arms.flatMap(({ circles }) => circles),
-        distanceM = Math.round(underFire(legs, fire(enemies), objective).avoidableM);
-      if (distanceM <= BRUSH_M) return [];
-      const by = enemies.filter((arms) => underFire(legs, fire([arms]), objective).avoidableM > BRUSH_M);
-      return [{ params: { name: flight.name, distanceM, by: namesOf(by) }, refs: [flight, ...by.map(({ group }) => group)].map(groupRef) }];
+      const last = ways.get(flight);
+      if (last?.enemies === enemies && last.at === at) return last.found;
+      const found = fireOnWay(flight, enemies, objective);
+      ways.set(flight, { enemies, at, found });
+      return found;
     }),
   );
+}
+
+function fireOnWay(flight, enemies, objective) {
+  const legs = legsOf(flight.route, objective),
+    near = nearLegs(enemies, legs),
+    fire = (arms) => arms.flatMap(({ circles }) => circles),
+    distanceM = Math.round(underFire(legs, fire(near), objective).avoidableM);
+  if (distanceM <= BRUSH_M) return [];
+  const by = near.filter((arms) => underFire(legs, fire([arms]), objective).avoidableM > BRUSH_M);
+  return [{ params: { name: flight.name, distanceM, by: namesOf(by) }, refs: [flight, ...by.map(({ group }) => group)].map(groupRef) }];
 }
 
 const typesOf = (own) => own.map(({ units, category }) => ({ type: units[0].type, count: units.length, category }));

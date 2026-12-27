@@ -45,6 +45,14 @@ export function typeInfo(tables, category, type) {
   return info.helicopter === (category === 'helicopter') ? info : null;
 }
 
+/** The modules of DCS that hold some of the ground types: without them, DCS puts another unit there and says nothing. */
+export const MODULES = ['wwii', 'supercarrier'];
+
+/** The ground types that every DCS has, and those of these modules: `{ [type]: info }`. */
+export function vehicleTypes(tables, modules = []) {
+  return Object.fromEntries(Object.entries(tables.vehicles.types).filter(([, { module }]) => !module || modules.includes(module)));
+}
+
 /** The entry of a country by its DCS name, or null. */
 export function countryInfo(tables, name) {
   return Object.hasOwn(tables.countries.countries, name) ? tables.countries.countries[name] : null;

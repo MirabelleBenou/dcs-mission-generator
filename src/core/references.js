@@ -105,12 +105,14 @@ export function isCited(state, kind, id) {
   return false;
 }
 
-/** The citations of things that do not exist: `[{ kind, id, field, by }]`. */
+/** The citations of things that do not exist: `[{ kind, id, field, by }]`, `by` with its name as in a `Reference`. */
 export function brokenCitations(state) {
   const { groups: byGroup, units } = indexOf(state.docs.mission.root),
     zoneIds = new Set(zones(state).map((z) => z.id));
   const exists = { group: (id) => byGroup.has(id), unit: (id) => units.has(id), zone: (id) => zoneIds.has(id) };
-  return [...citations(state)].filter(({ kind, id }) => !exists[kind](id)).map(({ kind, id, field, by }) => ({ kind, id, field, by }));
+  return [...citations(state)]
+    .filter(({ kind, id }) => !exists[kind](id))
+    .map(({ kind, id, field, by }) => ({ kind, id, field, by: { ...by, name: nameOf(state, by) } }));
 }
 
 /**
@@ -191,6 +193,7 @@ function nameOf(state, { kind, id }) {
   if (kind === 'group') return groupById(state, id)?.name ?? '';
   if (kind === 'unit') return groupOfUnit(state, id)?.units.find((u) => u.id === id).name ?? '';
   if (kind === 'zone') return zones(state).find((z) => z.id === id)?.name ?? '';
+  if (kind === 'goal') return get(state.docs.mission.root, 'goals', id, 'comment') ?? '';
   return kind === 'trigger' ? (triggers(state)[id - 1]?.name ?? '') : '';
 }
 

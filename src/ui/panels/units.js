@@ -1,7 +1,7 @@
 /** The units of a group: how many, how they stand, and each of them alone. */
 import { AI_SKILLS } from '../../core/ops/define.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../../core/layout.js';
-import { countryHas, loadTables } from '../../core/tables.js';
+import { countryHas, loadTables, vehicleTypes } from '../../core/tables.js';
 import { remove } from '../actions.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
@@ -125,11 +125,12 @@ function adder(app, group) {
     list.refuse(tryTo(app, 'add_unit', { groupId: group.id, type }, 'op.addUnit')) }));
 }
 
-/** The vehicles of a country, by family, by the name that the user reads. */
+/** The vehicles of a country that every DCS has, by family, by the name that the user reads. */
 export function vehicleOptions(country, current) {
-  const tables = loadTables(), byFamily = new Map(FAMILIES.map(family => [family, []]));
+  const tables = loadTables(), byFamily = new Map(FAMILIES.map(family => [family, []])), everyone = vehicleTypes(tables);
+  const isHere = type => type in everyone && countryHas(tables, country, 'vehicle', type);
   for (const [type, { family }] of Object.entries(tables.vehicles.types)) {
-    if (type === current || countryHas(tables, country, 'vehicle', type)) (byFamily.get(family) ?? byFamily.get('other')).push(type);
+    if (type === current || isHere(type)) (byFamily.get(family) ?? byFamily.get('other')).push(type);
   }
   const line = type => ({ value: type, label: typeName(tables, 'vehicle', type) });
   const options = [...byFamily].filter(([, types]) => types.length).map(([family, types]) =>
