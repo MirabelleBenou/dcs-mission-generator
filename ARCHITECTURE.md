@@ -365,7 +365,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
 | `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
-| `refusals.js`, `why.js`, `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
+| `refusals.js`, `why.js` (the reasons of a draw, measured again once something has moved), `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
 | `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
 | `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
 

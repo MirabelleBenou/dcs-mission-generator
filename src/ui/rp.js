@@ -10,7 +10,7 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, creditsOpen, TOWNS */
+   readNum, cfLayer, persistLayers, creditsOpen, TOWNS, DSP, dspBuild */
 
 import { familiar } from './familiar.js';
 
@@ -20,7 +20,7 @@ const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
 // our texts (src/i18n) that take the place of its own in the bar and on the map
 const OUR_TEXTS = {
   'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
-  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title',
+  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title', 'dsp.symset': 'display.symbols',
   // here a drawing that goes away can come back
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
@@ -114,6 +114,12 @@ function listen() {
     tell('symbols');
   };
   mapReady().then(() => { drawnAs = display().symbols; });
+  // in its menu, longer than the page, the drawing of the symbols was under the bottom: it comes first
+  const innerMenu = dspBuild;
+  dspBuild = () => {
+    innerMenu();
+    DSP.panel.prepend(DSP.panel.querySelector('[data-ss]').closest('.dsp-urow'));
+  };
   const innerPersist = persistLayers;
   persistLayers = () => {
     const kept = innerPersist();

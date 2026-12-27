@@ -31,7 +31,7 @@ const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM 
 /** The day of the mission, unless another period is asked for: the year chooses the equipment. */
 export const dateFor = (state, period) => (periodOf(state) === period ? clock(state).date : USUAL_DATES[period]);
 
-const isDrawn = ({ meta }) => meta?.source === 'generated';
+export const isDrawn = ({ meta }) => meta?.source === 'generated';
 
 /**
  * What the next draw takes away: a site of the last one that nobody touched or locked. A site stays whole as soon as one of its groups was.

@@ -82,7 +82,7 @@ function loadTexts({ store }, { id, units: [{ type }] }) {
       kilos > 0 && t('flight.fuel', { kilos: number(Math.round(kilos)) })].filter(Boolean).join(', ');
     texts.set(text, (texts.get(text) ?? 0) + 1);
   }
-  return texts.size === 1 ? [...texts.keys()] : [...texts].map(([text, count]) => t('flight.load.some', { count, text }));
+  return texts.size === 1 ? [...texts.keys()] : [...texts].map(([text, count]) => t('flight.load.some', { n: count, text }));
 }
 
 /** One of our loadouts by its name, or the weapons one by one, as DCS names them. */

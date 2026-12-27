@@ -12,7 +12,7 @@ import { refusalText } from '../refusals.js';
 import { showOnMap, theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, newSeed, orderFor, redrawnIn } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, newSeed, orderFor, redrawnIn } from './asked.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -84,8 +84,7 @@ export function createGenerator(app, terrain) {
   function generate(asked, tries) {
     const why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
-    const { state } = app.store;
-    if (!tries) message(t('order.placed', { count: countOf(state, groups(state).filter(redrawnIn(state))).text }), { kind: 'done' });
+    if (!tries) message(placedText(app.store.state), { kind: 'done' });
     order = asked;
     isOpen = false;
     refresh();
@@ -121,6 +120,13 @@ export function createGenerator(app, terrain) {
         onClick: () => whenReady(() => generate(order)) }),
     ],
   };
+}
+
+/** « Posé : 6 ensembles, 8 groupes. Gardé : 1 groupe que tu as retouché ou verrouillé. » */
+function placedText(state) {
+  const isFresh = redrawnIn(state), drawn = groups(state).filter(isDrawn), kept = drawn.filter(group => !isFresh(group));
+  return [t('order.placed', { count: countOf(state, drawn.filter(isFresh)).text }), kept.length && t('order.stayed', { n: kept.length })]
+    .filter(Boolean).join(' ');
 }
 
 // ---- on a blank mission if there is none, tried before it is written, one step of undo
