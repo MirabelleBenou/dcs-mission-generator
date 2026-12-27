@@ -191,7 +191,7 @@ export function noOneForSam(ctx) {
 }
 
 /** How long a way takes. A flight whose first point has an hour waits for it on the ground: that leg takes its time at the next speed. */
-function minutesOf([start, first, next, ...more]) {
+export function minutesOf([start, first, next, ...more]) {
   const end = more.at(-1) ?? next ?? first;
   if (!next || !first.timeLocked) return Math.round((end.etaS - start.etaS) / 60);
   return Math.round((distance(start, first) / 1000 / Math.max(1, next.speedKmh)) * 60 + (end.etaS - first.etaS) / 60);

@@ -1,10 +1,12 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
+import { minutesOf } from '../../core/player-checks.js';
 import { loadTables } from '../../core/tables.js';
-import { groups } from '../../core/views.js';
+import { clock, groups } from '../../core/views.js';
+import { storyOf } from '../../export/story.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { button, note, section } from '../kit.js';
+import { button, note, notice, section } from '../kit.js';
 import { warningText } from '../refusals.js';
 import { showOnMap } from '../rp.js';
 import { countOf, piecesText, setOf, setTitle } from '../sets.js';
@@ -12,7 +14,7 @@ import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
-import { composition, number } from '../words.js';
+import { composition, hourText, number } from '../words.js';
 import { checksSection } from './checks.js';
 import { drawnText, whyList } from '../why.js';
 
@@ -30,15 +32,17 @@ export const fromFile = group => !group.meta?.source;
  *   `search` and `unfolded`, the keys of the sets that show their pieces, are kept from one drawing to the next
  */
 export function missionList(app, { search, unfolded, generator, onClose }) {
-  const { state } = app.store, all = groups(state), objective = objectiveOf(state);
+  const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
   const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
-  const context = { objective, unfolded, redraw: () => app.show('mission') }, row = group => groupRow(app, group, context);
+  // a column is met on its way: what is near it is near that place, and not near its start
+  const met = objective && { ...objective, ...story?.place };
+  const context = { objective: met, unfolded, redraw: () => app.show('mission') }, row = group => groupRow(app, group, context);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
-    all.length > 0 && facts(state, all, objective),
+    all.length > 0 && facts(state, all, met),
     checksSection(app),
-    state.meta.generator && drawSection(state.meta.generator, generator),
+    state.meta.generator && drawSection(state, story, generator),
     flights(ours, theirs, row),
     ...ROLES.map(role => rolePart(app, role, ours, context)),
     theirs.length > 0 && filePart(theirs, search, row));
@@ -65,12 +69,29 @@ function strangeThings(store) {
   return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(warning => el('li', {}, warningText(warning))));
 }
 
-/** What the last draw says of itself: its budget, why there, what found no place. */
-function drawSection({ order, refused = [], summary }, generator) {
-  const why = summary?.objective?.why ?? [];
-  return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
+/** What the last draw says of the mission, as long as nobody moved what it is about; or null. */
+const toldBy = (state, all) => (state.meta.generator ? storyOf(state, all, state.meta.generator.order?.side ?? 'blue') : null);
+
+/** What the mission is won with, and the hour that matters. */
+function outcome(state, { genre, stance, atS, end, waves, startUpMin }) {
+  const { startS } = clock(state), { summary } = state.meta.generator, hour = seconds => hourText(startS + seconds);
+  const flown = startUpMin ? (summary.flights ?? []).map(({ overS }) => overS) : [], over = flown.length ? hour(Math.min(...flown)) : '';
+  const variant = { support: stance, airDefence: summary.kind === 'earlyWarning' ? 'radar' : 'site' }[genre];
+  const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: hour(end.atS) } : {})];
+  if (genre === 'support' && atS) said.push(t(over ? 'hours.support' : 'hours.support.alone', { hour: hour(atS), over }));
+  if (genre === 'interdiction') said.push(t('hours.interdiction', { hour: hour(atS) }));
+  if (genre === 'airDefence' && over) said.push(t('hours.airDefence', { over }));
+  if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
+  return notice({ title: t('success.title'), text: said.join(' ') });
+}
+
+/** What the last draw says of itself: what it is won with, its budget, why there, what found no place. */
+function drawSection(state, story, generator) {
+  const { order, refused = [], summary } = state.meta.generator, why = summary?.objective?.why ?? [];
+  return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0 || Boolean(story?.startUpMin),
     summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
       : t('order.seed.short', { seed: order.seed }), body: [
+      story && outcome(state, story),
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
       summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { points: summary.unspent.points })),
@@ -92,7 +113,7 @@ function facts(state, all, objective) {
   }
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
   return factsRow([[distanceText(distance(first, objective)), t('list.toObjective')],
-    [there > 0 ? `${Math.round((first.route[there].etaS - first.route[0].etaS) / 60)} min` : '–', t('list.flightTime')], last]);
+    [there > 0 ? `${minutesOf(first.route.slice(0, there + 1))} min` : '–', t('list.flightTime')], last]);
 }
 
 const factsRow = list => el('div', { class: 'mg-facts' },

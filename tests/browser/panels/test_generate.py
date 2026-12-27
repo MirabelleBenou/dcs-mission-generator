@@ -17,7 +17,7 @@ def test_an_order_gives_a_mission_that_can_be_flown_and_one_undo_takes_it_away(o
     mission = online().with_terrain()
     page = mission.page
     mission.start('generate')
-    assert page.locator('.mg-genre .mg-planned').count() == 3
+    assert mission.field('order.genre=strike').get_attribute('aria-checked') == 'true'
     mission.order('TIR-1', fighters=True)
     mission.button('order.generate').click()
     page.wait_for_function('missionGenerator.store')
@@ -30,6 +30,64 @@ def test_an_order_gives_a_mission_that_can_be_flown_and_one_undo_takes_it_away(o
     assert groups(mission) == [] and page.evaluate('missionGenerator.store.state.meta.generator') is None
     page.keyboard.press('Control+y')
     assert groups(mission) == placed
+
+
+SUCCESS = {'support': 'success.support.', 'interdiction': 'success.interdiction', 'airDefence': 'success.airDefence.'}
+
+
+@pytest.mark.parametrize('genre,language,width,touch', [
+    ('support', 'fr', 390, True), ('support', 'en', 1440, False), ('interdiction', 'en', 390, True), ('interdiction', 'fr', 1024, False),
+    ('airDefence', 'fr', 1440, False), ('airDefence', 'en', 1024, True)])
+def test_each_genre_is_drawn_as_it_comes_and_says_what_it_is_won_with_and_when(online, genre, language, width, touch):
+    mission = online(width, 844, language=language, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    choice, go = mission.field(f'order.genre={genre}'), mission.button('order.generate')
+    choice.tap() if touch else choice.click()
+    assert mission.text(f'genre.{genre}.draw') in page.locator('.mg-genres').inner_text()
+    go.tap() if touch else go.click()
+    page.wait_for_function('missionGenerator.store')
+    noted = page.evaluate('missionGenerator.store.state.meta.generator')
+    assert (noted['order']['genre'], noted['order']['lang']) == (genre, language)
+    if width < 1024:
+        mission.tab('mission')
+    said = page.locator('[data-fold="mission.draw"] .mg-notice').inner_text()
+    sentences = [text.split('{')[0] for key, text in mission.texts.items() if key.startswith(SUCCESS[genre])]
+    assert said.startswith(mission.text('success.title')) and any(sentence in said for sentence in sentences), said
+    assert re.search(r'\d\d:\d\d', said)
+    assert page.locator('.mg-checks .mg-wrong').count() == 0
+    if genre == 'support':
+        [smoke] = mission.ask('list_triggers')['sentences']
+        assert smoke['values']['menuText'] == {'fr': 'Demander le fumigène', 'en': 'Ask for smoke'}[language]
+
+
+def test_another_genre_has_its_own_objectives_and_the_arrows_choose_it(online):
+    mission = online().with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    kinds = lambda: set(mission.field('order.nature').evaluate('list => [...list.options].map(option => option.value)'))
+    mission.choose('order.nature', 'depot')
+    mission.field('order.genre=strike').focus()
+    mission.page.keyboard.press('ArrowRight')
+    assert mission.field('order.genre=support').get_attribute('aria-checked') == 'true'
+    assert mission.field('order.nature').input_value() == 'any' and kinds() == {'any', 'armour', 'mechanised'}
+    assert mission.field('order.friendly').count() == 0
+    mission.field('order.genre=airDefence').click()
+    assert kinds() == {'any', 'samSite', 'earlyWarning'}
+    mission.choose('order.nature', 'samSite')
+    mission.field('order.genre=strike').click()
+    assert mission.field('order.nature').input_value() == 'samSite', 'the strike has it too'
+
+
+def test_what_the_draw_is_won_with_is_no_longer_said_once_the_enemy_was_moved(online):
+    mission = online().with_terrain().draw('APP-1', genre='support')
+    notice = mission.page.locator('[data-fold="mission.draw"] .mg-notice')
+    assert notice.count() == 1
+    foe = mission.page.evaluate('missionGenerator.store.state.meta.objective.group')
+    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': foe}], 'byBearingDeg': 90, 'byDistanceM': 3000})
+    assert notice.count() == 0
+    mission.page.keyboard.press('Control+z')
+    assert notice.count() == 1
 
 
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):

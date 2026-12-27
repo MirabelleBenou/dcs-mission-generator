@@ -1,6 +1,7 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
 import { siteOf } from '../../engine/clean.js';
 import { clock, groupById, groups } from '../../core/views.js';
+import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
 
 const MODERN_FROM = 1992;
@@ -14,17 +15,20 @@ export const newSeed = () => Array.from({ length: 6 },
 
 /** What the form starts from. */
 export function freshOrder() {
-  return { period: 'coldWar', sessionMin: 90, side: 'blue', withFlights: true,
+  return { genre: 'strike', period: 'coldWar', sessionMin: 90, side: 'blue', withFlights: true,
     flights: [{ type: 'Mi-24P', count: 4, airfieldId: null }], expected: 6,
     kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
     fighters: false, patrols: true, friendly: false, seed: newSeed() };
 }
 
-/** With a mission open, its year says the period, and its last draw the rest. */
-export function orderFor(state, order) {
-  const last = state.meta.generator?.order?.form;
-  return { ...order, ...last, period: periodOf(state) };
+/** What the form held at the last draw of a mission, or null. The first missions knew no other genre than the strike. */
+export function lastForm(state) {
+  const form = state.meta.generator?.order?.form;
+  return form ? { genre: 'strike', ...form } : null;
 }
+
+/** With a mission open, its year says the period, and its last draw the rest. */
+export const orderFor = (state, order) => ({ ...order, ...lastForm(state), period: periodOf(state) });
 
 const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar');
 
@@ -65,12 +69,13 @@ export function engineOrder(form, state) {
   const more = form.withFlights && !there.length ? form.flights.map(({ type, count, airfieldId }) =>
     ({ type, count, ...(airfieldId && { airfieldId }) })) : [];
   return {
-    genre: 'strike', period: form.period, date: dateFor(state, form.period), startS, side: form.side, sessionMin: form.sessionMin,
-    difficulty: form.difficulty, seed: form.seed,
+    genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
+    sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
     players: { flights: [...there, ...more], expected: form.expected, kind: form.kind },
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
-    extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly },
+    // in close support, our troops are the matter itself
+    extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly && form.genre !== 'support' },
     form,
   };
 }

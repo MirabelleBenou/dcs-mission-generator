@@ -103,9 +103,11 @@ class Mission:
 
     # ---- the generator
 
-    def draw(self, seed='TIR-1', **ticks):
+    def draw(self, seed='TIR-1', genre=None, **ticks):
         """Generates a mission from its order: the same seed gives the same mission."""
         self.start('generate')
+        if genre:
+            self.field(f'order.genre={genre}').click()
         self.order(seed, **ticks)
         self.button('order.generate').click()
         self.page.wait_for_function('missionGenerator.store')
