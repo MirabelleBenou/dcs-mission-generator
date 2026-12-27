@@ -1,13 +1,11 @@
 /** New groups, units, zones and stocks, as DCS writes them. Plain JavaScript that `fromJS` turns into tables. */
-import { get, list } from './lua.js';
+import { get } from './lua.js';
 import { headingFields, newPoint } from './route.js';
 import { orderTasks } from './orders.js';
-import { indexOf, memo } from './walk.js';
 import { radians } from './geo.js';
-import { countryInfo, typeInfo } from './tables.js';
+import { typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
-const isAircraft = (category) => category === 'plane' || category === 'helicopter';
 const DAY_START = { start_time: 0, tasks: {}, hidden: false };
 
 /** A unit of a ground group. */
@@ -144,60 +142,5 @@ export function flightGroup(tables, { id, name, category, type, units, start, la
     lateActivation,
     route: { points: [start] },
     units,
-  };
-}
-
-/**
- * The callsigns of the units of a new flight, in the form its country uses: a number each, or the name of a flight, its number and the
- * place in it.
- * Refused: NO_FREE_CALLSIGN, BAD_CALLSIGN.
- * @param {string} [wanted]  « Enfield1 », or « 101 » for the first unit
- */
-export function callsigns(tables, state, { country, type, category, count }, wanted) {
-  const names = callsignNames(tables, country, category, type),
-    used = usedCallsigns(state);
-  if (!names) return numbers(wanted ?? used.highest + 1, count, wanted);
-  const flights = names.flatMap((name, i) =>
-    Array.from({ length: 9 }, (_, n) => ({ rank: i + 1, flight: n + 1, name: `${name}${n + 1}` })),
-  );
-  const chosen = wanted === undefined ? flights.find((f) => !used.has(f.name)) : flights.find((f) => f.name === wanted);
-  if (!chosen)
-    throw wanted === undefined ? new Refusal('NO_FREE_CALLSIGN', { country }) : new Refusal('BAD_CALLSIGN', { callsign: wanted, names });
-  return Array.from({ length: count }, (_, i) => ({ 1: chosen.rank, 2: chosen.flight, 3: i + 1, name: `${chosen.name}${i + 1}` }));
-}
-
-/** The names that the flights of a country can take, or null where a callsign is a number. */
-export function callsignNames(tables, country, category, type) {
-  const place = countryInfo(tables, country)?.callsigns;
-  return place === null || place === undefined
-    ? null
-    : tables.countries.callsigns[place][typeInfo(tables, category, type)?.callsigns ?? 'air'];
-}
-
-function numbers(first, count, wanted) {
-  if (!Number.isInteger(Number(first)) || Number(first) < 1) throw new Refusal('BAD_CALLSIGN', { callsign: wanted, names: null });
-  return Array.from({ length: count }, (_, i) => Number(first) + i);
-}
-
-/** The callsigns that a piece of the mission uses: the names of its flights, or the highest number. */
-const callsignsIn = memo(({ category, all }) => {
-  const flights = new Set();
-  let highest = 0;
-  for (const { table } of isAircraft(category) ? all : []) {
-    for (const unit of list(get(table, 'units'))) {
-      const callsign = get(unit, 'callsign'),
-        name = get(callsign, 'name');
-      if (typeof callsign === 'number') highest = Math.max(highest, callsign);
-      else if (typeof name === 'string') flights.add(name.slice(0, -1));
-    }
-  }
-  return { flights, highest };
-});
-
-function usedCallsigns(state) {
-  const used = indexOf(state.docs.mission.root).pieces.map(callsignsIn);
-  return {
-    has: (name) => used.some(({ flights }) => flights.has(name)),
-    highest: used.reduce((top, { highest }) => Math.max(top, highest), 100),
   };
 }

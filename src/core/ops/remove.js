@@ -4,6 +4,7 @@ import { findUnit, findZone, locate, putZone, saveGroup, takeOutGroup } from '..
 import { pointsOf, putRoute } from '../route.js';
 import { citationsOfStocks, referencesTo } from '../references.js';
 import { withMeta, withRoot } from '../state.js';
+import { sentencesNaming } from '../triggers/check.js';
 import { Refusal } from '../refusal.js';
 import { REFUSALS, YES_NO, defineOp, fields, refs } from './define.js';
 import { groupIdOfUnit, resolveRefs } from './refs.js';
@@ -84,6 +85,7 @@ function dropTarget(state, id) {
 
 export const deleteObjects = defineOp({
   name: 'delete_objects',
+  touches: true,
   summary: 'Takes things away, and says what still names them.',
   input: fields({ refs: refs(['group', 'unit', 'zone', 'target']), 'evenIfReferenced?': YES_NO }),
   refuses: [
@@ -104,21 +106,22 @@ export const deleteObjects = defineOp({
     const zonesOfTargets = found
       .filter((r) => r.kind === 'target')
       .map((r) => ctx.state.meta.targets.find((t) => t.id === r.id).zoneId)
-      .filter((id) => id && !found.some((r) => r.kind === 'zone' && r.id === id))
+      .filter(Boolean)
       .map((id) => ({ kind: 'zone', id }));
-    const references = referencesTo(ctx.state, [...found, ...zonesOfTargets]),
+    const gone = [...found, ...zonesOfTargets],
+      references = referencesTo(ctx.state, gone),
       broken = references.filter((r) => r.breaks);
     if (broken.length && !evenIfReferenced) throw new Refusal('STILL_REFERENCED', { references });
     // a target takes its own zone with it, so the targets go first
     const drops = { target: dropTarget, group: dropGroup, unit: (state, id) => dropUnit(ctx, state, id), zone: dropZone };
     let { state } = ctx;
     for (const kind of Object.keys(drops)) for (const ref of found.filter((r) => r.kind === kind)) state = drops[kind](state, ref.id);
-    const maybe = references.filter((r) => !r.breaks && r.by.kind !== 'target');
-    const warnings = maybe.map(({ by, field }) => ({
-      code: by.kind === 'objective' ? 'OBJECTIVE_GONE' : 'NAME_IN_SCRIPT',
-      params: { by, name: field },
-      refs: [],
-    }));
+    const say = (code, { by, field }) => ({ code, params: { by, name: field }, refs: [] }),
+      maybe = references.filter((r) => !r.breaks && r.by.kind !== 'target');
+    const warnings = [
+      ...maybe.map((r) => say(r.by.kind === 'objective' ? 'OBJECTIVE_GONE' : 'NAME_IN_SCRIPT', r)),
+      ...sentencesNaming(ctx.state, ctx.tables, gone).map((r) => say('SENTENCE_NAMES_IT', r)),
+    ];
     return { state, changed: found, warnings, deleted: found, broken };
   },
 });

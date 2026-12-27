@@ -2,6 +2,7 @@
  * What every operation is made of. An operation is a pure function: a state goes in, another comes out, and the first is still there to
  * undo.
  */
+import { PLAYER_SKILLS } from '../kinds.js';
 import { MARCH_FORMATIONS, WAYPOINT_TYPES } from '../route.js';
 import { GROUP_META } from '../meta.js';
 import { SIDES, CATEGORIES } from '../state.js';
@@ -15,10 +16,12 @@ import { SIDES, CATEGORIES } from '../state.js';
 
 /**
  * @param {{ name: string, summary: string, input: object, refuses?: { code: string, when: string }[], returns?: object,
- *   kind?: 'read' | 'write' | 'file', run: (ctx: Context, input: object) => Result }} op
+ *   kind?: 'read' | 'write' | 'file', touches?: boolean, run: (ctx: Context, input: object) => Result }} op
+ *   `touches`: it changes groups that are there, and marks them so. It then takes `touch: false`, for who puts by batch
  */
-export function defineOp({ kind = 'write', refuses = [], returns = {}, ...op }) {
-  return Object.freeze({ kind, refuses, returns, ...op });
+export function defineOp({ kind = 'write', refuses = [], returns = {}, touches = false, input, ...op }) {
+  const properties = touches ? { ...input.properties, touch: { type: 'boolean' } } : input.properties;
+  return Object.freeze({ kind, refuses, returns, input: { ...input, properties }, ...op });
 }
 
 /** The schema of an object that takes these fields and no other. A name that ends with ? is optional. */
@@ -43,7 +46,6 @@ export const SIDE = { enum: SIDES };
 export const CATEGORY = { enum: CATEGORIES };
 export const POINT = fields({ x: { type: 'number' }, y: { type: 'number' } });
 export const AI_SKILLS = ['Average', 'Good', 'High', 'Excellent', 'Random'];
-export const PLAYER_SKILLS = ['Client', 'Player'];
 export const SKILL = { enum: [...AI_SKILLS, ...PLAYER_SKILLS] };
 export const META = GROUP_META;
 /**
@@ -85,8 +87,14 @@ export const REFUSALS = {
   outside: { code: 'OUTSIDE_THEATRE', when: 'the place is not on the map' },
   nameTaken: { code: 'NAME_TAKEN', when: 'the name is taken; `free` gives one that is not' },
   unknownType: { code: 'UNKNOWN_TYPE', when: 'DCS has no such type: it would turn an aircraft into an A-10C and drop anything else' },
+  notFlyable: { code: 'NOT_FLYABLE', when: 'no player can fly this type' },
+  wrongStand: { code: 'WRONG_STAND', when: 'the stand is for another kind of aircraft, or too small' },
+  headingFromRoute: { code: 'HEADING_FROM_ROUTE', when: 'a heading and a route: DCS turns the units along the first leg' },
   notInCountry: { code: 'TYPE_NOT_IN_COUNTRY', when: 'this country does not have this type' },
-  otherSide: { code: 'COUNTRY_ON_OTHER_SIDE', when: 'the country belongs to the other side in this mission' },
+  otherSide: {
+    code: 'COUNTRY_ON_OTHER_SIDE',
+    when: 'the country belongs to another side in this mission, or it is neutral and has groups; `side` says which',
+  },
   unknownCountry: { code: 'UNKNOWN_COUNTRY', when: 'DCS has no such country' },
   parked: { code: 'PARKED', when: 'the group starts from a stand, a runway or a pad, and stays there' },
   water: { code: 'BAD_GROUND', when: 'a point is where the group cannot stand, or a leg off the roads crosses water' },

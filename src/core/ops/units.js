@@ -1,145 +1,70 @@
-/** The settings of a group and of its units, and one more unit. */
+/** The settings of a unit, and one more unit in a group. */
 import { append, assign, get, list, setIn } from '../lua.js';
-import { checkName, findGroup, findUnit, freeName, nextIds, saveGroup, usedNames } from '../edit.js';
-import { setText } from '../dictionary.js';
-import { aircraftUnit, callsignNames, hasStock, staticLook, vehicleUnit } from '../build.js';
-import { withOrders } from '../orders.js';
+import { checkName, findGroup, findUnit, freeName, nextIds, originOf, saveGroup, touch, usedNames } from '../edit.js';
+import { aircraftUnit, hasStock, vehicleUnit } from '../build.js';
+import { callsignOf, nextCallsign } from '../callsigns.js';
+import { hasFrequency, requireAircraft, requireCrew, requireStatic, requireVehicle } from '../fitness.js';
 import { isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
+import { ON_ROAD, isAircraft, placeOf } from '../kinds.js';
 import { USUAL_SPACING_M, placesOf } from '../layout.js';
-import { referencesTo } from '../references.js';
-import { chooseStands, onStand } from '../stands.js';
+import { chooseStands, onStand, standOf } from '../stands.js';
 import { groupById } from '../views.js';
 import { typeInfo } from '../tables.js';
-import { withGroupMeta } from '../state.js';
 import { Refusal } from '../refusal.js';
-import { ID, NAME, ORDERS, PLAYER_SKILLS, POINT, REFUSALS, SKILL, TEXT, YES_NO, defineOp, fields } from './define.js';
-import { requireType, withStock } from './add.js';
+import { ID, NAME, POINT, REFUSALS, SKILL, TEXT, YES_NO, defineOp, fields } from './define.js';
+import { withStock } from './add.js';
+import { rename } from './groups.js';
 import { unitIn } from './place.js';
 
 const LIMITS = { vehicle: 99, ship: 99, plane: 4, helicopter: 4, static: 1 };
 const RINGS_M = [20, 40, 60, 90, 120];
-const isAircraft = (category) => category === 'plane' || category === 'helicopter';
+/** The settings that mean something for some kinds of units only. */
+const ONLY_FOR = { onboard: isAircraft, callsign: isAircraft, playerCanDrive: (category) => category === 'vehicle' };
 
-/** The fields of a group in the Lua table, by their name here, and the categories they mean something for. */
-const GROUP_KEYS = {
-  lateActivation: { key: 'lateActivation', for: ['vehicle', 'plane', 'helicopter', 'ship'] },
-  visibleBefore: { key: 'visible', for: ['vehicle', 'ship'] },
-  uncontrolled: { key: 'uncontrolled', for: ['plane', 'helicopter'] },
-  hiddenOnMap: { key: 'hidden' },
-  hiddenOnMfd: { key: 'hiddenOnMFD' },
-  hiddenOnPlanner: { key: 'hiddenOnPlanner' },
-  spawnChancePct: { key: 'probability', for: ['vehicle', 'plane', 'helicopter', 'ship'] },
-  frequencyMhz: { key: 'frequency', for: ['plane', 'helicopter'] },
-  modulation: { key: 'modulation', for: ['plane', 'helicopter'], value: (name) => ['AM', 'FM'].indexOf(name) },
-};
+// ---------------------------------------------------------------- another type
 
-/** A new name in the place of the old one, with a word when a script knew the old one. */
-function rename(state, path, kind, ref, old, name) {
-  if (name === undefined || name === old) return { state, warnings: [] };
-  checkName(kind, name, usedNames(state));
-  const files = referencesTo(state, [ref]).filter((r) => !r.breaks && r.field === old);
-  return {
-    state: setText(state, [...path, 'name'], name),
-    warnings: files.map(({ by }) => ({ code: 'NAME_IN_SCRIPT', params: { by, name: old }, refs: [ref] })),
-  };
-}
-
-/** Refuses a frequency that no radio of the aircraft has: DCS would not save the mission. */
-function requireFrequency(tables, category, type, mhz) {
-  const bands = typeInfo(tables, category, type)?.bandsMhz ?? [];
-  if (bands.length && !bands.some(([low, high]) => mhz >= low && mhz <= high))
-    throw new Refusal('BAD_FREQUENCY', { type, bandsMhz: bands });
-}
-
-export const setGroup = defineOp({
-  name: 'set_group',
-  summary: 'Changes the settings of a group; what is not given stays.',
-  input: fields({
-    groupId: ID,
-    'name?': NAME,
-    'frequencyMhz?': { type: 'number', minimum: 0.1, maximum: 1000 },
-    'modulation?': { enum: ['AM', 'FM'] },
-    'lateActivation?': YES_NO,
-    'visibleBefore?': YES_NO,
-    'uncontrolled?': YES_NO,
-    'hiddenOnMap?': YES_NO,
-    'hiddenOnMfd?': YES_NO,
-    'hiddenOnPlanner?': YES_NO,
-    'spawnChancePct?': { type: 'number', minimum: 0, maximum: 100 },
-    'orders?': ORDERS,
-    'locked?': YES_NO,
-  }),
-  refuses: [
-    REFUSALS.notFound,
-    REFUSALS.nameTaken,
-    REFUSALS.notForCategory,
-    { code: 'BAD_FREQUENCY', when: 'no radio of this aircraft has it; `bandsMhz` gives those it has' },
-  ],
-  returns: { group: 'the group now, as in `groups(state)`' },
-  run(ctx, { groupId, name, locked, orders = {}, ...wanted }) {
-    const placement = findGroup(ctx.state, groupId),
-      { table, category, path } = placement,
-      ref = { kind: 'group', id: groupId };
-    const wrong = Object.keys(wanted).find((field) => GROUP_KEYS[field].for && !GROUP_KEYS[field].for.includes(category));
-    if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
-    if (wanted.frequencyMhz !== undefined) requireFrequency(ctx.tables, category, get(table, 'units', 1, 'type'), wanted.frequencyMhz);
-    const changes = Object.entries(wanted).map(([field, value]) => [GROUP_KEYS[field].key, GROUP_KEYS[field].value?.(value) ?? value]);
-    const ordered = withOrders(placement, orders),
-      saved = saveGroup(ctx.state, placement, assign(ordered, Object.fromEntries(changes)));
-    const { state: named, warnings } = rename(saved, path, 'group', ref, groupById(ctx.state, groupId).name, name);
-    const renamed = named === saved ? named : withGroupMeta(named, groupId, { touched: true });
-    const state = locked === undefined ? renamed : withGroupMeta(renamed, groupId, { locked });
-    return { state, changed: [ref], warnings, group: groupById(state, groupId) };
-  },
-});
-
-// ---------------------------------------------------------------- one unit
-
-/** A callsign as it is said, « Enfield11 » or « 101 », in the form of the country. */
-function callsignOf(tables, country, category, type, text) {
-  const names = callsignNames(tables, country, category, type);
-  if (!names) {
-    if (!/^[1-9]\d{0,4}$/.test(text)) throw new Refusal('BAD_CALLSIGN', { callsign: text, names });
-    return Number(text);
-  }
-  const [, name, flight, place] = /^(.+?)([1-9])([1-9])$/.exec(text) ?? [],
-    rank = names.indexOf(name) + 1;
-  if (!rank) throw new Refusal('BAD_CALLSIGN', { callsign: text, names });
-  return { 1: rank, 2: Number(flight), 3: Number(place), name: text };
-}
-
-/** The fields that go with a type: another type makes the old livery, load and shape wrong. */
-function changeType(ctx, { table, category, country }, unit, type) {
-  if (category === 'static') return { type, livery_id: undefined, shape_name: undefined, ...staticLook(ctx.tables, type) };
+/** Refuses a type that the unit cannot become, as if it were put now. @returns {object} the fields that go with the type */
+function fieldsOfType(ctx, { table, category, country }, unit, { type, skill }) {
   if (category === 'ship') throw new Refusal('KEPT_AS_IS', { kind: 'unit', id: get(unit, 'unitId'), why: 'ship' });
-  requireType(ctx.tables, category, type, country);
-  if (category === 'vehicle') return { type, livery_id: undefined, AddPropVehicle: undefined };
+  if (category === 'static') return { shape_name: undefined, ...requireStatic(ctx, { type }, null) };
+  if (category === 'vehicle') {
+    requireVehicle(ctx, { type, country, skill }, null);
+    return { AddPropVehicle: undefined };
+  }
   if (list(get(table, 'units')).length > 1) throw new Refusal('MIXED_FLIGHT', { type });
-  const fresh = aircraftUnit(ctx.tables, { type, category, headingDeg: 0, x: 0, y: 0 });
-  return {
-    type,
-    livery_id: undefined,
-    datalinks: undefined,
-    Radio: undefined,
-    AddPropAircraft: undefined,
-    ...pick(fresh, ['payload', 'Radio', 'AddPropAircraft']),
+  const stand = isParked(table) ? standOf(ctx.terrain, get(pointsOf(table)[0], 'airdromeId'), placeOf(unit)) : null;
+  requireAircraft(ctx, { category, type, country, skill, stand });
+  const { payload, Radio, AddPropAircraft } = aircraftUnit(ctx.tables, { type, category, country, headingDeg: 0, x: 0, y: 0 });
+  return { datalinks: undefined, payload, Radio, AddPropAircraft };
+}
+
+/**
+ * The group with the usual frequency and task of its new type, where it had those of the old one. What somebody chose stays, unless no
+ * radio of the new type takes it. Either is said.
+ */
+function likeItsType({ tables }, table, category, from, to) {
+  const [old, now] = [from, to].map((type) => typeInfo(tables, category, type)),
+    task = get(table, 'task');
+  const mhz = get(table, 'frequency'),
+    tuned = now.frequencyMhz && now.frequencyMhz !== mhz && (mhz === old?.frequencyMhz || !hasFrequency(tables, category, to, mhz));
+  const changes = {
+    ...(tuned && { frequency: now.frequencyMhz }),
+    ...(task === old?.task && now.task && { task: now.task }),
   };
+  const refs = [{ kind: 'group', id: get(table, 'groupId') }],
+    said = [];
+  if (changes.frequency) said.push({ code: 'FREQUENCY_CHANGED', params: { frequencyMhz: changes.frequency, type: to }, refs });
+  if (!changes.task && task !== now.task) said.push({ code: 'TASK_KEPT', params: { task, type: to }, refs });
+  return { table: assign(table, changes), warnings: said };
 }
 
-function pick(object, names) {
-  return Object.fromEntries(names.filter((name) => object[name] !== undefined).map((name) => [name, object[name]]));
-}
-
-/** Refuses a player where nobody can sit. */
-function requireSkill(tables, category, type, skill) {
-  if (category === 'static') throw new Refusal('NOT_FOR_CATEGORY', { field: 'skill', category });
-  if (PLAYER_SKILLS.includes(skill) && !typeInfo(tables, category, type)?.task) throw new Refusal('NOT_FLYABLE', { type });
-}
+// ---------------------------------------------------------------- the settings
 
 export const setUnit = defineOp({
   name: 'set_unit',
+  touches: true,
   summary: 'Changes the settings of a unit; what is not given stays.',
   input: fields({
     unitId: ID,
@@ -157,40 +82,49 @@ export const setUnit = defineOp({
     REFUSALS.notInCountry,
     REFUSALS.nameTaken,
     REFUSALS.notForCategory,
+    REFUSALS.notFlyable,
+    REFUSALS.wrongStand,
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
     { code: 'MIXED_FLIGHT', when: 'a flight has one type of aircraft' },
-    { code: 'NOT_FLYABLE', when: 'no player can fly this type' },
     { code: 'BAD_CALLSIGN', when: 'the flights of this country do not have such a callsign' },
     { code: 'KEPT_AS_IS', when: 'the type of a ship' },
   ],
   returns: { unit: 'the unit now, as in `groups(state)`' },
   run(ctx, { unitId, name, ...wanted }) {
     const placement = findUnit(ctx.state, unitId),
-      { table, category, country, side, path } = placement,
+      { table, category, side, path } = placement,
       unit = unitIn(table, unitId),
       ref = { kind: 'unit', id: unitId };
-    const { type = get(unit, 'type'), skill, onboard, callsign, livery, playerCanDrive } = wanted;
-    const wrong =
-      ['onboard', 'callsign'].find((field) => wanted[field] !== undefined && !isAircraft(category)) ??
-      (playerCanDrive !== undefined && category !== 'vehicle' && 'playerCanDrive');
-    if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
-    if (skill !== undefined) requireSkill(ctx.tables, category, type, skill);
-    const changes = {
-      ...(type !== get(unit, 'type') && changeType(ctx, placement, unit, type)),
-      ...(skill !== undefined && { skill }),
-      ...(onboard !== undefined && { onboard_num: onboard.padStart(3, '0') }),
-      ...(callsign !== undefined && { callsign: callsignOf(ctx.tables, country, category, type, callsign) }),
-      ...(livery !== undefined && { livery_id: livery || undefined }),
-      ...(playerCanDrive !== undefined && { playerCanDrive }),
-    };
-    const at = ['units', list(get(table, 'units')).indexOf(unit) + 1];
-    let saved = saveGroup(ctx.state, placement, setIn(table, at, assign(unit, changes)));
+    const at = ['units', list(get(table, 'units')).indexOf(unit) + 1],
+      { type = get(unit, 'type') } = wanted,
+      isNew = type !== get(unit, 'type');
+    const changes = fieldsOf(ctx, placement, unit, { ...wanted, type, isNew });
+    const { table: next, warnings } =
+      isNew && isAircraft(category) ? likeItsType(ctx, table, category, get(unit, 'type'), type) : { table, warnings: [] };
+    let saved = saveGroup(ctx.state, placement, setIn(next, at, assign(unit, changes)));
     if (hasStock(changes.category) && !get(saved.docs.warehouses?.root, 'warehouses', unitId)) saved = withStock(saved, unitId, side);
-    const { state: named, warnings } = rename(saved, [...path, ...at], 'unit', ref, viewOf(ctx.state, table, unitId).name, name);
-    const state = named === saved ? named : withGroupMeta(named, get(table, 'groupId'), { touched: true });
-    return { state, changed: [ref], warnings, unit: viewOf(state, table, unitId) };
+    const named = rename(saved, [...path, ...at], 'unit', ref, viewOf(ctx.state, table, unitId).name, name);
+    const state = named.state === saved ? saved : touch(named.state, originOf(ctx.state, placement));
+    return { state, changed: [ref], warnings: [...warnings, ...named.warnings], unit: viewOf(state, table, unitId) };
   },
 });
+
+/** The fields of the Lua table that the settings change, after what each of them must be. */
+function fieldsOf(ctx, placement, unit, { type, isNew, skill, onboard, callsign, livery, playerCanDrive }) {
+  const { category, country } = placement,
+    given = { onboard, callsign, playerCanDrive },
+    wrong = Object.keys(ONLY_FOR).find((field) => given[field] !== undefined && !ONLY_FOR[field](category));
+  if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
+  if (skill !== undefined) requireCrew(ctx.tables, category, type, skill);
+  return {
+    ...(isNew && { type, livery_id: undefined, ...fieldsOfType(ctx, placement, unit, { type, skill: skill ?? get(unit, 'skill') }) }),
+    ...(skill !== undefined && { skill }),
+    ...(onboard !== undefined && { onboard_num: onboard.padStart(3, '0') }),
+    ...(callsign !== undefined && { callsign: callsignOf(ctx.tables, country, category, type, callsign) }),
+    ...(livery !== undefined && { livery_id: livery || undefined }),
+    ...(playerCanDrive !== undefined && { playerCanDrive }),
+  };
+}
 
 function viewOf(state, table, unitId) {
   return groupById(state, get(table, 'groupId')).units.find((unit) => unit.id === unitId);
@@ -198,49 +132,56 @@ function viewOf(state, table, unitId) {
 
 // ---------------------------------------------------------------- one more unit
 
-/** The place of one more unit: the next one of the layout, or behind the last; on free ground close by if that one is not free. */
-function nextPlace(ctx, view, category) {
-  const { units, meta, headingDeg } = view,
-    last = units.at(-1),
+/** The place of one more vehicle: the next one of the layout, or behind the last; on free ground close by if that one is not free. */
+function nextPlace(ctx, { units, meta, headingDeg }, road) {
+  const last = units.at(-1),
     spacingM = meta?.spacingM ?? USUAL_SPACING_M;
   const next = meta?.formation
     ? placesOf(meta.formation, units.length + 1, units[0], headingDeg, spacingM).at(-1)
     : offset(last, last.headingDeg, -spacingM);
   const around = RINGS_M.flatMap((radius) => Array.from({ length: 8 }, (_, i) => offset(next, headingDeg + i * 45, radius)));
-  const road = view.route[0]?.formation === 'On Road';
-  return [next, ...around].find((place) => !groundProblem(ctx.terrain, category, place, { road })) ?? next;
+  return [next, ...around].find((place) => !groundProblem(ctx.terrain, 'vehicle', place, { road })) ?? next;
 }
 
-/** One more aircraft: on the free stand that is closest, or beside the last one. */
-function newAircraft(ctx, { table, category }, view, { unitId, name, skill, pos }) {
+function newVehicle(ctx, { country }, view, { type, skill, pos, ...own }) {
+  const last = view.units.at(-1),
+    road = view.route[0]?.formation === ON_ROAD,
+    place = pos ?? nextPlace(ctx, view, road);
+  // a type that is there already is taken as it is, even if our tables do not know it
+  if (type !== last.type) requireVehicle(ctx, { type, country, skill }, place, { road });
+  else {
+    if (skill !== undefined) requireCrew(ctx.tables, 'vehicle', type, skill);
+    requireGround(ctx.terrain, 'vehicle', place, { road }, { type });
+  }
+  return vehicleUnit({ ...own, type, ...place, headingDeg: last.headingDeg, skill: skill ?? last.skill ?? 'Average' });
+}
+
+/** One more aircraft, like the last one: on the free stand that is closest, or beside it. */
+function newAircraft(ctx, { table, category }, view, { type, skill, pos, id, name }) {
   const units = list(get(table, 'units')),
-    lead = units[0],
     last = units.at(-1),
-    type = get(lead, 'type'),
-    airbaseId = get(pointsOf(table)[0], 'airdromeId');
-  if (get(pointsOf(table)[0], 'helipadId') !== undefined) throw new Refusal('NO_STAND', { airbaseId: null, type, wanted: 1, free: 0 });
-  const place =
-    isParked(table) && get(lead, 'parking') !== undefined
-      ? onStand(chooseStands(ctx, airbaseId, category, type, 1, { from: pos ?? view.units.at(-1) })[0])
-      : (pos ?? offset(view.units.at(-1), view.headingDeg, -50, 50));
-  const callsign = get(last, 'callsign'),
-    number = units.length + 1;
+    start = pointsOf(table)[0];
+  if (type !== view.units[0].type) throw new Refusal('MIXED_FLIGHT', { type: view.units[0].type });
+  if (skill !== undefined) requireCrew(ctx.tables, category, type, skill);
+  if (get(start, 'helipadId') !== undefined) throw new Refusal('NO_STAND', { airbaseId: null, type, wanted: 1, free: 0 });
+  const onStands = isParked(table) && get(units[0], 'parking') !== undefined;
+  const place = onStands
+    ? onStand(chooseStands(ctx, get(start, 'airdromeId'), category, type, 1, { from: pos ?? view.units.at(-1) })[0])
+    : (pos ?? offset(view.units.at(-1), view.headingDeg, -50, 50));
   return assign(last, {
-    unitId,
+    unitId: id,
     name,
     ...place,
     skill: skill ?? get(last, 'skill'),
-    onboard_num: String(unitId).padStart(3, '0').slice(-3),
-    callsign:
-      typeof callsign === 'number'
-        ? callsign + 1
-        : { 1: get(callsign, 1) ?? 1, 2: get(callsign, 2) ?? 1, 3: number, name: `${String(get(callsign, 'name')).slice(0, -1)}${number}` },
+    onboard_num: String(id).padStart(3, '0').slice(-3),
+    callsign: nextCallsign(ctx.state, units),
     datalinks: undefined,
   });
 }
 
 export const addUnit = defineOp({
   name: 'add_unit',
+  touches: true,
   summary: 'Adds one unit to a group, of the type given or of the last one, in its place in the layout.',
   input: fields({ groupId: ID, 'type?': NAME, 'pos?': POINT, 'skill?': SKILL, 'name?': NAME }),
   refuses: [
@@ -250,47 +191,27 @@ export const addUnit = defineOp({
     REFUSALS.badGround,
     REFUSALS.outside,
     REFUSALS.nameTaken,
+    REFUSALS.notFlyable,
     { code: 'GROUP_FULL', when: '4 aircraft, 99 vehicles, 1 static' },
     { code: 'MIXED_FLIGHT', when: 'a flight has one type of aircraft' },
     { code: 'NO_STAND', when: 'no free stand is left for the flight' },
     { code: 'NO_TERRAIN_DATA', when: 'without a terrain, nobody knows where the stands are' },
-    { code: 'NOT_FLYABLE', when: 'no player can fly this type' },
     { code: 'KEPT_AS_IS', when: 'a group of ships' },
   ],
   returns: { unitId: 'id of the unit' },
   run(ctx, { groupId, type, pos, skill, name }) {
-    const { state, tables } = ctx,
+    const { state } = ctx,
       placement = findGroup(state, groupId),
-      { table, category, country } = placement,
-      view = groupById(state, groupId);
+      { table, category } = placement,
+      view = groupById(state, groupId),
+      used = usedNames(state);
     if (view.units.length >= LIMITS[category]) throw new Refusal('GROUP_FULL', { maximum: LIMITS[category] });
     if (category === 'ship') throw new Refusal('KEPT_AS_IS', { kind: 'group', id: groupId, why: 'ship' });
-    const last = view.units.at(-1),
-      wanted = type ?? last.type,
-      unitId = nextIds(state).unit,
-      used = usedNames(state);
     if (name !== undefined) checkName('unit', name, used);
-    if (skill !== undefined) requireSkill(tables, category, wanted, skill);
-    const unitName = name ?? freeName(`${view.name}-${view.units.length + 1}`, used.unit);
-    let unit;
-    if (isAircraft(category)) {
-      if (wanted !== view.units[0].type) throw new Refusal('MIXED_FLIGHT', { type: view.units[0].type });
-      unit = newAircraft(ctx, placement, view, { unitId, name: unitName, skill, pos });
-    } else {
-      if (type !== undefined) requireType(tables, category, type, country);
-      const place = pos ?? nextPlace(ctx, view, category),
-        road = view.route[0]?.formation === 'On Road';
-      requireGround(ctx.terrain, category, place, { road }, { type: wanted });
-      unit = vehicleUnit({
-        id: unitId,
-        name: unitName,
-        type: wanted,
-        ...place,
-        headingDeg: last.headingDeg,
-        skill: skill ?? last.skill ?? 'Average',
-      });
-    }
+    const own = { id: nextIds(state).unit, name: name ?? freeName(`${view.name}-${view.units.length + 1}`, used.unit) },
+      make = isAircraft(category) ? newAircraft : newVehicle,
+      unit = make(ctx, placement, view, { ...own, type: type ?? view.units.at(-1).type, pos, skill });
     const next = saveGroup(state, placement, setIn(table, ['units'], append(get(table, 'units'), unit)[0]));
-    return { state: next, changed: [{ kind: 'group', id: groupId }], unitId };
+    return { state: next, changed: [{ kind: 'group', id: groupId }], unitId: own.id };
   },
 });

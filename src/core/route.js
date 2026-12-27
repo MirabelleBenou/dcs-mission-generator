@@ -7,9 +7,9 @@ import { assign, fromJS, get, isTable, keys, list, relist, setIn } from './lua.j
 import { distance, headingTo, radians } from './geo.js';
 import { requireGround, requireInside, waterOnLeg } from './ground.js';
 import { mapUnits } from './edit.js';
+import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
 import { Refusal } from './refusal.js';
 
-const KMH = 3.6;
 /** km/h and metres for a point that does not say; a helicopter counts its height from the ground. */
 export const USUAL = {
   vehicle: { speedKmh: 40, altM: 0, altRef: 'MSL', maxKmh: 120 },
@@ -20,8 +20,7 @@ export const USUAL = {
 /**
  * The formations a ground group can march in. `Custom` needs a model that the mission must also hold: DCS drops it in silence without one.
  */
-export const MARCH_FORMATIONS = ['Off Road', 'On Road', 'Rank', 'Cone', 'Vee', 'Diamond', 'EchelonL', 'EchelonR'];
-const ON_ROAD = 'On Road';
+export const MARCH_FORMATIONS = ['Off Road', ON_ROAD, 'Rank', 'Cone', 'Vee', 'Diamond', 'EchelonL', 'EchelonR'];
 const POINT_TYPES = {
   turningPoint: { type: 'Turning Point', action: 'Turning Point' },
   flyOver: { type: 'Turning Point', action: 'Fly Over Point' },
@@ -29,11 +28,10 @@ const POINT_TYPES = {
   landRefuelRearm: { type: 'LandingReFuAr', action: 'LandingReFuAr' },
 };
 export const WAYPOINT_TYPES = Object.keys(POINT_TYPES);
+/** The points where a flight comes down. */
+export const LANDS = ['land', 'landRefuelRearm'];
 const OWN_HEADING = ['From Ground Area', 'From Ground Area Hot'];
 const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId'];
-
-const isAircraft = (category) => category === 'plane' || category === 'helicopter';
-const xy = (table) => ({ x: get(table, 'x'), y: get(table, 'y') });
 
 /** The tables of the points of a group. */
 export function pointsOf(table) {
@@ -77,16 +75,17 @@ export function waypoint(ctx, category, input) {
 }
 
 /**
- * The fields of a point of the Lua table, from those of the API. Refused: NOT_FOR_CATEGORY, SPEED_AND_TIME, and an airfield that is
- * unknown.
+ * The fields of a point of the Lua table, from those of the API. `old` is the point that they change, if any. Refused: NOT_FOR_CATEGORY,
+ * SPEED_AND_TIME, BAD_VALUE for a speed that such a group never has, NEED_AIRBASE, and NOT_FOUND for an airfield that is unknown.
  */
-export function pointFields(ctx, category, input) {
+export function pointFields(ctx, category, input, old = null) {
   for (const field of Object.keys(input)) {
     const wrong = FIELDS_OF_AIRCRAFT.includes(field) ? !isAircraft(category) : field === 'formation' && category !== 'vehicle';
     if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field, category });
   }
   const { name, altM, altRef, speedKmh, etaS, type, formation, airbaseId } = input;
   if (speedKmh !== undefined && etaS !== undefined) throw new Refusal('SPEED_AND_TIME');
+  if (speedKmh > USUAL[category].maxKmh) throw new Refusal('BAD_VALUE', { field: 'speedKmh', maximum: USUAL[category].maxKmh });
   return {
     ...(name !== undefined && { name }),
     ...(altM !== undefined && { alt: altM }),
@@ -94,16 +93,26 @@ export function pointFields(ctx, category, input) {
     ...(speedKmh !== undefined && { speed: speedKmh / KMH, speed_locked: true, ETA_locked: false }),
     ...(etaS !== undefined && { ETA: etaS, ETA_locked: true, speed_locked: false }),
     ...(formation !== undefined && { type: 'Turning Point', action: formation, formation_template: '' }),
-    ...landing(ctx, type, airbaseId),
+    ...typeAndBase(ctx, type, airbaseId, old),
   };
 }
 
-function landing({ terrain }, type, airbaseId) {
-  if (type === undefined && airbaseId === undefined) return {};
-  if (airbaseId === undefined) return POINT_TYPES[type];
-  const field = terrain?.airfields.find((a) => a.id === airbaseId);
-  if (terrain && !field) throw new Refusal('NOT_FOUND', { kind: 'airbase', id: airbaseId });
+/** What a point is, and the airfield it is on. One that lands is always on a base: that of `airbaseId`, or the one it has already. */
+function typeAndBase(ctx, type, airbaseId, old) {
+  if (airbaseId === undefined) {
+    if (LANDS.includes(type) && !isTied(old)) throw new Refusal('NEED_AIRBASE', { type });
+    return type === undefined ? {} : POINT_TYPES[type];
+  }
+  const field = requireAirbase(ctx, airbaseId);
   return { ...POINT_TYPES[type ?? 'land'], airdromeId: airbaseId, ...(field && { x: field.x, y: field.y, alt: 0, alt_type: 'BARO' }) };
+}
+
+/** The airfield as the terrain knows it, or null without one: then the list of the theatre says whether it exists. */
+function requireAirbase({ terrain, tables, state }, id) {
+  const known = tables.theatres.theatres[state.theatre]?.airports,
+    field = terrain?.airfields.find((airfield) => airfield.id === id);
+  if (terrain ? !field : known && !Object.hasOwn(known, id)) throw new Refusal('NOT_FOUND', { kind: 'airbase', id });
+  return field ?? null;
 }
 
 // ---------------------------------------------------------------- the legs
@@ -148,7 +157,7 @@ export function roadLegs(points, terrain) {
 
 function legsOf(points, terrain) {
   return roadLegs(
-    points.map((p) => ({ ...xy(p), formation: get(p, 'action') })),
+    points.map((p) => ({ ...placeOf(p), formation: get(p, 'action') })),
     terrain,
   );
 }
@@ -206,13 +215,13 @@ function retime(before, points, legs, category) {
 /** Refuses a leg across the water, and a point where the group cannot stand. Only what is new is looked at. */
 function requireRoute({ terrain }, category, before, points) {
   points.forEach((point, i) => {
-    const place = xy(point),
+    const place = placeOf(point),
       road = get(point, 'action') === ON_ROAD,
       isNew = !before.some((old) => sameSpot(old, point));
     if (isNew && isAircraft(category)) requireInside(terrain, place);
     if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, {}, { index: i });
     if (!i || category !== 'vehicle' || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
-    const wet = waterOnLeg(terrain, xy(points[i - 1]), place);
+    const wet = waterOnLeg(terrain, placeOf(points[i - 1]), place);
     if (wet) throw new Refusal('BAD_GROUND', { why: 'water', index: i, ...wet });
   });
 }
@@ -234,7 +243,7 @@ export function putRoute(ctx, { table, category }, points) {
   let next = setIn(table, ['route', 'points'], relist(isTable(old) ? old : fromJS({}), timed));
   if (before.length !== timed.length || !timed.every((point, i) => sameSpot(point, before[i]))) next = withoutSpans(next, category);
   const [moved, turned] = [0, 1].map((i) => !timed[i] !== !before[i] || (timed[i] && !sameLook(timed[i], before[i], ['x', 'y'])));
-  if (moved) next = assign(next, xy(timed[0]));
+  if (moved) next = assign(next, placeOf(timed[0]));
   if (get(timed[0], 'ETA') !== get(before[0], 'ETA')) next = assign(next, { start_time: get(timed[0], 'ETA') });
   return { table: moved || turned ? aimed(next, category) : next, legs };
 }
@@ -266,7 +275,7 @@ export function withoutSpans(table, category) {
 function aimed(table, category) {
   const [start, next] = pointsOf(table);
   if (!next || OWN_HEADING.includes(get(start, 'action')) || get(table, 'manualHeading') === true) return table;
-  return withHeading(table, category, () => headingTo(xy(start), xy(next)));
+  return withHeading(table, category, () => headingTo(placeOf(start), placeOf(next)));
 }
 
 /** The table of a group with the heading of its units changed; `headingOf(unit, i)` in degrees. */

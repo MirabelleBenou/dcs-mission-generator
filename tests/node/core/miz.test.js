@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
-import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { draftMiz, openMiz, saveMiz } from '../../../src/core/miz.js';
 import { packedEntry, readZip, storedEntry, writeZip } from '../../../src/core/zip.js';
 import { blankMission } from '../../../src/core/blank.js';
 import { get, setIn } from '../../../src/core/lua.js';
@@ -162,4 +162,11 @@ test('a blank mission has all that DCS reads, and nothing on it', async () => {
 
 test('a mission can only start on a map we know', () => {
   assert.throws(() => blankMission(tables, { theatre: 'Atlantis' }), refusedWith('UNKNOWN_THEATRE'));
+});
+
+test('the copy that the page keeps has the bytes of the mission', async () => {
+  const state = blankMission(tables),
+    later = withMeta(state, { objective: { target: 1 } });
+  assert.deepEqual(await draftMiz(state), await saveMiz(state));
+  assert.deepEqual(await draftMiz(later), await saveMiz(later));
 });

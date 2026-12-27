@@ -103,8 +103,9 @@ test('a new point goes where it is asked, and does as the one before it', async 
 
 test('a point goes away with its tasks, which are named', async () => {
   const { store, does } = await smallStore();
+  does('add_waypoint', { groupId: 12, point: { pos: { x: 90000, y: -50000 } } });
   assert.deepEqual(does('delete_waypoint', { groupId: 12, index: 1 }).removedTasks, ['Orbit']);
-  assert.equal(groupById(store.state, 12).route.length, 1);
+  assert.equal(groupById(store.state, 12).route.length, 2);
   assert.deepEqual(does('set_route', { groupId: 12, points: [{ pos: { x: 0, y: 0 } }] }).removedTasks, []);
 });
 
@@ -168,9 +169,36 @@ test('a task that counts the points gets a word when their numbers change', asyn
         .mission.replace('["pattern"] = "Circle",', '["pattern"] = "Circle",\n["goToWaypointIndex"] = 1,'),
     },
   });
+  for (const groupId of [12, 13]) does('add_waypoint', { groupId, point: { pos: { x: 90000, y: -50000 } } });
   assert.deepEqual(
     does('delete_waypoint', { groupId: 12, index: 1 }).warnings.map((w) => w.code),
     ['WAYPOINT_NAMED_BY_TASK'],
   );
   assert.deepEqual(does('delete_waypoint', { groupId: 13, index: 1 }).warnings, []);
+});
+
+test('a point that lands is on an airfield that exists, with or without a terrain', async () => {
+  const { store, does, refuses } = await smallStore();
+  assert.deepEqual(refuses('set_waypoint', { groupId: 13, index: 1, airbaseId: 9999 }, 'NOT_FOUND'), { kind: 'airbase', id: 9999 });
+  assert.equal(refuses('set_waypoint', { groupId: 13, index: 1, type: 'land' }, 'NEED_AIRBASE').type, 'land');
+  does('set_waypoint', { groupId: 13, index: 1, type: 'land', airbaseId: 16 });
+  // one that has its airfield already can be asked to land again, or to take fuel there
+  does('set_waypoint', { groupId: 13, index: 1, type: 'landRefuelRearm' });
+  assert.equal(groupById(store.state, 13).route[1].airbaseId, 16);
+});
+
+test('a point that lands no more flies at the height of the one before it', async () => {
+  const { store, does } = await smallStore({ terrain: handMadeTerrain() });
+  does('set_waypoint', { groupId: 11, index: 2, type: 'turningPoint' });
+  const { altM, altRef, airbaseId, type } = groupById(store.state, 11).route[2];
+  assert.deepEqual([altM, altRef, airbaseId, type], [6000, 'MSL', null, 'turningPoint']);
+  does('add_waypoint', { groupId: 13, point: { pos: { x: 9000, y: 74000 }, type: 'land', airbaseId: 14 } });
+  does('set_waypoint', { groupId: 13, index: 2, type: 'flyOver', altM: 200, altRef: 'AGL' });
+  assert.deepEqual([groupById(store.state, 13).route[2].altM, groupById(store.state, 13).route[2].altRef], [200, 'AGL']);
+});
+
+test('nothing on wheels goes at the speed of a jet', async () => {
+  const { refuses } = await smallStore();
+  assert.deepEqual(refuses('set_waypoint', { groupId: 3, index: 1, speedKmh: 3000 }, 'BAD_VALUE'), { field: 'speedKmh', maximum: 120 });
+  refuses('add_waypoint', { groupId: 14, point: { pos: { x: 0, y: 0 }, speedKmh: 900 } }, 'BAD_VALUE');
 });

@@ -2,6 +2,7 @@
  * The operations, by name: the only way to change a mission. The screen, the generator and, later, a language model all come through here.
  */
 import { problemWith } from '../schema.js';
+import { asUntouched } from '../edit.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
@@ -12,10 +13,12 @@ import { changeSide, duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
 import { arrangeUnits, rotateObjects } from './turn.js';
 import { deleteObjects } from './remove.js';
-import { addUnit, setGroup, setUnit } from './units.js';
+import { setGroup } from './groups.js';
+import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
-import { newMission, setBriefing, setDateTime, setWeather } from './frame.js';
+import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
+import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 import { TRIGGER_OPS } from './triggers.js';
 
@@ -127,6 +130,7 @@ const registry = new Map(
     deleteObjects,
     changeSide,
     setGroup,
+    restoreGroup,
     addUnit,
     setUnit,
     setRoute,
@@ -143,7 +147,10 @@ const registry = new Map(
     setAirbase,
     setDateTime,
     setWeather,
+    setCountrySide,
     setBriefing,
+    setBriefingLine,
+    setGenerator,
     applyBatch,
     ...TRIGGER_OPS,
   ].map((op) => [op.name, op]),
@@ -166,5 +173,7 @@ export function runOperation(ctx, name, input) {
   if (!op) throw new Refusal('UNKNOWN_OPERATION', { op: name });
   const problem = problemWith(op.input, input);
   if (problem) throw new Refusal(problem.code, problem.params);
-  return { state: ctx.state, changed: [], warnings: [], ...op.run(ctx, input) };
+  const { touch = true, ...asked } = input,
+    result = { state: ctx.state, changed: [], warnings: [], ...op.run(ctx, asked) };
+  return touch ? result : { ...result, state: asUntouched(ctx.state, result.state) };
 }

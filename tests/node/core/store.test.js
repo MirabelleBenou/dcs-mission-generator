@@ -68,10 +68,12 @@ test('a gesture is one step, and each update starts from the state before it', a
   for (const metres of [100, 200, 300]) assert.ok(gesture.update('move_objects', { ...convoy, byBearingDeg: 0, byDistanceM: metres }).ok);
   assert.equal(groupById(store.state, 3).x, before.x + 300);
   assert.equal(store.canUndo, false);
+  assert.equal(store.gesturing, true);
   gesture.commit();
+  assert.equal(store.gesturing, false);
   assert.equal(store.undoLabel, 'Drag');
-  assert.equal(seen.length, 3);
-  assert.deepEqual(seen[2], [{ kind: 'group', id: 3 }]);
+  assert.equal(seen.length, 4, 'the end of the gesture is told as well');
+  assert.deepEqual(seen[3], [{ kind: 'group', id: 3 }]);
   store.undo();
   assert.equal(groupById(store.state, 3), before);
   assert.equal(store.canUndo, false);
@@ -91,9 +93,11 @@ test('a gesture that is refused on the way keeps its last good place, and one th
   assert.throws(() => gesture.update('move_objects', convoy), /over/);
 });
 
-test('any other call ends an open gesture and keeps it', async () => {
+test('any other change ends an open gesture and keeps it; a question does not', async () => {
   const { store, does } = await smallStore();
   store.gesture('Drag').update('move_objects', { ...convoy, byBearingDeg: 0, byDistanceM: 100 });
+  does('describe_mission', {});
+  assert.equal(store.gesturing, true);
   does('add_group', TANKS);
   store.undo();
   assert.equal(store.undoLabel, 'Drag');

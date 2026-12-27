@@ -1,19 +1,20 @@
 /** What is around the groups: the mission itself, its day, its weather, its briefing. */
-import { assign, get, isTable, keys, setIn } from '../lua.js';
+import { append, assign, fromJS, get, isTable, keys, list, relist, setIn } from '../lua.js';
 import { blankMission } from '../blank.js';
 import { addEntry, setText } from '../dictionary.js';
-import { mission } from '../edit.js';
+import { mission, sideOfCountry } from '../edit.js';
 import { normalDeg } from '../geo.js';
-import { briefing, clock, weather } from '../views.js';
-import { withRoot } from '../state.js';
+import { briefing, clock, groups, weather } from '../views.js';
+import { countryInfo } from '../tables.js';
+import { withMeta, withRoot } from '../state.js';
+import { KMH } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, METRES, NAME, TEXT, defineOp, fields } from './define.js';
+import { DEGREES, METRES, NAME, REFUSALS, SIDE, TEXT, defineOp, fields } from './define.js';
 
 const DATE = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
 const START = { type: 'integer', minimum: 0, maximum: 86399 };
 const BAD_DATE = { code: 'BAD_VALUE', when: 'a day that is not in the calendar, or an hour that is not in the day' };
-const KMH = 3.6,
-  MMHG_PER_HPA = 760 / 1013.25;
+const MMHG_PER_HPA = 760 / 1013.25;
 
 /** « 1985-06-01 » as DCS writes a date. */
 function dateOf(text) {
@@ -47,6 +48,53 @@ export const setDateTime = defineOp({
     const dated = date === undefined ? root : setIn(root, ['date'], isTable(old) ? assign(old, dateOf(date)) : dateOf(date));
     const next = withRoot(state, 'mission', startS === undefined ? dated : setIn(dated, ['start_time'], startS));
     return { state: next, changed: [{ kind: 'mission', id: 'clock' }], ...clock(next) };
+  },
+});
+
+export const setCountrySide = defineOp({
+  name: 'set_country_side',
+  summary: 'Puts a country on a side, as long as it has nothing in the mission.',
+  input: fields({ country: NAME, side: SIDE }),
+  refuses: [REFUSALS.unknownCountry, { code: 'COUNTRY_IN_USE', when: 'the country has groups in the mission: `count` says how many' }],
+  run({ state, tables }, { country, side }) {
+    const info = countryInfo(tables, country);
+    if (!info) throw new Refusal('UNKNOWN_COUNTRY', { country });
+    const now = sideOfCountry(state, info.id);
+    if (now === side) return {};
+    const count = groups(state).filter((group) => group.countryId === info.id).length;
+    if (count) throw new Refusal('COUNTRY_IN_USE', { country, count });
+    const { root } = state.docs.mission,
+      members = (name) => get(root, 'coalitions', name);
+    const without = now
+      ? setIn(
+          root,
+          ['coalitions', now],
+          relist(
+            members(now),
+            list(members(now)).filter((id) => id !== info.id),
+          ),
+        )
+      : root;
+    const joined = append(isTable(members(side)) ? members(side) : fromJS({}), info.id)[0];
+    return { state: withRoot(state, 'mission', setIn(without, ['coalitions', side], joined)), changed: [{ kind: 'mission', id: 'sides' }] };
+  },
+});
+
+export const setGenerator = defineOp({
+  name: 'set_generator',
+  summary: 'Notes the order that the generator was given and what it said, to draw again later: nothing for DCS.',
+  input: fields({
+    order: { type: 'object' },
+    'tries?': { type: 'object' },
+    'slots?': { type: 'object' },
+    'refused?': { type: 'array', items: { type: 'object' } },
+    'summary?': { type: ['object', 'null'] },
+  }),
+  run({ state }, { order, tries = {}, slots = {}, refused = [], summary = null }) {
+    return {
+      state: withMeta(state, { generator: { order, tries, slots, refused, summary } }),
+      changed: [{ kind: 'mission', id: 'generator' }],
+    };
   },
 });
 
@@ -159,6 +207,20 @@ export const setBriefing = defineOp({
   run({ state }, wanted) {
     const next = Object.entries(wanted).reduce((s, [name, text]) => setText(withKey(s, TEXTS[name]), [TEXTS[name]], text), state);
     return { state: next, changed: [{ kind: 'mission', id: 'briefing' }], briefing: briefing(next) };
+  },
+});
+
+export const setBriefingLine = defineOp({
+  name: 'set_briefing_line',
+  summary: 'Corrects a line of the briefing that is written from the mission, or gives back ours: `text` null.',
+  input: fields({ key: NAME, text: { type: ['string', 'null'] }, 'from?': TEXT }),
+  returns: { corrections: 'every correction, by the key of its line' },
+  run({ state }, { key, text, from = '' }) {
+    const { [key]: old, ...others } = state.meta.briefing;
+    const corrections = text === null ? others : { ...others, [key]: { text, from } };
+    const same = text === null ? !old : old?.text === text && old.from === from;
+    const changed = [{ kind: 'mission', id: 'briefing' }];
+    return same ? { corrections: state.meta.briefing } : { state: withMeta(state, { briefing: corrections }), changed, corrections };
   },
 });
 

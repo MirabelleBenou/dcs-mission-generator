@@ -3,7 +3,8 @@
  * Every function gives a new state.
  */
 import { append, assign, fromJS, get, isTable, keys, list, relist, removeIn, setIn } from './lua.js';
-import { withGroupMeta, withMeta, withRoot } from './state.js';
+import { withGroupMeta, withMeta, withOrigin, withRoot } from './state.js';
+import { groupById } from './views.js';
 import { highestIds, highestOf, indexOf, zoneTables } from './walk.js';
 import { mentionedNumbers } from './references.js';
 import { translated, withNamesInKeys } from './dictionary.js';
@@ -61,11 +62,38 @@ export function putZone(state, before, after) {
 }
 
 /** The state with a group changed by the user: from now on the generator leaves it alone. */
-export function saveGroup(state, { path, table: before }, table) {
-  if (table === before) return state;
-  const [worded, named] = withNamesInKeys(state, table, before),
-    next = withRoot(worded, 'mission', setIn(mission(worded), path, named));
-  return withGroupMeta(next, get(table, 'groupId'), { touched: true });
+export function saveGroup(state, placement, table) {
+  if (table === placement.table) return state;
+  const [worded, named] = withNamesInKeys(state, table, placement.table);
+  return touch(withRoot(worded, 'mission', setIn(mission(worded), placement.path, named)), originOf(state, placement));
+}
+
+/** What a group was before the user changed it for the first time: that is what `restore_group` puts back. */
+export function originOf(state, { id, side, country, category, table }) {
+  return (
+    state.origins?.[id] ?? Object.freeze({ side, country, category, table, name: groupById(state, id).name, meta: state.meta.groups[id] })
+  );
+}
+
+/** The state with a group marked as changed by the user. */
+export function touch(state, origin) {
+  const id = get(origin.table, 'groupId');
+  return withOrigin(withGroupMeta(state, id, { touched: true }), id, origin);
+}
+
+/**
+ * The state with its groups marked as they were before. For who puts by batch, as the generator does: a group that it changes is not one that
+ * the user has taken in hand. One of the file still gets an entry, so that the checks look at it.
+ */
+export function asUntouched(before, after) {
+  const old = before.meta.groups,
+    changed = Object.keys(after.meta.groups).filter((id) => after.meta.groups[id].touched && !old[id]?.touched);
+  const asOld = changed.map((id) => {
+    const { touched, ...notes } = after.meta.groups[id];
+    return [id, Object.freeze(old[id] ? { ...notes, ...(old[id].touched === false && { touched: false }) } : { ...notes, touched: false })];
+  });
+  const kept = changed.reduce((state, id) => withOrigin(state, id, before.origins?.[id]), after);
+  return withMeta(kept, { groups: Object.freeze({ ...after.meta.groups, ...Object.fromEntries(asOld) }) });
 }
 
 /**
@@ -95,7 +123,10 @@ function joinSide(tables, state, side, country) {
   if (!info) throw new Refusal('UNKNOWN_COUNTRY', { country });
   const other = sideOfCountry(state, info.id);
   if (other === side) return state;
-  if (other === 'blue' || other === 'red') throw new Refusal('COUNTRY_ON_OTHER_SIDE', { country, side: other });
+  // a neutral country that has something on the map stays neutral: changing sides would leave its groups on the wrong one
+  const standsIn = indexOf(mission(state)).pieces.find(({ where }) => where.countryId === info.id && where.side !== side)?.where.side;
+  const taken = other === 'blue' || other === 'red' ? other : standsIn;
+  if (taken) throw new Refusal('COUNTRY_ON_OTHER_SIDE', { country, side: taken });
   let root = mission(state);
   if (other)
     root = setIn(
@@ -123,8 +154,9 @@ export function takeOutGroup(state, { path, table }) {
   const next = rest.length
     ? setIn(root, place, relist(get(root, ...place), rest))
     : withoutEmptyCountry(removeIn(root, place.slice(0, -1)), path.slice(0, 3), path[3]);
-  const kept = withRoot(state, 'mission', next),
-    { [get(table, 'groupId')]: gone, ...others } = kept.meta.groups;
+  const id = get(table, 'groupId'),
+    kept = withOrigin(withRoot(state, 'mission', next), id, undefined),
+    { [id]: gone, ...others } = kept.meta.groups;
   return gone ? withMeta(kept, { groups: Object.freeze(others) }) : kept;
 }
 
