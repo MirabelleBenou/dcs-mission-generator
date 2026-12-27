@@ -37,8 +37,10 @@ test('the two languages have the same sentences', () => {
 test('a strike reads like this in French', () => {
   assert.equal(
     plain(writeBriefing(addSecrets(strike()).state)),
-    `Situation
+    `Contexte
 Syrie, 14 mai 1986. La mission commence à 5 h 30, heure locale.
+
+Situation
 L’adversaire tient un dépôt de carburant à 52 km au sud-est de Taftanaz.
 Force amie à 11 km à l’ouest de l’objectif, en 37S CV 344 549 : 2 chars et 1 véhicule blindé.
 
@@ -81,8 +83,8 @@ HIND 2 : 251,000 MHz AM.`,
 test('and like this in English', () => {
   const briefing = writeBriefing(strike({ title: 'RED WIND' }).state, { lang: 'en' });
   assert.equal(briefing.title, 'RED WIND');
+  assert.deepEqual(linesOf(briefing, 'context'), ['Syria, 14 May 1986. The mission starts at 05:30, local time.']);
   assert.deepEqual(linesOf(briefing, 'situation'), [
-    'Syria, 14 May 1986. The mission starts at 05:30, local time.',
     'The enemy holds a fuel depot 52 km south-east of Taftanaz.',
     'Friendly force 11 km west of the objective, at 37S CV 344 549: 2 tanks and 1 armoured vehicle.',
   ]);
@@ -97,7 +99,7 @@ test('without an objective, nothing is made up', () => {
   const m = new Mission({ title: '' });
   const briefing = writeBriefing(m.state);
   assert.equal(briefing.title, 'Mission sans titre');
-  assert.deepEqual(linesOf(briefing, 'situation').slice(1), ['La mission ne désigne aucun objectif.']);
+  assert.deepEqual(linesOf(briefing, 'situation'), ['La mission ne désigne aucun objectif.']);
   assert.deepEqual(linesOf(briefing, 'enemy')[0], 'Aucune défense antiaérienne n’est signalée.');
   assert.deepEqual(linesOf(briefing, 'objective'), ['Aucun objectif n’est désigné.']);
   assert.deepEqual(linesOf(briefing, 'execution'), ['Les vols restent à créer dans Mission Plan.']);
@@ -109,7 +111,7 @@ test('places take the right « de » and « à »', () => {
   const held = (x, y, options) => {
     const m = new Mission();
     m.objective({ group: m.building('red', { x, y }, 'Workshop A') });
-    return linesOf(writeBriefing(m.state, { terrain: PLACES, ...options }), 'situation')[1];
+    return linesOf(writeBriefing(m.state, { terrain: PLACES, ...options }), 'situation')[0];
   };
   assert.equal(held(126000, 142000), 'L’adversaire fait tourner une usine à 20 km à l’est d’Alep.');
   assert.equal(held(126000, 142000, { lang: 'en' }), 'The enemy is running a factory 20 km east of Aleppo.');
@@ -117,6 +119,18 @@ test('places take the right « de » and « à »', () => {
   assert.equal(held(95000, 160000), 'L’adversaire fait tourner une usine à 15 km au nord du Caire.');
   assert.equal(held(25000, 140000), 'L’adversaire fait tourner une usine à 15 km au sud des Milles.');
   assert.match(held(78000, 128000), /de Homs\.$/, 'barracks are not a place that people know');
+});
+
+test('the context says the region by its nearest airfield, never the town beside the objective', () => {
+  const airfields = [
+    { name: 'Aleppo', runways: [{}], x: GOAL.x + 30000, y: GOAL.y },
+    { name: 'HS02', runways: [], x: GOAL.x + 500, y: GOAL.y },
+  ];
+  const terrain = { towns: [{ name: 'Fairuzah', x: GOAL.x + 800, y: GOAL.y }], airfields },
+    context = (state, lang) => linesOf(writeBriefing(state, { terrain, lang }), 'context')[0];
+  assert.match(context(strike().state, 'fr'), /^Syrie, région d’Aleppo, 14 mai 1986\. /);
+  assert.match(context(strike().state, 'en'), /^Syria, Aleppo area, 14 May 1986\. /);
+  assert.match(context(new Mission().state, 'fr'), /^Syrie, 14 mai 1986\. /, 'without an objective, no region is meant');
 });
 
 test('one of a kind is one, two are several', () => {
