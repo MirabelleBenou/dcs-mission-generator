@@ -136,7 +136,7 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 
 .mg-heading-field { display: flex; align-items: flex-end; gap: 8px; }
 .mg-heading-field .mg-field { flex: 1; min-width: 0; }
-#mg .mg-dial {
+:is(#mg, .mg-window) .mg-dial {
   flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--mg-line); border-radius: 50%; background: transparent;
   color: var(--mg-accent);
   cursor: grab; touch-action: none;
