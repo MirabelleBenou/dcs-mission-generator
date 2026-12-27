@@ -202,3 +202,18 @@ test('nothing on wheels goes at the speed of a jet', async () => {
   assert.deepEqual(refuses('set_waypoint', { groupId: 3, index: 1, speedKmh: 3000 }, 'BAD_VALUE'), { field: 'speedKmh', maximum: 120 });
   refuses('add_waypoint', { groupId: 14, point: { pos: { x: 0, y: 0 }, speedKmh: 900 } }, 'BAD_VALUE');
 });
+
+test('a group that crosses water already can lose a unit, but not be sent across water again', async () => {
+  const dry = handMadeTerrain(),
+    { store, does, refuses } = await smallStore({ terrain: dry });
+  const { groupId, unitIds } = does('add_group', {
+    side: 'red',
+    country: 'USSR',
+    pos: { x: -22000, y: 64000 },
+    units: [{ type: 'T-55', count: 2 }],
+    route: [{ pos: { x: -22000, y: 70000 } }],
+  });
+  store.setTerrain({ ...dry, ground: (p) => (p.y > 66000 && p.y < 67000 ? 'water' : dry.ground(p)) });
+  does('delete_objects', { refs: [{ kind: 'unit', id: unitIds[0] }] });
+  assert.equal(refuses('add_waypoint', { groupId, point: { pos: { x: -22000, y: 60000 } } }, 'BAD_GROUND').why, 'water');
+});
