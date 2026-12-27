@@ -1,16 +1,17 @@
 /**
  * When the objective moves, the flights that were going to it go on going to it: the points that were aimed at it move as much, in the same
- * operation, so one step of undo puts everything back.
+ * operation, so one step of undo puts everything back. `runOperation` asks it of every operation: none has to think of it.
  */
 import { assign } from './lua.js';
 import { asUntouched, findGroup, saveGroup } from './edit.js';
 import { distance, headingTo } from './geo.js';
 import { isAircraft, placeOf } from './kinds.js';
 import { AIMED_WITHIN_M } from './limits.js';
-import { objectivePlace } from './player-checks.js';
+import { STRIKES, objectivePlace } from './player-checks.js';
 import { pointsOf, putRoute } from './route.js';
 import { withMeta } from './state.js';
-import { groups } from './views.js';
+import { roleOf } from './tasks.js';
+import { groupById, groupOfUnit, groups } from './views.js';
 import { Refusal } from './refusal.js';
 
 const NAME = 'OBJ'; // that of the point of attack in the routes of the generator
@@ -55,22 +56,46 @@ function moveFlight(ctx, state, flight, indexes, by) {
 }
 
 /**
+ * Is a flight on a side that attacks the objective? A group has a side, and the others attack it. A target of the map has none: they are
+ * those of the players who strike it, else of whoever strikes it, else of the players who go there. An enemy patrol only flies over it.
+ */
+function attacks(state, place) {
+  const { group } = state.meta.objective;
+  if (group) {
+    const { side } = groupById(state, group);
+    return (flight) => flight.side !== side;
+  }
+  const there = groups(state).filter((flight) => isAircraft(flight.category) && aimedAt(state, flight, place).length),
+    strike = there.filter(({ task }) => STRIKES.includes(roleOf(task))),
+    flown = (flights) => flights.filter(({ players }) => players > 0);
+  const sides = new Set(([flown(strike), strike, flown(there)].find(({ length }) => length) ?? []).map(({ side }) => side));
+  return ({ side }) => sides.has(side);
+}
+
+/** The groups that an operation changed itself: those that moved with the objective do not follow it as well. */
+const changedBy = (state, refs) =>
+  new Set(refs.flatMap(({ kind, id }) => (kind === 'group' ? [id] : kind === 'unit' ? [groupOfUnit(state, id)?.id] : [])));
+
+/**
  * The state where the flights follow the objective from where it was in `before`. One that is locked stays, and so does one that could no
- * longer keep an hour that was fixed: the check `OBJECTIVE_OFF_ROUTE` says so.
+ * longer keep an hour that was fixed: the check `OBJECTIVE_OFF_ROUTE` says so when it is far. Another objective is not one that moved.
  * @param {{ terrain: object | null, tables: object }} ctx
- * @param {object} before  the state before the objective moved
- * @param {object} after  the same, where it has
- * @param {Set<number>} moved  the groups that moved with it
+ * @param {object} before  the state before the operation
+ * @param {object} after  the state that it gives
+ * @param {{ kind: string, id: number }[]} changed  what it changed
  * @returns {{ state: object, followed: { groupId: number, name: string, indexes: number[], byBearingDeg: number, byDistanceM: number }[] }}
  */
-export function followObjective(ctx, before, after, moved = new Set()) {
-  const [from, to] = [objectivePlace(before), objectivePlace(after)],
-    followed = [];
+export function followObjective(ctx, before, after, changed) {
+  const followed = [],
+    [was, is] = [before, after].map(({ meta }) => JSON.stringify(meta.objective));
+  if (before === after || was !== is) return { state: after, followed };
+  const [from, to] = [objectivePlace(before), objectivePlace(after)];
   if (!from || !to || (from.x === to.x && from.y === to.y)) return { state: after, followed };
   const by = { x: to.x - from.x, y: to.y - from.y },
-    objective = groups(after).find(({ id }) => id === after.meta.objective.group);
+    moved = changedBy(after, changed),
+    isOfThem = attacks(before, from);
   const flights = groups(after).filter(
-    ({ id, side, category, meta }) => isAircraft(category) && side !== objective?.side && !moved.has(id) && !meta?.locked,
+    (flight) => isAircraft(flight.category) && isOfThem(flight) && !moved.has(flight.id) && !flight.meta?.locked,
   );
   let state = after;
   for (const flight of flights) {

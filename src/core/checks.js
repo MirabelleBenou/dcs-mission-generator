@@ -21,6 +21,7 @@ import {
   helicopterWind,
   noOneForSam,
   objectiveOffRoute,
+  objectivePlace,
   playerFlights,
   routeUnderFire,
   tooFar,
@@ -30,7 +31,7 @@ import { FOREIGN_AIRFIELD_M, MAX_GROUND_UNITS } from './limits.js';
 import { isAircraftStatic } from './fitness.js';
 import { scriptProblems, sentenceProblems } from './triggers/check.js';
 import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.js';
-import { ON_ROAD } from './kinds.js';
+import { ON_ROAD, isAircraft } from './kinds.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
 
@@ -38,7 +39,8 @@ import { typeInfo } from './tables.js';
  * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
  *   params: { found: object[] }, refs: { kind: string, id: number }[] }} Check
  *   `notLooked`: nobody could look, and `why` says what lacked: `noTerrain`, `noTable`, `untouched` (a mission that was opened, where
- *   nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`. `ok` is true for `good` alone.
+ *   nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, or `unknownType`: `params.types` then names the types
+ *   that the tables do not know. `ok` is true for `good` alone.
  *   `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide
  */
 
@@ -48,7 +50,8 @@ const isGround = ({ category }) => category === 'vehicle' || category === 'stati
 const groupRef = ({ id }) => ({ kind: 'group', id });
 
 /**
- * Each check gives what is wrong: a list of `{ params, refs }`. `needs`: what it cannot do without, in the order in which its lack is said;
+ * Each check gives what is wrong: a list of `{ params, refs }`, and what the tables do not know of what it looked at: `{ unknown, refs }`,
+ * a list of types. `needs`: what it cannot do without, in the order in which its lack is said;
  * without `everything`, it looks only at what was put or touched here.
  */
 const CHECKS = {
@@ -88,7 +91,7 @@ const NEEDS = {
   terrain: { why: 'noTerrain', first: true, has: ({ terrain }) => Boolean(terrain) },
   years: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.serviceYears) },
   ranges: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.threatWeights && tables.templates) },
-  objective: { why: 'noObjective', has: ({ state }) => Boolean(state.meta.objective) },
+  objective: { why: 'noObjective', has: ({ state }) => objectivePlace(state) !== null },
   players: { why: 'noPlayers', has: ({ flights }) => flights.length > 0 },
   route: { why: 'noRoute', has: ({ flights }) => flights.some(({ route }) => route.length > 1) },
   steadyWeather: { why: 'dynamicWeather', has: ({ state }) => !weather(state).dynamic },
@@ -115,9 +118,14 @@ export function check(state, { terrain, tables }) {
     return missing ? NEEDS[missing].why : null;
   };
   const run = ([code, row]) => {
-    const why = lacks(row),
-      found = why ? [] : row.find(ctx),
-      judged = why ? 'notLooked' : found.length ? 'toSee' : 'good';
+    const lack = lacks(row),
+      items = lack ? [] : row.find(ctx),
+      found = items.filter(({ unknown }) => !unknown),
+      types = [...new Set(items.flatMap(({ unknown = [] }) => unknown))];
+    // what is wrong is said first; without it, nothing is good as long as there is a type that the tables do not know
+    const why = lack ?? (types.length && !found.length ? 'unknownType' : null),
+      judged = why ? 'notLooked' : found.length ? 'toSee' : 'good',
+      about = found.length ? found : items;
     const severity = row.blocking ? 'blocking' : 'warning';
     return {
       code,
@@ -125,8 +133,8 @@ export function check(state, { terrain, tables }) {
       ok: judged === 'good',
       why,
       severity,
-      params: { found: found.map(({ params }) => params) },
-      refs: found.flatMap(({ refs }) => refs),
+      params: { found: found.map(({ params }) => params), ...(types.length && { types }) },
+      refs: about.flatMap(({ refs }) => refs),
     };
   };
   const checks = Object.freeze(Object.entries(CHECKS).map(run));
@@ -271,18 +279,22 @@ function namedButGone({ state }) {
     }));
 }
 
-/** Types that were not in service yet in the year of the mission. */
+/** Types that were not in service yet in the year of the mission, and those whose year nobody knows. A building has no year. */
 function tooRecent({ state, tables, ours }) {
-  const years = tables.serviceYears.vehicles,
+  const { vehicles = {}, aircraft = {} } = tables.serviceYears,
     year = Number(clock(state).date.slice(0, 4));
-  return ours
-    .filter((group) => group.category === 'vehicle')
-    .flatMap((group) => {
-      const types = [...new Set(group.units.map((unit) => unit.type))].filter(
-        (type) => Object.hasOwn(years, type) && years[type][0] > year,
-      );
-      return types.map((type) => ({ params: { type, from: years[type][0], year }, refs: [groupRef(group)] }));
+  const yearsOf = (group, { kind, type }) => {
+    const table = isAircraft(group.category) || isAircraftStatic(kind) ? aircraft : vehicles;
+    return Object.hasOwn(table, type) ? table[type] : null;
+  };
+  return ours.flatMap((group) => {
+    const dated = group.category === 'static' ? group.units.filter(({ kind }) => isAircraftStatic(kind)) : group.units,
+      byType = new Map(dated.map((unit) => [unit.type, yearsOf(group, unit)]));
+    return [...byType].flatMap(([type, years]) => {
+      if (!years) return [{ unknown: [type], refs: [groupRef(group)] }];
+      return years[0] > year ? [{ params: { type, from: years[0], year }, refs: [groupRef(group)] }] : [];
     });
+  });
 }
 
 const modulesOfFile = new WeakMap();

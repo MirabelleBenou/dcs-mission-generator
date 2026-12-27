@@ -106,6 +106,24 @@ test('a type that was not in service yet is said, when the years are known', asy
   assert.deepEqual(wrong(store.state, terrain, { ...tables, serviceYears: { vehicles: { 'T-55': [1958, 1958, null] } } }), ['TOO_RECENT']);
 });
 
+test('an aircraft has its time too, on a stand or as a static; a type whose year nobody knows is named', async () => {
+  const { store, does } = await smallStore({ terrain });
+  does('set_date_time', { date: '1965-06-01' });
+  const said = () => check(store.state, { terrain, tables }).find(({ code }) => code === 'TOO_RECENT');
+  const { groupId } = does('add_flight', { ...FLIGHT, type: 'F-16C_50' });
+  assert.deepEqual([said().state, said().params.found], ['toSee', [{ type: 'F-16C_50', from: 1984, year: 1965 }]]);
+  does('delete_objects', { refs: [{ kind: 'group', id: groupId }] });
+  const put = does('add_static', { side: 'blue', country: 'USA', type: 'F-16C_50', pos: at(60000, 0) }).groupId;
+  assert.deepEqual([said().state, said().refs], ['toSee', [{ kind: 'group', id: put }]]);
+  does('delete_objects', { refs: [{ kind: 'group', id: put }] });
+  does('add_static', { side: 'blue', country: 'USA', type: 'Warehouse', pos: at(60000, 0) });
+  assert.equal(said().state, 'good', 'a building has no year');
+  does('add_group', { ...TANKS, units: [{ type: 'T-55' }, { type: 'ZIL-135' }] });
+  assert.deepEqual([said().state, said().why, said().params.types], ['notLooked', 'unknownType', ['ZIL-135']]);
+  const { notLooked } = does('check_mission', {});
+  assert.deepEqual(notLooked.find(({ code }) => code === 'TOO_RECENT').types, ['ZIL-135']);
+});
+
 test('a type that DCS only has with a module is left out of the lists, and said when it is put', async () => {
   const { store, does } = await smallStore({ terrain });
   const found = (input) => does('list_types', { category: 'vehicle', limit: 500, ...input }).types;

@@ -9,9 +9,7 @@ import { withMeta } from '../state.js';
 import { zoneTables } from '../walk.js';
 import { zones } from '../views.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, ID, METRES, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js';
-import { FOLLOWED } from './place.js';
-import { followObjective } from '../follow.js';
+import { DEGREES, FOLLOWED, ID, METRES, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js';
 
 const CIRCLE = 0,
   QUAD = 2;
@@ -197,9 +195,7 @@ export const setTarget = defineOp({
       state = putZone(state, findZone(state, zoneId), null);
       zoneId = null;
     } else if (around) ({ state, zoneId } = withZone(state, { name: freeName(`Target ${targetId}`, usedNames(state).zone), ...around }));
-    const { state: next, followed } = followObjective(ctx, ctx.state, putTarget(state, { ...target, zoneId }));
-    const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
-    return { state: next, changed: [{ kind: 'target', id: targetId }, ...flights], zoneId, followed };
+    return { state: putTarget(state, { ...target, zoneId }), changed: [{ kind: 'target', id: targetId }], zoneId };
   },
 });
 

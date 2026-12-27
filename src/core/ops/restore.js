@@ -6,7 +6,7 @@ import { withMeta } from '../state.js';
 import { indexOf } from '../walk.js';
 import { groupById } from '../views.js';
 import { Refusal } from '../refusal.js';
-import { ID, REFUSALS, defineOp, fields } from './define.js';
+import { FOLLOWED, ID, REFUSALS, defineOp, fields } from './define.js';
 
 /** Can `restore_group` do something for this group? What was put by hand has nothing to go back to. */
 export function canRestore(state, groupId) {
@@ -33,6 +33,7 @@ export const restoreGroup = defineOp({
     REFUSALS.nameTaken,
     { code: 'NOTHING_TO_RESTORE', when: 'the group was put by hand, or nobody changed it since the mission was opened' },
   ],
+  returns: { followed: FOLLOWED },
   run(ctx, { groupId }) {
     const { state } = ctx,
       placement = findGroup(state, groupId);
