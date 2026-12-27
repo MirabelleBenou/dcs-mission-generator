@@ -26,6 +26,15 @@ def screens(mission):
         mission.tab('mission')
         mission.unfold()
         yield name
+    told = mission.ask('add_task', groupId=flight['id'], index=0, task='attackGroup', params={'targetId': longest['id']})
+    mission.field(f'task.0.{told["taskIndex"]}').click()
+    mission.unfold()
+    yield 'task'
+    mission.field('task.onMap').click()
+    page.locator('.mg-pick').wait_for()
+    yield 'pick'
+    page.keyboard.press('Escape')
+    mission.field(f'task.0.{told["taskIndex"]}').click()
     mission.select('unit', mission.group(longest['id'])['units'][0]['id'])
     mission.unfold()
     yield 'unit'

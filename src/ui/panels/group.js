@@ -10,6 +10,14 @@ import { button, field, section, segmented, select } from '../kit.js';
 import { groupOfRef, templateName } from '../titles.js';
 import { toMgrs } from '../rp.js';
 import { sideLabel } from '../side.js';
+import { conductSection } from './equipment/conduct.js';
+import { fittingsSection } from './equipment/fittings.js';
+import { liverySection } from './equipment/livery.js';
+import { loadSection } from './equipment/load.js';
+import { radioSection } from './equipment/radio.js';
+import { startSection } from './equipment/start.js';
+import { padSection } from './equipment/stock.js';
+import { tasksSection } from './equipment/tasks.js';
 import { flightSection } from './flight.js';
 import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
@@ -24,11 +32,15 @@ export function groupPanel(app, generator) {
   return el('div', {}, backRow(app, group), about(group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(group.meta.why)] }),
-    isFlight && flightSection(app, group),
+    ...(isFlight ? [flightSection, startSection, loadSection, liverySection, radioSection, fittingsSection] : [])
+      .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group),
+    category !== 'static' && tasksSection(app, group),
     category === 'vehicle' && group.units.length > 1 && formationSection(app, group),
     unitsSection(app, group),
+    category !== 'static' && conductSection(app, group),
     category !== 'static' && ordersSection(app, group),
+    category === 'static' && padSection(app, group),
     category !== 'ship' && sideSection(app, group),
     actions(app, group, generator));
 }

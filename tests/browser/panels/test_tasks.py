@@ -1,0 +1,230 @@
+"""What a group is told along its route: a task is chosen by its sentence, and its target is shown on the map."""
+import re
+
+import pytest
+
+from user import open_miz
+
+FROM, TO = {'x': 40400, 'y': 7600}, {'x': 60400, 'y': 17600}
+MIDDLE = {'x': 50400, 'y': 12600}
+
+
+@pytest.fixture
+def front(online):
+    """front(type=…, …): a flight that goes to three tanks of the other side, and another one beside it: `mission.id`, `.foe`, `.other`."""
+    def start(width=1440, height=900, language='fr', touch=False, **more):
+        mission = online(width, height, language, touch).with_terrain()
+        mission.start('blank')
+        usual = {'side': 'blue', 'country': 'CJTF Blue', 'type': 'Mi-24P', 'count': 2, 'player': True, 'start': 'air', 'pos': FROM,
+                 'route': [{'pos': MIDDLE}, {'pos': TO}]}
+        put = lambda **given: mission.ask('add_flight', **{**usual, **given})['groupId']
+        mission.id = put(name='Meneur', **more)
+        mission.other = put(name='Partenaire', pos={'x': 40400, 'y': 12600}, **more)
+        tanks = {'side': 'red', 'country': 'USSR', 'name': 'Chars', 'units': [{'type': 'T-55', 'count': 3}]}
+        mission.foe = mission.ask('add_group', pos=TO, **tanks)['groupId']
+        choose(mission, mission.id)
+        return mission
+    return start
+
+
+def choose(mission, id):
+    mission.select('group', id)
+    mission.tab('mission')
+    if mission.page.locator('[data-fold="group.tasks"] [aria-expanded=true]').count() == 0:
+        mission.fold('group.tasks')
+
+
+def told(mission, id=None):
+    """`[(point, task of DCS, its params)]`: what the group is told, without what DCS puts there by itself."""
+    points = mission.ask('get_object', ref={'kind': 'group', 'id': id or mission.id}, parts=['tasks'])['object']['tasks']
+    return [(index, entry['id'], entry['params']) for index, point in enumerate(points) for entry in list(point['params']['tasks'] or [])
+            if not entry['auto']]
+
+
+def sentence(mission, start):
+    """The value of the first sentence of the list that starts so."""
+    texts = {text: value for group in mission.options('tasks.add').values() for text, value in group.items()}
+    return next(value for text, value in texts.items() if text.startswith(start))
+
+
+def add(mission, start):
+    mission.choose('tasks.add', sentence(mission, start))
+
+
+def touch(mission, id):
+    """A finger, or the mouse, on the symbol of a group, once it is in sight."""
+    page = mission.page
+    page.evaluate('id => missionGenerator.session.show({ kind: "group", id })', id)
+    page.locator('.mg-pick').wait_for()
+    box = page.locator(f'[data-grip="group {id}"]').first.bounding_box()
+    middle = (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    page.touchscreen.tap(*middle) if page.evaluate('navigator.maxTouchPoints') else page.mouse.click(*middle)
+
+
+def heads(mission):
+    return [text.split('\n')[0] for text in mission.page.locator('.mg-task-head').all_inner_texts()]
+
+
+def test_a_whole_sentence_is_one_gesture(front):
+    mission = front()
+    ready = mission.options('tasks.add')[mission.text('tasks.ready')]
+    [escort] = [text for text in ready if text.startswith('Escorter Partenaire')]
+    assert 'Escorte' in escort                                              # it says that the role of the flight changes with it
+    mission.step(lambda: mission.choose('tasks.add', ready[escort]), 'op.addTask')
+    assert mission.group(mission.id)['task'] == 'Escort'
+    [(point, task, params)] = told(mission)
+    assert (point, task, params['groupId']) == (0, 'Escort', mission.other)
+    assert mission.summary('group.tasks') == 'Escorter Partenaire'
+    card = mission.page.locator('.mg-task', has=mission.page.locator('[aria-expanded=true]'))
+    assert mission.text('task.unseen') in card.inner_text()                                 # and no DCS has shown it yet
+
+
+@pytest.mark.parametrize('width, height, finger', [(1440, 900, False), (390, 844, True)])
+def test_the_target_is_shown_on_the_map(front, width, height, finger):
+    mission = front(width, height, touch=finger)
+    page = mission.page
+    add(mission, 'Attaquer un groupe…')
+    assert mission.text('pick.foe') in page.locator('.mg-pick').inner_text() and told(mission) == []
+    touch(mission, mission.other)                                           # one of ours: said, and the map still waits
+    assert mission.text('refusal.WRONG_TARGET.friendly') in page.locator('.mg-pick').inner_text() and told(mission) == []
+    # the route ends on the target and covers it with its last point: the finger means the target
+    touch(mission, mission.foe)
+    [(point, task, params)] = told(mission)
+    assert (point, task, params['groupId']) == (1, 'AttackGroup', mission.foe)
+    assert page.locator('.mg-pick').count() == 0 and mission.chosen()['id'] == mission.id
+    assert page.locator('.mg-task-head[aria-expanded=true]').is_visible()                    # back in the panel, open
+
+
+def test_a_unit_a_place_and_a_runway(front):
+    mission = front(type='F-16C_50', role='strike')
+    page = mission.page
+    add(mission, 'Attaquer une seule unité…')
+    touch(mission, mission.foe)
+    add(mission, 'Bombarder un endroit…')
+    touch(mission, mission.foe)
+    [(_, _, unit), (_, _, bomb)] = [one for one in told(mission) if one[1] in ('AttackUnit', 'Bombing')]
+    assert unit['unitId'] in [one['id'] for one in mission.group(mission.foe)['units']]
+    assert (bomb['x'], bomb['y']) == (pytest.approx(TO['x'], abs=600), pytest.approx(TO['y'], abs=600))
+    base = mission.ask('list_airbases', near=FROM, text='Rayak', limit=1)['airbases'][0]
+    mission.ask('set_airbase', airbaseId=base['id'], side='red')
+    add(mission, 'Bombarder une piste…')
+    page.evaluate('({ x, y }) => { window.at = missionGenerator.store.run("add_group", { side: "red", country: "USSR", name: "Piste", '
+                  'pos: { x: x + 2500, y }, units: [{ type: "T-55", count: 1 }] }).groupId; }', base)
+    touch(mission, page.evaluate('at'))
+    assert [params['runwayId'] for _, task, params in told(mission) if task == 'BombingRunway'] == [base['id']]
+
+
+def test_what_a_task_says_can_be_changed_moved_and_taken_away(front):
+    mission = front()
+    add(mission, 'Tourner sur place')
+    [(point, _, orbit)] = told(mission)
+    assert point == 2 and orbit['pattern'] == 'Circle'
+    mission.step(lambda: mission.fill('task.altM', 450), 'op.task')
+    assert told(mission)[0][2]['altitude'] == 450 and heads(mission)[-1] == 'Tourner en cercle à 450 m'
+    mission.step(lambda: mission.choose('task.point', '1'), 'op.task')
+    assert told(mission)[0][0] == 1
+    mission.unfold()
+    mission.step(lambda: mission.fill('task.duration', 12), 'op.task')
+    mission.step(lambda: mission.fill('task.chancePct', 40), 'op.task')
+    mission.step(lambda: mission.fill('task.stopFlag', 'fini'), 'op.task')
+    [(_, task, params)] = told(mission)
+    assert (task, params['condition']) == ('ControlledTask', {'probability': 40})
+    assert params['stopCondition'] == {'duration': 720, 'userFlag': 'fini'}
+    assert '12 min' in mission.page.locator('.mg-task-head[aria-expanded=true]').inner_text()
+    mission.fill('task.duration', '')
+    assert told(mission)[0][2]['stopCondition'] == {'userFlag': 'fini'}
+    mission.step(lambda: mission.field('task.remove').click(), 'op.removeTask')
+    assert told(mission) == [] and mission.summary('group.tasks') == mission.text('tasks.none')
+
+
+def test_what_would_never_be_done_is_refused_where_it_is_asked(front):
+    mission = front()
+    mission.ask('add_task', groupId=mission.id, index=1, task='orbit', params={'pattern': 'circle', 'altM': 300})
+    add(mission, 'Changer de fréquence')
+    assert told(mission)[0][0] == 0                                                         # from the start: before the orbit
+    mission.page.evaluate('id => missionGenerator.session.selection.set({ kind: "group", id, point: 2 })', mission.id)
+    add(mission, 'Tourner sur place')
+    assert mission.text('refusal.NEVER_REACHED') in mission.page.locator('.mg-refusal:visible').inner_text()
+    assert len(told(mission)) == 2
+
+
+JOBS = {
+    'helicopter': dict(type='Mi-24P'), 'fighter': dict(type='F-16C_50', role='cap'), 'tanker': dict(type='KC-135', player=False, count=1),
+    'awacs': dict(type='E-3A', player=False, count=1),
+}
+
+
+@pytest.mark.parametrize('kind', [*JOBS, 'vehicle'])
+def test_every_task_of_the_list_can_be_given_and_opened(front, kind):
+    """Each one with what it asks for, in French and in English: a text that lacks is an error of the console, which fails the test."""
+    mission = front(language='en' if kind in ('fighter', 'vehicle') else 'fr', **JOBS.get(kind, {}))
+    page = mission.page
+    if kind == 'vehicle':
+        mission.troops = mission.ask('add_group', side='blue', country='CJTF Blue', name='Troupe', pos={'x': 41400, 'y': 7600},
+                                     units=[{'type': 'M-113', 'count': 2}], route=[{'pos': {'x': 42400, 'y': 8600}}])['groupId']
+        choose(mission, mission.troops)
+    page.evaluate('void (window.first = missionGenerator.store.state)')
+    offered = [value for group in mission.options('tasks.add').values() for value in group.values() if value]
+    assert len(offered) >= 7
+    wrong = {}
+    for value in offered:
+        mission.choose('tasks.add', value)
+        if page.locator('.mg-pick').count():
+            answer = give_target(mission, page.locator('.mg-pick p').inner_text())
+            if answer:
+                wrong[value] = answer
+                page.keyboard.press('Escape')
+                continue
+        if refusal := page.locator('.mg-field:has([name="tasks.add"]) [role=alert]:visible').all_inner_texts():
+            wrong[value] = refusal
+            continue
+        mission.unfold()
+        head = page.locator('.mg-task-head[aria-expanded=true]').inner_text()
+        if re.search(r'\{|undefined|NaN', head):
+            wrong[value] = head
+        while page.evaluate('missionGenerator.store.state !== first && missionGenerator.store.canUndo'):
+            page.evaluate('missionGenerator.store.undo()')
+    assert wrong == {}
+
+
+def give_target(mission, asked):
+    """Answers the map with what it asks for, and gives what it still says."""
+    page, text = mission.page, mission.text
+    if asked == text('pick.groupIds'):
+        page.evaluate("""id => { const { store } = missionGenerator;
+          store.run('add_task', { groupId: id, index: 0, task: 'waitForTransport' }); }""", waiting(mission))
+        id = waiting(mission)
+    elif asked == text('pick.airbaseId'):
+        id = page.evaluate("""() => { const { store } = missionGenerator;
+          const base = store.run('list_airbases', { near: { x: 40400, y: 7600 }, text: 'Rayak' }).airbases[0];
+          return store.run('add_group', { side: 'red', country: 'USSR', name: 'Piste', pos: { x: base.x + 2500, y: base.y },
+            units: [{ type: 'T-55', count: 1 }] }).groupId; }""")
+    else:
+        id = mission.other if asked == text('pick.friend') else mission.foe
+    touch(mission, id)
+    bar = page.locator('.mg-pick p')
+    return bar.inner_text() if bar.count() else ''
+
+
+def waiting(mission):
+    """Some troops of its side, put there once."""
+    page = mission.page
+    known = [item['id'] for item in mission.ask('list_objects', kind='group', limit=50)['items'] if item['name'] == 'Attend']
+    return known[0] if known else mission.ask('add_group', side='blue', country='CJTF Blue', name='Attend', pos={'x': 43400, 'y': 7600},
+                                              units=[{'type': 'M-113', 'count': 1}])['groupId']
+
+
+def test_what_the_file_says_and_we_do_not_know_is_shown_and_kept(online, small_miz):
+    mission = online().with_terrain()
+    open_miz(mission, small_miz())
+    page = mission.page
+    mission.edit()
+    items = mission.ask('list_objects', kind='group', limit=50)['items']
+    page.evaluate('void (window.before = missionGenerator.store.state)')
+    seen = 0
+    for id in [item['id'] for item in items if item['category'] != 'static']:
+        choose(mission, id)
+        for i in range(page.locator('.mg-task-head').count()):
+            page.locator('.mg-task-head').nth(i).click()
+            seen += 1
+    assert seen and page.evaluate('missionGenerator.store.state === before')
