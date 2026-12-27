@@ -8,7 +8,7 @@
  */
 
 /* global RPMM, L, I18N, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender, layersChanged,
-   uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave */
+   uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay */
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -26,7 +26,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [] };
+const listeners = { tap: [], mode: [], language: [], display: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -87,6 +87,11 @@ function listen() {
     const before = mode();
     innerMode(wanted, keep);
     if (mode() !== before) tell('mode', mode());
+  };
+  const innerDisplay = saveDisplay;
+  saveDisplay = () => {
+    innerDisplay();
+    tell('display');
   };
   const innerLanguage = setLang;
   setLang = code => {
@@ -166,7 +171,12 @@ export const onMode = fn => listeners.mode.push(fn);
  */
 export const onTap = fn => listeners.tap.push(fn);
 
-// ---- symbols and layers
+// ---- the Display menu, symbols and layers
+
+/** What the Display menu says. @returns {{ routes: 'all'|'active'|'none', threats: boolean, symbols: 'nato'|'sil' }} */
+export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet });
+/** @param {() => void} fn */
+export const onDisplay = fn => listeners.display.push(fn);
 
 /**
  * The drawing of a symbol, NATO or silhouette as the Display menu says.
