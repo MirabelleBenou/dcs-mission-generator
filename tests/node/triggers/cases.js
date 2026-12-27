@@ -12,6 +12,7 @@ export const TRIGGER_WORKS = {
   set_trigger: { sentenceId: 1, name: 'Later', values: { afterS: 60, spawnId: TARGET, text: null } },
   delete_trigger: { sentenceId: 1 },
   add_file: { name: 'mine.lua', text: 'print("é")\n', loadAt: 'afterLibraries' },
+  set_file: { name: 'a.lua', text: 'y = 2', loadAt: 'afterLibraries' },
   remove_file: { name: 'a.lua' },
   reorder_files: { names: ['b.lua', 'a.lua'] },
 };
@@ -20,6 +21,7 @@ const called = add('reinforceAtTime', { spawnId: CONVOY });
 export const TRIGGER_BEFORE = {
   set_trigger: [called],
   delete_trigger: [called],
+  set_file: [file('a.lua')],
   remove_file: [file('a.lua')],
   reorder_files: [file('a.lua'), file('b.lua')],
 };
@@ -45,6 +47,9 @@ export const TRIGGER_REFUSED = [
   ['add_file', 'LUA_LIMIT', { name: 'a.lua', text: `x = ${'('.repeat(300)}` }],
   ['add_file', 'BAD_NAME', { name: '../a.lua', text: '' }],
   ['add_file', 'NAME_TAKEN', { name: 'Script.lua', text: '' }],
+  ['set_file', 'NOT_FOUND', { name: 'script.lua' }],
+  ['set_file', 'BAD_LUA', { name: 'a.lua', text: 'if' }, [file('a.lua')]],
+  ['set_file', 'LUA_LIMIT', { name: 'a.lua', text: `x = ${'('.repeat(300)}` }, [file('a.lua')]],
   ['remove_file', 'NOT_FOUND', { name: 'script.lua' }],
   ['reorder_files', 'NOT_FOUND', { names: ['script.lua'] }],
   ['reorder_files', 'BAD_VALUE', { names: [] }, [file('a.lua')]],

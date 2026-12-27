@@ -22,6 +22,7 @@ import { labelLayer } from './labels.js';
 import { outlineLayer } from './outlines.js';
 import { routeLayer } from './routes.js';
 import { threatLayer } from './threats.js';
+import { zoneLayer } from './zone.js';
 import { thingsOf } from './things.js';
 import { createTouch, foldedUnder } from './touch.js';
 import { closeEnough, unitLayer } from './units.js';
@@ -52,7 +53,8 @@ export function drawMission(app, tapGround) {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
-  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), groupLayer(), unitLayer(), labelLayer(), handleLayer());
+  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), groupLayer(), unitLayer(), labelLayer(), handleLayer(),
+    zoneLayer());
 
   app.onChange(what => {
     if (what === 'mission' && app.store) {
@@ -117,9 +119,10 @@ function nameOf({ kind, view }, state, count) {
   return count ? `${name} ${t('map.folded', { n: count })}` : name;
 }
 
-/** The panel shows what is chosen in edit mode, where there is room for both. */
+/** The panel shows what is chosen in edit mode, where there is room for both. A zone belongs to its sentence, in the triggers. */
 function followChoice(app) {
-  if (app.session.selection.get() && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
+  const chosen = app.session.selection.get();
+  if (chosen && chosen.kind !== 'zone' && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
 }
 
 /** Shows a thing of the mission; what is seen already does not move the map. */

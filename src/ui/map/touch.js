@@ -73,6 +73,7 @@ export function createTouch(app, sceneNow, foldedList) {
     if (things.length) offer(things);
     else if (kind === 'insert') insertPoint(session, id);
     else if (kind === 'point') session.selection.set(pointRef(session, session.selection.get().point === id ? null : id));
+    else if (kind === 'zone') choose({ kind, id });
     else if (kind === 'target') chooseOrOffer(grip, { kind, id });
     else if (kind === 'group') chooseOrOffer(grip, refOf(id, null));
     else if (kind === 'unit') choose(refOf(groupOfUnit(state, id).id, id));

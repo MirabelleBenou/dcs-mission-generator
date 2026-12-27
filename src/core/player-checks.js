@@ -82,7 +82,7 @@ export function objectivePlace(state) {
 }
 
 /** The point of a segment that is closest to a place. */
-function closestOn(a, b, place) {
+export function closestOn(a, b, place) {
   const [dx, dy] = [b.x - a.x, b.y - a.y],
     share = ((place.x - a.x) * dx + (place.y - a.y) * dy) / (dx * dx + dy * dy || 1),
     kept = Math.min(1, Math.max(0, share));
