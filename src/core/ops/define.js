@@ -88,6 +88,10 @@ export const REFUSALS = {
   nameTaken: { code: 'NAME_TAKEN', when: 'the name is taken; `free` gives one that is not' },
   unknownType: { code: 'UNKNOWN_TYPE', when: 'DCS has no such type: it would turn an aircraft into an A-10C and drop anything else' },
   notFlyable: { code: 'NOT_FLYABLE', when: 'no player can fly this type' },
+  playerTaken: {
+    code: 'PLAYER_TAKEN',
+    when: 'the mission has its one « Player » already; `unitId` says who. Several players are « Client »',
+  },
   wrongStand: { code: 'WRONG_STAND', when: 'the stand is for another kind of aircraft, or too small' },
   headingFromRoute: { code: 'HEADING_FROM_ROUTE', when: 'a heading and a route: DCS turns the units along the first leg' },
   notInCountry: { code: 'TYPE_NOT_IN_COUNTRY', when: 'this country does not have this type' },

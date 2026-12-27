@@ -41,6 +41,8 @@
 "Sandbox":{"category":"Fortifications","shape":null,"rate":5,"role":"bunker","name":{"fr":"Bunker (Bunker 1)","en":"Bunker 1"},"sizeM":[8,8],"sizeKnown":false,"life":130},
 "outpost":{"category":"Fortifications","shape":null,"rate":5,"role":"bunker","name":{"fr":"Avant-poste","en":"Outpost"},"sizeM":[27,17],"sizeKnown":true,"life":50},
 "house2arm":{"category":"Fortifications","shape":null,"rate":10,"role":"guard","name":{"fr":"Mirador armé","en":"Armed watchtower"},"sizeM":[5,5],"sizeKnown":false,"life":10},
+"FARP":{"category":"Heliports","shape":"FARPS","rate":100,"role":"helipad","name":{"fr":"FARP, quatre plots","en":"FARP, four pads"},"sizeM":[60,60],"sizeKnown":false,"life":null},
+"FARP_SINGLE_01":{"category":"Heliports","shape":"FARP_SINGLE_01","rate":100,"role":"helipad","name":{"fr":"Plot aménagé","en":"Built helicopter pad"},"sizeM":[22,22],"sizeKnown":false,"life":null},
 "Invisible FARP":{"category":"Heliports","shape":"invisiblefarp","rate":100,"role":"helipad","name":{"fr":"Plot d’hélicoptère","en":"Helicopter pad"},"sizeM":null,"sizeKnown":false,"life":null},
 "FARP Tent":{"category":"Fortifications","shape":"PalatkaB","rate":50,"role":"camp","name":{"fr":"Tente","en":"Tent"},"sizeM":[6,5],"sizeKnown":false,"life":null},
 "Container brown":{"category":"Fortifications","shape":"konteiner_brown","rate":100,"role":"depot","name":{"fr":"Conteneur","en":"Container"},"sizeM":[6,3],"sizeKnown":false,"life":null},

@@ -10,6 +10,10 @@ import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addStatic, placeTemplate } from './add.js';
 import { addFlight } from './flight.js';
 import { setPayload, setTask } from './payload.js';
+import { addTask, removeTask, setAiOption } from './jobs.js';
+import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
+import { setStart } from './start.js';
+import { addFarp } from './farp.js';
 import { setAirbase } from './airbases.js';
 import { changeSide, duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
@@ -120,10 +124,12 @@ const registry = new Map(
     listTypes,
     listAirbases,
     listStands,
+    listEquipment,
     checkMission,
     addGroup,
     addFlight,
     addStatic,
+    addFarp,
     placeTemplate,
     duplicateObjects,
     moveObjects,
@@ -137,6 +143,12 @@ const registry = new Map(
     setUnit,
     setPayload,
     setTask,
+    addTask,
+    removeTask,
+    setAiOption,
+    setRadio,
+    setAircraftOptions,
+    setStart,
     setRoute,
     addWaypoint,
     moveWaypoint,

@@ -188,3 +188,36 @@ test('the checks say what the triggers and the scripts have to say', async () =>
   does('add_file', { name: 'a.lua', text: 'os.exit()' });
   assert.deepEqual(wrong(store.state), ['SCRIPT_TO_SEE']);
 });
+
+test('a flight that has nothing to attack is found, and one that is told what DCS would take away', async () => {
+  const { store, does } = await smallStore();
+  const found = (code) => check(store.state, { terrain: null, tables }).find((one) => one.code === code);
+  const away = { side: 'blue', country: 'USA', type: 'F-16C_50', count: 1, player: false, start: 'air', pos: { x: 0, y: 0 } };
+  const { groupId } = does('add_flight', { ...away, role: 'intercept', route: [{ pos: { x: 0, y: 50000 } }] });
+  assert.deepEqual(found('WITHOUT_TARGET').refs, [{ kind: 'group', id: groupId }]);
+  does('add_task', { groupId, index: 1, task: 'attackGroup', params: { targetId: 14 } });
+  assert.ok(found('WITHOUT_TARGET').ok && found('TASK_OUT_OF_PLACE').ok);
+  // with another task, DCS would take the attack away without a word
+  does('set_task', { groupId, task: 'CAP' });
+  assert.deepEqual(found('TASK_OUT_OF_PLACE').params.found, [{ index: 1, task: 'attackGroup', has: 'CAP' }]);
+  assert.equal(found('TASK_OUT_OF_PLACE').severity, 'warning');
+});
+
+test('missiles that reach far, and nobody among the players who can hunt their radar', async () => {
+  const { store, does } = await smallStore();
+  const found = () => check(store.state, { terrain: null, tables }).find(({ code }) => code === 'NOBODY_FOR_RADARS');
+  does('add_group', {
+    side: 'red',
+    country: 'USSR',
+    pos: { x: 5000, y: 5000 },
+    units: [{ type: 'Kub 1S91 str' }, { type: 'Kub 2P25 ln' }],
+  });
+  assert.ok(found().ok, 'an F-16 can');
+  for (const unitId of [111, 112]) does('set_unit', { unitId, skill: 'High' });
+  assert.ok(found().ok, 'and without a player there is no question');
+  const eagle = { side: 'blue', country: 'USA', type: 'F-15C', count: 1, player: true, start: 'air', pos: { x: 0, y: 0 } };
+  does('add_flight', { ...eagle, route: [{ pos: { x: 0, y: 50000 } }] });
+  assert.equal(found().refs.length, 1);
+  does('add_flight', { ...eagle, type: 'UH-1H', route: [{ pos: { x: 0, y: 5000 } }] });
+  assert.ok(found().ok, 'helicopters come under it');
+});

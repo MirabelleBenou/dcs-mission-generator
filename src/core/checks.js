@@ -12,9 +12,12 @@ import {
   badFrequency,
   callsignTwice,
   landsNowhere,
+  nobodyForRadars,
   notFlyable,
   routeWithoutHours,
   standShared,
+  taskOutOfPlace,
+  withoutTarget,
   wrongStand,
 } from './flight-checks.js';
 import { isAircraftStatic } from './fitness.js';
@@ -49,6 +52,9 @@ const CHECKS = {
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
   CALLSIGN_TWICE: { find: callsignTwice },
+  TASK_OUT_OF_PLACE: { find: taskOutOfPlace },
+  WITHOUT_TARGET: { find: withoutTarget },
+  NOBODY_FOR_RADARS: { find: nobodyForRadars },
   BAD_GROUND: { needsTerrain: true, find: badGround },
   WATER_ON_ROUTE: { needsTerrain: true, find: waterOnRoute },
   NO_ROAD_PATH: { needsTerrain: true, find: noRoadPath },

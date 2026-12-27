@@ -1,7 +1,7 @@
 /** New groups, units, zones and stocks, as DCS writes them. Plain JavaScript that `fromJS` turns into tables. */
 import { get } from './lua.js';
 import { headingFields, newPoint } from './route.js';
-import { orderTasks } from './orders.js';
+import { pointWithOrders } from './orders.js';
 import { radians } from './geo.js';
 import { typeInfo } from './tables.js';
 import { newPayload } from './loadouts.js';
@@ -18,8 +18,7 @@ export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average
 /** A ground group that stands at its first unit. */
 export function vehicleGroup({ id, name, units, action = 'Off Road', orders, lateActivation = false }) {
   const { x, y } = units[0],
-    actions = groundActions(units.map(({ type }) => type)),
-    tasks = [...actions, ...orderTasks(orders, actions.length)],
+    tasks = groundActions(units.map(({ type }) => type)),
     start = newPoint({ x, y, action, ETA_locked: true, task: { id: 'ComboTask', params: { tasks } } });
   return {
     ...DAY_START,
@@ -32,7 +31,7 @@ export function vehicleGroup({ id, name, units, action = 'Off Road', orders, lat
     visible: false,
     uncontrollable: false,
     lateActivation,
-    route: { spans: {}, points: [start] },
+    route: { spans: {}, points: [pointWithOrders(start, orders, 'vehicle', id)] },
     units: units.map(vehicleUnit),
   };
 }
