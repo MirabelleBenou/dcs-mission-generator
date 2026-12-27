@@ -100,7 +100,7 @@ export function objectivePlace(state) {
 const along = (a, b, share) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
 
 /** How far along a segment is the point that is closest to a place, from 0 to 1. */
-function shareOf(a, b, place) {
+export function shareOf(a, b, place) {
   const [dx, dy] = [b.x - a.x, b.y - a.y];
   return Math.min(1, Math.max(0, ((place.x - a.x) * dx + (place.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
 }

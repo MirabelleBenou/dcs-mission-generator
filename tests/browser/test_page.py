@@ -96,7 +96,7 @@ def test_what_is_not_there_yet_is_not_a_button_and_says_when_it_comes(open_page)
     page.locator('#tapmode [data-tap=wp]').click()          # editing without a mission starts an empty one
     assert page.locator('.mg-heading h2').inner_text() == TEXTS['fr']['mission.unnamed']
     show(page, 'triggers')
-    assert 'MG-V0.3.0' in page.locator('.mg-panel').inner_text()
+    assert page.locator('.mg-panel .mg-planned').count() == 0 and page.locator('.mg-panel [name="triggers.add"]').is_visible()
     page.mouse.click(900, 400)
     assert page.evaluate('RPMM.state().points') == []       # a tap never adds a point to the route of the Route Planner
 

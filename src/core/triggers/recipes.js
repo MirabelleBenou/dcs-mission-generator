@@ -115,11 +115,26 @@ function targetOf(state, id) {
   return state.meta.targets.find((target) => target.id === id);
 }
 
-/** The zone that a sentence needs, or null: around what it names, or around the group that waits. */
-export function zoneOfValues(state, { around, at, distanceM, groupId }) {
-  const middle = around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null),
+const SHARE_OF_WAY = 0.7,
+  LEAST_M = 500;
+
+/** For somebody who is this far when the mission starts, a distance at which he is not there yet, in round numbers. */
+export function shortOf(metres) {
+  const most = metres * SHARE_OF_WAY,
+    step = most >= 1000 ? 1000 : 100;
+  return Math.max(LEAST_M, Math.floor(most / step) * step);
+}
+
+/** What the zone of a sentence goes around, as a ref, or null: what it names, or the group that waits. */
+export function middleOf({ around, at, distanceM, groupId }) {
+  return around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null);
+}
+
+/** The zone that a sentence needs, or null. */
+export function zoneOfValues(state, values) {
+  const middle = middleOf(values),
     place = middle && placeOf(state, middle);
-  return place && { ...place, radiusM: distanceM ?? MARK_RADIUS_M };
+  return place && { ...place, radiusM: values.distanceM ?? MARK_RADIUS_M };
 }
 
 /**

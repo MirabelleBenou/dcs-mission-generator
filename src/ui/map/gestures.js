@@ -10,6 +10,7 @@ import { groupOfRef } from '../titles.js';
 import { spoken } from '../words.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
+import { zoneMove } from './zone.js';
 
 const STEP_DEG = 5;
 const DEG_PER_PIXEL = 0.5;       // for the arrows of the keyboard: one press, ten pixels, one step
@@ -29,6 +30,7 @@ export function createGestures(app, hint) {
     if (kind === 'heading') return turning(state, chosen);
     if (kind === 'point') return pointMove(session, id);
     if (kind === 'target') return targetMove(app, id);
+    if (kind === 'zone') return zoneMove(state, id);
     if (kind === 'site') return objectMove(state, wholeRef(state, id));
     if (kind === 'whole') return objectMove(state, groupRef(state, id));
     if (kind === 'group') return objectMove(state, takenBy(session, id));

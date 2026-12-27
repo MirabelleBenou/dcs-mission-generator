@@ -18,7 +18,7 @@ import { briefingPanel } from './ui/panels/briefing.js';
 import { missionPanel } from './ui/panels/mission.js';
 import { createGenerator } from './ui/panels/order.js';
 import { settingsPanel } from './ui/panels/settings.js';
-import { triggersPanel } from './ui/panels/triggers.js';
+import { triggersPanel } from './ui/panels/triggers/panel.js';
 import { sayRefusal } from './ui/refusals.js';
 import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, units } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';

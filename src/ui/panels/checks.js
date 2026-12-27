@@ -5,6 +5,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { section } from '../kit.js';
 import { groupOfRef, groupTitle } from '../titles.js';
+import { openById } from './triggers/sentence.js';
 import { written } from '../refusals.js';
 import { firstText } from '../words.js';
 
@@ -49,7 +50,9 @@ function line(app, { code, state, why, params, refs }) {
     others.length > 0 && ` ${t('check.others', { n: others.length })}`);
   return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, about,
     el('span', { class: 'mg-links' }, ...distinctGroups(app.store.state, refs).slice(0, 4).map(group => el('button', { type: 'button',
-      class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group)))));
+      class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group))),
+      first.sentenceId && el('button', { type: 'button', class: 'mg-link', name: 'check.sentence',
+        onclick: () => openById(app, first.sentenceId) }, t('check.sentence'))));
 }
 
 function goTo({ session }, { id }) {
