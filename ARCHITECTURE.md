@@ -143,20 +143,29 @@ createStore(state, { terrain, tables })
 ## 7 · Terrain — `src/terrain/`
 
 ```js
-openTerrain(bytes)                  // Terrain, from a .mgt file
-terrain.theatre  .bounds  .edition
+await openTerrain(bytes)            // Terrain, from a .mgt file; rejects with TerrainFileError, whose code is
+                                    // 'notATerrain' | 'otherVersion' | 'truncated' | 'damaged'
+terrain.theatre  .bounds  .edition  // bounds: { minX, maxX, minY, maxY }
+terrain.credits  .sources           // to be shown with the map
 terrain.ground({ x, y })            // 'free' | 'water' | 'forest' | 'town' | 'airfield' | 'outside'
-terrain.slopeDeg({ x, y })
+terrain.slopeDeg({ x, y })          // the upper limit of its class: 3, 6, 10, 15, 25 or 90; never less than the real slope
+terrain.slopeStepsDeg               // [3, 6, 10, 15, 25]: a threshold is exact on one of these
 terrain.freeShare({ x, y }, radiusM)            // 0..1
-terrain.roads.nearest(point, maxM)              // { x, y, distanceM } | null
-terrain.roads.path(a, b)                        // { points, lengthM, offRoadM: [atA, atB] } | null
-terrain.bridges                                 // [{ id, x, y, headingDeg, lengthM, kind: 'road' | 'rail' }]
-terrain.buildings.near(point, radiusM)          // [{ x, y, lengthM, widthM, headingDeg, distanceM }]
-terrain.airfields                               // [{ id, name, x, y, side?, runways, stands }]
-terrain.towns                                   // [{ name, nameFr?, x, y }]
+terrain.roads.coverage(point)                   // 'fine': every road is known; 'main': only the main ones
+terrain.roads.nearest(point, maxM = 4000)       // { x, y, distanceM, headingDeg (0..180), main } | null
+terrain.roads.path(a, b, maxOffRoadM = 4000)    // { points, lengthM, offRoadM: [atA, atB] } | null; points and lengthM: on the road only
+terrain.bridges                                 // [{ id, x, y, headingDeg, lengthM, kind: 'road' | 'rail', measured }]
+terrain.railways                                // [[{ x, y }, …], …]
+terrain.buildings.near(point, radiusM)          // [{ x, y, lengthM, widthM, headingDeg, distanceM }], the nearest first
+terrain.airfields                               // [{ id, name, x, y, runways, stands }]
+  // runways: [{ name, ends: ['17L', '35R'], x, y, headingDeg (of the first end), lengthM, widthM }]
+  // stands:  [{ id, name, x, y, plane, helicopter, sheltered, lengthM, widthM, heightM }], id as in a mission file
+terrain.towns                                   // [{ name, x, y }], every named place, spelled as in the game
 ```
 
-The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so.
+`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map, or where the relief is not known. A town, for `ground`, is also any cell with a known building. The side of an airfield is a matter of the mission, not of the terrain.
+
+The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 
 ## 8 · The generator — `src/engine/`
 
