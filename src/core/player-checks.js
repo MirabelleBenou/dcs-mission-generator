@@ -80,25 +80,41 @@ export function objectivePlace(state) {
   return found ? { x: found.x, y: found.y } : null;
 }
 
+const answers = new WeakMap();
+
+/** What a flight meets, worked out once, for as long as neither it, nor the enemies, nor the objective changes. */
+function answered(question, flight, enemies, objective) {
+  const at = objective && `${objective.x} ${objective.y}`;
+  let last = answers.get(flight);
+  if (last?.enemies !== enemies || last.at !== at) answers.set(flight, (last = { enemies, at, said: new Map() }));
+  if (!last.said.has(question)) last.said.set(question, question(flight, enemies, objective));
+  return last.said.get(question);
+}
+
+const metOnWay = ({ route }, enemies) => enemies.filter(({ reach }) => route.some((point) => covers(reach, point, CONCERNS_WITHIN_M)));
+
 /** Those that some players would meet: near the objective, over their base or over their way. */
 function metBy(enemies, flights, objective) {
-  const places = [...(objective ? [objective] : []), ...flights.flatMap(({ route }) => route)];
-  return enemies.filter(({ reach }) => places.some((place) => covers(reach, place, CONCERNS_WITHIN_M)));
+  const met = new Set(flights.flatMap((flight) => answered(metOnWay, flight, enemies, objective)));
+  return enemies.filter((arms) => met.has(arms) || (objective && covers(arms.reach, objective, CONCERNS_WITHIN_M)));
 }
 
 const sidesOf = (flights) => ['blue', 'red'].map((side) => ({ side, own: flights.filter((flight) => flight.side === side) }));
 const bySide = (ctx, find) => sidesOf(ctx.flights).flatMap(({ side, own }) => (own.length ? find(own, enemiesOf(ctx, side), side) : []));
 const namesOf = (arms) => arms.map(({ group }) => group.name);
 
+const eachFlight = (ctx, question) => {
+  const objective = objectivePlace(ctx.state);
+  return bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, objective)));
+};
+const refsOf = (flight, arms) => [flight, ...arms.map(({ group }) => group)].map(groupRef);
+
 /** A flight that starts within the range of something. */
-export function baseUnderFire(ctx) {
-  return bySide(ctx, (own, enemies) =>
-    own.flatMap((flight) => {
-      const over = enemies.filter(({ reach, circles }) => covers(reach, flight) && circles.some((circle) => covers(circle, flight)));
-      if (!over.length) return [];
-      return [{ params: { name: flight.name, by: namesOf(over) }, refs: [flight, ...over.map(({ group }) => group)].map(groupRef) }];
-    }),
-  );
+export const baseUnderFire = (ctx) => eachFlight(ctx, fireOnStart);
+
+function fireOnStart(flight, enemies) {
+  const over = enemies.filter(({ reach, circles }) => covers(reach, flight) && circles.some((circle) => covers(circle, flight)));
+  return over.length ? [{ params: { name: flight.name, by: namesOf(over) }, refs: refsOf(flight, over) }] : [];
 }
 
 /** The legs of a route; the attack is the leg to the objective, and the one that leaves it. */
@@ -111,22 +127,8 @@ function legsOf(route, objective) {
 const nearLegs = (enemies, legs) =>
   enemies.filter(({ circles, reach }) => circles.length && legs.some(({ from, to }) => lengthInCircle(from, to, reach, reach.reachM) > 0));
 
-const ways = new WeakMap();
-
 /** How far a flight goes under fire without need: what covers the objective is met there, whatever the way. */
-export function routeUnderFire(ctx) {
-  const objective = objectivePlace(ctx.state),
-    at = objective && `${objective.x} ${objective.y}`;
-  return bySide(ctx, (own, enemies) =>
-    own.flatMap((flight) => {
-      const last = ways.get(flight);
-      if (last?.enemies === enemies && last.at === at) return last.found;
-      const found = fireOnWay(flight, enemies, objective);
-      ways.set(flight, { enemies, at, found });
-      return found;
-    }),
-  );
-}
+export const routeUnderFire = (ctx) => eachFlight(ctx, fireOnWay);
 
 function fireOnWay(flight, enemies, objective) {
   const legs = legsOf(flight.route, objective),
@@ -135,7 +137,7 @@ function fireOnWay(flight, enemies, objective) {
     distanceM = Math.round(underFire(legs, fire(near), objective).avoidableM);
   if (distanceM <= BRUSH_M) return [];
   const by = near.filter((arms) => underFire(legs, fire([arms]), objective).avoidableM > BRUSH_M);
-  return [{ params: { name: flight.name, distanceM, by: namesOf(by) }, refs: [flight, ...by.map(({ group }) => group)].map(groupRef) }];
+  return [{ params: { name: flight.name, distanceM, by: namesOf(by) }, refs: refsOf(flight, by) }];
 }
 
 const typesOf = (own) => own.map(({ units, category }) => ({ type: units[0].type, count: units.length, category }));
