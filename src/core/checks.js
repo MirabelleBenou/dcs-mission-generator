@@ -77,6 +77,7 @@ const CHECKS = {
   SAME_PLACE: { find: samePlace },
   NAMED_BUT_GONE: { everything: true, find: namedButGone },
   TOO_RECENT: { needs: ['years'], find: tooRecent },
+  NEEDS_MODULE: { find: needsModule },
   MANY_UNITS: { find: manyUnits },
   TRIGGER_TO_SEE: { everything: true, find: sentenceProblems },
   SCRIPT_TO_SEE: { everything: true, find: scriptProblems },
@@ -264,7 +265,10 @@ function namedButGone({ state }) {
   const before = archive ? brokenBefore.get(archive) : new Set();
   return brokenCitations(state)
     .filter((citation) => !before.has(keyOf(citation)))
-    .map(({ kind, id, field, by }) => ({ params: { kind, id, field, by }, refs: by.kind === 'group' ? [by] : [] }));
+    .map(({ kind, id, field, by: { name, ...by } }) => ({
+      params: { kind, id, field, by, name, ...(name && { why: 'named' }) },
+      refs: by.kind === 'group' ? [by] : [],
+    }));
 }
 
 /** Types that were not in service yet in the year of the mission. */
@@ -279,6 +283,36 @@ function tooRecent({ state, tables, ours }) {
       );
       return types.map((type) => ({ params: { type, from: years[type][0], year }, refs: [groupRef(group)] }));
     });
+}
+
+const modulesOfFile = new WeakMap();
+
+/** The modules that the mission already needed when it was opened, by what is not ours: whoever made it has them. */
+function modulesAsked(state, tables) {
+  const { archive } = state;
+  if (!archive) return new Set();
+  if (!modulesOfFile.has(archive)) {
+    const theirs = groups({ ...state, docs: archive.docs, meta: archive.meta }).filter(({ meta }) => !meta?.source);
+    modulesOfFile.set(archive, new Set(theirs.flatMap(({ units }) => units.map(({ type }) => moduleOf(tables, type)))));
+  }
+  return modulesOfFile.get(archive);
+}
+
+const moduleOf = (tables, type) => typeInfo(tables, 'vehicle', type)?.module ?? null;
+
+/** Types that DCS only has with a module: for whoever has not got it, it puts another unit there and says nothing. */
+function needsModule({ state, tables, ours }) {
+  const byType = new Map();
+  for (const group of ours) {
+    for (const { type } of group.units) {
+      const module = group.category === 'vehicle' ? moduleOf(tables, type) : null;
+      if (module) byType.set(type, { module, groups: new Set([...(byType.get(type)?.groups ?? []), group]) });
+    }
+  }
+  const asked = byType.size ? modulesAsked(state, tables) : null;
+  return [...byType]
+    .filter(([, { module }]) => !asked.has(module))
+    .map(([type, { module, groups: who }]) => ({ params: { type, module }, refs: [...who].map(groupRef) }));
 }
 
 function manyUnits({ ours }) {

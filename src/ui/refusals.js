@@ -13,6 +13,7 @@ const WRITTEN = {
   minimum: Math.ceil,
   maximum: Math.floor,
   detour: number,
+  module: name => t(`module.${name}`),
   bandsMhz: bands => bands.map(([low, high]) => `${low}–${high}`).join(', '),
 };
 

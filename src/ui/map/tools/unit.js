@@ -1,6 +1,6 @@
 /** The tool that puts a ground group. */
 import { LAYOUT_NAMES } from '../../../core/layout.js';
-import { loadTables } from '../../../core/tables.js';
+import { loadTables, vehicleTypes } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
 import { numberField, select } from '../../kit.js';
 import { countryOf, facing, put, setOption, sideField, tapText, typeField } from '../place.js';
@@ -17,7 +17,7 @@ export const unitTool = {
     const { side, type, count, layout } = now(app);
     return [
       sideField(app, side),
-      typeField(app, { label: t('tool.unit.type'), types: loadTables().vehicles.types, value: type,
+      typeField(app, { label: t('tool.unit.type'), types: vehicleTypes(loadTables()), value: type,
         familyOf: ({ family }) => t(`family.${family}`) }),
       numberField({ label: t('tool.unit.count'), value: count, min: 1, max: MOST, name: 'tool-count',
         onChange: n => setOption(app, 'count', n) }),

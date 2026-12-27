@@ -7,7 +7,7 @@ import { mission } from '../edit.js';
 import { referencesTo } from '../references.js';
 import { isScript } from '../scripts.js';
 import { standsFor } from '../stands.js';
-import { countryHas, countryInfo, typeInfo } from '../tables.js';
+import { MODULES, countryHas, countryInfo, typeInfo, vehicleTypes } from '../tables.js';
 import { airbaseSides, briefing, clock, drawings, groupById, groupOfUnit, groups, rawGroup, triggers, weather, zones } from '../views.js';
 import { SIDES } from '../state.js';
 import { Refusal } from '../refusal.js';
@@ -241,30 +241,42 @@ export const findReferences = readOp({
 // ---------------------------------------------------------------- what there is to put
 
 /** The types of a category, in the words of the tables. */
-function typesOf(tables, category) {
+function typesOf(tables, category, modules) {
   if (category === 'ship') return [];
   const isHere = category === 'plane' || category === 'helicopter' ? (info) => info.helicopter === (category === 'helicopter') : () => true;
-  const { types } = { vehicle: tables.vehicles, static: tables.statics }[category] ?? tables.aircraft;
+  const types = category === 'vehicle' ? vehicleTypes(tables, modules) : (category === 'static' ? tables.statics : tables.aircraft).types;
   return Object.entries(types)
     .filter(([, info]) => isHere(info))
     .map(([type, info]) => {
       const [from = null, , to = null] = tables.serviceYears?.vehicles?.[type] ?? [];
-      return { type, name: info.name ?? type, family: info.family ?? info.role ?? null, flyable: Boolean(info.task), from, to };
+      const { name = type, family = info.role ?? null, module = null } = info;
+      return { type, name, family, flyable: Boolean(info.task), from, to, module };
     });
 }
 
 export const listTypes = readOp({
   name: 'list_types',
-  summary: 'Looks for types of units that can be put in the mission.',
-  input: fields({ category: CATEGORY, 'country?': NAME, 'year?': { type: 'integer' }, 'family?': NAME, 'text?': TEXT, ...PAGE }),
+  summary: 'Looks for types of units that can be put in the mission. Those that need a module of DCS are left out unless it is asked for.',
+  input: fields({
+    category: CATEGORY,
+    'country?': NAME,
+    'year?': { type: 'integer' },
+    'family?': NAME,
+    'text?': TEXT,
+    'modules?': { type: 'array', items: { enum: MODULES } },
+    ...PAGE,
+  }),
   refuses: [REFUSALS.unknownCountry],
-  returns: { types: 'the DCS type, its name, its family or role, its years of service (null: not known)', ...PAGED },
-  run({ tables }, { category, country, year, family, text, limit, cursor }) {
+  returns: {
+    types: 'the DCS type, its name, its family or role, its years of service (null: not known), the module that it needs, or null',
+    ...PAGED,
+  },
+  run({ tables }, { category, country, year, family, text, modules, limit, cursor }) {
     if (country !== undefined && !countryInfo(tables, country)) throw new Refusal('UNKNOWN_COUNTRY', { country });
     const matches = holds(text),
       served = ({ from, to }) => year === undefined || ((from ?? -Infinity) <= year && year <= (to ?? Infinity));
     const words = ({ type, name }) => matches(type, ...(typeof name === 'string' ? [name] : Object.values(name)));
-    const items = typesOf(tables, category).filter(
+    const items = typesOf(tables, category, modules).filter(
       (t) => served(t) && (!family || t.family === family) && words(t) && (!country || countryHas(tables, country, category, t.type)),
     );
     return page('types', items, limit, cursor);

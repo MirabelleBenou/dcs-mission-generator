@@ -197,9 +197,7 @@ export const setTarget = defineOp({
       state = putZone(state, findZone(state, zoneId), null);
       zoneId = null;
     } else if (around) ({ state, zoneId } = withZone(state, { name: freeName(`Target ${targetId}`, usedNames(state).zone), ...around }));
-    const put = putTarget(state, { ...target, zoneId }),
-      isObjective = ctx.state.meta.objective?.target === targetId,
-      { state: next, followed } = isObjective ? followObjective(ctx, ctx.state, put) : { state: put, followed: [] };
+    const { state: next, followed } = followObjective(ctx, ctx.state, putTarget(state, { ...target, zoneId }));
     const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
     return { state: next, changed: [{ kind: 'target', id: targetId }, ...flights], zoneId, followed };
   },

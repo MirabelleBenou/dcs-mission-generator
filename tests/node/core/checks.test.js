@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { assign, get, removeIn, setIn } from '../../../src/core/lua.js';
+import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { createStore } from '../../../src/core/store.js';
 import { withRoot } from '../../../src/core/state.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
@@ -102,6 +104,32 @@ test('a type that was not in service yet is said, when the years are known', asy
   assert.deepEqual(wrong(store.state, terrain, { ...tables, serviceYears: { vehicles: { 'T-55': [1958, 1958, null] } } }), []);
   does('set_date_time', { date: '1950-01-01' });
   assert.deepEqual(wrong(store.state, terrain, { ...tables, serviceYears: { vehicles: { 'T-55': [1958, 1958, null] } } }), ['TOO_RECENT']);
+});
+
+test('a type that DCS only has with a module is left out of the lists, and said when it is put', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const found = (input) => does('list_types', { category: 'vehicle', limit: 500, ...input }).types;
+  const [usual, all] = [found({}), found({ modules: ['wwii', 'supercarrier'] })];
+  assert.deepEqual([all.length - usual.length, usual.some(({ module }) => module !== null)], [63, false]);
+  assert.equal(found({ modules: ['supercarrier'] }).filter(({ module }) => module === 'supercarrier').length, 8);
+  const { groupId } = does('add_group', { ...TANKS, country: 'CJTF Red', units: [{ type: 'Tiger_I', count: 2 }, { type: 'T-55' }] });
+  const [{ code, severity, params, refs }] = toSee(store.state);
+  assert.deepEqual([code, severity, params.found], ['NEEDS_MODULE', 'warning', [{ type: 'Tiger_I', module: 'wwii' }]]);
+  assert.deepEqual(refs, [{ kind: 'group', id: groupId }]);
+  // it is still said once the mission was saved and opened again
+  const again = createStore(await openMiz(await saveMiz(store.state)), { terrain, tables });
+  assert.deepEqual(wrong(again.state), ['NEEDS_MODULE']);
+});
+
+test('a mission that came with types of a module is not judged for that module', async () => {
+  const mission = missionFiles().mission.replace('"T-55"', '"Tiger_I"');
+  const { store, does } = await smallStore({ terrain, changes: { mission } });
+  does('set_group', { groupId: 5, hiddenOnMap: true });
+  assert.deepEqual(wrong(store.state), []);
+  does('add_group', { ...TANKS, country: 'CJTF Red', units: [{ type: 'Tiger_II_H' }] });
+  assert.deepEqual(wrong(store.state), []);
+  does('add_group', { ...TANKS, pos: at(500, 0), country: 'CJTF Red', units: [{ type: 'Technician' }] });
+  assert.deepEqual(wrong(store.state), ['NEEDS_MODULE']);
 });
 
 test('check_mission gives what the checks found, or only what they found about some things', async () => {
