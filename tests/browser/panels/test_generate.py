@@ -64,6 +64,28 @@ def test_what_is_touched_or_put_by_hand_stays_through_another_draw(online):
     assert [group for group in groups(mission) if group['name'] == 'À moi']
 
 
+def test_the_whole_way_with_the_keyboard(online):
+    mission = online().with_terrain()
+    page, press = mission.page, mission.page.keyboard.press
+    page.get_by_role('button', name=mission.texts['start.generate.title']).focus()
+    press('Enter')
+    mission.field('order.period=coldWar').focus()
+    press('ArrowRight')
+    assert mission.field('order.period=modern').get_attribute('aria-checked') == 'true'
+    mission.button('order.generate').focus()
+    press('Enter')
+    page.wait_for_function('missionGenerator.store')
+    rows = page.locator('.mg-item')
+    rows.nth(1).focus()
+    press('Enter')
+    assert mission.chosen()['kind'] == 'group' and rows.nth(1).get_attribute('aria-current') == 'true'
+    page.locator('.mg-foot .mg-primary').focus()
+    press('Enter')
+    assert page.locator('.mg-window').evaluate('window => window.contains(document.activeElement)')
+    press('Escape')
+    assert page.locator('.mg-window').count() == 0
+
+
 # ---- what was put as one thing
 
 @pytest.fixture

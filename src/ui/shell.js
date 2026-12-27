@@ -10,11 +10,21 @@ import { editingBar } from './tools.js';
 /**
  * @typedef {Object} Page   the parts that src/main.js puts together
  * @property {{ version: string, devMark: string, triedInDcs: boolean, pictogram: string, insignia: string }} build
- * @property {import('./panels.js').Panel[]} panels
+ * @property {Panel[]} panels
  * @property {import('./tools.js').Tool[]} tools
  * @property {import('./home.js').Start[]} starts
  * @property {import('./finish.js').Output[]} outputs
  * @property {{ element: HTMLElement, render: () => void }[]} status  lines above the panel, empty when all is well: each redraws itself
+ */
+
+/**
+ * A tab of the panel. It is drawn again after each operation; the frame keeps the scroll and the focus as long as `shows` says the same.
+ * @typedef {Object} Panel
+ * @property {string} id         names its texts: `tab.<id>` and `tab.<id>.short`
+ * @property {string} icon
+ * @property {(app: import('./app.js').App, page: Page) => HTMLElement} render
+ * @property {(app: import('./app.js').App) => string} [shows]  what is on the screen, when one tab shows several things
+ * @property {(app: import('./app.js').App) => HTMLElement[] | null} [foot]  its own buttons, in the place of the usual ones
  */
 
 /**

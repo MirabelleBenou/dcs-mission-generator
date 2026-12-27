@@ -270,7 +270,7 @@ A draw goes through one file per stage: `order`, `mission` (what is there), `bas
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
 | `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
 | `src/ui/i18n.js` | `t('key', { n })` |
@@ -301,15 +301,35 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `scenery.js` | what is already on the map of DCS near a point; pure |
 | `tools/` | the six tools |
 
+**The panels** — `src/ui/panels/`. Each draws itself whole from the state, and changes it by `tryTo` (a field says the refusal under itself) or `act` (the foot of the page says it), both in `run.js`.
+
+| file | what it holds |
+|---|---|
+| `mission.js` | which of these is on the screen: the home page, the order, the list, the chosen thing |
+| `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
+| `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
+| `order.js` | « Generate… »: the order, the draw, tried before it is written, and another draw of one group |
+| `settings.js`, `weather.js`, `triggers.js`, `briefing.js` | the other tabs |
+
+| file of `src/ui/` | what it holds |
+|---|---|
+| `sets.js` | what was put as one thing and stands in several groups: one line, moved and taken away whole unless the user says otherwise (`alone` of the tool `choose`) |
+| `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again |
+| `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
+| `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
+| `refusals.js`, `why.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
+
+A refusal, a warning, a check, a reason of the generator is a code: `refusal.<code>`, `warning.<code>`, `check.<code>` with `.wrong`, `why.<code>`, `draw.<code>`, `told.<code>`, and `.<why>` for a more precise one. `tests/node/ui/codes.test.js` fails for a code without its sentence.
+
 `src/ui/actions.js` (take away, copy, one unit more or less) and `src/ui/countries.js` (the country of a new group) serve the map and the panels.
 
 **To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
 
 ```js
-panel  = { id, icon, render(app) }                 // → an element; called again after each operation
+panel  = { id, icon, render(app), shows(app), foot(app) }   // → an element; called again after each operation (src/ui/shell.js)
 tool   = { id, icon, options(app), tap(app, { x, y }, place), take(app), wording(options) }   // src/ui/tools.js
-start  = { id, icon, run(app) }                    // ends with app.openMission(createStore(state, { terrain, tables }))
-output = { id, icon, run(app) }
+start  = { id, icon, run(app), inFoot(app) }       // ends with app.openMission(createStore(state, { terrain, tables })); inFoot: what it says once a mission is open
+output = { id, icon, run(app), missing(app) }      // missing: the key of the text that says why it cannot be given now
 ```
 
 An entry without its function (`tap`, `run`) is shown with "Planned for `version`", never as a dead button. A part acts through `app.store.run(op, input, label)` and shows a refusal with `message(…, { kind: 'error' })`; the frame redraws by itself. A field that must keep the focus while the panel is redrawn has a `name`.
