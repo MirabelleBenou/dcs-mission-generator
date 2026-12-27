@@ -17,12 +17,14 @@ export function tryTo({ store }, op, input, labelKey) {
   return '';
 }
 
-/** Runs an operation for a button: the refusal is said at the bottom of the page. */
+/** Runs an operation for a button: the refusal is said at the bottom of the page. @returns {boolean} was it done? */
 export function act({ session }, op, input, labelKey) {
   const result = session.run(op, input, labelKey);
   if (result.ok) sayWarnings(result.warnings);
+  return result.ok;
 }
 
-function sayWarnings([first]) {
+/** Says the first thing that an operation wants the user to know. @param {{ code: string, params: Object }[]} warnings */
+export function sayWarnings([first]) {
   if (first) message(`⚠ ${warningText(first)}`);
 }
