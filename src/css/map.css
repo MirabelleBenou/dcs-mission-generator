@@ -9,15 +9,14 @@ body { --mg-blue: #1f5fa8; --mg-red: #b3261e; --mg-neutrals: #5b7a3a; --mg-ink: 
 .leaflet-container .mg-mark svg { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 /* a tap goes through the marks to the ground, except where they are there to be taken */
 .mg-marks-live .mg-mark[data-grip], .leaflet-container .mg-handle[data-grip] { pointer-events: auto; touch-action: none; cursor: pointer; }
-body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
+body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-hand)[data-grip] { cursor: move; }
+/* the line around what is in hand, and the names, are taken like the symbols */
+.mg-marks-live .mg-contour-hand { pointer-events: stroke; touch-action: none; cursor: pointer; }
+.mg-marks-live .mg-tag[data-grip] > span { pointer-events: auto; touch-action: none; cursor: inherit; }
 .mg-turns { transform: rotate(var(--turn, 0deg)); }
 .mg-mark.mg-on::after {
   content: ''; position: absolute; inset: -5px; border: 3px solid var(--mg-paper); border-radius: 50%; outline: 2px solid var(--mg-ink);
   pointer-events: none;
-}
-/* what moves with the chosen group */
-.mg-mark.mg-along::after {
-  content: ''; position: absolute; inset: 0; border: 2px dashed var(--mg-ink); border-radius: 50%; pointer-events: none;
 }
 .mg-mark.mg-faded { opacity: .35; }
 .mg-unit-mark.mg-on::after { inset: 0; }
@@ -36,7 +35,7 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-handle.mg-on::after { inset: 2px; }
 /* from the thing to the handle that turns it */
 .mg-stem {
-  position: absolute; bottom: 50%; left: 50%; width: 7px; height: 74px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
+  position: absolute; bottom: 50%; left: 50%; width: 7px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
   transform: rotate(calc(var(--turn, 0deg) + 180deg)); transform-origin: 50% 100%; pointer-events: none;
 }
 .mg-stem.mg-red { background: var(--mg-red); }
@@ -58,6 +57,8 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
   position: absolute; top: 0; padding: 1px 5px; border: 1px solid var(--mg-ink); border-radius: 2px; background: var(--mg-paper);
   color: var(--mg-ink); font: 700 12px/1.35 'B612', 'Oswald', sans-serif; white-space: nowrap; transform: translateY(-50%);
 }
+/* a finger needs more than the height of a line */
+.mg-tag[data-grip] > span::before { content: ''; position: absolute; inset: -9px 0; }
 .mg-tag.mg-right > span { left: 24px; }
 .mg-tag.mg-left > span { right: 24px; }
 .mg-tag.mg-centre > span { transform: translate(-50%, -50%); }
@@ -124,8 +125,10 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-tool-options .mg-segmented button { flex: 1 0 auto; padding: 0 14px; white-space: nowrap; }
 .mg-tool-options .mg-stepper { width: 148px; }
 .mg-tool-options .mg-field:has(select) { flex: 0 1 210px; min-width: 130px; }
+/* one step back is always in the same place */
+.mg-tool-options > [name="choose-together"] { order: -3; min-width: 124px; }
 .mg-tool-text { flex: 1 1 200px; color: var(--mg-text-2); }
-.mg-tool-name { max-width: 240px; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mg-tool-name { max-width: 330px; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-line); border-radius: 4px; }
 .mg-counter output { min-width: 28px; text-align: center; }
 .mg-counter .mg-button { border-color: transparent; }
@@ -137,9 +140,11 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
   .mg-tool-options .mg-field:has(select) { flex: 1 1 180px; }
   .mg-tool-options .mg-field:has(.mg-segmented) { flex: 1 1 150px; }
   .mg-tool-text { flex: 1 1 100%; font-size: 13px; }
-  .mg-tool-name { flex: 1; max-width: none; order: -2; }
+  .mg-tool-name { flex: 1 1 100%; max-width: none; order: -4; }
   .mg-counter { order: -1; }
   .mg-tool-options > .mg-button, .mg-narrow-only > .mg-button { flex: 1 1 auto; padding: 0 8px; }
+  .mg-tool-options > [name="tool-in-a-row"] { flex: 0 0 auto; padding: 0 14px; }
+  [name="tool-in-a-row"] + .mg-tool-text { flex: 1 1 140px; }
 }
 /* the panel has it as well */
 @container (max-width: 560px) { .mg-tool-options > [name="choose-duplicate"] { display: none; } }

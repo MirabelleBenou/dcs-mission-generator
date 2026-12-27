@@ -145,7 +145,7 @@ def test_from_close_a_unit_moves_and_turns_alone(editor):
     group = editor.put_tanks()
     editor.look(FIELD, 16)
     first, _, third, _ = editor.group(group)['units']
-    editor.tap_mark(f'unit {third["id"]}')
+    editor.choose('unit', third['id'])
     editor.drag(f'unit {third["id"]}', (third['x'], third['y'] + 60))
     units = editor.group(group)['units']
     assert units[0] == first and far(place(units[2]), (third['x'], third['y'] + 60)) < 4
@@ -158,7 +158,7 @@ def test_the_route_stays_in_hand_while_a_unit_is_chosen(editor):
     group = editor.put_tanks()
     editor.look((FIELD[0] + 150, FIELD[1]), 16)
     editor.ask('add_waypoint', groupId=group, point={'pos': {'x': FIELD[0] + 300, 'y': FIELD[1]}})
-    editor.tap_mark(f'unit {editor.group(group)["units"][2]["id"]}')
+    editor.choose('unit', editor.group(group)['units'][2]['id'])
     editor.drag('point 1', (FIELD[0] + 300, FIELD[1] + 100))
     assert far(place(editor.group(group)['route'][1]), (FIELD[0] + 300, FIELD[1] + 100)) < 4
 

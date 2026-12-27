@@ -110,6 +110,14 @@ class Editor:
         box = self.mark(grip).bounding_box()
         self.tap_at(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
 
+    def tool_in_hand(self):
+        return self.page.evaluate('missionGenerator.session.tool.get().name')
+
+    def chosen(self):
+        """What is in hand: its kind, its id, and whether it is there without the rest of its site."""
+        ref = self.page.evaluate('missionGenerator.session.selection.get()')
+        return ref and (ref['kind'], ref['id'], ref['alone'])
+
     def press(self, x, y):
         if self.finger:
             self._touch('touchStart', [(x, y)])

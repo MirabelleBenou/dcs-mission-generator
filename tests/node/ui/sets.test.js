@@ -43,13 +43,15 @@ test('two batteries of the same template are two sets', () => {
   assert.notEqual(setOf(store.state, ids[1]), setOf(store.state, other[1]));
 });
 
-test('the whole set follows a group, until its user says otherwise for this set', () => {
-  const { session, store, run, ids } = start(), other = run('place_template', battery(20000)).groupIds;
+test('the whole set follows a group, until one of its groups is in hand by itself', () => {
+  const { session, run, ids } = start(), other = run('place_template', battery(20000)).groupIds;
   const moved = id => refsTogether(session, { kind: 'group', id }).map(ref => ref.id);
   assert.deepEqual(moved(ids[1]), [ids[1], ids[0], ids[2]]);
-  session.tool.set('choose', { alone: setOf(store.state, ids[0]).key });
+  session.selection.set({ kind: 'group', id: ids[0], alone: true });
   assert.deepEqual([moved(ids[1]), moved(other[0])], [[ids[1]], other]);
   assert.equal(isTogether(session, ids[0]), false);
+  session.selection.set({ kind: 'group', id: ids[1] });
+  assert.deepEqual(moved(ids[1]), [ids[1], ids[0], ids[2]], 'and again as soon as the set is chosen');
 });
 
 test('without its main group, the rest stays together, apart from the group that takes its id', () => {

@@ -3,7 +3,7 @@ import { LAYOUT_NAMES } from '../../../core/layout.js';
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
 import { numberField, select } from '../../kit.js';
-import { countryOf, facing, put, setOption, sideField, tapText, typeField } from '../place.js';
+import { countryOf, facing, inARowButton, put, setOption, sideField, tapText, typeField } from '../place.js';
 
 const START = { side: 'red', type: 'T-72B', count: 4, layout: 'column' };
 const MOST = 99;
@@ -13,6 +13,7 @@ const now = ({ session }) => ({ ...START, ...session.tool.get().options });
 export const unitTool = {
   id: 'unit',
   icon: 'unit',
+  wording: ({ inARow }) => inARow,
   options(app) {
     const { side, type, count, layout } = now(app);
     return [
@@ -23,6 +24,7 @@ export const unitTool = {
         onChange: n => setOption(app, 'count', n) }),
       select({ label: t('tool.unit.layout'), value: layout, name: 'tool-layout', onChange: value => setOption(app, 'layout', value),
         options: LAYOUT_NAMES.map(value => ({ value, label: t(`layout.${value}`) })) }),
+      inARowButton(app),
       tapText(t('tool.tapToPlace')),
     ];
   },

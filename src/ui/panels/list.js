@@ -133,7 +133,9 @@ function setRow(app, set, context) {
     open && el('div', { class: 'mg-set-pieces' }, ...members.map(group => pieceRow(app, group))));
 }
 
-const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
+/** Touched here, a group of a set is in hand by itself. */
+const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id, alone: true },
+  picture: drawing(groupLook(group, loadTables())),
   title: group.name, detail: composition(group), distanceM: null });
 
 const isTouched = ({ meta }) => Boolean(meta?.touched);
@@ -154,7 +156,8 @@ function targetRow(app, target) {
 }
 
 function row(app, { ref, picture, title, detail, distanceM, show = () => app.session.show(ref) }) {
-  const chosen = app.session.selection.get(), on = chosen?.kind === ref.kind && chosen.id === ref.id;
+  const chosen = app.session.selection.get();
+  const on = chosen?.kind === ref.kind && chosen.id === ref.id && chosen.alone === Boolean(ref.alone);
   return el('button', { type: 'button', class: 'mg-item', 'aria-current': on ? 'true' : null, onclick: () => {
     app.session.selection.set(ref);
     show();
