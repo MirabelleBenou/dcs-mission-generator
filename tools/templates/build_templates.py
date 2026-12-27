@@ -93,6 +93,20 @@ def building_site(row):
     }
 
 
+def bofors_battery():
+    layouts = [{"id": letter, "name": {"fr": name_fr, "en": name_en}, "moving": False, "spacingFrom": ["assumed"],
+                "units": [list(unit) for unit in units]} for letter, name_fr, name_en, units in our.BOFORS_LAYOUTS]
+    return {
+        "id": "nato-bofors", "name": {"fr": "Batterie de Bofors de 40 mm", "en": "40 mm Bofors battery"}, "role": "guns",
+        "family": "nato", "fixed": True, "faces": "threat", "years": our.BOFORS_YEARS, "periods": ["coldWar"], "confidence": "low",
+        "real": {"fr": "Disposition supposée par nous ; trois à huit canons.", "en": "Layout assumed by us; three to eight guns."},
+        "eras": [],
+        "levels": {name: {"alarm": 0 if name == "easy" else 2, "dispersalS": 0, "asks": {"fr": asks[0], "en": asks[1]}}
+                   for name, asks in our.BOFORS_ASKS.items()},
+        "layouts": layouts, "sources": [],
+    }
+
+
 def airfield_piece(piece, types):
     kind = types.get(piece["type"], piece["type"]) if types else piece["type"]
     if kind is None:
@@ -131,7 +145,7 @@ def templates_table(study, field, real_en):
         "replaceBefore": study["remplacements"]["avant"],
         "replaceAfter": study["remplacements"]["apres"],
         "replaceForCountry": study["equivalents_pays"]["types"],
-        "templates": [template(g, real_en) for g in study["gabarits"]],
+        "templates": [*(template(g, real_en) for g in study["gabarits"]), bofors_battery()],
         "sites": [building_site(row) for row in our.BUILDING_SITES],
         "airfield": airfield(field),
     }

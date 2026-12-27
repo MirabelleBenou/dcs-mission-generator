@@ -1,4 +1,4 @@
-/** Names: a title for the mission, and plain codes for its groups. */
+/** Names: a title for the mission, and plain codes for its sites. */
 
 import { pick } from './random.js';
 
@@ -19,20 +19,29 @@ export function missionName(random) {
   return { fr: `${noun[0]} ${adjective[0]}`, en: `${adjective[1]} ${noun[1]}` };
 }
 
-/** What a group is, in two or three letters: the same in every language, and it gives nothing away in the game. */
+/** What a site is, in two or three letters: the same in every language, and it gives nothing away in the game. */
 const CODES = {
-  objective: 'OBJ', close: 'GRD', airDefence: 'AD', patrol: 'PTL', convoy: 'CVY', friendly: 'FRD', fighters: 'FTR', flight: 'FLT',
+  objective: 'OBJ', second: 'OBJ', close: 'GRD', patrol: 'PTL', convoy: 'CVY', friendly: 'FRD', fighters: 'FTR', flight: 'FLT',
 };
+const AIR_DEFENCE = 'AD';
 
-/** @param {Set<string>} taken every name of the mission; the new ones are added */
+/** The kind of group that a slot holds: `guns2` is a second one of `guns`. */
+export const kindOfSlot = (slot) => slot.replace(/\d+$/, '');
+
+/**
+ * Gives each site a name that no other has. All its groups are named after it (`OBJ-01`, `OBJ-01-guard`, `OBJ-01-2`), so the name is only
+ * free when nothing in the mission starts with it.
+ * @param {string[]} taken the names of the mission and those of its sites
+ * @returns {(slot: string) => string}
+ */
 export function createNamer(taken) {
-  return (what) => {
-    const code = CODES[what];
-    for (let n = 1; ; n++) {
-      const name = `${code}-${String(n).padStart(2, '0')}`;
-      if (taken.has(name)) continue;
-      taken.add(name);
-      return name;
-    }
+  const reserved = new Set(taken.flatMap((name) => /^[A-Z]+-\d+(?=-|$)/.exec(name) || []));
+  return (slot) => {
+    const code = CODES[kindOfSlot(slot)] || AIR_DEFENCE;
+    let n = 1;
+    const name = () => `${code}-${String(n).padStart(2, '0')}`;
+    while (reserved.has(name())) n++;
+    reserved.add(name());
+    return name();
   };
 }

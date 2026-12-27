@@ -1,6 +1,8 @@
-/** What the enemy may field: groups and levels, inside the threat budget. */
+/** What the enemy may field: groups and levels, inside the threat budget. The more the players, the more there is to meet. */
 
 import { DEFENCES, OBJECTIVES, forPeriod } from './kinds.js';
+import { MAX_GROUND_UNITS, MEDIUM_RANGE_M } from './limits.js';
+import { kindOfSlot } from './names.js';
 import { LEVELS, findTemplate, inUse } from './templates.js';
 
 const OBJECTIVE_SHARE = 0.4;
@@ -9,12 +11,18 @@ const AIRFIELD_SHARE = 0.5;
 const FIGHTERS_SHARE = 0.35;
 const PATROL_SHARE = 1 / 2;
 const CONVOY_SHARE = 1 / 3;
+const SECOND_SHARE = 0.6;
 const MEDIUM_FROM_POINTS = 12;
 const FIGHTER_POINTS = 2;
-/** Groups of air defence around an objective whose ranges may cross. */
+/** The reach of an SA-8: in an easy mission, no launcher of the draw goes further. */
+const EASY_RANGE_M = 10500;
+/** Groups of air defence around an objective whose ranges may cross, for two flights of four. */
 const MAX_COVERING = { easy: 2, normal: 3, hard: 3 };
-/** Past this range a site is of medium range at least, and a mission holds one at most. */
-const MEDIUM_RANGE_M = 13000;
+/** Two flights make a mission of one objective. One more flight is one more group of each sort; one more objective comes every eight. */
+const SMALL_PARTY = 8;
+const FLIGHT = 4;
+const MOST = { covering: 3, rounds: 2, seconds: 2 };
+const FRIENDS_UNITS = 8;
 
 /**
  * @typedef {object} Means the year, the period, the difficulty and the family the enemy draws from
@@ -26,13 +34,18 @@ const MEDIUM_RANGE_M = 13000;
  * @property {string} country
  * @property {(id: string, level: string, layout?: string) => object} resolve its templates, at the origin
  * @property {object} tables
+ *
+ * @typedef {{ templateId: string, level: string, points: number, units: number }} Choice
  */
 
-/** The best level of a template that costs no more than `most`, or null. */
-export function bestLevel(templateId, most, means, highest = LEVELS.indexOf(means.difficulty)) {
+/**
+ * The best level of a template that costs no more than `most` and has no more than `room` units, or null.
+ * @returns {Choice|null}
+ */
+export function bestLevel(templateId, most, means, highest = LEVELS.indexOf(means.difficulty), room = Infinity) {
   for (let i = Math.min(highest, LEVELS.length - 1); i >= 0; i--) {
-    const { threatPoints } = means.resolve(templateId, LEVELS[i]);
-    if (threatPoints <= most) return { templateId, level: LEVELS[i], points: threatPoints };
+    const { threatPoints, units } = means.resolve(templateId, LEVELS[i]);
+    if (threatPoints <= most && units.length <= room) return { templateId, level: LEVELS[i], points: threatPoints, units: units.length };
   }
   return null;
 }
@@ -41,16 +54,28 @@ export function bestLevel(templateId, most, means, highest = LEVELS.indexOf(mean
 const available = (list, means) => forPeriod(list, means.period).filter((id) => inUse(findTemplate(id, means.tables), means.year));
 
 /**
- * The groups that can make an objective, likeliest first; none when the players cannot bear any.
- * One that would eat most of the budget comes after the others, at its easiest level.
+ * The groups that can make an objective, likeliest first. One that would eat most of the budget comes after the others, at its easiest
+ * level.
  * @param {number} budget what is left before the objective
+ * @param {{ canSuppress: boolean, sam?: 'short'|'medium' }} players sam: the range that the user asked for, if he did
+ * @returns {{ groups: Choice[], code: string|null }} code: why there is none
  */
-export function objectiveGroups(kind, budget, means) {
-  const list = available(OBJECTIVES[kind][means.family], means);
+export function objectiveGroups(kind, budget, means, players) {
+  const list = available(OBJECTIVES[kind][means.family], means).filter((id) => kind !== 'samSite' || isBearable(id, means, players));
+  if (!list.length) return { groups: [], code: 'NOT_IN_SERVICE' };
   const share = kind === 'samSite' ? SAM_OBJECTIVE_SHARE : OBJECTIVE_SHARE;
   const within = list.map((id) => bestLevel(id, budget * share, means)).filter(Boolean);
   const dear = list.filter((id) => !within.some((g) => g.templateId === id)).map((id) => bestLevel(id, budget, means, 0)).filter(Boolean);
-  return [...within, ...dear];
+  const groups = [...within, ...dear];
+  return { groups, code: groups.length ? null : 'BUDGET_SPENT' };
+}
+
+/** A battery of medium range needs somebody to hunt its radar, and is no easy mission, unless that is what was asked. */
+function isBearable(templateId, means, { canSuppress, sam }) {
+  const { rangeM } = means.resolve(templateId, 'easy');
+  if (sam) return (rangeM > MEDIUM_RANGE_M) === (sam === 'medium');
+  if (means.difficulty === 'easy') return rangeM <= EASY_RANGE_M;
+  return canSuppress || rangeM <= MEDIUM_RANGE_M;
 }
 
 /** Level of the defence of an airfield: half the budget at most. `costOf(level)` gives the points of a level. */
@@ -61,62 +86,125 @@ export function chooseAirfieldLevel(costOf, budget, difficulty) {
   return null;
 }
 
-/**
- * Spends what is left of the budget, most useful first, and stops before going over it.
- *
- * @param {() => number} random
- * @param {{ kind: string, left: number, canSuppress: boolean, extras: object, covering: number[] }} need
- *   covering: the ranges that already reach the objective
- * @param {Means} means
- * @returns {{ groups: { slot: string, templateId: string, level: string, points: number }[], fighters: number,
- *             refused: { role: string, code: string }[] }}
- */
-export function chooseForce(random, need, means) {
-  const lists = DEFENCES[means.family];
-  const rank = LEVELS.indexOf(means.difficulty);
-  const groups = [];
-  const refused = [];
-  let left = need.left;
-  let covering = need.covering.length;
-
-  const add = (slot, listName, highest, most = left) => {
-    for (const id of available(lists[listName], means)) {
-      const choice = bestLevel(id, Math.min(most, left), means, highest);
-      if (!choice) continue;
-      groups.push({ slot, ...choice });
-      left -= choice.points;
-      return true;
-    }
-    return false;
-  };
-  const cover = (slot, listName, highest) => {
-    if (covering < MAX_COVERING[means.difficulty] && add(slot, listName, highest)) covering++;
-  };
-
-  let fighters = 0;
-  if (need.extras.fighters) {
-    fighters = [2, 1].find((n) => n * FIGHTER_POINTS <= left * FIGHTERS_SHARE) || 0;
-    left -= fighters * FIGHTER_POINTS;
-    if (!fighters) refused.push({ role: 'fighters', code: 'BUDGET_SPENT' });
-  }
-  if (need.extras.patrols) {
-    if (!add('patrol', 'patrol', 0, left * PATROL_SHARE)) refused.push({ role: 'patrol', code: 'BUDGET_SPENT' });
-    if (!add('convoy', 'convoy', 0, left * CONVOY_SHARE)) refused.push({ role: 'convoy', code: 'BUDGET_SPENT' });
-  }
-  const onAirfield = need.kind === 'runway';
-  if (!onAirfield && need.kind !== 'samSite') add('close', 'close', 0);
-  const hasMedium = need.kind === 'samSite' || need.covering.some((rangeM) => rangeM > MEDIUM_RANGE_M);
-  if (rank === 2 && !hasMedium && need.canSuppress && left >= MEDIUM_FROM_POINTS) cover('medium', 'medium', 1);
-  const missilesFirst = rank > 0 && random() < 0.5;
-  if (missilesFirst) cover('short', 'short', rank - 1);
-  if (!onAirfield) cover('guns', 'guns', rank);
-  if (rank > 0 && !missilesFirst) cover('short', 'short', rank);
-  if (rank > 0 && need.kind !== 'earlyWarning' && groups.some((g) => g.slot === 'medium' || g.slot === 'short')) {
-    add('earlyWarning', 'earlyWarning', 0);
-  }
-  if (!onAirfield) cover('light', 'light', rank > 0 ? 1 : 0);
-  return { groups, fighters, refused };
-}
-
 /** Points of the fighters the budget has set aside. */
 export const fighterPoints = (count) => count * FIGHTER_POINTS;
+
+/** What more players bring: ranges that may cross, rounds of groups, second objectives. */
+function scaleOf(aircraft) {
+  const more = Math.ceil(Math.max(0, aircraft - SMALL_PARTY) / FLIGHT);
+  return {
+    covering: Math.min(MOST.covering, more), rounds: Math.min(MOST.rounds, more), seconds: Math.min(MOST.seconds, Math.ceil(more / 2)),
+    fighters: aircraft > SMALL_PARTY ? FLIGHT : 2,
+  };
+}
+
+/**
+ * Spends what is left of the budget, most useful first, and stops before going over it: what the players asked for, the guard of the
+ * objective, then, as long as they are many, more of it and second objectives.
+ *
+ * @param {() => number} random
+ * @param {{ kind: string, left: number, units: number, aircraft: number, canSuppress: boolean, extras: object, covering: number[],
+ *           filled: Set<string> }} need units: those already there; covering: the ranges that already reach the objective; filled: the
+ *   slots that need nothing, since a site of an earlier draw stays in them
+ * @param {Means} means
+ * @returns {{ groups: (Choice & { slot: string, guard?: Choice[] })[], fighters: number, refused: object[], unspentCode: string }}
+ */
+export function chooseForce(random, need, means) {
+  const purse = openPurse(need, means);
+  const rank = LEVELS.indexOf(means.difficulty);
+  const scale = scaleOf(need.aircraft);
+  const hasMissiles = need.kind === 'samSite' || need.covering.some((rangeM) => rangeM > MEDIUM_RANGE_M);
+  const onAirfield = need.kind === 'runway';
+  const refused = [];
+  const orRefuse = (role, isDone) => { if (!isDone) refused.push({ role, code: 'BUDGET_SPENT' }); };
+
+  const fighters = need.extras.fighters && !need.filled.has('fighters') ? purse.payFighters(scale.fighters) : null;
+  if (fighters !== null) orRefuse('fighters', fighters);
+  if (need.extras.patrols) {
+    orRefuse('patrol', purse.add('patrol', 0, PATROL_SHARE));
+    orRefuse('convoy', purse.add('convoy', 0, CONVOY_SHARE));
+  }
+  if (!onAirfield && need.kind !== 'samSite') purse.add('close', 0);
+  if (rank === 2 && !hasMissiles && need.canSuppress && purse.left() >= MEDIUM_FROM_POINTS) purse.cover('medium', 1);
+  const missilesFirst = rank > 0 && random() < 0.5;
+  if (missilesFirst) purse.cover('short', rank - 1);
+  if (!onAirfield) purse.cover('guns', rank);
+  if (rank > 0 && !missilesFirst) purse.cover('short', rank);
+  if (rank > 0 && need.kind !== 'earlyWarning' && purse.hasMissiles()) purse.add('earlyWarning', 0);
+  if (!onAirfield) purse.cover('light', rank > 0 ? 1 : 0);
+  if (!purse.hasAirDefence() && !need.covering.length && !purse.isInService()) {
+    refused.push({ role: 'airDefence', code: 'NOT_IN_SERVICE', params: { year: means.year } });
+  }
+
+  // the units are counted too: what brings few points for many trucks comes light
+  for (let round = 2; round < 2 + scale.rounds; round++) {
+    purse.add(`close${round}`, 0);
+    purse.cover(`guns${round}`, rank);
+    if (rank > 0) purse.cover(`short${round}`, rank);
+    purse.cover(`light${round}`, rank);
+    if (need.extras.patrols) purse.add(`patrol${round}`, 0);
+  }
+  for (let i = 1; i <= scale.seconds; i++) purse.addSecond(`second${i}`, need.kind, rank);
+  return { groups: purse.groups, fighters: fighters || 0, refused, unspentCode: purse.isFull() ? 'ENOUGH_UNITS' : 'ENOUGH_COVER' };
+}
+
+/** What may still be bought: points of threat, units, and ranges over the objective. */
+function openPurse(need, means) {
+  const lists = DEFENCES[means.family];
+  const groups = [];
+  let { left } = need;
+  let room = MAX_GROUND_UNITS - need.units - (need.extras.friendly ? FRIENDS_UNITS : 0);
+  let covering = need.covering.length;
+  let wasShort = false;
+  const mostCovering = MAX_COVERING[means.difficulty] + scaleOf(need.aircraft).covering;
+
+  const choose = (ids, highest, most) => {
+    for (const id of ids) {
+      const choice = bestLevel(id, Math.min(most, left), means, highest, room);
+      if (choice) return pay(choice);
+      wasShort = wasShort || Boolean(bestLevel(id, Math.min(most, left), means, highest));
+    }
+    return null;
+  };
+  const pay = (choice) => {
+    left -= choice.points;
+    room -= choice.units;
+    return choice;
+  };
+  const listOf = (slot) => available(lists[kindOfSlot(slot)], means);
+  const add = (slot, highest, share = 1) => {
+    if (need.filled.has(slot)) return true;
+    const choice = choose(listOf(slot), highest, left * share);
+    if (choice) groups.push({ slot, ...choice });
+    return Boolean(choice);
+  };
+  const isPlaced = (...slots) => groups.some((g) => slots.includes(g.slot));
+  return {
+    groups, add,
+    left: () => left,
+    isFull: () => wasShort,
+    /** Air defence, as long as the ranges that cross stay few. */
+    cover: (slot, highest) => {
+      if (!need.filled.has(slot) && covering < mostCovering && add(slot, highest)) covering++;
+    },
+    hasMissiles: () => isPlaced('medium', 'short'),
+    hasAirDefence: () => isPlaced('medium', 'short', 'guns', 'light'),
+    isInService: () => ['guns', 'light', 'short'].some((slot) => listOf(slot).length),
+    payFighters: (most) => {
+      const count = Array.from({ length: most }, (_, i) => most - i).find((n) => fighterPoints(n) <= left * FIGHTERS_SHARE) || 0;
+      left -= fighterPoints(count);
+      return count;
+    },
+    /** One more objective of the same sort but smaller, or a site of missiles, with guns and a guard of its own. */
+    addSecond: (slot, kind, highest) => {
+      if (need.filled.has(slot)) return;
+      const isPlaceable = kind !== 'given' && kind !== 'samSite' && !OBJECTIVES[kind].onMap;
+      const { groups: found } = objectiveGroups(isPlaceable ? kind : 'samSite', left * SECOND_SHARE, means, { canSuppress: false });
+      const main = choose(found.map((g) => g.templateId), Math.max(0, highest - 1), left * SECOND_SHARE);
+      if (!main) return;
+      const guard = ['guns', 'close'].map((sort) => ({ sort, choice: choose(listOf(sort), highest, left) }))
+        .filter(({ choice }) => choice).map(({ sort, choice }) => ({ slot: sort, ...choice }));
+      groups.push({ slot, ...main, guard });
+    },
+  };
+}

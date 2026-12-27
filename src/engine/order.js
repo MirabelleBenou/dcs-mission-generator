@@ -14,6 +14,7 @@ const PERIODS = {
   modern: { from: 1992, to: Infinity, usual: '2008-05-12' },
 };
 const FLIGHT_SIZE = 4;
+const MOST_PLAYERS = 100;
 
 /**
  * @param {object} order as the screen gives it; see ARCHITECTURE.md, section 8
@@ -29,22 +30,34 @@ export function readOrder(order, clock) {
   const players = { flights: [], ...order.players };
   const date = order.date || usualDate(period, clock.date);
   const { startS = clock.startS } = order;
-  if (!/^\d{4}-\d\d-\d\d$/.test(date)) return bad('date');
+  if (!isInCalendar(date)) return bad('date');
   if (!(sessionMin >= SESSION_MIN.least && sessionMin <= SESSION_MIN.most)) return bad('sessionMin');
   if (objective.kind !== 'any' && !OBJECTIVE_KINDS.includes(objective.kind)) return bad('objective.kind');
   if (objective.near && !(Number.isFinite(objective.near.x) && Number.isFinite(objective.near.y))) return bad('objective.near');
-  const isFlight = (f) => f.groupId !== undefined || (f.type && f.count >= 1 && f.count <= FLIGHT_SIZE);
+  if (!['short', 'medium', undefined].includes(objective.sam)) return bad('objective.sam');
+  const isFlight = (f) => f.groupId !== undefined || (f.type && Number.isInteger(f.count) && f.count >= 1 && f.count <= FLIGHT_SIZE);
   if (!players.flights.every(isFlight)) return bad('players.flights');
+  const { expected } = players;
+  if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {
     order: { genre: 'strike', period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
       extras: { fighters: false, patrols: false, friendly: false, ...extras } },
   };
 }
 
-function usualDate(period, ofMission) {
-  const { from, to, usual } = PERIODS[period];
-  const year = Number(ofMission.slice(0, 4));
-  return year >= from && year <= to ? ofMission : usual;
+/** Is the year one of the period that chooses the equipment? */
+export function isInPeriod(date, period) {
+  const year = Number(date.slice(0, 4));
+  return year >= PERIODS[period].from && year <= PERIODS[period].to;
+}
+
+const usualDate = (period, ofMission) => (isInPeriod(ofMission, period) ? ofMission : PERIODS[period].usual);
+
+/** A day that exists: a date moves the 30th of February to March, and no longer reads the same. */
+function isInCalendar(date) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date)) return false;
+  const day = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
 }
 
 const bad = (field) => ({ problem: { code: 'BAD_ORDER', params: { field } } });

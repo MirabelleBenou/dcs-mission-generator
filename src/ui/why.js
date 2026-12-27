@@ -29,4 +29,5 @@ export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(r
 
 /** What the generator could not do, or wants the players to know. @param {{ role: string, code: string, params?: Object }} refused */
 export const drawnText = ({ role, code, params = {} }) => t(`draw.${code}`,
-  { ...params, role: t(`draw.role.${role}`), type: params.type && anyTypeName(params.type) });
+  { ...params, role: t(`draw.role.${role}`), type: params.type && anyTypeName(params.type),
+    ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }) });

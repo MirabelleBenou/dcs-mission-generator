@@ -1,57 +1,53 @@
-/** What is already in the mission, as the generator needs it: what stays, what threatens, whose airfield is whose. */
+/** What is in the mission before the draw, as the generator needs it: what stands where, what threatens, whose airfield is whose. */
 
 import { distance } from '../core/geo.js';
 import { airbaseSides, countriesOfSides, groups } from '../core/views.js';
 import { rangeOf, threatPoints } from './budget.js';
+import { siteOf } from './clean.js';
 import { DEFAULT_COUNTRY, LEVELS } from './templates.js';
+import { circleOf, covers } from './threats.js';
 
 const CONCERNS_WITHIN_M = 10000;
+const SAME_PLACE_M = 100;
 const HELICOPTER_BASE = /FARP|HELIPAD|PAD_|GG_TOP/i;
 
-/** A group of an earlier draw that nobody touched is drawn again; every other one stays where it is. */
-const isRedrawn = (group) => Boolean(group.meta) && group.meta.source === 'generated' && !group.meta.touched && !group.meta.locked;
-
 /**
- * @param {object} state
+ * @param {ReturnType<typeof import('./clean.js').clearLastDraw>} cleared the mission without the last draw
  * @param {object} terrain
  * @param {object} tables
- * @param {{ enemy: string, keep: number|undefined }} who keep: a group that stays although it was drawn, because the user chose it
+ * @param {string} enemy the side that the players fight
  */
-export function readMission(state, terrain, tables, { enemy, keep }) {
+export function readMission({ state, kept, last, heldSides }, terrain, tables, enemy) {
   const all = groups(state);
-  const removed = all.filter((g) => isRedrawn(g) && g.id !== keep);
-  const gone = new Set(removed.map((g) => g.id));
-  const staying = all.filter((g) => !gone.has(g.id));
   const owners = airbaseSides(state);
-  const lent = basesOf(removed, staying);
-  const airfields = terrain.airfields.map((a) => ({ ...a, side: lent.has(a.id) ? null : sideOf(owners[a.id]), lent: lent.has(a.id) }));
-  const threats = staying.filter((g) => g.side === enemy && !g.dead && g.category !== 'static').map((g) => threatOf(g, tables))
-    .filter((t) => t.points > 0 || t.rangeM > 0);
+  const airfields = terrain.airfields.map((a) => ({ ...a, side: sideOf(owners[a.id]), isKnown: a.id in owners }));
+  const changedSites = new Set(all.filter((g) => g.meta && g.meta.touched).map(siteOf));
+  const threats = all.filter((g) => g.side === enemy && !g.dead && g.category !== 'static')
+    .map((g) => threatOf(g, Boolean(g.meta) && !changedSites.has(siteOf(g)), tables)).filter((t) => t.points > 0 || t.rangeM > 0);
+  const near = threats.map((t) => ({ ...circleOf(t), points: t.points }));
   return {
-    staying,
-    removedIds: removed.map((g) => g.id),
-    names: new Set(staying.map((g) => g.name)),
+    groups: all,
+    /** Every name that starts a site of ours, or could be taken for one. */
+    names: [...all.map((g) => g.name), ...kept.map((g) => g.meta.site || g.name)],
     airfields,
     threats,
-    standing: staying.flatMap((g) => g.units.map((u) => ({ x: u.x, y: u.y, category: g.category }))),
-    helicopterBases: staying.filter(isHelicopterBase).map((g) => ({ x: g.x, y: g.y, side: g.side })),
-    group: (id) => staying.find((g) => g.id === id),
+    standing: all.flatMap((g) => g.units.map((u) => ({ x: u.x, y: u.y, category: g.category }))),
+    keptSites: circlesOfSites(kept),
+    keptUnits: kept.filter((g) => ['vehicle', 'static'].includes(g.category)).reduce((sum, g) => sum + g.units.length, 0),
+    helicopterBases: all.filter(isHelicopterBase).map((g) => ({ x: g.x, y: g.y, side: g.side })),
+    group: (id) => all.find((g) => g.id === id),
     countryOf: (side) => countryOf(side, countriesOfSides(state), tables),
-    hasSide: (side) => airfields.some((a) => a.side === side),
-    /** The airfields a side may fly from: its own, or the neutral ones while it has none. */
-    basesFor: (side) => {
-      const own = airfields.filter((a) => a.side === side);
-      return own.length ? [...own, ...airfields.filter((a) => a.lent)] : airfields.filter((a) => a.side === null);
-    },
-    nearestAirfieldM: (point, side) => Math.min(...airfields.filter((a) => a.side === side).map((a) => distance(a, point))),
+    last, heldSides,
+
+    /** The slots that sites of the last draw still fill, when this draw strikes the same place. */
+    filledAround: (objective) => new Set(last.objective && distance(last.objective, objective) < SAME_PLACE_M
+      ? kept.map((g) => g.meta.slot).filter(Boolean) : []),
 
     /** The enemy groups already there whose weapons reach this place. */
-    threatsOver: (point) => threats.filter((t) => distance(t, point) <= t.rangeM),
+    threatsOver: (point) => threats.filter((t) => covers(circleOf(t), point)),
 
     /** Points of the enemy groups already there that the players would meet at this place. */
-    threatPointsAround: (point) => threats
-      .filter((t) => distance(t, point) <= t.rangeM + CONCERNS_WITHIN_M)
-      .reduce((sum, t) => sum + t.points, 0),
+    threatPointsAround: (point) => near.filter((t) => covers(t, point, CONCERNS_WITHIN_M)).reduce((sum, t) => sum + t.points, 0),
   };
 }
 
@@ -66,19 +62,19 @@ function countryOf(side, members, { countries }) {
 
 const isHelicopterBase = (g) => g.category === 'static' && g.units.some((u) => HELICOPTER_BASE.test(u.type));
 
-/** The airfields that only took a side for a flight that is drawn again: the next draw must find the map as the first one did. */
-function basesOf(removed, staying) {
-  const idsOf = (list) => new Set(list.map((g) => g.route.length && g.route[0].airbaseId).filter(Boolean));
-  const kept = idsOf(staying);
-  return new Set([...idsOf(removed)].filter((id) => !kept.has(id)));
-}
-
 const sideOf = (owner) => (owner === 'blue' || owner === 'red' ? owner : null);
 
-function threatOf(group, tables) {
-  const known = group.meta && typeof group.meta.threatPoints === 'number' && !group.meta.touched;
-  const points = known ? group.meta.threatPoints : threatPoints(group.units, levelOf(group, tables), tables);
-  return { id: group.id, x: group.x, y: group.y, rangeM: rangeOf(group.units, tables), points };
+const radiusOf = (group) => Math.max(0, ...group.units.map((u) => distance(u, group)));
+
+/** One circle around each group of ours that stays: no other site is drawn inside. */
+const circlesOfSites = (kept) => kept.filter((g) => ['vehicle', 'static'].includes(g.category) && !g.followsRoads)
+  .map((g) => ({ x: g.x, y: g.y, radiusM: radiusOf(g) }));
+
+/** A template notes what it costs on its first group; once somebody changed one of its groups, each counts for its units. */
+function threatOf(group, isAsPlaced, tables) {
+  const isNoted = isAsPlaced && typeof group.meta.threatPoints === 'number';
+  const points = isNoted ? group.meta.threatPoints : threatPoints(group.units, levelOf(group, tables), tables);
+  return { id: group.id, x: group.x, y: group.y, radiusM: radiusOf(group), rangeM: rangeOf(group.units, tables), points };
 }
 
 /** The level its crews stand for, from their skill. */

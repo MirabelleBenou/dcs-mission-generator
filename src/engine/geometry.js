@@ -43,3 +43,50 @@ export function lengthInCircle(a, b, centre, radiusM) {
   const half = Math.sqrt(radiusM * radiusM - off * off);
   return Math.max(0, Math.min(length, middle + half) - Math.max(0, middle - half));
 }
+
+/** The start of a polyline, cut at a distance along it. */
+export function startOfPath(points, distanceM) {
+  const kept = [points[0]];
+  let left = distanceM;
+  for (let i = 1; i < points.length; i++) {
+    const length = distance(points[i - 1], points[i]);
+    if (left <= length) return [...kept, alongPath([points[i - 1], points[i]], left)].map(({ x, y }) => ({ x, y }));
+    left -= length;
+    kept.push(points[i]);
+  }
+  return kept;
+}
+
+/** Points along a polyline, no further apart than a step; both ends are in. */
+export function samplesOf(points, stepM) {
+  const samples = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const count = Math.max(1, Math.ceil(distance(a, b) / stepM));
+    for (let k = 1; k <= count; k++) samples.push({ x: a.x + (b.x - a.x) * k / count, y: a.y + (b.y - a.y) * k / count });
+  }
+  return samples;
+}
+
+/** Distance from a point to the nearest point of a polyline. */
+export function distanceToPath(p, points) {
+  let nearest = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const share = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    nearest = Math.min(nearest, Math.hypot(a.x + dx * share - p.x, a.y + dy * share - p.y));
+  }
+  return nearest;
+}
+
+/** Where two segments cross, or null. Two that only share an end do not cross. */
+export function crossingOf([a, b], [c, d]) {
+  const [rx, ry, sx, sy] = [b.x - a.x, b.y - a.y, d.x - c.x, d.y - c.y];
+  const det = rx * sy - ry * sx;
+  if (det === 0) return null;
+  const t = ((c.x - a.x) * sy - (c.y - a.y) * sx) / det;
+  const u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / det;
+  const isInside = (share) => share > 1e-6 && share < 1 - 1e-6;
+  return isInside(t) && isInside(u) ? { x: a.x + rx * t, y: a.y + ry * t } : null;
+}

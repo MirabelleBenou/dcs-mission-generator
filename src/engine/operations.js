@@ -1,51 +1,71 @@
-/** Writes what was drawn as operations of the core. The only file of the generator that knows their names and their fields. */
+/** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
-import { clock } from '../core/views.js';
+import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
 import { roundM } from './geometry.js';
-import { createNamer } from './names.js';
+import { createNamer, kindOfSlot } from './names.js';
 import { pieceOf, templateInput } from './templates.js';
-import { whyColumn, whyDefence, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyRoute } from './why.js';
+import { whyColumn, whyDefence, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyRoute, whySecond } from './why.js';
 
-/** The role a group plays; every other slot is air defence. */
-const ROLE_OF_SLOT = { close: 'close', patrol: 'patrol', convoy: 'patrol', friendly: 'friendly' };
+/** The role that a sort of group plays; every other one is air defence. */
+const ROLE_OF = { close: 'close', patrol: 'patrol', convoy: 'patrol', friendly: 'friendly', second: 'objective' };
+/** In the name of a second objective, what its guard is. */
+const GUARD_NAMES = { close: 'GRD', guns: 'AD' };
 /** Alarm states of DCS. */
 const [AUTOMATIC, RED] = [0, 2];
 const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
 
 /**
- * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number> }} the operations in the order they must run
- *   (`$3.groupId` is what the fourth one returns), and which of them places each slot
+ * @param {import('./world.js').World} world
+ * @param {object} scene
+ * @param {object} drawn { removal, before, front, airfield, groups, fighters }
+ * @param {object[]} flights each with its route
+ * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number>, notes: object }} the operations in the order
+ *   they must run (`$3.groupId` is what the fourth one returns), which of them places each slot, and what the next draw will need to know
  */
-export function writeOperations(world, scene, forces, flights) {
+export function writeOperations(world, scene, drawn, flights) {
   const operations = [];
   const slots = {};
   const push = (op, input) => operations.push({ op, input }) - 1;
-  const context = { world, scene, push, nameFor: createNamer(new Set(world.mission.names)) };
+  const context = { world, scene, push, nameFor: createNamer(world.mission.names) };
 
-  removeEarlierDraw(context);
-  setClock(context);
-  const objective = writeObjective(context, forces.airfield);
-  if (objective) push('set_objective', objective);
-  forces.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
-  if (forces.fighters) slots.fighters = writeFighters(context, forces.fighters);
-  flights.forEach((flight) => writeFlight(context, flight));
-  return { operations, slots };
-}
-
-/** What an earlier draw placed, and nobody touched since, goes away first. */
-function removeEarlierDraw({ world, push }) {
-  const { mission, state, order } = world;
-  const targets = state.meta.targets.filter((t) => t.source === 'generated' && t.id !== order.objective.targetId);
-  const refs = [...mission.removedIds.map((id) => ({ kind: 'group', id })), ...targets.map((t) => ({ kind: 'target', id: t.id }))];
-  if (refs.length) push('delete_objects', { refs, evenIfReferenced: true });
-}
-
-/** The equipment is that of the year: the mission takes the date of the order. */
-function setClock({ world, push }) {
+  if (drawn.removal) push('delete_objects', { refs: drawn.removal, evenIfReferenced: true });
   const { date, startS } = world.order;
-  const now = clock(world.state);
+  const now = clock(drawn.before);
+  // the equipment is that of the year: the mission takes the date of the order
   if (date !== now.date || startS !== now.startS) push('set_date_time', { date, startS });
+  const airbases = writeFront(context, drawn);
+  const objective = writeObjective(context, drawn.airfield);
+  if (objective) push('set_objective', objective);
+  drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
+  if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
+  const routes = flights.map((flight) => writeFlight(context, flight)).filter(Boolean);
+  return { operations, slots, notes: { airbases, routes } };
+}
+
+/**
+ * Notes the draw in the mission. The next one starts from it: which airfields and which routes are ours, how often a slot was asked.
+ * There, a slot is its groups: a place in the batch means nothing once the batch has run.
+ */
+export function noteDraw({ order, tries, refused, summary }, { operations, slots }) {
+  const returned = { place_template: 'groupIds', add_flight: 'groupId' };
+  const placed = Object.fromEntries(Object.entries(slots).map(([slot, i]) => [slot, `$${i}.${returned[operations[i].op]}`]));
+  return { op: 'set_generator', input: { order, tries, slots: placed, refused, summary } };
+}
+
+/**
+ * Only the airfields that change are written: those of the last draw go back to neutral, those of this one take their side.
+ * @returns {{ airbaseId: number, side: string }[]} what to note: those of this draw, and those of earlier ones that stay as they are
+ */
+function writeFront({ world, push }, { before, front }) {
+  const { heldSides } = world.mission;
+  const [now, then] = [airbaseSides(before), airbaseSides(world.state)];
+  const wanted = new Map(front.map(({ airbaseId, side }) => [airbaseId, side]));
+  Object.keys(now).map(Number).forEach((airbaseId) => {
+    const side = wanted.get(airbaseId) || then[airbaseId];
+    if (side !== now[airbaseId]) push('set_airbase', { airbaseId, side });
+  });
+  return [...front, ...heldSides.filter((a) => !wanted.has(a.airbaseId))];
 }
 
 /** @returns {object|null} what to declare as the objective of the mission */
@@ -55,56 +75,64 @@ function writeObjective(context, airfield) {
   if (airfield) writeAirfield(context, airfield);
   if (objective.given) return objective.given;
   if (objective.template) {
-    const notes = { role: 'objective', why: whyObjective(world, scene) };
-    const index = writeTemplate(context, { ...objective, name: nameFor('objective') }, notes, world.means.side);
+    const notes = { role: 'objective', slot: 'objective', why: whyObjective(world, scene) };
+    const index = writeTemplate(context, { ...objective, name: nameFor('objective') }, notes);
     return { groupId: `$${index}.groupIds.0` };
   }
-  const { x, y, ...target } = objective.target || runwayTarget(objective, airfield);
+  const { x, y, ...target } = objective.target || runwayTarget(objective);
   return { targetId: `$${push('add_target', { ...target, pos: { x, y }, source: 'generated' })}.targetId` };
 }
 
-const runwayTarget = ({ airfield }, { frame }) => ({
-  kind: 'runway', x: frame.x, y: frame.y, headingDeg: frame.headingDeg, lengthM: frame.runway.lengthM, widthM: frame.runway.widthM,
-  airfieldId: airfield.id,
+const runwayTarget = ({ airfield, runway: { x, y, headingDeg, lengthM, widthM } }) => ({
+  kind: 'runway', x, y, headingDeg, lengthM, widthM, airfieldId: airfield.id,
 });
 
-/** The guns and missiles of an airfield, in one group; its stores and its parked aircraft, one static each. */
+/** The guns and missiles of an airfield, in one group; its stores and its parked aircraft, one static each: one site all the same. */
 function writeAirfield({ world, scene, nameFor, push }, airfield) {
-  const { airfield: field, level } = scene.objective;
   const { side, country } = world.means;
-  const why = whyOnAirfield(field);
+  const { level } = airfield;
+  const site = nameFor('objective');
+  const notes = { source: 'generated', slot: 'objective', site, why: whyOnAirfield(scene.objective.airfield) };
   if (airfield.defence.length) {
     push('add_group', {
-      side, country, name: nameFor('airDefence'), pos: placeOf(airfield.defence[0]), orders: { alarm: level === 'easy' ? AUTOMATIC : RED },
+      side, country, name: site, pos: placeOf(airfield.defence[0]), orders: { alarm: level === 'easy' ? AUTOMATIC : RED },
       units: airfield.defence.map((u) => ({ ...pieceOf(u), skill: world.tables.templates.skills[level] })),
-      meta: { source: 'generated', role: 'airDefence', level, threatPoints: airfield.points, why },
+      meta: { ...notes, role: 'airDefence', level, threatPoints: airfield.points },
     });
   }
-  [...airfield.stores, ...airfield.parked].forEach((unit) => push('add_static', {
-    side, country, ...pieceOf(unit), name: nameFor('objective'), meta: { source: 'generated', role: 'objective', why },
+  [...airfield.stores, ...airfield.parked].forEach((unit, i) => push('add_static', {
+    side, country, ...pieceOf(unit), name: `${site}-${i + 1}`, meta: { ...notes, role: 'objective' },
   }));
 }
 
-/** @returns {number} the place of the operation */
+/** @returns {number} the place of the operation that adds the main group */
 function writeForce(context, plan) {
   const { world, scene, nameFor } = context;
-  const { slot } = plan;
-  const name = nameFor(slot in ROLE_OF_SLOT ? slot : 'airDefence');
-  const notes = { role: ROLE_OF_SLOT[slot] || 'airDefence', why: whyOf(world, scene, plan) };
-  return writeTemplate(context, { ...plan, name }, notes, slot === 'friendly' ? world.order.side : world.means.side);
+  const { slot, guard = [] } = plan;
+  const sort = kindOfSlot(slot);
+  const name = nameFor(slot);
+  const roleOf = (kind) => ROLE_OF[kind] || 'airDefence';
+  const side = slot === 'friendly' ? world.order.side : world.enemy;
+  const index = writeTemplate(context, { ...plan, name }, { role: roleOf(sort), slot, why: whyOf(world, scene, plan) }, side);
+  guard.forEach((group) => {
+    const notes = { role: roleOf(group.slot), slot, why: whyDefence(world, { ...scene, objective: plan }, group) };
+    writeTemplate(context, { ...group, name: `${name}-${GUARD_NAMES[group.slot]}`, site: name }, notes);
+  });
+  return index;
 }
 
 function whyOf(world, scene, plan) {
   if (plan.route) return whyColumn(world, scene, plan);
-  return plan.slot === 'friendly' ? whyFriends(world, scene, plan) : whyDefence(scene, plan);
+  if (kindOfSlot(plan.slot) === 'second') return whySecond(world, scene, plan);
+  return plan.slot === 'friendly' ? whyFriends(world, scene, plan) : whyDefence(world, scene, plan);
 }
 
-/** @returns {number} the place of the operation; its first group is the main one */
-function writeTemplate({ push }, plan, notes, side) {
-  const { template, name, units, route = [] } = plan;
+/** @returns {number} the place of the operation; its first group is the main one, and all of them are one site */
+function writeTemplate({ world, push }, plan, notes, side = world.enemy) {
+  const { template, name, site = name, units, route = [] } = plan;
   return push('place_template', templateInput({ ...template, units }, {
     side, name, route: route.map((p) => ({ pos: placeOf(p), speedKmh: p.speedKmh, formation: 'On Road' })),
-    meta: { source: 'generated', ...notes },
+    meta: { source: 'generated', site, ...notes },
   }));
 }
 
@@ -112,31 +140,39 @@ const placeOf = ({ x, y }) => ({ x: roundM(x), y: roundM(y) });
 
 function writeFighters({ world, scene, push, nameFor }, flight) {
   const { side, country } = world.means;
+  const name = nameFor('fighters');
+  const notes = { source: 'generated', role: 'fighters', slot: 'fighters', site: name, threatPoints: fighterPoints(flight.count) };
   return push('add_flight', {
-    side, country, type: flight.type, count: flight.count, player: false, role: 'cap', start: 'air', name: nameFor('fighters'),
-    pos: placeOf(flight),
+    side, country, type: flight.type, count: flight.count, player: false, role: 'cap', start: 'air', name, pos: placeOf(flight),
     route: flight.route.map((p) => ({ pos: placeOf(p), altM: p.altM, altRef: 'MSL', speedKmh: p.speedKmh })),
-    meta: { source: 'generated', role: 'fighters', threatPoints: fighterPoints(flight.count), why: whyFighters(scene, flight) },
+    meta: { ...notes, why: whyFighters(scene, flight) },
   });
 }
 
-/** A flight to place comes with its route. One that is there already only gets a route when it has none and nobody touched it. */
+/**
+ * A flight to place comes with its route. One that is there already only gets a route when it has none, or still has the one we wrote.
+ * @returns {object|null} the route written for a flight that was there, to know it again
+ */
 function writeFlight({ world, push, nameFor }, flight) {
   const { base, route, category, cruiseKmh } = flight;
-  if (flight.group && !flight.routable) return;
+  if (flight.group && !flight.routable) return null;
   const [, ...ahead] = route.points;
   const points = ahead.map((p, i) => ({
     pos: placeOf(p), name: p.name, speedKmh: cruiseKmh, ...CRUISE_ALTITUDE[category],
     ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
   }));
   if (flight.group) {
-    push('set_route', { groupId: flight.group.id, points, touch: false });
-    return;
+    const { id: groupId } = flight.group;
+    push('set_route', { groupId, points, touch: false });
+    const noted = ({ pos, altM, speedKmh, airbaseId }) => ({ ...pos, altM, speedKmh, ...(airbaseId && { airbaseId }) });
+    return { groupId, points: points.map(noted) };
   }
   const { side } = world.order;
+  const name = nameFor('flight');
   push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: true, role: world.order.genre,
-    start: 'parkingCold', airbaseId: base.airfield.id, name: nameFor('flight'), route: points,
-    meta: { source: 'generated', role: 'flight', why: whyRoute(flight) },
+    start: 'parkingCold', airbaseId: base.airfield.id, name, route: points,
+    meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight) },
   });
+  return null;
 }
