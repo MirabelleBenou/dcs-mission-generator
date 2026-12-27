@@ -16,13 +16,13 @@ import {
 } from '../edit.js';
 import { callsignNames, callsignsOfFlight } from '../callsigns.js';
 import { withNamesInFull } from '../dictionary.js';
-import { isParked, pointsOf, shiftGroup } from '../route.js';
+import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { citationsOfGroup } from '../references.js';
 import { airbaseSides, groupById } from '../views.js';
 import { chooseStands, onStand } from '../stands.js';
 import { countryHas, countryInfo } from '../tables.js';
 import { withGroupMeta, withRoot } from '../state.js';
-import { isAircraft } from '../kinds.js';
+import { isAircraft, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { ID, METRES, NAME, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { anchorOf, requireStands } from './place.js';
@@ -45,9 +45,10 @@ function onOtherStands(ctx, state, table, category) {
   const stands = chooseStands({ ...ctx, state }, airbaseId, category, get(all[0], 'type'), all.length, {
     from: { x: get(all[0], 'x'), y: get(all[0], 'y') },
   });
-  const placed = mapUnits(table, (unit, i) => onStand(stands[i])),
-    { x, y } = stands[0];
-  return setIn(assign(placed, { x, y }), ['route', 'points', 1], assign(pointsOf(table)[0], { x, y }));
+  const [start, ...rest] = pointsOf(table),
+    placed = mapUnits(table, (unit, i) => onStand(stands[i]));
+  // another start is another first leg: its hour and the headings follow
+  return putRoute(ctx, { table: placed, category }, [assign(start, placeOf(get(placed, 'units', 1))), ...rest]).table;
 }
 
 /** The table of a copy that starts from the same base: on other stands, or on the same runway, where flights wait for one another. */

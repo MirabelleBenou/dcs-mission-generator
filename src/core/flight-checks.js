@@ -1,6 +1,6 @@
 /**
- * The checks of the flights and of the routes, in the form of those of `checks.js`: what each finds, `[{ params, refs }]`. They ask
- * what the operations ask (`fitness.js`), of what is there: it may come from a file, or have changed around the flight.
+ * The checks of the flights and of the routes, in the form of those of `checks.js`: what each finds, `[{ params, refs }]`. They ask what
+ * the operations ask (`fitness.js`), of what is there: it may come from a file, or have changed around the flight.
  */
 import { distance } from './geo.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
@@ -14,8 +14,8 @@ const groupRef = ({ id }) => ({ kind: 'group', id });
 const flightsOf = (ours) => ours.filter((group) => isAircraft(group.category));
 
 /**
- * DCS does not save a mission where the start has no fixed hour, or where another point has neither a fixed hour nor a fixed speed:
- * it could not work the others out. The order of the hours does not matter to it.
+ * DCS does not save a mission where the start has no fixed hour, or where another point has neither a fixed hour nor a fixed speed: it
+ * could not work the others out. The order of the hours does not matter to it.
  */
 export function routeWithoutHours({ ours }) {
   const wrong = ({ route }) => route.length && (!route[0].timeLocked || route.some((point) => !point.timeLocked && !point.speedLocked));

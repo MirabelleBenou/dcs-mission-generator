@@ -54,10 +54,7 @@ export async function openMiz(bytes) {
   return newState({ theatre: get(docs.mission.root, 'theatre') ?? NO_THEATRE, docs, files, meta, archive });
 }
 
-/**
- * The bytes of these entries, by name. The sizes are added up before anything is unpacked, and an entry cannot unpack to more than it
- * says.
- */
+/** The bytes of these entries, by name. Their sizes are added up before anything is unpacked; none can unpack to more than it says. */
 async function unpackAll(entries) {
   const total = entries.reduce((sum, { size }) => sum + size, 0);
   if (total > MOST.bytes) throw new Refusal('TOO_LARGE', { detail: `${total} bytes once unpacked` });

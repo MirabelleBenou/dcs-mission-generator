@@ -212,3 +212,20 @@ test('plain JavaScript goes in and comes out', () => {
   assert.equal(serialize(doc), doc.text);
   for (const bad of [Infinity, NaN, () => 1, null]) assert.throws(() => setIn(doc.root, ['x'], bad), TypeError);
 });
+
+test('a list written without its keys keeps its places when one goes away or comes', () => {
+  const doc = parseLua('a = { "x", "y", { ["b"] = 1 }, "z" }');
+  const changes = [
+    (root) => removeIn(root, [2]),
+    (root) => removeIn(root, [1]),
+    (root) => relist(root, list(root).slice(1)),
+    (root) => setIn(removeIn(root, [2]), [2], 'new'),
+    (root) => append(root, 'last')[0],
+    (root) => setIn(removeIn(root, [2]), [3, 'b'], 5),
+  ];
+  for (const change of changes) {
+    const root = change(doc.root),
+      text = serialize({ ...doc, root });
+    assert.ok(sameValue(parseLua(text).root, root), text);
+  }
+});
