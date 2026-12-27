@@ -6,12 +6,15 @@ import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { heldBy, heldName } from '../held.js';
 import { t } from '../i18n.js';
-import { setOf } from '../sets.js';
+import { message } from '../kit.js';
+import { isSiteLocked, setOf } from '../sets.js';
+import { add, groupsInHand, middleOf, movable } from '../several.js';
 import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toDcs, toLatLng } from '../rp.js';
 import { createCard } from './card.js';
-import { contourLayer, contoursOf } from './contour.js';
+import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
 import { createFoldedList } from './folded.js';
+import { createFrame } from './frame.js';
 import { createGestures } from './gestures.js';
 import { groupLayer, leadsOf } from './groups.js';
 import { handleLayer } from './handles.js';
@@ -21,14 +24,17 @@ import { createHint } from './hint.js';
 import { labelLayer } from './labels.js';
 import { outlineLayer } from './outlines.js';
 import { routeLayer } from './routes.js';
+import { createSeveralGestures } from './several.js';
 import { threatLayer } from './threats.js';
 import { thingsOf } from './things.js';
 import { createTouch, foldedUnder } from './touch.js';
 import { closeEnough, unitLayer } from './units.js';
+import { where } from './where.js';
 
 const touch = matchMedia('(pointer: coarse)');
 const narrow = matchMedia('(max-width: 1023.98px)');
 const NEAR_ZOOM = 12, UNIT_ZOOM = 15;
+const MOST_LINED = 40;            // groups in hand that have a line around them
 
 /**
  * Draws the open mission of the page, and lets the hands change it. To call once the map is ready.
@@ -41,10 +47,12 @@ export function drawMission(app, tapGround) {
   const draw = () => {
     planned = false;
     foldedList.close();
+    map().boxZoom[mode() === 'edit' ? 'disable' : 'enable']();                    // there, Shift takes several groups
     scene = app.store && sceneOf(app);
     document.body.classList.toggle('mg-marks-live', Boolean(scene?.touchable));
     document.body.dataset.mgMode = mode();
     document.body.classList.toggle('mg-placing', Boolean(scene?.editing && (scene.tool.name !== 'choose' || scene.tool.options.addPoints)));
+    document.body.classList.toggle('mg-choosing-several', Boolean(scene?.editing && scene.tool.name === 'choose' && scene.tool.options.several));
     for (const layer of layers) layer.draw(scene ?? NOTHING);
     card.draw(scene ?? NOTHING);
   };
@@ -69,25 +77,46 @@ export function drawMission(app, tapGround) {
   map().on('moveend resize', redraw);
   map().on('click', () => mode() === 'read' && app.session?.selection.set(null));
 
-  const touchThing = createTouch(app, () => scene, foldedList);
+  const touchThing = createTouch(app, () => scene, foldedList), drawFrame = createFrame(corners => groupsInFrame(scene, corners));
+  const choosing = () => mode() === 'edit' && app.session?.tool.get().name === 'choose';
+  const isTaken = grip => scene?.many.has(grip.startsWith('unit ') ? scene.groupOfUnit(grip) : grip);
   listenToHands({
     hold(grip, from) {
-      if (mode() !== 'edit' || app.session?.tool.get().name !== 'choose') return null;
-      const things = foldedUnder(scene, grip), gestures = createGestures(app, hint);
+      if (!choosing()) return null;
+      const gestures = createGestures(app, hint), things = foldedUnder(scene, grip), several = createSeveralGestures(app.session, gestures.stay);
+      if (grip.startsWith('several') || isTaken(grip)) return several.hold(grip, from);
+      if (app.session.tool.get().options.several) return null;                  // a frame starts there as well as beside
       return things.length ? gestures.stay(t('map.folded.hold', { n: things.length })) : gestures.hold(grip, from);
     },
-    nudge: grip => (mode() === 'edit' && app.session?.tool.get().name === 'choose' ? createGestures(app, hint).nudge(grip) : null),
+    frame(from, shift) {
+      if (!choosing() || !(shift || app.session.tool.get().options.several)) return null;
+      const { session } = app;
+      return drawFrame(from, ids => (ids.length ? add(session, ids) : message(t('several.none'))));
+    },
+    nudge(grip) {
+      if (!choosing()) return null;
+      const gestures = createGestures(app, hint);
+      return grip.startsWith('several') ? createSeveralGestures(app.session, gestures.stay).nudge(grip) : gestures.nudge(grip);
+    },
     tap: touchThing,
   });
   listenToKeyboard(app, () => {
     const { left, top, width, height } = map().getContainer().getBoundingClientRect();
     const grip = document.elementFromPoint(left + width / 2, top + height / 2)?.closest('[data-grip]')?.dataset.grip;
-    if (grip) touchThing(grip);
+    if (grip) touchThing(grip, false);
     else tapGround(toDcs(map().getCenter()));
   });
 }
 
-const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], contours: [], held: null, company: new Set(), close: new Set(),
+/** The groups whose place is in a frame, whether their symbol is seen or folded under another. */
+function groupsInFrame({ things }, { left, top, right, bottom }) {
+  return things.filter(({ kind, view }) => {
+    const { x, y } = map().latLngToContainerPoint(where(view).at);
+    return kind === 'group' && x >= left && x <= right && y >= top && y <= bottom;
+  }).map(({ id }) => id);
+}
+
+const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], contours: [], many: new Set(), held: null, company: new Set(), close: new Set(),
   display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} }, selection: null, selected: null, objective: null,
   editing: false, reading: false, terrain: null };
 
@@ -96,12 +125,22 @@ function sceneOf({ store, session }) {
   const { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
   const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get(), editing = mode() === 'edit';
   const selected = things.find(thing => thing.key === key) ?? null;
+  const many = new Set(session.many.get().map(id => `group ${id}`)), taken = things.filter(thing => many.has(thing.key));
   const held = heldBy(session), company = new Set((held ? setOf(state, held.group.id).members : []).map(({ id }) => `group ${id}`));
   return { state, terrain, tables, company, things, tool, selection, selected, held, editing, reading: mode() === 'read',
     display: display(), touch: touch.matches, gesturing: store.gesturing, objective: things.find(thing => thing.objective) ?? null,
-    close: closeEnough(things), leads: leadsOf(things, selected), contours: contoursOf(state, held),
+    close: closeEnough(things), leads: leadsOf(things, selected), 
+    contours: many.size ? contoursOfMany(taken.slice(0, MOST_LINED)) : contoursOf(state, held), many,
+    middle: many.size ? middleOfHand(session) : null, lockedInHand: Boolean(held) && isSiteLocked(state, held.group.id),
+    groupOfUnit: grip => `group ${groupOfUnit(state, Number(grip.split(' ')[1]))?.id}`,
     touchable: mode() === 'read' || (editing && takesThings(tool)),
     nameOf: (thing, count = 0) => (held && thing === selected ? heldName(state, held) : nameOf(thing, state, count)) };
+}
+
+/** Where the disc of several groups goes: in the middle of those that can move, which is what they turn around. */
+function middleOfHand(session) {
+  const { groups: free } = movable(session);
+  return middleOf(free.length ? free : groupsInHand(session));
 }
 
 /** What is there already is chosen by a touch with any tool that puts things; the points of a route and the targets may go under it. */
@@ -119,7 +158,7 @@ function nameOf({ kind, view }, state, count) {
 
 /** The panel shows what is chosen in edit mode, where there is room for both. */
 function followChoice(app) {
-  if (app.session.selection.get() && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
+  if ((app.session.selection.get() || app.session.many.get().length) && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
 }
 
 /** Shows a thing of the mission; what is seen already does not move the map. */

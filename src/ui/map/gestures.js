@@ -5,7 +5,7 @@ import { groupRef, heldBy, pointRef, takenBy, wholeRef } from '../held.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
-import { refsOf } from '../sets.js';
+import { isSiteLocked, refsOf } from '../sets.js';
 import { groupOfRef } from '../titles.js';
 import { spoken } from '../words.js';
 import { sceneryNear } from './scenery.js';
@@ -22,6 +22,7 @@ const DEG_PER_PIXEL = 0.5;       // for the arrows of the keyboard: one press, t
  */
 export function createGestures(app, hint) {
   const { session } = app, { state } = session.store;
+  const locked = grip => isGripLocked(session, grip) && t('choose.locked');
 
   /** What a grip moves: its operation, its input for a new place, and where it is now. */
   const moves = grip => {
@@ -62,16 +63,19 @@ export function createGestures(app, hint) {
     };
   };
 
+  const stay = why => ({
+    move: (point, spot) => hint(spot, why),
+    end() {
+      hint(null);
+      message(why);
+    },
+    cancel: () => hint(null),
+  });
+
   return {
-    stay: why => ({
-      move: (point, spot) => hint(spot, why),
-      end() {
-        hint(null);
-        message(why);
-      },
-      cancel: () => hint(null),
-    }),
+    stay,
     hold(grip, from) {
+      if (locked(grip)) return stay(locked(grip));
       const what = moves(grip);
       if (!what) return null;
       const { at, turns, inputAt } = what, drag = run(what);
@@ -80,6 +84,7 @@ export function createGestures(app, hint) {
       return { move: (point, spot) => drag.to(inputAt(place(point)), spot), end: drag.end, cancel: drag.cancel };
     },
     nudge(grip) {
+      if (locked(grip)) return { shift: () => {}, end: () => message(locked(grip)) };
       const what = moves(grip);
       if (!what) return null;
       const { at, turns, inputAt, inputBy } = what, drag = run(what);
@@ -87,6 +92,15 @@ export function createGestures(app, hint) {
       return { shift: pixels => drag.to(inputFor(pixels), null), end: drag.end };
     },
   };
+}
+
+/** Does this grip move something that is locked, or whose site is? */
+function isGripLocked({ store: { state }, selection }, grip) {
+  const [kind, number] = grip.split(' '), id = Number(number), chosen = selection.get();
+  if (kind === 'target') return false;
+  const group = kind === 'unit' ? groupOfUnit(state, id) : ['heading', 'point'].includes(kind) ? groupOfRef(state, chosen)
+    : groupOfRef(state, { kind: 'group', id });
+  return Boolean(group) && isSiteLocked(state, group.id);
 }
 
 /** The flights whose route went with the objective. */

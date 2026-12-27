@@ -47,6 +47,7 @@ export function createApp({ sayRefusal } = {}) {
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
       app.session.selection.subscribe(() => tell('selection'));
+      app.session.many.subscribe(() => tell('selection'));
       app.session.tool.subscribe(() => tell('tool'));
       app.panel = 'mission';
       tell('mission');

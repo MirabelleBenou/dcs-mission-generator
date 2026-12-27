@@ -29,7 +29,10 @@ export function editingBar(app, tools) {
   const inHand = () => tools.find(({ id }) => id === app.session.tool.get().name);
 
   const choose = tool => {
-    if (tool !== inHand() && tool.id !== 'choose') app.session.selection.set(null);
+    if (tool !== inHand() && tool.id !== 'choose') {
+      app.session.selection.set(null);
+      app.session.many.set([]);
+    }
     app.session.tool.set(tool.id);
     element.querySelector('[aria-checked=true]').focus();
     tool.take?.(app);
@@ -45,8 +48,8 @@ export function editingBar(app, tools) {
   const render = () => {
     element.hidden = mode() !== 'edit' || !app.session;
     if (element.hidden) return;
-    const open = isOpen(FOLD, true), tool = inHand(), { selection, store } = app.session, { options } = app.session.tool.get();
-    const shown = [app.session, tool, open, language(), selection.get(), store.state, tool.wording?.(options)];
+    const open = isOpen(FOLD, true), tool = inHand(), { selection, many, store } = app.session, { options } = app.session.tool.get();
+    const shown = [app.session, tool, open, language(), selection.get(), many.get(), store.state, tool.wording?.(options)];
     if (shown.every((part, i) => part === last[i])) return;
     last = shown;
     const focus = keepFocus(element);

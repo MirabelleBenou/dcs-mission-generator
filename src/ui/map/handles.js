@@ -54,15 +54,28 @@ export function handleLayer() {
       title: t('map.turn', { n: Math.round(thing.headingDeg) }), focusable: true, front: touch ? 1 : 0 }]];
   };
 
+  /** A disc in the middle of several groups says how many are in hand: it moves them all; its handle turns them around it. */
+  const several = ({ many, middle }) => {
+    const { x, y } = map().latLngToContainerPoint(where(middle).at), line = `<i class="mg-stem mg-ink" style="height:${HEADING_PX}px"></i>`;
+    return [
+      ['several', { at: where(middle).at, html: `<span class="mg-puck">${many.size}</span>`, size: 48, grip: 'several', focusable: true,
+        title: t('several.disc', { n: many.size }) }],
+      ...(many.size > 1 ? [['several-turn', { at: map().containerPointToLatLng([x, y - HEADING_PX]), html: line + headingLook('ink').html,
+        size: 44, grip: 'several-turn', title: t('several.turn'), focusable: true }]] : []),
+    ];
+  };
+
   // a flight in the air exists once its first point is there: until then, only this says where it starts
   const start = ({ from, side = 'blue' }) => ['start', { at: where(from).at, html: `<span class="mg-knob mg-${side}">0</span>`, size: 32 }];
 
   return {
     draw(scene) {
-      const { selected, editing, tool, gesturing } = scene;
+      const { selected, editing, tool, gesturing, many } = scene;
       if (editing && tool.options.from) return layer.draw(new Map([start(tool.options)]));
+      if (editing && many.size && tool.name === 'choose') return layer.draw(new Map(several(scene)));
       const group = editing && tool.name === 'choose' && selected?.kind === 'group' ? selected : null;
       if (!group) return layer.draw(new Map());
+      if (scene.lockedInHand) return layer.draw(new Map(points(group, scene)));
       return layer.draw(new Map([
         ...points(group, scene),
         ...(gesturing ? [] : inserts(group, scene)),

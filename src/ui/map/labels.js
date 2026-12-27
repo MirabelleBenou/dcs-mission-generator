@@ -45,6 +45,12 @@ function boxOf({ x, y, text, align }) {
   return [left, y - HALF_HEIGHT_PX, left + width, y + HALF_HEIGHT_PX];
 }
 
+/** « + 4 groupes », or « 2 choisis sur 5 » when only some of them are in hand. */
+function foldedText(all, many) {
+  const taken = all.filter(({ key }) => many.has(key)).length;
+  return taken && taken < all.length ? t('several.some', { n: taken, all: all.length }) : t('map.folded', { n: all.length - 1 });
+}
+
 export function labelLayer() {
   const layer = markLayer('labels', 625, 'mg-tag');
   const spotOf = thing => {
@@ -75,10 +81,10 @@ export function labelLayer() {
         : [...beside(thing.view, text), ...aboveAndBelow],
       grip: inHand && held ? `${held.level === 'site' ? 'site' : 'whole'} ${held.group.id}` : thing.key };
     });
-  const folded = ({ leads, selected, objective }) => leads
+  const folded = ({ leads, selected, objective, many }) => leads
     .filter(({ thing, under }) => under.length && thing !== selected && thing !== objective)
     .map(({ thing, under }) => ({ key: thing.key, side: thing.side, needed: true, grip: thing.key,
-      spots: [...beside(thing.view, t('map.folded', { n: under.length })),
+      spots: [...beside(thing.view, foldedText([thing, ...under], many)),
         { ...spotOf(thing.view), text: `+${under.length}`, align: 'corner' }] }));
   const threats = ({ things, display, tables }) => {
     if (!display.threats) return [];

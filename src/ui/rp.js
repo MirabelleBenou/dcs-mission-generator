@@ -248,6 +248,12 @@ export function showOnMap(points = [], maxZoom = 13) {
 /** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
 export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
 
+/** Are all these points in sight, with some room around them? @param {{ x: number, y: number }[]} points */
+export const isInSight = points => {
+  const frame = map().getBounds().pad(-0.1);
+  return points.every(point => frame.contains(toLatLng(point)));
+};
+
 // ---- positions
 
 /** DCS metres, x north and y east, to a Leaflet position. */
