@@ -200,3 +200,12 @@ p.mg-label { margin-top: 14px; }
 .mg-load { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0; font-size: 13px; }
 .mg-load dt { grid-column: 1; color: var(--mg-text-2); }
 .mg-load dd { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
+
+.mg-about-page { font-size: 14px; line-height: 1.5; }
+.mg-about-page :is(p, ul) { margin: 0 0 8px; }
+.mg-about-page ul { padding-left: 18px; }
+.mg-about-page h3 { margin: 16px 0 6px; color: var(--mg-text-2); font: 500 14px/1.3 var(--f-condensed); }
+.mg-about-page a { display: inline-block; min-height: 24px; color: var(--mg-text); text-decoration: underline; overflow-wrap: anywhere; }
+.mg-about-name { display: flex; align-items: center; gap: 12px; }
+.mg-about-name > span > * { display: block; }
+.mg-about-based { padding: 10px 12px; border-left: 3px solid var(--mg-accent); background: var(--mg-chosen); }

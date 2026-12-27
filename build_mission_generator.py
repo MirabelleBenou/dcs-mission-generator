@@ -24,7 +24,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / 'tools')]
-from version_block import DEV_BUILD, SUITE_VERSION, TRIED_IN_DCS  # noqa: E402
+from version_block import DEV_BUILD, IN_DCS, SUITE_VERSION  # noqa: E402
 import bundle  # noqa: E402
 
 DIST = HERE / 'dist' / 'dcs_mission_generator.html'
@@ -95,7 +95,9 @@ def build_constants():
     """What the page knows of its own build: globalThis.MG_BUILD, read by src/main.js."""
     if type(DEV_BUILD) is not int or DEV_BUILD < 0:
         die('DEV_BUILD of version_block.py must be an integer >= 0 (%r)' % (DEV_BUILD,))
-    facts = {'version': version(), 'devMark': DEV_MARK if DEV_BUILD else '', 'triedInDcs': bool(TRIED_IN_DCS),
+    if IN_DCS not in ('no', 'opened', 'flown'):
+        die("IN_DCS of version_block.py must be 'no', 'opened' or 'flown' (%r)" % (IN_DCS,))
+    facts = {'version': version(), 'devMark': DEV_MARK if DEV_BUILD else '', 'inDcs': IN_DCS,
              'pictogram': data_url('pictogramme.svg'), 'insignia': data_url('insigne-mission-generator.svg')}
     return 'globalThis.MG_BUILD = Object.freeze(%s);\n' % json.dumps(facts, indent=1)
 

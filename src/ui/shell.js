@@ -1,15 +1,16 @@
 /** The frame of the page: the tabs, the panel, its foot, the commands on the map. */
+import { openAbout } from './about.js';
 import { el, icon } from './dom.js';
 import { openFinish } from './finish.js';
 import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
-import { mode, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
+import { mode, onCredits, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
 import { editingBar } from './tools.js';
 
 /**
  * @typedef {Object} Page   the parts that src/main.js puts together
- * @property {{ version: string, devMark: string, triedInDcs: boolean, pictogram: string, insignia: string }} build
+ * @property {{ version: string, devMark: string, inDcs: 'no'|'opened'|'flown', pictogram: string, insignia: string }} build
  * @property {Panel[]} panels
  * @property {import('./tools.js').Tool[]} tools
  * @property {import('./home.js').Start[]} starts
@@ -62,6 +63,7 @@ export function buildShell(app, page) {
     if (name === 'edit' && !app.store) start('blank').run(app);
     else render();
   });
+  onCredits(() => openAbout(app, page.build));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();
@@ -92,7 +94,7 @@ function drawPanel(app, page, content) {
   const shown = `${panel.id} ${panel.shows?.(app) ?? ''}`, before = content.dataset.shown;
   const name = before === shown && content.contains(document.activeElement) ? nameOf(document.activeElement) : '';
   if (before !== undefined) scrolls.set(before, content.scrollTop);
-  content.replaceChildren(panel.render(app, page), signature(page.build));
+  content.replaceChildren(panel.render(app, page), signature(app, page.build));
   content.dataset.shown = shown;
   content.setAttribute('aria-label', t(`tab.${panel.id}`));
   content.querySelectorAll('.mg-section:first-of-type').forEach(section => drawFoldAll(section.parentElement));
@@ -109,11 +111,12 @@ function focusOn(control) {
   else control?.focus({ preventScroll: true });
 }
 
-function signature(build) {
+function signature(app, build) {
   const version = el('span', {}, build.version);
   if (build.devMark) version.setAttribute(build.devMark, '');
   const pictogram = el('img', { src: build.pictogram, alt: '', width: 24, height: 24 });
-  return el('p', { class: 'mg-signature' }, pictogram, t('family'), ' · ', version);
+  return el('p', { class: 'mg-signature' }, pictogram, el('span', {}, t('family'), ' · ', version),
+    button({ label: t('about.title'), name: 'about', quiet: true, onClick: () => openAbout(app, build) }));
 }
 
 /** One full button per screen: that of the panel if it has its own foot; else generating before there is a mission, finishing after. */

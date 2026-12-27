@@ -27,9 +27,6 @@
 
  "planned": "Planned for {version}",
 
- "notTried.title": "Not tried in DCS yet.",
- "notTried.text": "Keep a copy of your mission before you replace it.",
-
  "tabs.label": "Parts of the mission",
 
  "tab.mission": "Mission",
@@ -126,6 +123,9 @@
  "finish.given": "{name}: saved.",
  "finish.packages.one": "{n} flight package saved.",
  "finish.packages.other": "{n} flight packages saved.",
+ "finish.briefing.always": "The .miz carries this briefing: the situation, and the task of the players’ side.",
+ "finish.briefing.replace": "Replace the briefing of the file by this one",
+ "finish.briefing.write": "Write this briefing in the .miz",
 
  "output.miz.title": "The mission (.miz)",
  "output.miz.text": "For DCS; it opens again here.",
@@ -912,7 +912,7 @@
  "told.none": "Nothing",
  "told.none.short": "Threats not told (“Finish…” changes it).",
  "told.none.text": "Only the objective is given, within a zone of 5 km.",
- "told.scope": "Applies to the briefing, Mission Plan and the layers; the .miz keeps everything.",
+ "told.scope": "Holds for the briefing, Mission Plan and the layers; the .miz keeps all its units.",
  "told.AI_IN_FLIGHT": "{flight}: the AI aircraft do not go to Mission Plan ({left}).",
  "told.HIDDEN_NOT_TOLD.one": "{n} threat hidden on the F10 map is not told to the players.",
  "told.HIDDEN_NOT_TOLD.other": "{n} threats hidden on the F10 map are not told to the players.",
@@ -956,5 +956,25 @@
 
  "bases.title": "Airfields",
  "bases.base": "Airfield to move",
- "bases.text": "A flight only starts from an airfield of its side."
+ "bases.text": "A flight only starts from an airfield of its side.",
+
+ "about.title": "About",
+ "about.code": "Licence and code",
+ "about.licence": "Free software, with no warranty: you can use it, change it and share it under the GNU AGPL, version 3 or later.",
+ "about.source": "The code:",
+ "about.terrain": "Terrain",
+ "about.noTerrain": "Its sources show once it is here. It is measured in DCS World, for non-commercial use.",
+ "about.map": "Map background shown",
+ "about.madeWith": "Made with",
+ "about.pydcs": "map projections, unit types, loadouts",
+ "about.charts": "map layers and airfields",
+ "about.leaflet": "the map on the screen",
+ "about.symbols": "military symbols",
+ "about.dcs": "DCS World",
+ "about.dcs.text": "© Eagle Dynamics SA. This tool is neither affiliated with Eagle Dynamics nor endorsed by it.",
+
+ "inDcs.no.title": "Not tried in DCS yet.",
+ "inDcs.no.text": "Keep a copy of your mission before you replace it.",
+ "inDcs.opened.title": "First version.",
+ "inDcs.opened.text": "A strike opens and plays in DCS; the rest is still to be tried. Keep a copy of your mission before you replace it."
 }

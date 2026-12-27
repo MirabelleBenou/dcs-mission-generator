@@ -27,9 +27,6 @@
 
  "planned": "Prévu pour {version}",
 
- "notTried.title": "Pas encore essayé dans DCS.",
- "notTried.text": "Garde une copie de ta mission avant de la remplacer.",
-
  "tabs.label": "Parties de la mission",
 
  "tab.mission": "Mission",
@@ -126,6 +123,9 @@
  "finish.given": "{name} : enregistré.",
  "finish.packages.one": "{n} paquet de vol enregistré.",
  "finish.packages.other": "{n} paquets de vol enregistrés.",
+ "finish.briefing.always": "Le .miz porte ce briefing : la situation, et la tâche du camp des joueurs.",
+ "finish.briefing.replace": "Remplacer le briefing du fichier par celui-ci",
+ "finish.briefing.write": "Écrire ce briefing dans le .miz",
 
  "output.miz.title": "La mission (.miz)",
  "output.miz.text": "Pour DCS ; elle se rouvre ici.",
@@ -912,7 +912,7 @@
  "told.none": "Rien",
  "told.none.short": "Menaces tues (« Terminer… » le change).",
  "told.none.text": "Seul l’objectif est donné, dans une zone de 5 km.",
- "told.scope": "Vaut pour le briefing, Mission Plan et les calques ; le .miz garde tout.",
+ "told.scope": "Vaut pour le briefing, Mission Plan et les calques ; le .miz garde toutes ses unités.",
  "told.AI_IN_FLIGHT": "{flight} : les appareils de l’IA ne partent pas dans Mission Plan ({left}).",
  "told.HIDDEN_NOT_TOLD.one": "{n} menace cachée sur la F10 n’est pas dite aux joueurs.",
  "told.HIDDEN_NOT_TOLD.other": "{n} menaces cachées sur la F10 ne sont pas dites aux joueurs.",
@@ -956,5 +956,25 @@
 
  "bases.title": "Bases aériennes",
  "bases.base": "Base à déplacer",
- "bases.text": "Un vol ne part que d’une base de son camp."
+ "bases.text": "Un vol ne part que d’une base de son camp.",
+
+ "about.title": "À propos",
+ "about.code": "Licence et code",
+ "about.licence": "Logiciel libre, sans aucune garantie : tu peux l’employer, le modifier et le partager sous la GNU AGPL, version 3 ou suivante.",
+ "about.source": "Le code :",
+ "about.terrain": "Terrain",
+ "about.noTerrain": "Ses sources s’affichent quand il est là. Il est mesuré dans DCS World, pour un usage non commercial.",
+ "about.map": "Fond de carte affiché",
+ "about.madeWith": "Fait avec",
+ "about.pydcs": "projections des cartes, types d’unités, emports",
+ "about.charts": "couches de carte et aérodromes",
+ "about.leaflet": "affichage de la carte",
+ "about.symbols": "symboles militaires",
+ "about.dcs": "DCS World",
+ "about.dcs.text": "© Eagle Dynamics SA. Cet outil n’est ni affilié à Eagle Dynamics, ni approuvé par lui.",
+
+ "inDcs.no.title": "Pas encore essayé dans DCS.",
+ "inDcs.no.text": "Garde une copie de ta mission avant de la remplacer.",
+ "inDcs.opened.title": "Première version.",
+ "inDcs.opened.text": "Une frappe s’ouvre et se joue dans DCS ; le reste est encore à essayer. Garde une copie de ta mission avant de la remplacer."
 }
