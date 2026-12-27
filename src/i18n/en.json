@@ -296,7 +296,7 @@
  "terrain.notKept.noStorage": "Terrain ready, but not kept: this browser keeps nothing.",
 
  "card.edit": "Edit…",
- "card.route": "{n} km of route",
+ "card.route": "{distance} of route",
 
  "choose.drag": "Drag to move.",
  "choose.dragGroup": "Drag the group; from close, tap a unit to move it alone.",

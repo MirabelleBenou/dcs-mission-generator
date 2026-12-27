@@ -1,10 +1,11 @@
 /** The reach of the weapons: circles hatched in the colour of their side (K4). On one canvas, which nothing can touch. */
-import { leaflet, overlay } from '../rp.js';
+import { leaflet, map, overlay } from '../rp.js';
 import { SIDE_COLOURS } from './look.js';
 import { pixelsPerMetre, scale, sight, touches, where } from './where.js';
 
 const HATCH_PX = 9;
 const SMALLEST_PX = 8;
+const FROM_INSIDE = 0.3;         // when the whole view is under the threat, the lines are everywhere: they must not hide the rest
 
 export function threatLayer() {
   const L = leaflet(), layer = overlay('threats', 410), { pane } = layer.options, circles = new Map();
@@ -21,15 +22,23 @@ export function threatLayer() {
         layer.removeLayer(circle);
         circles.delete(key);
       }
+      const bounds = map().getBounds();
       for (const [key, thing] of wanted) {
-        if (circles.has(key)) continue;
-        const { side, rangeM, view } = thing;
-        const circle = L.circle(where(view).at, { renderer, radius: rangeM, interactive: false, color: SIDE_COLOURS[side], weight: 2,
-          fillColor: hatches[side], fillOpacity: 1 });
-        circles.set(key, { thing, circle: circle.addTo(layer) });
+        const { side, rangeM, view } = thing, fillOpacity = edgeInSight(where(view).at, rangeM, bounds) ? 1 : FROM_INSIDE;
+        const known = circles.get(key)?.circle;
+        if (!known) {
+          const circle = L.circle(where(view).at, { renderer, radius: rangeM, interactive: false, color: SIDE_COLOURS[side], weight: 2,
+            fillColor: hatches[side], fillOpacity });
+          circles.set(key, { thing, circle: circle.addTo(layer) });
+        } else if (known.options.fillOpacity !== fillOpacity) known.setStyle({ fillOpacity });
       }
     },
   };
+}
+
+function edgeInSight(centre, rangeM, bounds) {
+  const corners = [bounds.getNorthWest(), bounds.getNorthEast(), bounds.getSouthWest(), bounds.getSouthEast()];
+  return corners.some(corner => corner.distanceTo(centre) > rangeM);
 }
 
 function inSight(things) {

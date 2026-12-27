@@ -38,7 +38,8 @@ export const templateTool = {
     if (!country) return;
     const ahead = facing(state, side, pos), name = freeName(nameOf(template), usedNames(state).group);
     const wanted = { ...pos, level, layout, year: yearOf(state), side, country };
-    const inputs = TURNS_DEG.map(by => inputOf(resolveTemplate(template, { ...wanted, headingDeg: normalDeg(ahead + by) }, tables), side, name));
+    const turned = by => resolveTemplate(template, { ...wanted, headingDeg: normalDeg(ahead + by) }, tables);
+    const inputs = TURNS_DEG.map(by => inputOf(turned(by), side, name));
     put(app, { op: 'place_template', inputs, label: 'op.placeTemplate', refOf: ({ groupIds }) => ({ kind: 'group', id: groupIds[0] }) });
   },
 };

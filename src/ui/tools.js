@@ -21,7 +21,8 @@ const FOLD = 'tools';
 /**
  * @param {import('./app.js').App} app
  * @param {Tool[]} tools
- * @returns {{ element: HTMLElement, render: () => void }}
+ * @returns {{ element: HTMLElement, render: () => void, tap: (point: { x: number, y: number }, place?: string) => void }}  `tap`: what a
+ *   finger on the ground does with the tool in hand
  */
 export function editingBar(app, tools) {
   const element = el('div', { class: 'mg-tools', hidden: true });
@@ -66,8 +67,9 @@ export function editingBar(app, tools) {
     document.documentElement.style.setProperty('--mg-tools-height', `${height}px`);
   }).observe(element);
   onMode(render);
-  onTap((point, place) => app.session && inHand().tap(app, point, place));
-  return { element, render };
+  const tap = (point, place = '') => app.session && inHand().tap(app, point, place);
+  onTap(tap);
+  return { element, render, tap };
 }
 
 /** After an element is written again, the focus goes back to the control of the same name, or in the same place. */

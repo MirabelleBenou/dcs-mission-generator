@@ -5,7 +5,7 @@ import { markLayer } from './marks.js';
 import { fold } from './things.js';
 import { inside, scale, sight, where } from './where.js';
 
-const FOLD_PX = 26;
+const FOLD_PX = 38;                // the width of a symbol
 const FOLD_CLOSE_PX = 12; // from close, what is on an apron comes apart
 const CLOSE_ZOOM = 15, OPEN_ZOOM = 17;
 

@@ -1,11 +1,10 @@
 /** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
-import { loadTables } from '../../../core/tables.js';
 import { groupById, groupOfUnit } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
-import { targetName } from '../../names.js';
+import { groupTitle, targetTitle } from '../../titles.js';
 import { tapText } from '../place.js';
 
 const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
@@ -33,7 +32,7 @@ export const chooseTool = {
 
 function targetOptions(app, { id }) {
   const { state } = app.store, target = state.meta.targets.find(item => item.id === id);
-  return [el('b', { class: 'mg-tool-name' }, targetName(target, loadTables(), state.theatre)),
+  return [el('b', { class: 'mg-tool-name' }, targetTitle(state, target)),
     tapText(t(target.kind === 'free' ? 'choose.drag' : 'choose.dragTarget')), details(app), deleteButton(app)];
 }
 
@@ -41,7 +40,7 @@ function groupOptions(app, chosen, group) {
   const { session } = app, { addPoints } = session.tool.get().options, { point } = chosen;
   const hasRoute = group.category !== 'static', more = MOST[group.category] ?? 1;
   return [
-    el('b', { class: 'mg-tool-name' }, group.name),
+    el('b', { class: 'mg-tool-name' }, groupTitle(group)),
     tapText(textFor(chosen, group, addPoints)),
     !addPoints && point === null && more > 1 && counter(session, group.units.length, more),
     point > 0 && button({ label: t('choose.removePoint'), name: 'choose-point', onClick: () => removePoint(session, chosen) }),
@@ -84,7 +83,8 @@ function togglePoints({ session }, id) {
   session.tool.set('choose', { addPoints: !addPoints });
 }
 
-function removePoint(session, { id, point }) {
+/** Takes away the chosen point of a route. */
+export function removePoint(session, { id, point }) {
   session.run('delete_waypoint', { groupId: id, index: point }, 'op.deletePoint');
   session.selection.set({ kind: 'group', id });
 }

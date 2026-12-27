@@ -296,7 +296,7 @@
  "terrain.notKept.noStorage": "Terrain prêt, mais pas gardé : ce navigateur ne garde rien.",
 
  "card.edit": "Modifier…",
- "card.route": "{n} km de route",
+ "card.route": "{distance} de route",
 
  "choose.drag": "Glisse pour déplacer.",
  "choose.dragGroup": "Glisse le groupe ; de près, touche une unité pour la bouger seule.",
