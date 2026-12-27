@@ -26,14 +26,17 @@ const HEAVY_M = 28;                            // a plane as long as this has en
  * @property {{ key: string, kind: string, vertices: Float32Array, heightM: number, radiusM: number }} shape
  */
 
+/** The units of the mission that stand or fly over the table. @param {import('../../core/state.js').State} state */
+export const unitsOnTable = (state, tables, centre, ground) => unitsOf(groups(state), tables, centre, ground);
+
 /**
- * The units that stand or fly over the table.
- * @param {import('../../core/state.js').State} state @param {Object} tables
+ * The units of some groups, those that are over the table.
+ * @param {import('../../core/views.js').GroupView[]} some @param {Object} tables
  * @param {{ x: number, y: number }} centre @param {import('./ground.js').Ground} ground
  * @returns {ViewUnit[]}
  */
-export function unitsOnTable(state, tables, centre, ground) {
-  return groups(state).flatMap(group => group.units.flatMap(view => {
+export function unitsOf(some, tables, centre, ground) {
+  return some.flatMap(group => group.units.flatMap(view => {
     const { x, z } = toView(centre, view);
     if (Math.max(Math.abs(x), Math.abs(z)) >= TABLE_M / 2) return [];
     const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), y = flying ? heightInAir(group, groundY, ground.baseM) : groundY;
