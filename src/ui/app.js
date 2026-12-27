@@ -12,9 +12,9 @@
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
- * @property {(fn: (what: 'mission'|'state'|'selection'|'terrain'|'view') => void) => void} onChange
- *   'mission': another one, or none; 'state': an operation, an undo or a redo; 'selection': another thing is chosen; 'terrain', 'view':
- *   the property changed
+ * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'terrain'|'view') => void) => void} onChange
+ *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool': those of the
+ *   session; 'terrain', 'view': the property changed
  *
  * @typedef {{ id: string, fileName: string }} Work   `id`: under which it is kept on the device; `fileName`: the name of the file it comes
  *   from, without its extension, or ''
@@ -39,8 +39,10 @@ export function createApp({ sayRefusal } = {}) {
       app.store = store;
       app.session = createSession({ store, sayRefusal });
       app.work = { id, fileName };
-      store.subscribe(() => app.store === store && tell('state'));
-      app.session.selection.subscribe(() => app.store === store && tell('selection'));
+      // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
+      store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
+      app.session.selection.subscribe(() => tell('selection'));
+      app.session.tool.subscribe(() => tell('tool'));
       app.panel = 'mission';
       tell('mission');
     },

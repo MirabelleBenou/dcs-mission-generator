@@ -20,6 +20,10 @@ export function createStore(first, { terrain = null, tables }) {
   function show(next, changed) {
     if (next === state) return;
     state = next;
+    tell(changed);
+  }
+
+  function tell(changed) {
     for (const listener of [...listeners]) listener({ state, changed });
   }
 
@@ -66,6 +70,10 @@ export function createStore(first, { terrain = null, tables }) {
     get terrain() {
       return land;
     },
+    /** Is a gesture going on? What is slow to draw waits for its end, which is told as well. */
+    get gesturing() {
+      return open !== null;
+    },
 
     /** The terrain comes after the page: until then, what needs the ground says so. */
     setTerrain(next) {
@@ -107,7 +115,10 @@ export function createStore(first, { terrain = null, tables }) {
         if (open !== gesture) return;
         open = null;
         if (!keep) show(before, changed);
-        else if (state !== before) step(before, label, changed);
+        else if (state !== before) {
+          step(before, label, changed);
+          tell(changed);
+        }
       };
       const gesture = {
         update(op, input) {

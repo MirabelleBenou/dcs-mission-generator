@@ -36,12 +36,7 @@ export function buildShell(app, page) {
   document.body.append(bottomTabs);
 
   const start = id => page.starts.find(item => item.id === id);
-  let waiting = 0;
-  /** A gesture changes the state many times between two images: the panel is written once for each. */
-  const renderSoon = () => { waiting ||= requestAnimationFrame(render); };
   const render = () => {
-    cancelAnimationFrame(waiting);
-    waiting = 0;
     document.body.dataset.mgView = app.onMap ? 'map' : 'panel';
     drawTabs(app, sideTabs, page.panels, app.panel, id => t(`tab.${id}`));
     drawTabs(app, bottomTabs, [first, mapTab, ...others], app.onMap ? 'map' : app.panel, id => t(`tab.${id}.short`), true);
@@ -55,7 +50,6 @@ export function buildShell(app, page) {
   onMode(name => name === 'edit' && !app.store && start('blank').run(app));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
-    if (what === 'state' || what === 'selection') return renderSoon();
     render();
     if (what === 'mission' && !app.store && mode() === 'edit') setMode('read');
     if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
