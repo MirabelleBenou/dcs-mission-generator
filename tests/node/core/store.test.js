@@ -93,9 +93,11 @@ test('a gesture that is refused on the way keeps its last good place, and one th
   assert.throws(() => gesture.update('move_objects', convoy), /over/);
 });
 
-test('any other call ends an open gesture and keeps it', async () => {
+test('any other change ends an open gesture and keeps it; a question does not', async () => {
   const { store, does } = await smallStore();
   store.gesture('Drag').update('move_objects', { ...convoy, byBearingDeg: 0, byDistanceM: 100 });
+  does('describe_mission', {});
+  assert.equal(store.gesturing, true);
   does('add_group', TANKS);
   store.undo();
   assert.equal(store.undoLabel, 'Drag');

@@ -80,12 +80,12 @@ export function createStore(first, { terrain = null, tables }) {
       land = next;
     },
 
-    /** Runs an operation: one step of undo, or none if it changes nothing. */
+    /** Runs an operation: one step of undo, or none if it changes nothing. A question, or a refusal, leaves an open gesture as it is. */
     run(op, input, label = op) {
-      open?.commit();
       const result = attempt(state, op, input),
         before = state;
       if (result.ok && result.state !== before) {
+        open?.commit();
         step(before, label, result.changed);
         show(result.state, result.changed);
       }
