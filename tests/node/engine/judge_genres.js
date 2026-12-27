@@ -74,7 +74,7 @@ function checkHours({ drawn, order, told, tables, say }) {
     const left = first.etaS - START_UP_S - distance(start, first) / 1000 / cruiseKmh * 3600;
     if (left < -60) say('G2 too early to be there', g, Math.round(left));
     const overMin = Math.round(hourOver(g) / 60);
-    if (overMin > order.sessionMin - 10 && !told.has('OUT_OF_REACH')) say('G2 over the objective too late', g, overMin);
+    if (overMin > order.sessionMin - 10 && !told.has('TOO_FAR_FOR_SESSION')) say('G2 over the objective too late', g, overMin);
   });
 }
 

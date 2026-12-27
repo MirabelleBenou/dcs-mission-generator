@@ -3,6 +3,7 @@
 import { distance } from '../core/geo.js';
 import { airbaseSides, countriesOfSides, groups } from '../core/views.js';
 import { siteOf } from './clean.js';
+import { isPad } from './pads.js';
 import { DEFAULT_COUNTRY } from './templates.js';
 import { CONCERNS_WITHIN_M } from '../core/limits.js';
 import { circleOf, covers, radiusOf, threatOf } from '../core/threats.js';
@@ -33,6 +34,7 @@ export function readMission({ state, kept, last, heldSides, signals }, terrain, 
     standing: all.flatMap((g) => g.units.map((u) => ({ x: u.x, y: u.y, category: g.category }))),
     keptSites: circlesOfSites(kept),
     keptUnits: kept.filter((g) => ['vehicle', 'static'].includes(g.category)).reduce((sum, g) => sum + g.units.length, 0),
+    pads: all.filter(isPad).map((g) => ({ x: g.x, y: g.y, side: g.side, name: g.name })),
     helicopterBases: all.filter(isHelicopterBase).map((g) => ({ x: g.x, y: g.y, side: g.side })),
     group: (id) => all.find((g) => g.id === id),
     countryOf: (side) => countryOf(side, countriesOfSides(state), tables),

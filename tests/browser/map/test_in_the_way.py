@@ -1,7 +1,9 @@
 """What stands in the way of what is in hand, and gives it up: a point of its route, the editing bar, its name, the credits."""
+import time
+
 import pytest
 
-from editor import FIELD, TEXTS
+from editor import FIELD, TEXTS, Editor
 
 BASE = 21                        # of the small terrain
 FAR_OFF = (FIELD[0] - 500, FIELD[1] + 700)
@@ -83,6 +85,76 @@ def test_the_point_that_is_on_its_group_is_taken_by_its_two_doors(editor, door):
     after = editor.group(group)
     assert place(after) == place(before) and place(after['route'][3]) != place(before['route'][3])
     assert after['route'][:3] == before['route'][:3]
+
+
+def low(editor, group, above):
+    """Brings a group so many pixels above the bar, from close; nothing is in hand. Gives where its first unit is on the screen."""
+    editor.page.evaluate('missionGenerator.session.selection.set(null)')
+    editor.look(FIELD, 16)
+    _, y = editor.spot(place(group))
+    editor.page.evaluate('by => RPMM.map().panBy([0, by], { animate: false })', y - (bar_top(editor) - above))
+    editor.page.evaluate('new Promise(done => requestAnimationFrame(done))')
+    return editor.spot(place(group))
+
+
+def taps(editor, spot, *waits_ms):
+    """Taps in the same place of the screen, so many milliseconds apart."""
+    editor.tap_at(*spot)
+    for wait_ms in waits_ms:
+        editor.page.wait_for_timeout(wait_ms)
+        editor.tap_at(*spot)
+
+
+ON_THE_TEXT, ON_THE_TOOLS = 36, 90                # above the bar: once it has grown, the finger is on one or on the other
+
+
+@pytest.mark.parametrize('above', [ON_THE_TEXT, ON_THE_TOOLS])
+@pytest.mark.parametrize('wait_ms', [120, 350])
+def test_a_second_tap_in_the_same_place_takes_the_unit_not_what_came_under_the_finger(editor, wait_ms, above):
+    group = editor.group(editor.put_tanks())
+    spot = low(editor, group, above)
+    taps(editor, spot, wait_ms)
+    assert editor.chosen()[:2] == ('unit', group['units'][0]['id'])
+    assert bar_top(editor) < spot[1] or not editor.finger
+    taps(editor, spot, wait_ms)
+    assert editor.tool_in_hand() == 'choose' and len(editor.groups()) == 1
+
+
+@pytest.fixture(params=[(1024, 768), (390, 844)], ids=['tablet', 'phone'])
+def hand(open_page, request):
+    return Editor(open_page(*request.param, touch=True), True).start()
+
+
+def test_a_tap_that_comes_later_is_for_the_bar_and_the_next_one_puts_nothing(hand):
+    group = hand.group(hand.put_tanks())
+    spot = low(hand, group, ON_THE_TOOLS)
+    taps(hand, spot, 900)
+    assert hand.tool_in_hand() == 'building' and hand.page.locator('.mg-tools').bounding_box()['y'] > spot[1], 'the bar is smaller now'
+    taps(hand, spot, 120)
+    assert len(hand.groups()) == 1
+
+
+def test_a_finger_that_came_down_before_the_bar_takes_no_tool(hand):
+    group = hand.group(hand.put_tanks())
+    spot = low(hand, group, ON_THE_TOOLS)
+    hand.press(*spot)
+    hand.choose('group', group['id'])
+    hand.page.wait_for_function('y => document.querySelector(".mg-tools").getBoundingClientRect().top < y', arg=spot[1])
+    hand.release()
+    assert hand.tool_in_hand() == 'choose' and hand.groups() == [group]
+
+
+def test_in_read_mode_the_card_that_opens_under_the_finger_takes_nothing_away(hand):
+    group = hand.group(hand.put_tanks())
+    hand.page.locator('#tapmode [data-tap=read]').click()
+    hand.look(FIELD, 13)
+    box = hand.page.locator('.mg-card-map').get_by_role('button', name=TEXTS['choose.delete']).bounding_box()
+    hand.page.evaluate('missionGenerator.session.selection.set(null)')
+    (x, y), to_x, to_y = hand.spot(FIELD), box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    hand.page.evaluate('by => RPMM.map().panBy(by, { animate: false })', [x - to_x, y - to_y])
+    hand.page.evaluate('new Promise(done => requestAnimationFrame(done))')
+    taps(hand, (to_x, to_y), 120, 120)
+    assert hand.groups() == [group] and hand.chosen()[:2] == ('group', group['id'])
 
 
 def test_a_flight_on_its_base_goes_before_the_point_where_it_lands(editor):

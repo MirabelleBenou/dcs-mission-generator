@@ -4,8 +4,8 @@ import { distance, headingTo, pathLength } from '../core/geo.js';
 import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
 import { bestLevel, escortFor, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
-import { COLUMN_EXTRA_M, START_UP_MIN, TIME_ON_TARGET_MIN } from '../core/limits.js';
-import { drawPoint, inReach, isOnEnemySide, ringTouches } from './search.js';
+import { COLUMN_EXTRA_M, SESSION, START_UP_MIN } from '../core/limits.js';
+import { drawPoint, inReach, isAllowed, ringTouches } from './search.js';
 
 /** Most of the points of a coast are in the sea, and most of a desert has no road: they cost little, and there may be many. */
 const TRIES = { points: 3000, ways: 120, ends: 8, decoy: 160 };
@@ -29,7 +29,7 @@ const WINDING_AT_MOST = 2.5;
 /** A way in the air, for the straight line. */
 const DETOUR = 1.2;
 /** The place not to reach comes this long after the meeting, at least and at most. */
-const GOES_ON_MIN = { least: TIME_ON_TARGET_MIN, most: 25 };
+const GOES_ON_MIN = { least: SESSION.helicopter.overMin, most: 25 };
 const MEETING_RADIUS_M = 250;
 
 /**
@@ -53,13 +53,13 @@ export function searchMarch(world, random, kind, base) {
 }
 
 function findWay(world, random, base) {
-  const { terrain, order, players, ground, enemy } = world;
+  const { terrain, order, ground, enemy } = world;
   const { near } = order.objective;
   let ways = 0;
   for (let i = 0; i < TRIES.points && ways < TRIES.ways; i++) {
     const progress = Math.max(i / TRIES.points, ways / TRIES.ways);
     const isLate = progress > 0.5;
-    const meeting = terrain.roads.nearest(drawPoint(random, progress, near, base, players.reach), 2500);
+    const meeting = terrain.roads.nearest(drawPoint(random, progress, world, base), 2500);
     if (!meeting || !isMeetable(world, meeting, base, near)) continue;
     if (!isLate && !near && terrain.roads.coverage(meeting) !== 'fine') continue;
     if (isAmongHouses(terrain, meeting, isLate ? TOWN_CLEARANCE_M.late : TOWN_CLEARANCE_M.usual)) continue;
@@ -75,6 +75,8 @@ function findWay(world, random, base) {
     const after = before && readPath(terrain.roads.path(meeting, to), AFTER_M.path[1]);
     if (!after || before.lengthM < fromM.path[0] || after.lengthM < AFTER_M.path[0] || turnsBack(before, after)) continue;
     if ([...before.milestones, ...after.milestones].some((p) => ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    // the base may be the nearest to the place that was asked: a road that ends further on may still go by it
+    if (after.points.some((p) => distance(p, base) < BASE_CLEARANCE_M)) continue;
     const points = [...before.points, ...after.points.slice(1)];
     const way = { meeting, points, meetM: before.lengthM, lengthM: before.lengthM + after.lengthM };
     if (!isOnTheWay(terrain, way)) continue;
@@ -118,7 +120,7 @@ const comesCloser = ({ points }, { headM, endM }, base) => distance(alongPath(po
 
 const arrivalAbout = ({ players }, place, base) => (START_UP_MIN + distance(place, base) * DETOUR / 1000 / players.cruiseKmh * 60) * 60;
 
-const isMeetable = (world, meeting, base, near) => isOnEnemySide(world, meeting, base) && (Boolean(near) || inReach(world, meeting, base));
+const isMeetable = (world, meeting, base, near) => isAllowed(world, meeting, base) && (Boolean(near) || inReach(world, meeting, base));
 
 /** Does the road come back the way it came at the meeting place? */
 const turnsBack = (before, after) => distance(

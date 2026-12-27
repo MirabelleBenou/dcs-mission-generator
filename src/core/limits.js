@@ -34,7 +34,15 @@ export const START_UP_MIN = 10;
 export const CONTACT_LEAD_MIN = 5;
 /** What a force has to stand without help, whatever the players do. */
 export const HOLDS_AT_LEAST_MIN = 10;
-export const TIME_ON_TARGET_MIN = 15;
+/**
+ * What a session holds, by kind of aircraft: the minutes before the wheels leave the ground, those spent around the objective, and the rest
+ * on the way, at `kmh` or at a share of the cruise speed of the type. Nobody flies at his cruise speed from one end to the other, and a
+ * helicopter still less than the others. Whatever the session, a way is no longer than `mostM`: beyond, one flies for nothing.
+ */
+export const SESSION = {
+  helicopter: { startUpMin: START_UP_MIN, overMin: 15, kmh: 180, mostM: 220000 },
+  plane: { startUpMin: 15, overMin: 10, cruiseShare: 0.85, mostM: 700000 },
+};
 
 /** The players come from somewhere in this angle, on each side of the axis of arrival. */
 export const ARRIVAL_SPREAD_DEG = 60;

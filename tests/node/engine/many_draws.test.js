@@ -27,7 +27,7 @@ const MAY_BE_MISSING = {
   bridge: 'NO_BRIDGE', building: 'NO_BUILDING', runway: 'NO_AIRFIELD', interdiction: 'NO_ROAD',
 };
 /** What a check finds in a draw, the draw has said itself. */
-const SAID_BY_THE_DRAW = { TOO_FAR: 'OUT_OF_REACH', ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
+const SAID_BY_THE_DRAW = { TOO_FAR: 'TOO_FAR_FOR_SESSION', ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
 const YEARS = { coldWar: [1961, 1991], modern: [1992, 2012] };
 /** Before that year, some of the equipment of the lists did not exist. */
 const ALL_IN_SERVICE_FROM = 1970;

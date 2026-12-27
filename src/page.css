@@ -193,7 +193,7 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
 .mg-commands .mg-button:disabled { opacity: 1; }
 .mg-commands .mg-button:disabled .mg-icon { opacity: .45; }
 .mg-tools {
-  position: absolute; right: 12px; bottom: 14px; left: 12px; z-index: 1100; max-width: 860px; margin: 0 auto;
+  position: absolute; right: 12px; bottom: calc(14px + var(--prof-h, 0px)); left: 12px; z-index: 1100; max-width: 860px; margin: 0 auto;
   border: 1px solid var(--mg-line); border-radius: 8px;
   background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); container-type: inline-size;
 }
@@ -235,7 +235,7 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
   .mg-commands { top: 64px; }
   /* a phone on its side: in a row beside the search, or the editing bar covers them */
   @media (max-height: 480px) { .mg-commands { top: 12px; left: 64px; flex-direction: row; } }
-  .mg-tools { right: 8px; bottom: 8px; left: 8px; }
+  .mg-tools { right: 8px; bottom: calc(8px + var(--prof-h, 0px)); left: 8px; }
   html.ui-kb .mg-bottom { display: none; }
 }
 @media (max-width: 719.98px) {

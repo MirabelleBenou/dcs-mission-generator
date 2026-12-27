@@ -24,9 +24,8 @@ export function checksSummary(checks) {
   return [said, unlooked && t('check.unlooked', { n: unlooked })].filter(Boolean).join(', ');
 }
 
-/** The section of the list. @param {import('../app.js').App} app */
-export function checksSection(app) {
-  const checks = checksOf(app);
+/** The section of the list. @param {import('../app.js').App} app @param {ReturnType<typeof checksOf>} checks */
+export function checksSection(app, checks) {
   return section({ id: 'mission.checks', title: t('mission.checks'), summary: checksSummary(checks), open: checks.some(stateIs('toSee')),
     body: [el('ul', { class: 'mg-checks' }, ...checks.map(item => line(app, item)))] });
 }
