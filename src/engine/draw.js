@@ -13,22 +13,20 @@ import { placeFriends } from './friends.js';
 import { drawFront, withFront } from './front.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
-import { FAR_FROM_ASKED_M } from './limits.js';
+import { BRUSH_M, FAR_FROM_ASKED_M } from '../core/limits.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
 import { noteDraw, writeOperations } from './operations.js';
 import { isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
-import { circleOf, covers, isLongArm } from './threats.js';
+import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
 import { createWorld } from './world.js';
 
 /** The stage that places each sort of group; every other one is a defence. */
 const PLACERS = { patrol: placeColumn, convoy: placeColumn, friendly: placeFriends, second: placeSecond };
 const ON_ROADS = new Set(['patrol', 'convoy']);
-/** Less than this under fire on the way is not worth a word. */
-const BRUSH_M = 500;
 
 /**
  * Draws a mission: the operations that place it, and why. Same input, same output.

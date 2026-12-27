@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadTables } from '../../../src/core/tables.js';
-import { canSuppress, cruiseKmh, rangeOf, threatBudget, threatPoints } from '../../../src/engine/budget.js';
+import { canSuppress, cruiseKmh, rangeOf, threatBudget, threatPoints } from '../../../src/core/budget.js';
 import { chooseForce } from '../../../src/engine/force.js';
 import { createRandom } from '../../../src/engine/random.js';
 import { resolverFor } from '../../../src/engine/templates.js';

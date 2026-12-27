@@ -10,6 +10,8 @@ import { zoneTables } from '../walk.js';
 import { zones } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, ID, METRES, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js';
+import { FOLLOWED } from './place.js';
+import { followObjective } from '../follow.js';
 
 const CIRCLE = 0,
   QUAD = 2;
@@ -175,10 +177,10 @@ export const addTarget = defineOp({
 
 export const setTarget = defineOp({
   name: 'set_target',
-  summary: 'Changes a target of the map, and the zone around it.',
+  summary: 'Changes a target of the map, and the zone around it. The flights that were going to it follow it.',
   input: fields({ targetId: ID, 'kind?': { enum: TARGET_KINDS }, 'pos?': POINT, ...TARGET_FIELDS }),
   refuses: [REFUSALS.notFound, REFUSALS.outside],
-  returns: { zoneId: 'id of the zone around it, or null for a runway' },
+  returns: { zoneId: 'id of the zone around it, or null for a runway', followed: FOLLOWED },
   run(ctx, { targetId, pos, ...changes }) {
     const old = ctx.state.meta.targets.find((t) => t.id === targetId);
     if (!old) throw new Refusal('NOT_FOUND', { kind: 'target', id: targetId });
@@ -195,7 +197,9 @@ export const setTarget = defineOp({
       state = putZone(state, findZone(state, zoneId), null);
       zoneId = null;
     } else if (around) ({ state, zoneId } = withZone(state, { name: freeName(`Target ${targetId}`, usedNames(state).zone), ...around }));
-    return { state: putTarget(state, { ...target, zoneId }), changed: [{ kind: 'target', id: targetId }], zoneId };
+    const { state: next, followed } = followObjective(ctx, ctx.state, putTarget(state, { ...target, zoneId }));
+    const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
+    return { state: next, changed: [{ kind: 'target', id: targetId }, ...flights], zoneId, followed };
   },
 });
 
