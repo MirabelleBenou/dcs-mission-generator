@@ -123,14 +123,25 @@ test('places take the right « de » and « à »', () => {
 
 test('the context says the region by its nearest airfield, never the town beside the objective', () => {
   const airfields = [
-    { name: 'Aleppo', runways: [{}], x: GOAL.x + 30000, y: GOAL.y },
-    { name: 'HS02', runways: [], x: GOAL.x + 500, y: GOAL.y },
+    { id: 1, name: 'Aleppo', runways: [{}], x: GOAL.x + 30000, y: GOAL.y },
+    { id: 2, name: 'HS02', runways: [], x: GOAL.x + 500, y: GOAL.y },
   ];
   const terrain = { towns: [{ name: 'Fairuzah', x: GOAL.x + 800, y: GOAL.y }], airfields },
     context = (state, lang) => linesOf(writeBriefing(state, { terrain, lang }), 'context')[0];
   assert.match(context(strike().state, 'fr'), /^Syrie, région d’Aleppo, 14 mai 1986\. /);
   assert.match(context(strike().state, 'en'), /^Syria, Aleppo area, 14 May 1986\. /);
   assert.match(context(new Mission().state, 'fr'), /^Syrie, 14 mai 1986\. /, 'without an objective, no region is meant');
+});
+
+test('an airfield that is struck, or that the objective stands on, is not the region that both sides read', () => {
+  const airfields = [
+    { id: 1, name: 'Al Qusayr', runways: [{}], x: GOAL.x + 900, y: GOAL.y },
+    { id: 2, name: 'Hama', runways: [{}], x: GOAL.x + 40000, y: GOAL.y },
+  ];
+  const context = (m, options) => linesOf(writeBriefing(m.state, { terrain: { towns: [], airfields }, ...options }), 'context')[0];
+  const runway = new Mission();
+  runway.target({ kind: 'runway', ...GOAL, airfieldId: 1 });
+  for (const intel of LEVELS) for (const m of [runway, strike()]) assert.match(context(m, { intel }), /^Syrie, région de Hama, /);
 });
 
 test('one of a kind is one, two are several', () => {

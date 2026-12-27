@@ -13,6 +13,11 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- When the objective is an airfield, the part of the briefing that both sides read no longer names it: the region is that of another one.
+- "Why here": each group says its own heading, and the guards of a site no longer say "at the draw" when nothing has moved.
+- A year is written "1984", no longer "1 984".
+- French: "Piste d'Al Qusayr", "départ d'An Nasiriyah", "de Yabroud".
+
 ## MG-V0.1.0 — 2026-12-27
 
 The first version: open a mission or start from an empty map, edit, generate a strike if you like, take the files. **Tried in DCS World 2.9.32**: the missions of the tool open in the mission editor without a message and play; convoys follow the roads, batteries, guards and patrols fire, a marked bridge or building is destroyed as expected. **Nobody has flown one from the cockpit yet**, and nothing was tried in multiplayer. Keep a copy of your mission before you replace it.
