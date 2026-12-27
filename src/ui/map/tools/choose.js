@@ -1,11 +1,11 @@
 /** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
-import { groupById, groupOfUnit } from '../../../core/views.js';
+import { groupById } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
 import { isTogether, setOf } from '../../sets.js';
-import { groupTitle, targetTitle } from '../../titles.js';
+import { groupOfRef, groupTitle, targetTitle } from '../../titles.js';
 import { tapText } from '../place.js';
 
 const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
@@ -14,19 +14,18 @@ const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
 export const chooseTool = {
   id: 'choose',
   icon: 'choose',
-  wording: ({ addPoints }) => addPoints,
+  wording: ({ addPoints, alone }) => `${addPoints} ${alone}`,
   options(app) {
     const { session, store } = app, chosen = session.selection.get();
     if (!chosen) return null;
     if (chosen.kind === 'target') return targetOptions(app, chosen);
     if (chosen.kind === 'zone') return null;
-    const group = chosen.kind === 'unit' ? groupOfUnit(store.state, chosen.id) : groupById(store.state, chosen.id);
-    return groupOptions(app, chosen, group);
+    return groupOptions(app, chosen, groupOfRef(store.state, chosen));
   },
   tap({ session }, point) {
     const { selection, tool } = session, chosen = selection.get();
     if (chosen?.kind === 'group' && tool.get().options.addPoints) return addPoint(session, chosen.id, point);
-    if (chosen?.kind === 'unit') return selection.set({ kind: 'group', id: groupOfUnit(session.store.state, chosen.id).id });
+    if (chosen?.kind === 'unit') return selection.set({ kind: 'group', id: groupOfRef(session.store.state, chosen).id });
     return selection.set(chosen?.kind === 'group' && chosen.point !== null ? { kind: 'group', id: chosen.id } : null);
   },
 };
@@ -58,8 +57,7 @@ function groupOptions(app, chosen, group) {
 function togetherButton(session, { id }) {
   const { key, members } = setOf(session.store.state, id), together = isTogether(session, id);
   return members.length > 1 && button({ label: t(together ? 'choose.wholeSite' : 'choose.thisGroup'), name: 'choose-together',
-    pressed: together,
-    onClick: () => session.tool.set('choose', { alone: together ? key : null }) });
+    pressed: together, onClick: () => session.tool.set('choose', { alone: together ? key : null }) });
 }
 
 function textFor({ kind, id, point }, { units, route }, addPoints) {

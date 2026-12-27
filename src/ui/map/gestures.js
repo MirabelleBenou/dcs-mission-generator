@@ -1,10 +1,11 @@
 /** What a drag does on the map: one operation of the core, run again at each step from where the gesture began, and one step of undo. */
 import { headingTo, normalDeg } from '../../core/geo.js';
-import { groupById, groupOfUnit } from '../../core/views.js';
+import { groupOfUnit } from '../../core/views.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
 import { refsTogether } from '../sets.js';
+import { groupOfRef } from '../titles.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 
@@ -22,7 +23,7 @@ export function createGestures(app, hint) {
   /** What a grip moves: its operation, its input for a new place, and where it is now. */
   const moves = grip => {
     const [kind, number] = grip.split(' '), id = Number(number), chosen = session.selection.get();
-    if (kind === 'heading') return turning(state, chosen);
+    if (kind === 'heading') return turning(session, chosen);
     if (kind === 'point') return pointMove(state, chosen, id);
     if (kind === 'target') return targetMove(app, id);
     const alone = kind === 'unit' && chosen?.kind === 'unit' && chosen.id === id;
@@ -71,16 +72,20 @@ export function createGestures(app, hint) {
   };
 }
 
+/** The group, or the unit, with its place and its heading. */
+function thingOf(state, ref) {
+  const group = groupOfRef(state, ref);
+  return ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
+}
+
 /** A group takes along the set it belongs to, a battery its support, unless the user said otherwise in the bar. */
 function objectMove(session, ref) {
-  const { state } = session.store, refs = refsTogether(session, ref);
-  const group = ref.kind === 'group' ? groupById(state, ref.id) : groupOfUnit(state, ref.id);
-  const at = ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
+  const at = thingOf(session.store.state, ref), refs = refsTogether(session, ref);
   return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs, to: { x, y }, route: 'keep' }) };
 }
 
-function pointMove(state, { id }, index) {
-  const at = groupById(state, id).route[index];
+function pointMove(state, chosen, index) {
+  const { id, route } = groupOfRef(state, chosen), at = route[index];
   return { ref: { kind: 'group', id, point: index }, at, op: 'move_waypoint', label: 'op.movePoint',
     inputAt: ({ x, y }) => ({ groupId: id, index, to: { x, y } }) };
 }
@@ -96,10 +101,10 @@ function targetMove({ store }, id) {
   return { ref, at, op: 'set_target', label: 'op.move', inputAt };
 }
 
-function turning(state, chosen) {
-  const group = chosen.kind === 'group' ? groupById(state, chosen.id) : groupOfUnit(state, chosen.id);
-  const at = chosen.kind === 'group' ? group : group.units.find(({ id }) => id === chosen.id);
-  const { kind, id } = chosen, inputOf = deg => ({ refs: [{ kind, id }], headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
+function turning(session, { kind, id }) {
+  const at = thingOf(session.store.state, { kind, id }), refs = refsTogether(session, { kind, id });
+  const pivot = refs.length > 1 ? 'together' : 'each';
+  const inputOf = deg => ({ refs, pivot, headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
   return { at, turns: true, op: 'rotate_objects', label: 'op.turn', inputAt: point => inputOf(headingTo(at, point)),
     inputBy: byDeg => inputOf(at.headingDeg + byDeg) };
 }

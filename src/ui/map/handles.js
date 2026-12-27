@@ -1,8 +1,8 @@
 /** The handles of the chosen group, in edit mode: its waypoints, a "+" between two of them, and the one that turns it. */
 import { roadLegs } from '../../core/route.js';
-import { groupById } from '../../core/views.js';
 import { map } from '../rp.js';
 import { t } from '../i18n.js';
+import { groupOfRef } from '../titles.js';
 import { headingLook } from './look.js';
 import { markLayer } from './marks.js';
 import { northDeg, where } from './where.js';
@@ -45,9 +45,13 @@ export function handleLayer() {
       title: t('map.turn', { n: Math.round(thing.headingDeg) }), focusable: true, front: touch ? 1 : 0 }]];
   };
 
+  // a flight in the air exists once its first point is there: until then, only this says where it starts
+  const start = ({ from, side = 'blue' }) => ['start', { at: where(from).at, html: `<span class="mg-knob mg-${side}">0</span>`, size: 32 }];
+
   return {
     draw(scene) {
       const { selected, editing, tool, gesturing } = scene;
+      if (editing && tool.options.from) return layer.draw(new Map([start(tool.options)]));
       const group = editing && tool.name === 'choose' && selected?.kind === 'group' ? selected : null;
       if (!group) return layer.draw(new Map());
       return layer.draw(new Map([
@@ -61,7 +65,7 @@ export function handleLayer() {
 
 /** The "+" of a leg: a new point halfway, which goes on as the one before it. @param {import('../session.js').Session} session */
 export function insertPoint(session, index) {
-  const { store, selection } = session, { id } = selection.get(), group = groupById(store.state, id);
+  const { store, selection } = session, group = groupOfRef(store.state, selection.get()), { id } = group;
   const pos = middleOfLeg(group.route, index, store.terrain);
   const result = session.run('add_waypoint', { groupId: id, point: { pos }, afterIndex: index }, 'op.addPoint');
   if (result.ok) selection.set({ kind: 'group', id, point: result.index });

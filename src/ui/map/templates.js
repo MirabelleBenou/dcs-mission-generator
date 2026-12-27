@@ -5,12 +5,12 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, moveByKey, note, openWindow, segmented } from '../kit.js';
 import { localName, typeName } from '../names.js';
+import { composition } from '../words.js';
 import { SIDE_COLOURS } from './look.js';
 
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
 const VIEW_M = 30;                // empty ground around the group
 const SCALES_M = [10, 25, 50, 100, 200];
-const narrow = matchMedia('(max-width: 719.98px)');
 const SVG = 'http://www.w3.org/2000/svg';
 
 /**
@@ -69,30 +69,34 @@ function detailOf(item, { level, layout }, { year, side, tables, set }) {
     segmented({ label: t('templates.layout'), value: layout, options: layouts, onChange: value => set({ layout: value }) }),
     planOf(group, side, tables),
     el('p', {}, el('b', {}, t('templates.units', { n: group.units.length })), ' ', localName(asks)),
+    note(composition({ category: 'vehicle', units: group.units })),
     note(t('templates.above')),
   ];
 }
 
 const capital = text => text[0].toUpperCase() + text.slice(1);
 
-/** The group from above, its front to the top; each type is named once, with its count. */
+/** The group from above, its front to the top. A type is named once, where there is room; the line under the drawing says them all. */
 function planOf({ units }, side, tables) {
-  const reach = Math.max(...units.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)])) + VIEW_M, wide = !narrow.matches;
-  const half = reach * (wide ? 1.5 : 1.1), letter = reach / (wide ? 16 : 12), size = reach / (wide ? 22 : 18);
-  const frame = [-half, -reach, half * 2, reach * 2].join(' ');
+  const reach = Math.max(...units.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)])) + VIEW_M, half = reach * 1.15;
+  const letter = reach / 13, size = reach / 18, frame = [-half, -reach, half * 2, reach * 2].join(' ');
   const svg = shape('svg', { viewBox: frame, class: 'mg-plan', role: 'img', 'aria-label': t('templates.above') });
-  const count = type => units.filter(unit => unit.type === type).length, named = new Set();
-  for (const { type, x, y, headingDeg } of units) {
-    svg.append(shape('path', { d: `M0 ${-size * 1.2}L${size * 0.8} ${size}H${-size * 0.8}z`, fill: SIDE_COLOURS[side],
-      transform: `translate(${y} ${-x}) rotate(${headingDeg})` }));
-    if (named.has(type)) continue;
-    named.add(type);
-    const name = typeName(tables, 'vehicle', type), left = y > reach / 4;
-    const place = { x: y + (left ? -1 : 1) * size * 1.6, y: -x + letter / 3, 'text-anchor': left ? 'end' : 'start' };
-    svg.append(shape('text', { ...place, 'font-size': letter }, count(type) > 1 ? `${name} × ${count(type)}` : name));
+  const spots = units.map(({ x, y }) => ({ left: y - size, right: y + size, top: -x - size, bottom: -x + size }));
+  svg.append(...units.map(({ x, y, headingDeg }) => shape('path', { d: `M0 ${-size * 1.2}L${size * 0.8} ${size}H${-size * 0.8}z`,
+    fill: SIDE_COLOURS[side], transform: `translate(${y} ${-x}) rotate(${headingDeg})` })));
+  for (const type of new Set(units.map(unit => unit.type))) {
+    const text = typeName(tables, 'vehicle', type), width = text.length * letter * 0.52;
+    const boxes = units.filter(unit => unit.type === type).flatMap(({ x, y }) => [y + size * 1.4, y - size * 1.4 - width]
+      .map(left => ({ left, right: left + width, top: -x - letter * 0.6, bottom: -x + letter * 0.6 })));
+    const box = boxes.find(one => Math.abs(one.left) < half && Math.abs(one.right) < half && !spots.some(other => overlap(one, other)));
+    if (!box) continue;
+    spots.push(box);
+    svg.append(shape('text', { x: box.left, y: box.bottom - letter * 0.25, 'font-size': letter }, text));
   }
   return withRuler(svg, { reach, half, letter, size });
 }
+
+const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 function withRuler(svg, { reach, half, letter, size }) {
   const length = SCALES_M.find(metres => metres > reach / 4) ?? SCALES_M.at(-1), left = -half * 0.96, low = reach * 0.94;

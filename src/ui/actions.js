@@ -1,11 +1,12 @@
 /** What can be done to a chosen thing, from the bar under the map as from the panel. */
-import { groupById, groupOfUnit } from '../core/views.js';
+import { groupById } from '../core/views.js';
 import { offset } from '../core/geo.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
 import { button, confirmLoss, openWindow } from './kit.js';
 import { sayRefusal } from './refusals.js';
-import { isTogether, piecesText, setOf, setTitle } from './sets.js';
+import { isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
+import { groupOfRef } from './titles.js';
 
 const BESIDE_M = [500, 1000, 2000];
 
@@ -37,9 +38,9 @@ async function removeAnd(session, refs, label, after = []) {
   if (await confirmLoss({ title: t('delete.named.title'), text: t('delete.named.text', { n }), verb: t('delete.named.verb') })) run(true);
 }
 
-/** Puts a copy of a group beside it, where the ground takes it, and chooses the copy. */
+/** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */
 export function duplicate(session, id) {
-  const { store } = session, group = groupById(store.state, id), refs = [{ kind: 'group', id }];
+  const { store } = session, group = groupById(store.state, id), refs = refsTogether(session, { kind: 'group', id });
   const places = BESIDE_M.flatMap(far => [90, 135, 45, 180, 0, 225, 315, 270].map(way => offset(group, way, far)));
   let result = null;
   for (const to of places) {
@@ -53,7 +54,7 @@ export function duplicate(session, id) {
 /** One unit more, like the chosen one or the last; or one less, the chosen one or the last. */
 export function changeCount(session, way) {
   const { store, selection } = session, { state } = store, chosen = selection.get();
-  const group = chosen.kind === 'unit' ? groupOfUnit(state, chosen.id) : groupById(state, chosen.id);
+  const group = groupOfRef(state, chosen);
   const unit = group.units.find(({ id }) => id === chosen.id && chosen.kind === 'unit') ?? group.units.at(-1);
   if (way > 0) session.run('add_unit', { groupId: group.id, type: unit.type }, 'op.addUnit');
   else if (group.units.length > 1) takeOut(session, group, unit);

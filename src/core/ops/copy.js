@@ -9,7 +9,7 @@ import { citationsOfGroup } from '../references.js';
 import { airbaseSides, groupById } from '../views.js';
 import { chooseStands, onStand } from '../stands.js';
 import { countryHas, countryInfo } from '../tables.js';
-import { withRoot } from '../state.js';
+import { withGroupMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { ID, METRES, NAME, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { anchorOf, requireStands } from './place.js';
@@ -102,6 +102,17 @@ function follow(state, ids) {
       .filter((c) => ids[c.kind]?.has(c.id))
       .reduce((t, c) => setIn(t, c.path, ids[c.kind].get(c.id)), table);
     next = withRoot(next, 'mission', setIn(next.docs.mission.root, path, own));
+  }
+  return withTemplates(next, ids.group);
+}
+
+/** A template that was copied whole is one still: its groups say so, as those they come from. */
+function withTemplates(state, copies) {
+  let next = state;
+  for (const [id, copy] of copies) {
+    const { template, level, threatPoints, set } = state.meta.groups[id] ?? {};
+    if (!template || (set && !copies.has(set))) continue;
+    next = withGroupMeta(next, copy, { template, level, threatPoints, ...(set && { set: copies.get(set) }) });
   }
   return next;
 }

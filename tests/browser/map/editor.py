@@ -42,6 +42,14 @@ class Editor:
         self.look(FIELD, 13)
         return self
 
+    def open(self, path):
+        """A mission from a file."""
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator('#btn-open').click()
+        chooser.value.set_files(path)
+        self.page.wait_for_function('missionGenerator.store?.state.archive')
+        return self
+
     def ask(self, op, **given):
         answer = self.page.evaluate(ASK, [op, given])
         assert answer['ok'], answer

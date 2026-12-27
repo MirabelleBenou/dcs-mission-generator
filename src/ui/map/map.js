@@ -5,7 +5,8 @@
 import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { t } from '../i18n.js';
-import { groupTitle, targetTitle } from '../titles.js';
+import { refsTogether } from '../sets.js';
+import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, showOnMap, toLatLng } from '../rp.js';
 import { createCard } from './card.js';
 import { createGestures } from './gestures.js';
@@ -54,8 +55,7 @@ export function drawMission(app, tapGround) {
       const { store, session } = app;
       store.subscribe(() => app.store === store && redraw());
       session.onShow(ref => goTo(app, ref));
-      if (groups(store.state).length || store.state.meta.targets.length) showMission(app);
-           // an empty mission leaves the map where it is
+      if (thingsOf(store.state, loadTables()).length) showMission(app);      // an empty one leaves the view where it was
     }
     if (what === 'selection') followChoice(app);
     if (what !== 'view') redraw();
@@ -76,23 +76,25 @@ export function drawMission(app, tapGround) {
   });
 }
 
-const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], close: new Set(), display: { routes: 'none', threats: false },
-  tool: { name: 'choose', options: {} }, selection: null, selected: null, objective: null, editing: false, terrain: null };
+const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], company: new Set(), close: new Set(),
+  display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} }, selection: null, selected: null, objective: null,
+  editing: false, terrain: null };
 
 /** All that the layers need to know, once for all of them. */
 function sceneOf({ store, session }) {
   const { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
   const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get(), editing = mode() === 'edit';
   const selected = things.find(thing => thing.key === key) ?? null, choosing = tool.name === 'choose' && !tool.options.addPoints;
-  return { state, terrain, tables, things, tool, selection, selected, editing, display: display(), touch: touch.matches,
+  const company = new Set(selection ? refsTogether(session, selection).map(ref => `${ref.kind} ${ref.id}`) : []);
+  return { state, terrain, tables, company, things, tool, selection, selected, editing, display: display(), touch: touch.matches,
     gesturing: store.gesturing, objective: things.find(thing => thing.objective) ?? null, close: closeEnough(things),
     leads: leadsOf(things, selected), touchable: mode() === 'read' || (editing && choosing),
     nameOf: (thing, count = 0) => nameOf(thing, state, count) };
 }
 
 function keyOf(state, selection) {
-  if (selection?.kind === 'unit') return `group ${groupOfUnit(state, selection.id).id}`;
-  return selection && `${selection.kind} ${selection.id}`;
+  const group = selection && groupOfRef(state, selection);
+  return group ? `group ${group.id}` : selection && `${selection.kind} ${selection.id}`;
 }
 
 function nameOf({ kind, view }, state, count) {
@@ -107,13 +109,13 @@ function followChoice(app) {
 
 /** A tap on a mark chooses it; a second one lets it go. In edit mode, a unit is chosen alone. */
 function tap({ session }, grip) {
-  const [kind, number] = grip.split(' '), id = Number(number), { selection } = session, now = selection.get();
+  const [kind, number] = grip.split(' '), id = Number(number), { selection, store } = session, now = selection.get();
   const toggle = ref => selection.set(now?.kind === ref.kind && now.id === ref.id && mode() === 'edit' ? ref.instead ?? null : ref);
-  if (kind === 'point') selection.set({ kind: 'group', id: now.id, point: now.point === id ? null : id });
+  if (kind === 'point') selection.set({ kind: 'group', id: groupOfRef(store.state, now).id, point: now.point === id ? null : id });
   if (kind === 'insert') insertPoint(session, id);
   if (kind === 'group' || kind === 'target') toggle({ kind, id });
   if (kind !== 'unit') return;
-  const group = { kind: 'group', id: groupOfUnit(session.store.state, id).id };
+  const group = { kind: 'group', id: groupOfUnit(store.state, id).id };
   if (mode() === 'edit') toggle({ kind, id, instead: group });
   else selection.set(group);
 }
