@@ -7,7 +7,7 @@
  * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[] }[] }} Briefing
  */
 import { distance, headingTo } from '../core/geo.js';
-import { executionLines, flightLines, frequencyLines, timingLines } from './briefing_flights.js';
+import { executionLines, flightLines, frequencyLines, teamLines, timingLines } from './briefing_flights.js';
 import { weatherLines } from './briefing_weather.js';
 import { pictureOf } from './picture.js';
 import { wordsOf } from './words.js';
@@ -31,6 +31,7 @@ const SECTIONS = {
   situation: situationLines,
   enemy: enemyLines,
   objective: objectiveLines,
+  team: teamLines,
   execution: executionLines,
   flights: flightLines,
   weather: weatherLines,
@@ -58,7 +59,9 @@ export function briefingOf(picture, lang, corrections) {
     const lines = linesOf(picture, words).map(([key, text]) => lineOf(`${prefix}.${key}`, words.typeset(text), corrections));
     return { id, title: words.text('sections', id), lines };
   });
-  return { lang, intel: picture.intel, title: picture.title || words.text('untitled'), sections };
+  // a flight alone has no table of who does what: its title would stand over nothing
+  const told = sections.filter(({ lines }) => lines.length);
+  return { lang, intel: picture.intel, title: picture.title || words.text('untitled'), sections: told };
 }
 
 function lineOf(key, written, corrections) {

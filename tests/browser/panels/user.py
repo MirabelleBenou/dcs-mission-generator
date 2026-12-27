@@ -167,3 +167,44 @@ def open_miz(mission, path):
         mission.page.locator('#btn-open').click()
     chooser.value.set_files(path)
     mission.page.wait_for_function('missionGenerator.store?.state.archive')
+
+
+# ---- several flights that work together
+
+# what the generator will note of them, worked out here from the routes that it writes: the helicopters are over the objective at H
+NOTE_THE_PACKAGE = """() => {
+  const { store } = missionGenerator, { generator, groups } = store.state.meta, { order, summary } = generator;
+  const idOf = slot => Number(Object.keys(groups).find(id => groups[id].slot === slot));
+  const routeOf = slot => store.run('get_object', { ref: { kind: 'group', id: idOf(slot) } }).object;
+  const overOf = object => object.route.find(({ name }) => name === 'OBJ').etaS;
+  const asked = order.players.flights.map((flight, i) => ({ ...flight, slot: `flight${i + 1}` }));
+  // the helicopters are over the objective at H, 50 minutes after the start; the planes that strike, 5 minutes before
+  const H = 3000, main = asked.find(({ type }) => type === 'Mi-24P') ?? asked[0], around = { sead: [-12, 10], cap: [-15, 20] };
+  for (const { slot, role = 'strike' } of asked) {
+    const { route } = routeOf(slot), wanted = slot === main.slot ? H : H - 300;
+    if (!(role in around)) store.run('set_waypoint', { groupId: idOf(slot), index: 1, touch: false,
+      etaS: route[1].etaS + wanted - overOf({ route }) }, 'op.generate');
+  }
+  const flights = asked.map(({ slot, type, count, role = 'strike', crew = 'players' }) => {
+    const object = routeOf(slot), over = overOf(object), isOver = !(role in around);
+    const [onStationS, untilS] = isOver ? [over, over + 120] : around[role].map(minutes => H + minutes * 60);
+    const takeOffS = Math.max(0, onStationS - 25 * 60);
+    return { slot, name: object.name, type, count, role, crew, base: '', why: [], startS: Math.max(0, takeOffS - 600), takeOffS, onStationS,
+      untilS, ...(isOver && { atS: over }) };
+  });
+  const noted = store.run('set_generator', { ...generator, summary: { ...summary, package: { atS: H, flights } } }, 'op.generate');
+  return noted.ok ? flights.length : JSON.stringify(noted.error);
+}"""
+
+
+def draw_together(mission, preset='full', seed='TIR-1'):
+    """A mission of several flights: drawn from one of the sets that are ready, with the note of who does what."""
+    mission.start('generate')
+    mission.unfold()
+    mission.field(f'order.compose.{preset}').click()
+    mission.fill('order.seed', seed)
+    mission.button('order.generate').click()
+    mission.page.wait_for_function('missionGenerator.store')
+    flights = mission.page.evaluate(NOTE_THE_PACKAGE)
+    assert isinstance(flights, int) and flights > 1, flights
+    return mission

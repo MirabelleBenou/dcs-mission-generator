@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { GENRES } from '../../../src/engine/genres.js';
 import { draw } from '../../../src/engine/draw.js';
 import { engineOrder, freshOrder, orderFor } from '../../../src/ui/panels/asked.js';
-import { roleOptions, tooRecent } from '../../../src/ui/panels/roles.js';
+import { flightRole, roleOptions, tooRecent } from '../../../src/core/roles.js';
+import { PRESETS, composed, flightsFor, presetOf } from '../../../src/ui/panels/presets.js';
 import { apply, blank, tables } from '../engine/mission_kit.js';
 import { flatland } from '../engine/flatland.js';
 
@@ -67,4 +68,61 @@ test('a role is refused with its reason', () => {
 test('an order with roles is one that the generator takes', () => {
   const { summary, refused } = drawn(flights({ type: 'F-4E-45MC', count: 2, role: 'sead' }, HIND));
   assert.ok(summary, JSON.stringify(refused));
+});
+
+// ---- « Compose for me »
+
+const missions = ['blue', 'red'].flatMap((side) => [1986, 2008].map((year) => ({ side, year })));
+
+test('helicopters alone are what the form starts from', () => {
+  for (const mission of missions) assert.equal(presetOf(freshOrder(), mission, tables), 'alone');
+});
+
+test('each set only has aircraft that existed that year, that a player can fly, and that can do what they are asked', () => {
+  for (const side of ['blue', 'red'])
+    for (let year = 1960; year <= 2020; year += 1)
+      for (const preset of PRESETS) {
+        const { flights: list } = composed(preset, { side, year }, tables);
+        assert.equal(list.length >= 1 && list.length <= 6, true);
+        for (const { type, role } of list.slice(1)) {
+          assert.equal(tooRecent(type, year, tables), null, `${type} in ${year}`);
+          assert.equal(flightRole({ type, role }, year, tables), role, `${type}, ${role} in ${year}`);
+          assert.ok(type in tables.threatWeights.aircraft && tables.aircraft.types[type].task, type);
+        }
+      }
+});
+
+test('East and West each fly their own, in both periods', () => {
+  const full = (side, year) => composed('full', { side, year }, tables),
+    typesOf = ({ flights: list }) => list.map(({ type, role = '' }) => `${type} ${role}`.trim());
+  assert.deepEqual(typesOf(full('blue', 1986)), ['Mi-24P', 'F-4E-45MC strike', 'Mirage-F1CE cap', 'F-4E-45MC sead']);
+  assert.deepEqual(typesOf(full('blue', 2008)), ['Mi-24P', 'A-10C strike', 'M-2000C cap', 'F-16C_50 sead']);
+  assert.deepEqual(typesOf(full('red', 1986)), ['Mi-24P', 'Su-25 strike', 'MiG-21Bis cap']);
+  assert.deepEqual(full('red', 1986).missing, [{ role: 'sead', from: 1990 }], 'the Su-25T is the first of the East that one can fly');
+  assert.deepEqual(typesOf(full('red', 2008)), ['Mi-24P', 'Su-25 strike', 'MiG-29S cap', 'Su-25T sead']);
+});
+
+test('what was composed follows the side and the year; what somebody made stays', () => {
+  const [before, after] = [{ side: 'blue', year: 1986 }, { side: 'red', year: 2008 }];
+  const { flights: list } = composed('full', before, tables);
+  assert.deepEqual(flightsFor({ flights: list }, before, after, tables), composed('full', after, tables).flights);
+  const mine = list.with(1, { ...list[1], count: 3 });
+  assert.equal(flightsFor({ flights: mine, preset: 'full' }, before, after, tables), mine);
+  assert.equal(presetOf({ flights: mine, preset: 'full' }, before, tables), null);
+  assert.equal(presetOf({ flights: list.with(1, { ...list[1], crew: 'ai' }) }, before, tables), null);
+});
+
+test('a set that lacks an aircraft one year has it back another year', () => {
+  const [east, later] = [1986, 2008].map(year => ({ side: 'red', year })), { flights: list } = composed('full', east, tables);
+  assert.equal(presetOf({ flights: list, preset: 'full' }, east, tables), 'full', 'and not the other set, which is the same that year');
+  assert.deepEqual(flightsFor({ flights: list, preset: 'full' }, east, later, tables), composed('full', later, tables).flights);
+});
+
+test('the generator takes each set', () => {
+  for (const mission of missions)
+    for (const preset of PRESETS) {
+      const form = flights(...composed(preset, mission, tables).flights), period = mission.year < 1992 ? 'coldWar' : 'modern';
+      const { summary, refused } = drawn({ ...form, period, side: mission.side });
+      assert.ok(summary, `${preset} ${JSON.stringify(mission)}: ${JSON.stringify(refused)}`);
+    }
 });
