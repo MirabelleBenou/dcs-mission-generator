@@ -143,7 +143,7 @@ class Templates {
       family !== 'own' && segmented({ label: t('templates.period'), hideLabel: true, value: wanted.period, name: 'templates.period',
         onChange: period => this.filter({ period }), options: PERIODS.map(value => (
           { value, label: value === 'year' ? t('templates.period.year', { year: String(year) }) : t(`templates.period.${value}`) })) }),
-      el('div', { class: 'mg-template-search' }, el('div', { class: 'mg-field' }, search),
+      this.templates().length > 0 && el('div', { class: 'mg-template-search' }, el('div', { class: 'mg-field' }, search),
         roles.length > 1 && select({ label: t('templates.role'), hideLabel: true, value: wanted.role, name: 'templates.role',
           onChange: role => this.filter({ role }), options: [{ value: '', label: t('templates.role.any') },
             ...roles.map(value => ({ value, label: t(`role.${value}`) }))] })),
@@ -258,11 +258,12 @@ class Templates {
       plan: () => planOf(group.units, { side }),
       below: [
         !inUse(item, year) && el('p', {}, `⚠ ${t('templates.notInUse', { year: String(year) })}`),
-        el('p', {}, el('b', {}, t('templates.units', { n: group.units.length })), ' ', localName(item.levels[level].asks)),
+        el('div', { class: 'mg-plan-line' },
+          el('p', {}, el('b', {}, t('templates.units', { n: group.units.length })), ' ', localName(item.levels[level].asks)),
+          button({ label: t('templates.copy'), icon: 'copy', name: 'templates.copy', onClick: make })),
         note(composition({ category: 'vehicle', units: group.units })),
         item.real && note(t('templates.real', { text: localName(item.real) })),
         note([t('templates.above'), spacingFrom.every(source => source === 'assumed') && t('templates.assumed')].filter(Boolean).join(' ')),
-        el('div', { class: 'mg-row' }, button({ label: t('templates.copy'), icon: 'copy', name: 'templates.copy', onClick: make })),
       ],
     };
   }

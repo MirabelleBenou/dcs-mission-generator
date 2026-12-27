@@ -1,6 +1,8 @@
 /* The window of the templates: the list, and the chosen one from above or in 3D. */
 
-.mg-templates { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 20px; }
+/* as wide as the screen allows, and as high whatever it shows: the plan is what one comes for */
+.mg-window .ui-panel.ui-wide:has(.mg-templates) { width: min(1120px, 100%); }
+.mg-templates { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 20px; min-height: min(64vh, 620px); }
 .mg-templates > * { min-width: 0; }
 .mg-template-filters { display: grid; gap: 8px; }
 .mg-template-filters .mg-field { margin: 0; }
@@ -28,31 +30,40 @@
   display: block; border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-paper);
 }
 .mg-plan-small { flex: none; width: 60px; height: 52px; }
-.mg-plan { width: 100%; height: auto; max-height: 52vh; margin: 10px 0 6px; }
+.mg-plan { width: 100%; height: auto; max-height: 45vh; margin: 10px 0 6px; }
 .mg-plan text { fill: var(--mg-ink); font-family: var(--f-ui); }
 .mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
 .mg-plan-grid { fill: none; stroke: var(--mg-ink); opacity: .13; }
-.mg-plan-unit circle { fill-opacity: .16; }
+.mg-plan-unit circle { fill-opacity: .2; }
+/* in the list, a unit is a dot */
+.mg-plan-small circle { r: 3.5%; fill-opacity: .9; }
+.mg-plan-small :is(.mg-plan-front, .mg-plan-body) { display: none; }
 .mg-plan-front { fill: none; }
 .mg-plan-unit.mg-on circle { fill-opacity: .4; stroke: var(--mg-ink); }
 .mg-plan-own .mg-plan-unit { cursor: grab; }
 .mg-plan-own:active .mg-plan-unit { cursor: grabbing; }
-.mg-plan-line { display: flex; align-items: center; gap: 8px; }
-.mg-plan-said { flex: 1; min-width: 0; margin: 0; font-size: 13px; }
+.mg-plan-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mg-plan-line p { flex: 1 1 200px; min-width: 0; margin: 0; }
+.mg-plan-said { font-size: 13px; }
 
-.mg-plan-3d { position: relative; height: min(52vh, 460px); margin: 10px 0 6px; overflow: hidden; }
+.mg-plan-3d { position: relative; height: min(45vh, 460px); margin: 10px 0 6px; overflow: hidden; }
 .mg-plan-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .mg-plan-3d canvas:active { cursor: grabbing; }
 
 /* ---------- one of the user ---------- */
-.mg-template-detail > .mg-field { margin-top: 0; }
+.mg-template-detail > .mg-field { margin: 0 0 10px; }
 .mg-template-unit, .mg-template-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; }
 .mg-template-unit > :first-child { grid-column: 1 / -1; }
 .mg-template-add { grid-template-columns: minmax(0, 1fr) auto; }
 .mg-template-back { display: none; }
 
+@media (min-width: 1000px) {
+  /* two settings on a line: the level goes with the name or with the layout. The first child is the way back, for a phone */
+  .mg-template-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: 12px; }
+  .mg-template-detail > :not(.mg-field:nth-child(-n + 3)) { grid-column: 1 / -1; }
+}
 @media (max-width: 719.98px) {
-  .mg-templates { grid-template-columns: minmax(0, 1fr); }
+  .mg-templates { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .mg-template-list { max-height: none; }
   .mg-template-back { display: inline-flex; margin-bottom: 6px; }
 }
