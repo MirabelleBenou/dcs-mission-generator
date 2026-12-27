@@ -452,7 +452,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `again.js` | two taps in the same place are for the same thing, even when the first one made the bar grow or the map slide |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
 | `profile.js` | the ground profile of the Route Planner follows the chosen group; `profile_data.js` (pure) says what it is given: the route, the road under it, what fires on it, our terrain when the relief of DCS does not answer |
-| `profile_lent.js` | how it is given: its functions read our route in the place of its own for as long as each of them runs, so that it never keeps, draws or saves ours |
+| `profile_lent.js` | how it is given: its functions read our route in the place of its own for as long as each of them runs, so that it never keeps, draws or saves ours. The line of a flight that keeps a height above the ground is drawn again here, over the relief |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
 | `several.js`, `carried.js`, `frame.js` | what a drag does to several groups, the picture of them that goes along, the frame that takes them |
 | `tools/` | the six tools |
@@ -481,7 +481,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | file | what it holds |
 |---|---|
 | `mission.js` | which of these is on the screen: the home page, the order, the list, the chosen thing |
-| `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
+| `list.js`, `checks.js`, `far.js` | what is in the mission, and what is wrong with it; what the draw says of a way that is too long, in the list and in a flight |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
 | `order_flights.js`, `roles.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; `roleOptions(type, year, tables)` says which roles a type can have that year, and what keeps it from the others. **The generator does not read `role` and `crew` yet** |
@@ -496,7 +496,9 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 |---|---|
 | `scope.js`, `carried.js` | which aircraft a setting is for, all of them or the one in hand, and what gives its own to the others; what each of them has, read from its file |
 | `load.js`, `pylons.js` | the loadout: one that is ready first, then the stations. A station offers what `requirePylons` takes with what the others have; the mass follows the hand, and `TOO_HEAVY` comes with its two ways out |
-| `livery.js`, `radio.js`, `fittings.js`, `start.js`, `stock.js` | the livery, the frequency and the channels, the settings of the type, the start, what a base offers to players |
+| `livery.js`, `callsign.js`, `radio.js`, `fittings.js`, `start.js` | the livery, the callsign and the numbers, the frequency and the channels, the settings of the type, the start and its hour |
+| `stock.js`, `stock_amounts.js` | what a base offers to players, and how many: the types that are counted apart, and one number for all the others |
+| `hours.js` | an hour to type, by the clock of the theatre, where the core counts seconds from the start of the mission |
 | `conduct.js` | the options of the AI, from the start or from a point of the route |
 | `tasks.js`, `task_card.js`, `task_fields.js` | the tasks, point by point, each a sentence; the settings of the one that is open are drawn from `taskParams()` |
 | `jobs.js`, `words.js` | what each task needs, starts from and goes to; its sentence (`job.<name>`, `job.<name>.ask` in the list), and whether a real mission has shown it (`isSeen`) |
@@ -507,6 +509,7 @@ A task of the core with a new param needs a brick in `task_fields.js`; one that 
 | file of `src/ui/` | what it holds |
 |---|---|
 | `sets.js` | what was put as one thing and stands in several groups, by the `site` of a draw or the `set` of a template: one line, moved and taken away whole unless one of its groups is in hand by itself |
+| `sortable.js`, `pads.js` | a list whose lines are put in another order, by a finger, the mouse or buttons; the pad under a point, and a flight that comes down on it |
 | `held.js` | what is in hand, and how it is taken (above) |
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |

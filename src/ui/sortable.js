@@ -1,6 +1,10 @@
-/** A list whose lines go up and down under a finger or the mouse, held by their grip. Its buttons do the same for the keyboard. */
+/** A list whose lines go up and down under a finger or the mouse, held by their grip. Buttons do the same for the keyboard. */
+import { el } from './dom.js';
 
-const GRIP = '.mg-script-grip';
+const GRIP = '.mg-grip';
+
+/** What holds a line. @param {string} title  what it is for */
+export const grip = title => el('span', { class: 'mg-grip', 'aria-hidden': 'true', title }, '⠿');
 
 /**
  * @param {HTMLElement} list
@@ -9,7 +13,7 @@ const GRIP = '.mg-script-grip';
  */
 export function sortable(list, onMove) {
   list.addEventListener('pointerdown', event => {
-    const grip = event.target.closest(GRIP), rows = [...list.children], row = grip?.closest('li');
+    const held = event.target.closest(GRIP), rows = [...list.children], row = held?.closest('li');
     if (!row || event.button !== 0) return;
     event.preventDefault();
     const from = rows.indexOf(row), startY = event.clientY, middles = rows.map(other => {
@@ -17,7 +21,7 @@ export function sortable(list, onMove) {
       return top + height / 2;
     });
     let to = from;
-    grip.setPointerCapture(event.pointerId);
+    held.setPointerCapture(event.pointerId);
     row.classList.add('mg-held');
     const follow = ({ clientY }) => {
       const middle = middles[from] + clientY - startY;
@@ -26,14 +30,14 @@ export function sortable(list, onMove) {
       rows.forEach((other, i) => other.classList.toggle('mg-makes-room', i === to && i !== from));
     };
     const end = ({ type }) => {
-      grip.removeEventListener('pointermove', follow);
+      held.removeEventListener('pointermove', follow);
       row.classList.remove('mg-held');
       row.style.transform = '';
       rows.forEach(other => other.classList.remove('mg-makes-room'));
       if (type === 'pointerup' && to !== from) onMove(from, to);
     };
-    grip.addEventListener('pointermove', follow);
-    for (const type of ['pointerup', 'pointercancel']) grip.addEventListener(type, end, { once: true });
+    held.addEventListener('pointermove', follow);
+    for (const type of ['pointerup', 'pointercancel']) held.addEventListener(type, end, { once: true });
   });
   return list;
 }

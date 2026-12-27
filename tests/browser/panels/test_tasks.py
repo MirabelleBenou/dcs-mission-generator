@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from user import open_miz
+from user import drag_line, open_miz
 
 FROM, TO = {'x': 40400, 'y': 7600}, {'x': 60400, 'y': 17600}
 MIDDLE = {'x': 50400, 'y': 12600}
@@ -137,6 +137,59 @@ def test_what_a_task_says_can_be_changed_moved_and_taken_away(front):
     assert told(mission)[0][2]['stopCondition'] == {'userFlag': 'fini'}
     mission.step(lambda: mission.field('task.remove').click(), 'op.removeTask')
     assert told(mission) == [] and mission.summary('group.tasks') == mission.text('tasks.none')
+
+
+@pytest.mark.parametrize('finger', [False, True])
+def test_the_order_of_the_tasks_with_a_drag_or_two_buttons(front, finger):
+    mission = front(1024, 768, touch=finger)
+    for task, params in (('setFrequency', {'mhz': 130, 'modulation': 'AM'}), ('attackGroup', {'targetId': mission.foe}),
+                         ('orbit', {'pattern': 'circle', 'altM': 900})):
+        mission.ask('add_task', groupId=mission.id, index=1, task=task, params=params)
+    dcs = lambda: [params['action']['id'] if task == 'WrappedAction' else task for index, task, params in told(mission) if index == 1]
+    assert dcs() == ['SetFrequency', 'AttackGroup', 'Orbit']
+    held = [text for text in mission.page.locator('.mg-task:has(.mg-grip)').all_inner_texts()]
+    first = next(i for i, text in enumerate(held) if '130 MHz' in text)
+    mission.step(lambda: drag_line(mission, first + 1, first), 'op.moveTask')
+    assert dcs() == ['AttackGroup', 'SetFrequency', 'Orbit']
+    mission.field('task.1.0').click()
+    assert mission.field('task.earlier').is_disabled()
+    mission.step(lambda: mission.field('task.later').click(), 'op.moveTask')
+    assert dcs() == ['SetFrequency', 'AttackGroup', 'Orbit']
+    assert mission.field('task.1.1').get_attribute('aria-expanded') == 'true'               # it stays open where it went
+    mission.field('task.later').click()                                                      # nothing is done after an orbit without end
+    assert dcs() == ['SetFrequency', 'AttackGroup', 'Orbit']
+    assert mission.field('task.1.1').get_attribute('aria-expanded') == 'true'
+
+
+def test_a_task_of_a_file_keeps_its_name_and_stays_off_until_somebody_asks(front):
+    mission = front()
+    mission.ask('add_task', groupId=mission.id, index=1, task='orbit', params={'pattern': 'circle', 'altM': 900},
+                name='Attente', enabled=False)
+    entry = lambda: next(one for one in list(mission.group(mission.id)['tasks'][1]['params']['tasks']))
+    mission.field('task.1.0').click()
+    assert 'Attente' in mission.field('task.1.0').inner_text() and mission.text('task.off') in mission.field('task.1.0').inner_text()
+    mission.fill('task.altM', 800)
+    assert (entry()['name'], entry()['enabled'], entry()['params']['altitude']) == ('Attente', False, 800)
+    mission.step(lambda: mission.field('task.enabled').click(), 'op.task')
+    assert (entry()['name'], entry()['enabled']) == ('Attente', True) and mission.field('task.enabled').count() == 0
+
+
+def test_an_orbit_ends_at_an_hour_and_an_escort_at_a_point_of_the_others(front):
+    mission = front(type='F-15C', role='escort')
+    mission.ask('set_date_time', startS=20400)                                             # 05:40
+    add(mission, 'Tourner sur place')
+    mission.unfold()
+    mission.step(lambda: mission.fill('task.atS', '06:10'), 'op.task')
+    [(_, _, params)] = told(mission)
+    assert params['stopCondition'] == {'time': 1800} and '06:10' in mission.page.locator('.mg-task-head[aria-expanded=true]').inner_text()
+    mission.fill('task.atS', '05:40')
+    assert '05:40' in mission.page.locator('.mg-task .mg-refusal:visible').inner_text() and told(mission)[0][2] == params
+    mission.field('task.remove').click()
+    add(mission, 'Escorter Partenaire')
+    mission.step(lambda: mission.choose('task.untilIndex', '1'), 'op.task')
+    assert [(params['lastWptIndexFlag'], params['lastWptIndex']) for _, task, params in told(mission)] == [(True, 2)]
+    mission.step(lambda: mission.choose('task.untilIndex', ''), 'op.task')
+    assert [params['lastWptIndex'] for _, task, params in told(mission)] == [3]
 
 
 def test_a_flight_that_only_has_its_start_turns_above_its_ground(front):

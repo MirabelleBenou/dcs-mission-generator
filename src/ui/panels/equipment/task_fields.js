@@ -45,7 +45,9 @@ const measure = ({ unit, shown, kept }, { value, min = 0, max, ...options }) => 
 export function paramFields(app, group, { entry, index, change }) {
   const { task, params } = entry, { properties } = taskParams()[task], names = Object.keys(properties).filter(name => FIELDS[name]);
   const fields = names.map(name => FIELDS[name]({ app, group, task, index, params, value: params[name], limits: properties[name],
-    label: t(`task.${name}`), name: `task.${name}`, set: value => change({ [name]: value }) })).filter(Boolean);
+    label: t(`task.${name}`), name: `task.${name}`,
+    // the end that was chosen is a point of the route of the one that was followed
+    set: value => change({ [name]: value, ...(name === 'targetId' && { untilIndex: undefined }) }) })).filter(Boolean);
   const [wide, narrow] = [true, false].map(wanted => fields.filter(element => element.matches('.mg-wide') === wanted));
   return [...wide, narrow.length > 0 && el('div', { class: 'mg-two' }, ...narrow)].filter(Boolean);
 }
@@ -95,6 +97,16 @@ const chips = ({ label, value = [], set }) => wide(el('div', { class: 'mg-field'
       if (next.length) set(next);
     } });
   }))));
+
+/** The point of the route of the others where an escort leaves them; most go to the end. */
+function asFarAs({ app, params, value, set, label, name }) {
+  const others = groupById(app.store.state, params.targetId), last = (others?.route.length ?? 0) - 1;
+  if (last < 2) return null;
+  const end = value === undefined || value >= last;
+  return wide(select({ label, name, value: end ? '' : String(value), onChange: next => set(next ? Number(next) : undefined),
+    options: [{ value: '', label: t('task.untilIndex.end') },
+      ...others.route.slice(1, -1).map((_, i) => ({ value: String(i + 1), label: pointName(others, i + 1) }))] }));
+}
 
 /** Behind, above and to the right of the one that is followed. */
 function beside({ label, value = [-500, 0, 200], set }) {
@@ -147,6 +159,7 @@ const FIELDS = {
   engageWithinKm: parts => kilometres(parts),
   maxDistanceKm: parts => kilometres(parts),
   targets: chips,
+  untilIndex: asFarAs,
   offsetM: beside,
   durationS: minutes,
   radiusM: parts => (parts.task === 'engageInZone'

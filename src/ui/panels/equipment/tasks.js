@@ -4,8 +4,9 @@ import { groupById, tasksAt } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { note, section, select } from '../../kit.js';
+import { sortable } from '../../sortable.js';
 import { taskName } from '../../words.js';
-import { tryTo } from '../run.js';
+import { act, tryTo } from '../run.js';
 import { ASKED, FAMILIES, firstValues, pointFor, roleFor, suggestions } from './jobs.js';
 import { pickTarget } from './target.js';
 import { openTask, taskCard } from './task_card.js';
@@ -21,10 +22,26 @@ export function tasksSection(app, group) {
 }
 
 function tasksBody(app, group, points) {
-  const lists = points.flatMap((entries, index) => (entries.length ? [el('h4', { class: 'mg-task-point' }, pointName(group, index)),
-    el('ol', { class: 'mg-tasks' }, ...entries.map((entry, taskIndex) => taskCard(app, group, { entry, index, taskIndex })))] : []));
+  const listOf = (entries, index) => {
+    const move = mover(app, group, index), place = (entry, taskIndex) => ({ entry, index, taskIndex, count: entries.length, move });
+    return sortable(el('ol', { class: 'mg-tasks' }, ...entries.map((entry, i) => taskCard(app, group, place(entry, i)))), move);
+  };
+  const lists = points.flatMap((entries, index) => (entries.length
+    ? [el('h4', { class: 'mg-task-point' }, pointName(group, index)), listOf(entries, index)] : []));
   return [adder(app, group), note(t('tasks.unseen.text')), ...lists, note(t('tasks.text'))];
 }
+
+/** DCS does the tasks of a point one after the other: another order. The one that is open stays open. */
+const mover = (app, { id }, index) => (from, to) => {
+  const { key } = openTask, [groupId, point, place] = (key ?? '').split(' ').map(Number);
+  if (groupId === id && point === index) openTask.key = `${id} ${index} ${placeAfter(place, from, to)}`;
+  if (!act(app, 'move_task', { groupId: id, index, taskIndex: from, toTaskIndex: to }, 'op.moveTask')) openTask.key = key;
+};
+
+const placeAfter = (place, from, to) => {
+  if (place === from) return to;
+  return place + Number(place < from && place >= to) - Number(place > from && place <= to);
+};
 
 /**
  * The list of what can be added. The sentences that fit this mission come whole; the others ask for their target on the map. What the

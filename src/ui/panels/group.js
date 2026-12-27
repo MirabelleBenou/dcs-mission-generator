@@ -16,6 +16,7 @@ import { toMgrs } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { giveSettings, lock } from '../several.js';
 import { sideLabel } from '../side.js';
+import { checksOf } from './checks.js';
 import { conductSection } from './equipment/conduct.js';
 import { fittingsSection } from './equipment/fittings.js';
 import { liverySection } from './equipment/livery.js';
@@ -24,6 +25,7 @@ import { radioSection } from './equipment/radio.js';
 import { startSection } from './equipment/start.js';
 import { padSection } from './equipment/stock.js';
 import { tasksSection } from './equipment/tasks.js';
+import { farNotice, stillTooFar } from './far.js';
 import { flightSection } from './flight.js';
 import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
@@ -37,7 +39,8 @@ import { reasonsNow, whyList } from '../why.js';
 export function groupPanel(app, generator) {
   const { state } = app.store, group = groupOfRef(state, app.session.selection.get()), { category } = group;
   const isFlight = category === 'plane' || category === 'helicopter';
-  return el('div', {}, backRow(app, group), about(group),
+  const far = isFlight && stillTooFar(state, checksOf(app));
+  return el('div', {}, backRow(app, group), about(group), far && farNotice(far),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(reasonsNow(app.store, group, group.meta.why))] }),
     ...(isFlight ? [flightSection, startSection, loadSection, liverySection, radioSection, fittingsSection] : [])

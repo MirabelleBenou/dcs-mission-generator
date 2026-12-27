@@ -2,6 +2,7 @@
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
+from user import drag_line
 
 HARMLESS, CURIOUS = 'x = 1\n', '-- é\nif io then io.open("a") end\n'
 
@@ -93,30 +94,13 @@ def test_the_order_and_the_hour(scripts, give, size):
     wait_for(mission, ['a.lua', 'b.lua', 'c.lua'])
     step(mission, lambda: mission.field('script.a.lua.down').click(), 'op.scriptOrder')
     assert names(mission) == ['b.lua', 'a.lua', 'c.lua']
-    step(mission, lambda: drag(mission, 2, 0), 'op.scriptOrder')
+    step(mission, lambda: drag_line(mission, 2, 0), 'op.scriptOrder')
     assert names(mission) == ['c.lua', 'b.lua', 'a.lua']
     step(mission, lambda: mission.field('script.c.lua=afterLibraries').click(), 'op.script')
     assert listed(mission) == [('b.lua', 'start'), ('a.lua', 'start'), ('c.lua', 'afterLibraries')]
     assert mission.field('script.c.lua.up').is_disabled()                                   # those that wait come after the others
     step(mission, lambda: mission.field('script.b.lua.remove').click(), 'op.removeScript')
     assert names(mission) == ['a.lua', 'c.lua']
-
-
-def drag(mission, start, end):
-    """Takes a line by its grip and puts it on another one."""
-    page, grips = mission.page, mission.page.locator('.mg-script-grip')
-    grips.nth(start).scroll_into_view_if_needed()
-    middle = lambda i: (lambda box: (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2))(grips.nth(i).bounding_box())
-    (x, y), (_, to) = middle(start), middle(end)
-    if page.evaluate('navigator.maxTouchPoints') == 0:
-        page.mouse.move(x, y)
-        page.mouse.down()
-        page.mouse.move(x, (y + to) / 2)
-        page.mouse.move(x, to - 12)
-        return page.mouse.up()
-    finger = page.context.new_cdp_session(page)
-    for kind, points in (('touchStart', [y]), ('touchMove', [(y + to) / 2]), ('touchMove', [to - 12]), ('touchEnd', [])):
-        finger.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': at} for at in points]})
 
 
 def test_a_few_lines_of_lua_are_a_file_that_loads_last(scripts, give):

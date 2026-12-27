@@ -17,6 +17,7 @@ import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
 import { composition, hourText, number } from '../words.js';
 import { checksOf, checksSection } from './checks.js';
+import { farNotice, stillTooFar } from './far.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
@@ -40,7 +41,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
-    far && el('div', { class: 'mg-notice mg-far', role: 'note' }, drawnText(far)),
+    far && farNotice(far),
     checksSection(app, checks),
     state.meta.generator && drawSection(app.store, { story, way, far }, generator),
     ...allGroups(app, { search, unfolded, met }));
@@ -118,10 +119,6 @@ function strangeThings(store) {
   const said = saidOfFile.get(archive);
   return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(warning => el('li', {}, warningText(warning))));
 }
-
-/** What the draw says of a way that no session holds, and how to make it fit: before all the rest, for as long as the checks agree. */
-const stillTooFar = ({ meta: { generator } }, checks) => checks.some(({ code, state }) => code === 'TOO_FAR' && state === 'toSee')
-  && generator?.refused?.find(({ code }) => code === 'TOO_FAR_FOR_SESSION');
 
 /** What the last draw says of the mission, as long as nobody moved what it is about; or null. */
 const toldBy = (state, all) => (state.meta.generator ? storyOf(state, all, state.meta.generator.order?.side ?? 'blue') : null);

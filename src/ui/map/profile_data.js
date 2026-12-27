@@ -88,18 +88,33 @@ export async function readAlong(way, read) {
 }
 
 /**
- * The parts of a route that a threat sees and can fire on, at the altitude of the flight: a straight line from a point to the next.
- * @param {{ legs: (Leg | null)[], flat: { N: number, d: ArrayLike<number>, leg: ArrayLike<number> }, gp: number[] }} read  the ground
- *   under the route: `flat` holds the samples of all its legs, `gp` the ground at each point
- * @param {{ alt: number, altRef: string }[]} points @param {(sample: number, altitudeM: number) => boolean} isSeen
+ * How high the flight is at each sample of the ground under its route. Between two points that are counted from the ground, it goes over
+ * the relief as DCS makes it do: what it keeps is its height above the ground. Between two others, it is a straight line.
+ * @param {{ legs: (Leg | null)[], flat: { N: number, d: ArrayLike<number>, g: ArrayLike<number>, leg: ArrayLike<number> }, gp: number[] }}
+ *   read  the ground under the route: `flat` holds the samples of all its legs, `gp` the ground at each point
+ * @param {{ alt: number, altRef: string }[]} points
+ * @returns {(sample: number) => number} metres above the sea
+ */
+export function heightAlong({ legs, flat, gp }, points) {
+  const heights = points.map(({ alt, altRef }, i) => alt + (altRef === 'AGL' ? gp[i] || 0 : 0));
+  return k => {
+    const i = flat.leg[k], { cum, m } = legs[i], share = m ? (flat.d[k] - cum) / m : 0, [from, to] = [points[i - 1], points[i]];
+    const hugs = from.altRef === 'AGL' && to.altRef === 'AGL' && Number.isFinite(flat.g[k]);
+    return hugs ? flat.g[k] + from.alt + (to.alt - from.alt) * share : heights[i - 1] + (heights[i] - heights[i - 1]) * share;
+  };
+}
+
+/**
+ * The parts of a route that a threat sees and can fire on, at the altitude of the flight.
+ * @param {Object} read @param {{ alt: number, altRef: string }[]} points  as for heightAlong()
+ * @param {(sample: number, altitudeM: number) => boolean} isSeen
  * @returns {{ d0: number, d1: number }[]}  in metres from the start
  */
-export function seenParts({ legs, flat, gp }, points, isSeen) {
-  const parts = [], heights = points.map(({ alt, altRef }, i) => alt + (altRef === 'AGL' ? gp[i] || 0 : 0));
+export function seenParts(read, points, isSeen) {
+  const { flat } = read, parts = [], heightAt = heightAlong(read, points);
   let open = null;
   for (let k = 0; k < flat.N; k++) {
-    const i = flat.leg[k], { cum, m } = legs[i], share = m ? (flat.d[k] - cum) / m : 0;
-    const seen = isSeen(k, heights[i - 1] + (heights[i] - heights[i - 1]) * share);
+    const seen = isSeen(k, heightAt(k));
     if (seen && !open) parts.push(open = { d0: flat.d[k], d1: flat.d[k] });
     else if (seen) open.d1 = flat.d[k];
     else open = null;

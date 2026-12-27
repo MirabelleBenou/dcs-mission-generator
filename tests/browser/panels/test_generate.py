@@ -148,6 +148,31 @@ def test_what_a_draw_says_first_is_in_sight_after_each_draw(online, width, heigh
         press(mission.in_panel('list.changeOrder'))              # low in the panel: that is where it was left
 
 
+def test_another_draw_says_what_is_too_far_beside_the_flight_that_is_chosen(online):
+    mission = online().with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    tiyas = mission.field('order.base.0').locator('option', has_text='Tiyas').first.get_attribute('value')
+    mission.choose('order.base.0', tiyas)
+    mission.choose('order.near', 'Homs')
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store?.state.meta.generator')
+    mission.edit()
+    mission.select('group', next(group['id'] for group in groups(mission) if group['category'] == 'helicopter'))
+    mission.unfold()
+    for draw in range(3):
+        page.locator('.mg-panel').evaluate('panel => { panel.scrollTop = 900; }')
+        mission.button('order.again').click()
+        page.wait_for_function("document.querySelector('.mg-panel').scrollTop === 0")
+        # the numbers of the groups are given again: what is in hand is still the flight, and not what has its number now
+        assert mission.group(mission.chosen()['id'])['category'] == 'helicopter' and page.locator('.mg-far').is_visible(), draw
+    ground = next(group['id'] for group in groups(mission) if group['category'] == 'vehicle')
+    mission.select('group', ground)
+    assert page.locator('.mg-far').count() == 0
+
+
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):
     first = online().with_terrain().draw('TIR-7')
     same = groups(first)

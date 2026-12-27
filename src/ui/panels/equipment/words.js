@@ -1,12 +1,12 @@
 /** The words for what a group is told: a task is a sentence, with what it is about; an option has its name and its values. */
 import { COMMANDS, JOBS } from '../../../core/jobs.js';
-import { groupById, groupOfUnit } from '../../../core/views.js';
+import { clock, groupById, groupOfUnit } from '../../../core/views.js';
 import { loadTables } from '../../../core/tables.js';
 import { hasText, t } from '../../i18n.js';
 import { toMgrs } from '../../rp.js';
 import { groupTitle } from '../../titles.js';
 import { distanceText, heightText } from '../../units.js';
-import { anyTypeName, number } from '../../words.js';
+import { anyTypeName, hourText, number } from '../../words.js';
 
 /** Those that real missions hold as we write them; the others come from the files of the DCS editor, and no DCS has shown them yet. */
 const SEEN = ['orbit', 'hold', 'cap', 'cas', 'sead', 'tanker', 'awacs', 'fac', 'setFrequency', 'tacan', 'switchWaypoint', 'engageGroup'];
@@ -67,8 +67,10 @@ export function sentenceOf(state, group, entry) {
  * What goes with the sentence: when it starts, when it stops, who put it there, and whether a DCS has ever shown it.
  * @returns {string[]}
  */
-export function detailsOf({ task, auto, enabled, until, when }) {
+export function detailsOf(state, { task, name, auto, enabled, until, when }) {
   return [
+    name && t('task.named', { name }),
+    until?.atS && t('task.untilHour', { hour: hourText(clock(state).startS + until.atS) }),
     until?.durationS && t('task.during', { time: minutesText(until.durationS) }),
     until?.flag && t('task.untilFlag', { flag: until.flag }),
     task && JOBS[task].endless && !COMMANDS.includes(task) && !Object.keys(until ?? {}).length && t('task.endless'),
