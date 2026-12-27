@@ -86,15 +86,28 @@ function encode(text, encoding) {
  * @returns {Promise<Uint8Array>}
  */
 export async function saveMiz(state) {
+  const { bytes, written } = await write(state);
+  await compare(bytes, written, state);
+  return bytes;
+}
+
+/**
+ * The same bytes, not read again: for the copy that the page keeps while the user works, never for a file that leaves it.
+ * @param {import('./state.js').State} state
+ * @returns {Promise<Uint8Array>}
+ */
+export async function draftMiz(state) {
+  return (await write(state)).bytes;
+}
+
+async function write(state) {
   const written = new Map(state.files.map((e) => [e.name, e]));
   for (const name of DOC_NAMES) if (state.docs[name]) written.set(DOC_FILES[name], await docEntry(state, name));
   const meta = await metaEntryOf(state);
   if (meta) written.set(META_FILE, meta);
   const old = (state.archive?.names ?? Object.values(DOC_FILES)).filter((name) => written.has(name));
   const names = [...old, ...[...written.keys()].filter((name) => !old.includes(name))];
-  const bytes = writeZip(names.map((name) => written.get(name)));
-  await compare(bytes, written, state);
-  return bytes;
+  return { bytes: writeZip(names.map((name) => written.get(name))), written };
 }
 
 async function docEntry({ docs, archive }, name) {

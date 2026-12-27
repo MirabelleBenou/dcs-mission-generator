@@ -51,7 +51,13 @@ const bridge = { kind: 'bridge', pos: at(500, 500), headingDeg: 30, lengthM: 90,
 /** An input that works for each operation that changes the mission. Those that read are tried in read.test.js. */
 export const WORKS = {
   new_mission: { theatre: 'Syria', date: '1984-02-29', startS: 3600, sides: 'modern' },
-  add_group: { ...tanks, name: 'Tanks', route: [{ pos: at(5000, 2000), formation: 'Vee' }], orders: { roe: 4 }, lateActivation: true },
+  add_group: {
+    ...tanks,
+    name: 'Tanks',
+    route: [{ pos: at(5000, 2000), formation: 'Vee' }],
+    orders: { roe: 4, invisible: true },
+    lateActivation: true,
+  },
   add_flight: {
     ...hind,
     route: [
@@ -67,7 +73,15 @@ export const WORKS = {
   arrange_units: { groupId: 4, layout: 'line', spacingM: 60 },
   delete_objects: { refs: [group(5), unit(33), zone(2)], evenIfReferenced: true },
   change_side: { groupId: 13, country: 'France' },
-  set_group: { groupId: 3, name: 'Column', hiddenOnMap: true, lateActivation: true, spawnChancePct: 50 },
+  set_group: {
+    groupId: 3,
+    name: 'Column',
+    hiddenOnMap: true,
+    lateActivation: true,
+    spawnChancePct: 50,
+    orders: { roe: 3, immortal: true },
+  },
+  restore_group: { groupId: 3 },
   add_unit: { groupId: 3, skill: 'High' },
   set_unit: { unitId: 111, callsign: 'Uzi23', onboard: '42', livery: 'other', name: 'Lead' },
   set_route: { groupId: 5, points: [{ pos: at(-22000, 70000) }, { pos: at(-22000, 75000), etaS: 1200 }], followRoads: false },
@@ -81,6 +95,7 @@ export const WORKS = {
   add_target: { ...bridge, name: 'The bridge' },
   set_target: { targetId: 1, pos: at(600, 600), kind: 'building' },
   set_objective: { groupId: 4 },
+  set_airbase: { airbaseId: 44, side: 'red' },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {
     mode: 'preset',
@@ -89,6 +104,9 @@ export const WORKS = {
     winds: [{ altM: 0, fromDeg: 270, speedKmh: 18 }],
     fog: { visibilityM: 2000, thicknessM: 100 },
   },
+  set_country_side: { country: 'Finland', side: 'blue' },
+  set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
+  set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_briefing: { title: 'Two bridges', situation: 'Line one\nLine « two »', redTask: '', neutralTask: 'x' },
   apply_batch: {
     label: 'Both',
@@ -102,7 +120,11 @@ export const WORKS = {
 };
 
 /** What must be done first on a mission for some of the inputs. */
-export const BEFORE = { set_target: [['add_target', bridge]], ...TRIGGER_BEFORE };
+export const BEFORE = {
+  set_target: [['add_target', bridge]],
+  restore_group: [['set_waypoint', { groupId: 3, index: 1, name: 'Halt' }]],
+  ...TRIGGER_BEFORE,
+};
 
 /** `[operation, code, input, operations to run first]`. The terrain is there, unless the code says that it is not. */
 export const REFUSED = [
@@ -120,6 +142,20 @@ export const REFUSED = [
   ['add_group', 'SPEED_AND_TIME', { ...tanks, route: [{ pos: at(9000, 0), etaS: 6000, speedKmh: 5 }] }],
   ['add_group', 'NOT_FOR_CATEGORY', { ...tanks, route: [{ pos: at(9000, 0), type: 'land' }] }],
   ['add_group', 'GROUP_FULL', { ...tanks, units: [{ type: 'T-55', count: 99 }, { type: 'T-55' }] }],
+
+  ['set_country_side', 'UNKNOWN_COUNTRY', { country: 'Atlantis', side: 'red' }],
+  ['set_country_side', 'COUNTRY_IN_USE', { country: 'USSR', side: 'blue' }],
+  ['restore_group', 'NOT_FOUND', { groupId: 999 }],
+  ['restore_group', 'NOTHING_TO_RESTORE', { groupId: 3 }],
+  [
+    'restore_group',
+    'NAME_TAKEN',
+    { groupId: 3 },
+    [
+      ['set_group', { groupId: 3, name: 'Column' }],
+      ['add_group', { ...tanks, name: 'Convoy' }],
+    ],
+  ],
 
   ['add_flight', 'UNKNOWN_TYPE', { ...hind, type: 'T-55' }],
   ['add_flight', 'UNKNOWN_COUNTRY', { ...hind, country: 'Atlantis' }],
@@ -357,6 +393,8 @@ export const REFUSED = [
   ['set_target', 'OUTSIDE_THEATRE', { targetId: 1, pos: NOWHERE }, [['add_target', bridge]]],
   ['set_objective', 'NOT_FOUND', { targetId: 9 }],
   ['set_objective', 'NEED_ONE_TARGET', { groupId: 4, targetId: 9 }],
+
+  ['set_airbase', 'NOT_FOUND', { airbaseId: 999, side: 'red' }],
 
   ['set_date_time', 'BAD_VALUE', { date: '1985-13-01' }],
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],

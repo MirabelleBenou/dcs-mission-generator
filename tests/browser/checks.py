@@ -16,7 +16,7 @@ def set_theme(page, theme):
 
 # our elements that are in sight, and a short name for each
 OURS = """
-const shown = [...document.querySelectorAll('#mg *, .mg-bottom *, .mg-tools *, .mg-commands *, .mg-window *')]
+const shown = [...document.querySelectorAll('#mg *, .mg-bottom *, .mg-tools *, .mg-commands *, .mg-window *, .mg-card-map *')]
   .filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('svg'));
 const name = e => `${e.tagName.toLowerCase()}.${e.className} "${e.textContent.trim().slice(0, 30)}"`;
 """
@@ -33,10 +33,10 @@ OVERFLOW = '() => {' + OURS + """
   return out;
 }"""
 
-# a button or a field under 44 pixels
+# a button or a field under 44 pixels; a box to tick counts with its line, which ticks it as well
 SMALL_TARGETS = '() => {' + OURS + """
   return shown.filter(e => e.matches('button, input, select, textarea')).filter(e => {
-    const { width, height } = e.getBoundingClientRect();
+    const { width, height } = (e.type === 'checkbox' && e.closest('label') || e).getBoundingClientRect();
     return width < 43.5 || height < 43.5;
   }).map(name);
 }"""

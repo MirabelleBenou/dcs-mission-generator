@@ -22,6 +22,7 @@ src/terrain/                 reading a terrain file; ground, roads, bridges, bui
 src/engine/                  the generator: templates, threat budget, objective, placement
 src/export/                  Mission Plan work file, flight packages, layers, briefing (and its sentences, briefing_fr.json, briefing_en.json)
 src/ui/                      the screen; src/ui/rp.js is the only file that touches the Route Planner
+src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
@@ -108,11 +109,12 @@ meta = {
     touched, locked,
     role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
+    set,                                 // of a template in several groups: the id of its main group, noted on each of the others
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
   } },
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
   objective: { group: groupId } | { target: id } | null,
-  generator: { order, tries } | null,
+  generator: { order, tries, slots, refused, summary } | null,   // the last draw: what was asked, the groups of each slot, what it said
   briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then (section 12)
 }
 ```
@@ -138,17 +140,23 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `check_mission` |
 | put | `add_group`, `add_flight`, `add_static`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `add_unit`, `set_unit`, `change_side` |
+| settings | `set_group`, `add_unit`, `set_unit`, `change_side`, `restore_group` |
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
-| map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective` |
+| map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_briefing`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `apply_batch` |
+
+`restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
+
+`orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
+
+`set_airbase({ airbaseId, side })` puts an airfield on a side, or on none (`'neutrals'`). A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
 
 An operation on a route returns `route` and `roadLegs`: by leg, `road` with its path, `unknown` when DCS will look for a road that we do not know, or `offRoad`. `place_template` takes a template that is already worked out: its groups, each unit with its place. A target is something that is already on the map of DCS: nothing is built, a trigger zone goes around it and follows it (none around a runway, which no condition of DCS can read).
 
 `tests/node/core/cases.js` holds an input that works for each operation, and one for each of its refusals: a new operation or a new refusal goes there too.
 
-The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' | 'scripts' }` for what is around the groups); it is null when another mission has come.
+The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' | 'scripts' }` for what is around the groups, `{ kind: 'airbase', id }` for an airfield); it is null when another mission has come.
 
 ```js
 createStore(state, { terrain, tables })
@@ -227,7 +235,7 @@ A draw goes through one file per stage: `order`, `mission` (what is there), `bas
 
 ## 9 · Checks — `src/core/checks.js`
 
-`check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
+`check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
 
 ## 10 · The page
 
@@ -236,10 +244,24 @@ A draw goes through one file per stage: `order`, `mission` (what is there), `bas
 | file | what it holds |
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)` |
+| `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
 | `src/ui/i18n.js` | `t('key', { n })` |
+
+**The session.** The map does not know the panels, the panels do not know the map: they meet in the state and in `app.session`, made by `openMission`.
+
+```js
+session.run(op, input, labelKey)     // store.run, and the refusal said in one sentence (`refusal.<code>`); a field that says it itself calls store.run
+session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
+session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point }, point: place of a waypoint in the route, or null
+session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
+                                     // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group
+session.show(ref)                    // the map goes there
+```
+
+The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
 
 **To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
 

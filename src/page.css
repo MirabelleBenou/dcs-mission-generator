@@ -110,10 +110,16 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
 .mg-section { border-bottom: 1px solid var(--mg-line); }
 .mg-section > .ui-fa-box { position: relative; }
 #mg .mg-section .ui-fold-head {
-  width: 100%; min-height: 52px; padding: 6px 56px 6px 18px; border: 0 !important; background: transparent !important;
+  flex-wrap: nowrap; width: 100%; min-height: 52px; padding: 6px 56px 6px 18px; border: 0 !important; background: transparent !important;
   color: var(--mg-text) !important;
-  font: 500 15px/1.2 var(--f-ui); letter-spacing: .06em; text-align: left; text-transform: uppercase;
+  font: 500 16px/1.2 var(--f-ui); letter-spacing: 0; text-align: left; text-transform: none;
 }
+.mg-section-title { flex: none; }
+#mg .mg-section .ui-fold-head > .ui-sum {
+  display: block; flex: 1; min-width: 0; margin: 0 0 0 14px; padding: 0; overflow: hidden; color: var(--mg-text-2); font: 400 13px/1.3 var(--f-ui);
+  text-align: right; text-overflow: ellipsis; white-space: nowrap;
+}
+#mg .mg-section .ui-foldic { border-left: 0 !important; }
 .mg-section-body { padding: 0 18px 16px; }
 .mg-section-body p { margin: 0 0 4px; }
 
@@ -125,6 +131,19 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
   color: var(--mp-field-fg); font: 400 14px/1.4 var(--f-mono); letter-spacing: 0; text-transform: none;
 }
 .mg-field textarea { padding: 10px; resize: vertical; }
+/* the Route Planner puts a button of its own in the place of each list */
+#app .mg-field .tbm-trigger.tbm-field, .mg-window .mg-field .tbm-trigger.tbm-field {
+  position: relative; display: block; width: 100% !important; min-height: 44px; padding: 0 30px 0 10px; overflow: hidden;
+  border: 0 !important; border-bottom: 2px solid var(--mg-line) !important; border-radius: 4px 4px 0 0;
+  background: var(--mg-field) !important; color: var(--mp-field-fg) !important; font: 500 14px/1.4 var(--f-ui); letter-spacing: 0;
+  text-align: left; text-overflow: ellipsis; text-transform: none; white-space: nowrap; cursor: pointer;
+}
+.mg-field .tbm-trigger.tbm-field .tbm-lbl { margin: 0; padding: 0; }
+.mg-field .tbm-trigger.tbm-field .tbm-lbl::after { display: none; }
+.mg-field .tbm-trigger.tbm-field::after {
+  content: ''; position: absolute; top: 50%; right: 12px; width: 8px; height: 8px; margin-top: -7px; border: solid var(--mg-accent);
+  border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
 .mg-field [aria-invalid="true"] { border-bottom-color: var(--mp-warn); }
 .mg-refusal { margin: 4px 0 0; font-size: 13px; }
 .mg-refusal::before { content: '⚠ '; color: var(--mp-warn); }
@@ -207,7 +226,6 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
   .mg-panel > :not(.mg-signature) { width: 100%; max-width: 720px; margin-inline: auto; }
   .mg-commands { top: 60px; }
   .mg-tools { right: 8px; bottom: 8px; left: 8px; }
-  #toast { bottom: calc(var(--mg-bottom) + 12px) !important; }
   html.ui-kb .mg-bottom { display: none; }
 }
 @media (max-width: 719.98px) {

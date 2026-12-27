@@ -228,8 +228,9 @@ export const placeTemplate = defineOp({
       unitIds = [];
     let { state } = ctx;
     const put = (add, input) => {
-      // the first group carries the points of the whole, so that adding up the groups gives the right sum
-      const notes = { template: templateId, level, threatPoints: groupIds.length ? 0 : threatPoints, ...meta },
+      // the first group carries the points of the whole, so that adding up the groups gives the right sum; the others say whose set they are
+      const [main] = groupIds,
+        notes = { template: templateId, level, threatPoints: main ? 0 : threatPoints, ...(main && { set: main }), ...meta },
         made = add(ctx, state, { side, country, ...input, meta: notes });
       ({ state } = made);
       groupIds.push(made.groupId);

@@ -140,6 +140,12 @@ export function keys(table) {
   return table.keys;
 }
 
+/** Calls `visit(value, key)` for each entry, in the order of the file. */
+export function forEach(table, visit) {
+  const { keys: ks, values } = table;
+  for (let i = 0; i < ks.length; i++) visit(values[i], ks[i]);
+}
+
 /** The values of the number keys, in the order of the keys, holes left out: a Lua list as an array. No table gives an empty array. */
 export function list(table) {
   if (!isTable(table)) return [];
@@ -244,7 +250,7 @@ export function assign(table, changes) {
 /** The table with one more value, at the key after its highest number, and that key. */
 export function append(table, value) {
   const key = table.keys.reduce((highest, k) => (typeof k === 'number' && k > highest ? k : highest), 0) + 1;
-  return [setIn(table, [key], value), key];
+  return [derive(table, [...table.keys, key], [...table.values, fromJS(value)]), key];
 }
 
 /** The table with these values, and no other, at the keys 1..n. */

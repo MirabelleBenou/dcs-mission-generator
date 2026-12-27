@@ -51,6 +51,9 @@ const NOT_A_TOWN = new RegExp(
   'i',
 );
 
+/** Among the places that the map names, some are barracks, factories or stations. @param {{ name: string }} place */
+export const isTown = ({ name }) => !NOT_A_TOWN.test(name);
+
 /**
  * @param {import('../core/state.js').State} state
  * @param {PictureOptions} [options]
@@ -96,7 +99,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     fighters: intel === 'known' ? modelsOf(told.filter(isAircraft), tables).map(({ model }) => model) : [],
     friends: friendsOf(context, all, side, objective),
     flights: tellRoutes(flights, intel, site, secrets, warnings),
-    landmarks: (terrain?.towns ?? []).filter(({ name }) => !NOT_A_TOWN.test(name)),
+    landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
   };
   return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };

@@ -1,0 +1,139 @@
+/* The map: marks, handles, labels, the card of the read mode, and what the six tools put in the editing bar.
+   A colour on the map says the side, in every theme (chapter "Map" of the design guide, K3): it does not come from the tokens. */
+
+body { --mg-blue: #1f5fa8; --mg-red: #b3261e; --mg-neutrals: #5b7a3a; --mg-ink: #1a1a1a; --mg-paper: #f4ecd8; }
+:is(.mg-mark, .mg-tag, .mg-card-map, .mg-hint) * { box-sizing: border-box; }
+
+/* ---------- marks ---------- */
+.leaflet-container .mg-mark { display: grid; place-items: center; }
+.leaflet-container .mg-mark svg { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
+/* a tap goes through the marks to the ground, except where they are there to be taken */
+.mg-marks-live .mg-mark[data-grip], .leaflet-container .mg-handle[data-grip] { pointer-events: auto; touch-action: none; cursor: pointer; }
+body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
+.mg-turns { transform: rotate(var(--turn, 0deg)); }
+.mg-mark.mg-on::after {
+  content: ''; position: absolute; inset: -5px; border: 3px solid var(--mg-paper); border-radius: 50%; outline: 2px solid var(--mg-ink);
+  pointer-events: none;
+}
+.mg-mark.mg-faded { opacity: .35; }
+.mg-unit-mark.mg-on::after { inset: 0; }
+.leaflet-container .mg-mark:focus-visible { outline: 3px solid var(--mg-accent); outline-offset: 3px; }
+
+.mg-knob, .mg-insert {
+  display: grid; place-items: center; border-radius: 50%; background: var(--mg-paper); font-family: 'B612', sans-serif;
+}
+.mg-knob {
+  width: 28px; height: 28px; border: 2px solid var(--mg-ink); box-shadow: 0 0 0 4px rgba(244, 236, 216, .6); font-size: 12px;
+  font-weight: 700;
+}
+.mg-insert { width: 24px; height: 24px; border: 1.5px solid var(--mg-ink); color: var(--mg-ink); font-size: 16px; line-height: 1; }
+.mg-knob.mg-red, .mg-tag.mg-red > span { border-color: var(--mg-red); color: #8f1d17; }
+.mg-knob.mg-blue, .mg-tag.mg-blue > span { border-color: var(--mg-blue); color: #1a4c86; }
+.mg-handle.mg-on::after { inset: 2px; }
+/* from the thing to the handle that turns it */
+.mg-stem {
+  position: absolute; bottom: 50%; left: 50%; width: 7px; height: 74px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
+  transform: rotate(calc(var(--turn, 0deg) + 180deg)); transform-origin: 50% 100%; pointer-events: none;
+}
+.mg-stem.mg-red { background: var(--mg-red); }
+.mg-stem.mg-blue { background: var(--mg-blue); }
+.mg-stem.mg-neutrals { background: var(--mg-neutrals); }
+.mg-mark .mg-stem + svg { position: relative; }
+
+/* the keyboard puts things in the middle of the map: a cross says where */
+.mg-placing #map:focus-visible::after {
+  content: ''; position: absolute; top: 50%; left: 50%; z-index: 1000; width: 31px; height: 31px; margin: -15.5px;
+  background: linear-gradient(var(--mg-ink), var(--mg-ink)) center / 1px 100% no-repeat,
+    linear-gradient(var(--mg-ink), var(--mg-ink)) center / 100% 1px no-repeat;
+  outline: 2px solid var(--mg-paper); pointer-events: none;
+}
+
+/* ---------- labels ---------- */
+.leaflet-container .mg-tag { width: 0; height: 0; pointer-events: none; }
+.mg-tag > span {
+  position: absolute; top: 0; padding: 1px 5px; border: 1px solid var(--mg-ink); border-radius: 2px; background: var(--mg-paper);
+  color: var(--mg-ink); font: 700 12px/1.35 'B612', 'Oswald', sans-serif; white-space: nowrap; transform: translateY(-50%);
+}
+.mg-tag.mg-right > span { left: 24px; }
+.mg-tag.mg-left > span { right: 24px; }
+.mg-tag.mg-centre > span { transform: translate(-50%, -50%); }
+.mg-tag.mg-corner > span { left: 2px; padding: 0 2px; line-height: 1.15; transform: translateY(20%); }
+.mg-hint {
+  position: absolute; top: 0; left: 0; z-index: 1000; margin: -52px 0 0 18px; padding: 4px 10px; border: 2px solid var(--mg-red);
+  border-radius: 4px; background: var(--mg-paper); color: #8f1d17; font: 700 13px/1.3 'B612', 'Oswald', sans-serif; white-space: nowrap;
+  pointer-events: none;
+}
+.mg-hint::before { content: '⚠ '; }
+.mg-hint[hidden], .mg-card-map[hidden] { display: none; }
+
+/* ---------- the card of the read mode ---------- */
+.mg-card-map {
+  position: absolute; bottom: 12px; left: 12px; z-index: 950; width: min(380px, calc(100% - 24px)); padding: 12px 14px;
+  border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
+  box-sizing: border-box; color: var(--mg-text); font: 500 14px/1.45 var(--f-ui); letter-spacing: 0; text-transform: none;
+}
+.mg-card-map header { display: flex; align-items: center; gap: 10px; }
+.mg-card-map header b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.mg-card-map p { margin: 4px 0 0; color: var(--mg-text-2); font-size: 13px; }
+.mg-card-look { display: grid; flex: none; place-items: center; min-width: 36px; }
+.mg-card-actions { display: flex; gap: 8px; margin-top: 10px; }
+.mg-card-actions .mg-button { flex: 1; }
+.mg-card-map .mg-quiet { border-color: transparent; }
+
+/* ---------- the editing bar ---------- */
+.mg-tools { max-width: 940px; }
+.mg-tool-options { padding: 8px 10px; }
+.mg-tool-options .mg-field { margin: 0; }
+/* there is no room for a label above each field: it is still read aloud */
+.mg-tool-options .mg-field > label, .mg-tool-options .mg-label {
+  position: absolute; margin: 0; clip-path: inset(50%); white-space: nowrap; pointer-events: none;
+}
+.mg-tool-options .mg-segmented button { flex: 1 0 auto; padding: 0 14px; white-space: nowrap; }
+.mg-tool-options .mg-stepper { width: 148px; }
+.mg-tool-options .mg-field:has(select) { flex: 0 1 210px; min-width: 130px; }
+.mg-tool-text { flex: 1 1 200px; color: var(--mg-text-2); }
+.mg-tool-name { max-width: 240px; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-line); border-radius: 4px; }
+.mg-counter output { min-width: 28px; text-align: center; }
+.mg-counter .mg-button { border-color: transparent; }
+.mg-tools .mg-button[aria-pressed="true"] { border-color: var(--mg-accent); color: var(--mg-accent); }
+.mg-narrow-only { display: contents; }
+.mg-placing #map, .mg-placing #map .leaflet-interactive { cursor: crosshair; }
+@media (min-width: 1024px) { .mg-narrow-only { display: none; } }
+@container (max-width: 640px) {
+  .mg-tool-options .mg-field:has(select) { flex: 1 1 180px; }
+  .mg-tool-options .mg-field:has(.mg-segmented) { flex: 1 1 150px; }
+  .mg-tool-text { flex: 1 1 100%; font-size: 13px; }
+  .mg-tool-name { flex: 1; max-width: none; order: -2; }
+  .mg-counter { order: -1; }
+  .mg-tool-options > .mg-button, .mg-narrow-only > .mg-button { flex: 1 1 auto; padding: 0 8px; }
+}
+/* the panel has it as well */
+@container (max-width: 560px) { .mg-tool-options > [name="choose-duplicate"] { display: none; } }
+
+/* ---------- the templates ---------- */
+.mg-templates { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 18px; }
+.mg-template-list { display: flex; flex-direction: column; max-height: min(52vh, 560px); margin-top: 10px; overflow-y: auto; }
+.mg-template {
+  min-height: 54px; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--mg-line); border-left: 3px solid transparent;
+  background: transparent; color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
+}
+.mg-template :is(b, small) { display: block; font-weight: 500; }
+.mg-template small { color: var(--mg-text-2); font-size: 12px; }
+.mg-template[aria-checked="true"] { border-left-color: var(--mg-accent); background: var(--mg-chosen); }
+.mg-plan {
+  display: block; width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--mg-line); border-radius: 6px;
+  background: var(--mg-paper);
+}
+.mg-plan text { fill: var(--mg-ink); font-family: var(--f-ui); }
+.mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
+@media (max-width: 719.98px) {
+  .mg-templates { grid-template-columns: minmax(0, 1fr); }
+  .mg-template-list { max-height: 30vh; }
+}
+
+/* a message says what a tap did: it must not cover the bar */
+#toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + 16px) !important; }
+@media (max-width: 1023.98px) {
+  #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + var(--mg-bottom) + 12px) !important; }
+}

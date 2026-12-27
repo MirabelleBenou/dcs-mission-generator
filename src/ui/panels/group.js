@@ -1,0 +1,91 @@
+/** The chosen group: all its settings, none of them compulsory. */
+import { countriesOfSides } from '../../core/views.js';
+import { countryHas, loadTables } from '../../core/tables.js';
+import { canRestore } from '../../core/ops/restore.js';
+import { duplicate, remove } from '../actions.js';
+import { act, tryTo } from './run.js';
+import { el } from '../dom.js';
+import { t } from '../i18n.js';
+import { button, field, section, segmented, select } from '../kit.js';
+import { groupOfRef, templateName } from '../titles.js';
+import { toMgrs } from '../rp.js';
+import { sideLabel } from '../side.js';
+import { flightSection } from './flight.js';
+import { slotOf } from './order.js';
+import { ordersSection } from './orders.js';
+import { routeSection } from './route.js';
+import { formationSection, unitsSection } from './units.js';
+import { whyList } from '../why.js';
+
+/** @param {import('../app.js').App} app @param {import('./order.js').Generator} generator */
+export function groupPanel(app, generator) {
+  const { state } = app.store, group = groupOfRef(state, app.session.selection.get()), { category } = group;
+  const isFlight = category === 'plane' || category === 'helicopter';
+  return el('div', {}, backRow(app, group), about(group),
+    group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'), body: [whyList(group.meta.why)] }),
+    isFlight && flightSection(app, group),
+    category !== 'static' && routeSection(app, group),
+    category === 'vehicle' && group.units.length > 1 && formationSection(app, group),
+    unitsSection(app, group),
+    category !== 'static' && ordersSection(app, group),
+    category !== 'ship' && sideSection(app, group),
+    actions(app, group, generator));
+}
+
+/** Back, the name, « Rétablir ». A name that is taken stays in the field, with one that is free. */
+function backRow(app, group) {
+  const control = el('input', { type: 'text', name: 'group.name', class: 'mg-name', 'aria-label': t('group.name'), autocomplete: 'off' });
+  control.value = group.name;
+  const name = field({ label: t('group.name'), control, hideLabel: true });
+  control.addEventListener('change', () => name.refuse(control.value.trim()
+    ? tryTo(app, 'set_group', { groupId: group.id, name: control.value.trim() }, 'op.rename') : t('group.name.empty')));
+  return el('header', { class: 'mg-back' }, backButton(app), name,
+    canRestore(app.store.state, group.id) && button({ label: t('group.restore'), quiet: true,
+      onClick: () => act(app, 'restore_group', { groupId: group.id }, 'op.restore') }));
+}
+
+/** Leaves the chosen thing for the list. */
+export const backButton = app => button({ label: t('group.back'), icon: 'back', iconOnly: true, quiet: true,
+  onClick: () => app.session.selection.set(null) });
+
+function about(group) {
+  const source = { generated: 'group.source.generated', placed: 'group.source.placed' }[group.meta?.source] ?? 'group.source.file';
+  const template = group.meta?.template && templateName(group.meta.template);
+  const level = group.meta?.level && t(`level.${group.meta.level}`).toLowerCase();
+  return el('p', { class: 'mg-about' }, sideLabel(group.side), el('span', {}, t(source)),
+    template && el('span', {}, level ? t('group.template', { template, level }) : template), el('span', { class: 'mg-data' }, toMgrs(group)));
+}
+
+// ---- side and country
+
+/** Only the countries that have everything the group is made of: DCS would drop the rest. */
+function countriesFor(app, group) {
+  const tables = loadTables(), nameOf = new Map(Object.entries(tables.countries.countries).map(([name, { id }]) => [id, name]));
+  const hasAll = name => group.units.every(({ type }) => countryHas(tables, name, group.category, type));
+  const sides = countriesOfSides(app.store.state);
+  return Object.fromEntries(['blue', 'red'].map(side => [side, sides[side].map(id => nameOf.get(id)).filter(name => name && hasAll(name)).sort()]));
+}
+
+function sideSection(app, group) {
+  const countries = countriesFor(app, group), known = countries[group.side] ?? [];
+  const change = country => tryTo(app, 'change_side', { groupId: group.id, country }, 'op.side');
+  const options = [...new Set([group.country, ...known])].map(name => ({ value: name, label: name }));
+  const toSide = side => (countries[side].length ? change(countries[side][0]) : t('group.side.none'));
+  return section({ id: 'group.side', title: t('group.side'), summary: group.country, open: false, body: [
+    segmented({ label: t('group.side'), value: group.side, name: 'group.side', hideLabel: true, onChange: toSide,
+      options: ['blue', 'red'].map(side => ({ value: side, label: sideLabel(side) })) }),
+    select({ label: t('group.country'), value: group.country, name: 'group.country', search: true, options, onChange: change })] });
+}
+
+// ---- what can be done with it
+
+function actions(app, group, generator) {
+  const { objective } = app.store.state.meta, isObjective = objective?.group === group.id;
+  const isFlight = group.category === 'plane' || group.category === 'helicopter';
+  return el('div', { class: 'mg-actions' },
+    !isFlight && button({ label: isObjective ? t('group.isObjective') : t('group.makeObjective'), icon: 'target', pressed: isObjective,
+      name: 'group.objective', onClick: () => act(app, 'set_objective', isObjective ? {} : { groupId: group.id }, 'op.objective') }),
+    slotOf(app.store.state, group.id) && button({ label: t('group.anotherPlace'), icon: 'dice', onClick: () => generator.another(group.id) }),
+    group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
+    button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'group', id: group.id }) }));
+}

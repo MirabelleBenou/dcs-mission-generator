@@ -195,6 +195,15 @@ test('one unit moves alone, and the first takes the start of the route with it',
   assert.deepEqual([view.x, view.units[0].x, view.route[0].x, view.units[1].x], [-19900, -19900, -19900, -19930]);
 });
 
+test('a unit that was moved by hand takes its group out of its layout, a group that moves whole keeps it', async () => {
+  const { store, does } = await smallStore();
+  const { groupId, unitIds } = does('add_group', { ...TANKS, layout: 'line' });
+  does('move_objects', { refs: [{ kind: 'group', id: groupId }], byBearingDeg: 0, byDistanceM: 100 });
+  assert.equal(groupById(store.state, groupId).meta.formation, 'line');
+  does('move_objects', { refs: [{ kind: 'unit', id: unitIds[1] }], byBearingDeg: 0, byDistanceM: 50 });
+  assert.equal(groupById(store.state, groupId).meta.formation, null);
+});
+
 test('several things move together by as much as the first; a unit goes only once with its group', async () => {
   const { store, does } = await smallStore();
   const { moved } = does('move_objects', { refs: [group(4), unit(42), zone(1), zone(2), group(6)], to: { x: -20000, y: 61000 } });

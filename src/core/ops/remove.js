@@ -1,8 +1,8 @@
 /** Taking things away, and saying who still names them. */
-import { assign, get, isTable, keys, list, relist, removeIn, setIn } from '../lua.js';
+import { assign, get, list, relist, removeIn, setIn } from '../lua.js';
 import { findUnit, findZone, locate, putZone, saveGroup, takeOutGroup } from '../edit.js';
 import { pointsOf, putRoute } from '../route.js';
-import { referencesTo } from '../references.js';
+import { citationsOfStocks, referencesTo } from '../references.js';
 import { withMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { REFUSALS, YES_NO, defineOp, fields, refs } from './define.js';
@@ -41,23 +41,13 @@ function dropUnit(ctx, state, id) {
 function withoutStocks(state, groupId, unitIds) {
   const root = state.docs.warehouses?.root;
   if (!root) return state;
-  let next = unitIds.reduce((t, id) => (get(t, 'warehouses', id) === undefined ? t : removeIn(t, ['warehouses', id])), root);
-  for (const section of groupId === null ? [] : ['airports', 'warehouses']) next = withoutModel(next, section, groupId);
-  return withRoot(state, 'warehouses', next);
-}
-
-function withoutModel(root, section, groupId) {
-  let next = root;
-  for (const id of isTable(get(root, section)) ? keys(get(root, section)) : []) {
-    for (const family of ['planes', 'helicopters']) {
-      const types = get(root, section, id, 'aircrafts', family);
-      for (const type of isTable(types) ? keys(types) : []) {
-        const path = [section, id, 'aircrafts', family, type, 'linkDynTempl'];
-        if (get(root, ...path) === groupId) next = setIn(next, path, 0);
-      }
-    }
-  }
-  return next;
+  const left = unitIds.reduce((t, id) => (get(t, 'warehouses', id) === undefined ? t : removeIn(t, ['warehouses', id])), root),
+    copies = groupId === null ? [] : citationsOfStocks(left).filter(({ id }) => id === groupId);
+  return withRoot(
+    state,
+    'warehouses',
+    copies.reduce((t, { path }) => setIn(t, path, 0), left),
+  );
 }
 
 function withoutObjective(state, gone) {
