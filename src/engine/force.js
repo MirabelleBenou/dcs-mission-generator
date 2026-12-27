@@ -1,7 +1,7 @@
 /** What the enemy may field: groups and levels, inside the threat budget. The more the players, the more there is to meet. */
 
 import { DEFENCES, OBJECTIVES, forPeriod } from './kinds.js';
-import { MAX_GROUND_UNITS, MEDIUM_RANGE_M } from './limits.js';
+import { CLEAR_OF_MEDIUM_M, MAX_GROUND_UNITS, MEDIUM_RANGE_M } from './limits.js';
 import { kindOfSlot } from './names.js';
 import { LEVELS, findTemplate, inUse } from './templates.js';
 
@@ -104,8 +104,8 @@ function scaleOf(aircraft) {
  *
  * @param {() => number} random
  * @param {{ kind: string, left: number, units: number, aircraft: number, canSuppress: boolean, extras: object, covering: number[],
- *           filled: Set<string> }} need units: those already there; covering: the ranges that already reach the objective; filled: the
- *   slots that need nothing, since a site of an earlier draw stays in them
+ *           filled: Set<string>, baseM: number }} need units: those already there; covering: the ranges that already reach the objective;
+ *   filled: the slots that need nothing, since a site of an earlier draw stays in them; baseM: from the objective to the nearest base
  * @param {Means} means
  * @returns {{ groups: (Choice & { slot: string, guard?: Choice[] })[], fighters: number, refused: object[], unspentCode: string }}
  */
@@ -171,7 +171,8 @@ function openPurse(need, means) {
     room -= choice.units;
     return choice;
   };
-  const listOf = (slot) => available(lists[kindOfSlot(slot)], means);
+  const leavesWay = (id) => means.resolve(id, 'easy').rangeM + CLEAR_OF_MEDIUM_M < need.baseM;
+  const listOf = (slot) => available(lists[kindOfSlot(slot)], means).filter((id) => slot !== 'medium' || leavesWay(id));
   const add = (slot, highest, share = 1) => {
     if (need.filled.has(slot)) return true;
     const choice = choose(listOf(slot), highest, left * share);

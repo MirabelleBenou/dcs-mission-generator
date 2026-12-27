@@ -57,6 +57,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     const has = (pattern) => g.units.some((u) => pattern.test(u.type));
     const [far, away] = [distance(g, objective), between(heading(objective, g), axis)];
     if (has(LONG_RANGE_SAM)) say('M4 long range drawn', g);
+    if (has(MEDIUM_SAM) && result.summary.distanceM < rangeOf(g) + 15000) say('M4 medium range too close to the base', g);
     if (has(MEDIUM_SAM) && (far < 6800 || far > 15400)) say('M4 medium range place', g, Math.round(far));
     if (has(SHORT_SAM) && !isSecond(g) && away > 95) say('M4 short range off the axis', g, Math.round(away));
     if (has(WARNING_RADAR) && !isSecond(g) && away < 75) say('M4 radar in front', g, Math.round(away));
