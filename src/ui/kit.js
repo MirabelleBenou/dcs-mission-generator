@@ -11,12 +11,14 @@ const newId = () => `mg-${++lastId}`;
 
 /**
  * @param {{ label: string, onClick: () => void, icon?: string, primary?: boolean, quiet?: boolean, iconOnly?: boolean, disabled?: boolean,
- *   pressed?: boolean, name?: string }} options  `iconOnly`: the label becomes the tooltip and the accessible name; one `primary` button per screen
+ *   pressed?: boolean, name?: string }} options  `iconOnly`: the label becomes the tooltip and the accessible name; one `primary` button
+ *   per screen; `name`: it keeps the focus when the panel is written again
  */
-export function button({ label, onClick, icon: name, primary, quiet, iconOnly, disabled, pressed, name: field }) {
+export function button({ label, onClick, icon: picture, primary, quiet, iconOnly, disabled, pressed, name }) {
   const look = ['mg-button', primary && 'mg-primary', quiet && 'mg-quiet', iconOnly && 'mg-icon-only'].filter(Boolean).join(' ');
-  return el('button', { type: 'button', class: look, name: field, onclick: onClick, disabled, title: iconOnly && label, 'aria-label': iconOnly && label,
-    'aria-pressed': pressed === undefined ? null : String(pressed) }, name && icon(name), !iconOnly && label);
+  return el('button', { type: 'button', class: look, name, onclick: onClick, disabled, title: iconOnly && label,
+    'aria-label': iconOnly && label, 'aria-pressed': pressed === undefined ? null : String(pressed) },
+  picture && icon(picture), !iconOnly && label);
 }
 
 /** A line of help or of state. @param {string} text */
@@ -30,10 +32,10 @@ export const planned = version => el('small', { class: 'mg-planned' }, t('planne
 
 /**
  * A choice with its explanation. Without `onClick` it is not a button: it says which version brings it.
- * @param {{ icon: string, title: string, text: string, onClick?: () => void, version?: string }} options
+ * @param {{ icon: string, title: string, text: string, onClick?: (event: Event) => void, version?: string }} options
  */
 export function card({ icon: name, title, text, onClick, version }) {
-  const content = [icon(name), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && planned(version))];
+  const content = [icon(name), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && version && planned(version))];
   if (!onClick) return el('div', { class: 'mg-card' }, ...content);
   return el('button', { type: 'button', class: 'mg-card', onclick: onClick }, ...content);
 }
@@ -75,14 +77,14 @@ export function drawFoldAll(parent) {
 
 /**
  * A control with its label, and the reason of a refusal right under it. `refuse(reason)` marks it, `refuse('')` clears the mark.
- * @param {{ label: string, control: HTMLElement, around?: HTMLElement, help?: string }} options  `around`: what to show, when it
- *   holds the control
+ * @param {{ label: string, control: HTMLElement, around?: HTMLElement, help?: string, hideLabel?: boolean }} options  `around`: what to
+ *   show, when it holds the control; `hideLabel`: the control says its label itself
  * @returns {HTMLElement & { refuse: (reason: string) => void }}
  */
-export function field({ label, control, around = control, help }) {
+export function field({ label, control, around = control, help, hideLabel }) {
   control.id ||= newId();
   const reason = el('p', { class: 'mg-refusal', id: `${control.id}-why`, role: 'alert', hidden: true });
-  const element = el('div', { class: 'mg-field' }, el('label', { for: control.id }, label), around, help && note(help), reason);
+  const element = el('div', { class: 'mg-field' }, !hideLabel && el('label', { for: control.id }, label), around, help && note(help), reason);
   element.refuse = why => {
     reason.textContent = why;
     reason.hidden = !why;
@@ -114,13 +116,14 @@ export function textField({ label, value = '', onChange, check = () => '', type 
 
 /**
  * A number between − and +. A comma is read as a point; what is not a number between min and max is refused, with the reason.
- * @param {{ label: string, value: number, onChange: (value: number) => void, min?: number, max?: number, step?: number, unit?: string,
- *   name?: string }} options
+ * @param {{ label: string, value: number, onChange: (value: number) => string|void, min?: number, max?: number, step?: number,
+ *   unit?: string, name?: string, bare?: boolean }} options  `bare`: without − and +, for a number that nobody counts one by one;
+ *   `onChange` may return the reason of a refusal
  */
-export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name }) {
+export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name, bare }) {
   const control = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', name, class: 'mg-number' });
   const move = way => button({ label: t(way > 0 ? 'kit.more' : 'kit.less', { label }), icon: way > 0 ? 'plus' : 'minus', iconOnly: true,
-    onClick: () => take(Math.min(max, Math.max(min, value + way * step))) });
+    name: name && `${name}${way > 0 ? '+' : '-'}`, onClick: () => take(Math.min(max, Math.max(min, value + way * step))) });
   const [less, more] = [move(-1), move(1)];
   const show = () => {
     control.value = String(value);
@@ -132,9 +135,9 @@ export function numberField({ label, value, onChange, min = 0, max = Infinity, s
     const changed = next !== value;
     value = next;
     show();
-    if (changed) onChange(value);
+    if (changed) element.refuse(onChange(value) || '');
   };
-  const around = el('div', { class: 'mg-stepper' }, less, control, unit && el('span', { class: 'mg-unit' }, unit), more);
+  const around = el('div', { class: 'mg-stepper' }, !bare && less, control, unit && el('span', { class: 'mg-unit' }, unit), !bare && more);
   const element = field({ label, control, around });
   control.addEventListener('change', () => {
     const typed = control.value.trim() === '' ? NaN : Number(control.value.trim().replace(',', '.'));
@@ -147,26 +150,82 @@ export function numberField({ label, value, onChange, min = 0, max = Infinity, s
 
 /**
  * A choice between a few values, all of them in sight.
- * @param {{ label: string, value: string, options: { value: string, label: string }[], onChange: (value: string) => void }} options
+ * @param {{ label: string, value: string, options: { value: string, label: string|Node }[], onChange: (value: string) => string|void,
+ *   name?: string, hideLabel?: boolean }} options  `hideLabel`: the label is only said, where the title above says it already;
+ *   `onChange` may return the reason of a refusal: the choice then goes back to what it was
  */
-export function segmented({ label, value, options, onChange }) {
-  const buttons = options.map(option => el('button', { type: 'button', role: 'radio', onclick: () => choose(option.value) }, option.label));
+export function segmented({ label, value, options, onChange, name, hideLabel }) {
+  const buttons = options.map(option => el('button', { type: 'button', role: 'radio', name: name && `${name}=${option.value}`,
+    onclick: () => choose(option.value) }, option.label));
   const mark = () => options.forEach((option, i) => {
     buttons[i].setAttribute('aria-checked', String(option.value === value));
     buttons[i].tabIndex = option.value === value ? 0 : -1;
   });
+  const reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true });
   const choose = next => {
-    const changed = next !== value;
+    const before = value;
     value = next;
     mark();
-    if (changed) onChange(value);
+    const why = (next !== before && onChange(next)) || '';
+    reason.textContent = why;
+    reason.hidden = !why;
+    if (why) value = before;
+    mark();
   };
   const group = el('div', { class: 'mg-segmented', role: 'radiogroup', 'aria-label': label, onkeydown: event => {
     const next = moveByKey(event, buttons);
     if (next >= 0) choose(options[next].value);
   } }, ...buttons);
   mark();
-  return el('div', { class: 'mg-field' }, el('span', { class: 'mg-label', 'aria-hidden': 'true' }, label), group);
+  return el('div', { class: 'mg-field' }, !hideLabel && el('span', { class: 'mg-label', 'aria-hidden': 'true' }, label), group, reason);
+}
+
+/**
+ * A box to tick: the whole line ticks it.
+ * @param {{ label: string, value: boolean, onChange: (value: boolean) => void, name?: string }} options
+ */
+export function tick({ label, value, onChange, name }) {
+  const control = el('input', { type: 'checkbox', name, checked: value, onchange: () => onChange(control.checked) });
+  return el('label', { class: 'mg-tick' }, control, el('span', {}, label));
+}
+
+const QUARTER_KEYS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 45, PageDown: -45 };
+
+/**
+ * An arrow that turns: with a finger, the mouse or the arrows of the keyboard. `onTurn` hears of each move, `onChange` of the last.
+ * @param {{ label: string, value: number, onTurn?: (deg: number) => void, onChange: (deg: number) => void, name?: string }} options
+ */
+export function dial({ label, value, onTurn = () => {}, onChange, name }) {
+  const arrow = icon('heading');
+  const element = el('button', { type: 'button', class: 'mg-dial', role: 'slider', name, title: label, 'aria-label': label,
+    'aria-valuemin': 0, 'aria-valuemax': 359 }, arrow);
+  let turned = false;
+  const show = deg => {
+    value = (Math.round(deg) + 360) % 360;
+    arrow.style.transform = `rotate(${value}deg)`;
+    element.setAttribute('aria-valuenow', value);
+  };
+  const follow = ({ clientX, clientY }) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    show(Math.atan2(clientX - left - width / 2, top + height / 2 - clientY) * 180 / Math.PI);
+    turned = true;
+    onTurn(value);
+  };
+  element.addEventListener('pointerdown', event => {
+    turned = false;
+    element.setPointerCapture(event.pointerId);
+  });
+  element.addEventListener('pointermove', event => element.hasPointerCapture(event.pointerId) && follow(event));
+  element.addEventListener('lostpointercapture', () => turned && onChange(value));
+  element.addEventListener('keydown', event => {
+    const by = QUARTER_KEYS[event.key];
+    if (!by) return;
+    event.preventDefault();
+    show(value + by);
+    onChange(value);
+  });
+  show(value);
+  return element;
 }
 
 /** Moves the focus in a row of buttons with the arrows, Home and End. Returns the place of the button that takes it, or -1. */
@@ -183,14 +242,22 @@ export function moveByKey(event, buttons) {
 /**
  * A list to choose from. The Route Planner dresses it like every list of the family.
  * @param {{ label: string, value: string, options: ({ value: string, label: string } | { group: string, options: { value: string,
- *   label: string }[] })[], onChange: (value: string) => void, search?: boolean, name?: string }} options
+ *   label: string }[] })[], onChange: (value: string) => string|void, search?: boolean, name?: string, hideLabel?: boolean }} options
+ *   `onChange` may return the reason of a refusal: the list then goes back to its value
  */
-export function select({ label, value, options, onChange, search, name }) {
+export function select({ label, value, options, onChange, search, name, hideLabel }) {
   const line = option => el('option', { value: option.value }, option.label);
-  const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => onChange(control.value) },
-    ...options.map(item => (item.group === undefined ? line(item) : el('optgroup', { label: item.group }, ...item.options.map(line)))));
+  const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => {
+    if (control.value === value) return;
+    const why = onChange(control.value) || '';
+    if (!why) return;
+    control.value = value;
+    control.dispatchEvent(new Event('change', { bubbles: true }));
+    element.refuse(why);
+  } }, ...options.map(item => (item.group === undefined ? line(item) : el('optgroup', { label: item.group }, ...item.options.map(line)))));
   control.value = value;
-  return field({ label, control });
+  const element = field({ label, control, hideLabel });
+  return element;
 }
 
 // ---- windows and messages

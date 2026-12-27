@@ -1,5 +1,6 @@
 /** Writes what was drawn as operations of the core. The only file of the generator that knows their names and their fields. */
 
+import { clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
 import { roundM } from './geometry.js';
 import { createNamer } from './names.js';
@@ -13,20 +14,23 @@ const [AUTOMATIC, RED] = [0, 2];
 const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
 
 /**
- * @returns {{ operations: { op: string, input: object }[] }} in the order they must run; `$3.groupId` is what the fourth one returns
+ * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number> }} the operations in the order they must run
+ *   (`$3.groupId` is what the fourth one returns), and which of them places each slot
  */
 export function writeOperations(world, scene, forces, flights) {
   const operations = [];
+  const slots = {};
   const push = (op, input) => operations.push({ op, input }) - 1;
   const context = { world, scene, push, nameFor: createNamer(new Set(world.mission.names)) };
 
   removeEarlierDraw(context);
+  setClock(context);
   const objective = writeObjective(context, forces.airfield);
   if (objective) push('set_objective', objective);
-  forces.groups.forEach((plan) => writeForce(context, plan));
-  if (forces.fighters) writeFighters(context, forces.fighters);
+  forces.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
+  if (forces.fighters) slots.fighters = writeFighters(context, forces.fighters);
   flights.forEach((flight) => writeFlight(context, flight));
-  return { operations };
+  return { operations, slots };
 }
 
 /** What an earlier draw placed, and nobody touched since, goes away first. */
@@ -35,6 +39,13 @@ function removeEarlierDraw({ world, push }) {
   const targets = state.meta.targets.filter((t) => t.source === 'generated' && t.id !== order.objective.targetId);
   const refs = [...mission.removedIds.map((id) => ({ kind: 'group', id })), ...targets.map((t) => ({ kind: 'target', id: t.id }))];
   if (refs.length) push('delete_objects', { refs, evenIfReferenced: true });
+}
+
+/** The equipment is that of the year: the mission takes the date of the order. */
+function setClock({ world, push }) {
+  const { date, startS } = world.order;
+  const now = clock(world.state);
+  if (date !== now.date || startS !== now.startS) push('set_date_time', { date, startS });
 }
 
 /** @returns {object|null} what to declare as the objective of the mission */
@@ -74,12 +85,13 @@ function writeAirfield({ world, scene, nameFor, push }, airfield) {
   }));
 }
 
+/** @returns {number} the place of the operation */
 function writeForce(context, plan) {
   const { world, scene, nameFor } = context;
   const { slot } = plan;
   const name = nameFor(slot in ROLE_OF_SLOT ? slot : 'airDefence');
   const notes = { role: ROLE_OF_SLOT[slot] || 'airDefence', why: whyOf(world, scene, plan) };
-  writeTemplate(context, { ...plan, name }, notes, slot === 'friendly' ? world.order.side : world.means.side);
+  return writeTemplate(context, { ...plan, name }, notes, slot === 'friendly' ? world.order.side : world.means.side);
 }
 
 function whyOf(world, scene, plan) {
@@ -117,7 +129,7 @@ const building = (unit, name) => ({ type: unit.type, pos: placeOf(unit), heading
 
 function writeFighters({ world, scene, push, nameFor }, flight) {
   const { side, country } = world.means;
-  push('add_flight', {
+  return push('add_flight', {
     side, country, type: flight.type, count: flight.count, player: false, start: 'air', name: nameFor('fighters'), pos: placeOf(flight),
     route: flight.route.map((p) => ({ pos: placeOf(p), altM: p.altM, altRef: 'MSL', speedKmh: p.speedKmh })),
     meta: { source: 'generated', role: 'fighters', threatPoints: fighterPoints(flight.count), why: whyFighters(scene, flight) },

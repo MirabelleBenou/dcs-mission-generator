@@ -19,7 +19,7 @@ export const language = () => current;
 export const embeddedTexts = code => globalThis.MG_DATA[`src/i18n/${code}.json`];
 
 /** Is there a text for this key? For keys that come from elsewhere, such as the code of a refusal. @param {string} key */
-export const hasText = key => key in dictionary;
+export const hasText = key => key in dictionary || `${key}.other` in dictionary;
 
 /**
  * The text of a key. `{name}` stands for a parameter; a number is written as the language writes it.

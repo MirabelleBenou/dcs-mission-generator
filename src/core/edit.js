@@ -3,10 +3,10 @@
  * Every function gives a new state.
  */
 import { append, assign, fromJS, get, isTable, keys, list, relist, removeIn, setIn } from './lua.js';
-import { withGroupMeta, withMeta, withRoot } from './state.js';
+import { withGroupMeta, withMeta, withOrigin, withRoot } from './state.js';
 import { idsOf, indexOf, zoneTables } from './walk.js';
 import { citedIds } from './references.js';
-import { groups, zones } from './views.js';
+import { groupById, groups, zones } from './views.js';
 import { countryInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
@@ -61,10 +61,21 @@ export function putZone(state, before, after) {
 }
 
 /** The state with a group changed by the user: from now on the generator leaves it alone. */
-export function saveGroup(state, { path, table: before }, table) {
-  if (table === before) return state;
-  const next = withRoot(state, 'mission', setIn(mission(state), path, table));
-  return withGroupMeta(next, get(table, 'groupId'), { touched: true });
+export function saveGroup(state, placement, table) {
+  if (table === placement.table) return state;
+  return touch(withRoot(state, 'mission', setIn(mission(state), placement.path, table)), originOf(state, placement));
+}
+
+/** What a group was before the user changed it for the first time: that is what `restore_group` puts back. */
+export function originOf(state, { side, country, category, table }) {
+  const id = get(table, 'groupId');
+  return state.origins?.[id] ?? Object.freeze({ side, country, category, table, name: groupById(state, id).name, meta: state.meta.groups[id] });
+}
+
+/** The state with a group marked as changed by the user. */
+export function touch(state, origin) {
+  const id = get(origin.table, 'groupId');
+  return withOrigin(withGroupMeta(state, id, { touched: true }), id, origin);
 }
 
 /**
@@ -122,8 +133,9 @@ export function takeOutGroup(state, { path, table }) {
   const next = rest.length
     ? setIn(root, place, relist(get(root, ...place), rest))
     : withoutEmptyCountry(removeIn(root, place.slice(0, -1)), path.slice(0, 3), path[3]);
-  const kept = withRoot(state, 'mission', next),
-    { [get(table, 'groupId')]: gone, ...others } = kept.meta.groups;
+  const id = get(table, 'groupId'),
+    kept = withOrigin(withRoot(state, 'mission', next), id, undefined),
+    { [id]: gone, ...others } = kept.meta.groups;
   return gone ? withMeta(kept, { groups: Object.freeze(others) }) : kept;
 }
 

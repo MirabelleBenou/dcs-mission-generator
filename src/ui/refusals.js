@@ -1,12 +1,37 @@
-/** The sentence of a refusal: `refusal.<code>` in src/i18n, filled with its params. */
+/** The sentence of a refusal: `refusal.<code>` in src/i18n, or `refusal.<code>.<why>` when the reason has a text of its own. */
 import { hasText, t } from './i18n.js';
 import { message } from './kit.js';
+import { theatreName } from './rp.js';
+import { anyTypeName, hourText, sideName } from './words.js';
+
+/** How the params that are names of the program are written for the user; the others go in as they are. */
+const WRITTEN = {
+  type: anyTypeName,
+  side: sideName,
+  theatre: theatreName,
+  earliestS: hourText,
+  minimum: Math.ceil,
+  maximum: Math.floor,
+  bandsMhz: bands => bands.map(([low, high]) => `${low}–${high}`).join(', '),
+};
 
 /** @param {{ code: string, params: Object }} error  as `store.run` gives it */
-export function refusalText({ code, params }) {
-  if (code === 'OPERATION_FAILED') return refusalText(params);       // a batch: what counts is what one of its operations said
-  const key = `refusal.${code}`;
-  return hasText(key) ? t(key, params) : t('refusal.other', { code });
+export function refusalText({ code, params = {} }) {
+  if (code === 'OPERATION_FAILED') return refusalText(params);
+  return sentence('refusal', code, params);
+}
+
+/** What an operation did but wants the user to know: `warning.<code>`. @param {{ code: string, params: Object }} warning */
+export const warningText = ({ code, params }) => sentence('warning', code, params);
+
+function sentence(family, code, params) {
+  const key = [`${family}.${code}.${params.why ?? params.field ?? params.kind}`, `${family}.${code}`].find(hasText);
+  return key ? t(key, written(params)) : t(`${family}.other`, { code });
+}
+
+function written(params) {
+  return Object.fromEntries(Object.entries(params).map(([name, value]) =>
+    [name, value !== null && WRITTEN[name] ? WRITTEN[name](value) : value]));
 }
 
 /** Says a refusal at the bottom of the page. @param {{ code: string, params: Object }} error */

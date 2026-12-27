@@ -13,6 +13,8 @@ const MEDIUM_FROM_POINTS = 12;
 const FIGHTER_POINTS = 2;
 /** Groups of air defence around an objective whose ranges may cross. */
 const MAX_COVERING = { easy: 2, normal: 3, hard: 3 };
+/** Past this range a site is of medium range at least, and a mission holds one at most. */
+const MEDIUM_RANGE_M = 13000;
 
 /**
  * @typedef {object} Means the year, the period, the difficulty and the family the enemy draws from
@@ -63,7 +65,8 @@ export function chooseAirfieldLevel(costOf, budget, difficulty) {
  * Spends what is left of the budget, most useful first, and stops before going over it.
  *
  * @param {() => number} random
- * @param {{ kind: string, left: number, canSuppress: boolean, extras: object, coveringAlready: number }} need
+ * @param {{ kind: string, left: number, canSuppress: boolean, extras: object, covering: number[] }} need
+ *   covering: the ranges that already reach the objective
  * @param {Means} means
  * @returns {{ groups: { slot: string, templateId: string, level: string, points: number }[], fighters: number,
  *             refused: { role: string, code: string }[] }}
@@ -74,7 +77,7 @@ export function chooseForce(random, need, means) {
   const groups = [];
   const refused = [];
   let left = need.left;
-  let covering = need.coveringAlready;
+  let covering = need.covering.length;
 
   const add = (slot, listName, highest, most = left) => {
     for (const id of available(lists[listName], means)) {
@@ -102,7 +105,8 @@ export function chooseForce(random, need, means) {
   }
   const onAirfield = need.kind === 'runway';
   if (!onAirfield && need.kind !== 'samSite') add('close', 'close', 0);
-  if (rank === 2 && need.kind !== 'samSite' && need.canSuppress && left >= MEDIUM_FROM_POINTS) cover('medium', 'medium', 1);
+  const hasMedium = need.kind === 'samSite' || need.covering.some((rangeM) => rangeM > MEDIUM_RANGE_M);
+  if (rank === 2 && !hasMedium && need.canSuppress && left >= MEDIUM_FROM_POINTS) cover('medium', 'medium', 1);
   const missilesFirst = rank > 0 && random() < 0.5;
   if (missilesFirst) cover('short', 'short', rank - 1);
   if (!onAirfield) cover('guns', 'guns', rank);

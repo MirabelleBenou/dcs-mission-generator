@@ -1,6 +1,7 @@
 /** The generator: from an order to a batch of operations. It changes nothing by itself. */
 
 import { distance } from '../core/geo.js';
+import { clock } from '../core/views.js';
 import { candidateBases, reachOf } from './bases.js';
 import { canSuppress, cruiseKmh, threatBudget } from './budget.js';
 import { placeDefence } from './defence.js';
@@ -35,7 +36,7 @@ const ON_ROADS = new Set(['patrol', 'convoy']);
  *             refused: { role: string, code: string, params?: object }[], summary: object }}
  */
 export function draw(order, { terrain, state, tables, tries = {} }) {
-  const read = readOrder(order);
+  const read = readOrder(order, clock(state));
   if (read.problem) return nothing('order', read.problem);
   if (!terrain) return nothing('order', { code: 'NO_TERRAIN' });
   const random = (slot, retry = tries[slot] || 0) => createRandom(read.order.seed, slot, retry);
@@ -49,11 +50,12 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   const forces = placeForces(world, scene, random, tries);
   const threats = [...world.mission.threats, ...sitesWithRange(scene, forces)].filter((t) => t.rangeM > THREAT_RANGE_M);
   const flights = routeFlights(() => random('route'), world, scene, settled.flights, threats);
+  const { operations, slots } = writeOperations(world, scene, forces, flights);
   return {
-    ...writeOperations(world, scene, forces, flights),
+    operations,
     name: missionName(random('name')),
     refused: [...world.unknownFlights, ...settled.refused, ...forces.refused, ...warnings(world, scene, flights)],
-    summary: summarize(world, scene, forces, flights),
+    summary: { ...summarize(world, scene, forces, flights), slots },
   };
 }
 
@@ -95,16 +97,14 @@ function sceneOf(world, random) {
   return chooseScene(world, random, candidateBases(world, random));
 }
 
-/**
- * Everything on the ground and in the air but the players. Each group has its own stream of numbers.
- */
+/** Everything on the ground and in the air but the players. Each group has its own stream of numbers. */
 function placeForces(world, scene, random, tries) {
   const { objective } = scene;
   const airfield = objective.airfield && furnishAirfield(objective.airfield, objective.level, world.means, world, scene.bases[0]);
   const spent = (objective.template ? objective.template.threatPoints : 0) + (airfield ? airfield.points : 0);
   const force = chooseForce(random('force'), {
     kind: scene.kind, left: Math.max(0, world.budgetAt(objective) - spent), canSuppress: world.canSuppress,
-    extras: world.order.extras, coveringAlready: airfield || rangeOfObjective(objective) ? 1 : 0,
+    extras: world.order.extras, covering: rangesOver(world, objective, airfield),
   }, world.means);
   const plans = placeSlots(world, scene, slotsOf(world, force), airfield, random, tries);
   const fighters = force.fighters ? placeFighters(random('fighters'), world, scene, force.fighters) : null;
@@ -121,8 +121,11 @@ function placeForces(world, scene, random, tries) {
   };
 }
 
-/** Reach of the weapons of the objective itself: a site we place, or a group the user chose. */
-const rangeOfObjective = ({ template, rangeM = 0 }) => (template ? template.rangeM : rangeM);
+/** The ranges that already cover the objective: its own, that of its airfield, those of the groups that were there. */
+function rangesOver({ mission }, objective, airfield) {
+  const own = [objective.template && objective.template.rangeM, airfield && airfield.reachM];
+  return [...own, ...mission.threatsOver(objective).map((t) => t.rangeM)].filter(Boolean);
+}
 
 /** The groups to place, each with the stage that places it. */
 function slotsOf(world, force) {

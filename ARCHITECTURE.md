@@ -39,7 +39,7 @@ tests/browser/               pytest + Playwright: the built page
 
 `python3 -B tools/bundle.py` checks the modules reached from `src/main.js` in a second, without Mission Plan: it names the file and the line of what it refuses. One name per `export const`, one statement per line for `import`.
 
-JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/i18n/*.json`. A key written twice in one of them stops the build.
+JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/export/*.json`, `src/i18n/*.json`. A key written twice in one of them stops the build.
 
 **Style.** JSDoc types on every exported function. Lines of 140 characters at most, files of 600 lines at most. Names say what they hold. Comments say why, not what. Code, comments, commit messages in English.
 
@@ -111,7 +111,8 @@ meta = {
   } },
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
   objective: { group: groupId } | { target: id } | null,
-  generator: { order, tries } | null
+  generator: { order, refused, summary } | null,   // the last draw: what was asked, what found no place, its numbers
+  briefing: { [key]: { text, from } }  // the lines of the written briefing that somebody corrected; `from`: what ours said then
 }
 ```
 
@@ -136,10 +137,12 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `check_mission` |
 | put | `add_group`, `add_flight`, `add_static`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `add_unit`, `set_unit`, `change_side` |
+| settings | `set_group`, `add_unit`, `set_unit`, `change_side`, `restore_group` |
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective` |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_briefing`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `correct_briefing`, `set_generator`, `apply_batch` |
+
+`restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
 
 An operation on a route returns `route` and `roadLegs`: by leg, `road` with its path, `unknown` when DCS will look for a road that we do not know, or `offRoad`. `place_template` takes a template that is already worked out: its groups, each unit with its place. A target is something that is already on the map of DCS: nothing is built, a trigger zone goes around it and follows it (none around a runway, which no condition of DCS can read).
 

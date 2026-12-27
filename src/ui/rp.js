@@ -7,8 +7,8 @@
  * so giving one of these names a new function is how the page hears of a change.
  */
 
-/* global RPMM, L, I18N, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender, layersChanged,
-   uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay */
+/* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
+   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay */
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -54,12 +54,18 @@ export function prepareMap({ theatres, texts, pictogram }) {
   listen();
 }
 
+let allTheatres = [];
+
 function keepTheatres(ids) {
-  const all = RPMM.theatres();
-  const kept = ids.map(id => all.find(theatre => theatre.id === id));
-  all.splice(0, all.length, ...kept);
+  allTheatres = [...RPMM.theatres()];
+  offerTheatres(ids);
   if (!ids.includes(storedTheatre())) localStorage.setItem(THEATRE_KEY, JSON.stringify({ theatre: ids[0] }));
   RPMM.state().theatre = ids[0];
+}
+
+/** The list of the Route Planner is its own array: what is in it is what the bar offers. */
+function offerTheatres(ids) {
+  RPMM.theatres().splice(0, Infinity, ...allTheatres.filter(theatre => ids.includes(theatre.id)));
 }
 
 function storedTheatre() {
@@ -117,6 +123,17 @@ export const theatre = () => RPMM.state().theatre;
 /** The theatres of the bar. */
 export const theatres = () => RPMM.theatres().map(item => item.id);
 export const setTheatre = id => RPMM.setTheatre(id);
+/** Can the map show this theatre? It needs the projection of DCS. */
+export const knowsTheatre = id => allTheatres.some(item => item.id === id) && id in TM_PARAMS;
+/** The name of a theatre in the language of the page. */
+export const theatreName = id => I18N[language()][`th.${id}`] ?? id;
+/** The map goes to the theatre of a mission, the only one that the bar then offers. */
+export function showTheatre(id) {
+  if (id === theatre()) return;
+  offerTheatres([id]);
+  renderTheatreOptions();
+  setTheatre(id);
+}
 
 /**
  * A layer group, and a pane of its own that keeps its drawings above or below the rest: give each of them `{ pane: group.options.pane }`.
@@ -198,6 +215,8 @@ export const symbolKinds = () => Object.keys(SYMBOLS);
 
 /** The layers of the map, drawn by hand or read from a file: { id, name, visible, items } each. */
 export const layers = () => RPMM.layers();
+/** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
+export const drawnLayers = () => structuredClone(layers().filter(({ source }) => source?.kind !== 'battleground'));
 
 /**
  * Adds the layers of a CombatFlite file to those of the map.

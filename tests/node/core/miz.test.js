@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
-import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { draftMiz, openMiz, saveMiz } from '../../../src/core/miz.js';
 import { packedEntry, readZip, storedEntry, writeZip } from '../../../src/core/zip.js';
 import { blankMission } from '../../../src/core/blank.js';
 import { get, setIn } from '../../../src/core/lua.js';
@@ -43,6 +43,13 @@ test('one changed document changes one file; the others keep even their packed b
 test('the same state always gives the same bytes', async () => {
   const state = blankMission(tables);
   assert.deepEqual(await saveMiz(state), await saveMiz(state));
+});
+
+test('the copy that the page keeps has the bytes of the mission', async () => {
+  const state = blankMission(tables),
+    later = withMeta(state, { objective: { target: 1 } });
+  assert.deepEqual(await draftMiz(state), await saveMiz(state));
+  assert.deepEqual(await draftMiz(later), await saveMiz(later));
 });
 
 test('a text that is not UTF-8 goes back as it came, and can still be changed', async () => {

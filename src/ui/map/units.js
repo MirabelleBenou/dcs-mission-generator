@@ -23,7 +23,7 @@ export function closeEnough(things) {
 }
 
 export function unitLayer() {
-  const layer = markLayer('units', 610, 'mg-mark mg-unit');
+  const layer = markLayer('units', 610, 'mg-mark mg-unit-mark');
   return {
     draw({ things, close, selection, tables, touch }) {
       const wanted = new Map(), frame = sight(20);

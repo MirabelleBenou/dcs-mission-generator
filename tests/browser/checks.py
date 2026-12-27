@@ -4,11 +4,13 @@ THEMES = ['cw-nato', 'cw-soviet', 'modern-nato', 'modern-east', 'cartes-jour', '
 
 
 def set_theme(page, theme):
-    """Chooses a theme in the list of the bar."""
-    page.evaluate("""id => {
+    """Chooses a theme in the list of the bar, and waits for its fonts: a text measured before is not the one that is read."""
+    page.evaluate("""async id => {
       const list = document.getElementById('theme');
       list.value = id;
       list.dispatchEvent(new Event('change', { bubbles: true }));
+      document.body.getBoundingClientRect();
+      await document.fonts.ready;
     }""", theme)
 
 

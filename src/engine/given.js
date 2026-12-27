@@ -3,7 +3,6 @@
 import { distance } from '../core/geo.js';
 import { airfieldDefencePoints } from './airfield.js';
 import { candidateBases } from './bases.js';
-import { rangeOf } from './budget.js';
 import { chooseAirfieldLevel } from './force.js';
 
 const POINT_RADIUS_M = 20;
@@ -21,12 +20,12 @@ export function givenScene(world, random) {
   return { kind: 'runway', base, objective: { ...objective, level } };
 }
 
-function givenGroup({ mission, order, tables }, id) {
+function givenGroup({ mission, order }, id) {
   const group = mission.group(id);
   if (!group) return { code: 'NOT_FOUND', params: { groupId: id } };
   if (group.side === order.side) return { code: 'TARGET_FRIENDLY', params: { groupId: id } };
   const radiusM = Math.max(POINT_RADIUS_M, ...group.units.map((u) => distance(u, group)));
-  return { x: group.x, y: group.y, radiusM, rangeM: rangeOf(group.units, tables), given: { groupId: id } };
+  return { x: group.x, y: group.y, radiusM, given: { groupId: id } };
 }
 
 function givenTarget({ state, mission }, id) {

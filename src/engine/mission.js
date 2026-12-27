@@ -9,7 +9,7 @@ const CONCERNS_WITHIN_M = 10000;
 const HELICOPTER_BASE = /FARP|HELIPAD|PAD_|GG_TOP/i;
 
 /** A group of an earlier draw that nobody touched is drawn again; every other one stays where it is. */
-export const isRedrawn = (group) => Boolean(group.meta) && group.meta.source === 'generated' && !group.meta.touched && !group.meta.locked;
+const isRedrawn = (group) => Boolean(group.meta) && group.meta.source === 'generated' && !group.meta.touched && !group.meta.locked;
 
 /**
  * @param {object} state
@@ -44,6 +44,9 @@ export function readMission(state, terrain, tables, { enemy, keep }) {
       return own.length ? [...own, ...airfields.filter((a) => a.lent)] : airfields.filter((a) => a.side === null);
     },
     nearestAirfieldM: (point, side) => Math.min(...airfields.filter((a) => a.side === side).map((a) => distance(a, point))),
+
+    /** The enemy groups already there whose weapons reach this place. */
+    threatsOver: (point) => threats.filter((t) => distance(t, point) <= t.rangeM),
 
     /** Points of the enemy groups already there that the players would meet at this place. */
     threatPointsAround: (point) => threats
