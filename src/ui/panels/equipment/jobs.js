@@ -50,17 +50,28 @@ export function roleFor(tables, { category, task, country, units: [{ type }] }, 
   return mayDo(job, category, task) ? null : info?.tasks?.find(other => mayDo(job, category, other));
 }
 
-const TWENTY_MINUTES = 1200, SEEK_M = 20000, ORBIT_M = { plane: 6000, helicopter: 300 };
+const TWENTY_MINUTES = 1200, SEEK_M = 20000, ABOVE_ALL_M = 3000, ABOVE_GROUND_M = { plane: 3000, helicopter: 300 };
+
+/**
+ * How high a flight turns, in metres above the sea, when its point does not say it: a point on the ground has no height to keep, and nobody
+ * can add one that is counted from the ground to a ground that is not known. Nothing when the core finds it by itself.
+ */
+function orbitHeight({ route, category }, index, terrain) {
+  const point = route[index], follows = point.altRef === 'AGL';
+  if (point.altM > 0 && (terrain || !follows)) return {};
+  const groundM = terrain?.altitudeM(point) ?? null;
+  return { altM: groundM === null ? ABOVE_ALL_M : Math.ceil((groundM + ABOVE_GROUND_M[category]) / 50) * 50 };
+}
 
 /**
  * The values that a task starts from.
  * @returns {{ params: Object, until?: Object }}  `until`: for what would keep a group for ever before its last point
  */
-export function firstValues(group, job, index) {
+export function firstValues(group, job, index, terrain) {
   const isLast = index === group.route.length - 1, enemies = group.task === 'CAP' || group.task === 'Fighter Sweep' ? ['air']
     : ['groundUnits'];
+  if (job === 'orbit') return { params: { pattern: 'circle', ...orbitHeight(group, index, terrain) }, ...untilOf(job, isLast) };
   const params = {
-    orbit: { pattern: 'circle', altM: group.route[index].altRef === 'MSL' && group.route[index].altM || ORBIT_M[group.category] },
     engageInZone: { radiusM: SEEK_M, targets: enemies },
     engageTargets: { targets: enemies },
     setFrequency: { mhz: group.frequencyMhz ?? 127.5, modulation: 'AM' },
@@ -68,8 +79,10 @@ export function firstValues(group, job, index) {
     switchWaypoint: { toIndex: index ? 0 : Math.min(1, group.route.length - 1) },
     runScript: { lua: 'trigger.action.outText("", 10)' },
   }[job] ?? {};
-  return { params, ...(JOBS[job].endless && !isLast && { until: { durationS: TWENTY_MINUTES } }) };
+  return { params, ...untilOf(job, isLast) };
 }
+
+const untilOf = (job, isLast) => (JOBS[job].endless && !isLast ? { until: { durationS: TWENTY_MINUTES } } : {});
 
 const MOST_SUGGESTED = 3;
 

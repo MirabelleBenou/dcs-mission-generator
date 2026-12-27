@@ -58,7 +58,8 @@ function adder(app, group) {
 function give(app, { id }, { job, role }, target = {}) {
   const { store, session } = app, group = groupById(store.state, id);
   if (!group) return t('refusal.NOT_FOUND');
-  const index = pointFor(group, job, session.selection.get()?.point ?? null), { params, until } = firstValues(group, job, index);
+  const index = pointFor(group, job, session.selection.get()?.point ?? null);
+  const { params, until } = firstValues(group, job, index, store.terrain);
   const input = { groupId: id, index, task: job, params: { ...params, ...target }, ...(until && { until }) };
   const why = role ? tryTo(app, 'apply_batch', { label: 'op.addTask', operations: [{ op: 'set_task', input: { groupId: id, task: role } },
     { op: 'add_task', input }] }, 'op.addTask') : tryTo(app, 'add_task', input, 'op.addTask');

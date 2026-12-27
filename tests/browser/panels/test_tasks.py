@@ -119,6 +119,8 @@ def test_what_a_task_says_can_be_changed_moved_and_taken_away(front):
     add(mission, 'Tourner sur place')
     [(point, _, orbit)] = told(mission)
     assert point == 2 and orbit['pattern'] == 'Circle'
+    ground = mission.page.evaluate('({ x, y }) => missionGenerator.terrain.altitudeM({ x, y })', TO)
+    assert orbit['altitude'] > ground                                                       # above the sea, and above the mountains
     mission.step(lambda: mission.fill('task.altM', 450), 'op.task')
     assert told(mission)[0][2]['altitude'] == 450 and heads(mission)[-1] == 'Tourner en cercle à 450 m'
     mission.step(lambda: mission.choose('task.point', '1'), 'op.task')
@@ -135,6 +137,16 @@ def test_what_a_task_says_can_be_changed_moved_and_taken_away(front):
     assert told(mission)[0][2]['stopCondition'] == {'userFlag': 'fini'}
     mission.step(lambda: mission.field('task.remove').click(), 'op.removeTask')
     assert told(mission) == [] and mission.summary('group.tasks') == mission.text('tasks.none')
+
+
+def test_a_flight_that_only_has_its_start_turns_above_its_ground(front):
+    mission = front()
+    alone = mission.ask('add_flight', side='blue', country='CJTF Blue', type='Mi-24P', count=1, player=False, start='groundCold', pos=FROM)
+    choose(mission, alone['groupId'])
+    add(mission, 'Tourner sur place')
+    ground = mission.page.evaluate('point => missionGenerator.terrain.altitudeM(point)', FROM)
+    [(_, _, orbit)] = told(mission, alone['groupId'])
+    assert ground + 300 <= orbit['altitude'] <= ground + 350
 
 
 def test_what_would_never_be_done_is_refused_where_it_is_asked(front):

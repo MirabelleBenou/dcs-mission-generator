@@ -1521,7 +1521,7 @@
  "task.weapon.cruiseMissiles": "Missiles de croisière",
  "task.weapon.airToAirMissiles": "Missiles air-air",
  "task.fromDeg": "Arriver au cap",
- "task.altM": "Altitude",
+ "task.altM": "Altitude (niveau mer)",
  "task.speedKmh": "Vitesse",
  "task.groupAttack": "Tout le vol attaque ensemble",
  "task.pattern": "Tracé",

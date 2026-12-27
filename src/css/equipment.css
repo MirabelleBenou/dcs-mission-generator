@@ -68,7 +68,7 @@
 .mg-task:has([aria-expanded="true"]) { border-color: var(--mg-accent); }
 #mg .mg-task-head {
   width: 100%; min-height: 48px; padding: 7px 12px; border: 0 !important; background: transparent; color: var(--mg-text); font: inherit;
-  line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+  line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer; scroll-margin-top: 150px;
 }
 .mg-task-head :is(span, small) { display: block; }
 .mg-task-head small { margin-top: 2px; color: var(--mg-text-2); font-size: 12px; }
