@@ -198,6 +198,7 @@ p.mg-label { margin-top: 14px; }
 .mg-kept-line .mg-card b { overflow-wrap: anywhere; }
 .mg-finish > p { margin: 0 0 8px; }
 .mg-finish .mg-notice { margin: 8px 0; }
+.mg-far { margin: 12px 18px; }
 .mg-good { color: var(--mg-text); }
 
 @media (max-width: 719.98px) {

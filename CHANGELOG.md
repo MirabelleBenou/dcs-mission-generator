@@ -13,6 +13,10 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **The session is now a limit**: a helicopter flies 105 km at most in an hour, there and back, 195 in an hour and a half, and never more than 220; a plane never more than 700. The time to start the engines and to work around the objective is taken off first, and detours count. Until now a mission of an hour could ask for 265 km.
+- When you choose a place, the base is the nearest from which there is enough time; for helicopters alone, the small helicopter fields count too, and the pads that you put on the map.
+- When you choose both and they are too far apart, the mission is made and the draw says first how long a session it takes, or from which base to leave.
+
 ## MG-V0.1.0 â€” 2026-12-27
 
 The first version: open a mission or start from an empty map, edit, generate a strike if you like, take the files. **Tried in DCS World 2.9.32**: the missions of the tool open in the mission editor without a message and play; convoys follow the roads, batteries, guards and patrols fire, a marked bridge or building is destroyed as expected. **Nobody has flown one from the cockpit yet**, and nothing was tried in multiplayer. Keep a copy of your mission before you replace it.

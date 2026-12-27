@@ -13,7 +13,7 @@ import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
 import { composition, number } from '../words.js';
-import { checksSection } from './checks.js';
+import { checksOf, checksSection } from './checks.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
@@ -33,12 +33,14 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state);
   const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
   const context = { objective, unfolded, redraw: () => app.show('mission') }, row = group => groupRow(app, group, context);
+  const checks = checksOf(app), far = stillTooFar(state, checks);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, objective),
-    checksSection(app),
-    state.meta.generator && drawSection(app.store, generator),
+    far && el('div', { class: 'mg-notice mg-far', role: 'note' }, drawnText(far)),
+    checksSection(app, checks),
+    state.meta.generator && drawSection(app.store, generator, far),
     flights(ours, theirs, row),
     ...ROLES.map(role => rolePart(app, role, ours, context)),
     theirs.length > 0 && filePart(theirs, search, row));
@@ -65,9 +67,14 @@ function strangeThings(store) {
   return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(warning => el('li', {}, warningText(warning))));
 }
 
-/** What the last draw says of itself: its budget, why there, what found no place. */
-function drawSection(store, generator) {
-  const { order, refused = [], summary } = store.state.meta.generator, why = reasonsNow(store, null, summary?.objective?.why ?? []);
+/** What the draw says of a way that no session holds, and how to make it fit: before all the rest, for as long as the checks agree. */
+const stillTooFar = ({ meta: { generator } }, checks) => checks.some(({ code, state }) => code === 'TOO_FAR' && state === 'toSee')
+  && generator?.refused?.find(({ code }) => code === 'TOO_FAR_FOR_SESSION');
+
+/** What the last draw says of itself, but for what was said above: its budget, why there, what found no place. */
+function drawSection(store, generator, far) {
+  const { order, refused: all = [], summary } = store.state.meta.generator, refused = all.filter(item => item !== far);
+  const why = reasonsNow(store, null, summary?.objective?.why ?? []);
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
     summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
       : t('order.seed.short', { seed: order.seed }), body: [

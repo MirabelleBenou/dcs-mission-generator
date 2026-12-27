@@ -169,9 +169,12 @@ function writeFlight({ world, push, nameFor }, flight) {
   }
   const { side } = world.order;
   const name = nameFor('flight');
+  // beside a pad, in a row to the east, as `besidePad` found it clear
+  const start = base.airfield ? { start: 'parkingCold', airbaseId: base.airfield.id }
+    : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
   push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: true, role: world.order.genre,
-    start: 'parkingCold', airbaseId: base.airfield.id, name, route: points,
+    ...start, name, route: points,
     meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight) },
   });
   return null;
