@@ -6,6 +6,7 @@ import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
 import { isTogether, setOf } from '../../sets.js';
 import { groupOfRef, groupTitle, targetTitle } from '../../titles.js';
+import { canTurn } from '../handles.js';
 import { tapText } from '../place.js';
 
 const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
@@ -24,7 +25,7 @@ export const chooseTool = {
   },
   tap({ session }, point) {
     const { selection, tool } = session, chosen = selection.get();
-    if (chosen?.kind === 'group' && tool.get().options.addPoints) return addPoint(session, chosen.id, point);
+    if (chosen?.kind === 'group' && tool.get().options.addPoints) return extendRoute(session, chosen.id, point);
     if (chosen?.kind === 'unit') return selection.set({ kind: 'group', id: groupOfRef(session.store.state, chosen).id });
     return selection.set(chosen?.kind === 'group' && chosen.point !== null ? { kind: 'group', id: chosen.id } : null);
   },
@@ -60,10 +61,11 @@ function togetherButton(session, { id }) {
     pressed: together, onClick: () => session.tool.set('choose', { alone: together ? key : null }) });
 }
 
-function textFor({ kind, id, point }, { units, route }, addPoints) {
+function textFor({ kind, id, point }, group, addPoints) {
+  const { units, route } = group;
   if (addPoints) return t('choose.addPoints');
   if (point !== null) return t('choose.point', { n: point });
-  if (kind === 'unit') return t('choose.unit', { n: units.findIndex(unit => unit.id === id) + 1 });
+  if (kind === 'unit') return t(canTurn(group) ? 'choose.unit' : 'choose.unit.onRoute', { n: units.findIndex(unit => unit.id === id) + 1 });
   if (isParkedView(route[0])) return t('choose.parked');
   return t(units.length > 1 ? 'choose.dragGroup' : 'choose.drag');
 }
@@ -98,7 +100,7 @@ export function removePoint(session, { id, point }) {
 }
 
 /** The first point of a ground group makes it follow the roads, when there is a way. */
-function addPoint(session, id, pos) {
+function extendRoute(session, id, pos) {
   const { state, terrain } = session.store, { category, route } = groupById(state, id);
   const add = { op: 'add_waypoint', input: { groupId: id, point: { pos } } };
   const follows = category === 'vehicle' && route.length === 1 && terrain?.roads.path(route[0], pos);

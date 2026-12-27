@@ -53,8 +53,8 @@ export function labelLayer() {
     .sort((a, b) => Number(b.thing === selected) - Number(a.thing === selected))
     .map(({ thing, under }) => {
       const text = cut(nameOf(thing)) + (under.length ? ` ${t('map.folded', { n: under.length })}` : ''), { x, y } = spotOf(thing.view);
-      const aboveAndBelow = [-1, 1].map(way => ({ x, y: y + way * ABOVE_PX, text, align: 'centre' }));
-      return { key: thing.key, side: thing.side, needed: true, spots: [...beside(thing.view, text), ...aboveAndBelow] };
+      const aboveAndBelow = [-1, 1, -2, 2].map(way => ({ x, y: y + way * ABOVE_PX, text, align: 'centre' }));
+      return { key: thing.key, side: thing.side, needed: thing === selected, spots: [...beside(thing.view, text), ...aboveAndBelow] };
     });
   const folded = ({ leads, selected, objective }) => leads
     .filter(({ thing, under }) => under.length && thing !== selected && thing !== objective)

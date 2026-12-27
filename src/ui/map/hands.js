@@ -66,7 +66,7 @@ export function listenToHands({ hold, tap, nudge }) {
       held.last = event;
       follow();
       held.drag.end();
-      deafUntil = performance.now() + LATE_CLICK_MS[event.pointerType];
+      deafUntil = event.timeStamp + LATE_CLICK_MS[event.pointerType];       // the hour of the hand: a busy page hears it later
     }
     release();
   });
@@ -85,7 +85,7 @@ export function listenToHands({ hold, tap, nudge }) {
 
   // the map must not hear of a tap on a mark, which would be a tap on the ground, nor of the click that a browser makes up after a drag
   container.addEventListener('click', event => {
-    const grip = gripOf(event), afterDrag = performance.now() < deafUntil;
+    const grip = gripOf(event), afterDrag = event.timeStamp < deafUntil;
     if (!grip && !afterDrag) return;
     event.stopPropagation();
     if (!afterDrag) tap(grip);

@@ -84,6 +84,9 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-card-actions .mg-button { flex: 1; }
 .mg-card-map .mg-quiet { border-color: transparent; }
 
+/* under the search and the full screen of the Route Planner, which grow for a finger */
+@media (min-width: 1024px) and (pointer: coarse) { .mg-commands { top: 126px; } }
+
 /* ---------- the editing bar ---------- */
 .mg-tools { max-width: 940px; }
 .mg-tool-options { padding: 8px 10px; }

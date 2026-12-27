@@ -11,14 +11,14 @@ const SMALLEST_PX = 12;
 const BUDGET_MS = 12; // for the paths that nobody has looked for yet: the others come with the next frame
 
 export function routeLayer(redraw) {
-  const L = leaflet(), layer = overlay('routes', 420), { pane } = layer.options, drawn = new Map();
+  const lib = leaflet(), layer = overlay('routes', 420), { pane } = layer.options, drawn = new Map();
   layer.getPane().style.pointerEvents = 'none';
-  const renderer = L.canvas({ pane, padding: 0.2 });
+  const renderer = lib.canvas({ pane, padding: 0.2 });
   const legs = createLegs();
 
   const line = ({ points, colour, weight, casing, dash }) => [
-    casing && L.polyline(points, { renderer, interactive: false, color: PAPER, weight: casing, opacity: 0.85 }),
-    L.polyline(points, { renderer, interactive: false, color: colour, weight, dashArray: dash }),
+    casing && lib.polyline(points, { renderer, interactive: false, color: PAPER, weight: casing, opacity: 0.85 }),
+    lib.polyline(points, { renderer, interactive: false, color: colour, weight, dashArray: dash }),
   ].filter(Boolean);
 
   return {
