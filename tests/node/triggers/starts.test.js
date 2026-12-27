@@ -9,7 +9,7 @@ import { CALLING, startOf, writingOf } from '../../../src/core/triggers/starts.j
 import { smallStore, tables } from '../core/helpers.js';
 import { flatland } from '../engine/flatland.js';
 import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
-import { CONVOY, RESERVE, TARGET } from './helpers.js';
+import { CONVOY, RESERVE, TARGET, inRealLua, playing } from './helpers.js';
 
 const RECIPES = Object.keys(tables.triggerRecipes.recipes);
 const wish = { side: 'blue', language: 'fr' };
@@ -34,6 +34,35 @@ test('in any drawn mission, each sentence that is offered can be written as it i
   );
   const total = Object.values(lacks).flat().length;
   assert.ok(total < 0.15 * GENRES.length * 12 * RECIPES.length, `${total} sentences without a start`);
+});
+
+const noLua = inRealLua([]) === null && 'there is no Lua 5.1 here (pip install lupa)';
+const FELT = /^a_(activate_group|out_text|end_mission|explosion|group_)/; // what somebody sees of a sentence
+
+/** An ambush keeps silent and a convoy waits, from the first seconds. */
+const holds = (at, name) => at < 10 && ['a_group_off', 'a_group_stop'].includes(name);
+
+/** Everybody comes, everything is lost, every command is chosen, ten seconds after the start; then more than an hour goes by. */
+function busy(state) {
+  const all = groups(state),
+    ids = all.flatMap(({ id, units }) => [`group ${id}`, `half ${id}`, ...units.map((unit) => `unit ${unit.id}`)]);
+  const inside = ['blue HELICOPTER', 'blue AIRPLANE', ...all.map(({ id }) => `group ${id}`)];
+  const event = { inside, dead: [...ids, ...zones(state).map(({ id }) => `zone ${id}`)], flags: { MG_1: 1 } };
+  return { until: 4000, drawn: 1, events: [{ at: 10, ...event, landed: all.flatMap(({ units }) => units.map(({ id }) => id)) }] };
+}
+
+test('in a real Lua, what is offered does nothing before its time, and something then', { skip: noLua }, () => {
+  for (const genre of GENRES) {
+    const state = drawn(genre, 'L1');
+    const offered = RECIPES.map((recipe) => ({ recipe, ...startOf({ state, tables }, recipe, wish) })).filter(({ values }) => values);
+    const ready = offered.map(({ recipe, values }) => ({ recipe, mission: written(state, { recipe, values }).state }));
+    const logs = inRealLua(ready.flatMap(({ mission }) => [playing(mission, { until: 60 }), playing(mission, busy(mission))]));
+    for (const [i, { recipe }] of ready.entries()) {
+      const [quiet, late] = [logs[2 * i], logs[2 * i + 1]].map((log) => log.filter(([at, name]) => FELT.test(name) && !holds(at, name)));
+      assert.equal(quiet.length > 0, recipe === 'messageAtStart', `${genre}, ${recipe}: ${JSON.stringify(quiet)}`);
+      assert.ok(late.length > 0, `${genre}, ${recipe}: nothing happens`);
+    }
+  }
 });
 
 test('a strike: the end is about the objective, the patrol is what appears, and at the hour of the players', () => {
