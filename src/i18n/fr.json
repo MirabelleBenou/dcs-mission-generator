@@ -988,7 +988,7 @@
  "profile.empty": "Choisis un vol ou un groupe qui roule.",
  "profile.coarse": "relief approché, 500 m",
  "profile.coarse.short": "relief 500 m",
- "profile.legend": "▇ menace · ▬ route vue · ━ sol max. · ╍╍ sécurité",
+ "profile.legend": "▇ menace · ▬ vue · ━ sol max. · ╍╍ sécurité",
  "profile.legend.base": "━ sol max. · ╍╍ sécurité",
  "told.title": "Ce que les joueurs voient de l’adversaire",
  "told.known": "Renseigné",
