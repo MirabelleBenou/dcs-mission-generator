@@ -1,10 +1,10 @@
 /** The groups that defend an objective: who stands where. */
 
 import { distance, normalDeg } from '../core/geo.js';
-import { BASE_MARGIN_M } from './limits.js';
+import { BASE_MARGIN_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { findSite } from './place.js';
-import { circleOf, covers, isLongArm } from './threats.js';
+import { circleOf, covers, isLongArm } from '../core/threats.js';
 
 /** No unit stands among houses, so the guards of a building in town are looked for as far as this. */
 const OUTSKIRTS_M = 2000;
@@ -18,7 +18,7 @@ const AREAS = {
   light: { minM: 250, maxM: 1100, spreadDeg: 90 },
   short: { minM: 1600, maxM: 3800, spreadDeg: 55 },
   medium: { fromCentre: true, minM: 7000, maxM: 15000, behind: true, spreadDeg: 100 },
-  earlyWarning: { fromCentre: true, minM: 9000, maxM: 24000, behind: true, spreadDeg: 65 },
+  earlyWarning: { fromCentre: true, minM: 9000, maxM: 24000, behind: true, spreadDeg: 60 },
 };
 const ROAD_WITHIN_M = { short: 2500, guns: 2500, medium: 2500, earlyWarning: 3500 };
 

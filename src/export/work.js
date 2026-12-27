@@ -1,6 +1,6 @@
 /** The work file of DCS Mission Plan, `dcs-mission-plan-work-v1`: the briefing filled in, the flights, their routes, the map layer. */
 import { loadTables } from '../core/tables.js';
-import { briefingOf, orderText, theObjective, typedTexts } from './briefing.js';
+import { briefingOf, orderText, theObjective, typedTexts, untoldText } from './briefing.js';
 import { metarOf } from './briefing_weather.js';
 import { idOf } from './dice.js';
 import { latLonOf, layersKey, requireProjection } from './layers.js';
@@ -166,7 +166,7 @@ function briefingKey(picture, briefing, words, seed) {
     meta: { operation: '', mission: title, date, time: clockText(startS).slice(0, 5), format: 'simple' },
     sitac: {
       date: date.split('-').reverse().join('-'),
-      points: [...textOf(briefing, 'situation'), ...textOf(briefing, 'enemy'), ...textOf(briefing, 'weather'), ...typedElsewhere(briefing)],
+      points: [...['context', 'situation', 'enemy', 'weather'].flatMap((id) => textOf(briefing, id)), ...typedElsewhere(briefing)],
       metar: metarOf(picture),
     },
     mission: {
@@ -201,8 +201,9 @@ function fieldsOf({ flights }) {
 }
 
 /** The four boxes of the threats. Armour is that of the objective, and of everything else when everything is told. */
-function threatCells({ intel, objective, threats, seen }, words) {
-  const all = [...(objective?.defences ?? []), ...threats.map((t) => t.system)],
+function threatCells(picture, words) {
+  const { intel, objective, threats, seen } = picture,
+    all = [...(objective?.defences ?? []), ...threats.map((t) => t.system)],
     unique = [...new Map(all.map((s) => [s.id, s])).values()];
   const cell = (...kinds) =>
     unique
@@ -210,7 +211,7 @@ function threatCells({ intel, objective, threats, seen }, words) {
       .map(({ label, fireM }) => words.typeset(fireM ? `${label} (${words.distance(fireM)})` : label))
       .join(', ');
   const radars = cell('radar'),
-    note = intel === 'none' ? words.say(objective ? 'enemy.unknownDefence' : 'enemy.unknown') : radars && radarsText(unique, words);
+    note = intel === 'none' ? untoldText(picture, words) : radars && radarsText(unique, words);
   const { types } = loadTables().vehicles,
     ground = [...new Set([...(objective?.types ?? []), ...seen.flatMap((g) => g.types)])],
     ofFamily = (family) => ground.filter((t) => types[t]?.family === family).map((t) => types[t].name?.[words.lang] ?? t);

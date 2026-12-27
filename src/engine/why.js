@@ -3,10 +3,10 @@
 import { distance, headingTo } from '../core/geo.js';
 import { angleBetween } from './geometry.js';
 import { heightAbove } from './heights.js';
-import { ARRIVAL_SPREAD_DEG, MEDIUM_RANGE_M } from './limits.js';
+import { ARRIVAL_SPREAD_DEG, MEDIUM_RANGE_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { nearestPlace } from './place.js';
-import { isLongArm } from './threats.js';
+import { isLongArm } from '../core/threats.js';
 
 /** Every reason the generator can give, with the names of its values. */
 export const REASONS = {
@@ -46,7 +46,7 @@ export const REASONS = {
 export const REFUSALS = [
   'BAD_ORDER', 'GENRE_NOT_YET', 'NO_TERRAIN', 'NO_BASE', 'NO_PLACE', 'NO_BRIDGE', 'NO_BUILDING', 'NO_AIRFIELD', 'NO_ROAD', 'NO_STAND',
   'NOT_FLYABLE', 'ENEMY_BASE',
-  'NOT_FOUND', 'TARGET_FRIENDLY', 'OBJECTIVE_FLIES', 'BUDGET_SPENT', 'NOT_IN_SERVICE', 'BASE_UNDER_THREAT', 'OUT_OF_REACH',
+  'NOT_FOUND', 'TARGET_FRIENDLY', 'OBJECTIVE_FLIES', 'BUDGET_SPENT', 'NOT_IN_SERVICE', 'BASE_UNDER_THREAT', 'TOO_FAR_FOR_SESSION',
   'INITIAL_POINT_UNDER_FIRE', 'WAY_OUT_UNDER_FIRE', 'WAY_UNDER_FIRE', 'ROUTE_KEPT', 'OBJECTIVE_NEUTRAL', 'FAR_FROM_ASKED',
   'DATE_OUT_OF_PERIOD',
 ];
@@ -62,7 +62,8 @@ export function because(code, params = {}) {
 }
 
 const round = (value) => Math.round(value);
-const nameOf = (base) => (base.airfield ? base.airfield.name : '');
+/** An airfield, or the pad that a flight starts beside. */
+const nameOf = (base) => (base.airfield || base.pad || { name: '' }).name;
 
 /** Where it is, from the nearest town or airfield. */
 function nearPlace(terrain, point) {

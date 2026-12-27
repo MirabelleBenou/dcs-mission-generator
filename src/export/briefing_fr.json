@@ -3,6 +3,7 @@
   "untitled": "Mission sans titre",
   "and": "et",
   "sections": {
+    "context": "Contexte",
     "situation": "Situation",
     "enemy": "Ennemi",
     "objective": "Objectif",
@@ -187,7 +188,9 @@
     "fromObjective": " à {distance} {towards} de l’objectif",
     "nearObjective": " à moins de 1 km de l’objectif",
 
-    "situation.when": "{theatre}, {date}. La mission commence à {time}, heure locale.",
+    "context.when": "{theatre}{region}, {date}. La mission commence à {time}, heure locale.",
+    "context.region": ", région {ofPlace}",
+
     "situation.ours": "Un objectif ami est à protéger{where} : {the}.",
     "situation.free": "La mission ne désigne aucun objectif.",
     "situation.friend": "Force amie{bearing}{at} : {counts}.",

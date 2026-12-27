@@ -1,7 +1,9 @@
 /** What can be done to a chosen thing, from the bar under the map as from the panel. */
 import { groupById } from '../core/views.js';
 import { offset } from '../core/geo.js';
+import { citedText } from './cited.js';
 import { el } from './dom.js';
+import { groupRef, heldBy } from './held.js';
 import { t } from './i18n.js';
 import { button, confirmLoss, openWindow } from './kit.js';
 import { sayRefusal } from './refusals.js';
@@ -13,7 +15,16 @@ const BESIDE_M = [500, 1000, 2000];
 /** Takes a thing away. If a trigger, a task or a link still names it, asks first. @param {import('./session.js').Session} session */
 export async function remove(session, { kind, id }) {
   const refs = kind === 'group' && isTogether(session, id) ? await askWhole(setOf(session.store.state, id), id) : [{ kind, id }];
-  if (refs) await removeAnd(session, refs, 'op.delete');
+  if (refs) await keepingGroup(session, () => removeAnd(session, refs, 'op.delete'));
+}
+
+/** When the unit in hand goes away, its group is in hand: what is left of it is what the user was working on. */
+async function keepingGroup(session, change) {
+  const { store, selection } = session, held = heldBy(session);
+  await change();
+  if (held?.level === 'unit' && !selection.get() && groupById(store.state, held.group.id)) {
+    selection.set(groupRef(store.state, held.group.id));
+  }
 }
 
 /** A group of a set: the whole set first, then this group alone. @returns {Promise<Object[] | null>}  null when the user gives up */
@@ -34,8 +45,8 @@ async function removeAnd(session, refs, label, after = []) {
   if (result.ok) return;
   const { code, params } = result.error.params;
   if (code !== 'STILL_REFERENCED') return void sayRefusal(result.error);
-  const n = params.references.filter(({ breaks }) => breaks).length;
-  if (await confirmLoss({ title: t('delete.named.title'), text: t('delete.named.text', { n }), verb: t('delete.named.verb') })) run(true);
+  const text = citedText(params.references);
+  if (await confirmLoss({ title: t('delete.named.title'), text, verb: t('delete.named.verb') })) run(true);
 }
 
 /** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */
@@ -57,12 +68,12 @@ export function changeCount(session, way) {
   const group = groupOfRef(state, chosen);
   const unit = group.units.find(({ id }) => id === chosen.id && chosen.kind === 'unit') ?? group.units.at(-1);
   if (way > 0) session.run('add_unit', { groupId: group.id, type: unit.type }, 'op.addUnit');
-  else if (group.units.length > 1) takeOut(session, group, unit);
+  else if (group.units.length > 1) keepingGroup(session, () => takeOut(session, group, unit));
 }
 
 /** The others close up when the group stands in a formation. */
 function takeOut(session, { id: groupId, meta, units }, unit) {
   const inOrder = meta?.formation && unit !== units.at(-1);
   const closeUp = inOrder ? [{ op: 'arrange_units', input: { groupId, layout: meta.formation } }] : [];
-  removeAnd(session, [{ kind: 'unit', id: unit.id }], 'op.removeUnit', closeUp);
+  return removeAnd(session, [{ kind: 'unit', id: unit.id }], 'op.removeUnit', closeUp);
 }

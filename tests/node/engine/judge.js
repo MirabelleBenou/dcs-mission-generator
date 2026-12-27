@@ -13,7 +13,13 @@ const SHORT_SAM = /^(Osa 9A33|Tor 9A331|Roland ADS|rapier_fsa_launcher)/;
 const WARNING_RADAR = /^(1L13|55G6|P14_SR|FPS-117$)/;
 const SKILL_FACTOR = { Average: 1, Good: 1.2, High: 1.4 };
 const FIGHTER_POINTS = 2;
-const MINUTES_OVER_TARGET = 15;
+/** By kind of aircraft: the minutes on the ground and over the objective, then the speed from end to end, and the most in any case. */
+const WAY = {
+  helicopter: { minutes: 25, kmh: () => 180, mostM: 220000 },
+  plane: { minutes: 25, kmh: (cruise) => cruise * 0.85, mostM: 700000 },
+};
+/** With less room than this, there is no time for a way back that is another one. */
+const LOOP = 1.07;
 const START_UP_MIN = 10;
 const ROUND_ABOUT_MIN = 10;
 const MOST_GROUND_UNITS = 120;
@@ -57,6 +63,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     const has = (pattern) => g.units.some((u) => pattern.test(u.type));
     const [far, away] = [distance(g, objective), between(heading(objective, g), axis)];
     if (has(LONG_RANGE_SAM)) say('M4 long range drawn', g);
+    if (has(MEDIUM_SAM) && result.summary.distanceM < rangeOf(g) + 15000) say('M4 medium range too close to the base', g);
     if (has(MEDIUM_SAM) && (far < 6800 || far > 15400)) say('M4 medium range place', g, Math.round(far));
     if (has(SHORT_SAM) && !isSecond(g) && away > 95) say('M4 short range off the axis', g, Math.round(away));
     if (has(WARNING_RADAR) && !isSecond(g) && away < 75) say('M4 radar in front', g, Math.round(away));
@@ -266,10 +273,13 @@ function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, f
   const [start, initial, target, out, home] = [0, at('IP'), over, over + 1, end].map((i) => g.route[i]);
   if (!target || distance(target, objective) > 50) { say('M8 misses the objective', g); return; }
   if (distance(start, home) > 5000) say('M8 does not come home', g);
-  if (between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
-  const lengthM = g.route.slice(1).reduce((sum, p, i) => sum + distance(p, g.route[i]), 0);
-  const { cruiseKmh } = weights.aircraft[g.units[0].type];
-  if (lengthM / 1000 / cruiseKmh * 60 + MINUTES_OVER_TARGET > order.sessionMin && !told.has('OUT_OF_REACH')) say('M3 out of reach', g);
+  // from the middle of the airfield, whatever the stand
+  const lengthM = [home, ...g.route.slice(1)].reduce((sum, p, i, all) => sum + (i ? distance(p, all[i - 1]) : 0), 0);
+  const { minutes, kmh, mostM } = WAY[g.category];
+  const allowedM = Math.min(mostM, (order.sessionMin - minutes) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
+  if (lengthM > allowedM + 1 && !told.has('TOO_FAR_FOR_SESSION')) say('M3 too far for the session', g, Math.round(lengthM / 1000));
+  const hasRoom = allowedM > 2 * LOOP * distance(home, objective);
+  if (hasRoom && between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   const circles = circlesOf(foes.filter((f) => rangeOf(f) > 3000), rangeOf);
   const covered = (p, margin) => circles.some((c) => distance(c, p) < c.reach + margin);
   if (covered(initial, 2950) && !told.has('INITIAL_POINT_UNDER_FIRE')) say('M8 initial point under fire', g);
@@ -280,7 +290,7 @@ function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, f
   const ofOthers = circles.filter((c) => distance(c, objective) >= c.reach + 300);
   const under = samplesOf(g.route).filter((p) => ofOthers.some((c) => distance(c, p) < c.reach)).length;
   if (under > 2 && !told.has('WAY_UNDER_FIRE')) say('M8 under fire and not told', g, under);
-  if (distance(start, objective) < 20000 || told.has('OUT_OF_REACH')) return; // too short for two ways, or for any detour
+  if (distance(start, objective) < 20000 || !hasRoom) return; // too short for two ways, or for any detour
   const cross = there.slice(1).some((p, i) => back.slice(1).some((q, j) => {
     const legs = [there[i], p, back[j], q];
     return crosses(...legs) && legs.every((l) => distance(l, start) > 8000);

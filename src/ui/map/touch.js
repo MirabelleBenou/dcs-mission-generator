@@ -1,0 +1,80 @@
+/** What a finger on a mark does: it chooses. The whole comes first, a step closer comes with the next touch (held.js says which). */
+import { groupOfUnit } from '../../core/views.js';
+import { groupRef, pointRef, touched, wholeRef } from '../held.js';
+import { map, mode, showOnMap, toLatLng } from '../rp.js';
+import { setOf } from '../sets.js';
+import { COVERED_PX, insertPoint } from './handles.js';
+
+const DEEPEST_ZOOM = 17;
+
+const leadOf = (scene, grip) => scene?.leads.find(({ thing }) => thing.key === grip);
+
+/** All that a symbol stands for when a choice is to be made: the objective comes first, without asking. */
+export function foldedUnder(scene, grip) {
+  const lead = leadOf(scene, grip);
+  return lead?.under.length && !lead.thing.objective ? [lead.thing, ...lead.under] : [];
+}
+
+/** What the symbol in hand hides from the finger, with itself; nothing when it hides nothing. */
+function coveredBy(lead, leads) {
+  const hidden = leads.filter(other => other !== lead && Math.hypot(other.x - lead.x, other.y - lead.y) < COVERED_PX);
+  return hidden.length ? [lead.thing, ...hidden.flatMap(({ thing, under }) => [thing, ...under])] : [];
+}
+
+/** Goes close enough for the things that are folded together to come apart. */
+function goCloser(things) {
+  const views = things.map(({ view }) => view), before = map().getZoom();
+  showOnMap(views, DEEPEST_ZOOM);
+  if (map().getZoom() <= before) map().setView(toLatLng(views[0]), before + 1, { animate: false });
+}
+
+/**
+ * @param {import('../app.js').App} app
+ * @param {() => Object | null} sceneNow  what is drawn: see map.js
+ * @param {{ open: Function }} foldedList
+ * @returns {(grip: string) => void}
+ */
+export function createTouch(app, sceneNow, foldedList) {
+  // what the last touch chose: only then does the next one go closer. What was just put, or chosen in the panel, is touched whole first
+  let last = null;
+  const choose = ref => {
+    const { selection, tool } = app.session;
+    if (tool.get().name !== 'choose') tool.set('choose');
+    selection.set(ref);
+    last = mode() === 'edit' ? selection.get() : null;
+  };
+
+  const offer = things => {
+    const { tables, nameOf } = sceneNow();
+    foldedList.open(things, { tables, nameOf, onChoose: ({ kind, id }) => choose({ kind, id }), onCloser: () => goCloser(things) });
+  };
+
+  /** Chooses, or, when it changes nothing, gives what lies under the symbol in hand. */
+  const chooseOrOffer = (grip, ref) => {
+    const { selection } = app.session, now = selection.get(), scene = sceneNow(), lead = leadOf(scene, grip);
+    const things = now !== null && now === last && lead ? coveredBy(lead, scene.leads) : [];
+    choose(ref);
+    if (things.length && selection.get() === now) offer(things);
+  };
+
+  /** The ref of a group, or of one of its units, that a finger has just touched. */
+  const refOf = (groupId, unitId) => {
+    const { session } = app, { state } = session.store, now = session.selection.get();
+    if (mode() !== 'edit') return wholeRef(state, groupId);
+    const inSite = new Set(setOf(state, groupId).members.map(({ id }) => `group ${id}`));
+    const apart = unitId !== null || sceneNow().leads.filter(({ thing }) => inSite.has(thing.key)).length > 1;
+    return touched(session, { groupId, unitId, again: now !== null && now === last, apart });
+  };
+
+  return grip => {
+    const [kind, number] = grip.split(' '), id = Number(number), { session } = app, { state } = session.store;
+    const things = foldedUnder(sceneNow(), grip);
+    if (things.length) offer(things);
+    else if (kind === 'insert') insertPoint(session, id);
+    else if (kind === 'point') session.selection.set(pointRef(session, session.selection.get().point === id ? null : id));
+    else if (kind === 'target') chooseOrOffer(grip, { kind, id });
+    else if (kind === 'group') chooseOrOffer(grip, refOf(id, null));
+    else if (kind === 'unit') choose(refOf(groupOfUnit(state, id).id, id));
+    else choose(kind === 'site' ? wholeRef(state, id) : groupRef(state, id));
+  };
+}

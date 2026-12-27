@@ -1,6 +1,6 @@
 /**
  * What DCS has no place for: how a group came here, the targets that are already on the map, the objective, the order given to the
- * generator.
+ * generator, what is drawn on the map of the page.
  * Saved in the .miz as mission_generator.json, so it is read back with the same care as any file from outside.
  */
 import { problemWith } from './schema.js';
@@ -57,6 +57,16 @@ const TARGET = {
   additionalProperties: false,
 };
 
+/** The layers of Mission Plan. What is in an item is for the page to check when it draws it. */
+export const DRAWINGS = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: { id: { type: 'string', minLength: 1 }, name: { type: 'string' }, items: { type: 'array', items: { type: 'object' } } },
+    required: ['id', 'items'],
+  },
+};
+
 const META = {
   type: 'object',
   properties: {
@@ -81,6 +91,7 @@ const META = {
         additionalProperties: false,
       },
     },
+    drawings: DRAWINGS,
   },
   required: ['format', 'groups', 'targets'],
 };
@@ -92,6 +103,7 @@ const EMPTY = Object.freeze({
   objective: null,
   generator: null,
   briefing: Object.freeze({}),
+  drawings: Object.freeze([]),
 });
 
 /** The meta of a mission that nobody has touched here. Always the same object. */
@@ -110,9 +122,9 @@ export function readMeta(text, { groupIds, zoneIds }) {
   const groups = Object.fromEntries(Object.entries(value.groups).filter(([id]) => groupIds.has(Number(id))));
   const targets = value.targets.map((t) => ({ ...t, zoneId: zoneIds.has(t.zoneId) ? t.zoneId : null }));
   // a part that a later version of this program wrote is kept: it is not ours to lose
-  const { objective = null, generator = null, briefing = {}, ...others } = value;
+  const { objective = null, generator = null, briefing = {}, drawings = [], ...others } = value;
   const stands = objective && (groupIds.has(objective.group) || targets.some((t) => t.id === objective.target));
-  return { ...others, format: FORMAT, groups, targets, objective: stands ? objective : null, generator, briefing };
+  return { ...others, format: FORMAT, groups, targets, objective: stands ? objective : null, generator, briefing, drawings };
 }
 
 function parse(text) {

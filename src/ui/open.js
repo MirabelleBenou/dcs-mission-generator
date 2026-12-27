@@ -24,13 +24,17 @@ export const openFile = keeper => ({
 
 async function openMission(app, file) {
   message(t('open.reading'));
+  const bytes = await bytesOf(file);
   try {
-    const state = await openMiz(await bytesOf(file));
+    const state = await openMiz(bytes);
     if (!knowsTheatre(state.theatre)) return sayRefusal({ code: 'THEATRE_WITHOUT_MAP', params: { theatre: state.theatre } });
     app.openMission(createStore(state, { terrain: app.terrain, tables: loadTables() }), { fileName: file.name.replace(/\.miz$/i, '') });
     message(t('open.done', { n: groups(state).length }), { kind: 'done' });
   } catch (error) {
     if (typeof error.code !== 'string') throw error;
-    sayRefusal(error);
+    // a file cut short has lost the end, where an archive says what it holds; its first letters still say that it was one
+    sayRefusal(error.code === 'NOT_A_ZIP' && isCutArchive(bytes) ? { code: 'DAMAGED', params: {} } : error);
   }
 }
+
+const isCutArchive = ([first, second]) => first === 0x50 && second === 0x4b;                      // « PK »

@@ -3,7 +3,7 @@ import { distance } from '../../../core/geo.js';
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
 import { message, numberField } from '../../kit.js';
-import { countryOf, put, setOption, sideField, tapText, typeField } from '../place.js';
+import { countryOf, inARowButton, put, setOption, sideField, tapText, typeField } from '../place.js';
 
 const START = { side: 'blue', type: 'Mi-24P', count: 2, from: null };
 const BASE_M = 4000;
@@ -17,7 +17,7 @@ const categoryOf = (tables, type) => (tables.aircraft.types[type].helicopter ? '
 export const flightTool = {
   id: 'flight',
   icon: 'flight',
-  wording: ({ from }) => from,
+  wording: ({ from, inARow }) => `${from?.x} ${from?.y} ${inARow}`,
   options(app) {
     const { side, type, count, from } = now(app);
     return [
@@ -26,6 +26,7 @@ export const flightTool = {
         familyOf: ({ helicopter }) => t(helicopter ? 'family.helicopter' : 'family.plane') }),
       numberField({ label: t('tool.flight.count'), value: count, min: 1, max: MOST, name: 'tool-count',
         onChange: n => setOption(app, 'count', n) }),
+      inARowButton(app),
       tapText(t(from ? 'tool.flight.next' : 'tool.flight.first')),
     ];
   },
@@ -47,15 +48,12 @@ function nearestBase(terrain, point) {
 const putOnParking = (app, { id }) => putFlight(app, { start: 'parkingCold', airbaseId: id });
 const putInTheAir = (app, pos, next) => putFlight(app, { start: 'air', pos, route: [{ pos: next }] });
 
-/** After that, each tap adds a point to its route. */
 function putFlight(app, start) {
   const { side, type, count } = now(app), tables = loadTables();
   const country = countryOf(app, tables, { side, category: categoryOf(tables, type), types: [type] });
   if (!country) return;
+  setOption(app, 'from', null);
   const done = put(app, { op: 'add_flight', inputs: [{ side, country, type, count, player: true, ...start }], label: 'op.addFlight',
     refOf: ({ groupId }) => ({ kind: 'group', id: groupId }) });
-  setOption(app, 'from', null);
-  if (!done) return;
-  app.session.tool.set('choose', { addPoints: true });
-  message(t('tool.flight.route'), { kind: 'done' });
+  if (done) message(t('tool.flight.route'), { kind: 'done' });
 }

@@ -24,6 +24,8 @@ const MEAN_MS = 50;
 const MAY_BE_MISSING = {
   bridge: 'NO_BRIDGE', building: 'NO_BUILDING', runway: 'NO_AIRFIELD',
 };
+/** What a check finds in a draw, the draw has said itself. */
+const SAID_BY_THE_DRAW = { TOO_FAR: 'TOO_FAR_FOR_SESSION', ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
 const YEARS = { coldWar: [1961, 1991], modern: [1992, 2012] };
 /** Before that year, some of the equipment of the lists did not exist. */
 const ALL_IN_SERVICE_FROM = 1970;
@@ -76,7 +78,12 @@ test('every draw over Syria keeps the rules, and fails only where the map has no
       continue;
     }
     drawn++;
-    assert.deepEqual(check(after, { terrain, tables }).filter((c) => !c.ok).map((c) => c.code), [], JSON.stringify(order));
+    const said = result.refused.map(({ code }) => code);
+    // whoever orders an aircraft before its time is told so, and gets it
+    const isOrdered = ({ type }) => order.players.flights.some((flight) => flight.type === type);
+    const found = check(after, { terrain, tables })
+      .filter((c) => c.state === 'toSee' && !(c.code === 'TOO_RECENT' && c.params.found.every(isOrdered))).map((c) => c.code);
+    assert.deepEqual(found.filter((code) => !said.includes(SAID_BY_THE_DRAW[code])), [], JSON.stringify(order));
   }
   assert.ok((failures.NO_PLACE || 0) <= drawn / 100, `${failures.NO_PLACE} orders without a place, for ${drawn} missions`);
   console.log(`# ${drawn} missions; not drawn: ${JSON.stringify(failures)}`);

@@ -2,8 +2,9 @@
  * What the map and the panels share about the open mission: what is chosen, the tool in hand, where to look. The map does not know the
  * panels, the panels do not know the map: they meet here and in the state. No DOM, so that it runs in Node too.
  *
- * @typedef {{ kind: 'group' | 'unit' | 'target' | 'zone', id: number, point: number | null }} Selection
- *   `point`: the place in `GroupView.route` of the chosen waypoint of a group, or null
+ * @typedef {{ kind: 'group' | 'unit' | 'target' | 'zone', id: number, point: number | null, alone: boolean }} Selection
+ *   `point`: the place in `GroupView.route` of the chosen waypoint of a group, or null; `alone`: this group without the rest of its site
+ *   (held.js says what is in hand)
  * @typedef {'choose' | 'unit' | 'template' | 'building' | 'target' | 'flight'} ToolName
  *
  * @typedef {Object} Session
@@ -12,8 +13,9 @@
  *   result. `labelKey` is the key of a text: undo and redo translate it when they show it. A field that says the refusal itself calls
  *   `store.run`
  * @property {(labelKey: string) => Object} gesture  store.gesture, with a key of a text as well
- * @property {{ get: () => Selection | null, set: (ref: { kind: string, id: number, point?: number | null } | null) => void,
- *   subscribe: (fn: (selection: Selection | null) => void) => (() => void) }} selection  it empties itself when the thing goes away
+ * @property {{ get: () => Selection | null, set: (ref: { kind: string, id: number, point?: number | null, alone?: boolean } | null)
+ *   => void, subscribe: (fn: (selection: Selection | null) => void) => (() => void) }} selection  it empties itself when the thing goes
+ *   away
  * @property {{ get: () => { name: ToolName, options: Object }, set: (name: ToolName, options?: Object) => void,
  *   subscribe: (fn: (tool: { name: ToolName, options: Object }) => void) => (() => void) }} tool  each tool keeps its options: `set` adds
  *   to them
@@ -64,7 +66,7 @@ export function createSession({ store, sayRefusal = () => {} }) {
     gesture: labelKey => store.gesture(labelKey),
     selection: {
       get: chosen.get,
-      set: ref => choose(ref && Object.freeze({ kind: ref.kind, id: ref.id, point: ref.point ?? null })),
+      set: ref => choose(ref && Object.freeze({ kind: ref.kind, id: ref.id, point: ref.point ?? null, alone: Boolean(ref.alone) })),
       subscribe: chosen.subscribe,
     },
     tool: {
@@ -96,7 +98,7 @@ function channel(value) {
   };
 }
 
-const same = (a, b) => a === b || Boolean(a && b && a.kind === b.kind && a.id === b.id && a.point === b.point);
+const same = (a, b) => a === b || Boolean(a && b && ['kind', 'id', 'point', 'alone'].every(name => a[name] === b[name]));
 
 function exists(state, { kind, id }) {
   if (kind === 'group') return Boolean(groupById(state, id));

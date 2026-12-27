@@ -20,11 +20,14 @@ const MOST_PLACES = 5;
 const MOST_FRIENDS = 3;
 const MOST_SEEN = 12;
 const SEEN_WITHIN_M = 30000;
-/** What does not depend on what the players are told: a correction there holds at every level. */
-const SAME_AT_EVERY_LEVEL = ['flights', 'weather', 'timings', 'frequencies'];
+/** What both sides may read: it says where and when, never what for. */
+export const FOR_EVERYBODY = ['context', 'weather'];
+/** What does not depend on what the players are told of the enemy: a correction there holds at every level. */
+const SAME_AT_EVERY_LEVEL = ['flights', 'timings', 'frequencies'];
 
 /** @type {Record<string, (picture: object, words: object) => [string, string][]>} the lines of each section, by key */
 const SECTIONS = {
+  context: contextLines,
   situation: situationLines,
   enemy: enemyLines,
   objective: objectiveLines,
@@ -50,7 +53,8 @@ export function writeBriefing(state, { lang = 'fr', ...options } = {}) {
 export function briefingOf(picture, lang, corrections) {
   const words = wordsOf(lang);
   const sections = Object.entries(SECTIONS).map(([id, linesOf]) => {
-    const prefix = SAME_AT_EVERY_LEVEL.includes(id) ? lang : `${lang}.${picture.intel}`;
+    const own = SAME_AT_EVERY_LEVEL.includes(id) ? [picture.side] : [picture.side, picture.intel],
+      prefix = [lang, ...(FOR_EVERYBODY.includes(id) ? [] : own)].join('.');
     const lines = linesOf(picture, words).map(([key, text]) => lineOf(`${prefix}.${key}`, words.typeset(text), corrections));
     return { id, title: words.text('sections', id), lines };
   });
@@ -115,17 +119,24 @@ function namesIn(words, { system, airfield }) {
 
 export const theObjective = (words, objective) => words.ofThing(objective.thing, 'the', namesIn(words, objective));
 
-// ---------------------------------------------------------------- situation
+// ---------------------------------------------------------------- context and situation
 
-function situationLines(picture, words) {
-  const { theatre, date, startS, objective, friends } = picture;
-  const when = words.say('situation.when', {
+/** The other side reads this too: the region is that of an airfield, for the nearest town would say where to look. */
+function contextLines({ theatre, date, startS, objective, airfields }, words) {
+  const near = objective && nearestOf(airfields, objective.place);
+  const when = words.say('context.when', {
     theatre: words.text('theatres', theatre) ?? theatre,
+    region: near ? words.say('context.region', { ofPlace: words.of(near.name), place: near.name }) : '',
     date: words.date(date),
     time: words.time(startS),
   });
-  if (!objective) return [['situation.when', when], ['situation.objective', words.say('situation.free')]];
-  return [['situation.when', when], ['situation.objective', heldText(picture, words)], ...friendLines(picture, words, friends)];
+  return [['context.when', when]];
+}
+
+function situationLines(picture, words) {
+  const { objective, friends } = picture;
+  if (!objective) return [['situation.objective', words.say('situation.free')]];
+  return [['situation.objective', heldText(picture, words)], ...friendLines(picture, words, friends)];
 }
 
 function heldText(picture, words) {
@@ -151,7 +162,7 @@ function friendLines(picture, words, friends) {
 
 function enemyLines(picture, words) {
   const { intel, objective, threats, fighters } = picture;
-  if (intel === 'none') return [['enemy.unknown', words.say(objective ? 'enemy.unknownDefence' : 'enemy.unknown')]];
+  if (intel === 'none') return [['enemy.unknown', untoldText(picture, words)]];
   const lines = threats.map((threat) => [`enemy.${threat.system.id}`, threatText(picture, words, threat)]);
   if (objective?.defences.length)
     lines.unshift(['enemy.onSite', words.say('enemy.onSite', { list: words.list(objective.defences.map((s) => reachText(words, s))) })]);
@@ -160,6 +171,9 @@ function enemyLines(picture, words) {
   if (intel === 'known') return [...lines, ['enemy.untold', words.say('enemy.untold')]];
   return [...lines, ...seenLines(picture, words)];
 }
+
+/** What is said of the enemy when nothing is told. */
+export const untoldText = ({ objective }, words) => words.say(objective && !objective.ours ? 'enemy.unknownDefence' : 'enemy.unknown');
 
 const reachText = (words, { label, fireM, kind }) =>
   kind === 'radar' ? words.say('enemy.sees', { label }) : words.say('enemy.reach', { label, range: words.distance(fireM) });

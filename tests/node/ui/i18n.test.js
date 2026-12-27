@@ -22,6 +22,16 @@ test('French has its thin spaces and its curved apostrophes', () => {
   }
 });
 
+test('a number that can be one has its singular', () => {
+  const several = ['check.MANY_UNITS.wrong'];                 // hundreds of vehicles
+  for (const [language, all] of Object.entries(texts)) {
+    for (const [key, text] of Object.entries(all)) {
+      if (/\.(one|other)$/.test(key) || several.includes(key)) continue;
+      assert.doesNotMatch(text, /\{(points|count|good|maximum)\}\s\p{L}{4,}/u, `${language}: ${key}`);
+    }
+  }
+});
+
 test('every key written in the code has a text', () => {
   const files = readdirSync(new URL('src/', root), { recursive: true }).filter(name => name.endsWith('.js'));
   const known = key => key in texts.fr || `${key}.other` in texts.fr;
@@ -36,6 +46,9 @@ test('a text takes its parameters, its numbers and its plural from the language'
   assert.equal(t('groups', { n: 0 }), '0 groupe');
   assert.equal(t('groups', { n: 1316, name: '{n} $& <b>' }), '1\u202f316 groupes de {n} $& <b>');
   assert.equal(t('plain', { n: 2 }), 'Déjà 2 fois');
+  useLanguage('fr', texts.fr);
+  assert.match(t('check.TOO_RECENT.wrong', { type: 'T-55', from: 1984 }), / 1984\.$/, 'a year is no quantity');
+  assert.match(t('draw.DATE_OUT_OF_PERIOD', { year: 1999 }), /^1999 /);
   useLanguage('en', { 'groups.one': '{n} group', 'groups.other': '{n} groups' });
   assert.equal(t('groups', { n: 0 }), '0 groups');
   assert.equal(t('groups', { n: 1316 }), '1,316 groups');

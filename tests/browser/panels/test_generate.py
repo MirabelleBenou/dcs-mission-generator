@@ -32,6 +32,60 @@ def test_an_order_gives_a_mission_that_can_be_flown_and_one_undo_takes_it_away(o
     assert groups(mission) == placed
 
 
+@pytest.mark.parametrize('language,width,touch', [('fr', 390, True), ('en', 1440, False)])
+def test_a_base_and_a_place_too_far_for_the_session_the_draw_says_first_what_it_would_take(online, language, width, touch):
+    mission = online(width, 844, language=language, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    palmyra = mission.field('order.base.0').locator('option', has_text='Palmyra').first.get_attribute('value')
+    mission.choose('order.base.0', palmyra)
+    mission.choose('order.near', 'Hama')
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')                         # some draws find no base that would do
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    [first, *_] = page.evaluate('missionGenerator.store.state.meta.generator.refused')
+    assert (first['code'], first['params']['sessionMin']) == ('TOO_FAR_FOR_SESSION', 60)
+    if width < 1024:
+        mission.tab('mission')
+    said = page.locator('.mg-far').inner_text()
+    assert first['params']['base'] in said and re.search(r'\d+ km', said) and '{' not in said, said
+    mission.unfold()
+    assert mission.text('check.TOO_FAR') in page.locator('.mg-checks .mg-wrong').first.inner_text()
+    assert said not in page.locator('[data-fold="mission.draw"]').inner_text(), 'once is enough'
+    # once the flight is gone, or its way shorter, nobody says it any more
+    mission.run('delete_objects', {'refs': [{'kind': 'group', 'id': g['id']} for g in groups(mission) if g['category'] == 'helicopter']})
+    assert page.locator('.mg-far').count() == 0
+
+
+@pytest.mark.parametrize('width,height,touch', [(390, 844, True), (1440, 900, False)])
+def test_what_a_draw_says_first_is_in_sight_after_each_draw(online, width, height, touch):
+    mission = online(width, height, touch=touch).with_terrain()
+    page, far = mission.page, mission.page.locator('.mg-far')
+    press = lambda button: button.tap() if touch else button.click()
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    tiyas = mission.field('order.base.0').locator('option', has_text='Tiyas').first.get_attribute('value')
+    mission.choose('order.base.0', tiyas)
+    mission.choose('order.near', 'Homs')
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')
+    for draw in range(3):
+        press(mission.button('order.generate'))
+        page.wait_for_function('missionGenerator.store?.state.meta.generator')
+        far.wait_for()
+        panel, said = page.locator('.mg-panel').bounding_box(), far.bounding_box()
+        assert page.locator('.mg-panel').evaluate('panel => panel.scrollTop') == 0, draw
+        assert said['y'] >= panel['y'] and said['y'] + said['height'] <= panel['y'] + panel['height'], draw
+        base = page.evaluate('missionGenerator.store.state.meta.generator.refused')[0]['params']['base']
+        assert base == 'Al Qusayr' and 'partir d’Al Qusayr' in far.inner_text(), base
+        mission.unfold()
+        press(mission.in_panel('list.changeOrder'))              # low in the panel: that is where it was left
+
+
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):
     first = online().with_terrain().draw('TIR-7')
     same = groups(first)
@@ -65,6 +119,23 @@ def test_what_is_touched_or_put_by_hand_stays_through_another_draw(online):
     assert [group for group in groups(mission) if group['name'] == 'À moi']
 
 
+def test_what_stays_through_the_next_draw_is_said_by_site(online):
+    mission = online().with_terrain().draw('TIR-1')
+    items = groups(mission)
+    site = {item['id']: mission.group(item['id'])['meta'].get('site') for item in items}
+    piece = next(item for item in items if item['side'] == 'red' and list(site.values()).count(site[item['id']]) > 1)
+    whole = {item['name'] for item in items if site[item['id']] == site[piece['id']]}
+    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': piece['id']}], 'byBearingDeg': 90, 'byDistanceM': 60})
+    mission.unfold()
+    mission.in_panel('list.changeOrder').click()
+    said = mission.page.locator('.mg-panel').inner_text()
+    assert f"({site[piece['id']]})" in said and said.count(mission.text('order.kept', list='')[:20]) == 1
+    mission.button('order.back').click()
+    mission.button('order.again').click()
+    assert whole <= {item['name'] for item in groups(mission)}
+    mission.page.locator('#toast', has_text=mission.text('order.stayed.other', n=len(whole))).wait_for()
+
+
 def test_a_flight_put_by_hand_is_led_to_the_objective_of_each_draw(online):
     mission = online().with_terrain()
     mission.start('blank')
@@ -84,6 +155,35 @@ def test_a_flight_put_by_hand_is_led_to_the_objective_of_each_draw(online):
     assert far_from_objective() < 5000
     mission.button('order.again').click()
     assert far_from_objective() < 5000 and len(mission.group(flight)['units']) == 2
+
+
+def test_the_budget_is_the_same_number_wherever_it_is_said(online):
+    mission = online().with_terrain()
+    for seed in ('TIR-1', 'TIR-2', 'TIR-3', 'TIR-4'):
+        mission.draw(seed) if seed == 'TIR-1' else mission.button('order.again').click()
+        summary = mission.page.evaluate('missionGenerator.store.state.meta.generator.summary')
+        spent, left = summary['threatPoints'] + summary['alreadyThere'], summary['unspent']
+        assert spent + left['points'] == summary['budget']
+        mission.unfold()
+        said = mission.page.locator('.mg-section', has_text=mission.text('list.draw')).inner_text()
+        assert mission.text('list.budget', points=spent, budget=summary['budget']) in said
+        number = 'one' if left['points'] < 2 else 'other'
+        assert (mission.text(f"unspent.{left['code']}.{number}", n=left['points']) in said) is (left['points'] > 0)
+
+
+def test_a_site_of_medium_range_only_comes_when_it_is_asked_for(online):
+    mission = online().with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    assert mission.field('order.mediumRange').count() == 0
+    mission.choose('order.nature', 'samSite')
+    mission.field('order.mediumRange').set_checked(True)
+    mission.order('TIR-6')
+    mission.button('order.generate').click()
+    mission.page.wait_for_function('missionGenerator.store')
+    noted = mission.page.evaluate('missionGenerator.store.state.meta.generator')
+    assert noted['order']['objective'] == {'kind': 'samSite', 'sam': 'medium'}
+    assert 'MEDIUM_RANGE_ASKED' in [reason['code'] for reason in noted['summary']['objective']['why']]
 
 
 def test_the_whole_way_with_the_keyboard(online):

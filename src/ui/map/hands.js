@@ -17,10 +17,21 @@ const SLOP_PX = { mouse: 4, touch: 9, pen: 6 };
 const LATE_CLICK_MS = { mouse: 50, touch: 400, pen: 400 };
 const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
+/** What is under the hand. The marks of the units are wider than their arrows: where some overlap, it is the closest, not the top one. */
+function gripOf(event) {
+  const top = event.target.closest?.('[data-grip]')?.dataset.grip, { clientX: x, clientY: y } = event;
+  if (!top?.startsWith('unit ') || x === undefined) return top;
+  const far = mark => {
+    const { left, right, top: above, bottom } = mark.getBoundingClientRect();
+    return Math.hypot((left + right) / 2 - x, (above + bottom) / 2 - y);
+  };
+  return document.elementsFromPoint(x, y).map(element => element.closest('[data-grip^="unit "]')).filter(Boolean)
+    .sort((a, b) => far(a) - far(b))[0]?.dataset.grip ?? top;
+}
+
 /** @param {Hands} hands */
 export function listenToHands({ hold, tap, nudge }) {
   const container = map().getContainer();
-  const gripOf = event => event.target.closest?.('[data-grip]')?.dataset.grip;
   let held = null, deafUntil = 0;
 
   const release = () => {
@@ -91,11 +102,11 @@ export function listenToHands({ hold, tap, nudge }) {
     if (!afterDrag) tap(grip);
   }, true);
 
-  listenToKeys(container, gripOf, tap, nudge);
+  listenToKeys(container, tap, nudge);
 }
 
 /** Enter taps the mark that has the focus; the arrows move it, and the whole press is one gesture. */
-function listenToKeys(container, gripOf, tap, nudge) {
+function listenToKeys(container, tap, nudge) {
   let press = null;
   const end = () => {
     press?.nudge?.end();

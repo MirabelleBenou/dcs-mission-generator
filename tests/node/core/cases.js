@@ -103,6 +103,7 @@ export const WORKS = {
   set_airbase: { airbaseId: 44, side: 'red' },
   set_country_side: { country: 'Finland', side: 'blue' },
   set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
+  set_drawings: { layers: [{ id: 'l1', name: 'Drawn', visible: true, items: [{ id: 'i1', type: 'circle', radiusNm: 5 }] }] },
   set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {

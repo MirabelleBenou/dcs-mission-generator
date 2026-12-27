@@ -3,6 +3,7 @@
  */
 import { problemWith } from '../schema.js';
 import { asUntouched } from '../edit.js';
+import { followObjective } from '../follow.js';
 import { requireWritable } from '../foreign.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
@@ -20,6 +21,7 @@ import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
 import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
+import { setDrawings } from './drawings.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 import { TRIGGER_OPS } from './triggers.js';
@@ -155,10 +157,21 @@ const registry = new Map(
     setBriefing,
     setBriefingLine,
     setGenerator,
+    setDrawings,
     applyBatch,
     ...TRIGGER_OPS,
   ].map((op) => [op.name, op]),
 );
+
+const NOTHING = { changed: [], warnings: [] };
+
+/** Whatever an operation did to the objective, the flights that were going to it follow. Each operation of a batch has its own. */
+function withFollowers(ctx, op, result) {
+  const { state, followed } = followObjective(ctx, ctx.state, result.state, result.changed),
+    flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
+  if (!followed.length && !op.returns?.followed) return result;
+  return { ...result, state, changed: [...result.changed, ...flights], followed };
+}
 
 /** Every operation: `{ name, kind, summary, input, refuses, returns }`, as plain JSON. */
 export function listOperations() {
@@ -178,7 +191,7 @@ export function runOperation(ctx, name, input) {
   const problem = problemWith(op.input, input);
   if (problem) throw new Refusal(problem.code, problem.params);
   const { touch = true, ...asked } = input,
-    result = { state: ctx.state, changed: [], warnings: [], ...op.run(ctx, asked) };
+    result = name === 'apply_batch' ? op.run(ctx, asked) : withFollowers(ctx, op, { ...NOTHING, state: ctx.state, ...op.run(ctx, asked) });
   requireWritable(ctx.state, result.state, asked);
   return touch ? result : { ...result, state: asUntouched(ctx.state, result.state) };
 }

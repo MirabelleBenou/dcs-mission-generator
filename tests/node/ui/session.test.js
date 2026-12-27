@@ -32,7 +32,7 @@ test('the selection says each change once, and empties itself when the thing goe
   const { groupId, unitIds } = session.run('add_group', tank(), 'op.add');
   session.selection.set({ kind: 'group', id: groupId });
   session.selection.set({ kind: 'group', id: groupId, point: null });
-  assert.deepEqual(heard, [{ kind: 'group', id: groupId, point: null }]);
+  assert.deepEqual(heard, [{ kind: 'group', id: groupId, point: null, alone: false }]);
   session.selection.set({ kind: 'unit', id: unitIds[1] });
   session.store.undo();
   assert.equal(session.selection.get(), null);

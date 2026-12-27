@@ -8,33 +8,46 @@ import { groupOfRef, groupTitle } from '../titles.js';
 import { written } from '../refusals.js';
 import { firstText } from '../words.js';
 
-/** @param {import('../app.js').App} app @returns {Object[]}  what `check` of src/core gives, what is wrong first */
+const ORDER = ['toSee', 'good', 'notLooked'];
+const stateIs = wanted => ({ state }) => state === wanted;
+
+/** What is wrong comes first, what nobody looked at last. @param {import('../app.js').App} app */
 export function checksOf({ store, terrain }) {
   const all = check(store.state, { terrain, tables: loadTables() });
-  return [...all.filter(({ ok }) => !ok), ...all.filter(({ ok }) => ok)];
+  return ORDER.flatMap(state => all.filter(stateIs(state)));
 }
 
-/** « 15 sur 15 », or « 13 bons, 2 à voir ». */
+/** « 15 sur 15 », « 13 bons, 2 à voir »: what nobody could look at is counted apart, never as good. */
 export function checksSummary(checks) {
-  const wrong = checks.filter(({ ok }) => !ok).length, good = checks.length - wrong;
-  return wrong ? t('check.someWrong', { good, wrong }) : t('check.allGood', { good });
+  const [wrong, good, unlooked] = ORDER.map(state => checks.filter(stateIs(state)).length);
+  const said = wrong ? t('check.someWrong', { n: good, wrong }) : good ? t('check.allGood', { good }) : '';
+  return [said, unlooked && t('check.unlooked', { n: unlooked })].filter(Boolean).join(', ');
 }
 
-/** The section of the list. @param {import('../app.js').App} app */
-export function checksSection(app) {
-  const checks = checksOf(app);
-  return section({ id: 'mission.checks', title: t('mission.checks'), summary: checksSummary(checks), open: checks.some(({ ok }) => !ok),
+/** The section of the list. @param {import('../app.js').App} app @param {ReturnType<typeof checksOf>} checks */
+export function checksSection(app, checks) {
+  return section({ id: 'mission.checks', title: t('mission.checks'), summary: checksSummary(checks), open: checks.some(stateIs('toSee')),
     body: [el('ul', { class: 'mg-checks' }, ...checks.map(item => line(app, item)))] });
 }
 
-function line(app, { code, ok, params, refs }) {
-  const title = firstText([`check.${code}`, 'check.other'], { code });
-  if (ok) return el('li', {}, el('i', { 'aria-label': t('check.good') }, '✓'), el('b', {}, title));
+/** « Nos tables ne connaissent pas : … »: what lacked, by its name when the check says it. */
+export const whyNotLooked = (why, params = {}) =>
+  firstText([params.types && `check.notLooked.${why}.named`, `check.notLooked.${why}`].filter(Boolean), written(params));
+
+const sign = (state, mark) => el('i', { role: 'img', 'aria-label': t(`check.${state}`) }, mark);
+
+function line(app, { code, state, why, params, refs }) {
+  const title = el('b', {}, firstText([`check.${code}`, 'check.other'], { code }));
+  if (state === 'good') return el('li', {}, sign('good', '✓'), title);
+  if (state === 'notLooked') {
+    return el('li', { class: 'mg-unlooked' }, sign('notLooked', '–'), title,
+      el('span', {}, whyNotLooked(why, params)));
+  }
   const [first = {}, ...others] = params.found ?? [];
   const keys = [`check.${code}.${first.why ?? first.code}`, `check.${code}.wrong`, 'check.other.wrong'];
-  const about = el('span', {}, firstText(keys, written(first)),
+  const about = el('span', {}, firstText(keys, { n: first.points, ...written(first) }),
     others.length > 0 && ` ${t('check.others', { n: others.length })}`);
-  return el('li', { class: 'mg-wrong' }, el('i', { 'aria-label': t('check.wrong') }, '⚠'), el('b', {}, title), about,
+  return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, about,
     el('span', { class: 'mg-links' }, ...distinctGroups(app.store.state, refs).slice(0, 4).map(group => el('button', { type: 'button',
       class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group)))));
 }

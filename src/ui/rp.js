@@ -8,7 +8,14 @@
  */
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
-   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField */
+   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
+   syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
+   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
+   profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead, profMeta, profNavSig,
+   profRender, profSetH, profSync, profTile */
+
+import { familiar } from './familiar.js';
+import { lendRoute } from './map/profile_lent.js';
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -16,7 +23,11 @@ const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
 // our texts (src/i18n) that take the place of its own in the bar and on the map
 const OUR_TEXTS = {
   'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
-  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip',
+  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title', 'dsp.symset': 'display.symbols',
+  // here a drawing that goes away can come back
+  'dsp.sym': 'display.drawnSymbols', 'dsp.threats.tip': 'display.threats.tip', 'dsp.profile.tip': 'profile.tip',
+  'prof.empty': 'profile.empty',
+  'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
@@ -26,7 +37,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [], symbols: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -39,12 +50,14 @@ let runOpen = null;
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
+  for (const [key, text] of Object.entries(I18N.fr)) if (typeof text === 'string') I18N.fr[key] = familiar(text);
   for (const code of ['fr', 'en']) {
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
       I18N[code][theirs] = texts[code][ours];
     }
   }
+  for (const town of Object.values(TOWNS).flat()) town[0] = town[0].replace(/%$/, '');       // a few names of DCS end like that
   const name = document.querySelector('.tb-brand');
   name.querySelector('.tb-brand-main').textContent = texts.fr['page.name'].toUpperCase();
   const image = document.createElement('img');
@@ -52,7 +65,24 @@ export function prepareMap({ theatres, texts, pictogram }) {
   name.before(image);
   setOpenButton(null);
   listen();
+  keepWhatWorks();
+  lendToProfile(texts);
 }
+
+/** The lines of its menu that say nothing of a mission of ours go: we have neither reference points nor layers of a file. */
+function keepWhatWorks() {
+  for (const useless of ['refs', 'cf']) DSP_ROWS.splice(DSP_ROWS.findIndex(({ k }) => k === useless), 1);
+  DSP_ROWS.find(({ k }) => k === 'routes').n = () => String(countRoutes());
+  const innerLoad = loadDisplay;
+  loadDisplay = () => {
+    innerLoad();
+    Object.assign(DISP, { refs: true, cf: true });          // or the menu would say for ever that something is not as usual
+  };
+}
+
+let countRoutes = () => 0;
+/** How many routes the menu says there are. @param {() => number} count */
+export const setRouteCount = count => { countRoutes = count; };
 
 let allTheatres = [];
 
@@ -95,9 +125,40 @@ function listen() {
     if (mode() !== before) tell('mode', mode());
   };
   const innerDisplay = saveDisplay;
+  let drawnAs = null;
   saveDisplay = () => {
     innerDisplay();
     tell('display');
+    // its menu also writes at each step of a slider: what draws a symbol only hears of a change of drawing
+    const { symbols } = display();
+    if (symbols === drawnAs) return;
+    drawnAs = symbols;
+    tell('symbols');
+  };
+  mapReady().then(() => { drawnAs = display().symbols; });
+  // in its menu, longer than the page, the drawing of the symbols was under the bottom: it comes first
+  const innerMenu = dspBuild;
+  dspBuild = () => {
+    innerMenu();
+    DSP.panel.prepend(DSP.panel.querySelector('[data-ss]').closest('.dsp-urow'));
+  };
+  const innerPersist = persistLayers;
+  persistLayers = () => {
+    const kept = innerPersist();
+    if (!replacing) tell('layers');
+    return kept;
+  };
+  // it calls this one after any change of its settings, those that come from another tab too
+  const innerSync = syncControls;
+  let told = JSON.stringify(units());
+  measureDrawings();
+  syncControls = () => {
+    innerSync();
+    const now = JSON.stringify(units());
+    if (now === told) return;
+    told = now;
+    writeDrawingsAgain();
+    tell('units');
   };
   // on a phone it brings a field that takes the focus to the middle of the panel, above the keyboard; a box to tick has no keyboard, and
   // it would go away between the press and the release: the click would be lost
@@ -105,12 +166,55 @@ function listen() {
   revealPanelField = field => {
     if (!field.matches('[type=checkbox], [type=radio], [type=range]')) innerReveal(field);
   };
+  // the small « i » unfolds the credits of the background on the map, or folds them again; ours open each time
+  document.addEventListener('click', event => event.target.closest('.rp-info') && tell('credits'), true);
   const innerLanguage = setLang;
   setLang = code => {
     const before = language();
     innerLanguage(code);
     if (language() !== before) tell('language', language());
   };
+}
+
+/** A drawing keeps nautical miles, in the page and in its files: these are what is read and typed, and the texts that name them. */
+const DRAWN_NM = { radius: 'radiusNm', width: 'widthNm', length: 'lengthNm' };
+const DRAWN_TEXTS = ['cf.nm', 'dr.lab.box', 'dr.d.corr', 'dr.f.radius', 'dr.f.width', 'dr.f.length'];
+const KM_PER_NM = 1.852;
+const drawnUnit = () => (units().distance === 'nm' ? 1 : KM_PER_NM);
+const asRead = nm => (nm === undefined ? nm : Math.round(nm * drawnUnit() * 10) / 10);
+
+/** Its drawings only know miles: here they follow the units of the Display menu, like its route. */
+function measureDrawings() {
+  const written = cfFmtNm, card = cfFiche, sheet = drSheetHtml, apply = drApply, update = drUpdateDesc;
+  const converted = item => ({ ...item, ...Object.fromEntries(Object.values(DRAWN_NM).filter(key => key in item)
+    .map(key => [key, asRead(item[key])])) });
+  cfFmtNm = nm => written(asRead(nm));
+  cfFiche = (item, ofServer) => card(item.type === 'circle' ? converted(item) : item, ofServer);
+  drSheetHtml = (item, draft) => sheet(converted(item), draft);
+  drApply = (target, field, value) => {
+    const typed = field in DRAWN_NM ? readNum(value) : null;
+    apply(target, field, typed === null ? value : String(typed / drawnUnit()));
+  };
+  drUpdateDesc = () => {
+    update();
+    const chosen = drSel()?.it ?? {};
+    for (const [name, key] of Object.entries(DRAWN_NM)) {
+      const field = document.getElementById(`dr-f-${name}`);
+      if (field && key in chosen && field !== document.activeElement) field.value = decimal(String(asRead(chosen[key])));
+    }
+  };
+  nameDrawnUnit();
+}
+
+const nameDrawnUnit = () => DRAWN_TEXTS.forEach(key => ['fr', 'en'].forEach(code => {
+  I18N[code][key] = I18N[code][key].replace(/\b(NM|km)\b/, units().distance === 'nm' ? 'NM' : 'km');
+}));
+
+function writeDrawingsAgain() {
+  nameDrawnUnit();
+  drawLayers();
+  drAfterLayers();
+  if (DR.sheet) drRenderSheet(true);
 }
 
 /** Resolves when the map is there. */
@@ -156,12 +260,21 @@ export function overlay(name, zIndex) {
 /** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
 export function showOnMap(points = [], maxZoom = 13) {
   if (points.length) {
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom });
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, underBarPx()] });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());
   map().setView(centre, zoom, { animate: false });
 }
+
+/** How much of the map our editing bar hides, from the bottom. */
+export function underBarPx() {
+  const bar = document.querySelector('.mg-tools:not([hidden])');
+  return bar ? Math.max(0, map().getContainer().getBoundingClientRect().bottom - bar.getBoundingClientRect().top) : 0;
+}
+
+/** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
+export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
 
 // ---- positions
 
@@ -193,13 +306,23 @@ export const onMode = fn => listeners.mode.push(fn);
  * @param {(point: { x: number, y: number }, place: string) => void} fn
  */
 export const onTap = fn => listeners.tap.push(fn);
+/** The small « i » of the map was touched. @param {() => void} fn */
+export const onCredits = fn => listeners.credits.push(fn);
+/** The credits of the background that is on the map, as text. */
+export const mapCredits = () => map().attributionControl.getContainer().textContent.trim();
 
 // ---- the Display menu, symbols and layers
 
-/** What the Display menu says. @returns {{ routes: 'all'|'active'|'none', threats: boolean, symbols: 'nato'|'sil' }} */
-export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet });
+/** What the Display menu says. @returns {{ routes: 'all'|'active'|'none', threats: boolean, symbols: 'nato'|'sil', profile: boolean }} */
+export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet, profile: DISP.profile });
 /** @param {() => void} fn */
 export const onDisplay = fn => listeners.display.push(fn);
+/** Another drawing of the symbols, NATO or silhouettes: all that shows one is to be drawn again. @param {() => void} fn */
+export const onSymbols = fn => listeners.symbols.push(fn);
+/** The units of the Display menu. @returns {import('./units.js').Units} */
+export const units = () => ({ ...RPMM.state().units });
+/** @param {() => void} fn */
+export const onUnits = fn => listeners.units.push(fn);
 
 /**
  * The drawing of a symbol, NATO or silhouette as the Display menu says.
@@ -221,8 +344,22 @@ export const symbolKinds = () => Object.keys(SYMBOLS);
 
 /** The layers of the map, drawn by hand or read from a file: { id, name, visible, items } each. */
 export const layers = () => RPMM.layers();
+const isDrawn = ({ source }) => source?.kind !== 'battleground';
 /** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
-export const drawnLayers = () => structuredClone(layers().filter(({ source }) => source?.kind !== 'battleground'));
+export const drawnLayers = () => structuredClone(layers().filter(isDrawn));
+/** After each change of a layer by hand. @param {() => void} fn */
+export const onLayers = fn => listeners.layers.push(fn);
+let replacing = false;
+/**
+ * Puts these layers in the place of those that are there, without telling. They may come from a file: what cannot be read is left out.
+ * @param {Object[]} wanted
+ */
+export function showLayers(wanted) {
+  replacing = true;
+  layers().splice(0, Infinity, ...wanted.map(cfLayer).filter(Boolean), ...layers().filter(layer => !isDrawn(layer)));
+  layersChanged();
+  replacing = false;
+}
 
 /**
  * Adds the layers of a CombatFlite file to those of the map.
@@ -236,6 +373,29 @@ export async function addLayerFile(bytes, fileName) {
   layersChanged();
   return read.length;
 }
+
+// ---- the ground profile: its functions read a route of ours in the place of its own
+
+let profile = null;
+
+function lendToProfile(ourTexts) {
+  profile = lendRoute({ state: RPMM.state, kept: PROF, threats: THR, systems: THR_BY_ID, texts: I18N, ourTexts,
+    sync: profSync, draw: profRender, read: profCompute, wasRead: profAfterData, failed: profFailed, pointAt: profCursorAt,
+    setHeight: profSetH, readLeg: profLegRead, corridor: profCorridor, describe: profMeta, tile: profTile, threatTile: thrTile,
+    threatsReady: profGrids, threatAt: profCell, buildGrid: thrBuildGrid, isOffline: () => !navigator.onLine });
+  ({ sync: profSync, draw: profRender, read: profCompute, wasRead: profAfterData, failed: profFailed, pointAt: profCursorAt,
+    setHeight: profSetH, readLeg: profLegRead, corridor: profCorridor, describe: profMeta, tile: profTile, threatTile: thrTile,
+    guard: profGuard, sheet: profNavSig } = profile.instead);
+  addEventListener('online', profile.readAgain);
+}
+
+/** Shows this route, as soon as what it is reading is read. @param {import('./map/profile_lent.js').Profile} route */
+export const showProfile = route => profile.show(route);
+/**
+ * From where a threat sees what flies around it, hidden by the relief, as its own layer of threats works it out.
+ * @param {{ system: string, x: number, y: number }} threat  `system`: an id of src/export/systems.js
+ */
+export const threatGrid = ({ system, x, y }) => profile.gridOf(theatre(), system, toLatLng({ x, y }));
 
 // ---- the bar, the language, the theme, messages
 

@@ -34,9 +34,10 @@ export function markLayer(name, zIndex, className) {
   const change = (known, mark) => {
     const { marker, mark: old } = known;
     if (mark.at !== old.at) marker.setLatLng(mark.at);
-    if (mark.html !== old.html || mark.size !== old.size) marker.setIcon(iconOf(lib, className, mark));
+    const another = mark.html !== old.html || mark.size !== old.size;
+    if (another) marker.setIcon(iconOf(lib, className, mark));
     if (mark.front !== old.front) marker.setZIndexOffset(mark.front ?? 0);
-    dress(marker.getElement(), old, mark);
+    dress(marker.getElement(), another ? null : old, mark);              // Leaflet takes our classes away with the old drawing
     known.mark = mark;
   };
 

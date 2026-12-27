@@ -9,15 +9,15 @@ body { --mg-blue: #1f5fa8; --mg-red: #b3261e; --mg-neutrals: #5b7a3a; --mg-ink: 
 .leaflet-container .mg-mark svg { display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
 /* a tap goes through the marks to the ground, except where they are there to be taken */
 .mg-marks-live .mg-mark[data-grip], .leaflet-container .mg-handle[data-grip] { pointer-events: auto; touch-action: none; cursor: pointer; }
-body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
+body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-hand)[data-grip] { cursor: move; }
+/* the line around what is in hand, and the names, are taken like the symbols; while several are put in a row, they leave the ground free
+   for the next one */
+.mg-marks-live:not(.mg-in-a-row) .mg-contour-hand { pointer-events: stroke; touch-action: none; cursor: pointer; }
+.mg-marks-live:not(.mg-in-a-row) .mg-tag[data-grip] > span { pointer-events: auto; touch-action: none; cursor: inherit; }
 .mg-turns { transform: rotate(var(--turn, 0deg)); }
 .mg-mark.mg-on::after {
   content: ''; position: absolute; inset: -5px; border: 3px solid var(--mg-paper); border-radius: 50%; outline: 2px solid var(--mg-ink);
   pointer-events: none;
-}
-/* what moves with the chosen group */
-.mg-mark.mg-along::after {
-  content: ''; position: absolute; inset: 0; border: 2px dashed var(--mg-ink); border-radius: 50%; pointer-events: none;
 }
 .mg-mark.mg-faded { opacity: .35; }
 .mg-unit-mark.mg-on::after { inset: 0; }
@@ -34,9 +34,12 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-knob.mg-red, .mg-tag.mg-red > span { border-color: var(--mg-red); color: #8f1d17; }
 .mg-knob.mg-blue, .mg-tag.mg-blue > span { border-color: var(--mg-blue); color: #1a4c86; }
 .mg-handle.mg-on::after { inset: 2px; }
+/* a point that is on its own group: the hand takes the group, and its number stands beside the symbol */
+.mg-aside .mg-knob { transform: translate(21px, 21px) scale(.8); }
+.mg-ahead .mg-knob { transform: rotate(var(--turn, 0deg)) translateY(-34px) rotate(calc(-1 * var(--turn, 0deg))) scale(.8); }
 /* from the thing to the handle that turns it */
 .mg-stem {
-  position: absolute; bottom: 50%; left: 50%; width: 7px; height: 74px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
+  position: absolute; bottom: 50%; left: 50%; width: 7px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
   transform: rotate(calc(var(--turn, 0deg) + 180deg)); transform-origin: 50% 100%; pointer-events: none;
 }
 .mg-stem.mg-red { background: var(--mg-red); }
@@ -58,6 +61,8 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
   position: absolute; top: 0; padding: 1px 5px; border: 1px solid var(--mg-ink); border-radius: 2px; background: var(--mg-paper);
   color: var(--mg-ink); font: 700 12px/1.35 'B612', 'Oswald', sans-serif; white-space: nowrap; transform: translateY(-50%);
 }
+/* a finger needs more than the height of a line */
+.mg-tag[data-grip] > span::before { content: ''; position: absolute; inset: -9px 0; }
 .mg-tag.mg-right > span { left: 24px; }
 .mg-tag.mg-left > span { right: 24px; }
 .mg-tag.mg-centre > span { transform: translate(-50%, -50%); }
@@ -72,10 +77,15 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 
 /* ---------- the card of the read mode ---------- */
 .mg-card-map {
-  position: absolute; bottom: 12px; left: 12px; z-index: 950; width: min(380px, calc(100% - 24px)); padding: 12px 14px;
+  position: absolute; bottom: calc(12px + var(--prof-h, 0px)); left: 12px; z-index: 950; display: flex; flex-direction: column;
+  width: min(380px, calc(100% - 24px)); max-height: max(132px, calc(100% - var(--prof-h, 0px) - 84px)); padding: 12px 14px;
+  overflow-y: auto;
   border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
   box-sizing: border-box; color: var(--mg-text); font: 500 14px/1.45 var(--f-ui); letter-spacing: 0; text-transform: none;
 }
+/* above the ground profile, below the modes: when that is little, the reasons scroll, and its buttons stay */
+.mg-card-map > * { flex: none; }
+.mg-card-map > .mg-why { flex: 0 1 auto; min-height: 44px; overflow-y: auto; }
 .mg-card-map header { display: flex; align-items: center; gap: 10px; }
 .mg-card-map header b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
 .mg-card-map p { margin: 4px 0 0; color: var(--mg-text-2); font-size: 13px; }
@@ -84,8 +94,34 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-card-actions .mg-button { flex: 1; }
 .mg-card-map .mg-quiet { border-color: transparent; }
 
-/* under the search and the full screen of the Route Planner, which grow for a finger */
-@media (min-width: 1024px) and (pointer: coarse) { .mg-commands { top: 126px; } }
+/* ---------- what is folded under a symbol ---------- */
+.mg-folded-list {
+  position: absolute; z-index: 1000; display: flex; flex-direction: column; width: min(300px, calc(100% - 16px));
+  max-height: min(340px, calc(100% - var(--mg-tools-height, 0px) - 16px)); border: 1px solid var(--mg-line); border-radius: 6px;
+  background: var(--mg-surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); box-sizing: border-box; color: var(--mg-text);
+  font: 500 14px/1.45 var(--f-ui); letter-spacing: 0; text-transform: none;
+}
+.mg-folded-list[hidden] { display: none; }
+.mg-folded-list * { box-sizing: border-box; }
+.mg-folded-title { padding: 10px 14px 6px; font-weight: 500; }
+.mg-folded-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.mg-folded-list .mg-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 14px; border: 0; background: transparent;
+  color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
+}
+.mg-folded-list .mg-item:is(:hover, :focus-visible) { background: var(--mg-chosen); }
+.mg-folded-list :focus-visible { outline: 2px solid var(--mg-accent); outline-offset: -3px; }
+.mg-folded-list > .mg-button { flex: none; margin: 4px 8px 8px; border-color: var(--mg-line); }
+
+/* ---------- the search and the full screen of the Route Planner: two of our commands ---------- */
+#map :is(.rp-search .leaflet-bar, .rp-full) { border: 0; box-shadow: none; }
+#map :is(.rp-search, .rp-full) { margin: 8px 0 0 12px; }
+#map .rp-search { margin-top: 12px; }
+#map :is(.rp-search-btn, .rp-full-btn), #map :is(.rp-search-btn, .rp-full-btn):hover {
+  box-sizing: border-box; width: 44px; height: 44px; border: 1px solid var(--mg-line); border-radius: 4px; background: var(--mg-surface);
+  color: var(--mg-text);
+}
+#map .rp-full-btn[aria-pressed="true"] { background: var(--mg-chosen); color: var(--mg-accent); }
 
 /* ---------- the editing bar ---------- */
 .mg-tools { max-width: 940px; }
@@ -98,8 +134,10 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-tool-options .mg-segmented button { flex: 1 0 auto; padding: 0 14px; white-space: nowrap; }
 .mg-tool-options .mg-stepper { width: 148px; }
 .mg-tool-options .mg-field:has(select) { flex: 0 1 210px; min-width: 130px; }
+/* one step back is always in the same place */
+.mg-tool-options > [name="choose-together"] { order: -3; min-width: 124px; }
 .mg-tool-text { flex: 1 1 200px; color: var(--mg-text-2); }
-.mg-tool-name { max-width: 240px; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mg-tool-name { max-width: 330px; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-line); border-radius: 4px; }
 .mg-counter output { min-width: 28px; text-align: center; }
 .mg-counter .mg-button { border-color: transparent; }
@@ -111,9 +149,11 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
   .mg-tool-options .mg-field:has(select) { flex: 1 1 180px; }
   .mg-tool-options .mg-field:has(.mg-segmented) { flex: 1 1 150px; }
   .mg-tool-text { flex: 1 1 100%; font-size: 13px; }
-  .mg-tool-name { flex: 1; max-width: none; order: -2; }
+  .mg-tool-name { flex: 1 1 100%; max-width: none; order: -4; }
   .mg-counter { order: -1; }
   .mg-tool-options > .mg-button, .mg-narrow-only > .mg-button { flex: 1 1 auto; padding: 0 8px; }
+  .mg-tool-options > [name="tool-in-a-row"] { flex: 0 0 auto; padding: 0 14px; }
+  [name="tool-in-a-row"] + .mg-tool-text { flex: 1 1 140px; }
 }
 /* the panel has it as well */
 @container (max-width: 560px) { .mg-tool-options > [name="choose-duplicate"] { display: none; } }
@@ -136,11 +176,25 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
 @media (max-width: 719.98px) {
   .mg-templates { grid-template-columns: minmax(0, 1fr); }
-  .mg-template-list { max-height: 30vh; }
+  .mg-template-list { max-height: none; }
 }
 
-/* a message says what a tap did: it must not cover the bar */
-#toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + 16px) !important; }
+/* ---------- the ground profile ---------- */
+/* --prof-h is its height: the Route Planner takes it from the map, and our bar stands above it; a convoy has no altitude to draw */
+.mg-prof-rolls :is(.prof-line, .prof-pt) { display: none; }
+/* its paper is dark in every theme, and the accent of the light ones is not made for that */
+#rp-prof .prof-t { color: #c8923a; }
+
+/* a message says what a tap did: it must cover neither what stands at the bottom of the map (--mg-card-height), nor the main
+   action at the foot of the panel */
+#toast {
+  bottom: calc(max(var(--mg-profile-height, 0px) + var(--mg-tools-height, 0px) + var(--mg-card-height, 0px), var(--mg-foot-height, 0px))
+    + 16px) !important;
+}
 @media (max-width: 1023.98px) {
-  #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + var(--mg-bottom) + 12px) !important; }
+  #toast {
+    bottom: calc(var(--mg-profile-height, 0px) + var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + var(--mg-bottom) + 12px)
+      !important;
+  }
+  body[data-mg-view="panel"] #toast { bottom: calc(var(--mg-foot-height, 0px) + var(--mg-bottom) + 12px) !important; }
 }

@@ -51,5 +51,53 @@ export const readKept = (store, key) => ask(store, 'readonly', kept => kept.get(
 export const readAllKept = store => ask(store, 'readonly', kept => kept.getAll());
 /** @param {'terrain'|'work'} store @param {string} key @param {*} value */
 export const keep = (store, key, value) => ask(store, 'readwrite', kept => kept.put(value, key));
+/**
+ * Keeps a value unless `isOther(old)` says that somebody else wrote there since: nothing is written then.
+ * @returns {Promise<Object | null>}  the value of the other, or null once ours is written
+ */
+export async function keepUnless(store, key, value, isOther) {
+  let other = null;
+  await ask(store, 'readwrite', kept => {
+    const reading = kept.get(key);
+    reading.onsuccess = () => {
+      if (reading.result && isOther(reading.result)) other = reading.result;
+      else kept.put(value, key);
+    };
+    return reading;
+  });
+  return other;
+}
 /** @param {'terrain'|'work'} store @param {string} key */
 export const forget = (store, key) => ask(store, 'readwrite', kept => kept.delete(key));
+/** Forgets a value unless `isOther(now)` says that somebody else wrote there since. */
+export const forgetUnless = (store, key, isOther) => ask(store, 'readwrite', kept => {
+  const reading = kept.get(key);
+  reading.onsuccess = () => reading.result && !isOther(reading.result) && kept.delete(key);
+  return reading;
+});
+/** How many values a store has, or has under this key, without reading them. @param {'terrain'|'work'} store @param {string} [key] */
+export const countKept = (store, key) => ask(store, 'readonly', kept => kept.count(key));
+
+// ---- what each tab has open
+
+const LOCK = `${NAME}.open.`;
+let letGo = () => {};
+
+/** Tells the other tabs which work this one has open, or none with undefined. It ends by itself when the tab goes. */
+export function holdOpen(id) {
+  letGo();
+  letGo = () => {};
+  if (!id || !navigator.locks) return;
+  const over = new Promise(done => { letGo = done; });
+  navigator.locks.request(LOCK + id, { mode: 'shared' }, () => over).catch(() => {});
+}
+
+/** The works that a tab has open, this one or another; none where the browser cannot tell. @returns {Promise<Set<string>>} */
+export async function openAnywhere() {
+  try {
+    const { held } = await navigator.locks.query();
+    return new Set(held.filter(({ name }) => name.startsWith(LOCK)).map(({ name }) => name.slice(LOCK.length)));
+  } catch {
+    return new Set();
+  }
+}

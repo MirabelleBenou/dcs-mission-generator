@@ -49,6 +49,29 @@ FAMILIES = {
         APA-80|B600_drivable AA8 tacr2a generator_5i57 CHAP_Titan""",
 }
 
+# The types that DCS holds only with a module: without it, it puts a Leopard 2 there and says nothing. Seen in DCS 2.9.32.30490, on a
+# computer that has neither, by putting every ground type of its editor and reading back what stood there.
+MODULES = {
+    'wwii': """Allies_Director CCKW_353 Centaur_IV Churchill_VII Cromwell_IV DRG_Class_86 DR_50Ton_Flat_Wagon Daimler_AC
+        Elefant_SdKfz_184 Flakscheinwerfer_37 FuMG-401 FuSe-65 German_covered_wagon_G10 German_tank_wagon
+        Horch_901_typ_40_kfz_21 JagdPz_IV Jagdpanther_G1 KDO_Mod40 Kubelwagen_82 LeFH_18-40-105 M10_GMC M12_GMC M1_37mm
+        M2A1-105 M30_CC M45_Quadmount M4A4_Sherman_FF M4_Tractor M8_Greyhound Maschinensatz_33 Pak40 Pz_V_Panther_G QF_37_AA
+        SK_C_28_naval_gun Sd_Kfz_2 Sd_Kfz_234_2_Puma Sd_Kfz_7 Stug_III Stug_IV SturmPzIV Tetrarch Tiger_I Tiger_II_H Wespe124
+        Willys_MB fire_control flak30 flak36 flak37 flak38 flak41 soldier_mauser98 soldier_wwii_br_01 soldier_wwii_us
+        v1_launcher""",
+    'supercarrier': """Technician US Carrier Technician| US Carrier Technician Static Brown| US Carrier Technician Static Green|
+        US Carrier Technician Static Purple| US Carrier Technician Static Red| US Carrier Technician Static White|
+        US Carrier Technician Static Yellow|""",
+}
+
+# The types that the study does not name and that a mission often has: French, then English.
+MORE_NAMES = {
+    'RD_75': ('Radar de télémétrie RD-75', 'RD-75 range-finding radar'),
+    'RLS_19J6': ('Radar de veille 19J6 (Tin Shield)', '19J6 search radar (Tin Shield)'),
+    'RPC_5N62V': ('Radar de tir S-200 (Square Pair)', 'S-200 fire control radar (Square Pair)'),
+    'S-200_Launcher': ('Lanceur S-200 (SA-5)', 'S-200 launcher (SA-5)'),
+}
+
 # The words of the English names that differ from the French ones; the French names come from the study of the years of service.
 NAMES_EN = {
     'S_75M_Volhov': 'S-75M launcher (SA-2)',

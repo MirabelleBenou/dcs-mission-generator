@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
-import { rangeOf } from '../../../src/engine/budget.js';
+import { rangeOf } from '../../../src/core/budget.js';
 import { airfieldAt, flatland, grassland } from './flatland.js';
 import { apply, blank, inSlot, orderWith, play, tables, withRole } from './mission_kit.js';
 

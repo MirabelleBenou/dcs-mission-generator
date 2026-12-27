@@ -7,8 +7,9 @@
  *
  * @typedef {'known' | 'exact' | 'none'} Intel
  * @typedef {{ x: number, y: number, mgrs: string | null }} Place
- * @typedef {{ intel?: Intel, side?: 'blue' | 'red', terrain?: { towns: object[], airfields: object[] } | null }} PictureOptions  the
- *   terrain only gives names to places
+ * @typedef {{ intel?: Intel, side?: 'blue' | 'red', attackers?: 'blue' | 'red', terrain?: { towns: object[], airfields: object[] } | null
+ *   }} PictureOptions  `attackers`: who goes for an objective that is only a place of the map, when no order says it; `side` if it is not
+ *   given. The terrain only gives names to places
  * @typedef {{ code: string, params: object, refs: { kind: string, id: number }[] }} Warning  for whoever makes the mission: never in a file
  * @typedef {{ system: import('./systems.js').System, count: number, places: Place[] }} Threat
  * @typedef {{ thing: string, counts: Record<string, number>, models: { model: string, count: number }[], place: Place, moves: boolean,
@@ -19,8 +20,9 @@
  * @typedef {{ theatre: string, intel: Intel, title: string, date: string, startS: number, side: string, weather: object,
  *   objective: Objective | null, threats: Threat[], seen: Seen[], fighters: string[], friends: Seen[],
  *   flights: import('./flights.js').Flight[], landmarks: { name: string, nameFr?: string, x: number, y: number }[],
- *   bases: { name: string, x: number, y: number }[] }} Picture  `seen`: the other groups of the enemy, for `exact` alone;
- *   `fighters`: the types that may come, for `known` alone
+ *   bases: { name: string, x: number, y: number }[], airfields: { name: string, x: number, y: number }[] }} Picture  `bases`: those of the
+ *   side; `airfields`: those that have a runway, but for the one where the objective is; `seen`: the other groups of the enemy, for
+ *   `exact` alone; `fighters`: the types that may come, for `known` alone
  */
 import { airbaseSides, briefing, clock, groupById, groups, weather } from '../core/views.js';
 import { distance, offset } from '../core/geo.js';
@@ -40,6 +42,8 @@ const OFF_CENTRE_M = [1500, 3500];
 /** The groups of the objective stand around the one that is designated. */
 const SITE_M = 3000;
 const FRIENDS_M = 20000;
+/** From the middle of an airfield, what stands this close is on it. */
+const ON_AIRFIELD_M = 5000;
 /** The roles of what the generator places against the players. */
 const ENEMY_ROLES = ['objective', 'close', 'airDefence', 'patrol', 'fighters'];
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
@@ -60,7 +64,7 @@ export const isTown = ({ name }) => !NOT_A_TOWN.test(name);
  * @returns {{ picture: Picture, warnings: Warning[], namesIn: (texts: { key: string, text: string }[]) => Warning[] }}  `namesIn` finds,
  *   in what somebody typed, the names that this level hides
  */
-export function pictureOf(state, { intel = 'known', side: wanted, terrain = null } = {}) {
+export function pictureOf(state, { intel = 'known', side: wanted, attackers, terrain = null } = {}) {
   if (!LEVELS.includes(intel)) throw new RangeError(`no level of intelligence is called ${intel}`);
   const tables = loadTables(),
     all = groups(state).filter((g) => g.units.length),
@@ -68,7 +72,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
   const context = { state, tables, intel, theatre: state.theatre, terrain },
-    site = siteOf(context, all, side),
+    site = siteOf(context, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
     others = enemy.filter((g) => !site?.groups.includes(g)),
     told = others.filter((g) => isTold(intel, g)),
     placed = told.filter((g) => intel === 'exact' || isDefence(g));
@@ -101,6 +105,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     flights: tellRoutes(flights, intel, site, secrets, warnings),
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
+    airfields: knownAirfields(terrain, site),
   };
   return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };
 }
@@ -121,6 +126,12 @@ function sideOfPlayers(state, all) {
 
 function nameOfBase({ tables, terrain, theatre }, id) {
   return tables.theatres.theatres[theatre]?.airports[id] ?? terrain?.airfields.find((a) => a.id === id)?.name ?? String(id);
+}
+
+/** Both sides read which region it is: an airfield that is struck, or that the objective stands on, would name the objective. */
+function knownAirfields(terrain, site) {
+  const isStruck = (airfield) => site && (airfield.id === site.target?.airfieldId || distance(airfield, site) < ON_AIRFIELD_M);
+  return (terrain?.airfields ?? []).filter((a) => a.runways.length && !isStruck(a)).map(({ name, x, y }) => ({ name, x, y }));
 }
 
 function basesOf(state, terrain, side) {
@@ -152,8 +163,8 @@ function circleAround(context, point) {
 
 // ---------------------------------------------------------------- the objective
 
-/** The objective as the state has it: its place, the groups that make it, and the target of the map when it is one. */
-function siteOf({ state, intel }, all, side) {
+/** The objective as the state has it: its place, the groups that make it, and the target of the map when it is one. `ours`: of `side`. */
+function siteOf({ state, intel }, all, side, attackers) {
   const { group: groupId, target: targetId } = state.meta.objective ?? {},
     group = all.find((g) => g.id === groupId),
     target = state.meta.targets.find((t) => t.id === targetId),
@@ -162,12 +173,12 @@ function siteOf({ state, intel }, all, side) {
   const around = all.filter(
     (g) => g !== group && g.meta?.role === 'objective' && g.side !== side && distance(g, at) < SITE_M && (intel === 'exact' || isOpen(g)),
   );
-  return { x: at.x, y: at.y, main: group ?? null, target: group ? null : target, groups: [...(group ? [group] : []), ...around], side };
+  const ours = group ? group.side === side : attackers !== side;
+  return { x: at.x, y: at.y, main: group ?? null, target: group ? null : target, groups: [...(group ? [group] : []), ...around], ours };
 }
 
-function objectiveOf(context, { x, y, main, target, groups: parts, side }) {
+function objectiveOf(context, { x, y, main, target, groups: parts, ours }) {
   const { intel, tables } = context,
-    ours = main?.side === side,
     types = typesOf(parts),
     systems = systemsOf(types);
   const hidden = intel === 'none' ? circleAround(context, { x, y }) : placeOf(context, { x, y }),
@@ -187,7 +198,7 @@ function objectiveOf(context, { x, y, main, target, groups: parts, side }) {
   };
   if (intel === 'none') return { ...told, counts: {}, types: [], defences: [], size: null };
   const size = target && { headingDeg: target.headingDeg ?? null, lengthM: target.lengthM ?? null, widthM: target.widthM ?? null };
-  return { ...told, counts: countsOf(parts, tables), types, defences: systems, size };
+  return { ...told, counts: countsOf(parts, tables), types, defences: ours ? [] : systems, size };
 }
 
 const typesOf = (parts) => [...new Set(parts.flatMap((g) => g.units.map((u) => u.type)))];

@@ -2,17 +2,20 @@
 import { hasText, t } from './i18n.js';
 import { message } from './kit.js';
 import { theatreName } from './rp.js';
+import { distanceText, speedText } from './units.js';
 import { anyTypeName, hourText, number, sideName } from './words.js';
 
 /** How the params that are names of the program are written for the user; the others go in as they are. */
 const WRITTEN = {
   type: anyTypeName,
+  types: types => types.map(anyTypeName).join(', '),
   side: sideName,
   theatre: theatreName,
   earliestS: hourText,
   minimum: Math.ceil,
   maximum: Math.floor,
   detour: number,
+  module: name => t(`module.${name}`),
   bandsMhz: bands => bands.map(([low, high]) => `${low}–${high}`).join(', '),
 };
 
@@ -27,13 +30,19 @@ export const warningText = ({ code, params }) => sentence('warning', code, param
 
 function sentence(family, code, params) {
   const key = [`${family}.${code}.${params.why ?? params.field ?? params.kind}`, `${family}.${code}`].find(hasText);
-  return key ? t(key, written(params)) : t(`${family}.other`, { code });
+  return key ? t(key, { n: params.maximum, ...written(params) }) : t(`${family}.other`, { code });
 }
+
+/** The measures that a sentence gives in the units of the user, under a name without a unit. */
+const MEASURES = { distanceM: ['distance', distanceText], lengthM: ['length', distanceText], rangeM: ['range', distanceText],
+  speedKmh: ['speed', speedText] };
 
 /** The values of a sentence, as the user reads them. @param {Object} params */
 export function written(params) {
-  return Object.fromEntries(Object.entries(params).map(([name, value]) =>
-    [name, value !== null && WRITTEN[name] ? WRITTEN[name](value) : Array.isArray(value) ? value.join(', ') : value]));
+  const measures = Object.entries(MEASURES).filter(([name]) => typeof params[name] === 'number')
+    .map(([name, [said, write]]) => [said, write(params[name])]);
+  return Object.fromEntries([...measures, ...Object.entries(params).map(([name, value]) =>
+    [name, value !== null && WRITTEN[name] ? WRITTEN[name](value) : Array.isArray(value) ? value.join(', ') : value])]);
 }
 
 /** Says a refusal at the bottom of the page. @param {{ code: string, params: Object }} error */

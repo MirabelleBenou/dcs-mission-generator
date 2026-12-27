@@ -1,5 +1,6 @@
 """The whole way of the three starts, from the home page to the files, with a mouse and with a finger, at the three usual widths."""
 import json
+import re
 import zipfile
 
 import pytest
@@ -73,3 +74,84 @@ def test_from_a_file(mission, small_miz):
     open_miz(mission, small_miz())
     mission.run('set_group', {'groupId': 4, 'name': 'Retouché'})
     assert 'Retouché' in finish(mission)['miz']
+
+
+# ---- the briefing in the .miz
+
+def dcs_texts(path):
+    """The texts that DCS shows before a mission: the situation, and the task of each side."""
+    with zipfile.ZipFile(path) as archive:
+        mission, dictionary = (archive.read(name).decode('utf-8') for name in ('mission', 'l10n/DEFAULT/dictionary'))
+
+    def text(field):
+        key = re.search(rf'\["{field}"\] = "(\w*)"', mission)[1]
+        return re.search(rf'\["{key}"\] = "((?:[^"\\]|\\.)*)"', dictionary, re.S)[1].replace('\\\n', '\n')
+    return {field: text(field) for field in ('descriptionText', 'descriptionBlueTask', 'descriptionRedTask')}
+
+
+def test_the_miz_of_a_mission_of_ours_carries_its_briefing(online):
+    mission = online().with_terrain().draw('TIR-3')
+    page = mission.page
+    mission.tab('briefing')
+    page.locator('.mg-briefing section').nth(1).locator('.mg-line').first.click()
+    page.locator('.mg-briefing textarea').fill('Deux canons au nord.')
+    mission.in_panel('briefing.save').click()
+    lines = [line.replace('\u00a0', ' ').replace('\u202f', ' ') for line in page.locator('.mg-line').all_inner_texts()]
+    before = page.evaluate('() => { window.before = missionGenerator.store.state; return missionGenerator.store.undoLabel; }')
+    texts = dcs_texts(give(mission).path())
+    assert lines[0] in texts['descriptionText'] and 'Deux canons au nord.' in texts['descriptionBlueTask']
+    assert all(line in texts['descriptionText'] + texts['descriptionBlueTask'] for line in lines)
+    assert texts['descriptionRedTask'] == ''
+    assert page.evaluate('missionGenerator.store.state === before') and page.evaluate('missionGenerator.store.undoLabel') == before
+
+
+def retouched(path, old, new):
+    """The mission as the DCS editor would give it back, with a text that somebody changed."""
+    result = path.with_name('retouched.miz')
+    with zipfile.ZipFile(path) as archive, zipfile.ZipFile(result, 'w', zipfile.ZIP_DEFLATED) as copy:
+        for info in archive.infolist():
+            content = archive.read(info)
+            if info.filename == 'l10n/DEFAULT/dictionary':
+                assert content.count(old.encode()) == 1
+                content = content.replace(old.encode(), new.encode())
+            copy.writestr(info.filename, content)
+    return result
+
+
+def test_a_mission_of_ours_comes_back_as_it_was_and_says_what_was_changed_elsewhere(online, tmp_path):
+    mission = online().with_terrain().draw('TIR-3')
+    page, path = mission.page, tmp_path / 'ours.miz'
+    page.evaluate("missionGenerator.setWork({ intel: 'none' })")
+    give(mission).save_as(path)
+    open_miz(mission, path)
+    page.wait_for_function("missionGenerator.work.fileName === 'ours'")
+    assert page.evaluate('missionGenerator.work.intel') == 'none'
+    assert dcs_texts(give(mission).path()) == dcs_texts(path)
+
+    changed = retouched(path, 'La défense de l’objectif n’est pas renseignée.', 'Le chef le dira.')
+    open_miz(mission, changed)
+    page.wait_for_function("missionGenerator.work.fileName === 'retouched'")
+    mission.run('set_date_time', {'startS': 32400})
+    page.locator('.mg-foot .mg-primary').click()
+    window = page.locator('.mg-window')
+    assert window.locator('[name=ownBriefing]').is_checked() is False
+    assert mission.text('finish.briefing.changed', what=mission.text('finish.briefing.blueTask')) in window.inner_text()
+    page.keyboard.press('Escape')
+    assert dcs_texts(give(mission).path()) == dcs_texts(changed)
+
+
+def test_the_briefing_of_a_file_stays_unless_the_user_says_otherwise(online, small_miz):
+    mission, path = online(), small_miz()
+    open_miz(mission, path)
+    page = mission.page
+    mission.run('set_group', {'groupId': 4, 'name': 'Retouché'})
+    page.locator('.mg-foot .mg-primary').click()
+    box = page.locator('.mg-window [name=ownBriefing]')
+    assert box.is_checked() is False and mission.text('finish.briefing.replace') in page.locator('.mg-window').inner_text()
+    page.keyboard.press('Escape')
+    assert dcs_texts(give(mission).path()) == dcs_texts(path)
+    page.locator('.mg-foot .mg-primary').click()
+    box.set_checked(True)
+    page.keyboard.press('Escape')
+    replaced = dcs_texts(give(mission).path())
+    assert replaced['descriptionText'] != dcs_texts(path)['descriptionText'] and 'CONTEXTE' in replaced['descriptionText']

@@ -2,7 +2,7 @@
 
 import { distance, headingTo } from '../core/geo.js';
 import { alongPath, angleBetween, roundM, startOfPath, travel } from './geometry.js';
-import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M, START_UP_MIN } from './limits.js';
+import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M, SESSION } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { between } from './random.js';
 
@@ -41,7 +41,7 @@ export function placeColumn(random, world, scene, group) {
   const template = means.resolve(group.templateId, group.level, spec.layout);
   const column = template.units.map((u) => ({ unit: u, behindM: template.units[0].x - u.x }));
   const columnM = column[column.length - 1].behindM;
-  const drivesMin = START_UP_MIN + approach.minutesToObjective + STILL_DRIVING_MIN;
+  const drivesMin = SESSION[world.players.category].startUpMin + approach.minutesToObjective + STILL_DRIVING_MIN;
   const goal = sort === 'convoy' ? terrain.roads.nearest(objective, SNAP_M) : null;
   for (let i = 0; i < TRIES; i++) {
     const from = roadPoint(random, terrain, objective, spec.fromM);

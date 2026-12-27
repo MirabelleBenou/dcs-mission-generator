@@ -5,7 +5,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section, tick } from '../kit.js';
 import { setMode, toMgrs } from '../rp.js';
-import { distanceText } from '../words.js';
+import { distanceText, heightField, speedField } from '../units.js';
 
 const MOST_ALTITUDE_M = 30000;
 const DETOUR = 3;
@@ -50,8 +50,9 @@ function roadNotes(legs, terrain) {
 
 function pointsTable(app, group, legs) {
   const flies = group.category === 'plane' || group.category === 'helicopter', ground = group.category === 'vehicle';
-  const middle = flies ? t('route.altitude') : ground ? t('route.pace') : '';
-  const head = el('div', { class: 'mg-leg mg-leg-head' }, el('span', {}), el('span', {}), el('span', {}, middle), el('span', {}, 'km/h'),
+  const middle = flies ? t('route.altitude', { unit: heightField().unit }) : ground ? t('route.pace') : '';
+  const head = el('div', { class: 'mg-leg mg-leg-head' }, el('span', {}), el('span', {}), el('span', {}, middle),
+    el('span', {}, speedField().unit),
     el('span', {}));
   return el('div', { class: 'mg-legs' }, head, ...group.route.map((point, index) =>
     pointRow(app, group, { point, index, leg: legs[index - 1], flies, ground })));
@@ -70,11 +71,13 @@ function pointRow(app, group, { point, index, leg, flies, ground }) {
     reason.hidden = !why;
     if (why) control.value = old;
   };
-  const speed = numberCell({ label: t('route.speed', { name }), name: `point.${index}.speed`, value: Math.round(point.speedKmh), min: 1,
-    max: USUAL[group.category].maxKmh, disabled: tied && !index, onChange: speedKmh => set({ speedKmh }, 'op.speed'), say });
-  const altitude = flies && numberCell({ label: t('route.altitudeOf', { name }), name: `point.${index}.alt`,
-    value: Math.round(point.altM), min: 0,
-    max: MOST_ALTITUDE_M, disabled: tied, onChange: altM => set({ altM }, 'op.altitude'), say });
+  const fast = speedField(), high = heightField();
+  const speed = numberCell({ label: t('route.speed', { name, unit: fast.unit }), name: `point.${index}.speed`,
+    value: fast.shown(point.speedKmh), min: 1, max: fast.shown(USUAL[group.category].maxKmh), disabled: tied && !index,
+    onChange: typed => set({ speedKmh: fast.kept(typed) }, 'op.speed'), say });
+  const altitude = flies && numberCell({ label: t('route.altitudeOf', { name, unit: high.unit }), name: `point.${index}.alt`,
+    value: high.shown(point.altM), min: 0, max: high.shown(MOST_ALTITUDE_M), disabled: tied,
+    onChange: typed => set({ altM: high.kept(typed) }, 'op.altitude'), say });
   return el('div', { class: 'mg-leg', 'aria-current': chosen ? 'true' : null },
     el('button', { type: 'button', class: 'mg-leg-number', name: `point.${index}`, 'aria-label': t('route.show', { name }), onclick: () => {
       app.session.selection.set(ref);
