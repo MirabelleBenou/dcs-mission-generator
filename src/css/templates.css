@@ -1,0 +1,53 @@
+/* The window of the templates: the list, and the chosen one from above or in 3D. */
+
+.mg-templates { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 20px; }
+.mg-templates > * { min-width: 0; }
+.mg-template-filters { display: grid; gap: 8px; }
+.mg-template-filters .mg-field { margin: 0; }
+.mg-template-search { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 8px; }
+.mg-template-search .mg-field:only-child { grid-column: 1 / -1; }
+.mg-templates p:empty { display: none; }
+
+.mg-template-list { display: flex; flex-direction: column; max-height: min(50vh, 560px); margin-top: 10px; overflow-y: auto; }
+.mg-template {
+  display: flex; flex: none; align-items: center; gap: 10px; min-height: 60px; padding: 4px 8px 4px 5px; border: 0;
+  border-bottom: 1px solid var(--mg-line); border-left: 3px solid transparent; background: transparent; color: var(--mg-text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.mg-template > span { min-width: 0; }
+.mg-template :is(b, small) { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.mg-template small { color: var(--mg-text-2); font-size: 12px; }
+.mg-template[aria-checked="true"] { border-left-color: var(--mg-accent); background: var(--mg-chosen); }
+
+/* ---------- the plan ---------- */
+:is(.mg-plan, .mg-plan-small, .mg-plan-3d) {
+  display: block; border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-paper);
+}
+.mg-plan-small { flex: none; width: 60px; height: 52px; }
+.mg-plan { width: 100%; height: auto; max-height: 52vh; margin: 10px 0 6px; }
+.mg-plan text { fill: var(--mg-ink); font-family: var(--f-ui); }
+.mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
+.mg-plan-grid { fill: none; stroke: var(--mg-ink); opacity: .13; }
+.mg-plan-unit circle { fill-opacity: .16; }
+.mg-plan-front { fill: none; }
+.mg-plan-unit.mg-on circle { fill-opacity: .4; stroke: var(--mg-ink); }
+.mg-plan-own .mg-plan-unit { cursor: grab; }
+.mg-plan-own:active .mg-plan-unit { cursor: grabbing; }
+.mg-plan-line { display: flex; align-items: center; gap: 8px; }
+.mg-plan-said { flex: 1; min-width: 0; margin: 0; font-size: 13px; }
+
+.mg-plan-3d { position: relative; height: min(52vh, 460px); margin: 10px 0 6px; overflow: hidden; }
+.mg-plan-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.mg-plan-3d canvas:active { cursor: grabbing; }
+
+/* ---------- one of the user ---------- */
+.mg-template-detail > .mg-field { margin-top: 0; }
+.mg-template-unit, .mg-template-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; }
+.mg-template-add { grid-template-columns: minmax(0, 1fr) auto; }
+.mg-template-back { display: none; }
+
+@media (max-width: 719.98px) {
+  .mg-templates { grid-template-columns: minmax(0, 1fr); }
+  .mg-template-list { max-height: none; }
+  .mg-template-back { display: inline-flex; margin-bottom: 6px; }
+}

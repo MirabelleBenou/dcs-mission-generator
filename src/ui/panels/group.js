@@ -2,18 +2,23 @@
 import { countriesOfSides } from '../../core/views.js';
 import { countryHas, loadTables } from '../../core/tables.js';
 import { canRestore } from '../../core/ops/restore.js';
+import { templateOfGroups } from '../../core/templates-own.js';
 import { duplicate, remove } from '../actions.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, section, segmented, select } from '../kit.js';
-import { groupOfRef, templateName } from '../titles.js';
+import { chooseTemplate } from '../map/tools/template.js';
+import { sayRefusal } from '../refusals.js';
+import { refsTogether } from '../sets.js';
+import { groupOfRef, groupTitle, templateName } from '../titles.js';
 import { toMgrs } from '../rp.js';
 import { sideLabel } from '../side.js';
 import { flightSection } from './flight.js';
 import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
+import { keepOwn, newOwn } from './templates/shelf.js';
 import { formationSection, unitsSection } from './units.js';
 import { whyList } from '../why.js';
 
@@ -91,5 +96,20 @@ function actions(app, group, generator) {
     slotOf(app.store.state, group.id) && button({ label: t('group.anotherPlace'), icon: 'dice',
       onClick: () => generator.another(group.id) }),
     group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
+    ['vehicle', 'static'].includes(group.category) && button({ label: t('group.toTemplate'), icon: 'template', name: 'group.toTemplate',
+      onClick: () => toTemplate(app, group) }),
     button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'group', id: group.id }) }));
+}
+
+/** Makes a template of the user from the group, with what goes with it, and shows it. */
+function toTemplate(app, group) {
+  const { state } = app.store, all = refsTogether(app.session, { kind: 'group', id: group.id }).map(ref => groupOfRef(state, ref));
+  try {
+    const own = templateOfGroups(all, newOwn(groupTitle(group)), loadTables());
+    keepOwn(own);
+    chooseTemplate(app, { template: own.id, side: group.side });
+  } catch (error) {
+    if (!error.code) throw error;
+    sayRefusal(error);
+  }
 }
