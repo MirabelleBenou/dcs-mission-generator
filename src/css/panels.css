@@ -38,11 +38,11 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 .mg-sides { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 10px 12px 0 18px; }
 .mg-sides > span { flex: 1; color: var(--mg-text-2); font-size: 13px; }
 #mg .mg-sides > .mg-button { min-width: 56px; padding: 0 10px; border-color: var(--mg-line); }
-.mg-pick {
+.mg-tickbox {
   display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--mg-text-2); border-radius: 3px;
 }
-[aria-pressed="true"] > .mg-pick { border-color: var(--mg-accent); background: var(--mg-accent); color: var(--mp-on-action, #14110a); }
-.mg-pick .mg-icon { width: 18px; height: 18px; stroke-width: 3; }
+[aria-pressed="true"] > .mg-tickbox { border-color: var(--mg-accent); background: var(--mg-accent); color: var(--mp-on-action, #14110a); }
+.mg-tickbox .mg-icon { width: 18px; height: 18px; stroke-width: 3; }
 #mg .mg-item[aria-pressed="true"] { border-left-color: var(--mg-accent) !important; background: var(--mg-chosen); }
 .mg-tick small { display: block; color: var(--mg-text-2); font-size: 12px; }
 .mg-part > .mg-note { margin: 4px 18px 8px; }

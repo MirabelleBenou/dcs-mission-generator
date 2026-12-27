@@ -44,7 +44,7 @@ const MOST_LINED = 40;            // groups in hand that have a line around them
  * @param {(point: { x: number, y: number }) => void} tapGround  what a finger on the ground does
  */
 export function drawMission(app, tapGround) {
-  const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList(), afterDrawing = followSecondTaps();
+  const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList(), secondTaps = followSecondTaps();
   let planned = false, scene = null, chosenAnew = false;
   const draw = () => {
     planned = false;
@@ -62,7 +62,7 @@ export function drawMission(app, tapGround) {
       chosenAnew = false;
       if (scene?.editing) liftAboveBar(scene);
     }
-    afterDrawing();
+    secondTaps.look();
   };
   const redraw = () => {
     if (!planned) queueMicrotask(draw);
@@ -77,7 +77,10 @@ export function drawMission(app, tapGround) {
     if (what === 'mission' && app.store) {
       const { store, session } = app;
       store.subscribe(() => app.store === store && redraw());
-      session.onShow(ref => goTo(app, ref));
+      session.onShow(ref => {
+        secondTaps.forget();
+        goTo(app, ref);
+      });
       if (thingsOf(store.state, loadTables()).length) showMission(app);      // an empty one leaves the view where it was
     }
     if (what === 'selection') {

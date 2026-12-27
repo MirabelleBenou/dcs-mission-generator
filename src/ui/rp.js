@@ -258,8 +258,9 @@ export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
 
 /** Are all these points in sight, with some room around them? @param {{ x: number, y: number }[]} points */
 export const isInSight = points => {
-  const frame = map().getBounds().pad(-0.1);
-  return points.every(point => frame.contains(toLatLng(point)));
+  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - underBarPx() - top;
+  return points.map(point => map().latLngToContainerPoint(toLatLng(point)))
+    .every(({ x, y }) => x > inX && x < width - inX && y > top && y < bottom);
 };
 
 // ---- positions

@@ -225,7 +225,7 @@ function row(app, { ref, picture, title, detail, distanceM, show = () => app.ses
 
 /** The line of a group while several are being chosen: it has a box, and stays where it is. */
 function pickRow({ session }, { ref, picture, title, detail }) {
-  const taken = session.many.get().includes(ref.id), box = el('span', { class: 'mg-pick' }, taken && icon('check'));
+  const taken = session.many.get().includes(ref.id), box = el('span', { class: 'mg-tickbox' }, taken && icon('check'));
   return el('button', { type: 'button', class: 'mg-item', name: `pick.${ref.id}`, 'aria-pressed': String(taken),
     onclick: () => toggle(session, [ref.id]) }, box, el('span', { class: 'mg-item-picture' }, picture),
   el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)));
