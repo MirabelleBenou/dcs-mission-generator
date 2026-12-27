@@ -101,6 +101,11 @@ class Tiles:
         return from_pixels(theatre, *(corners[kept].T * TILE), self.frame.zoom)
 
 
+def drawn(image):
+    """Which pixels of a tile are on the map: beyond its edge they are transparent."""
+    return image[:, :, 3] > 0 if image.shape[2] == 4 else np.ones(image.shape[:2], bool)
+
+
 def open_tiles(directory, zoom):
     """The frame of the tiles of a zoom, and what yields each of them: (first row, first column, image as stored)."""
     tiles = Tiles(directory, zoom)

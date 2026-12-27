@@ -360,6 +360,14 @@ def test_woods_and_villages_are_read_and_bare_ground_is_not(tmp_path, small):
     assert square[72:120, 8:56].min() == square[72:120, 8:56].max() == ground.FOREST
 
 
+def test_beyond_the_edge_of_the_map_there_is_neither_railway_nor_ground():
+    tile = np.dstack([np.full((256, 256, 3), BARE, np.uint8), np.full((256, 256), 255, np.uint8)])
+    tile[:, 200:] = 0
+    cover = extract_cover.covered(tile, extract_cover.FLAT['Syria'])
+    assert (cover[:, 200:] == ground.UNSEEN).all() and (cover[:, :199] == ground.FREE).all()
+    assert not tiles.drawn(tile)[:, 200:].any() and tiles.drawn(tile[:, :, :3]).all()
+
+
 def test_nothing_is_placed_where_there_is_no_tile(monkeypatch, inputs, tmp_path):
     directory = tmp_path / 'tiles'
     Map().save(directory)

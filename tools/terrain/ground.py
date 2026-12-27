@@ -28,6 +28,7 @@ STAND_RADIUS_M = 75
 CENTRE_RADIUS_M = 100
 TAXIWAY_MARGIN_M = 10
 BAND = 400                  # rows of cells worked at a time
+MANY = 10000                # buildings worked at a time
 
 
 def fill(edges, grid, first_row, rows):
@@ -154,7 +155,8 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers):
             add_cover(fine, grid, row * FINE, cover)
         fine[fill(fields, grid, row * FINE, rows * FINE)] = AIRFIELD
         out[row:row + rows] = classify(fine)
-    out[cells_of(building_points(buildings), grid) & (out == FREE)] = TOWN
+    for first in range(0, len(buildings), MANY):
+        out[cells_of(building_points(buildings[first:first + MANY]), grid) & (out == FREE)] = TOWN
     out[cells_of(taxiway_points(taxiways), grid)] = AIRFIELD
     return out
 

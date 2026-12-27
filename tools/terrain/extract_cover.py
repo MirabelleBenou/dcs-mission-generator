@@ -13,7 +13,7 @@ import numpy as np
 from ground import FINE, FOREST, TOWN, UNSEEN, WATER
 from projection import to_pixels
 from theatres import CELL_M, GRIDS
-from tiles import TILE, Tiles
+from tiles import TILE, Tiles, drawn
 
 # Blue, green, red: these have no shade of relief. On Syria the water comes from the map layers.
 FLAT = {
@@ -35,7 +35,7 @@ def covered(image, flat):
     for value, colour in flat.items():
         out[np.abs(s[:, :, :3] - colour).max(2) <= NEAR] = value
     # a contour, a road or a house drawn over a wood or a village does not cut it
-    return cv2.medianBlur(out, 3)
+    return np.where(drawn(image), cv2.medianBlur(out, 3), UNSEEN)
 
 
 def extract(theatre, tiles, zoom):
@@ -45,10 +45,10 @@ def extract(theatre, tiles, zoom):
     out = np.full((grid.rows * FINE, grid.columns * FINE), UNSEEN, np.uint8)
     for square in tiles.squares(SIDE):
         frame = square.own
-        drawn = np.full(frame.shape, UNSEEN, np.uint8)
+        classes = np.full(frame.shape, UNSEEN, np.uint8)
         for y, x, image in tiles.images(frame):
-            drawn[y:y + TILE, x:x + TILE] = covered(image, FLAT[theatre])
-        lay(drawn, frame, theatre, out, grid)
+            classes[y:y + TILE, x:x + TILE] = covered(image, FLAT[theatre])
+        lay(classes, frame, theatre, out, grid)
     return out, grid
 
 
@@ -59,7 +59,7 @@ def around(frame, theatre):
     return GRIDS[theatre].window(south, north, west, east)
 
 
-def lay(drawn, frame, theatre, out, grid):
+def lay(classes, frame, theatre, out, grid):
     """Copies the pixels of a frame on the fine cells whose centre they hold."""
     size = CELL_M // FINE
     part = around(frame, theatre)
@@ -71,8 +71,8 @@ def lay(drawn, frame, theatre, out, grid):
         column, line = to_pixels(theatre, *np.meshgrid(x, y, indexing='ij'), frame.zoom)
         column = np.floor(column).astype(int) - frame.left * TILE
         line = np.floor(line).astype(int) - frame.top * TILE
-        inside = (column >= 0) & (line >= 0) & (column < drawn.shape[1]) & (line < drawn.shape[0])
-        under[row:row + len(x)][inside] = drawn[line[inside], column[inside]]
+        inside = (column >= 0) & (line >= 0) & (column < classes.shape[1]) & (line < classes.shape[0])
+        under[row:row + len(x)][inside] = classes[line[inside], column[inside]]
 
 
 def main():
@@ -84,8 +84,8 @@ def main():
     p.add_argument('--out', required=True)
     a = p.parse_args()
     cover, grid = extract(a.theatre, a.tiles, a.zoom)
-    counts = np.bincount(cover.ravel(), minlength=256) * (CELL_M / FINE / 1000)**2
-    print(f'{counts[FOREST]:.0f} km2 of woods, {counts[TOWN]:.0f} of villages, {counts[WATER]:.0f} of water, {counts[UNSEEN]:.0f} not seen')
+    for value, name in ((FOREST, 'woods'), (TOWN, 'villages'), (WATER, 'water'), (UNSEEN, 'no tile')):
+        print(f'{name}: {np.count_nonzero(cover == value) * (CELL_M / FINE / 1000)**2:.0f} km2')
     np.savez_compressed(a.out, cover=cover, north=grid.north, west=grid.west, source=a.source)
 
 

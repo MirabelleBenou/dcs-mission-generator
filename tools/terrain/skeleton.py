@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 from skimage.morphology import skeletonize
 
-from tiles import TILE
+from tiles import TILE, drawn
 
 BLOCK = 2048
 MARGIN = 24
@@ -45,7 +45,7 @@ def rail_mask(square):
     """The black lines, those of a double track or of a yard run together."""
     black = np.zeros(square.frame.shape, np.uint8)
     for y, x, image in square.images():
-        black[y:y + TILE, x:x + TILE] = image[:, :, :3].max(2) < 45
+        black[y:y + TILE, x:x + TILE] = (image[:, :, :3].max(2) < 45) & drawn(image)
     return cv2.morphologyEx(black, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
 
 
