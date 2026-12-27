@@ -1,7 +1,6 @@
 /**
  * What is worth a look before the mission goes to DCS. Run after every operation, so it reads only what was put or touched here: a mission
- * that was
- * opened is never judged on what nobody touched.
+ * that was opened is never judged on what nobody touched.
  */
 import { distance } from './geo.js';
 import { groundProblem, waterOnLeg } from './ground.js';
@@ -17,54 +16,87 @@ import {
   standShared,
   wrongStand,
 } from './flight-checks.js';
+import {
+  baseUnderFire,
+  helicopterWind,
+  noOneForSam,
+  objectiveOffRoute,
+  playerFlights,
+  routeUnderFire,
+  tooFar,
+  tooMuchThreat,
+} from './player-checks.js';
+import { FOREIGN_AIRFIELD_M, MAX_GROUND_UNITS } from './limits.js';
 import { isAircraftStatic } from './fitness.js';
 import { scriptProblems, sentenceProblems } from './triggers/check.js';
-import { airbaseSides, clock, countriesOfSides, groups } from './views.js';
+import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.js';
 import { ON_ROAD } from './kinds.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
 
 /**
- * @typedef {{ code: string, ok: boolean, severity: 'blocking' | 'warning', params: object, refs: { kind: string, id: number }[] }} Check
+ * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
+ *   params: { found: object[] }, refs: { kind: string, id: number }[] }} Check
+ *   `notLooked`: nobody could look, and `why` says what lacked: `noTerrain`, `noTable`, `untouched` (a mission that was opened, where
+ *   nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`. `ok` is true for `good` alone.
  *   `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide
  */
 
-const MAX_GROUND_UNITS = 120; // a server starts to feel it above
-const AIRFIELD_M = 4000; // a ground unit this close may give the airfield to its side
 const SAME_PLACE_M = 4;
 const DETOUR = 3;
 const isGround = ({ category }) => category === 'vehicle' || category === 'static';
 const groupRef = ({ id }) => ({ kind: 'group', id });
 
-/** Each check gives what is wrong: a list of `{ params, refs }`. */
+/**
+ * Each check gives what is wrong: a list of `{ params, refs }`. `needs`: what it cannot do without, in the order in which its lack is said;
+ * without `everything`, it looks only at what was put or touched here.
+ */
 const CHECKS = {
   TWO_WITH_ONE_ID: { blocking: true, find: twoWithOneId },
   COUNTRY_WITHOUT_SIDE: { blocking: true, find: countryWithoutSide },
   UNKNOWN_TYPE: { blocking: true, find: unknownType },
   ROUTE_WITHOUT_HOURS: { blocking: true, find: routeWithoutHours },
   STAND_SHARED: { blocking: true, find: standShared },
-  WRONG_STAND: { blocking: true, needsTerrain: true, find: wrongStand },
-  AIRBASE_NOT_FRIENDLY: { blocking: true, find: airbaseNotFriendly },
+  WRONG_STAND: { blocking: true, needs: ['terrain'], find: wrongStand },
+  AIRBASE_NOT_FRIENDLY: { blocking: true, everything: true, find: airbaseNotFriendly },
   NOT_FLYABLE: { blocking: true, find: notFlyable },
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
   CALLSIGN_TWICE: { find: callsignTwice },
-  BAD_GROUND: { needsTerrain: true, find: badGround },
-  WATER_ON_ROUTE: { needsTerrain: true, find: waterOnRoute },
-  NO_ROAD_PATH: { needsTerrain: true, find: noRoadPath },
-  NEAR_AIRFIELD: { needsTerrain: true, find: nearAirfield },
+  BASE_UNDER_FIRE: { needs: ['ranges', 'players'], find: baseUnderFire },
+  ROUTE_UNDER_FIRE: { needs: ['ranges', 'players', 'route'], find: routeUnderFire },
+  TOO_MUCH_THREAT: { needs: ['ranges', 'players'], find: tooMuchThreat },
+  NO_ONE_FOR_SAM: { needs: ['ranges', 'players'], find: noOneForSam },
+  TOO_FAR: { needs: ['ranges', 'players', 'route'], find: tooFar },
+  OBJECTIVE_OFF_ROUTE: { needs: ['objective', 'players', 'route'], find: objectiveOffRoute },
+  HELICOPTER_WIND: { needs: ['players', 'steadyWeather'], find: helicopterWind },
+  BAD_GROUND: { needs: ['terrain'], find: badGround },
+  WATER_ON_ROUTE: { needs: ['terrain'], find: waterOnRoute },
+  NO_ROAD_PATH: { needs: ['terrain'], find: noRoadPath },
+  NEAR_AIRFIELD: { needs: ['terrain'], find: nearAirfield },
   SAME_PLACE: { find: samePlace },
-  NAMED_BUT_GONE: { find: namedButGone },
-  TOO_RECENT: { find: tooRecent },
+  NAMED_BUT_GONE: { everything: true, find: namedButGone },
+  TOO_RECENT: { needs: ['years'], find: tooRecent },
   MANY_UNITS: { find: manyUnits },
-  TRIGGER_TO_SEE: { find: sentenceProblems },
-  SCRIPT_TO_SEE: { find: scriptProblems },
+  TRIGGER_TO_SEE: { everything: true, find: sentenceProblems },
+  SCRIPT_TO_SEE: { everything: true, find: scriptProblems },
+};
+
+/** What a check may need, and what is said when it is not there. `first`: said even of a mission where nothing was changed. */
+const NEEDS = {
+  terrain: { why: 'noTerrain', first: true, has: ({ terrain }) => Boolean(terrain) },
+  years: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.serviceYears) },
+  ranges: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.threatWeights && tables.templates) },
+  objective: { why: 'noObjective', has: ({ state }) => Boolean(state.meta.objective) },
+  players: { why: 'noPlayers', has: ({ flights }) => flights.length > 0 },
+  route: { why: 'noRoute', has: ({ flights }) => flights.some(({ route }) => route.length > 1) },
+  steadyWeather: { why: 'dynamicWeather', has: ({ state }) => !weather(state).dynamic },
 };
 
 const known = new WeakMap();
 
 /**
- * All the checks, each once, with everything it found.
+ * All the checks, each once, with everything it found. None is good when nobody looked.
  * @param {import('./state.js').State} state
  * @param {{ terrain: object | null, tables: object }} context
  * @returns {ReadonlyArray<Check>}
@@ -72,15 +104,31 @@ const known = new WeakMap();
 export function check(state, { terrain, tables }) {
   const last = known.get(state);
   if (last && last.terrain === terrain && last.tables === tables) return last.checks;
-  const ours = groups(state).filter((group) => group.meta),
-    ctx = { state, terrain, tables, ours };
-  const run = ([code, { blocking = false, needsTerrain = false, find }]) => {
-    const found = needsTerrain && !terrain ? [] : find(ctx);
-    const refs = found.flatMap((f) => f.refs);
-    return { code, ok: !found.length, severity: blocking ? 'blocking' : 'warning', params: { found: found.map((f) => f.params) }, refs };
+  const all = groups(state),
+    ours = all.filter((group) => group.meta),
+    ctx = { state, terrain, tables, ours, flights: playerFlights(all) };
+  const isUntouched = !ours.length && all.length > 0;
+  const lacks = ({ needs = [], everything = false }) => {
+    const missing = needs.find((need) => !NEEDS[need].has(ctx));
+    if (isUntouched && !everything && !NEEDS[missing]?.first) return 'untouched';
+    return missing ? NEEDS[missing].why : null;
   };
-  const looked = { code: 'GROUND_NOT_LOOKED_AT', ok: Boolean(terrain) || !ours.length, severity: 'warning', params: {}, refs: [] };
-  const checks = Object.freeze([...Object.entries(CHECKS).map(run), looked]);
+  const run = ([code, row]) => {
+    const why = lacks(row),
+      found = why ? [] : row.find(ctx),
+      judged = why ? 'notLooked' : found.length ? 'toSee' : 'good';
+    const severity = row.blocking ? 'blocking' : 'warning';
+    return {
+      code,
+      state: judged,
+      ok: judged === 'good',
+      why,
+      severity,
+      params: { found: found.map(({ params }) => params) },
+      refs: found.flatMap(({ refs }) => refs),
+    };
+  };
+  const checks = Object.freeze(Object.entries(CHECKS).map(run));
   known.set(state, { terrain, tables, checks });
   return checks;
 }
@@ -160,7 +208,10 @@ function nearAirfield({ state, terrain, ours }) {
     .filter((group) => group.category === 'vehicle')
     .flatMap((group) =>
       terrain.airfields
-        .filter((field) => (sides[field.id] ?? 'neutrals') !== group.side && group.units.some((unit) => distance(unit, field) < AIRFIELD_M))
+        .filter(
+          (field) =>
+            (sides[field.id] ?? 'neutrals') !== group.side && group.units.some((unit) => distance(unit, field) < FOREIGN_AIRFIELD_M),
+        )
         .map((field) => ({ params: { airbaseId: field.id, name: field.name }, refs: [groupRef(group)] })),
     );
 }
@@ -216,9 +267,9 @@ function namedButGone({ state }) {
     .map(({ kind, id, field, by }) => ({ params: { kind, id, field, by }, refs: by.kind === 'group' ? [by] : [] }));
 }
 
-/** Types that were not in service yet in the year of the mission. Without the table of the years, nobody knows. */
+/** Types that were not in service yet in the year of the mission. */
 function tooRecent({ state, tables, ours }) {
-  const years = tables.serviceYears?.vehicles ?? {},
+  const years = tables.serviceYears.vehicles,
     year = Number(clock(state).date.slice(0, 4));
   return ours
     .filter((group) => group.category === 'vehicle')

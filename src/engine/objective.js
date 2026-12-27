@@ -6,11 +6,11 @@ import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
 import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { OBJECTIVE_KINDS } from './kinds.js';
-import { BASE_MARGIN_M, FAR_FROM_ASKED_M } from './limits.js';
+import { BASE_MARGIN_M, FAR_FROM_ASKED_M } from '../core/limits.js';
 import { siteAt, viewScore } from './place.js';
 import { between, pick } from './random.js';
 import { findTemplate } from './templates.js';
-import { circleOf, covers, isLongArm } from './threats.js';
+import { circleOf, covers, isLongArm } from '../core/threats.js';
 
 const POINT_TRIES = 4000;
 const SITE_TRIES = 500;

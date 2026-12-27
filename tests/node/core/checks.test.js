@@ -8,10 +8,11 @@ import { indexOf } from '../../../src/core/walk.js';
 import { handMadeTerrain, missionFiles, smallStore, tables } from './helpers.js';
 
 const terrain = handMadeTerrain();
-const wrong = (state, land = terrain, t = tables) =>
-  check(state, { terrain: land, tables: t })
-    .filter((c) => !c.ok)
-    .map((c) => c.code);
+/** What the players meet has its own tests, in `player-checks.test.js`: the battery of the small mission reaches their base. */
+const OF_THE_PLAYERS = ['BASE_UNDER_FIRE', 'NO_ONE_FOR_SAM'];
+const toSee = (state, land = terrain, t = tables) =>
+  check(state, { terrain: land, tables: t }).filter((c) => c.state === 'toSee' && !OF_THE_PLAYERS.includes(c.code));
+const wrong = (...args) => toSee(...args).map((c) => c.code);
 const at = (x, y) => ({ x, y });
 const TANKS = { side: 'red', country: 'USSR', pos: at(0, 0), units: [{ type: 'T-55', count: 3 }] };
 
@@ -30,7 +31,12 @@ test('a mission that was opened is not judged on what nobody touched', async () 
 test('without a terrain, the checks say that nobody looked at the ground', async () => {
   const { store, does } = await smallStore();
   does('add_group', { ...TANKS, pos: at(-12000, 52500) });
-  assert.deepEqual(wrong(store.state, null), ['GROUND_NOT_LOOKED_AT']);
+  const said = check(store.state, { terrain: null, tables }).filter(({ why }) => why === 'noTerrain');
+  assert.deepEqual(
+    said.map(({ code, state, ok }) => [code, state, ok]),
+    ['WRONG_STAND', 'BAD_GROUND', 'WATER_ON_ROUTE', 'NO_ROAD_PATH', 'NEAR_AIRFIELD'].map((code) => [code, 'notLooked', false]),
+  );
+  assert.deepEqual(wrong(store.state, null), []);
   assert.deepEqual(wrong(store.state), ['BAD_GROUND']);
 });
 
@@ -49,7 +55,7 @@ test('a route in the water, a road that is not there, an airfield that would cha
 test('two things in one place, and more units than a server likes', async () => {
   const { store, does } = await smallStore();
   does('add_static', { side: 'red', country: 'USSR', type: 'Warehouse', pos: at(-24001, 62001) });
-  const [same] = check(store.state, { terrain, tables }).filter((c) => !c.ok);
+  const [same] = toSee(store.state);
   assert.deepEqual([same.code, same.refs.length, same.severity], ['SAME_PLACE', 2, 'warning']);
   store.undo();
   for (const x of [10000, 20000]) does('add_group', { ...TANKS, pos: at(x, 0), units: [{ type: 'T-55', count: 70 }] });
@@ -61,7 +67,7 @@ test('what still names a thing that we took away is said, and what was already b
   const { store, does } = await smallStore({ changes: { mission: broken } });
   assert.deepEqual(wrong(store.state), []);
   does('delete_objects', { refs: [{ kind: 'group', id: 5 }], evenIfReferenced: true });
-  const [found] = check(store.state, { terrain, tables }).filter((c) => !c.ok);
+  const [found] = toSee(store.state);
   assert.equal(found.code, 'NAMED_BUT_GONE');
   assert.deepEqual(
     found.params.found.map((f) => [f.kind, f.id, f.by.kind]),
@@ -138,7 +144,7 @@ test('what cannot be put is found when it is there: a seat for nobody, a stand t
   assert.deepEqual(wrong(bomber), ['WRONG_STAND', 'NOT_FLYABLE']);
   assert.deepEqual(wrong(bomber, null).includes('WRONG_STAND'), false);
   assert.deepEqual(wrong(edited(store.state, groupId, ['units', 1, 'type'], 'Some-Mod')), ['UNKNOWN_TYPE']);
-  const [radio] = check(edited(store.state, groupId, ['frequency'], 30), { terrain, tables }).filter((c) => !c.ok);
+  const [radio] = toSee(edited(store.state, groupId, ['frequency'], 30));
   assert.deepEqual([radio.code, radio.severity, radio.params.found], ['BAD_FREQUENCY', 'blocking', [{ frequencyMhz: 30, type: 'F-5E-3' }]]);
 });
 
@@ -168,7 +174,7 @@ test('a landing without an airfield and a callsign that two flights have are sai
   ]);
   const { callsign } = groupById(store.state, a.groupId).units[0];
   does('set_unit', { unitId: b.unitIds[0], callsign });
-  const [twice] = check(store.state, { terrain, tables }).filter((c) => !c.ok);
+  const [twice] = toSee(store.state);
   assert.deepEqual(
     [twice.code, twice.severity, twice.params.found, twice.refs.map((r) => r.id)],
     ['CALLSIGN_TWICE', 'warning', [{ callsign }], [a.groupId, b.groupId]],
