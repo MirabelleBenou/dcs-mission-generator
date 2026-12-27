@@ -1,4 +1,6 @@
-"""build_mission_generator.py: the pinned clone, the same bytes twice, --check, the retouches, the names of the Route Planner."""
+"""build_mission_generator.py: the pinned clone, the same bytes twice, --check, --offline, the retouches, the names of the Route Planner."""
+import base64
+import hashlib
 import json
 import re
 import subprocess
@@ -62,6 +64,26 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     assert r.returncode == 1 and 'not at' in r.stderr and not (sources / PAGE).exists()
 
 
+def test_the_offline_page_is_the_same_page_with_its_terrain(sources, run_build, tmp_path):
+    raw, folder = bytes(range(256)) * 5, sources / 'data' / 'terrain'
+    entry = {'file': 'Here-0.mgt', 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
+    (folder / 'index.json').write_text(json.dumps({'Here': entry}))
+    r = run_build(sources, '--offline', str(tmp_path / 'out'))
+    assert r.returncode == 1 and 'Here-0.mgt unreadable' in r.stderr
+    (folder / 'Here-0.mgt').write_bytes(raw[:-1])
+    r = run_build(sources, '--offline', str(tmp_path / 'out'))
+    assert r.returncode == 1 and 'is not the file that index.json describes' in r.stderr and not (tmp_path / 'out').exists()
+    (folder / 'Here-0.mgt').write_bytes(raw)
+    r = run_build(sources, '--offline', str(sources / 'dist'))
+    assert r.returncode == 1 and 'outside the repository' in r.stderr
+    assert run_build(sources, '--offline', str(tmp_path / 'out')).returncode == 0
+    assert not (sources / PAGE).exists()                                            # dist/ is left alone
+    assert run_build(sources).returncode == 0
+    offline = (tmp_path / 'out' / 'dcs_mission_generator_offline.html').read_text(encoding='utf-8')
+    element = '<script type="text/plain" data-file="Here-0.mgt">%s</script>\n' % base64.b64encode(raw).decode()
+    assert offline.count(element) == 1 and offline.replace(element, '') == (sources / PAGE).read_text(encoding='utf-8')
+
+
 def test_a_module_that_cannot_be_bundled_stops_the_build(sources, run_build):
     main = sources / 'src' / 'main.js'
     main.write_text(main.read_text(encoding='utf-8') + '\nexport default 1;\n', encoding='utf-8')
@@ -106,4 +128,6 @@ def test_no_other_module_names_the_route_planner(route_planner):
         relative = path.relative_to(ROOT).as_posix()
         if relative != builder.MAP_MODULE:
             code = builder.bundle.mask(relative, path.read_text(encoding='utf-8'))
-            assert not names & set(re.findall(r'(?<![\w$.])[A-Za-z_$][\w$]*', code)), relative
+            words = set(re.findall(r'(?<![\w$.])[A-Za-z_$][\w$]*', code))
+            own = set(re.findall(r'\b(?:const|let|function|class)\s+([\w$]+)', code))      # a function of ours may bear the same name
+            assert not (names - own) & words, relative
