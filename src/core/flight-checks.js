@@ -8,7 +8,7 @@ import { isAircraft } from './kinds.js';
 import { LANDS } from './route.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
-import { airbaseSides, groups, startsFrom, tasksAt } from './views.js';
+import { airbaseSides, groupOfUnit, groups, startsFrom, tasksAt } from './views.js';
 import { mayDo } from './jobs.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
@@ -63,16 +63,30 @@ export function wrongStand({ terrain, tables, ours }) {
 }
 
 /** A flight on the airfield of another side. One that came with the file is judged too, if its airfield changed hands since. */
-export function airbaseNotFriendly({ state }) {
-  const sides = airbaseSides(state),
+export function airbaseNotFriendly({ state, ours }) {
+  const mine = new Set(ours),
+    sides = airbaseSides(state),
     before = state.archive ? airbaseSides(state.archive) : sides;
   const wrong = (group) => {
     const id = startsFrom(group);
-    return id !== null && (group.meta || sides[id] !== before[id]) && (sides[id] ?? group.side) !== group.side;
+    return id !== null && (mine.has(group) || sides[id] !== before[id]) && (sides[id] ?? group.side) !== group.side;
   };
   return groups(state)
     .filter(wrong)
     .map((group) => ({ params: { airbaseId: startsFrom(group), side: group.side }, refs: [groupRef(group)] }));
+}
+
+/** A flight on a pad of another side: the DCS editor offers each side its own alone. One of the file is judged if its pad changed hands. */
+export function padNotFriendly({ state, ours }) {
+  const mine = new Set(ours),
+    sideOf = (from, padId) => groupOfUnit(from, padId)?.side;
+  return groups(state).flatMap((group) => {
+    const padId = group.route[0]?.padUnitId ?? null,
+      side = padId !== null && isAircraft(group.category) && sideOf(state, padId);
+    if (!side || side === group.side) return [];
+    if (!mine.has(group) && (!state.archive || sideOf(state.archive, padId) === side)) return [];
+    return [{ params: { padId, side: group.side }, refs: [groupRef(group)] }];
+  });
 }
 
 /** A player in something that nobody can fly. A type that our tables do not know may come from a module: it is not judged. */
