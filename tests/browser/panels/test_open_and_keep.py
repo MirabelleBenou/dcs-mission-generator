@@ -306,6 +306,6 @@ def test_a_work_that_another_tab_erased_is_said_before_it_is_closed(online, serv
     first.button('mission.close').click()
     first.page.locator('#ui-confirm').get_by_text(first.text('mission.close.title')).wait_for()
     first.page.keyboard.press('Escape')
-    assert first.text('keep.failed.erased') in first.page.locator('.mg-status').all_inner_texts()[0]
+    first.page.locator('.mg-status', has_text=first.text('keep.failed.erased')).wait_for()
     first.run('set_briefing', {'title': 'Gardé de nouveau'})
     wait_kept(first.page, 'Gardé de nouveau')
