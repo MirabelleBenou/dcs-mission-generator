@@ -12,29 +12,33 @@ const ON_AIRFIELD_M = 5000;
  * @returns {{ flights: object[], refused: object[] }}
  */
 export function readFlights(order, mission, tables) {
-  const refused = [];
-  const flights = order.players.flights.map((asked, i) => {
-    const slot = `flight${i + 1}`;
-    if (asked.groupId !== undefined) return flightInMission(mission.group(asked.groupId), slot, mission) || missing(asked.groupId);
-    const { category, cruiseKmh } = aircraftFacts(asked.type, tables);
-    const airfield = asked.airfieldId === undefined ? null : mission.airfields.find((a) => a.id === asked.airfieldId);
-    if (airfield === undefined) return missing(asked.airfieldId);
-    return { slot, type: asked.type, count: asked.count, category, cruiseKmh, base: airfield && asBase(airfield) };
-  }).filter(Boolean);
-  function missing(id) {
-    refused.push({ role: 'flight', code: 'NOT_FOUND', params: { id } });
-    return null;
-  }
-  return { flights: flights.map((f) => ({ ...f, cruiseKmh: aircraftFacts(f.type, tables, f.category).cruiseKmh })), refused };
+  const read = order.players.flights.map((asked, i) => {
+    const flight = asked.groupId === undefined ? newFlight(asked, order.side, mission, tables) : flightInMission(asked.groupId, mission, tables);
+    return flight.code ? { role: 'flight', ...flight } : { slot: `flight${i + 1}`, ...flight };
+  });
+  return { flights: read.filter((f) => !f.code), refused: read.filter((f) => f.code) };
 }
 
-function flightInMission(group, slot, mission) {
-  if (!group || !group.units.length) return null;
+function newFlight({ type, count, airfieldId }, side, mission, tables) {
+  if (!(type in tables.threatWeights.aircraft)) return { code: 'NOT_FLYABLE', params: { type } };
+  const { category, cruiseKmh } = aircraftFacts(type, tables);
+  const flight = { type, count, category, cruiseKmh, base: null };
+  if (airfieldId === undefined) return flight;
+  const airfield = mission.airfields.find((a) => a.id === airfieldId);
+  if (!airfield) return { code: 'NOT_FOUND', params: { airfieldId } };
+  if (airfield.side && airfield.side !== side) return { code: 'ENEMY_BASE', params: { base: airfield.name } };
+  return { ...flight, base: asBase(airfield) };
+}
+
+function flightInMission(groupId, mission, tables) {
+  const group = mission.group(groupId);
+  if (!group || !group.units.length) return { code: 'NOT_FOUND', params: { groupId } };
   const airfield = mission.airfields.reduce((best, a) => (!best || distance(a, group) < distance(best, group) ? a : best), null);
   const onField = airfield && distance(airfield, group) <= ON_AIRFIELD_M;
   const { meta } = group;
+  const { type } = group.units[0];
   return {
-    slot, group, type: group.units[0].type, count: group.units.length, category: group.category,
+    group, type, count: group.units.length, category: group.category, cruiseKmh: aircraftFacts(type, tables, group.category).cruiseKmh,
     base: { x: group.x, y: group.y, airfield: onField ? airfield : null },
     /** A flight just placed, without a route of its own: we may draw one. Any other is left alone. */
     routable: Boolean(meta) && !meta.locked && !meta.touched && group.route.length <= 1,

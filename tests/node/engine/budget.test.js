@@ -42,7 +42,7 @@ test('the enemy never spends more than it has, and draws no long range site', ()
           const year = period === 'modern' ? 2008 : 1985;
           const family = side === 'red' ? 'east' : 'nato';
           const means = { side, family, period, year, difficulty, tables, resolve: resolverFor({ year, side }, tables) };
-          const need = { kind: 'depot', left, canSuppress: true, extras: { fighters: true, patrols: true }, coveringAlready: 0 };
+          const need = { kind: 'depot', left, canSuppress: true, extras: { fighters: true, patrols: true }, covering: [] };
           const force = chooseForce(createRandom('force', left), need, means);
           const spent = force.groups.reduce((sum, g) => sum + g.points, 0) + force.fighters * 2;
           assert.ok(spent <= left, `${side} ${period} ${difficulty}: ${spent} of ${left}`);
