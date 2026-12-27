@@ -977,6 +977,11 @@
  "sides.to": "To {side}",
 
  "display.symbols": "Symbols",
+ "display.drawnSymbols": "Drawn symbols",
+ "display.threats.tip": "Range of the weapons of both sides",
+ "profile.tip": "The ground under the route of the chosen group, read in DCS",
+ "profile.empty": "Choose a flight, or a group that drives.",
+ "profile.coarse": "rough relief, 500 m",
  "told.title": "What the players see of the enemy",
  "told.known": "Known",
  "told.known.short": "Positions known to the kilometre (“Finish…” changes it).",

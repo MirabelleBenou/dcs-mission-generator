@@ -13,6 +13,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **Display › Ground profile** works: it shows the route of the chosen group, a flight at the altitude of each point or a convoy on its road, or that of the first flight of players when nothing that moves is chosen. It follows a point that is dragged, an altitude that is changed, and undo. The enemy air defences that can fire on the flight are drawn in it, hidden by the relief, with the parts of the route that they see. Without a network it reads our terrain, and says so: rough relief, 500 m.
+- In the Display menu, "Ref. points" and "Imported layers" are gone, since nothing here makes any; "Routes" counts those of the mission; "Symbols" is now called "Drawn symbols", which is what it hides.
+
 ## MG-V0.1.0 — 2026-12-27
 
 The first version: open a mission or start from an empty map, edit, generate a strike if you like, take the files. **Tried in DCS World 2.9.32**: the missions of the tool open in the mission editor without a message and play; convoys follow the roads, batteries, guards and patrols fire, a marked bridge or building is destroyed as expected. **Nobody has flown one from the cockpit yet**, and nothing was tried in multiplayer. Keep a copy of your mission before you replace it.
