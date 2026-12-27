@@ -3,6 +3,7 @@ import { groupById } from '../core/views.js';
 import { offset } from '../core/geo.js';
 import { citedText } from './cited.js';
 import { el } from './dom.js';
+import { groupRef, heldBy } from './held.js';
 import { t } from './i18n.js';
 import { button, confirmLoss, openWindow } from './kit.js';
 import { sayRefusal } from './refusals.js';
@@ -14,7 +15,16 @@ const BESIDE_M = [500, 1000, 2000];
 /** Takes a thing away. If a trigger, a task or a link still names it, asks first. @param {import('./session.js').Session} session */
 export async function remove(session, { kind, id }) {
   const refs = kind === 'group' && isTogether(session, id) ? await askWhole(setOf(session.store.state, id), id) : [{ kind, id }];
-  if (refs) await removeAnd(session, refs, 'op.delete');
+  if (refs) await keepingGroup(session, () => removeAnd(session, refs, 'op.delete'));
+}
+
+/** When the unit in hand goes away, its group is in hand: what is left of it is what the user was working on. */
+async function keepingGroup(session, change) {
+  const { store, selection } = session, held = heldBy(session);
+  await change();
+  if (held?.level === 'unit' && !selection.get() && groupById(store.state, held.group.id)) {
+    selection.set(groupRef(store.state, held.group.id));
+  }
 }
 
 /** A group of a set: the whole set first, then this group alone. @returns {Promise<Object[] | null>}  null when the user gives up */
@@ -58,12 +68,12 @@ export function changeCount(session, way) {
   const group = groupOfRef(state, chosen);
   const unit = group.units.find(({ id }) => id === chosen.id && chosen.kind === 'unit') ?? group.units.at(-1);
   if (way > 0) session.run('add_unit', { groupId: group.id, type: unit.type }, 'op.addUnit');
-  else if (group.units.length > 1) takeOut(session, group, unit);
+  else if (group.units.length > 1) keepingGroup(session, () => takeOut(session, group, unit));
 }
 
 /** The others close up when the group stands in a formation. */
 function takeOut(session, { id: groupId, meta, units }, unit) {
   const inOrder = meta?.formation && unit !== units.at(-1);
   const closeUp = inOrder ? [{ op: 'arrange_units', input: { groupId, layout: meta.formation } }] : [];
-  removeAnd(session, [{ kind: 'unit', id: unit.id }], 'op.removeUnit', closeUp);
+  return removeAnd(session, [{ kind: 'unit', id: unit.id }], 'op.removeUnit', closeUp);
 }
