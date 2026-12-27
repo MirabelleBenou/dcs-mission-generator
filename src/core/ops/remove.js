@@ -1,6 +1,6 @@
 /** Taking things away, and saying who still names them. */
 import { assign, get, isTable, keys, list, relist, removeIn, setIn } from '../lua.js';
-import { findGroup, findUnit, findZone, putZone, saveGroup, takeOutGroup } from '../edit.js';
+import { findUnit, findZone, locate, putZone, saveGroup, takeOutGroup } from '../edit.js';
 import { pointsOf, putRoute } from '../route.js';
 import { referencesTo } from '../references.js';
 import { withMeta, withRoot } from '../state.js';
@@ -12,14 +12,14 @@ import { groupIdOfUnit, resolveRefs } from './refs.js';
 function withEmptiedGroups(state, found) {
   const gone = new Set(found.filter((r) => r.kind === 'unit').map((r) => r.id));
   const emptied = [...new Set([...gone].map((id) => groupIdOfUnit(state, id)))].filter((id) =>
-    list(get(findGroup(state, id).table, 'units')).every((unit) => gone.has(get(unit, 'unitId'))),
+    list(get(locate(state, 'group', id).table, 'units')).every((unit) => gone.has(get(unit, 'unitId'))),
   );
   const kept = found.filter((r) => r.kind !== 'unit' || !emptied.includes(groupIdOfUnit(state, r.id)));
   return [...kept, ...emptied.map((id) => ({ kind: 'group', id }))];
 }
 
 function dropGroup(state, id) {
-  const placement = findGroup(state, id),
+  const placement = locate(state, 'group', id),
     units = list(get(placement.table, 'units')).map((unit) => get(unit, 'unitId'));
   return withoutStocks(withoutObjective(takeOutGroup(state, placement), { group: id }), id, units);
 }
