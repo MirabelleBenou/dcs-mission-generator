@@ -23,6 +23,7 @@ Between two releases, the page shows its build number at the foot of the panel �
 - **Templates of your own**: start from one of ours, from a group of the map or from nothing; drag its units, turn them, add or take away, choose the DCS group of each. They are kept on the device, a file carries them to another one, and they are placed like ours. Ours never change.
 - When the objective is an airfield, the part of the briefing that both sides read no longer names it: the region is that of another one.
 - "Why here": each group says its own heading, and the guards of a site no longer say "at the draw" when nothing has moved.
+- A year is written "1984", no longer "1 984".
 - French: "Piste d'Al Qusayr", "départ d'An Nasiriyah", "de Yabroud".
 
 ## MG-V0.1.0 — 2026-12-27
