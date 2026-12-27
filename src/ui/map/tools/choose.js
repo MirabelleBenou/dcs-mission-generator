@@ -107,15 +107,15 @@ function wholeButton(session, { level, group, inSite }) {
 function textFor({ point }, { level, group }, addPoints) {
   const { units, route } = group;
   if (addPoints) return t('choose.addPoints');
-  if (point !== null) return t('choose.point', { n: point });
+  if (point !== null) return t(isOnBase(route[point]) ? 'choose.point.onBase' : 'choose.point', { n: point });
   if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : 'choose.unit.onRoute');
   if (level === 'site') return t('choose.dragSite');
-  if (isParkedView(route[0])) return t('choose.parked');
+  if (isOnBase(route[0])) return t('choose.parked');
   return t(units.length > 1 ? 'choose.dragGroup' : 'choose.drag');
 }
 
-/** A flight on a stand stays there: DCS ties it to its base. */
-const isParkedView = start => Boolean(start) && (start.airbaseId !== null || start.padUnitId !== null);
+/** A flight on its stand stays there, and so does the point where it lands: DCS ties them to the base. */
+const isOnBase = point => Boolean(point) && (point.airbaseId !== null || point.padUnitId !== null);
 
 const counter = (session, count, most) => el('span', { class: 'mg-counter', role: 'group', 'aria-label': t('choose.count') },
   button({ label: t('choose.count.less'), icon: 'minus', iconOnly: true, name: 'choose-less', disabled: count < 2,

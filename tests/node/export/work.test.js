@@ -228,7 +228,7 @@ test('a map without a projection has a briefing, and no file with a latitude', (
   m.vehicles('red', { x: GOAL.x + 4000, y: GOAL.y }, ['Osa 9A33 ln']);
   for (const write of [exportWork, exportPackages, exportLayers])
     assert.throws(() => write(m.state), { name: 'Refusal', code: 'NO_PROJECTION' });
-  for (const intel of ['known', 'exact', 'none']) assert.equal(writeBriefing(m.state, { intel }).sections.length, 8);
+  for (const intel of ['known', 'exact', 'none']) assert.ok(writeBriefing(m.state, { intel }).sections.every(({ lines }) => lines.length));
 });
 
 test('the METAR says what the mission sets, and nothing of a dynamic weather', () => {

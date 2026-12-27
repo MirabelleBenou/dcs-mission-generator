@@ -14,6 +14,8 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 
 - **Open a `.miz`**, edit it, save it. Your triggers, your scripts and what the tool cannot edit are kept, and listed.
 - **Place** ground groups (type, number, formation, side), 35 ready-made templates (SAM sites, columns, depots…), buildings, and player flights on a parking stand or in the air. Drag, turn, duplicate, remove; routes follow the roads.
+- **Equip a flight**: a ready loadout for its role and its year, or station by station with only what DCS takes there and the mass that follows; livery, radio channels, settings of the type, start. What one aircraft has goes to the others in one touch.
+- **Give tasks in sentences**: "Escort …", "Attack …", "Circle …", with the target shown on the map, and set how the AI behaves. Some tasks have not been seen in a real mission yet: the screen says which.
 - **Mark a target** that is already on the map of DCS: a bridge, a building, a runway.
 - **Generate a strike**: thirteen kinds of objective, cold war or modern, three levels of difficulty. It adds to the mission, never moves what you placed, and the same order with the same seed gives the same mission.
 - **Checks** after every step, on what you touched: ground, slope, stands, threat to the players, objects one on the other. They warn; the mission stays yours.
@@ -21,7 +23,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 - **Undo and redo** everything. The work is kept on the device.
 - **Give** the `.miz`, a work file for DCS Mission Plan, a flight package per player flight, and map layers.
 
-**Not yet**: Syria is the only map with its ground, its roads and its stands (a mission of another map opens without them); close support, interdiction and air defence missions; tasks for AI flights; writing triggers and loading scripts.
+**Not yet**: Syria is the only map with its ground, its roads and its stands (a mission of another map opens without them); close support, interdiction and air defence missions; writing triggers and loading scripts.
 
 French and English, eight themes. Nothing leaves your device: your missions are read and written in the browser.
 

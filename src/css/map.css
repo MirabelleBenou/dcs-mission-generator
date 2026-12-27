@@ -10,9 +10,10 @@ body { --mg-blue: #1f5fa8; --mg-red: #b3261e; --mg-neutrals: #5b7a3a; --mg-ink: 
 /* a tap goes through the marks to the ground, except where they are there to be taken */
 .mg-marks-live .mg-mark[data-grip], .leaflet-container .mg-handle[data-grip] { pointer-events: auto; touch-action: none; cursor: pointer; }
 body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-hand)[data-grip] { cursor: move; }
-/* the line around what is in hand, and the names, are taken like the symbols */
-.mg-marks-live .mg-contour-hand { pointer-events: stroke; touch-action: none; cursor: pointer; }
-.mg-marks-live .mg-tag[data-grip] > span { pointer-events: auto; touch-action: none; cursor: inherit; }
+/* the line around what is in hand, and the names, are taken like the symbols; while several are put in a row, they leave the ground free
+   for the next one */
+.mg-marks-live:not(.mg-in-a-row) .mg-contour-hand { pointer-events: stroke; touch-action: none; cursor: pointer; }
+.mg-marks-live:not(.mg-in-a-row) .mg-tag[data-grip] > span { pointer-events: auto; touch-action: none; cursor: inherit; }
 .mg-turns { transform: rotate(var(--turn, 0deg)); }
 .mg-mark.mg-on::after {
   content: ''; position: absolute; inset: -5px; border: 3px solid var(--mg-paper); border-radius: 50%; outline: 2px solid var(--mg-ink);
@@ -46,6 +47,15 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-knob.mg-red, .mg-tag.mg-red > span { border-color: var(--mg-red); color: #8f1d17; }
 .mg-knob.mg-blue, .mg-tag.mg-blue > span { border-color: var(--mg-blue); color: #1a4c86; }
 .mg-handle.mg-on::after { inset: 2px; }
+/* the points that are on their own group: the hand takes the group, and their numbers stand beside the symbol */
+.mg-aside .mg-knob {
+  justify-self: start; width: auto; min-width: 28px; padding: 0 7px; border-radius: 14px; white-space: nowrap;
+  transform: translate(26px, 24px) scale(.8); transform-origin: left;
+}
+.mg-ahead .mg-knob {
+  justify-self: center; transform: rotate(var(--turn, 0deg)) translateY(-34px) rotate(calc(-1 * var(--turn, 0deg))) scale(.8);
+  transform-origin: center;
+}
 /* from the thing to the handle that turns it */
 .mg-stem {
   position: absolute; bottom: 50%; left: 50%; width: 7px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
@@ -185,27 +195,6 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 }
 /* the panel has it as well */
 @container (max-width: 560px) { .mg-tool-options > [name="choose-duplicate"] { display: none; } }
-
-/* ---------- the templates ---------- */
-.mg-templates { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 18px; }
-.mg-template-list { display: flex; flex-direction: column; max-height: min(52vh, 560px); margin-top: 10px; overflow-y: auto; }
-.mg-template {
-  min-height: 54px; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--mg-line); border-left: 3px solid transparent;
-  background: transparent; color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
-}
-.mg-template :is(b, small) { display: block; font-weight: 500; }
-.mg-template small { color: var(--mg-text-2); font-size: 12px; }
-.mg-template[aria-checked="true"] { border-left-color: var(--mg-accent); background: var(--mg-chosen); }
-.mg-plan {
-  display: block; width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--mg-line); border-radius: 6px;
-  background: var(--mg-paper);
-}
-.mg-plan text { fill: var(--mg-ink); font-family: var(--f-ui); }
-.mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
-@media (max-width: 719.98px) {
-  .mg-templates { grid-template-columns: minmax(0, 1fr); }
-  .mg-template-list { max-height: none; }
-}
 
 /* a message says what a tap did: it must cover neither what stands at the bottom of the map (--mg-card-height), nor the main
    action at the foot of the panel */

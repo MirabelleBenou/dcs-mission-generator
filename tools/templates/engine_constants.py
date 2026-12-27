@@ -68,6 +68,23 @@ BOFORS_ASKS = {
     "hard": ("Quatre appareils, de deux côtés à la fois.", "Four aircraft, from two sides at once."),
 }
 
+# Air defence that keeps up with a column on the road. No towed gun: before the self-propelled ones, there is none in the West.
+# id, name, family, years, eras, units: level, type, metres behind the first vehicle.
+ESCORTS = [
+    ("east-escort", "Escorte antiaérienne de colonne", "Column air defence escort", "east", [1961, None],
+     [{"from": 0, "to": 1967, "replace": {"Strela-1 9P31": "Ural-375 ZU-23"}},
+      {"from": 1982, "to": None, "replace": {"Strela-1 9P31": "Strela-10M3"}}],
+     [(0, "ZSU-23-4 Shilka", 0), (1, "Strela-1 9P31", 35), (1, "Ural-375 ZU-23", 70), (2, "ZSU-23-4 Shilka", 105),
+      (2, "Strela-1 9P31", 140)]),
+    ("nato-escort", "Escorte antiaérienne de colonne", "Column air defence escort", "nato", [1969, None], [],
+     [(0, "Vulcan", 0), (1, "M48 Chaparral", 35), (1, "Vulcan", 70), (2, "Vulcan", 105), (2, "M48 Chaparral", 140)]),
+]
+ESCORT_ASKS = {
+    "easy": ("Un vol de deux, de loin ou par surprise.", "A pair, from afar or by surprise."),
+    "normal": ("Quatre appareils, l’escorte d’abord.", "Four aircraft, the escort first."),
+    "hard": ("Deux vols, dont un sur l’escorte.", "Two flights, one of them on the escort."),
+}
+
 # The study only draws an Eastern airfield. The Western one keeps its places and changes its equipment. Before 1984, the table of the
 # study puts the radar of a Hawk battery, retired in 2002, in place of the FPS-117.
 NATO_AIRFIELD_TYPES = {

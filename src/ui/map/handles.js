@@ -10,6 +10,8 @@ import { northDeg, where } from './where.js';
 
 const HEADING_PX = 74, BEYOND_PX = 46, FARTHEST_PX = 260;
 const ROOM_FOR_INSERT_PX = 90;
+/** Closer than that, a mark hides the other from the finger. */
+export const COVERED_PX = 26;
 
 /** Can its heading be set? DCS takes that of a group with a route from its first leg, unless it starts from the ground as an aircraft. */
 export function canTurn({ category, route }) {
@@ -28,14 +30,43 @@ export function handleLayer() {
   const layer = markLayer('handles', 645, 'mg-mark mg-handle');
   const far = (a, b) => map().latLngToContainerPoint(where(a).at).distanceTo(map().latLngToContainerPoint(where(b).at));
 
-  const points = ({ view, side }, { selection, touch }) => view.route.slice(1).map((point, i) => [`point ${i + 1}`, {
-    at: where(point).at, html: `<span class="mg-knob mg-${side}">${i + 1}</span>`, size: touch ? 44 : 32, grip: `point ${i + 1}`,
-    look: selection.point === i + 1 ? 'mg-on' : '', title: t('map.point', { n: i + 1 }), focusable: true }]);
+  /**
+   * Is this place under the group, or under one of its units? A patrol comes back to its start, a flight to its base: there the hand takes
+   * the group. While the points are in hand (« Waypoints »), they come first.
+   */
+  const underGroup = ({ key, view }, { close, tool }) => {
+    const marks = tool.options.addPoints ? [] : [view, ...(close.has(key) ? view.units : [])];
+    return place => marks.some(mark => far(mark, place) < COVERED_PX);
+  };
 
-  const inserts = ({ view: { route } }, { terrain, touch }) => route.slice(1).map((point, i) => i)
-    .filter(i => far(route[i], route[i + 1]) >= ROOM_FOR_INSERT_PX)
-    .map(i => [`insert ${i}`, { at: where(middleOfLeg(route, i, terrain)).at, html: '<span class="mg-insert">+</span>',
-      size: touch ? 44 : 28, grip: `insert ${i}`, title: t('map.insert'), focusable: true }]);
+  /** The numbers of the points under the group, in one mark beside its symbol; from close, ahead of the unit that the others follow. */
+  const numbersOf = ({ side, key, view }, { close }, under) => {
+    const ahead = close.has(key) && { look: 'mg-aside mg-ahead', turnDeg: Math.round(view.headingDeg + northDeg(view)) };
+    return under.length ? [['aside', { at: where(view).at, html: `<span class="mg-knob mg-${side}">${under.join(', ')}</span>`, size: 32,
+      look: 'mg-aside', ...ahead }]] : [];
+  };
+
+  const points = (group, scene) => {
+    const { selection, touch } = scene, isUnder = underGroup(group, scene), under = [];
+    const marks = group.view.route.slice(1).flatMap((point, i) => {
+      const n = i + 1, chosen = selection.point === n;
+      if (!chosen && isUnder(point)) {
+        under.push(n);
+        return [];
+      }
+      return [[`point ${n}`, { at: where(point).at, html: `<span class="mg-knob mg-${group.side}">${n}</span>`, size: touch ? 44 : 32,
+        look: chosen ? 'mg-on' : '', grip: `point ${n}`, title: t('map.point', { n }), focusable: true }]];
+    });
+    return [...marks, ...numbersOf(group, scene, under)];
+  };
+
+  const inserts = (group, scene) => {
+    const { route } = group.view, { terrain, touch } = scene, isUnder = underGroup(group, scene);
+    return route.slice(1).map((point, i) => i).filter(i => far(route[i], route[i + 1]) >= ROOM_FOR_INSERT_PX)
+      .map(i => [i, middleOfLeg(route, i, terrain)]).filter(([, middle]) => !isUnder(middle))
+      .map(([i, middle]) => [`insert ${i}`, { at: where(middle).at, html: '<span class="mg-insert">+</span>',
+        size: touch ? 44 : 28, grip: `insert ${i}`, title: t('map.insert'), focusable: true }]);
+  };
 
   /** How far the handle goes in this direction, to stand outside the line around the group: its units stay free for the finger. */
   const reach = ({ x, y }, angle, line) => {

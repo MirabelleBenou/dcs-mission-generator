@@ -2,22 +2,35 @@
 import { countriesOfSides } from '../../core/views.js';
 import { countryHas, loadTables } from '../../core/tables.js';
 import { canRestore } from '../../core/ops/restore.js';
+import { templateOfGroups } from '../../core/templates-own.js';
 import { duplicate, remove } from '../actions.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, section, segmented, select } from '../kit.js';
-import { groupOfRef, templateName } from '../titles.js';
+import { chooseTemplate } from '../map/tools/template.js';
+import { sayRefusal } from '../refusals.js';
+import { refsTogether } from '../sets.js';
+import { groupOfRef, groupTitle, templateName } from '../titles.js';
 import { toMgrs } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { giveSettings, lock } from '../several.js';
 import { sideLabel } from '../side.js';
+import { conductSection } from './equipment/conduct.js';
+import { fittingsSection } from './equipment/fittings.js';
+import { liverySection } from './equipment/livery.js';
+import { loadSection } from './equipment/load.js';
+import { radioSection } from './equipment/radio.js';
+import { startSection } from './equipment/start.js';
+import { padSection } from './equipment/stock.js';
+import { tasksSection } from './equipment/tasks.js';
 import { flightSection } from './flight.js';
 import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
+import { keepOwn, newOwn } from './templates/shelf.js';
 import { formationSection, unitsSection } from './units.js';
-import { whyList } from '../why.js';
+import { reasonsNow, whyList } from '../why.js';
 
 /** @param {import('../app.js').App} app @param {import('./order.js').Generator} generator */
 export function groupPanel(app, generator) {
@@ -25,12 +38,16 @@ export function groupPanel(app, generator) {
   const isFlight = category === 'plane' || category === 'helicopter';
   return el('div', {}, backRow(app, group), about(group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
-      body: [whyList(group.meta.why)] }),
-    isFlight && flightSection(app, group),
+      body: [whyList(reasonsNow(app.store, group, group.meta.why))] }),
+    ...(isFlight ? [flightSection, startSection, loadSection, liverySection, radioSection, fittingsSection] : [])
+      .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group),
+    category !== 'static' && tasksSection(app, group),
     category === 'vehicle' && group.units.length > 1 && formationSection(app, group),
     unitsSection(app, group),
+    category !== 'static' && conductSection(app, group),
     category !== 'static' && ordersSection(app, group),
+    category === 'static' && padSection(app, group),
     category !== 'ship' && sideSection(app, group),
     actions(app, group, generator));
 }
@@ -98,5 +115,20 @@ function actions(app, group, generator) {
     button({ label: t('group.copySettings'), icon: 'settings', name: 'group.copySettings',
       onClick: () => giveSettings(app.session, group.id) }),
     group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
+    ['vehicle', 'static'].includes(group.category) && button({ label: t('group.toTemplate'), icon: 'template', name: 'group.toTemplate',
+      onClick: () => toTemplate(app, group) }),
     button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'group', id: group.id }) }));
+}
+
+/** Makes a template of the user from the group, with what goes with it, and shows it. */
+function toTemplate(app, group) {
+  const { state } = app.store, all = refsTogether(app.session, { kind: 'group', id: group.id }).map(ref => groupOfRef(state, ref));
+  try {
+    const own = templateOfGroups(all, newOwn(groupTitle(group)), loadTables());
+    keepOwn(own);
+    chooseTemplate(app, { template: own.id, side: group.side });
+  } catch (error) {
+    if (!error.code) throw error;
+    sayRefusal(error);
+  }
 }

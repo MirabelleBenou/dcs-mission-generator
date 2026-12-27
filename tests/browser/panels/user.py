@@ -48,7 +48,26 @@ class Mission:
         }""", value)
 
     def unfold(self):
-        self.page.evaluate("document.querySelectorAll('.mg-panel .ui-fold-head[aria-expanded=false]').forEach(head => head.click())")
+        """Every section, and those that they hold: some are only written once opened."""
+        self.page.evaluate("""() => {
+          const folded = () => [...document.querySelectorAll('.mg-panel .ui-fold-head[aria-expanded=false]')];
+          for (let heads = folded(); heads.length; heads = folded()) heads.forEach(head => head.click());
+        }""")
+
+    def fold(self, name):
+        """Opens or folds one section by its header."""
+        self.page.locator(f'.mg-panel [data-fold="{name}"] > .ui-fa-box .ui-fold-head').click()
+
+    def summary(self, name):
+        return self.page.locator(f'.mg-panel [data-fold="{name}"] > .ui-fa-box .ui-sum').inner_text()
+
+    def options(self, name):
+        """The texts of a list, by group: `{'': [...], group: [...]}`, with the value of each."""
+        return self.field(name).evaluate("""list => {
+          const groups = {};
+          for (const { parentElement, label, value } of list.options) (groups[parentElement.label ?? ''] ??= {})[label] = value;
+          return groups;
+        }""")
 
     def run(self, op, given):
         result = self.page.evaluate("""([op, input]) => {

@@ -10,6 +10,12 @@ export function anyTypeName(type) {
   return typeName(tables, category ?? 'vehicle', type);
 }
 
+/** What a flight is for, by the name of DCS: « Appui rapproché (CAS) ». @param {string | null} task */
+export function taskName(task) {
+  const key = `flight.task.${(task ?? 'Nothing').replaceAll(' ', '')}`;
+  return hasText(key) ? t(key) : task;
+}
+
 /** 'Bleu', 'Rouge', 'Neutre'. */
 export const sideName = side => t(`side.${side}`);
 

@@ -47,19 +47,25 @@ export function card({ icon: name, title, text, onClick, version }) {
 
 /**
  * A section that folds: the whole header is the button, and shows one line of summary when folded. Its state is kept on the device.
- * @param {{ id: string, title: string, body: (Node|string)[], summary?: string, open?: boolean }} options  `open`: the first time (true)
+ * @param {{ id: string, title: string, body: (Node|string)[] | (() => (Node|string|null|false)[]), summary?: string,
+ *   open?: boolean }} options  `open`: the first time (true); `body` as a function is called when the section first opens
  */
 export function section({ id, title, body, summary = '', open = true }) {
   const now = isOpen(id, open);
-  const content = el('div', { class: 'mg-section-body', id: newId(), hidden: !now }, ...body);
+  const content = el('div', { class: 'mg-section-body', id: newId(), hidden: !now });
   const head = el('button', { type: 'button', class: 'ui-fold-head', 'aria-expanded': String(now), 'aria-controls': content.id,
     onclick: () => fold(element, head.getAttribute('aria-expanded') === 'false') },
   el('span', { class: 'mg-section-title' }, title), summary && el('span', { class: 'ui-sum' }, summary));
   const element = el('section', { class: 'mg-section', 'data-fold': id }, el('div', { class: 'ui-fa-box' }, head), content);
+  element.fill = () => {
+    if (!content.hasChildNodes()) content.append(...el('div', {}, ...(typeof body === 'function' ? body() : body)).childNodes);
+  };
+  if (now || typeof body !== 'function') element.fill();
   return element;
 }
 
 function fold(element, open) {
+  if (open) element.fill();
   element.querySelector('.ui-fold-head').setAttribute('aria-expanded', String(open));
   element.querySelector('.mg-section-body').hidden = !open;
   keepOpen(element.dataset.fold, open);
@@ -196,6 +202,29 @@ export function segmented({ label, value, options, onChange, name, hideLabel }) 
 export function tick({ label, value, onChange, name }) {
   const control = el('input', { type: 'checkbox', name, checked: value, onchange: () => onChange(control.checked) });
   return el('label', { class: 'mg-tick' }, control, el('span', {}, label));
+}
+
+/**
+ * A number between two others that slides. `onSlide` hears of each move, `onChange` of the last.
+ * @param {{ label: string, value: number, min: number, max: number, step?: number, says: (value: number) => string, name?: string,
+ *   onSlide?: (value: number) => void, onChange: (value: number) => string|void }} options  `says`: the value as it is read
+ */
+export function slider({ label, value, min, max, step = 1, says, name, onSlide = () => {}, onChange }) {
+  const said = el('output', { class: 'mg-slider-value' });
+  const control = el('input', { type: 'range', class: 'mg-slider', name, min, max, step });
+  const show = () => {
+    said.textContent = says(Number(control.value));
+    control.setAttribute('aria-valuetext', said.textContent);
+  };
+  control.value = value;
+  show();
+  const element = field({ label, control, around: el('div', { class: 'mg-slider-line' }, control, said) });
+  control.addEventListener('input', () => {
+    show();
+    onSlide(Number(control.value));
+  });
+  control.addEventListener('change', () => element.refuse(reasonOf(onChange(Number(control.value)))));
+  return element;
 }
 
 const QUARTER_KEYS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 45, PageDown: -45 };

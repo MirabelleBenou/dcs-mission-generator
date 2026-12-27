@@ -18,6 +18,13 @@ export function el(tag, attributes = {}, ...children) {
   return element;
 }
 
+/** Writes the children of an element again; the button or the field that had the focus, known by its name, keeps it. */
+export function rewrite(element, children) {
+  const { activeElement } = document, name = element.contains(activeElement) ? activeElement.getAttribute('name') : '';
+  element.replaceChildren(...children.filter(Boolean));
+  if (name) element.querySelector(`[name="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+}
+
 // Line icons on a 24 × 24 grid, one per notion.
 const ICONS = {
   back: 'M15 5l-7 7 7 7',

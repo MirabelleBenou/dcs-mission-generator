@@ -28,6 +28,15 @@ def test_the_notices_are_one_touch_away_from_the_panel_and_from_the_map(online, 
     assert page.locator('.leaflet-control-attribution').is_visible() is (door == 'map')     # those of the background are on the map
 
 
+def test_the_door_of_the_map_opens_every_time(online):
+    page = online().page
+    for _ in range(3):
+        page.locator('#map .rp-info').click()
+        assert page.locator('.mg-window').count() == 1
+        page.keyboard.press('Escape')
+        assert page.locator('.mg-window').count() == 0
+
+
 def test_the_page_says_how_far_dcs_has_gone_wherever_a_mission_can_leave_it(online):
     mission = online()
     page, state = mission.page, mission.page.evaluate('MG_BUILD.inDcs')

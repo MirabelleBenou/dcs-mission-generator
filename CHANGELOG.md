@@ -13,7 +13,12 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **Equip and command by hand**: each flight has its start, loadout, livery, radio and settings, folded, with a summary. A loadout that is ready comes first, for the role and the year; then station by station, where only what DCS takes is offered, with the mass at take-off that follows. What one aircraft has can be copied to its flight in one touch. The start changes base, stand, pad or engines, or goes to a place shown on the map.
+- **Tasks in sentences**: "Escort …", "Attack …", "Circle at …": the target is shown on the map. The 31 tasks of the tool are there; 19 of them were written from the files of DCS and have not been seen in a real mission yet: the screen says which. The options of the AI are set from the start or from any point of the route.
+- What an airfield or a pad offers to players who come during the game: aircraft, running engines, unlimited stocks.
 - **See in 3D**: a command on the map opens three kilometres around the chosen group, or around the middle of the map: the relief of DCS, the map lying on it, the buildings, the units at their size and heading, flights at their altitude. It follows what you change, and what you choose in it is chosen everywhere. "From the unit" and "From a helicopter" show what one sees from there; the second says whether the unit is in sight, or what hides it, 30 m above the ground and from 500 m to 5 km. The size of the vehicles is the one that DCS gives; the height of the buildings and the trees are supposed, and most houses are not recorded: the view says so.
+- **The templates, seen before they are placed**: each one from above, to scale, with the true size of its vehicles, or in 3D. The list is searched by name, role or vehicle, and filtered by period: the year of the mission, the Cold War, or today.
+- **Templates of your own**: start from one of ours, from a group of the map or from nothing; drag its units, turn them, add or take away, choose the DCS group of each. They are kept on the device, a file carries them to another one, and they are placed like ours. Ours never change.
 
 ## MG-V0.1.0 — 2026-12-27
 
@@ -38,7 +43,7 @@ The first version: open a mission or start from an empty map, edit, generate a s
 **Checks, settings, briefing**
 - Checks after every step: ground under each unit, slope, stands, hours, threat to the players, objects one on the other. A check that could not look says so. They warn; the mission stays yours.
 - Date, hour, weather (simple, or one of the presets of DCS), side of each country and airfield.
-- A briefing written from the mission, in French or in English, that you can correct line by line; it goes in the `.miz`, and DCS shows it to the players.
+- A briefing written from the mission, in French or in English, that you can correct line by line; it goes in the `.miz`: each side reads its own task. The briefing of a mission that you open stays, unless you ask for ours.
 
 **What goes out**
 - The `.miz`, a work file for DCS Mission Plan, a flight package for each player flight, and map layers. What the players are told of the enemy is up to you: reported, exact, or nothing.

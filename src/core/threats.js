@@ -31,7 +31,7 @@ export function threatOf(group, isAsPlaced, tables) {
 }
 
 /** The level that its crews stand for, from their skill. */
-function levelOf(group, { templates: { skills } }) {
+export function levelOf(group, { templates: { skills } }) {
   const skill = group.units[0] && group.units[0].skill;
   return Object.keys(skills).find((level) => skills[level] === skill) || 'normal';
 }

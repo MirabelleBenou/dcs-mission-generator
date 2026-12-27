@@ -5,7 +5,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
 import { map, mapBars, setMode, toMgrs } from '../rp.js';
-import { whyList } from '../why.js';
+import { reasonsNow, whyList } from '../why.js';
 import { distanceText } from '../units.js';
 import { composition } from '../words.js';
 import { groupLook, targetLook } from './look.js';
@@ -14,7 +14,7 @@ import { groupLook, targetLook } from './look.js';
 export function createCard(app) {
   const element = el('section', { class: 'mg-card-map', hidden: true, 'aria-live': 'polite' });
   map().getContainer().parentElement.append(element);
-  keepMessagesAbove([element, ...mapBars()]);
+  keepClear([element, ...mapBars()]);
   let shown = null;
   return {
     draw({ selected, reading, tables, nameOf }) {
@@ -29,15 +29,22 @@ export function createCard(app) {
   };
 }
 
-/** What stands at the bottom of the map: the card, or the bar of the ruler or of the pencil. A message goes above it. */
-function keepMessagesAbove(elements) {
-  const frame = map().getContainer(), measure = () => {
-    const tops = elements.filter(element => element.offsetHeight).map(element => element.getBoundingClientRect().top);
-    const height = tops.length ? frame.getBoundingClientRect().bottom - Math.min(...tops) : 0;
-    document.documentElement.style.setProperty('--mg-card-height', `${Math.round(height)}px`);
+/**
+ * What stands at the bottom of the map: the card, or the bar of the ruler or of the pencil. A message goes above it, and so do the credits
+ * when it reaches their corner.
+ */
+function keepClear(elements) {
+  const frame = map().getContainer(), corner = frame.querySelector('.leaflet-bottom.leaflet-right');
+  const keep = (name, boxes) => {
+    const height = boxes.length ? frame.getBoundingClientRect().bottom - Math.min(...boxes.map(({ top }) => top)) : 0;
+    document.documentElement.style.setProperty(name, `${Math.round(height)}px`);
   };
-  const sizes = new ResizeObserver(measure);
-  elements.forEach(element => sizes.observe(element));
+  const sizes = new ResizeObserver(() => {
+    const boxes = elements.filter(element => element.offsetHeight).map(element => element.getBoundingClientRect());
+    keep('--mg-card-height', boxes);
+    keep('--mg-corner-height', boxes.filter(({ right }) => right > corner.getBoundingClientRect().left));
+  });
+  [...elements, frame].forEach(element => sizes.observe(element));
 }
 
 function content({ session }, { kind, id, view }, tables, title) {
@@ -49,7 +56,7 @@ function content({ session }, { kind, id, view }, tables, title) {
     el('header', {}, look, el('b', {}, title), close),
     kind === 'group' && el('p', {}, composition(view)),
     el('p', {}, [toMgrs(view), route].filter(Boolean).join(', ')),
-    view.meta?.why?.length > 0 && whyList(view.meta.why),
+    view.meta?.why?.length > 0 && whyList(reasonsNow(session.store, view, view.meta.why)),
     el('div', { class: 'mg-card-actions' }, button({ label: t('card.edit'), onClick: () => setMode('edit') }),
       button({ label: t('choose.delete'), onClick: () => remove(session, { kind, id }) })),
   ].filter(Boolean);

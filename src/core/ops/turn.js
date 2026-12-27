@@ -8,9 +8,8 @@ import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { followObjective } from '../follow.js';
-import { DEGREES, ID, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
-import { FOLLOWED, LOOP, MOVABLE, ROOM, anchorOf, eachWithRoom, requireStands, unitIn, withRoom } from './place.js';
+import { DEGREES, FOLLOWED, ID, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
+import { LOOP, MOVABLE, ROOM, anchorOf, eachWithRoom, requireStands, unitIn, withRoom } from './place.js';
 import { resolveRefs } from './refs.js';
 
 const OWN_HEADING = ['groundCold', 'groundHot'];
@@ -93,7 +92,7 @@ export const rotateObjects = defineOp({
   touches: true,
   summary:
     'Turns things: each on its own first unit, or all together around their middle. With `route: turn`, the route of a group turns with ' +
-    `it; ${LOOP}. The flights that were going to the objective follow it.`,
+    `it; ${LOOP}. The flights follow the objective.`,
   input: fields({
     refs: refs(MOVABLE),
     'headingDeg?': DEGREES,
@@ -141,10 +140,7 @@ export const rotateObjects = defineOp({
     });
     for (const { ref, step } of done) if (step.asideM) aside.push({ groupId: ref.id, byDistanceM: step.asideM });
     const rotated = done.map(({ ref }) => ref);
-    const groupIds = new Set(rotated.filter(({ kind }) => kind === 'group').map(({ id }) => id)),
-      { state: next, followed } = followObjective(ctx, ctx.state, state, groupIds);
-    const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
-    return { state: next, changed: [...rotated, ...flights], rotated, followed, aside, left };
+    return { state, changed: rotated, rotated, aside, left };
   },
 });
 

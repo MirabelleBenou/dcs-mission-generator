@@ -6,10 +6,9 @@ import { message } from '../kit.js';
 import { map, mode, showOnMap, toLatLng } from '../rp.js';
 import { setOf } from '../sets.js';
 import { toggle } from '../several.js';
-import { insertPoint } from './handles.js';
+import { COVERED_PX, insertPoint } from './handles.js';
 
 const DEEPEST_ZOOM = 17;
-const COVERED_PX = 26;           // closer than that, a symbol hides the other from the finger
 
 const leadOf = (scene, grip) => scene?.leads.find(({ thing }) => thing.key === grip);
 

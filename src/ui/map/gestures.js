@@ -46,14 +46,14 @@ export function createGestures(app, hint) {
         if (!gesture && ref) session.selection.set(ref);
         gesture ??= session.gesture(label);
         const result = input && gesture.update(op, input);
-        refused = !input ? t('map.no.scenery') : result.ok ? null : reasonOf(result.error);
+        refused = !input ? stopped(t('map.no.scenery')) : result.ok ? null : reasonOf(result.error);
         if (result?.ok) followed = result.followed ?? [];
-        hint(refused && spot, refused);
+        hint(refused && spot, refused?.near);
       },
       end() {
         gesture?.commit();
         hint(null);
-        if (refused) message(t('map.stayed', { why: refused }), { kind: 'error' });
+        if (refused) message(refused.after, { kind: 'error' });
         else if (followed.length) message(followedText(followed), { kind: 'done' });
       },
       cancel() {
@@ -146,8 +146,11 @@ function turning(state, ref) {
     inputBy: byDeg => inputOf(at.headingDeg + byDeg) };
 }
 
-/** A few words for next to the finger. */
+/** Why it goes no further: a few words, `near` the finger, and the sentence for `after`. */
+const stopped = why => ({ near: why, after: t('map.stayed', { why }) });
+
+/** What does not move at all has a sentence of its own, which says what to do. */
 function reasonOf({ code, params }) {
-  const key = code === 'OUTSIDE_THEATRE' ? 'map.no.outside' : `map.no.${params.why}`;
-  return hasText(key) ? t(key) : refusalText({ code, params });
+  const key = code === 'OUTSIDE_THEATRE' ? 'map.no.outside' : `map.no.${params.why}`, own = refusalText({ code, params });
+  return hasText(key) ? stopped(t(key)) : { near: own, after: own };
 }
