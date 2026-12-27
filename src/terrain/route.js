@@ -2,7 +2,7 @@ import { gap } from './network.js';
 
 /**
  * A place on a road: edge `edge`, `alongM` metres from its first end, between the points `k - 1` and `k` of the network.
- * @typedef {{ edge: number, k: number, alongM: number, x: number, y: number, distanceM: number }} Access
+ * @typedef {{ edge: number, k: number, alongM: number, x: number, y: number }} Access
  */
 
 /** Finds shortest ways on a network. Its working arrays are made once; a stamp tells which entries belong to the current search. */

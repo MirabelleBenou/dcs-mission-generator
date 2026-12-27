@@ -1,0 +1,237 @@
+/**
+ * The briefing, written from the mission in French or in English, one line at a time. Whoever makes the mission can correct a line; the
+ * correction is kept in `meta.briefing` and takes the place of ours, until the mission changes what the line said.
+ *
+ * @typedef {{ key: string, text: string, written: string, corrected: boolean, stale: boolean }} Line  `written` is our text; `stale`: it
+ *   is no longer the one that was corrected
+ * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[] }[] }} Briefing
+ */
+import { distance, headingTo } from '../core/geo.js';
+import { executionLines, flightLines, frequencyLines, timingLines } from './briefing_flights.js';
+import { weatherLines } from './briefing_weather.js';
+import { pictureOf } from './picture.js';
+import { wordsOf } from './words.js';
+
+const AT_PLACE_M = 1500;
+const AROUND_PLACE_M = 10000;
+const NAMED_WITHIN_M = 60000;
+const NEAR_M = 1000;
+const MOST_PLACES = 5;
+const MOST_FRIENDS = 3;
+const MOST_SEEN = 12;
+const SEEN_WITHIN_M = 30000;
+/** What does not depend on what the players are told: a correction there holds at every level. */
+const SAME_AT_EVERY_LEVEL = ['flights', 'weather', 'timings', 'frequencies'];
+
+/** @type {Record<string, (picture: object, words: object) => [string, string][]>} the lines of each section, by key */
+const SECTIONS = {
+  situation: situationLines,
+  enemy: enemyLines,
+  objective: objectiveLines,
+  execution: executionLines,
+  flights: flightLines,
+  weather: weatherLines,
+  timings: timingLines,
+  frequencies: frequencyLines,
+};
+
+/**
+ * @param {import('../core/state.js').State} state
+ * @param {{ lang?: 'fr' | 'en' } & import('./picture.js').PictureOptions} [options]
+ * @returns {Briefing & { warnings: import('./picture.js').Warning[] }}
+ */
+export function writeBriefing(state, { lang = 'fr', ...options } = {}) {
+  const { picture, warnings, namesIn: hiddenNamesIn } = pictureOf(state, options),
+    briefing = briefingOf(picture, lang, state.meta.briefing);
+  return { ...briefing, warnings: [...warnings, ...hiddenNamesIn(typedTexts(briefing))] };
+}
+
+/** The same, from a picture. */
+export function briefingOf(picture, lang, corrections) {
+  const words = wordsOf(lang);
+  const sections = Object.entries(SECTIONS).map(([id, linesOf]) => {
+    const prefix = SAME_AT_EVERY_LEVEL.includes(id) ? lang : `${lang}.${picture.intel}`;
+    const lines = linesOf(picture, words).map(([key, text]) => lineOf(`${prefix}.${key}`, words.typeset(text), corrections));
+    return { id, title: words.text('sections', id), lines };
+  });
+  return { lang, intel: picture.intel, title: picture.title || words.text('untitled'), sections };
+}
+
+function lineOf(key, written, corrections) {
+  const kept = corrections && Object.hasOwn(corrections, key) ? corrections[key] : null;
+  if (typeof kept?.text !== 'string') return { key, text: written, written, corrected: false, stale: false };
+  return { key, text: kept.text, written, corrected: true, stale: kept.from !== written };
+}
+
+/** What somebody typed: the title and the corrections. Our own sentences only say what the picture holds. */
+export function typedTexts({ title, sections }) {
+  return [{ key: 'title', text: title }, ...sections.flatMap(({ lines }) => lines.filter((line) => line.corrected))];
+}
+
+// ---------------------------------------------------------------- places
+
+const atOf = (words, { mgrs }) => (mgrs ? words.say('at', { mgrs }) : '');
+
+/** « à 12 km au sud-est de Homs »: from the nearest town, then an airfield of ours, then the base of a flight. */
+function whereOf({ intel, objective: { place }, landmarks, bases, flights }, words) {
+  const starts = flights.filter((f) => f.base && f.route.length).map((f) => ({ name: f.base.name, ...pick(f.route[0]) })),
+    nearest = [landmarks, bases, starts].map((list) => nearestOf(list, place)).find(Boolean);
+  if (!nearest) return place.mgrs && intel !== 'none' ? words.say('place.mgrs', { mgrs: place.mgrs }) : '';
+  const name = (words.lang === 'fr' && nearest.nameFr) || nearest.name,
+    away = distance(nearest, place);
+  if (intel === 'none' && away < AROUND_PLACE_M) return words.say('place.around', { ofPlace: words.of(name) });
+  if (away < AT_PLACE_M) return words.say('place.at', { atPlace: words.at(name) });
+  const [key, step] = intel === 'none' ? ['place.about', 5000] : ['place.near', 1000],
+    towards = words.towards(headingTo(nearest, place));
+  return words.say(key, { distance: words.distance(Math.round(away / step) * step), towards, ofPlace: words.of(name) });
+}
+
+const pick = ({ x, y }) => ({ x, y });
+
+function nearestOf(list, place) {
+  const near = list.filter((p) => distance(p, place) < NAMED_WITHIN_M);
+  return near.length ? near.reduce((a, b) => (distance(b, place) < distance(a, place) ? b : a)) : null;
+}
+
+/** « à 3 km au nord-est de l’objectif », or nothing without an objective. A place told to the kilometre has no hundreds of metres. */
+function bearingOf({ intel, objective }, words, place) {
+  if (!objective) return '';
+  const away = distance(objective.place, place),
+    told = intel === 'exact' ? away : Math.round(away / 1000) * 1000;
+  if (told < (intel === 'exact' ? 100 : NEAR_M)) return words.say('nearObjective');
+  return words.say('fromObjective', { distance: words.distance(told), towards: words.towards(headingTo(objective.place, place)) });
+}
+
+/** « 3 chars et 1 véhicule blindé », or « 2 MiG-21bis ». */
+export function membersText(words, { counts, models }) {
+  if (models?.length) return words.list(models.map(({ model, count }) => `${count} ${model}`));
+  return words.list(Object.entries(counts).map(([what, n]) => words.count(what, n)));
+}
+
+/** The names that a sentence about the objective may need. */
+function namesIn(words, { system, airfield }) {
+  return { system, ofAirfield: airfield && words.of(airfield), atAirfield: airfield && words.at(airfield) };
+}
+
+export const theObjective = (words, objective) => words.ofThing(objective.thing, 'the', namesIn(words, objective));
+
+// ---------------------------------------------------------------- situation
+
+function situationLines(picture, words) {
+  const { theatre, date, startS, objective, friends } = picture;
+  const when = words.say('situation.when', {
+    theatre: words.text('theatres', theatre) ?? theatre,
+    date: words.date(date),
+    time: words.time(startS),
+  });
+  if (!objective) return [['situation.when', when], ['situation.objective', words.say('situation.free')]];
+  return [['situation.when', when], ['situation.objective', heldText(picture, words)], ...friendLines(picture, words, friends)];
+}
+
+function heldText(picture, words) {
+  const { objective } = picture,
+    where = whereOf(picture, words);
+  if (objective.ours) return words.say('situation.ours', { where, the: theObjective(words, objective) });
+  const form = objective.moves && words.text('things', objective.thing, 'moving') ? 'moving' : 'held';
+  return words.ofThing(objective.thing, form, { where, ...namesIn(words, objective) });
+}
+
+function friendLines(picture, words, friends) {
+  if (!friends.length) return [['situation.friends', words.say('situation.alone')]];
+  const lines = friends.slice(0, MOST_FRIENDS).map((group, i) => {
+    const { place } = group,
+      values = { bearing: bearingOf(picture, words, place), at: atOf(words, place), counts: membersText(words, group) };
+    return [`situation.friend.${i + 1}`, words.say('situation.friend', values)];
+  });
+  const n = friends.length - MOST_FRIENDS;
+  return n > 0 ? [...lines, ['situation.friends', words.say(`situation.friends.${words.plural(n)}`, { n })]] : lines;
+}
+
+// ---------------------------------------------------------------- enemy
+
+function enemyLines(picture, words) {
+  const { intel, objective, threats, fighters } = picture;
+  if (intel === 'none') return [['enemy.unknown', words.say(objective ? 'enemy.unknownDefence' : 'enemy.unknown')]];
+  const lines = threats.map((threat) => [`enemy.${threat.system.id}`, threatText(picture, words, threat)]);
+  if (objective?.defences.length)
+    lines.unshift(['enemy.onSite', words.say('enemy.onSite', { list: words.list(objective.defences.map((s) => reachText(words, s))) })]);
+  if (!lines.length) lines.push(['enemy.quiet', words.say('enemy.quiet')]);
+  if (fighters.length) lines.push(['enemy.fighters', words.say('enemy.fighters', { list: words.list(fighters) })]);
+  if (intel === 'known') return [...lines, ['enemy.untold', words.say('enemy.untold')]];
+  return [...lines, ...seenLines(picture, words)];
+}
+
+const reachText = (words, { label, fireM, kind }) =>
+  kind === 'radar' ? words.say('enemy.sees', { label }) : words.say('enemy.reach', { label, range: words.distance(fireM) });
+
+function threatText(picture, words, { system, places }) {
+  const { label, kind, fireM, detectM } = system,
+    range = words.distance(kind === 'radar' ? detectM : fireM);
+  if (places.length === 1) {
+    const [place] = places;
+    return words.say(`enemy.${kind}.one`, { label, range, bearing: bearingOf(picture, words, place), at: atOf(words, place) });
+  }
+  const { objective } = picture,
+    near = objective ? places.toSorted((a, b) => distance(a, objective.place) - distance(b, objective.place)) : places;
+  const names = near.filter((p) => p.mgrs).map((p) => p.mgrs),
+    left = names.length - MOST_PLACES;
+  const list = left > 0 ? [...names.slice(0, MOST_PLACES), words.say(`enemy.morePlaces.${words.plural(left)}`, { n: left })] : names;
+  const values = { label, range, n: places.length, places: names.length ? words.say('enemy.places', { list: words.list(list) }) : '' };
+  return words.say(`enemy.${kind}.many`, values);
+}
+
+/** The other groups of the enemy, the nearest first, as far as they matter. */
+function seenLines(picture, words) {
+  const { objective, seen } = picture,
+    away = (group) => (objective ? distance(group.place, objective.place) : 0);
+  const near = seen
+    .filter((group) => away(group) < SEEN_WITHIN_M)
+    .toSorted((a, b) => away(a) - away(b))
+    .slice(0, MOST_SEEN);
+  const lines = near.map((group, i) => {
+    const { place, moves, later, thing } = group,
+      state = (moves ? words.say('enemy.moving') : '') + (later ? words.say('enemy.later') : '');
+    const values = { bearing: bearingOf(picture, words, place), at: atOf(words, place), counts: membersText(words, group), state };
+    return [`enemy.seen.${i + 1}`, words.say({ ship: 'enemy.seenShip', flight: 'enemy.seenFlight' }[thing] ?? 'enemy.seen', values)];
+  });
+  const n = seen.length - near.length;
+  return n ? [...lines, ['enemy.more', words.say(`enemy.more.${words.plural(n)}`, { n })]] : lines;
+}
+
+// ---------------------------------------------------------------- objective
+
+/** What to do, and where: the first line of the section, and the first objective of the work file. */
+export function orderText({ objective, intel }, words) {
+  const { place, radiusM } = objective,
+    names = namesIn(words, objective);
+  if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });
+  const order = words.ofThing(objective.thing, 'order', names);
+  if (intel !== 'none') return words.say('objective.order', { order, at: atOf(words, place) });
+  if (!place.mgrs) return words.say('objective.order', { order, at: '' });
+  return words.say('objective.within', { order, radius: words.distance(radiusM), mgrs: place.mgrs });
+}
+
+function objectiveLines(picture, words) {
+  const { objective, intel } = picture;
+  if (!objective) return [['objective.order', words.say('objective.free')]];
+  const lines = [['objective.order', orderText(picture, words)]],
+    many = Object.values(objective.counts).reduce((a, b) => a + b, 0) > 1;
+  if (intel === 'known' && !objective.ours && objective.place.mgrs)
+    lines.push(['objective.precision', words.say('objective.toTheKilometre')]);
+  const size = sizeText(words, objective);
+  if (size) lines.push(['objective.size', size]);
+  if (many) {
+    const key = objective.moves ? 'objective.moving' : 'objective.standing';
+    lines.push(['objective.counts', words.say(key, { counts: membersText(words, objective) })]);
+  }
+  return lines;
+}
+
+function sizeText(words, { thing, size }) {
+  if (!size?.lengthM) return null;
+  const { headingDeg, lengthM, widthM } = size,
+    length = words.metres(lengthM < 1000 ? lengthM : Math.round(lengthM / 10) * 10);
+  if (thing === 'building') return widthM ? words.say('objective.building', { length, width: words.metres(widthM) }) : null;
+  if (headingDeg === null || (thing !== 'bridge' && thing !== 'runway')) return null;
+  return words.say(`objective.${thing}`, { length, heading: words.heading(headingDeg) });
+}

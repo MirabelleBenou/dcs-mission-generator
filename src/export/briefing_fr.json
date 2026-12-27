@@ -1,0 +1,300 @@
+{
+  "note": "{name}: a value. things: the, order (what to do), held (where it is), moving (when it leaves). counted: one, several.",
+  "untitled": "Mission sans titre",
+  "and": "et",
+  "sections": {
+    "situation": "Situation",
+    "enemy": "Ennemi",
+    "objective": "Objectif",
+    "execution": "Exécution",
+    "flights": "Vols",
+    "weather": "Météo",
+    "timings": "Horaires",
+    "frequencies": "Fréquences"
+  },
+  "months": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+  "towards": ["au nord", "au nord-est", "à l’est", "au sud-est", "au sud", "au sud-ouest", "à l’ouest", "au nord-ouest"],
+  "theatres": {
+    "Afghanistan": "Afghanistan",
+    "Caucasus": "Caucase",
+    "Falklands": "Atlantique Sud",
+    "GermanyCW": "Allemagne",
+    "Iraq": "Irak",
+    "Kola": "Kola",
+    "MarianaIslands": "Mariannes",
+    "MarianaIslandsWWII": "Mariannes",
+    "Nevada": "Nevada",
+    "Normandy": "Normandie",
+    "PersianGulf": "Golfe Persique",
+    "SinaiMap": "Sinaï",
+    "Syria": "Syrie",
+    "TheChannel": "La Manche"
+  },
+  "things": {
+    "aircraft": {
+      "the": "les appareils au sol",
+      "order": "Détruire les appareils au sol",
+      "held": "Des appareils adverses stationnent{where}."
+    },
+    "armour": {
+      "the": "les chars",
+      "order": "Détruire les chars",
+      "held": "Des chars adverses sont en position{where}.",
+      "moving": "Des chars adverses se mettent en route{where}."
+    },
+    "artillery": {
+      "the": "la batterie d’artillerie",
+      "order": "Détruire la batterie d’artillerie",
+      "held": "Une batterie d’artillerie adverse est en position{where}.",
+      "moving": "Une batterie d’artillerie adverse se met en route{where}."
+    },
+    "barracks": { "the": "la caserne", "order": "Détruire la caserne", "held": "L’adversaire occupe une caserne{where}." },
+    "bridge": { "the": "le pont", "order": "Couper le pont", "held": "L’adversaire se sert d’un pont{where}." },
+    "building": { "the": "l’immeuble", "order": "Détruire l’immeuble", "held": "L’adversaire occupe un immeuble{where}." },
+    "bunker": {
+      "the": "l’abri fortifié",
+      "order": "Détruire l’abri fortifié",
+      "held": "L’adversaire tient un abri fortifié{where}."
+    },
+    "camp": { "the": "le campement", "order": "Détruire le campement", "held": "L’adversaire a dressé un campement{where}." },
+    "commandPost": {
+      "the": "le poste de commandement",
+      "order": "Détruire le poste de commandement",
+      "held": "Un poste de commandement adverse est installé{where}.",
+      "moving": "Un poste de commandement adverse se met en route{where}."
+    },
+    "convoy": {
+      "the": "la colonne de ravitaillement",
+      "order": "Arrêter la colonne de ravitaillement",
+      "held": "Une colonne de ravitaillement adverse est à l’arrêt{where}.",
+      "moving": "Une colonne de ravitaillement adverse se met en route{where}."
+    },
+    "depot": {
+      "the": "le dépôt de carburant et de munitions",
+      "order": "Détruire le dépôt de carburant et de munitions",
+      "held": "L’adversaire a installé un dépôt de carburant et de munitions{where}."
+    },
+    "earlyWarning": {
+      "the": "le radar de veille",
+      "order": "Détruire le radar de veille",
+      "held": "Un radar de veille adverse surveille le ciel{where}.",
+      "moving": "Un radar de veille adverse se met en route{where}."
+    },
+    "factory": { "the": "l’usine", "order": "Détruire l’usine", "held": "L’adversaire fait tourner une usine{where}." },
+    "farp": {
+      "the": "le plot d’hélicoptères",
+      "order": "Détruire le plot d’hélicoptères",
+      "held": "L’adversaire a ouvert un plot d’hélicoptères{where}."
+    },
+    "flight": { "the": "le vol adverse", "order": "Intercepter le vol adverse", "held": "Un vol adverse est en l’air{where}." },
+    "free": { "the": "le point désigné", "order": "Frapper le point désigné", "held": "Un point à frapper est désigné{where}." },
+    "fuelDepot": {
+      "the": "le dépôt de carburant",
+      "order": "Détruire le dépôt de carburant",
+      "held": "L’adversaire tient un dépôt de carburant{where}."
+    },
+    "guns": {
+      "the": "les canons antiaériens",
+      "order": "Détruire les canons antiaériens",
+      "held": "Des canons antiaériens adverses sont en position{where}.",
+      "moving": "Des canons antiaériens adverses se mettent en route{where}."
+    },
+    "hangar": { "the": "le hangar", "order": "Détruire le hangar", "held": "L’adversaire se sert d’un hangar{where}." },
+    "infantry": {
+      "the": "la position d’infanterie",
+      "order": "Réduire la position d’infanterie",
+      "held": "L’infanterie adverse tient une position{where}.",
+      "moving": "Une troupe d’infanterie adverse se met en route{where}."
+    },
+    "mechanised": {
+      "the": "les véhicules blindés",
+      "order": "Détruire les véhicules blindés",
+      "held": "Des véhicules blindés adverses sont en position{where}.",
+      "moving": "Des véhicules blindés adverses se mettent en route{where}."
+    },
+    "powerPlant": {
+      "the": "la centrale électrique",
+      "order": "Détruire la centrale électrique",
+      "held": "L’adversaire tient une centrale électrique{where}."
+    },
+    "radioRelay": {
+      "the": "le relais radio",
+      "order": "Détruire le relais radio",
+      "held": "Un relais radio adverse est en service{where}."
+    },
+    "runway": {
+      "the": "la piste {ofAirfield}",
+      "order": "Frapper la piste {ofAirfield}",
+      "held": "L’adversaire emploie la piste {ofAirfield}."
+    },
+    "samSite": {
+      "the": "le site {system}",
+      "order": "Neutraliser le site {system}",
+      "held": "Un site {system} adverse est en place{where}.",
+      "moving": "Une unité {system} adverse se met en route{where}."
+    },
+    "ship": {
+      "the": "les navires",
+      "order": "Couler les navires",
+      "held": "Des navires adverses sont en mer{where}.",
+      "moving": "Des navires adverses font route{where}."
+    },
+    "station": { "the": "la gare", "order": "Détruire la gare", "held": "L’adversaire se sert d’une gare{where}." },
+    "stores": { "the": "le dépôt", "order": "Détruire le dépôt", "held": "L’adversaire tient un dépôt{where}." },
+    "strip": { "the": "la piste", "order": "Frapper la piste", "held": "L’adversaire emploie une piste{where}." },
+    "vehicles": { "the": "les véhicules", "order": "Détruire les véhicules", "held": "Des véhicules adverses stationnent{where}." },
+    "waterWorks": {
+      "the": "la station d’eau",
+      "order": "Détruire la station d’eau",
+      "held": "L’adversaire tient une station d’eau{where}."
+    }
+  },
+  "counted": {
+    "aircraft": ["appareil", "appareils"],
+    "airDefence": ["arme antiaérienne", "armes antiaériennes"],
+    "artillery": ["pièce d’artillerie", "pièces d’artillerie"],
+    "carrier": ["véhicule blindé", "véhicules blindés"],
+    "command": ["véhicule de commandement", "véhicules de commandement"],
+    "infantry": ["fantassin", "fantassins"],
+    "installation": ["installation", "installations"],
+    "radar": ["radar", "radars"],
+    "ship": ["navire", "navires"],
+    "tank": ["char", "chars"],
+    "truck": ["véhicule", "véhicules"]
+  },
+  "tasks": {
+    "AFAC": "Contrôle aérien avancé",
+    "Antiship Strike": "Attaque de navires",
+    "CAP": "Patrouille de chasse",
+    "CAS": "Appui rapproché",
+    "Escort": "Escorte",
+    "Fighter Sweep": "Balayage",
+    "Ground Attack": "Attaque au sol",
+    "Intercept": "Interception",
+    "Pinpoint Strike": "Frappe de précision",
+    "Reconnaissance": "Reconnaissance",
+    "Runway Attack": "Attaque de piste",
+    "SEAD": "Suppression de la défense aérienne",
+    "Transport": "Transport"
+  },
+  "lines": {
+    "place.near": " à {distance} {towards} {ofPlace}",
+    "place.at": " {atPlace}",
+    "place.around": " dans le secteur {ofPlace}",
+    "place.about": " à environ {distance} {towards} {ofPlace}",
+    "place.mgrs": " aux coordonnées {mgrs}",
+    "at": ", en {mgrs}",
+    "fromObjective": " à {distance} {towards} de l’objectif",
+    "nearObjective": " à moins de 1 km de l’objectif",
+
+    "situation.when": "{theatre}, {date}. La mission commence à {time}, heure locale.",
+    "situation.ours": "Un objectif ami est à protéger{where} : {the}.",
+    "situation.free": "La mission ne désigne aucun objectif.",
+    "situation.friend": "Force amie{bearing}{at} : {counts}.",
+    "situation.friends.one": "{n} autre groupe ami à moins de 20 km de l’objectif.",
+    "situation.friends.many": "{n} autres groupes amis à moins de 20 km de l’objectif.",
+    "situation.alone": "Aucune force amie au sol près de l’objectif.",
+
+    "enemy.onSite": "Défense sur l’objectif : {list}.",
+    "enemy.reach": "{label} (portée {range})",
+    "enemy.sees": "{label} (radar de veille)",
+    "enemy.site.one": "Site {label}{bearing}{at}. Portée : {range}.",
+    "enemy.site.many": "{n} sites {label}{places}. Portée : {range}.",
+    "enemy.guns.one": "Canons {label}{bearing}{at}. Portée : {range}.",
+    "enemy.guns.many": "Canons {label} sur {n} positions{places}. Portée : {range}.",
+    "enemy.shoulder.one": "Missiles portables {label}{bearing}{at}. Portée : {range}.",
+    "enemy.shoulder.many": "Missiles portables {label} sur {n} positions{places}. Portée : {range}.",
+    "enemy.radar.one": "Radar de veille {label}{bearing}{at}. Il voit jusqu’à {range}.",
+    "enemy.radar.many": "{n} radars de veille {label}{places}. Ils voient jusqu’à {range}.",
+    "enemy.places": ", en {list}",
+    "enemy.morePlaces.one": "{n} autre position",
+    "enemy.morePlaces.many": "{n} autres positions",
+    "enemy.fighters": "Chasse adverse possible : {list}.",
+    "enemy.seen": "Au sol{bearing}{at} : {counts}{state}.",
+    "enemy.seenShip": "En mer{bearing}{at} : {counts}{state}.",
+    "enemy.seenFlight": "En vol{bearing}{at} : {counts}{state}.",
+    "enemy.moving": ", en mouvement",
+    "enemy.later": ", en cours de mission",
+    "enemy.more.one": "{n} autre groupe adverse plus loin.",
+    "enemy.more.many": "{n} autres groupes adverses plus loin.",
+    "enemy.quiet": "Aucune défense antiaérienne n’est signalée.",
+    "enemy.untold": "Patrouilles, embuscades et renforts ne sont pas renseignés.",
+    "enemy.unknownDefence": "La défense de l’objectif n’est pas renseignée.",
+    "enemy.unknown": "L’adversaire n’est pas renseigné.",
+
+    "objective.order": "{order}{at}.",
+    "objective.within": "{order}, dans un rayon de {radius} autour de {mgrs}.",
+    "objective.protect": "Protéger {the}{at}.",
+    "objective.toTheKilometre": "Les positions adverses sont données au kilomètre près.",
+    "objective.bridge": "Le pont mesure {length} et s’oriente au {heading}°.",
+    "objective.runway": "La piste mesure {length} et s’oriente au {heading}°.",
+    "objective.building": "Le bâtiment mesure {length} sur {width}.",
+    "objective.standing": "Sur place : {counts}.",
+    "objective.moving": "En tout : {counts}.",
+    "objective.free": "Aucun objectif n’est désigné.",
+
+    "execution.toCreate": "Les vols restent à créer dans Mission Plan.",
+    "execution.nearestBase": "Base amie la plus proche : {base}, à {distance} de l’objectif.",
+    "execution.toDraw": "{flights} : la route reste à tracer.",
+    "execution.fromBase": "départ {fromBase}",
+    "execution.fromPad": "départ d’un plot d’hélicoptères",
+    "execution.fromGround": "départ du sol",
+    "execution.fromAir": "début en vol",
+    "execution.out": "{flights} : {start}, cap {heading}°, par {points}.",
+    "execution.straight": "{flights} : {start}, cap {heading}°, droit sur l’objectif.",
+    "execution.direct": "{flights} : {start}, cap {heading}°, sans point intermédiaire.",
+    "execution.attack": "Depuis {point}, à {distance} {towards} de l’objectif : attaque au cap {heading}°.",
+    "execution.back": "Retour {toBase} par {points}. Route : {distance}.",
+    "execution.backDirect": "Retour direct {toBase}. Route : {distance}.",
+    "execution.land": "Arrivée {atBase}. Route : {distance}.",
+    "execution.end": "La route s’arrête à {point}. Longueur : {distance}.",
+
+    "flights.none": "Aucun vol joueur n’est posé.",
+    "flights.one": "{flight} : {aircraft}, {start}.",
+    "flights.stands.one": ", place {list}",
+    "flights.stands.many": ", places {list}",
+    "flights.parking": "au parking {ofBase}{stands}, moteurs coupés",
+    "flights.parkingHot": "au parking {ofBase}{stands}, moteurs tournants",
+    "flights.runway": "en bout de piste {atBase}",
+    "flights.pad": "sur un plot d’hélicoptères, moteurs coupés",
+    "flights.padHot": "sur un plot d’hélicoptères, moteurs tournants",
+    "flights.ground": "au sol, moteurs coupés",
+    "flights.groundHot": "au sol, moteurs tournants",
+    "flights.air": "en vol",
+
+    "weather.dynamic": "Météo dynamique : DCS fait évoluer le temps, rien n’est prévu ici.",
+    "weather.clear": "Ciel clair.",
+    "weather.few": "Quelques nuages, base à {base}.",
+    "weather.scattered": "Nuages épars, base à {base}.",
+    "weather.broken": "Ciel très nuageux, base à {base}.",
+    "weather.overcast": "Ciel couvert, base à {base}.",
+    "weather.clouds": "Nuages, base à {base}.",
+    "weather.rain": "{sky} Pluie.",
+    "weather.storm": "{sky} Orage.",
+    "weather.snow": "{sky} Neige.",
+    "weather.calm": "Vent nul au sol.",
+    "weather.wind": "Vent au sol : du {heading}° pour {knots} kt.",
+    "weather.aloft": "{ground} À {altitude} : du {heading}° pour {knots} kt.",
+    "weather.aloftCalm": "{ground} À {altitude} : nul.",
+    "weather.air": "Température : {celsius} °C. QNH : {hpa} hPa, soit {other} mmHg.",
+    "weather.fog": "Brouillard : visibilité {visibility}, sur {thickness} d’épaisseur.",
+    "weather.dust": "Poussière : visibilité {visibility}.",
+
+    "timings.start": "Début de la mission : {time}, heure locale.",
+    "timings.flight": "{flights} : {list}.",
+    "timings.point": "{point} à {time}",
+    "timings.target": "objectif à {time}",
+    "timings.landing": "arrivée à {time}",
+    "timings.engines": "Ces heures ne comptent pas la mise en route.",
+
+    "frequencies.one": "{flight} : {mhz} MHz {modulation}.",
+    "frequencies.none": "Aucune fréquence n’est fixée.",
+
+    "work.strike": "Frappe sur {the}",
+    "work.protect": "Protection : {the}",
+    "work.layer": "Objectif et menaces",
+    "work.marker": "OBJECTIF",
+    "work.precision": "Au kilomètre près",
+    "work.within": "Dans un rayon de {radius}"
+  }
+}

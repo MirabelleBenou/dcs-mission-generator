@@ -20,7 +20,7 @@ mission_plan_base.json       the pinned commit of DCS Mission Plan (the map is i
 src/core/                    Lua, zip, .miz, state, operations, views, checks
 src/terrain/                 reading a terrain file; ground, roads, bridges, buildings, airfields
 src/engine/                  the generator: templates, threat budget, objective, placement
-src/export/                  Mission Plan work file, flight packages, layers
+src/export/                  Mission Plan work file, flight packages, layers, briefing (and its sentences, briefing_fr.json, briefing_en.json)
 src/ui/                      the screen; src/ui/rp.js is the only file that touches the Route Planner
 src/i18n/fr.json, en.json    every text shown to the user
 src/main.js                  entry point of the page
@@ -38,7 +38,7 @@ tests/browser/               pytest + Playwright: the built page
 
 `python3 -B tools/bundle.py` checks the modules reached from `src/main.js` in a second, without Mission Plan: it names the file and the line of what it refuses. One name per `export const`, one statement per line for `import`.
 
-JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/i18n/*.json`. A key written twice in one of them stops the build.
+JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/i18n/*.json`, `src/export/*.json`. A key written twice in one of them stops the build.
 
 **Style.** JSDoc types on every exported function. Lines of 140 characters at most, files of 600 lines at most. Names say what they hold. Comments say why, not what. Code, comments, commit messages in English.
 
@@ -94,6 +94,8 @@ await saveMiz(state)                    // bytes, read again and compared; Refus
 blankMission(tables, { theatre, date, startS, sides })
 ```
 
+`files` also holds `mission_generator_triggers.json`, the notes on our sentences (§11); no other module reads it.
+
 A new mission takes the place of the one on the screen through `store.replace(state, label)`.
 
 `meta` holds what DCS has no place for, and only that:
@@ -104,13 +106,14 @@ meta = {
   groups: { [groupId]: {
     source: 'generated' | 'placed',      // no entry: the group comes from the file and was not touched
     touched, locked,
-    role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'placed'
+    role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
   } },
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
   objective: { group: groupId } | { target: id } | null,
-  generator: { order, tries } | null
+  generator: { order, tries } | null,
+  briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then (section 12)
 }
 ```
 
@@ -138,6 +141,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | settings | `set_group`, `add_unit`, `set_unit`, `change_side` |
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
+| triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
 | frame | `new_mission`, `set_date_time`, `set_weather`, `set_briefing`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
@@ -148,7 +152,7 @@ An operation on a route returns `route` and `roadLegs`: by leg, `road` with its 
 
 `tests/node/core/cases.js` holds an input that works for each operation, and one for each of its refusals: a new operation or a new refusal goes there too.
 
-The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' }` for what is around the groups, `{ kind: 'airbase', id }` for an airfield); it is null when another mission has come.
+The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' | 'scripts' }` for what is around the groups, `{ kind: 'airbase', id }` for an airfield); it is null when another mission has come.
 
 ```js
 createStore(state, { terrain, tables })
@@ -183,17 +187,47 @@ terrain.airfields                               // [{ id, name, x, y, runways, s
 terrain.towns                                   // [{ name, x, y }], every named place, spelled as in the game
 ```
 
-`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map, or where the relief is not known. A town, for `ground`, is also any cell with a known building. The side of an airfield is a matter of the mission, not of the terrain.
+`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. A town, for `ground`, is also any cell with a known building. The side of an airfield is a matter of the mission, not of the terrain.
 
 The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 
 ## 8 · The generator — `src/engine/`
 
 ```js
-draw(order, { terrain, state, tables })   // { operations, name, refused: [{ role, code }] }
+draw(order, { terrain, state, tables, tries })   // { operations, name: { fr, en }, refused: [{ role, code, params? }], summary }
+
+order = {
+  genre: 'strike',
+  period: 'coldWar' | 'modern',
+  date: 'YYYY-MM-DD', startS,               // without them, those of the mission when its year fits the period
+  side: 'blue' | 'red',                     // the players
+  players: { flights: [{ groupId } | { type, count, airfieldId? }], expected?, kind?: 'plane' | 'helicopter' },
+  sessionMin, difficulty: 'easy' | 'normal' | 'hard',
+  objective: { kind: 'any' | one of OBJECTIVE_KINDS, near?: { x, y } } | { groupId } | { targetId },
+  extras: { fighters, patrols, friendly },
+  seed: 'text',
+}
 ```
 
-It returns a batch and changes nothing. Same order, same seed, same mission: same batch. One random stream per group, so that drawing one again does not move the others. It adds; it never moves or removes what the user placed, opened, locked or touched.
+It returns a batch and changes nothing. Same order, same seed, same mission: same batch.
+
+- **What it may take away**: the groups and the targets of an earlier draw (`source: 'generated'`) that nobody locked or touched; the batch starts by deleting them. Everything else stays, is in no operation, keeps its ground, and its threats count in the budget. An objective to keep is passed as `groupId` or `targetId`.
+- **One group again**: `tries` is `{ [slot]: number }`. Each slot has its own stream of numbers; raising one draws that group again, around the others, which stay where they are. Only the route of the players may follow. The slots are `objective`, `close`, `guns`, `short`, `medium`, `light`, `earlyWarning`, `patrol`, `convoy`, `friendly`, `fighters`, `route`, `force` (what the enemy fields) and `name`. `summary.slots` gives, by slot, the place in the batch of the operation that adds it.
+- **The date** of the order becomes that of the mission, since it chooses the equipment.
+- **Nothing is forced**: what finds no place is not placed, and `refused` says why. `summary` is `null` when there is no mission at all. A refusal whose role is `flight` may also be a warning (`OUT_OF_REACH`, `INITIAL_POINT_UNDER_FIRE`, `ROUTE_KEPT`…).
+- `summary`: `kind`, `year`, `budget`, `threatPoints`, `alreadyThere` (points of the enemy that was there), `base`, `objective` (`x`, `y`, `why`), `distanceM`, `network` (`terrain.roads.coverage` at the objective), `flights`, `slots`. A target on the map has no `why` of its own: its reasons are in `summary.objective.why`.
+- `src/engine/why.js` lists every reason with the names of its values (`REASONS`) and every refusal (`REFUSALS`), for the texts of the screen. `src/engine/kinds.js` gives the thirteen `OBJECTIVE_KINDS`.
+
+A template placed by hand goes through the same function as those of a draw:
+
+```js
+resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, tables)
+  // { units: [{ type, category: 'vehicle' | 'static', part, x, y, headingDeg }], country, skill, alarm, dispersalS, threatPoints, rangeM, radiusM, moving… }
+```
+
+`templateInput(resolved, { side, name, route?, meta? })` makes the input of `place_template` from it. `part` is `site`, `support`, `guard`, `radar` or `static`: one DCS group for each, since a launcher needs its radar in its own group; when the layout is `moving`, one group for all. The year replaces what was not in service; a country that lacks a type gets its equivalent, or the group goes to the joint task force of its side: use the `country` that comes back.
+
+A draw goes through one file per stage: `order`, `mission` (what is there), `bases`, `objective` or `given`, `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (the only one that knows the names of the operations).
 
 ## 9 · Checks — `src/core/checks.js`
 
@@ -225,3 +259,69 @@ An entry without its function (`tap`, `run`) is shown with "Planned for `version
 **A text** is a key in both `src/i18n/fr.json` and `en.json` (same keys, checked by a test). The frame builds some of them from an id: `tab.<id>`, `tab.<id>.short`, `tool.<id>`, `tool.<id>.text`, `start.<id>.title`, `start.<id>.text`, `output.<id>.title`, `output.<id>.text`. With a number, write `key.one` and `key.other` and call `t('key', { n })`. Whatever comes from the user or from a file enters the page as text (`el(…)` of `src/ui/dom.js`), never as HTML.
 
 `globalThis.MG_BUILD` carries the version and `triedInDcs`, from `version_block.py`: until a mission has been flown, the home page and "Finish…" say so.
+
+## 11 · Triggers — `src/core/triggers/`
+
+DCS holds a trigger twice: `trigrules`, as its author wrote it, and `trig`, the text of the Lua that the game runs. `compile.js` writes the second from the first, to the letter as the DCS editor does. **A trigger of the file is listed and kept, never changed**; when one of ours goes away, those that follow move up and only their number changes.
+
+**A sentence** is one trigger, or two, that we write with conditions and actions of the DCS editor, never a script. There are twelve, a closed list: `data/tables/trigger_recipes.json` (`tables.triggerRecipes`) has the title, the sentence with its `{blanks}`, the traps and the fields of each, in French and in English; `sentences.js` has what each one writes.
+
+```js
+startValues(tables, recipe, 'fr')                     // recipes.js: what the blanks of a new sentence hold: numbers, choices, texts
+add_trigger({ recipe, name?, values })                // { sentenceId, values, traps, warnings }
+set_trigger({ sentenceId, name?, values? })           // only what changes; null empties a blank; no values: written again
+delete_trigger({ sentenceId })
+list_triggers({})                                     // { sentences, fromFile, scripts }
+  // sentences: [{ id, recipe, name, values, places, traps, problems: [{ code, params, refs }] }]
+  // fromFile:  [{ index, name, kind, event, conditions: [Piece], actions: [Piece], missing: [{ field, kind, id }] }]
+  // scripts:   [{ name, loadAt, problems }], in the order in which they load
+describeTrigger(state, index, tables)                 // describe.js: one of `fromFile`, ours or not
+```
+
+- **Fields.** `type` says what a blank takes: `group` (a `groupId`, of one of `categories`), `place` and `target` (a ref), `metres`, `seconds`, `percent`, `number` (with `min`, `max`, `default`; `shownIn` is the unit for the screen), `text` (with a `start` in each language), `choice`, `side`. A `side` that is not given is found: that of the flight, else the only side with players, else the one that faces the group; else MISSING_FIELD.
+- **A sentence id is not a trigger id.** A trigger is known by its place in the list (`{ kind: 'trigger', id: place }`), which can change; a sentence by its id, which does not (`{ kind: 'sentence', id }` in `changed`).
+- **Pieces.** `{ code, known, values }`: `code` is a predicate, `and` or `or`; the sentence of each is in `data/tables/trigger_catalog.json` (`tables.triggerCatalog`: `predicates`, `joins`, `kinds`, `events`). One that is not `known` is shown by its name. A value has a `type`, a `value`, and for a thing its `ref`, its `label` and whether it is `missing`. A script is said (number of lines, first line), never shown.
+- **What goes with a sentence.** Its texts are in the dictionary, its zone is its own. The group that it calls gets `lateActivation`, and loses it when no trigger calls it any more, unless it waited before us.
+- **The notes** say which sentence was written with which values. They are compared with the mission each time: a sentence that was changed in the DCS editor is a trigger of the file from then on (NOT_OURS).
+- **Scripts.** `add_file({ name, text, loadAt? })`: the file goes in the .miz as it is and loads when the mission starts, or one second later (`afterLibraries`), in the order of the list. `lua-check.js` reads it as the Lua 5.1 of DCS would: BAD_LUA, LUA_LIMIT. What asks for `os`, `io`, `lfs`, `require` or `package` is taken, with a warning.
+- **Checks.** `check.js` gives `sentenceProblems` and `scriptProblems`, in the form of the entries of `CHECKS` in `checks.js`, and `sentencesNaming`, in the form of `referencesTo`, for the names that the file does not say.
+
+## 12 · What goes out — `src/export/`
+
+Four functions, pure: the state and the options in, plain objects out. The caller turns a `file` into JSON and saves it.
+
+```js
+exportWork(state, options)          // { file, warnings }                       dcs-mission-plan-work-v1       work.js
+exportPackages(state, options)      // { files: [{ flight, file }], warnings }  dcs-flight-package-v2          packages.js
+exportLayers(state, options)        // { file, warnings }                       dcs-layers-v1                  layers.js
+writeBriefing(state, options)       // { lang, intel, title, sections: [{ id, title, lines }], warnings }      briefing.js
+
+options = {
+  intel: 'known' | 'exact' | 'none',      // what the players are told of the enemy; 'known' if it is not said
+  side: 'blue' | 'red',                   // the side the files are for; without it, that of the players or of what was placed
+  lang: 'fr' | 'en',
+  terrain,                                // Terrain or null: only its towns and airfields, to say where things are
+  seed, createdAt,                        // the ids and the date of the files: nothing here reads the clock or throws dice
+  drawings                                // layers drawn on the map, in dcs-layers-v1: they follow ours (work and layers)
+}
+line = { key, text, written, corrected, stale }
+```
+
+**The secrets.** The four are written from a picture of the mission (`picture.js`) that only has what the players are told; none of them reads the state. `known`: the objective, and the air defences that stand there from the start, each in the middle of its MGRS square of one kilometre; patrols, moving groups, late activations, groups hidden on the F10 map and other troops are left out. `none`: the objective, somewhere in a circle of 5 km whose centre is off. `exact`: everything. Below `exact`, a waypoint that stands for the objective or for a threat goes where they are said to be, so a package is not the route of the mission: `ROUTE_CHANGED` says which points. A new output starts from the picture too.
+
+**The briefing** has eight sections: `situation`, `enemy`, `objective`, `execution`, `flights`, `weather`, `timings`, `frequencies`. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language and, for the first four sections, one level. Corrected lines go to the work file as they are.
+
+**Warnings** are for whoever makes the mission, never in a file: `{ code, params, refs }`.
+
+| code | what it says |
+|---|---|
+| `ROUTE_CHANGED` | `flight`, `points`: these waypoints are not where the mission has them |
+| `HIDDEN_NOT_TOLD` | `count` air defences are left out because they are hidden on the F10 map |
+| `NAME_IN_TEXT` | the title or the corrected line `key` has the `name` of an enemy group |
+| `SIDE_ASSUMED`, `OTHER_SIDE_FLIGHTS` | nothing says which `side` the files are for; `count` player flights are on the other one |
+| `AI_IN_FLIGHT` | `left` units of the `flight` are flown by the AI and are not in the files |
+| `TOO_MANY_UNITS`, `TOO_MANY_POINTS`, `TOO_MANY_ROUTES` | more than Mission Plan takes: 4 units, 30 points, 12 routes; `kept`, `left` or `flights` |
+| `TYPE_NOT_IN_MISSION_PLAN` | the `type` of a `flight` is to be chosen again there |
+| `RUNWAY_START` | the `flight` starts on the runway; Mission Plan only knows stands |
+
+A map without a projection (Iraq, the Marianas of 1944) has a briefing, and a `Refusal('NO_PROJECTION')` for the three files.

@@ -173,6 +173,12 @@ export function highestCited(state) {
   return Object.fromEntries(KINDS.map((kind) => [kind, highestOf(tops.map((top) => top[kind]))]));
 }
 
+/** Does anybody cite this, whether it still exists or not? */
+export function isCited(state, kind, id) {
+  for (const c of citations(state)) if (c.kind === kind && c.id === id) return true;
+  return false;
+}
+
 /** The citations of things that do not exist: `[{ kind, id, field, by }]`. */
 export function brokenCitations(state) {
   const { groups: byGroup, units } = indexOf(state.docs.mission.root),
