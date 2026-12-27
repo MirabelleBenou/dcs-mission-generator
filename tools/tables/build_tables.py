@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the tables of data/tables/ that the core reads: countries, vehicles, aircraft, statics, theatres, weather.
+"""Makes the tables of data/tables/ that the core reads: countries, vehicles, aircraft, statics, theatres.
 
     python3 tools/tables/build_tables.py --mission-tools <clone> --mission-plan <clone> --pydcs <folder> --study <folder> [--check]
 
@@ -209,22 +209,6 @@ def theatres(tools, plan):
     }
 
 
-def weather(tools):
-    text = (tools / 'modules/dcs_weather_editor.html').read_text(encoding='utf-8')
-    rows = re.findall(r"\{ id:'(\w+)',\s*family:'([A-Z+]+)',.*?baseMin:(\d+),\s*baseMax:(\d+)", text)
-    covers = {'FEW': 'few', 'SCT': 'scattered', 'BKN': 'broken', 'OVC': 'overcast'}
-    table = {}
-    for name, family, low, high in rows:
-        low, high = our.CLOUD_BASES.get(name, [int(low), int(high)])
-        table[name] = {'cover': covers[family[:3]], 'rain': family.endswith('RA'), 'baseM': [low, high]}
-    return {
-        'note': 'The cloud presets of DCS and the lowest and highest base each one takes. From the table of DCS Mission Tools, four '
-        'rows of which are corrected here.',
-        'simple': our.SIMPLE_WEATHER,
-        'presets': table,
-    }
-
-
 def text_of(table):
     """One line per entry of the biggest objects: a change shows as a change of a few lines."""
 
@@ -249,7 +233,6 @@ def main():
         'aircraft': aircraft(tools, plan, args.pydcs),
         'statics': statics(study),
         'theatres': theatres(tools, plan),
-        'weather': weather(tools),
     }
     stale = []
     for name, table in tables.items():

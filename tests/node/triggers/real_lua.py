@@ -1,7 +1,7 @@
 """Runs the triggers of a mission in a real Lua 5.1, second by second, as DCS is said to: the texts of `trig` become functions, and those
 of `func` run every second. The world is a small one: time, flags, what is destroyed, who is in a zone. A text that calls anything that is
 not in the catalogue fails. Reads JSON on its standard input, writes JSON on its standard output; `{"missing": true}` when there is no
-such Lua."""
+such Lua. It also reads a table, or says whether a script loads."""
 import json
 import sys
 
@@ -97,10 +97,23 @@ def play(job):
     return [[value for _, value in sorted(entry.items())] for entry in log.values()]
 
 
+def read(job):
+    """The table that Lua finds at a path of a document, as an object whose keys are texts."""
+    lua = lupa.LuaRuntime(encoding='utf-8')
+    lua.execute(job['read'])
+    value = lua.globals()
+    for key in job['path']:
+        value = value[key]
+    plain = lambda v: {str(k): plain(inner) for k, inner in v.items()} if lupa.lua_type(v) == 'table' else v
+    return plain(value)
+
+
 def main():
     out = []
     for job in json.load(sys.stdin):
-        if 'script' in job:
+        if 'read' in job:
+            out.append(read(job))
+        elif 'script' in job:
             lua = lupa.LuaRuntime(encoding='latin-1')
             out.append(lua.eval("function(t) return loadstring(t, '=x') ~= nil end")(job['script']))
         else:

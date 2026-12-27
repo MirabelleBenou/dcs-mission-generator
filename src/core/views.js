@@ -19,10 +19,11 @@
 import { get, isTable, keys, list, toJS } from './lua.js';
 import { SIDES } from './state.js';
 import { indexOf, zoneTables } from './walk.js';
-import { degrees, normalDeg } from './geo.js';
+import { degrees } from './geo.js';
 import { translated } from './dictionary.js';
 import { KMH, ON_ROAD, isAircraft, isPlayer } from './kinds.js';
 import { ordersOf } from './orders.js';
+import { weatherOf } from './weather.js';
 
 const POINT_TYPES = {
   'From Parking Area': 'parkingCold',
@@ -34,7 +35,6 @@ const POINT_TYPES = {
   Landing: 'land',
   LandingReFuAr: 'landRefuelRearm',
 };
-const HPA_PER_MMHG = 1013.25 / 760;
 
 const groupViews = new WeakMap(),
   lists = new WeakMap();
@@ -218,32 +218,9 @@ export function briefing(state) {
   };
 }
 
-/** The weather. Winds say where they come from; the file says where they go. */
+/** The weather. @returns {import('./weather.js').Weather} */
 export function weather(state) {
-  const table = get(state.docs.mission.root, 'weather'),
-    wind = (altM, key) => ({
-      altM,
-      fromDeg: normalDeg(number(get(table, 'wind', key, 'dir')) + 180),
-      speedKmh: number(get(table, 'wind', key, 'speed')) * KMH,
-    });
-  return {
-    dynamic: number(get(table, 'atmosphere_type')) !== 0,
-    preset: text(get(table, 'clouds', 'preset')),
-    cloudBaseM: number(get(table, 'clouds', 'base')),
-    cloudDensity: number(get(table, 'clouds', 'density')),
-    precipitation: number(get(table, 'clouds', 'iprecptns')),
-    temperatureC: number(get(table, 'season', 'temperature')),
-    qnhHpa: Math.round(number(get(table, 'qnh'), 760) * HPA_PER_MMHG * 10) / 10,
-    winds: [wind(0, 'atGround'), wind(2000, 'at2000'), wind(8000, 'at8000')],
-    fog: fogOf(table),
-    dust: get(table, 'enable_dust') === true ? { visibilityM: number(get(table, 'dust_density')) } : null,
-  };
-}
-
-/** The fog at the start: in the recent form if the mission has it, else in the old one. */
-function fogOf(table) {
-  const start = get(table, 'fog2', 'manual', 1) ?? (get(table, 'enable_fog') === true ? get(table, 'fog') : undefined);
-  return isTable(start) ? { visibilityM: number(get(start, 'visibility')), thicknessM: number(get(start, 'thickness')) } : null;
+  return weatherOf(get(state.docs.mission.root, 'weather'));
 }
 
 /** The ids of the countries of each side. */

@@ -1,7 +1,7 @@
 /** The window where a template is chosen: a list, and the group seen from above, to scale. */
 import { loadTables } from '../../core/tables.js';
 import { LEVELS, inUse, resolveTemplate } from '../../engine/templates.js';
-import { el } from '../dom.js';
+import { el, shape } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, moveByKey, note, openWindow, segmented } from '../kit.js';
 import { localName, typeName } from '../names.js';
@@ -11,7 +11,6 @@ import { SIDE_COLOURS } from './look.js';
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
 const VIEW_M = 30;                // empty ground around the group
 const SCALES_M = [10, 25, 50, 100, 200];
-const SVG = 'http://www.w3.org/2000/svg';
 
 /**
  * @param {{ template: string|null, level: string, layout: string, year: number, side: 'blue'|'red',
@@ -104,11 +103,4 @@ function withRuler(svg, { reach, half, letter, size }) {
   svg.append(shape('path', { class: 'mg-scale', d: line, 'stroke-width': size / 6 }),
     shape('text', { x: left + length + size, y: low, 'font-size': letter }, t('map.metres', { n: length })));
   return svg;
-}
-
-function shape(tag, attributes, text) {
-  const element = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-  if (text) element.append(text);
-  return element;
 }

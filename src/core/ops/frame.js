@@ -1,21 +1,18 @@
-/** What is around the groups: the mission itself, its day, its weather, its briefing. */
-import { append, assign, fromJS, get, isTable, keys, list, relist, setIn } from '../lua.js';
+/** What is around the groups: the mission itself, its day, its briefing. */
+import { append, assign, fromJS, get, isTable, list, relist, setIn } from '../lua.js';
 import { blankMission } from '../blank.js';
 import { addEntry, setText } from '../dictionary.js';
 import { followText } from '../languages.js';
 import { mission, sideOfCountry } from '../edit.js';
-import { normalDeg } from '../geo.js';
-import { briefing, clock, groups, weather } from '../views.js';
+import { briefing, clock, groups } from '../views.js';
 import { countryInfo } from '../tables.js';
 import { withMeta, withRoot } from '../state.js';
-import { KMH } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, METRES, NAME, REFUSALS, SIDE, TEXT, defineOp, fields } from './define.js';
+import { NAME, REFUSALS, SIDE, TEXT, defineOp, fields } from './define.js';
 
 const DATE = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
 const START = { type: 'integer', minimum: 0, maximum: 86399 };
 const BAD_DATE = { code: 'BAD_VALUE', when: 'a day that is not in the calendar, or an hour that is not in the day' };
-const MMHG_PER_HPA = 760 / 1013.25;
 
 /** « 1985-06-01 » as DCS writes a date. */
 function dateOf(text) {
@@ -98,97 +95,6 @@ export const setGenerator = defineOp({
     };
   },
 });
-
-// ---------------------------------------------------------------- weather
-
-const LEVELS = { 0: 'atGround', 2000: 'at2000', 8000: 'at8000' };
-const WIND = fields({ altM: { enum: [0, 2000, 8000] }, fromDeg: DEGREES, speedKmh: { type: 'number', minimum: 0, maximum: 360 } });
-const FOG = {
-  ...fields({ visibilityM: { type: 'number', minimum: 0, maximum: 100000 }, thicknessM: { type: 'number', minimum: 0, maximum: 5000 } }),
-  type: ['object', 'null'],
-};
-const DUST = { ...fields({ visibilityM: { type: 'number', minimum: 300, maximum: 3000 } }), type: ['object', 'null'] };
-
-/** The clouds of a simple weather or of a preset, with a base that the preset takes. */
-function cloudsOf({ weather: { simple, presets } }, { mode, sky, preset, cloudBaseM }, now) {
-  if (mode === 'preset' && !preset) throw new Refusal('MISSING_FIELD', { field: 'preset' });
-  if (mode === 'simple' && !sky) throw new Refusal('MISSING_FIELD', { field: 'sky' });
-  const name = mode === 'simple' ? simple[sky] : preset;
-  if (name === null) return { preset: undefined, density: 0, iprecptns: 0, thickness: 200, base: cloudBaseM ?? now };
-  if (!Object.hasOwn(presets, name)) throw new Refusal('BAD_VALUE', { field: 'preset', allowed: Object.keys(presets) });
-  const [low, high] = presets[name].baseM;
-  if (cloudBaseM !== undefined && (cloudBaseM < low || cloudBaseM > high))
-    throw new Refusal('BASE_OUTSIDE_PRESET', { preset: name, minimum: low, maximum: high });
-  // a preset hides the density and the rain of the old form: DCS wants them at 0
-  return { preset: name, density: 0, iprecptns: 0, thickness: 200, base: cloudBaseM ?? Math.min(Math.max(now, low), high) };
-}
-
-/** The recent form of the fog, a list of moments. DCS forgets the old one (`enable_fog`) when it opens a mission, so that one stays off. */
-function fogOf(fog) {
-  const moment = fog && { time: 0, visibility: fog.visibilityM, thickness: fog.thicknessM };
-  return { enable_fog: false, fog: { visibility: 0, thickness: 0 }, fog2: moment ? { mode: 4, manual: [moment] } : undefined };
-}
-
-function withWinds(table, winds) {
-  return winds.reduce((t, { altM, fromDeg, speedKmh }) => {
-    const path = ['wind', LEVELS[altM]],
-      old = get(t, ...path),
-      wind = { speed: speedKmh / KMH, dir: normalDeg(fromDeg + 180) };
-    return setIn(t, path, isTable(old) ? assign(old, wind) : wind);
-  }, table);
-}
-
-export const setWeather = defineOp({
-  name: 'set_weather',
-  summary: 'Sets the weather: a simple sky or a cloud preset, winds, temperature, pressure, fog or dust; what is not given stays.',
-  input: fields({
-    'mode?': { enum: ['simple', 'preset'] },
-    'sky?': { enum: ['clear', 'scattered', 'overcast', 'rain'] },
-    'preset?': NAME,
-    'cloudBaseM?': METRES,
-    'temperatureC?': { type: 'number', minimum: -50, maximum: 60 },
-    'qnhHpa?': { type: 'number', minimum: 900, maximum: 1080 },
-    'winds?': { type: 'array', items: WIND },
-    'fog?': FOG,
-    'dust?': DUST,
-  }),
-  refuses: [
-    { code: 'BASE_OUTSIDE_PRESET', when: 'the base of the clouds is not one that the preset takes; `minimum` and `maximum` give those' },
-    { code: 'FOG_AND_DUST', when: 'DCS does not have both' },
-    { code: 'MISSING_FIELD', when: '`sky` for a simple weather, `preset` for a preset' },
-  ],
-  returns: { weather: 'the weather now, as in `weather(state)`' },
-  run({ state, tables }, { mode, temperatureC, qnhHpa, winds, fog, dust, ...sky }) {
-    const old = get(mission(state), 'weather'),
-      before = weather(state),
-      foggy = fog === undefined ? before.fog : fog,
-      dusty = dust === undefined ? before.dust : dust;
-    if (foggy && dusty) throw new Refusal('FOG_AND_DUST');
-    let table = old;
-    if (mode) {
-      const clouds = cloudsOf(tables, { mode, ...sky }, before.cloudBaseM),
-        now = get(old, 'clouds');
-      table = assign(table, {
-        atmosphere_type: 0,
-        type_weather: 0,
-        cyclones: noCyclones(old),
-        clouds: isTable(now) ? assign(now, clouds) : clouds,
-      });
-    } else if (sky.sky || sky.preset || sky.cloudBaseM !== undefined) throw new Refusal('MISSING_FIELD', { field: 'mode' });
-    if (temperatureC !== undefined) table = setIn(table, ['season', 'temperature'], temperatureC);
-    if (qnhHpa !== undefined) table = setIn(table, ['qnh'], Math.round(qnhHpa * MMHG_PER_HPA * 100) / 100);
-    if (winds) table = withWinds(table, winds);
-    if (fog !== undefined) table = assign(table, fogOf(fog));
-    if (dust !== undefined) table = assign(table, { enable_dust: Boolean(dust), dust_density: dust?.visibilityM ?? 0 });
-    const next = withRoot(state, 'mission', setIn(mission(state), ['weather'], table));
-    return { state: next, changed: [{ kind: 'mission', id: 'weather' }], weather: weather(next) };
-  },
-});
-
-function noCyclones(table) {
-  const cyclones = get(table, 'cyclones');
-  return isTable(cyclones) && !keys(cyclones).length ? cyclones : {};
-}
 
 // ---------------------------------------------------------------- briefing
 
