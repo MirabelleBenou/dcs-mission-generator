@@ -40,11 +40,14 @@ export function handleLayer() {
   };
 
   const points = (group, scene) => {
-    const { selection, touch } = scene, { side } = group, isUnder = underGroup(group, scene);
-    return group.view.route.slice(1).map((point, i) => {
+    const { selection, touch, close } = scene, { side, key, view } = group, isUnder = underGroup(group, scene);
+    // from close, its units stand behind the first one: the number goes ahead of it
+    const ahead = { look: 'mg-aside mg-ahead', turnDeg: Math.round(view.headingDeg + northDeg(view)) };
+    const aside = close.has(key) ? ahead : { look: 'mg-aside' };
+    return view.route.slice(1).map((point, i) => {
       const n = i + 1, chosen = selection.point === n, mark = { at: where(point).at, html: `<span class="mg-knob mg-${side}">${n}</span>`,
         size: touch ? 44 : 32 };
-      return [`point ${n}`, !chosen && isUnder(point) ? { ...mark, look: 'mg-aside' }
+      return [`point ${n}`, !chosen && isUnder(point) ? { ...mark, ...aside }
         : { ...mark, look: chosen ? 'mg-on' : '', grip: `point ${n}`, title: t('map.point', { n }), focusable: true }];
     });
   };
