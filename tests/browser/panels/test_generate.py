@@ -100,7 +100,8 @@ def test_a_base_and_a_place_too_far_for_the_session_the_draw_says_first_what_it_
     page = mission.page
     mission.start('generate')
     mission.field('order.session=60').click()
-    mission.unfold()
+    # the same draw every time: against the runway of Hama itself, no other base would do and none is named
+    mission.order('TIR-1')
     palmyra = mission.field('order.base.0').locator('option', has_text='Palmyra').first.get_attribute('value')
     mission.choose('order.base.0', palmyra)
     mission.choose('order.near', 'Hama')
