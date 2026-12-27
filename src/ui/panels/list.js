@@ -11,7 +11,8 @@ import { piecesText, setOf, setTitle } from '../sets.js';
 import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
-import { composition, distanceText, number } from '../words.js';
+import { distanceText } from '../units.js';
+import { composition, number } from '../words.js';
 import { checksSection } from './checks.js';
 import { drawnText, whyList } from '../why.js';
 

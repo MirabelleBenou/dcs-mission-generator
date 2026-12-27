@@ -7,7 +7,7 @@ import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { refsTogether } from '../sets.js';
 import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
-import { display, map, mode, onDisplay, onLanguage, onMode, showOnMap, toLatLng } from '../rp.js';
+import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toLatLng } from '../rp.js';
 import { createCard } from './card.js';
 import { createGestures } from './gestures.js';
 import { groupLayer, leadsOf } from './groups.js';
@@ -60,7 +60,7 @@ export function drawMission(app, tapGround) {
     if (what === 'selection') followChoice(app);
     if (what !== 'view') redraw();
   });
-  for (const listen of [onMode, onDisplay, onLanguage]) listen(redraw);
+  for (const listen of [onMode, onDisplay, onLanguage, onUnits]) listen(redraw);
   touch.addEventListener('change', redraw);
   map().on('moveend resize', redraw);
   map().on('click', () => mode() === 'read' && app.session?.selection.set(null));

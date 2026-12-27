@@ -6,7 +6,8 @@ import { t } from '../i18n.js';
 import { button } from '../kit.js';
 import { map, setMode, toMgrs } from '../rp.js';
 import { whyList } from '../why.js';
-import { composition, distanceText } from '../words.js';
+import { distanceText } from '../units.js';
+import { composition } from '../words.js';
 import { groupLook, targetLook } from './look.js';
 
 /** @param {import('../app.js').App} app @returns {{ draw: (scene: Object) => void }} */
@@ -18,9 +19,10 @@ export function createCard(app) {
     draw({ selected, editing, tables, nameOf }) {
       const thing = editing ? null : selected;
       element.hidden = !thing;
-      if (thing && (shown?.thing !== thing || shown.title !== nameOf(thing))) {
-        shown = { thing, title: nameOf(thing) };
-        element.replaceChildren(...content(app, thing, tables, shown.title));
+      const parts = thing && content(app, thing, tables, nameOf(thing)), text = parts?.map(part => part.textContent).join();
+      if (thing && (shown?.thing !== thing || shown.text !== text)) {
+        shown = { thing, text };
+        element.replaceChildren(...parts);
       }
       // the messages go above it
       document.documentElement.style.setProperty('--mg-card-height', `${element.offsetHeight}px`);

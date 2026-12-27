@@ -328,6 +328,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
 | `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
 | `refusals.js`, `why.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
+| `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
 
 A refusal, a warning, a check, a reason of the generator is a code: `refusal.<code>`, `warning.<code>`, `check.<code>` with `.wrong`, `why.<code>`, `draw.<code>`, `told.<code>`, and `.<why>` for a more precise one. `tests/node/ui/codes.test.js` fails for a code without its sentence.
 

@@ -95,7 +95,7 @@ def test_a_runway_and_a_place_without_one(editor):
     assert target['kind'] == 'runway' and target['lengthM'] > 2000 and target['airfieldId'] == 21
     editor.look((31000, 14000), 13)
     editor.tap((31000, 14000))
-    assert len(editor.targets()) == 1 and editor.message() == TEXTS['tool.target.none.runway']
+    assert len(editor.targets()) == 1 and editor.message() == TEXTS['tool.target.none.runway'].replace('{distance}', '4 km')
 
 
 def test_a_flight_on_a_parking_then_its_route(editor):

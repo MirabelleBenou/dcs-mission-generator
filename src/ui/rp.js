@@ -8,7 +8,9 @@
  */
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
-   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField */
+   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
+   syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
+   readNum */
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -26,7 +28,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], units: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -99,6 +101,18 @@ function listen() {
     innerDisplay();
     tell('display');
   };
+  // it calls this one after any change of its settings, those that come from another tab too
+  const innerSync = syncControls;
+  let told = JSON.stringify(units());
+  measureDrawings();
+  syncControls = () => {
+    innerSync();
+    const now = JSON.stringify(units());
+    if (now === told) return;
+    told = now;
+    writeDrawingsAgain();
+    tell('units');
+  };
   // on a phone it brings a field that takes the focus to the middle of the panel, above the keyboard; a box to tick has no keyboard, and
   // it would go away between the press and the release: the click would be lost
   const innerReveal = revealPanelField;
@@ -111,6 +125,47 @@ function listen() {
     innerLanguage(code);
     if (language() !== before) tell('language', language());
   };
+}
+
+/** A drawing keeps nautical miles, in the page and in its files: these are what is read and typed, and the texts that name them. */
+const DRAWN_NM = { radius: 'radiusNm', width: 'widthNm', length: 'lengthNm' };
+const DRAWN_TEXTS = ['cf.nm', 'dr.lab.box', 'dr.d.corr', 'dr.f.radius', 'dr.f.width', 'dr.f.length'];
+const KM_PER_NM = 1.852;
+const drawnUnit = () => (units().distance === 'nm' ? 1 : KM_PER_NM);
+const asRead = nm => (nm === undefined ? nm : Math.round(nm * drawnUnit() * 10) / 10);
+
+/** Its drawings only know miles: here they follow the units of the Display menu, like its route. */
+function measureDrawings() {
+  const written = cfFmtNm, card = cfFiche, sheet = drSheetHtml, apply = drApply, update = drUpdateDesc;
+  const converted = item => ({ ...item, ...Object.fromEntries(Object.values(DRAWN_NM).filter(key => key in item)
+    .map(key => [key, asRead(item[key])])) });
+  cfFmtNm = nm => written(asRead(nm));
+  cfFiche = (item, ofServer) => card(item.type === 'circle' ? converted(item) : item, ofServer);
+  drSheetHtml = (item, draft) => sheet(converted(item), draft);
+  drApply = (target, field, value) => {
+    const typed = field in DRAWN_NM ? readNum(value) : null;
+    apply(target, field, typed === null ? value : String(typed / drawnUnit()));
+  };
+  drUpdateDesc = () => {
+    update();
+    const chosen = drSel()?.it ?? {};
+    for (const [name, key] of Object.entries(DRAWN_NM)) {
+      const field = document.getElementById(`dr-f-${name}`);
+      if (field && key in chosen && field !== document.activeElement) field.value = decimal(String(asRead(chosen[key])));
+    }
+  };
+  nameDrawnUnit();
+}
+
+const nameDrawnUnit = () => DRAWN_TEXTS.forEach(key => ['fr', 'en'].forEach(code => {
+  I18N[code][key] = I18N[code][key].replace(/\b(NM|km)\b/, units().distance === 'nm' ? 'NM' : 'km');
+}));
+
+function writeDrawingsAgain() {
+  nameDrawnUnit();
+  drawLayers();
+  drAfterLayers();
+  if (DR.sheet) drRenderSheet(true);
 }
 
 /** Resolves when the map is there. */
@@ -200,6 +255,10 @@ export const onTap = fn => listeners.tap.push(fn);
 export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet });
 /** @param {() => void} fn */
 export const onDisplay = fn => listeners.display.push(fn);
+/** The units of the Display menu. @returns {import('./units.js').Units} */
+export const units = () => ({ ...RPMM.state().units });
+/** @param {() => void} fn */
+export const onUnits = fn => listeners.units.push(fn);
 
 /**
  * The drawing of a symbol, NATO or silhouette as the Display menu says.

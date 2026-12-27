@@ -6,7 +6,7 @@ import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
 import { targetTitle } from '../titles.js';
 import { toMgrs } from '../rp.js';
-import { distanceText } from '../words.js';
+import { distanceText } from '../units.js';
 import { backButton } from './group.js';
 
 /** @param {import('../app.js').App} app */

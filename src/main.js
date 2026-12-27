@@ -18,9 +18,10 @@ import { createGenerator } from './ui/panels/order.js';
 import { settingsPanel } from './ui/panels/settings.js';
 import { triggersPanel } from './ui/panels/triggers.js';
 import { sayRefusal } from './ui/refusals.js';
-import { language, mapReady, onLanguage, prepareMap } from './ui/rp.js';
+import { language, mapReady, onLanguage, onUnits, prepareMap, units } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
 import { followTerrain } from './ui/terrain.js';
+import { useUnits } from './ui/units.js';
 
 const USUAL_THEATRE = 'Syria';
 const build = globalThis.MG_BUILD;
@@ -29,6 +30,7 @@ const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
 prepareMap({ theatres: [USUAL_THEATRE], texts, pictogram: build.pictogram });
 mapReady().then(async () => {
   useLanguage(language(), texts[language()]);
+  useUnits(units());
   const app = createApp({ sayRefusal });
   const keeper = keepWork(app), generator = createGenerator(app);
   const terrain = followTerrain(app, { index: globalThis.MG_DATA['data/terrain/index.json'], usual: USUAL_THEATRE });
@@ -43,6 +45,10 @@ mapReady().then(async () => {
   drawMission(app, shell.tapGround);
   onLanguage(code => {
     useLanguage(code, texts[code]);
+    shell.render();
+  });
+  onUnits(() => {
+    useUnits(units());
     shell.render();
   });
   await keeper.start();
