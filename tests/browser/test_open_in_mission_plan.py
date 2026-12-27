@@ -18,7 +18,8 @@ SITE = 'http://mission.test'
 # what the pages ask of the network is refused, and they say so
 EXPECTED = ('Failed to load resource', 'net::ERR_')
 
-SHELL_READY = """() => document.readyState === 'complete' && typeof openModule === 'function' && typeof window.MP_WORK_OPEN_TEXT === 'function'
+SHELL_READY = """() => document.readyState === 'complete' && typeof openModule === 'function'
+  && typeof window.MP_WORK_OPEN_TEXT === 'function'
   && !!document.getElementById('btn-work-open')"""
 TOOL_READY = """(id) => { const f = document.getElementById('iframe-' + id), l = document.getElementById('module-loading');
   return !!f && f.style.display !== 'none' && l.classList.contains('hidden') && f.contentDocument.readyState === 'complete'
@@ -111,7 +112,8 @@ def test_the_work_file_fills_the_briefing_and_the_routes(suite, files, level):
     briefing.wait_for_selector('#preview .page')
     text = briefing.evaluate("() => [...document.querySelectorAll('#preview .page')].map(p => p.textContent).join(' ')")
     said = keys['briefing_state_v2']
-    for line in said['sitac']['points'] + said['mission']['objectives'] + [said['sitac']['metar'], said['mission']['targets'][0]['position']]:
+    mission = said['mission']
+    for line in [*said['sitac']['points'], *mission['objectives'], said['sitac']['metar'], mission['targets'][0]['position']]:
         assert line in text
     assert all(name in text for name in FLIGHTS)
 
@@ -199,8 +201,9 @@ def test_mission_map_opens_a_package(quiet_page, mission_map, files):
 def test_mission_map_shows_the_layers_that_are_shared(quiet_page, mission_map, files, level):
     """Mission Map has no button for a layers file: it reads the ones of a planned mission. Only the few answers it needs are played."""
     text = (files / ('layers_%s.json' % level)).read_text(encoding='utf-8')
-    deposit = {'id': 'D1', 'kind': 'calque', 'nom': 'Mission Generator', 'format': 'dcs-layers-v1', 'par': {'profile_id': '8', 'nom': 'ONE'},
-               'le': '2026-01-02T03:04:05+00:00', 'taille': len(text), 'sha256': '0' * 64, 'mien': False, 'peut_retirer': False}
+    deposit = {'id': 'D1', 'kind': 'calque', 'nom': 'Mission Generator', 'format': 'dcs-layers-v1',
+               'par': {'profile_id': '8', 'nom': 'ONE'}, 'le': '2026-01-02T03:04:05+00:00',
+               'taille': len(text), 'sha256': '0' * 64, 'mien': False, 'peut_retirer': False}
     mission = {'event_id': 'e1', 'occ_date': '2030-01-02', 'titre': 'Test', 'title': 'Test', 'debut': '2030-01-02T20:00:00+00:00',
                'start_at_utc': '2030-01-02T20:00:00+00:00', 'map_name': 'Syria', 'my_state': 'present', 'paquets': 0, 'calques': 1}
     answers = {
@@ -225,4 +228,5 @@ def test_mission_map_shows_the_layers_that_are_shared(quiet_page, mission_map, f
     page.evaluate('RPMM.ready')
     page.wait_for_function('() => RPMM.layers().length === 1')
     items = json.loads(text)['layers'][0]['items']
-    assert page.evaluate('() => RPMM.layers()[0].items.map(i => [i.name, i.lat, i.lon])') == [[i['name'], i['lat'], i['lon']] for i in items]
+    drawn = page.evaluate('() => RPMM.layers()[0].items.map(i => [i.name, i.lat, i.lon])')
+    assert drawn == [[i['name'], i['lat'], i['lon']] for i in items]
