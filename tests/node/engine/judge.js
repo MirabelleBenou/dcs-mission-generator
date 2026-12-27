@@ -14,9 +14,9 @@ const WARNING_RADAR = /^(1L13|55G6|P14_SR|FPS-117$)/;
 const SKILL_FACTOR = { Average: 1, Good: 1.2, High: 1.4 };
 const FIGHTER_POINTS = 2;
 /** By kind of aircraft: the minutes on the ground and over the objective, then the speed from end to end, and the most in any case. */
-const WAY = {
-  helicopter: { minutes: 25, kmh: () => 180, mostM: 220000 },
-  plane: { minutes: 25, kmh: (cruise) => cruise * 0.85, mostM: 700000 },
+export const WAY = {
+  helicopter: { startMin: 10, overMin: 15, kmh: () => 180, mostM: 220000 },
+  plane: { startMin: 15, overMin: 10, kmh: (cruise) => cruise * 0.85, mostM: 700000 },
 };
 /** With less room than this, there is no time for a way back that is another one. */
 const LOOP = 1.07;
@@ -89,7 +89,8 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     const isSaidSo = g.name === g.meta.site && g.meta.why.some((w) => w.code === 'ON_ARRIVAL_AXIS');
     if (isSaidSo && !isOnAxis) say('M9 not on the axis', g, Math.round(away));
   });
-  const flown = { order, result, objective, terrain, rangeOf, weights, foes: all.filter((g) => g.side === enemy) };
+  const site = all.find((g) => g.id === after.meta.objective?.group)?.meta?.site;
+  const flown = { site, order, result, objective, terrain, rangeOf, weights, foes: all.filter((g) => g.side === enemy) };
   if (!order.objective.sam && !order.objective.groupId) checkMissiles(ofEnemy, order, flown, say);
   const placed = drawn.filter(onGround).reduce((sum, g) => sum + g.units.length, 0);
   if (placed > MOST_GROUND_UNITS) say('too many units', null, placed);
@@ -209,7 +210,8 @@ function checkColumn(g, drawn, { order, objective, terrain, weights }, say) {
   [firstFlight(drawn)].filter(Boolean).forEach((f) => {
     const over = f.route.findIndex((p) => p.name === 'OBJ');
     const metres = f.route.slice(1, over + 1).reduce((sum, p, i) => sum + distance(p, f.route[i]), 0);
-    const arrival = START_UP_MIN + metres / 1000 / weights.aircraft[f.units[0].type].cruiseKmh * 60;
+    const { startMin, kmh } = WAY[f.category];
+    const arrival = startMin + metres / 1000 / kmh(weights.aircraft[f.units[0].type].cruiseKmh) * 60;
     // the players may have to go round what was placed after the convoy
     if (minutes < arrival - ROUND_ABOUT_MIN) say('M6 convoy already parked', g, `${Math.round(minutes)} ${Math.round(arrival)}`);
   });
@@ -279,7 +281,7 @@ function crosses(a, b, c, d) {
   return turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
 }
 
-function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, foes }, say) {
+function checkFlight(g, { site, order, result, objective, terrain, rangeOf, weights, foes }, say) {
   const told = new Set(result.refused.map((r) => r.code));
   if (told.has('ROUTE_KEPT')) return;
   if (g.route.length < 6) { say('M8 no route', g, g.route.length); return; }
@@ -290,13 +292,14 @@ function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, f
   if (distance(start, home) > 5000) say('M8 does not come home', g);
   // from the middle of the airfield, whatever the stand
   const lengthM = [home, ...g.route.slice(1)].reduce((sum, p, i, all) => sum + (i ? distance(p, all[i - 1]) : 0), 0);
-  const { minutes, kmh, mostM } = WAY[g.category];
-  const allowedM = Math.min(mostM, (order.sessionMin - minutes) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
+  const { startMin, overMin, kmh, mostM } = WAY[g.category];
+  const allowedM = Math.min(mostM, (order.sessionMin - startMin - overMin) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
   if (lengthM > allowedM + 1 && !told.has('TOO_FAR_FOR_SESSION')) say('M3 too far for the session', g, Math.round(lengthM / 1000));
   const hasRoom = allowedM > 2 * LOOP * distance(home, objective);
   if (hasRoom && between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   // what moves and is the objective is met there, and not where it starts
-  const met = foes.map((f) => (f.meta?.slot === 'objective' && f.route.length > 1 ? { ...f, x: objective.x, y: objective.y } : f));
+  const isMet = (f) => f.meta?.slot === 'objective' && f.meta.site === site && f.route.length > 1;
+  const met = foes.map((f) => (isMet(f) ? { ...f, x: objective.x, y: objective.y } : f));
   const circles = circlesOf(met.filter((f) => rangeOf(f) > 3000), rangeOf);
   const covered = (p, margin) => circles.some((c) => distance(c, p) < c.reach + margin);
   if (covered(initial, 2950) && !told.has('INITIAL_POINT_UNDER_FIRE')) say('M8 initial point under fire', g);

@@ -9,7 +9,7 @@ import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
 import { rowFrom } from './pads.js';
 import { planRoute } from './route.js';
-import { longestWayM, wayLengthM } from '../core/session.js';
+import { longestWayM, paceKmh, wayLengthM } from '../core/session.js';
 
 const ON_AIRFIELD_M = 5000;
 /** A route read back from the mission may differ from what was written by a rounding. */
@@ -40,7 +40,7 @@ function roleIn({ genre, date }, { type, category, group }, tables) {
 function newFlight({ type, count, airfieldId }, side, mission, tables) {
   if (!(type in tables.threatWeights.aircraft)) return { code: 'NOT_FLYABLE', params: { type } };
   const { category, cruiseKmh } = aircraftFacts(type, tables);
-  const flight = { type, count, category, cruiseKmh, base: null };
+  const flight = { type, count, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: null };
   if (airfieldId === undefined) return flight;
   const airfield = mission.airfields.find((a) => a.id === airfieldId);
   if (!airfield) return { code: 'NOT_FOUND', params: { airfieldId } };
@@ -54,8 +54,10 @@ function flightInMission(groupId, mission, tables) {
   const airfield = mission.airfields.reduce((best, a) => (!best || distance(a, group) < distance(best, group) ? a : best), null);
   const onField = airfield && distance(airfield, group) <= ON_AIRFIELD_M;
   const { type } = group.units[0];
+  const { category } = group;
+  const { cruiseKmh } = aircraftFacts(type, tables, category);
   return {
-    group, type, count: group.units.length, category: group.category, cruiseKmh: aircraftFacts(type, tables, group.category).cruiseKmh,
+    group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }),
     base: { x: group.x, y: group.y, airfield: onField ? airfield : null },
     routable: isRouteOurs(group, mission.last.routes),
   };
@@ -112,8 +114,8 @@ export function settleFlights(world, scene) {
  * @returns {ReturnType<typeof planRoute>}
  */
 export function chooseApproach(random, world, { base, objective }, circles) {
-  const { category, cruiseKmh, reach } = world.players;
-  return planRoute(random, needOf(world, objective, circles, { base, category, cruiseKmh, longestM: reach.longestM }));
+  const { category, kmh, reach } = world.players;
+  return planRoute(random, needOf(world, objective, circles, { base, category, kmh, longestM: reach.longestM }));
 }
 
 /** How high the ground stands between a site of missiles and helicopters that come from there, in degrees; undefined for any other case. */
@@ -141,7 +143,7 @@ function dislikesOf(world, objective, category) {
 export function routeFlights(random, world, scene, circles) {
   const known = new Map();
   return scene.flights.map((flight) => {
-    const key = `${flight.base.x}|${flight.base.y}|${flight.category}|${flight.cruiseKmh}`;
+    const key = `${flight.base.x}|${flight.base.y}|${flight.category}|${flight.kmh}`;
     if (!known.has(key)) {
       const need = needOf(world, scene.objective, circles, { ...flight, longestM: longestWayM(flight, world.order.sessionMin) });
       known.set(key, planRoute(random(), { ...need, arrivalDeg: scene.approach.arrivalDeg }));
@@ -152,9 +154,9 @@ export function routeFlights(random, world, scene, circles) {
 }
 
 /** The way is counted from the middle of the airfield, as the session counts it. */
-const needOf = (world, objective, circles, { base, category, cruiseKmh, longestM }) => {
+const needOf = (world, objective, circles, { base, category, kmh, longestM }) => {
   const { x, y } = base.airfield || base;
-  return { base: { x, y }, objective, circles, category, cruiseKmh, longestM, terrain: world.terrain,
+  return { base: { x, y }, objective, circles, category, kmh, longestM, terrain: world.terrain,
     dislikes: dislikesOf(world, objective, category) };
 };
 

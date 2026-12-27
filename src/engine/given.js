@@ -7,6 +7,7 @@ import { rangeOf } from '../core/budget.js';
 import { compared, friendsFacing, lineBetween } from './contact.js';
 import { driveOf, firstHour } from './drive.js';
 import { SESSION } from '../core/limits.js';
+import { comesInMin } from '../core/session.js';
 import { runwayObjective } from './objective.js';
 import { strengthOf } from './strength.js';
 import { isLongArm, levelOf } from '../core/threats.js';
@@ -15,7 +16,6 @@ const POINT_RADIUS_M = 20;
 const FLIES = ['plane', 'helicopter'];
 /** Friends of the user this close to the enemy, and no closer, are those to help. */
 const FACING_M = [1000, 4000];
-const DETOUR = 1.15;
 const SAME_PLACE_M = 500;
 const LOOK_EVERY_S = 20;
 /** With less than this before the end of its way, nobody stops a column: it is found where it goes. */
@@ -123,7 +123,7 @@ export function metOnTheWay(objective, { end }, { x, y, atS }) {
 
 /** The first hour at which the players can be where the group is; the end of its way when it gets there first. */
 function meetSoonest({ players }, drive, base) {
-  const comesS = (place) => (players.startUpMin + distance(base, place) * DETOUR / 1000 / players.cruiseKmh * 60) * 60;
+  const comesS = (place) => comesInMin(players, base, place) * 60;
   const atS = Math.round(firstHour(drive, LOOK_EVERY_S, (hour) => comesS(drive.at(hour)) <= hour) ?? comesS(drive.end));
   return { ...drive.at(atS), atS };
 }

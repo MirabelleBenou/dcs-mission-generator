@@ -18,7 +18,7 @@ const along = (points, stepM = 500) => points.slice(1).flatMap((p, i) => {
 });
 const [BASE, OBJECTIVE] = [{ x: -60000, y: -60000 }, { x: 20000, y: 0 }];
 const plan = (seed, changes = {}) => planRoute(createRandom('way', seed), {
-  base: BASE, objective: OBJECTIVE, circles: [], category: 'helicopter', cruiseKmh: 220, longestM: 500000, terrain: flatland, ...changes,
+  base: BASE, objective: OBJECTIVE, circles: [], category: 'helicopter', kmh: 180, longestM: 500000, terrain: flatland, ...changes,
 });
 const halves = ({ points }) => {
   const over = points.findIndex((p) => p.name === 'OBJ');

@@ -64,9 +64,9 @@ export const expectedS = (world, scene) => Math.round((world.players.startUpMin 
 
 /** The time to the objective of the last one there: a flight that found no room on the base of the others comes from further. */
 function minutesToMeet({ players }, { approach, base, objective, flights }) {
-  const straight = (from, cruiseKmh) => distance(from, objective) / cruiseKmh;
-  const longest = Math.max(...flights.map((f) => straight(f.base, f.cruiseKmh)), straight(base, players.cruiseKmh));
-  return approach.minutesToObjective * longest / straight(base, players.cruiseKmh);
+  const straight = (from, kmh) => distance(from, objective) / kmh;
+  const longest = Math.max(...flights.map((f) => straight(f.base, f.kmh)), straight(base, players.kmh));
+  return approach.minutesToObjective * longest / straight(base, players.kmh);
 }
 
 /** The place of the first vehicle. */

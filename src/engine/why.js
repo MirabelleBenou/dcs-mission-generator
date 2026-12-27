@@ -99,7 +99,7 @@ export function whyObjective(world, scene) {
   const base = bases[0];
   const metres = distance(base, objective);
   const { isKept, sam } = world.order.objective;
-  const minutes = round(metres / 1000 / world.players.cruiseKmh * 60);
+  const minutes = round(metres / 1000 / world.players.kmh * 60);
   const why = [
     ...(objective.given ? [because(isKept ? 'KEPT_FROM_LAST_DRAW' : 'CHOSEN_BY_YOU')] : []),
     ...(sam === 'medium' && objective.template && objective.template.rangeM > MEDIUM_RANGE_M ? [because('MEDIUM_RANGE_ASKED')] : []),

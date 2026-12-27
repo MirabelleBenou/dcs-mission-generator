@@ -5,6 +5,7 @@ import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/bud
 import { readFlights } from './flights.js';
 import { FAMILY_OF } from './kinds.js';
 import { SESSION } from '../core/limits.js';
+import { paceKmh } from '../core/session.js';
 import { readMission } from './mission.js';
 import { resolverFor } from './templates.js';
 
@@ -27,7 +28,7 @@ import { resolverFor } from './templates.js';
  * @property {object[]} refused the flights of the order that are not possible
  * @property {number} aircraft how many, or how many are expected
  * @property {'plane'|'helicopter'} category
- * @property {number} cruiseKmh that of the slowest
+ * @property {number} kmh the pace of the slowest: see `paceKmh`
  * @property {{ minM: number, maxM: number, mostM: number, longestM: number }} reach see `reachOf`
  * @property {number} startUpMin until the last of them is in the air
  * @property {boolean} canSuppress somebody can hunt a radar
@@ -46,7 +47,8 @@ export function createWorld(order, cleared, { terrain, tables }) {
   const { flights: read, refused } = readFlights(order, mission, tables);
   const flights = read.map((f) => ({ ...f, farthestM: farthestM(f, order.sessionMin) }));
   const budget = threatBudget(flights, order.players, order.difficulty, tables);
-  const [speed, category] = [cruiseKmh(flights, order.players, tables), categoryOf(flights, order.players)];
+  const category = categoryOf(flights, order.players);
+  const paces = flights.length ? flights : [{ category, cruiseKmh: cruiseKmh([], order.players, tables) }];
   return {
     order, terrain, tables, mission, enemy, budget,
     state: cleared.state,
@@ -54,10 +56,10 @@ export function createWorld(order, cleared, { terrain, tables }) {
       ...owner, family: FAMILY_OF[enemy], period: order.period, difficulty: order.difficulty, tables, resolve: resolverFor(owner, tables),
     },
     players: {
-      flights, refused, category, cruiseKmh: speed,
+      flights, refused, category, kmh: Math.min(...paces.map(paceKmh)),
       aircraft: countAircraft(flights, order.players),
-      reach: reachOf(flights.length ? flights : [{ category, cruiseKmh: speed }], order.sessionMin, category),
-      startUpMin: Math.max(...(flights.length ? flights : [{ category }]).map((f) => SESSION[f.category].startUpMin)),
+      reach: reachOf(paces, order.sessionMin, category),
+      startUpMin: Math.max(...paces.map((f) => SESSION[f.category].startUpMin)),
       canSuppress: order.genre === 'airDefence' && flights.length ? flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },

@@ -2,13 +2,11 @@
 
 import { distance } from '../core/geo.js';
 import { standsFor } from '../core/stands.js';
-import { BASE_MARGIN_M } from '../core/limits.js';
+import { BASE_MARGIN_M, LOOP } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
 import { besidePad } from './pads.js';
 
-/** A way back that is not the way in makes this much more than the straight line, there and back; a site to go round takes the rest. */
-const LOOP = 1.15;
 /** At the very most, the way there and the way back still part, a few kilometres on each side of the straight line. */
 const TIGHT_LOOP = 1.07;
 /** The map is not larger. */

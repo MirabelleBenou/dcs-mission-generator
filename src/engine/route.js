@@ -31,7 +31,7 @@ const COST_M = {
  *
  * @param {() => number} random
  * @param {{ base: object, objective: object, circles: { x: number, y: number, reachM: number }[], category: string,
- *           cruiseKmh: number, longestM: number, terrain: object, arrivalDeg?: number, dislikes?: (headingDeg: number) => number }} need
+ *           kmh: number, longestM: number, terrain: object, arrivalDeg?: number, dislikes?: (headingDeg: number) => number }} need
  *   longestM: what the session allows, detours included; it is only passed when the straight line there and back is longer
  *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses, and `dislikes` says what coming
  *   from a heading costs
@@ -79,12 +79,12 @@ const beside = (a, b, share, rightM) => offset(a, headingTo(a, b), distance(a, b
 
 /** Scores a line. The slow questions come last, and null as soon as it cannot beat the best. */
 function measure(need, line, toBeat) {
-  const { base, objective, circles, category, cruiseKmh, longestM, arrivalDeg } = need;
+  const { base, objective, circles, category, kmh, longestM, arrivalDeg } = need;
   const { there, ip, back } = line;
   const wayIn = [base, ...there, ip, objective];
   const wayOut = [objective, ...back, base];
   const lengthM = pathLength(wayIn) + pathLength(wayOut);
-  const minutes = lengthM / 1000 / cruiseKmh * 60;
+  const minutes = lengthM / 1000 / kmh * 60;
   const leg = distance(base, objective);
   const isSafe = (p) => !circles.some((c) => covers(c, p, SAFE_MARGIN_M));
   const flags = { inTime: lengthM <= longestM, ipSafe: isSafe(ip), exitSafe: isSafe(back[0]) };
@@ -102,7 +102,7 @@ function measure(need, line, toBeat) {
   if (crossFarFromBase(base, wayIn, wayOut)) score += COST_M.crossing;
   score += Math.max(0, sharedWay(wayIn, wayOut) - SHARED_AT_MOST) * COST_M.sharedWay;
   if (score >= toBeat) return null;
-  return { line, score, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / cruiseKmh * 60, ...flags, ...fire };
+  return { line, score, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
 }
 
 /** The legs of a line; the attack is the leg to the objective and the one that leaves it. */

@@ -4,13 +4,12 @@
  */
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
-import { unchanged } from './judge.js';
+import { WAY, unchanged } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const heading = (a, b) => (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 360) % 360;
 const between = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 const MEDIUM_RANGE_M = 13000;
-const START_UP_S = 600;
 /** What a tank, a carrier and a man on foot are worth against vehicles, twice over; and what an even force loses every minute. */
 const WORTH = { tank: 20, carrier: 10, infantry: 2 };
 const LOSS_PER_MIN = 0.05;
@@ -65,15 +64,16 @@ function hourOver(g) {
 }
 
 /**
- * Ten minutes to start the engines, then the way to the first point, give or take the taxiways; and over the objective before the session
- * ends, or it is said.
+ * Ten minutes to start the engines of a helicopter, fifteen for a plane, then the way to the first point, give or take the taxiways; and
+ * over the objective before the session ends, or it is said.
  */
 function checkHours({ drawn, order, told, tables, say }) {
   flightsOf(drawn).forEach((g) => {
-    const { cruiseKmh } = tables.threatWeights.aircraft[g.units[0].type];
+    const { startMin, kmh } = WAY[g.category];
     const [start, first] = g.route;
     if (!first.timeLocked) say('G2 no hour', g);
-    const left = first.etaS - START_UP_S - distance(start, first) / 1000 / cruiseKmh * 3600;
+    const pace = kmh(tables.threatWeights.aircraft[g.units[0].type].cruiseKmh);
+    const left = first.etaS - startMin * 60 - distance(start, first) / 1000 / pace * 3600;
     if (left < -60) say('G2 too early to be there', g, Math.round(left));
     const overMin = Math.round(hourOver(g) / 60);
     if (overMin > order.sessionMin - 10 && !told.has('TOO_FAR_FOR_SESSION')) say('G2 over the objective too late', g, overMin);

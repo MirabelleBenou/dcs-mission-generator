@@ -10,6 +10,7 @@ import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
 import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
+import { comesInMin } from '../core/session.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
 import { holdsMin, reachesFar, rolling, strengthOf, trimmedTo } from './strength.js';
@@ -26,7 +27,7 @@ const PLACE_TRIES = 16;
 const STRONGER = { easy: 1.25, normal: 1.4, hard: 1.55 };
 const FRIENDS_LEVEL = 'normal';
 /** How far the force that moves still has to go, how fast it does so across the fields, and from where. */
-const ADVANCE = { metres: [3000, 9000], usualKmh: 12, kmh: [4, 24], spreadDeg: 45, tries: 14 };
+const ADVANCE = { metres: [3000, 9000], usualKmh: 12, kmh: [4, 24], spreadDeg: 60, tries: 24 };
 /** Its way there: free ground on each side, no steep slope, and nobody close to its flanks. */
 const LANE = { everyM: 100, halfWidthM: 100, steepestDeg: 20, clearM: 100 };
 /** The two forces see each other when this share of their vehicles do, pair by pair. */
@@ -190,7 +191,7 @@ function friendsAdvance(world, random, line, base) {
 /** Where a force starts, further back than its place on the line, with fields all the way. */
 function startOf(world, random, roll, place, foe, side, base) {
   const { terrain, mission } = world;
-  const minutes = world.players.startUpMin + ROUND_ABOUT_MIN + distance(place, base) / 1000 / world.players.cruiseKmh * 60;
+  const minutes = comesInMin(world.players, base, place) + ROUND_ABOUT_MIN;
   const [least, most] = ADVANCE.metres;
   // slower than this, it would be there long before the players
   const leastToFightM = ADVANCE.kmh[0] / 3.6 * (minutes - CONTACT_LEAD_MIN) * 60;

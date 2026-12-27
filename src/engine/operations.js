@@ -194,13 +194,13 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
  * @returns {object|null} the route written for a flight that was there, to know it again
  */
 function writeFlight({ world, push, nameFor }, flight) {
-  const { base, route, category, cruiseKmh } = flight;
+  const { base, route, category, kmh } = flight;
   if (flight.group && !flight.routable) return null;
   const [, ...ahead] = route.points;
   const isLow = (name, i) => world.order.genre === 'airDefence' && category === 'helicopter'
     && (['IP', 'OBJ'].includes(name) || ahead[i - 1]?.name === 'OBJ');
   const points = ahead.map((p, i) => ({
-    pos: placeOf(p), name: p.name, ...(i || flight.overS === undefined ? { speedKmh: cruiseKmh } : { etaS: hourOfFirst(flight) }),
+    pos: placeOf(p), name: p.name, ...(i || flight.overS === undefined ? { speedKmh: kmh } : { etaS: hourOfFirst(flight) }),
     ...CRUISE_ALTITUDE[category], ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
     ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
   }));
@@ -225,7 +225,7 @@ function writeFlight({ world, push, nameFor }, flight) {
 }
 
 /** A flight waits on the ground, not over the enemy: it is at its first point at the hour that brings it over the objective on time. */
-function hourOfFirst({ overS, route: { points }, cruiseKmh }) {
+function hourOfFirst({ overS, route: { points }, kmh }) {
   const over = points.findIndex((p) => p.name === 'OBJ');
-  return Math.round(overS - pathLength(points.slice(1, over + 1)) / 1000 / cruiseKmh * 3600);
+  return Math.round(overS - pathLength(points.slice(1, over + 1)) / 1000 / kmh * 3600);
 }
