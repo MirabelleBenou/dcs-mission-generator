@@ -5,6 +5,7 @@ import json
 import struct
 import subprocess
 import sys
+import zipfile
 
 import pytest
 
@@ -246,6 +247,32 @@ def test_a_road_is_followed_under_the_trees(tmp_path, small):
     assert parts_of(sheet.save(tmp_path / 'hidden')) == pytest.approx([2800, 2100, 2100], rel=0.02)
     sheet.road((1600, 1300), (1600, 1800), colour=SHADED)
     assert parts_of(sheet.save(tmp_path / 'shaded'))[0] > 4600
+
+
+def game_roads(path, complete=True):
+    """What the extraction from the road file of the game gives: a cross of two kinds of road, one unit being half a metre."""
+    whole = {'arete_voie': np.array([0, 0, 1], 'u1'), 'arete_points': np.array([2, 3, 2], '<u4')}
+    ends = [[at(1600, 100), at(1600, 1600)], [at(1600, 1600), at(1600, 2000), at(1600, 3100)], [at(1600, 1600), at(3000, 1600)]]
+    steps = np.concatenate([np.diff(np.array([[0, 0], *line]) * 2, axis=0) for line in ends])
+    whole |= {'point_x': steps[:, 0].astype('<i4'), 'point_z': steps[:, 1].astype('<i4')}
+    meta = {'format': 'mg-reseau-v1', 'fichier': 'Square.rn4', 'sha256': 'ab' * 32, 'pas_m': 0.5, 'types_de_voie': ['highway', 'track'],
+            'complet': complete, 'colonnes': {name: [column.dtype.str, len(column)] for name, column in whole.items()}}
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr('meta.json', json.dumps(meta))
+        for name, column in whole.items():
+            z.writestr(name + '.bin', column.tobytes())
+    return path
+
+
+def test_the_road_file_of_the_game_gives_every_road_everywhere(monkeypatch, tmp_path, small):
+    run(monkeypatch, roads, '--game', game_roads(tmp_path / 'reseau.zip'), '--main', 'highway', '--out', tmp_path)
+    meta = json.loads((tmp_path / 'roads.json').read_text())['meta']
+    assert (meta['nodes'], meta['edges'], meta['innerPoints']) == (4, 3, 0)
+    assert meta['fineZones'] == [[[SOUTH, WEST], [GRID.north, WEST], [GRID.north, GRID.east], [SOUTH, GRID.east]]]
+    with pytest.raises(SystemExit, match='highway, track'):
+        run(monkeypatch, roads, '--game', tmp_path / 'reseau.zip', '--main', 'street', '--out', tmp_path)
+    with pytest.raises(ValueError, match='stopped before the end'):
+        run(monkeypatch, roads, '--game', game_roads(tmp_path / 'cut.zip', complete=False), '--out', tmp_path)
 
 
 def test_a_building_is_read_with_its_size_and_heading(tmp_path, small):
