@@ -3583,6 +3583,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-handle.mg-on::after { inset: 2px; }
 /* a point that is on its own group: the hand takes the group, and its number stands beside the symbol */
 .mg-aside .mg-knob { transform: translate(21px, 21px) scale(.8); }
+.mg-ahead .mg-knob { transform: rotate(var(--turn, 0deg)) translateY(-34px) rotate(calc(-1 * var(--turn, 0deg))) scale(.8); }
 /* from the thing to the handle that turns it */
 .mg-stem {
   position: absolute; bottom: 50%; left: 50%; width: 7px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
@@ -42446,11 +42447,14 @@ function handleLayer() {
   };
 
   const points = (group, scene) => {
-    const { selection, touch } = scene, { side } = group, isUnder = underGroup(group, scene);
-    return group.view.route.slice(1).map((point, i) => {
+    const { selection, touch, close } = scene, { side, key, view } = group, isUnder = underGroup(group, scene);
+    // from close, its units stand behind the first one: the number goes ahead of it
+    const ahead = { look: 'mg-aside mg-ahead', turnDeg: Math.round(view.headingDeg + northDeg(view)) };
+    const aside = close.has(key) ? ahead : { look: 'mg-aside' };
+    return view.route.slice(1).map((point, i) => {
       const n = i + 1, chosen = selection.point === n, mark = { at: where(point).at, html: `<span class="mg-knob mg-${side}">${n}</span>`,
         size: touch ? 44 : 32 };
-      return [`point ${n}`, !chosen && isUnder(point) ? { ...mark, look: 'mg-aside' }
+      return [`point ${n}`, !chosen && isUnder(point) ? { ...mark, ...aside }
         : { ...mark, look: chosen ? 'mg-on' : '', grip: `point ${n}`, title: t('map.point', { n }), focusable: true }];
     });
   };
