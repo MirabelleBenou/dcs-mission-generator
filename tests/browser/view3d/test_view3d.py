@@ -255,4 +255,6 @@ def test_in_another_language_it_is_written_again(page_with):
     view.open()
     view.page.evaluate("setLang('en')")
     view.page.wait_for_function("document.querySelector('.mg-3d-card').textContent.includes('From the unit')")
+    assert 'Tap again: a single unit.' in view.card()
+    view.select('unit', view.units(view.tanks)[0]['id'])
     assert 'unit 1 of 3' in view.card()
