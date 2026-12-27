@@ -113,7 +113,7 @@ RE_TOP_VARIABLE = r'(?m)^(?:let|const|var)\s+(%s)\b'
 
 
 def used_names(source):
-    """What src/ui/rp.js uses: the names of its /* global ... */ comment, the members of RPMM, the other words that are not its own."""
+    """What src/ui/rp.js uses: the names of its global comment, the members of RPMM, the other words that are not its own."""
     declared = re.search(r'/\*\s*global\s+([\w$,\s]+?)\s*\*/', source)
     if not declared:
         die('%s has no /* global ... */ comment that lists the names of the Route Planner it uses' % MAP_MODULE)
