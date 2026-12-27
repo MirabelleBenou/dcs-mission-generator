@@ -13,7 +13,8 @@ const ON_AIRFIELD_M = 5000;
  */
 export function readFlights(order, mission, tables) {
   const read = order.players.flights.map((asked, i) => {
-    const flight = asked.groupId === undefined ? newFlight(asked, order.side, mission, tables) : flightInMission(asked.groupId, mission, tables);
+    const isNew = asked.groupId === undefined;
+    const flight = isNew ? newFlight(asked, order.side, mission, tables) : flightInMission(asked.groupId, mission, tables);
     return flight.code ? { role: 'flight', ...flight } : { slot: `flight${i + 1}`, ...flight };
   });
   return { flights: read.filter((f) => !f.code), refused: read.filter((f) => f.code) };

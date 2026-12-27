@@ -9,6 +9,11 @@ import { REASONS, REFUSALS } from '../../../src/engine/why.js';
 import { airfieldAt, flatland } from './flatland.js';
 import { EVERYTHING, blank, contents, orderWith, play, tables, withRole } from './mission_kit.js';
 
+/** The mission as if somebody had been through every group: a draw then leaves them all. */
+const touchedAll = (state) => {
+  const all = Object.entries(state.meta.groups).map(([id, meta]) => [id, { ...meta, touched: true }]);
+  return { ...state, meta: { ...state.meta, groups: Object.fromEntries(all) } };
+};
 const codes = (result) => result.refused.map((r) => r.code);
 
 test('each of the thirteen objectives makes a mission that keeps the rules, for both sides and both periods', () => {
@@ -106,6 +111,14 @@ test('a flight that finds no room on its base goes to the next one, and the miss
   assert.equal(input.airbaseId, 99);
   assert.ok(input.meta.why.some((w) => w.code === 'OTHER_BASE'));
   assert.ok(codes(play(orderWith({ players: { flights } }), crowded).result).includes('NO_STAND'), 'and is not placed when there is none');
+});
+
+test('a flight that nobody can fly, or whose base is not there or not ours, is refused by name', () => {
+  const enemy = play(orderWith({ side: 'red', players: { flights: [{ type: 'Su-25', count: 2, airfieldId: 9 }] } }), flatland).after;
+  const hinds = (airfieldId) => ({ type: 'Mi-24P', count: 2, airfieldId });
+  const flights = [{ type: 'Su-24M', count: 2 }, hinds(777), hinds(9)];
+  const { result } = play(orderWith({ players: { flights } }), flatland, touchedAll(enemy));
+  assert.deepEqual(codes(result).slice(0, 3), ['NOT_FLYABLE', 'NOT_FOUND', 'ENEMY_BASE']);
 });
 
 test('nothing is forced: what has no place is not placed, and the refusal says why', () => {

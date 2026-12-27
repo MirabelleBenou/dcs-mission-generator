@@ -86,7 +86,7 @@ test('every draw over Syria keeps the rules, and fails only where the map has no
 });
 
 test('a draw takes less than 50 ms on average', () => {
-  const orders = [...cases()].slice(0, 312).map((one) => orderOf(one).order);
+  const orders = [...cases()].map((one) => orderOf(one).order);
   const state = blank();
   draw(orders[0], { terrain, state, tables });
   const start = process.cpuUsage();
