@@ -3,9 +3,7 @@
  * A condition that names something gone never comes true in the game. In the DCS editor it is worse: it drops the condition when it saves,
  * and a trigger left without any goes off at once.
  */
-import { get, list } from '../lua.js';
-import { mission } from '../edit.js';
-import { brokenCitations } from '../references.js';
+import { distance } from '../geo.js';
 import { groupById, groups, zones } from '../views.js';
 import { sentencesOf } from './ours.js';
 import { placeOf, refsOfValues, zoneOfValues } from './recipes.js';
@@ -14,7 +12,7 @@ import { scriptsOf, warningsOfScript } from './user-scripts.js';
 
 const NEAR_ENOUGH_M = 1;
 const AIRCRAFT = ['plane', 'helicopter'];
-const distanceOf = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const ONLY_NOTED = ['around', 'at']; // the blanks that leave no more than a zone in the file
 
 /**
  * What must be said of one of our sentences: `[{ code, params, refs }]`.
@@ -42,8 +40,8 @@ function outOfStep(state, { values, made, recipe }) {
     found.push({ code: 'FLIGHT_CHANGED', params: {}, refs: [{ kind: 'group', id: values.flightId }] });
   const zone = made.zoneId && zones(state).find(({ id }) => id === made.zoneId),
     wanted = zone && zoneOfValues(state, values);
-  if (zone && (distanceOf(zone, wanted) > NEAR_ENOUGH_M || Math.abs(zone.radiusM - wanted.radius) > NEAR_ENOUGH_M))
-    found.push({ code: 'ZONE_APART', params: { distanceM: distanceOf(zone, wanted) }, refs: [{ kind: 'zone', id: zone.id }] });
+  if (zone && (distance(zone, wanted) > NEAR_ENOUGH_M || Math.abs(zone.radiusM - wanted.radiusM) > NEAR_ENOUGH_M))
+    found.push({ code: 'ZONE_APART', params: { distanceM: distance(zone, wanted) }, refs: [{ kind: 'zone', id: zone.id }] });
   return found;
 }
 
@@ -52,7 +50,7 @@ function ofZone(state, { values: { flightId, side, distanceM, around, groupId } 
   if (!distanceM) return [];
   const middle = placeOf(state, around ?? { kind: 'group', id: groupId });
   const watched = flightId ? [groupById(state, flightId)] : groups(state).filter((g) => g.side === side && AIRCRAFT.includes(g.category));
-  const there = watched.filter((g) => !g.lateActivation && g.units.some((unit) => distanceOf(unit, middle) < distanceM));
+  const there = watched.filter((g) => !g.lateActivation && g.units.some((unit) => distance(unit, middle) < distanceM));
   return there.length ? [{ code: 'ALREADY_THERE', params: {}, refs: there.map(({ id }) => ({ kind: 'group', id })) }] : [];
 }
 
@@ -69,41 +67,24 @@ function ofGroups(state, { recipe, values: { target, groupId, spawnId } }) {
 }
 
 /**
- * What the triggers of the file name and that went away since it was opened: `[{ field, kind, id, index }]`. What was broken before stays
- * quiet.
+ * What is to be looked at in our sentences, in the form of the checks of the core: `[{ params: { sentenceId, code, … }, refs }]`. What a
+ * trigger names and is gone is already among them (NAMED_BUT_GONE); here come only the names that the file does not say.
+ * @param {{ state: import('../state.js').State, tables: object }} ctx
  */
-function brokenSince(state, tables) {
-  const ours = new Set(sentencesOf(state, tables).flatMap(({ places }) => places)),
-    keyOf = ({ kind, id, field }) => `${kind} ${id} ${field}`;
-  const ofTriggers = (of) => brokenCitations(of).filter(({ by }) => by.kind === 'trigger');
-  const before = new Set(state.archive ? ofTriggers({ ...state, docs: state.archive.docs }).map(keyOf) : []);
-  return ofTriggers(state)
-    .filter((citation) => !ours.has(citation.by.id) && !before.has(keyOf(citation)))
-    .map(({ kind, id, field, by }) => ({ field, kind, id, index: by.id }));
+export function sentenceProblems({ state, tables }) {
+  const isNew = ({ code, params }) => code !== 'REFERENCE_GONE' || ONLY_NOTED.includes(params.field);
+  return sentencesOf(state, tables).flatMap((sentence) =>
+    problemsOf(state, sentence)
+      .filter(isNew)
+      .map(({ code, params, refs }) => ({ params: { sentenceId: sentence.id, code, ...params }, refs })),
+  );
 }
 
-/**
- * The checks of the triggers and of the scripts, in the form of `checks.js`; none for what the mission has not got.
- * @param {import('../state.js').State} state
- * @param {{ tables: object }} ctx
- * @returns {{ code: string, ok: boolean, params: object, refs: { kind: string, id: number }[] }[]}
- */
-export function checkTriggers(state, { tables }) {
-  const sentences = sentencesOf(state, tables).filter(({ recipe }) => recipe !== SCRIPTS),
-    scripts = scriptsOf(state, tables);
-  const problems = sentences.flatMap((sentence) => problemsOf(state, sentence).map((problem) => ({ triggerId: sentence.id, ...problem }))),
-    gone = brokenSince(state, tables),
-    ofScripts = scripts.flatMap((script) => warningsOfScript(state, script));
-  const checks = [];
-  if (sentences.length) checks.push({ code: 'SENTENCES', ok: !problems.length, params: { problems }, refs: refsIn(problems) });
-  if (list(get(mission(state), 'trigrules')).length > sentences.flatMap(({ places }) => places).length)
-    checks.push({ code: 'FILE_TRIGGERS', ok: !gone.length, params: { gone }, refs: gone.map(({ kind, id }) => ({ kind, id })) });
-  if (scripts.length) checks.push({ code: 'SCRIPTS', ok: !ofScripts.length, params: { problems: ofScripts }, refs: [] });
-  return checks;
-}
-
-function refsIn(problems) {
-  return problems.flatMap(({ refs }) => refs);
+/** What is to be looked at in the scripts of the user, in the same form. */
+export function scriptProblems({ state, tables }) {
+  return scriptsOf(state, tables)
+    .flatMap((script) => warningsOfScript(state, script))
+    .map(({ code, params }) => ({ params: { code, ...params }, refs: [] }));
 }
 
 /**
@@ -112,11 +93,11 @@ function refsIn(problems) {
  */
 export function sentencesNaming(state, tables, refs) {
   const wanted = new Set(refs.map(({ kind, id }) => `${kind} ${id}`));
-  return sentencesOf(state, tables)
-    .filter(({ recipe }) => recipe !== SCRIPTS)
-    .flatMap(({ values, places, name }) =>
-      ['around', 'at']
-        .filter((field) => values[field] && wanted.has(`${values[field].kind} ${values[field].id}`))
-        .map((field) => ({ by: { kind: 'trigger', id: places[0], name }, field, breaks: false })),
-    );
+  return sentencesOf(state, tables).flatMap(({ values, places, name }) =>
+    ONLY_NOTED.filter((field) => values[field] && wanted.has(`${values[field].kind} ${values[field].id}`)).map((field) => ({
+      by: { kind: 'trigger', id: places[0], name },
+      field,
+      breaks: false,
+    })),
+  );
 }

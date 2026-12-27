@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { compileRule } from '../../../src/core/triggers/compile.js';
 import { fromJS, setIn } from '../../../src/core/lua.js';
 import { withRoot } from '../../../src/core/state.js';
-import { withSavedSentences } from '../../../src/core/triggers/reopen.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { createStore } from '../../../src/core/store.js';
 import { smallStore, tables, textsOf } from '../core/helpers.js';
@@ -78,7 +77,7 @@ export function undoesToTheStart(store, before) {
 
 /** Saves the mission and opens it again, as the page does. */
 export async function reopened(state) {
-  return createStore(await withSavedSentences(await openMiz(await saveMiz(state))), { tables });
+  return createStore(await openMiz(await saveMiz(state)), { tables });
 }
 
 /** What each job gives in a real Lua (see real_lua.py), or null where there is none. */

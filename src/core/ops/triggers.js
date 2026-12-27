@@ -3,25 +3,32 @@ import { Refusal } from '../refusal.js';
 import { describeTrigger, missingIn } from '../triggers/describe.js';
 import { problemsOf } from '../triggers/check.js';
 import { rulesOf } from '../triggers/lists.js';
+import { notesOf } from '../triggers/notes.js';
 import { nextSentenceId, removeSentence, sentencesOf, writeSentence } from '../triggers/ours.js';
 import { completeValues, recipeOf } from '../triggers/recipes.js';
-import { SCRIPTS } from '../triggers/sentences.js';
-import { LOAD_AT, addScript, removeScript, reorderScripts, scriptsOf, warningsOfScript } from '../triggers/user-scripts.js';
+import { LOAD_AT, SCRIPTS } from '../triggers/sentences.js';
+import { addScript, removeScript, reorderScripts, scriptsOf, warningsOfScript } from '../triggers/user-scripts.js';
 import { ID, NAME, REFUSALS, TEXT, defineOp, fields } from './define.js';
 
 const VALUES = { type: 'object' }; // each recipe has its own schema, made from its row of the table
+
+/**
+ * What a sentence refuses in its values, besides what its schema does (BAD_VALUE, MISSING_FIELD, UNKNOWN_FIELD). Any operation of this file
+ * that writes also refuses TRIGGERS_OUT_OF_STEP: the two lists of triggers of the file do not agree, and one could be lost.
+ */
 const ofValues = [
-  { code: 'BAD_VALUE', when: 'a value is not what its blank takes; also MISSING_FIELD and UNKNOWN_FIELD' },
   REFUSALS.notFound,
   { code: 'NOT_FOR_CATEGORY', when: 'the blank does not take this kind of group; `allowed` says which' },
   { code: 'CANNOT_BE_SEEN', when: 'no condition of DCS sees this target destroyed: a runway, or a target without a zone' },
   { code: 'KEPT_AS_IS', when: 'the place is a zone that follows a unit' },
   { code: 'NOTHING_TO_DO', when: 'the sentence has no text and no points left: DCS takes such a trigger away' },
-  { code: 'TRIGGERS_OUT_OF_STEP', when: 'the two lists of triggers of the file do not agree: nothing can be added without breaking one' },
 ];
-const NOT_OURS = { code: 'NOT_OURS', when: 'the trigger comes from the file, or was changed in the DCS editor: it is kept as it is' };
+const NOT_OURS = {
+  code: 'NOT_OURS',
+  when: 'the sentence was changed in the DCS editor since: it is kept as it is; or it loads the scripts, which have their own operations',
+};
 const TRIGGER_RETURNS = {
-  triggerId: 'the id of the sentence',
+  sentenceId: 'its id, which does not change',
   values: 'its values, with nothing left out',
   traps: 'what to know, as codes',
 };
@@ -30,7 +37,7 @@ const TRIGGER_RETURNS = {
 function findSentence({ state, tables }, id) {
   const sentence = sentencesOf(state, tables).find((one) => one.id === id && one.recipe !== SCRIPTS);
   if (sentence) return sentence;
-  throw new Refusal(state.meta.triggers?.some((entry) => entry.id === id) ? 'NOT_OURS' : 'NOT_FOUND', { kind: 'trigger', id });
+  throw new Refusal(notesOf(state).some((note) => note?.id === id) ? 'NOT_OURS' : 'NOT_FOUND', { kind: 'sentence', id });
 }
 
 function requireSomethingToDo({ recipe, values }) {
@@ -40,22 +47,14 @@ function requireSomethingToDo({ recipe, values }) {
 function write(ctx, draft, old) {
   requireSomethingToDo(draft);
   const { state, sentence } = writeSentence(ctx, ctx.state, draft, old),
-    { id, recipe, values, made } = sentence;
-  const same = old && JSON.stringify(sentence) === JSON.stringify(ctx.state.meta.triggers.find((entry) => entry.id === id));
-  if (same && state.docs.mission.root === ctx.state.docs.mission.root) return { triggerId: id, values, traps: [] };
+    { id, recipe, values, made } = sentence,
+    { traps } = recipeOf(ctx.tables, recipe);
   const touched = [
     { kind: 'sentence', id },
     ...[...new Set([values.spawnId, old?.values.spawnId])].filter(Boolean).map((group) => ({ kind: 'group', id: group })),
     ...(made.zoneId ? [{ kind: 'zone', id: made.zoneId }] : []),
   ];
-  return {
-    state,
-    changed: touched,
-    warnings: problemsOf(state, sentence),
-    triggerId: id,
-    values,
-    traps: recipeOf(ctx.tables, recipe).traps,
-  };
+  return { state, changed: touched, warnings: problemsOf(state, sentence), sentenceId: id, values, traps };
 }
 
 export const addTrigger = defineOp({
@@ -67,33 +66,33 @@ export const addTrigger = defineOp({
   run(ctx, { recipe, name, values }) {
     const { title } = recipeOf(ctx.tables, recipe),
       complete = completeValues(ctx, recipe, values);
-    return write(ctx, { id: nextSentenceId(ctx.state), recipe, name: name ?? title.en, values: complete }, null);
+    return write(ctx, { id: nextSentenceId(ctx.state, ctx.tables), recipe, name: name ?? title.en, values: complete }, null);
   },
 });
 
 export const setTrigger = defineOp({
   name: 'set_trigger',
   summary: 'Changes some blanks of a sentence; null empties one. Without any, writes it again: its zone goes back around what it names.',
-  input: fields({ id: ID, 'name?': NAME, 'values?': VALUES }),
+  input: fields({ sentenceId: ID, 'name?': NAME, 'values?': VALUES }),
   refuses: [NOT_OURS, ...ofValues],
   returns: TRIGGER_RETURNS,
-  run(ctx, { id, name, values = {} }) {
-    const old = findSentence(ctx, id),
+  run(ctx, { sentenceId, name, values = {} }) {
+    const old = findSentence(ctx, sentenceId),
       given = Object.entries({ ...old.values, ...values }).filter(([, value]) => value !== null),
       complete = completeValues(ctx, old.recipe, Object.fromEntries(given));
-    return write(ctx, { id, recipe: old.recipe, name: name ?? old.name, values: complete }, old);
+    return write(ctx, { id: old.id, recipe: old.recipe, name: name ?? old.name, values: complete }, old);
   },
 });
 
 export const deleteTrigger = defineOp({
   name: 'delete_trigger',
   summary: 'Takes a sentence away, with its texts and its zone. The group that waited for it starts with the mission again.',
-  input: fields({ id: ID }),
+  input: fields({ sentenceId: ID }),
   refuses: [REFUSALS.notFound, NOT_OURS],
-  run(ctx, { id }) {
-    const old = findSentence(ctx, id),
+  run(ctx, { sentenceId }) {
+    const old = findSentence(ctx, sentenceId),
       { spawnId } = old.values;
-    const changed = [{ kind: 'sentence', id }, ...(spawnId ? [{ kind: 'group', id: spawnId }] : [])];
+    const changed = [{ kind: 'sentence', id: old.id }, ...(spawnId ? [{ kind: 'group', id: spawnId }] : [])];
     return { state: removeSentence(ctx, ctx.state, old), changed };
   },
 });
@@ -127,7 +126,7 @@ function sentenceView(state, tables, sentence) {
   return { id, recipe, name, values, places, traps: recipeOf(tables, recipe).traps, problems: problemsOf(state, sentence) };
 }
 
-const FILES_CHANGED = [{ kind: 'file', id: 0 }]; // the list of the scripts, as a whole
+const SCRIPTS_CHANGED = [{ kind: 'mission', id: 'scripts' }];
 
 export const addFile = defineOp({
   name: 'add_file',
@@ -143,7 +142,7 @@ export const addFile = defineOp({
   run(ctx, input) {
     const state = addScript(ctx, input),
       warnings = warningsOfScript(state, input).map((warning) => ({ ...warning, refs: [] }));
-    return { state, changed: FILES_CHANGED, warnings };
+    return { state, changed: SCRIPTS_CHANGED, warnings };
   },
 });
 
@@ -153,7 +152,7 @@ export const removeFile = defineOp({
   summary: 'Takes a script of the user out of the mission. Those that came with it stay.',
   input: fields({ name: NAME }),
   refuses: [REFUSALS.notFound],
-  run: (ctx, { name }) => ({ state: removeScript(ctx, name), changed: FILES_CHANGED }),
+  run: (ctx, { name }) => ({ state: removeScript(ctx, name), changed: SCRIPTS_CHANGED }),
 });
 
 export const reorderFiles = defineOp({
@@ -161,7 +160,7 @@ export const reorderFiles = defineOp({
   summary: 'Changes the order in which the scripts of the user load. Those that wait for the libraries still come after.',
   input: fields({ names: { type: 'array', items: NAME } }),
   refuses: [REFUSALS.notFound, { code: 'BAD_VALUE', when: 'the list does not have each script once' }],
-  run: (ctx, { names }) => ({ state: reorderScripts(ctx, names), changed: FILES_CHANGED }),
+  run: (ctx, { names }) => ({ state: reorderScripts(ctx, names), changed: SCRIPTS_CHANGED }),
 });
 
 export const TRIGGER_OPS = [addTrigger, setTrigger, deleteTrigger, listTriggers, addFile, removeFile, reorderFiles];

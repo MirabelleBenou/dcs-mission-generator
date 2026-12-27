@@ -83,7 +83,7 @@ export function describeTrigger(state, index, tables = loadTables()) {
     name: String(textOfKey(state, get(rule, 'comment') ?? '')),
     kind: Object.hasOwn(catalog.kinds, kind) ? catalog.kinds[kind].code : String(kind),
     event: eventOf(rule),
-    conditions: [...joined(list(get(rule, 'rules')))].map(({ join, item }) =>
+    conditions: joined(list(get(rule, 'rules'))).map(({ join, item }) =>
       join ? { code: join, known: true, values: {} } : pieceOf(state, catalog, item),
     ),
     actions: list(get(rule, 'actions')).map((item) => pieceOf(state, catalog, item)),

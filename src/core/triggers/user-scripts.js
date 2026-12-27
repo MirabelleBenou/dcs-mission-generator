@@ -10,15 +10,14 @@ import { Refusal } from '../refusal.js';
 import { storedEntry } from '../zip.js';
 import { checkLua } from './lua-check.js';
 import { nextSentenceId, removeSentence, sentencesOf, writeSentence } from './ours.js';
-import { SCRIPTS } from './sentences.js';
+import { LOAD_AT, SCRIPTS } from './sentences.js';
 import { RESOURCE_FOLDER, addFileKey, dropFileKey } from './texts.js';
 
-export const LOAD_AT = ['start', 'afterLibraries'];
 const TRIGGER_NAME = 'Scripts';
 const RE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_ .()-]*\.lua$/; // what every system, and DCS, can name
 const NOT_A_LETTER = '\ufffd'; // what stands in a text for the bytes that were not UTF-8
 
-const closedLibraries = new WeakMap();
+const warnings = new WeakMap();
 
 function sentenceOfScripts(state, tables) {
   return sentencesOf(state, tables).find(({ recipe }) => recipe === SCRIPTS) ?? null;
@@ -29,11 +28,14 @@ export function scriptsOf(state, tables) {
   return sentenceOfScripts(state, tables)?.values.files ?? [];
 }
 
-/** Refuses a text that DCS would not load: BAD_LUA, LUA_LIMIT. Gives the closed libraries that it calls. */
-function requireLua(name, text) {
+/** The script as a file of the .miz. Refused: BAD_LUA and LUA_LIMIT, for a text that DCS would not load. */
+function entryOf(name, text) {
   const { ok, line, why, limit, closed } = checkLua(text);
   if (!ok) throw new Refusal(limit ? 'LUA_LIMIT' : 'BAD_LUA', { name, line, why, ...(limit && { limit }) });
-  return closed;
+  const entry = storedEntry(RESOURCE_FOLDER + name, new TextEncoder().encode(text));
+  keepScript(entry, text);
+  warnings.set(entry, warningsOf(name, text, closed));
+  return entry;
 }
 
 /** Refuses a name that DCS or a system could not take, and one that is taken: BAD_NAME, NAME_TAKEN. */
@@ -47,16 +49,12 @@ function requireFreeName(state, name) {
 }
 
 /** The state with one more script, after those that load at the same time. */
-export function addScript(ctx, { name, text, loadAt = 'start' }) {
+export function addScript(ctx, { name, text, loadAt = LOAD_AT[0] }) {
   requireFreeName(ctx.state, name);
-  const closed = requireLua(name, text),
-    entry = storedEntry(RESOURCE_FOLDER + name, new TextEncoder().encode(text));
-  keepScript(entry, text);
-  closedLibraries.set(entry, closed);
-  const [state, key] = addFileKey(ctx.state, name);
-  return writeScripts(ctx, withFiles(state, [...state.files, entry]), [...scriptsOf(ctx.state, ctx.tables), { name, loadAt }], {
-    [name]: key,
-  });
+  const entry = entryOf(name, text),
+    [state, key] = addFileKey(ctx.state, name),
+    scripts = [...scriptsOf(ctx.state, ctx.tables), { name, loadAt }];
+  return writeScripts(ctx, withFiles(state, [...state.files, entry]), scripts, { [name]: key });
 }
 
 /** The state without a script of the user. Refused: NOT_FOUND, for the files that came with the mission too. */
@@ -94,7 +92,7 @@ function writeScripts(ctx, state, scripts, newKeys = {}) {
     files = LOAD_AT.flatMap((when) => scripts.filter(({ loadAt }) => loadAt === when));
   const known = { ...old?.made.keys, ...newKeys },
     keys = Object.fromEntries(files.map(({ name }) => [name, known[name]]));
-  const id = old?.id ?? nextSentenceId(state);
+  const id = old?.id ?? nextSentenceId(state, ctx.tables);
   return writeSentence(ctx, state, { id, recipe: SCRIPTS, name: TRIGGER_NAME, values: { files }, made: { keys } }, old).state;
 }
 
@@ -109,11 +107,16 @@ function withFiles(state, files) {
 export function warningsOfScript(state, { name }) {
   const entry = state.files.find((one) => one.name === RESOURCE_FOLDER + name);
   if (!entry) return [{ code: 'FILE_GONE', params: { name } }];
-  const text = entry.method === 0 ? new TextDecoder().decode(entry.packed) : null; // ours are never packed
-  if (!closedLibraries.has(entry)) closedLibraries.set(entry, (text !== null && checkLua(text).closed) || []);
-  const closed = closedLibraries.get(entry);
+  if (!warnings.has(entry)) {
+    const text = entry.method === 0 ? new TextDecoder().decode(entry.packed) : ''; // ours are never packed
+    warnings.set(entry, warningsOf(name, text, checkLua(text).closed ?? []));
+  }
+  return warnings.get(entry);
+}
+
+function warningsOf(name, text, libraries) {
   return [
-    ...(closed.length ? [{ code: 'NEEDS_CLOSED_LIBRARY', params: { name, libraries: closed } }] : []),
-    ...(text?.includes(NOT_A_LETTER) ? [{ code: 'NOT_UTF8', params: { name } }] : []),
+    ...(libraries.length ? [{ code: 'NEEDS_CLOSED_LIBRARY', params: { name, libraries } }] : []),
+    ...(text.includes(NOT_A_LETTER) ? [{ code: 'NOT_UTF8', params: { name } }] : []),
   ];
 }

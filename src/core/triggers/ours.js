@@ -1,21 +1,22 @@
 /**
- * The sentences that are in the mission: `meta.triggers` says which, and with what values; `trigrules` and `trig` hold what they write.
+ * The sentences that are in the mission: the notes say which, and with what values; `trigrules` and `trig` hold what they write.
  * A sentence stays ours as long as the mission says exactly what it says: changed in the DCS editor, it becomes a trigger like the others,
  * which is listed and kept.
  *
  * @typedef {import('./sentences.js').Sentence} Sentence
  */
 import { asRead, assign, fromJS, get, list } from '../lua.js';
-import { freeName, mission, nextIds, putZone, saveGroup, usedNames } from '../edit.js';
-import { withMeta } from '../state.js';
+import { freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
 import { groupById } from '../views.js';
 import { indexOf, zoneTables } from '../walk.js';
 import { citedIds } from '../references.js';
 import { problemWith } from '../schema.js';
+import { addZone } from '../ops/zones.js';
 import { meaningOf } from './compile.js';
 import { putRules, rulesOf } from './lists.js';
+import { notesOf, withNotes } from './notes.js';
 import { namedBy, schemaOfValues, zoneOfValues } from './recipes.js';
-import { SCRIPTS, rulesOfSentence } from './sentences.js';
+import { LOAD_AT, SCRIPTS, rulesOfSentence } from './sentences.js';
 import { putText } from './texts.js';
 
 const TEXT_USES = { text: 'ActionText', menuText: 'ActionRadioText' };
@@ -23,7 +24,7 @@ const RE_OUR_FLAG = /^MG_(\d{1,9})$/;
 const ID = { type: 'integer', minimum: 1 };
 const FILE = {
   type: 'object',
-  properties: { name: { type: 'string' }, loadAt: { enum: ['start', 'afterLibraries'] } },
+  properties: { name: { type: 'string' }, loadAt: { enum: LOAD_AT } },
   required: ['name', 'loadAt'],
 };
 const FILES = { type: 'object', properties: { files: { type: 'array', items: FILE } }, required: ['files'] };
@@ -57,14 +58,13 @@ function meaningOfRule(catalog, rule) {
   return meanings.get(rule);
 }
 
-/** What `meta.triggers` holds, less what we could not have written: the file may come from anywhere. */
-function wellFormed({ triggerRecipes: { recipes } }, entries) {
-  const isWhole = (entry) => {
-    if (problemWith(SENTENCE, entry)) return false;
-    if (entry.recipe === SCRIPTS) return !problemWith(FILES, entry.values);
-    return Object.hasOwn(recipes, entry.recipe) && !problemWith(schemaOfValues(recipes[entry.recipe]), entry.values);
-  };
-  return Array.isArray(entries) ? entries.filter(isWhole) : [];
+/** The notes, less what we could not have written: the file may come from anywhere. */
+function wellFormed({ triggerRecipes: { recipes } }, notes) {
+  return notes.filter((note) => {
+    if (problemWith(SENTENCE, note)) return false;
+    if (note.recipe === SCRIPTS) return !problemWith(FILES, note.values);
+    return Object.hasOwn(recipes, note.recipe) && !problemWith(schemaOfValues(recipes[note.recipe]), note.values);
+  });
 }
 
 /**
@@ -73,30 +73,32 @@ function wellFormed({ triggerRecipes: { recipes } }, entries) {
  */
 export function sentencesOf(state, tables) {
   const rules = get(mission(state), 'trigrules'),
-    entries = state.meta.triggers;
-  if (!entries || !rules) return [];
+    notes = notesOf(state);
+  if (!notes.length || !rules) return [];
   const known = found.get(rules);
-  if (known?.entries === entries) return known.sentences;
+  if (known?.notes === notes) return known.sentences;
   const taken = new Set(),
     all = rulesOf(state).map((rule) => meaningOfRule(tables.triggerCatalog, rule));
-  const sentences = wellFormed(tables, entries).flatMap((entry) => {
-    const places = rulesOfSentence(entry).map(
-      (rule) => 1 + all.findIndex((said, i) => !taken.has(i + 1) && said === meaningOf(tables.triggerCatalog, fromJS(rule))),
-    );
+  const placeOfRule = (rule) => {
+    const meaning = meaningOf(tables.triggerCatalog, fromJS(rule));
+    return 1 + all.findIndex((said, i) => said === meaning && !taken.has(i + 1));
+  };
+  const sentences = wellFormed(tables, notes).flatMap((note) => {
+    const places = rulesOfSentence(note).map(placeOfRule);
     if (places.includes(0)) return [];
     places.forEach((place) => taken.add(place));
-    return [Object.freeze({ ...entry, places })];
+    return [Object.freeze({ ...note, places })];
   });
-  found.set(rules, { entries, sentences });
+  found.set(rules, { notes, sentences });
   return sentences;
 }
 
 /** A number that no sentence has, nor the flag of one that came back from the DCS editor as an ordinary trigger. */
-export function nextSentenceId(state) {
+export function nextSentenceId(state, tables) {
   const flags = rulesOf(state)
     .flatMap((rule) => [...list(get(rule, 'rules')), ...list(get(rule, 'actions'))])
     .map((item) => Number(RE_OUR_FLAG.exec(get(item, 'flag'))?.[1] ?? 0));
-  return 1 + Math.max(0, ...flags, ...(state.meta.triggers ?? []).map(({ id }) => id));
+  return 1 + Math.max(0, ...flags, ...wellFormed(tables, notesOf(state)).map(({ id }) => id));
 }
 
 /**
@@ -106,12 +108,12 @@ export function nextSentenceId(state) {
  * @param {(Sentence & { places: number[] }) | null} old
  * @returns {{ state: object, sentence: Sentence }}
  */
-export function writeSentence({ tables }, state, { id, recipe, name, values, made }, old = null) {
+export function writeSentence(ctx, state, { id, recipe, name, values, made }, old = null) {
   const [worded, keys] = putTexts(state, values, old?.made.keys ?? {});
-  const [zoned, zoneId] = putCircle(worded, old?.made.zoneId, name, zoneOfValues(state, values));
+  const [zoned, zoneId] = putCircle(ctx, worded, old?.made.zoneId, name, zoneOfValues(state, values));
   const parts = { keys: { ...made?.keys, ...keys }, ...(zoneId && { zoneId }), ...namedBy(state, values, recipe) },
     sentence = { id, recipe, name, values, made: parts };
-  const next = putRules(zoned, tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
+  const next = putRules(zoned, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
   return holdGroup(old ? release(next, old) : next, sentence, old);
 }
 
@@ -122,16 +124,11 @@ export function removeSentence({ tables }, state, sentence) {
     next = putRules(unworded, tables.triggerCatalog, sentence.places, []);
   const zone = zoneId && zoneTable(next, zoneId),
     cleared = zone && !citedIds(next).zone.has(zoneId) ? putZone(next, zone, null) : next;
-  return withSentences(release(cleared, sentence), othersThan(state, sentence.id));
-}
-
-/** The state with these entries in `meta.triggers`. */
-export function withSentences(state, entries) {
-  return withMeta(state, { triggers: Object.freeze(entries) });
+  return withNotes(release(cleared, sentence), othersThan(state, sentence.id));
 }
 
 function othersThan(state, id) {
-  return (state.meta.triggers ?? []).filter((entry) => entry.id !== id);
+  return notesOf(state).filter((note) => note?.id !== id);
 }
 
 /** The state with the texts of a sentence, and their keys: a text that was there keeps its own, one that is empty has none. */
@@ -151,13 +148,14 @@ function zoneTable(state, id) {
 }
 
 /** The state with the zone of a sentence, made or moved, and its id. */
-function putCircle(state, zoneId, name, circle) {
+function putCircle(ctx, state, oldId, name, circle) {
   if (!circle) return [state, undefined];
-  const old = zoneId && zoneTable(state, zoneId);
-  if (old) return [putZone(state, old, assign(old, circle)), zoneId];
-  const id = nextIds(state).zone,
-    look = { type: 0, heading: 0, hidden: false, color: [1, 1, 1, 0.15], properties: {} };
-  return [putZone(state, null, { zoneId: id, name: freeName(name, usedNames(state).zone), ...circle, ...look }), id];
+  const { radiusM, ...pos } = circle,
+    old = oldId && zoneTable(state, oldId);
+  if (old) return [putZone(state, old, assign(old, { ...pos, radius: radiusM })), oldId];
+  const free = freeName(name, usedNames(state).zone),
+    added = addZone.run({ ...ctx, state, terrain: null }, { name: free, shape: 'circle', pos, radiusM }); // the place is taken already
+  return [added.state, added.zoneId];
 }
 
 /** Makes the group that a sentence calls wait. Each of our sentences that calls it remembers that it did not wait before them. */
@@ -165,11 +163,12 @@ function holdGroup(state, sentence, old) {
   const { spawnId } = sentence.values,
     others = othersThan(state, sentence.id),
     waits = !spawnId || groupById(state, spawnId).lateActivation;
-  const ours = [...others, old ?? []].flat().some((entry) => entry.made.late && entry.values.spawnId === spawnId),
+  const ours = [...others, old].some((note) => note?.made?.late && note.values?.spawnId === spawnId),
     late = !waits || (spawnId && ours);
   const done = Object.freeze({ ...sentence, made: Object.freeze({ ...sentence.made, ...(late && { late: true }) }) });
-  const entries = [...others, done].sort((a, b) => a.id - b.id);
-  return { state: withSentences(waits ? state : setLate(state, spawnId, true), entries), sentence: done };
+  const held = waits ? state : setLate(state, spawnId, true),
+    notes = old ? notesOf(state).map((note) => (note?.id === done.id ? done : note)) : [...others, done];
+  return { state: withNotes(held, notes), sentence: done };
 }
 
 /** Lets a group that waited for a sentence start with the mission again, unless another trigger still calls it. */

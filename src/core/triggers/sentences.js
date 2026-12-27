@@ -5,13 +5,15 @@
  * @typedef {{ keys: Record<string, string>, zoneId?: number, unitIds?: number[], targetZoneId?: number, late?: boolean }} Made
  *   `keys`: the keys of its texts, by the name of the blank; `zoneId`: the zone that is its own; `unitIds`: the units it names one by
  *   one; `targetZoneId`: the zone of a target of the map; `late`: it is the one that made its group wait
- * @typedef {{ id: number, recipe: string, name: string, values: object, made: Made }} Sentence  one entry of `meta.triggers`
+ * @typedef {{ id: number, recipe: string, name: string, values: object, made: Made }} Sentence
  */
 
 /** The counter that every sentence adds its points to. */
 export const POINTS_FLAG = 'MG_POINTS';
 /** The recipe that loads the scripts of the user. It is not a sentence: the operations on files write it. */
 export const SCRIPTS = 'loadScripts';
+/** When a script loads: as the mission starts, or one second later, once the libraries are there. */
+export const LOAD_AT = ['start', 'afterLibraries'];
 
 const MESSAGE_S = 15,
   ON_THE_GROUND_M = 5,
@@ -90,7 +92,7 @@ const WRITERS = {
     once([after(1)], [{ predicate: 'a_group_stop', group: values.groupId }]),
     once(anyOf([...fromSecond2(near(values, made)), [after(values.afterS)]]), [{ predicate: 'a_group_resume', group: values.groupId }]),
   ],
-  flightLanded: ({ side }, { unitIds, zoneId, keys }) => [
+  flightLanded: ({ side }, { unitIds = [], zoneId, keys }) => [
     once(anyOf(unitIds.map((unit) => landed(unit, zoneId))), message(side, keys.text)),
   ],
   // the command stays in the menu: DCS gives the number of one that is taken off to the next, and an open menu would then run that one
@@ -116,9 +118,10 @@ const WRITERS = {
     ),
   ],
   [SCRIPTS]: ({ files }, { keys }) => {
+    const [start, later] = LOAD_AT;
     const load = (when) =>
       files.filter(({ loadAt }) => loadAt === when).map(({ name }) => ({ predicate: 'a_do_script_file', file: keys[name] }));
-    return [{ predicate: 'triggerStart', rules: [], actions: load('start') }, once([after(1)], load('afterLibraries'))].filter(
+    return [{ predicate: 'triggerStart', rules: [], actions: load(start) }, once([after(1)], load(later))].filter(
       ({ actions }) => actions.length,
     );
   },

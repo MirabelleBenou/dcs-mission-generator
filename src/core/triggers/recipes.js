@@ -2,7 +2,6 @@
  * The blanks of a sentence: what each one takes, what stands in for one that is left out, and what it names in the mission. The table
  * `data/tables/trigger_recipes.json` says it all; nothing here knows one sentence from another.
  */
-import { list } from '../lua.js';
 import { groupById, groups, zones } from '../views.js';
 import { problemWith } from '../schema.js';
 import { Refusal } from '../refusal.js';
@@ -120,7 +119,7 @@ function targetOf(state, id) {
 export function zoneOfValues(state, { around, at, distanceM, groupId }) {
   const middle = around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null),
     place = middle && placeOf(state, middle);
-  return place && { ...place, radius: distanceM ?? MARK_RADIUS_M };
+  return place && { ...place, radiusM: distanceM ?? MARK_RADIUS_M };
 }
 
 /**

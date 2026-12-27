@@ -60,10 +60,9 @@ function eventLists(trig) {
 }
 
 function withRule(root, catalog, place, rule) {
-  const old = get(root, 'trig'),
-    texts = compileRule(catalog, rule, place);
+  const texts = compileRule(catalog, rule, place);
   const stays = (path) => texts.some(([[list0, event]]) => list0 === path[0] && (list0 !== 'events' || event === path[1]));
-  const cleared = isTable(old) ? eachList(old, (table, renumber, path) => (stays(path) ? table : removeIn(table, [place]))) : fromJS({});
+  const cleared = eachList(get(root, 'trig'), (table, renumber, path) => (stays(path) ? table : removeIn(table, [place])));
   const trig = texts.reduce((table, [path, value]) => setIn(table, path, value), cleared);
   const same = sameValue(get(root, 'trigrules', place), rule);
   return setIn(same ? root : setIn(root, ['trigrules', place], rule), ['trig'], trig);
@@ -84,7 +83,7 @@ function withoutRule(root, place) {
 
 /** `trig` with each of its lists changed. An event that nothing waits for any more goes away. */
 function eachList(trig, change) {
-  let next = trig;
+  let next = isTable(trig) ? trig : fromJS({});
   for (const name of LISTS) if (isTable(get(trig, name))) next = setIn(next, [name], change(get(trig, name), RENUMBER[name], [name]));
   for (const [event, table] of eventLists(trig)) {
     const left = change(table, RENUMBER.func, ['events', event]);

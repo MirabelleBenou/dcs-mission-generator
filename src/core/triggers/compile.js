@@ -51,18 +51,19 @@ export function callText({ predicates }, item) {
  * The conditions of a trigger one after the other, with what stands between them: `{ join }` or `{ item }`. Two conditions that nothing
  * joins are joined by « and »; an « or » that comes first, or after another, does not count.
  */
-export function* joined(items) {
-  let fresh = true;
+export function joined(items) {
+  const parts = [];
   for (const item of items) {
-    const isOr = get(item, 'predicate') === OR;
-    if (!fresh) yield { join: isOr ? OR : 'and' };
-    if (!isOr) yield { item };
-    fresh = isOr;
+    const isOr = get(item, 'predicate') === OR,
+      follows = parts.at(-1)?.item !== undefined;
+    if (follows) parts.push({ join: isOr ? OR : 'and' });
+    if (!isOr) parts.push({ item });
   }
+  return parts;
 }
 
 function conditionText(catalog, rule) {
-  const parts = [...joined(list(get(rule, 'rules')))];
+  const parts = joined(list(get(rule, 'rules')));
   if (!parts.some(({ item }) => item)) return 'return(true)';
   const texts = parts.map(({ join, item }) => join ?? callText(catalog, item));
   return texts.includes(null) ? null : `return(${texts.join(' ')} )`;

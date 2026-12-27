@@ -28,9 +28,9 @@ for (const [recipe, values] of Object.entries(EXAMPLES)) {
   test(`${recipe}: written, found again with all its values, and undone`, async () => {
     const { store, does } = await smallStore(),
       before = store.state;
-    const { triggerId, values: complete, traps: said } = does('add_trigger', { recipe, values });
+    const { sentenceId, values: complete, traps: said } = does('add_trigger', { recipe, values });
     const { sentences } = does('list_triggers', {});
-    assert.deepEqual([sentences[0].id, sentences[0].recipe, sentences[0].values], [triggerId, recipe, complete]);
+    assert.deepEqual([sentences[0].id, sentences[0].recipe, sentences[0].values], [sentenceId, recipe, complete]);
     assert.deepEqual(said, recipes[recipe].traps);
     const usual = Object.entries(recipes[recipe].fields).filter(([, field]) => field.default !== undefined);
     for (const [field, { default: value }] of usual) assert.deepEqual(complete[field], values[field] ?? value);

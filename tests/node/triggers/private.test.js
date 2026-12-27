@@ -64,7 +64,7 @@ test('the triggers of the file stay as they are when a sentence comes, is found 
     );
     const again = await reopened(store.state),
       [sentence] = again.run('list_triggers', {}).sentences;
-    assert.ok(again.run('delete_trigger', { id: sentence.id }).ok, `mission ${i}`);
+    assert.ok(again.run('delete_trigger', { sentenceId: sentence.id }).ok, `mission ${i}`);
     const { gone: lost, come } = changedLines(before.mission, textsOf(again.state).mission);
     assert.ok(
       [...lost, ...come].every((line) => line.startsWith('["lateActivation"]')),
