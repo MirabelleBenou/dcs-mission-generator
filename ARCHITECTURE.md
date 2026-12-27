@@ -36,7 +36,9 @@ tests/browser/               pytest + Playwright: the built page
 - only `export function`, `export async function`, `export class`, `export const`; no default export, no re-export, no `export { … }`, no dynamic import, no top-level `await`;
 - no import cycle.
 
-JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files.
+`python3 -B tools/bundle.py` checks the modules reached from `src/main.js` in a second, without Mission Plan: it names the file and the line of what it refuses. One name per `export const`, one statement per line for `import`.
+
+JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/i18n/*.json`. A key written twice in one of them stops the build.
 
 **Style.** JSDoc types on every exported function. Lines of 140 characters at most, files of 600 lines at most. Names say what they hold. Comments say why, not what. Code, comments, commit messages in English.
 
@@ -118,7 +120,7 @@ createStore(state, { terrain, tables })
   .run(op, input, label)            // { ok, … } or { ok: false, error: { code, params } }; never throws a Refusal
   .undo()  .redo()  .replace(state, label)
   .gesture(label)                   // { update(op, input), commit(), cancel() }: each update starts again from the state before the gesture
-  .subscribe(fn)                    // fn({ state, changed })
+  .subscribe(fn)                    // fn({ state, changed }), after each of the above; the page keeps no way to unsubscribe and needs none
 ```
 
 ## 7 · Terrain — `src/terrain/`
@@ -153,4 +155,27 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 
 ## 10 · The page
 
-`src/ui/rp.js` wraps the Route Planner; no other file names one of its globals. The build fails if a name it needs is missing from the pinned commit. Every text goes through `src/i18n`; the two files have the same keys, checked by a test.
+`src/ui/rp.js` wraps the Route Planner; no other file names one of its globals. Its `/* global */` comment lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
+
+| file | what it holds |
+|---|---|
+| `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)` |
+| `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
+| `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
+| `src/ui/i18n.js` | `t('key', { n })` |
+
+**To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
+
+```js
+panel  = { id, icon, render(app) }                 // → an element; called again after each operation
+tool   = { id, icon, options(app), tap(app, { x, y }, place) }
+start  = { id, icon, run(app) }                    // ends with app.openMission(createStore(state, { terrain, tables }))
+output = { id, icon, run(app) }
+```
+
+An entry without its function (`tap`, `run`) is shown with "Planned for `version`", never as a dead button. A part acts through `app.store.run(op, input, label)` and shows a refusal with `message(…, { kind: 'error' })`; the frame redraws by itself. A field that must keep the focus while the panel is redrawn has a `name`.
+
+**A text** is a key in both `src/i18n/fr.json` and `en.json` (same keys, checked by a test). The frame builds some of them from an id: `tab.<id>`, `tab.<id>.short`, `tool.<id>`, `tool.<id>.text`, `start.<id>.title`, `start.<id>.text`, `output.<id>.title`, `output.<id>.text`. With a number, write `key.one` and `key.other` and call `t('key', { n })`. Whatever comes from the user or from a file enters the page as text (`el(…)` of `src/ui/dom.js`), never as HTML.
+
+`globalThis.MG_BUILD` carries the version and `triedInDcs`, from `version_block.py`: until a mission has been flown, the home page and "Finish…" say so.
