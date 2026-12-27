@@ -60,7 +60,7 @@ function copyGroup(ctx, state, id, by, ids) {
   if (view.units.some((unit) => unit.linkedTo !== null) && category === 'static')
     throw new Refusal('KEPT_AS_IS', { kind: 'group', id, why: 'linked' });
   const parked = isParked(placement.table),
-    next = nextIds(state),
+    next = nextIds(state, view.units.length),
     used = usedNames(state),
     name = freeName(view.name, used.group);
   const moved = parked ? onOtherStands(ctx, state, placement.table, category) : shiftGroup(ctx, placement, by).table,

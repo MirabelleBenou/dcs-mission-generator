@@ -76,7 +76,7 @@ function aircraft(ctx, category, input) {
     { state, tables } = ctx;
   const headingDeg = input.headingDeg ?? (route.length && pos ? headingTo(pos, route[0].pos) : 0);
   const { places, tie } = startOf(ctx, category, { ...input, headingDeg }),
-    firstId = nextIds(state).unit;
+    firstId = nextIds(state, count).unit;
   const called = callsigns(tables, state, { country, type, category, count }, callsign);
   const made = called[0].name?.slice(0, -1) ?? typeInfo(tables, category, type).name ?? type;
   const names = newNames(state, name, made, Array(count).fill(undefined)),

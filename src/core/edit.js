@@ -5,7 +5,7 @@
 import { append, assign, fromJS, get, isTable, keys, list, relist, removeIn, setIn } from './lua.js';
 import { withGroupMeta, withMeta, withRoot } from './state.js';
 import { highestIds, highestOf, indexOf, zoneTables } from './walk.js';
-import { highestCited } from './references.js';
+import { mentionedNumbers } from './references.js';
 import { translated } from './views.js';
 import { countryInfo } from './tables.js';
 import { Refusal } from './refusal.js';
@@ -152,13 +152,18 @@ function withCounter(root, top) {
 }
 
 /**
- * The first ids that nobody has, and that nobody still cites: a trigger that names a group that is gone must not find another in its place.
+ * The first ids that nobody has and that nothing in the file says any more: a trigger that names a group that is gone must not find another
+ * in its place. For the units, the first of `units` ids that follow one another.
  */
-export function nextIds(state) {
+export function nextIds(state, units = 1) {
   const used = highestIds(mission(state)),
-    cited = highestCited(state);
-  const next = (kind) => highestOf([used[kind], cited[kind]]) + 1;
-  return { group: next('group'), unit: next('unit'), zone: next('zone') };
+    mentioned = mentionedNumbers(state);
+  const next = (kind, count) => {
+    let first = used[kind] + 1;
+    for (let id = first; id < first + count; id++) if (mentioned.has(id)) first = id + 1;
+    return first;
+  };
+  return { group: next('group', 1), unit: next('unit', units), zone: next('zone', 1) };
 }
 
 /** The names that are taken, in several sets, and those that are being given. */

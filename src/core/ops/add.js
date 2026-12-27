@@ -71,7 +71,7 @@ export function addVehicles(ctx, state, input) {
   const specs = units.flatMap((spec) => Array(spec.count ?? 1).fill(spec));
   if (specs.length > MAX_VEHICLES) throw new Refusal('GROUP_FULL', { maximum: MAX_VEHICLES });
   const wanted = specs.map((spec) => (spec.count > 1 ? undefined : spec.name));
-  const ids = nextIds(state),
+  const ids = nextIds(state, specs.length),
     names = newNames(state, name, specs[0].type, wanted),
     action = route[0]?.formation;
   // a column that is going somewhere is laid out behind its first unit, not across the road
