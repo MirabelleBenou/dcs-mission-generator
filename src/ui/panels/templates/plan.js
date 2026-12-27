@@ -63,10 +63,11 @@ function stepOf(half) {
   return { metres: kept(number), text: `${number} ${unit}` };
 }
 
+/** Wider than the plan: a wide window shows what is beside it. */
 function gridOf({ left, top, half }, metres) {
-  const lines = [], first = from => Math.ceil(from / metres) * metres;
-  for (let x = first(left); x < left + 2 * WIDE * half; x += metres) lines.push(`M${round(x)} ${round(top)}v${round(2 * half)}`);
-  for (let y = first(top); y < top + 2 * half; y += metres) lines.push(`M${round(left)} ${round(y)}h${round(2 * WIDE * half)}`);
+  const lines = [], first = from => Math.ceil(from / metres) * metres, [from, to] = [left - half, left + (2 * WIDE + 1) * half];
+  for (let x = first(from); x < to; x += metres) lines.push(`M${round(x)} ${round(top)}v${round(2 * half)}`);
+  for (let y = first(top); y < top + 2 * half; y += metres) lines.push(`M${round(from)} ${round(y)}h${round(to - from)}`);
   return shape('path', { class: 'mg-plan-grid', d: lines.join(''), 'stroke-width': round(half / 300) });
 }
 

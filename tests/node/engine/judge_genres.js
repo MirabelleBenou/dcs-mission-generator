@@ -267,6 +267,12 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf,
   const others = all.filter((g) => g.side === enemy && g !== site && g.meta?.role === 'airDefence'
     && rangeOf(g) > distance(g, noted.objective) && rangeOf(g) > 5500);
   if (order.difficulty === 'hard' && !isAsked && !others.length && !refused.has('short')) say('D3 nobody covers it, and not told', site);
+  // what the players ticked and did not get, while two points, the price of the cheapest, went to the fill
+  const isFill = (g) => /^(close|light|earlyWarning|second)|\d$/.test(g.meta?.slot ?? '');
+  const pointsOf = (g) => g.units.reduce((sum, u) => sum + (weights.units[u.type]?.points || 0), 0);
+  const fill = drawn.filter((g) => g.side === enemy && isFill(g)).reduce((sum, g) => sum + pointsOf(g), 0);
+  const isRefused = ['fighters', 'patrol'].some((role) => refused.has(role)) && told.has('SITE_FIRST');
+  if (isRefused && fill >= 2) say('D7 the fill came before what was asked', null, fill);
   const flights = flightsOf(drawn);
   const year = Number(order.date.slice(0, 4));
   // a type drawn before its time takes its oldest weapons

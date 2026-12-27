@@ -154,7 +154,7 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 
 .mg-heading-field { display: flex; align-items: flex-end; gap: 8px; }
 .mg-heading-field .mg-field { flex: 1; min-width: 0; }
-#mg .mg-dial {
+:is(#mg, .mg-window) .mg-dial {
   flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--mg-line); border-radius: 50%; background: transparent;
   color: var(--mg-accent);
   cursor: grab; touch-action: none;
@@ -180,11 +180,20 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 .mg-box { margin-top: 12px; padding: 6px 12px 14px; border: 1px solid var(--mg-line); border-radius: 6px; }
 
 /* ---------- the order ---------- */
-.mg-genres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-.mg-genre { display: flex; gap: 10px; padding: 10px; border: 1px dashed var(--mg-line); border-radius: 6px; color: var(--mg-text-2); }
-.mg-genre[data-on] { border: 1px solid var(--mg-accent); background: var(--mg-chosen); color: var(--mg-text); }
-.mg-genre b { font-weight: 500; }
-.mg-genre small { display: block; font-size: 12px; white-space: normal; }
+/* a choice of four with their pictures: a segmented choice, two by two */
+.mg-genres .mg-segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 0; }
+#mg .mg-genres .mg-segmented button {
+  min-height: 72px; padding: 10px; border: 1px solid var(--mg-line) !important; border-radius: 6px !important; text-align: left;
+}
+#mg .mg-genres .mg-segmented button[aria-checked="true"] {
+  border-color: var(--mg-accent) !important; box-shadow: inset 0 0 0 1px var(--mg-accent);
+}
+.mg-genre { display: flex; gap: 10px; align-items: flex-start; }
+.mg-genre .mg-icon { flex: none; }
+.mg-genres [aria-checked="true"] .mg-icon { color: var(--mg-accent); }
+.mg-genre b { display: block; font-weight: 500; line-height: 1.3; }
+.mg-genre small { display: block; font-size: 12px; line-height: 1.35; white-space: normal; }
+.mg-genres > .mg-note, .mg-section-body > .mg-field:has(.mg-segmented) + .mg-note { margin-top: 8px; }
 
 /* ---------- settings, triggers, briefing ---------- */
 .mg-wind { display: grid; grid-template-columns: 70px repeat(2, minmax(0, 1fr)); gap: 0 10px; align-items: center; margin-bottom: 6px; }
@@ -221,7 +230,8 @@ p.mg-label { margin-top: 14px; }
 @media (max-width: 719.98px) {
   .mg-leg { grid-template-columns: 44px minmax(0, 1fr) 88px 52px 44px; gap: 0 4px; }
   #mg .mg-leg input { font-size: 16px; }
-  .mg-genres { grid-template-columns: minmax(0, 1fr); }
+  .mg-genres .mg-segmented { grid-template-columns: minmax(0, 1fr); }
+  #mg .mg-genres .mg-segmented button { min-height: 56px; }
 }
 
 .mg-about-page { font-size: 14px; line-height: 1.5; }

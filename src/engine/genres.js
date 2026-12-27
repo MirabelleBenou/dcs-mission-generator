@@ -15,7 +15,8 @@ import { OBJECTIVE_KINDS } from './kinds.js';
  * @property {boolean} [medium] false: no battery of medium range
  * @property {boolean} [convoy] false: no convoy on its way to the objective
  * @property {boolean} [decoy] when it is hard, a second column that is not the one to stop
- * @property {boolean} [covered] when it is hard, another system covers the objective before anything else is bought
+ * @property {boolean} [covered] when it is hard, another system covers the objective before the fill
+ * @property {boolean} [askedFirst] what the players ticked, fighters and patrols, has its share of the budget before all this
  * @property {boolean} [guns] the guns are part of the site: when there are none, it is said
  */
 
@@ -33,6 +34,6 @@ export const GENRES = {
   },
   airDefence: {
     kinds: ['samSite', 'earlyWarning'], roles: ['sead', 'strike'], keepsHours: true, success: 'SILENCE_SITE',
-    defends: { close: true, covered: true, guns: true },
+    defends: { close: true, covered: true, guns: true, askedFirst: true },
   },
 };
