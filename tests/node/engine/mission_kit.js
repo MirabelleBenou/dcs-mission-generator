@@ -1,11 +1,15 @@
-/** What the tests of the generator share: orders, a blank mission, and a batch applied through the core. */
+/** What the tests of the generator share: orders, a blank mission, a batch applied through the core, and the mission judged. */
+import assert from 'node:assert/strict';
 import { blankMission } from '../../../src/core/blank.js';
 import { createStore } from '../../../src/core/store.js';
 import { loadTables } from '../../../src/core/tables.js';
+import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
+import { judge } from './judge.js';
 
 export const tables = loadTables();
 export const DATES = { coldWar: '1985-06-15', modern: '2008-05-12' };
+export const EVERYTHING = { fighters: true, patrols: true, friendly: true };
 
 /** An order with a value everywhere; the test says what matters to it. */
 export function orderWith(changes = {}) {
@@ -19,18 +23,32 @@ export function orderWith(changes = {}) {
   };
 }
 
-export const blank = () => blankMission(tables);
+const BLANK = blankMission(tables);
+/** A state never changes, so one blank mission serves everybody. */
+export const blank = () => BLANK;
 
-/** Runs operations on a state, all or nothing, and gives the new state. Fails the test if the core refuses. */
+/** Runs operations on a state, all or nothing, and gives the new state. Fails if the core refuses one. */
 export function apply(state, operations, terrain) {
   const store = createStore(state, { terrain, tables });
-  const done = store.run('apply_batch', { label: 'draw', operations }, 'draw');
-  if (!done.ok) throw new Error(`the core refused the batch: ${JSON.stringify(done.error)}`);
+  const done = store.run('apply_batch', { label: 'test', operations }, 'test');
+  assert.ok(done.ok, `the core refused the batch: ${JSON.stringify(done.error)}`);
   return store.state;
 }
 
-/** Draws and applies: { result, before, after }. */
-export function play(order, terrain, before = blank(), tries) {
+/** Draws, applies and judges: { result, before, after }. Without a mission, `after` is `before`. */
+export function play(order, terrain, before = blank(), tries = {}) {
   const result = draw(order, { terrain, state: before, tables, tries });
-  return { result, before, after: apply(before, result.operations, terrain) };
+  if (!result.summary) return { result, before, after: before };
+  const after = apply(before, result.operations, terrain);
+  assert.deepEqual(judge({ before, after }, order, result, { terrain, tables }), [], JSON.stringify(order));
+  return { result, before, after };
 }
+
+/** What stands in a mission, without the ids: two missions that say the same are the same for whoever flies them. */
+export const contents = (state) => groups(state).map(({ name, side, category, units, route, meta }) => ({
+  name, side, category, meta,
+  units: units.map(({ type, x, y, headingDeg }) => ({ type, x, y, headingDeg })),
+  route: route.map(({ x, y }) => ({ x, y })),
+}));
+
+export const withRole = (state, role) => groups(state).filter((g) => g.meta && g.meta.role === role);

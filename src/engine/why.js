@@ -38,6 +38,7 @@ export const REASONS = {
 /** Why something was not placed, or what the players should know before they fly. */
 export const REFUSALS = [
   'BAD_ORDER', 'GENRE_NOT_YET', 'NO_TERRAIN', 'NO_BASE', 'NO_PLACE', 'NO_BRIDGE', 'NO_BUILDING', 'NO_AIRFIELD', 'NO_ROAD', 'NO_STAND',
+  'NOT_FLYABLE', 'ENEMY_BASE',
   'NOT_FOUND', 'TARGET_FRIENDLY', 'BUDGET_SPENT', 'NOT_IN_SERVICE', 'BASE_UNDER_THREAT', 'OUT_OF_REACH', 'INITIAL_POINT_UNDER_FIRE',
   'WAY_OUT_UNDER_FIRE', 'ROUTE_KEPT',
 ];

@@ -11,6 +11,7 @@ const MAX_DETOUR = 2;
 const CLEAR_START_M = 60;
 const BASE_CLEARANCE_M = 12000;
 const MAX_LEGS = 6;
+const MILESTONE_M = 400;
 /** Past this distance from the objective, the sector the players come from is theirs. */
 const ENEMY_GROUND_M = 6000;
 const PLAYERS_SECTOR_DEG = 60;
@@ -41,7 +42,7 @@ export function placeColumn(random, world, scene, slot, group) {
     const path = terrain.roads.path(from, to);
     const longest = Math.min(spec.lengthM[1], distance(from, to) * MAX_DETOUR);
     if (!path || path.lengthM > longest || path.offRoadM.some((m) => m > ON_ROAD_M)) continue;
-    if (path.points.some((p) => isTheirs(p) || ground.tooCloseToBase(p, means.side))) continue;
+    if (milestones(path).some((p) => isTheirs(p) || ground.tooCloseToBase(p, means.side))) continue;
     const units = column.map(({ unit, behindM }) => onPath(unit, path.points, columnM - behindM));
     if (!units.every((u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water')) continue;
     const head = units[0];
@@ -52,6 +53,12 @@ export function placeColumn(random, world, scene, slot, group) {
     };
   }
   return null;
+}
+
+/** Points of a path, close enough to miss nothing that lies along it. */
+function milestones({ points, lengthM }) {
+  const count = Math.ceil(lengthM / MILESTONE_M);
+  return Array.from({ length: count + 1 }, (_, i) => alongPath(points, i * lengthM / count));
 }
 
 function roadPoint(random, terrain, around, [minM, maxM]) {
