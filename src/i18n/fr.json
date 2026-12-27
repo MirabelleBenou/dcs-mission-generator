@@ -1043,7 +1043,7 @@
  "cited.trigger": "déclencheur « {name} »",
  "cited.goal": "but « {name} »",
  "cited.task": "tâche de « {name} »",
- "cited.task.at": "tâche de « {name} », point {index}",
+ "cited.task.what": "tâche « {what} » de « {name} »",
  "cited.link": "lien de « {name} »",
  "cited.stock": "stock de « {name} »",
  "cited.objective": "objectif de la mission",
@@ -1051,6 +1051,7 @@
  "cited.script": "script « {name} »",
  "cited.more.one": "{n} autre",
  "cited.more.other": "{n} autres",
+ "cited.at": "{said}, point {index}",
 
  "count.groups.one": "{n} groupe",
  "count.groups.other": "{n} groupes",
