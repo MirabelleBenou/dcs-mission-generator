@@ -35,12 +35,13 @@ export const planned = version => el('small', { class: 'mg-planned' }, t('planne
 
 /**
  * A choice with its explanation. Without `onClick` it is not a button: it says which version brings it.
- * @param {{ icon: string, title: string, text: string, onClick?: (event: Event) => void, version?: string }} options
+ * @param {{ icon: string, title: string, text: string, onClick?: (event: Event) => void, version?: string, name?: string }} options
+ *   `name`: it keeps the focus when the panel is written again
  */
-export function card({ icon: name, title, text, onClick, version }) {
-  const content = [icon(name), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && version && planned(version))];
+export function card({ icon: picture, title, text, onClick, version, name }) {
+  const content = [icon(picture), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && version && planned(version))];
   if (!onClick) return el('div', { class: 'mg-card' }, ...content);
-  return el('button', { type: 'button', class: 'mg-card', onclick: onClick }, ...content);
+  return el('button', { type: 'button', class: 'mg-card', name, onclick: onClick }, ...content);
 }
 
 // ---- folding sections

@@ -5,11 +5,10 @@ import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../
 import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { requireGround, requireInside } from '../ground.js';
 import { withGroupMeta, withMeta } from '../state.js';
-import { followObjective } from '../follow.js';
 import { indexOf, memo } from '../walk.js';
 import { ON_ROAD, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
+import { DEGREES, FOLLOWED, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { resolveRefs } from './refs.js';
 
 export const MOVABLE = ['group', 'unit', 'zone', 'target'];
@@ -133,10 +132,6 @@ function shiftOf(state, first, { to, byBearingDeg, byDistanceM }) {
   return { x: end.x - from.x, y: end.y - from.y };
 }
 
-/** What an operation that may move the objective says of the flights that follow it. */
-export const FOLLOWED =
-  'the flights whose points moved with the objective: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in their route';
-
 export const moveObjects = defineOp({
   name: 'move_objects',
   touches: true,
@@ -176,9 +171,6 @@ export const moveObjects = defineOp({
       state = step.state;
       if (step.legs.length) roadLegs[ref.kind === 'unit' ? get(findUnit(state, ref.id).table, 'groupId') : ref.id] = step.legs;
     }
-    const groupIds = new Set(found.filter(({ kind }) => kind === 'group').map(({ id }) => id)),
-      { state: next, followed } = followObjective(ctx, ctx.state, state, groupIds);
-    const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
-    return { state: next, changed: [...found, ...flights], moved: found, roadLegs, followed };
+    return { state, changed: found, moved: found, roadLegs };
   },
 });

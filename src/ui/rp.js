@@ -10,7 +10,7 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, creditsOpen, TOWNS,
+   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild,
    RE, RELIEF_BASE, reliefTheatre, reliefDesc, reliefTile, reliefM, fillTile, baseLayers, displayLayer, isPaper, PP, paperLibs, paperStyle,
    paperStyleUrl, paperPrepare, paperIdle */
 
@@ -22,7 +22,7 @@ const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
 // our texts (src/i18n) that take the place of its own in the bar and on the map
 const OUR_TEXTS = {
   'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
-  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title',
+  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title', 'dsp.symset': 'display.symbols',
   // here a drawing that goes away can come back
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
@@ -116,6 +116,12 @@ function listen() {
     tell('symbols');
   };
   mapReady().then(() => { drawnAs = display().symbols; });
+  // in its menu, longer than the page, the drawing of the symbols was under the bottom: it comes first
+  const innerMenu = dspBuild;
+  dspBuild = () => {
+    innerMenu();
+    DSP.panel.prepend(DSP.panel.querySelector('[data-ss]').closest('.dsp-urow'));
+  };
   const innerPersist = persistLayers;
   persistLayers = () => {
     const kept = innerPersist();
@@ -140,12 +146,8 @@ function listen() {
   revealPanelField = field => {
     if (!field.matches('[type=checkbox], [type=radio], [type=range]')) innerReveal(field);
   };
-  // the small « i » unfolds the credits of the background on the map; ours open with them
-  const innerCredits = creditsOpen;
-  creditsOpen = open => {
-    innerCredits(open);
-    if (open) tell('credits');
-  };
+  // the small « i » unfolds the credits of the background on the map, or folds them again; ours open each time
+  document.addEventListener('click', event => event.target.closest('.rp-info') && tell('credits'), true);
   const innerLanguage = setLang;
   setLang = code => {
     const before = language();
@@ -238,11 +240,17 @@ export function overlay(name, zIndex) {
 /** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
 export function showOnMap(points = [], maxZoom = 13) {
   if (points.length) {
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom });
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, underBarPx()] });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());
   map().setView(centre, zoom, { animate: false });
+}
+
+/** How much of the map our editing bar hides, from the bottom. */
+export function underBarPx() {
+  const bar = document.querySelector('.mg-tools:not([hidden])');
+  return bar ? Math.max(0, map().getContainer().getBoundingClientRect().bottom - bar.getBoundingClientRect().top) : 0;
 }
 
 /** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */

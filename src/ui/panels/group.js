@@ -28,7 +28,7 @@ import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
 import { keepOwn, newOwn } from './templates/shelf.js';
 import { formationSection, unitsSection } from './units.js';
-import { whyList } from '../why.js';
+import { reasonsNow, whyList } from '../why.js';
 
 /** @param {import('../app.js').App} app @param {import('./order.js').Generator} generator */
 export function groupPanel(app, generator) {
@@ -36,7 +36,7 @@ export function groupPanel(app, generator) {
   const isFlight = category === 'plane' || category === 'helicopter';
   return el('div', {}, backRow(app, group), about(group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
-      body: [whyList(group.meta.why)] }),
+      body: [whyList(reasonsNow(app.store, group, group.meta.why))] }),
     ...(isFlight ? [flightSection, startSection, loadSection, liverySection, radioSection, fittingsSection] : [])
       .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group),

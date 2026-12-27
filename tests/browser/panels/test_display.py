@@ -56,6 +56,17 @@ def test_a_setting_is_seen_at_once_everywhere(online, name):
     change(back)
 
 
+@pytest.mark.parametrize('height', [600, 900])
+def test_the_drawing_of_the_symbols_is_never_to_be_scrolled_for(online, height):
+    page = online(1440, height).page
+    page.locator('#btn-display').click()
+    for name in ('nato', 'sil'):
+        assert page.evaluate("""name => {
+          const choice = document.querySelector(`#dsp-panel [data-ss=${name}]`), { x, y, width, height } = choice.getBoundingClientRect();
+          return choice.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        }""", name), name
+
+
 def test_every_symbol_of_the_map_and_of_the_list_is_a_silhouette_as_soon_as_it_is_asked_for(online):
     page = online().with_terrain().draw('TIR-1').page
     seen = lambda: page.evaluate(SEEN)

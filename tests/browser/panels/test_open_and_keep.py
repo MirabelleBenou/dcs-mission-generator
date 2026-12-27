@@ -3,7 +3,7 @@ import zipfile
 
 import pytest
 
-from user import open_miz
+from user import ANY_ORIGIN, TERRAIN, open_miz
 
 BROKEN_STORAGE = "Object.defineProperty(window, 'indexedDB', { value: undefined });"
 
@@ -216,6 +216,17 @@ def test_after_an_empty_map_the_keyboard_is_on_the_first_tool(online, width):
     assert mission.page.evaluate("document.activeElement.textContent") == mission.texts['tool.choose']
 
 
+def test_the_terrain_that_comes_leaves_the_keyboard_on_the_button_that_it_was_on(online):
+    held = []
+    mission = online(390, 844, terrain=lambda route: held.append(route))
+    mission.page.get_by_role('button', name=mission.texts['start.blank.title']).focus()
+    while not held:
+        mission.page.wait_for_timeout(20)
+    held[0].fulfill(body=TERRAIN.read_bytes(), headers=ANY_ORIGIN)
+    mission.with_terrain().page.keyboard.press('Enter')
+    assert mission.page.evaluate("document.activeElement.textContent") == mission.texts['tool.choose']
+
+
 # ---- one work in two tabs
 
 def two_tabs(online, server):
@@ -245,3 +256,67 @@ def test_a_second_tab_never_writes_over_the_first_without_asking(online, server,
     assert second.page.locator('.mg-status', has_text=second.text('keep.other.title')).count() == 0
     second.tab('mission')
     assert second.page.locator('.mg-heading h2').inner_text() == titles[-1]
+    second.page.reload()
+    second.page.wait_for_function('window.missionGenerator?.store')
+    second.tab('mission')
+    assert second.page.locator('.mg-heading h2').inner_text() == titles[-1]
+
+
+NO_LOCKS = "Object.defineProperty(navigator, 'locks', { value: undefined });"
+
+
+def new_work(mission, title):
+    """From the page of any work: that one is closed, and a new one is kept."""
+    if mission.page.evaluate('Boolean(missionGenerator.store)'):
+        mission.tab('mission')
+        mission.button('mission.close').click()
+        mission.page.locator('.mg-home').wait_for()
+    mission.start('blank')
+    mission.run('set_briefing', {'title': title})
+    wait_kept(mission.page, title)
+
+
+@pytest.mark.parametrize('script', [None, NO_LOCKS])
+def test_a_tab_never_erases_what_another_one_has_just_kept(online, server, script):
+    address = server + 'dcs_mission_generator.html'
+    first = online(address=address, script=script)
+    new_work(first, 'Long travail')
+    other = first.another_tab(address)
+    for i in range(4):
+        new_work(other, f'Ancien {i}')
+    late = first.another_tab(address)                             # it reads the five works now
+    first.run('set_briefing', {'title': 'Trois heures plus tard'})
+    wait_kept(first.page, 'Trois heures plus tard')
+    new_work(late, 'Nouveau')
+    late.page.wait_for_timeout(500)
+    titles = [work['title'] for work in late.page.evaluate(KEPT)]
+    assert 'Trois heures plus tard' in titles and 'Ancien 0' not in titles
+
+
+def test_the_work_that_a_tab_has_open_stays_however_old_it_is(online, server):
+    address = server + 'dcs_mission_generator.html'
+    first = online(address=address)
+    new_work(first, 'Long travail')
+    other = first.another_tab(address)
+    for i in range(6):
+        new_work(other, f'Autre {i}')
+    other.page.wait_for_timeout(500)
+    titles = [work['title'] for work in other.page.evaluate(KEPT)]
+    assert 'Long travail' in titles and 'Autre 0' not in titles
+
+
+def test_a_work_that_another_tab_erased_is_said_before_it_is_closed(online, server):
+    address = server + 'dcs_mission_generator.html'
+    first = online(address=address)
+    new_work(first, 'Effacé ailleurs')
+    other = first.another_tab(address)
+    other.button('home.kept.remove', name='Effacé ailleurs').click()
+    other.button('home.kept.verb').click()
+    other.page.wait_for_function("!document.querySelector('.mg-kept-line')")
+    first.tab('mission')
+    first.button('mission.close').click()
+    first.page.locator('#ui-confirm').get_by_text(first.text('mission.close.title')).wait_for()
+    first.page.keyboard.press('Escape')
+    first.page.locator('.mg-status', has_text=first.text('keep.failed.erased')).wait_for()
+    first.run('set_briefing', {'title': 'Gardé de nouveau'})
+    wait_kept(first.page, 'Gardé de nouveau')

@@ -3,6 +3,7 @@
   "untitled": "Untitled mission",
   "and": "and",
   "sections": {
+    "context": "Context",
     "situation": "Situation",
     "enemy": "Enemy",
     "objective": "Objective",
@@ -167,7 +168,9 @@
     "fromObjective": " {distance} {towards} of the objective",
     "nearObjective": " less than 1 km from the objective",
 
-    "situation.when": "{theatre}, {date}. The mission starts at {time}, local time.",
+    "context.when": "{theatre}{region}, {date}. The mission starts at {time}, local time.",
+    "context.region": ", {place} area",
+
     "situation.ours": "A friendly objective is to be protected{where}: {the}.",
     "situation.free": "The mission names no objective.",
     "situation.support.holds": "The enemy is marching on our troops{where}. Contact is expected at about {time}.",
