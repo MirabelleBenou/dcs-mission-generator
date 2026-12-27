@@ -10,7 +10,7 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
+   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
    profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead, profMeta, profNavSig,
    profRender, profSetH, profSync, profTile */
 
@@ -37,7 +37,8 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [], symbols: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [], symbols: [],
+  save: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -118,6 +119,8 @@ function listen() {
     return null;
   };
   addRef = () => null;
+  // Ctrl+S, unless a window or a menu is open
+  workSave = () => tell('save');
   const innerMode = setTapMode;
   setTapMode = (wanted, keep) => {
     const before = mode();
@@ -306,6 +309,8 @@ export const onMode = fn => listeners.mode.push(fn);
  * @param {(point: { x: number, y: number }, place: string) => void} fn
  */
 export const onTap = fn => listeners.tap.push(fn);
+/** Ctrl+S, which the browser does not hear of. @param {() => void} fn */
+export const onSave = fn => listeners.save.push(fn);
 /** The small « i » of the map was touched. @param {() => void} fn */
 export const onCredits = fn => listeners.credits.push(fn);
 /** The credits of the background that is on the map, as text. */
