@@ -22,6 +22,16 @@ test('French has its thin spaces and its curved apostrophes', () => {
   }
 });
 
+test('a number that can be one has its singular', () => {
+  const several = ['check.MANY_UNITS.wrong'];                 // hundreds of vehicles
+  for (const [language, all] of Object.entries(texts)) {
+    for (const [key, text] of Object.entries(all)) {
+      if (/\.(one|other)$/.test(key) || several.includes(key)) continue;
+      assert.doesNotMatch(text, /\{(points|count|good|maximum)\}\s\p{L}{4,}/u, `${language}: ${key}`);
+    }
+  }
+});
+
 test('every key written in the code has a text', () => {
   const files = readdirSync(new URL('src/', root), { recursive: true }).filter(name => name.endsWith('.js'));
   const known = key => key in texts.fr || `${key}.other` in texts.fr;

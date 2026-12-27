@@ -8,13 +8,13 @@ import { button, note, section } from '../kit.js';
 import { warningText } from '../refusals.js';
 import { showOnMap } from '../rp.js';
 import { countOf, piecesText, setOf, setTitle } from '../sets.js';
-import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
+import { groupTitle, nameAfterTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
 import { composition, number } from '../words.js';
 import { checksSection } from './checks.js';
-import { drawnText, whyList } from '../why.js';
+import { drawnText, reasonsNow, whyList } from '../why.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
 const KINDS = { vehicle: 'vehicle', static: 'static', plane: 'air', helicopter: 'air', ship: 'ship' };
@@ -38,7 +38,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, objective),
     checksSection(app),
-    state.meta.generator && drawSection(state.meta.generator, generator),
+    state.meta.generator && drawSection(app.store, generator),
     flights(ours, theirs, row),
     ...ROLES.map(role => rolePart(app, role, ours, context)),
     theirs.length > 0 && filePart(theirs, search, row));
@@ -66,14 +66,14 @@ function strangeThings(store) {
 }
 
 /** What the last draw says of itself: its budget, why there, what found no place. */
-function drawSection({ order, refused = [], summary }, generator) {
-  const why = summary?.objective?.why ?? [];
+function drawSection(store, generator) {
+  const { order, refused = [], summary } = store.state.meta.generator, why = reasonsNow(store, null, summary?.objective?.why ?? []);
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
     summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
       : t('order.seed.short', { seed: order.seed }), body: [
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
-      summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { points: summary.unspent.points })),
+      summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { n: summary.unspent.points })),
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }
 
@@ -129,13 +129,16 @@ function setRow(app, set, context) {
     redraw();
   };
   const line = row(app, { ref, picture: drawing(groupLook(main, loadTables())), title: `${name}${members.some(isTouched) ? ' ✎' : ''}`,
-    detail: `${main.name} · ${piecesText(members)}`, distanceM: awayFrom(context.objective, main), show: () => showOnMap(members) });
+    detail: joined(nameAfterTitle(main), piecesText(members)), distanceM: awayFrom(context.objective, main),
+    show: () => showOnMap(members) });
   const fold = button({ label: t(open ? 'list.fold' : 'list.unfold', { name }), icon: open ? 'up' : 'down', iconOnly: true, quiet: true,
     name: `set.${key}`, onClick: toggle });
   fold.setAttribute('aria-expanded', String(open));
   return el('div', { class: 'mg-set' }, el('div', { class: 'mg-set-line' }, line, fold),
     open && el('div', { class: 'mg-set-pieces' }, ...members.map(group => pieceRow(app, group))));
 }
+
+const joined = (...parts) => parts.filter(Boolean).join(' · ');
 
 /** Touched here, a group of a set is in hand by itself. */
 const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id, alone: true },
@@ -147,10 +150,10 @@ const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'g
   ? distance(group, objective) : null);
 
 function groupRow(app, group, { objective }) {
-  const title = groupTitle(group), more = title === group.name ? '' : `${group.name} · `;
+  const title = groupTitle(group);
   return row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
-    title: `${title}${isTouched(group) ? ' ✎' : ''}`, detail: more + composition(group), distanceM: fromFile(group) ? null
-      : awayFrom(objective, group) });
+    title: `${title}${isTouched(group) ? ' ✎' : ''}`, detail: joined(nameAfterTitle(group), composition(group)),
+    distanceM: fromFile(group) ? null : awayFrom(objective, group) });
 }
 
 function targetRow(app, target) {

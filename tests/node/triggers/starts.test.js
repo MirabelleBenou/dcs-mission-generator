@@ -8,7 +8,7 @@ import { proposalsFor } from '../../../src/core/triggers/proposals.js';
 import { CALLING, startOf } from '../../../src/core/triggers/starts.js';
 import { smallStore, tables } from '../core/helpers.js';
 import { flatland } from '../engine/flatland.js';
-import { EVERYTHING, orderWith, play } from '../engine/mission_kit.js';
+import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
 import { CONVOY, RESERVE, TARGET } from './helpers.js';
 
 const RECIPES = Object.keys(tables.triggerRecipes.recipes);
@@ -76,8 +76,8 @@ test('what already waits is the first to be called, and never twice', async () =
   assert.ok([CONVOY, RESERVE, TARGET].every((id) => groupById(store.state, id)));
 });
 
-test('an empty mission can only greet its players, and says what the other sentences lack', async () => {
-  const state = run(null, 'new_mission', { theatre: 'Syria' }).state;
+test('an empty mission can only greet its players, and says what the other sentences lack', () => {
+  const state = blank();
   const lacks = Object.fromEntries(RECIPES.map((recipe) => [recipe, startOf({ state, tables }, recipe, wish).lacks]));
   assert.deepEqual(lacks, {
     groupDestroyed: 'objective',

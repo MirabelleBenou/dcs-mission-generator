@@ -5,10 +5,11 @@ import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { button, numberField, segmented, select, slider, textField } from '../../kit.js';
 import { sideLabel } from '../../side.js';
-import { groupTitle, objectiveOf, targetTitle } from '../../titles.js';
+import { objectiveOf, targetTitle } from '../../titles.js';
 import { distanceText, heightField, wayField } from '../../units.js';
 import { sideName } from '../../words.js';
 import { pickBlank } from './spot.js';
+import { fullName } from './words.js';
 import { listed } from './write.js';
 
 const SIDES = ['red', 'blue', 'neutrals'];
@@ -80,7 +81,7 @@ function refOf(picked, { type }) {
 
 /** « Section SA-8 (AD-02), 12 km ». */
 function lineOf(group, middle) {
-  const title = groupTitle(group), name = title === group.name ? title : `${title} (${group.name})`;
+  const name = fullName(group);
   return { value: `group ${group.id}`, label: middle ? `${name}, ${distanceText(distance(group, middle))}` : name };
 }
 

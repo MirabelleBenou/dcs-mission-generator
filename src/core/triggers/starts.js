@@ -10,7 +10,7 @@
 import { distance } from '../geo.js';
 import { rangeOf } from '../budget.js';
 import { MEDIUM_RANGE_M, START_UP_MIN } from '../limits.js';
-import { closestOn } from '../player-checks.js';
+import { shareOf } from '../player-checks.js';
 import { groups } from '../views.js';
 import { sentencesOf } from './ours.js';
 import { shortOf, startValues } from './recipes.js';
@@ -97,9 +97,15 @@ function arrivalS({ players, middle }) {
   return hours.length ? Math.ceil(Math.min(...hours) / FIVE_MINUTES_S) * FIVE_MINUTES_S : undefined;
 }
 
+/** How far a place is from a leg of a route. */
+function fromLeg(place, a, b) {
+  const share = shareOf(a, b, place);
+  return distance(place, { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+}
+
 /** How far a group is from where the players fly. */
 function fromTheirWay({ players, middle }, group) {
-  const legs = players.flatMap(({ route }) => route.slice(1).map((point, i) => distance(group, closestOn(route[i], point, group))));
+  const legs = players.flatMap(({ route }) => route.slice(1).map((point, i) => fromLeg(group, route[i], point)));
   return legs.length ? Math.min(...legs) : distance(group, middle);
 }
 

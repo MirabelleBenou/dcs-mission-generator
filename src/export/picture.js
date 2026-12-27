@@ -7,8 +7,9 @@
  *
  * @typedef {'known' | 'exact' | 'none'} Intel
  * @typedef {{ x: number, y: number, mgrs: string | null }} Place
- * @typedef {{ intel?: Intel, side?: 'blue' | 'red', terrain?: { towns: object[], airfields: object[] } | null }} PictureOptions  the
- *   terrain gives names to places, and the altitude of the base, which commands its wind
+ * @typedef {{ intel?: Intel, side?: 'blue' | 'red', attackers?: 'blue' | 'red', terrain?: { towns: object[], airfields: object[] } | null
+ *   }} PictureOptions  `attackers`: who goes for an objective that is only a place of the map, when no order says it; `side` if it is not
+ *   given. The terrain gives names to places, and the altitude of the base, which commands its wind
  * @typedef {{ code: string, params: object, refs: { kind: string, id: number }[] }} Warning  for whoever makes the mission: never in a file
  * @typedef {{ system: import('./systems.js').System, count: number, places: Place[] }} Threat
  * @typedef {{ thing: string, counts: Record<string, number>, models: { model: string, count: number }[], place: Place, moves: boolean,
@@ -23,7 +24,8 @@
  * @typedef {{ theatre: string, intel: Intel, title: string, date: string, startS: number, side: string, weather: object,
  *   objective: Objective | null, story: Told | null, threats: Threat[], seen: Seen[], fighters: string[], friends: Seen[],
  *   flights: import('./flights.js').Flight[], landmarks: { name: string, nameFr?: string, x: number, y: number }[],
- *   bases: { name: string, x: number, y: number }[] }} Picture  `seen`: the other groups of the enemy, for `exact` alone;
+ *   bases: { name: string, x: number, y: number }[], airfields: { name: string, x: number, y: number }[] }} Picture  `bases`: those of the
+ *   side; `airfields`: all that have a runway; `seen`: the other groups of the enemy, for `exact` alone;
  *   `fighters`: the types that may come, for `known` alone
  */
 import { airbaseSides, briefing, clock, groupById, groups } from '../core/views.js';
@@ -68,7 +70,7 @@ export const isTown = ({ name }) => !NOT_A_TOWN.test(name);
  * @returns {{ picture: Picture, warnings: Warning[], namesIn: (texts: { key: string, text: string }[]) => Warning[] }}  `namesIn` finds,
  *   in what somebody typed, the names that this level hides
  */
-export function pictureOf(state, { intel = 'known', side: wanted, terrain = null } = {}) {
+export function pictureOf(state, { intel = 'known', side: wanted, attackers, terrain = null } = {}) {
   if (!LEVELS.includes(intel)) throw new RangeError(`no level of intelligence is called ${intel}`);
   const tables = loadTables(),
     all = groups(state).filter((g) => g.units.length),
@@ -76,15 +78,20 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
   const context = { state, tables, intel, theatre: state.theatre, terrain },
-    story = storyOf(state, all, side),
-    site = siteOf(context, all, side, story),
+    isOurs = isObjectiveOurs(state, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
+    story = isOurs ? null : storyOf(state, all, side), // it is told from the side that attacks
+    site = siteOf(context, all, side, { ours: isOurs, story }),
     others = enemy.filter((g) => !site?.groups.includes(g)),
     told = others.filter((g) => isTold(intel, g)),
     placed = told.filter((g) => intel === 'exact' || isDefence(g));
-  const { flights, warnings } = playerFlights(state, all.filter((g) => g.side === side), {
-    tables,
-    nameOfBase: (id) => nameOfBase(context, id),
-  });
+  const { flights, warnings } = playerFlights(
+    state,
+    all.filter((g) => g.side === side),
+    {
+      tables,
+      nameOfBase: (id) => nameOfBase(context, id),
+    },
+  );
   if (!found) warnings.push({ code: 'SIDE_ASSUMED', params: { side }, refs: [] });
   warnOtherFlights(enemy, warnings);
   const objective = site && objectiveOf(context, site),
@@ -107,10 +114,13 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
     fighters: intel === 'known' ? modelsOf(told.filter(isAircraft), tables).map(({ model }) => model) : [],
-    friends: friendsOf(context, all, side, objective).filter(({ id }) => id !== story?.friends?.id).map(({ seen }) => seen),
+    friends: friendsOf(context, all, side, objective)
+      .filter(({ id }) => id !== story?.friends?.id)
+      .map(({ seen }) => seen),
     flights: tellRoutes(flights, intel, site, secrets, warnings),
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
+    airfields: (terrain?.airfields ?? []).filter(({ runways }) => runways.length).map(({ name, x, y }) => ({ name, x, y })),
   };
   return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };
 }
@@ -162,11 +172,18 @@ function circleAround(context, point) {
 
 // ---------------------------------------------------------------- the objective
 
+/** Is the objective one that this side holds? A group says it; a place of the map belongs to who does not attack it. */
+function isObjectiveOurs(state, all, side, attackers) {
+  const { group: groupId, target } = state.meta.objective ?? {},
+    group = all.find((g) => g.id === groupId);
+  return group ? group.side === side : target !== undefined && attackers !== side;
+}
+
 /**
  * The objective as the state has it: its place, the groups that make it, and the target of the map when it is one. A column is where the
- * players meet it, and what rolls with it is part of it.
+ * players meet it, and what rolls with it is part of it. `ours`: of `side`.
  */
-function siteOf({ state, intel }, all, side, story) {
+function siteOf({ state, intel }, all, side, { ours, story }) {
   const { group: groupId, target: targetId } = state.meta.objective ?? {},
     group = all.find((g) => g.id === groupId),
     target = state.meta.targets.find((t) => t.id === targetId),
@@ -178,12 +195,11 @@ function siteOf({ state, intel }, all, side, story) {
     (g) => g !== group && isPart(g) && g.side !== side && distance(g, at) < SITE_M && (intel === 'exact' || isOpen(g)),
   );
   const { x, y } = story?.place ?? at;
-  return { x, y, main: group ?? null, target: group ? null : target, groups: [...(group ? [group] : []), ...around], side };
+  return { x, y, main: group ?? null, target: group ? null : target, groups: [...(group ? [group] : []), ...around], ours };
 }
 
-function objectiveOf(context, { x, y, main, target, groups: parts, side }) {
+function objectiveOf(context, { x, y, main, target, groups: parts, ours }) {
   const { intel, tables } = context,
-    ours = main?.side === side,
     types = typesOf(parts),
     systems = systemsOf(types);
   const hidden = intel === 'none' ? circleAround(context, { x, y }) : placeOf(context, { x, y }),
@@ -203,7 +219,7 @@ function objectiveOf(context, { x, y, main, target, groups: parts, side }) {
   };
   if (intel === 'none') return { ...told, counts: {}, types: [], defences: [], size: null };
   const size = target && { headingDeg: target.headingDeg ?? null, lengthM: target.lengthM ?? null, widthM: target.widthM ?? null };
-  return { ...told, counts: countsOf(parts, tables), types, defences: systems, size };
+  return { ...told, counts: countsOf(parts, tables), types, defences: ours ? [] : systems, size };
 }
 
 /** The hour and the end of a column are not said without intelligence; those of our own troops always are. */

@@ -105,6 +105,41 @@ def test_the_miz_of_a_mission_of_ours_carries_its_briefing(online):
     assert page.evaluate('missionGenerator.store.state === before') and page.evaluate('missionGenerator.store.undoLabel') == before
 
 
+def retouched(path, old, new):
+    """The mission as the DCS editor would give it back, with a text that somebody changed."""
+    result = path.with_name('retouched.miz')
+    with zipfile.ZipFile(path) as archive, zipfile.ZipFile(result, 'w', zipfile.ZIP_DEFLATED) as copy:
+        for info in archive.infolist():
+            content = archive.read(info)
+            if info.filename == 'l10n/DEFAULT/dictionary':
+                assert content.count(old.encode()) == 1
+                content = content.replace(old.encode(), new.encode())
+            copy.writestr(info.filename, content)
+    return result
+
+
+def test_a_mission_of_ours_comes_back_as_it_was_and_says_what_was_changed_elsewhere(online, tmp_path):
+    mission = online().with_terrain().draw('TIR-3')
+    page, path = mission.page, tmp_path / 'ours.miz'
+    page.evaluate("missionGenerator.setWork({ intel: 'none' })")
+    give(mission).save_as(path)
+    open_miz(mission, path)
+    page.wait_for_function("missionGenerator.work.fileName === 'ours'")
+    assert page.evaluate('missionGenerator.work.intel') == 'none'
+    assert dcs_texts(give(mission).path()) == dcs_texts(path)
+
+    changed = retouched(path, 'La défense de l’objectif n’est pas renseignée.', 'Le chef le dira.')
+    open_miz(mission, changed)
+    page.wait_for_function("missionGenerator.work.fileName === 'retouched'")
+    mission.run('set_date_time', {'startS': 32400})
+    page.locator('.mg-foot .mg-primary').click()
+    window = page.locator('.mg-window')
+    assert window.locator('[name=ownBriefing]').is_checked() is False
+    assert mission.text('finish.briefing.changed', what=mission.text('finish.briefing.blueTask')) in window.inner_text()
+    page.keyboard.press('Escape')
+    assert dcs_texts(give(mission).path()) == dcs_texts(changed)
+
+
 def test_the_briefing_of_a_file_stays_unless_the_user_says_otherwise(online, small_miz):
     mission, path = online(), small_miz()
     open_miz(mission, path)
@@ -119,4 +154,4 @@ def test_the_briefing_of_a_file_stays_unless_the_user_says_otherwise(online, sma
     box.set_checked(True)
     page.keyboard.press('Escape')
     replaced = dcs_texts(give(mission).path())
-    assert replaced['descriptionText'] != dcs_texts(path)['descriptionText'] and 'SITUATION' in replaced['descriptionText']
+    assert replaced['descriptionText'] != dcs_texts(path)['descriptionText'] and 'CONTEXTE' in replaced['descriptionText']

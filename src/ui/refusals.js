@@ -8,6 +8,7 @@ import { anyTypeName, hourText, number, sideName, taskName } from './words.js';
 /** How the params that are names of the program are written for the user; the others go in as they are. */
 const WRITTEN = {
   type: anyTypeName,
+  types: types => types.map(anyTypeName).join(', '),
   side: sideName,
   theatre: theatreName,
   earliestS: hourText,
@@ -34,7 +35,7 @@ export const warningText = ({ code, params }) => sentence('warning', code, param
 function sentence(family, code, params) {
   const why = params.why ?? params.field ?? params.kind ?? (params.needs ? 'needs' : '');
   const key = [`${family}.${code}.${why}`, `${family}.${code}`].find(hasText);
-  return key ? t(key, written(params)) : t(`${family}.other`, { code });
+  return key ? t(key, { n: params.maximum, ...written(params) }) : t(`${family}.other`, { code });
 }
 
 /** The measures that a sentence gives in the units of the user, under a name without a unit. */

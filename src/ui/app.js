@@ -10,6 +10,7 @@
  * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
  * @property {(changes: Partial<Work>) => void} setWork
+ * @property {() => boolean} isTouched   was the open mission changed since its file was opened?
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
@@ -20,10 +21,14 @@
  * @typedef {Object} Work
  * @property {string} id         under which it is kept on the device
  * @property {string} fileName   the name of the file it comes from, without its extension, or ''
+ * @property {import('../export/in_dcs.js').FileBriefing} file   what the file said of its briefing when it was opened
+ * @property {boolean} touched                was the mission changed since? Kept with the work: see `isTouched`
  * @property {'known'|'exact'|'none'} intel   what the players are told of the enemy
+ * @property {'fr'|'en'|null} lang            that of the briefing, when it is not that of the page
  * @property {'blue'|'red'|null} side         that of the players, when the user has said it
  * @property {boolean|null} ownBriefing       does the .miz take our briefing, when the user has said it
  */
+import { fileBriefing } from '../export/in_dcs.js';
 import { createSession } from './session.js';
 
 /**
@@ -33,6 +38,7 @@ import { createSession } from './session.js';
 export function createApp({ sayRefusal } = {}) {
   const listeners = [];
   const tell = what => listeners.forEach(fn => fn(what));
+  let first = null;                                         // the state that came with the open mission
   const app = {
     store: null,
     session: null,
@@ -40,10 +46,12 @@ export function createApp({ sayRefusal } = {}) {
     terrain: null,
     panel: 'mission',
     onMap: false,
-    openMission(store, { id = newId(), fileName = '', intel = 'known', side = null, ownBriefing = null } = {}) {
+    openMission(store, { id = newId(), fileName = '', file = fileBriefing(store.state), touched = false, intel = file.intel ?? 'known',
+      lang = file.lang, side = file.side, ownBriefing = null } = {}) {
       app.store = store;
+      first = store.state;
       app.session = createSession({ store, sayRefusal });
-      app.work = { id, fileName, intel, side, ownBriefing };
+      app.work = { id, fileName, file, touched, intel, lang, side, ownBriefing };
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
       app.session.selection.subscribe(() => tell('selection'));
@@ -51,6 +59,7 @@ export function createApp({ sayRefusal } = {}) {
       app.panel = 'mission';
       tell('mission');
     },
+    isTouched: () => app.work.touched || app.store.state !== first,
     closeMission() {
       Object.assign(app, { store: null, session: null, work: null });
       Object.assign(app, { panel: 'mission', onMap: false });

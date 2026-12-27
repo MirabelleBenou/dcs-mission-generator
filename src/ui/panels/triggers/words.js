@@ -2,7 +2,7 @@
 import { loadTables } from '../../../core/tables.js';
 import { groupById, groups, zones } from '../../../core/views.js';
 import { language, t } from '../../i18n.js';
-import { groupTitle, objectiveOf, targetTitle } from '../../titles.js';
+import { groupTitle, nameAfterTitle, objectiveOf, targetTitle } from '../../titles.js';
 import { distanceText, heightText } from '../../units.js';
 import { number } from '../../words.js';
 
@@ -13,13 +13,19 @@ export const titleOfRecipe = name => recipeOf(name).title[language()];
 
 const same = (a, b) => a?.kind === b?.kind && a?.id === b?.id;
 
+/** « Section SA-8 (AD-02) »: a title that others have too, and what tells this one from them. @param {Object} group */
+export function fullName(group) {
+  const after = nameAfterTitle(group);
+  return after ? `${groupTitle(group)} (${after})` : groupTitle(group);
+}
+
 /** « l’objectif », « Section SA-8 », « Section SA-8 (AD-02) » when there are two of them, « Pont »; null when it is gone. */
 export function nameOf(state, ref) {
   if (same(objectiveOf(state)?.ref, ref)) return t('triggers.objective');
   if (ref.kind === 'group') {
     const group = groupById(state, ref.id), title = group && groupTitle(group);
     if (!group) return null;
-    return title === group.name || groups(state).filter(one => groupTitle(one) === title).length < 2 ? title : `${title} (${group.name})`;
+    return groups(state).filter(one => groupTitle(one) === title).length < 2 ? title : fullName(group);
   }
   if (ref.kind === 'zone') return zones(state).find(({ id }) => id === ref.id)?.name ?? null;
   const target = state.meta.targets.find(({ id }) => id === ref.id);
