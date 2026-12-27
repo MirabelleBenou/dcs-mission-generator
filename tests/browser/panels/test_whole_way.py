@@ -128,8 +128,7 @@ def test_a_mission_of_ours_comes_back_as_it_was_and_says_what_was_changed_elsewh
     assert page.evaluate('missionGenerator.work.intel') == 'none'
     assert dcs_texts(give(mission).path()) == dcs_texts(path)
 
-    order = dcs_texts(path)['descriptionBlueTask'].split('OBJECTIF\n')[1].split('\n')[0]
-    changed = retouched(path, order.split(',')[0], 'Ordre du chef')
+    changed = retouched(path, 'La défense de l’objectif n’est pas renseignée.', 'Le chef le dira.')
     open_miz(mission, changed)
     page.wait_for_function("missionGenerator.work.fileName === 'retouched'")
     mission.run('set_date_time', {'startS': 32400})

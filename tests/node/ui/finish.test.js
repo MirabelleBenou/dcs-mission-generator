@@ -1,6 +1,6 @@
 /** What « Finish… » does with the briefing of a .miz that was opened: nobody loses a text without having said so. */
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { beforeEach, test } from 'node:test';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { createStore } from '../../../src/core/store.js';
 import { loadTables } from '../../../src/core/tables.js';
@@ -12,6 +12,7 @@ import { smallMission } from '../core/helpers.js';
 import { PLACES, addSecrets, strike } from '../export/missions.js';
 
 const tables = loadTables();
+beforeEach(() => useLanguage('fr', {}));
 
 /** The page with this mission open. */
 function pageWith(state, work, terrain = PLACES) {
@@ -45,7 +46,6 @@ test('a file of ours comes out with its briefing to the letter, whatever the pag
   const app = pageWith(file, FILE, null);
   assert.equal(app.work.intel, 'none', 'the level is that of the file');
   assert.deepEqual(briefing(await give(app)), before);
-  useLanguage('fr', {});
 });
 
 test('once it is changed, its briefing follows, in its own language and at its own level', async () => {
@@ -58,7 +58,6 @@ test('once it is changed, its briefing follows, in its own language and at its o
   assert.match(blueTask, /La défense de l’objectif n’est pas renseignée/);
   app.setWork({ lang: 'en' });
   assert.match(briefing(await give(app)).situation, /The mission starts at 09:00/);
-  useLanguage('fr', {});
 });
 
 test('a single text that was changed elsewhere, and nothing is written unless the user says so', async () => {
