@@ -8,7 +8,7 @@
  * @typedef {'known' | 'exact' | 'none'} Intel
  * @typedef {{ x: number, y: number, mgrs: string | null }} Place
  * @typedef {{ intel?: Intel, side?: 'blue' | 'red', terrain?: { towns: object[], airfields: object[] } | null }} PictureOptions  the
- *   terrain only gives names to places
+ *   terrain gives names to places, and the altitude of the base, which commands its wind
  * @typedef {{ code: string, params: object, refs: { kind: string, id: number }[] }} Warning  for whoever makes the mission: never in a file
  * @typedef {{ system: import('./systems.js').System, count: number, places: Place[] }} Threat
  * @typedef {{ thing: string, counts: Record<string, number>, models: { model: string, count: number }[], place: Place, moves: boolean,
@@ -22,7 +22,8 @@
  *   bases: { name: string, x: number, y: number }[] }} Picture  `seen`: the other groups of the enemy, for `exact` alone;
  *   `fighters`: the types that may come, for `known` alone
  */
-import { airbaseSides, briefing, clock, groupById, groups, weather } from '../core/views.js';
+import { airbaseSides, briefing, clock, groupById, groups } from '../core/views.js';
+import { weatherOnBase } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
 import { diceOf } from './dice.js';
@@ -92,7 +93,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     title: briefing(state).title.trim(),
     ...clock(state),
     side,
-    weather: weather(state),
+    weather: weatherOnBase(state, terrain, side),
     objective,
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],

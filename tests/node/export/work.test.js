@@ -7,7 +7,7 @@ import { exportPackages } from '../../../src/export/packages.js';
 import { mgrsOf } from '../../../src/export/projection.js';
 import { exportWork } from '../../../src/export/work.js';
 import { clock, weather } from '../../../src/core/views.js';
-import { GOAL, HOME, Mission, ROUTE, addSecrets, randomMission, strike } from './missions.js';
+import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, randomMission, strike } from './missions.js';
 
 const keysOf = ({ file }) => Object.fromEntries(Object.entries(file.keys).map(([key, text]) => [key, JSON.parse(text)]));
 const codesOf = ({ warnings }) => warnings.map((w) => w.code);
@@ -244,4 +244,12 @@ test('the METAR says what the mission sets, and nothing of a dynamic weather', (
   assert.equal(metar({ clouds, ...fog }), '140530Z 00000KT 0800 RA FG OVC049 20/XX Q1013');
   assert.equal(metar({ clouds: { base: 1680, density: 0, preset: 'Preset13' } }), '140530Z 00000KT 9999 BKN055 20/XX Q1013');
   assert.equal(metar({ atmosphere_type: 1 }), '');
+});
+
+test('the wind that is told is the one that blows on the base of the players, not the setting of DCS', () => {
+  const setting = { speed: 5, dir: 90 },
+    { state } = strike().weather({ wind: { atGround: setting, at2000: setting, at8000: setting } });
+  const metar = (altitudeM) => keysOf(exportWork(state, { terrain: { ...PLACES, altitudeM } })).briefing_state_v2.sitac.metar;
+  assert.match(metar(() => 0), / 27010KT /);
+  assert.match(metar(() => 500), / 27016KT /);
 });

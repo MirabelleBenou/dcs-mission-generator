@@ -32,13 +32,13 @@ def test_the_name_the_day_and_the_hour(blank):
 def test_the_weather_simple_or_from_a_preset(blank):
     sky = lambda: about(blank)['weather']
     blank.step(lambda: click(blank, 'weather.sky=overcast'), 'op.weather')
-    simple = sky()['preset']
+    simple, name = sky()['preset'], blank.field('weather.preset').locator('b')
     click(blank, 'weather.mode=preset')
-    preset = blank.field('weather.preset')
-    assert preset.input_value() == simple
-    other = preset.evaluate('list => [...list.options].map(option => option.value).find(value => value && value !== list.value)')
-    blank.step(lambda: blank.choose('weather.preset', other), 'op.weather')
-    assert sky()['preset'] == other
+    assert name.inner_text() == 'Overcast 2'
+    click(blank, 'weather.preset')
+    other = blank.page.get_by_role('radio', name='Broken 1')
+    blank.step(other.click, 'op.weather')
+    assert sky()['preset'] not in (None, simple) and name.inner_text() == 'Broken 1'
     blank.step(lambda: blank.fill('wind.0.speed', 10), 'op.weather')
     blank.step(lambda: blank.fill('wind.0.from', 270), 'op.weather')
     wind = sky()['groundWind']

@@ -3,6 +3,7 @@
  * so an
  * operation or a refusal that is added without a case fails.
  */
+import { WEATHER_REFUSED } from './weather-cases.js';
 import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
 import { EQUIPMENT_REFUSED, EQUIPMENT_WORKS } from './equipment-cases.js';
 
@@ -428,6 +429,7 @@ export const REFUSED = [
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],
   ['set_weather', 'FOG_AND_DUST', { fog: { visibilityM: 100, thicknessM: 100 }, dust: { visibilityM: 500 } }],
   ['set_weather', 'MISSING_FIELD', { mode: 'preset' }],
+  ...WEATHER_REFUSED,
 
   ['get_object', 'NOT_FOUND', { ref: group(999) }],
   ['get_object', 'AMBIGUOUS_NAME', { ref: { kind: 'zone', name: 'Same' } }],

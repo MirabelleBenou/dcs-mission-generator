@@ -166,6 +166,28 @@ An operation that changes a group marks it `touched`. One that adds a group take
 
 **A route** compares its points by place, formation, speed and locks. A leg that goes the same way keeps the hours and the path that DCS gave it; naming a point changes its name and nothing else.
 
+**The weather** — `src/core/ops/weather.js`, `weather.js`, `wind.js`, `sun.js`, `weather-base.js`. `weather(state)` reads it, `set_weather` writes it; what is not given stays, to the byte.
+
+```js
+set_weather({
+  mode: 'simple', sky: 'clear' | 'scattered' | 'overcast' | 'rain',      // `tables.weather.simple`: the preset and its usual base
+  mode: 'preset', preset, cloudBaseM,                                    // `tables.weather.presets`: { label, cover, rain, baseM: [low, high] }
+  mode: 'dynamic', centres: [{ kind: 'low' | 'high', pos, hpa?, radiusM?, ellipticity?, rotationDeg? }],   // all of them, one to ten
+  winds: [{ altM: 0 | 2000 | 8000, fromDeg, speedKmh }],                 // the settings, as in DCS
+  baseWind: { fromDeg, speedKmh, airbaseId? | groundM? },                // the wind that one wants at 10 m on a base
+  temperatureC, qnhHpa, turbulence,                                      // turbulence: in tenths of a metre a second, as DCS counts it
+  fog: { visibilityM, thicknessM, later?: [{ atS, visibilityM, thicknessM }] } | null, autoFog, dust: { visibilityM } | null,
+})
+```
+
+- **The wind of DCS is not its setting.** It takes the wind « at 10 m » for that of the sea: on a base at 250 m it blows a third harder, and about twice as hard at 300 m above any ground. `windAt(winds, groundM, heightM)` gives the real one: the free wind is 45^0.2 times the setting at the level of the sea, the settings at 2000 and 8000 m, and a blend of the two vectors between two levels; under 500 m the ground slows it down by a power of the height, whose exponent falls with the altitude. The numbers are those that the VEAF measured in DCS 2.9.31 on the map of Syria (`dcs-wind-model`, in the white papers of its Mission Creation Tools), in a static weather; nobody has measured another map here.
+- `baseWind` works out the setting of the ground (`settingFor`). On a base above 1080 m the wind of 2000 m commands: both are set, and `WIND_OUT_OF_REACH` refuses another one at 2000 m given with it.
+- `weatherOnBase(state, terrain, side)` is the weather with the real wind on the base of the players in the place of the setting: the briefing and the METAR are written from it. `baseOfPlayers` says which base; a deck is at the level of the sea.
+- **Fog** goes in `fog2`, the form that DCS keeps; the old one is read when there is no other. `autoFog` lets DCS make it. DCS does not have fog and dust at once: FOG_AND_DUST.
+- **A dynamic weather** has no cloud and no wind of ours: NO_WIND_IN_DYNAMIC. Nobody can foretell it, and the briefing says so.
+- `sunTimes({ date, lat, lon, utcOffsetH })`: by the clock of the map (`tables.weather.utcOffsetH`), good to a minute or two; no entry for a map whose clock nobody has read.
+- `tables.weather` and `tables.cloudPictures` come from `tools/tables/build_weather.py`, which takes them from the Weather Editor of Mission Tools.
+
 **What names a thing** is in one list, `src/core/citations.js`. An id that is free again is not given to another thing as long as something in the file says that number, in a field that we know or not.
 
 **What a flight is for.** `add_flight` takes a `role`: `strike`, `cas`, `cap`, `sead`, `intercept`, `escort`, `afac`, `awacs`, `tanker`, `transport`, `recon`. Without one, players go on a `strike` and the others do what their type usually does. The role gives the task of DCS, the weapons of the year of the mission, and the fuel; the operation returns `role` and `loadout` (an id). A type that cannot take the role, or has no weapon for it yet, takes its usual one, with a warning when the role was asked for (`OTHER_ROLE`: `type`, `wanted`, `role`): a fighter on a strike goes as a fighter. A type that is armed in DCS and for which we have no weapon leaves with none and says so (`NO_LOADOUT`: `type`, `role`). This `role` is not that of `meta`.
@@ -376,7 +398,8 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
-| `settings.js`, `weather.js`, `triggers.js`, `briefing.js` | the other tabs |
+| `settings.js`, `triggers.js`, `briefing.js` | the other tabs |
+| `weather/` | the weather in the settings: `section.js` (its three ways), `clouds.js`, `wind.js`, `air.js`, `centres.js` with its `chart.js`; `sun.js` is a line of the date |
 
 | file of `src/ui/` | what it holds |
 |---|---|

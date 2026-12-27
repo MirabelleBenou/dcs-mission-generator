@@ -303,12 +303,6 @@ MORE_STATICS = [
     ['Container white', 'Fortifications', 'konteiner_white', 100, 'depot', {'fr': 'Conteneur blanc', 'en': 'White container'}, [6, 3]],
 ]
 
-# The lowest and highest base of the clouds of a preset, in metres, where the table of DCS Mission Tools is wrong.
-CLOUD_BASES = {'RainyPreset1': [420, 2940], 'RainyPreset2': [840, 2520], 'RainyPreset3': [840, 2520], 'RainyPreset6': [1260, 2940]}
-
-# The simple weathers. Without a preset, a density of 0 is a clear sky.
-SIMPLE_WEATHER = {'clear': None, 'scattered': 'Preset5', 'overcast': 'Preset21', 'rain': 'RainyPreset1'}
-
 # The airfields that are the bullseye of the blue and of the red side in a new mission.
 BULLSEYES = ['Akrotiri', 'Damascus']
 
