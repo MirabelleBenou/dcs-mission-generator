@@ -56,6 +56,35 @@ test('close support: too far, behind a hill, too weak, too late, or without its 
   says(verdict({ state: apply(after, [{ op: 'delete_trigger', input: { sentenceId: 1 } }], ANYWHERE) }), 'S8 smoke');
 });
 
+/** A mission with one more group of the user, whatever the ground. */
+const withGroup = (state, side, type, { x, y }) => apply(state, [{ op: 'add_group', input: {
+  side, country: side === 'red' ? 'CJTF Red' : 'CJTF Blue', units: [{ type }], pos: { x, y } } }], ANYWHERE);
+
+test('close support: woods between the two, a force that drives over somebody, or that reaches nobody', () => {
+  const { verdict, find, after } = goodOne('support', { seed: 'S1' });
+  assert.deepEqual(verdict({}), []);
+  const [foe, ours] = [find('OBJ-01'), find('OBJ-01-FRD')];
+  const comes = foe.route.length > 1 ? foe : ours;
+  const waits = comes === foe ? ours : foe;
+  const to = comes.route.at(-1);
+  const middle = { x: (to.x + waits.x) / 2, y: (to.y + waits.y) / 2 };
+  const wooded = { ...flatland, ground: (p) => (Math.hypot(p.x - middle.x, p.y - middle.y) < 700 ? 'forest' : 'free') };
+  says(verdict({ terrain: wooded }), 'S2 woods or houses');
+  const halfway = { x: (comes.x + to.x) / 2, y: (comes.y + to.y) / 2 };
+  says(verdict({ state: withGroup(after, 'red', 'Ural-375', halfway) }), 'S11 drives over');
+});
+
+test('interdiction: a column that meets our troops or drives over a truck, and one that is to be stopped once it is there', () => {
+  const { verdict, find, after } = goodOne('interdiction');
+  const column = find('OBJ-01');
+  const [a, b] = flatland.roads.path(column.route[0], column.route.at(-1)).points;
+  const on = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  says(verdict({ state: withGroup(after, 'blue', 'M-60', { x: on.x + 3000, y: on.y + 3000 }) }), 'I7 meets our troops');
+  says(verdict({ state: withGroup(after, 'red', 'Ural-375', on) }), 'I8 drives over');
+  const { success } = after.meta.generator.summary;
+  says(verdict({ noted: { success: { ...success, code: 'DESTROY_OBJECTIVE' } } }), 'I9 there is time to stop it');
+});
+
 test('interdiction: a column that is missed, already through, or without the end that was told', () => {
   const { verdict, find, rerouted, after } = goodOne('interdiction');
   assert.deepEqual(verdict({}), []);

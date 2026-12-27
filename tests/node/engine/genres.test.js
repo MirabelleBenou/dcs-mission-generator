@@ -85,6 +85,8 @@ test('two places see each other over flat ground, over a rise that is less than 
   const [a, b] = [{ x: 0, y: 0 }, { x: 2000, y: 0 }];
   assert.deepEqual([0, 8, 40].map((heightM) => sees(over(heightM), a, b)), [true, true, false]);
   assert.ok(sees({}, a, b), 'a map without heights hides nothing');
+  const behind = (cover) => ({ ...over(0), ground: ({ x }) => (Math.abs(x - 1000) < 60 ? cover : 'free') });
+  assert.deepEqual(['forest', 'town', 'water'].map((cover) => sees(behind(cover), a, b)), [false, false, true]);
 });
 
 test('close support around a group of the user: ours that already faces it is the one to help; without any, one is placed', () => {
@@ -118,6 +120,43 @@ test('interdiction: the players meet a column of the user where it will be; one 
     { role: 'objective', code: 'NOT_FOR_GENRE', params: { groupId: stands.id } });
 });
 
+test('interdiction: a column that is at the end of its way before the players is not to be stopped, and nobody says so', () => {
+  const short = [{ pos: { x: 60000, y: 44000 }, speedKmh: 40, formation: 'On Road' }];
+  const state = apply(blank(), [placed('red', 'BTR-80', 4, { x: 60000, y: 50000 }, short)], flatland);
+  const [{ id }] = groups(state);
+  const { result: { summary, refused } } = play(genreOf('interdiction', { objective: { groupId: id } }), flatland, state);
+  assert.equal(summary.success.code, 'DESTROY_OBJECTIVE');
+  assert.ok(refused.some((r) => r.code === 'COLUMN_ARRIVES_FIRST'));
+  assert.deepEqual([summary.objective.x, summary.objective.y].map(Math.round), [60000, 44000], 'they go where it halts');
+  assert.ok(Math.abs(summary.end.atS - 540) < 2, 'six kilometres at 40 km/h');
+});
+
+test('interdiction: our troops that stand on every road are not sent the column, and that is said', () => {
+  const near = { x: 60000, y: 20000 };
+  const rows = [-3, -2, -1, 0, 1, 2, 3].map((i) => i * 9000);
+  const everywhere = rows.flatMap((dx) => rows.map((dy) => ({ x: near.x + dx + 300, y: near.y + dy })))
+    .filter((p) => flatland.ground(p) === 'free').map((p) => placed('blue', 'M-60', 1, p));
+  const state = apply(blank(), everywhere, flatland);
+  assert.equal(refusal(genreOf('interdiction', { objective: { kind: 'any', near } }), state).code, 'FRIENDS_ON_THE_WAY');
+});
+
+test('interdiction: a column without its escort says why there is none', () => {
+  const players = { flights: [{ type: 'Mi-8MT', count: 4 }] };
+  const order = genreOf('interdiction', { side: 'red', period: 'coldWar', date: '1965-06-15', players });
+  const { result: { refused }, after } = play(order, flatland);
+  assert.equal(named(after, 'OBJ-01-AD'), undefined);
+  assert.deepEqual(refused.find((r) => r.role === 'escort'), { role: 'escort', code: 'NOT_IN_SERVICE', params: { year: 1965 } });
+});
+
+test('close support: each force that is placed has a vehicle that can hit the other', () => {
+  const far = ({ type }) => tables.vehicles.types[type].family === 'tank' || /^(BMP|M-2)/.test(type);
+  ['1968-06-15', '1985-06-15'].flatMap((date) => ['easy', 'hard'].flatMap((difficulty) => ['blue', 'red']
+    .map((side) => ({ date, difficulty, side })))).forEach((changes) => {
+    const { after } = play(genreOf('support', { ...changes, objective: { kind: 'mechanised' } }), flatland);
+    ['OBJ-01', 'OBJ-01-FRD'].forEach((name) => assert.ok(named(after, name).units.some(far), JSON.stringify([name, changes])));
+  });
+});
+
 test('interdiction: a second column in a hard mission alone, and its name does not say that it is a decoy', () => {
   const columns = (difficulty) => {
     const { after } = play(genreOf('interdiction', { difficulty, players: { flights: [HINDS, HINDS] } }), flatland);
@@ -140,6 +179,7 @@ test('air defence: who hunts radars goes first; without him or a helicopter it i
   const isSaid = (flights, date) => play(order(flights, date), flatland).result.refused.some((r) => r.code === 'NOBODY_HUNTS_RADARS');
   const early = tables.loadouts.types['F-4E-45MC'].filter((l) => l.roles.includes('sead')).map((l) => l.from).sort()[0];
   assert.deepEqual([isSaid([LIGHTNINGS]), isSaid([PHANTOMS]), isSaid([HINDS])], [true, false, false]);
+  assert.ok(isSaid([{ type: 'UH-1H', count: 4 }]), 'rockets and machine guns reach no site from afar');
   assert.ok(isSaid([PHANTOMS], `${early - 1}-06-15`), `before ${early}`);
 });
 

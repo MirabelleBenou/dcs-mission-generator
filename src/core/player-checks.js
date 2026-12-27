@@ -14,6 +14,7 @@ import {
   MEDIUM_RANGE_M,
   OFF_ROUTE_M,
 } from './limits.js';
+import { roadLegs } from './route.js';
 import { longestWayM, neededMin, wayLengthM } from './session.js';
 import { circleOf, covers, isLongArm, threatOf, underFire } from './threats.js';
 import { roleOf } from './tasks.js';
@@ -112,20 +113,31 @@ function wayOf(state) {
   return group?.route.length > 1 ? { group, way: group.route } : null;
 }
 
+/** The point of a line that is closest to a place, with how much of the line is behind it, from 0 to 1. */
+function closestOn(points, place) {
+  let best = { away: Infinity },
+    doneM = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]],
+      share = shareOf(a, b, place),
+      at = along(a, b, share),
+      away = distance(at, place);
+    if (away < best.away) best = { ...at, away, doneM: doneM + distance(a, b) * share };
+    doneM += distance(a, b);
+  }
+  return { x: best.x, y: best.y, away: best.away, share: doneM ? best.doneM / doneM : 0 };
+}
+
 /**
  * Where a flight finds the objective. One that drives is met on its way: where that way comes closest to a point of the flight, on the leg
- * `leg`, `share` of it behind; `rolls` is then its site, which is no longer where it started.
+ * `leg`, `share` of it behind; `rolls` is then its site, which is no longer where it started. With a terrain, a column is looked for on its
+ * road, which may bend kilometres away from the straight line between two points.
  */
-export function meetingPlace(state, { route }) {
+export function meetingPlace(state, { route }, terrain = null) {
   const { group, way } = wayOf(state) ?? {};
   if (!way) return objectivePlace(state);
-  const meetings = route.slice(1).flatMap((point) =>
-    way.slice(1).map((to, leg) => {
-      const share = shareOf(way[leg], to, point),
-        at = along(way[leg], to, share);
-      return { ...at, leg, share, away: distance(at, point) };
-    }),
-  );
+  const lines = roadLegs(way, terrain).map(({ points }, leg) => points ?? [way[leg], way[leg + 1]]);
+  const meetings = route.slice(1).flatMap((point) => lines.map((points, leg) => ({ ...closestOn(points, point), leg })));
   const { away, ...place } = meetings.reduce((best, one) => (one.away < best.away ? one : best), {
     ...objectivePlace(state),
     away: Infinity,
@@ -157,8 +169,8 @@ function metByOne({ route }, enemies, objective) {
 }
 
 /** Those that some players would meet: near the objective, over their base or over their way. */
-function metBy(state, enemies, flights) {
-  const met = new Set(flights.flatMap((flight) => answered(metByOne, flight, enemies, meetingPlace(state, flight))));
+function metBy({ state, terrain }, enemies, flights) {
+  const met = new Set(flights.flatMap((flight) => answered(metByOne, flight, enemies, meetingPlace(state, flight, terrain))));
   return enemies.filter((arms) => met.has(arms));
 }
 
@@ -167,7 +179,7 @@ const bySide = (ctx, find) => sidesOf(ctx.flights).flatMap(({ side, own }) => (o
 const namesOf = (arms) => arms.map(({ group }) => group.name);
 
 const eachFlight = (ctx, question) =>
-  bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, meetingPlace(ctx.state, flight))));
+  bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, meetingPlace(ctx.state, flight, ctx.terrain))));
 const refsOf = (flight, arms) => [flight, ...arms.map(({ group }) => group)].map(groupRef);
 
 /** Enemies of which nobody knows whether they reach the players: once each. */
@@ -222,8 +234,8 @@ const unknownAircraft = ({ units }, { threatWeights: { aircraft } }) =>
   [...new Set(units.map(({ type }) => type))].filter((type) => !Object.hasOwn(aircraft, type));
 
 /** What nobody can judge of what these flights meet: enemies, and the flights themselves when there is something to meet. */
-function unjudged({ state, tables }, own, enemies, met) {
-  const strangers = own.flatMap((flight) => answered(strangersOnWay, flight, enemies, meetingPlace(state, flight))),
+function unjudged({ state, terrain, tables }, own, enemies, met) {
+  const strangers = own.flatMap((flight) => answered(strangersOnWay, flight, enemies, meetingPlace(state, flight, terrain))),
     flights = met.length ? own.map((flight) => ({ unknown: unknownAircraft(flight, tables), refs: [groupRef(flight)] })) : [];
   return { strangers: strange(strangers), flights: flights.filter(({ unknown }) => unknown.length) };
 }
@@ -234,7 +246,7 @@ export function tooMuchThreat(ctx) {
     { difficulty = 'normal' } = state.meta.generator?.order ?? {},
     level = Object.hasOwn(tables.threatWeights.difficulty, difficulty) ? difficulty : 'normal';
   return bySide(ctx, (own, enemies) => {
-    const met = metBy(state, enemies, own).filter(({ points }) => points > 0),
+    const met = metBy(ctx, enemies, own).filter(({ points }) => points > 0),
       { strangers, flights } = unjudged(ctx, own, enemies, met);
     if (flights.length) return [...flights, ...strangers];
     const points = Math.round(met.reduce((sum, arms) => sum + arms.points, 0)),
@@ -247,7 +259,7 @@ export function tooMuchThreat(ctx) {
 export function noOneForSam(ctx) {
   return bySide(ctx, (own, enemies) => {
     if (canSuppress(typesOf(own), {}, ctx.tables)) return [];
-    const sites = metBy(ctx.state, enemies, own).filter(({ rangeM }) => rangeM > MEDIUM_RANGE_M),
+    const sites = metBy(ctx, enemies, own).filter(({ rangeM }) => rangeM > MEDIUM_RANGE_M),
       { strangers, flights } = unjudged(ctx, own, enemies, sites);
     if (flights.length || !sites.length) return [...flights, ...strangers];
     return [{ params: { names: namesOf(sites) }, refs: sites.map(({ group }) => groupRef(group)) }];
@@ -287,12 +299,12 @@ export function tooFar({ state, tables, flights }) {
 export const STRIKES = ['strike', 'cas'];
 
 /** A flight that strikes, and whose way passes far from the objective; or the nearest of the players when none of them goes there. */
-export function objectiveOffRoute({ state, flights }) {
+export function objectiveOffRoute({ state, terrain, flights }) {
   const { side } = groupById(state, state.meta.objective.group) ?? {};
   const ways = flights
     .filter((flight) => flight.route.length > 1 && flight.side !== side) // its own side defends it
     .map((flight) => {
-      const objective = meetingPlace(state, flight);
+      const objective = meetingPlace(state, flight, terrain);
       const distanceM = Math.round(Math.min(...flight.route.slice(1).map((point) => distance(point, objective))));
       return { flight, distanceM, strikes: STRIKES.includes(roleOf(flight.task)) };
     });

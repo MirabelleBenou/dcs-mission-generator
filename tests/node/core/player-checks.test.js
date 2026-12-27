@@ -7,9 +7,10 @@ import { openMiz } from '../../../src/core/miz.js';
 import { setIn } from '../../../src/core/lua.js';
 import { withMeta, withRoot } from '../../../src/core/state.js';
 import { indexOf } from '../../../src/core/walk.js';
-import { offset } from '../../../src/core/geo.js';
+import { distance, offset } from '../../../src/core/geo.js';
 import { createStore } from '../../../src/core/store.js';
 import { groupById } from '../../../src/core/views.js';
+import { flatland } from '../engine/flatland.js';
 import { syria } from '../engine/syria.js';
 import { handMadeTerrain, missionFiles, mizOf, smallStore, tables } from './helpers.js';
 
@@ -143,6 +144,23 @@ test('an objective that drives is met on its way: a flight may go to any place o
   assert.equal(said('ROUTE_UNDER_FIRE').state, 'good');
   does('set_route', { groupId, points: [{ pos: at(100000, 0) }, { pos: at(60000, 9000) }] });
   assert.deepEqual(said('OBJECTIVE_OFF_ROUTE').params.found.map(({ distanceM }) => distanceM), [9000]);
+});
+
+test('a column is met on its road, however far the bends take it from the straight line', () => {
+  const { does, said } = scene(flatland);
+  // the roads of this country are squares: from one corner to the other, the way goes by a third one, 28 km from the straight line
+  const [from, corner, to] = [at(60000, 40000), at(100000, 40000), at(100000, 80000)];
+  const road = flatland.roads.path(from, to).points;
+  const bend = road.find((p) => distance(p, corner) < 1 || distance(p, at(60000, 80000)) < 1);
+  const column = does('add_group', {
+    ...{ side: 'red', country: 'USSR', units: [{ type: 'T-55' }], pos: from },
+    route: [{ pos: to, speedKmh: 40, formation: 'On Road' }],
+  });
+  does('set_objective', { groupId: column.groupId });
+  const flight = does('add_flight', { ...HINDS, pos: at(150000, 60000), route: [{ pos: at(bend.x, bend.y + 500) }] });
+  assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'good');
+  does('set_route', { groupId: flight.groupId, points: [{ pos: at(80000, 60000) }] });
+  assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'toSee', 'in the middle of the straight line, there is nobody');
 });
 
 test('a battery that drives away is not where it started when the players come', () => {

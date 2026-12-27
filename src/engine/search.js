@@ -14,13 +14,14 @@ const FURTHER_M = 150000;
 
 export const hasSide = ({ airfields }, side) => airfields.some((a) => a.side === side);
 
+/** Where the players may go without a place having been asked: not too near, nor too far. */
 export const inReach = (world, p, base) => {
   const d = distance(p, base);
   const { minM, maxM } = world.players.reach;
   return d >= minM * 0.7 && d <= maxM + (world.isTooFar ? FURTHER_M : 0) && isPossible(world, p, base);
 };
 
-/** A place that the players reach in the session, unless they asked for one that they do not. */
+/** A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. */
 export const isPossible = (world, p, base) => world.isTooFar || isInSession(world, p, base);
 export const isAllowed = (world, p, base) => isPossible(world, p, base) && isOnEnemySide(world, p, base);
 
