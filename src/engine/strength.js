@@ -8,6 +8,9 @@ const LOSS_PER_MIN = 0.05;
 /** A force that is down to a quarter no longer holds. */
 const BROKEN_AT = 0.25;
 const LONGEST_MIN = 60;
+/** Carriers with a missile against tanks. The others have guns that hardly reach the other force; to be measured in DCS. */
+const CARRY_MISSILES = new Set(['BMP-1', 'BMP-2', 'BMP-3', 'BMD-1', 'BRDM-2_malyutka', 'M-2 Bradley', 'M1045 HMMWV TOW',
+  'M1134 Stryker ATGM', 'VAB_Mephisto', 'ZBD04A']);
 
 /** What a set of units is worth against vehicles on the ground. @param {'easy'|'normal'|'hard'} level that of its crews */
 export function strengthOf(units, level, { vehicles, threatWeights }) {
@@ -25,6 +28,9 @@ export function holdsMin(own, foe) {
   }
   return LONGEST_MIN;
 }
+
+/** Can this vehicle hit another at two or three kilometres? */
+export const reachesFar = ({ type }, { vehicles }) => vehicles.types[type]?.family === 'tank' || CARRY_MISSILES.has(type);
 
 /** The fewest vehicles of a template that are worth this much, or all of them when they are not. */
 export function trimmedTo(resolved, worth, level, tables) {

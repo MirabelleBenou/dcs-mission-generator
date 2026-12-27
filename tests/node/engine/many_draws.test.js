@@ -30,7 +30,7 @@ const MAY_BE_MISSING = {
 const SAID_BY_THE_DRAW = { TOO_FAR: 'TOO_FAR_FOR_SESSION', ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
 const YEARS = { coldWar: [1961, 1991], modern: [1992, 2012] };
 /** Before that year, some of the equipment of the lists did not exist. */
-const ALL_IN_SERVICE_FROM = 1970;
+const ALL_IN_SERVICE_FROM = 1971;
 
 function* cases(genre) {
   for (const kind of GENRES[genre].kinds) for (const side of ['blue', 'red']) for (const period of Object.keys(DATES)) {

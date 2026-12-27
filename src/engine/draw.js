@@ -1,6 +1,7 @@
 /** The generator: from an order to a batch of operations. It changes nothing by itself. */
 
 import { distance } from '../core/geo.js';
+import { aircraftFacts } from '../core/budget.js';
 import { clock } from '../core/views.js';
 import { baseInSession, candidateBases } from './bases.js';
 import { placeDefence, placeSecond } from './defence.js';
@@ -8,14 +9,15 @@ import { clearLastDraw } from './clean.js';
 import { furnishAirfield } from './airfield.js';
 import { placeFighters } from './fighters.js';
 import { chooseApproach, flownM, isOverFriends, routeFlights, settleFlights } from './flights.js';
-import { chooseForce, fighterPoints } from './force.js';
+import { chooseForce, fighterPoints, leastEscort } from './force.js';
 import { placeFriends } from './friends.js';
 import { drawFront, withFront } from './front.js';
 import { GENRES } from './genres.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
-import { BRUSH_M, FAR_FROM_ASKED_M, START_UP_MIN } from '../core/limits.js';
+import { BRUSH_M, FAR_FROM_ASKED_M, SESSION } from '../core/limits.js';
 import { longestWayM, neededMin } from '../core/session.js';
+import { laneOf } from './contact.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
@@ -23,7 +25,8 @@ import { noteDraw, writeOperations } from './operations.js';
 import { isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
-import { settleStory, timeFlights, waitForFlights } from './story.js';
+import { expectedS, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
+import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
 import { createWorld } from './world.js';
@@ -33,6 +36,12 @@ const PLACERS = { patrol: placeColumn, convoy: placeColumn, decoy: placeDecoy, f
 const ON_ROADS = new Set(['patrol', 'convoy', 'decoy']);
 /** At its usual pace, a column is then further than one looks around a waypoint. */
 const COLUMN_PASSED_MIN = 4;
+/** Nobody of the enemy stands on the road of his own column. */
+const ROAD_SIDE_M = 40;
+/** Each time the players meet a column further on, their way is a little longer again. */
+const MEETINGS_TO_TRY = 3;
+/** Below, a helicopter has nothing that reaches a site without flying over it: see `weight` in threat_weights.json. */
+const ATTACK_HELICOPTER = 2;
 
 /**
  * Draws a mission: the operations that place it, and why. Same input, same output.
@@ -61,16 +70,29 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
 
   const front = drawFront(bare, placed);
   const world = { ...bare, mission: withFront(bare.mission, front) };
-  const known = knownCircles(world.mission, placed.objective);
-  const approach = chooseApproach(random('approach'), world, placed, [...known, ...circlesOf([placed.objective])]);
+  const withApproach = (goal) => ({ ...goal, approach: chooseApproach(random('approach'), world, goal, [
+    ...knownCircles(world.mission, goal.objective), ...circlesOf([goal.objective])]) });
   const ground = createGround(terrain, world.mission, tables);
-  const planned = settleStory({ ...world, ground }, { ...placed, approach });
+  let planned = settleStory({ ...world, ground }, withApproach(placed));
   if (!planned) return nothing('objective', { code: 'NO_ROAD' }, bare.players.refused);
+  // the place where a column of the user is met, before anything is placed around it
+  for (let i = 0; i < MEETINGS_TO_TRY; i++) {
+    const further = meetFurther(world, planned, [{ overS: expectedS(world, planned) }]);
+    if (!further) break;
+    planned = withApproach(further);
+  }
   const forces = placeForces(world, planned, random, tries);
-  const routed = routeFlights(() => random('route'), world, planned, [...known, ...circlesOf(sitesOf(planned, forces))]);
+  const routeTo = (goal) => routeFlights(() => random('route'), world, goal, [
+    ...knownCircles(world.mission, goal.objective), ...circlesOf(sitesOf(goal, forces))]);
+  let [met, routed] = [planned, routeTo(planned)];
+  for (let i = 0; i < MEETINGS_TO_TRY; i++) {
+    const further = meetFurther(world, met, timeFlights(world, met, routed));
+    if (!further) break;
+    [met, routed] = [further, routeTo(further)];
+  }
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
-  const scene = waitForFlights({ ...world, ground }, planned, timeFlights(world, planned, routed));
+  const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed));
   const flights = timeFlights(world, scene, routed);
 
   // the reasons speak of the axis that is flown
@@ -125,7 +147,8 @@ function placeForces(world, scene, random, tries) {
     airfield, fighters, groups, points,
     unspent: { points: Math.max(0, budget - points), code: force.unspentCode },
     refused: [
-      ...(airfield && !objective.level ? [{ role: 'airDefence', code: 'BUDGET_SPENT' }] : []), ...force.refused,
+      ...(airfield && !objective.level ? [{ role: 'airDefence', code: 'BUDGET_SPENT' }] : []), ...withoutEscort(world, objective),
+      ...force.refused,
       ...notPlaced(plans), ...(force.fighters && !fighters ? [{ role: 'fighters', code: 'NO_PLACE' }] : []),
     ],
   };
@@ -141,6 +164,10 @@ function knownCircles(mission, { group, x, y }) {
 
 /** What makes the objective: itself, the escort of a column, the force that faces it, when we place them. */
 const partsOf = ({ guard = [], friends, isThere, ...objective }) => [objective, ...guard, ...(friends && !isThere ? [friends] : [])];
+
+/** A column that we place and that nothing covers: it is said, with why. */
+const withoutEscort = ({ means }, { way, escort }) => (!way || escort ? [] : [leastEscort(means)
+  ? { role: 'escort', code: 'BUDGET_SPENT' } : { role: 'escort', code: 'NOT_IN_SERVICE', params: { year: means.year } }]);
 
 const pointsOf = (plan) => [plan, ...(plan.guard || [])].reduce((sum, group) => sum + (group.points || 0), 0);
 
@@ -164,14 +191,21 @@ function placeSlots(world, scene, wanted, airfield, random, tries) {
   const groundWithout = (slot) => {
     const ground = createGround(world.terrain, world.mission, world.tables);
     partsOf(objective).filter((part) => part.units).forEach((part) => ground.occupy(part));
-    if (objective.advance?.from) ground.occupy({ ...objective.advance.from, radiusM: objective.advance.radiusM, units: [] });
+    if (objective.advance?.from) {
+      const { line, halfWidthM } = laneOf(objective.advance);
+      ground.occupy({ ...objective.advance.from, radiusM: objective.advance.radiusM, units: [] });
+      ground.keepLane(line, halfWidthM);
+    }
+    if (objective.road) ground.keepLane(objective.road, ROAD_SIDE_M);
     if (airfield) ground.occupy({ ...objective, units: airfield.units });
     plans.forEach((plan, other) => { if (plan && other !== slot) ground.occupy(plan); });
     return ground;
   };
   const place = (group, retry, ground) => {
     const placer = PLACERS[kindOfSlot(group.slot)] || placeDefence;
-    const plan = placer(random(group.slot, retry), { ...world, ground }, scene, group);
+    // where columns of the enemy drive, nobody of ours stands
+    const roads = [objective, ...plans.values()].flatMap((other) => (other?.road ? [other.road] : []));
+    const plan = placer(random(group.slot, retry), { ...world, ground }, { ...scene, roads }, group);
     plans.set(group.slot, plan && { ...group, ...plan });
     return plans.get(group.slot);
   };
@@ -212,8 +246,12 @@ function tooFar(world, { objective }, flights) {
   return [{ role: 'flight', code: 'TOO_FAR_FOR_SESSION', params }];
 }
 
+/** How close the road of a column comes to the troops of a side, in metres; infinite when it stays well clear. */
+const nearestToRoad = (mission, side, road, tables) => Math.min(Infinity,
+  ...placesNear(road, armedPlaces(mission, side, tables), ARMED_CLEARANCE_M).map(({ metres }) => metres));
+
 /** What the players should know: said once per cause, whatever the number of flights. */
-function warnings({ mission, order, means }, { bases, objective, story: { contact, meeting } }, flights) {
+function warnings({ mission, order, means, tables }, { bases, objective, story: { contact, meeting } }, flights) {
   const { near } = order.objective;
   const farM = near && !objective.given ? Math.round(distance(near, objective)) : 0;
   const isUnderThreat = mission.threats.some((t) => isLongArm(t.rangeM) && bases.some((b) => covers(circleOf(t), b)));
@@ -221,7 +259,9 @@ function warnings({ mission, order, means }, { bases, objective, story: { contac
   const isAny = (test) => flights.some(({ route }) => test(route));
   const { atS = Infinity } = contact || meeting || {};
   const lateMin = flights.length ? Math.round((Math.min(...flights.map((f) => f.overS)) - atS) / 60) : 0;
-  const isHunted = flights.some((f) => f.role === 'sead' || f.category === 'helicopter');
+  const isHunted = flights.some((f) => f.role === 'sead' || (f.category === 'helicopter'
+    && aircraftFacts(f.type, tables, f.category).weight >= ATTACK_HELICOPTER));
+  const friendsM = objective.given && objective.road ? nearestToRoad(mission, order.side, objective.road, tables) : Infinity;
   const said = (isTrue, role, code, params) => (isTrue ? [{ role, code, ...(params && { params }) }] : []);
   return [
     ...said(!isInPeriod(order.date, order.period), 'order', 'DATE_OUT_OF_PERIOD', { year: means.year }),
@@ -231,6 +271,8 @@ function warnings({ mission, order, means }, { bases, objective, story: { contac
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
     ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
+    ...said(objective.march?.isStopped, 'objective', 'COLUMN_ARRIVES_FIRST'),
+    ...said(friendsM < ARMED_CLEARANCE_M, 'objective', 'COLUMN_MEETS_FRIENDS', { distanceM: Math.round(friendsM) }),
     ...said(!contact && lateMin >= COLUMN_PASSED_MIN, 'flight', 'COLUMN_PASSED', { minutes: lateMin }),
     ...said(isAny((r) => !r.ipSafe), 'flight', 'INITIAL_POINT_UNDER_FIRE'),
     ...said(isAny((r) => !r.exitSafe), 'flight', 'WAY_OUT_UNDER_FIRE'),
@@ -238,6 +280,8 @@ function warnings({ mission, order, means }, { bases, objective, story: { contac
     ...flights.filter((f) => f.group && !f.routable).flatMap((f) => said(true, 'flight', 'ROUTE_KEPT', { groupId: f.group.id })),
   ];
 }
+
+const leastStartUp = (flights) => Math.min(...flights.map(({ category }) => SESSION[category].startUpMin));
 
 function summarize(world, scene, forces, flights) {
   const { objective, base, kind, story } = scene;
@@ -261,6 +305,6 @@ function summarize(world, scene, forces, flights) {
       ...(overS !== undefined && { overS }),
     })),
     ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }), ...(start && { start }),
-    ...(GENRES[world.order.genre].keepsHours && { startUpMin: START_UP_MIN }),
+    ...(GENRES[world.order.genre].keepsHours && { startUpMin: leastStartUp(flights.length ? flights : [world.players]) }),
   };
 }

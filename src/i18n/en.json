@@ -1158,11 +1158,13 @@
  "success.support.holds": "the attack is broken and our troops still hold.",
  "success.support.advances": "the enemy position falls and our troops are still there.",
  "success.interdiction": "the column is stopped before {hour}.",
+ "success.interdiction.stops": "the column is destroyed where it halts.",
  "success.airDefence.site": "the site no longer fires.",
  "success.airDefence.radar": "the radar no longer transmits.",
  "hours.support": "First shots at {hour}, flights there at {over}.",
  "hours.support.alone": "First shots at {hour}.",
  "hours.interdiction": "Meeting at {hour}.",
+ "hours.interdiction.stops": "It is there at {hour}.",
  "hours.airDefence": "First flights over the objective at {over}.",
  "hours.later": "The next ones {minutes} min later.",
 
@@ -1333,6 +1335,9 @@
  "draw.OVER_FRIENDS": "The flights come in over the friendly forces: mind the fire.",
  "draw.FRIENDS_GONE": "Our troops would hold about {holdsMin} min alone, and the flights come {minutes} min after the first shots.",
  "draw.COLUMN_PASSED": "The column will have passed {minutes} min before the flights come: it will be further on its way.",
+ "draw.COLUMN_ARRIVES_FIRST": "The flights do not come in time to stop the column on its way: it is to be destroyed where it halts.",
+ "draw.COLUMN_MEETS_FRIENDS": "The column passes {distance} from our troops: it may have its battle without the flights.",
+ "draw.FRIENDS_ON_THE_WAY": "Any column would pass less than 5 km from our troops, and have its battle without the flights: move them away, or ask for another place.",
 
  "why.then": "{text} (at the draw)",
  "why.NEAR_PLACE": "{distance} {towards} {ofPlace}",

@@ -2,7 +2,7 @@
 
 import { distance, headingTo } from '../core/geo.js';
 import { airfieldDefencePoints, runwayOf } from './airfield.js';
-import { meetFriends } from './contact.js';
+import { meetFriends, withReach } from './contact.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
 import { isInSession } from './bases.js';
 import { GENRES } from './genres.js';
@@ -31,6 +31,8 @@ const BUILDING = { minLengthM: 30, maxLengthM: 160, minWidthM: 14 };
 /** These want to see far: a height is worth more to them than a road or a town. */
 const WANT_A_VIEW = new Set(['earlyWarning', 'radioRelay']);
 const VIEW_WORTH_M = 20;
+/** Two airfields closer than this are one place: nobody takes off within range of the guns that he comes to strike. */
+const NEXT_AIRFIELD_M = 12000;
 /** The decks that were measured are 15 or 16 m wide. */
 const DECK_WIDTH_M = 16;
 
@@ -140,7 +142,10 @@ function withinBudget(world, template, site, complete) {
 }
 
 /** Close support: a site of the enemy, with our force in front of it. */
-const searchContact = (world, random, kind, base) => searchSite(world, random, kind, base, meetFriends(world, random, base));
+function searchContact(asked, random, kind, base) {
+  const world = { ...asked, means: withReach(asked.means) };
+  return searchSite(world, random, kind, base, meetFriends(world, random, base));
+}
 
 /** Near a place, the nearest bridge. Anywhere, one whose deck was measured if there is one: a zone drawn around another may miss it. */
 function searchBridge(world, random, kind, base) {
@@ -197,7 +202,8 @@ function pickOnMap(world, random, base, list, isAirfield = false) {
   const { near } = world.order.objective;
   if (near) {
     const sorted = list.map((o) => ({ o, d: distance(o, near) }))
-      .filter((e) => e.d <= SEARCH_RINGS_M.at(-1) && isPossible(world, e.o, base)).sort((a, b) => a.d - b.d);
+      .filter((e) => e.d <= SEARCH_RINGS_M.at(-1) && isPossible(world, e.o, base))
+      .filter((e) => !isAirfield || distance(e.o, base) >= NEXT_AIRFIELD_M).sort((a, b) => a.d - b.d);
     return sorted.length ? sorted[0].o : null;
   }
   const inRange = list.filter((o) => inReach(world, o, base) && (isAirfield || isOnEnemySide(world, o, base)));
