@@ -889,7 +889,7 @@
  "weather.dustVisibility": "Visibility",
 
  "sides.title": "Sides",
- "sides.count": "{blue} blue, {red} red",
+ "sides.count": "blue {blue}, red {red}",
  "sides.text": "A country can change sides as long as it has nothing in the mission.",
  "sides.country": "Country to move",
  "sides.to": "To {side}",

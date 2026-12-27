@@ -1,4 +1,5 @@
 """« Générer… »: from the order to a mission that can be changed, drawn again whole or in part, and undone in one step."""
+import math
 import re
 
 import pytest
@@ -62,6 +63,49 @@ def test_what_is_touched_or_put_by_hand_stays_through_another_draw(online):
     mission.button('group.back').click()
     mission.button('order.again').click()
     assert [group for group in groups(mission) if group['name'] == 'À moi']
+
+
+def test_a_flight_put_by_hand_is_led_to_the_objective_of_each_draw(online):
+    mission = online().with_terrain()
+    mission.start('blank')
+    [base] = mission.ask('list_airbases', text='Rayak')['airbases']
+    flight = mission.ask('add_flight', side='blue', country='CJTF Blue', type='Mi-24P', count=2, player=True, start='parkingCold',
+                         airbaseId=base['id'])['groupId']
+
+    def far_from_objective():
+        objective = mission.page.evaluate('missionGenerator.store.state.meta.objective')
+        place = mission.group(objective['group']) if 'group' in objective else next(
+            target for target in mission.ask('list_objects', kind='target')['items'] if target['id'] == objective['target'])
+        return min(math.dist((point['x'], point['y']), (place['x'], place['y'])) for point in mission.group(flight)['route'])
+    mission.button('foot.generate').click()
+    mission.order('TIR-5')
+    mission.button('order.generate').click()
+    mission.page.wait_for_function('missionGenerator.store.state.meta.generator')
+    assert far_from_objective() < 5000
+    mission.button('order.again').click()
+    assert far_from_objective() < 5000 and len(mission.group(flight)['units']) == 2
+
+
+def test_the_whole_way_with_the_keyboard(online):
+    mission = online().with_terrain()
+    page, press = mission.page, mission.page.keyboard.press
+    page.get_by_role('button', name=mission.texts['start.generate.title']).focus()
+    press('Enter')
+    mission.field('order.period=coldWar').focus()
+    press('ArrowRight')
+    assert mission.field('order.period=modern').get_attribute('aria-checked') == 'true'
+    mission.button('order.generate').focus()
+    press('Enter')
+    page.wait_for_function('missionGenerator.store')
+    rows = page.locator('.mg-item')
+    rows.nth(1).focus()
+    press('Enter')
+    assert mission.chosen() and rows.nth(1).get_attribute('aria-current') == 'true'
+    page.locator('.mg-foot .mg-primary').focus()
+    press('Enter')
+    assert page.locator('.mg-window').evaluate('window => window.contains(document.activeElement)')
+    press('Escape')
+    assert page.locator('.mg-window').count() == 0
 
 
 # ---- what was put as one thing
