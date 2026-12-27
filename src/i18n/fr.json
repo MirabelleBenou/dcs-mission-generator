@@ -637,7 +637,7 @@
  "templates.period.year": "En {year}",
  "templates.period.coldWar": "Guerre froide",
  "templates.period.modern": "Moderne",
- "templates.search": "Chercher un gabarit, un véhicule",
+ "templates.search": "Nom ou véhicule",
  "templates.role": "Rôle",
  "templates.role.any": "Tous les rôles",
  "templates.none": "Aucun gabarit ne correspond.",

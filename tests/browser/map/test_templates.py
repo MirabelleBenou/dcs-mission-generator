@@ -242,10 +242,10 @@ def screens(page):
     yield 'ours'
     press(window, 'copy')
     yield 'mine'
-    field(window, 'name').fill('Un gabarit au nom assez long')
+    field(window, 'name').fill('Osa du col, à moi')
     field(window, 'name').press('Tab')
     window.locator('.mg-plan').press('ArrowUp')
-    yield 'a long name'
+    yield 'changed'
     press(window, 'new')
     yield 'empty'
 

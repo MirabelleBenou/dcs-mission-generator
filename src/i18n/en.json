@@ -637,7 +637,7 @@
  "templates.period.year": "In {year}",
  "templates.period.coldWar": "Cold War",
  "templates.period.modern": "Modern",
- "templates.search": "Search a template, a vehicle",
+ "templates.search": "Name or vehicle",
  "templates.role": "Role",
  "templates.role.any": "All roles",
  "templates.none": "No template matches.",
