@@ -1,0 +1,244 @@
+/** Putting ground groups and statics in the mission. */
+import { fromJS, setIn } from '../lua.js';
+import { insertGroup, freeName, nextIds, usedNames, checkName } from '../edit.js';
+import { hasStock, newStock, staticGroup, staticLook, vehicleGroup } from '../build.js';
+import { pointsOf, putRoute, waypoint } from '../route.js';
+import { requireGround } from '../ground.js';
+import { headingTo } from '../geo.js';
+import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
+import { countryHas, typeInfo } from '../tables.js';
+import { withRoot } from '../state.js';
+import { Refusal } from '../refusal.js';
+import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
+
+const MAX_VEHICLES = 99;
+const UNIT_SPEC = fields({
+  type: NAME,
+  'count?': { type: 'integer', minimum: 1, maximum: MAX_VEHICLES },
+  'name?': NAME,
+  'skill?': { enum: AI_SKILLS },
+  'pos?': POINT,
+  'headingDeg?': DEGREES,
+});
+
+/** Refuses a type that DCS does not have, or that the country does not. */
+export function requireType(tables, category, type, country) {
+  if (!typeInfo(tables, category, type)) throw new Refusal('UNKNOWN_TYPE', { category, type });
+  if (!countryHas(tables, country, category, type)) throw new Refusal('TYPE_NOT_IN_COUNTRY', { country, type });
+}
+
+/** Names for a group and its units, all free. A name that was asked for is refused when it is taken; one that we make up is changed. */
+export function newNames(state, wanted, made, unitNames) {
+  const used = usedNames(state),
+    name = wanted ?? freeName(made, used.group);
+  if (wanted !== undefined) checkName('group', wanted, used);
+  const units = unitNames.map((unitName, i) => {
+    if (unitName !== undefined) checkName('unit', unitName, used);
+    const free = unitName ?? freeName(`${name}-${i + 1}`, used.unit);
+    used.unit.add(free);
+    return free;
+  });
+  return { name, units };
+}
+
+/** The units of a new ground group. Those that say where they are stand there; the others are laid out from `pos`. */
+function standing(ctx, specs, names, { country, pos, headingDeg, layout, spacingM, road }) {
+  const places = placesOf(layout, specs.length, pos, headingDeg, spacingM);
+  return specs.map((spec, i) => {
+    const { type, skill } = spec,
+      { x, y } = spec.pos ?? places[i];
+    requireType(ctx.tables, 'vehicle', type, country);
+    requireGround(ctx.terrain, 'vehicle', { x, y }, { road }, { index: i, type });
+    return { name: names[i], type, skill, x, y, headingDeg: spec.headingDeg ?? headingDeg };
+  });
+}
+
+/** Adds one ground group. */
+export function addVehicles(ctx, state, input) {
+  const {
+    side,
+    country,
+    pos,
+    units,
+    name,
+    layout = 'column',
+    spacingM = USUAL_SPACING_M,
+    route = [],
+    orders,
+    lateActivation,
+    meta,
+  } = input;
+  const specs = units.flatMap((spec) => Array(spec.count ?? 1).fill(spec));
+  if (specs.length > MAX_VEHICLES) throw new Refusal('GROUP_FULL', { maximum: MAX_VEHICLES });
+  const wanted = specs.map((spec) => (spec.count > 1 ? undefined : spec.name));
+  const ids = nextIds(state),
+    names = newNames(state, name, specs[0].type, wanted),
+    action = route[0]?.formation;
+  // a column that is going somewhere is laid out behind its first unit, not across the road
+  const headingDeg = input.headingDeg ?? (route.length ? headingTo(pos, route[0].pos) : 0);
+  const placed = standing(ctx, specs, names.units, { country, pos, headingDeg, layout, spacingM, road: action === 'On Road' });
+  const built = placed.map((unit, i) => ({ id: ids.unit + i, ...unit }));
+  const group = vehicleGroup({ id: ids.group, name: names.name, units: built, action, orders, lateActivation });
+  const table = routed(ctx, 'vehicle', fromJS(group), route),
+    laid = specs.some((spec) => spec.pos) ? {} : { formation: layout, spacingM };
+  const next = insertGroup(ctx, state, { side, country, category: 'vehicle' }, table, {
+    source: 'placed',
+    role: 'placed',
+    ...laid,
+    ...meta,
+  });
+  return { state: next, groupId: ids.group, unitIds: built.map((unit) => unit.id) };
+}
+
+/** The table of a new group with the waypoints that follow its start. */
+export function routed(ctx, category, table, route) {
+  if (!route.length) return table;
+  return putRoute(ctx, { table, category }, [...pointsOf(table), ...route.map((point) => waypoint(ctx, category, point))]).table;
+}
+
+/** Adds one static, with its stock when it is a depot or a helicopter pad. */
+export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg = 0, name, livery, dead, meta }) {
+  const look = staticLook(ctx.tables, type),
+    aircraft = look.category === 'Planes' || look.category === 'Helicopters';
+  requireGround(ctx.terrain, 'static', pos, { aircraft }, { type });
+  const ids = nextIds(state),
+    used = usedNames(state);
+  if (name !== undefined) checkName('group', name, used);
+  const groupName = name ?? freeName(type.replace(/^\./, ''), used.group),
+    unitName = freeName(groupName, used.unit);
+  const group = staticGroup({ id: ids.group, unitId: ids.unit, name: groupName, unitName, type, look, ...pos, headingDeg, livery, dead });
+  const next = insertGroup(ctx, state, { side, country, category: 'static' }, fromJS(group), { source: 'placed', role: 'placed', ...meta });
+  return { state: hasStock(look.category) ? withStock(next, ids.unit, side) : next, groupId: ids.group, unitIds: [ids.unit] };
+}
+
+/** The state with a stock for a unit: DCS wants one for each depot and each pad. */
+export function withStock(state, unitId, side) {
+  const { warehouses } = state.docs;
+  return warehouses ? withRoot(state, 'warehouses', setIn(warehouses.root, ['warehouses', unitId], newStock(side))) : state;
+}
+
+export const addGroup = defineOp({
+  name: 'add_group',
+  summary: 'Puts a ground group on the map.',
+  input: fields({
+    side: SIDE,
+    country: NAME,
+    pos: POINT,
+    units: { type: 'array', minItems: 1, items: UNIT_SPEC },
+    'name?': NAME,
+    'headingDeg?': DEGREES,
+    'layout?': { enum: LAYOUT_NAMES },
+    'spacingM?': { type: 'number', minimum: MIN_SPACING_M },
+    'route?': { type: 'array', items: WAYPOINT },
+    'orders?': ORDERS,
+    'lateActivation?': YES_NO,
+    'meta?': META,
+  }),
+  refuses: [
+    REFUSALS.unknownType,
+    REFUSALS.unknownCountry,
+    REFUSALS.notInCountry,
+    REFUSALS.otherSide,
+    REFUSALS.badGround,
+    REFUSALS.outside,
+    REFUSALS.nameTaken,
+    REFUSALS.noTime,
+    REFUSALS.speedAndTime,
+    REFUSALS.notForCategory,
+    { code: 'GROUP_FULL', when: 'more than 99 units' },
+  ],
+  returns: { groupId: 'id of the group', unitIds: 'ids of its units' },
+  run(ctx, input) {
+    const { state, ...ids } = addVehicles(ctx, ctx.state, input);
+    return { state, ...ids, changed: [{ kind: 'group', id: ids.groupId }] };
+  },
+});
+
+export const addStatic = defineOp({
+  name: 'add_static',
+  summary: 'Puts a building, or any static, on the map.',
+  input: fields({
+    side: SIDE,
+    country: NAME,
+    type: NAME,
+    pos: POINT,
+    'headingDeg?': DEGREES,
+    'name?': NAME,
+    'livery?': NAME,
+    'dead?': YES_NO,
+    'meta?': META,
+  }),
+  refuses: [
+    { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
+    REFUSALS.unknownCountry,
+    REFUSALS.otherSide,
+    REFUSALS.badGround,
+    REFUSALS.outside,
+    REFUSALS.nameTaken,
+  ],
+  returns: { groupId: 'id of the group', unitId: 'id of the unit' },
+  run(ctx, input) {
+    const {
+      state,
+      groupId,
+      unitIds: [unitId],
+    } = addOneStatic(ctx, ctx.state, input);
+    return { state, groupId, unitId, changed: [{ kind: 'group', id: groupId }] };
+  },
+});
+
+const PIECE = fields({ type: NAME, pos: POINT, 'headingDeg?': DEGREES, 'skill?': { enum: AI_SKILLS }, 'name?': NAME });
+const PIECES = fields({
+  category: { enum: ['vehicle', 'static'] },
+  units: { type: 'array', minItems: 1, items: PIECE },
+  'name?': NAME,
+  'country?': NAME,
+  'route?': { type: 'array', items: WAYPOINT },
+  'orders?': ORDERS,
+});
+
+export const placeTemplate = defineOp({
+  name: 'place_template',
+  summary: 'Puts the groups of a template on the map, all or none. The template is already worked out: each unit says where it stands.',
+  input: fields({
+    templateId: NAME,
+    level: { enum: ['easy', 'normal', 'hard'] },
+    side: SIDE,
+    country: NAME,
+    groups: { type: 'array', minItems: 1, items: PIECES },
+    'threatPoints?': { type: 'number', minimum: 0 },
+    'meta?': META,
+  }),
+  refuses: [
+    REFUSALS.unknownType,
+    REFUSALS.unknownCountry,
+    REFUSALS.notInCountry,
+    REFUSALS.otherSide,
+    REFUSALS.badGround,
+    REFUSALS.outside,
+    REFUSALS.nameTaken,
+    REFUSALS.noTime,
+    REFUSALS.speedAndTime,
+    { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know' },
+    { code: 'GROUP_FULL', when: 'more than 99 units' },
+  ],
+  returns: { groupIds: 'ids of the groups, one for each static', unitIds: 'ids of all the units', threatPoints: 'what the template costs' },
+  run(ctx, { templateId, level, side, country, groups, threatPoints = 0, meta }) {
+    const groupIds = [],
+      unitIds = [];
+    let { state } = ctx;
+    const put = (add, input) => {
+      // the first group carries the points of the whole, so that adding up the groups gives the right sum
+      const notes = { template: templateId, level, threatPoints: groupIds.length ? 0 : threatPoints, ...meta },
+        made = add(ctx, state, { side, country, ...input, meta: notes });
+      ({ state } = made);
+      groupIds.push(made.groupId);
+      unitIds.push(...made.unitIds);
+    };
+    for (const { category, units, country: own = country, name, ...rest } of groups) {
+      if (category === 'vehicle') put(addVehicles, { country: own, ...(name && { name }), pos: units[0].pos, units, ...rest });
+      else for (const { skill, ...piece } of units) put(addOneStatic, { country: own, ...piece });
+    }
+    return { state, groupIds, unitIds, threatPoints, changed: groupIds.map((id) => ({ kind: 'group', id })) };
+  },
+});

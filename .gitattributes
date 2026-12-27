@@ -1,0 +1,3 @@
+# a built page and a data file: never shown line by line
+dist/*.html -diff linguist-generated
+*.mgt binary

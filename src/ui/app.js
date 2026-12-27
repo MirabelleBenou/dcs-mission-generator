@@ -1,0 +1,49 @@
+/**
+ * What the parts of the page share: the open mission, the terrain, what is shown. No DOM here, so that it runs in Node too.
+ *
+ * @typedef {Object} App
+ * @property {Object|null} store     the open mission: what createStore of src/core returns (ARCHITECTURE.md, section 6); null at home
+ * @property {Object|null} terrain   the terrain of the theatre: what openTerrain returns (section 7); null until it is there
+ * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
+ * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
+ * @property {(store: Object) => void} openMission
+ * @property {() => void} closeMission
+ * @property {(terrain: Object|null) => void} setTerrain
+ * @property {(view: string) => void} show   a panel, or 'map'
+ * @property {(fn: (what: 'mission'|'state'|'terrain'|'view') => void) => void} onChange
+ *   'mission': another one, or none; 'state': an operation, an undo or a redo; 'terrain', 'view': the property changed
+ */
+
+/** @returns {App} */
+export function createApp() {
+  const listeners = [];
+  const tell = what => listeners.forEach(fn => fn(what));
+  const app = {
+    store: null,
+    terrain: null,
+    panel: 'mission',
+    onMap: false,
+    openMission(store) {
+      app.store = store;
+      store.subscribe(() => app.store === store && tell('state'));
+      app.panel = 'mission';
+      tell('mission');
+    },
+    closeMission() {
+      app.store = null;
+      Object.assign(app, { panel: 'mission', onMap: false });
+      tell('mission');
+    },
+    setTerrain(terrain) {
+      app.terrain = terrain;
+      tell('terrain');
+    },
+    show(view) {
+      app.onMap = view === 'map';
+      if (!app.onMap) app.panel = view;
+      tell('view');
+    },
+    onChange: fn => listeners.push(fn),
+  };
+  return app;
+}

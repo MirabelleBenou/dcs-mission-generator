@@ -1,0 +1,172 @@
+/** Moving things. */
+import { assign, get, list, relist, setIn } from '../lua.js';
+import { offset } from '../geo.js';
+import { findGroup, findUnit, findZone, putZone, saveGroup } from '../edit.js';
+import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
+import { requireGround, requireInside } from '../ground.js';
+import { withMeta } from '../state.js';
+import { indexOf } from '../walk.js';
+import { Refusal } from '../refusal.js';
+import { DEGREES, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
+import { resolveRefs } from './refs.js';
+
+export const MOVABLE = ['group', 'unit', 'zone', 'target'];
+const placeOf = (table) => ({ x: get(table, 'x'), y: get(table, 'y') });
+const added = (point, by) => ({ x: point.x + by.x, y: point.y + by.y });
+
+/** Where a thing is: a group is where its first unit is. */
+export function anchorOf(state, { kind, id }) {
+  if (kind === 'group') return placeOf(get(findGroup(state, id).table, 'units', 1) ?? findGroup(state, id).table);
+  if (kind === 'unit') return placeOf(unitIn(findUnit(state, id).table, id));
+  return kind === 'zone' ? placeOf(findZone(state, id)) : state.meta.targets.find((target) => target.id === id);
+}
+
+export function unitIn(table, id) {
+  return list(get(table, 'units')).find((unit) => get(unit, 'unitId') === id);
+}
+
+/** Refuses to move what is tied: a flight on its stand, a ship or a pad that others stand on, a static that stands on a ship. */
+function requireFree(state, { table, category }, ref) {
+  if (category === 'static' && get(pointsOf(table)[0], 'linkUnit') !== undefined)
+    throw new Refusal('KEPT_AS_IS', { ...ref, why: 'linked' });
+  if (category !== 'static' && isParked(table)) throw new Refusal('PARKED', ref);
+  const units = new Set(list(get(table, 'units')).map((unit) => get(unit, 'unitId')));
+  const carried = indexOf(state.docs.mission.root).all.filter(
+    (other) => other.table !== table && units.has(get(pointsOf(other.table)[0], 'linkUnit') ?? get(pointsOf(other.table)[0], 'helipadId')),
+  );
+  if (carried.length) throw new Refusal('CARRIES_OBJECTS', { ...ref, groups: carried.map((other) => get(other.table, 'groupId')) });
+}
+
+/** Refuses a group with a unit where it cannot stand. */
+export function requireStands(ctx, table, category) {
+  const kind = get(table, 'units', 1, 'category'),
+    road = get(pointsOf(table)[0], 'action') === 'On Road';
+  for (const unit of list(get(table, 'units'))) {
+    const how = { road, aircraft: kind === 'Planes' || kind === 'Helicopters' };
+    requireGround(ctx.terrain, category, placeOf(unit), how, { unitId: get(unit, 'unitId'), type: get(unit, 'type') });
+  }
+}
+
+/** A static has one point and no hours: it is moved as it stands. */
+function moveStatic(ctx, { table, category }, by) {
+  const moved = (t) => assign(t, added(placeOf(t), by));
+  const next = setIn(setIn(moved(table), ['units', 1], moved(get(table, 'units', 1))), ['route', 'points', 1], moved(pointsOf(table)[0]));
+  requireStands(ctx, next, category);
+  return { table: next, legs: [] };
+}
+
+/** Moves a group: its route goes along, or only its start does (`keep`). */
+export function moveGroup(ctx, state, ref, by, route) {
+  const placement = findGroup(state, ref.id),
+    { table, category } = placement;
+  requireFree(state, placement, ref);
+  if (category === 'static') return saved(state, placement, moveStatic(ctx, placement, by));
+  const units = get(table, 'units'),
+    [start, ...rest] = pointsOf(table),
+    shift = (t) => assign(t, added(placeOf(t), by));
+  const result =
+    route === 'keep' && rest.length
+      ? putRoute(ctx, { table: setIn(table, ['units'], relist(units, list(units).map(shift))), category }, [shift(start), ...rest])
+      : shiftGroup(ctx, placement, by);
+  requireStands(ctx, result.table, category);
+  return saved(state, placement, result);
+}
+
+function saved(state, placement, { table, legs }) {
+  return { state: saveGroup(state, placement, table), legs };
+}
+
+/** One unit moves alone. The first one is the start of the group, so its route starts there. */
+function moveUnit(ctx, state, ref, by) {
+  const placement = findUnit(state, ref.id),
+    { table, category } = placement,
+    unit = unitIn(table, ref.id),
+    units = get(table, 'units');
+  if (category === 'static') return moveGroup(ctx, state, { kind: 'group', id: get(table, 'groupId') }, by);
+  requireFree(state, placement, ref);
+  const moved = assign(unit, added(placeOf(unit), by)),
+    road = get(pointsOf(table)[0], 'action') === 'On Road';
+  requireGround(ctx.terrain, category, placeOf(moved), { road }, { unitId: ref.id, type: get(unit, 'type') });
+  const next = setIn(
+    table,
+    ['units'],
+    relist(
+      units,
+      list(units).map((u) => (u === unit ? moved : u)),
+    ),
+  );
+  if (get(units, 1) !== unit) return saved(state, placement, { table: next, legs: [] });
+  const [start, ...rest] = pointsOf(table);
+  return saved(state, placement, putRoute(ctx, { table: next, category }, [assign(start, placeOf(moved)), ...rest]));
+}
+
+function moveZone(ctx, state, { id }, by) {
+  const zone = findZone(state, id),
+    corners = get(zone, 'verticies'),
+    shift = (t) => assign(t, added(placeOf(t), by));
+  requireInside(ctx.terrain, placeOf(shift(zone)));
+  const moved = corners ? setIn(shift(zone), ['verticies'], relist(corners, list(corners).map(shift))) : shift(zone);
+  return { state: putZone(state, zone, moved), legs: [] };
+}
+
+/** The zone around a target of the map goes with it. */
+function moveTarget(ctx, state, { id }, by, along) {
+  const target = state.meta.targets.find((t) => t.id === id),
+    place = added(target, by);
+  requireInside(ctx.terrain, place);
+  const next = withMeta(state, { targets: state.meta.targets.map((t) => (t === target ? { ...t, ...place } : t)) });
+  return target.zoneId && !along.has(`zone ${target.zoneId}`) ? moveZone(ctx, next, { id: target.zoneId }, by) : { state: next, legs: [] };
+}
+
+function shiftOf(state, first, { to, byBearingDeg, byDistanceM }) {
+  const relative = byBearingDeg !== undefined && byDistanceM !== undefined;
+  if ((to === undefined) !== relative || (!relative && (byBearingDeg !== undefined || byDistanceM !== undefined))) {
+    throw new Refusal('NEED_ONE_TARGET', { allowed: ['to', 'byBearingDeg + byDistanceM'] });
+  }
+  const from = anchorOf(state, first),
+    end = to ?? offset(from, byBearingDeg, byDistanceM);
+  return { x: end.x - from.x, y: end.y - from.y };
+}
+
+export const moveObjects = defineOp({
+  name: 'move_objects',
+  summary: 'Moves groups, units, zones and targets together.',
+  input: fields({
+    refs: refs(MOVABLE),
+    'to?': POINT,
+    'byBearingDeg?': DEGREES,
+    'byDistanceM?': METRES,
+    'route?': { enum: ['shift', 'keep'] },
+  }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.badGround,
+    REFUSALS.outside,
+    REFUSALS.parked,
+    REFUSALS.noTime,
+    { code: 'NEED_ONE_TARGET', when: 'give `to`, the new place of the first, or a bearing and a distance' },
+    { code: 'CARRIES_OBJECTS', when: 'other groups stand on this ship or this pad' },
+    { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
+  ],
+  returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route' },
+  run(ctx, { refs: wanted, route = 'shift', ...where }) {
+    const found = resolveRefs(ctx.state, wanted),
+      by = shiftOf(ctx.state, found[0], where),
+      along = new Set(found.map((r) => `${r.kind} ${r.id}`));
+    const roadLegs = {};
+    let { state } = ctx;
+    for (const ref of found) {
+      const step =
+        ref.kind === 'group'
+          ? moveGroup(ctx, state, ref, by, route)
+          : ref.kind === 'unit'
+            ? moveUnit(ctx, state, ref, by)
+            : ref.kind === 'zone'
+              ? moveZone(ctx, state, ref, by)
+              : moveTarget(ctx, state, ref, by, along);
+      state = step.state;
+      if (step.legs.length) roadLegs[ref.kind === 'unit' ? get(findUnit(state, ref.id).table, 'groupId') : ref.id] = step.legs;
+    }
+    return { state, changed: found, moved: found, roadLegs };
+  },
+});

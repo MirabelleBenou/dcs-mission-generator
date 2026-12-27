@@ -1,0 +1,71 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - 'lot/**'
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a newer push of the branch cancels the run it makes out of date
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: Build and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Core, terrain and generator tests (Node)
+        run: node --test 'tests/node/**/*.test.js'
+
+      # read only: the pinned commit alone, without the files of Git LFS
+      - name: Fetch Mission Plan at the pinned commit
+        run: |
+          repo=$(python3 -c "import json; print(json.load(open('mission_plan_base.json'))['repo'])")
+          commit=$(python3 -c "import json; print(json.load(open('mission_plan_base.json'))['commit'])")
+          mp="$RUNNER_TEMP/mp"
+          git init -q "$mp"
+          git -C "$mp" remote add origin "$repo"
+          GIT_LFS_SKIP_SMUDGE=1 git -C "$mp" fetch -q --depth 1 origin "$commit"
+          git -C "$mp" -c advice.detachedHead=false checkout -q FETCH_HEAD
+          echo "MG_MP=$mp" >> "$GITHUB_ENV"
+
+      - name: Check that dist/ is what the sources build
+        run: python -B build_mission_generator.py --mp "$MG_MP" --check
+
+      - name: Install the test tools
+        run: |
+          pip install pytest==9.1.1 pytest-xdist==3.8.0 playwright==1.63.0
+          python -m playwright install --with-deps chromium
+
+      - name: Build, tools and page tests (pytest)
+        run: python -m pytest -n 4 --dist loadfile -p no:cacheprovider --durations=10 --junitxml=junit.xml tests/ 2>&1 | tee suite.log
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite
+          path: |
+            junit.xml
+            suite.log
+          if-no-files-found: warn

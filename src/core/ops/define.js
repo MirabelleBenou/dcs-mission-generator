@@ -1,0 +1,91 @@
+/**
+ * What every operation is made of. An operation is a pure function: a state goes in, another comes out, and the first is still there to
+ * undo.
+ */
+import { MARCH_FORMATIONS, WAYPOINT_TYPES } from '../route.js';
+import { GROUP_META } from '../meta.js';
+import { SIDES, CATEGORIES } from '../state.js';
+
+/**
+ * @typedef {{ state: import('../state.js').State, terrain: object | null, tables: object }} Context
+ * @typedef {{ kind: string, id: number }} Ref
+ * @typedef {{ state?: object, changed?: Ref[], warnings?: { code: string, params: object, refs: Ref[] }[] }} Result  with the other
+ *   values it returns
+ */
+
+/**
+ * @param {{ name: string, summary: string, input: object, refuses?: { code: string, when: string }[], returns?: object,
+ *   kind?: 'read' | 'write' | 'file', run: (ctx: Context, input: object) => Result }} op
+ */
+export function defineOp({ kind = 'write', refuses = [], returns = {}, ...op }) {
+  return Object.freeze({ kind, refuses, returns, ...op });
+}
+
+/** The schema of an object that takes these fields and no other. A name that ends with ? is optional. */
+export function fields(shape) {
+  const names = Object.keys(shape),
+    bare = (name) => name.replace(/\?$/, '');
+  return {
+    type: 'object',
+    properties: Object.fromEntries(names.map((name) => [bare(name), shape[name]])),
+    required: names.filter((name) => !name.endsWith('?')),
+    additionalProperties: false,
+  };
+}
+
+export const TEXT = { type: 'string' };
+export const NAME = { type: 'string', minLength: 1 };
+export const YES_NO = { type: 'boolean' };
+export const METRES = { type: 'number', minimum: 0 };
+export const DEGREES = { type: 'number' };
+export const ID = { type: 'integer', minimum: 1 };
+export const SIDE = { enum: SIDES };
+export const CATEGORY = { enum: CATEGORIES };
+export const POINT = fields({ x: { type: 'number' }, y: { type: 'number' } });
+export const AI_SKILLS = ['Average', 'Good', 'High', 'Excellent', 'Random'];
+export const PLAYER_SKILLS = ['Client', 'Player'];
+export const SKILL = { enum: [...AI_SKILLS, ...PLAYER_SKILLS] };
+export const META = GROUP_META;
+/** Rules of engagement: 2 free, 3 return fire, 4 hold. Alarm: 0 automatic, 1 green, 2 red. Dispersal under fire, in seconds. */
+export const ORDERS = fields({
+  'roe?': { enum: [2, 3, 4] },
+  'alarm?': { enum: [0, 1, 2] },
+  'dispersalS?': { type: 'integer', minimum: 0, maximum: 3600 },
+});
+export const WAYPOINT_FIELDS = {
+  'name?': TEXT,
+  'altM?': { type: 'number', minimum: -500, maximum: 30000 },
+  'altRef?': { enum: ['MSL', 'AGL'] },
+  'speedKmh?': { type: 'number', minimum: 1, maximum: 3000 },
+  'etaS?': { type: 'number', minimum: 0 },
+  'type?': { enum: WAYPOINT_TYPES },
+  'formation?': { enum: MARCH_FORMATIONS },
+  'airbaseId?': ID,
+};
+export const WAYPOINT = fields({ pos: POINT, ...WAYPOINT_FIELDS });
+
+/** Things that can be moved, turned or taken away, by id, or by name when only one has it. */
+export function refs(kinds) {
+  return { type: 'array', minItems: 1, items: fields({ kind: { enum: kinds }, 'id?': { type: 'integer' }, 'name?': TEXT }) };
+}
+
+/**
+ * Refusals that several operations share. Two more can come from any that changes a group: AMBIGUOUS_ID, when the file has two things with
+ * one id, and
+ * KEPT_AS_IS, when a group of the file has no unit, no point or no place.
+ */
+export const REFUSALS = {
+  notFound: { code: 'NOT_FOUND', when: 'nothing has this id or this name; `close` gives the names that look like it' },
+  badGround: { code: 'BAD_GROUND', when: 'a unit would stand in water, forest, a town, an airfield or on a steep slope; `why` says which' },
+  outside: { code: 'OUTSIDE_THEATRE', when: 'the place is not on the map' },
+  nameTaken: { code: 'NAME_TAKEN', when: 'the name is taken; `free` gives one that is not' },
+  unknownType: { code: 'UNKNOWN_TYPE', when: 'DCS has no such type: it would turn an aircraft into an A-10C and drop anything else' },
+  notInCountry: { code: 'TYPE_NOT_IN_COUNTRY', when: 'this country does not have this type' },
+  otherSide: { code: 'COUNTRY_ON_OTHER_SIDE', when: 'the country belongs to the other side in this mission' },
+  unknownCountry: { code: 'UNKNOWN_COUNTRY', when: 'DCS has no such country' },
+  parked: { code: 'PARKED', when: 'the group starts from a stand, a runway or a pad, and stays there' },
+  water: { code: 'BAD_GROUND', when: 'a point is where the group cannot stand, or a leg off the roads crosses water' },
+  notForCategory: { code: 'NOT_FOR_CATEGORY', when: 'the field means nothing for this kind of group' },
+  noTime: { code: 'UNREACHABLE_TIME', when: 'the hour of a point cannot be kept; `earliestS` gives the first one that can' },
+  speedAndTime: { code: 'SPEED_AND_TIME', when: 'a point has a fixed speed or a fixed hour, not both' },
+};

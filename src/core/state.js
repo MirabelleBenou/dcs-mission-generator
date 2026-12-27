@@ -1,0 +1,38 @@
+/**
+ * The state of a mission: immutable, so an old one is an undo step.
+ *
+ * @typedef {import('./lua.js').LuaDoc} LuaDoc
+ * @typedef {{ mission: LuaDoc, warehouses: LuaDoc | null, options: LuaDoc | null, dictionary: LuaDoc | null, mapResource: LuaDoc | null
+ *   }} Docs
+ * @typedef {{ theatre: string, docs: Docs, files: ReadonlyArray<import('./zip.js').ZipEntry>, meta: object, archive: object | null }} State
+ */
+import { emptyMeta } from './meta.js';
+
+export const SIDES = Object.freeze(['blue', 'red', 'neutrals']);
+export const CATEGORIES = Object.freeze(['vehicle', 'static', 'plane', 'helicopter', 'ship']);
+
+/**
+ * @param {{ theatre: string, docs: Docs, files: object[], meta?: object, archive?: object | null }} parts
+ * @returns {State}
+ */
+export function newState({ theatre, docs, files, meta = emptyMeta(), archive = null }) {
+  return Object.freeze({ theatre, docs: Object.freeze(docs), files: Object.freeze(files), meta, archive });
+}
+
+/** The state with another root for one of its documents; the same state if the root is the same. */
+export function withRoot(state, doc, root) {
+  if (state.docs[doc].root === root) return state;
+  const docs = Object.freeze({ ...state.docs, [doc]: Object.freeze({ ...state.docs[doc], root }) });
+  return Object.freeze({ ...state, docs });
+}
+
+/** The state with some fields of its meta changed. */
+export function withMeta(state, changes) {
+  return Object.freeze({ ...state, meta: Object.freeze({ ...state.meta, ...changes }) });
+}
+
+/** The state with some fields of the meta of a group changed. */
+export function withGroupMeta(state, groupId, changes) {
+  const { groups } = state.meta;
+  return withMeta(state, { groups: Object.freeze({ ...groups, [groupId]: Object.freeze({ ...groups[groupId], ...changes }) }) });
+}

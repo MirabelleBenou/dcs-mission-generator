@@ -1,0 +1,56 @@
+/** Plane geometry in the frame of a DCS map: x north, y east, metres; headings clockwise from north. */
+
+const TURN = 2 * Math.PI;
+
+/** Degrees in [0, 360), without the noise of the conversion. */
+export function degrees(radians) {
+  return normalDeg(Math.round(normalDeg(radians * (180 / Math.PI)) * 1e6) / 1e6);
+}
+
+/** The same direction, in [0, 360). */
+export function normalDeg(deg) {
+  const rest = deg % 360;
+  return rest < 0 ? rest + 360 : rest || 0;
+}
+
+/** Radians in [0, 2π): the only form that every part of DCS reads. */
+export function radians(deg) {
+  const angle = normalDeg(deg) * (Math.PI / 180);
+  return angle < TURN ? angle : 0;
+}
+
+export function distance(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+/** The heading from one point to another, in degrees. */
+export function headingTo(from, to) {
+  return normalDeg(Math.atan2(to.y - from.y, to.x - from.x) * (180 / Math.PI));
+}
+
+/** The point at `ahead` metres in the heading and `right` metres to its right. */
+export function offset({ x, y }, headingDeg, ahead, right = 0) {
+  const a = headingDeg * (Math.PI / 180),
+    cos = Math.cos(a),
+    sin = Math.sin(a);
+  return { x: x + ahead * cos - right * sin, y: y + ahead * sin + right * cos };
+}
+
+/** The point turned around a pivot. */
+export function turn(point, pivot, byDeg) {
+  return offset(pivot, byDeg, point.x - pivot.x, point.y - pivot.y);
+}
+
+export function centre(points) {
+  const n = points.length;
+  return { x: points.reduce((sum, p) => sum + p.x, 0) / n, y: points.reduce((sum, p) => sum + p.y, 0) / n };
+}
+
+/** The points every `step` metres from one point to another, both ends included. */
+export function along(from, to, step) {
+  const parts = Math.max(1, Math.ceil(distance(from, to) / step));
+  return Array.from({ length: parts + 1 }, (_, i) => ({
+    x: from.x + ((to.x - from.x) * i) / parts,
+    y: from.y + ((to.y - from.y) * i) / parts,
+  }));
+}

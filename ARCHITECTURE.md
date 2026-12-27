@@ -36,7 +36,9 @@ tests/browser/               pytest + Playwright: the built page
 - only `export function`, `export async function`, `export class`, `export const`; no default export, no re-export, no `export { … }`, no dynamic import, no top-level `await`;
 - no import cycle.
 
-JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files.
+`python3 -B tools/bundle.py` checks the modules reached from `src/main.js` in a second, without Mission Plan: it names the file and the line of what it refuses. One name per `export const`, one statement per line for `import`.
+
+JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/i18n/*.json`. A key written twice in one of them stops the build.
 
 **Style.** JSDoc types on every exported function. Lines of 140 characters at most, files of 600 lines at most. Names say what they hold. Comments say why, not what. Code, comments, commit messages in English.
 
@@ -52,7 +54,9 @@ JSON tables are read with `import`-free code: the build embeds them and `src/cor
 | side | `'blue'`, `'red'`, `'neutrals'` |
 | category | `'vehicle'`, `'static'`, `'plane'`, `'helicopter'`, `'ship'` |
 
-A group is named by its `groupId`, a unit by its `unitId`: they do not change while a mission is open.
+A group is named by its `groupId`, a unit by its `unitId`: they do not change while a mission is open. Where several kinds are possible, a thing is a ref: `{ kind: 'group' | 'unit' | 'zone' | 'target', id }`, or `{ kind, name }` when only one has that name. A country is named by its DCS name (`'USSR'`).
+
+A point of a route is named by its place in `GroupView.route`: 0 is the start.
 
 ## 4 · Lua trees — `src/core/lua.js`
 
@@ -65,9 +69,14 @@ setIn(table, path, value)   // a new root; every table off the path is the same 
 removeIn(table, path)       // a new root
 renumber(table)             // a new table with keys 1..n, for lists where DCS wants no hole
 serialize(doc)              // the text; an untouched table is copied from doc.text
+list(table)                 // the values of the number keys, as an array
+relist(table, values)       // the table with these values at 1..n
+append(table, value)        // [table, key]
+assign(table, { key: value })   // several entries at once; undefined takes one away
+sameValue(a, b) / newDoc(name, value)
 ```
 
-Trees are immutable: two tables that are `===` are equal, so a view can be cached in a `WeakMap`. New text follows the layout of the DCS editor (tabs, `["key"] = `, `}, -- end of ["key"]`), numbers with the shortest text that reads back to the same double.
+Trees are immutable: two tables that are `===` are equal, so a view can be cached in a `WeakMap`. In a table that was changed, the lines of the entries that did not change are copied too, comments included. A text that cannot be read raises `LuaError` (`line`). New text follows the layout of the DCS editor (tabs, `["key"] = `, `}, -- end of ["key"]`), numbers with the shortest text that reads back to the same double.
 
 ## 5 · The state
 
@@ -75,10 +84,17 @@ Trees are immutable: two tables that are `===` are equal, so a view can be cache
 State = {
   theatre,                 // 'Syria'
   docs: { mission, warehouses, options, dictionary, mapResource },   // Lua documents, or null
-  files,                   // the other entries of the zip, kept as they are
-  meta                     // plain JSON, saved in the .miz as mission_generator.json
+  files,                   // the other entries of the zip, kept as they are, still packed
+  meta,                    // plain JSON, saved in the .miz as mission_generator.json
+  archive                  // where the mission comes from; for miz.js alone
 }
+
+await openMiz(bytes)                    // State; Refusal NOT_A_ZIP, NOT_A_MIZ, UNREADABLE_LUA { file, line }, DAMAGED, TOO_LARGE…
+await saveMiz(state)                    // bytes, read again and compared; Refusal REREAD_DIFFERS { file }
+blankMission(tables, { theatre, date, startS, sides })
 ```
+
+A new mission takes the place of the one on the screen through `store.replace(state, label)`.
 
 `meta` holds what DCS has no place for, and only that:
 
@@ -98,7 +114,7 @@ meta = {
 }
 ```
 
-`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, units, route, hidden, lateActivation, followsRoads, players, meta`), cached per table. Nothing outside `src/core` walks the Lua tables.
+`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, x, y, headingDeg, units, route, hidden, lateActivation, followsRoads, players, orders, meta`…; the types are at the head of the file), cached per table. A group is where its first unit is. Also: `groupById`, `groupOfUnit`, `zones`, `triggers`, `drawings`, `clock`, `briefing`, `weather`, `countriesOfSides`, `bullseyes`, `airbaseSides`. Nothing outside `src/core` walks the Lua tables.
 
 ## 6 · Operations — `src/core/ops/`
 
@@ -106,15 +122,34 @@ meta = {
 defineOp({ name, summary, input /* JSON Schema */, refuses: [{ code, when }], run(ctx, input) })
 ```
 
-`run` returns `{ state, changed: [refs], warnings: [{ code, params, refs }], ...returns }` or throws `Refusal(code, params)`. `ctx` holds `state`, `terrain` (or `null`), `tables`. The registry validates the input against the schema: an unknown field is refused, never ignored. Names are `verb_object`; units are in the parameter names.
+`run` returns `{ state, changed: [refs], warnings: [{ code, params, refs }], ...returns }` or throws `Refusal(code, params)`. `ctx` holds `state`, `terrain` (or `null`), `tables`: what `loadTables()` of `src/core/tables.js` gives, one table per file of `data/tables/`, named in camel case (`tables.countries`, `tables.serviceYears`…). In Node, run from the root of the repository. The registry validates the input against the schema: an unknown field is refused, never ignored. Names are `verb_object`; units are in the parameter names.
 
-`apply_batch({ label, operations: [{ op, input }], dryRun })` runs a list on one state; `'$0.groupId'` in an input stands for a value returned by an earlier operation.
+`src/core/ops/registry.js` gives `listOperations()` (names, schemas, refusals, as plain JSON) and `runOperation(ctx, name, input)`, for whoever has no store.
 
-The store wraps it for the screen:
+An operation that changes a group marks it `touched`. One that adds a group takes a `meta` (`source`, `role`, `template`, `level`, `threatPoints`, `why`…) for `meta.groups`; without it the group is `placed`. What is new is checked against the ground when there is a terrain; without one, nothing is refused and `check` says that nobody looked.
+
+`apply_batch({ label, operations: [{ op, input }], dryRun })` runs a list on one state; `'$0.groupId'` in an input stands for a value returned by an earlier operation (`'$0.unitIds.1'` for the second of a list).
+
+| | operations |
+|---|---|
+| ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `check_mission` |
+| put | `add_group`, `add_flight`, `add_static`, `place_template`, `duplicate_objects` |
+| place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
+| settings | `set_group`, `add_unit`, `set_unit`, `change_side` |
+| route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
+| map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_briefing`, `apply_batch` |
+
+An operation on a route returns `route` and `roadLegs`: by leg, `road` with its path, `unknown` when DCS will look for a road that we do not know, or `offRoad`. `place_template` takes a template that is already worked out: its groups, each unit with its place. A target is something that is already on the map of DCS: nothing is built, a trigger zone goes around it and follows it (none around a runway, which no condition of DCS can read).
+
+`tests/node/core/cases.js` holds an input that works for each operation, and one for each of its refusals: a new operation or a new refusal goes there too.
+
+The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' }` for what is around the groups); it is null when another mission has come.
 
 ```js
 createStore(state, { terrain, tables })
   .state  .canUndo  .canRedo  .undoLabel  .redoLabel
+  .terrain  .setTerrain(terrain)    // the terrain comes after the page
   .run(op, input, label)            // { ok, … } or { ok: false, error: { code, params } }; never throws a Refusal
   .undo()  .redo()  .replace(state, label)
   .gesture(label)                   // { update(op, input), commit(), cancel() }: each update starts again from the state before the gesture
@@ -158,8 +193,31 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 
 ## 9 · Checks — `src/core/checks.js`
 
-`check(state, { terrain, tables })` gives `[{ code, ok, params, refs }]`. It is run after every operation. Groups that come from the file and were not touched are never judged.
+`check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
 
 ## 10 · The page
 
-`src/ui/rp.js` wraps the Route Planner; no other file names one of its globals. The build fails if a name it needs is missing from the pinned commit. Every text goes through `src/i18n`; the two files have the same keys, checked by a test.
+`src/ui/rp.js` wraps the Route Planner; no other file names one of its globals. Its `/* global */` comment lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
+
+| file | what it holds |
+|---|---|
+| `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)` |
+| `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
+| `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
+| `src/ui/i18n.js` | `t('key', { n })` |
+
+**To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
+
+```js
+panel  = { id, icon, render(app) }                 // → an element; called again after each operation
+tool   = { id, icon, options(app), tap(app, { x, y }, place) }
+start  = { id, icon, run(app) }                    // ends with app.openMission(createStore(state, { terrain, tables }))
+output = { id, icon, run(app) }
+```
+
+An entry without its function (`tap`, `run`) is shown with "Planned for `version`", never as a dead button. A part acts through `app.store.run(op, input, label)` and shows a refusal with `message(…, { kind: 'error' })`; the frame redraws by itself. A field that must keep the focus while the panel is redrawn has a `name`.
+
+**A text** is a key in both `src/i18n/fr.json` and `en.json` (same keys, checked by a test). The frame builds some of them from an id: `tab.<id>`, `tab.<id>.short`, `tool.<id>`, `tool.<id>.text`, `start.<id>.title`, `start.<id>.text`, `output.<id>.title`, `output.<id>.text`. With a number, write `key.one` and `key.other` and call `t('key', { n })`. Whatever comes from the user or from a file enters the page as text (`el(…)` of `src/ui/dom.js`), never as HTML.
+
+`globalThis.MG_BUILD` carries the version and `triedInDcs`, from `version_block.py`: until a mission has been flown, the home page and "Finish…" say so.

@@ -1,0 +1,47 @@
+/**
+ * What the ground allows. Without a terrain file nothing is known, so nothing is refused: the checks say that the ground was not looked at.
+ */
+import { along } from './geo.js';
+import { Refusal } from './refusal.js';
+
+const MAX_SLOPE_DEG = { vehicle: 25, static: 15 };
+const ON_ROAD_M = 20; // this close to a road, a vehicle is on it, whatever the class of the ground around
+const WATER_STEP_M = 50;
+
+/**
+ * Why a unit cannot stand here, or null.
+ * @param {object | null} terrain
+ * @param {string} category  of the group
+ * @param {{ x: number, y: number }} point
+ * @param {{ road?: boolean, aircraft?: boolean }} [how]  the unit starts on a road; a static is an aircraft
+ * @returns {'outside' | 'water' | 'forest' | 'town' | 'airfield' | 'slope' | 'land' | null}
+ */
+export function groundProblem(terrain, category, point, { road = false, aircraft = false } = {}) {
+  if (!terrain) return null;
+  const ground = terrain.ground(point);
+  if (ground === 'outside') return ground;
+  if (category === 'ship') return ground === 'water' ? null : 'land';
+  if (!(category in MAX_SLOPE_DEG) || (road && terrain.roads.nearest(point, ON_ROAD_M))) return null;
+  if (ground !== 'free') return aircraft && ground === 'airfield' ? null : ground;
+  return terrain.slopeDeg(point) > MAX_SLOPE_DEG[category] ? 'slope' : null;
+}
+
+/**
+ * Refuses a place that is outside of the map (OUTSIDE_THEATRE) or where the unit cannot stand (BAD_GROUND). `who` goes into the refusal.
+ */
+export function requireGround(terrain, category, point, how, who = {}) {
+  const why = groundProblem(terrain, category, point, how),
+    { x, y } = point;
+  if (why === 'outside') throw new Refusal('OUTSIDE_THEATRE', { ...who, x, y });
+  if (why) throw new Refusal('BAD_GROUND', { ...who, why, x, y });
+}
+
+/** Refuses a place outside of the map, for what is not on the ground. */
+export function requireInside(terrain, { x, y }) {
+  if (terrain?.ground({ x, y }) === 'outside') throw new Refusal('OUTSIDE_THEATRE', { x, y });
+}
+
+/** The first point of a straight leg that is in the water, or null: DCS drives a column into a lake without a word. */
+export function waterOnLeg(terrain, from, to) {
+  return terrain ? (along(from, to, WATER_STEP_M).find((point) => terrain.ground(point) === 'water') ?? null) : null;
+}
