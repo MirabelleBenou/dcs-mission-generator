@@ -188,10 +188,23 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 | file | what it holds |
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)` |
+| `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)` |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
 | `src/ui/i18n.js` | `t('key', { n })` |
+
+**The session.** The map does not know the panels, the panels do not know the map: they meet in the state and in `app.session`, made by `openMission`.
+
+```js
+session.run(op, input, labelKey)     // store.run, and the refusal said in one sentence (`refusal.<code>`); a field that says it itself calls store.run
+session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
+session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point }, point: place of a waypoint in the route, or null
+session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
+session.show(ref)                    // the map goes there
+```
+
+The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
 
 **To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
 

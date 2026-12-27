@@ -65,8 +65,8 @@
  "tools.label": "Outils d’édition",
  "tools.fold": "Replier la barre",
  "tools.unfold": "Déplier la barre",
- "tool.select": "Choisir",
- "tool.select.text": "Touche un groupe pour le choisir, glisse-le pour le déplacer.",
+ "tool.choose": "Choisir",
+ "tool.choose.text": "Touche un groupe pour le choisir, glisse-le pour le déplacer.",
  "tool.unit": "Unité",
  "tool.unit.text": "Pose un groupe : type, nombre, formation, camp.",
  "tool.template": "Gabarit",
@@ -77,6 +77,8 @@
  "tool.target.text": "Désigne un pont, un immeuble ou une piste déjà sur la carte.",
  "tool.flight": "Vol",
  "tool.flight.text": "Pose un vol, au parking d’une base ou dans le ciel.",
+
+ "refusal.other": "Refusé ({code}).",
 
  "kit.close": "Fermer",
  "kit.more": "{label} : un de plus",

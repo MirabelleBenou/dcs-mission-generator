@@ -2,6 +2,7 @@
  * What the parts of the page share: the open mission, the terrain, what is shown. No DOM here, so that it runs in Node too.
  *
  * @typedef {Object} App
+ * @property {import('./session.js').Session|null} session  the open mission with what is chosen and the tool in hand; null at home
  * @property {Object|null} store     the open mission: what createStore of src/core returns (ARCHITECTURE.md, section 6); null at home
  * @property {Object|null} terrain   the terrain of the theatre: what openTerrain returns (section 7); null until it is there
  * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
@@ -13,29 +14,37 @@
  * @property {(fn: (what: 'mission'|'state'|'terrain'|'view') => void) => void} onChange
  *   'mission': another one, or none; 'state': an operation, an undo or a redo; 'terrain', 'view': the property changed
  */
+import { createSession } from './session.js';
 
-/** @returns {App} */
-export function createApp() {
+/**
+ * @param {{ sayRefusal?: (error: { code: string, params: Object }) => void }} [page]  how the page says that an operation was refused
+ * @returns {App}
+ */
+export function createApp({ sayRefusal } = {}) {
   const listeners = [];
   const tell = what => listeners.forEach(fn => fn(what));
   const app = {
     store: null,
+    session: null,
     terrain: null,
     panel: 'mission',
     onMap: false,
     openMission(store) {
       app.store = store;
+      app.session = createSession({ store, sayRefusal });
       store.subscribe(() => app.store === store && tell('state'));
       app.panel = 'mission';
       tell('mission');
     },
     closeMission() {
       app.store = null;
+      app.session = null;
       Object.assign(app, { panel: 'mission', onMap: false });
       tell('mission');
     },
     setTerrain(terrain) {
       app.terrain = terrain;
+      app.store?.setTerrain(terrain);
       tell('terrain');
     },
     show(view) {
