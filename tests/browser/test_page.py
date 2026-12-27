@@ -84,7 +84,7 @@ def test_the_language_changes_everywhere_at_once(open_page):
     assert page.locator('.mg-heading h2').inner_text() == TEXTS['fr']['mission.unnamed']
     assert page.locator('#tapmode [data-tap=wp]').inner_text().lower() == TEXTS['fr']['mode.edit'].lower()
     assert page.locator('.mg-tool-row button').all_inner_texts() == [TEXTS['fr'][f'tool.{k}'] for k in
-                                                                      ('select', 'unit', 'template', 'building', 'target', 'flight')]
+                                                                      ('choose', 'unit', 'template', 'building', 'target', 'flight')]
     assert page.locator('.tb-brand-sub').inner_text() == TEXTS['fr']['page.subtitle']
 
 

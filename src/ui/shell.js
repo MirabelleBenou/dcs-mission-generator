@@ -2,7 +2,7 @@
 import { el, icon } from './dom.js';
 import { openFinish } from './finish.js';
 import { homePage } from './home.js';
-import { t } from './i18n.js';
+import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { mode, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
 import { editingBar } from './tools.js';
@@ -107,7 +107,7 @@ function drawFoot(app, page, foot, generate) {
 
 function drawCommands(app, commands) {
   const { store } = app;
-  const named = (key, action) => (action ? t(`${key}.named`, { action }) : t(key));
+  const named = (key, action) => (action ? t(`${key}.named`, { action: hasText(action) ? t(action) : action }) : t(key));
   const command = options => button({ ...options, iconOnly: true });
   commands.replaceChildren(
     command({ label: t('map.overview'), icon: 'overview', onClick: () => showOnMap() }),

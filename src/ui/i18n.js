@@ -15,6 +15,9 @@ export function useLanguage(code, texts) {
 /** The dictionary of a language, from the tables embedded in the page. @param {string} code */
 export const embeddedTexts = code => globalThis.MG_DATA[`src/i18n/${code}.json`];
 
+/** Is there a text for this key? For keys that come from elsewhere, such as the code of a refusal. @param {string} key */
+export const hasText = key => key in dictionary;
+
 /**
  * The text of a key. `{name}` stands for a parameter; a number is written as the language writes it.
  * With a parameter `n`, a key without a text of its own has two, `key.one` and `key.other`: the language says which one goes with n.

@@ -1,4 +1,7 @@
 /** The home page: the ways to start. */
+import { blankMission } from '../core/blank.js';
+import { createStore } from '../core/store.js';
+import { loadTables } from '../core/tables.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
 import { card, notice } from './kit.js';
@@ -12,17 +15,13 @@ import { setMode } from './rp.js';
  * @property {string} [version]
  */
 
-/** Stands in for the store of src/core, which is not plugged in yet: a mission with nothing in it and nothing to undo. */
-const nothingYet = () => ({
-  state: null, canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undo() {}, redo() {}, subscribe() {},
-});
-
 /** An empty map, ready to be edited. @type {Start} */
 export const blankMap = {
   id: 'blank',
-  icon: 'select',
+  icon: 'choose',
   run(app) {
-    app.openMission(nothingYet());
+    const tables = loadTables();
+    app.openMission(createStore(blankMission(tables), { terrain: app.terrain, tables }));
     app.show('map');
     setMode('edit');
   },

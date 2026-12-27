@@ -65,8 +65,8 @@
  "tools.label": "Editing tools",
  "tools.fold": "Fold the bar",
  "tools.unfold": "Unfold the bar",
- "tool.select": "Select",
- "tool.select.text": "Tap a group to select it, drag it to move it.",
+ "tool.choose": "Select",
+ "tool.choose.text": "Tap a group to select it, drag it to move it.",
  "tool.unit": "Unit",
  "tool.unit.text": "Places a group: type, number, formation, side.",
  "tool.template": "Template",
@@ -77,6 +77,8 @@
  "tool.target.text": "Marks a bridge, a building or a runway that is already on the map.",
  "tool.flight": "Flight",
  "tool.flight.text": "Places a flight, on the parking of a base or in the air.",
+
+ "refusal.other": "Refused ({code}).",
 
  "kit.close": "Close",
  "kit.more": "{label}: one more",
