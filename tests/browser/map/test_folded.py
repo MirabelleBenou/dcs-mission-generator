@@ -65,6 +65,16 @@ def test_the_objective_comes_first_it_is_chosen_by_a_tap_and_moved_by_a_drag(edi
     assert editor.group(objective)['x'] > before['x'] + 1000 and editor.page.evaluate('RPMM.map().getCenter().lat') == centre
 
 
+def test_a_second_tap_gives_what_the_chosen_symbol_hides(editor):
+    objective = folded(editor, objective=True)[1]
+    grip, shown = lead(editor), editor.page.locator('.mg-folded-list')
+    editor.tap_mark(grip)
+    editor.tap_mark(grip)
+    assert shown.locator('.mg-item').count() == 4 and editor.page.evaluate(ZOOM) == 11
+    shown.locator('.mg-item').nth(1).click()
+    assert editor.page.evaluate(CHOSEN)['id'] != objective
+
+
 def test_a_drag_of_several_groups_moves_nothing_and_says_why(editor):
     folded(editor)
     before, centre = editor.groups(), editor.page.evaluate('RPMM.map().getCenter().lat')

@@ -317,13 +317,16 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 ```js
 session.run(op, input, labelKey)     // store.run, and the refusal said in one sentence (`refusal.<code>`); a field that says it itself calls store.run
 session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
-session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point }, point: place of a waypoint in the route, or null
+session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point, alone }, point: place of a waypoint in the route, or null;
+                                     // alone: this group without the rest of its site
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
                                      // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group
 session.show(ref)                    // the map goes there
 ```
 
 The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
+
+**What is in hand** — `src/ui/held.js`. A site that stands in several groups, one group, or one unit: `heldBy(session)` says which. The whole comes first, always: the first touch on any mark of a group gives its site or the group, the next one goes a step closer, to what is under the finger; what was just put, or chosen in the panel, is touched whole first. A unit moves alone only when it is the one in hand. `stepBack(session)` is one step back, for the button of the bar, Escape and a tap beside. After it has put something, a tool gives its place to `choose`, with the whole in hand, unless its option `inARow` is on; a touch on what is there already chooses it with every tool that puts things.
 
 **The map** — `src/ui/map/`. `map.js` makes one `scene` out of the state, the selection, the tool and the view, and gives it to each layer; a layer touches only what is not as before. A view of the core that did not change is the same object, so what is drawn from it is kept.
 
@@ -335,6 +338,8 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
 | `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
 | `folded.js` | the list of what is folded under a symbol: a tap chooses, it never zooms instead |
+| `touch.js` | what a touch on a mark chooses |
+| `contour.js` | the line around what is in hand; it can be touched, and is the whole |
 | `gestures.js` | what a drag does: one operation of the core, run again at each step |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
@@ -352,7 +357,8 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 
 | file of `src/ui/` | what it holds |
 |---|---|
-| `sets.js` | what was put as one thing and stands in several groups, by the `site` of a draw or the `set` of a template: one line, moved and taken away whole unless the user says otherwise (`alone` of the tool `choose`) |
+| `sets.js` | what was put as one thing and stands in several groups, by the `site` of a draw or the `set` of a template: one line, moved and taken away whole unless one of its groups is in hand by itself |
+| `held.js` | what is in hand, and how it is taken (above) |
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking |
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |

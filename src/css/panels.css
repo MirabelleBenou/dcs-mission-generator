@@ -145,16 +145,18 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 
 /* two on a line, or one when a name does not fit */
 .mg-units { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-#mg .mg-units button {
+#mg .mg-units > button {
   display: flex; flex: 1 1 calc(50% - 4px); align-items: center; gap: 8px; min-width: max-content; min-height: 44px; padding: 4px 10px;
-  border: 1px solid var(--mg-line);
-  border-radius: 4px;
+  border: 1px solid var(--mg-line); border-radius: 4px;
   background: transparent; color: var(--mg-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
 }
-.mg-units :is(b, small) { color: var(--mg-text-2); font-weight: 500; }
-.mg-units small { font-size: 12px; }
-.mg-units span { flex: 1; }
+.mg-units > button > :is(b, small) { color: var(--mg-text-2); font-weight: 500; }
+.mg-units > button > small { font-size: 12px; }
+.mg-units > button > span { flex: 1; }
 .mg-adder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+#mg .mg-units > button[aria-expanded="true"] { border-color: var(--mg-accent); background: var(--mg-chosen); }
+.mg-unit-open { flex: 1 0 100%; min-width: 0; padding: 0 0 10px 12px; border-left: 3px solid var(--mg-accent); }
+.mg-unit-open > .mg-button { margin-top: 12px; }
 .mg-unit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .mg-unit-head b { font-weight: 500; }
 .mg-box { margin-top: 12px; padding: 6px 12px 14px; border: 1px solid var(--mg-line); border-radius: 6px; }

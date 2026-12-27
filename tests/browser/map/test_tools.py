@@ -118,6 +118,7 @@ def test_a_flight_on_a_parking_then_its_route(editor):
     editor.tap(AIRFIELD)
     [flight] = editor.groups()
     assert flight['players'] == 2 and flight['route'][0]['airbaseId'] == 21 and all(unit['stand'] for unit in flight['units'])
+    editor.button('choose.points').click()
     for place in ((40000, 12000), (34000, 12000)):
         editor.tap(place)
     flight = editor.group(flight['id'])

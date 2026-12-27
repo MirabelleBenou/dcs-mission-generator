@@ -53,6 +53,17 @@ def test_the_card_leaves_its_place_to_the_ruler_and_to_the_pencil(editor):
         assert card.is_visible() is shown, name
 
 
+def test_a_message_never_covers_the_bar_of_the_ruler_nor_that_of_the_pencil(editor):
+    for name, bar in (('ruler', '.rl-bar'), ('draw', '#dr-bar')):
+        mode(editor, name)
+        editor.page.locator('[data-tool=circle]').click() if name == 'draw' else None
+        editor.tap(FIELD)                                         # the first circle says that it makes a layer
+        editor.page.evaluate("RPMM.showToast('Fait', { type: 'ok' })")
+        editor.page.wait_for_timeout(400)
+        message, below = (editor.page.locator(at).bounding_box() for at in ('#toast', bar))
+        assert message['y'] + message['height'] <= below['y'], name
+
+
 def test_the_whole_mission_is_its_buildings_its_targets_and_its_routes_too(desk):
     away = [(FIELD[0] + 60000, FIELD[1]), (FIELD[0], FIELD[1] + 70000), (FIELD[0] - 40000, FIELD[1] + 50000)]
     places = [{'x': x, 'y': y} for x, y in away]
@@ -75,10 +86,10 @@ def test_the_whole_mission_is_its_buildings_its_targets_and_its_routes_too(desk)
 def test_every_command_of_the_map_has_the_dress_of_the_theme_and_the_size_of_a_finger(desk, theme):
     set_theme(desk.page, theme)
     looks = desk.page.evaluate("""() => [...document.querySelectorAll('.rp-search-btn, .rp-full-btn, .mg-commands button')].map(e => {
-      const { width, height, bottom, top } = e.getBoundingClientRect(), { backgroundColor, color } = getComputedStyle(e);
-      return { look: `${backgroundColor} ${color}`, small: Math.min(width, height) < 43.5, top, bottom };
+      const { width, height, bottom, top, left } = e.getBoundingClientRect(), { backgroundColor, color } = getComputedStyle(e);
+      return { look: `${backgroundColor} ${color}`, small: Math.min(width, height) < 43.5, top, bottom, left };
     })""")
-    assert len(looks) == 5 and len({one['look'] for one in looks}) == 1 and not any(one['small'] for one in looks), looks
+    assert len(looks) == 5 and len({(one['look'], one['left']) for one in looks}) == 1 and not any(one['small'] for one in looks), looks
     assert all(above['bottom'] <= below['top'] for above, below in zip(looks, looks[1:])), looks
 
 

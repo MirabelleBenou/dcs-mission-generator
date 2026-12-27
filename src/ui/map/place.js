@@ -4,7 +4,7 @@ import { groupById, groups } from '../../core/views.js';
 import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
-import { message, segmented, select } from '../kit.js';
+import { button, message, segmented, select } from '../kit.js';
 import { sayRefusal } from '../refusals.js';
 import { localName } from '../names.js';
 
@@ -22,7 +22,8 @@ export function facing(state, side, point) {
 }
 
 /**
- * Puts something on the map, chooses it, and says so. When the ground does not take it, the next input is tried: turned another way.
+ * Puts something on the map, chooses it whole, and says so. The tool that chooses comes back, unless the user puts several in a row. When
+ * the ground does not take it, the next input is tried: turned another way.
  * @param {import('../app.js').App} app
  * @param {{ op: string, inputs: Object[], label: string, refOf: (result: Object) => { kind: string, id: number } }} order
  * @returns {boolean}
@@ -35,6 +36,7 @@ export function put({ session, store }, { op, inputs, label, refOf }) {
   }
   if (!result.ok) sayRefusal(result.error);
   else {
+    if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
     message(t(store.terrain ? 'tool.placed' : 'tool.placed.unseen'), { kind: 'done' });
   }
@@ -50,6 +52,12 @@ export function countryOf({ store }, tables, wanted) {
 
 /** Changes an option of the tool in hand. */
 export const setOption = ({ session }, name, value) => session.tool.set(session.tool.get().name, { [name]: value });
+
+/** « En série »: each tap puts one more, until it is pressed again. */
+export function inARowButton(app) {
+  const { inARow = false } = app.session.tool.get().options;
+  return button({ label: t('tool.inARow'), name: 'tool-in-a-row', pressed: inARow, onClick: () => setOption(app, 'inARow', !inARow) });
+}
 
 /** Blue or red. */
 export const sideField = (app, side) => segmented({ label: t('tool.side'), value: side, onChange: value => setOption(app, 'side', value),

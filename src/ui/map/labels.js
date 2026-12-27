@@ -1,4 +1,7 @@
-/** The names on the map (K8): the objective, what is chosen, the points of the flights, the threats, and how many groups are folded. */
+/**
+ * The names on the map (K8): the objective, what is chosen, the points of the flights, the threats, and how many groups are folded. The
+ * name of a thing can be touched, like its symbol.
+ */
 import { map, toLatLng } from '../rp.js';
 import { offset } from '../../core/geo.js';
 import { t } from '../i18n.js';
@@ -9,7 +12,8 @@ import { inside, sight, where } from './where.js';
 
 const LETTER_PX = 7.4, SIDES_PX = 14, HALF_HEIGHT_PX = 12;
 const GAP_PX = 24, ABOVE_PX = 38;
-const MOST_THREATS = 14, MOST_FLIGHTS = 6;
+const LINE_PX = 18;               // from the line around what is in hand to the middle of its label
+const MOST_THREATS = 14, MOST_FLIGHTS = 6, MOST_UNITS = 300;
 const LONGEST = 24;
 
 const cut = text => (text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` : text);
@@ -49,17 +53,31 @@ export function labelLayer() {
   };
   const beside = (thing, text) => ['right', 'left'].map(align => ({ ...spotOf(thing), text, align }));
 
-  const named = ({ leads, selected, nameOf, objective }) => leads
+  /** Outside the line that goes around what is in hand: the units in it stay free for the finger. */
+  const besideLine = (shape, text, headingDeg) => {
+    const [left, right] = [Math.min, Math.max].map(end => end(...shape.map(({ x }) => x)));
+    const [top, bottom] = [Math.min, Math.max].map(end => end(...shape.map(({ y }) => y))), x = (left + right) / 2, y = (top + bottom) / 2;
+    const [toRight, toBottom] = [Math.sin(headingDeg * Math.PI / 180), -Math.cos(headingDeg * Math.PI / 180)];
+    const ahead = spot => (spot.x - x) * toRight + (spot.y - y) * toBottom;       // the handle that turns it is there
+    return [{ x, y: top - LINE_PX, text, align: 'centre' }, { x, y: bottom + LINE_PX, text, align: 'centre' },
+      { x: right - GAP_PX + LINE_PX, y, text, align: 'right' }, { x: left + GAP_PX - LINE_PX, y, text, align: 'left' }]
+      .sort((a, b) => ahead(a) - ahead(b));
+  };
+
+  const named = ({ leads, selected, nameOf, objective, contours, held }) => leads
     .filter(({ thing }) => thing === selected || thing === objective)
     .sort((a, b) => Number(b.thing === selected) - Number(a.thing === selected))
     .map(({ thing, under }) => {
       const text = cut(nameOf(thing)) + (under.length ? ` ${t('map.folded', { n: under.length })}` : ''), { x, y } = spotOf(thing.view);
       const aboveAndBelow = [-1, 1, -2, 2].map(way => ({ x, y: y + way * ABOVE_PX, text, align: 'centre' }));
-      return { key: thing.key, side: thing.side, needed: thing === selected, spots: [...beside(thing.view, text), ...aboveAndBelow] };
+      const inHand = thing === selected, line = inHand && contours.at(-1);
+      return { key: thing.key, side: thing.side, needed: inHand, spots: line ? besideLine(line.shape, text, held.group.headingDeg)
+        : [...beside(thing.view, text), ...aboveAndBelow],
+      grip: inHand && held ? `${held.level === 'site' ? 'site' : 'whole'} ${held.group.id}` : thing.key };
     });
   const folded = ({ leads, selected, objective }) => leads
     .filter(({ thing, under }) => under.length && thing !== selected && thing !== objective)
-    .map(({ thing, under }) => ({ key: thing.key, side: thing.side, needed: true,
+    .map(({ thing, under }) => ({ key: thing.key, side: thing.side, needed: true, grip: thing.key,
       spots: [...beside(thing.view, t('map.folded', { n: under.length })),
         { ...spotOf(thing.view), text: `+${under.length}`, align: 'corner' }] }));
   const threats = ({ things, display, tables }) => {
@@ -85,13 +103,17 @@ export function labelLayer() {
   return {
     draw(scene) {
       const labels = [...named(scene), ...threats(scene), ...folded(scene), ...flightPoints(scene)];
-      const sides = new Map(labels.map(({ key, side }) => [key, side ?? 'ink']));
-      const taken = scene.leads.map(({ thing }) => spotOf(thing.view)).map(({ x, y }) => [x - 15, y - 15, x + 15, y + 15]);
+      const known = new Map(labels.map(label => [label.key, label]));
+      const symbols = scene.leads.map(({ thing }) => thing.view), units = scene.things.filter(({ key }) => scene.close.has(key))
+        .flatMap(({ view }) => view.units).slice(0, MOST_UNITS);
+      const taken = [...symbols, ...units].map(spotOf).map(({ x, y }) => [x - 15, y - 15, x + 15, y + 15]);
       const placed = placeLabels(labels, taken, map().getSize());
       layer.draw(new Map([...placed].map(([key, { x, y, text, align }]) => {
         const span = document.createElement('span');
         span.textContent = text;
-        return [key, { at: map().containerPointToLatLng([x, y]), html: span.outerHTML, size: 0, look: `mg-${align} mg-${sides.get(key)}` }];
+        const { side, grip } = known.get(key);
+        const at = map().containerPointToLatLng([x, y]), look = `mg-${align} mg-${side ?? 'ink'}`;
+        return [key, { at, html: span.outerHTML, size: 0, grip, look }];
       })));
     },
   };

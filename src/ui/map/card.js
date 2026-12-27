@@ -4,7 +4,7 @@ import { remove } from '../actions.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
-import { map, setMode, toMgrs } from '../rp.js';
+import { map, mapBars, setMode, toMgrs } from '../rp.js';
 import { whyList } from '../why.js';
 import { distanceText } from '../units.js';
 import { composition } from '../words.js';
@@ -14,6 +14,7 @@ import { groupLook, targetLook } from './look.js';
 export function createCard(app) {
   const element = el('section', { class: 'mg-card-map', hidden: true, 'aria-live': 'polite' });
   map().getContainer().parentElement.append(element);
+  keepMessagesAbove([element, ...mapBars()]);
   let shown = null;
   return {
     draw({ selected, reading, tables, nameOf }) {
@@ -24,10 +25,19 @@ export function createCard(app) {
         shown = { thing, text };
         element.replaceChildren(...parts);
       }
-      // the messages go above it
-      document.documentElement.style.setProperty('--mg-card-height', `${element.offsetHeight}px`);
     },
   };
+}
+
+/** What stands at the bottom of the map: the card, or the bar of the ruler or of the pencil. A message goes above it. */
+function keepMessagesAbove(elements) {
+  const frame = map().getContainer(), measure = () => {
+    const tops = elements.filter(element => element.offsetHeight).map(element => element.getBoundingClientRect().top);
+    const height = tops.length ? frame.getBoundingClientRect().bottom - Math.min(...tops) : 0;
+    document.documentElement.style.setProperty('--mg-card-height', `${Math.round(height)}px`);
+  };
+  const sizes = new ResizeObserver(measure);
+  elements.forEach(element => sizes.observe(element));
 }
 
 function content({ session }, { kind, id, view }, tables, title) {
