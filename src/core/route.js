@@ -153,21 +153,43 @@ function legsOf(points, terrain) {
   );
 }
 
-/** The points with the hours and speeds that follow from them. A leg that did not change keeps the time DCS gave it. */
+const sameLook = (a, b, fields) => fields.every((key) => get(a, key) === get(b, key));
+/** Do two points lie at the same place, and is the group in the same formation there? The way between two points hangs on nothing else. */
+const sameSpot = (a, b) => sameLook(a, b, ['x', 'y', 'action']);
+/** Does a group come to both in the same way: at this speed, or at this hour? */
+const sameArrival = (a, b) =>
+  sameLook(a, b, ['speed', 'speed_locked', 'ETA_locked']) && (get(a, 'ETA_locked') !== true || sameLook(a, b, ['ETA']));
+
+/** The old leg that goes the same way as the one that ends at point `i`, as its two ends, or null. The one in the same place comes first. */
+function oldLeg(before, points, i) {
+  const same = (k) => k > 0 && k < before.length && sameSpot(before[k], points[i]) && sameSpot(before[k - 1], points[i - 1]);
+  const at = same(i) ? i : before.findIndex((_, k) => same(k));
+  return at < 0 ? null : { from: before[at - 1], to: before[at] };
+}
+
+/** Is this still the start that DCS wrote? Its hour is always fixed. */
+const isStart = (before, first) => Boolean(before) && sameSpot(before, first) && get(first, 'ETA_locked') === true;
+
+/**
+ * The points with the hours and speeds that follow from them. A leg that goes the same way keeps the time that DCS gave it, for DCS knows
+ * the road better than we do; with another speed, it takes as much more or less.
+ */
 function retime(before, points, legs, category) {
-  const { speedKmh, maxKmh } = USUAL[category];
-  let hour = get(points[0], 'ETA') ?? 0;
+  const { speedKmh, maxKmh } = USUAL[category],
+    [first] = points;
+  let hour = get(first, 'ETA') ?? 0;
   return points.map((point, i) => {
-    if (!i) return assign(point, { ETA: hour, ETA_locked: true, speed_locked: true });
-    const { lengthM } = legs[i - 1],
+    if (!i) return isStart(before[0], first) ? first : assign(first, { ETA: hour, ETA_locked: true, speed_locked: true });
+    const old = oldLeg(before, points, i),
+      took = old ? get(old.to, 'ETA') - get(old.from, 'ETA') : 0,
       start = hour,
-      at = before.indexOf(point),
       fixed = get(point, 'ETA_locked') === true;
-    const takes = at > 0 && before[at - 1] === points[i - 1] ? get(point, 'ETA') - get(points[i - 1], 'ETA') : 0;
-    if (takes > 0 && (!fixed || get(point, 'ETA') === start + takes)) {
-      hour = start === get(points[i - 1], 'ETA') ? get(point, 'ETA') : start + takes;
+    const hourBefore = old && (start === get(old.from, 'ETA') ? get(old.to, 'ETA') : took > 0 ? start + took : null);
+    if (hourBefore !== null && sameArrival(old.to, point) && (!fixed || get(point, 'ETA') === hourBefore)) {
+      hour = hourBefore;
       return assign(point, { ETA: hour });
     }
+    const lengthM = took > 0 && get(old.to, 'speed') > 0 ? took * get(old.to, 'speed') : legs[i - 1].lengthM;
     if (!fixed) {
       const speed = get(point, 'speed') > 0 ? get(point, 'speed') : speedKmh / KMH;
       hour = start + lengthM / speed;
@@ -184,19 +206,20 @@ function retime(before, points, legs, category) {
 /** Refuses a leg across the water, and a point where the group cannot stand. Only what is new is looked at. */
 function requireRoute({ terrain }, category, before, points) {
   points.forEach((point, i) => {
-    if (before.includes(point) && (!i || before[before.indexOf(point) - 1] === points[i - 1])) return;
     const place = xy(point),
-      road = get(point, 'action') === ON_ROAD;
-    if (isAircraft(category)) requireInside(terrain, place);
-    else if (i && !before.includes(point) && !road) requireGround(terrain, category, place, {}, { index: i });
-    if (!i || category !== 'vehicle' || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
+      road = get(point, 'action') === ON_ROAD,
+      isNew = !before.some((old) => sameSpot(old, point));
+    if (isNew && isAircraft(category)) requireInside(terrain, place);
+    if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, {}, { index: i });
+    if (!i || category !== 'vehicle' || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
     const wet = waterOnLeg(terrain, xy(points[i - 1]), place);
     if (wet) throw new Refusal('BAD_GROUND', { why: 'water', index: i, ...wet });
   });
 }
 
 /**
- * The table of a group with another route: hours, headings and the place of the group follow; the paths that DCS had kept go away.
+ * The table of a group with another route: hours, headings and the place of the group follow, and nothing else. Where the way changes, the
+ * paths that DCS had kept go away.
  * @param {{ terrain: object | null }} ctx
  * @param {{ table: object, category: string }} placement
  * @param {object[]} points  the tables of the points, the start first
@@ -207,13 +230,13 @@ export function putRoute(ctx, { table, category }, points) {
     legs = legsOf(points, ctx.terrain);
   requireRoute(ctx, category, before, points);
   const timed = retime(before, points, legs, category),
-    start = xy(timed[0]);
-  const old = get(table, 'route', 'points');
+    old = get(table, 'route', 'points');
   let next = setIn(table, ['route', 'points'], relist(isTable(old) ? old : fromJS({}), timed));
-  if (!same(before, timed)) next = withoutSpans(next, category);
-  next = assign(next, { ...start, ...(get(timed[0], 'ETA') !== get(table, 'start_time') && { start_time: get(timed[0], 'ETA') }) });
-  const moved = [0, 1].some((i) => !timed[i] !== !before[i] || (timed[i] && distance(xy(timed[i]), xy(before[i])) > 0));
-  return { table: moved ? aimed(next, category) : next, legs };
+  if (before.length !== timed.length || !timed.every((point, i) => sameSpot(point, before[i]))) next = withoutSpans(next, category);
+  const [moved, turned] = [0, 1].map((i) => !timed[i] !== !before[i] || (timed[i] && !sameLook(timed[i], before[i], ['x', 'y'])));
+  if (moved) next = assign(next, xy(timed[0]));
+  if (get(timed[0], 'ETA') !== get(before[0], 'ETA')) next = assign(next, { start_time: get(timed[0], 'ETA') });
+  return { table: moved || turned ? aimed(next, category) : next, legs };
 }
 
 /**
@@ -230,10 +253,6 @@ export function shiftGroup(ctx, { table, category }, by) {
   requireRoute(ctx, category, [], next);
   const shifted = setIn(placed, ['route', 'points'], relist(get(table, 'route', 'points'), next));
   return { table: withoutSpans(shifted, category), legs: legsOf(next, ctx.terrain) };
-}
-
-function same(before, after) {
-  return before.length === after.length && before.every((point, i) => point === after[i]);
 }
 
 /** The path between two points as DCS last computed it: an empty list makes it compute again when the mission is opened. */

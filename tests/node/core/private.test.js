@@ -13,7 +13,7 @@ import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { createStore } from '../../../src/core/store.js';
 import { groups } from '../../../src/core/views.js';
 import { readZip } from '../../../src/core/zip.js';
-import { tables, textsOf } from './helpers.js';
+import { changedLines, tables, textsOf } from './helpers.js';
 import { randomOperation, stream } from './random.js';
 
 const folder = process.env.MG_PRIVATE_MISSIONS,
@@ -77,6 +77,23 @@ test('sixty groups are put in the biggest one in less than 150 ms', { skip }, as
   t.diagnostic(`${groups(store.state).length} groups, sixty more: ${taken.join(', ')} ms`);
   // the best of them: another program may take the machine for a while
   assert.ok(Math.min(...taken) < 150);
+});
+
+test('naming the points of real missions changes their names and nothing else', { skip }, async () => {
+  for (const [i, name] of files.entries()) {
+    const store = createStore(await openMiz(load(name)), { tables }),
+      before = textsOf(store.state).mission;
+    const points = groups(store.state)
+      .filter((g) => g.category !== 'static')
+      .flatMap((g) => g.route.map((_, index) => ({ groupId: g.id, index })));
+    const operations = points.map((point) => ({ op: 'set_waypoint', input: { ...point, name: 'zz' } }));
+    assert.ok(store.run('apply_batch', { label: 'x', operations }).ok, `mission ${i + 1}`);
+    const { gone, come } = changedLines(before, textsOf(store.state).mission);
+    assert.ok(
+      come.length > 0 && come.every((line) => line === '["name"] = "zz",') && gone.every((line) => line.startsWith('["name"] = ')),
+      `mission ${i + 1}`,
+    );
+  }
 });
 
 test('random operations on real missions read back, and undoing all gives the first text', { skip }, async (t) => {

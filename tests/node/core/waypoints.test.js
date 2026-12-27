@@ -3,10 +3,63 @@ import { test } from 'node:test';
 import { get, list } from '../../../src/core/lua.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
-import { handMadeTerrain, smallStore } from './helpers.js';
+import { changedLines, handMadeTerrain, smallStore, textsOf } from './helpers.js';
 
 const hours = (state, id) => groupById(state, id).route.map((p) => Math.round(p.etaS));
 const pointsOf = (state, id) => list(get(indexOf(state.docs.mission.root).groups.get(id).table, 'route', 'points'));
+
+const spanOf = (state, id) => get(indexOf(state.docs.mission.root).groups.get(id).table, 'route', 'spans', 1);
+
+/** The lines of the mission that an operation changes. */
+async function linesChanged(op, input, terrain = null) {
+  const { store, does } = await smallStore({ terrain }),
+    before = textsOf(store.state).mission;
+  does(op, input);
+  return { state: store.state, ...changedLines(before, textsOf(store.state).mission) };
+}
+
+test('naming a point changes its name and nothing else, wherever the points are', async () => {
+  const { gone, come } = await linesChanged('set_waypoint', { groupId: 3, index: 2, name: 'Ford' });
+  assert.deepEqual([gone, come], [[], ['["name"] = "Ford",']]);
+  const start = await linesChanged('set_waypoint', { groupId: 13, index: 0, name: 'Push' });
+  assert.deepEqual([start.gone, start.come], [[], ['["name"] = "Push",']]);
+  // a file may have points where we would not put one: its owner can still name them
+  const everywhereWater = { ...handMadeTerrain(), ground: () => 'water', slopeDeg: () => 90 };
+  assert.deepEqual((await linesChanged('set_waypoint', { groupId: 3, index: 2, name: 'End' }, everywhereWater)).come, [
+    '["name"] = "End",',
+  ]);
+});
+
+test('a point whose name is a key of the dictionary keeps its key', async () => {
+  const { store, does } = await smallStore(),
+    before = textsOf(store.state);
+  assert.equal(does('set_waypoint', { groupId: 3, index: 1, name: 'Ford' }).route[1].name, 'Ford');
+  const after = textsOf(store.state);
+  assert.equal(after.mission, before.mission);
+  assert.deepEqual(changedLines(before.dictionary, after.dictionary), {
+    gone: ['["DictKey_WptName_9"] = "Bridge",'],
+    come: ['["DictKey_WptName_9"] = "Ford",'],
+  });
+  assert.deepEqual(groupById(store.state, 3).meta, { touched: true });
+});
+
+test('another speed moves the hours from there on, by the time that DCS counted, and keeps the paths', async () => {
+  const { state, gone, come } = await linesChanged('set_waypoint', { groupId: 3, index: 1, speedKmh: 80 }, handMadeTerrain());
+  assert.deepEqual(hours(state, 3), [0, 270, 630]);
+  assert.deepEqual(gone.map((line) => line.split(' ')[0]).sort(), ['["ETA"]', '["ETA"]', '["speed"]']);
+  assert.equal(come.length, 3);
+  assert.notEqual(spanOf(state, 3), undefined);
+  const last = await linesChanged('set_waypoint', { groupId: 3, index: 2, speedKmh: 20 });
+  assert.deepEqual(hours(last.state, 3), [0, 540, 1260]);
+  const locked = await linesChanged('set_waypoint', { groupId: 3, index: 2, etaS: 1260 });
+  assert.deepEqual([hours(locked.state, 3), Math.round(groupById(locked.state, 3).route[2].speedKmh)], [[0, 540, 1260], 20]);
+});
+
+test('another formation is another way: the paths and the hour of the leg are made again', async () => {
+  const { state } = await linesChanged('set_waypoint', { groupId: 3, index: 2, formation: 'On Road' });
+  assert.equal(spanOf(state, 3), undefined);
+  assert.deepEqual(hours(state, 3), [0, 540, 900]);
+});
 
 test('a point that moves changes the two legs beside it: hours follow, speeds stay', async () => {
   const { store, does } = await smallStore();
@@ -16,11 +69,7 @@ test('a point that moves changes the two legs beside it: hours follow, speeds st
     groupById(store.state, 3).route.map((p) => Math.round(p.speedKmh)),
     [0, 40, 40],
   );
-  assert.equal(
-    get(indexOf(store.state.docs.mission.root).groups.get(3).table, 'route', 'spans', 1),
-    undefined,
-    'DCS makes the paths again',
-  );
+  assert.equal(spanOf(store.state, 3), undefined, 'DCS makes the paths again');
 });
 
 test('an hour that is fixed stays, and the speed follows from it', async () => {

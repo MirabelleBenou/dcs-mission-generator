@@ -1,6 +1,7 @@
 /** The settings of a group and of its units, and one more unit. */
 import { append, assign, get, list, setIn } from '../lua.js';
-import { checkName, findGroup, findUnit, freeName, nextIds, saveGroup, setText, usedNames } from '../edit.js';
+import { checkName, findGroup, findUnit, freeName, nextIds, saveGroup, usedNames } from '../edit.js';
+import { setText } from '../dictionary.js';
 import { aircraftUnit, callsignNames, hasStock, staticLook, vehicleUnit } from '../build.js';
 import { withOrders } from '../orders.js';
 import { isParked, pointsOf } from '../route.js';

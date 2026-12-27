@@ -18,6 +18,7 @@ import { get, isTable, keys, list, toJS } from './lua.js';
 import { SIDES } from './state.js';
 import { indexOf, zoneTables } from './walk.js';
 import { degrees, normalDeg } from './geo.js';
+import { translated } from './dictionary.js';
 import { ordersOf } from './orders.js';
 
 const POINT_TYPES = {
@@ -43,12 +44,6 @@ function number(value, otherwise = 0) {
 
 function text(value) {
   return typeof value === 'string' || typeof value === 'number' ? String(value) : null;
-}
-
-/** The text that a value stands for: old missions write the names of groups as keys of the dictionary, as all briefings do. */
-export function translated(state, value) {
-  if (typeof value !== 'string' || !value.startsWith('DictKey_')) return text(value) ?? '';
-  return text(get(state.docs.dictionary?.root, value)) ?? value;
 }
 
 /**

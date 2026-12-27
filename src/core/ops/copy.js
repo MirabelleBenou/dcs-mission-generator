@@ -2,6 +2,7 @@
 import { assign, get, isTable, list, relist, removeIn, setIn } from '../lua.js';
 import { findGroup, findZone, freeName, insertGroup, nextIds, putZone, sideOfCountry, takeOutGroup, usedNames } from '../edit.js';
 import { callsignNames, callsigns } from '../build.js';
+import { withNamesInFull } from '../dictionary.js';
 import { isParked, pointsOf, shiftGroup } from '../route.js';
 import { citationsOfGroup } from '../references.js';
 import { airbaseSides, groupById } from '../views.js';
@@ -72,7 +73,8 @@ function copyGroup(ctx, state, id, by, ids) {
     used.unit.add(unitName);
     return assign(unit, { unitId: next.unit + i, name: unitName });
   });
-  let table = removeIn(assign(setIn(moved, ['units'], relist(units, renamed)), { groupId: next.group, name }), ['dynSpawnTemplate']);
+  const named = withNamesInFull(state, assign(setIn(moved, ['units'], relist(units, renamed)), { groupId: next.group, name }));
+  let table = removeIn(named, ['dynSpawnTemplate']);
   if (!parked) requireStands(ctx, table, category);
   if (isAircraft(category)) table = recalled(ctx, state, table, { country, category });
   const { formation, spacingM } = view.meta ?? {},

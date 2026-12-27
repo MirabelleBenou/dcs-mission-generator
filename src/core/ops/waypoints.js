@@ -1,6 +1,8 @@
 /** The route of a group, point by point. A point is named by its place in `GroupView.route`: 0 is the start. */
 import { assign, get, list } from '../lua.js';
 import { findGroup, mapUnits, saveGroup } from '../edit.js';
+import { setText } from '../dictionary.js';
+import { withGroupMeta } from '../state.js';
 import { MARCH_FORMATIONS, isParked, pointFields, pointsOf, putRoute, roadLegs, waypoint } from '../route.js';
 import { namesWaypoints } from '../references.js';
 import { groupById } from '../views.js';
@@ -176,7 +178,7 @@ export const setWaypoint = defineOp({
   input: fields({ groupId: ID, index: INDEX, ...WAYPOINT_FIELDS }),
   refuses: [...COMMON, REFUSALS.notForCategory, REFUSALS.speedAndTime, FIRST, BAD_INDEX],
   returns: RETURNS,
-  run(ctx, { groupId, index, ...wanted }) {
+  run(ctx, { groupId, index, name, ...wanted }) {
     const found = routeOf(ctx.state, groupId),
       { placement, points } = found,
       { table, category } = placement;
@@ -184,16 +186,24 @@ export const setWaypoint = defineOp({
     const wrong = index === 0 && ['etaS', 'type', 'airbaseId'].find((field) => wanted[field] !== undefined);
     if (wrong) throw new Refusal('FIRST_POINT', { field: wrong });
     const changes = pointFields(ctx, category, wanted);
-    if (index === 0) return setStart(ctx, found, changes);
+    if (index === 0) return named(setStart(ctx, found, changes), groupId, index, name);
     // a point that no longer lands is no longer on an airfield
     const leaves =
       wanted.type && !['land', 'landRefuelRearm'].includes(wanted.type)
         ? { airdromeId: undefined, helipadId: undefined, linkUnit: undefined }
         : {};
     const result = saveRoute(ctx, found, points.with(index, assign(points[index], { ...leaves, ...changes })));
-    return table === findGroup(result.state, groupId).table ? { ...result, changed: [] } : result;
+    return named(result, groupId, index, name);
   },
 });
+
+/** The result with a point named: its name is changed where it is, in the dictionary or in the mission. */
+function named(result, groupId, index, name) {
+  const { path } = findGroup(result.state, groupId);
+  if (name === undefined || name === groupById(result.state, groupId).route[index].name) return result;
+  const state = withGroupMeta(setText(result.state, [...path, 'route', 'points', index + 1, 'name'], name), groupId, { touched: true });
+  return { ...result, state, route: groupById(state, groupId).route };
+}
 
 /** The start of a flight in the air gives its height and its speed to the aircraft. */
 function setStart(ctx, { placement, points }, { ETA_locked, ...changes }) {

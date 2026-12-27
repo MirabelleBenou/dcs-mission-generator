@@ -1,7 +1,8 @@
 /** What is around the groups: the mission itself, its day, its weather, its briefing. */
 import { assign, get, isTable, keys, setIn } from '../lua.js';
 import { blankMission } from '../blank.js';
-import { mission, setText } from '../edit.js';
+import { addEntry, setText } from '../dictionary.js';
+import { mission } from '../edit.js';
 import { normalDeg } from '../geo.js';
 import { briefing, clock, weather } from '../views.js';
 import { withRoot } from '../state.js';
@@ -161,14 +162,10 @@ export const setBriefing = defineOp({
   },
 });
 
-/** A mission without a key of the dictionary for a text gets one, numbered after the highest that the mission knows. */
+/** A mission without a key of the dictionary for a text gets one. */
 function withKey(state, field) {
-  const { dictionary } = state.docs,
-    key = get(mission(state), field);
-  if (!dictionary || get(dictionary.root, key) !== undefined) return state;
-  const numbers = keys(dictionary.root).map((k) => Number(/_(\d+)$/.exec(k)?.[1] ?? 0)),
-    number = numbers.reduce((a, b) => Math.max(a, b), get(mission(state), 'maxDictId') ?? 0) + 1;
-  const name = `DictKey_${field}_${number}`,
-    noted = withRoot(state, 'mission', assign(mission(state), { [field]: name, maxDictId: number }));
-  return withRoot(noted, 'dictionary', setIn(dictionary.root, [name], ''));
+  const { dictionary } = state.docs;
+  if (!dictionary || get(dictionary.root, get(mission(state), field)) !== undefined) return state;
+  const [added, key] = addEntry(state, 'dictionary', `DictKey_${field}`, '');
+  return withRoot(added, 'mission', setIn(mission(added), [field], key));
 }

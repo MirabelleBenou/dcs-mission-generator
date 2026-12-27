@@ -6,7 +6,7 @@ import { append, assign, fromJS, get, isTable, keys, list, relist, removeIn, set
 import { withGroupMeta, withMeta, withRoot } from './state.js';
 import { highestIds, highestOf, indexOf, zoneTables } from './walk.js';
 import { mentionedNumbers } from './references.js';
-import { translated } from './views.js';
+import { translated, withNamesInKeys } from './dictionary.js';
 import { countryInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
@@ -63,7 +63,8 @@ export function putZone(state, before, after) {
 /** The state with a group changed by the user: from now on the generator leaves it alone. */
 export function saveGroup(state, { path, table: before }, table) {
   if (table === before) return state;
-  const next = withRoot(state, 'mission', setIn(mission(state), path, table));
+  const [worded, named] = withNamesInKeys(state, table, before),
+    next = withRoot(worded, 'mission', setIn(mission(worded), path, named));
   return withGroupMeta(next, get(table, 'groupId'), { touched: true });
 }
 
@@ -72,8 +73,8 @@ export function saveGroup(state, { path, table: before }, table) {
  * @param {{ tables: object }} ctx
  * @param {{ side: string, country: string, category: string }} where
  */
-export function insertGroup({ tables }, state, { side, country, category }, table, meta) {
-  const joined = joinSide(tables, state, side, country),
+export function insertGroup({ tables }, state, { side, country, category }, group, meta) {
+  const [joined, table] = withNamesInKeys(joinSide(tables, state, side, country), group),
     root = mission(joined);
   const countries = ['coalition', side, 'country'],
     id = countryInfo(tables, country)?.id;
@@ -216,19 +217,6 @@ export function freeName(wanted, used) {
 /** Refuses a name that is taken, and gives one that is free. */
 export function checkName(kind, name, used) {
   if (used[kind].has(name)) throw new Refusal('NAME_TAKEN', { kind, name, free: freeName(name, used[kind]) });
-}
-
-/**
- * The state with a text of the mission changed. Briefings, and the names in old missions, are keys of the dictionary: the text changes
- * there.
- */
-export function setText(state, path, value) {
-  const old = get(mission(state), ...path),
-    { dictionary } = state.docs;
-  if (typeof old !== 'string' || !old.startsWith('DictKey_') || get(dictionary?.root, old) === undefined) {
-    return withRoot(state, 'mission', setIn(mission(state), path, value));
-  }
-  return withRoot(state, 'dictionary', setIn(dictionary.root, [old], value));
 }
 
 /** The table of a group with the same fields changed in every unit. `change` gives the new fields of a unit, or null to leave it. */

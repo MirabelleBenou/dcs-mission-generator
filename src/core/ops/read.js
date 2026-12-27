@@ -2,6 +2,7 @@
 import { get, isTable, keys, list, toJS } from '../lua.js';
 import { check } from '../checks.js';
 import { distance } from '../geo.js';
+import { NAMES_IN_FULL } from '../dictionary.js';
 import { mission } from '../edit.js';
 import { referencesTo } from '../references.js';
 import { isScript } from '../scripts.js';
@@ -49,6 +50,7 @@ function strangeThings(state, tables) {
     version = get(root, 'version');
   if (isTable(modules) && keys(modules).length)
     found.push({ code: 'MODULES_REQUIRED', params: { modules: keys(modules).map(String) }, refs: [] });
+  if (version < NAMES_IN_FULL) found.push({ code: 'OLD_VERSION', params: { version, namesInFull: NAMES_IN_FULL }, refs: [] });
   if (version > NEWEST_VERSION) found.push({ code: 'NEWER_VERSION', params: { version, known: NEWEST_VERSION }, refs: [] });
   const strange = groups(state)
     .filter((g) => ['vehicle', 'plane', 'helicopter'].includes(g.category))
