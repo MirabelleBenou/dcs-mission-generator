@@ -113,3 +113,18 @@ CRUISE_KMH = {
     "MosquitoFBMkVI": 420, "P-47D-30": 420, "P-47D-30bl1": 420, "P-47D-40": 420, "P-51D": 440, "P-51D-30-NA": 440,
     "TF-51D": 440, "SpitfireLFMkIX": 400, "SpitfireLFMkIXCW": 400, "Yak-52": 220, "Christen Eagle II": 230,
 }
+# What a type flies on its own fuel, tanks full and without external ones, at the height of a mission, in km: rounded down, assumed.
+RANGE_KM = {
+    "Mi-24P": 450, "Mi-8MT": 500, "UH-1H": 500, "Ka-50": 460, "Ka-50_3": 460, "AH-64D_BLK_II": 480, "OH58D": 460, "CH-47Fbl1": 650,
+    "SA342L": 650, "SA342M": 650, "SA342Minigun": 650, "SA342Mistral": 650,
+    "A-10A": 1200, "A-10C": 1200, "A-10C_2": 1200, "AJS37": 1300, "AV8BNA": 1100, "C-101CC": 1900, "C-101EB": 1900, "C-130J-30": 5000,
+    "F-100D": 1100, "F-14A-135-GR": 1700, "F-14A-135-GR-Early": 1700, "F-14A-95-GR": 1700, "F-14B": 1700, "F-14BU": 1700,
+    "F-15C": 1700, "F-15ESE": 2200, "F-16C_50": 1400, "F-4E-45MC": 1300, "F-5E-3": 1000, "F-5E-3_FC": 1000, "F-86F Sabre": 1000,
+    "F-86F_FC": 1000, "FA-18C_hornet": 1300, "Hawk": 1700, "J-11A": 2500, "JF-17": 1200, "L-39C": 1000, "L-39ZA": 1000,
+    "M-2000C": 1200, "MB-339A": 1400, "MB-339APAN": 1400, "MiG-15bis": 1000, "MiG-15bis_FC": 1000, "MiG-19P": 1000, "MiG-21Bis": 1000,
+    "MiG-29 Fulcrum": 1200, "MiG-29A": 1200, "MiG-29G": 1200, "MiG-29S": 1300, "Mirage-F1BE": 1300, "Mirage-F1CE": 1300,
+    "Mirage-F1EE": 1300, "Su-25": 900, "Su-25T": 1000, "Su-27": 2500, "Su-33": 2400,
+    "Bf-109K-4": 600, "F4U-1D": 1400, "FW-190A8": 800, "FW-190D9": 800, "I-16": 400, "La-7": 600, "MosquitoFBMkVI": 2200,
+    "P-47D-30": 1300, "P-47D-30bl1": 1300, "P-47D-40": 1300, "P-51D": 1700, "P-51D-30-NA": 1700, "TF-51D": 1700,
+    "SpitfireLFMkIX": 650, "SpitfireLFMkIXCW": 650, "Yak-52": 500, "Christen Eagle II": 500,
+}

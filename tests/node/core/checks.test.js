@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { assign, get, removeIn, setIn } from '../../../src/core/lua.js';
+import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { createStore } from '../../../src/core/store.js';
 import { withRoot } from '../../../src/core/state.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { handMadeTerrain, missionFiles, smallStore, tables } from './helpers.js';
 
 const terrain = handMadeTerrain();
-const wrong = (state, land = terrain, t = tables) =>
-  check(state, { terrain: land, tables: t })
-    .filter((c) => !c.ok)
-    .map((c) => c.code);
+/** What the players meet has its own tests, in `player-checks.test.js`: the battery of the small mission reaches their base. */
+const OF_THE_PLAYERS = ['BASE_UNDER_FIRE', 'NO_ONE_FOR_SAM'];
+const toSee = (state, land = terrain, t = tables) =>
+  check(state, { terrain: land, tables: t }).filter((c) => c.state === 'toSee' && !OF_THE_PLAYERS.includes(c.code));
+const wrong = (...args) => toSee(...args).map((c) => c.code);
 const at = (x, y) => ({ x, y });
 const TANKS = { side: 'red', country: 'USSR', pos: at(0, 0), units: [{ type: 'T-55', count: 3 }] };
 
@@ -30,7 +33,12 @@ test('a mission that was opened is not judged on what nobody touched', async () 
 test('without a terrain, the checks say that nobody looked at the ground', async () => {
   const { store, does } = await smallStore();
   does('add_group', { ...TANKS, pos: at(-12000, 52500) });
-  assert.deepEqual(wrong(store.state, null), ['GROUND_NOT_LOOKED_AT']);
+  const said = check(store.state, { terrain: null, tables }).filter(({ why }) => why === 'noTerrain');
+  assert.deepEqual(
+    said.map(({ code, state, ok }) => [code, state, ok]),
+    ['WRONG_STAND', 'BAD_GROUND', 'WATER_ON_ROUTE', 'NO_ROAD_PATH', 'NEAR_AIRFIELD'].map((code) => [code, 'notLooked', false]),
+  );
+  assert.deepEqual(wrong(store.state, null), []);
   assert.deepEqual(wrong(store.state), ['BAD_GROUND']);
 });
 
@@ -49,7 +57,7 @@ test('a route in the water, a road that is not there, an airfield that would cha
 test('two things in one place, and more units than a server likes', async () => {
   const { store, does } = await smallStore();
   does('add_static', { side: 'red', country: 'USSR', type: 'Warehouse', pos: at(-24001, 62001) });
-  const [same] = check(store.state, { terrain, tables }).filter((c) => !c.ok);
+  const [same] = toSee(store.state);
   assert.deepEqual([same.code, same.refs.length, same.severity], ['SAME_PLACE', 2, 'warning']);
   store.undo();
   for (const x of [10000, 20000]) does('add_group', { ...TANKS, pos: at(x, 0), units: [{ type: 'T-55', count: 70 }] });
@@ -61,7 +69,7 @@ test('what still names a thing that we took away is said, and what was already b
   const { store, does } = await smallStore({ changes: { mission: broken } });
   assert.deepEqual(wrong(store.state), []);
   does('delete_objects', { refs: [{ kind: 'group', id: 5 }], evenIfReferenced: true });
-  const [found] = check(store.state, { terrain, tables }).filter((c) => !c.ok);
+  const [found] = toSee(store.state);
   assert.equal(found.code, 'NAMED_BUT_GONE');
   assert.deepEqual(
     found.params.found.map((f) => [f.kind, f.id, f.by.kind]),
@@ -96,6 +104,32 @@ test('a type that was not in service yet is said, when the years are known', asy
   assert.deepEqual(wrong(store.state, terrain, { ...tables, serviceYears: { vehicles: { 'T-55': [1958, 1958, null] } } }), []);
   does('set_date_time', { date: '1950-01-01' });
   assert.deepEqual(wrong(store.state, terrain, { ...tables, serviceYears: { vehicles: { 'T-55': [1958, 1958, null] } } }), ['TOO_RECENT']);
+});
+
+test('a type that DCS only has with a module is left out of the lists, and said when it is put', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const found = (input) => does('list_types', { category: 'vehicle', limit: 500, ...input }).types;
+  const [usual, all] = [found({}), found({ modules: ['wwii', 'supercarrier'] })];
+  assert.deepEqual([all.length - usual.length, usual.some(({ module }) => module !== null)], [63, false]);
+  assert.equal(found({ modules: ['supercarrier'] }).filter(({ module }) => module === 'supercarrier').length, 8);
+  const { groupId } = does('add_group', { ...TANKS, country: 'CJTF Red', units: [{ type: 'Tiger_I', count: 2 }, { type: 'T-55' }] });
+  const [{ code, severity, params, refs }] = toSee(store.state);
+  assert.deepEqual([code, severity, params.found], ['NEEDS_MODULE', 'warning', [{ type: 'Tiger_I', module: 'wwii' }]]);
+  assert.deepEqual(refs, [{ kind: 'group', id: groupId }]);
+  // it is still said once the mission was saved and opened again
+  const again = createStore(await openMiz(await saveMiz(store.state)), { terrain, tables });
+  assert.deepEqual(wrong(again.state), ['NEEDS_MODULE']);
+});
+
+test('a mission that came with types of a module is not judged for that module', async () => {
+  const mission = missionFiles().mission.replace('"T-55"', '"Tiger_I"');
+  const { store, does } = await smallStore({ terrain, changes: { mission } });
+  does('set_group', { groupId: 5, hiddenOnMap: true });
+  assert.deepEqual(wrong(store.state), []);
+  does('add_group', { ...TANKS, country: 'CJTF Red', units: [{ type: 'Tiger_II_H' }] });
+  assert.deepEqual(wrong(store.state), []);
+  does('add_group', { ...TANKS, pos: at(500, 0), country: 'CJTF Red', units: [{ type: 'Technician' }] });
+  assert.deepEqual(wrong(store.state), ['NEEDS_MODULE']);
 });
 
 test('check_mission gives what the checks found, or only what they found about some things', async () => {
@@ -138,7 +172,7 @@ test('what cannot be put is found when it is there: a seat for nobody, a stand t
   assert.deepEqual(wrong(bomber), ['WRONG_STAND', 'NOT_FLYABLE']);
   assert.deepEqual(wrong(bomber, null).includes('WRONG_STAND'), false);
   assert.deepEqual(wrong(edited(store.state, groupId, ['units', 1, 'type'], 'Some-Mod')), ['UNKNOWN_TYPE']);
-  const [radio] = check(edited(store.state, groupId, ['frequency'], 30), { terrain, tables }).filter((c) => !c.ok);
+  const [radio] = toSee(edited(store.state, groupId, ['frequency'], 30));
   assert.deepEqual([radio.code, radio.severity, radio.params.found], ['BAD_FREQUENCY', 'blocking', [{ frequencyMhz: 30, type: 'F-5E-3' }]]);
 });
 
@@ -168,7 +202,7 @@ test('a landing without an airfield and a callsign that two flights have are sai
   ]);
   const { callsign } = groupById(store.state, a.groupId).units[0];
   does('set_unit', { unitId: b.unitIds[0], callsign });
-  const [twice] = check(store.state, { terrain, tables }).filter((c) => !c.ok);
+  const [twice] = toSee(store.state);
   assert.deepEqual(
     [twice.code, twice.severity, twice.params.found, twice.refs.map((r) => r.id)],
     ['CALLSIGN_TWICE', 'warning', [{ callsign }], [a.groupId, b.groupId]],

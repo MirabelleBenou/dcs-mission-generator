@@ -1,7 +1,7 @@
 /** What the enemy may field: groups and levels, inside the threat budget. The more the players, the more there is to meet. */
 
 import { DEFENCES, OBJECTIVES, forPeriod } from './kinds.js';
-import { CLEAR_OF_MEDIUM_M, MAX_GROUND_UNITS, MEDIUM_RANGE_M } from './limits.js';
+import { CLEAR_OF_MEDIUM_M, MAX_GROUND_UNITS, MEDIUM_RANGE_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { LEVELS, findTemplate, inUse } from './templates.js';
 

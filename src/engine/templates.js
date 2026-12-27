@@ -2,7 +2,7 @@
 
 import { offset } from '../core/geo.js';
 import { roundDeg, roundM } from './geometry.js';
-import { rangeOf, threatPoints } from './budget.js';
+import { rangeOf, threatPoints } from '../core/budget.js';
 
 export const LEVELS = ['easy', 'normal', 'hard'];
 
