@@ -1,5 +1,5 @@
 /** What the aircraft of a player has to be set: its radios and the settings of its type. */
-import { assign, fromJS, get, isTable, setIn } from './lua.js';
+import { assign, fromJS, get, isTable, setIn, toJS } from './lua.js';
 import { isPlayer } from './kinds.js';
 import { typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
@@ -74,12 +74,19 @@ function requireSetting(settings, type, id, value) {
   if (!right) throw new Refusal('BAD_VALUE', { field, type: wanted });
 }
 
+/** The settings that an aircraft of the file has and that our tables do not know: they can be changed for a value of the same sort. */
+function moreSettings(settings, has) {
+  const known = new Set(settings.map(({ id }) => id));
+  return Object.entries(isTable(has) ? toJS(has) : {}).flatMap(([id, usual]) => (known.has(id) ? [] : [{ id, kind: typeof usual, usual }]));
+}
+
 /** The unit with other settings; those that are not given stay, or are the usual ones when the file has none. */
 export function withSettings(tables, unit, wanted) {
   const type = get(unit, 'type'),
     settings = settingsOf(tables, type),
-    has = get(unit, 'AddPropAircraft');
-  for (const [id, value] of Object.entries(wanted)) requireSetting(settings, type, id, value);
+    has = get(unit, 'AddPropAircraft'),
+    all = [...settings, ...moreSettings(settings, has)];
+  for (const [id, value] of Object.entries(wanted)) requireSetting(all, type, id, value);
   const usual = Object.fromEntries(settings.map((one) => [one.id, one.usual]));
   // by its place and not by a key of JavaScript: some settings have a space in their name
   return setIn(unit, ['AddPropAircraft'], assign(isTable(has) ? has : fromJS(usual), wanted));

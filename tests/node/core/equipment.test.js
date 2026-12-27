@@ -1,7 +1,8 @@
 /** Radios, settings, liveries, pads and stocks: in the form of the DCS editor, and nothing else touched. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { get, list, toJS } from '../../../src/core/lua.js';
+import { get, list, setIn, toJS } from '../../../src/core/lua.js';
+import { withRoot } from '../../../src/core/state.js';
 import { radiosOf, settingsOf } from '../../../src/core/equipment.js';
 import { defaultLivery, liveriesOf } from '../../../src/core/liveries.js';
 import { groupById } from '../../../src/core/views.js';
@@ -68,6 +69,14 @@ test('a setting of the type: the others stay, or are the usual ones when the fil
   does('set_aircraft_options', { unitIds: [111], options: { LAU3ROF: 1 } });
   assert.deepEqual(Object.keys(unitOf(store.state, 111).AddPropAircraft).sort(), ['HelmetMountedDevice', 'LAU3ROF']);
   const refused = (options, code) => refuses('set_aircraft_options', { unitIds, options }, code);
+  // one that our tables do not know, and that the aircraft of the file has
+  const at111 = ['coalition', 'blue', 'country', 1, 'plane', 'group', 1, 'units', 1, 'AddPropAircraft'],
+    strange = await smallStore(),
+    { state } = strange.store;
+  strange.store.replace(withRoot(state, 'mission', setIn(state.docs.mission.root, at111, { LaserCode1: 8 })), 'x');
+  strange.does('set_aircraft_options', { unitIds: [111], options: { LaserCode1: 7 } });
+  assert.deepEqual(unitOf(strange.store.state, 111).AddPropAircraft, { LaserCode1: 7 });
+  strange.refuses('set_aircraft_options', { unitIds: [111], options: { LaserCode1: 'x' } }, 'BAD_VALUE');
   assert.ok(refused({ LAU3ROF: 1 }, 'UNKNOWN_OPTION').options.includes('ExhaustScreen'));
   assert.deepEqual(refused({ ExhaustScreen: 1 }, 'BAD_VALUE'), { field: 'options.ExhaustScreen', type: 'boolean' });
   assert.deepEqual(refused({ GunnersAISkill: 60.5 }, 'BAD_VALUE').type, 'integer');

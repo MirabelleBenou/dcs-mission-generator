@@ -121,6 +121,8 @@ const strike = (p) => ({
 });
 const group = (p) => ({ targetId: get(p, 'groupId') });
 const kinds = (p) => ({ targets: kindsOf(list(get(p, 'targetTypes'))) });
+const radio = (p) =>
+  get(p, 'frequency') === undefined ? {} : { mhz: get(p, 'frequency') / 1e6, modulation: get(p, 'modulation') === 1 ? 'FM' : 'AM' };
 const toPoint = (name) => (p) => ({ toIndex: get(p, name) - 1 });
 
 /** By the name of DCS. */
@@ -157,9 +159,9 @@ const READ = {
     maxDistanceKm: get(p, 'maxDistEnabled') === true ? get(p, 'maxDist') / 1000 : undefined,
     priority: get(p, 'priority'),
   }),
-  FAC: (p) => ({ laserCode: get(p, 'laserCode') }),
-  FAC_AttackGroup: (p) => ({ ...group(p), laserCode: get(p, 'laserCode') }),
-  SetFrequency: (p) => ({ mhz: get(p, 'frequency') / 1e6, modulation: get(p, 'modulation') === 1 ? 'FM' : 'AM' }),
+  FAC: (p) => ({ laserCode: get(p, 'laserCode'), ...radio(p) }),
+  FAC_AttackGroup: (p) => ({ ...group(p), laserCode: get(p, 'laserCode'), ...radio(p) }),
+  SetFrequency: radio,
   ActivateBeacon: (p) => ({ channel: get(p, 'channel'), band: get(p, 'modeChannel'), callsign: get(p, 'callsign') }),
   SwitchWaypoint: toPoint('goToWaypointIndex'),
   GoToWaypoint: toPoint('nWaypointIndx'),

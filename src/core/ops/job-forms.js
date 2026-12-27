@@ -166,10 +166,20 @@ function shares(units, ids) {
 const pause = (durationS) => ({ durationFlag: durationS !== undefined, duration: durationS ?? 300 });
 
 /** A forward controller speaks to pilots: only the countries that have the words for it have one. */
-function controller({ ctx, placement }, laserCode) {
+function controller({ ctx, placement }, { laserCode, mhz = 133, modulation = 'AM' }) {
   if (!speaksAsNato(ctx.tables, placement.country)) throw new Refusal('NOT_FOR_COUNTRY', { task: 'fac', country: placement.country });
-  return laserCode === undefined ? { designation: 'Auto', datalink: true } : { designation: 'Laser', datalink: true, laserCode };
+  const shows = laserCode === undefined ? { designation: 'Auto' } : { designation: 'Laser', laserCode };
+  return {
+    ...shows,
+    datalink: true,
+    number: 1,
+    callname: 1,
+    frequency: Math.round(mhz * MHZ),
+    modulation: MODULATIONS.indexOf(modulation),
+  };
 }
+const MODULATIONS = ['AM', 'FM'];
+const RADIO = { 'mhz?': { type: 'number', minimum: 0.1, maximum: 400 }, 'modulation?': { enum: MODULATIONS } };
 
 /** Another point of the same route, by its number in DCS. */
 function otherPoint({ placement, index }, toIndex) {
@@ -336,29 +346,29 @@ export const FORMS = {
   antiShip: { params: fields({}), make: () => engageLike('Antiship Strike') },
   tanker: { params: fields({}), make: () => ({}) },
   awacs: { params: fields({}), make: () => ({}) },
-  fac: { params: fields({ 'laserCode?': LASER_CODE }), make: (who, { laserCode }) => controller(who, laserCode) },
+  fac: { params: fields({ 'laserCode?': LASER_CODE, ...RADIO }), make: controller },
   designate: {
-    params: fields({ targetId: ID, 'laserCode?': LASER_CODE }),
-    make(who, { targetId, laserCode }) {
-      const how = controller(who, laserCode),
-        { id, category } = enemyGroup(who, targetId);
+    params: fields({ targetId: ID, 'laserCode?': LASER_CODE, ...RADIO }),
+    make(who, params) {
+      const how = controller(who, params),
+        { id, category } = enemyGroup(who, params.targetId);
       return { groupId: id, weaponType: weaponNumber('auto', category, 'AFAC'), ...how };
     },
   },
   setFrequency: {
-    params: fields({ mhz: { type: 'number', minimum: 0.1, maximum: 400 }, modulation: { enum: ['AM', 'FM'] } }),
+    params: fields({ mhz: { type: 'number', minimum: 0.1, maximum: 400 }, modulation: { enum: MODULATIONS } }),
     make({ ctx, placement: { category, table } }, { mhz, modulation }) {
       const type = get(table, 'units', 1, 'type');
       if (isAircraft(category) && !hasFrequency(ctx.tables, category, type, mhz))
         throw new Refusal('BAD_FREQUENCY', { type, bandsMhz: typeInfo(ctx.tables, category, type).bandsMhz });
-      return { frequency: Math.round(mhz * MHZ), modulation: modulation === 'FM' ? 1 : 0, power: 10 };
+      return { frequency: Math.round(mhz * MHZ), modulation: MODULATIONS.indexOf(modulation), power: 10 };
     },
   },
   tacan: {
     params: fields({
       channel: { type: 'integer', minimum: 1, maximum: 126 },
       band: { enum: ['X', 'Y'] },
-      'callsign?': { type: 'string', pattern: '^[A-Z]{1,3}$' },
+      'callsign?': { type: 'string', pattern: '^[A-Za-z0-9]{1,5}$' },
     }),
     make: beacon,
   },

@@ -246,12 +246,32 @@ const FORMS = {
   antiShip: ['f16', 'Antiship Strike', {}, { id: 'EngageTargets', key: 'AntiShip', params: { targetTypes: ['Ships'], priority: 0 } }],
   tanker: [12, 'Refueling', {}, { id: 'Tanker', params: {} }],
   awacs: ['awacs', 'AWACS', {}, { id: 'AWACS', params: {} }],
-  fac: [13, 'AFAC', { laserCode: 1688 }, { id: 'FAC', params: { designation: 'Laser', datalink: true, laserCode: 1688 } }],
+  fac: [
+    13,
+    'AFAC',
+    { laserCode: 1688, mhz: 30.5, modulation: 'FM' },
+    {
+      id: 'FAC',
+      params: { designation: 'Laser', datalink: true, laserCode: 1688, number: 1, callname: 1, frequency: 30500000, modulation: 1 },
+    },
+  ],
   designate: [
     13,
     'AFAC',
     { targetId: 4 },
-    { id: 'FAC_AttackGroup', params: { groupId: 4, weaponType: 1073741822, designation: 'Auto', datalink: true } },
+    {
+      id: 'FAC_AttackGroup',
+      params: {
+        groupId: 4,
+        weaponType: 1073741822,
+        designation: 'Auto',
+        datalink: true,
+        number: 1,
+        callname: 1,
+        frequency: 133000000,
+        modulation: 0,
+      },
+    },
   ],
   setFrequency: [
     13,
