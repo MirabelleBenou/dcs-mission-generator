@@ -51,7 +51,13 @@ const bridge = { kind: 'bridge', pos: at(500, 500), headingDeg: 30, lengthM: 90,
 /** An input that works for each operation that changes the mission. Those that read are tried in read.test.js. */
 export const WORKS = {
   new_mission: { theatre: 'Syria', date: '1984-02-29', startS: 3600, sides: 'modern' },
-  add_group: { ...tanks, name: 'Tanks', route: [{ pos: at(5000, 2000), formation: 'Vee' }], orders: { roe: 4 }, lateActivation: true },
+  add_group: {
+    ...tanks,
+    name: 'Tanks',
+    route: [{ pos: at(5000, 2000), formation: 'Vee' }],
+    orders: { roe: 4, invisible: true },
+    lateActivation: true,
+  },
   add_flight: {
     ...hind,
     route: [
@@ -67,7 +73,14 @@ export const WORKS = {
   arrange_units: { groupId: 4, layout: 'line', spacingM: 60 },
   delete_objects: { refs: [group(5), unit(33), zone(2)], evenIfReferenced: true },
   change_side: { groupId: 13, country: 'France' },
-  set_group: { groupId: 3, name: 'Column', hiddenOnMap: true, lateActivation: true, spawnChancePct: 50 },
+  set_group: {
+    groupId: 3,
+    name: 'Column',
+    hiddenOnMap: true,
+    lateActivation: true,
+    spawnChancePct: 50,
+    orders: { roe: 3, immortal: true },
+  },
   add_unit: { groupId: 3, skill: 'High' },
   set_unit: { unitId: 111, callsign: 'Uzi23', onboard: '42', livery: 'other', name: 'Lead' },
   set_route: { groupId: 5, points: [{ pos: at(-22000, 70000) }, { pos: at(-22000, 75000), etaS: 1200 }], followRoads: false },
@@ -81,6 +94,7 @@ export const WORKS = {
   add_target: { ...bridge, name: 'The bridge' },
   set_target: { targetId: 1, pos: at(600, 600), kind: 'building' },
   set_objective: { groupId: 4 },
+  set_airbase: { airbaseId: 44, side: 'red' },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {
     mode: 'preset',
@@ -357,6 +371,8 @@ export const REFUSED = [
   ['set_target', 'OUTSIDE_THEATRE', { targetId: 1, pos: NOWHERE }, [['add_target', bridge]]],
   ['set_objective', 'NOT_FOUND', { targetId: 9 }],
   ['set_objective', 'NEED_ONE_TARGET', { groupId: 4, targetId: 9 }],
+
+  ['set_airbase', 'NOT_FOUND', { airbaseId: 999, side: 'red' }],
 
   ['set_date_time', 'BAD_VALUE', { date: '1985-13-01' }],
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],

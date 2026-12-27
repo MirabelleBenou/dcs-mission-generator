@@ -11,13 +11,14 @@
  * @typedef {{ id: number, name: string, side: string, country: string, countryId: number, category: string, x: number, y: number,
  *   headingDeg: number, units: UnitView[], route: PointView[], hidden: boolean, lateActivation: boolean, dead: boolean, followsRoads:
  *   boolean,
- *   players: number, task: string | null, frequencyMhz: number | null, orders: { roe?: number, alarm?: number, dispersalS?: number },
- *   meta: object | null }} GroupView
+ *   players: number, task: string | null, frequencyMhz: number | null, orders: { roe?: number, alarm?: number, dispersalS?: number,
+ *   immortal?: boolean, invisible?: boolean }, meta: object | null }} GroupView  `orders`: what its first point says, and nothing else
  */
 import { get, isTable, keys, list, toJS } from './lua.js';
 import { SIDES } from './state.js';
 import { indexOf, zoneTables } from './walk.js';
 import { degrees, normalDeg } from './geo.js';
+import { ordersOf } from './orders.js';
 
 const POINT_TYPES = {
   'From Parking Area': 'parkingCold',
@@ -29,7 +30,6 @@ const POINT_TYPES = {
   Landing: 'land',
   LandingReFuAr: 'landRefuelRearm',
 };
-const ORDER_NAMES = { 0: 'roe', 8: 'dispersalS', 9: 'alarm' };
 const PLAYER_SKILLS = ['Client', 'Player'];
 const KMH = 3.6,
   HPA_PER_MMHG = 1013.25 / 760;
@@ -46,7 +46,7 @@ function text(value) {
 }
 
 /** The text that a value stands for: old missions write the names of groups as keys of the dictionary, as all briefings do. */
-function translated(state, value) {
+export function translated(state, value) {
   if (typeof value !== 'string' || !value.startsWith('DictKey_')) return text(value) ?? '';
   return text(get(state.docs.dictionary?.root, value)) ?? value;
 }
@@ -78,8 +78,8 @@ export function groupOfUnit(state, unitId) {
   return placement && groupView(state, placement);
 }
 
-function groupView(state, { table, side, country, countryId, category }) {
-  const meta = state.meta.groups[get(table, 'groupId')] ?? null,
+function groupView(state, { id, table, side, country, countryId, category }) {
+  const meta = state.meta.groups[id] ?? null,
     dictionary = state.docs.dictionary?.root,
     known = groupViews.get(table);
   if (
@@ -95,7 +95,7 @@ function groupView(state, { table, side, country, countryId, category }) {
   const points = list(get(table, 'route', 'points')),
     route = Object.freeze(points.map((point) => pointView(state, point, category)));
   const view = Object.freeze({
-    id: get(table, 'groupId'),
+    id,
     name: translated(state, get(table, 'name')),
     side,
     country,
@@ -141,34 +141,27 @@ function unitView(state, unit, firstPoint) {
   });
 }
 
+/** What a point is, by its name in the API. */
+export function typeOfPoint(point) {
+  return POINT_TYPES[get(point, 'action')] ?? 'turningPoint';
+}
+
 function pointView(state, point, category) {
-  const action = text(get(point, 'action')) ?? '';
   return Object.freeze({
     x: number(get(point, 'x')),
     y: number(get(point, 'y')),
     name: translated(state, get(point, 'name') ?? ''),
-    type: POINT_TYPES[action] ?? 'turningPoint',
+    type: typeOfPoint(point),
     altM: number(get(point, 'alt')),
     altRef: get(point, 'alt_type') === 'RADIO' ? 'AGL' : 'MSL',
     speedKmh: number(get(point, 'speed')) * KMH,
     etaS: number(get(point, 'ETA')),
     timeLocked: get(point, 'ETA_locked') === true,
-    formation: category === 'vehicle' ? action : null,
+    formation: category === 'vehicle' ? (text(get(point, 'action')) ?? '') : null,
     airbaseId: number(get(point, 'airdromeId'), null),
     padUnitId: number(get(point, 'helipadId'), null),
     tasks: list(get(point, 'task', 'params', 'tasks')).length,
   });
-}
-
-/** What the first point tells the crews: rules of engagement, alarm state, how long they scatter under fire. */
-function ordersOf(point) {
-  const orders = {};
-  for (const task of list(get(point, 'task', 'params', 'tasks'))) {
-    const action = get(task, 'params', 'action'),
-      name = ORDER_NAMES[get(action, 'params', 'name')];
-    if (get(action, 'id') === 'Option' && name) orders[name] = get(action, 'params', 'value');
-  }
-  return Object.freeze(orders);
 }
 
 /** The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. */
@@ -280,6 +273,12 @@ export function airbaseSides(state) {
 function sideOfWarehouse(value) {
   const side = String(value ?? '').toLowerCase();
   return side === 'neutral' || !SIDES.includes(side) ? 'neutrals' : side;
+}
+
+/** The airfield that a flight starts from, by the view of its group, or null. */
+export function startsFrom({ category, route }) {
+  const flies = category === 'plane' || category === 'helicopter';
+  return flies && route[0] && route[0].type !== 'turningPoint' ? route[0].airbaseId : null;
 }
 
 /** The Lua table of a group as plain JavaScript, to show it. No operation writes one. */

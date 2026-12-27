@@ -4,9 +4,9 @@
  */
 import { append, assign, fromJS, get, isTable, keys, list, relist, removeIn, setIn } from './lua.js';
 import { withGroupMeta, withMeta, withRoot } from './state.js';
-import { idsOf, indexOf, zoneTables } from './walk.js';
-import { citedIds } from './references.js';
-import { groups, zones } from './views.js';
+import { highestIds, highestOf, indexOf, zoneTables } from './walk.js';
+import { highestCited } from './references.js';
+import { translated } from './views.js';
 import { countryInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
@@ -32,10 +32,10 @@ export function findUnit(state, id) {
 }
 
 function whole(placement, ref) {
-  const units = list(get(placement.table, 'units')),
-    points = list(get(placement.table, 'route', 'points'));
+  const units = get(placement.table, 'units'),
+    points = get(placement.table, 'route', 'points');
   const placed = (table) => Number.isFinite(get(table, 'x')) && Number.isFinite(get(table, 'y'));
-  if (!units.length || !points.length || ![placement.table, ...units, ...points].every(placed))
+  if (![placement.table, get(units, 1), get(points, 1), ...list(units), ...list(points)].every(placed))
     throw new Refusal('KEPT_AS_IS', { ...ref, why: 'incomplete' });
   return placement;
 }
@@ -84,8 +84,8 @@ export function insertGroup({ tables }, state, { side, country, category }, tabl
   const place = [key, category, 'group'],
     old = get(withCountry, ...place);
   const [grown] = append(isTable(old) ? old : fromJS({}), table);
-  const next = withRoot(joined, 'mission', setIn(root, countries, setIn(withCountry, place, grown)));
-  return keepCounter(meta ? withGroupMeta(next, get(table, 'groupId'), meta) : next);
+  const next = withRoot(joined, 'mission', withCounter(setIn(root, countries, setIn(withCountry, place, grown)), highestWith(root, table)));
+  return meta ? withGroupMeta(next, get(table, 'groupId'), meta) : next;
 }
 
 /** DCS wants the country of every group in the list of its side, or it asks to share the countries out again when the mission is opened. */
@@ -140,39 +140,62 @@ function withoutEmptyCountry(root, path, key) {
   );
 }
 
-/** The counter of the DCS editor stays above our ids. */
-function keepCounter(state) {
-  const { groupIds, unitIds } = idsOf(mission(state)),
-    top = highest(groupIds, unitIds);
-  return get(mission(state), 'currentKey') >= top ? state : withRoot(state, 'mission', setIn(mission(state), ['currentKey'], top));
+/** The highest id of the groups and of the units of a mission, once this group is in it. */
+function highestWith(root, table) {
+  const { group, unit } = highestIds(root);
+  return highestOf([group, unit, get(table, 'groupId'), ...list(get(table, 'units')).map((u) => get(u, 'unitId'))]);
 }
 
-function highest(...sets) {
-  let top = 0;
-  for (const ids of sets) for (const id of ids) if (id > top) top = id;
-  return top;
+/** The counter of the DCS editor stays above our ids. */
+function withCounter(root, top) {
+  return get(root, 'currentKey') >= top ? root : setIn(root, ['currentKey'], top);
 }
 
 /**
  * The first ids that nobody has, and that nobody still cites: a trigger that names a group that is gone must not find another in its place.
  */
 export function nextIds(state) {
-  const used = idsOf(mission(state)),
-    cited = citedIds(state);
-  return {
-    group: highest(used.groupIds, cited.group) + 1,
-    unit: highest(used.unitIds, cited.unit) + 1,
-    zone: highest(used.zoneIds, cited.zone) + 1,
-  };
+  const used = highestIds(mission(state)),
+    cited = highestCited(state);
+  const next = (kind) => highestOf([used[kind], cited[kind]]) + 1;
+  return { group: next('group'), unit: next('unit'), zone: next('zone') };
+}
+
+/** The names that are taken, in several sets, and those that are being given. */
+class Taken {
+  constructor(sets) {
+    this.sets = [...sets, new Set()];
+  }
+  has(name) {
+    for (const names of this.sets) if (names.has(name)) return true;
+    return false;
+  }
+  add(name) {
+    this.sets.at(-1).add(name);
+  }
+}
+
+const names = new WeakMap(); // by piece
+
+/** The names in a piece of the mission. They may be keys of the dictionary: with another dictionary they are read again. */
+function namesIn(state, piece) {
+  const known = names.get(piece),
+    dictionary = state.docs.dictionary?.root;
+  if (known && known.dictionary === dictionary) return known;
+  const nameOf = (table) => translated(state, get(table, 'name')),
+    units = piece.all.flatMap(({ table }) => list(get(table, 'units')));
+  const found = { dictionary, group: new Set(piece.all.map(({ table }) => nameOf(table))), unit: new Set(units.map(nameOf)) };
+  names.set(piece, found);
+  return found;
 }
 
 /** The names of the groups, of the units and of the zones. DCS renames a group whose name is taken, and scripts then lose it. */
 export function usedNames(state) {
-  const all = groups(state);
+  const found = indexOf(mission(state)).pieces.map((piece) => namesIn(state, piece));
   return {
-    group: new Set(all.map((g) => g.name)),
-    unit: new Set(all.flatMap((g) => g.units.map((u) => u.name))),
-    zone: new Set(zones(state).map((z) => z.name)),
+    group: new Taken(found.map(({ group }) => group)),
+    unit: new Taken(found.map(({ unit }) => unit)),
+    zone: new Taken([new Set(zoneTables(mission(state)).map((zone) => translated(state, get(zone, 'name'))))]),
   };
 }
 

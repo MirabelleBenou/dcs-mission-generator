@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { get, isTable, keys, list, removeIn, sameValue, setIn } from '../../../src/core/lua.js';
+import { nextIds, usedNames } from '../../../src/core/edit.js';
+import { brokenCitations } from '../../../src/core/references.js';
 import { withRoot } from '../../../src/core/state.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { countriesOfSides, groups } from '../../../src/core/views.js';
@@ -41,6 +43,19 @@ function requireSound(state) {
   }
 }
 
+/** What is read of a mission by pieces, whole. */
+function kept(state) {
+  const { all, repeated } = indexOf(state.docs.mission.root),
+    names = usedNames(state);
+  return {
+    next: nextIds(state),
+    places: all.map(({ id, side, countryId, category, path }) => [id, side, countryId, category, ...path]),
+    named: groups(state).every((g) => names.group.has(g.name) && g.units.every((u) => names.unit.has(u.name))),
+    twice: all.filter(({ id }) => repeated.group.has(id)).length,
+    broken: brokenCitations(state),
+  };
+}
+
 test(`${RUNS} runs of random operations: what is read back is the state, and undoing all gives the first text`, async () => {
   const done = {},
     terrain = handMadeTerrain();
@@ -58,6 +73,8 @@ test(`${RUNS} runs of random operations: what is read back is the state, and und
       check(store.state, { terrain, tables });
       const again = await openMiz(await saveMiz(store.state));
       for (const name of Object.keys(before)) assert.ok(sameValue(again.docs[name].root, store.state.docs[name].root), name);
+      // what was kept from one operation to the next is what is read of a mission that was just opened
+      assert.deepEqual(kept(store.state), kept(again));
       undoesAll(store, before);
     } catch (error) {
       error.message = `seed ${seed}: ${error.message}`;

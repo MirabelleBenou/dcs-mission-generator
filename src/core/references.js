@@ -6,15 +6,17 @@
  * @typedef {{ by: { kind: string, id: number | string, name: string }, field: string, breaks: boolean }} Reference
  *   `breaks` is false for a name found in a script: it may be another thing
  */
-import { get, isTable, keys, list } from './lua.js';
-import { indexOf, zoneTables } from './walk.js';
-import { groups, groupById, groupOfUnit, triggers, zones } from './views.js';
+import { forEach, get, isTable, keys, list } from './lua.js';
+import { highestOf, indexOf, memo, zoneTables } from './walk.js';
+import { groupById, groupOfUnit, triggers, zones } from './views.js';
 import { isScript, scriptNames } from './scripts.js';
 
 // The keys that hold an id, in a task, in a point of a route or in a data link.
-const TASK_KEYS = { groupId: 'group', unitId: 'unit', unitIdTrailer: 'unit', zoneId: 'zone' };
-const LINK_KEYS = { linkUnit: 'unit', helipadId: 'unit', missionUnitId: 'unit' };
+const TASK_KEYS = Object.entries({ groupId: 'group', unitId: 'unit', unitIdTrailer: 'unit', zoneId: 'zone' });
+const LINK_KEYS = new Map(['linkUnit', 'helipadId', 'missionUnitId'].map((key) => [key, 'unit']));
 const AI_TASKS = { a_ai_task: 'ai_task', a_set_ai_task: 'set_ai_task' }; // a pair: the group, then the number of its task
+const NO_CITATION = new Set(['payload', 'Radio', 'callsign', 'AddPropAircraft', 'AddPropVehicle']); // a fifth of the tables of a mission
+const WAYPOINT_KEYS = ['goToWaypointIndex', 'fromWaypointIndex', 'nWaypointIndx'];
 const NO_TARGET = 'EPLRS'; // its groupId is a number of the data link, not a group
 
 const cited = new WeakMap();
@@ -30,44 +32,40 @@ function once(table, read) {
 export function citationsOfGroup(table) {
   return once(table, () => {
     const found = [];
-    walk(table, [], (node, path) => {
-      const task = isTable(get(node, 'params')) ? get(node, 'id') : undefined;
-      if (task !== undefined && task !== NO_TARGET) pick(get(node, 'params'), TASK_KEYS, [...path, 'params'], String(task), found);
-      pick(node, LINK_KEYS, path, '', found);
-      embarked(node, path, found);
-    });
+    readCitations(table, [], found);
     return found;
   });
 }
 
-function walk(node, path, visit) {
-  visit(node, path);
-  for (const key of keys(node)) {
-    const inner = get(node, key);
-    if (isTable(inner)) walk(inner, [...path, key], visit);
-  }
+/** One pass over all the tables of a group, for a mission has tens of thousands. `path` is the same array all along. */
+function readCitations(node, path, found) {
+  const cite = (kind, id, field) => found.push({ kind, id, field, path: path.slice() });
+  forEach(node, (value, key) => {
+    if (NO_CITATION.has(key)) return;
+    path.push(key);
+    if (typeof value === 'number') {
+      if (LINK_KEYS.has(key)) cite(LINK_KEYS.get(key), value, key);
+    } else if (isTable(value)) {
+      if (key === 'params') citationsOfTask(get(node, 'id'), value, path, found);
+      if (key === 'groupsForEmbarking') embarked(value, key, path, found);
+      if (key === 'distribution') forEach(value, (share, carrier) => isTable(share) && embarked(share, key, [...path, carrier], found));
+      readCitations(value, path, found);
+    }
+    path.pop();
+  });
 }
 
-function pick(node, wanted, path, task, found) {
-  for (const [key, kind] of Object.entries(wanted)) {
-    const id = get(node, key);
-    if (typeof id === 'number') found.push({ kind, id, field: task ? `${task}.${key}` : key, path: [...path, key] });
+function citationsOfTask(task, params, path, found) {
+  if (task === undefined || task === NO_TARGET) return;
+  for (const [key, kind] of TASK_KEYS) {
+    const id = get(params, key);
+    if (typeof id === 'number') found.push({ kind, id, field: `${task}.${key}`, path: [...path, key] });
   }
 }
 
 /** Troops: a list of groups that get in, and for each carrier the groups it takes. */
-function embarked(node, path, found) {
-  const list0 = get(node, 'groupsForEmbarking'),
-    shares = get(node, 'distribution');
-  const add = (table, at) =>
-    keys(table).forEach((k) => {
-      if (typeof get(table, k) === 'number') found.push({ kind: 'group', id: get(table, k), field: at[0], path: [...path, ...at, k] });
-    });
-  if (isTable(list0)) add(list0, ['groupsForEmbarking']);
-  if (isTable(shares))
-    keys(shares)
-      .filter((k) => isTable(get(shares, k)))
-      .forEach((k) => add(get(shares, k), ['distribution', k]));
+function embarked(groups, field, path, found) {
+  forEach(groups, (id, key) => typeof id === 'number' && found.push({ kind: 'group', id, field, path: [...path, key] }));
 }
 
 /**
@@ -98,32 +96,34 @@ function citationsOfRules(rules) {
 }
 
 /** The models of the dynamic spawn: the stock of an airfield, a ship or a pad names the group that new aircraft copy. */
-function citationsOfStocks(warehouses) {
+export function citationsOfStocks(warehouses) {
   return once(warehouses, () =>
     ['airports', 'warehouses'].flatMap((section) => {
       const stocks = get(warehouses, section);
       return isTable(stocks)
         ? keys(stocks).flatMap((id) =>
-            modelsOf(get(stocks, id, 'aircrafts'), ['aircrafts']).map((c) => ({ ...c, path: [section, id, ...c.path] })),
+            modelsOf(get(stocks, id, 'aircrafts')).map((c) => ({ ...c, path: [section, id, 'aircrafts', ...c.path] })),
           )
         : [];
     }),
   );
 }
 
-function modelsOf(aircraft, path) {
-  return ['planes', 'helicopters'].flatMap((family) => {
-    const types = get(aircraft, family);
-    if (!isTable(types)) return [];
-    return keys(types)
-      .map((type) => ({
-        kind: 'group',
-        id: get(types, type, 'linkDynTempl'),
-        field: 'linkDynTempl',
-        path: [...path, family, type, 'linkDynTempl'],
-      }))
-      .filter(({ id }) => typeof id === 'number' && id > 0);
-  });
+function modelsOf(aircraft) {
+  return once(aircraft, () =>
+    ['planes', 'helicopters'].flatMap((family) => {
+      const types = get(aircraft, family);
+      if (!isTable(types)) return [];
+      return keys(types)
+        .map((type) => ({
+          kind: 'group',
+          id: get(types, type, 'linkDynTempl'),
+          field: 'linkDynTempl',
+          path: [family, type, 'linkDynTempl'],
+        }))
+        .filter(({ id }) => typeof id === 'number' && id > 0);
+    }),
+  );
 }
 
 /** Every citation of the mission, with who makes it. */
@@ -150,11 +150,33 @@ function rulesOf(root) {
   );
 }
 
-/** The ids that somebody cites, whether they still exist or not. */
-export function citedIds(state) {
-  const ids = { group: new Set(), unit: new Set(), zone: new Set() };
-  for (const { kind, id } of citations(state)) ids[kind].add(id);
-  return ids;
+const KINDS = ['group', 'unit', 'zone'];
+const highestIn = (found) =>
+  Object.fromEntries(KINDS.map((kind) => [kind, highestOf(found.filter((c) => c.kind === kind).map(({ id }) => id))]));
+const citedByPiece = memo((piece) => highestIn(piece.all.flatMap(({ table }) => citationsOfGroup(table))));
+const citedByRules = memo((rules) => highestIn(citationsOfRules(rules).flatMap(({ citations: found }) => found)));
+const citedByStocks = memo((warehouses) => highestIn(citationsOfStocks(warehouses)));
+
+/** The highest id of each kind that somebody cites, whether the thing still exists or not. */
+export function highestCited(state) {
+  const { mission, warehouses } = state.docs,
+    { root } = mission;
+  const tops = [
+    ...indexOf(root).pieces.map(citedByPiece),
+    ...['trigrules', 'goals']
+      .map((where) => get(root, where))
+      .filter(isTable)
+      .map(citedByRules),
+    ...(warehouses ? [citedByStocks(warehouses.root)] : []),
+    { group: 0, unit: highestOf(zoneTables(root).map((zone) => get(zone, 'linkUnit'))), zone: 0 },
+  ];
+  return Object.fromEntries(KINDS.map((kind) => [kind, highestOf(tops.map((top) => top[kind]))]));
+}
+
+/** Does anybody cite this, whether it still exists or not? */
+export function isCited(state, kind, id) {
+  for (const c of citations(state)) if (c.kind === kind && c.id === id) return true;
+  return false;
 }
 
 /** The citations of things that do not exist: `[{ kind, id, field, by }]`. */
@@ -200,9 +222,7 @@ function objectiveOf({ meta }, wanted) {
 }
 
 function namesInScripts(state, whole, wanted) {
-  const units = groups(state)
-    .flatMap((g) => g.units)
-    .filter((u) => wanted.unit.has(u.id));
+  const units = [...wanted.unit].flatMap((id) => groupOfUnit(state, id)?.units.filter((u) => u.id === id) ?? []);
   const names = new Set([...whole, ...units, ...zones(state).filter((z) => wanted.zone.has(z.id))].map((o) => o.name).filter(Boolean));
   const files = state.files
     .filter(isScript)
@@ -213,13 +233,11 @@ function namesInScripts(state, whole, wanted) {
     );
   const quoted = (text) => [...names].filter((name) => text.includes(`"${name}"`) || text.includes(`'${name}'`));
   const inline = citationsOfRules(get(state.docs.mission.root, 'trigrules')).flatMap(({ texts }, i) =>
-    texts
-      .flatMap(quoted)
-      .map((name) => ({
-        by: { kind: 'trigger', id: i + 1, name: nameOf(state, { kind: 'trigger', id: i + 1 }) },
-        field: name,
-        breaks: false,
-      })),
+    texts.flatMap(quoted).map((name) => ({
+      by: { kind: 'trigger', id: i + 1, name: nameOf(state, { kind: 'trigger', id: i + 1 }) },
+      field: name,
+      breaks: false,
+    })),
   );
   return [...files, ...inline];
 }
@@ -234,8 +252,8 @@ function nameOf(state, { kind, id }) {
 /** Does a task of this group send it to a point of its route by its number? Those numbers do not follow when points come and go. */
 export function namesWaypoints(table) {
   let found = false;
-  walk(table, [], (node) => {
-    found ||= ['goToWaypointIndex', 'fromWaypointIndex', 'nWaypointIndx'].some((key) => get(node, key) !== undefined);
+  forEach(table, (value, key) => {
+    found ||= WAYPOINT_KEYS.includes(key) || (isTable(value) && namesWaypoints(value));
   });
   return found;
 }

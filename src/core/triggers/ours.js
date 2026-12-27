@@ -9,7 +9,7 @@ import { asRead, assign, fromJS, get, list } from '../lua.js';
 import { freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
 import { groupById } from '../views.js';
 import { indexOf, zoneTables } from '../walk.js';
-import { citedIds } from '../references.js';
+import { isCited } from '../references.js';
 import { problemWith } from '../schema.js';
 import { addZone } from '../ops/zones.js';
 import { meaningOf } from './compile.js';
@@ -123,7 +123,7 @@ export function removeSentence({ tables }, state, sentence) {
     [unworded] = putTexts(state, {}, keys),
     next = putRules(unworded, tables.triggerCatalog, sentence.places, []);
   const zone = zoneId && zoneTable(next, zoneId),
-    cleared = zone && !citedIds(next).zone.has(zoneId) ? putZone(next, zone, null) : next;
+    cleared = zone && !isCited(next, 'zone', zoneId) ? putZone(next, zone, null) : next;
   return withNotes(release(cleared, sentence), othersThan(state, sentence.id));
 }
 
