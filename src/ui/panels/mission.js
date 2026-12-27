@@ -29,7 +29,7 @@ export function missionPanel({ keeper, generator }) {
     home: (app, page) => homePage(app, page, keeper),
     order: app => generator.render(app),
     list: app => missionList(app, { search, generator, onClose: () => leave(app) }),
-    group: app => groupPanel(app),
+    group: app => groupPanel(app, generator),
     target: app => targetPanel(app),
   };
   return {

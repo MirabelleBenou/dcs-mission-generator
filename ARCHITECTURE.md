@@ -113,7 +113,7 @@ meta = {
   } },
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
   objective: { group: groupId } | { target: id } | null,
-  generator: { order, tries, refused, summary } | null,   // the last draw: what was asked, what found no place, its numbers
+  generator: { order, tries, slots, refused, summary } | null,   // the last draw: what was asked, the groups of each slot, what it said
   briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then (section 12)
 }
 ```
@@ -143,7 +143,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `correct_briefing`, `set_generator`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `apply_batch` |
 
 `restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
 

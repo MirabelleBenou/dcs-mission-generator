@@ -5,7 +5,8 @@ import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, note, numberField, section, segmented, select, textField, tick } from '../kit.js';
-import { sideMark } from '../side.js';
+import { sideLabel, sideMark } from '../side.js';
+import { sideOfPlayers } from '../titles.js';
 import { hourText, number, sideName, spoken } from '../words.js';
 import { noMission } from './empty.js';
 
@@ -28,12 +29,14 @@ export const settingsPanel = {
 };
 
 function settings(app) {
-  if (shown.work !== app.work) Object.assign(shown, { work: app.work, mode: null });
+  if (shown.work !== app.work.id) Object.assign(shown, { work: app.work.id, mode: null });
   const { state } = app.store;
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('settings.title')))),
     el('div', { class: 'mg-pad' }, textField({ label: t('settings.name'), name: 'settings.name', value: briefing(state).title,
-      placeholder: app.work.fileName, onChange: title => { act(app, 'set_briefing', { title: title.trim() }, 'op.title'); } })),
+      placeholder: app.work.fileName, onChange: title => { act(app, 'set_briefing', { title: title.trim() }, 'op.title'); } }),
+    segmented({ label: t('order.side'), name: 'settings.side', value: sideOfPlayers(app) ?? '', onChange: side => app.setWork({ side }),
+      options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) })),
     dateSection(app, clock(state)), weatherSection(app, weather(state)), sidesSection(app, countriesOfSides(state)));
 }
 

@@ -135,7 +135,7 @@
  "output.packages.text": "Un par vol de joueurs, pour HQ et Mission Map.",
  "output.packages.none": "Quand des vols de joueurs sont posés.",
  "output.layers.title": "Les calques",
- "output.layers.text": "L’objectif, les menaces et tes dessins.",
+ "output.layers.text": "Pour le Route Planner et la carte de la Ready Room : objectif, menaces et tes dessins.",
  "output.noProjection": "Pas encore pour cette carte.",
 
  "map.overview": "Vue d’ensemble",
@@ -275,6 +275,7 @@
  "refusal.REREAD_DIFFERS": "Le fichier relu diffère de la mission : il n’est pas donné. Signale-le.",
  "refusal.NOTHING_TO_RESTORE": "Rien à rétablir pour ce groupe.",
  "refusal.COUNTRY_IN_USE": "{country} a des groupes dans la mission ({count}) : change d’abord leur camp.",
+ "refusal.NO_PROJECTION": "Pas encore de fichiers pour cette carte.",
 
  "kit.close": "Fermer",
  "kit.more": "{label} : un de plus",
@@ -556,6 +557,7 @@
  "group.duplicate": "Dupliquer",
  "group.delete": "Supprimer",
  "group.whyRoute": "Sa route",
+ "group.anotherPlace": "Autre position",
 
  "route.title": "Route",
  "route.stays": "reste en place",
@@ -674,7 +676,6 @@
  "order.any": "au choix du tirage",
  "order.mission": "Mission",
  "order.period": "Période",
- "order.periodOfMission": "Période : {period}, d’après la date de la mission ({year}).",
  "order.session": "Durée de la séance",
  "order.side": "Camp des joueurs",
  "order.flights": "Vols joueurs",
@@ -713,6 +714,7 @@
  "order.newSeed": "Une autre graine",
  "order.placed.one": "{n} groupe posé.",
  "order.placed.other": "{n} groupes posés.",
+ "order.newDate": "La mission passera au {date} : l’année choisit le matériel.",
 
  "objective.family.forces": "Troupes et matériel",
  "objective.family.airDefence": "Défense aérienne",
@@ -764,6 +766,8 @@
  "draw.INITIAL_POINT_UNDER_FIRE": "Le point initial est à portée de tir.",
  "draw.WAY_OUT_UNDER_FIRE": "La sortie passe à portée de tir.",
  "draw.ROUTE_KEPT": "Un vol garde la route que tu lui as donnée.",
+ "draw.ENEMY_BASE": "{base} est à l’adversaire : choisis une autre base.",
+ "draw.NOT_FLYABLE": "{type} : aucun joueur ne pilote ce type.",
 
  "why.NEAR_PLACE": "À {distance} {towards} {ofPlace}",
  "why.FLIGHT_FROM_BASE": "{base} à {distance}, {minutes} min de vol",
@@ -851,10 +855,11 @@
  "told.NAME_IN_TEXT": "Un texte corrigé cite « {name} », que ce niveau cache.",
  "told.OTHER_SIDE_FLIGHTS.one": "{n} vol de joueurs de l’autre camp reste hors des fichiers.",
  "told.OTHER_SIDE_FLIGHTS.other": "{n} vols de joueurs de l’autre camp restent hors des fichiers.",
- "told.ROUTE_BLURRED": "Des points de route proches de l’adversaire sont donnés au kilomètre.",
  "told.RUNWAY_START": "{flight} : Mission Plan ne connaît pas le départ sur piste.",
  "told.TOO_MANY_POINTS": "{flight} : {kept} points de route au plus dans Mission Plan, {left} de trop.",
  "told.TOO_MANY_ROUTES": "{kept} routes au plus dans Mission Plan ; sans route : {flights}.",
  "told.TOO_MANY_UNITS": "{flight} : {kept} appareils au plus dans Mission Plan, {left} de trop.",
- "told.TYPE_NOT_IN_MISSION_PLAN": "{flight} : Mission Plan ne connaît pas {type}."
+ "told.TYPE_NOT_IN_MISSION_PLAN": "{flight} : Mission Plan ne connaît pas {type}.",
+ "told.ROUTE_CHANGED": "{flight} : points déplacés pour ne pas dévoiler l’adversaire ({points}).",
+ "told.SIDE_ASSUMED": "Rien ne dit quel camp jouent les joueurs : les fichiers sont faits pour le camp {side}."
 }

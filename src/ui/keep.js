@@ -34,21 +34,21 @@ const OPEN_HERE = 'mg.work';                    // in sessionStorage: the work o
 /** @param {import('./app.js').App} app @returns {Keeper} */
 export function keepWork(app) {
   const element = el('div', { class: 'mg-status', role: 'status' });
-  let works = [], written = null, told = '', kept = null, writing = Promise.resolve(), timer = 0, problem = '';
+  let works = [], written = null, noted = null, kept = null, writing = Promise.resolve(), timer = 0, problem = '';
 
   const render = () => element.replaceChildren(...(problem && app.store
     ? [el('p', {}, el('b', {}, t('keep.failed.title')), ' ', t(`keep.failed.${problem}`), ' ', t('keep.failed.advice'))] : []));
 
   /** Nothing is lost with an empty map that nobody touched. */
   const worthKeeping = () => app.store && (app.store.state.archive || app.store.canUndo || app.store.canRedo);
-  const pending = () => worthKeeping() && (app.store.state !== written || app.work.intel !== told);
+  const pending = () => worthKeeping() && (app.store.state !== written || app.work !== noted);
   const wouldBeLost = () => worthKeeping() && app.store.state !== kept;
 
   async function write() {
     clearTimeout(timer);
     if (!pending()) return;
     const { store: { state }, work } = app;
-    [written, told] = [state, work.intel];
+    [written, noted] = [state, work];
     try {
       const copy = { ...work, title: titleOf(app), theatre: state.theatre, groups: groups(state).length, savedAt: Date.now(),
         bytes: await draftMiz(state) };
@@ -86,9 +86,9 @@ export function keepWork(app) {
   addEventListener('pagehide', flush);
   addEventListener('beforeunload', event => wouldBeLost() && event.preventDefault());
 
-  async function resume({ id, fileName, intel, bytes }) {
+  async function resume({ id, fileName, intel, side, bytes }) {
     try {
-      app.openMission(createStore(await openMiz(bytes), { terrain: app.terrain, tables: loadTables() }), { id, fileName, intel });
+      app.openMission(createStore(await openMiz(bytes), { terrain: app.terrain, tables: loadTables() }), { id, fileName, intel, side });
     } catch (error) {
       if (!error.code) throw error;
       sayRefusal(error);

@@ -106,7 +106,7 @@ export const WORKS = {
   },
   set_country_side: { country: 'Finland', side: 'blue' },
   set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
-  correct_briefing: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
+  set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_briefing: { title: 'Two bridges', situation: 'Line one\nLine « two »', redTask: '', neutralTask: 'x' },
   apply_batch: {
     label: 'Both',

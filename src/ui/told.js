@@ -3,12 +3,13 @@ import { LEVELS } from '../export/picture.js';
 import { el } from './dom.js';
 import { hasText, t } from './i18n.js';
 import { note, segmented } from './kit.js';
+import { sideName } from './words.js';
 
 /** @param {import('./app.js').App} app @param {() => void} onChange */
 export const toldChoice = (app, onChange) => el('div', {},
   segmented({ label: t('told.title'), name: 'told', value: app.work.intel, options: LEVELS.map(value => ({ value, label: t(`told.${value}`) })),
     onChange: intel => {
-      app.setTold(intel);
+      app.setWork({ intel });
       onChange();
     } }),
   note(`${t(`told.${app.work.intel}.text`)} ${t('told.scope')}`));
@@ -20,6 +21,7 @@ export function warningsList(warnings) {
 }
 
 function sentence({ code, params }) {
-  const values = Object.fromEntries(Object.entries(params).map(([name, value]) => [name, Array.isArray(value) ? value.join(', ') : value]));
+  const values = Object.fromEntries(Object.entries(params).map(([name, value]) =>
+    [name, Array.isArray(value) ? value.join(', ') : name === 'side' ? sideName(value).toLowerCase() : value]));
   return hasText(`told.${code}`) ? t(`told.${code}`, { ...values, n: params.count ?? params.n }) : code;
 }

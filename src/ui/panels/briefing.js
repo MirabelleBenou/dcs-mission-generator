@@ -4,7 +4,7 @@ import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
 import { button, note } from '../kit.js';
-import { titleOf } from '../titles.js';
+import { sideOfPlayers, titleOf } from '../titles.js';
 import { noMission } from './empty.js';
 import { warningsList } from '../told.js';
 
@@ -17,7 +17,7 @@ export const briefingPanel = {
 };
 
 function page(app) {
-  const { state } = app.store, { sections, warnings } = writeBriefing(state, { lang: language(), intel: app.work.intel, terrain: app.terrain });
+  const { state } = app.store, { sections, warnings } = writeBriefing(state, { lang: language(), intel: app.work.intel, side: sideOfPlayers(app), terrain: app.terrain });
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')),
       el('p', {}, t(`told.${app.work.intel}.short`), ' ', t('briefing.help')))),
@@ -34,7 +34,7 @@ function editable(app, line) {
     box.querySelector('textarea').focus();
   } }, text);
   const marks = !corrected ? [] : [el('div', { class: 'mg-row' }, note(t(stale ? 'briefing.stale' : 'briefing.corrected')),
-    button({ label: t('briefing.giveBack'), quiet: true, onClick: () => act(app, 'correct_briefing', { key, text: null }, 'op.correct') })),
+    button({ label: t('briefing.giveBack'), quiet: true, onClick: () => act(app, 'set_briefing_line', { key, text: null }, 'op.correct') })),
   stale && note(t('briefing.now', { text: written }))].filter(Boolean);
   const box = el('div', { class: corrected ? 'mg-corrected' : '' }, shown, ...marks);
   return box;
@@ -49,7 +49,7 @@ function editor(app, { key, text, written }, giveUp) {
   const save = () => {
     const next = field.value.trim();
     if (next === text) return giveUp();
-    tryTo(app, 'correct_briefing', next && next !== written ? { key, text: next, from: written } : { key, text: null }, 'op.correct');
+    tryTo(app, 'set_briefing_line', next && next !== written ? { key, text: next, from: written } : { key, text: null }, 'op.correct');
   };
   return el('div', { class: 'mg-field' }, field, el('div', { class: 'mg-row' }, button({ label: t('briefing.cancel'), onClick: giveUp }),
     button({ label: t('briefing.save'), onClick: save })));

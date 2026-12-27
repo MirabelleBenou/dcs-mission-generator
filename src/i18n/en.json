@@ -135,7 +135,7 @@
  "output.packages.text": "One per player flight, for HQ and Mission Map.",
  "output.packages.none": "Once player flights are placed.",
  "output.layers.title": "The layers",
- "output.layers.text": "The objective, the threats and your drawings.",
+ "output.layers.text": "For the Route Planner and the map of the Ready Room: objective, threats and your drawings.",
  "output.noProjection": "Not for this map yet.",
 
  "map.overview": "Whole theatre",
@@ -275,6 +275,7 @@
  "refusal.REREAD_DIFFERS": "The file read back differs from the mission: it is not given. Please report it.",
  "refusal.NOTHING_TO_RESTORE": "Nothing to restore for this group.",
  "refusal.COUNTRY_IN_USE": "{country} has groups in the mission ({count}): change their side first.",
+ "refusal.NO_PROJECTION": "No files for this map yet.",
 
  "kit.close": "Close",
  "kit.more": "{label}: one more",
@@ -556,6 +557,7 @@
  "group.duplicate": "Duplicate",
  "group.delete": "Delete",
  "group.whyRoute": "Its route",
+ "group.anotherPlace": "Another place",
 
  "route.title": "Route",
  "route.stays": "stays in place",
@@ -674,7 +676,6 @@
  "order.any": "up to the draw",
  "order.mission": "Mission",
  "order.period": "Period",
- "order.periodOfMission": "Period: {period}, from the date of the mission ({year}).",
  "order.session": "Length of the session",
  "order.side": "Side of the players",
  "order.flights": "Player flights",
@@ -713,6 +714,7 @@
  "order.newSeed": "Another seed",
  "order.placed.one": "{n} group placed.",
  "order.placed.other": "{n} groups placed.",
+ "order.newDate": "The mission will move to {date}: the year chooses the equipment.",
 
  "objective.family.forces": "Troops and equipment",
  "objective.family.airDefence": "Air defence",
@@ -764,6 +766,8 @@
  "draw.INITIAL_POINT_UNDER_FIRE": "The initial point is within range of fire.",
  "draw.WAY_OUT_UNDER_FIRE": "The way out goes within range of fire.",
  "draw.ROUTE_KEPT": "A flight keeps the route you gave it.",
+ "draw.ENEMY_BASE": "{base} belongs to the enemy: choose another airfield.",
+ "draw.NOT_FLYABLE": "{type}: no player can fly this type.",
 
  "why.NEAR_PLACE": "{distance} {towards} {ofPlace}",
  "why.FLIGHT_FROM_BASE": "{base} at {distance}, {minutes} min of flight",
@@ -851,10 +855,11 @@
  "told.NAME_IN_TEXT": "A corrected text names “{name}”, which this level hides.",
  "told.OTHER_SIDE_FLIGHTS.one": "{n} player flight of the other side stays out of the files.",
  "told.OTHER_SIDE_FLIGHTS.other": "{n} player flights of the other side stay out of the files.",
- "told.ROUTE_BLURRED": "Route points close to the enemy are given to the kilometre.",
  "told.RUNWAY_START": "{flight}: Mission Plan does not know a start on the runway.",
  "told.TOO_MANY_POINTS": "{flight}: {kept} route points at most in Mission Plan, {left} too many.",
  "told.TOO_MANY_ROUTES": "{kept} routes at most in Mission Plan; without a route: {flights}.",
  "told.TOO_MANY_UNITS": "{flight}: {kept} aircraft at most in Mission Plan, {left} too many.",
- "told.TYPE_NOT_IN_MISSION_PLAN": "{flight}: Mission Plan does not know {type}."
+ "told.TYPE_NOT_IN_MISSION_PLAN": "{flight}: Mission Plan does not know {type}.",
+ "told.ROUTE_CHANGED": "{flight}: points moved so as not to give the enemy away ({points}).",
+ "told.SIDE_ASSUMED": "Nothing says which side the players are on: the files are made for the {side} side."
 }

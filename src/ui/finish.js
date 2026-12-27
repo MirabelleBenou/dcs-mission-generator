@@ -10,7 +10,7 @@ import { fileName, giveFile } from './files.js';
 import { notTried } from './home.js';
 import { language, t } from './i18n.js';
 import { button, card, message, openWindow } from './kit.js';
-import { titleOf } from './titles.js';
+import { sideOfPlayers, titleOf } from './titles.js';
 import { checksOf } from './panels/checks.js';
 import { sayRefusal } from './refusals.js';
 import { drawnLayers } from './rp.js';
@@ -68,7 +68,8 @@ function outputCard(app, output) {
 // ---- the files
 
 const nameOf = app => fileName(titleOf(app), 'mission');
-const options = app => ({ lang: language(), intel: app.work.intel, terrain: app.terrain, seed: app.work.id, drawings: drawnLayers(),
+const options = app => ({ lang: language(), intel: app.work.intel, side: sideOfPlayers(app),
+  terrain: app.terrain, seed: app.work.id, drawings: drawnLayers(),
   createdAt: new Date().toISOString() });
 const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
 const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));

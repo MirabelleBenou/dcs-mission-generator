@@ -11,13 +11,14 @@ import { groupOfRef, templateName } from '../titles.js';
 import { toMgrs } from '../rp.js';
 import { sideLabel } from '../side.js';
 import { flightSection } from './flight.js';
+import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
 import { formationSection, unitsSection } from './units.js';
 import { whyList } from './why.js';
 
-/** @param {import('../app.js').App} app */
-export function groupPanel(app) {
+/** @param {import('../app.js').App} app @param {import('./order.js').Generator} generator */
+export function groupPanel(app, generator) {
   const { state } = app.store, group = groupOfRef(state, app.session.selection.get()), { category } = group;
   const isFlight = category === 'plane' || category === 'helicopter';
   return el('div', {}, backRow(app, group), about(group),
@@ -28,7 +29,7 @@ export function groupPanel(app) {
     unitsSection(app, group),
     category !== 'static' && ordersSection(app, group),
     category !== 'ship' && sideSection(app, group),
-    actions(app, group));
+    actions(app, group, generator));
 }
 
 /** Back, the name, « Rétablir ». A name that is taken stays in the field, with one that is free. */
@@ -78,12 +79,13 @@ function sideSection(app, group) {
 
 // ---- what can be done with it
 
-function actions(app, group) {
+function actions(app, group, generator) {
   const { objective } = app.store.state.meta, isObjective = objective?.group === group.id;
   const isFlight = group.category === 'plane' || group.category === 'helicopter';
   return el('div', { class: 'mg-actions' },
     !isFlight && button({ label: isObjective ? t('group.isObjective') : t('group.makeObjective'), icon: 'target', pressed: isObjective,
       name: 'group.objective', onClick: () => act(app, 'set_objective', isObjective ? {} : { groupId: group.id }, 'op.objective') }),
+    slotOf(app.store.state, group.id) && button({ label: t('group.anotherPlace'), icon: 'dice', onClick: () => generator.another(group.id) }),
     group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
     button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'group', id: group.id }) }));
 }

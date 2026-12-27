@@ -13,7 +13,7 @@ import { objectiveOf, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { showOnMap } from '../rp.js';
 import { sideLabel } from '../side.js';
-import { anyTypeName, composition } from '../words.js';
+import { anyTypeName, composition, spoken } from '../words.js';
 import { drawnText } from './why.js';
 
 const GENRES = [['strike', 'target'], ['support', 'unit'], ['interdiction', 'flight'], ['airDefence', 'triggers']];
@@ -37,6 +37,7 @@ const FAMILIES = {
  * @property {(app: import('../app.js').App) => Node} render
  * @property {(app: import('../app.js').App) => HTMLElement[]} foot
  * @property {() => void} open
+ * @property {(groupId: number) => void} another   draws one group of the last draw again
  */
 
 /** A seed that can be read aloud. */
@@ -67,8 +68,8 @@ export function createGenerator(app) {
     if (what === 'mission') isOpen = false;
   });
 
-  function generate(asked) {
-    const why = place(app, asked);
+  function generate(asked, tries) {
+    const why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
     order = asked;
     isOpen = false;
@@ -78,7 +79,16 @@ export function createGenerator(app) {
   /** Another draw of the same order: what was placed, opened or touched stays. */
   const again = () => generate({ ...order, ...app.store.state.meta.generator.order.form, seed: newSeed() });
 
+  /** One group of the last draw goes somewhere else; the others stay where they are. */
+  function another(groupId) {
+    const { order: last, tries } = app.store.state.meta.generator, slot = slotOf(app.store.state, groupId);
+    generate(last.form, { ...tries, [slot]: (tries[slot] ?? 0) + 1 });
+    const [id] = [app.store.state.meta.generator.slots[slot]].flat();
+    if (id !== undefined) app.session.selection.set({ kind: 'group', id });
+  }
+
   return {
+    another,
     get isOpen() {
       return isOpen;
     },
@@ -102,15 +112,20 @@ function freshOrder() {
 /** With a mission open, its year says the period, and its last draw the rest. */
 function orderFor(state, order) {
   const last = state.meta.generator?.order?.form;
-  return { ...order, ...last, period: Number(clock(state).date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar' };
+  return { ...order, ...last, period: periodOf(state) };
 }
+
+const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar');
+
+/** The day of the mission, unless another period is asked for: the year chooses the equipment. */
+const dateFor = (state, period) => (periodOf(state) === period ? clock(state).date : USUAL_DATES[period]);
 
 /** The flights of players that the next draw leaves where they are. */
 const flightsThere = (state, side) => groups(state).filter(({ players, side: own, meta }) =>
   players > 0 && own === side && !(meta?.source === 'generated' && !meta.touched && !meta.locked));
 
 function engineOrder(form, state) {
-  const { date, startS } = clock(state), objective = objectiveOf(state), mine = objective && isKept(state, objective.ref);
+  const { startS } = clock(state), date = dateFor(state, form.period), objective = objectiveOf(state), mine = objective && isKept(state, objective.ref);
   const there = flightsThere(state, form.side).map(({ id }) => ({ groupId: id }));
   const more = form.withFlights && !there.length ? form.flights.map(({ type, count, airfieldId }) => ({ type, count, ...(airfieldId && { airfieldId }) })) : [];
   return {
@@ -132,13 +147,13 @@ function isKept(state, { kind, id }) {
 // ---- drawing: on a blank mission if there is none, tried before it is written, one step of undo
 
 /** @returns {string} why nothing was placed, or '' */
-function place(app, form) {
+function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
   const state = app.store?.state ?? blankMission(tables, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
-  const order = engineOrder(form, state), drawn = draw(order, { terrain, state, tables });
+  const order = engineOrder(form, state), drawn = draw(order, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
   const store = app.store ?? createStore(state, { terrain, tables });
-  const batch = { label: 'op.generate', operations: [...drawn.operations, ...notes(app, order, drawn)] };
+  const batch = { label: 'op.generate', operations: [...drawn.operations, ...notes(app, order, tries, drawn)] };
   const tried = store.run('apply_batch', { ...batch, dryRun: true });
   if (!tried.ok) return refusalText(tried.error);
   if (!app.store) app.openMission(store);
@@ -150,15 +165,24 @@ function place(app, form) {
 
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
 
-function notes(app, order, { name, refused, summary }) {
+function notes(app, order, tries, { operations, name, refused, summary }) {
   const titled = app.store && titleOf(app);
-  return [{ op: 'set_generator', input: { order, refused, summary } },
+  const slots = Object.fromEntries(Object.entries(summary.slots).filter(([, index]) => operations[index]?.input.meta)
+    .map(([slot, index]) => [slot, `$${index}.${operations[index].op === 'place_template' ? 'groupIds' : 'groupId'}`]));
+  return [{ op: 'set_generator', input: { order, tries, slots, refused, summary } },
     ...(titled || !name ? [] : [{ op: 'set_briefing', input: { title: localName(name) } }])];
 }
 
 function showWhole(state) {
   const objective = objectiveOf(state), players = groups(state).filter(group => group.players);
   showOnMap([objective, ...players].filter(Boolean));
+}
+
+/** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched it. */
+export function slotOf(state, groupId) {
+  const { generator, groups: notes } = state.meta, { source, touched, locked } = notes[groupId] ?? {};
+  if (!generator?.slots || source !== 'generated' || touched || locked) return undefined;
+  return Object.keys(generator.slots).find(slot => [generator.slots[slot]].flat().includes(groupId));
 }
 
 // ---- the form
@@ -174,13 +198,13 @@ function missionPart(app, { period, sessionMin, side }, set) {
   const choice = (name, value, values, change) => segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options: values, onChange: change });
   const periods = ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }));
   return section({ id: 'order.mission', title: t('order.mission'), summary: `${t('genre.strike')}, ${t(`period.${period}`).toLowerCase()}`, body: [
-    app.store ? note(t('order.periodOfMission', { period: t(`period.${period}`).toLowerCase(), year: clock(app.store.state).date.slice(0, 4) }))
-      : choice('period', period, periods, value => set({ period: value })),
+    choice('period', period, periods, value => set({ period: value })),
+    app.store && dateFor(app.store.state, period) !== clock(app.store.state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
     el('div', { class: 'mg-genres' }, ...GENRES.map(([genre, picture], i) => el('div', { class: 'mg-genre', 'data-on': i ? null : '' }, icon(picture),
       el('span', {}, el('b', {}, t(`genre.${genre}`)), el('small', {}, t(`genre.${genre}.text`)), i > 0 && planned(LATER))))),
     choice('session', String(sessionMin), SESSIONS.map(value => ({ value, label: `${value} min` })), value => set({ sessionMin: Number(value) })),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })), value => set({ side: value })),
-  ] });
+  ].filter(Boolean) });
 }
 
 function flightsPart(app, order, set) {

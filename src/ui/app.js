@@ -9,7 +9,7 @@
  * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
  * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
- * @property {(intel: Work['intel']) => void} setTold  what the players are told of the enemy
+ * @property {(changes: Partial<Work>) => void} setWork
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
@@ -17,8 +17,9 @@
  *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool': those of the
  *   session; 'terrain', 'view': the property changed
  *
- * @typedef {{ id: string, fileName: string, intel: 'known'|'exact'|'none' }} Work   `id`: under which it is kept on the device;
- *   `fileName`: the name of the file it comes from, without its extension, or ''; `intel`: what the players are told of the enemy
+ * @typedef {{ id: string, fileName: string, intel: 'known'|'exact'|'none', side: 'blue'|'red'|null }} Work   `id`: under which it is kept
+ *   on the device; `fileName`: the name of the file it comes from, without its extension, or ''; `intel`: what the players are told of the
+ *   enemy; `side`: that of the players, when the user has said it
  */
 import { createSession } from './session.js';
 
@@ -36,10 +37,10 @@ export function createApp({ sayRefusal } = {}) {
     terrain: null,
     panel: 'mission',
     onMap: false,
-    openMission(store, { id = newId(), fileName = '', intel = 'known' } = {}) {
+    openMission(store, { id = newId(), fileName = '', intel = 'known', side = null } = {}) {
       app.store = store;
       app.session = createSession({ store, sayRefusal });
-      app.work = { id, fileName, intel };
+      app.work = { id, fileName, intel, side };
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
       app.session.selection.subscribe(() => tell('selection'));
@@ -57,8 +58,8 @@ export function createApp({ sayRefusal } = {}) {
       app.store?.setTerrain(terrain);
       tell('terrain');
     },
-    setTold(intel) {
-      app.work.intel = intel;
+    setWork(changes) {
+      app.work = { ...app.work, ...changes };
       tell('view');
     },
     show(view) {
