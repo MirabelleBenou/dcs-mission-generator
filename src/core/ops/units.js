@@ -1,19 +1,20 @@
 /** The settings of a unit, and one more unit in a group. */
 import { append, assign, get, list, setIn } from '../lua.js';
 import { checkName, findGroup, findUnit, freeName, nextIds, originOf, saveGroup, touch, usedNames } from '../edit.js';
-import { aircraftUnit, hasStock, vehicleUnit } from '../build.js';
+import { aircraftUnit, hasStock, usualRadio, vehicleUnit } from '../build.js';
 import { callsignOf, nextCallsign } from '../callsigns.js';
-import { hasFrequency, requireAircraft, requireCrew, requireStatic, requireVehicle } from '../fitness.js';
+import { hasFrequency, isAircraftStatic, requireAircraft, requireCrew, requireSeat, requireStatic, requireVehicle } from '../fitness.js';
 import { isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
-import { ON_ROAD, isAircraft, placeOf } from '../kinds.js';
+import { ON_ROAD, isAircraft, isPlayer, placeOf } from '../kinds.js';
 import { USUAL_SPACING_M, placesOf } from '../layout.js';
 import { chooseStands, onStand, standOf } from '../stands.js';
 import { groupById } from '../views.js';
 import { newPayload } from '../loadouts.js';
 import { roleOf, withGroundActions, withTask } from '../tasks.js';
 import { typeInfo } from '../tables.js';
+import { defaultLivery, liveryWarnings } from '../liveries.js';
 import { Refusal } from '../refusal.js';
 import { ID, NAME, POINT, REFUSALS, SKILL, TEXT, YES_NO, defineOp, fields } from './define.js';
 import { withStock } from './add.js';
@@ -43,7 +44,7 @@ function fieldsOfType(ctx, { table, category, country }, unit, { type, skill }) 
   if (!isAlone(table) && new Set(typesOf(table)).size === 1) throw new Refusal('MIXED_FLIGHT', { type });
   const stand = isParked(table) ? standOf(ctx.terrain, get(pointsOf(table)[0], 'airdromeId'), placeOf(unit)) : null;
   requireAircraft(ctx, { category, type, country, skill, stand });
-  const { Radio, AddPropAircraft } = aircraftUnit(ctx.tables, { type, category, country, headingDeg: 0, x: 0, y: 0 });
+  const { Radio, AddPropAircraft } = aircraftUnit(ctx.tables, { type, category, country, skill, headingDeg: 0, x: 0, y: 0 });
   return { datalinks: undefined, Radio, AddPropAircraft };
 }
 
@@ -103,6 +104,7 @@ export const setUnit = defineOp({
     REFUSALS.notForCategory,
     REFUSALS.notFlyable,
     REFUSALS.wrongStand,
+    REFUSALS.playerTaken,
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
     { code: 'MIXED_FLIGHT', when: 'a flight of several aircraft has one type: change it with a flight of one, or put another' },
     { code: 'BAD_CALLSIGN', when: 'the flights of this country do not have such a callsign' },
@@ -123,7 +125,8 @@ export const setUnit = defineOp({
     if (hasStock(changes.category) && !get(saved.docs.warehouses?.root, 'warehouses', unitId)) saved = withStock(saved, unitId, side);
     const named = rename(saved, [...path, ...at], 'unit', ref, viewOf(ctx.state, table, unitId).name, name);
     const state = named.state === saved ? saved : touch(named.state, originOf(ctx.state, placement));
-    return { state, changed: [ref], warnings: [...warnings, ...named.warnings], unit: viewOf(state, table, unitId) };
+    const strange = liveryWarnings(ctx.tables, type, wanted.livery, ref);
+    return { state, changed: [ref], warnings: [...warnings, ...strange, ...named.warnings], unit: viewOf(state, table, unitId) };
   },
 });
 
@@ -134,14 +137,30 @@ function fieldsOf(ctx, placement, unit, { type, isNew, skill, onboard, callsign,
     wrong = Object.keys(ONLY_FOR).find((field) => given[field] !== undefined && !ONLY_FOR[field](category));
   if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
   if (skill !== undefined) requireCrew(ctx.tables, category, type, skill);
+  requireSeat(ctx, skill, get(unit, 'unitId'));
   return {
-    ...(isNew && { type, livery_id: undefined, ...fieldsOfType(ctx, placement, unit, { type, skill: skill ?? get(unit, 'skill') }) }),
-    ...(skill !== undefined && { skill }),
+    ...(isNew && {
+      type,
+      livery_id: usualLivery(ctx, placement, unit, type),
+      ...fieldsOfType(ctx, placement, unit, { type, skill: skill ?? get(unit, 'skill') }),
+    }),
+    ...(skill !== undefined && { skill, ...(!isNew && isAircraft(category) && seated(ctx, category, unit, skill)) }),
     ...(onboard !== undefined && { onboard_num: onboard.padStart(3, '0') }),
     ...(callsign !== undefined && { callsign: callsignOf(ctx.tables, country, category, type, callsign) }),
     ...(livery !== undefined && { livery_id: livery || undefined }),
     ...(playerCanDrive !== undefined && { playerCanDrive }),
   };
+}
+
+/** What changes in an aircraft when a player takes it, or leaves it: its radios. Those that somebody set stay with the player. */
+function seated({ tables }, category, unit, skill) {
+  if (isPlayer(skill) === isPlayer(get(unit, 'skill'))) return {};
+  return { Radio: isPlayer(skill) ? (get(unit, 'Radio') ?? usualRadio(tables, category, get(unit, 'type'), skill)) : undefined };
+}
+
+/** The livery of the new type of an aircraft; the vehicles and the buildings go without. */
+function usualLivery({ tables }, { category, country, side }, unit, type) {
+  return isAircraft(category) || isAircraftStatic(get(unit, 'category')) ? defaultLivery(tables, type, { country, side }) : undefined;
 }
 
 function viewOf(state, table, unitId) {
@@ -181,6 +200,7 @@ function newAircraft(ctx, { table, category }, view, { type, skill, pos, id, nam
     start = pointsOf(table)[0];
   if (type !== view.units[0].type) throw new Refusal('MIXED_FLIGHT', { type: view.units[0].type });
   if (skill !== undefined) requireCrew(ctx.tables, category, type, skill);
+  requireSeat(ctx, skill ?? get(last, 'skill'));
   if (get(start, 'helipadId') !== undefined) throw new Refusal('NO_STAND', { airbaseId: null, type, wanted: 1, free: 0 });
   const onStands = isParked(table) && get(units[0], 'parking') !== undefined;
   const place = onStands
@@ -191,6 +211,7 @@ function newAircraft(ctx, { table, category }, view, { type, skill, pos, id, nam
     name,
     ...place,
     skill: skill ?? get(last, 'skill'),
+    ...(skill !== undefined && seated(ctx, category, last, skill)),
     onboard_num: String(id).padStart(3, '0').slice(-3),
     callsign: nextCallsign(ctx.state, units),
     datalinks: undefined,
@@ -210,6 +231,7 @@ export const addUnit = defineOp({
     REFUSALS.outside,
     REFUSALS.nameTaken,
     REFUSALS.notFlyable,
+    REFUSALS.playerTaken,
     { code: 'GROUP_FULL', when: '4 aircraft, 99 vehicles, 1 static' },
     { code: 'MIXED_FLIGHT', when: 'a flight has one type of aircraft' },
     { code: 'NO_STAND', when: 'no free stand is left for the flight' },

@@ -23,6 +23,8 @@ import { degrees, normalDeg } from './geo.js';
 import { translated } from './dictionary.js';
 import { KMH, ON_ROAD, isAircraft, isPlayer } from './kinds.js';
 import { ordersOf } from './orders.js';
+import { entriesOf } from './entries.js';
+import { entryView } from './jobs.js';
 
 const POINT_TYPES = {
   'From Parking Area': 'parkingCold',
@@ -109,7 +111,7 @@ function groupView(state, { id, table, side, country, countryId, category }) {
     players: units.filter((unit) => unit.player).length,
     task: text(get(table, 'task')),
     frequencyMhz: number(get(table, 'frequency'), null),
-    orders: ordersOf(points[0]),
+    orders: ordersOf(points[0], category),
     meta,
   });
   groupViews.set(table, { view, dictionary });
@@ -157,8 +159,17 @@ function pointView(state, point, category) {
     formation: category === 'vehicle' ? (text(get(point, 'action')) ?? '') : null,
     airbaseId: number(get(point, 'airdromeId'), null),
     padUnitId: number(get(point, 'helipadId'), null),
-    tasks: list(get(point, 'task', 'params', 'tasks')).length,
+    tasks: entriesOf(point).length,
   });
+}
+
+/**
+ * What a group is told at a point of its route, in the order of the point; `PointView.tasks` says how many. No such point: an empty list.
+ * @returns {ReturnType<typeof entryView>[]}
+ */
+export function tasksAt(state, groupId, index) {
+  const placement = indexOf(state.docs.mission.root).groups.get(groupId);
+  return entriesOf(list(get(placement?.table, 'route', 'points'))[index]).map((entry) => entryView(entry, placement.category));
 }
 
 /** The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. */

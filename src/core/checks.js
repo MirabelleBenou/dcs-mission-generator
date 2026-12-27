@@ -14,6 +14,8 @@ import {
   notFlyable,
   routeWithoutHours,
   standShared,
+  taskOutOfPlace,
+  withoutTarget,
   wrongStand,
 } from './flight-checks.js';
 import {
@@ -63,6 +65,8 @@ const CHECKS = {
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
   CALLSIGN_TWICE: { find: callsignTwice },
+  TASK_OUT_OF_PLACE: { find: taskOutOfPlace },
+  WITHOUT_TARGET: { find: withoutTarget },
   BASE_UNDER_FIRE: { needs: ['ranges', 'players'], find: baseUnderFire },
   ROUTE_UNDER_FIRE: { needs: ['ranges', 'players', 'route'], find: routeUnderFire },
   TOO_MUCH_THREAT: { needs: ['ranges', 'players'], find: tooMuchThreat },

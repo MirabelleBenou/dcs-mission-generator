@@ -293,8 +293,10 @@ BUILDINGS_EN = {
     'house2arm': 'Armed watchtower',
 }
 
-# The statics that the group templates need and that are no target: type, category, shape, rate, role, names, size.
+# The statics that the group templates and the pads need and that are no target: type, category, shape, rate, role, names, size.
 MORE_STATICS = [
+    ['FARP', 'Heliports', 'FARPS', 100, 'helipad', {'fr': 'FARP, quatre plots', 'en': 'FARP, four pads'}, [60, 60]],
+    ['FARP_SINGLE_01', 'Heliports', 'FARP_SINGLE_01', 100, 'helipad', {'fr': 'Plot aménagé', 'en': 'Built helicopter pad'}, [22, 22]],
     ['Invisible FARP', 'Heliports', 'invisiblefarp', 100, 'helipad', {'fr': 'Plot d’hélicoptère', 'en': 'Helicopter pad'}, None],
     ['FARP Tent', 'Fortifications', 'PalatkaB', 50, 'camp', {'fr': 'Tente', 'en': 'Tent'}, [6, 5]],
     ['Container brown', 'Fortifications', 'konteiner_brown', 100, 'depot', {'fr': 'Conteneur', 'en': 'Container'}, [6, 3]],

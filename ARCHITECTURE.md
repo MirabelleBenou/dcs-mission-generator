@@ -126,7 +126,7 @@ meta = {
 }
 ```
 
-`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, x, y, headingDeg, units, route, hidden, lateActivation, followsRoads, players, orders, meta`…; the types are at the head of the file), cached per table. A group is where its first unit is. Also: `groupById`, `groupOfUnit`, `zones`, `triggers`, `drawings`, `clock`, `briefing`, `weather`, `countriesOfSides`, `bullseyes`, `airbaseSides`. Nothing outside `src/core` walks the Lua tables.
+`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, x, y, headingDeg, units, route, hidden, lateActivation, followsRoads, players, orders, meta`…; the types are at the head of the file), cached per table. A group is where its first unit is. Also: `tasksAt(state, groupId, index)`, what a point of a route tells the group (section 6), `groupById`, `groupOfUnit`, `zones`, `triggers`, `drawings`, `clock`, `briefing`, `weather`, `countriesOfSides`, `bullseyes`, `airbaseSides`. Nothing outside `src/core` walks the Lua tables.
 
 ## 6 · Operations — `src/core/ops/`
 
@@ -144,18 +144,19 @@ An operation that changes a group marks it `touched`. One that adds a group take
 
 | | operations |
 |---|---|
-| ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `check_mission` |
-| put | `add_group`, `add_flight`, `add_static`, `place_template`, `duplicate_objects` |
+| ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
+| put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `add_unit`, `set_unit`, `set_payload`, `set_task`, `change_side`, `restore_group` |
-| route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
+| settings | `set_group`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `restore_group` |
+| tasks | `add_task`, `remove_task`, `set_ai_option` |
+| route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
 | frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_drawings`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
-`set_airbase({ airbaseId, side })` puts an airfield on a side, or on none (`'neutrals'`). A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
+`set_airbase({ airbaseId or padId, side?, dynamicSpawn?, hotStart?, unlimited? })` puts an airfield on a side, or on none (`'neutrals'`), and sets its stock or that of a pad (`src/core/stocks.js`): open to those who come during the game, with their engines running or not, without limits or with those of its lists. An airfield that opens gets the list of every aircraft that DCS brings, as in its editor (`dynamic_spawn.json`). It returns `stock`. A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
 
 `restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
 
@@ -175,6 +176,26 @@ An operation that changes a group marks it `touched`. One that adds a group take
 - `src/core/loadouts.js`: `loadoutsOf(tables, type)`, the list for a screen; `defaultLoadout(tables, type, role, year)`, the newest that was there in that year, else the oldest; `stationsOf(tables, type)`, what each station takes; `weaponInfo(tables, clsid)`; `takeOffMass(tables, type, load)`.
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
 - `data/tables/loadouts.json` is ours: by type, `{ id, roles, from, name: { fr, en }, pylons, fuelShare?, origin }`. `data/tables/pylons.json` holds the stations, the rules between them and the masses of DCS. Both come from `tools/tables/build_loadouts.py`, which refuses a loadout that DCS would not take; the words are in `our_loadouts.py`.
+
+**What a group is told at a point.** Three operations, and one list for a point: `tasksAt(state, groupId, index)` gives `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`, in the order in which DCS reads it. Something that we do not know shows under its DCS name (`dcs`), and keeps its place and its text.
+
+- `add_task({ groupId, index, task, params, position?, until?, when? })`. The names are those of `src/core/jobs.js`: `attackGroup`, `attackUnit`, `attackScenery`, `bombPoint`, `bombRunway`, `orbit`, `escort`, `follow`, `land`, `refuel`, `pickUp`, `dropOff`, `waitForTransport`, `fireAtPoint`, `hold`, `engageGroup`, `engageInZone`, `engageTargets`, `cap`, `sweep`, `cas`, `sead`, `antiShip`, `tanker`, `awacs`, `fac`, `designate`, `setFrequency`, `tacan`, `switchWaypoint`, `runScript`. The schema of `params` depends on the task: `taskParams()` of `src/core/ops/jobs.js` gives them all, as plain JSON.
+- `until: { durationS?, flag? }` says when it stops; `when: { flag?, chancePct? }` on what it starts.
+- `jobsFor(category, task)` says what a group can be told with this task of DCS. **The DCS editor takes away without a word what is out of place** when it opens a mission: here it is refused (`TASK_NOT_FOR_ROLE`, with the tasks that would do), and `TASK_OUT_OF_PLACE` finds what a change of task left behind.
+- What would come after something that never ends is refused (`NEVER_REACHED`): an orbit without `until` keeps a flight for ever.
+- `set_ai_option({ groupId, option, value, index? })`: how it behaves from that point on; `null` takes the option away. `optionsFor(category)` of `src/core/options.js` gives the options with their values, for a screen.
+- The forms are in `src/core/ops/job-forms.js`, with every field that the DCS editor fills in. `tests/node/core/private-forms.test.js` writes again every task of the real missions of this machine, and compares the two key by key.
+
+**Where a flight starts.** `set_start({ groupId, start, airbaseId | padId, stands?, pos?, headingDeg? })`: `parkingCold`, `parkingHot`, `runway`, `groundCold`, `groundHot` or `air`. Without a place, only the engines change. `add_flight` asks the same (`src/core/starts.js`), and takes `padId`, `seat` (`Client`, or `Player` for one aircraft alone) and `livery`.
+
+**A pad.** `add_farp({ side, country, pos, kind: 'farp' | 'singlePad' | 'invisible', … })` puts the pad, its radio, its stock, and beside it the trucks without which DCS neither refuels nor arms (`SERVICE_MISSING` says what this country has not).
+
+**The equipment of a type.** `list_equipment({ type, what, country?, task? })`: `payloads`, `weapons`, `liveries`, `radios`, `options` or `tasks`.
+
+- `set_radio({ unitIds, radio, channels })`, for the aircraft of a player: DCS writes no radio for the others.
+- `set_aircraft_options({ unitIds, options })`. A setting that the aircraft of the file has and that our tables do not know can be changed too.
+- **A livery** that nobody chose is that of the country, of its side if it has none (`defaultLivery` of `src/core/liveries.js`): without one, the DCS editor writes the first of its list. An empty text asks for the plain colours. A livery that DCS does not bring is written, and said (`LIVERY_UNKNOWN`): the player may have it.
+- `liveries.json`, `equipment.json` and `dynamic_spawn.json` come from `tools/tables/build_equipment.py`; the rule of the default liveries, and those that we chose, are in `default_liveries.py`.
 
 **The objective moves, the flights follow.** When `move_objects` or `set_target` moves the objective (its group, or its target), the points of the flights that were aimed at it, within 300 m of it or written by the generator, move as much, in the same operation, and their hours are worked out again. Both return `followed`: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in the route; the list is empty when nothing followed. A locked flight stays, and so does one that could no longer keep a fixed hour: `OBJECTIVE_OFF_ROUTE` says so. A route that the generator wrote stays its own.
 
@@ -284,6 +305,8 @@ A draw goes through one file per stage: `order`, `clean` (the last draw goes awa
 `check_mission` gives `findings`, what is `toSee`, and `notLooked`: `[{ code, why }]`. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here, and for what the players meet.
 
 **`NEEDS_MODULE`**: DCS has some ground types only with a module (`module` in `vehicles.json`: `wwii` or `supercarrier`); for whoever has not got it, it puts another vehicle there and says nothing. `vehicleTypes(tables, modules)` of `src/core/tables.js` and `list_types` leave them out unless `modules` asks for them, and the check says the ones that were put here. A module that the mission already needed when it was opened is not judged.
+
+**The tasks**: `TASK_OUT_OF_PLACE` finds what the DCS editor would take away, and `WITHOUT_TARGET` a flight without a player that attacks, escorts or intercepts, and was given nobody.
 
 **What the players meet** is in `src/core/player-checks.js`. As soon as a flight of players was put or changed here, all the flights of players are looked at, against all the enemies, those of the file too; when only enemies were put, the players of the file are looked at against these alone. The weights, the budget and the ranges are those of the generator.
 

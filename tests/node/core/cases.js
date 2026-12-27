@@ -4,6 +4,7 @@
  * operation or a refusal that is added without a case fails.
  */
 import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
+import { EQUIPMENT_REFUSED, EQUIPMENT_WORKS } from './equipment-cases.js';
 
 const at = (x, y) => ({ x, y });
 const group = (id) => ({ kind: 'group', id });
@@ -122,6 +123,7 @@ export const WORKS = {
       { op: 'add_static', input: depot },
     ],
   },
+  ...EQUIPMENT_WORKS,
   ...TRIGGER_WORKS,
 };
 
@@ -441,6 +443,7 @@ export const REFUSED = [
   ['apply_batch', 'OPERATION_FAILED', { label: 'x', operations: [{ op: 'add_unit', input: { groupId: 999 } }] }],
   ['apply_batch', 'NESTED_BATCH', { label: 'x', operations: [{ op: 'apply_batch', input: { label: 'y', operations: [] } }] }],
   ['apply_batch', 'NOT_IN_A_BATCH', { label: 'x', operations: [{ op: 'new_mission', input: { theatre: 'Syria' } }] }],
+  ...EQUIPMENT_REFUSED,
   ...TRIGGER_REFUSED,
 ];
 
