@@ -8,7 +8,8 @@ import { threatRange } from '../map/things.js';
 import { typeName } from '../names.js';
 import { sideMark } from '../side.js';
 import { groupTitle } from '../titles.js';
-import { distanceText, number } from '../words.js';
+import { distanceText, heightText } from '../units.js';
+import { number } from '../words.js';
 import { EYE_OVER_UNIT_M, HELICOPTER, HELICOPTER_UP_M } from './camera.js';
 import { RADIANS } from './vectors.js';
 
@@ -17,7 +18,6 @@ const RULER_M = [2000, 1000, 500, 200, 100, 50, 20, 10], RULER_PX = 150;
 
 /** « 023° ». @param {number} heading  radians */
 const headingText = heading => `${String(Math.round(normalDeg(heading / RADIANS)) % 360).padStart(3, '0')}°`;
-const metresText = metres => t('map.metres', { n: Math.round(metres) });
 
 /**
  * The card of what is chosen.
@@ -44,7 +44,7 @@ const header = (title, cross) => el('header', {}, el('h3', {}, title), cross);
 function aboutUnit({ group, view, y, groundY, flying, turn }, baseM) {
   const place = group.units.findIndex(({ id }) => id === view.id) + 1, rangeM = threatRange(group, loadTables());
   const facts = [t('view3d.heading', { heading: headingText(turn) }),
-    t(flying ? 'view3d.altitude.flying' : 'view3d.altitude', { altitude: metresText(y + baseM), above: metresText(y - groundY) }),
+    t(flying ? 'view3d.altitude.flying' : 'view3d.altitude', { altitude: heightText(y + baseM), above: heightText(y - groundY) }),
     rangeM > 0 && t('view3d.range', { range: distanceText(rangeM) })];
   return [el('p', {}, sideMark(group.side), ` ${groupTitle(group)}`,
     group.units.length > 1 && `, ${t('view3d.unitOf', { place, count: group.units.length })}`),
@@ -61,12 +61,12 @@ const aboutBuilding = ({ lengthM, widthM, heightM, shelter }) => [
  */
 export function sightText(camera, hiddenBy) {
   if (camera.mode === 'unit') {
-    return [t('view3d.looking', { heading: headingText(camera.look.heading) }), t('view3d.overUnit', { up: metresText(EYE_OVER_UNIT_M) })];
+    return [t('view3d.looking', { heading: headingText(camera.look.heading) }), t('view3d.overUnit', { up: heightText(EYE_OVER_UNIT_M) })];
   }
   if (camera.mode !== 'helicopter') return null;
   const by = hiddenBy(camera.unit), { azimuth, distanceM } = camera.helicopter;
   return [t(by ? `view3d.hidden.${by}` : 'view3d.inSight'),
-    t('view3d.fromThere', { heading: headingText(azimuth), distance: distanceText(distanceM), up: metresText(HELICOPTER_UP_M) })];
+    t('view3d.fromThere', { heading: headingText(azimuth), distance: distanceText(distanceM), up: heightText(HELICOPTER_UP_M) })];
 }
 
 /** The scale, how much the units are grown, and what is only supposed. */

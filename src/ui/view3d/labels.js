@@ -1,6 +1,6 @@
 /** The names of the groups above the table: each on its own, or not at all when there is no room. */
 import { el } from '../dom.js';
-import { distanceText } from '../words.js';
+import { distanceText } from '../units.js';
 import { clamp } from './vectors.js';
 
 const ABOVE_PX = [56, 84, 112];                // how far over its group a name may be

@@ -17,7 +17,8 @@ import {
 } from './limits.js';
 import { circleOf, covers, isLongArm, threatOf, underFire } from './threats.js';
 import { roleOf } from './tasks.js';
-import { groupById, groups, weather } from './views.js';
+import { groupById, groups } from './views.js';
+import { weatherOnBase } from './weather-base.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
 const other = (side) => (side === 'blue' ? 'red' : 'blue');
@@ -194,9 +195,9 @@ export function objectiveOffRoute({ state, flights }) {
     });
 }
 
-/** Helicopters of players in a wind that they can hardly hold. */
-export function helicopterWind({ state, flights }) {
-  const { speedKmh } = weather(state).winds[0],
+/** Helicopters of players in a wind that they can hardly hold, as it blows on their base. */
+export function helicopterWind({ state, flights, terrain }) {
+  const { speedKmh } = weatherOnBase(state, terrain).winds[0],
     own = flights.filter(({ category }) => category === 'helicopter');
   return own.length && speedKmh > HELICOPTER_WIND_KMH ? [{ params: { speedKmh: Math.round(speedKmh) }, refs: own.map(groupRef) }] : [];
 }
