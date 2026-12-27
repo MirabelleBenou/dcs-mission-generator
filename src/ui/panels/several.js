@@ -24,10 +24,11 @@ export function severalPanel(app, kept) {
     sideSection(session, list), copySection(session, list)) : note(t('several.start')), ...allGroups(app, kept));
 }
 
-const head = (session, list) => el('header', { class: 'mg-back' }, button({ label: t('several.stop'), icon: 'back', iconOnly: true, quiet: true,
-  name: 'several.stop', onClick: () => chooseSeveral(session, false) }),
-el('h2', { tabindex: -1, role: 'status' }, list.length ? t('several.chosen', { n: list.length }) : t('several.title')),
-list.length > 0 && button({ label: t('several.clear'), quiet: true, name: 'several.clear', onClick: () => session.many.set([]) }));
+const head = (session, list) => el('header', { class: 'mg-back' },
+  button({ label: t('several.stop'), icon: 'back', iconOnly: true, quiet: true, name: 'several.stop',
+    onClick: () => chooseSeveral(session, false) }),
+  el('h2', { tabindex: -1, role: 'status' }, list.length ? t('several.chosen', { n: list.length }) : t('several.title')),
+  list.length > 0 && button({ label: t('several.clear'), quiet: true, name: 'several.clear', onClick: () => session.many.set([]) }));
 
 /** « ◆ 10 ◆ 2, 3 verrouillés ». */
 function about(list) {
@@ -53,8 +54,10 @@ function turnSection(session) {
   if (free.length < 2) return null;
   const by = deg => turnAll(session, deg > 180 ? deg - 360 : deg);
   return section({ id: 'several.turn', title: t('several.turn.title'), open: false, body: [
-    el('div', { class: 'mg-heading-field' }, numberField({ label: t('several.turn.by'), name: 'several.turn', bare: true, value: 0, min: -359,
-      max: 359, unit: '°', onChange: by }), dial({ label: t('several.turn'), name: 'several.dial', value: 0, onChange: by })),
+    el('div', { class: 'mg-heading-field' },
+      numberField({ label: t('several.turn.by'), name: 'several.turn', bare: true, value: 0, min: -359, max: 359, unit: '°',
+        onChange: by }),
+      dial({ label: t('several.turn'), name: 'several.dial', value: 0, onChange: by })),
     note(t('several.turn.help'))] });
 }
 

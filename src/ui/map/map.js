@@ -52,7 +52,7 @@ export function drawMission(app, tapGround) {
     document.body.classList.toggle('mg-marks-live', Boolean(scene?.touchable));
     document.body.dataset.mgMode = mode();
     document.body.classList.toggle('mg-placing', Boolean(scene?.editing && (scene.tool.name !== 'choose' || scene.tool.options.addPoints)));
-    document.body.classList.toggle('mg-choosing-several', Boolean(scene?.editing && scene.tool.name === 'choose' && scene.tool.options.several));
+    document.body.classList.toggle('mg-choosing-several', Boolean(scene?.editing && scene.tool.options.several));
     for (const layer of layers) layer.draw(scene ?? NOTHING);
     card.draw(scene ?? NOTHING);
   };
@@ -83,7 +83,8 @@ export function drawMission(app, tapGround) {
   listenToHands({
     hold(grip, from) {
       if (!choosing()) return null;
-      const gestures = createGestures(app, hint), things = foldedUnder(scene, grip), several = createSeveralGestures(app.session, gestures.stay);
+      const things = foldedUnder(scene, grip), gestures = createGestures(app, hint);
+      const several = createSeveralGestures(app.session, gestures.stay);
       if (grip.startsWith('several') || isTaken(grip)) return several.hold(grip, from);
       if (app.session.tool.get().options.several) return null;                  // a frame starts there as well as beside
       return things.length ? gestures.stay(t('map.folded.hold', { n: things.length })) : gestures.hold(grip, from);
@@ -116,9 +117,9 @@ function groupsInFrame({ things }, { left, top, right, bottom }) {
   }).map(({ id }) => id);
 }
 
-const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], contours: [], many: new Set(), held: null, company: new Set(), close: new Set(),
-  display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} }, selection: null, selected: null, objective: null,
-  editing: false, reading: false, terrain: null };
+const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], contours: [], many: new Set(), held: null,
+  company: new Set(), close: new Set(), display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} },
+  selection: null, selected: null, objective: null, editing: false, reading: false, terrain: null };
 
 /** All that the layers need to know, once for all of them. */
 function sceneOf({ store, session }) {
@@ -158,7 +159,8 @@ function nameOf({ kind, view }, state, count) {
 
 /** The panel shows what is chosen in edit mode, where there is room for both. */
 function followChoice(app) {
-  if ((app.session.selection.get() || app.session.many.get().length) && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
+  const { selection, many } = app.session, some = selection.get() || many.get().length;
+  if (some && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
 }
 
 /** Shows a thing of the mission; what is seen already does not move the map. */

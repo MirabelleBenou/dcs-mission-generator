@@ -92,19 +92,23 @@ export const middleOf = list => centre(list.map(({ x, y }) => ({ x, y })));
 
 // ---- what is done to them
 
-/** Moves them all, their routes with them; the flights that go to the objective follow it. @param {{ x: number, y: number }} by  in metres */
+/**
+ * Moves them all, the patrols with their round; the flights that go to the objective follow it.
+ * @param {{ x: number, y: number }} by  in metres
+ */
 export function moveAll(session, by) {
   const { groups: free, stays } = movable(session);
   if (!free.length) return void say({}, stays);
-  const [first] = free, input = { refs: free.map(({ id }) => ref(id)), to: { x: first.x + by.x, y: first.y + by.y }, nearbyM: NEARBY_M };
+  const [first] = free, input = { refs: free.map(({ id }) => ref(id)), to: { x: first.x + by.x, y: first.y + by.y },
+    route: 'loop', nearbyM: NEARBY_M };
   return void sayOf(session.run('move_objects', input, 'op.moveSeveral'), stays);
 }
 
-/** Turns them all around their middle, their routes with them. */
+/** Turns them all around their middle, the patrols with their round. */
 export function turnAll(session, byDeg) {
   const { groups: free, stays } = movable(session);
   if (!free.length || !byDeg) return void say({}, stays);
-  const input = { refs: free.map(({ id }) => ref(id)), byDeg, pivot: 'together', route: 'turn', nearbyM: NEARBY_M };
+  const input = { refs: free.map(({ id }) => ref(id)), byDeg, pivot: 'together', route: 'loop', nearbyM: NEARBY_M };
   return void sayOf(session.run('rotate_objects', input, 'op.turnSeveral'), stays);
 }
 

@@ -26,7 +26,9 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 /* the padlock of what no hand moves */
 .mg-mark.mg-locked::before {
   content: ''; position: absolute; right: 0; bottom: 0; z-index: 1; width: 17px; height: 17px; border: 1.5px solid var(--mg-ink);
-  border-radius: 50%; background: var(--mg-paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11h10v8H7zM9 11V8.500a3 3 0 0 1 6 0V11' fill='none' stroke='%231a1a1a' stroke-width='2.500'/%3E%3C/svg%3E") center / 15px no-repeat;
+  border-radius: 50%; background: var(--mg-paper) center / 15px no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E\
+%3Cpath d='M7 11h10v8H7zM9 11V8.5a3 3 0 0 1 6 0V11' fill='none' stroke='%231a1a1a' stroke-width='2.5'/%3E%3C/svg%3E");
   pointer-events: none;
 }
 .mg-mark.mg-faded { opacity: .35; }
@@ -61,8 +63,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   outline: 2px solid var(--mg-ink); background: var(--mg-ink); color: var(--mg-paper); font: 700 16px/1 'B612', 'Oswald', sans-serif;
 }
 .mg-frame {
-  position: absolute; z-index: 900; border: 2px solid var(--mg-ink); outline: 2px solid var(--mg-paper); background: rgba(244, 236, 216, .3);
-  pointer-events: none;
+  position: absolute; z-index: 900; border: 2px solid var(--mg-ink); outline: 2px solid var(--mg-paper);
+  background: rgba(244, 236, 216, .3); pointer-events: none;
 }
 .mg-frame[hidden] { display: none; }
 .mg-frame b {

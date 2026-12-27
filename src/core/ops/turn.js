@@ -2,7 +2,7 @@
 import { assign, get, list, relist, setIn } from '../lua.js';
 import { centre, degrees, distance, headingTo, normalDeg, turn } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
-import { headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
+import { comesBack, headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
@@ -10,7 +10,7 @@ import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { followObjective } from '../follow.js';
 import { DEGREES, ID, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
-import { FOLLOWED, MOVABLE, ROOM, anchorOf, eachWithRoom, requireStands, unitIn, withRoom } from './place.js';
+import { FOLLOWED, LOOP, MOVABLE, ROOM, anchorOf, eachWithRoom, requireStands, unitIn, withRoom } from './place.js';
 import { resolveRefs } from './refs.js';
 
 const OWN_HEADING = ['groundCold', 'groundHot'];
@@ -29,10 +29,10 @@ function requireOwnHeading(state, groupId, ref) {
   if (category !== 'static' && route.length > 1 && !OWN_HEADING.includes(route[0].type)) throw new Refusal('HEADING_FROM_ROUTE', ref);
 }
 
-function turnGroup(ctx, state, ref, pivot, byDeg, { withRoute = false, shift = { x: 0, y: 0 } } = {}) {
+function turnGroup(ctx, state, ref, pivot, byDeg, { route = null, shift = { x: 0, y: 0 } } = {}) {
   const placement = findGroup(state, ref.id),
     { table, category } = placement;
-  if (!withRoute) requireOwnHeading(state, ref.id, ref);
+  if (!route) requireOwnHeading(state, ref.id, ref);
   if (isParked(table)) throw new Refusal('PARKED', ref);
   const place = (t) => {
       const { x, y } = turn(placeOf(t), pivot, byDeg);
@@ -44,7 +44,8 @@ function turnGroup(ctx, state, ref, pivot, byDeg, { withRoute = false, shift = {
   let next = mapUnits(table, (unit) => ({ ...place(unit), ...headingFields(category, heading(unit)) }));
   next = assign(next, placeOf(get(next, 'units', 1)));
   if (points.length > 1) {
-    const { table: led } = putRoute(ctx, { table: next, category }, points.map((point) => (isTied(point) ? point : turned(point))));
+    const stays = (point, i) => isTied(point) || (i > 0 && route === 'loop' && !comesBack(table)),
+      { table: led } = putRoute(ctx, { table: next, category }, points.map((point, i) => (stays(point, i) ? point : turned(point))));
     requireStands(ctx, led, category);
     return saveGroup(state, placement, led);
   }
@@ -92,14 +93,14 @@ export const rotateObjects = defineOp({
   touches: true,
   summary:
     'Turns things: each on its own first unit, or all together around their middle. With `route: turn`, the route of a group turns with ' +
-    'it. The flights that were going to the objective follow it.',
+    `it; ${LOOP}. The flights that were going to the objective follow it.`,
   input: fields({
     refs: refs(MOVABLE),
     'headingDeg?': DEGREES,
     'byDeg?': DEGREES,
     'faceTo?': POINT,
     'pivot?': { enum: ['each', 'together'] },
-    'route?': { enum: ['turn'] },
+    'route?': { enum: ['turn', 'loop'] },
     'nearbyM?': METRES,
   }),
   refuses: [
@@ -124,7 +125,7 @@ export const rotateObjects = defineOp({
     const turns = {
       group: (state, ref, ...how) => {
         const { put, asideM } = withRoom({ x: 0, y: 0 }, nearbyM, (shift) =>
-          turnGroup(ctx, state, ref, ...how, { withRoute: route === 'turn', shift }),
+          turnGroup(ctx, state, ref, ...how, { route, shift }),
         );
         return { state: put, asideM };
       },

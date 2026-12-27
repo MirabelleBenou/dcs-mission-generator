@@ -81,8 +81,8 @@ function allButton(app, list, name, label) {
 /** The padlock of a group, of its site, or of a whole kind. */
 function lockButton({ session }, list, name, what) {
   const locked = list.every(isLocked);
-  return button({ label: t(locked ? 'lock.off.of' : 'lock.on.of', { name: what }), icon: locked ? 'lock' : 'unlock', iconOnly: true, quiet: true,
-    name: `lock.${name}`, pressed: locked, onClick: () => lock(session, list.map(({ id }) => id), !locked) });
+  return button({ label: t(locked ? 'lock.off.of' : 'lock.on.of', { name: what }), icon: locked ? 'lock' : 'unlock', iconOnly: true,
+    quiet: true, name: `lock.${name}`, pressed: locked, onClick: () => lock(session, list.map(({ id }) => id), !locked) });
 }
 
 function heading(app, { all, theirs, objective, onClose }) {
@@ -145,8 +145,8 @@ function flights(app, ours, theirs, row) {
   const mine = ours.filter(group => isFlight(group) && group.players > 0), inFile = theirs.filter(({ players }) => players > 0);
   if (mine.length) return part(app, { name: 'flights', title: t('list.flights'), list: mine }, mine.map(row));
   const seats = inFile.reduce((sum, { players }) => sum + players, 0);
-  return part(app, { name: 'flights', title: t('list.flights'), list: [] }, [note(inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length })
-    : t('list.noFlights'))]);
+  const why = inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length }) : t('list.noFlights');
+  return part(app, { name: 'flights', title: t('list.flights'), list: [] }, [note(why)]);
 }
 
 function rolePart(app, role, ours, context) {
@@ -161,9 +161,10 @@ const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed')
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
 
 /** A kind of group: its name, all of them at one touch, and the padlock of them all. */
-const part = (app, { name, title, list }, rows) => el('section', { class: 'mg-part' }, el('div', { class: 'mg-part-head' }, el('h3', {}, title),
-  list.length > 1 && allButton(app, list, name, t('several.ofKind', { kind: title })),
-  list.length > 1 && lockButton(app, list, name, title)), ...rows);
+const part = (app, { name, title, list }, rows) => el('section', { class: 'mg-part' },
+  el('div', { class: 'mg-part-head' }, el('h3', {}, title),
+    list.length > 1 && allButton(app, list, name, t('several.ofKind', { kind: title })),
+    list.length > 1 && lockButton(app, list, name, title)), ...rows);
 
 /** A set takes one line, which unfolds to choose one of its pieces. Touching the line chooses the main one and shows all of them. */
 function setRow(app, set, context) {
@@ -175,7 +176,8 @@ function setRow(app, set, context) {
     redraw();
   };
   const line = row(app, { ref, picture: drawing(groupLook(main, loadTables())), title: `${name}${members.some(isTouched) ? ' ✎' : ''}`,
-    detail: `${main.name} · ${piecesText(members)}`, distanceM: awayFrom(context.objective, main), show: () => showOnMap(members), context });
+    detail: `${main.name} · ${piecesText(members)}`, distanceM: awayFrom(context.objective, main), show: () => showOnMap(members),
+    context });
   if (context.several) return line;
   const fold = button({ label: t(open ? 'list.fold' : 'list.unfold', { name }), icon: open ? 'up' : 'down', iconOnly: true, quiet: true,
     name: `set.${key}`, onClick: toggle });
@@ -241,9 +243,9 @@ function filePart(app, theirs, search, row) {
   const draw = () => {
     const words = search.text.trim().toLowerCase();
     const found = words ? theirs.filter(group => `${group.name} ${composition(group)}`.toLowerCase().includes(words)) : theirs;
-    lists.replaceChildren(...SIDES.flatMap(side => ['vehicle', 'static', 'air', 'ship'].map(kind =>
-      kindPart(app, found.filter(group => group.side === side && KINDS[group.category] === kind), { side, kind, open: Boolean(words) }, row)))
-        .filter(Boolean),
+    const of = (side, kind) => found.filter(group => group.side === side && KINDS[group.category] === kind);
+    lists.replaceChildren(...SIDES.flatMap(side => ['vehicle', 'static', 'air', 'ship']
+      .map(kind => kindPart(app, of(side, kind), { side, kind, open: Boolean(words) }, row))).filter(Boolean),
     found.length ? '' : note(t('list.nothingFound')));
   };
   const field = el('input', { type: 'search', name: 'search', placeholder: t('list.search'), 'aria-label': t('list.search'),

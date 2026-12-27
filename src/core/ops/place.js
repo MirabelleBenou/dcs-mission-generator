@@ -2,7 +2,7 @@
 import { assign, get, list, relist, setIn } from '../lua.js';
 import { offset } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
-import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
+import { comesBack, isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { requireGround, requireInside } from '../ground.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { followObjective } from '../follow.js';
@@ -129,7 +129,10 @@ function moveStatic(ctx, { table, category }, by) {
   return { table: next, legs: [] };
 }
 
-/** Moves a group: its route goes along, or only its start does (`keep`). */
+/** What becomes of the route of a group that is moved or turned: see `route` in the operations. */
+export const LOOP = 'with `loop`, a route goes along only when it comes back to its start, as that of a patrol does';
+
+/** Moves a group: its route goes along (`shift`), or only its start does (`keep`), or as its route says (`loop`). */
 export function moveGroup(ctx, state, ref, by, route) {
   const placement = findGroup(state, ref.id),
     { table, category } = placement;
@@ -138,7 +141,7 @@ export function moveGroup(ctx, state, ref, by, route) {
   const [start, ...rest] = pointsOf(table),
     shift = (t) => assign(t, added(placeOf(t), by));
   const result =
-    route === 'keep' && rest.length
+    rest.length && (route === 'keep' || (route === 'loop' && !comesBack(table)))
       ? putRoute(ctx, { table: mapUnits(table, (unit) => added(placeOf(unit), by)), category }, [shift(start), ...rest])
       : shiftGroup(ctx, placement, by);
   requireStands(ctx, result.table, category);
@@ -207,14 +210,15 @@ export const moveObjects = defineOp({
   name: 'move_objects',
   touches: true,
   summary:
-    'Moves groups, units, zones and targets together. The flights that were going to the objective follow it. With `nearbyM`, a group ' +
+    'Moves groups, units, zones and targets together. The route of a group goes along; with `keep`, only its start does; ' +
+    `${LOOP}. The flights that were going to the objective follow it. With \`nearbyM\`, a group ` +
     'that cannot stand where it falls goes to the closest place that takes it.',
   input: fields({
     refs: refs(MOVABLE),
     'to?': POINT,
     'byBearingDeg?': DEGREES,
     'byDistanceM?': METRES,
-    'route?': { enum: ['shift', 'keep'] },
+    'route?': { enum: ['shift', 'keep', 'loop'] },
     'nearbyM?': METRES,
   }),
   refuses: [

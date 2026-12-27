@@ -79,7 +79,8 @@ export const setGroup = defineOp({
 
 export const lockGroups = defineOp({
   name: 'lock_groups',
-  summary: 'Locks groups, or frees them: the next draw keeps a locked group where it is, and the page does not let it move. Nothing for DCS.',
+  summary:
+    'Locks groups, or frees them: the next draw keeps a locked group where it is, and the page does not let it move. Nothing for DCS.',
   input: fields({ groupIds: { type: 'array', minItems: 1, items: ID }, locked: YES_NO }),
   refuses: [REFUSALS.notFound],
   run({ state }, { groupIds, locked }) {
@@ -88,6 +89,7 @@ export const lockGroups = defineOp({
       others = groupIds.filter((id) => Boolean(groups[id]?.locked) !== locked);
     if (!others.length) return { state };
     const next = Object.fromEntries(others.map((id) => [id, Object.freeze({ ...groups[id], locked })]));
-    return { state: withMeta(state, { groups: Object.freeze({ ...groups, ...next }) }), changed: others.map((id) => ({ kind: 'group', id })) };
+    const changed = others.map((id) => ({ kind: 'group', id }));
+    return { state: withMeta(state, { groups: Object.freeze({ ...groups, ...next }) }), changed };
   },
 });

@@ -63,7 +63,8 @@ test('a touch takes a whole site, and a second one lets it go', () => {
 });
 
 test('to choose several starts with what is in hand, and ends with nothing', () => {
-  const { session, store, a } = start(), unit = store.run('get_object', { ref: { kind: 'group', id: a }, parts: ['units'] }).object.units[1];
+  const { session, store, a } = start();
+  const [, unit] = store.run('get_object', { ref: { kind: 'group', id: a }, parts: ['units'] }).object.units;
   session.selection.set({ kind: 'unit', id: unit.id });
   chooseSeveral(session, true);
   assert.deepEqual([session.many.get(), isSeveral(session)], [[a], true]);

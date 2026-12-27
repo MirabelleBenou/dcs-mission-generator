@@ -112,10 +112,13 @@ function thingOf(state, ref) {
   return ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
 }
 
-/** A site goes whole: a battery without its radar is no battery. @param {import('../held.js').Ref} ref */
+/**
+ * A site goes whole: a battery without its radar is no battery. A patrol goes with its round; another route stays where it leads.
+ * @param {import('../held.js').Ref} ref
+ */
 function objectMove(state, ref) {
   const at = thingOf(state, ref), refs = refsOf(state, ref);
-  return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs, to: { x, y }, route: 'keep' }) };
+  return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs, to: { x, y }, route: 'loop' }) };
 }
 
 function pointMove(session, index) {

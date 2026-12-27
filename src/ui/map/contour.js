@@ -43,7 +43,10 @@ export function contoursOf(state, held) {
     .map(({ points, ...line }) => ({ ...line, shape: around(points) }));
 }
 
-/** A line around each of the groups in hand, once one is close enough to tell their units apart. @param {import('./things.js').Thing[]} things */
+/**
+ * A line around each of the groups in hand, once one is close enough to tell their units apart.
+ * @param {import('./things.js').Thing[]} things
+ */
 export const contoursOfMany = things => things.map(({ key, view }) => ({ grip: key, points: view.units.map(spotOf) }))
   .filter(({ points }) => spread(points) >= SPREAD_PX)
   .map(({ grip, points }) => ({ grip, shape: around(points) }));

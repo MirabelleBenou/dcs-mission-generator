@@ -151,6 +151,7 @@ def test_shift_does_the_same_for_the_mouse_and_a_plain_click_comes_back_to_one(d
     draw_frame(desk, (FIELD[0] + 1000, FIELD[1] - 700), (FIELD[0] + 400, FIELD[1] + 700))
     desk.page.keyboard.up('Shift')
     assert many(desk) == [first, second, third] and desk.page.evaluate('RPMM.map().getZoom()') == 13
+    desk.page.wait_for_timeout(100)                      # right after a drag, a click is the one that the browser makes up
     desk.tap_mark(f'group {second}')
     assert many(desk) == [] and desk.chosen() == ('group', second, False)
 

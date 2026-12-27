@@ -20,7 +20,7 @@ async function pair(from = at(0, 0)) {
   return { store, does, refuses, ids, places: () => ids.map((id) => round(groupById(store.state, id))) };
 }
 
-test('a group that would fall in the water stands aside, at the closest place that takes it; the others go where they are sent', async () => {
+test('a group that would fall in the water stands aside, at the closest place that takes it; the others go all the way', async () => {
   const { does, refuses, ids, places } = await pair();
   const refs = ids.map(ref),
     by = { byBearingDeg: 0, byDistanceM: 0 };
@@ -42,7 +42,8 @@ test('there is a limit to standing aside: in the middle of the sea the whole mov
 
 test('a group that finds no room stays, and its site with it: a launcher does not go without its radar', async () => {
   const { store, does, ids } = await pair(at(-12000, 40000));
-  const { groupIds: site } = does('place_template', { templateId: 'east-sa8', level: 'normal', side: 'red', country: 'USSR', threatPoints: 3,
+  const { groupIds: site } = does('place_template', { templateId: 'east-sa8', level: 'normal', side: 'red', country: 'USSR',
+    threatPoints: 3,
     groups: [
       { category: 'vehicle', units: [{ type: 'Osa 9A33 ln', pos: at(-12000, 45000) }] },
       { category: 'vehicle', units: [{ type: 'Ural-375', pos: at(-12000, 46500) }] },
@@ -73,6 +74,47 @@ test('groups turn around their middle, their routes with them, and what turned b
   assert.equal(Math.round(headingDeg), 90);
   does('rotate_objects', { refs, byDeg: -90, pivot: 'together', route: 'turn' });
   assert.deepEqual([places(), round(groupById(store.state, ids[0]).route[1])], before);
+});
+
+test('a patrol goes with its round, a convoy keeps where it goes: moved or turned, alone or with others', async () => {
+  const { store, does, ids } = await pair();
+  const [patrol, convoy] = ids,
+    pointsOf = (id) => groupById(store.state, id).route.map(round);
+  does('set_route', { groupId: patrol, points: [{ pos: at(4000, 0) }, { pos: at(4000, 3000) }, { pos: at(0, 200) }] });
+  does('set_route', { groupId: convoy, points: [{ pos: at(4000, 1000) }, { pos: at(9000, 1000) }] });
+  const before = store.state;
+  does('move_objects', { refs: ids.map(ref), byBearingDeg: 90, byDistanceM: 500, route: 'loop' });
+  assert.deepEqual(pointsOf(patrol), [[0, 500], [4000, 500], [4000, 3500], [0, 700]]);
+  assert.deepEqual(pointsOf(convoy), [[0, 1500], [4000, 1000], [9000, 1000]]);
+  store.undo();
+  assert.equal(store.state, before);
+  does('rotate_objects', { refs: ids.map(ref), byDeg: 90, pivot: 'together', route: 'loop' });
+  assert.deepEqual(pointsOf(patrol), [[500, 500], [500, 4500], [-2500, 4500], [300, 500]]);
+  assert.deepEqual(pointsOf(convoy), [[-500, 500], [4000, 1000], [9000, 1000]]);
+});
+
+test('a round that ends 300 m from its start is none, and neither is a route of one leg', async () => {
+  const { store, does, ids } = await pair();
+  const last = () => round(groupById(store.state, ids[0]).route.at(-1));
+  const routes = [[at(4000, 0), at(0, 310)], [at(0, 200)]];
+  for (const points of routes) {
+    does('set_route', { groupId: ids[0], points: points.map((pos) => ({ pos })) });
+    const before = last();
+    does('move_objects', { refs: [ref(ids[0])], byBearingDeg: 0, byDistanceM: 100, route: 'loop' });
+    assert.deepEqual(last(), before);
+    store.undo();
+  }
+});
+
+test('a round that comes on other roads has other hours', async () => {
+  const { store, does, ids } = await pair(at(-5000, 0));
+  const hours = () => groupById(store.state, ids[0]).route.map(({ etaS }) => Math.round(etaS));
+  const points = [at(-5000, 6000), at(-5000, 0)].map((pos) => ({ pos, speedKmh: 36 }));
+  does('set_route', { groupId: ids[0], followRoads: true, points });
+  assert.deepEqual(hours(), [0, 600, 1200], 'no road is known there: as the crow flies');
+  const { roadLegs } = does('move_objects', { refs: [ref(ids[0])], to: at(-10000, 0), route: 'loop' });
+  assert.deepEqual(roadLegs[ids[0]].map(({ kind }) => kind), ['road', 'road']);
+  assert.deepEqual(hours(), [0, 900, 1800]);
 });
 
 test('the flights follow an objective that turns with others, as they follow one that moves', async () => {

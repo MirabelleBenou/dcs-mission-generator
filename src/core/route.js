@@ -31,6 +31,8 @@ export const WAYPOINT_TYPES = Object.keys(POINT_TYPES);
 /** The points where a flight comes down. */
 export const LANDS = ['land', 'landRefuelRearm'];
 const OWN_HEADING = ['From Ground Area', 'From Ground Area Hot'];
+/** A route that ends this close to its start comes back to it. */
+const LOOP_M = 300;
 const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId'];
 
 /** The tables of the points of a group. */
@@ -41,6 +43,12 @@ export function pointsOf(table) {
 /** Does the group start from a stand, a runway or a pad? Its first point is then tied to a base, and the group with it. */
 export function isParked(table) {
   return isTied(pointsOf(table)[0]);
+}
+
+/** Does the route of this group come back to its start? That of a patrol does, and is then one thing with the group. */
+export function comesBack(table) {
+  const points = pointsOf(table);
+  return points.length > 2 && distance(placeOf(points[0]), placeOf(points.at(-1))) < LOOP_M;
 }
 
 /** Is this point tied to an airfield, a pad or a ship? */
@@ -267,8 +275,11 @@ export function shiftGroup(ctx, { table, category }, by) {
     placed = setIn(moved(table), ['units'], relist(units, list(units).map(moved)));
   if (points.some(isTied)) return putRoute(ctx, { table: placed, category }, next);
   requireRoute(ctx, category, [], next);
-  const shifted = setIn(placed, ['route', 'points'], relist(get(table, 'route', 'points'), next));
-  return { table: withoutSpans(shifted, category), legs: legsOf(next, ctx.terrain) };
+  // across country the legs are as long as they were; on the roads the way is another one, and so are the hours
+  const legs = legsOf(next, ctx.terrain),
+    timed = legs.some(({ kind }) => kind === 'road') ? retime(points, next, legs, category) : next;
+  const shifted = setIn(placed, ['route', 'points'], relist(get(table, 'route', 'points'), timed));
+  return { table: withoutSpans(shifted, category), legs };
 }
 
 /** The path between two points as DCS last computed it: an empty list makes it compute again when the mission is opened. */
