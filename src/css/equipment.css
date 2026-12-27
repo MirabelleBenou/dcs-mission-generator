@@ -1,5 +1,9 @@
 /* What a flight carries, wears, hears and is told: the sections of src/ui/panels/equipment/. */
 
+/* a long name takes two lines rather than lose its end: the mass of a weapon is there */
+#mg .mg-field .tbm-trigger.tbm-field { padding-top: 5px; padding-bottom: 5px; line-height: 1.3; white-space: normal; }
+#mg .mg-field .tbm-trigger.tbm-field .tbm-lbl { display: block; letter-spacing: 0; overflow-wrap: anywhere; white-space: normal; }
+
 .mg-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 0 12px; align-items: end; }
 /* a section inside another: a line lighter, and no edge of its own */
 .mg-section-body .mg-section { margin-top: 12px; border-top: 1px solid var(--mg-line); }
@@ -42,7 +46,12 @@
 }
 .mg-slider-value { flex: none; min-width: 120px; font: 400 13px/1.3 var(--f-mono); text-align: right; }
 
-.mg-pylon .mg-note { margin: 4px 0 0; }
+/* the name beside the list: twelve stations fit on a screen */
+.mg-pylon > .mg-field { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; margin-top: 6px; }
+.mg-pylon > .mg-field > label { margin: 0; }
+.mg-pylon > .mg-field > .mg-refusal { grid-column: 2; }
+.mg-pylon > :is(.mg-note, .mg-button) { margin-left: 64px; }
+.mg-pylon .mg-note { margin-top: 4px; }
 .mg-pylon > .mg-button { margin-top: 6px; }
 
 /* ---------- the channels of a radio ---------- */
