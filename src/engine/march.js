@@ -1,10 +1,10 @@
 /** Interdiction: a column on its way to the front, with its escort. The players meet it on the road, and it has to go on after that. */
 
-import { distance, headingTo } from '../core/geo.js';
+import { distance, headingTo, pathLength } from '../core/geo.js';
 import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
 import { bestLevel, escortFor, objectiveGroups } from './force.js';
-import { alongPath, angleBetween, pathLength, roundM, travel } from './geometry.js';
-import { COLUMN_EXTRA_M, START_UP_MIN, TIME_ON_TARGET_MIN } from './limits.js';
+import { alongPath, angleBetween, roundM, travel } from './geometry.js';
+import { COLUMN_EXTRA_M, START_UP_MIN, TIME_ON_TARGET_MIN } from '../core/limits.js';
 import { drawPoint, inReach, isOnEnemySide, ringTouches } from './search.js';
 
 /** Most of the points of a coast are in the sea, and most of a desert has no road: they cost little, and there may be many. */

@@ -2,7 +2,7 @@
 
 import { distance, offset } from '../core/geo.js';
 import { roundDeg, roundM } from './geometry.js';
-import { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } from './limits.js';
+import { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } from '../core/limits.js';
 
 const CELL_M = 1000;
 const ROAD_CLEARANCE_M = 12;

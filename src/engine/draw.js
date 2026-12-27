@@ -14,7 +14,7 @@ import { drawFront, withFront } from './front.js';
 import { GENRES } from './genres.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
-import { FAR_FROM_ASKED_M, START_UP_MIN } from './limits.js';
+import { BRUSH_M, FAR_FROM_ASKED_M, START_UP_MIN } from '../core/limits.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
@@ -23,15 +23,13 @@ import { isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { settleStory, timeFlights, waitForFlights } from './story.js';
-import { circleOf, covers, isLongArm } from './threats.js';
+import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
 import { createWorld } from './world.js';
 
 /** The stage that places each sort of group; every other one is a defence. */
 const PLACERS = { patrol: placeColumn, convoy: placeColumn, decoy: placeDecoy, friendly: placeFriends, second: placeSecond };
 const ON_ROADS = new Set(['patrol', 'convoy', 'decoy']);
-/** Less than this under fire on the way is not worth a word. */
-const BRUSH_M = 500;
 /** At its usual pace, a column is then further than one looks around a waypoint. */
 const COLUMN_PASSED_MIN = 4;
 

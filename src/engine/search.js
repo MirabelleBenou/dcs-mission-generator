@@ -2,7 +2,7 @@
 
 import { distance } from '../core/geo.js';
 import { travel } from './geometry.js';
-import { FAR_FROM_ASKED_M } from './limits.js';
+import { FAR_FROM_ASKED_M } from '../core/limits.js';
 import { between } from './random.js';
 
 /** Around the place that was asked, one ring after another. */

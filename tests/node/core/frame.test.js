@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { get, keys, toJS } from '../../../src/core/lua.js';
+import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { briefing, clock, groups, weather } from '../../../src/core/views.js';
 import { missionFiles, smallStore } from './helpers.js';
 
@@ -64,6 +65,29 @@ test('the briefing is written in the dictionary, where DCS reads it', async () =
   assert.equal(store.state.docs.mission, mission);
   assert.equal(briefing(store.state).situation, 'One\n« two » "three" \\');
   assert.equal(briefing(store.state).title, 'Small');
+});
+
+test('a briefing as long as it has to be, on as many lines, comes back from the file as it was written', async () => {
+  const { store, does, refuses } = await smallStore();
+  const lines = Array.from({ length: 2000 }, (_, i) => `${i + 1}.\tTarget « ${i} » : 100 % "clear", C:\\path, ✈ 𝔸, l’été [[${i}]] --x`);
+  const long = `${lines.join('\n')}\n\n  `;
+  does('set_briefing', { situation: long, blueTask: 'One\r\nTwo\rThree', redTask: '' });
+  const again = await openMiz(await saveMiz(store.state));
+  const { situation, blueTask, redTask, title } = briefing(again);
+  assert.ok(situation === long, 'the long text has changed');
+  assert.deepEqual([blueTask, redTask, title], ['One\nTwo\nThree', '', 'Small']);
+  store.undo();
+  assert.notEqual(briefing(store.state).situation, long);
+  for (const [field, text] of Object.entries({
+    situation: 'a\u0000b',
+    blueTask: 'a\u001bb',
+    redTask: 'a\u007f',
+    neutralTask: '\ud835',
+    title: 'a\nb',
+  })) {
+    assert.equal(refuses('set_briefing', { [field]: text }, 'BAD_VALUE').field, field);
+  }
+  refuses('set_briefing_line', { key: 'situation', text: 'a\u0007b' }, 'BAD_VALUE');
 });
 
 test('a mission that has no key for a text gets one, and its highest number follows', async () => {

@@ -3,10 +3,10 @@
 import { distance, headingTo } from '../core/geo.js';
 import { angleBetween } from './geometry.js';
 import { heightAbove } from './heights.js';
-import { ARRIVAL_SPREAD_DEG, MEDIUM_RANGE_M } from './limits.js';
+import { ARRIVAL_SPREAD_DEG, MEDIUM_RANGE_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { nearestPlace } from './place.js';
-import { isLongArm } from './threats.js';
+import { isLongArm } from '../core/threats.js';
 
 /** Every reason the generator can give, with the names of its values. */
 export const REASONS = {

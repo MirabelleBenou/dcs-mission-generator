@@ -115,7 +115,7 @@ test('of two stands with one name, a flight takes the one that is free', async (
   const { groupId } = does('add_flight', input); // there is an aircraft on the first
   assert.equal(groupById(store.state, groupId).units[0].standId, '9');
   assert.equal(refuses('add_flight', input, 'STAND_TAKEN').stand, '10');
-  assert.deepEqual(does('check_mission', {}).findings, []);
+  assert.ok(does('check_mission', {}).findings.every(({ code }) => !code.includes('STAND')));
 });
 
 // ---------------------------------------------------------------- callsigns

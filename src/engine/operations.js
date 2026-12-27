@@ -1,10 +1,11 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
+import { pathLength } from '../core/geo.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
 import { GENRES } from './genres.js';
-import { pathLength, roundM } from './geometry.js';
+import { roundM } from './geometry.js';
 import { createNamer, kindOfSlot } from './names.js';
 import { pieceOf, templateInput } from './templates.js';
 import {

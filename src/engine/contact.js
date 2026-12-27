@@ -8,7 +8,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
-import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, START_UP_MIN } from './limits.js';
+import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, START_UP_MIN } from '../core/limits.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
 import { holdsMin, rolling, strengthOf, trimmedTo } from './strength.js';

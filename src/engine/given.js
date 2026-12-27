@@ -3,14 +3,13 @@
 import { distance } from '../core/geo.js';
 import { runwayOf } from './airfield.js';
 import { candidateBases } from './bases.js';
-import { rangeOf } from './budget.js';
+import { rangeOf } from '../core/budget.js';
 import { compared, friendsFacing, lineBetween } from './contact.js';
-import { START_UP_MIN } from './limits.js';
+import { START_UP_MIN } from '../core/limits.js';
 import { followRoute } from './march.js';
-import { levelOf } from './mission.js';
 import { runwayObjective } from './objective.js';
 import { strengthOf } from './strength.js';
-import { isLongArm } from './threats.js';
+import { isLongArm, levelOf } from '../core/threats.js';
 
 const POINT_RADIUS_M = 20;
 const FLIES = ['plane', 'helicopter'];

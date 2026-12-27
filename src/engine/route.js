@@ -1,10 +1,10 @@
 /** The way in and the way out: a route that keeps away from what it can, and comes back another way. */
 
-import { distance, headingTo, offset } from '../core/geo.js';
-import { angleBetween, crossingOf, distanceToPath, lengthInCircle, pathLength, samplesOf, travel } from './geometry.js';
-import { SAFE_MARGIN_M, TIME_ON_TARGET_MIN } from './limits.js';
+import { distance, headingTo, offset, pathLength } from '../core/geo.js';
+import { angleBetween, crossingOf, distanceToPath, samplesOf, travel } from './geometry.js';
+import { SAFE_MARGIN_M, TIME_ON_TARGET_MIN } from '../core/limits.js';
 import { between } from './random.js';
-import { covers } from './threats.js';
+import { covers, underFire } from '../core/threats.js';
 
 const TRIES = 240;
 /** How far a leg may bow to the side, as a share of the distance: the usual, then more when nothing else will do. */
@@ -19,8 +19,6 @@ const MEET_NEAR_BASE_M = 8000;
 const APART_M = 3000;
 const SHARED_AT_MOST = 1 / 3;
 const LOOK_EVERY_M = 1000;
-/** Under fire for less than this, a leg only brushes the circle. */
-const BRUSH_M = 500;
 const DETOURS = { most: 4, perWay: 3, stepsOut: [1.15, 1.4, 1.8] };
 /** What each fault is worth, in metres of detour. */
 const COST_M = {
@@ -93,7 +91,7 @@ function measure(need, line, toBeat) {
     + (need.dislikes ? need.dislikes(comesFrom) : 0)
     + (flags.inTime ? 0 : COST_M.late) + (flags.ipSafe ? 0 : COST_M.underFire) + (flags.exitSafe ? 0 : COST_M.underFire);
   if (score >= toBeat) return null;
-  const fire = fireOn(need, line);
+  const fire = underFire(legsOf(need, line), circles, objective);
   score += fire.underFireM * COST_M.perMetreUnderFire + fire.avoidableM * COST_M.perMetreAvoidable;
   if (score >= toBeat) return null;
   if (crossFarFromBase(base, wayIn, wayOut)) score += COST_M.crossing;
@@ -107,24 +105,6 @@ function legsOf({ base, objective }, { there, ip, back }) {
   const points = [base, ...there, ip, objective, ...back, base];
   const over = there.length + 2;
   return points.slice(1).map((to, i) => ({ from: points[i], to, isAttack: i + 1 === over || i === over }));
-}
-
-/** How much of the route is under fire, all told and where a detour could help, with the leg that suffers most. */
-function fireOn(need, line) {
-  let [underFireM, avoidableM, worst] = [0, 0, null];
-  legsOf(need, line).forEach((leg, index) => {
-    let [longest, avoidable] = [0, 0];
-    need.circles.forEach((circle) => {
-      const metres = lengthInCircle(leg.from, leg.to, circle, circle.reachM);
-      longest = Math.max(longest, metres);
-      if (leg.isAttack && covers(circle, need.objective)) return;
-      avoidable = Math.max(avoidable, metres);
-      if (metres > BRUSH_M && (!worst || metres > worst.metres)) worst = { index, metres, circle };
-    });
-    underFireM += longest;
-    avoidableM += avoidable;
-  });
-  return { underFireM, avoidableM, worst };
 }
 
 function crossFarFromBase(base, wayIn, wayOut) {

@@ -3,7 +3,7 @@
 import { distance } from '../core/geo.js';
 import { contactOf, signalOf, timeAdvance } from './contact.js';
 import { GENRES } from './genres.js';
-import { CONTACT_LEAD_MIN, START_UP_MIN } from './limits.js';
+import { CONTACT_LEAD_MIN, START_UP_MIN } from '../core/limits.js';
 import { followRoute, startMarch } from './march.js';
 
 /** The way that is flown goes round what the enemy placed since, and nobody starts his engines in ten minutes sharp. */
