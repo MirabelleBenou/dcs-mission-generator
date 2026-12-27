@@ -789,6 +789,9 @@
  "objective.building": "Immeuble déjà sur la carte",
  "objective.bridge": "Pont",
  "objective.runway": "Aérodrome : piste, avions, dépôts",
+ "objective.armour": "Chars",
+ "objective.mechanised": "Infanterie mécanisée",
+ "objective.convoy": "Colonne de ravitaillement",
 
  "draw.role.order": "Ordre",
  "draw.role.objective": "Objectif",
@@ -834,6 +837,8 @@
  "draw.NOT_FOR_GENRE": "L’objectif désigné ne convient pas à ce genre de mission.",
  "draw.NOBODY_HUNTS_RADARS": "Aucun vol ne sait faire taire un radar : il faut un avion armé pour cela, ou des hélicoptères au ras du sol.",
  "draw.OVER_FRIENDS": "Les vols arrivent par-dessus les forces amies : attention au tir.",
+ "draw.FRIENDS_GONE": "Nos troupes tiendraient environ {holdsMin} min seules, et les vols arrivent {minutes} min après les premiers tirs.",
+ "draw.COLUMN_PASSED": "La colonne sera passée depuis {minutes} min quand les vols arrivent : elle sera plus loin sur sa route.",
 
  "why.NEAR_PLACE": "À {distance} {towards} {ofPlace}",
  "why.FLIGHT_FROM_BASE": "{base} à {distance}, {minutes} min de vol",

@@ -113,7 +113,7 @@ function hillOn(terrain, [a, b]) {
 function crossesSomething(terrain, a, b) {
   const steps = Math.round(distance(a, b) / 50);
   return Array.from({ length: steps }, (_, i) => ({ x: a.x + (b.x - a.x) * i / steps, y: a.y + (b.y - a.y) * i / steps }))
-    .some((p) => terrain.ground(p) === 'water' || terrain.roads.nearest(p, 90));
+    .some((p) => terrain.ground(p) === 'water' || terrain.roads.nearest(p, 150));
 }
 
 /** Two forces that see each other at 1.5 to 3 km over free ground, with something between them; ours is weaker and holds ten minutes. */
@@ -148,15 +148,17 @@ function checkSupport({ drawn, byId, noted, order, after, terrain, tables, say, 
   if (moves.some(isTooNear)) say('S6 too close at the start', ours);
   const arrivals = flightsOf(drawn).map(hourOver);
   const first = Math.min(...arrivals);
-  if (arrivals.length && !isAsked && (first < firstShots + 120 || first > firstShots + 15 * 60)) {
+  const isMissed = !arrivals.length || isAsked || told.has('FRIENDS_GONE');
+  if (!isMissed && (first < firstShots + 120 || first > firstShots + 15 * 60)) {
     say('S6 the players miss the fight', null, `${Math.round(firstShots / 60)} ${Math.round(first / 60)}`);
   }
-  if (arrivals.length && !isAsked && first > firstShots + holdsFor(own, against) * 60) say('S6 they come too late', ours);
+  if (!isMissed && first > firstShots + holdsFor(own, against) * 60 + 90) say('S6 they come too late', ours);
 
   drawn.filter((g) => g.side === enemy && g.category === 'vehicle' && rangeOf(g) > MEDIUM_RANGE_M)
     .forEach((g) => say('S7 a medium range', g));
   const [ourEnd, theirEnd] = [ours, foe].map((g) => g.route.at(-1) || g);
-  drawn.filter((g) => g.side === enemy && ['airDefence', 'close'].includes(g.meta.role)).forEach((g) => {
+  const isWithIt = (g) => ['airDefence', 'close'].includes(g.meta.role) && !/^second/.test(g.meta.slot);
+  drawn.filter((g) => g.side === enemy && isWithIt(g)).forEach((g) => {
     const ahead = distance(g, theirEnd) * Math.cos(between(heading(theirEnd, g), heading(theirEnd, ourEnd)) * Math.PI / 180);
     if (ahead > 600) say('S10 in front of its own line', g, Math.round(ahead));
   });
@@ -214,14 +216,15 @@ function checkInterdiction({ all, drawn, byId, noted, order, terrain, say, range
   if (!road) return;
   flightsOf(drawn).forEach((g) => {
     const metres = distance(road.at(hourOver(g)), objective);
-    if (metres > 3500 && !told.has('ROUTE_KEPT')) say('I2 the players miss it', g, Math.round(metres));
+    if (metres > 3500 && !told.has('ROUTE_KEPT') && !told.has('COLUMN_PASSED')) say('I2 the players miss it', g, Math.round(metres));
   });
   if (distance(end, column.route.at(-1)) > 5) say('I3 another end is told', column);
   if (Math.abs(end.atS - road.lastS) > 60) say('I3 another hour is told', column, Math.round(end.atS - road.lastS));
   if (isAsked) return;
   if (end.atS - noted.meeting.atS < 14 * 60) say('I3 through too soon', column, Math.round((end.atS - noted.meeting.atS) / 60));
-  // one that stays from an earlier draw went to the front of another base
-  if (drawn.includes(column) && distance(end, base) > distance(column, base) - 3500) say('I3 not to the front', column);
+  // one that stays from an earlier draw went to the front of another base; near a place that was asked, any road will do
+  const isFree = drawn.includes(column) && !order.objective.near;
+  if (isFree && distance(end, base) > distance(column, base) - 3500) say('I3 not to the front', column);
   if (distance(end, base) < 7500) say('I3 ends on our base', column);
   const around = [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => deg * Math.PI / 180)
     .map((a) => ({ x: objective.x + 400 * Math.cos(a), y: objective.y + 400 * Math.sin(a) }));

@@ -22,7 +22,7 @@ import { noteDraw, writeOperations } from './operations.js';
 import { isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
-import { settleStory, timeFlights } from './story.js';
+import { settleStory, timeFlights, waitForFlights } from './story.js';
 import { circleOf, covers, isLongArm } from './threats.js';
 import { whyObjective } from './why.js';
 import { createWorld } from './world.js';
@@ -32,6 +32,8 @@ const PLACERS = { patrol: placeColumn, convoy: placeColumn, decoy: placeDecoy, f
 const ON_ROADS = new Set(['patrol', 'convoy', 'decoy']);
 /** Less than this under fire on the way is not worth a word. */
 const BRUSH_M = 500;
+/** At its usual pace, a column is then further than one looks around a waypoint. */
+const COLUMN_PASSED_MIN = 4;
 
 /**
  * Draws a mission: the operations that place it, and why. Same input, same output.
@@ -62,10 +64,13 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   const known = knownCircles(world.mission, placed.objective);
   const approach = chooseApproach(random('approach'), world, placed, [...known, ...circlesOf([placed.objective])]);
   const ground = createGround(terrain, world.mission, tables);
-  const scene = settleStory({ ...world, ground }, { ...placed, approach });
-  if (!scene) return nothing('objective', { code: 'NO_ROAD' }, bare.players.refused);
-  const forces = placeForces(world, scene, random, tries);
-  const routed = routeFlights(() => random('route'), world, scene, [...known, ...circlesOf(sitesOf(scene, forces))]);
+  const planned = settleStory({ ...world, ground }, { ...placed, approach });
+  if (!planned) return nothing('objective', { code: 'NO_ROAD' }, bare.players.refused);
+  const forces = placeForces(world, planned, random, tries);
+  const routed = routeFlights(() => random('route'), world, planned, [...known, ...circlesOf(sitesOf(planned, forces))]);
+  // the players' routes are known: what is on its way is set by them, around what stands there now
+  [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
+  const scene = waitForFlights({ ...world, ground }, planned, timeFlights(world, planned, routed));
   const flights = timeFlights(world, scene, routed);
 
   // the reasons speak of the axis that is flown
@@ -188,12 +193,14 @@ const circlesOf = (sites) => sites.filter((s) => s.template && isLongArm(s.templ
   .map(({ x, y, radiusM, template }) => circleOf({ x, y, radiusM, rangeM: template.rangeM }));
 
 /** What the players should know: said once per cause, whatever the number of flights. */
-function warnings({ mission, order, means }, { bases, objective }, flights) {
+function warnings({ mission, order, means }, { bases, objective, story: { contact, meeting } }, flights) {
   const { near } = order.objective;
   const farM = near && !objective.given ? Math.round(distance(near, objective)) : 0;
   const isUnderThreat = mission.threats.some((t) => isLongArm(t.rangeM) && bases.some((b) => covers(circleOf(t), b)));
   const avoidableM = Math.round(Math.max(0, ...flights.map((f) => f.route.avoidableM)));
   const isAny = (test) => flights.some(({ route }) => test(route));
+  const { atS = Infinity } = contact || meeting || {};
+  const lateMin = flights.length ? Math.round((Math.min(...flights.map((f) => f.overS)) - atS) / 60) : 0;
   const isHunted = flights.some((f) => f.role === 'sead' || f.category === 'helicopter');
   const said = (isTrue, role, code, params) => (isTrue ? [{ role, code, ...(params && { params }) }] : []);
   return [
@@ -203,6 +210,8 @@ function warnings({ mission, order, means }, { bases, objective }, flights) {
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),
+    ...said(contact && lateMin > contact.holdsMin, 'flight', 'FRIENDS_GONE', { minutes: lateMin, holdsMin: contact?.holdsMin }),
+    ...said(!contact && lateMin >= COLUMN_PASSED_MIN, 'flight', 'COLUMN_PASSED', { minutes: lateMin }),
     ...said(isAny((r) => !r.inTime), 'flight', 'OUT_OF_REACH'),
     ...said(isAny((r) => !r.ipSafe), 'flight', 'INITIAL_POINT_UNDER_FIRE'),
     ...said(isAny((r) => !r.exitSafe), 'flight', 'WAY_OUT_UNDER_FIRE'),

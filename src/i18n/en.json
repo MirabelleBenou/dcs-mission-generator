@@ -789,6 +789,9 @@
  "objective.building": "Building already on the map",
  "objective.bridge": "Bridge",
  "objective.runway": "Airfield: runway, aircraft, stores",
+ "objective.armour": "Tanks",
+ "objective.mechanised": "Mechanised infantry",
+ "objective.convoy": "Supply column",
 
  "draw.role.order": "Order",
  "draw.role.objective": "Objective",
@@ -834,6 +837,8 @@
  "draw.NOT_FOR_GENRE": "The objective you chose does not suit this sort of mission.",
  "draw.NOBODY_HUNTS_RADARS": "No flight can silence a radar: it takes an aircraft armed for it, or helicopters close to the ground.",
  "draw.OVER_FRIENDS": "The flights come in over the friendly forces: mind the fire.",
+ "draw.FRIENDS_GONE": "Our troops would hold about {holdsMin} min alone, and the flights come {minutes} min after the first shots.",
+ "draw.COLUMN_PASSED": "The column will have passed {minutes} min before the flights come: it will be further on its way.",
 
  "why.NEAR_PLACE": "{distance} {towards} {ofPlace}",
  "why.FLIGHT_FROM_BASE": "{base} at {distance}, {minutes} min of flight",

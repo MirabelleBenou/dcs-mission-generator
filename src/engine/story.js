@@ -10,6 +10,8 @@ import { followRoute, startMarch } from './march.js';
 const ROUND_ABOUT_MIN = 4;
 /** The others come once the hunters have done their work, and before the smoke is gone. */
 const AFTER_HUNTERS_S = 6 * 60;
+/** Later than this, what is on its way has gone too far. */
+const LATE_S = 90;
 
 /**
  * @typedef {object} Story every hour is in seconds from the start of the mission
@@ -22,12 +24,23 @@ const AFTER_HUNTERS_S = 6 * 60;
 
 /**
  * @param {object} scene with its approach
+ * @param {number} [arrivalS] the hour of the players over the objective, when their routes are known
  * @returns {object|null} the scene with everything at its hour, and `story`; null when the column finds no clear stretch to start from
  */
-export function settleStory(world, scene) {
-  const arrivalS = Math.round((START_UP_MIN + ROUND_ABOUT_MIN + minutesToMeet(world, scene)) * 60);
+export function settleStory(world, scene, arrivalS = Math.round((START_UP_MIN + ROUND_ABOUT_MIN + minutesToMeet(world, scene)) * 60)) {
   const settled = (SETTLE[world.order.genre] || (() => ({ objective: scene.objective, story: {} })))(world, scene, arrivalS);
   return settled && { ...scene, ...settled };
+}
+
+/**
+ * The way that is flown may be much longer than the one we reckoned with, once the enemy is placed. What is on its way then starts further
+ * back or goes slower, so that nobody comes after the battle. What the user placed keeps its hour.
+ */
+export function waitForFlights(world, scene, flights) {
+  const { story: { meeting }, objective } = scene;
+  const firstS = Math.min(...flights.map((f) => f.overS));
+  if (!meeting || objective.given || !flights.length || firstS < meeting.atS + LATE_S) return scene;
+  return settleStory(world, scene, firstS) ?? scene;
 }
 
 /** The time to the objective of the last one there: a flight that found no room on the base of the others comes from further. */

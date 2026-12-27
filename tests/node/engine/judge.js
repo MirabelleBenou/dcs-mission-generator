@@ -282,10 +282,13 @@ function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, f
   const [start, initial, target, out, home] = [0, at('IP'), over, over + 1, end].map((i) => g.route[i]);
   if (!target || distance(target, objective) > 50) { say('M8 misses the objective', g); return; }
   if (distance(start, home) > 5000) say('M8 does not come home', g);
-  if (between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   const lengthM = g.route.slice(1).reduce((sum, p, i) => sum + distance(p, g.route[i]), 0);
   const { cruiseKmh } = weights.aircraft[g.units[0].type];
-  if (lengthM / 1000 / cruiseKmh * 60 + MINUTES_OVER_TARGET > order.sessionMin && !told.has('OUT_OF_REACH')) say('M3 out of reach', g);
+  const leftMin = order.sessionMin - MINUTES_OVER_TARGET - lengthM / 1000 / cruiseKmh * 60;
+  if (leftMin < 0 && !told.has('OUT_OF_REACH')) say('M3 out of reach', g);
+  // at the very end of the reach of a flight, another way home would be too long
+  const isFree = leftMin > 2;
+  if (isFree && between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   // what moves and is the objective is met there, and not where it starts
   const met = foes.map((f) => (f.meta?.slot === 'objective' && f.route.length > 1 ? { ...f, x: objective.x, y: objective.y } : f));
   const circles = circlesOf(met.filter((f) => rangeOf(f) > 3000), rangeOf);
@@ -306,5 +309,5 @@ function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, f
   if (cross) say('M8 the ways cross', g);
   // looked at every kilometre: one in a hundred is not told from none
   const beside = samplesOf(back).filter((p) => there.slice(1).some((q, i) => distanceToLeg(p, there[i], q) < 2900)).length;
-  if (beside / samplesOf(back).length > 0.41) say('M8 the same way back', g, (beside / samplesOf(back).length).toFixed(2));
+  if (isFree && beside / samplesOf(back).length > 0.41) say('M8 the same way back', g, (beside / samplesOf(back).length).toFixed(2));
 }

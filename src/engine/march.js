@@ -25,6 +25,7 @@ const THROUGH = { stepM: 400, apartM: 250, aroundM: 2000, shortcut: 0.9 };
 const PACES_KMH = [40, 36, 44, 32, 28, 48, 24, 20];
 const GAP_M = 120;
 const SAME_WAY_M = 400;
+const WINDING_AT_MOST = 2.5;
 /** A way in the air, for the straight line. */
 const DETOUR = 1.2;
 /** The place not to reach comes this long after the meeting, at least and at most. */
@@ -77,7 +78,8 @@ function findWay(world, random, base) {
     const points = [...before.points, ...after.points.slice(1)];
     const way = { meeting, points, meetM: before.lengthM, lengthM: before.lengthM + after.lengthM };
     if (!isOnTheWay(terrain, way)) continue;
-    if (isLate || comesCloser(way, drive(way, arrivalAbout(world, meeting, base), PACES_KMH[0]), base)) return way;
+    // the last tries take what there is: a road along the front is better than none
+    if (progress > 0.85 || comesCloser(way, drive(way, arrivalAbout(world, meeting, base), PACES_KMH[0]), base)) return way;
   }
   return null;
 }
@@ -158,10 +160,10 @@ export function startMarch(world, objective, arrivalS, base) {
   return alongTheFront;
 }
 
-/** From any place on it, DCS looks for the way again: it has to find the same one, or every hour is wrong. */
+/** From any place on it, DCS looks for the way again: it has to find the same one, or every hour is wrong; and it cuts across the bends. */
 const isWayOfDcs = ({ roads }, stops, lengthsM) => lengthsM.every((metres, i) => {
   const path = roads.path(stops[i], stops[i + 1]);
-  return path && Math.abs(path.lengthM - metres) < SAME_WAY_M;
+  return path && Math.abs(path.lengthM - metres) < SAME_WAY_M && path.lengthM < WINDING_AT_MOST * distance(stops[i], stops[i + 1]);
 });
 
 const pointAt = ({ points }, metres) => {
@@ -206,7 +208,7 @@ export function placeDecoy(random, world, scene, group) {
     const to = from && roadPoint(random, terrain, march.end, DECOY_M.to);
     if (!to || angleBetween(headingTo(from, to), towards) > 70 || distance(to, bases[0]) < BASE_CLEARANCE_M) continue;
     const path = readPath(terrain.roads.path(from, to), DECOY_M.path[1]);
-    if (!path || path.lengthM < DECOY_M.path[0]) continue;
+    if (!path || path.lengthM < DECOY_M.path[0] || path.lengthM > WINDING_AT_MOST * distance(from, to)) continue;
     if (path.milestones.some((p) => distance(p, march.meeting) < DECOY_M.apart
       || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
     const units = unitsOnPath(world, template, path.points, columnM);

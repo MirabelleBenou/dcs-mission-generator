@@ -86,7 +86,9 @@ test('close support around a group of the user: ours that already faces it is th
   const helped = play(order(facing), flatland, facing);
   assert.equal(helped.result.summary.success.friendsId, groups(facing).find((g) => g.side === 'blue').id);
   assert.deepEqual(groups(helped.after).filter((g) => g.meta?.role === 'friendly'), [], 'nobody else is placed');
+  assert.ok(helped.result.refused.some((r) => r.code === 'FRIENDS_GONE'), 'they fight from the first minute, and the players are far');
   const { after, result } = play(order(alone), flatland, alone);
+  assert.ok(!result.refused.some((r) => r.code === 'FRIENDS_GONE'), 'those that are placed come at the right hour');
   const [friends] = groups(after).filter((g) => g.meta?.role === 'friendly');
   assert.equal(result.summary.objective.why[0].code, 'CHOSEN_BY_YOU');
   const apart = metres(friends.route.at(-1) ?? friends, groups(after).find((g) => g.units[0].type === 'T-55'));
