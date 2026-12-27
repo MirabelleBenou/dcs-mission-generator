@@ -5,13 +5,14 @@
 import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { t } from '../i18n.js';
-import { targetName } from '../names.js';
+import { groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, showOnMap, toLatLng } from '../rp.js';
 import { createCard } from './card.js';
 import { createGestures } from './gestures.js';
 import { groupLayer, leadsOf } from './groups.js';
 import { handleLayer, insertPoint } from './handles.js';
 import { listenToHands } from './hands.js';
+import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
 import { labelLayer } from './labels.js';
 import { outlineLayer } from './outlines.js';
@@ -28,8 +29,9 @@ const FAR_M = 400000;            // further than that from the middle of the mis
 /**
  * Draws the open mission of the page, and lets the hands change it. To call once the map is ready.
  * @param {import('../app.js').App} app
+ * @param {(point: { x: number, y: number }) => void} tapGround  what a finger on the ground does
  */
-export function drawMission(app) {
+export function drawMission(app, tapGround) {
   const layers = [], hint = createHint(), card = createCard(app);
   let planned = false, scene = null;
   const draw = () => {
@@ -62,6 +64,8 @@ export function drawMission(app) {
   map().on('moveend resize', redraw);
   map().on('click', () => mode() === 'read' && app.session?.selection.set(null));
 
+  listenToKeyboard(app, tapGround);
+
   const under = grip => scene?.leads.find(({ thing }) => thing.key === grip)?.under ?? [];
   const holds = grip => mode() === 'edit' && app.session?.tool.get().name === 'choose' && !under(grip).length;
   listenToHands({
@@ -82,7 +86,7 @@ function sceneOf({ store, session }) {
   return { state, terrain, tables, things, tool, selection, selected, editing, display: display(), touch: touch.matches,
     gesturing: store.gesturing, objective: things.find(thing => thing.objective) ?? null, close: closeEnough(things),
     leads: leadsOf(things, selected), touchable: mode() === 'read' || (editing && choosing),
-    nameOf: (thing, count = 0) => nameOf(thing, state, tables, count) };
+    nameOf: (thing, count = 0) => nameOf(thing, state, count) };
 }
 
 function keyOf(state, selection) {
@@ -90,8 +94,8 @@ function keyOf(state, selection) {
   return selection && `${selection.kind} ${selection.id}`;
 }
 
-function nameOf({ kind, view }, state, tables, count) {
-  const name = kind === 'target' ? targetName(view, tables, state.theatre) : view.name;
+function nameOf({ kind, view }, state, count) {
+  const name = kind === 'target' ? targetTitle(state, view) : groupTitle(view);
   return count ? `${name} ${t('map.folded', { n: count })}` : name;
 }
 

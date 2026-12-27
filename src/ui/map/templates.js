@@ -10,6 +10,7 @@ import { SIDE_COLOURS } from './look.js';
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
 const VIEW_M = 30;                // empty ground around the group
 const SCALES_M = [10, 25, 50, 100, 200];
+const narrow = matchMedia('(max-width: 719.98px)');
 const SVG = 'http://www.w3.org/2000/svg';
 
 /**
@@ -62,7 +63,7 @@ el('small', {}, t(`role.${role}`)));
 function detailOf(item, { level, layout }, { year, side, tables, set }) {
   const group = resolveTemplate(item.id, { level, layout, year, side }, tables), { asks } = item.levels[level];
   const levels = LEVELS.map(value => ({ value, label: t(`level.${value}`) }));
-  const layouts = item.layouts.map(({ id, name }) => ({ value: id, label: localName(name) }));
+  const layouts = item.layouts.map(({ id, name }) => ({ value: id, label: capital(localName(name)) }));
   return [
     segmented({ label: t('templates.level'), value: level, options: levels, onChange: value => set({ level: value }) }),
     segmented({ label: t('templates.layout'), value: layout, options: layouts, onChange: value => set({ layout: value }) }),
@@ -72,22 +73,31 @@ function detailOf(item, { level, layout }, { year, side, tables, set }) {
   ];
 }
 
-/** The group from above, its front to the top. */
+const capital = text => text[0].toUpperCase() + text.slice(1);
+
+/** The group from above, its front to the top; each type is named once, with its count. */
 function planOf({ units }, side, tables) {
-  const reach = Math.max(...units.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)])) + VIEW_M, letter = reach / 16, size = reach / 22;
-  const frame = [-reach * 1.5, -reach, reach * 3, reach * 2].join(' ');
+  const reach = Math.max(...units.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)])) + VIEW_M, wide = !narrow.matches;
+  const half = reach * (wide ? 1.5 : 1.1), letter = reach / (wide ? 16 : 12), size = reach / (wide ? 22 : 18);
+  const frame = [-half, -reach, half * 2, reach * 2].join(' ');
   const svg = shape('svg', { viewBox: frame, class: 'mg-plan', role: 'img', 'aria-label': t('templates.above') });
-  const names = new Set();
+  const count = type => units.filter(unit => unit.type === type).length, named = new Set();
   for (const { type, x, y, headingDeg } of units) {
     svg.append(shape('path', { d: `M0 ${-size * 1.2}L${size * 0.8} ${size}H${-size * 0.8}z`, fill: SIDE_COLOURS[side],
       transform: `translate(${y} ${-x}) rotate(${headingDeg})` }));
-    if (names.has(type)) continue;
-    names.add(type);
-    svg.append(shape('text', { x: y + size * 1.6, y: -x + letter / 3, 'font-size': letter }, typeName(tables, 'vehicle', type)));
+    if (named.has(type)) continue;
+    named.add(type);
+    const name = typeName(tables, 'vehicle', type), left = y > reach / 4;
+    const place = { x: y + (left ? -1 : 1) * size * 1.6, y: -x + letter / 3, 'text-anchor': left ? 'end' : 'start' };
+    svg.append(shape('text', { ...place, 'font-size': letter }, count(type) > 1 ? `${name} × ${count(type)}` : name));
   }
-  const length = SCALES_M.find(metres => metres > reach / 4) ?? SCALES_M.at(-1), left = -reach * 1.45, low = reach * 0.94;
-  const ruler = `M${left} ${low - size / 2}v${size / 2}h${length}v${-size / 2}`;
-  svg.append(shape('path', { class: 'mg-scale', d: ruler, 'stroke-width': size / 6 }),
+  return withRuler(svg, { reach, half, letter, size });
+}
+
+function withRuler(svg, { reach, half, letter, size }) {
+  const length = SCALES_M.find(metres => metres > reach / 4) ?? SCALES_M.at(-1), left = -half * 0.96, low = reach * 0.94;
+  const line = `M${left} ${low - size / 2}v${size / 2}h${length}v${-size / 2}`;
+  svg.append(shape('path', { class: 'mg-scale', d: line, 'stroke-width': size / 6 }),
     shape('text', { x: left + length + size, y: low, 'font-size': letter }, t('map.metres', { n: length })));
   return svg;
 }

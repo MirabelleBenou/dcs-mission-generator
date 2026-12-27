@@ -163,16 +163,20 @@ def test_a_flight_on_its_parking_stays_there(editor):
     assert editor.group(flight['id']) == flight and editor.message()
 
 
-def test_one_unit_more_one_less_a_copy_and_nothing(editor):
+def test_one_unit_more_then_one_less(editor):
     group = editor.put_tanks()
     editor.button('choose.count.more').click()
     assert len(editor.group(group)['units']) == 5
     editor.button('choose.count.less').click()
     assert len(editor.group(group)['units']) == 4
-    editor.button('choose.duplicate').click()
-    assert len(editor.groups()) == 2
-    editor.button('choose.delete').click()                     # the copy is the one that is chosen
-    assert [item['id'] for item in editor.groups()] == [group]
+
+
+def test_a_copy_is_put_beside_and_is_the_one_that_goes(desk):
+    group = desk.put_tanks()
+    desk.button('choose.duplicate').click()
+    assert len(desk.groups()) == 2
+    desk.button('choose.delete').click()
+    assert [item['id'] for item in desk.groups()] == [group]
 
 
 def test_a_gesture_leaves_the_map_where_it_is_and_the_ground_moves_it(editor):

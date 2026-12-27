@@ -7,7 +7,7 @@ import { markLayer } from './marks.js';
 import { inside, sight, where } from './where.js';
 
 const LETTER_PX = 7.4, SIDES_PX = 14, HALF_HEIGHT_PX = 12;
-const GAP_PX = 24;
+const GAP_PX = 24, ABOVE_PX = 38;
 const MOST_THREATS = 14, MOST_FLIGHTS = 6;
 const LONGEST = 24;
 
@@ -15,7 +15,7 @@ const cut = text => (text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` 
 
 /**
  * Finds a place for each label: the first of its spots that is free and in the frame. Pure: the tests run it in Node.
- * @typedef {{ x: number, y: number, text: string, align: 'right'|'left'|'centre' }} Spot
+ * @typedef {{ x: number, y: number, text: string, align: 'right'|'left'|'centre'|'corner' }} Spot  'corner': on the symbol itself
  * @param {{ key: string, spots: Spot[], needed?: boolean }[]} labels  the most important first; `needed`: its last spot rather than none
  * @param {[number, number, number, number][]} taken  boxes that no label may cover: left, top, right, bottom
  * @param {{ x: number, y: number }} size  of the frame
@@ -36,37 +36,50 @@ export function placeLabels(labels, taken, size) {
 
 function boxOf({ x, y, text, align }) {
   const width = text.length * LETTER_PX + SIDES_PX;
-  const left = { right: x + GAP_PX, left: x - GAP_PX - width, centre: x - width / 2 }[align];
+  const left = { right: x + GAP_PX, left: x - GAP_PX - width, centre: x - width / 2, corner: x }[align];
   return [left, y - HALF_HEIGHT_PX, left + width, y + HALF_HEIGHT_PX];
 }
 
 export function labelLayer() {
   const layer = markLayer('labels', 625, 'mg-tag');
-  const spotOf = thing => map().latLngToContainerPoint(where(thing).at);
-  const beside = (thing, ...texts) => {
-    const { x, y } = spotOf(thing);
-    return texts.flatMap(text => ['right', 'left'].map(align => ({ x, y, text, align })));
+  const spotOf = thing => {
+    const { x, y } = map().latLngToContainerPoint(where(thing).at);
+    return { x, y };
   };
+  const beside = (thing, text) => ['right', 'left'].map(align => ({ ...spotOf(thing), text, align }));
 
   const named = ({ leads, selected, nameOf, objective }) => leads
     .filter(({ thing }) => thing === selected || thing === objective)
     .sort((a, b) => Number(b.thing === selected) - Number(a.thing === selected))
-    .map(({ thing, under }) => ({ key: thing.key, side: thing.side, needed: thing === selected,
-      spots: beside(thing.view, cut(nameOf(thing)) + (under.length ? ` ${t('map.folded', { n: under.length })}` : '')) }));
+    .map(({ thing, under }) => {
+      const text = cut(nameOf(thing)) + (under.length ? ` ${t('map.folded', { n: under.length })}` : ''), { x, y } = spotOf(thing.view);
+      const aboveAndBelow = [-1, 1].map(way => ({ x, y: y + way * ABOVE_PX, text, align: 'centre' }));
+      return { key: thing.key, side: thing.side, needed: true, spots: [...beside(thing.view, text), ...aboveAndBelow] };
+    });
   const folded = ({ leads, selected, objective }) => leads
     .filter(({ thing, under }) => under.length && thing !== selected && thing !== objective)
     .map(({ thing, under }) => ({ key: thing.key, side: thing.side, needed: true,
-      spots: beside(thing.view, t('map.folded', { n: under.length }), `+ ${under.length}`) }));
+      spots: [...beside(thing.view, t('map.folded', { n: under.length })),
+        { ...spotOf(thing.view), text: `+${under.length}`, align: 'corner' }] }));
   const threats = ({ things, display, tables }) => {
     if (!display.threats) return [];
     const frame = sight(0);
     return things.filter(({ rangeM, view }) => rangeM && inside(frame, where(view)))
       .sort((a, b) => b.rangeM - a.rangeM).slice(0, MOST_THREATS)
-      .map(({ key, side, view, rangeM }) => ({ key: `range ${key}`, side, spots: aroundCircle(view, rangeM, textOf(view, rangeM, tables)) }));
+      .map(({ key, side, view, rangeM }) => (
+        { key: `range ${key}`, side, spots: aroundCircle(view, rangeM, textOf(view, rangeM, tables)) }));
   };
-  const flightPoints = ({ things }) => things.filter(({ view }) => view.players).slice(0, MOST_FLIGHTS)
-    .flatMap(({ key, view }) => view.route.slice(1).filter(point => point.name)
-      .map((point, i) => ({ key: `${key} ${i}`, side: 'ink', spots: beside(point, cut(point.name)) })));
+  // a point that is on a symbol says nothing more than the symbol: the base, the objective
+  const onSymbol = (point, marks) => {
+    const { x, y } = spotOf(point);
+    return marks.some(mark => Math.hypot(mark.x - x, mark.y - y) < GAP_PX);
+  };
+  const flightPoints = ({ things, leads }) => {
+    const marks = leads.map(({ thing }) => spotOf(thing.view));
+    return things.filter(({ view }) => view.players).slice(0, MOST_FLIGHTS)
+      .flatMap(({ key, view }) => view.route.slice(1).filter(point => point.name && !onSymbol(point, marks))
+        .map((point, i) => ({ key: `${key} ${i}`, side: 'ink', spots: beside(point, cut(point.name)) })));
+  };
 
   return {
     draw(scene) {
@@ -88,10 +101,10 @@ const textOf = ({ units }, rangeM, tables) => {
   return `${systemName(tables, type)} · ${t('map.km', { n: Math.round(rangeM / 100) / 10 })}`;
 };
 
-/** Spots on the circle, from its top, a little further on each side in turn. */
+/** Spots on the circle, from its top, a little further on each side in turn; under the symbol when the circle is out of sight. */
 function aroundCircle(centre, radiusM, text) {
-  return Array.from({ length: 24 }, (_, i) => {
-    const { x, y } = map().latLngToContainerPoint(toLatLng(offset(centre, (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 15, radiusM)));
-    return { x, y, text, align: 'centre' };
-  });
+  const onCircle = Array.from({ length: 24 }, (_, i) => offset(centre, (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 15, radiusM));
+  const spots = onCircle.map(point => map().latLngToContainerPoint(toLatLng(point)));
+  const { x, y } = map().latLngToContainerPoint(where(centre).at);
+  return [...spots, { x, y: y + ABOVE_PX }].map(spot => ({ x: spot.x, y: spot.y, text, align: 'centre' }));
 }

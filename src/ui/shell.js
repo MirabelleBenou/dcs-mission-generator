@@ -59,7 +59,7 @@ export function buildShell(app, page) {
     if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
   });
   render();
-  return { render: () => { page.status.forEach(line => line.render()); render(); } };
+  return { render: () => { page.status.forEach(line => line.render()); render(); }, tapGround: tools.tap };
 }
 
 function drawTabs(app, row, tabs, current, label, withIcons) {

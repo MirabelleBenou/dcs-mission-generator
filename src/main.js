@@ -40,7 +40,7 @@ mapReady().then(async () => {
     tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
     outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
   });
-  drawMission(app);
+  drawMission(app, shell.tapGround);
   onLanguage(code => {
     useLanguage(code, texts[code]);
     shell.render();
