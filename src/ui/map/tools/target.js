@@ -2,7 +2,8 @@
 import { distance } from '../../../core/geo.js';
 import { t } from '../../i18n.js';
 import { message, segmented } from '../../kit.js';
-import { SCENERY_KINDS, sceneryNear } from '../scenery.js';
+import { distanceText } from '../../units.js';
+import { REACH_M, SCENERY_KINDS, sceneryNear } from '../scenery.js';
 import { setOption, tapText } from '../place.js';
 
 const SAME_M = 5;
@@ -23,7 +24,10 @@ export const targetTool = {
   },
   tap({ store, session }, point) {
     const { terrain } = store, kind = now({ session }), found = sceneryNear(terrain, kind, point);
-    if (!found) return void message(t(terrain ? `tool.target.none.${kind}` : 'tool.needsTerrain'), { kind: 'error' });
+    if (!found) {
+      const why = terrain ? t(`tool.target.none.${kind}`, { distance: distanceText(REACH_M[kind]) }) : t('tool.needsTerrain');
+      return void message(why, { kind: 'error' });
+    }
     const { targets, objective } = store.state.meta;
     const known = targets.find(target => target.kind === kind && distance(target, found.pos) < SAME_M);
     if (known) {

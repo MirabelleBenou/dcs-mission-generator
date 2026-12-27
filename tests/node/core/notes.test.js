@@ -23,6 +23,18 @@ test('the order of the generator goes with the mission, with what it said', asyn
   assert.deepEqual(store.state.meta.generator, { order, tries: {}, slots: {}, refused: [], summary: null });
 });
 
+test('what is drawn on the map of the page goes with the mission, is undone like the rest, and nothing of it is for DCS', async () => {
+  const { store, does } = await smallStore(),
+    before = textsOf(store.state),
+    layers = [{ id: 'l1', name: 'Drawn', visible: true, source: { kind: 'drawn' }, items: [{ id: 'i1', type: 'circle', radiusNm: 5 }] }];
+  assert.deepEqual(store.state.meta.drawings, []);
+  does('set_drawings', { layers });
+  assert.deepEqual((await reopened(store.state)).meta.drawings, layers);
+  assert.deepEqual(textsOf(store.state), before);
+  store.undo();
+  assert.deepEqual(store.state.meta.drawings, []);
+});
+
 test('a line of the briefing that was corrected keeps what it corrects, and can be given back', async () => {
   const { store, does } = await smallStore(),
     before = textsOf(store.state),

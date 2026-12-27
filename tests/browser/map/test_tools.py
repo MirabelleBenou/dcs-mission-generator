@@ -71,6 +71,20 @@ def test_a_template(editor):
     assert editor.groups() == placed
 
 
+def test_the_button_of_the_templates_is_always_in_sight_and_one_thing_scrolls(editor):
+    editor.tool('template')
+    window = editor.page.get_by_role('dialog')
+    place = window.get_by_role('button', name=TEXTS['templates.place'])
+    scrolling = """window => [...window.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 1
+      && /auto|scroll/.test(getComputedStyle(e).overflowY)).map(e => e.className)"""
+    if editor.page.viewport_size['width'] < 720:
+        assert window.evaluate(scrolling) == ['mg-window-body']
+    for radio in ('SA-10', 'SA-8'):
+        window.get_by_role('radio', name=radio).click()
+        box, panel = place.bounding_box(), window.locator('.ui-panel').bounding_box()
+        assert box['y'] >= panel['y'] and box['y'] + box['height'] <= panel['y'] + panel['height']
+
+
 def test_a_target_that_is_on_the_map_already(editor):
     editor.tool('target')
     editor.look(BRIDGE, 13)
@@ -95,7 +109,7 @@ def test_a_runway_and_a_place_without_one(editor):
     assert target['kind'] == 'runway' and target['lengthM'] > 2000 and target['airfieldId'] == 21
     editor.look((31000, 14000), 13)
     editor.tap((31000, 14000))
-    assert len(editor.targets()) == 1 and editor.message() == TEXTS['tool.target.none.runway']
+    assert len(editor.targets()) == 1 and editor.message() == TEXTS['tool.target.none.runway'].replace('{distance}', '4 km')
 
 
 def test_a_flight_on_a_parking_then_its_route(editor):
@@ -104,6 +118,7 @@ def test_a_flight_on_a_parking_then_its_route(editor):
     editor.tap(AIRFIELD)
     [flight] = editor.groups()
     assert flight['players'] == 2 and flight['route'][0]['airbaseId'] == 21 and all(unit['stand'] for unit in flight['units'])
+    editor.button('choose.points').click()
     for place in ((40000, 12000), (34000, 12000)):
         editor.tap(place)
     flight = editor.group(flight['id'])

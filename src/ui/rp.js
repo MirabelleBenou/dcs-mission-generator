@@ -9,7 +9,10 @@
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
-   creditsOpen */
+   syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
+   readNum, cfLayer, persistLayers, creditsOpen, TOWNS */
+
+import { familiar } from './familiar.js';
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -18,6 +21,8 @@ const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
 const OUR_TEXTS = {
   'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
   'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title',
+  // here a drawing that goes away can come back
+  'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
@@ -27,7 +32,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [], credits: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -40,12 +45,14 @@ let runOpen = null;
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
+  for (const [key, text] of Object.entries(I18N.fr)) if (typeof text === 'string') I18N.fr[key] = familiar(text);
   for (const code of ['fr', 'en']) {
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
       I18N[code][theirs] = texts[code][ours];
     }
   }
+  for (const town of Object.values(TOWNS).flat()) town[0] = town[0].replace(/%$/, '');       // a few names of DCS end like that
   const name = document.querySelector('.tb-brand');
   name.querySelector('.tb-brand-main').textContent = texts.fr['page.name'].toUpperCase();
   const image = document.createElement('img');
@@ -100,6 +107,24 @@ function listen() {
     innerDisplay();
     tell('display');
   };
+  const innerPersist = persistLayers;
+  persistLayers = () => {
+    const kept = innerPersist();
+    if (!replacing) tell('layers');
+    return kept;
+  };
+  // it calls this one after any change of its settings, those that come from another tab too
+  const innerSync = syncControls;
+  let told = JSON.stringify(units());
+  measureDrawings();
+  syncControls = () => {
+    innerSync();
+    const now = JSON.stringify(units());
+    if (now === told) return;
+    told = now;
+    writeDrawingsAgain();
+    tell('units');
+  };
   // on a phone it brings a field that takes the focus to the middle of the panel, above the keyboard; a box to tick has no keyboard, and
   // it would go away between the press and the release: the click would be lost
   const innerReveal = revealPanelField;
@@ -118,6 +143,47 @@ function listen() {
     innerLanguage(code);
     if (language() !== before) tell('language', language());
   };
+}
+
+/** A drawing keeps nautical miles, in the page and in its files: these are what is read and typed, and the texts that name them. */
+const DRAWN_NM = { radius: 'radiusNm', width: 'widthNm', length: 'lengthNm' };
+const DRAWN_TEXTS = ['cf.nm', 'dr.lab.box', 'dr.d.corr', 'dr.f.radius', 'dr.f.width', 'dr.f.length'];
+const KM_PER_NM = 1.852;
+const drawnUnit = () => (units().distance === 'nm' ? 1 : KM_PER_NM);
+const asRead = nm => (nm === undefined ? nm : Math.round(nm * drawnUnit() * 10) / 10);
+
+/** Its drawings only know miles: here they follow the units of the Display menu, like its route. */
+function measureDrawings() {
+  const written = cfFmtNm, card = cfFiche, sheet = drSheetHtml, apply = drApply, update = drUpdateDesc;
+  const converted = item => ({ ...item, ...Object.fromEntries(Object.values(DRAWN_NM).filter(key => key in item)
+    .map(key => [key, asRead(item[key])])) });
+  cfFmtNm = nm => written(asRead(nm));
+  cfFiche = (item, ofServer) => card(item.type === 'circle' ? converted(item) : item, ofServer);
+  drSheetHtml = (item, draft) => sheet(converted(item), draft);
+  drApply = (target, field, value) => {
+    const typed = field in DRAWN_NM ? readNum(value) : null;
+    apply(target, field, typed === null ? value : String(typed / drawnUnit()));
+  };
+  drUpdateDesc = () => {
+    update();
+    const chosen = drSel()?.it ?? {};
+    for (const [name, key] of Object.entries(DRAWN_NM)) {
+      const field = document.getElementById(`dr-f-${name}`);
+      if (field && key in chosen && field !== document.activeElement) field.value = decimal(String(asRead(chosen[key])));
+    }
+  };
+  nameDrawnUnit();
+}
+
+const nameDrawnUnit = () => DRAWN_TEXTS.forEach(key => ['fr', 'en'].forEach(code => {
+  I18N[code][key] = I18N[code][key].replace(/\b(NM|km)\b/, units().distance === 'nm' ? 'NM' : 'km');
+}));
+
+function writeDrawingsAgain() {
+  nameDrawnUnit();
+  drawLayers();
+  drAfterLayers();
+  if (DR.sheet) drRenderSheet(true);
 }
 
 /** Resolves when the map is there. */
@@ -170,6 +236,9 @@ export function showOnMap(points = [], maxZoom = 13) {
   map().setView(centre, zoom, { animate: false });
 }
 
+/** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
+export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
+
 // ---- positions
 
 /** DCS metres, x north and y east, to a Leaflet position. */
@@ -211,6 +280,10 @@ export const mapCredits = () => map().attributionControl.getContainer().textCont
 export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet });
 /** @param {() => void} fn */
 export const onDisplay = fn => listeners.display.push(fn);
+/** The units of the Display menu. @returns {import('./units.js').Units} */
+export const units = () => ({ ...RPMM.state().units });
+/** @param {() => void} fn */
+export const onUnits = fn => listeners.units.push(fn);
 
 /**
  * The drawing of a symbol, NATO or silhouette as the Display menu says.
@@ -232,8 +305,22 @@ export const symbolKinds = () => Object.keys(SYMBOLS);
 
 /** The layers of the map, drawn by hand or read from a file: { id, name, visible, items } each. */
 export const layers = () => RPMM.layers();
+const isDrawn = ({ source }) => source?.kind !== 'battleground';
 /** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
-export const drawnLayers = () => structuredClone(layers().filter(({ source }) => source?.kind !== 'battleground'));
+export const drawnLayers = () => structuredClone(layers().filter(isDrawn));
+/** After each change of a layer by hand. @param {() => void} fn */
+export const onLayers = fn => listeners.layers.push(fn);
+let replacing = false;
+/**
+ * Puts these layers in the place of those that are there, without telling. They may come from a file: what cannot be read is left out.
+ * @param {Object[]} wanted
+ */
+export function showLayers(wanted) {
+  replacing = true;
+  layers().splice(0, Infinity, ...wanted.map(cfLayer).filter(Boolean), ...layers().filter(layer => !isDrawn(layer)));
+  layersChanged();
+  replacing = false;
+}
 
 /**
  * Adds the layers of a CombatFlite file to those of the map.

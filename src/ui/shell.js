@@ -28,6 +28,9 @@ import { editingBar } from './tools.js';
  * @property {(app: import('./app.js').App) => HTMLElement[] | null} [foot]  its own buttons, in the place of the usual ones
  */
 
+/** The modes of the map that need a mission: what they make belongs to it. */
+const CHANGES = ['edit', 'draw'];
+
 /**
  * Builds the frame in the page of the Route Planner. To call once the map is ready.
  * @param {import('./app.js').App} app
@@ -46,6 +49,8 @@ export function buildShell(app, page) {
   document.getElementById('panel').append(el('div', { id: 'mg' }, sideTabs, ...page.status.map(({ element }) => element), content, foot));
   document.querySelector('.mapwrap').append(commands, tools.element);
   document.body.append(bottomTabs);
+  // the messages go above it
+  new ResizeObserver(() => document.documentElement.style.setProperty('--mg-foot-height', `${foot.offsetHeight}px`)).observe(foot);
 
   const start = id => page.starts.find(item => item.id === id);
   const render = () => {
@@ -60,14 +65,16 @@ export function buildShell(app, page) {
 
   setOpenButton(start('open').run ? () => start('open').run(app) : null);
   onMode(name => {
-    if (name === 'edit' && !app.store) start('blank').run(app);
-    else render();
+    if (CHANGES.includes(name) && !app.store) {
+      start('blank').run(app);
+      setMode(name);
+    } else render();
   });
   onCredits(() => openAbout(app, page.build));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();
-    if (what === 'mission' && !app.store && mode() === 'edit') setMode('read');
+    if (what === 'mission' && !app.store && CHANGES.includes(mode())) setMode('read');
     if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
   });
   render();
@@ -123,7 +130,8 @@ function signature(app, build) {
 function drawFoot(app, page, foot, generate) {
   const panel = page.panels.find(item => item.id === app.panel);
   const buttons = panel.foot?.(app) ?? [
-    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app),
+    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, name: 'generate',
+      onClick: () => generate.run(app),
       ...generate.inFoot?.(app) }),
     app.store && button({ label: t('foot.finish'), icon: 'finish', primary: true, onClick: () => openFinish(app, page) }),
   ].filter(Boolean);
@@ -145,7 +153,7 @@ function drawCommands(app, commands) {
 /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, except where the browser has its own undo, in drawing mode and under a window. */
 function undoByKey({ store }, event) {
   const key = event.key.toLowerCase();
-  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key) || mode() === 'draw') return;
+  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key)) return;
   if (event.target.closest('input, textarea, [contenteditable], [role=dialog]')) return;
   event.preventDefault();
   const redo = key === 'y' || event.shiftKey;

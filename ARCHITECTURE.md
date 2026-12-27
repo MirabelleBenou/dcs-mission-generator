@@ -122,6 +122,7 @@ meta = {
   objective: { group: groupId } | { target: id } | null,
   generator: { order, tries, slots, refused, summary } | null,   // the last draw: what was asked, the groups of each slot, what it said
   briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then (section 12)
+  drawings: [layer]                      // what is drawn by hand on the map of the page, as the layers of Mission Plan
 }
 ```
 
@@ -150,7 +151,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_drawings`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
@@ -316,13 +317,16 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 ```js
 session.run(op, input, labelKey)     // store.run, and the refusal said in one sentence (`refusal.<code>`); a field that says it itself calls store.run
 session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
-session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point }, point: place of a waypoint in the route, or null
+session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point, alone }, point: place of a waypoint in the route, or null;
+                                     // alone: this group without the rest of its site
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
                                      // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group
 session.show(ref)                    // the map goes there
 ```
 
 The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
+
+**What is in hand** — `src/ui/held.js`. A site that stands in several groups, one group, or one unit: `heldBy(session)` says which. The whole comes first, always: the first touch on any mark of a group gives its site or the group, the next one goes a step closer, to what is under the finger; what was just put, or chosen in the panel, is touched whole first. A unit moves alone only when it is the one in hand. `stepBack(session)` is one step back, for the button of the bar, Escape and a tap beside. After it has put something, a tool gives its place to `choose`, with the whole in hand, unless its option `inARow` is on; a touch on what is there already chooses it with every tool that puts things.
 
 **The map** — `src/ui/map/`. `map.js` makes one `scene` out of the state, the selection, the tool and the view, and gives it to each layer; a layer touches only what is not as before. A view of the core that did not change is the same object, so what is drawn from it is kept.
 
@@ -333,7 +337,11 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
 | `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
 | `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
+| `folded.js` | the list of what is folded under a symbol: a tap chooses, it never zooms instead |
+| `touch.js` | what a touch on a mark chooses |
+| `contour.js` | the line around what is in hand; it can be touched, and is the whole |
 | `gestures.js` | what a drag does: one operation of the core, run again at each step |
+| `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
 | `tools/` | the six tools |
 
@@ -344,16 +352,20 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `mission.js` | which of these is on the screen: the home page, the order, the list, the chosen thing |
 | `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
-| `order.js` | « Generate… »: the order, the draw, tried before it is written, and another draw of one group |
+| `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
 | `settings.js`, `weather.js`, `triggers.js`, `briefing.js` | the other tabs |
 
 | file of `src/ui/` | what it holds |
 |---|---|
-| `sets.js` | what was put as one thing and stands in several groups: one line, moved and taken away whole unless the user says otherwise (`alone` of the tool `choose`) |
-| `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again |
+| `sets.js` | what was put as one thing and stands in several groups, by the `site` of a draw or the `set` of a template: one line, moved and taken away whole unless one of its groups is in hand by itself |
+| `held.js` | what is in hand, and how it is taken (above) |
+| `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking |
+| `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
 | `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
-| `refusals.js`, `why.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
+| `refusals.js`, `why.js`, `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
+| `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
+| `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
 
 A refusal, a warning, a check, a reason of the generator is a code: `refusal.<code>`, `warning.<code>`, `check.<code>` with `.wrong`, `why.<code>`, `draw.<code>`, `told.<code>`, and `.<why>` for a more precise one. `tests/node/ui/codes.test.js` fails for a code without its sentence.
 
@@ -422,6 +434,8 @@ options = {
 }
 line = { key, text, written, corrected, stale }
 ```
+
+**In the `.miz`**, `withDcsTexts(state, options)` of `in_dcs.js` gives the mission with its briefing written where DCS shows it: the situation and the weather to everybody, the rest to the side of the players. The open mission does not change. A mission of ours always takes it; a file that has a text of somebody else (`whoseTexts`) keeps it unless the user says otherwise.
 
 **The secrets.** The four are written from a picture of the mission (`picture.js`) that only has what the players are told; none of them reads the state. `known`: the objective, and the air defences that stand there from the start, each in the middle of its MGRS square of one kilometre; patrols, moving groups, late activations, groups hidden on the F10 map and other troops are left out. `none`: the objective, somewhere in a circle of 5 km whose centre is off. `exact`: everything. Below `exact`, a waypoint that stands for the objective or for a threat goes where they are said to be, so a package is not the route of the mission: `ROUTE_CHANGED` says which points. A new output starts from the picture too.
 

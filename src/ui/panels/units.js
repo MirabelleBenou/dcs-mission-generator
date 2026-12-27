@@ -5,10 +5,12 @@ import { countryHas, loadTables, vehicleTypes } from '../../core/tables.js';
 import { remove } from '../actions.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
+import { stepBack } from '../held.js';
 import { t } from '../i18n.js';
 import { button, dial, note, numberField, section, select } from '../kit.js';
 import { refsTogether } from '../sets.js';
 import { typeName } from '../names.js';
+import { heightField } from '../units.js';
 
 const SHOWN = 24;
 const MOST_SPACING_M = 500;
@@ -23,7 +25,7 @@ const headingIsFree = ({ route, category }) => category === 'static' || route.le
 
 /** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
 export function formationSection(app, group) {
-  const { formation = null, spacingM = USUAL_SPACING_M } = group.meta ?? {};
+  const { formation = null, spacingM = USUAL_SPACING_M } = group.meta ?? {}, length = heightField();
   const arrange = changes => tryTo(app, 'arrange_units', { groupId: group.id, layout: formation ?? 'column', spacingM, ...changes },
     'op.arrange');
   const names = el('div', { class: 'mg-layouts', role: 'group', 'aria-label': t('formation.title') }, ...LAYOUT_NAMES.map(layout =>
@@ -33,8 +35,9 @@ export function formationSection(app, group) {
   return section({ id: 'group.formation', title: t('formation.title'), open: false,
     summary: formation ? t(`layout.${formation}`) : t('formation.free'), body: [names,
       el('div', { class: 'mg-two' },
-        numberField({ label: t('formation.spacing'), name: 'group.spacing', bare: true, value: Math.round(spacingM), min: MIN_SPACING_M,
-          max: MOST_SPACING_M, onChange: metres => arrange({ spacingM: metres }) }),
+        numberField({ label: t('formation.spacing', { unit: length.unit }), name: 'group.spacing', bare: true,
+          value: length.shown(spacingM), min: Math.ceil(length.shown(MIN_SPACING_M)), max: length.shown(MOST_SPACING_M),
+          onChange: typed => arrange({ spacingM: Math.max(MIN_SPACING_M, length.kept(typed)) }) }),
         headingIsFree(group) && headingField(app, group, { kind: 'group', id: group.id }, t('formation.heading'))),
       note(t(headingIsFree(group) ? 'formation.help' : 'formation.onRoute'))] });
 }
@@ -78,20 +81,33 @@ export function headingField(app, { headingDeg }, ref, label) {
 
 // ---- the units
 
+/** The units, in a list; the one that is in hand is open in its place, with its settings. */
 export function unitsSection(app, group) {
-  const chosen = app.session.selection.get(), unit = chosen.kind === 'unit' && group.units.find(({ id }) => id === chosen.id);
-  const body = unit ? unitCard(app, group, unit) : unitList(app, group);
-  return section({ id: unit ? 'group.unit' : 'group.units', title: t('units.title'), summary: String(group.units.length), body });
+  const { units, category } = group, chosen = app.session.selection.get(), unit = chosen.kind === 'unit' ? chosen.id : null;
+  const shown = units.filter(({ id }, index) => index < SHOWN || id === unit), more = units.length - shown.length;
+  const vehicles = category === 'vehicle';
+  const line = one => el('button', { type: 'button', name: `unit.${one.id}`, 'aria-expanded': String(one.id === unit),
+    onclick: () => (one.id === unit ? app.session.selection.set(stepBack(app.session)) : chooseUnit(app, one)) },
+  el('b', {}, String(units.indexOf(one) + 1)), el('span', {}, typeName(loadTables(), category, one.type)),
+  el('small', {}, `${Math.round(one.headingDeg) % 360}°`));
+  const list = el('div', { class: 'mg-units' }, ...shown.flatMap(one => [line(one),
+    one.id === unit && el('div', { class: 'mg-unit-open' }, ...unitSettings(app, group, one))].filter(Boolean)));
+  bringIntoSight(list, unit);
+  // a unit that is in hand is in sight even when the user keeps this section folded
+  return section({ id: unit ? 'group.unit' : 'group.units', title: t('units.title'), summary: String(units.length), body: [
+    vehicles && counter(app, group), list, more > 0 && note(t('units.more', { n: more })), vehicles && adder(app, group),
+    note(t('units.help'))].filter(Boolean) });
 }
 
-function unitList(app, group) {
-  const { units, category } = group, more = units.length - SHOWN;
-  const list = el('div', { class: 'mg-units' }, ...units.slice(0, SHOWN).map((unit, index) =>
-    el('button', { type: 'button', name: `unit.${unit.id}`, onclick: () => chooseUnit(app, unit) }, el('b', {}, String(index + 1)),
-      el('span', {}, typeName(loadTables(), category, unit.type)), el('small', {}, `${Math.round(unit.headingDeg) % 360}°`))));
-  const vehicles = category === 'vehicle';
-  return [vehicles && counter(app, group), list, more > 0 && note(t('units.more', { n: more })), vehicles && adder(app, group),
-    note(t('units.help'))].filter(Boolean);
+let lastSeen = null;
+
+/** The unit that has just been chosen, on the map perhaps, comes into sight with its settings; later the panel stays where it is. */
+function bringIntoSight(list, unit) {
+  if (unit !== null && unit !== lastSeen) {
+    requestAnimationFrame(() => ['.mg-unit-open', '[aria-expanded=true]'].forEach(part =>
+      list.querySelector(part)?.scrollIntoView({ block: 'nearest' })));
+  }
+  lastSeen = unit;
 }
 
 function chooseUnit({ session }, { id }) {
@@ -142,16 +158,13 @@ function staticOptions(current) {
   return current in types ? all : [line(current), ...all];
 }
 
-function unitCard(app, group, unit) {
-  const { category, units } = group, index = units.indexOf(unit) + 1, ref = { kind: 'unit', id: unit.id };
+function unitSettings(app, group, unit) {
+  const { category, units } = group, ref = { kind: 'unit', id: unit.id };
   const set = (changes, label) => tryTo(app, 'set_unit', { unitId: unit.id, ...changes }, label);
   const options = category === 'vehicle' ? vehicleOptions(group.country, unit.type) : category === 'static'
     ? staticOptions(unit.type) : null;
   const flies = category === 'plane' || category === 'helicopter';
   return [
-    el('div', { class: 'mg-unit-head' }, el('b', {}, t('units.one', { index, type: typeName(loadTables(), category, unit.type) })),
-      button({ label: t('units.back'), icon: 'close', iconOnly: true, quiet: true,
-        onClick: () => app.session.selection.set({ kind: 'group', id: group.id }) })),
     options && select({ label: t('units.type'), value: unit.type, name: 'unit.type', search: true, options, onChange: type =>
       set({ type }, 'op.type') }),
     !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),

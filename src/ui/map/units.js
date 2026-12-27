@@ -26,18 +26,19 @@ export function closeEnough(things) {
 export function unitLayer() {
   const layer = markLayer('units', 610, 'mg-mark mg-unit-mark');
   return {
-    draw({ things, close, selection, selected, tables, touch }) {
+    draw({ things, close, selection, selected, company, tables, touch }) {
       const wanted = new Map(), frame = sight(20), hold = selected && where(selected.view), reach = HOLD_PX / scale();
       const inTheWay = ({ x, y }) => hold && Math.hypot(x - hold.x, y - hold.y) < reach;
       for (const { key, view } of things) {
         if (!close.has(key)) continue;
         const lean = northDeg(view);
         for (const unit of view.units) {
-          if (wanted.size >= MOST || !inside(frame, where(unit)) || (key !== selected?.key && inTheWay(where(unit)))) continue;
+          if (wanted.size >= MOST || !inside(frame, where(unit)) || (!company.has(key) && inTheWay(where(unit)))) continue;
           const chosen = selection?.kind === 'unit' && selection.id === unit.id;
           wanted.set(`unit ${unit.id}`, { at: where(unit).at, html: unitLook(view.side).html, size: touch ? 36 : 26,
             look: chosen ? 'mg-on' : '', turnDeg: Math.round(unit.headingDeg + lean), grip: `unit ${unit.id}`,
-            title: typeName(tables, view.category, unit.type), focusable: chosen, front: chosen ? 100000 : 0 });
+            title: typeName(tables, view.category, unit.type), focusable: chosen,
+            front: chosen ? 200000 : key === selected?.key ? 100000 : 0 });
         }
       }
       layer.draw(wanted);

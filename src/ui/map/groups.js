@@ -26,12 +26,12 @@ export function leadsOf(things, selected) {
 export function groupLayer() {
   const layer = markLayer('groups', 605, 'mg-mark');
   return {
-    draw({ leads, close, selected, company, tables, touch, nameOf }) {
+    draw({ leads, close, selected, contours, tables, touch, nameOf }) {
       layer.draw(new Map(leads.map(({ thing, under }) => {
         const { key, view, objective, rank } = thing, chosen = thing === selected;
         const { html, size } = thing.kind === 'target' ? targetLook(view, { objective }) : groupLook(view, tables, { objective });
-        const classes = { 'mg-on': chosen, 'mg-along': !chosen && company.has(key), 'mg-faded': close.has(key),
-          'mg-folded': under.length > 0 };
+        // once a line goes around it, a ring on its symbol would say that one unit is in hand
+        const classes = { 'mg-on': chosen && !contours.length, 'mg-faded': close.has(key), 'mg-folded': under.length > 0 };
         const look = Object.keys(classes).filter(name => classes[name]).join(' ');
         return [key, { at: where(view).at, html, size: Math.max(size, touch ? 44 : 34), look, grip: key, title: nameOf(thing, under.length),
           focusable: chosen, front: chosen ? 200000 : Math.round(rank * 10) }];

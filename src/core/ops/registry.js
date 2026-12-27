@@ -20,6 +20,7 @@ import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
 import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
+import { setDrawings } from './drawings.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 import { TRIGGER_OPS } from './triggers.js';
@@ -155,6 +156,7 @@ const registry = new Map(
     setBriefing,
     setBriefingLine,
     setGenerator,
+    setDrawings,
     applyBatch,
     ...TRIGGER_OPS,
   ].map((op) => [op.name, op]),

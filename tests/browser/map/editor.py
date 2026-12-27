@@ -23,6 +23,12 @@ VIEW = """([x, y, zoom]) => {
 }"""
 
 
+
+def in_a_row(editor, count, apart=60):
+    """Several groups close to each other."""
+    return [editor.put_tanks((FIELD[0] + i * apart, FIELD[1]), 1) for i in range(count)]
+
+
 class Editor:
     def __init__(self, page, finger=False):
         self.page, self.finger = page, finger
@@ -103,6 +109,14 @@ class Editor:
     def tap_mark(self, grip):
         box = self.mark(grip).bounding_box()
         self.tap_at(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+
+    def tool_in_hand(self):
+        return self.page.evaluate('missionGenerator.session.tool.get().name')
+
+    def chosen(self):
+        """What is in hand: its kind, its id, and whether it is there without the rest of its site."""
+        ref = self.page.evaluate('missionGenerator.session.selection.get()')
+        return ref and (ref['kind'], ref['id'], ref['alone'])
 
     def press(self, x, y):
         if self.finger:

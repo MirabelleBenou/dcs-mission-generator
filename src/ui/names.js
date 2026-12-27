@@ -5,8 +5,10 @@ import { language, t } from './i18n.js';
 /** What a table calls something: one name, or one for each language. */
 export const localName = name => (typeof name === 'object' ? name[language()] : name);
 
-/** The name of a type of vehicle, building or aircraft; the one DCS gives it when we have none. */
-export const typeName = (tables, category, type) => localName(typeInfo(tables, category, type)?.name) ?? type;
+/** The name of a type of vehicle, building or aircraft; that of DCS when we have none, without the marks of a program. */
+export const typeName = (tables, category, type) => localName(typeInfo(tables, category, type)?.name) ?? plain(type);
+
+const plain = type => type.replace(/^\./, '').replaceAll('_', ' ').trim();
 
 /** The short name of a weapon system: what is in brackets in the name of its launcher, such as SA-8. */
 export function systemName(tables, type) {

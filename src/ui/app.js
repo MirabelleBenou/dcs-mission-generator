@@ -75,4 +75,5 @@ export function createApp({ sayRefusal } = {}) {
   return app;
 }
 
-const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+/** The name of a work on the device. */
+export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

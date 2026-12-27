@@ -51,5 +51,21 @@ export const readKept = (store, key) => ask(store, 'readonly', kept => kept.get(
 export const readAllKept = store => ask(store, 'readonly', kept => kept.getAll());
 /** @param {'terrain'|'work'} store @param {string} key @param {*} value */
 export const keep = (store, key, value) => ask(store, 'readwrite', kept => kept.put(value, key));
+/**
+ * Keeps a value unless `isOther(old)` says that somebody else wrote there since: nothing is written then.
+ * @returns {Promise<Object | null>}  the value of the other, or null once ours is written
+ */
+export async function keepUnless(store, key, value, isOther) {
+  let other = null;
+  await ask(store, 'readwrite', kept => {
+    const reading = kept.get(key);
+    reading.onsuccess = () => {
+      if (reading.result && isOther(reading.result)) other = reading.result;
+      else kept.put(value, key);
+    };
+    return reading;
+  });
+  return other;
+}
 /** @param {'terrain'|'work'} store @param {string} key */
 export const forget = (store, key) => ask(store, 'readwrite', kept => kept.delete(key));

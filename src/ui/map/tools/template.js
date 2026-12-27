@@ -7,7 +7,7 @@ import { findTemplate, resolveTemplate, templateInput } from '../../../engine/te
 import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
 import { localName } from '../../names.js';
-import { countryOf, facing, put, sideField, tapText } from '../place.js';
+import { countryOf, facing, inARowButton, put, sideField, tapText } from '../place.js';
 import { openTemplates } from '../templates.js';
 
 const START = { side: 'red', template: null, level: 'normal', layout: 'A' };
@@ -20,7 +20,7 @@ const yearOf = state => Number(clock(state).date.slice(0, 4));
 export const templateTool = {
   id: 'template',
   icon: 'template',
-  wording: ({ template }) => template,
+  wording: ({ template, inARow }) => `${template} ${inARow}`,
   take: app => now(app).template || choose(app),
   options(app) {
     const { side, template } = now(app);
@@ -28,6 +28,7 @@ export const templateTool = {
     return [
       sideField(app, side),
       button({ label, name: 'tool-template', onClick: () => choose(app) }),
+      template && inARowButton(app),
       template && tapText(t('tool.tapToPlace')),
     ];
   },

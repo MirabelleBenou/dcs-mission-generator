@@ -5,12 +5,13 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, moveByKey, note, openWindow, segmented } from '../kit.js';
 import { localName, typeName } from '../names.js';
+import { heightField } from '../units.js';
 import { composition } from '../words.js';
 import { SIDE_COLOURS } from './look.js';
 
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
 const VIEW_M = 30;                // empty ground around the group
-const SCALES_M = [10, 25, 50, 100, 200];
+const SCALES = [10, 25, 50, 100, 200, 500];          // round lengths, in the unit of the Display menu
 const SVG = 'http://www.w3.org/2000/svg';
 
 /**
@@ -99,10 +100,11 @@ function planOf({ units }, side, tables) {
 const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 function withRuler(svg, { reach, half, letter, size }) {
-  const length = SCALES_M.find(metres => metres > reach / 4) ?? SCALES_M.at(-1), left = -half * 0.96, low = reach * 0.94;
+  const { unit, kept } = heightField(), round = SCALES.find(one => kept(one) > reach / 4) ?? SCALES.at(-1), length = kept(round);
+  const left = -half * 0.96, low = reach * 0.94;
   const line = `M${left} ${low - size / 2}v${size / 2}h${length}v${-size / 2}`;
   svg.append(shape('path', { class: 'mg-scale', d: line, 'stroke-width': size / 6 }),
-    shape('text', { x: left + length + size, y: low, 'font-size': letter }, t('map.metres', { n: length })));
+    shape('text', { x: left + length + size, y: low, 'font-size': letter }, `${round} ${unit}`));
   return svg;
 }
 

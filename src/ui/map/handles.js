@@ -1,13 +1,14 @@
 /** The handles of the chosen group, in edit mode: its waypoints, a "+" between two of them, and the one that turns it. */
 import { roadLegs } from '../../core/route.js';
 import { map } from '../rp.js';
+import { pointRef } from '../held.js';
 import { t } from '../i18n.js';
 import { groupOfRef } from '../titles.js';
 import { headingLook } from './look.js';
 import { markLayer } from './marks.js';
 import { northDeg, where } from './where.js';
 
-const HEADING_PX = 74;
+const HEADING_PX = 74, BEYOND_PX = 46, FARTHEST_PX = 260;
 const ROOM_FOR_INSERT_PX = 90;
 
 /** Can its heading be set? DCS takes that of a group with a route from its first leg, unless it starts from the ground as an aircraft. */
@@ -36,11 +37,19 @@ export function handleLayer() {
     .map(i => [`insert ${i}`, { at: where(middleOfLeg(route, i, terrain)).at, html: '<span class="mg-insert">+</span>',
       size: touch ? 44 : 28, grip: `insert ${i}`, title: t('map.insert'), focusable: true }]);
 
-  const heading = ({ view, side }, { selection, touch }) => {
-    const unit = selection.kind === 'unit' ? view.units.find(({ id }) => id === selection.id) : null, thing = unit ?? view;
+  /** How far the handle goes in this direction, to stand outside the line around the group: its units stay free for the finger. */
+  const reach = ({ x, y }, angle, line) => {
+    const [right, down] = [Math.sin(angle), -Math.cos(angle)];
+    const edge = Math.max(0, ...(line?.shape ?? []).map(corner => (corner.x - x) * right + (corner.y - y) * down));
+    return Math.round(Math.min(Math.max(HEADING_PX, edge + BEYOND_PX), FARTHEST_PX));
+  };
+
+  const heading = ({ view, side }, { selection, touch, contours }) => {
+    const thing = view.units.find(({ id }) => selection.kind === 'unit' && id === selection.id) ?? view;
     const turnDeg = Math.round(thing.headingDeg + northDeg(thing)), angle = turnDeg * Math.PI / 180;
-    const { x, y } = map().latLngToContainerPoint(where(thing).at), line = `<i class="mg-stem mg-${side}"></i>`;
-    const spot = [x + HEADING_PX * Math.sin(angle), y - HEADING_PX * Math.cos(angle)];
+    const { x, y } = map().latLngToContainerPoint(where(thing).at), far = reach({ x, y }, angle, contours.at(-1));
+    const line = `<i class="mg-stem mg-${side}" style="height:${far}px"></i>`;
+    const spot = [x + far * Math.sin(angle), y - far * Math.cos(angle)];
     return [['heading', { at: map().containerPointToLatLng(spot), html: line + headingLook(side).html, size: 44, grip: 'heading', turnDeg,
       title: t('map.turn', { n: Math.round(thing.headingDeg) }), focusable: true, front: touch ? 1 : 0 }]];
   };
@@ -68,5 +77,5 @@ export function insertPoint(session, index) {
   const { store, selection } = session, group = groupOfRef(store.state, selection.get()), { id } = group;
   const pos = middleOfLeg(group.route, index, store.terrain);
   const result = session.run('add_waypoint', { groupId: id, point: { pos }, afterIndex: index }, 'op.addPoint');
-  if (result.ok) selection.set({ kind: 'group', id, point: result.index });
+  if (result.ok) selection.set(pointRef(session, result.index));
 }
