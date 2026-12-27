@@ -898,6 +898,5 @@
 
  "bases.title": "Bases aériennes",
  "bases.base": "Base à déplacer",
- "bases.text": "Un vol ne part que d’une base de son camp.",
- "bases.noTerrain": "Le nom des bases vient du terrain, qui n’est pas encore là."
+ "bases.text": "Un vol ne part que d’une base de son camp."
 }

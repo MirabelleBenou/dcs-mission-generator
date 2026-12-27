@@ -898,6 +898,5 @@
 
  "bases.title": "Airfields",
  "bases.base": "Airfield to move",
- "bases.text": "A flight only starts from an airfield of its side.",
- "bases.noTerrain": "The names of the airfields come from the terrain, which is not here yet."
+ "bases.text": "A flight only starts from an airfield of its side."
 }

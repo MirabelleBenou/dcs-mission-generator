@@ -1,6 +1,6 @@
 /** What is around the groups: the name of the mission, its day and hour, its weather, the side of each country and of each airfield. */
 import { loadTables } from '../../core/tables.js';
-import { airbaseSides, briefing, clock, countriesOfSides, weather } from '../../core/views.js';
+import { briefing, clock, countriesOfSides, weather } from '../../core/views.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
@@ -28,7 +28,7 @@ function settings(app) {
     segmented({ label: t('order.side'), name: 'settings.side', value: sideOfPlayers(app) ?? '', onChange: side => app.setWork({ side }),
       options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) })),
     dateSection(app, clock(state)), weatherSection(app, weather(state)),
-    sidesSection(app, countriesOfSides(state)), basesSection(app, airbaseSides(state)));
+    sidesSection(app, countriesOfSides(state)), basesSection(app));
 }
 
 // ---- date and hour
@@ -63,15 +63,15 @@ function sidesSection(app, sides) {
         move: (country, side) => tryTo(app, 'set_country_side', { country, side }, 'op.sides') })] });
 }
 
-/** DCS gives a flight no start on an airfield of the other side. The names come from the terrain. */
-function basesSection(app, sideOf) {
-  const bases = (app.terrain?.airfields ?? []).filter(({ id }) => sideOf[id]).sort((a, b) => a.name.localeCompare(b.name));
-  const names = side => bases.filter(({ id }) => sideOf[id] === side).map(({ name }) => name);
-  const body = bases.length ? [...['blue', 'red'].map(side => names(side).length > 0 && onSide(side, names(side))), note(t('bases.text')),
-    ...mover({ name: 'bases', label: t('bases.base'), options: bases.map(({ id, name }) => ({ value: String(id), label: name })),
-      move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides') })] : [note(t('bases.noTerrain'))];
-  return section({ id: 'settings.bases', title: t('bases.title'), open: false, body: body.filter(Boolean),
-    summary: bases.length ? t('sides.count', { blue: names('blue').length, red: names('red').length }) : '' });
+/** DCS gives a flight no start on an airfield of the other side. */
+function basesSection(app) {
+  const { airbases } = app.store.run('list_airbases', { limit: 1000 }), bases = airbases.sort((a, b) => a.name.localeCompare(b.name));
+  const names = side => bases.filter(base => base.side === side).map(({ name }) => name);
+  return section({ id: 'settings.bases', title: t('bases.title'), open: false,
+    summary: t('sides.count', { blue: names('blue').length, red: names('red').length }),
+    body: [onSide('blue', names('blue')), onSide('red', names('red')), note(t('bases.text')),
+      ...mover({ name: 'bases', label: t('bases.base'), options: bases.map(({ id, name }) => ({ value: String(id), label: name })),
+        move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides') })] });
 }
 
 const onSide = (side, names) => el('p', { class: 'mg-countries' }, sideMark(side), ' ', el('b', {}, sideName(side)),
