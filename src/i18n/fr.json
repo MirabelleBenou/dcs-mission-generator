@@ -977,6 +977,11 @@
  "sides.to": "En {side}",
 
  "display.symbols": "Symboles",
+ "display.drawnSymbols": "Symboles dessinés",
+ "display.threats.tip": "Portée des armes des deux camps",
+ "profile.tip": "Le sol sous la route du groupe choisi, relevé dans DCS",
+ "profile.empty": "Choisis un vol ou un groupe qui roule.",
+ "profile.coarse": "relief approché, 500 m",
  "told.title": "Ce que les joueurs voient de l’adversaire",
  "told.known": "Renseigné",
  "told.known.short": "Positions renseignées, au kilomètre (« Terminer… » le change).",

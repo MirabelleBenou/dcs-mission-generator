@@ -6,6 +6,7 @@ import { embeddedTexts, useLanguage } from './ui/i18n.js';
 import { keepWork } from './ui/keep.js';
 import { followDrawings } from './ui/map/drawings.js';
 import { drawMission } from './ui/map/map.js';
+import { followProfile } from './ui/map/profile.js';
 import { buildingTool } from './ui/map/tools/building.js';
 import { chooseTool } from './ui/map/tools/choose.js';
 import { flightTool } from './ui/map/tools/flight.js';
@@ -45,6 +46,7 @@ mapReady().then(async () => {
   });
   drawMission(app, shell.tapGround);
   followDrawings(app);
+  followProfile(app);
   onLanguage(code => {
     useLanguage(code, texts[code]);
     shell.render();

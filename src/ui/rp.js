@@ -10,9 +10,12 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild */
+   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
+   profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead, profMeta, profNavSig,
+   profRender, profSetH, profSync, profTile */
 
 import { familiar } from './familiar.js';
+import { lendRoute } from './map/profile_lent.js';
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -22,6 +25,8 @@ const OUR_TEXTS = {
   'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
   'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title', 'dsp.symset': 'display.symbols',
   // here a drawing that goes away can come back
+  'dsp.sym': 'display.drawnSymbols', 'dsp.threats.tip': 'display.threats.tip', 'dsp.profile.tip': 'profile.tip',
+  'prof.empty': 'profile.empty',
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
@@ -60,7 +65,24 @@ export function prepareMap({ theatres, texts, pictogram }) {
   name.before(image);
   setOpenButton(null);
   listen();
+  keepWhatWorks();
+  lendToProfile(texts);
 }
+
+/** The lines of its menu that say nothing of a mission of ours go: we have neither reference points nor layers of a file. */
+function keepWhatWorks() {
+  for (const useless of ['refs', 'cf']) DSP_ROWS.splice(DSP_ROWS.findIndex(({ k }) => k === useless), 1);
+  DSP_ROWS.find(({ k }) => k === 'routes').n = () => String(countRoutes());
+  const innerLoad = loadDisplay;
+  loadDisplay = () => {
+    innerLoad();
+    Object.assign(DISP, { refs: true, cf: true });          // or the menu would say for ever that something is not as usual
+  };
+}
+
+let countRoutes = () => 0;
+/** How many routes the menu says there are. @param {() => number} count */
+export const setRouteCount = count => { countRoutes = count; };
 
 let allTheatres = [];
 
@@ -291,8 +313,8 @@ export const mapCredits = () => map().attributionControl.getContainer().textCont
 
 // ---- the Display menu, symbols and layers
 
-/** What the Display menu says. @returns {{ routes: 'all'|'active'|'none', threats: boolean, symbols: 'nato'|'sil' }} */
-export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet });
+/** What the Display menu says. @returns {{ routes: 'all'|'active'|'none', threats: boolean, symbols: 'nato'|'sil', profile: boolean }} */
+export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet, profile: DISP.profile });
 /** @param {() => void} fn */
 export const onDisplay = fn => listeners.display.push(fn);
 /** Another drawing of the symbols, NATO or silhouettes: all that shows one is to be drawn again. @param {() => void} fn */
@@ -351,6 +373,29 @@ export async function addLayerFile(bytes, fileName) {
   layersChanged();
   return read.length;
 }
+
+// ---- the ground profile: its functions read a route of ours in the place of its own
+
+let profile = null;
+
+function lendToProfile(ourTexts) {
+  profile = lendRoute({ state: RPMM.state, kept: PROF, threats: THR, systems: THR_BY_ID, texts: I18N, ourTexts,
+    sync: profSync, draw: profRender, read: profCompute, wasRead: profAfterData, failed: profFailed, pointAt: profCursorAt,
+    setHeight: profSetH, readLeg: profLegRead, corridor: profCorridor, describe: profMeta, tile: profTile, threatTile: thrTile,
+    threatsReady: profGrids, threatAt: profCell, buildGrid: thrBuildGrid, isOffline: () => !navigator.onLine });
+  ({ sync: profSync, draw: profRender, read: profCompute, wasRead: profAfterData, failed: profFailed, pointAt: profCursorAt,
+    setHeight: profSetH, readLeg: profLegRead, corridor: profCorridor, describe: profMeta, tile: profTile, threatTile: thrTile,
+    guard: profGuard, sheet: profNavSig } = profile.instead);
+  addEventListener('online', profile.readAgain);
+}
+
+/** Shows this route, as soon as what it is reading is read. @param {import('./map/profile_lent.js').Profile} route */
+export const showProfile = route => profile.show(route);
+/**
+ * From where a threat sees what flies around it, hidden by the relief, as its own layer of threats works it out.
+ * @param {{ system: string, x: number, y: number }} threat  `system`: an id of src/export/systems.js
+ */
+export const threatGrid = ({ system, x, y }) => profile.gridOf(theatre(), system, toLatLng({ x, y }));
 
 // ---- the bar, the language, the theme, messages
 
