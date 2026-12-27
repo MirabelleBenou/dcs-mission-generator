@@ -10,7 +10,7 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum */
+   readNum, cfLayer, persistLayers */
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -19,6 +19,8 @@ const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
 const OUR_TEXTS = {
   'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
   'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip',
+  // here a drawing that goes away can come back
+  'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
@@ -28,7 +30,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [], units: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], units: [], layers: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -100,6 +102,12 @@ function listen() {
   saveDisplay = () => {
     innerDisplay();
     tell('display');
+  };
+  const innerPersist = persistLayers;
+  persistLayers = () => {
+    const kept = innerPersist();
+    if (!replacing) tell('layers');
+    return kept;
   };
   // it calls this one after any change of its settings, those that come from another tab too
   const innerSync = syncControls;
@@ -280,8 +288,22 @@ export const symbolKinds = () => Object.keys(SYMBOLS);
 
 /** The layers of the map, drawn by hand or read from a file: { id, name, visible, items } each. */
 export const layers = () => RPMM.layers();
+const isDrawn = ({ source }) => source?.kind !== 'battleground';
 /** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
-export const drawnLayers = () => structuredClone(layers().filter(({ source }) => source?.kind !== 'battleground'));
+export const drawnLayers = () => structuredClone(layers().filter(isDrawn));
+/** After each change of a layer by hand. @param {() => void} fn */
+export const onLayers = fn => listeners.layers.push(fn);
+let replacing = false;
+/**
+ * Puts these layers in the place of those that are there, without telling. They may come from a file: what cannot be read is left out.
+ * @param {Object[]} wanted
+ */
+export function showLayers(wanted) {
+  replacing = true;
+  layers().splice(0, Infinity, ...wanted.map(cfLayer).filter(Boolean), ...layers().filter(layer => !isDrawn(layer)));
+  layersChanged();
+  replacing = false;
+}
 
 /**
  * Adds the layers of a CombatFlite file to those of the map.

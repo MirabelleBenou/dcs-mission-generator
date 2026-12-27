@@ -27,6 +27,9 @@ import { editingBar } from './tools.js';
  * @property {(app: import('./app.js').App) => HTMLElement[] | null} [foot]  its own buttons, in the place of the usual ones
  */
 
+/** The modes of the map that need a mission: what they make belongs to it. */
+const CHANGES = ['edit', 'draw'];
+
 /**
  * Builds the frame in the page of the Route Planner. To call once the map is ready.
  * @param {import('./app.js').App} app
@@ -59,13 +62,15 @@ export function buildShell(app, page) {
 
   setOpenButton(start('open').run ? () => start('open').run(app) : null);
   onMode(name => {
-    if (name === 'edit' && !app.store) start('blank').run(app);
-    else render();
+    if (CHANGES.includes(name) && !app.store) {
+      start('blank').run(app);
+      setMode(name);
+    } else render();
   });
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();
-    if (what === 'mission' && !app.store && mode() === 'edit') setMode('read');
+    if (what === 'mission' && !app.store && CHANGES.includes(mode())) setMode('read');
     if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
   });
   render();
@@ -142,7 +147,7 @@ function drawCommands(app, commands) {
 /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, except where the browser has its own undo, in drawing mode and under a window. */
 function undoByKey({ store }, event) {
   const key = event.key.toLowerCase();
-  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key) || mode() === 'draw') return;
+  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key)) return;
   if (event.target.closest('input, textarea, [contenteditable], [role=dialog]')) return;
   event.preventDefault();
   const redo = key === 'y' || event.shiftKey;

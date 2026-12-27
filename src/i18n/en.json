@@ -146,6 +146,9 @@
  "map.insert": "Insert a point",
  "map.turn": "Turn, heading {n}°",
  "map.stayed": "{why}: it stayed at the last place that works.",
+ "drawing.delete": "“Undo” brings it back.",
+ "drawing.deleteLayer": "Its drawings leave the map. “Undo” brings them back.",
+ "drawing.deleteLayers": "All the drawings leave the map. “Undo” brings them back.",
  "map.no.water": "In the water",
  "map.no.forest": "In a forest",
  "map.no.town": "In a town",
@@ -370,6 +373,7 @@
  "op.weather": "Change the weather",
  "op.sides": "Change the sides",
  "op.correct": "Correct the briefing",
+ "op.draw": "Draw",
  "op.generate": "Generate",
 
  "target.bridge": "Bridge",

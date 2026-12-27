@@ -146,6 +146,9 @@
  "map.insert": "Insérer un point",
  "map.turn": "Tourner, cap {n}°",
  "map.stayed": "{why} : resté à la dernière place possible.",
+ "drawing.delete": "« Annuler » le ramène.",
+ "drawing.deleteLayer": "Ses dessins quittent la carte. « Annuler » les ramène.",
+ "drawing.deleteLayers": "Tous les dessins quittent la carte. « Annuler » les ramène.",
  "map.no.water": "Dans l’eau",
  "map.no.forest": "En forêt",
  "map.no.town": "Dans une ville",
@@ -370,6 +373,7 @@
  "op.weather": "Changer la météo",
  "op.sides": "Changer les camps",
  "op.correct": "Corriger le briefing",
+ "op.draw": "Dessiner",
  "op.generate": "Générer",
 
  "target.bridge": "Pont",

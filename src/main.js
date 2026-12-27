@@ -4,6 +4,7 @@ import { layersOutput, missionPlanOutput, mizOutput, packagesOutput } from './ui
 import { blankMap } from './ui/home.js';
 import { embeddedTexts, useLanguage } from './ui/i18n.js';
 import { keepWork } from './ui/keep.js';
+import { followDrawings } from './ui/map/drawings.js';
 import { drawMission } from './ui/map/map.js';
 import { buildingTool } from './ui/map/tools/building.js';
 import { chooseTool } from './ui/map/tools/choose.js';
@@ -43,6 +44,7 @@ mapReady().then(async () => {
     outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
   });
   drawMission(app, shell.tapGround);
+  followDrawings(app);
   onLanguage(code => {
     useLanguage(code, texts[code]);
     shell.render();
