@@ -328,5 +328,6 @@ def test_each_flight_has_a_role_and_someone_to_fly_it(online, width, touch):
     assert asked == [{'type': 'Mirage-F1CE', 'count': 4, 'role': 'cap', 'crew': 'ai'}, {'type': 'Mi-24P', 'count': 4}]
     if width < 1024:
         mission.tab('mission')
+    mission.unfold()
     mission.button('list.changeOrder').click()
     assert '4 × Mirage F1CE (CAP, IA), 4 × Mi-24P' in page.locator('.mg-panel').inner_text()

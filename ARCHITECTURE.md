@@ -432,6 +432,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
+| `order_flights.js`, `roles.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; `roleOptions(type, year, tables)` says which roles a type can have that year, and what keeps it from the others. **The generator does not read `role` and `crew` yet** |
 | `equipment/` | what a group has and is told: one folded section each, whose summary is enough most of the time (below) |
 | `settings.js`, `triggers.js`, `briefing.js` | the other tabs |
 | `templates/` | the window of the templates: `filters.js` and `footprint.js` (pure), `plan.js` from above and to scale, `preview.js` in 3D, `shelf.js` those that the device keeps, `editor.js` and `hands.js` to change one |
