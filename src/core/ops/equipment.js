@@ -1,6 +1,7 @@
 /** The radios, the settings and the liveries of a type, and those of the aircraft that are in the mission. */
 import { get } from '../lua.js';
 import { findUnit, mapUnits, saveGroup } from '../edit.js';
+import { callsignNames } from '../callsigns.js';
 import { radiosOf, requireKnown, settingsOf, withRadio, withSettings } from '../equipment.js';
 import { isAircraft } from '../kinds.js';
 import { liveriesOf } from '../liveries.js';
@@ -19,6 +20,7 @@ const LISTS = {
   },
   weapons: ({ tables }, { type }) => stationsOf(tables, type) ?? [],
   liveries: ({ tables }, { type, country }) => liveriesOf(tables, type, country),
+  callsigns: ({ tables }, { type, country }, category) => (isAircraft(category) && callsignNames(tables, country, category, type)) || [],
   radios: ({ tables }, { type }) => radiosOf(tables, type),
   options: ({ tables }, { type }) => settingsOf(tables, type),
   tasks: ({ tables }, { type }, category) =>
@@ -28,10 +30,14 @@ const LISTS = {
 export const listEquipment = defineOp({
   name: 'list_equipment',
   kind: 'read',
-  summary: 'Says what a type can be given: loadouts, weapons by station, liveries, radios, settings, tasks.',
+  summary: 'Says what a type can be given: loadouts, weapons by station, liveries, callsigns, radios, settings, tasks.',
   input: fields({ type: NAME, what: { enum: Object.keys(LISTS) }, 'country?': NAME, 'task?': NAME }),
   refuses: [REFUSALS.unknownType],
-  returns: { items: 'by `what`; an empty list when nobody knows. `country` puts its liveries first, `task` keeps the loadouts for it' },
+  returns: {
+    items:
+      'by `what`; an empty list when nobody knows. `country` puts its liveries first, `task` keeps the loadouts for it. The callsigns ' +
+      'are the names that the flights of `country` can take: none where they are numbers',
+  },
   run(ctx, input) {
     return { items: LISTS[input.what](ctx, input, requireKnown(ctx.tables, input.type)) };
   },

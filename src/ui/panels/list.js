@@ -4,12 +4,13 @@ import { minutesOf } from '../../core/player-checks.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { storyOf } from '../../export/story.js';
-import { el } from '../dom.js';
+import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, notice, section } from '../kit.js';
 import { warningText } from '../refusals.js';
-import { showOnMap } from '../rp.js';
-import { countOf, piecesText, setOf, setTitle } from '../sets.js';
+import { isInSight, mode, setMode, showOnMap } from '../rp.js';
+import { countOf, isLocked, piecesText, setOf, setTitle } from '../sets.js';
+import { chooseSeveral, isSeveral, lock, toggle } from '../several.js';
 import { groupTitle, nameAfterTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
@@ -33,10 +34,7 @@ export const fromFile = group => !group.meta?.source;
  */
 export function missionList(app, { search, unfolded, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
-  const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
-  // a column is met on its way: what is near it is near that place, and not near its start
-  const met = objective && { ...objective, ...story?.place }, way = wayThere(state, all, met);
-  const context = { objective: met, unfolded, redraw: () => app.show('mission') }, row = group => groupRow(app, group, context);
+  const theirs = all.filter(fromFile), met = whereMet(state, all, story), way = wayThere(state, all, met);
   const checks = checksOf(app), far = stillTooFar(state, checks);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
@@ -45,9 +43,59 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     far && el('div', { class: 'mg-notice mg-far', role: 'note' }, drawnText(far)),
     checksSection(app, checks),
     state.meta.generator && drawSection(app.store, { story, way, far }, generator),
-    flights(ours, theirs, row),
-    ...ROLES.map(role => rolePart(app, role, ours, context)),
-    theirs.length > 0 && filePart(theirs, search, row));
+    ...allGroups(app, { search, unfolded, met }));
+}
+
+/**
+ * Every group of the mission: by role for what was put here, by side and kind for what came with the file. While several are being chosen,
+ * a touch on a line adds its groups or takes them out.
+ * @param {import('../app.js').App} app
+ * @param {{ search: { text: string }, unfolded: Set<string>, met?: Object | null }} options  `search` and `unfolded` are kept from one
+ *   drawing to the next; `met`: see whereMet()
+ */
+export function allGroups(app, { search, unfolded, met }) {
+  const { state } = app.store, all = groups(state), ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
+  const context = { objective: met === undefined ? whereMet(state, all) : met, unfolded, redraw: () => app.show('mission'),
+    several: isSeveral(app.session) };
+  const row = group => groupRow(app, group, context);
+  return [all.length > 1 && sidesRow(app, all), flights(app, ours, theirs, row), ...ROLES.map(role => rolePart(app, role, ours, context)),
+    theirs.length > 0 && filePart(app, theirs, search, row)].filter(Boolean);
+}
+
+/** The objective, there where it is met: a column is met on its way, and what is near it is near that place, not near its start. */
+function whereMet(state, all, story = toldBy(state, all)) {
+  const objective = objectiveOf(state);
+  return objective && { ...objective, ...story?.place };
+}
+
+/** « Choisir plusieurs »: all the groups of a side at one touch. */
+function sidesRow(app, all) {
+  const bySide = SIDES.map(side => [side, all.filter(group => group.side === side)]).filter(([, list]) => list.length);
+  return el('div', { class: 'mg-sides', role: 'group', 'aria-label': t('several.bySide') }, el('span', {}, t('several.bySide')),
+    ...bySide.map(([side, list]) => {
+      const line = allButton(app, list, `side.${side}`, t('several.ofSide', { side: t(`side.${side}`) }));
+      line.replaceChildren(sideMark(side), ` ${number(list.length)}`);
+      return line;
+    }));
+}
+
+/** Puts all of these groups in hand, or takes them out when they are all there. */
+function allButton(app, list, name, label) {
+  const { session } = app, ids = list.map(({ id }) => id), inHand = new Set(session.many.get());
+  const isOn = ids.every(id => inHand.has(id));
+  return button({ label, icon: 'several', iconOnly: true, quiet: true, name: `all.${name}`, pressed: isOn, onClick: () => {
+    if (!isSeveral(session)) chooseSeveral(session, true);
+    if (mode() !== 'edit') setMode('edit');
+    toggle(session, ids);
+    if (!isOn && !isInSight(list)) showOnMap(list);
+  } });
+}
+
+/** The padlock of a group, of its site, or of a whole kind. */
+function lockButton({ session }, list, name, what) {
+  const locked = list.every(isLocked);
+  return button({ label: t(locked ? 'lock.off.of' : 'lock.on.of', { name: what }), icon: locked ? 'lock' : 'unlock', iconOnly: true,
+    quiet: true, name: `lock.${name}`, pressed: locked, onClick: () => lock(session, list.map(({ id }) => id), !locked) });
 }
 
 function heading(app, { all, theirs, objective, onClose }) {
@@ -71,6 +119,10 @@ function strangeThings(store) {
   return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(warning => el('li', {}, warningText(warning))));
 }
 
+/** What the draw says of a way that no session holds, and how to make it fit: before all the rest, for as long as the checks agree. */
+const stillTooFar = ({ meta: { generator } }, checks) => checks.some(({ code, state }) => code === 'TOO_FAR' && state === 'toSee')
+  && generator?.refused?.find(({ code }) => code === 'TOO_FAR_FOR_SESSION');
+
 /** What the last draw says of the mission, as long as nobody moved what it is about; or null. */
 const toldBy = (state, all) => (state.meta.generator ? storyOf(state, all, state.meta.generator.order?.side ?? 'blue') : null);
 
@@ -87,10 +139,6 @@ function outcome(state, { genre, stance, atS, end, stops, waves, startUpMin }) {
   if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
   return notice({ title: t('success.title'), text: said.join(' ') });
 }
-
-/** What the draw says of a way that no session holds, and how to make it fit: before all the rest, for as long as the checks agree. */
-const stillTooFar = ({ meta: { generator } }, checks) => checks.some(({ code, state }) => code === 'TOO_FAR' && state === 'toSee')
-  && generator?.refused?.find(({ code }) => code === 'TOO_FAR_FOR_SESSION');
 
 /** What the last draw says of itself, but for what was said above: what it is won with, its budget, why there, what found no place. */
 function drawSection(store, { story, way, far }, generator) {
@@ -141,24 +189,30 @@ const factsRow = list => el('div', { class: 'mg-facts' },
 
 // ---- the groups
 
-function flights(ours, theirs, row) {
+function flights(app, ours, theirs, row) {
   const mine = ours.filter(group => isFlight(group) && group.players > 0), inFile = theirs.filter(({ players }) => players > 0);
-  if (mine.length) return part(t('list.flights'), mine.map(row));
+  if (mine.length) return part(app, { name: 'flights', title: t('list.flights'), list: mine }, mine.map(row));
   const seats = inFile.reduce((sum, { players }) => sum + players, 0);
-  return part(t('list.flights'), [note(inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length })
-    : t('list.noFlights'))]);
+  const why = inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length }) : t('list.noFlights');
+  return part(app, { name: 'flights', title: t('list.flights'), list: [] }, [note(why)]);
 }
 
 function rolePart(app, role, ours, context) {
   const { state } = app.store, sets = new Set(ours.filter(group => !(isFlight(group) && group.players)).map(({ id }) => setOf(state, id)));
-  const rows = [...sets].filter(({ main }) => roleOf(main) === role).map(set => setRow(app, set, context));
+  const here = [...sets].filter(({ main }) => roleOf(main) === role), rows = here.map(set => setRow(app, set, context));
   const targets = state.meta.targets.filter(target => targetRole(state, target) === role).map(target => targetRow(app, target));
-  return (targets.length > 0 || rows.length > 0) && part(t(`list.role.${role}`), [...targets, ...rows]);
+  return (targets.length > 0 || rows.length > 0) && part(app, { name: role, title: t(`list.role.${role}`),
+    list: here.flatMap(({ members }) => members) }, [...targets, ...rows]);
 }
 
 const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed');
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
-const part = (title, rows) => el('section', { class: 'mg-part' }, el('h3', {}, title), ...rows);
+
+/** A kind of group: its name, all of them at one touch, and the padlock of them all. */
+const part = (app, { name, title, list }, rows) => el('section', { class: 'mg-part' },
+  el('div', { class: 'mg-part-head' }, el('h3', {}, title),
+    list.length > 1 && allButton(app, list, name, t('several.ofKind', { kind: title })),
+    list.length > 1 && lockButton(app, list, name, title)), ...rows);
 
 /** A set takes one line, which unfolds to choose one of its pieces. Touching the line chooses the main one and shows all of them. */
 function setRow(app, set, context) {
@@ -171,11 +225,12 @@ function setRow(app, set, context) {
   };
   const line = row(app, { ref, picture: drawing(groupLook(main, loadTables())), title: `${name}${members.some(isTouched) ? ' ✎' : ''}`,
     detail: joined(nameAfterTitle(main), piecesText(members)), distanceM: awayFrom(context.objective, main),
-    show: () => showOnMap(members) });
+    show: () => showOnMap(members), context });
+  if (context.several) return line;
   const fold = button({ label: t(open ? 'list.fold' : 'list.unfold', { name }), icon: open ? 'up' : 'down', iconOnly: true, quiet: true,
     name: `set.${key}`, onClick: toggle });
   fold.setAttribute('aria-expanded', String(open));
-  return el('div', { class: 'mg-set' }, el('div', { class: 'mg-set-line' }, line, fold),
+  return el('div', { class: 'mg-set' }, el('div', { class: 'mg-set-line' }, line, lockButton(app, members, key, name), fold),
     open && el('div', { class: 'mg-set-pieces' }, ...members.map(group => pieceRow(app, group))));
 }
 
@@ -190,11 +245,12 @@ const isTouched = ({ meta }) => Boolean(meta?.touched);
 const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'group' && objective.ref.id === group.id)
   ? distance(group, objective) : null);
 
-function groupRow(app, group, { objective }) {
+function groupRow(app, group, context) {
   const title = groupTitle(group);
-  return row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
+  const line = row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
     title: `${title}${isTouched(group) ? ' ✎' : ''}`, detail: joined(nameAfterTitle(group), composition(group)),
-    distanceM: fromFile(group) ? null : awayFrom(objective, group) });
+    distanceM: fromFile(group) ? null : awayFrom(context.objective, group), context });
+  return context.several ? line : el('div', { class: 'mg-set-line' }, line, lockButton(app, [group], `group ${group.id}`, title));
 }
 
 function targetRow(app, target) {
@@ -203,7 +259,8 @@ function targetRow(app, target) {
     detail: t('list.onMap'), distanceM: null });
 }
 
-function row(app, { ref, picture, title, detail, distanceM, show = () => app.session.show(ref) }) {
+function row(app, { ref, picture, title, detail, distanceM, show = () => app.session.show(ref), context = {} }) {
+  if (context.several) return pickRow(app, { ref, picture, title, detail });
   const chosen = app.session.selection.get();
   const on = chosen?.kind === ref.kind && chosen.id === ref.id && chosen.alone === Boolean(ref.alone);
   return el('button', { type: 'button', class: 'mg-item', 'aria-current': on ? 'true' : null, onclick: () => {
@@ -212,6 +269,14 @@ function row(app, { ref, picture, title, detail, distanceM, show = () => app.ses
   } }, el('span', { class: 'mg-item-picture' }, picture),
     el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)),
   distanceM !== null && el('span', { class: 'mg-item-end' }, distanceText(distanceM)));
+}
+
+/** The line of a group while several are being chosen: it has a box, and stays where it is. */
+function pickRow({ session }, { ref, picture, title, detail }) {
+  const taken = session.many.get().includes(ref.id), box = el('span', { class: 'mg-tickbox' }, taken && icon('check'));
+  return el('button', { type: 'button', class: 'mg-item', name: `pick.${ref.id}`, 'aria-pressed': String(taken),
+    onclick: () => toggle(session, [ref.id]) }, box, el('span', { class: 'mg-item-picture' }, picture),
+  el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)));
 }
 
 /** The drawing of a thing, as on the map. */
@@ -223,14 +288,14 @@ function drawing({ html }) {
 
 // ---- what came with the file: maybe more than a thousand groups, folded, with a search
 
-function filePart(theirs, search, row) {
+function filePart(app, theirs, search, row) {
   const lists = el('div', {});
   const draw = () => {
     const words = search.text.trim().toLowerCase();
     const found = words ? theirs.filter(group => `${group.name} ${composition(group)}`.toLowerCase().includes(words)) : theirs;
-    lists.replaceChildren(...SIDES.flatMap(side => ['vehicle', 'static', 'air', 'ship'].map(kind =>
-      kindPart(found.filter(group => group.side === side && KINDS[group.category] === kind), side, kind, Boolean(words), row)))
-        .filter(Boolean),
+    const of = (side, kind) => found.filter(group => group.side === side && KINDS[group.category] === kind);
+    lists.replaceChildren(...SIDES.flatMap(side => ['vehicle', 'static', 'air', 'ship']
+      .map(kind => kindPart(app, of(side, kind), { side, kind, open: Boolean(words) }, row))).filter(Boolean),
     found.length ? '' : note(t('list.nothingFound')));
   };
   const field = el('input', { type: 'search', name: 'search', placeholder: t('list.search'), 'aria-label': t('list.search'),
@@ -244,10 +309,12 @@ function filePart(theirs, search, row) {
   return el('section', { class: 'mg-part' }, el('h3', {}, t('list.inFile')), el('div', { class: 'mg-field mg-search' }, field), lists);
 }
 
-function kindPart(found, side, kind, open, row) {
+function kindPart(app, found, { side, kind, open }, row) {
   if (!found.length) return null;
   const more = found.length - SHOWN;
-  const title = el('span', {}, sideMark(side), ` ${t(`list.kind.${kind}`)}`);
+  const title = el('span', {}, sideMark(side), ` ${t(`list.kind.${kind}`)}`), name = `file.${side}.${kind}`, what = t(`list.kind.${kind}`);
+  const all = el('div', { class: 'mg-part-head' }, el('span', {}, t('several.allOfThem', { n: found.length })),
+    allButton(app, found, name, t('several.ofKind', { kind: what })), lockButton(app, found, name, what));
   return section({ id: `file.${side}.${kind}${open ? '.found' : ''}`, title, summary: number(found.length), open,
-    body: [...found.slice(0, SHOWN).map(row), more > 0 && note(t('list.more', { n: more }))].filter(Boolean) });
+    body: [found.length > 1 && all, ...found.slice(0, SHOWN).map(row), more > 0 && note(t('list.more', { n: more }))].filter(Boolean) });
 }

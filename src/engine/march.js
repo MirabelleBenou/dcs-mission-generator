@@ -4,7 +4,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
 import { bestLevel, escortFor, leastEscort, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
-import { COLUMN_EXTRA_M, ROUND_ABOUT_MIN, TIME_ON_TARGET_MIN } from '../core/limits.js';
+import { COLUMN_EXTRA_M, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
 import { drawPoint, inReach, isAllowed, ringTouches } from './search.js';
 import { ARMED_CLEARANCE_M, armedPlaces, isClearOfTroops, isFreeRoad, nearestM, sharedShare } from './troops.js';
 
@@ -30,7 +30,7 @@ const WINDING_AT_MOST = 2.5;
 /** A way in the air, for the straight line. */
 const DETOUR = 1.2;
 /** The place not to reach comes this long after the meeting, at least and at most. */
-const GOES_ON_MIN = { least: TIME_ON_TARGET_MIN, most: 25 };
+const GOES_ON_MIN = { least: SESSION.helicopter.overMin, most: 25 };
 const MEETING_RADIUS_M = 250;
 
 /**
@@ -98,8 +98,9 @@ function findWay(world, random, base) {
     const before = readPath(terrain.roads.path(from, meeting), fromM.path[1]);
     const after = before && readPath(terrain.roads.path(meeting, to), AFTER_M.path[1]);
     if (!after || before.lengthM < fromM.path[0] || after.lengthM < AFTER_M.path[0] || turnsBack(before, after)) continue;
-    if (after.milestones.some((p) => distance(p, base) < BASE_CLEARANCE_M)) continue;
     if ([...before.milestones, ...after.milestones].some((p) => ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    // the base may be the nearest to the place that was asked: a road that ends further on may still go by it
+    if (after.milestones.some((p) => distance(p, base) < BASE_CLEARANCE_M)) continue;
     const points = [...before.points, ...after.points.slice(1)];
     const way = { meeting, points, meetM: before.lengthM, lengthM: before.lengthM + after.lengthM };
     if (!isOnTheWay(terrain, way) || !isFreeRoad(points, mission.standing)) continue;

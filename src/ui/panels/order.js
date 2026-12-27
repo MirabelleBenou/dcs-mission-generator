@@ -21,6 +21,7 @@ const BUTTON = 'generate';
 /**
  * @typedef {Object} Generator
  * @property {boolean} isOpen   the order is shown instead of the list
+ * @property {number} draws     how many since the page opened: what each one says first is read from its top
  * @property {import('../home.js').Start} start
  * @property {(app: import('../app.js').App) => Node} render
  * @property {(app: import('../app.js').App) => HTMLElement[]} foot
@@ -30,7 +31,7 @@ const BUTTON = 'generate';
 
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
 export function createGenerator(app, terrain) {
-  let order = freshOrder(), isOpen = false, wish = null;
+  let order = freshOrder(), isOpen = false, wish = null, draws = 0;
 
   const refresh = () => app.show('mission');
   const set = changes => {
@@ -87,6 +88,7 @@ export function createGenerator(app, terrain) {
     if (!tries) message(placedText(app.store.state), { kind: 'done' });
     order = asked;
     isOpen = false;
+    draws++;
     refresh();
   }
 
@@ -109,6 +111,9 @@ export function createGenerator(app, terrain) {
     another,
     get isOpen() {
       return isOpen;
+    },
+    get draws() {
+      return draws;
     },
     start: { id: 'generate', icon: 'dice', run: open,
       inFoot: ({ store }) => store?.state.meta.generator && { label: labelOf(t('order.again')), onClick: again } },

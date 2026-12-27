@@ -6,7 +6,7 @@ import { candidateBases, isInSession } from './bases.js';
 import { rangeOf } from '../core/budget.js';
 import { compared, friendsFacing, lineBetween } from './contact.js';
 import { driveOf, firstHour } from './drive.js';
-import { TIME_ON_TARGET_MIN } from '../core/limits.js';
+import { SESSION } from '../core/limits.js';
 import { runwayObjective } from './objective.js';
 import { strengthOf } from './strength.js';
 import { isLongArm, levelOf } from '../core/threats.js';
@@ -105,7 +105,7 @@ function givenMarch(world, random, objective) {
     const meeting = meetSoonest(world, drive, base);
     return { base, meeting, leftS: drive.end.atS - meeting.atS };
   }).filter(({ base, meeting }, i, all) => all.length === 1 || isInSession(world, meeting, base) || i === 0);
-  const best = chances.find(({ leftS }) => leftS >= TIME_ON_TARGET_MIN * 60)
+  const best = chances.find(({ leftS }) => leftS >= SESSION.helicopter.overMin * 60)
     || chances.reduce((most, one) => (one.leftS > most.leftS ? one : most));
   // the players keep the hour of the last draw, as long as nobody gave the column another way or another pace
   const isSame = world.order.objective.isKept && last.meeting && distance(drive.at(last.meeting.atS), last.meeting) < SAME_PLACE_M

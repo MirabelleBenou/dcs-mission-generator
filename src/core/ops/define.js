@@ -44,6 +44,8 @@ export const NAME = { type: 'string', minLength: 1 };
 export const YES_NO = { type: 'boolean' };
 export const METRES = { type: 'number', minimum: 0 };
 export const DEGREES = { type: 'number' };
+/** An hour, in seconds from the start of the mission. */
+export const SECONDS = { type: 'number', minimum: 0 };
 export const ID = { type: 'integer', minimum: 1 };
 export const SIDE = { enum: SIDES };
 export const CATEGORY = { enum: CATEGORIES };
@@ -67,10 +69,11 @@ export const WAYPOINT_FIELDS = {
   'altM?': { type: 'number', minimum: -500, maximum: 30000 },
   'altRef?': { enum: ['MSL', 'AGL'] },
   'speedKmh?': { type: 'number', minimum: 1, maximum: 3000 },
-  'etaS?': { type: 'number', minimum: 0 },
+  'etaS?': SECONDS,
   'type?': { enum: WAYPOINT_TYPES },
   'formation?': { enum: MARCH_FORMATIONS },
   'airbaseId?': ID,
+  'padId?': ID,
 };
 export const WAYPOINT = fields({ pos: POINT, ...WAYPOINT_FIELDS });
 

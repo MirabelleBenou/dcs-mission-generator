@@ -136,6 +136,7 @@ export function flightGroup(tables, { id, name, category, type, task, units, sta
   const { frequencyMhz = 251 } = typeInfo(tables, category, type);
   return {
     ...DAY_START,
+    start_time: get(start, 'ETA'),
     groupId: id,
     name,
     x: get(start, 'x'),

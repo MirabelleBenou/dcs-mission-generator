@@ -5,17 +5,21 @@ import { citedText } from './cited.js';
 import { el } from './dom.js';
 import { groupRef, heldBy } from './held.js';
 import { t } from './i18n.js';
-import { button, confirmLoss, openWindow } from './kit.js';
+import { button, confirmLoss, message, openWindow } from './kit.js';
 import { sayRefusal } from './refusals.js';
-import { isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
+import { isSiteLocked, isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
+import { askSentences } from './spoken_of.js';
 import { groupOfRef } from './titles.js';
 
 const BESIDE_M = [500, 1000, 2000];
 
 /** Takes a thing away. If a trigger, a task or a link still names it, asks first. @param {import('./session.js').Session} session */
 export async function remove(session, { kind, id }) {
+  const group = groupOfRef(session.store.state, { kind, id });
+  if (group && isSiteLocked(session.store.state, group.id)) return void message(t('lock.stays'), { kind: 'error' });
   const refs = kind === 'group' && isTogether(session, id) ? await askWhole(setOf(session.store.state, id), id) : [{ kind, id }];
   if (refs) await keepingGroup(session, () => removeAnd(session, refs, 'op.delete'));
+  return undefined;
 }
 
 /** When the unit in hand goes away, its group is in hand: what is left of it is what the user was working on. */
@@ -38,13 +42,16 @@ const askWhole = (set, id) => new Promise(answer => {
     actions: [choice(t('choose.thisGroup'), [{ id }]), choice(t('choose.wholeSite'), set.members, true)] });
 });
 
-async function removeAnd(session, refs, label, after = []) {
+export async function removeAnd(session, refs, label, after = []) {
+  const said = await askSentences(session.store, refs);
+  if (!said) return;
   const run = evenIfReferenced => session.store.run('apply_batch',
-    { label, operations: [{ op: 'delete_objects', input: { refs, evenIfReferenced } }, ...after] }, label);
+    { label, operations: [...said.before, { op: 'delete_objects', input: { refs, evenIfReferenced } }, ...after] }, label);
   const result = run(false);
   if (result.ok) return;
   const { code, params } = result.error.params;
   if (code !== 'STILL_REFERENCED') return void sayRefusal(result.error);
+  if (params.references.every(said.isKnown)) return void run(true);
   const text = citedText(params.references);
   if (await confirmLoss({ title: t('delete.named.title'), text, verb: t('delete.named.verb') })) run(true);
 }

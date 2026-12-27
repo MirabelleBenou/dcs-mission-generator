@@ -21,7 +21,7 @@ src/core/                    Lua, zip, .miz, state, operations, views, checks
 src/terrain/                 reading a terrain file; ground, roads, bridges, buildings, airfields
 src/engine/                  the generator: templates, threat budget, objective, placement
 src/export/                  Mission Plan work file, flight packages, layers, briefing (and its sentences, briefing_fr.json, briefing_en.json)
-src/ui/                      the screen; src/ui/rp.js is the only file that touches the Route Planner
+src/ui/                      the screen; src/ui/rp.js and src/ui/rp_ground.js are the only files that touch the Route Planner
 src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
 src/main.js                  entry point of the page
@@ -147,20 +147,27 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
 | put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `restore_group` |
-| tasks | `add_task`, `remove_task`, `set_ai_option` |
+| settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `restore_group` |
+| tasks | `add_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
-| triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
+| triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
 | frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_drawings`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
-`set_airbase({ airbaseId or padId, side?, dynamicSpawn?, hotStart?, unlimited? })` puts an airfield on a side, or on none (`'neutrals'`), and sets its stock or that of a pad (`src/core/stocks.js`): open to those who come during the game, with their engines running or not, without limits or with those of its lists. An airfield that opens gets the list of every aircraft that DCS brings, as in its editor (`dynamic_spawn.json`). It returns `stock`. A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
+`set_airbase({ airbaseId or padId, side?, dynamicSpawn?, hotStart?, unlimited?, amounts? })` puts an airfield on a side, or on none (`'neutrals'`), and sets its stock or that of a pad (`src/core/stocks.js`): open to those who come during the game, with their engines running or not, without limits or with those of its lists. An airfield that opens gets the list of every aircraft that DCS brings, as in its editor (`dynamic_spawn.json`). It returns `stock`. `amounts: { aircraft: { [type]: n }, otherAircraft, weapons, fuelT: { jet, gasoline, methanol, diesel } }` says how many there are: what is named is counted from then on, the rest stays as it was, and `unlimited: true` stops counting. The aircraft are all written, for the DCS editor puts a hundred of each that a list leaves out: `otherAircraft: 0` leaves only those that are named. `weapons` is the same number for each kind, and only where the DCS editor has listed them (`STOCK_UNKNOWN`): our tables have no name for a weapon of a stock. `stock.amounts` gives them back, null for what is not counted. A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
 
 `restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
 
 **Who puts by batch.** Every operation that changes a group that is there takes `touch: false`: the group is then not marked as taken in hand by the user. For the generator only.
+
+**Several things in one operation.** `move_objects`, `rotate_objects` and `duplicate_objects` take `refs`, and are one step of undo.
+
+- **The route** of a group that moves goes along (`shift`), or stays but for its start (`keep`). With `route: 'loop'`, which is what the page asks for, it goes along when it comes back to its start, the last point within 300 m of the first (`comesBack` of `src/core/route.js`): a patrol takes its round with it, a convoy still goes where it was going. That holds for ground groups and ships, never for an aircraft, whose points are aimed at something. A point of the round that follows the roads goes back on its road when that is less than 600 m away (`backOnRoads`), but for the start and what comes back on it; further, it stays, and the route says how much is across country. `rotate_objects` has `turn` and `loop`. The paths on the roads and the hours are worked out again.
+- **Room.** With `nearbyM`, a group that cannot stand where it falls takes the closest place around, up to that distance, and is named in `aside`; one that finds none stays as it was, with all of its site, and is named in `left`. The operation is refused when none finds any.
+- `copy_settings({ fromGroupId, toGroupIds, sections })` gives the settings of a group to others: `orders`, `formation`, `skill`, `route`, `load`, `livery`, `radio`, `aircraftOptions`. `sectionsOf(group)` says what a group has to give, `canTake(section, from, to)` who can take it; what a group could not take is in `skipped`.
+- `lock_groups({ groupIds, locked })`: the next draw leaves a locked group where it is, and the page neither moves it, turns it nor takes it away. Its settings stay open. Nothing of it is in the mission that DCS reads.
 
 **One question for each kind of unit** (`src/core/fitness.js`): what is refused when a unit is put is refused when it joins a group or changes, and the checks ask the same of what is there. An operation asks, builds, then puts away.
 
@@ -182,7 +189,7 @@ set_weather({
 
 - **The wind of DCS is not its setting.** It takes the wind « at 10 m » for that of the sea: on a base at 250 m it blows a third harder, and about twice as hard at 300 m above any ground. `windAt(winds, groundM, heightM)` gives the real one: the free wind is 45^0.2 times the setting at the level of the sea, the settings at 2000 and 8000 m, and a blend of the two vectors between two levels; under 500 m the ground slows it down by a power of the height, whose exponent falls with the altitude. The numbers are those that the VEAF measured in DCS 2.9.31 on the map of Syria (`dcs-wind-model`, in the white papers of its Mission Creation Tools), in a static weather; nobody has measured another map here.
 - `baseWind` works out the setting of the ground (`settingFor`). On a base above 1080 m the wind of 2000 m commands: both are set, and `WIND_OUT_OF_REACH` refuses another one at 2000 m given with it.
-- `weatherOnBase(state, terrain, side)` is the weather with the real wind on the base of the players in the place of the setting: the briefing and the METAR are written from it. `baseOfPlayers` says which base; a deck is at the level of the sea.
+- `weatherOnBase(state, terrain, side)` is the weather with the real wind on the base of the players in the place of the setting: the METAR is written from it. `baseOfPlayers` says which base; a deck is at the level of the sea. **The briefing tells one weather to everybody**, that of the mission, « at 10 m, at sea level »: the wind of a base would say who is there. That of each base (`windsAtStarts`) is in the flights of its own side.
 - **Fog** goes in `fog2`, the form that DCS keeps; the old one is read when there is no other. `autoFog` lets DCS make it. DCS does not have fog and dust at once: FOG_AND_DUST.
 - **A dynamic weather** has no cloud and no wind of ours: NO_WIND_IN_DYNAMIC. Nobody can foretell it, and the briefing says so.
 - `sunTimes({ date, lat, lon, utcOffsetH })`: by the clock of the map (`tables.weather.utcOffsetH`), good to a minute or two; no entry for a map whose clock nobody has read.
@@ -201,8 +208,11 @@ set_weather({
 
 **What a group is told at a point.** Three operations, and one list for a point: `tasksAt(state, groupId, index)` gives `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`, in the order in which DCS reads it. Something that we do not know shows under its DCS name (`dcs`), and keeps its place and its text.
 
-- `add_task({ groupId, index, task, params, position?, until?, when? })`. The names are those of `src/core/jobs.js`: `attackGroup`, `attackUnit`, `attackScenery`, `bombPoint`, `bombRunway`, `orbit`, `escort`, `follow`, `land`, `refuel`, `pickUp`, `dropOff`, `waitForTransport`, `fireAtPoint`, `hold`, `engageGroup`, `engageInZone`, `engageTargets`, `cap`, `sweep`, `cas`, `sead`, `antiShip`, `tanker`, `awacs`, `fac`, `designate`, `setFrequency`, `tacan`, `switchWaypoint`, `runScript`. The schema of `params` depends on the task: `taskParams()` of `src/core/ops/jobs.js` gives them all, as plain JSON.
-- `until: { durationS?, flag? }` says when it stops; `when: { flag?, chancePct? }` on what it starts.
+- `add_task({ groupId, index, task, params, position?, until?, when?, name?, enabled? })`. The names are those of `src/core/jobs.js`: `attackGroup`, `attackUnit`, `attackScenery`, `bombPoint`, `bombRunway`, `orbit`, `escort`, `follow`, `land`, `refuel`, `pickUp`, `dropOff`, `waitForTransport`, `fireAtPoint`, `hold`, `engageGroup`, `engageInZone`, `engageTargets`, `cap`, `sweep`, `cas`, `sead`, `antiShip`, `tanker`, `awacs`, `fac`, `designate`, `setFrequency`, `tacan`, `switchWaypoint`, `runScript`. The schema of `params` depends on the task: `taskParams()` of `src/core/ops/jobs.js` gives them all, as plain JSON.
+- `until: { durationS?, atS?, flag? }` says when it stops (`atS`: at that hour, in seconds from the start of the mission, however late the group came); `when: { flag?, chancePct? }` on what it starts.
+- `name` is what the author calls the task, and `enabled: false` leaves it in the list without doing it. To change a task, a screen takes it away and writes it again: it gives both back, as `tasksAt` says them. A task that a point has once (`cap`, `sead`…) keeps them by itself.
+- `move_task({ groupId, index, taskIndex, toTaskIndex })` changes the order.
+- An escort goes with the other flight as far as `untilIndex` in the route of that one, or to its end.
 - `jobsFor(category, task)` says what a group can be told with this task of DCS. **The DCS editor takes away without a word what is out of place** when it opens a mission: here it is refused (`TASK_NOT_FOR_ROLE`, with the tasks that would do), and `TASK_OUT_OF_PLACE` finds what a change of task left behind.
 - What would come after something that never ends is refused (`NEVER_REACHED`): an orbit without `until` keeps a flight for ever.
 - `set_ai_option({ groupId, option, value, index? })`: how it behaves from that point on; `null` takes the option away. `optionsFor(category)` of `src/core/options.js` gives the options with their values, for a screen.
@@ -210,12 +220,44 @@ set_weather({
 
 **Where a flight starts.** `set_start({ groupId, start, airbaseId | padId, stands?, pos?, headingDeg? })`: `parkingCold`, `parkingHot`, `runway`, `groundCold`, `groundHot` or `air`. Without a place, only the engines change. `add_flight` asks the same (`src/core/starts.js`), and takes `padId`, `seat` (`Client`, or `Player` for one aircraft alone) and `livery`.
 
+**Where it comes down.** A waypoint of type `land` or `landRefuelRearm` takes `airbaseId`, or `padId` for a helicopter: it is then tied to the pad as the DCS editor ties it, and stays on it when the pad moves (`src/core/landings.js`). `landRefuelRearm` stops for ten minutes, as in the editor.
+
+**At what hour.** Every hour is in seconds from the start of the mission. `startS`, in `add_flight` and `set_start`, is that of the start; `etaS`, at a waypoint, fixes when the flight passes, and its speed follows; the points without one follow from their speed. `UNREACHABLE_TIME` says the first hour that can be kept.
+
+- **A flight without players that starts later** has the form of the DCS editor: `start_time` and the hour of the first point, fixed. DCS puts it there at that hour, and not before: until then its stands look empty. It then starts its engines and taxies: count that time between `startS` and the `etaS` of the first waypoint, for the core only knows the way between them. No real mission of ours does it: they have only aircraft that stay parked (`uncontrolled`, which `set_group` sets), and flights that a trigger brings (`lateActivation`). To have it seen on its stand from the beginning, one needs `uncontrolled` and a trigger that gives it the command `Start`, which no sentence of ours writes.
+- **Players** take their seats when they come: with a `startS`, DCS makes them wait, and the operation says so (`PLAYERS_WAIT`). Leave it out, and fix the hour of their first waypoint.
+- `lateActivation` has its own hours, counted from the activation: BAD_VALUE with a `startS`.
+
+**Several flights together, one call per role.** `H` is the hour of the objective, in seconds; `tests/node/core/roles.test.js` runs all of this.
+
+```js
+// cap: on station from H-15 to H+20. The role brings « engage what flies »; the racetrack goes between its point and the next one
+run('add_flight', { ...ai, type: 'F-15C', role: 'cap', startS: H - 2700, route: [{ pos: a, altM, etaS: H - 900 }, { pos: b, altM, speedKmh }, home] });
+run('add_task', { groupId, index: 1, task: 'orbit', params: { pattern: 'raceTrack', altM, speedKmh }, until: { atS: H + 1200 } });
+// sead: the radars that cover the others, from H-12 to H+10. The role brings « engage the radars »
+run('add_flight', { ...ai, type: 'F-16C_50', role: 'sead', startS, route: [{ pos: a, altM, etaS: H - 720 }, { pos: b, altM, speedKmh }, home] });
+run('add_task', { groupId, index: 1, task: 'engageGroup', params: { targetId: samId, weapon: 'antiRadarMissiles' } });
+run('add_task', { groupId, index: 1, task: 'orbit', params: { pattern: 'raceTrack' }, until: { atS: H + 600 } });
+// support or strike: over the target at H-5; the attack is at the point before it
+run('add_flight', { ...ai, type: 'F-4E-45MC', role: 'cas', startS, route: [{ pos: ip, altM, speedKmh }, { pos: target, altM, etaS: H - 300 }, home] });
+run('add_task', { groupId, index: 1, task: 'attackGroup', params: { targetId, weapon: 'ironBombs' } });
+// escort: from the point where they meet to point 3 of the route of the others
+run('add_flight', { ...ai, type: 'F-15C', role: 'escort', startS, route: [{ pos: meeting, altM, etaS: H - 900 }, home] });
+run('add_task', { groupId, index: 1, task: 'escort', params: { targetId: strikeId, engageWithinKm: 60, untilIndex: 3 } });
+// players: no startS; the hour of the first point says when they leave
+run('add_flight', { ...players, type: 'Mi-24P', role: 'strike', route: [{ pos: first, etaS: H - 720 }, { pos: target, etaS: H }, home] });
+```
+
+`ai` is `{ side, country, count, player: false, start: 'parkingCold', airbaseId }`, `home` `{ pos, type: 'land', airbaseId }`. A plane that attacks a group or a unit goes on `cas` or `sead`: on a `strike`, the task « Ground Attack » of DCS, it can only be given places (`bombPoint`, `attackScenery`). A helicopter on a `strike` flies with « CAS »: groups and units, not places.
+
 **A pad.** `add_farp({ side, country, pos, kind: 'farp' | 'singlePad' | 'invisible', … })` puts the pad, its radio, its stock, and beside it the trucks without which DCS neither refuels nor arms (`SERVICE_MISSING` says what this country has not).
 
-**The equipment of a type.** `list_equipment({ type, what, country?, task? })`: `payloads`, `weapons`, `liveries`, `radios`, `options` or `tasks`.
+**The equipment of a type.** `list_equipment({ type, what, country?, task? })`: `payloads`, `weapons`, `liveries`, `callsigns`, `radios`, `options` or `tasks`.
 
 - `set_radio({ unitIds, radio, channels })`, for the aircraft of a player: DCS writes no radio for the others.
 - `set_aircraft_options({ unitIds, options })`. A setting that the aircraft of the file has and that our tables do not know can be changed too.
+- **A callsign** (`set_unit({ callsign })`) is, by country, a name or a number. A name, « Enfield12 », is the second of flight Enfield 1: the whole flight takes it, and its last figure is the place of the aircraft, as in the DCS editor; `callsigns` lists those of a country and a type. A number, of three figures at most, is that of one aircraft; the list is then empty. `CALLSIGN_TWICE` is a check.
+- **A number on the hull** (`onboard`) has three figures. DCS never gives one twice in a country: neither do we refuse it, it is said (`ONBOARD_TAKEN`).
 - **A livery** that nobody chose is that of the country, of its side if it has none (`defaultLivery` of `src/core/liveries.js`): without one, the DCS editor writes the first of its list. An empty text asks for the plain colours. A livery that DCS does not bring is written, and said (`LIVERY_UNKNOWN`): the player may have it.
 - `liveries.json`, `equipment.json` and `dynamic_spawn.json` come from `tools/tables/build_equipment.py`; the rule of the default liveries, and those that we chose, are in `default_liveries.py`.
 
@@ -360,7 +402,7 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 
 ## 10 · The page
 
-`src/ui/rp.js` wraps the Route Planner; no other file names one of its globals. Its `/* global */` comment lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
+`src/ui/rp.js` wraps the Route Planner, with `src/ui/rp_ground.js` for the ground that the view in 3D reads; no other file names one of its globals. The `/* global */` comment of each lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
 
 | file | what it holds |
 |---|---|
@@ -378,8 +420,10 @@ session.run(op, input, labelKey)     // store.run, and the refusal said in one s
 session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
 session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point, alone }, point: place of a waypoint in the route, or null;
                                      // alone: this group without the rest of its site
+session.many                         // { get(), set(ids), subscribe(fn) }: the ids of several groups in hand. Never with a selection: one empties the other
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
-                                     // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group
+                                     // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group, and { several }:
+                                     // true while each tap adds a group to those in hand, or takes it out
 session.show(ref)                    // the map goes there
 ```
 
@@ -387,11 +431,14 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 
 **What is in hand** — `src/ui/held.js`. A site that stands in several groups, one group, or one unit: `heldBy(session)` says which. The whole comes first, always: the first touch on any mark of a group gives its site or the group, the next one goes a step closer, to what is under the finger; what was just put, or chosen in the panel, is touched whole first. A unit moves alone only when it is the one in hand. `stepBack(session)` is one step back, for the button of the bar, Escape and a tap beside. After it has put something, a tool gives its place to `choose`, with the whole in hand, unless its option `inARow` is on; a touch on what is there already chooses it with every tool that puts things.
 
+**Several in hand** — `src/ui/several.js`. While `several` is on, a tap adds a group (its whole site, or all that a folded symbol stands for) or takes it out, and a drag that starts on the ground or on a group that is not in hand draws a frame; two fingers still move the map. With a mouse, the Shift key does both without the button. A drag of one of them, or of the disc in their middle, moves them all; the handle of the disc turns them around the middle. While the hand moves, only a picture of their symbols goes along (`carried.js`): the operation runs once, at the end, since with a hundred groups it takes longer than the time between two images. What stays where it is (locked, on the parking of a base, tied to another) does not stop the others, and the message at the end counts it. The panel chooses a whole side or a whole kind, and gives the settings of one group to the others.
+
 **The map** — `src/ui/map/`. `map.js` makes one `scene` out of the state, the selection, the tool and the view, and gives it to each layer; a layer touches only what is not as before. A view of the core that did not change is the same object, so what is drawn from it is kept.
 
 | file | what it holds |
 |---|---|
 | `things.js` | what is shown (groups and targets), what folds under what, the range of a threat; pure |
+| `zone.js` | the zone of the sentence that is open: its size, and the handle that slides it |
 | `look.js` | the colour of a side, the symbol of a group; the lists of the panels draw the same ones |
 | `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
 | `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
@@ -402,8 +449,12 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `handles.js` | the points of the route in hand, and what turns it; a point that lies on its own group gives way to it, unless the points are in hand |
 | `gestures.js` | what a drag does: one operation of the core, run again at each step |
 | `lift.js` | moves the map just enough for what was chosen to stand above the editing bar |
+| `again.js` | two taps in the same place are for the same thing, even when the first one made the bar grow or the map slide |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
+| `profile.js` | the ground profile of the Route Planner follows the chosen group; `profile_data.js` (pure) says what it is given: the route, the road under it, what fires on it, our terrain when the relief of DCS does not answer |
+| `profile_lent.js` | how it is given: its functions read our route in the place of its own for as long as each of them runs, so that it never keeps, draws or saves ours |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
+| `several.js`, `carried.js`, `frame.js` | what a drag does to several groups, the picture of them that goes along, the frame that takes them |
 | `tools/` | the six tools |
 
 **The view in 3D** — `src/ui/view3d/`. It lies over the map and shows three kilometres around the chosen thing, or around the middle of the map: the relief of DCS, the map that is shown, the buildings, the units. It reads the state and the session, and changes nothing but `session.selection`; when what is chosen is not on its table, it goes there. WebGL 2, without a library; no picture is drawn while nothing moves, and closing it gives the context back.
@@ -421,7 +472,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `renderer.js`, `meshes.js`, `shaders.js`, `gpu.js` | one picture: what is drawn, from which numbers, by which programs, through WebGL |
 | `hands.js`, `labels.js`, `card.js` | the finger, the mouse and the keys; the names; the words |
 
-`rp.js` gives it `reliefAround(centre, sideM)`, the altitudes of the relief tiles, and `pictureOfGround(centre, sideM, sizePx)`, the map that is shown as a picture with the north of DCS up; both answer null without a network. The view then takes `terrain.altitudeM`, or a flat ground, and says so.
+`rp_ground.js` gives it `reliefAround(centre, sideM)`, the altitudes of the relief tiles, and `pictureOfGround(centre, sideM, sizePx)`, the map that is shown as a picture with the north of DCS up; both answer null without a network. The view then takes `terrain.altitudeM`, or a flat ground, and says so.
 
 `data/tables/unit_sizes.json` holds the box that DCS gives each type (`boxesM`), our shape for it (`types`, `families`, `roles`), and the kinds of buildings of the map by their footprint (`scenery`): DCS does not say how high these are, so their height is supposed, and the view says it. A new type needs a line there only when the shape of its family does not suit it.
 
@@ -435,7 +486,9 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
 | `order_flights.js`, `roles.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; `roleOptions(type, year, tables)` says which roles a type can have that year, and what keeps it from the others. **The generator does not read `role` and `crew` yet** |
 | `equipment/` | what a group has and is told: one folded section each, whose summary is enough most of the time (below) |
-| `settings.js`, `triggers.js`, `briefing.js` | the other tabs |
+| `settings.js`, `briefing.js` | two other tabs |
+| `triggers/` | the tab of the triggers: `panel.js`; `sentence.js`, a sentence of ours whose blanks are its buttons; `blank.js` and `spot.js`, the choice that opens under it, and the finger on the map; `new.js`, the twelve as they would read here; `offered.js`, what suits a draw; `file.js`, those of the file; `of_group.js`, the section of a group; `words.js` and `write.js`, how a sentence reads and how it is written |
+| `scripts/` | the scripts of the user, a section of the settings |
 | `templates/` | the window of the templates: `filters.js` and `footprint.js` (pure), `plan.js` from above and to scale, `preview.js` in 3D, `shelf.js` those that the device keeps, `editor.js` and `hands.js` to change one |
 | `weather/` | the weather in the settings: `section.js` (its three ways), `clouds.js`, `wind.js`, `air.js`, `centres.js` with its `chart.js`; `sun.js` is a line of the date |
 
@@ -492,12 +545,13 @@ DCS holds a trigger twice: `trigrules`, as its author wrote it, and `trig`, the 
 **A sentence** is one trigger, or two, that we write with conditions and actions of the DCS editor, never a script. There are twelve, a closed list: `data/tables/trigger_recipes.json` (`tables.triggerRecipes`) has the title, the sentence with its `{blanks}`, the traps and the fields of each, in French and in English; `sentences.js` has what each one writes.
 
 ```js
-startValues(tables, recipe, 'fr')                     // recipes.js: what the blanks of a new sentence hold: numbers, choices, texts
+startOf(ctx, recipe, { side, language, nameOf?, calls? })   // starts.js: { values }, true in this mission as they stand, or { lacks }
+proposalsFor(ctx, wish)                               // proposals.js: two or three `{ recipe, values }` that suit the last draw
 add_trigger({ recipe, name?, values })                // { sentenceId, values, traps, warnings }
 set_trigger({ sentenceId, name?, values? })           // only what changes; null empties a blank; no values: written again
 delete_trigger({ sentenceId })
 list_triggers({})                                     // { sentences, fromFile, scripts }
-  // sentences: [{ id, recipe, name, values, places, traps, problems: [{ code, params, refs }] }]
+  // sentences: [{ id, recipe, name, values, places, zoneId, traps, problems: [{ code, params, refs }] }]
   // fromFile:  [{ index, name, kind, event, conditions: [Piece], actions: [Piece], missing: [{ field, kind, id }] }]
   // scripts:   [{ name, loadAt, problems }], in the order in which they load
 describeTrigger(state, index, tables)                 // describe.js: one of `fromFile`, ours or not
@@ -505,10 +559,12 @@ describeTrigger(state, index, tables)                 // describe.js: one of `fr
 
 - **Fields.** `type` says what a blank takes: `group` (a `groupId`, of one of `categories`), `place` and `target` (a ref), `metres`, `seconds`, `percent`, `number` (with `min`, `max`, `default`; `shownIn` is the unit for the screen), `text` (with a `start` in each language), `choice`, `side`. A `side` that is not given is found: that of the flight, else the only side with players, else the one that faces the group; else MISSING_FIELD.
 - **A sentence id is not a trigger id.** A trigger is known by its place in the list (`{ kind: 'trigger', id: place }`), which can change; a sentence by its id, which does not (`{ kind: 'sentence', id }` in `changed`).
+- **What a sentence starts with** is about the mission that is open: its objective, the patrol closest to it, the hour at which its players arrive, a distance at which none of them is when it starts. A group that already waits is called first, none is called twice, and nothing is offered that a check would complain of. `unseen` in the table: nobody has seen this sentence play in DCS yet, and the screen says so.
+- **Its zone** goes around what it names. When somebody moves it, it stays there while the words change (`ZONE_APART` says how far it is); `set_trigger` without `values`, or another place, puts it back.
 - **Pieces.** `{ code, known, values }`: `code` is a predicate, `and` or `or`; the sentence of each is in `data/tables/trigger_catalog.json` (`tables.triggerCatalog`: `predicates`, `joins`, `kinds`, `events`). One that is not `known` is shown by its name. A value has a `type`, a `value`, and for a thing its `ref`, its `label` and whether it is `missing`. A script is said (number of lines, first line), never shown.
 - **What goes with a sentence.** Its texts are in the dictionary, its zone is its own. The group that it calls gets `lateActivation`, and loses it when no trigger calls it any more, unless it waited before us.
 - **The notes** say which sentence was written with which values. They are compared with the mission each time: a sentence that was changed in the DCS editor is a trigger of the file from then on (NOT_OURS).
-- **Scripts.** `add_file({ name, text, loadAt? })`: the file goes in the .miz as it is and loads when the mission starts, or one second later (`afterLibraries`), in the order of the list. `lua-check.js` reads it as the Lua 5.1 of DCS would: BAD_LUA, LUA_LIMIT. What asks for `os`, `io`, `lfs`, `require` or `package` is taken, with a warning.
+- **Scripts.** `set_file({ name, text?, loadAt? })` gives one another text or another hour. The few lines typed on the screen are `mission_lines.lua`, which loads after all the others. `add_file({ name, text, loadAt? })`: the file goes in the .miz as it is and loads when the mission starts, or one second later (`afterLibraries`), in the order of the list. `lua-check.js` reads it as the Lua 5.1 of DCS would: BAD_LUA, LUA_LIMIT. What asks for `os`, `io`, `lfs`, `require` or `package` is taken, with a warning.
 - **Checks.** `check.js` gives `sentenceProblems` and `scriptProblems`, in the form of the entries of `CHECKS` in `checks.js`, and `sentencesNaming`, in the form of `referencesTo`, for the names that the file does not say.
 
 ## 12 · What goes out — `src/export/`

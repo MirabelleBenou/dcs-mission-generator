@@ -39,17 +39,25 @@ export function handleLayer() {
     return place => marks.some(mark => far(mark, place) < COVERED_PX);
   };
 
+  /** The numbers of the points under the group, in one mark beside its symbol; from close, ahead of the unit that the others follow. */
+  const numbersOf = ({ side, key, view }, { close }, under) => {
+    const ahead = close.has(key) && { look: 'mg-aside mg-ahead', turnDeg: Math.round(view.headingDeg + northDeg(view)) };
+    return under.length ? [['aside', { at: where(view).at, html: `<span class="mg-knob mg-${side}">${under.join(', ')}</span>`, size: 32,
+      look: 'mg-aside', ...ahead }]] : [];
+  };
+
   const points = (group, scene) => {
-    const { selection, touch, close } = scene, { side, key, view } = group, isUnder = underGroup(group, scene);
-    // from close, its units stand behind the first one: the number goes ahead of it
-    const ahead = { look: 'mg-aside mg-ahead', turnDeg: Math.round(view.headingDeg + northDeg(view)) };
-    const aside = close.has(key) ? ahead : { look: 'mg-aside' };
-    return view.route.slice(1).map((point, i) => {
-      const n = i + 1, chosen = selection.point === n, mark = { at: where(point).at, html: `<span class="mg-knob mg-${side}">${n}</span>`,
-        size: touch ? 44 : 32 };
-      return [`point ${n}`, !chosen && isUnder(point) ? { ...mark, ...aside }
-        : { ...mark, look: chosen ? 'mg-on' : '', grip: `point ${n}`, title: t('map.point', { n }), focusable: true }];
+    const { selection, touch } = scene, isUnder = underGroup(group, scene), under = [];
+    const marks = group.view.route.slice(1).flatMap((point, i) => {
+      const n = i + 1, chosen = selection.point === n;
+      if (!chosen && isUnder(point)) {
+        under.push(n);
+        return [];
+      }
+      return [[`point ${n}`, { at: where(point).at, html: `<span class="mg-knob mg-${group.side}">${n}</span>`, size: touch ? 44 : 32,
+        look: chosen ? 'mg-on' : '', grip: `point ${n}`, title: t('map.point', { n }), focusable: true }]];
     });
+    return [...marks, ...numbersOf(group, scene, under)];
   };
 
   const inserts = (group, scene) => {
@@ -77,15 +85,28 @@ export function handleLayer() {
       title: t('map.turn', { n: Math.round(thing.headingDeg) }), focusable: true, front: touch ? 1 : 0 }]];
   };
 
+  /** A disc in the middle of several groups says how many are in hand: it moves them all; its handle turns them around it. */
+  const several = ({ many, middle }) => {
+    const { x, y } = map().latLngToContainerPoint(where(middle).at), line = `<i class="mg-stem mg-ink" style="height:${HEADING_PX}px"></i>`;
+    return [
+      ['several', { at: where(middle).at, html: `<span class="mg-puck">${many.size}</span>`, size: 48, grip: 'several', focusable: true,
+        title: t('several.disc', { n: many.size }) }],
+      ...(many.size > 1 ? [['several-turn', { at: map().containerPointToLatLng([x, y - HEADING_PX]), html: line + headingLook('ink').html,
+        size: 44, grip: 'several-turn', title: t('several.turn'), focusable: true }]] : []),
+    ];
+  };
+
   // a flight in the air exists once its first point is there: until then, only this says where it starts
   const start = ({ from, side = 'blue' }) => ['start', { at: where(from).at, html: `<span class="mg-knob mg-${side}">0</span>`, size: 32 }];
 
   return {
     draw(scene) {
-      const { selected, editing, tool, gesturing } = scene;
+      const { selected, editing, tool, gesturing, many } = scene;
       if (editing && tool.options.from) return layer.draw(new Map([start(tool.options)]));
+      if (editing && many.size && tool.name === 'choose') return layer.draw(new Map(several(scene)));
       const group = editing && tool.name === 'choose' && selected?.kind === 'group' ? selected : null;
       if (!group) return layer.draw(new Map());
+      if (scene.lockedInHand) return layer.draw(new Map(points(group, scene)));
       return layer.draw(new Map([
         ...points(group, scene),
         ...(gesturing ? [] : inserts(group, scene)),

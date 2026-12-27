@@ -49,10 +49,11 @@ export function createLabels(choose) {
     /**
      * Puts each name over its group, the nearest first.
      * @param {Named[]} named @param {import('./camera.js').Camera} camera
-     * @param {{ chosen: import('./units.js').ViewUnit|null, isHidden: (unit: Object) => boolean, covered: Room[] }} about  the chosen group
-     *   has its card: no name for it, and none over the pin of the chosen unit; `covered`: where the view says something else
+     * @param {{ chosen: import('./units.js').ViewUnit|null, isHeld: (id: number) => boolean, isHidden: (unit: Object) => boolean,
+     *   covered: Room[] }} about  no name for a group that is in hand, and none over the pin of the chosen unit; `covered`: where the view
+     *   says something else
      */
-    place(named, camera, { chosen, isHidden, covered }) {
+    place(named, camera, { chosen, isHeld, isHidden, covered }) {
       const { width, height, outdoors, stretch } = camera.frame, taken = chosen ? [...covered, pinOf(chosen, camera)] : [...covered];
       const spots = named.map(group => {
         const { x, y, z, shape } = group.unit;
@@ -70,7 +71,7 @@ export function createLabels(choose) {
           button.hidden = false;
           label.width = button.offsetWidth;
         }
-        const room = inside && group.id !== chosen?.group.id && roomFor(label.width, [x, y], width, taken);
+        const room = inside && !isHeld(group.id) && roomFor(label.width, [x, y], width, taken);
         button.hidden = !room;
         if (!room) continue;
         taken.push(room);

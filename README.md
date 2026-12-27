@@ -13,7 +13,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 ## What it does today
 
 - **Open a `.miz`**, edit it, save it. Your triggers, your scripts and what the tool cannot edit are kept, and listed.
-- **Place** ground groups (type, number, formation, side), 35 ready-made templates (SAM sites, columns, depots…), buildings, and player flights on a parking stand or in the air. Drag, turn, duplicate, remove; routes follow the roads.
+- **Place** ground groups (type, number, formation, side), 38 ready-made templates (SAM sites, columns, depots…), buildings, and player flights on a parking stand or in the air. Drag, turn, duplicate, remove; routes follow the roads.
 - **Equip a flight**: a ready loadout for its role and its year, or station by station with only what DCS takes there and the mass that follows; livery, radio channels, settings of the type, start. What one aircraft has goes to the others in one touch.
 - **Give tasks in sentences**: "Escort …", "Attack …", "Circle …", with the target shown on the map, and set how the AI behaves. Some tasks have not been seen in a real mission yet: the screen says which.
 - **Mark a target** that is already on the map of DCS: a bridge, a building, a runway.

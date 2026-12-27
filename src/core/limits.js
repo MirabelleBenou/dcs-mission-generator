@@ -36,8 +36,6 @@ export const CONTACT_LEAD_MIN = 5;
 export const ROUND_ABOUT_MIN = 4;
 /** What a force has to stand without help, whatever the players do. */
 export const HOLDS_AT_LEAST_MIN = 10;
-/** What the players need to find their target and to deal with it. */
-export const TIME_ON_TARGET_MIN = 15;
 /**
  * What a session holds, by kind of aircraft: the minutes before the wheels leave the ground, those spent around the objective, and the rest
  * on the way, at `kmh` or at a share of the cruise speed of the type. Nobody flies at his cruise speed from one end to the other, and a

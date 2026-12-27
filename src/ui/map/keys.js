@@ -2,6 +2,7 @@
 import { remove } from '../actions.js';
 import { stepBack } from '../held.js';
 import { map, mode } from '../rp.js';
+import { chooseSeveral, removeAll } from '../several.js';
 import { removePoint } from './tools/choose.js';
 
 /**
@@ -23,15 +24,17 @@ export function listenToKeyboard(app, tapMiddle) {
 
 /** One thing at a time: the tool, the points, then one step back in what is in hand. */
 function leave(session) {
-  const { selection, tool } = session, { name, options } = tool.get();
+  const { selection, many, tool } = session, { name, options } = tool.get();
   if (name !== 'choose') tool.set('choose');
   else if (options.addPoints) tool.set('choose', { addPoints: false });
+  else if (many.get().length) many.set([]);
+  else if (options.several) chooseSeveral(session, false);
   else selection.set(stepBack(session));
 }
 
 function takeAway(session) {
+  if (session.many.get().length) return void removeAll(session);
   const chosen = session.selection.get();
-  if (!chosen || chosen.kind === 'zone') return;
-  if (chosen.point) removePoint(session, chosen);
-  else remove(session, chosen);
+  if (!chosen || chosen.kind === 'zone') return undefined;
+  return void (chosen.point ? removePoint(session, chosen) : remove(session, chosen));
 }

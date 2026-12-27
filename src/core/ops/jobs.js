@@ -9,10 +9,11 @@ import { problemWith } from '../schema.js';
 import { typeInfo } from '../tables.js';
 import { Refusal } from '../refusal.js';
 import { FORMS } from './job-forms.js';
-import { ID, NAME, REFUSALS, defineOp, fields } from './define.js';
+import { ID, NAME, REFUSALS, TITLE, YES_NO, defineOp, fields } from './define.js';
 
 const PLACE = { type: 'integer', minimum: 0 };
-const UNTIL = fields({ 'durationS?': { type: 'integer', minimum: 1 }, 'flag?': NAME }),
+/** `atS`: at this hour, in seconds from the start of the mission, however late the group came. */
+const UNTIL = fields({ 'durationS?': { type: 'integer', minimum: 1 }, 'atS?': { type: 'integer', minimum: 1 }, 'flag?': NAME }),
   WHEN = fields({ 'flag?': NAME, 'chancePct?': { type: 'integer', minimum: 1, maximum: 100 } });
 const NO_POINT = { code: 'BAD_VALUE', when: 'no point has this index, or the point has no such task' };
 const TASKS = 'what the point tells the group now: `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`';
@@ -63,10 +64,15 @@ function requireParams(job, params) {
 
 /** Around what is to be done: when to stop, and on what condition it starts. */
 function controlled(deed, until, when) {
-  const stopCondition = until && { duration: until.durationS, userFlag: until.flag },
+  const stopCondition = until && { time: until.atS, duration: until.durationS, userFlag: until.flag },
     condition = when && { probability: when.chancePct, userFlag: when.flag };
   if (!stopCondition && !condition) return deed;
   return { id: 'ControlledTask', params: { task: deed, ...(condition && { condition }), ...(stopCondition && { stopCondition }) } };
+}
+
+/** The name that its author gave to an entry, and whether it is on: what is not said is as before. */
+function labelled(entry, before, { name = get(before, 'name'), enabled = get(before, 'enabled') !== false }) {
+  return { ...entry, enabled, ...(name && { name }) };
 }
 
 /** Refuses a list where something comes after what never ends, unless it was so already. */
@@ -88,6 +94,8 @@ export const addTask = defineOp({
     'position?': PLACE,
     'until?': UNTIL,
     'when?': WHEN,
+    'name?': TITLE,
+    'enabled?': YES_NO,
   }),
   refuses: [
     REFUSALS.notFound,
@@ -110,7 +118,7 @@ export const addTask = defineOp({
     { code: 'UNKNOWN_TYPE', when: 'no helicopter has this type, for the one that troops wait for' },
   ],
   returns: { taskIndex: 'the place of the task in the list of the point, from 0', tasks: TASKS },
-  run(ctx, { groupId, index, task, params = {}, position, until, when }) {
+  run(ctx, { groupId, index, task, params = {}, position, until, when, name, enabled }) {
     const { state, tables } = ctx,
       { placement, point, points } = pointOf(state, groupId, index),
       { category } = placement,
@@ -123,9 +131,11 @@ export const addTask = defineOp({
     const made = FORMS[task].make({ ctx, placement, point, index }, params),
       { id, key } = { id: dcsNameOf(task, category), key: JOBS[task].key };
     const isCommand = orderly && id !== 'GoToWaypoint',
-      deed = isCommand ? command(id, made) : { id, ...(key && { key }), params: made },
-      entry = fromJS({ number: 0, auto: false, enabled: true, ...controlled(deed, until, when) });
+      deed = isCommand ? command(id, made) : { id, ...(key && { key }), params: made };
     const there = JOBS[task].once ? entries.findIndex((one) => jobOf(one, category) === task) : -1,
+      entry = fromJS(
+        labelled({ number: 0, auto: false, enabled: true, ...controlled(deed, until, when) }, entries[there], { name, enabled }),
+      ),
       taskIndex = there >= 0 ? there : (position ?? entries.length),
       next = there >= 0 ? entries.with(there, entry) : entries.toSpliced(taskIndex, 0, entry);
     requireReached(entries, next, category);
@@ -148,6 +158,29 @@ export const removeTask = defineOp({
     if (taskIndex >= entries.length) throw new Refusal('BAD_VALUE', { field: 'taskIndex', minimum: 0, maximum: entries.length - 1 });
     const left = entries.filter((entry, i) => (taskIndex === undefined ? get(entry, 'auto') === true : i !== taskIndex));
     return savePoint(state, placement, index, withEntries(point, left, groupId));
+  },
+});
+
+export const moveTask = defineOp({
+  name: 'move_task',
+  touches: true,
+  summary: 'Puts a task of a point at another place in its list: DCS does them from the first to the last.',
+  input: fields({ groupId: ID, index: PLACE, taskIndex: PLACE, toTaskIndex: PLACE }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.notForCategory,
+    NO_POINT,
+    { code: 'NEVER_REACHED', when: 'something would come after what never ends' },
+  ],
+  returns: { taskIndex: 'the place of the task now', tasks: TASKS },
+  run({ state }, { groupId, index, taskIndex, toTaskIndex }) {
+    const { placement, point } = pointOf(state, groupId, index),
+      entries = entriesOf(point);
+    for (const [field, value] of Object.entries({ taskIndex, toTaskIndex }))
+      if (value >= entries.length) throw new Refusal('BAD_VALUE', { field, minimum: 0, maximum: entries.length - 1 });
+    const next = entries.toSpliced(taskIndex, 1).toSpliced(toTaskIndex, 0, entries[taskIndex]);
+    requireReached(entries, next, placement.category);
+    return { ...savePoint(state, placement, index, withEntries(point, next, groupId)), taskIndex: toTaskIndex };
   },
 });
 

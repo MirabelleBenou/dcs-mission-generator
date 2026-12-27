@@ -6,13 +6,15 @@ import { meetFriends, withReach } from './contact.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
 import { isInSession } from './bases.js';
 import { GENRES } from './genres.js';
+import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
-import { travel } from './geometry.js';
-import { SEARCH_RINGS_M, drawPoint, hasSide, inReach, isAllowed, isOnEnemySide, isPossible, ringTouches, shuffle } from './search.js';
+import {
+  SEARCH_RINGS_M, drawPoint, hasSide, inReach, isAllowed, isOnEnemySide, isPossible, ringTouches, shuffle,
+} from './search.js';
 import { findTemplate } from './templates.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 

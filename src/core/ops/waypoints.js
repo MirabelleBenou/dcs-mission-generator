@@ -2,7 +2,7 @@
 import { assign, get, list } from '../lua.js';
 import { findGroup, mapUnits, originOf, saveGroup, touch } from '../edit.js';
 import { setText } from '../dictionary.js';
-import { LANDS, MARCH_FORMATIONS, USUAL, isParked, pointFields, pointsOf, putRoute, roadLegs, waypoint } from '../route.js';
+import { LANDS, MARCH_FORMATIONS, NO_BASE, USUAL, isParked, pointFields, pointsOf, putRoute, roadLegs, waypoint } from '../route.js';
 import { namesWaypoints } from '../references.js';
 import { groupById } from '../views.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from '../kinds.js';
@@ -19,11 +19,15 @@ const RETURNS = {
   roadLegs: 'by leg: `road` with its path, `unknown` when DCS will look for a road that we do not know, or `offRoad`',
 };
 const STATIC = { code: 'STATIC_HAS_NO_ROUTE', when: 'a static does not move' };
-const FIRST = { code: 'FIRST_POINT', when: 'the start has no hour, no type and no end: it is moved, or its group is' };
-const LANDING = { code: 'NEED_AIRBASE', when: 'a point that lands, without `airbaseId`' };
+const FIRST = {
+  code: 'FIRST_POINT',
+  when: 'the start has no type and no end, and its hour is that of `set_start`: it is moved, or its group is',
+};
+const LANDING = { code: 'NEED_AIRBASE', when: 'a point that lands, without `airbaseId` nor `padId`' },
+  PAD = { code: 'WRONG_PAD', when: 'a plane on a pad, a pad of another side, or something that is not a pad; `why` says which' };
 const LONELY = { code: 'FEW_POINTS', when: 'a flight in the air would have nowhere to fly to' };
 const COMMON = [REFUSALS.notFound, REFUSALS.water, REFUSALS.noTime, STATIC];
-const NEW_POINTS = [...COMMON, REFUSALS.outside, REFUSALS.notForCategory, REFUSALS.speedAndTime, LANDING];
+const NEW_POINTS = [...COMMON, REFUSALS.outside, REFUSALS.notForCategory, REFUSALS.speedAndTime, LANDING, PAD];
 const BAD_INDEX = { code: 'BAD_VALUE', when: 'no point has this index' };
 
 /** The group whose route changes. Refused: NOT_FOUND, STATIC_HAS_NO_ROUTE. */
@@ -92,9 +96,9 @@ function likeBefore(category, before) {
   return { ...(speedKmh > 1 && { speedKmh }), ...(MARCH_FORMATIONS.includes(formation.formation) && formation), ...level };
 }
 
-function newPointAfter(ctx, category, before, point) {
-  const { speedKmh, ...like } = likeBefore(category, before);
-  return waypoint(ctx, category, { ...like, ...(speedKmh !== undefined && point.etaS === undefined && { speedKmh }), ...point });
+function newPointAfter(ctx, group, before, point) {
+  const { speedKmh, ...like } = likeBefore(group.category, before);
+  return waypoint(ctx, group, { ...like, ...(speedKmh !== undefined && point.etaS === undefined && { speedKmh }), ...point });
 }
 
 export const setRoute = defineOp({
@@ -110,7 +114,7 @@ export const setRoute = defineOp({
       [start, ...old] = found.points;
     if (followRoads !== undefined && category !== 'vehicle') throw new Refusal('NOT_A_GROUND_GROUP', { category });
     const march = followRoads === undefined ? {} : { formation: followRoads ? ON_ROAD : 'Off Road' };
-    const next = points.map((point) => waypoint(ctx, category, { ...march, ...point })),
+    const next = points.map((point) => waypoint(ctx, found.placement, { ...march, ...point })),
       action = march.formation ?? points[0]?.formation;
     const first = category === 'vehicle' && action ? assign(start, { action, type: 'Turning Point' }) : start;
     return saveRoute(ctx, found, [first, ...next], { removedTasks: old.flatMap(tasksOf) });
@@ -129,7 +133,7 @@ export const addWaypoint = defineOp({
       { placement, points } = found,
       at = afterIndex ?? points.length - 1;
     requireIndex(at, points);
-    const result = saveRoute(ctx, found, points.toSpliced(at + 1, 0, newPointAfter(ctx, placement.category, points[at], point)), {
+    const result = saveRoute(ctx, found, points.toSpliced(at + 1, 0, newPointAfter(ctx, placement, points[at], point)), {
       index: at + 1,
     });
     return at + 1 < points.length ? { ...result, warnings: [...result.warnings, ...numberWarnings(placement.table)] } : result;
@@ -182,16 +186,16 @@ export const setWaypoint = defineOp({
   touches: true,
   summary: 'Changes the settings of a point: name, height, speed or hour, type, formation; what is not given stays.',
   input: fields({ groupId: ID, index: INDEX, ...WAYPOINT_FIELDS }),
-  refuses: [...COMMON, REFUSALS.notForCategory, REFUSALS.speedAndTime, LANDING, FIRST, BAD_INDEX],
+  refuses: [...COMMON, REFUSALS.notForCategory, REFUSALS.speedAndTime, LANDING, PAD, FIRST, BAD_INDEX],
   returns: RETURNS,
   run(ctx, { groupId, index, name, ...wanted }) {
     const found = routeOf(ctx.state, groupId),
       { placement, points } = found,
       { category } = placement;
     requireIndex(index, points);
-    const wrong = index === 0 && ['etaS', 'type', 'airbaseId'].find((field) => wanted[field] !== undefined);
+    const wrong = index === 0 && ['etaS', 'type', 'airbaseId', 'padId'].find((field) => wanted[field] !== undefined);
     if (wrong) throw new Refusal('FIRST_POINT', { field: wrong });
-    const changes = pointFields(ctx, category, wanted, points[index]);
+    const changes = pointFields(ctx, placement, wanted, points[index]);
     if (index === 0) return named(setStart(ctx, found, changes), groupId, index, name);
     const leaves = wanted.type && !LANDS.includes(wanted.type) ? leftBase(category, points, index) : {};
     const result = saveRoute(ctx, found, points.with(index, assign(points[index], { ...leaves, ...changes })));
@@ -204,7 +208,7 @@ function leftBase(category, points, index) {
   const { altM, altRef } = { ...USUAL[category], ...likeBefore(category, points[index - 1]) },
     onBase = ['airdromeId', 'helipadId', 'linkUnit'].some((key) => get(points[index], key) !== undefined);
   const level = onBase ? { alt: altM, alt_type: altRef === 'AGL' ? 'RADIO' : 'BARO' } : {};
-  return { airdromeId: undefined, helipadId: undefined, linkUnit: undefined, ...level };
+  return { ...NO_BASE, ...level };
 }
 
 /** The result with a point named: its name is changed where it is, in the dictionary or in the mission. */
@@ -278,7 +282,7 @@ export const setRoadMode = defineOp({
       { points } = found,
       last = toIndex ?? points.length - 1;
     requireIndex(Math.max(fromIndex, last), points);
-    const changes = pointFields(ctx, category, { formation: follow ? ON_ROAD : offRoadFormation });
+    const changes = pointFields(ctx, { category }, { formation: follow ? ON_ROAD : offRoadFormation });
     return saveRoute(
       ctx,
       found,

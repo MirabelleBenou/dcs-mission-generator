@@ -80,7 +80,7 @@ export function addVehicles(ctx, state, input) {
   const placed = standing(ctx, specs, names.units, { country, pos, headingDeg, layout, spacingM, road: action === ON_ROAD });
   const built = placed.map((unit, i) => ({ id: ids.unit + i, ...unit }));
   const group = vehicleGroup({ id: ids.group, name: names.name, units: built, action, orders, lateActivation });
-  const table = routed(ctx, 'vehicle', fromJS(group), route),
+  const table = routed(ctx, { category: 'vehicle', side }, fromJS(group), route),
     laid = specs.some((spec) => spec.pos) ? {} : { formation: layout, spacingM };
   const next = insertGroup(ctx, state, { side, country, category: 'vehicle' }, table, {
     source: 'placed',
@@ -92,9 +92,9 @@ export function addVehicles(ctx, state, input) {
 }
 
 /** The table of a new group with the waypoints that follow its start. */
-export function routed(ctx, category, table, route) {
+export function routed(ctx, group, table, route) {
   if (!route.length) return table;
-  return putRoute(ctx, { table, category }, [...pointsOf(table), ...route.map((point) => waypoint(ctx, category, point))]).table;
+  return putRoute(ctx, { ...group, table }, [...pointsOf(table), ...route.map((point) => waypoint(ctx, group, point))]).table;
 }
 
 /** Adds one static, with its stock when it is a depot or a helicopter pad. */
