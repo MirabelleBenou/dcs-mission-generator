@@ -36,7 +36,7 @@ export const fromFile = group => !group.meta?.source;
 export function missionList(app, { search, unfolded, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
   const theirs = all.filter(fromFile), met = whereMet(state, all, story), way = wayThere(state, all, met);
-  const checks = checksOf(app), far = stillTooFar(state, checks);
+  const checks = checksOf(app), far = stillTooFar(state, () => checks);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),

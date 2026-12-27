@@ -2,8 +2,13 @@
 import { el } from '../dom.js';
 import { drawnText } from '../why.js';
 
-/** For as long as the checks agree. @param {Object} state @param {Object[]} checks  as checksOf() gives them */
-export const stillTooFar = ({ meta: { generator } }, checks) => checks.some(({ code, state }) => code === 'TOO_FAR' && state === 'toSee')
-  && generator?.refused?.find(({ code }) => code === 'TOO_FAR_FOR_SESSION');
+/**
+ * It is said for as long as the checks agree.
+ * @param {Object} state @param {() => Object[]} checksNow  asked only when the draw said so: on a large mission they take a while
+ */
+export function stillTooFar({ meta: { generator } }, checksNow) {
+  const far = generator?.refused?.find(({ code }) => code === 'TOO_FAR_FOR_SESSION');
+  return far && checksNow().some(({ code, state }) => code === 'TOO_FAR' && state === 'toSee') ? far : null;
+}
 
 export const farNotice = far => el('div', { class: 'mg-notice mg-far', role: 'note' }, drawnText(far));
