@@ -4,7 +4,9 @@
 
 A mission editor for DCS World, in the browser, on a computer, a tablet or a phone. Open a `.miz` or start from an empty map, place and move what you want, have the generator build a strike around an objective if you like, and take the `.miz` back: what you did not touch comes out as it was.
 
-**[Use it online](https://mirabellebenou.github.io/dcs-mission-generator/dist/dcs_mission_generator.html)** · **[Download the offline page](https://github.com/MirabelleBenou/dcs-mission-generator/releases)**
+**[Use it online](https://mirabellebenou.github.io/dcs-mission-generator/)** · **[Download the offline page](https://github.com/MirabelleBenou/dcs-mission-generator/releases)**
+
+> ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou). A big thank you for your support!
 
 > **Not tried in DCS yet.** The missions it writes are read back and compared, but none has been opened or flown in the game. Keep a copy of your mission before you replace it.
 
