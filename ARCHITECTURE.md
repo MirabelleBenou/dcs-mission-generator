@@ -22,6 +22,7 @@ src/terrain/                 reading a terrain file; ground, roads, bridges, bui
 src/engine/                  the generator: templates, threat budget, objective, placement
 src/export/                  Mission Plan work file, flight packages, layers
 src/ui/                      the screen; src/ui/rp.js is the only file that touches the Route Planner
+src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
@@ -203,7 +204,7 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
 | `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)` |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.terrain`, `openMission(store)`, `closeMission()`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
 | `src/ui/i18n.js` | `t('key', { n })` |
@@ -215,6 +216,7 @@ session.run(op, input, labelKey)     // store.run, and the refusal said in one s
 session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
 session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point }, point: place of a waypoint in the route, or null
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
+                                     // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group
 session.show(ref)                    // the map goes there
 ```
 
