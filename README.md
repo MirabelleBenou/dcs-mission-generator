@@ -31,7 +31,7 @@ French and English, eight themes. Nothing leaves your device: your missions are 
 
 **Online**: the link above. The terrain of Syria (7 MB) is downloaded once, then kept on the device.
 
-**Offline**: download `dcs_mission_generator_offline.html` (15 MB) from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
+**Offline**: download `dcs_mission_generator_offline.html` (17 MB) from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
 
 Each release gives the SHA-256 of its two files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
 
