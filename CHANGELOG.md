@@ -13,12 +13,35 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
-**The page**
-- One HTML file, opened from the disk or from a server: the map of Syria, in the eight themes of DCS Mission Plan, in French and in English, on a computer, a tablet and a phone.
-- The map is the Route Planner of DCS Mission Plan `MP-V2.5.0`: same backgrounds, display options, search, ruler and drawing tools; symbols are NATO or silhouettes, as you choose.
-- Four tabs at the left of the map: Mission, Triggers, Settings, Briefing; below 1024 pixels, five tabs at the bottom, the map being one of them.
-- The home page and its three starts. *An empty map* opens the editing mode: a bar of six tools under the map, undo and redo, and *Finish…* with what will come out. What does not work yet says which version brings it.
-- The page says that nothing has been tried in DCS yet.
+## MG-V0.1.0 — 2026-12-27
 
-**The offline page**
-- `dcs_mission_generator_offline.html`, with each release: the same page with the terrain of Syria inside. Nothing is downloaded, except the map backgrounds when there is a network.
+The first version: open a mission or start from an empty map, edit, generate a strike if you like, take the files. **Nothing has been tried in DCS yet**: the missions are read back and compared, none has been opened in the game. Keep a copy of yours.
+
+**The mission file**
+- A `.miz` opens and comes out as it was: every file of it is the same, byte for byte, as long as you touch nothing; then only what you touch changes. Triggers, scripts and what the tool cannot edit are kept, and listed.
+- Everything can be undone and redone. The work is kept on the device, and found again when the page opens.
+
+**The map and its six tools**
+- Choose, Unit, Template, Building, Target, Flight, with a mouse or a finger: put, drag, turn, duplicate, remove. A whole site moves together, or one unit alone.
+- Routes: points added, inserted, dragged, removed; the path follows the roads of the map while you drag. Speed and formation at each point.
+- 35 templates of ground groups, East and NATO, at three levels, with the vehicles of the year of the mission.
+- Bridges, buildings and runways that are already on the map of DCS can be marked as targets.
+- Player flights at a stand, on the ground or in the air, armed for their role and their year.
+
+**The generator**
+- A strike: thirteen kinds of objective, cold war or modern, three levels of difficulty, with or without player flights, anywhere in Syria.
+- It adds to the mission and leaves alone what you placed, opened, locked or changed. The same order with the same seed gives the same mission. It says why each group is where it is, and what it could not place.
+
+**Checks, settings, briefing**
+- Checks after every step: ground under each unit, slope, stands, hours, threat to the players, objects one on the other. They warn; the mission stays yours.
+- Date, hour, weather (simple, or one of the presets of DCS), side of each country and airfield.
+- A briefing written from the mission, in French or in English, that you can correct line by line.
+
+**What goes out**
+- The `.miz`, a work file for DCS Mission Plan, a flight package for each player flight, and map layers. What the players are told of the enemy is up to you: reported, exact, or nothing.
+
+**The page**
+- One HTML file, online or from the disk, on a computer, a tablet and a phone; French and English; the eight themes of DCS Mission Plan. The map is its Route Planner (`MP-V2.5.0` and what followed): backgrounds, search, ruler, drawings, NATO symbols or silhouettes.
+- Online, the terrain of Syria (7 MB) is downloaded once and kept on the device. `dcs_mission_generator_offline.html` has it inside.
+
+**Not yet**: maps other than Syria open without their ground, roads and stands; close support, interdiction and air defence missions; tasks and loadouts to set by hand; triggers and scripts to write.
