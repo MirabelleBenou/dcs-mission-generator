@@ -89,22 +89,27 @@ function closestOn(a, b, place) {
   return { x: a.x + dx * kept, y: a.y + dy * kept };
 }
 
-/** Where a flight finds the objective. One that drives is met on its way: where that way comes closest to a point of the flight. */
+/**
+ * Where a flight finds the objective. One that drives is met on its way: where that way comes closest to a point of the flight; `rolls` is
+ * then its site, which is no longer where it started.
+ */
 function meetingPlace(state, { route }) {
   const { objective } = state.meta,
-    way = (objective?.group && groupById(state, objective.group)?.route) || [];
+    group = objective?.group && groupById(state, objective.group),
+    way = group?.route ?? [];
   if (way.length < 2) return objectivePlace(state);
   const meetings = route
     .slice(1)
     .flatMap((point) => way.slice(1).map((to, i) => closestOn(way[i], to, point)).map((at) => ({ at, away: distance(at, point) })));
-  return meetings.reduce((best, one) => (one.away < best.away ? one : best), { at: objectivePlace(state), away: Infinity }).at;
+  const { at } = meetings.reduce((best, one) => (one.away < best.away ? one : best), { at: objectivePlace(state), away: Infinity });
+  return { ...at, rolls: siteOf(group) };
 }
 
 const answers = new WeakMap();
 
 /** What a flight meets, worked out once, for as long as neither it, nor the enemies, nor the place where it finds the objective changes. */
 function answered(question, flight, enemies, objective) {
-  const at = objective && `${objective.x} ${objective.y}`;
+  const at = objective && `${objective.x} ${objective.y} ${objective.rolls}`;
   let last = answers.get(flight);
   if (last?.enemies !== enemies || last.at !== at) answers.set(flight, (last = { enemies, at, said: new Map() }));
   if (!last.said.has(question)) last.said.set(question, question(flight, enemies, objective));
@@ -153,7 +158,7 @@ export const routeUnderFire = (ctx) => eachFlight(ctx, fireOnWay);
 
 function fireOnWay(flight, enemies, objective) {
   const legs = legsOf(flight.route, objective),
-    near = nearLegs(enemies, legs),
+    near = nearLegs(enemies, legs).filter(({ group }) => siteOf(group) !== objective?.rolls),
     fire = (arms) => arms.flatMap(({ circles }) => circles),
     distanceM = Math.round(underFire(legs, fire(near), objective).avoidableM);
   if (distanceM <= BRUSH_M) return [];

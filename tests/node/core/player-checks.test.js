@@ -134,8 +134,20 @@ test('an objective that drives is met on its way: a flight may go to any place o
   assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'good');
   does('add_group', { ...SA6, pos: at(61000, 0) });
   assert.equal(said('ROUTE_UNDER_FIRE').state, 'good', 'what covers the place of the meeting is met there');
+  does('set_route', { groupId, points: [{ pos: at(100000, 0) }, { pos: at(60000, 0) }, { pos: at(100000, 9000) }] });
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'good');
   does('set_route', { groupId, points: [{ pos: at(100000, 0) }, { pos: at(60000, 9000) }] });
   assert.deepEqual(said('OBJECTIVE_OFF_ROUTE').params.found.map(({ distanceM }) => distanceM), [9000]);
+});
+
+test('a battery that drives away is not where it started when the players come', () => {
+  const { does, said } = scene();
+  const route = [{ pos: at(180000, 60000), speedKmh: 40 }];
+  const battery = does('add_group', { ...SA6, pos: at(120000, 0), route });
+  does('add_flight', { ...PHANTOMS, role: 'cas', route: [{ pos: at(120000, 5000) }, { pos: at(180000, 60000) }] });
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'toSee');
+  does('set_objective', { groupId: battery.groupId });
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'good');
 });
 
 test('two flights that meet the same column in two places are each judged from their own', () => {
