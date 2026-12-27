@@ -60,7 +60,7 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 .mg-checks li > i { font-style: normal; }
 .mg-checks li b { font-weight: 500; }
 .mg-checks li > :is(span) { grid-column: 2; color: var(--mg-text-2); }
-.mg-wrong > i { color: var(--mp-warn); }
+.mg-wrong > i { color: var(--mg-warn); }
 .mg-unlooked b { color: var(--mg-text-2); }
 .mg-links { display: flex; flex-wrap: wrap; gap: 0 14px; }
 #mg .mg-link {
@@ -69,7 +69,7 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 }
 .mg-why li, .mg-warnings li, .mg-informations li { position: relative; padding: 3px 0 3px 18px; font-size: 13px; }
 .mg-why li::before { content: '–'; position: absolute; left: 4px; color: var(--mg-text-2); }
-.mg-warnings li::before { content: '⚠'; position: absolute; left: 0; color: var(--mp-warn); }
+.mg-warnings li::before { content: '⚠'; position: absolute; left: 0; color: var(--mg-warn); }
 .mg-informations li { color: var(--mg-text-2); }
 .mg-informations li::before { content: 'i'; position: absolute; left: 4px; font: italic 700 13px/1.5 var(--f-mono); }
 #mg .mg-heading + .mg-warnings, #mg .mg-heading + div:has(> :is(.mg-warnings, .mg-informations)) {
@@ -180,7 +180,7 @@ p.mg-label { margin-top: 14px; }
 .mg-triggers p span, .mg-triggers li small { color: var(--mg-text-2); }
 .mg-triggers li small { margin-left: 10px; font-size: 12px; }
 .mg-triggers em { font-style: normal; font-weight: 500; }
-.mg-triggers .mg-gone { text-decoration: underline; text-decoration-color: var(--mp-warn); }
+.mg-triggers .mg-gone { text-decoration: underline; text-decoration-color: var(--mg-warn); }
 .mg-briefing { padding: 4px 18px 18px; }
 .mg-briefing h3, .mg-finish h3 { margin: 16px 0 2px; color: var(--mg-text-2); font: 500 14px/1.4 var(--f-ui); }
 #mg .mg-line {
