@@ -69,11 +69,27 @@ const META = {
       additionalProperties: false,
     },
     generator: { type: ['object', 'null'] },
+    briefing: {
+      type: 'object',
+      additionalProperties: {
+        type: 'object',
+        properties: { text: { type: 'string' }, from: { type: 'string' } },
+        required: ['text', 'from'],
+        additionalProperties: false,
+      },
+    },
   },
   required: ['format', 'groups', 'targets'],
 };
 
-const EMPTY = Object.freeze({ format: FORMAT, groups: Object.freeze({}), targets: Object.freeze([]), objective: null, generator: null });
+const EMPTY = Object.freeze({
+  format: FORMAT,
+  groups: Object.freeze({}),
+  targets: Object.freeze([]),
+  objective: null,
+  generator: null,
+  briefing: Object.freeze({}),
+});
 
 /** The meta of a mission that nobody has touched here. Always the same object. */
 export function emptyMeta() {
@@ -90,9 +106,9 @@ export function readMeta(text, { groupIds, zoneIds }) {
   if (value === null || problemWith(META, value)) return EMPTY;
   const groups = Object.fromEntries(Object.entries(value.groups).filter(([id]) => groupIds.has(Number(id))));
   const targets = value.targets.map((t) => ({ ...t, zoneId: zoneIds.has(t.zoneId) ? t.zoneId : null }));
-  const { objective = null, generator = null } = value;
+  const { objective = null, generator = null, briefing = {} } = value;
   const stands = objective && (groupIds.has(objective.group) || targets.some((t) => t.id === objective.target));
-  return { format: FORMAT, groups, targets, objective: stands ? objective : null, generator };
+  return { format: FORMAT, groups, targets, objective: stands ? objective : null, generator, briefing };
 }
 
 function parse(text) {

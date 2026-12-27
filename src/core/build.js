@@ -1,5 +1,5 @@
 /** New groups, units, zones and stocks, as DCS writes them. Plain JavaScript that `fromJS` turns into tables. */
-import { get, list } from './lua.js';
+import { fromJS, get, isTable, list, relist, setIn } from './lua.js';
 import { headingFields, newPoint } from './route.js';
 import { indexOf } from './walk.js';
 import { radians } from './geo.js';
@@ -20,6 +20,21 @@ export function orderTasks(orders = {}) {
       id: 'WrappedAction',
       params: { action: { id: 'Option', params: { name: ORDER_NUMBERS[name], value: orders[name] } } },
     }));
+}
+
+/** The table of a group with other orders; those that are not given stay. An order that is there already keeps its task and its place. */
+export function withOrders(table, orders) {
+  const path = ['route', 'points', 1, 'task', 'params', 'tasks'],
+    tasks = get(table, ...path);
+  const numberOf = (task) => (get(task, 'params', 'action', 'id') === 'Option' ? get(task, 'params', 'action', 'params', 'name') : undefined);
+  const old = isTable(tasks) ? list(tasks) : [],
+    fresh = orderTasks(orders).filter((task) => !old.some((t) => numberOf(t) === task.params.action.params.name));
+  const kept = old.map((task) => {
+    const name = Object.keys(ORDER_NUMBERS).find((n) => ORDER_NUMBERS[n] === numberOf(task));
+    return orders[name] === undefined ? task : setIn(task, ['params', 'action', 'params', 'value'], orders[name]);
+  });
+  const next = [...kept, ...fresh.map((task, i) => fromJS({ ...task, number: old.length + i + 1 }))];
+  return setIn(table, path, relist(isTable(tasks) ? tasks : fromJS({}), next));
 }
 
 /** A unit of a ground group. */

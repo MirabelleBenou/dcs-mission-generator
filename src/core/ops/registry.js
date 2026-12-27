@@ -14,7 +14,8 @@ import { deleteObjects } from './remove.js';
 import { addUnit, setGroup, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
-import { newMission, setBriefing, setDateTime, setWeather } from './frame.js';
+import { correctBriefing, newMission, setBriefing, setDateTime, setWeather } from './frame.js';
+import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 
 const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
@@ -123,6 +124,7 @@ const registry = new Map(
     setGroup,
     addUnit,
     setUnit,
+    restoreGroup,
     setRoute,
     addWaypoint,
     moveWaypoint,
@@ -137,6 +139,8 @@ const registry = new Map(
     setDateTime,
     setWeather,
     setBriefing,
+    correctBriefing,
+    correctBriefing,
     applyBatch,
   ].map((op) => [op.name, op]),
 );

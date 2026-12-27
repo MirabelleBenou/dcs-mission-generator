@@ -1,6 +1,8 @@
 /** Copying things, and giving a group to another country. */
 import { assign, get, isTable, list, relist, removeIn, setIn } from '../lua.js';
-import { findGroup, findZone, freeName, insertGroup, nextIds, putZone, sideOfCountry, takeOutGroup, usedNames } from '../edit.js';
+import {
+  findGroup, findZone, freeName, insertGroup, nextIds, originOf, putZone, sideOfCountry, takeOutGroup, touch, usedNames,
+} from '../edit.js';
 import { callsignNames, callsigns } from '../build.js';
 import { isParked, pointsOf, shiftGroup } from '../route.js';
 import { citationsOfGroup } from '../references.js';
@@ -190,7 +192,7 @@ export const changeSide = defineOp({
       sideOfBase = airbaseSides(state)[airbaseId];
     if (sideOfBase && sideOfBase !== side)
       warnings.push({ code: 'AIRBASE_NOT_FRIENDLY', params: { airbaseId, side: sideOfBase }, refs: [ref] });
-    const next = insertGroup(ctx, without, { side, country, category }, moved, { ...notes, touched: true });
+    const next = touch(insertGroup(ctx, without, { side, country, category }, moved, notes), originOf(state, placement));
     return { state: withStockSide(next, table, side), changed: [ref], warnings, side };
   },
 });

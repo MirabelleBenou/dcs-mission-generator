@@ -4,7 +4,7 @@ import { blankMission } from '../blank.js';
 import { mission, setText } from '../edit.js';
 import { normalDeg } from '../geo.js';
 import { briefing, clock, weather } from '../views.js';
-import { withRoot } from '../state.js';
+import { withMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, METRES, NAME, TEXT, defineOp, fields } from './define.js';
 
@@ -158,6 +158,20 @@ export const setBriefing = defineOp({
   run({ state }, wanted) {
     const next = Object.entries(wanted).reduce((s, [name, text]) => setText(withKey(s, TEXTS[name]), [TEXTS[name]], text), state);
     return { state: next, changed: [{ kind: 'mission', id: 'briefing' }], briefing: briefing(next) };
+  },
+});
+
+export const correctBriefing = defineOp({
+  name: 'correct_briefing',
+  summary: 'Corrects a line of the briefing that is written from the mission, or gives back ours: `text` null.',
+  input: fields({ key: NAME, text: { type: ['string', 'null'] }, 'from?': TEXT }),
+  returns: { corrections: 'every correction, by the key of its line' },
+  run({ state }, { key, text, from = '' }) {
+    const { [key]: old, ...others } = state.meta.briefing;
+    const corrections = text === null ? others : { ...others, [key]: { text, from } };
+    const same = text === null ? !old : old?.text === text && old.from === from;
+    const changed = [{ kind: 'mission', id: 'briefing' }];
+    return same ? { corrections: state.meta.briefing } : { state: withMeta(state, { briefing: corrections }), changed, corrections };
   },
 });
 

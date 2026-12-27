@@ -65,7 +65,8 @@ export const WORKS = {
   arrange_units: { groupId: 4, layout: 'line', spacingM: 60 },
   delete_objects: { refs: [group(5), unit(33), zone(2)], evenIfReferenced: true },
   change_side: { groupId: 13, country: 'France' },
-  set_group: { groupId: 3, name: 'Column', hiddenOnMap: true, lateActivation: true, spawnChancePct: 50 },
+  set_group: { groupId: 3, name: 'Column', hiddenOnMap: true, lateActivation: true, spawnChancePct: 50, orders: { roe: 4, dispersalS: 0 } },
+  restore_group: { groupId: 3 },
   add_unit: { groupId: 3, skill: 'High' },
   set_unit: { unitId: 111, callsign: 'Uzi23', onboard: '42', livery: 'other', name: 'Lead' },
   set_route: { groupId: 5, points: [{ pos: at(-22000, 70000) }, { pos: at(-22000, 75000), etaS: 1200 }], followRoads: false },
@@ -87,6 +88,7 @@ export const WORKS = {
     winds: [{ altM: 0, fromDeg: 270, speedKmh: 18 }],
     fog: { visibilityM: 2000, thicknessM: 100 },
   },
+  correct_briefing: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_briefing: { title: 'Two bridges', situation: 'Line one\nLine « two »', redTask: '', neutralTask: 'x' },
   apply_batch: {
     label: 'Both',
@@ -99,7 +101,10 @@ export const WORKS = {
 };
 
 /** What must be done first on a mission for some of the inputs. */
-export const BEFORE = { set_target: [['add_target', bridge]] };
+export const BEFORE = {
+  set_target: [['add_target', bridge]],
+  restore_group: [['set_waypoint', { groupId: 3, index: 1, name: 'Halt' }]],
+};
 
 /** `[operation, code, input, operations to run first]`. The terrain is there, unless the code says that it is not. */
 export const REFUSED = [
@@ -117,6 +122,18 @@ export const REFUSED = [
   ['add_group', 'SPEED_AND_TIME', { ...tanks, route: [{ pos: at(9000, 0), etaS: 6000, speedKmh: 5 }] }],
   ['add_group', 'NOT_FOR_CATEGORY', { ...tanks, route: [{ pos: at(9000, 0), type: 'land' }] }],
   ['add_group', 'GROUP_FULL', { ...tanks, units: [{ type: 'T-55', count: 99 }, { type: 'T-55' }] }],
+
+  ['restore_group', 'NOT_FOUND', { groupId: 999 }],
+  ['restore_group', 'NOTHING_TO_RESTORE', { groupId: 3 }],
+  [
+    'restore_group',
+    'NAME_TAKEN',
+    { groupId: 3 },
+    [
+      ['set_group', { groupId: 3, name: 'Column' }],
+      ['add_group', { ...tanks, name: 'Convoy' }],
+    ],
+  ],
 
   ['add_flight', 'UNKNOWN_TYPE', { ...hind, type: 'T-55' }],
   ['add_flight', 'UNKNOWN_COUNTRY', { ...hind, country: 'Atlantis' }],
