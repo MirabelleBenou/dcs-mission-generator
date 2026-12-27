@@ -5,9 +5,9 @@ import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { between } from './random.js';
 
-const TRIES = 700;
-const WIDER_AFTER = 400;
-/** Open ground first; a clearing in a wood or a gap in a town only when nothing else is left. */
+const TRIES = 550;
+const WIDER_AFTER = 350;
+/** Open ground first, with no road through the middle; a clearing in a wood or a small field only when nothing else is left. */
 const OPEN_WITHIN_M = 300;
 const OPEN_SHARE = 0.6;
 const SHORT_LOOK_M = 200;
@@ -59,12 +59,15 @@ export function findSite(random, world, resolved, area, rules) {
     const wider = i < WIDER_AFTER ? 1 : 1.25;
     const azimuth = area.headingDeg === undefined ? random() * 360 : area.headingDeg + (random() * 2 - 1) * area.spreadDeg * wider;
     const point = travel(area.centre, azimuth, between(random, area.minM, area.maxM));
-    if (i < WIDER_AFTER && world.terrain.freeShare(point, OPEN_WITHIN_M) < OPEN_SHARE) continue;
+    if (i < WIDER_AFTER && !rules.around && !isOpen(world.terrain, point, resolved.radiusM)) continue;
     const site = siteAt(world, resolved, point, rules);
     if (site) return site;
   }
   return null;
 }
+
+const isOpen = (terrain, point, radiusM) => terrain.freeShare(point, OPEN_WITHIN_M) >= OPEN_SHARE
+  && !terrain.roads.nearest(point, radiusM / 2);
 
 /** The nearest named place, for the reader of the reasons. */
 export function nearestTown(terrain, point) {

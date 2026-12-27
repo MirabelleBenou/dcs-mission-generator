@@ -4,11 +4,11 @@ import { clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
 import { roundM } from './geometry.js';
 import { createNamer } from './names.js';
+import { pieceOf, templateInput } from './templates.js';
 import { whyColumn, whyDefence, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyRoute } from './why.js';
 
 /** The role a group plays; every other slot is air defence. */
 const ROLE_OF_SLOT = { close: 'close', patrol: 'patrol', convoy: 'patrol', friendly: 'friendly' };
-const PARTS = ['site', 'support', 'guard', 'radar'];
 /** Alarm states of DCS. */
 const [AUTOMATIC, RED] = [0, 2];
 const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
@@ -76,12 +76,12 @@ function writeAirfield({ world, scene, nameFor, push }, airfield) {
   if (airfield.defence.length) {
     push('add_group', {
       side, country, name: nameFor('airDefence'), pos: placeOf(airfield.defence[0]), orders: { alarm: level === 'easy' ? AUTOMATIC : RED },
-      units: airfield.defence.map((u) => vehicle(u, world.tables.templates.skills[level])),
+      units: airfield.defence.map((u) => ({ ...pieceOf(u), skill: world.tables.templates.skills[level] })),
       meta: { source: 'generated', role: 'airDefence', level, threatPoints: airfield.points, why },
     });
   }
   [...airfield.stores, ...airfield.parked].forEach((unit) => push('add_static', {
-    side, country, ...building(unit, nameFor('objective')), meta: { source: 'generated', role: 'objective', why },
+    side, country, ...pieceOf(unit), name: nameFor('objective'), meta: { source: 'generated', role: 'objective', why },
   }));
 }
 
@@ -99,33 +99,16 @@ function whyOf(world, scene, plan) {
   return plan.slot === 'friendly' ? whyFriends(world, scene, plan) : whyDefence(scene, plan);
 }
 
-/**
- * One group per part of a template, and one static for each building: a launcher needs its radar in its own group.
- * @returns {number} the place of the operation; its first group is the main one
- */
+/** @returns {number} the place of the operation; its first group is the main one */
 function writeTemplate({ push }, plan, notes, side) {
-  const { template, name, route = [], units } = plan;
-  const { alarm, dispersalS, skill } = template;
-  const vehicles = units.filter((u) => u.category === 'vehicle');
-  const statics = units.filter((u) => u.category === 'static');
-  const parts = template.moving ? [vehicles] : PARTS.map((part) => vehicles.filter((u) => u.part === part));
-  const groups = parts.filter((list) => list.length).map((list, i) => ({
-    category: 'vehicle', name: i ? `${name}-${list[0].part}` : name, units: list.map((u) => vehicle(u, skill)),
-    ...(route.length && { route: route.map((p) => ({ pos: placeOf(p), speedKmh: p.speedKmh, formation: 'On Road' })) }),
-    orders: { alarm, ...(dispersalS && { dispersalS }) },
-  }));
-  if (statics.length) {
-    groups.push({ category: 'static', units: statics.map((u, i) => building(u, groups.length || i ? `${name}-${i + 1}` : name)) });
-  }
-  return push('place_template', {
-    templateId: template.id, level: template.level, side, country: template.country, threatPoints: template.threatPoints, groups,
+  const { template, name, units, route = [] } = plan;
+  return push('place_template', templateInput({ ...template, units }, {
+    side, name, route: route.map((p) => ({ pos: placeOf(p), speedKmh: p.speedKmh, formation: 'On Road' })),
     meta: { source: 'generated', ...notes },
-  });
+  }));
 }
 
 const placeOf = ({ x, y }) => ({ x: roundM(x), y: roundM(y) });
-const vehicle = (unit, skill) => ({ type: unit.type, pos: placeOf(unit), headingDeg: unit.headingDeg, skill });
-const building = (unit, name) => ({ type: unit.type, pos: placeOf(unit), headingDeg: unit.headingDeg, name });
 
 function writeFighters({ world, scene, push, nameFor }, flight) {
   const { side, country } = world.means;

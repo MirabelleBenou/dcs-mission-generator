@@ -104,7 +104,7 @@ meta = {
   groups: { [groupId]: {
     source: 'generated' | 'placed',      // no entry: the group comes from the file and was not touched
     touched, locked,
-    role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'placed'
+    role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
   } },
@@ -187,10 +187,40 @@ The page downloads a terrain file on first use, checks its sha256 against `data/
 ## 8 · The generator — `src/engine/`
 
 ```js
-draw(order, { terrain, state, tables })   // { operations, name, refused: [{ role, code }] }
+draw(order, { terrain, state, tables, tries })   // { operations, name: { fr, en }, refused: [{ role, code, params? }], summary }
+
+order = {
+  genre: 'strike',
+  period: 'coldWar' | 'modern',
+  date: 'YYYY-MM-DD', startS,               // without them, those of the mission when its year fits the period
+  side: 'blue' | 'red',                     // the players
+  players: { flights: [{ groupId } | { type, count, airfieldId? }], expected?, kind?: 'plane' | 'helicopter' },
+  sessionMin, difficulty: 'easy' | 'normal' | 'hard',
+  objective: { kind: 'any' | one of OBJECTIVE_KINDS, near?: { x, y } } | { groupId } | { targetId },
+  extras: { fighters, patrols, friendly },
+  seed: 'text',
+}
 ```
 
-It returns a batch and changes nothing. Same order, same seed, same mission: same batch. One random stream per group, so that drawing one again does not move the others. It adds; it never moves or removes what the user placed, opened, locked or touched.
+It returns a batch and changes nothing. Same order, same seed, same mission: same batch.
+
+- **What it may take away**: the groups and the targets of an earlier draw (`source: 'generated'`) that nobody locked or touched; the batch starts by deleting them. Everything else stays, is in no operation, keeps its ground, and its threats count in the budget. An objective to keep is passed as `groupId` or `targetId`.
+- **One group again**: `tries` is `{ [slot]: number }`. Each slot has its own stream of numbers; raising one draws that group again, around the others, which stay where they are. Only the route of the players may follow. The slots are `objective`, `close`, `guns`, `short`, `medium`, `light`, `earlyWarning`, `patrol`, `convoy`, `friendly`, `fighters`, `route`, `force` (what the enemy fields) and `name`. `summary.slots` gives, by slot, the place in the batch of the operation that adds it.
+- **The date** of the order becomes that of the mission, since it chooses the equipment.
+- **Nothing is forced**: what finds no place is not placed, and `refused` says why. `summary` is `null` when there is no mission at all. A refusal whose role is `flight` may also be a warning (`OUT_OF_REACH`, `INITIAL_POINT_UNDER_FIRE`, `ROUTE_KEPT`…).
+- `summary`: `kind`, `year`, `budget`, `threatPoints`, `alreadyThere` (points of the enemy that was there), `base`, `objective` (`x`, `y`, `why`), `distanceM`, `network` (`terrain.roads.coverage` at the objective), `flights`, `slots`. A target on the map has no `why` of its own: its reasons are in `summary.objective.why`.
+- `src/engine/why.js` lists every reason with the names of its values (`REASONS`) and every refusal (`REFUSALS`), for the texts of the screen. `src/engine/kinds.js` gives the thirteen `OBJECTIVE_KINDS`.
+
+A template placed by hand goes through the same function as those of a draw:
+
+```js
+resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, tables)
+  // { units: [{ type, category: 'vehicle' | 'static', part, x, y, headingDeg }], country, skill, alarm, dispersalS, threatPoints, rangeM, radiusM, moving… }
+```
+
+`templateInput(resolved, { side, name, route?, meta? })` makes the input of `place_template` from it. `part` is `site`, `support`, `guard`, `radar` or `static`: one DCS group for each, since a launcher needs its radar in its own group; when the layout is `moving`, one group for all. The year replaces what was not in service; a country that lacks a type gets its equivalent, or the group goes to the joint task force of its side: use the `country` that comes back.
+
+A draw goes through one file per stage: `order`, `mission` (what is there), `bases`, `objective` or `given`, `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (the only one that knows the names of the operations).
 
 ## 9 · Checks — `src/core/checks.js`
 
