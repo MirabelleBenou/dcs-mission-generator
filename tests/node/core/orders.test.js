@@ -117,3 +117,24 @@ test('a first point without a list of tasks gets one; one with a task of another
   assert.equal(other.refuses('set_group', { groupId: 5, orders: { alarm: 1 } }, 'KEPT_AS_IS').why, 'task');
   other.does('set_group', { groupId: 5, hiddenOnMap: true });
 });
+
+test('a radar that warns a side has the action that makes it speak, as in the missions of the DCS editor', async () => {
+  const { store, does } = await smallStore();
+  const warn = { number: 1, auto: true, enabled: true, id: 'EWR', params: {} },
+    tasks = (id) => toJS(tasksOf(store.state, id));
+  const { groupId } = does('add_group', { ...TANKS, units: [{ type: '1L13 EWR' }], orders: { alarm: 2 } });
+  assert.deepEqual(tasks(groupId)[0], warn);
+  assert.deepEqual([tasks(groupId)[1].number, groupById(store.state, groupId).orders], [2, { alarm: 2 }]);
+  // one that joins a group, or that a vehicle becomes, does the same; and it goes away with the radar
+  const { unitId } = does('add_unit', { groupId: 3, type: '55G6 EWR', pos: { x: -10000, y: 49900 } });
+  assert.deepEqual(tasks(3)[0], warn);
+  assert.deepEqual(groupById(store.state, 3).orders, { roe: 2, dispersalS: 120 });
+  does('set_unit', { unitId, type: 'Ural-375' });
+  assert.deepEqual(
+    tasks(3).map(({ number, id }) => [number, id]),
+    [
+      [1, 'WrappedAction'],
+      [2, 'WrappedAction'],
+    ],
+  );
+});

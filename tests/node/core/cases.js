@@ -47,6 +47,8 @@ const site = {
 const withPiece = (piece) => ({ ...site, groups: [{ category: 'vehicle', units: [{ type: 'T-55', pos: FREE, ...piece }] }] });
 const onRoute = (point) => ({ ...site, groups: [{ category: 'vehicle', units: [{ type: 'T-55', pos: FREE }], route: [point] }] });
 const waypoint = { pos: at(-10000, 65000) };
+const MK_82 = '{BCE4E030-38E9-423E-98ED-24BE3DA87C32}',
+  S_8 = '{6A4B9E69-64FE-439a-9163-3A87FB6A4D81}';
 const bridge = { kind: 'bridge', pos: at(500, 500), headingDeg: 30, lengthM: 90, widthM: 10 };
 
 /** An input that works for each operation that changes the mission. Those that read are tried in read.test.js. */
@@ -84,6 +86,8 @@ export const WORKS = {
   },
   add_unit: { groupId: 3, skill: 'High' },
   set_unit: { unitId: 111, callsign: 'Uzi23', onboard: '42', livery: 'other', name: 'Lead' },
+  set_payload: { groupId: 11, loadout: 'sead-1994', flare: 30 },
+  set_task: { groupId: 11, task: 'SEAD' },
   set_route: { groupId: 5, points: [{ pos: at(-22000, 70000) }, { pos: at(-22000, 75000), etaS: 1200 }], followRoads: false },
   add_waypoint: { groupId: 3, point: waypoint, afterIndex: 1 },
   move_waypoint: { groupId: 3, index: 2, to: at(-10000, 62000) },
@@ -287,6 +291,23 @@ export const REFUSED = [
   ['set_unit', 'WRONG_STAND', { unitId: 142, type: 'Mi-26' }, [['add_flight', { ...hind, count: 1, player: false }]]],
   ['set_unit', 'BAD_CALLSIGN', { unitId: 141, callsign: 'Enfield11' }],
   ['set_unit', 'KEPT_AS_IS', { unitId: 101, type: 'Kuznetsov' }],
+
+  ['set_payload', 'NOT_FOUND', { unitIds: [999], gun: 50 }],
+  ['set_payload', 'NOT_FOR_CATEGORY', { groupId: 3, gun: 50 }],
+  ['set_payload', 'GROUP_OR_UNITS', { gun: 50 }],
+  ['set_payload', 'MIXED_TYPES', { unitIds: [111, 131], gun: 50 }],
+  ['set_payload', 'LOADOUT_OR_PYLONS', { groupId: 11, loadout: 'cap-1984', pylons: {} }],
+  ['set_payload', 'UNKNOWN_LOADOUT', { groupId: 11, loadout: 'cap-1901' }],
+  ['set_payload', 'STATIONS_UNKNOWN', { groupId: 12, pylons: { 1: '{R-60}' } }],
+  ['set_payload', 'UNKNOWN_STATION', { groupId: 11, pylons: { 99: '{AIM-9L}' } }],
+  ['set_payload', 'WEAPON_REFUSED', { groupId: 11, pylons: { 1: '{R-60}' } }],
+  ['set_payload', 'STATION_CONFLICT', { groupId: 13, pylons: { 5: MK_82, 6: MK_82 } }],
+  ['set_payload', 'TOO_MANY_DECOYS', { groupId: 11, flare: 500 }],
+  ['set_payload', 'TOO_HEAVY', { groupId: 15, pylons: { 2: S_8, 3: S_8, 4: S_8, 5: S_8 }, fuelShare: 1 }, [['add_flight', hind]]],
+
+  ['set_task', 'NOT_FOUND', { groupId: 999, task: 'CAP' }],
+  ['set_task', 'NOT_FOR_CATEGORY', { groupId: 3, task: 'CAP' }],
+  ['set_task', 'TASK_NOT_FOR_TYPE', { groupId: 12, task: 'CAP' }],
 
   ...routeRefusals('set_route', (point) => ({ points: [point] })),
   ['set_route', 'SPEED_AND_TIME', { groupId: 3, points: [{ ...waypoint, etaS: 5000, speedKmh: 5 }] }],

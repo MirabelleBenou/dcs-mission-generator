@@ -4,6 +4,8 @@ import { headingFields, newPoint } from './route.js';
 import { orderTasks } from './orders.js';
 import { radians } from './geo.js';
 import { typeInfo } from './tables.js';
+import { newPayload } from './loadouts.js';
+import { groundActions } from './tasks.js';
 import { Refusal } from './refusal.js';
 
 const DAY_START = { start_time: 0, tasks: {}, hidden: false };
@@ -16,7 +18,9 @@ export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average
 /** A ground group that stands at its first unit. */
 export function vehicleGroup({ id, name, units, action = 'Off Road', orders, lateActivation = false }) {
   const { x, y } = units[0],
-    start = newPoint({ x, y, action, ETA_locked: true, task: { id: 'ComboTask', params: { tasks: orderTasks(orders) } } });
+    actions = groundActions(units.map(({ type }) => type)),
+    tasks = [...actions, ...orderTasks(orders, actions.length)],
+    start = newPoint({ x, y, action, ETA_locked: true, task: { id: 'ComboTask', params: { tasks } } });
   return {
     ...DAY_START,
     groupId: id,
@@ -96,8 +100,8 @@ export function newStock(coalition) {
   };
 }
 
-/** An aircraft on the ground or in the air; `place` holds its stand, its height and its speed. */
-export function aircraftUnit(tables, { id, name, type, category, x, y, headingDeg, skill, onboard, callsign, livery, place }) {
+/** An aircraft on the ground or in the air; `place` holds its stand, its height and its speed. Without a loadout it has no weapon. */
+export function aircraftUnit(tables, { id, name, type, category, x, y, headingDeg, skill, onboard, callsign, livery, place, loadout }) {
   const info = typeInfo(tables, category, type),
     channels = Object.entries(info.radios ?? {});
   return {
@@ -118,13 +122,13 @@ export function aircraftUnit(tables, { id, name, type, category, x, y, headingDe
       Radio: Object.fromEntries(channels.map(([radio, list0]) => [radio, { channels: list0, modulations: {}, channelsNames: {} }])),
     }),
     ...(info.properties && { AddPropAircraft: info.properties }),
-    payload: { pylons: {}, fuel: info.fuelKg, flare: info.flare, chaff: info.chaff, gun: 100 },
+    payload: newPayload(tables, category, type, loadout),
   };
 }
 
-/** A flight; `start` is the table of its first point. */
-export function flightGroup(tables, { id, name, category, type, units, start, lateActivation = false }) {
-  const { task = 'Nothing', frequencyMhz = 251 } = typeInfo(tables, category, type);
+/** A flight; `start` is the table of its first point, which holds the actions of its task. */
+export function flightGroup(tables, { id, name, category, type, task, units, start, lateActivation = false }) {
+  const { frequencyMhz = 251 } = typeInfo(tables, category, type);
   return {
     ...DAY_START,
     groupId: id,

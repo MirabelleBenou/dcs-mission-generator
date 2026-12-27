@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Makes the tables of data/tables/ that the core reads: countries, vehicles, aircraft, statics, theatres, weather.
 
-    python3 tools/tables/build_tables.py --mission-tools <clone> --mission-plan <clone> --study <folder> [--check]
+    python3 tools/tables/build_tables.py --mission-tools <clone> --mission-plan <clone> --pydcs <folder> --study <folder> [--check]
 
-<clone> are checkouts of DCS Mission Tools and DCS Mission Plan, where the origin of each value is written; <folder> holds the study of
-the units: annees_service.json (the names) and statiques_cibles.json (the buildings).
+<clone> are checkouts of DCS Mission Tools and DCS Mission Plan, where the origin of each value is written; --pydcs is the folder `dcs`
+of pydcs 1.0.0 (LGPL-3.0-or-later), read as text; --study holds the study of the units: annees_service.json (the names) and
+statiques_cibles.json (the buildings).
 The same input always gives the same bytes; --check fails if the tables in the repository are not those bytes.
 """
 
@@ -94,8 +95,28 @@ def group_bands(radios, usual):
     return [list(band) for band in bands] if any(low <= usual <= high for low, high in bands) else []
 
 
-def aircraft(tools, plan):
-    known = read(tools / 'data/country_types.json')
+def said_by_pydcs(folder):
+    """By type: the tasks that DCS lets it have, the usual one first, and whether it has a data link and a beacon for refuelling."""
+    named = r'^class (\w+)\(MainTask\):.*?^    name = "([^"]+)"'
+    table, task_names = {}, dict(re.findall(named, (folder / 'task.py').read_text(encoding='utf-8'), re.S | re.M))
+    for file in ('planes.py', 'helicopters.py'):
+        for text in re.split(r'^class ', (folder / file).read_text(encoding='utf-8'), flags=re.M)[1:]:
+            name, tasks = re.search(r'^    id = "([^"]+)"', text, re.M), re.search(r'^    tasks = \[(.*?)\]', text, re.M)
+            if not name:
+                continue
+            usual = re.search(r'^    task_default = task\.(\w+)', text, re.M)
+            every = ([usual.group(1)] if usual else []) + re.findall(r'task\.(\w+)', tasks.group(1) if tasks else '')
+            has = lambda field: bool(re.search(r'^    %s = True' % field, text, re.M))
+            table[name.group(1)] = {
+                'tasks': [task_names[t] for t in dict.fromkeys(every)],
+                **({'dataLink': True} if has('eplrs') else {}),
+                **({'beacon': True} if has('tacan') else {}),
+            }
+    return table
+
+
+def aircraft(tools, plan, pydcs):
+    known, said = read(tools / 'data/country_types.json'), said_by_pydcs(pydcs)
     limits, sizes = read(plan / 'data/aircraft_limits.json'), read(plan / 'data/parkings.json')['aircraft']
     flown, names, bands = (
         read(plan / 'data/aircraft_templates.json')['types'],
@@ -104,21 +125,22 @@ def aircraft(tools, plan):
     )
     table = {}
     for name in known['types']:
-        size, limit, mine = sizes.get(name), limits.get(name, {}), flown.get(name)
+        size, limit, mine = sizes.get(name), limits.get(name) or limits[our.FLIES_LIKE[name]], flown.get(name)
         entry = {
             'helicopter': bool(size and size[0]),
             'sizeM': size[1:] if size else None,
-            'fuelKg': limit.get('fuel_max') or 0,
+            'fuelKg': limit['fuel_max'],
             'flare': limit.get('flare') or 0,
             'chaff': limit.get('chaff') or 0,
             'callsigns': {'AWACS': 'awacs', 'Tankers': 'tanker'}.get(known['cat'].get(name), 'air'),
+            **(said.get(name) or said[our.FLIES_LIKE[name]]),
         }
         if mine:
             usual = mine.get('radio_frequency') or 251
             entry.update(
                 {
                     'name': names.get(name, name),
-                    'fuelKg': mine.get('fuel_max') or 0,
+                    'fuelKg': mine['fuel_max'],
                     'flare': mine.get('flare') or 0,
                     'chaff': mine.get('chaff') or 0,
                     'task': mine['task_default'],
@@ -130,9 +152,10 @@ def aircraft(tools, plan):
             )
         table[name] = entry
     return {
-        'note': 'sizeM: length, width, height. The types that a player can fly have a name, a task, a frequency, the bands of their '
-        'radios, and the '
-        'settings and channels of the DCS editor. From data/ of DCS Mission Plan, where the sources are named (pydcs, DCS).',
+        'note': 'sizeM: length, width, height. tasks: those that DCS lets the type have, the usual one first. dataLink, beacon: it '
+        'has one. The types that a player can fly have a name, a task, a frequency, the bands of their radios, and the settings and '
+        'channels of the DCS editor. From data/ of DCS Mission Plan, where the sources are named (pydcs, DCS), and from pydcs '
+        '(LGPL-3.0-or-later).',
         'types': table,
     }
 
@@ -215,7 +238,7 @@ def text_of(table):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ('--mission-tools', '--mission-plan', '--study'):
+    for name in ('--mission-tools', '--mission-plan', '--pydcs', '--study'):
         parser.add_argument(name, type=Path, required=True)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
@@ -223,7 +246,7 @@ def main():
     tables = {
         'countries': countries(tools),
         'vehicles': vehicles(tools, study),
-        'aircraft': aircraft(tools, plan),
+        'aircraft': aircraft(tools, plan, args.pydcs),
         'statics': statics(study),
         'theatres': theatres(tools, plan),
         'weather': weather(tools),

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { get, list } from '../../../src/core/lua.js';
+import { get, list, setIn, toJS } from '../../../src/core/lua.js';
+import { withRoot } from '../../../src/core/state.js';
 import { groupById } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { handMadeTerrain, smallStore } from './helpers.js';
@@ -49,23 +50,59 @@ test('an aircraft on a stand becomes one that fits there', async () => {
   does('set_unit', { unitId: unitIds[0], type: 'F-15C' });
 });
 
-test('a flight takes the usual frequency and task of its new type; what somebody chose stays, and is said', async () => {
+const TASK = ['route', 'points', 1, 'task', 'params', 'tasks'];
+const actionsOf = (table) => toJS(get(table, ...TASK)).map((t) => [t.auto, t.params.action?.params.name ?? t.key ?? t.id]);
+
+test('a flight that becomes another type does the same thing, with what that type has for it', async () => {
   const { store, does } = await scene();
-  const { unitIds, groupId } = does('add_flight', TIGER);
-  const said = () => ['frequency', 'task'].map((key) => get(tableOf(store.state, groupId), key));
-  assert.deepEqual(said(), [305, 'CAP']);
-  const { warnings } = does('set_unit', { unitId: unitIds[0], type: 'P-51D' });
-  assert.deepEqual(said(), [124, 'CAS']);
+  const { unitIds, groupId, role } = does('add_flight', { ...TIGER, role: 'cap' }),
+    [unitId] = unitIds,
+    table = () => tableOf(store.state, groupId),
+    said = () => ['frequency', 'task'].map((key) => get(table(), key)),
+    payload = () => toJS(get(table(), 'units', 1, 'payload'));
+  assert.deepEqual([role, said()], ['cap', [305, 'CAP']]);
   assert.deepEqual(
-    warnings.map((w) => [w.code, w.params.frequencyMhz]),
-    [['FREQUENCY_CHANGED', 124]],
+    does('set_unit', { unitId, type: 'MiG-21Bis' }).warnings.map((w) => w.code),
+    ['FREQUENCY_CHANGED'],
   );
+  // exactly what the type has when it is put for that role, but for the names
+  const twin = does('add_flight', { ...FISHBED, player: true, role: 'cap' }),
+    twinTable = tableOf(store.state, twin.groupId);
+  assert.deepEqual(said(), [get(twinTable, 'frequency'), 'CAP']);
+  assert.deepEqual(payload(), toJS(get(twinTable, 'units', 1, 'payload')));
+  assert.deepEqual(actionsOf(table()), actionsOf(twinTable));
+  assert.ok(Object.keys(payload().pylons).length > 0 && payload().fuel > 0);
+  // a transport has no such role, and that is said
+  const { warnings } = does('set_unit', { unitId, type: 'C-130', skill: 'High' });
+  assert.deepEqual([warnings[0].code, get(table(), 'task')], ['OTHER_ROLE', 'Transport']);
+});
+
+test('a frequency that somebody chose stays as long as a radio takes it', async () => {
+  const { store, does } = await scene();
+  const { unitIds, groupId } = does('add_flight', TIGER),
+    frequency = () => get(tableOf(store.state, groupId), 'frequency');
+  does('set_group', { groupId, frequencyMhz: 251 });
+  assert.deepEqual(does('set_unit', { unitId: unitIds[0], type: 'MiG-21Bis' }).warnings, []);
+  assert.equal(frequency(), 251);
   does('set_group', { groupId, frequencyMhz: 130 });
-  assert.deepEqual(does('set_unit', { unitId: unitIds[0], type: 'MiG-21Bis', skill: 'High' }).warnings, []);
-  assert.deepEqual(said(), [130, 'CAP']);
-  // no radio of a Tiger takes 130 MHz
-  assert.equal(does('set_unit', { unitId: unitIds[0], type: 'F-5E-3' }).warnings[0].code, 'FREQUENCY_CHANGED');
-  assert.deepEqual(said(), [305, 'CAP']);
+  does('set_unit', { unitId: unitIds[0], type: 'F-5E-3' }); // no radio of a Tiger takes 130 MHz
+  assert.equal(frequency(), 305);
+});
+
+test('one aircraft of a flight does not change alone, unless the file has several types there already', async () => {
+  const { store, does, refuses } = await scene();
+  const { unitIds, groupId } = does('add_flight', { ...TIGER, count: 3, role: 'cap' });
+  refuses('set_unit', { unitId: unitIds[1], type: 'F-15C' }, 'MIXED_FLIGHT');
+  const { root } = store.state.docs.mission,
+    path = [...indexOf(root).groups.get(groupId).path, 'units', 1, 'type'];
+  store.replace(withRoot(store.state, 'mission', setIn(root, path, 'F-4E-45MC')), 'x');
+  const before = tableOf(store.state, groupId);
+  does('set_unit', { unitId: unitIds[1], type: 'F-15C' });
+  const after = tableOf(store.state, groupId);
+  assert.deepEqual([get(after, 'task'), get(after, 'frequency')], [get(before, 'task'), get(before, 'frequency')]);
+  assert.equal(get(after, ...TASK), get(before, ...TASK));
+  assert.notDeepEqual(toJS(get(after, 'units', 2, 'payload')), toJS(get(before, 'units', 2, 'payload')));
+  assert.equal(get(after, 'units', 3), get(before, 'units', 3));
 });
 
 // ---------------------------------------------------------------- stands that share a name

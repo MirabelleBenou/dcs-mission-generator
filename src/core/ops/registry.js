@@ -8,6 +8,7 @@ import { Refusal } from '../refusal.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addStatic, placeTemplate } from './add.js';
 import { addFlight } from './flight.js';
+import { setPayload, setTask } from './payload.js';
 import { setAirbase } from './airbases.js';
 import { changeSide, duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
@@ -133,6 +134,8 @@ const registry = new Map(
     restoreGroup,
     addUnit,
     setUnit,
+    setPayload,
+    setTask,
     setRoute,
     addWaypoint,
     moveWaypoint,
