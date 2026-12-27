@@ -36,7 +36,9 @@ tests/browser/               pytest + Playwright: the built page
 - only `export function`, `export async function`, `export class`, `export const`; no default export, no re-export, no `export { … }`, no dynamic import, no top-level `await`;
 - no import cycle.
 
-JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files.
+`python3 -B tools/bundle.py` checks the modules reached from `src/main.js` in a second, without Mission Plan: it names the file and the line of what it refuses. One name per `export const`, one statement per line for `import`.
+
+JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/i18n/*.json`. A key written twice in one of them stops the build.
 
 **Style.** JSDoc types on every exported function. Lines of 140 characters at most, files of 600 lines at most. Names say what they hold. Comments say why, not what. Code, comments, commit messages in English.
 

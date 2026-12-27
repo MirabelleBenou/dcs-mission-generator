@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Build Mission Generator: the map is the Route Planner of DCS Mission Plan (its "mission-map" profile), the rest is src/.
+
+    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan>          writes dist/dcs_mission_generator.html
+    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --check  builds in a temporary folder and compares with dist/
+
+The clone must be at the commit pinned in mission_plan_base.json, and unmodified. Whatever goes wrong, nothing is written and the
+exit code is not zero. The code of the Route Planner is never copied here: it enters the page through the build of the clone, then RETOUCHES, and nothing
+else, changes it.
+Standard library only.
+"""
+import argparse
+import base64
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE / 'tools')]
+from version_block import DEV_BUILD, SUITE_VERSION, TRIED_IN_DCS  # noqa: E402
+import bundle  # noqa: E402
+
+DIST = HERE / 'dist' / 'dcs_mission_generator.html'
+BASE = HERE / 'mission_plan_base.json'
+BRAND = HERE / 'assets' / 'brand'
+TITLE = 'Mission Generator'
+DEV_MARK = 'data-dev-build'      # only in a build between two releases: the release action refuses a page that carries it
+MAP_MODULE = 'src/ui/rp.js'      # the only module that may use a name of the Route Planner
+
+# Every change made to the Route Planner: (name, reason, text of the page, text that replaces it). Each text must be there exactly once.
+RETOUCHES = [
+    ('storage prefix', 'the settings kept on the device must not mix with those of Mission Map, which uses the same profile',
+     "const PFX = 'mm.'", "const PFX = 'mg.'"),
+    ('symbol style on the map', 'the profile draws NATO symbols only; here the user chooses between them and silhouettes',
+     "return DISP.symSet === 'sil' && !rpProfileMM();", "return DISP.symSet === 'sil';"),
+    ('symbol style in the menu', 'the choice that the retouch above obeys must be in the Display menu',
+     "if (r.k === 'sym' && !rpProfileMM()) ul.appendChild(mkSymSet());", "if (r.k === 'sym') ul.appendChild(mkSymSet());"),
+]
+
+
+def die(message):
+    raise SystemExit('[ERROR] ' + message)
+
+
+# ---------------------------------------------------------------- the clone of Mission Plan
+
+def git(clone, *args):
+    try:
+        r = subprocess.run(['git', '-C', str(clone), *args], capture_output=True, text=True)
+    except OSError as e:
+        die('git is needed to read the clone (%s)' % e)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def check_clone(clone):
+    """The clone must be at the pinned commit, with no change of its own."""
+    try:
+        base = json.loads(BASE.read_text(encoding='utf-8'))
+        tag, commit = base['tag'], base['commit']
+    except (OSError, ValueError, KeyError) as e:
+        die('%s unreadable (%s)' % (BASE.name, e))
+    if not (clone / 'build_route_planner.py').is_file():
+        die('%s is not a clone of dcs-mission-plan (build_route_planner.py is missing)' % clone)
+    head = git(clone, 'rev-parse', 'HEAD')
+    if head != commit:
+        die('the clone %s is at %s, not at %s (%s): nothing written' % (clone, head or '?', commit, tag))
+    if git(clone, 'status', '--porcelain') != '':
+        die('the clone %s has changes of its own: nothing written' % clone)
+
+
+# ---------------------------------------------------------------- what is added to the page
+
+def version():
+    return 'MG-V%s+%d' % (SUITE_VERSION, DEV_BUILD) if DEV_BUILD else 'MG-V%s' % SUITE_VERSION
+
+
+def data_url(name):
+    try:
+        raw = (BRAND / name).read_bytes()
+    except OSError as e:
+        die('assets/brand/%s unreadable (%s)' % (name, e))
+    return 'data:image/svg+xml;base64,' + base64.b64encode(raw).decode('ascii')
+
+
+def build_constants():
+    """What the page knows of its own build: globalThis.MG_BUILD, read by src/main.js."""
+    if type(DEV_BUILD) is not int or DEV_BUILD < 0:
+        die('DEV_BUILD of version_block.py must be an integer >= 0 (%r)' % (DEV_BUILD,))
+    facts = {'version': version(), 'devMark': DEV_MARK if DEV_BUILD else '', 'triedInDcs': bool(TRIED_IN_DCS),
+             'pictogram': data_url('pictogramme.svg'), 'insignia': data_url('insigne-mission-generator.svg')}
+    return 'globalThis.MG_BUILD = Object.freeze(%s);\n' % json.dumps(facts, indent=1)
+
+
+def write_inputs(folder):
+    """The scripts to add, in order, written in folder: the constants and the tables first, then the modules."""
+    try:
+        texts = [('mg_build.js', build_constants()), ('mg_data.js', bundle.embedded_data(HERE)), ('mg_main.js', bundle.bundle(HERE))]
+    except bundle.BundleError as e:
+        die(str(e))
+    for name, text in texts:
+        (folder / name).write_text(text, encoding='utf-8', newline='\n')
+    return [folder / name for name, _text in texts]
+
+
+# ---------------------------------------------------------------- the names of the Route Planner
+
+RE_TOP_FUNCTION = r'(?m)^(?:async\s+)?function\s+(%s)\s*\('
+RE_TOP_VARIABLE = r'(?m)^(?:let|const|var)\s+(%s)\b'
+
+
+def used_names(source):
+    """What src/ui/rp.js uses: the names of its /* global ... */ comment, the members of RPMM, the other words that are not its own."""
+    declared = re.search(r'/\*\s*global\s+([\w$,\s]+?)\s*\*/', source)
+    if not declared:
+        die('%s has no /* global ... */ comment that lists the names of the Route Planner it uses' % MAP_MODULE)
+    names = set(re.split(r'[\s,]+', declared.group(1)))
+    code = bundle.mask(MAP_MODULE, source)
+    members = set(re.findall(r'(?<![\w$.])RPMM\.([\w$]+)', code))
+    words = set(re.findall(r'(?<![\w$.])[A-Za-z_$][\w$]*(?!\s*:)', code))
+    own = set(re.findall(r'\b(?:const|let|function|class)\s+([\w$]+)', code))
+    return names, members, words - own
+
+
+def verify_names(page, source):
+    """Every name that src/ui/rp.js uses must exist in the page, and be in its comment if it is one of the Route Planner."""
+    names, members, words = used_names(source)
+    found = set(re.findall(RE_TOP_FUNCTION % bundle.IDENT, page)) | set(re.findall(RE_TOP_VARIABLE % bundle.IDENT, page))
+    if re.search(r'window\.RPMM\s*=', page):
+        found.add('RPMM')
+    if re.search(r'Leaflet \d+\.\d+', page):
+        found.add('L')
+    interface = re.search(r'window\.RPMM\s*=\s*Object\.freeze\(\{(.*?)\n  \}\);', page, re.S)
+    offered = set(re.findall(r'[A-Za-z_$][\w$]*', interface.group(1))) if interface else set()
+    missing = sorted(names - found) + ['RPMM.' + m for m in sorted(members - offered)]
+    if missing:
+        die('the Route Planner of the clone no longer has what %s uses: %s' % (MAP_MODULE, ', '.join(missing)))
+    undeclared = sorted((words & found) - names)
+    if undeclared:
+        die('%s uses names of the Route Planner that its /* global */ comment does not list: %s' % (MAP_MODULE, ', '.join(undeclared)))
+
+
+# ---------------------------------------------------------------- the page
+
+def retouch(page):
+    for name, _reason, old, new in RETOUCHES:
+        n = page.count(old)
+        if n != 1:
+            die('retouch "%s": its text is %d times in the Route Planner, not once' % (name, n))
+        page = page.replace(old, new)
+    return page
+
+
+def build_page(clone, folder):
+    """The bytes of the page, built in the temporary folder."""
+    out = folder / 'page.html'
+    command = [sys.executable, '-B', str(clone / 'build_route_planner.py'), '--profile', 'mission-map', '--out', str(out), '--title', TITLE,
+               '--add-css', str(HERE / 'src' / 'page.css')]
+    for script in write_inputs(folder):
+        command += ['--add-js', str(script)]
+    r = subprocess.run(command, capture_output=True, text=True, cwd=str(folder))
+    if r.returncode != 0:
+        die('the build of the Route Planner failed:\n' + (r.stdout + r.stderr).strip())
+    page = out.read_bytes().decode('utf-8')
+    source = (HERE / MAP_MODULE).read_text(encoding='utf-8')
+    verify_names(page[:page.rindex('<script data-profile-add="js">')], source)
+    page = retouch(page)
+    if (DEV_MARK in page) != (DEV_BUILD > 0):
+        die('%s must be in the page when DEV_BUILD is not 0, and only then' % DEV_MARK)
+    return page.encode('utf-8')
+
+
+def write_dist(data):
+    """dist/ holds the old page or the new one, never a half."""
+    DIST.parent.mkdir(exist_ok=True)
+    part = DIST.with_suffix('.part')
+    try:
+        part.write_bytes(data)
+        part.replace(DIST)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Build dist/%s from src/ and a clone of dcs-mission-plan.' % DIST.name)
+    parser.add_argument('--mp', required=True, help='a clone of dcs-mission-plan, at the commit of mission_plan_base.json')
+    parser.add_argument('--check', action='store_true', help='write nothing: compare with dist/ (exit code 1 if it differs)')
+    options = parser.parse_args(argv)
+    clone = Path(options.mp).resolve()
+    check_clone(clone)
+    with tempfile.TemporaryDirectory(prefix='mg_build_') as folder:
+        data = build_page(clone, Path(folder))
+    if not options.check:
+        write_dist(data)
+    elif not DIST.is_file():
+        die('dist/%s is missing' % DIST.name)
+    elif DIST.read_bytes() != data:
+        die('dist/%s is not what this source builds: run build_mission_generator.py and commit it' % DIST.name)
+    print('[OK] dist/%s%s - %d bytes - %s' % (DIST.name, ' is up to date' if options.check else '', len(data), version()))
+
+
+if __name__ == '__main__':
+    main()
