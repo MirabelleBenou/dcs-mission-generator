@@ -4,7 +4,7 @@ import { offset } from '../geo.js';
 import { findGroup, findUnit, findZone, putZone, saveGroup } from '../edit.js';
 import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { requireGround, requireInside } from '../ground.js';
-import { withMeta } from '../state.js';
+import { withGroupMeta, withMeta } from '../state.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
@@ -95,9 +95,15 @@ function moveUnit(ctx, state, ref, by) {
       list(units).map((u) => (u === unit ? moved : u)),
     ),
   );
-  if (get(units, 1) !== unit) return saved(state, placement, { table: next, legs: [] });
+  const loose = outOfFormation(state, get(table, 'groupId'));
+  if (get(units, 1) !== unit) return saved(loose, placement, { table: next, legs: [] });
   const [start, ...rest] = pointsOf(table);
-  return saved(state, placement, putRoute(ctx, { table: next, category }, [assign(start, placeOf(moved)), ...rest]));
+  return saved(loose, placement, putRoute(ctx, { table: next, category }, [assign(start, placeOf(moved)), ...rest]));
+}
+
+/** A unit that was moved by hand stays there: the group no longer has a layout that the next change would put back. */
+function outOfFormation(state, groupId) {
+  return state.meta.groups[groupId]?.formation ? withGroupMeta(state, groupId, { formation: null, spacingM: null }) : state;
 }
 
 function moveZone(ctx, state, { id }, by) {

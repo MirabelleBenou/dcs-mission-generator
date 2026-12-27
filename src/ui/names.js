@@ -9,7 +9,10 @@ export const localName = name => (typeof name === 'object' ? name[language()] : 
 export const typeName = (tables, category, type) => localName(typeInfo(tables, category, type)?.name) ?? type;
 
 /** The short name of a weapon system: what is in brackets in the name of its launcher, such as SA-8. */
-export const systemName = (tables, type) => /\(([^)]+)\)$/.exec(typeName(tables, 'vehicle', type))?.[1] ?? typeName(tables, 'vehicle', type);
+export function systemName(tables, type) {
+  const name = typeName(tables, 'vehicle', type);
+  return /\(([^)]+)\)$/.exec(name)?.[1] ?? name;
+}
 
 /** The name of a target of the map: the runway of an airfield, or what it is. @param {string} theatre  as in `state.theatre` */
 export function targetName({ kind, airfieldId }, { theatres }, theatre) {

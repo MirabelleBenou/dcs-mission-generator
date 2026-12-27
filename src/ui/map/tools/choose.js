@@ -1,0 +1,100 @@
+/** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
+import { loadTables } from '../../../core/tables.js';
+import { groupById, groupOfUnit } from '../../../core/views.js';
+import { changeCount, duplicate, remove } from '../../actions.js';
+import { el } from '../../dom.js';
+import { t } from '../../i18n.js';
+import { button } from '../../kit.js';
+import { targetName } from '../../names.js';
+import { tapText } from '../place.js';
+
+const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
+
+/** @type {import('../../tools.js').Tool} */
+export const chooseTool = {
+  id: 'choose',
+  icon: 'choose',
+  wording: ({ addPoints }) => addPoints,
+  options(app) {
+    const { session, store } = app, chosen = session.selection.get();
+    if (!chosen) return null;
+    if (chosen.kind === 'target') return targetOptions(app, chosen);
+    if (chosen.kind === 'zone') return null;
+    const group = chosen.kind === 'unit' ? groupOfUnit(store.state, chosen.id) : groupById(store.state, chosen.id);
+    return groupOptions(app, chosen, group);
+  },
+  tap({ session }, point) {
+    const { selection, tool } = session, chosen = selection.get();
+    if (chosen?.kind === 'group' && tool.get().options.addPoints) return addPoint(session, chosen.id, point);
+    if (chosen?.kind === 'unit') return selection.set({ kind: 'group', id: groupOfUnit(session.store.state, chosen.id).id });
+    return selection.set(chosen?.kind === 'group' && chosen.point !== null ? { kind: 'group', id: chosen.id } : null);
+  },
+};
+
+function targetOptions(app, { id }) {
+  const { state } = app.store, target = state.meta.targets.find(item => item.id === id);
+  return [el('b', { class: 'mg-tool-name' }, targetName(target, loadTables(), state.theatre)),
+    tapText(t(target.kind === 'free' ? 'choose.drag' : 'choose.dragTarget')), details(app), deleteButton(app)];
+}
+
+function groupOptions(app, chosen, group) {
+  const { session } = app, { addPoints } = session.tool.get().options, { point } = chosen;
+  const hasRoute = group.category !== 'static', more = MOST[group.category] ?? 1;
+  return [
+    el('b', { class: 'mg-tool-name' }, group.name),
+    tapText(textFor(chosen, group, addPoints)),
+    !addPoints && point === null && more > 1 && counter(session, group.units.length, more),
+    point > 0 && button({ label: t('choose.removePoint'), name: 'choose-point', onClick: () => removePoint(session, chosen) }),
+    hasRoute && button({ label: t(addPoints ? 'choose.points.done' : 'choose.points'), icon: addPoints ? '' : 'plus', name: 'choose-points',
+      pressed: Boolean(addPoints), onClick: () => togglePoints(app, group.id) }),
+    details(app),
+    !addPoints && button({ label: t('choose.duplicate'), name: 'choose-duplicate', onClick: () => duplicate(session, group.id) }),
+    deleteButton(app),
+  ];
+}
+
+function textFor({ kind, id, point }, { units, route }, addPoints) {
+  if (addPoints) return t('choose.addPoints');
+  if (point !== null) return t('choose.point', { n: point });
+  if (kind === 'unit') return t('choose.unit', { n: units.findIndex(unit => unit.id === id) + 1 });
+  if (isParkedView(route[0])) return t('choose.parked');
+  return t(units.length > 1 ? 'choose.dragGroup' : 'choose.drag');
+}
+
+/** A flight on a stand stays there: DCS ties it to its base. */
+const isParkedView = start => Boolean(start) && (start.airbaseId !== null || start.padUnitId !== null);
+
+const counter = (session, count, most) => el('span', { class: 'mg-counter', role: 'group', 'aria-label': t('choose.count') },
+  button({ label: t('choose.count.less'), icon: 'minus', iconOnly: true, name: 'choose-less', disabled: count < 2,
+    onClick: () => changeCount(session, -1) }),
+  el('output', {}, String(count)),
+  button({ label: t('choose.count.more'), icon: 'plus', iconOnly: true, name: 'choose-more', disabled: count >= most,
+    onClick: () => changeCount(session, 1) }));
+
+/** On a narrow screen the settings are in another tab. */
+const details = app => el('span', { class: 'mg-narrow-only' },
+  button({ label: t('choose.details'), name: 'choose-details', onClick: () => app.show('mission') }));
+
+const deleteButton = ({ session }) => button({ label: t('choose.delete'), name: 'choose-delete',
+  onClick: () => remove(session, session.selection.get()) });
+
+function togglePoints({ session }, id) {
+  const { addPoints } = session.tool.get().options;
+  if (!addPoints) session.selection.set({ kind: 'group', id });
+  session.tool.set('choose', { addPoints: !addPoints });
+}
+
+function removePoint(session, { id, point }) {
+  session.run('delete_waypoint', { groupId: id, index: point }, 'op.deletePoint');
+  session.selection.set({ kind: 'group', id });
+}
+
+/** The first point of a ground group makes it follow the roads, when there is a way. */
+function addPoint(session, id, pos) {
+  const { state, terrain } = session.store, { category, route } = groupById(state, id);
+  const add = { op: 'add_waypoint', input: { groupId: id, point: { pos } } };
+  const follows = category === 'vehicle' && route.length === 1 && terrain?.roads.path(route[0], pos);
+  if (!follows) return session.run(add.op, add.input, 'op.addPoint');
+  const follow = { op: 'set_road_mode', input: { groupId: id, follow: true } };
+  return session.run('apply_batch', { label: 'op.addPoint', operations: [add, follow] }, 'op.addPoint');
+}

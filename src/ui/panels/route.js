@@ -80,7 +80,7 @@ function pointRow(app, group, { point, index, leg, flies, ground }) {
     el('span', { class: 'mg-point-name' }, el('span', {}, name), el('small', {}, toMgrs(point), leg && `, ${distanceText(leg.lengthM)}`)),
     altitude || (ground ? paceList(point, index, set, say) : el('span', {})),
     speed,
-    index > 0 ? button({ label: t('route.remove', { name }), icon: 'cross', iconOnly: true, quiet: true,
+    index > 0 ? button({ label: t('route.remove', { name }), icon: 'close', iconOnly: true, quiet: true,
       onClick: () => act(app, 'delete_waypoint', { groupId: group.id, index }, 'op.deletePoint') }) : el('span', {}),
     reason);
 }

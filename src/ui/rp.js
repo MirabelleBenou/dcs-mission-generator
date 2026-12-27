@@ -147,10 +147,10 @@ export function overlay(name, zIndex) {
   return L.layerGroup([], { pane }).addTo(map());
 }
 
-/** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] */
-export function showOnMap(points = []) {
+/** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
+export function showOnMap(points = [], maxZoom = 13) {
   if (points.length) {
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom: 13 });
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());

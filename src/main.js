@@ -4,6 +4,13 @@ import { layersOutput, missionPlanOutput, mizOutput, packagesOutput } from './ui
 import { blankMap } from './ui/home.js';
 import { embeddedTexts, useLanguage } from './ui/i18n.js';
 import { keepWork } from './ui/keep.js';
+import { drawMission } from './ui/map/map.js';
+import { buildingTool } from './ui/map/tools/building.js';
+import { chooseTool } from './ui/map/tools/choose.js';
+import { flightTool } from './ui/map/tools/flight.js';
+import { targetTool } from './ui/map/tools/target.js';
+import { templateTool } from './ui/map/tools/template.js';
+import { unitTool } from './ui/map/tools/unit.js';
 import { openFile } from './ui/open.js';
 import { briefingPanel } from './ui/panels/briefing.js';
 import { missionPanel } from './ui/panels/mission.js';
@@ -15,7 +22,6 @@ import { language, mapReady, onLanguage, prepareMap } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
 import { followTerrain } from './ui/terrain.js';
 
-const NEXT = 'MG-V0.1.0';
 const USUAL_THEATRE = 'Syria';
 const build = globalThis.MG_BUILD;
 const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
@@ -31,9 +37,10 @@ mapReady().then(async () => {
     status: [terrain, keeper],
     panels: [missionPanel({ keeper, generator }), triggersPanel, settingsPanel, briefingPanel],
     starts: [generator.start, blankMap, openFile(keeper)],
-    tools: ['choose', 'unit', 'template', 'building', 'target', 'flight'].map(id => ({ id, icon: id, version: NEXT })),
+    tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
     outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
   });
+  drawMission(app);
   onLanguage(code => {
     useLanguage(code, texts[code]);
     shell.render();

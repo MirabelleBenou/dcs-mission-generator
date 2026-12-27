@@ -67,6 +67,9 @@
  "mission.close.text": "Ton travail n’a pas pu être gardé sur cet appareil : il sera perdu.",
  "mission.close.verb": "Fermer la mission",
  "mission.checks": "Contrôles",
+ "mission.placed": "Ce qui est posé",
+ "mission.placed.text": "Les groupes, les bâtiments et les vols, avec leurs réglages.",
+ "mission.checks.text": "Ce que DCS refuserait ou changerait, vérifié après chaque geste.",
 
  "triggers.planned": "Écrire des déclencheurs avec des phrases à compléter, sans script.",
  "triggers.kept.one": "{n} déclencheur dans ton fichier, gardé tel quel.",
@@ -85,6 +88,7 @@
  "settings.hour": "Heure en jeu",
  "settings.incomplete": "Il manque un chiffre.",
  "settings.weather": "Météo",
+ "settings.planned": "Régler la date, l’heure, la météo et les camps de la mission.",
 
  "briefing.help": "Touche une ligne pour la corriger.",
  "briefing.correct": "Corriger cette ligne",
@@ -94,6 +98,7 @@
  "briefing.giveBack": "Reprendre la nôtre",
  "briefing.cancel": "Annuler",
  "briefing.save": "Corriger",
+ "briefing.planned": "Lire et corriger le briefing écrit depuis la mission.",
 
  "foot.generate": "Générer…",
  "foot.finish": "Terminer…",

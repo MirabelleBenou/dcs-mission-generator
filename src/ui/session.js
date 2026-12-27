@@ -32,11 +32,26 @@ export function createSession({ store, sayRefusal = () => {} }) {
   const chosen = channel(null), tool = channel({ name: 'choose', options: {} }), shown = channel(null);
   const optionsOf = Object.fromEntries(TOOL_NAMES.map(name => [name, {}]));
 
+  const handTool = (name, options) => {
+    optionsOf[name] = Object.freeze({ ...optionsOf[name], ...options });
+    tool.set(Object.freeze({ name, options: optionsOf[name] }));
+  };
+  // points are added to the group that was chosen for it, and to no other
+  const choose = next => {
+    const now = chosen.get();
+    if (same(next, now)) return;
+    chosen.set(next);
+    const other = next?.kind !== now?.kind || next?.id !== now?.id;
+    if (!other || !optionsOf.choose.addPoints) return;
+    optionsOf.choose = Object.freeze({ ...optionsOf.choose, addPoints: false });
+    if (tool.get().name === 'choose') handTool('choose');
+  };
+
   store.subscribe(({ state }) => {
     const now = chosen.get();
     if (!now) return;
-    if (!exists(state, now)) chosen.set(null);
-    else if (now.point !== null && !groupById(state, now.id)?.route[now.point]) chosen.set(Object.freeze({ ...now, point: null }));
+    if (!exists(state, now)) choose(null);
+    else if (now.point !== null && !groupById(state, now.id)?.route[now.point]) choose(Object.freeze({ ...now, point: null }));
   });
 
   return {
@@ -49,18 +64,14 @@ export function createSession({ store, sayRefusal = () => {} }) {
     gesture: labelKey => store.gesture(labelKey),
     selection: {
       get: chosen.get,
-      set(ref) {
-        const next = ref && Object.freeze({ kind: ref.kind, id: ref.id, point: ref.point ?? null });
-        if (!same(next, chosen.get())) chosen.set(next);
-      },
+      set: ref => choose(ref && Object.freeze({ kind: ref.kind, id: ref.id, point: ref.point ?? null })),
       subscribe: chosen.subscribe,
     },
     tool: {
       get: tool.get,
       set(name, options = {}) {
         if (!TOOL_NAMES.includes(name)) throw new Error(`no tool ${name}`);
-        optionsOf[name] = Object.freeze({ ...optionsOf[name], ...options });
-        tool.set(Object.freeze({ name, options: optionsOf[name] }));
+        handTool(name, options);
       },
       subscribe: tool.subscribe,
     },

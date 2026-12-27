@@ -141,7 +141,7 @@ function unitCard(app, group, unit) {
   const flies = category === 'plane' || category === 'helicopter';
   return [
     el('div', { class: 'mg-unit-head' }, el('b', {}, t('units.one', { index, type: typeName(loadTables(), category, unit.type) })),
-      button({ label: t('units.back'), icon: 'cross', iconOnly: true, quiet: true,
+      button({ label: t('units.back'), icon: 'close', iconOnly: true, quiet: true,
         onClick: () => app.session.selection.set({ kind: 'group', id: group.id }) })),
     options && select({ label: t('units.type'), value: unit.type, name: 'unit.type', search: true, options, onChange: type => set({ type }, 'op.type') }),
     !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),

@@ -1,0 +1,35 @@
+/** The groups and the targets, each by its symbol. Those that would cover each other fold under one of them. */
+import { map } from '../rp.js';
+import { groupLook, targetLook } from './look.js';
+import { markLayer } from './marks.js';
+import { fold } from './things.js';
+import { inside, scale, sight, where } from './where.js';
+
+const FOLD_PX = 26;
+const FOLD_CLOSE_PX = 12; // from close, what is on an apron comes apart
+const CLOSE_ZOOM = 15, OPEN_ZOOM = 17;
+
+const foldDistance = zoom => (zoom >= OPEN_ZOOM ? 0 : zoom >= CLOSE_ZOOM ? FOLD_CLOSE_PX : FOLD_PX);
+
+/** The things that stay in sight, each with those under it: `{ thing, x, y, under }`, in pixels of the current zoom. */
+export function leadsOf(things, selected) {
+  const by = scale(), frame = sight(60);
+  const placed = things.map(thing => ({ thing, x: where(thing.view).x * by, y: where(thing.view).y * by }));
+  return fold(placed, foldDistance(map().getZoom()), new Set(selected ? [selected.key] : []))
+    .filter(({ thing }) => inside(frame, where(thing.view)));
+}
+
+export function groupLayer() {
+  const layer = markLayer('groups', 605, 'mg-mark');
+  return {
+    draw({ leads, close, selected, tables, touch, nameOf }) {
+      layer.draw(new Map(leads.map(({ thing, under }) => {
+        const { key, view, objective, rank } = thing, chosen = thing === selected;
+        const { html, size } = thing.kind === 'target' ? targetLook(view, { objective }) : groupLook(view, tables, { objective });
+        const look = [chosen && 'mg-on', close.has(key) && 'mg-faded', under.length > 0 && 'mg-folded'].filter(Boolean).join(' ');
+        return [key, { at: where(view).at, html, size: Math.max(size, touch ? 44 : 34), look, grip: key, title: nameOf(thing, under.length),
+          focusable: chosen, front: chosen ? 200000 : Math.round(rank * 10) }];
+      })));
+    },
+  };
+}

@@ -67,6 +67,9 @@
  "mission.close.text": "Your work could not be kept on this device: it will be lost.",
  "mission.close.verb": "Close the mission",
  "mission.checks": "Checks",
+ "mission.placed": "What is placed",
+ "mission.placed.text": "Groups, buildings and flights, with their settings.",
+ "mission.checks.text": "What DCS would refuse or change, checked after every step.",
 
  "triggers.planned": "Writing triggers with sentences to complete, without a script.",
  "triggers.kept.one": "{n} trigger in your file, kept as it is.",
@@ -85,6 +88,7 @@
  "settings.hour": "Hour in the game",
  "settings.incomplete": "A digit is missing.",
  "settings.weather": "Weather",
+ "settings.planned": "Set the date, the time, the weather and the sides of the mission.",
 
  "briefing.help": "Tap a line to correct it.",
  "briefing.correct": "Correct this line",
@@ -94,6 +98,7 @@
  "briefing.giveBack": "Take ours back",
  "briefing.cancel": "Cancel",
  "briefing.save": "Correct",
+ "briefing.planned": "Read and correct the briefing written from the mission.",
 
  "foot.generate": "Generate…",
  "foot.finish": "Finish…",
