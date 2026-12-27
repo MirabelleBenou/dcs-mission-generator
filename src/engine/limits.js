@@ -15,6 +15,8 @@ export const SHORT_ARM_M = 3000;
 export const SAFE_MARGIN_M = 3000;
 /** Past this range a site is of medium range at least: a mission holds one at most, and only a flight that hunts radars can bear it. */
 export const MEDIUM_RANGE_M = 13000;
+/** A site of medium range only defends an objective that leaves the players this much way outside its circle: room to turn around it. */
+export const CLEAR_OF_MEDIUM_M = 15000;
 
 /** What the machines of the players, and the server, carry without a stutter. The enemy, the friends and the buildings all count. */
 export const MAX_GROUND_UNITS = 120;

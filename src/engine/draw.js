@@ -96,6 +96,7 @@ function placeForces(world, scene, random, tries) {
     kind: scene.kind, left: Math.max(0, world.budgetAt(objective) - spent), aircraft: players.aircraft, canSuppress: players.canSuppress,
     units: mission.keptUnits + [objective, airfield].reduce((sum, site) => sum + (site && site.units ? site.units.length : 0), 0),
     extras: order.extras, covering: rangesOver(mission, objective, airfield), filled,
+    baseM: Math.min(...scene.bases.map((b) => distance(b, objective))),
   }, means);
   const wanted = [...force.groups, ...(order.extras.friendly && !filled.has('friendly') ? [{ slot: 'friendly' }] : [])];
   const plans = placeSlots(world, scene, wanted, airfield, random, tries);
