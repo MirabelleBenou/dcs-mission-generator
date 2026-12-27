@@ -227,6 +227,21 @@ def test_a_group_with_a_route_leaves_the_other_points_where_they_are(editor):
     assert far(place(route[0]), EAST) < 40 and far(place(route[1]), NORTH) < 1
 
 
+def test_the_flights_that_go_to_the_objective_follow_it_and_the_page_says_which(editor):
+    objective = editor.put_tanks()
+    editor.ask('set_objective', groupId=objective)
+    flight = editor.ask('add_flight', side='blue', country='USA', type='F-16C_50', count=1, player=False, start='air', name='Viper',
+                        pos={'x': FIELD[0] + 9000, 'y': FIELD[1]}, route=[{'pos': {'x': FIELD[0], 'y': FIELD[1]}}])['groupId']
+    before, count = editor.group(flight), steps(editor)
+    editor.drag(f'group {objective}', EAST)
+    route = editor.group(flight)['route']
+    assert far(place(route[1]), place(editor.group(objective))) < 1 and route[0] == before['route'][0]
+    assert editor.message() == TEXTS['map.followed.one'].replace('{flights}', 'Viper')
+    assert steps(editor) == count + 1
+    editor.undo()
+    assert editor.group(flight) == before
+
+
 def test_a_site_in_several_groups_moves_as_one_until_the_user_says_otherwise(editor):
     editor.tool('template')
     window = editor.page.get_by_role('dialog')

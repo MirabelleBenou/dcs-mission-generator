@@ -2,7 +2,8 @@
 import { hasText, t } from './i18n.js';
 import { message } from './kit.js';
 import { theatreName } from './rp.js';
-import { anyTypeName, distanceText, hourText, number, sideName } from './words.js';
+import { distanceText } from './units.js';
+import { anyTypeName, hourText, number, sideName } from './words.js';
 
 /** How the params that are names of the program are written for the user; the others go in as they are. */
 const WRITTEN = {

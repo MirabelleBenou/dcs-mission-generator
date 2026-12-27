@@ -226,6 +226,9 @@ export function showOnMap(points = [], maxZoom = 13) {
   map().setView(centre, zoom, { animate: false });
 }
 
+/** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
+export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
+
 // ---- positions
 
 /** DCS metres, x north and y east, to a Leaflet position. */

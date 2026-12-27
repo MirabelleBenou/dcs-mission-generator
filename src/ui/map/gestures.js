@@ -6,6 +6,7 @@ import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
 import { refsTogether } from '../sets.js';
 import { groupOfRef } from '../titles.js';
+import { spoken } from '../words.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 
@@ -33,19 +34,21 @@ export function createGestures(app, hint) {
   };
 
   const run = ({ op, label, ref }) => {
-    let gesture = null, refused = null;
+    let gesture = null, refused = null, followed = [];
     return {
       to(input, spot) {
         if (!gesture && ref) session.selection.set(ref);
         gesture ??= session.gesture(label);
         const result = input && gesture.update(op, input);
         refused = !input ? t('map.no.scenery') : result.ok ? null : reasonOf(result.error);
+        if (result?.ok) followed = result.followed ?? [];
         hint(refused && spot, refused);
       },
       end() {
         gesture?.commit();
         hint(null);
         if (refused) message(t('map.stayed', { why: refused }), { kind: 'error' });
+        else if (followed.length) message(followedText(followed), { kind: 'done' });
       },
       cancel() {
         gesture?.cancel();
@@ -80,6 +83,9 @@ export function createGestures(app, hint) {
     },
   };
 }
+
+/** The flights whose route went with the objective. */
+const followedText = flights => t('map.followed', { n: flights.length, flights: spoken().list(flights.map(({ name }) => name)) });
 
 /** The group, or the unit, with its place and its heading. */
 function thingOf(state, ref) {

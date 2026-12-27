@@ -26,6 +26,7 @@ import { closeEnough, unitLayer } from './units.js';
 const touch = matchMedia('(pointer: coarse)');
 const narrow = matchMedia('(max-width: 1023.98px)');
 const NEAR_ZOOM = 12, UNIT_ZOOM = 15, DEEPEST_ZOOM = 17;
+const COVERED_PX = 26;           // closer than that, a symbol hides the other from the finger
 
 /**
  * Draws the open mission of the page, and lets the hands change it. To call once the map is ready.
@@ -69,25 +70,34 @@ export function drawMission(app, tapGround) {
   listenToKeyboard(app, tapGround);
 
   const holds = () => mode() === 'edit' && app.session?.tool.get().name === 'choose';
-  /** What is under this symbol and hides its choice: nothing when it is the objective, which comes first. */
+  const leadOf = grip => scene?.leads.find(({ thing }) => thing.key === grip);
+  /** All that this symbol stands for when a choice is to be made: the objective comes first, without asking. */
   const folded = grip => {
-    const lead = scene?.leads.find(({ thing }) => thing.key === grip);
-    return lead?.under.length && !lead.thing.objective ? [lead.thing, ...lead.under] : null;
+    const lead = leadOf(grip);
+    return lead?.under.length && !lead.thing.objective ? [lead.thing, ...lead.under] : [];
   };
   listenToHands({
     hold(grip, from) {
       if (!holds()) return null;
       const things = folded(grip), gestures = createGestures(app, hint);
-      return things ? gestures.stay(t('map.folded.hold', { n: things.length })) : gestures.hold(grip, from);
+      return things.length ? gestures.stay(t('map.folded.hold', { n: things.length })) : gestures.hold(grip, from);
     },
     nudge: grip => (holds() ? createGestures(app, hint).nudge(grip) : null),
     tap(grip) {
-      const things = folded(grip);
-      if (!things) return void tap(app, grip);
+      const lead = leadOf(grip), again = Boolean(lead) && lead.thing === scene.selected;
+      const things = again ? coveredBy(lead, scene.leads) : folded(grip);
+      if (!things.length) return void tap(app, grip);
       const { tables, nameOf } = scene;
-      foldedList.open(things, { tables, nameOf, onChoose: ({ key }) => tap(app, key), onCloser: () => goCloser(things) });
+      foldedList.open(things, { tables, nameOf, onCloser: () => goCloser(things),
+        onChoose: ({ kind, id }) => app.session.selection.set({ kind, id }) });
     },
   });
+}
+
+/** What is chosen stands over the rest: a second tap gives it with all that its symbol hides, or nothing when it hides nothing. */
+function coveredBy(lead, leads) {
+  const hidden = leads.filter(other => other !== lead && Math.hypot(other.x - lead.x, other.y - lead.y) < COVERED_PX);
+  return hidden.length ? [lead.thing, ...hidden.flatMap(({ thing, under }) => [thing, ...under])] : [];
 }
 
 const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], company: new Set(), close: new Set(),

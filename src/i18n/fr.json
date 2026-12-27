@@ -150,6 +150,8 @@
  "map.insert": "Insérer un point",
  "map.turn": "Tourner, cap {n}°",
  "map.stayed": "{why} : resté à la dernière place possible.",
+ "map.followed.one": "{flights} suit l’objectif.",
+ "map.followed.other": "{flights} suivent l’objectif.",
  "drawing.delete": "« Annuler » le ramène.",
  "drawing.deleteLayer": "Ses dessins quittent la carte. « Annuler » les ramène.",
  "drawing.deleteLayers": "Tous les dessins quittent la carte. « Annuler » les ramène.",

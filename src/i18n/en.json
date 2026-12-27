@@ -150,6 +150,8 @@
  "map.insert": "Insert a point",
  "map.turn": "Turn, heading {n}°",
  "map.stayed": "{why}: it stayed at the last place that works.",
+ "map.followed.one": "{flights} follows the objective.",
+ "map.followed.other": "{flights} follow the objective.",
  "drawing.delete": "“Undo” brings it back.",
  "drawing.deleteLayer": "Its drawings leave the map. “Undo” brings them back.",
  "drawing.deleteLayers": "All the drawings leave the map. “Undo” brings them back.",

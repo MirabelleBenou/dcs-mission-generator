@@ -104,12 +104,14 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-folded-list > .mg-button { flex: none; margin: 4px 8px 8px; border-color: var(--mg-line); }
 
 /* ---------- the search and the full screen of the Route Planner: two of our commands ---------- */
-#map :is(.rp-search .leaflet-bar, .rp-full) { overflow: hidden; border: 1px solid var(--mg-line); border-radius: 6px; box-shadow: none; }
+#map :is(.rp-search .leaflet-bar, .rp-full) { border: 0; box-shadow: none; }
+#map :is(.rp-search, .rp-full) { margin: 8px 0 0 12px; }
+#map .rp-search { margin-top: 12px; }
 #map :is(.rp-search-btn, .rp-full-btn), #map :is(.rp-search-btn, .rp-full-btn):hover {
-  width: 44px; height: 44px; background: var(--mg-surface); color: var(--mg-text);
+  box-sizing: border-box; width: 44px; height: 44px; border: 1px solid var(--mg-line); border-radius: 4px; background: var(--mg-surface);
+  color: var(--mg-text);
 }
 #map .rp-full-btn[aria-pressed="true"] { background: var(--mg-chosen); color: var(--mg-accent); }
-@media (min-width: 1024px) { .mg-commands { top: 122px; } }
 
 /* ---------- the editing bar ---------- */
 .mg-tools { max-width: 940px; }
@@ -163,7 +165,7 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
   .mg-template-list { max-height: none; }
 }
 
-/* a message says what a tap did: it must not cover the bar */
+/* a message says what a tap did: it must not cover what stands at the bottom of the map (--mg-card-height) */
 #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + 16px) !important; }
 @media (max-width: 1023.98px) {
   #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + var(--mg-bottom) + 12px) !important; }
