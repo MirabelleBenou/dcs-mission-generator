@@ -189,7 +189,8 @@ def weights_table(budget, systems, aircraft):
     def plane(kind, weight):
         rotary = kind in helicopters
         row = {"weight": weight, "category": "helicopter" if rotary else "plane",
-               "cruiseKmh": our.CRUISE_KMH.get(kind, our.CRUISE_HELICOPTER if rotary else our.CRUISE_JET)}
+               "cruiseKmh": our.CRUISE_KMH.get(kind, our.CRUISE_HELICOPTER if rotary else our.CRUISE_JET),
+               "rangeKm": our.RANGE_KM[kind]}
         if kind in budget["capables_sead"]:
             row["sead"] = True
         return row

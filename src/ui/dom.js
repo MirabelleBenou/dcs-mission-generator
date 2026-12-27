@@ -53,14 +53,6 @@ const ICONS = {
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** An element of a drawing. @param {string} tag @param {Object<string, *>} attributes @param {string} [text] */
-export function shape(tag, attributes, text) {
-  const element = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-  if (text) element.append(text);
-  return element;
-}
-
 /** The names of icon(). */
 export const iconNames = () => Object.keys(ICONS);
 

@@ -2,7 +2,7 @@
  * The chart of the centres: they stand hundreds of kilometres off the map of DCS, so the big map cannot show them. North is up. A centre
  * moves with a finger, the mouse or the arrows of the keyboard.
  */
-import { el, shape } from '../../dom.js';
+import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 
 /** Half of the side of the chart, unless a centre is further. */
@@ -11,6 +11,7 @@ const STEP_M = 50000;
 /** A finger that only touches moves a little. */
 const TAP_PX = 4;
 const ARROWS = { ArrowUp: [1, 0], ArrowDown: [-1, 0], ArrowRight: [0, 1], ArrowLeft: [0, -1] };
+const SVG = 'http://www.w3.org/2000/svg';
 const percent = share => `${(100 * share).toFixed(2)}%`;
 
 /**
@@ -37,6 +38,12 @@ function groundOf({ centres, bounds, middle, span }) {
     bounds ? shape('rect', { x: bounds.minY, y: -bounds.maxX, width: bounds.maxY - bounds.minY, height: bounds.maxX - bounds.minX })
       : shape('rect', { x: middle.y - STEP_M / 2, y: -middle.x - STEP_M / 2, width: STEP_M, height: STEP_M }));
   return svg;
+}
+
+function shape(tag, attributes) {
+  const element = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  return element;
 }
 
 function centreMark({ centre, i, name, chart, middle, span, place, move }) {

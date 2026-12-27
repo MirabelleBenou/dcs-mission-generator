@@ -98,7 +98,7 @@ def test_the_wind_that_one_wants_on_the_base(settings):
 def test_what_the_players_are_told_is_the_wind_of_their_base(settings, size):
     mission = settings(*size, draw=True, touch=size[0] == 390)
     click(mission, 'weather.mode=preset')
-    step(mission, lambda: mission.fill('wind.0.speed', 18))
+    step(mission, lambda: mission.fill('wind.0.speed', 22))
     step(mission, lambda: mission.fill('wind.0.from', 240))
     assert mission.text('warning.WIND_STRONG') in mission.page.locator('.mg-panel .mg-warnings').inner_text()
     step(mission, lambda: mission.fill('wind.2000.speed', 30))
@@ -106,7 +106,7 @@ def test_what_the_players_are_told_is_the_wind_of_their_base(settings, size):
     assert turns in mission.page.locator('.mg-panel .mg-warnings').inner_text()
     mission.tab('briefing')
     said = mission.page.locator('.mg-briefing').inner_text().replace('\u00a0', ' ')
-    assert re.search(r'240°? .*18 kt', said), said
+    assert re.search(r'240°? .*22 kt', said), said
 
 
 def test_the_sky_is_picked_by_its_picture_with_the_keyboard(settings):
@@ -244,7 +244,7 @@ def screens(mission):
     """Every state of the section, one after the other."""
     yield 'simple'
     click(mission, 'weather.mode=preset')
-    mission.fill('wind.0.speed', 18)
+    mission.fill('wind.0.speed', 22)
     mission.fill('wind.2000.speed', 30)
     mission.fill('wind.2000.from', 90)
     yield 'preset'

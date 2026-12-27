@@ -164,6 +164,28 @@ An operation that changes a group marks it `touched`. One that adds a group take
 
 **A route** compares its points by place, formation, speed and locks. A leg that goes the same way keeps the hours and the path that DCS gave it; naming a point changes its name and nothing else.
 
+**The weather** — `src/core/ops/weather.js`, `weather.js`, `wind.js`, `sun.js`, `weather-base.js`. `weather(state)` reads it, `set_weather` writes it; what is not given stays, to the byte.
+
+```js
+set_weather({
+  mode: 'simple', sky: 'clear' | 'scattered' | 'overcast' | 'rain',      // `tables.weather.simple`: the preset and its usual base
+  mode: 'preset', preset, cloudBaseM,                                    // `tables.weather.presets`: { label, cover, rain, baseM: [low, high] }
+  mode: 'dynamic', centres: [{ kind: 'low' | 'high', pos, hpa?, radiusM?, ellipticity?, rotationDeg? }],   // all of them, one to ten
+  winds: [{ altM: 0 | 2000 | 8000, fromDeg, speedKmh }],                 // the settings, as in DCS
+  baseWind: { fromDeg, speedKmh, airbaseId? | groundM? },                // the wind that one wants at 10 m on a base
+  temperatureC, qnhHpa, turbulence,                                      // turbulence: in tenths of a metre a second, as DCS counts it
+  fog: { visibilityM, thicknessM, later?: [{ atS, visibilityM, thicknessM }] } | null, autoFog, dust: { visibilityM } | null,
+})
+```
+
+- **The wind of DCS is not its setting.** It takes the wind « at 10 m » for that of the sea: on a base at 250 m it blows a third harder, and about twice as hard at 300 m above any ground. `windAt(winds, groundM, heightM)` gives the real one: the free wind is 45^0.2 times the setting at the level of the sea, the settings at 2000 and 8000 m, and a blend of the two vectors between two levels; under 500 m the ground slows it down by a power of the height, whose exponent falls with the altitude. The numbers are those that the VEAF measured in DCS 2.9.31 on the map of Syria (`dcs-wind-model`, in the white papers of its Mission Creation Tools), in a static weather; nobody has measured another map here.
+- `baseWind` works out the setting of the ground (`settingFor`). On a base above 1100 m or so the wind of 2000 m commands: both are set, and `WIND_OUT_OF_REACH` refuses another one at 2000 m given with it.
+- `weatherOnBase(state, terrain, side)` is the weather with the real wind on the base of the players in the place of the setting: the briefing and the METAR are written from it. `baseOfPlayers` says which base; a deck is at the level of the sea.
+- **Fog** goes in `fog2`, the form that DCS keeps; the old one is read when there is no other. `autoFog` lets DCS make it. DCS does not have fog and dust at once: FOG_AND_DUST.
+- **A dynamic weather** has no cloud and no wind of ours: NO_WIND_IN_DYNAMIC. Nobody can foretell it, and the briefing says so.
+- `sunTimes({ date, lat, lon, utcOffsetH })`: by the clock of the map (`tables.weather.utcOffsetH`), good to a minute or two; no entry for a map whose clock nobody has read.
+- `tables.weather` and `tables.cloudPictures` come from `tools/tables/build_weather.py`, which takes them from the Weather Editor of Mission Tools.
+
 **What names a thing** is in one list, `src/core/citations.js`. An id that is free again is not given to another thing as long as something in the file says that number, in a field that we know or not.
 
 **What a flight is for.** `add_flight` takes a `role`: `strike`, `cas`, `cap`, `sead`, `intercept`, `escort`, `afac`, `awacs`, `tanker`, `transport`, `recon`. Without one, players go on a `strike` and the others do what their type usually does. The role gives the task of DCS, the weapons of the year of the mission, and the fuel; the operation returns `role` and `loadout` (an id). A type that cannot take the role, or has no weapon for it yet, takes its usual one, with a warning when the role was asked for (`OTHER_ROLE`: `type`, `wanted`, `role`): a fighter on a strike goes as a fighter. A type that is armed in DCS and for which we have no weapon leaves with none and says so (`NO_LOADOUT`: `type`, `role`). This `role` is not that of `meta`.
@@ -174,6 +196,10 @@ An operation that changes a group marks it `touched`. One that adds a group take
 - `src/core/loadouts.js`: `loadoutsOf(tables, type)`, the list for a screen; `defaultLoadout(tables, type, role, year)`, the newest that was there in that year, else the oldest; `stationsOf(tables, type)`, what each station takes; `weaponInfo(tables, clsid)`; `takeOffMass(tables, type, load)`.
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
 - `data/tables/loadouts.json` is ours: by type, `{ id, roles, from, name: { fr, en }, pylons, fuelShare?, origin }`. `data/tables/pylons.json` holds the stations, the rules between them and the masses of DCS. Both come from `tools/tables/build_loadouts.py`, which refuses a loadout that DCS would not take; the words are in `our_loadouts.py`.
+
+**The objective moves, the flights follow.** When `move_objects` or `set_target` moves the objective (its group, or its target), the points of the flights that were aimed at it, within 300 m of it or written by the generator, move as much, in the same operation, and their hours are worked out again. Both return `followed`: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in the route; the list is empty when nothing followed. A locked flight stays, and so does one that could no longer keep a fixed hour: `OBJECTIVE_OFF_ROUTE` says so. A route that the generator wrote stays its own.
+
+**Who names it.** `find_references` and the refusal `STILL_REFERENCED` give, for each reference, `by` (`{ kind, id, name }`), `as` (`trigger`, `goal`, `task`, `link`, `stock`, `objective`, `target` or `script`: how it names the thing), `what` (the DCS name of the task, or null), `index` (the point of the route that gives the task, or null), `field`, and `breaks`. `by.name` is what the user knows it by, and is empty when it has no name: `by.id` then says which.
 
 An operation on a route returns `route` and `roadLegs`: by leg, `road` with its path, `unknown` when DCS will look for a road that we do not know, or `offRoad`. `place_template` takes a template that is already worked out: its groups, each unit with its place. A target is something that is already on the map of DCS: nothing is built, a trigger zone goes around it and follows it (none around a runway, which no condition of DCS can read).
 
@@ -264,11 +290,33 @@ resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, ta
 
 `templateInput(resolved, { side, name, route?, meta? })` makes the input of `place_template` from it. `part` is `site`, `support`, `guard`, `radar` or `static`: one DCS group for each, since a launcher needs its radar in its own group; when the layout is `moving`, one group for all. The year replaces what was not in service; a country that lacks a type gets its equivalent, or the group goes to the joint task force of its side: use the `country` that comes back.
 
-A draw goes through one file per stage: `order`, `clean` (the last draw goes away), `mission` (what is there) and `world` (what the stages read), `bases`, `objective` or `given`, `front`, `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (with `clean`, the only one that knows the names of the operations). A limit that several stages share is in `limits.js`, with its reason; `threats.js` is the only place that says whether a weapon counts, and how far.
+A draw goes through one file per stage: `order`, `clean` (the last draw goes away), `mission` (what is there) and `world` (what the stages read), `bases`, `objective` or `given`, `front`, `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (with `clean`, the only one that knows the names of the operations). What the checks share with the generator is in the core, so that there is one table and one rule: `src/core/limits.js` holds every limit, with its reason; `src/core/threats.js` is the only place that says whether a weapon counts, and how far; `src/core/budget.js` says what an enemy weighs and what players can bear.
 
 ## 9 · Checks — `src/core/checks.js`
 
-`check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
+`check(state, { terrain, tables })` gives `[{ code, state, why, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. It is run after every operation. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide.
+
+`state` is one of three, and `ok` is true for the first alone:
+
+- `good`: somebody looked, and found nothing;
+- `toSee`: `params.found` says what, one item for each finding, and `refs` the things that it is about;
+- `notLooked`: nobody could look. `why` says what lacked: `noTerrain`, `noTable`, `untouched` (a mission that was opened, where nothing was changed yet), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`. The sentence is `check.notLooked.<why>`.
+
+`check_mission` gives `findings`, what is `toSee`, and `notLooked`: `[{ code, why }]`. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here, and for what the players meet.
+
+**`NEEDS_MODULE`**: DCS has some ground types only with a module (`module` in `vehicles.json`: `wwii` or `supercarrier`); for whoever has not got it, it puts another vehicle there and says nothing. `vehicleTypes(tables, modules)` of `src/core/tables.js` and `list_types` leave them out unless `modules` asks for them, and the check says the ones that were put here. A module that the mission already needed when it was opened is not judged.
+
+**What the players meet** is in `src/core/player-checks.js`. As soon as a flight of players was put or changed here, all the flights of players are looked at, against all the enemies, those of the file too; when only enemies were put, the players of the file are looked at against these alone. The weights, the budget and the ranges are those of the generator.
+
+| code | what it says | an item of `found` |
+|---|---|---|
+| `BASE_UNDER_FIRE` | players start within the range of a missile of the enemy | `name`, `by` (names of groups) |
+| `ROUTE_UNDER_FIRE` | their way goes through such a range, further than the generator would let it; what covers the objective does not count on the leg that attacks and the one that leaves | `name`, `distanceM`, `by` |
+| `TOO_MUCH_THREAT` | the points of the enemy that they meet, against their budget | `points`, `budget` |
+| `NO_ONE_FOR_SAM` | a missile of medium or long range, and no aircraft of players that hunts radars | `names` |
+| `TOO_FAR` | a way longer than the fuel lets, or than the session | `name`, `why`: `fuel` (`lengthM`, `rangeM`) or `time` (`minutes`, `sessionMin`) |
+| `OBJECTIVE_OFF_ROUTE` | a flight on a strike with no point within 2 km of the objective | `name`, `distanceM` |
+| `HELICOPTER_WIND` | helicopters of players, and more than 20 kt on the ground | `speedKmh` |
 
 Those of the flights are in `src/core/flight-checks.js`. A stand is known by its place: several of an airfield may have one name painted on the ground (`UnitView.stand`), and their numbers (`standId`) change from one version of a map to the next. `TRIGGER_TO_SEE` and `SCRIPT_TO_SEE` give what `sentenceProblems` and `scriptProblems` find: `params.code` says what.
 
@@ -319,7 +367,8 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `order.js` | « Generate… »: the order, the draw, tried before it is written, and another draw of one group |
-| `settings.js`, `weather.js`, `triggers.js`, `briefing.js` | the other tabs |
+| `settings.js`, `triggers.js`, `briefing.js` | the other tabs |
+| `weather/` | the weather in the settings: `section.js` (its three ways), `clouds.js`, `wind.js`, `air.js`, `centres.js` with its `chart.js`; `sun.js` is a line of the date |
 
 | file of `src/ui/` | what it holds |
 |---|---|

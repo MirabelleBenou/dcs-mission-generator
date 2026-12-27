@@ -2,8 +2,8 @@
 
 import { distance } from '../core/geo.js';
 import { standsFor } from '../core/stands.js';
-import { BASE_MARGIN_M } from './limits.js';
-import { circleOf, covers } from './threats.js';
+import { BASE_MARGIN_M } from '../core/limits.js';
+import { circleOf, covers } from '../core/threats.js';
 
 const REACH_SHARE = 0.3;
 const REACH_MAX_M = { helicopter: 120000, plane: 200000 };

@@ -4,7 +4,7 @@ import { get } from '../../../src/core/lua.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { weather } from '../../../src/core/views.js';
 import { simpleSkyOf } from '../../../src/core/weather.js';
-import { baseOfPlayers, weatherOnBase, windProblems } from '../../../src/core/weather-base.js';
+import { baseOfPlayers, weatherOnBase, windWarnings } from '../../../src/core/weather-base.js';
 import { windAt } from '../../../src/core/wind.js';
 import { inRealLua } from '../triggers/helpers.js';
 import { changedLines, handMadeTerrain, smallStore, tables, textsOf } from './helpers.js';
@@ -167,20 +167,23 @@ test('the base is that of the first flight of players that starts from the groun
   assert.deepEqual(weatherOnBase(store.state, null), set);
 });
 
-test('a strong wind for helicopters and layers that turn are said, for a weather that somebody set', async () => {
-  const { store, does } = await smallStore();
-  const codes = () => windProblems({ state: store.state, terrain: null }).map(({ params }) => params.code);
-  const winds = (ground, turn) => [
-    { altM: 0, fromDeg: 0, speedKmh: ground },
-    { altM: 2000, fromDeg: turn, speedKmh: 40 },
-    { altM: 8000, fromDeg: turn, speedKmh: 60 },
-  ];
-  does('set_weather', { winds: winds(18, 30) });
-  assert.deepEqual(codes(), []);
-  does('set_weather', { winds: winds(19, 31) }); // twice as much at 300 m
-  assert.deepEqual(codes(), ['WIND_STRONG', 'WIND_TURNS']);
-  const again = await openMiz(await saveMiz(store.state));
-  assert.deepEqual(windProblems({ state: again, terrain: null }), [], 'a weather that came with the file is not judged');
+test('a strong wind on the base of helicopters and layers that turn are said', async () => {
+  const { store } = await smallStore();
+  const wind = (altM, fromDeg, speedKmh) => ({ altM, fromDeg, speedKmh });
+  const said = (groundM, ...winds) => windWarnings(store.state, winds, groundM);
+  const calm = [wind(2000, 0, 30), wind(8000, 30, 60)];
+  assert.deepEqual(said(0, wind(0, 0, 36), ...calm), []);
+  assert.deepEqual(said(0, wind(0, 0, 38), ...calm), [{ code: 'WIND_STRONG' }]);
+  assert.deepEqual(said(500, wind(0, 0, 25), ...calm), [{ code: 'WIND_STRONG' }], 'the wind of the base, not its setting');
+  assert.deepEqual(said(0, wind(0, 340, 20), wind(2000, 12, 30), wind(8000, 300, 60)), [
+    { code: 'WIND_TURNS', why: 'low', deg: 32 },
+    { code: 'WIND_TURNS', why: 'high', deg: 72 },
+  ]);
+  assert.deepEqual(said(0, wind(0, 180, 5), ...calm), [], 'a light wind has no direction to speak of');
+  const { store: planes } = await smallStore({
+    changes: { mission: textsOf(store.state).mission.replaceAll('["skill"] = "Client"', '["skill"] = "High"') },
+  });
+  assert.deepEqual(windWarnings(planes.state, [wind(0, 0, 60), ...calm], 0), [], 'nobody to warn');
 });
 
 test('a fog that DCS makes, a fog of moments and dust take the place of one another', async () => {

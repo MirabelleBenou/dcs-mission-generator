@@ -2,7 +2,7 @@
  * The winds. DCS takes its setting « at 10 m » for the level of the sea, so over a base it blows harder than what one sets. Here one says
  * the wind that one wants on the base, and the core works out the setting; or one gives the settings, as in DCS.
  */
-import { LOW_FLIGHT_M, baseOfPlayers, groundOf, windWarnings } from '../../../core/weather-base.js';
+import { baseOfPlayers, groundOf, windWarnings } from '../../../core/weather-base.js';
 import { settingFor, windAt } from '../../../core/wind.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
@@ -12,19 +12,21 @@ import { sideOfPlayers } from '../../titles.js';
 import { number } from '../../words.js';
 
 const KT = 1.852;
+/** Where helicopters fly between two places. */
+const LOW_FLIGHT_M = 300;
 const SEA = 'sea';
 /** Lower than this, the wind of 2000 m does not reach the base: to change it leaves the wind of the base as it is. */
 const FELT_M = 500;
 /** `way`: `base` or `dcs`; `field`: the airfield that the wind is said for, when no flight says it. */
 const shown = { work: null, way: 'base', field: SEA };
 
-/** The base that the wind is said for: `{ groundM, name, altitude }`; `groundM` is null when the terrain is not there to tell. */
+/** The base that the wind is said for: `{ groundM, name, ofPlayers }`; `groundM` is null when the terrain is not there to tell. */
 function baseOf({ store: { state }, terrain, work, ...rest }) {
   if (shown.work !== work.id) Object.assign(shown, { work: work.id, way: 'base', field: SEA });
   const ofPlayers = baseOfPlayers(state, terrain, sideOfPlayers({ store: { state }, work, ...rest })), fields = terrain?.airfields ?? [];
   const field = fields.find(({ id }) => id === (ofPlayers ? ofPlayers.airbaseId : Number(shown.field)));
   if (ofPlayers) return { groundM: ofPlayers.groundM, name: field?.name ?? t('weather.theirBase'), ofPlayers: true };
-  return field ? { groundM: groundOf(terrain, field), name: field.name } : { groundM: 0, name: t('weather.sea') };
+  return field ? { groundM: groundOf(terrain, field), name: field.name } : { groundM: terrain ? 0 : null, name: t('weather.sea') };
 }
 
 /** The wind that blows at 10 m on the base, or its setting when nobody knows how high that is: `{ fromDeg, knots }`. */
@@ -60,7 +62,7 @@ export function windFields(app, { winds }, set) {
         shown.way = value;
         app.show('settings');
       } }),
-    way === 'base' && !base.ofPlayers && app.terrain && fieldList(app),
+    way === 'base' && !base.ofPlayers && fieldList(app),
     way === 'base' ? line({ name: 0, place: t('weather.onBase'), wind: told, change: setBase })
       : line({ name: 0, place: t('weather.ground'), wind: shownWind(low, low), change: setOne(low) }),
     ...[middle, high].map(wind =>

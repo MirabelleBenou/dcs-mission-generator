@@ -1,7 +1,7 @@
 /** What the stages read. Nothing here changes during a draw; what a stage decides goes in the scene. */
 
 import { reachOf } from './bases.js';
-import { canSuppress, countAircraft, cruiseKmh, threatBudget } from './budget.js';
+import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/budget.js';
 import { readFlights } from './flights.js';
 import { FAMILY_OF } from './kinds.js';
 import { readMission } from './mission.js';

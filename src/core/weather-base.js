@@ -5,20 +5,15 @@
  * @typedef {{ airbaseId: number | null, x: number, y: number, groundM: number | null }} Base  `groundM`: its altitude, null when nobody
  *   knows it; 0 for a deck
  */
-import { get } from './lua.js';
 import { isAircraft } from './kinds.js';
+import { HELICOPTER_WIND_KMH } from './limits.js';
 import { groupOfUnit, groups, startsFrom, weather } from './views.js';
 import { turnBetween, windAt } from './wind.js';
 
 const FLYING = 'turningPoint';
-const KNOT = 1.852;
-/** Over this, a helicopter has trouble to hover and to land. */
-const STRONG_KMH = 20 * KNOT;
-/** Where helicopters fly between two places. */
-export const LOW_FLIGHT_M = 300;
 /** When two layers differ by more, DCS goes through a wind of almost nothing between them. */
 const TURN_DEG = 30;
-const CALM_KMH = 5 * KNOT; // the direction of a light wind does not count
+const CALM_KMH = 9; // the direction of a light wind does not count
 
 /** The altitude of a place, or null. @param {object | null} terrain @param {{ x: number, y: number }} point */
 export const groundOf = (terrain, point) => terrain?.altitudeM?.(point) ?? null;
@@ -50,35 +45,20 @@ export function weatherOnBase(state, terrain, side) {
 }
 
 /**
- * What is to be looked at in the winds, in the form of the checks: `[{ params, refs }]`. Nothing of a weather that came with the file and
- * that nobody touched.
- * @param {{ state: import('./state.js').State, terrain: object | null }} ctx
- */
-export function windProblems({ state, terrain }) {
-  const opened = state.archive?.docs.mission.root,
-    now = weather(state);
-  if (now.dynamic || (opened && get(opened, 'weather') === get(state.docs.mission.root, 'weather'))) return [];
-  const refs = helicopters(state).map(({ id }) => ({ kind: 'group', id }));
-  return windWarnings(state, now.winds, baseOfPlayers(state, terrain)?.groundM ?? 0).map((params) => ({
-    params,
-    refs: params.code === 'WIND_STRONG' ? refs : [],
-  }));
-}
-
-/**
- * WIND_STRONG: `knots` at 300 m above the base, too much for the helicopters of the players. WIND_TURNS: `deg` between two layers; `why`
- * says which, `low` under 2000 m or `high` over it.
+ * What to look at in the winds before one flies. WIND_STRONG: on the base, for the helicopters of the players. WIND_TURNS: `deg` between two
+ * layers; `why` says which, `low` under 2000 m or `high` over it.
+ * @param {import('./state.js').State} state
+ * @param {import('./wind.js').Setting[]} winds
+ * @param {number} groundM  the altitude of the base
  * @returns {{ code: string }[]}
  */
 export function windWarnings(state, winds, groundM) {
-  const { speedKmh } = windAt(winds, groundM, LOW_FLIGHT_M),
-    strong = speedKmh > STRONG_KMH && helicopters(state).length > 0;
+  const isStrong = windAt(winds, groundM).speedKmh > HELICOPTER_WIND_KMH,
+    fly = groups(state).some((group) => group.players && group.category === 'helicopter');
   const turns = ['low', 'high'].flatMap((why, i) => {
     const [below, above] = winds.slice(i),
       deg = Math.round(turnBetween(below, above));
     return Math.min(below.speedKmh, above.speedKmh) >= CALM_KMH && deg > TURN_DEG ? [{ code: 'WIND_TURNS', why, deg }] : [];
   });
-  return [...(strong ? [{ code: 'WIND_STRONG', knots: Math.round(speedKmh / KNOT) }] : []), ...turns];
+  return [...(isStrong && fly ? [{ code: 'WIND_STRONG' }] : []), ...turns];
 }
-
-const helicopters = (state) => groups(state).filter((group) => group.players && group.category === 'helicopter');

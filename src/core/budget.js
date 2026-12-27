@@ -40,8 +40,8 @@ export function threatBudget(flights, players, difficulty, tables) {
 }
 
 /** How many aircraft the enemy will meet. */
-export const countAircraft = (flights, players) => (
-  flights.length ? flights.reduce((sum, f) => sum + f.count, 0) : players.expected || DEFAULT_PLAYERS);
+export const countAircraft = (flights, players) =>
+  flights.length ? flights.reduce((sum, f) => sum + f.count, 0) : players.expected || DEFAULT_PLAYERS;
 
 /** Can one of these flights deal with a radar site? */
 export function canSuppress(flights, players, tables) {

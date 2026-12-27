@@ -26,9 +26,10 @@ def read(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
-def family_of(types):
+def list_of(types, lists):
+    """By type, the name of the list of ours that holds it."""
     known = {}
-    for family, text in our.FAMILIES.items():
+    for family, text in lists.items():
         rest = ' '.join(text.split())
         # the names that hold a space are ended by a bar, so the longest name that fits is always the right one
         for name in sorted(types, key=len, reverse=True):
@@ -74,13 +75,16 @@ def countries(tools):
 
 def vehicles(tools, study):
     types = read(tools / 'data/country_vehicles.json')['types']
-    french, families = {v['type']: v['nom'] for v in read(study / 'gabarits/annees_service.json')['vehicules']}, family_of(types)
-    table = {}
+    french = {v['type']: v['nom'] for v in read(study / 'gabarits/annees_service.json')['vehicules']}
+    families, modules, table = list_of(types, our.FAMILIES), list_of(types, our.MODULES), {}
     for name in types:
         table[name] = {'family': families.get(name, 'other')}
         if name in french:
             table[name]['name'] = {'fr': french[name], 'en': our.NAMES_EN.get(name, french[name])}
-    return {'note': 'Families and names are ours; a type without a name goes by the one DCS gives it.', 'types': table}
+        if name in modules:
+            table[name]['module'] = modules[name]
+    note = 'Families and names are ours; a type without a name goes by the one DCS gives it. module: DCS has the type only with that one.'
+    return {'note': note, 'types': table}
 
 
 def radio_bands(plan):
