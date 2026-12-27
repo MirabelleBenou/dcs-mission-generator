@@ -322,6 +322,9 @@ resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, ta
 `templateInput(resolved, { side, name, route?, meta? })` makes the input of `place_template` from it. `part` is `site`, `support`, `guard`, `radar` or `static`: one DCS group for each, since a launcher needs its radar in its own group; when the layout is `moving`, one group for all. The year replaces what was not in service; a country that lacks a type gets its equivalent, or the group goes to the joint task force of its side: use the `country` that comes back.
 
 A draw goes through one file per stage: `order`, `clean` (the last draw goes away), `mission` (what is there) and `world` (what the stages read), `bases`, `objective` (with `contact` or `march`, by genre) or `given`, `front`, `story` (what happens and when), `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (with `clean`, the only one that knows the names of the operations). What the checks share with the generator is in the core, so that there is one table and one rule: `src/core/limits.js` holds every limit, with its reason; `src/core/threats.js` is the only place that says whether a weapon counts, and how far; `src/core/budget.js` says what an enemy weighs and what players can bear.
+**The templates of the user** are `OwnTemplate`s of `src/core/templates-own.js`, pure: made by `copyOf` (one of ours), `templateOfGroups` (groups of the map) or `emptyTemplate`, changed by functions that each give another one, written and read by `templatesFile` and `readTemplates` (`dcs-mission-generator-templates-v1`; a file is taken whole or refused). `asTemplate` puts one in the form of `templates.json`, and `workOut(template, options, tables)`, which is `resolveTemplate` for a template at hand, takes it from there: it is placed by the same operation, and the ground judges it the same. Two things differ: neither the year nor the country changes a vehicle that the user chose, and it may have more groups than ours (`part5`, `part6`…). `meta.template` of its groups is then an id that only this device knows: a group is shown by its name.
+
+A draw goes through one file per stage: `order`, `clean` (the last draw goes away), `mission` (what is there) and `world` (what the stages read), `bases`, `objective` or `given`, `front`, `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (with `clean`, the only one that knows the names of the operations). What the checks share with the generator is in the core, so that there is one table and one rule: `src/core/limits.js` holds every limit, with its reason; `src/core/threats.js` is the only place that says whether a weapon counts, and how far; `src/core/budget.js` says what an enemy weighs and what players can bear.
 
 ## 9 · Checks — `src/core/checks.js`
 
@@ -410,6 +413,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `camera.js`, `vectors.js` | around the table, from a unit, from a helicopter; pure |
 | `shape.js`, `models-ground.js`, `models-air.js` | the brush, and the volumes made with it; pure |
 | `picture.js`, `board.js` | the canvases that lie on the table and around it |
+| `stage.js` | the canvas, what draws on it, the eye and the hands, and when a picture is drawn: the window of the templates uses it too |
 | `renderer.js`, `meshes.js`, `shaders.js`, `gpu.js` | one picture: what is drawn, from which numbers, by which programs, through WebGL |
 | `hands.js`, `labels.js`, `card.js` | the finger, the mouse and the keys; the names; the words |
 
@@ -426,6 +430,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
 | `settings.js`, `triggers.js`, `briefing.js` | the other tabs |
+| `templates/` | the window of the templates: `filters.js` and `footprint.js` (pure), `plan.js` from above and to scale, `preview.js` in 3D, `shelf.js` those that the device keeps, `editor.js` and `hands.js` to change one |
 | `weather/` | the weather in the settings: `section.js` (its three ways), `clouds.js`, `wind.js`, `air.js`, `centres.js` with its `chart.js`; `sun.js` is a line of the date |
 
 | file of `src/ui/` | what it holds |

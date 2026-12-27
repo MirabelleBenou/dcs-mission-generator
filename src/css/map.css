@@ -149,27 +149,6 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 /* the panel has it as well */
 @container (max-width: 560px) { .mg-tool-options > [name="choose-duplicate"] { display: none; } }
 
-/* ---------- the templates ---------- */
-.mg-templates { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 18px; }
-.mg-template-list { display: flex; flex-direction: column; max-height: min(52vh, 560px); margin-top: 10px; overflow-y: auto; }
-.mg-template {
-  min-height: 54px; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--mg-line); border-left: 3px solid transparent;
-  background: transparent; color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
-}
-.mg-template :is(b, small) { display: block; font-weight: 500; }
-.mg-template small { color: var(--mg-text-2); font-size: 12px; }
-.mg-template[aria-checked="true"] { border-left-color: var(--mg-accent); background: var(--mg-chosen); }
-.mg-plan {
-  display: block; width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--mg-line); border-radius: 6px;
-  background: var(--mg-paper);
-}
-.mg-plan text { fill: var(--mg-ink); font-family: var(--f-ui); }
-.mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
-@media (max-width: 719.98px) {
-  .mg-templates { grid-template-columns: minmax(0, 1fr); }
-  .mg-template-list { max-height: none; }
-}
-
 /* a message says what a tap did: it must cover neither what stands at the bottom of the map (--mg-card-height), nor the main
    action at the foot of the panel */
 #toast {

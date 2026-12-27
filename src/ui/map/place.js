@@ -64,20 +64,23 @@ export const sideField = (app, side) => segmented({ label: t('tool.side'), value
   options: ['blue', 'red'].map(value => ({ value, label: t(`side.${value}`) })) });
 
 /**
- * A list of types, by family and in the order of their names.
- * @param {{ label: string, types: Object<string, Object>, value: string, familyOf: (info: Object) => string }} options  `types`: as in the
- *   tables; `familyOf` gives the title under which a type stands
+ * The types of a list, by family and in the order of their names, as `select` of kit.js takes them.
+ * @param {Object<string, Object>} types  as in the tables
+ * @param {(info: Object) => string} familyOf  the title under which a type stands
  */
-export function typeField(app, { label, types, value, familyOf }) {
+export function typeOptions(types, familyOf) {
   const byName = new Intl.Collator(language(), { numeric: true }), families = new Map();
   for (const [type, info] of Object.entries(types)) {
     const family = familyOf(info);
     families.set(family, [...(families.get(family) ?? []), { value: type, label: localName(info.name) ?? type }]);
   }
-  const options = [...families].sort(([a], [b]) => byName.compare(a, b))
+  return [...families].sort(([a], [b]) => byName.compare(a, b))
     .map(([group, list]) => ({ group, options: list.sort((a, b) => byName.compare(a.label, b.label)) }));
-  return select({ label, value, options, search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
 }
+
+/** The type that a tool puts. @param {{ label: string, types: Object, value: string, familyOf: Function }} options  as `typeOptions` */
+export const typeField = (app, { label, types, value, familyOf }) => select({ label, value, options: typeOptions(types, familyOf),
+  search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
 
 /** What a tap does, after the choices. */
 export const tapText = text => el('span', { class: 'mg-tool-text' }, text);

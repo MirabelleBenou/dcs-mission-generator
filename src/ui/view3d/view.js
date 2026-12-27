@@ -4,7 +4,7 @@
  */
 import { loadTables } from '../../core/tables.js';
 import { groupById } from '../../core/views.js';
-import { el } from '../dom.js';
+import { el, rewrite } from '../dom.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
 import { SIDE_COLOURS } from '../map/look.js';
@@ -15,28 +15,24 @@ import { numbersOf, paintBoard, themeOf } from './board.js';
 import { Camera, NARROW_PX } from './camera.js';
 import { cardOf, createRuler, say, sightText } from './card.js';
 import { TABLE_M, toView } from './ground.js';
-import { listenToHands } from './hands.js';
 import { createLabels } from './labels.js';
 import { gatherCountry, gatherPlace } from './place.js';
-import { createRenderer } from './renderer.js';
 import { hiddenBy } from './sight.js';
+import { NO_MARKS, Stage, calm } from './stage.js';
 import { clearTrees } from './trees.js';
 import { unitsOnTable } from './units.js';
 
-const calmly = matchMedia('(prefers-reduced-motion: reduce)');
 const FINGER_PX = 24;
 const LOW_PX = 420, CARD_PX = 404;             // a phone on its side; what the card takes of its width
 const EDGE_M = 100;                            // nearer to the edge, what is chosen is as good as off the table
-const COARSE = 0.55, SLOW_MS = 42, QUICK_MS = 24;       // on a slow device, fewer pixels as long as something moves
-const NO_CIRCLE = [0, 0, 0, 0];
 const SIDES = Object.fromEntries(Object.entries(SIDE_COLOURS).map(([side, colour]) => [side, numbersOf(colour)]));
 
 /** @param {import('../app.js').App} app @param {() => void} onClose */
 export class View {
   constructor(app, onClose) {
-    Object.assign(this, { app, onClose, place: null, camera: null, units: [], named: [], chosen: null, building: null, turn: 0,
-      planned: 0, share: 1, pace: 0, last: 0 });
-    this.canvas = el('canvas', { tabindex: 0, role: 'application' });
+    Object.assign(this, { app, onClose, place: null, camera: null, units: [], named: [], chosen: null, building: null, turn: 0 });
+    this.stage = new Stage({ marks: () => this.marks(), onDrawn: () => this.writeAround(), tap: at => this.tap(at) });
+    this.canvas = this.stage.canvas;
     this.labels = createLabels(id => this.chooseGroup(id));
     this.ruler = createRuler();
     this.sight = el('p', { class: 'mg-3d-sight', hidden: true }, el('b'), el('span'));
@@ -56,14 +52,8 @@ export class View {
     wrap.append(this.element);
     this.write();
     this.canvas.focus({ preventScroll: true });
-    try {
-      this.renderer = createRenderer(this.canvas, () => this.redraw());
-    } catch (error) {
-      console.error(error);
-    }
-    if (!this.renderer) return this.giveUp();
-    this.theme = themeOf(this.element);
-    this.hands = listenToHands(this.canvas, { camera: () => this.camera, redraw: () => this.redraw(), tap: at => this.tap(at) });
+    if (!this.stage.start()) return this.giveUp();
+    this.renderer = this.stage.renderer;
     this.size = new ResizeObserver(() => this.resize());
     this.size.observe(this.element);
     this.leave = [store.subscribe(() => this.followState()), session.selection.subscribe(() => this.followChoice()),
@@ -79,12 +69,9 @@ export class View {
 
   close() {
     this.turn++;
-    this.gone = true;
-    cancelAnimationFrame(this.planned);
-    this.hands?.stop();
+    this.stage.close();
     this.size?.disconnect();
     this.leave?.forEach(stop => stop());
-    this.renderer?.dispose();
     this.element.remove();
     this.under.forEach(child => child.toggleAttribute('inert', false));
     this.onClose();
@@ -99,8 +86,8 @@ export class View {
     this.notes.textContent = t('view3d.loading');
     const place = await gatherPlace(centre, this.app.terrain);
     if (mine !== this.turn) return;
-    Object.assign(this, { place, camera: new Camera({ ground: place.ground, calm: () => calmly.matches }), units: [], trees: null,
-      building: null });
+    Object.assign(this, { place, camera: new Camera({ ground: place.ground, calm }), units: [], trees: null, building: null });
+    this.stage.camera = this.camera;
     this.renderer.setPlace(place);
     this.paintBoard();
     this.resize();
@@ -207,10 +194,9 @@ export class View {
 
   /** Moves the eye in a moment. */
   go(change, ms) {
-    this.camera.go(change, performance.now(), ms);
+    this.stage.go(change, ms);
     this.writeCard();
     this.writeCommands();
-    this.redraw();
   }
 
   look(mode) {
@@ -263,7 +249,7 @@ export class View {
   // ---- a picture
 
   redraw() {
-    if (!this.planned && !this.gone && this.camera) this.planned = requestAnimationFrame(now => this.draw(now));
+    this.stage.redraw();
   }
 
   resize() {
@@ -276,37 +262,15 @@ export class View {
     this.redraw();
   }
 
-  draw(now) {
-    this.planned = 0;
-    const { camera, canvas, renderer, chosen } = this, { width, height } = camera;
-    const moving = this.hands.busy || camera.journey !== null, pixel = Math.min(2, devicePixelRatio || 1) * this.shareOfPixels(moving, now);
-    const [across, down] = [width, height].map(size => Math.max(1, Math.round(size * pixel)));
-    if (canvas.width !== across || canvas.height !== down) Object.assign(canvas, { width: across, height: down });
-    const frame = camera.compute(now);
-    renderer.draw(frame, { ...this.marks(), chosen: camera.mode === 'unit' ? -1 : this.units.indexOf(chosen), pixel });
-    this.writeAround();
-    if (camera.journey || (this.share < 1 && !this.hands.busy)) this.redraw();
-  }
-
-  shareOfPixels(moving, now) {
-    const took = now - this.last;
-    this.last = now;
-    if (!moving) this.share = 1;
-    else if (took < 400) {
-      this.pace += (took - this.pace) * 0.2;
-      this.share = this.pace > SLOW_MS ? COARSE : this.pace < QUICK_MS ? 1 : this.share;
-    }
-    return this.share;
-  }
-
   /** The circle around the chosen unit, and that of the range of its group. */
   marks() {
     const { camera, chosen } = this;
-    if (!chosen) return { ring: NO_CIRCLE, range: NO_CIRCLE, rangeColour: [0, 0, 0] };
+    if (!chosen) return NO_MARKS;
     const { x, z, group, shape } = chosen, rangeM = threatRange(group, loadTables());
     const radius = 1.44 * shape.radiusM * camera.growthOf(chosen);
-    return { ring: camera.mode === 'unit' ? NO_CIRCLE : [x, z, Math.max(radius, 2), 1], rangeColour: SIDES[group.side],
-      range: rangeM > 0 && rangeM < TABLE_M * 0.8 ? [x, z, rangeM, Math.round(rangeM / 14)] : NO_CIRCLE };
+    const marks = { ...NO_MARKS, rangeColour: SIDES[group.side] };
+    if (rangeM > 0 && rangeM < TABLE_M * 0.8) marks.range = [x, z, rangeM, Math.round(rangeM / 14)];
+    return camera.mode === 'unit' ? marks : { ...marks, ring: [x, z, Math.max(radius, 2), 1], chosen: this.units.indexOf(chosen) };
   }
 
   // ---- words
@@ -338,13 +302,13 @@ export class View {
     for (const name of ['title', 'aria-label']) stretch.setAttribute(name, t('view3d.stretch'));
     const close = button({ label: t('view3d.close'), icon: 'close', iconOnly: true, name: 'view3d.close', onClick: () => this.close() });
     this.needle = north.querySelector('svg');
-    keepFocus(this.commands, [close, north, stretch, all]);
+    rewrite(this.commands, [close, north, stretch, all]);
   }
 
   writeCard() {
     const { camera, chosen: unit, building, place } = this;
     const shown = { unit, building, mode: camera?.mode ?? 'table', distanceM: camera?.helicopter.distanceM, baseM: place?.ground.baseM };
-    keepFocus(this.card, cardOf(shown, { look: mode => this.look(mode), setDistance: metres => this.setDistance(metres),
+    rewrite(this.card, cardOf(shown, { look: mode => this.look(mode), setDistance: metres => this.setDistance(metres),
       close: () => this.forget() }));
   }
 
@@ -372,8 +336,8 @@ export class View {
   }
 
   paintBoard() {
-    this.theme = themeOf(this.element);
-    this.renderer.setBoard(paintBoard(this.theme.css, t('view3d.cardinals')), this.theme);
+    const theme = themeOf(this.element);
+    this.renderer.setBoard(paintBoard(theme.css, t('view3d.cardinals')), theme);
   }
 
   /** The colours of the page have changed. */
@@ -395,11 +359,4 @@ function namedGroups(units) {
     return { id: group.id, title: groupTitle(group), colour: SIDE_COLOURS[group.side], rank: group.category === 'static' ? 1 : 0,
       units: mates, unit: mates.reduce((best, unit) => (far(unit) < far(best) ? unit : best)) };
   });
-}
-
-/** Writes the children again; the button or the field that had the focus keeps it. */
-function keepFocus(element, children) {
-  const { activeElement } = document, name = element.contains(activeElement) ? activeElement.name : '';
-  element.replaceChildren(...children);
-  if (name) element.querySelector(`[name="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
 }

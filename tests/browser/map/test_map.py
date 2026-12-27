@@ -89,7 +89,7 @@ def test_every_command_of_the_map_has_the_dress_of_the_theme_and_the_size_of_a_f
       const { width, height, bottom, top, left } = e.getBoundingClientRect(), { backgroundColor, color } = getComputedStyle(e);
       return { look: `${backgroundColor} ${color}`, small: Math.min(width, height) < 43.5, top, bottom, left };
     })""")
-    assert len(looks) == 5 and len({(one['look'], one['left']) for one in looks}) == 1 and not any(one['small'] for one in looks), looks
+    assert len(looks) == 6 and len({(one['look'], one['left']) for one in looks}) == 1 and not any(one['small'] for one in looks), looks
     assert all(above['bottom'] <= below['top'] for above, below in zip(looks, looks[1:])), looks
 
 
