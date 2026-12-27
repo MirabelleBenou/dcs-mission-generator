@@ -28,7 +28,7 @@ export function handleLayer() {
   const far = (a, b) => map().latLngToContainerPoint(where(a).at).distanceTo(map().latLngToContainerPoint(where(b).at));
 
   const points = ({ view, side }, { selection, touch }) => view.route.slice(1).map((point, i) => [`point ${i + 1}`, {
-    at: where(point).at, html: `<span class="mg-point mg-${side}">${i + 1}</span>`, size: touch ? 44 : 32, grip: `point ${i + 1}`,
+    at: where(point).at, html: `<span class="mg-knob mg-${side}">${i + 1}</span>`, size: touch ? 44 : 32, grip: `point ${i + 1}`,
     look: selection.point === i + 1 ? 'mg-on' : '', title: t('map.point', { n: i + 1 }), focusable: true }]);
 
   const inserts = ({ view: { route } }, { terrain, touch }) => route.slice(1).map((point, i) => i)

@@ -28,7 +28,7 @@ function content({ session }, { kind, id, view }, tables, title) {
   const look = el('span', { class: 'mg-card-look' });
   look.innerHTML = (kind === 'target' ? targetLook(view) : groupLook(view, tables)).html;       // our drawing: nothing of the file is in it
   const km = kind === 'group' && view.route.length > 1 && t('card.route', { n: routeKm(view) });
-  const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });
+  const close = button({ label: t('kit.close'), icon: 'cross', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });
   return [
     el('header', {}, look, el('b', {}, title), close),
     kind === 'group' && el('p', {}, madeOf(view, tables)),

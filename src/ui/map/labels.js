@@ -41,7 +41,7 @@ function boxOf({ x, y, text, align }) {
 }
 
 export function labelLayer() {
-  const layer = markLayer('labels', 625, 'mg-label');
+  const layer = markLayer('labels', 625, 'mg-tag');
   const spotOf = thing => map().latLngToContainerPoint(where(thing).at);
   const beside = (thing, ...texts) => {
     const { x, y } = spotOf(thing);
