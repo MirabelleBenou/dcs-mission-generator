@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Makes the tables of data/tables/ that the core reads: countries, vehicles, aircraft, statics, theatres, weather.
+
+    python3 tools/tables/build_tables.py --mission-tools <clone> --mission-plan <clone> --study <folder> [--check]
+
+<clone> are checkouts of DCS Mission Tools and DCS Mission Plan, where the origin of each value is written; <folder> holds the study of
+the units: annees_service.json (the names) and statiques_cibles.json (the buildings).
+The same input always gives the same bytes; --check fails if the tables in the repository are not those bytes.
+"""
+
+import argparse
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+import our_words as our
+
+TABLES = Path(__file__).resolve().parents[2] / 'data' / 'tables'
+THEATRE = 'Syria'
+
+
+def read(path):
+    return json.loads(Path(path).read_text(encoding='utf-8'))
+
+
+def family_of(types):
+    known = {}
+    for family, text in our.FAMILIES.items():
+        rest = ' '.join(text.split())
+        # the names that hold a space are ended by a bar, so the longest name that fits is always the right one
+        for name in sorted(types, key=len, reverse=True):
+            found = re.search(r'(?:^|[ |])%s(?=$|[ |])' % re.escape(name), rest)
+            if found:
+                known.setdefault(name, family)
+                rest = rest[: found.start()] + '|' + rest[found.end() :]
+        left = re.sub(r'[ |]+', ' ', rest).strip()
+        if left:
+            sys.exit('our_words.py, %s: not a type of DCS: %s' % (family, left))
+    return known
+
+
+def countries(tools):
+    aircraft, vehicles = read(tools / 'data/country_types.json'), read(tools / 'data/country_vehicles.json')
+    usual = next(c['lists'] for c in aircraft['countries'].values() if c.get('lists'))
+    callsigns, table = [usual], {}
+    for key, country in aircraft['countries'].items():
+        names = country.get('lists')
+        if names and names not in callsigns:
+            callsigns.append(names)
+        table[country['name']] = {
+            'id': int(key),
+            'callsigns': callsigns.index(names) if names else None,
+            'aircraft': country['types'],
+            'vehicles': vehicles['countries'][key],
+        }
+    for sides in our.SIDES.values():
+        unknown = [name for names in sides.values() for name in names if name not in table]
+        if unknown:
+            sys.exit('our_words.py: not a country of DCS: %s' % unknown)
+    return {
+        'note': 'A country names its aircraft and its vehicles by their place in the two lists. callsigns: a list of names, or null '
+        'where a callsign is a '
+        'number. sides: a usual share of the countries, ours. From data/country_types.json and country_vehicles.json of DCS Mission Tools.',
+        'aircraft': aircraft['types'],
+        'vehicles': vehicles['types'],
+        'callsigns': [{'air': c['Air'], 'tanker': c['Tankers'], 'awacs': c['AWACS']} for c in callsigns],
+        'sides': our.SIDES,
+        'countries': table,
+    }
+
+
+def vehicles(tools, study):
+    types = read(tools / 'data/country_vehicles.json')['types']
+    french, families = {v['type']: v['nom'] for v in read(study / 'gabarits/annees_service.json')['vehicules']}, family_of(types)
+    table = {}
+    for name in types:
+        table[name] = {'family': families.get(name, 'other')}
+        if name in french:
+            table[name]['name'] = {'fr': french[name], 'en': our.NAMES_EN.get(name, french[name])}
+    return {'note': 'Families and names are ours; a type without a name goes by the one DCS gives it.', 'types': table}
+
+
+def radio_bands(plan):
+    text = (plan / 'radio_bands_block.py').read_text(encoding='utf-8')
+    return ast.literal_eval(re.search(r'const RADIO_BANDS = (\{.*?\n\});', text, re.S).group(1))
+
+
+def group_bands(radios, usual):
+    """The bands a group of this type can use: those of all its radios.
+    None is written where they do not hold the usual frequency: they are not the whole story."""
+    bands = sorted({tuple(band) for radio in radios.values() for band in radio})
+    return [list(band) for band in bands] if any(low <= usual <= high for low, high in bands) else []
+
+
+def aircraft(tools, plan):
+    known = read(tools / 'data/country_types.json')
+    limits, sizes = read(plan / 'data/aircraft_limits.json'), read(plan / 'data/parkings.json')['aircraft']
+    flown, names, bands = (
+        read(plan / 'data/aircraft_templates.json')['types'],
+        read(plan / 'data/aircraft_names.json')['names'],
+        radio_bands(plan),
+    )
+    table = {}
+    for name in known['types']:
+        size, limit, mine = sizes.get(name), limits.get(name, {}), flown.get(name)
+        entry = {
+            'helicopter': bool(size and size[0]),
+            'sizeM': size[1:] if size else None,
+            'fuelKg': limit.get('fuel_max') or 0,
+            'flare': limit.get('flare') or 0,
+            'chaff': limit.get('chaff') or 0,
+            'callsigns': {'AWACS': 'awacs', 'Tankers': 'tanker'}.get(known['cat'].get(name), 'air'),
+        }
+        if mine:
+            usual = mine.get('radio_frequency') or 251
+            entry.update(
+                {
+                    'name': names.get(name, name),
+                    'fuelKg': mine.get('fuel_max') or 0,
+                    'flare': mine.get('flare') or 0,
+                    'chaff': mine.get('chaff') or 0,
+                    'task': mine['task_default'],
+                    'frequencyMhz': usual,
+                    'bandsMhz': group_bands(bands.get(name, {}), usual),
+                    'properties': mine.get('property_defaults', {}),
+                    'radios': mine.get('panel_radio', {}),
+                }
+            )
+        table[name] = entry
+    return {
+        'note': 'sizeM: length, width, height. The types that a player can fly have a name, a task, a frequency, the bands of their '
+        'radios, and the '
+        'settings and channels of the DCS editor. From data/ of DCS Mission Plan, where the sources are named (pydcs, DCS).',
+        'types': table,
+    }
+
+
+def statics(study):
+    table = {}
+    for s in read(study / 'objectifs/statiques_cibles.json')['types']:
+        table[s['type']] = {
+            'category': s['category'],
+            'shape': s['shape_name'],
+            'rate': s['rate'],
+            'role': our.ROLES[s['role']],
+            'name': {'fr': s['nom_fr'], 'en': our.BUILDINGS_EN[s['type']]},
+            'sizeM': s['taille_m'],
+            'sizeKnown': s['taille_origine'].startswith('lu'),
+            'life': s['vie'],
+        }
+    for name, category, shape, rate, role, words, size in our.MORE_STATICS:
+        table[name] = {
+            'category': category,
+            'shape': shape,
+            'rate': rate,
+            'role': role,
+            'name': words,
+            'sizeM': size,
+            'sizeKnown': False,
+            'life': None,
+        }
+    return {
+        'note': 'type, shape_name, category and rate as DCS writes them (read in pydcs and in missions). sizeM: length and width, '
+        'assumed unless sizeKnown. '
+        'life: null if nobody measured it.',
+        'types': table,
+    }
+
+
+def theatres(tools, plan):
+    names = read(tools / 'data/airport_names.json')[THEATRE]
+    places = {a[1]: a for a in read(plan / 'data/parkings.json')['theatres'][THEATRE]}
+    blue, red = (places[name] for name in our.BULLSEYES)
+    return {
+        'note': 'What a new mission needs to know of a map: its airfields by DCS id, the first view and the two bullseyes (an airfield '
+        'of each side).',
+        'theatres': {
+            THEATRE: {
+                'airports': dict(sorted(names.items(), key=lambda a: int(a[0]))),
+                'view': {'x': -20000, 'y': 40000, 'zoom': 1000000},
+                'bullseyes': {'blue': {'x': blue[2], 'y': blue[3]}, 'red': {'x': red[2], 'y': red[3]}},
+            }
+        },
+    }
+
+
+def weather(tools):
+    text = (tools / 'modules/dcs_weather_editor.html').read_text(encoding='utf-8')
+    rows = re.findall(r"\{ id:'(\w+)',\s*family:'([A-Z+]+)',.*?baseMin:(\d+),\s*baseMax:(\d+)", text)
+    covers = {'FEW': 'few', 'SCT': 'scattered', 'BKN': 'broken', 'OVC': 'overcast'}
+    table = {}
+    for name, family, low, high in rows:
+        low, high = our.CLOUD_BASES.get(name, [int(low), int(high)])
+        table[name] = {'cover': covers[family[:3]], 'rain': family.endswith('RA'), 'baseM': [low, high]}
+    return {
+        'note': 'The cloud presets of DCS and the lowest and highest base each one takes. From the table of DCS Mission Tools, four '
+        'rows of which are corrected here.',
+        'simple': our.SIMPLE_WEATHER,
+        'presets': table,
+    }
+
+
+def text_of(table):
+    """One line per entry of the biggest objects: a change shows as a change of a few lines."""
+
+    def lines(value, depth):
+        if not isinstance(value, dict) or depth == 0 or not value:
+            return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+        return '{\n%s\n}' % ',\n'.join('%s:%s' % (json.dumps(k, ensure_ascii=False), lines(v, depth - 1)) for k, v in value.items())
+
+    return lines(table, 2) + '\n'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name in ('--mission-tools', '--mission-plan', '--study'):
+        parser.add_argument(name, type=Path, required=True)
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    tools, plan, study = args.mission_tools, args.mission_plan, args.study
+    tables = {
+        'countries': countries(tools),
+        'vehicles': vehicles(tools, study),
+        'aircraft': aircraft(tools, plan),
+        'statics': statics(study),
+        'theatres': theatres(tools, plan),
+        'weather': weather(tools),
+    }
+    stale = []
+    for name, table in tables.items():
+        path, text = TABLES / (name + '.json'), text_of(table)
+        if args.check:
+            stale += [] if path.exists() and path.read_text(encoding='utf-8') == text else [path.name]
+        else:
+            path.write_text(text, encoding='utf-8')
+            print('%-16s %6d bytes' % (path.name, len(text.encode())))
+    if stale:
+        sys.exit('not up to date: ' + ', '.join(stale))
+
+
+if __name__ == '__main__':
+    main()

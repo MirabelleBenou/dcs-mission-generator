@@ -1,0 +1,104 @@
+/**
+ * What DCS has no place for: how a group came here, the targets that are already on the map, the objective, the order given to the
+ * generator.
+ * Saved in the .miz as mission_generator.json, so it is read back with the same care as any file from outside.
+ */
+import { problemWith } from './schema.js';
+
+export const META_FILE = 'mission_generator.json';
+const FORMAT = 'dcs-mission-generator-v1';
+
+/** The part of `meta.groups[id]` that whoever adds a group may give. */
+export const GROUP_META = {
+  type: 'object',
+  properties: {
+    source: { enum: ['generated', 'placed'] },
+    role: { type: 'string' },
+    template: { type: ['string', 'null'] },
+    level: { type: ['string', 'null'] },
+    threatPoints: { type: 'number', minimum: 0 },
+    formation: { type: ['string', 'null'] },
+    spacingM: { type: ['number', 'null'], minimum: 0 },
+    locked: { type: 'boolean' },
+    why: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { code: { type: 'string' }, params: { type: 'object' } },
+        required: ['code'],
+        additionalProperties: false,
+      },
+    },
+  },
+  additionalProperties: false,
+};
+
+export const TARGET_KINDS = ['bridge', 'building', 'runway', 'free'];
+
+const NUMBER_OR_NULL = { type: ['number', 'null'] };
+const TARGET = {
+  type: 'object',
+  properties: {
+    id: { type: 'integer', minimum: 1 },
+    kind: { enum: TARGET_KINDS },
+    x: { type: 'number' },
+    y: { type: 'number' },
+    headingDeg: NUMBER_OR_NULL,
+    lengthM: NUMBER_OR_NULL,
+    widthM: NUMBER_OR_NULL,
+    airfieldId: { type: ['integer', 'null'] },
+    zoneId: { type: ['integer', 'null'] },
+    source: { enum: ['generated', 'placed'] },
+  },
+  required: ['id', 'kind', 'x', 'y'],
+  additionalProperties: false,
+};
+
+const META = {
+  type: 'object',
+  properties: {
+    format: { enum: [FORMAT] },
+    groups: {
+      type: 'object',
+      additionalProperties: { ...GROUP_META, properties: { ...GROUP_META.properties, touched: { type: 'boolean' } } },
+    },
+    targets: { type: 'array', items: TARGET },
+    objective: {
+      type: ['object', 'null'],
+      properties: { group: { type: 'integer' }, target: { type: 'integer' } },
+      additionalProperties: false,
+    },
+    generator: { type: ['object', 'null'] },
+  },
+  required: ['format', 'groups', 'targets'],
+};
+
+const EMPTY = Object.freeze({ format: FORMAT, groups: Object.freeze({}), targets: Object.freeze([]), objective: null, generator: null });
+
+/** The meta of a mission that nobody has touched here. Always the same object. */
+export function emptyMeta() {
+  return EMPTY;
+}
+
+/**
+ * The meta written in a mission, without what no longer exists: the DCS editor may have been there since. A meta that is not ours is empty.
+ * @param {string} text
+ * @param {{ groupIds: Set<number>, zoneIds: Set<number> }} existing
+ */
+export function readMeta(text, { groupIds, zoneIds }) {
+  const value = parse(text);
+  if (value === null || problemWith(META, value)) return EMPTY;
+  const groups = Object.fromEntries(Object.entries(value.groups).filter(([id]) => groupIds.has(Number(id))));
+  const targets = value.targets.map((t) => ({ ...t, zoneId: zoneIds.has(t.zoneId) ? t.zoneId : null }));
+  const { objective = null, generator = null } = value;
+  const stands = objective && (groupIds.has(objective.group) || targets.some((t) => t.id === objective.target));
+  return { format: FORMAT, groups, targets, objective: stands ? objective : null, generator };
+}
+
+function parse(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
