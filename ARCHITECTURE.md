@@ -211,6 +211,7 @@ terrain.horizonDeg({ x, y }, headingDeg, { heightM = 10, reachM = 25000 })
 terrain.freeShare({ x, y }, radiusM)            // 0..1
 terrain.roads.coverage(point)                   // 'fine': every road is known; 'main': only the main ones
 terrain.roads.nearest(point, maxM = 4000)       // { x, y, distanceM, headingDeg (0..180), main } | null
+terrain.roads.near(point, radiusM)              // [{ main, points: [{ x, y }, …] }]: each road whole, from one junction to the next
 terrain.roads.path(a, b, maxOffRoadM = 4000)    // { points, lengthM, offRoadM: [atA, atB] } | null; points and lengthM: on the road only
 terrain.bridges                                 // [{ id, x, y, headingDeg, lengthM, kind: 'road' | 'rail', measured }]
 terrain.railways                                // [[{ x, y }, …], …]
@@ -304,7 +305,7 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 
 | file | what it holds |
 |---|---|
-| `src/main.js` | the lists of panels, tools, starts and outputs: **the only file where a part is plugged in** |
+| `src/main.js` | the lists of panels, tools, starts, outputs and commands on the map: **the only file where a part is plugged in** |
 | `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
 | `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
@@ -337,6 +338,24 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `scenery.js` | what is already on the map of DCS near a point; pure |
 | `tools/` | the six tools |
 
+**The view in 3D** — `src/ui/view3d/`. It lies over the map and shows three kilometres around the chosen thing, or around the middle of the map: the relief of DCS, the map that is shown, the buildings, the units. It reads the state and the session, and changes nothing but `session.selection`; when what is chosen is not on its table, it goes there. WebGL 2, without a library; no picture is drawn while nothing moves, and closing it gives the context back.
+
+| file | what it holds |
+|---|---|
+| `command.js`, `view.js` | the command on the map; the view: what it follows, what is done in it |
+| `place.js` | what does not move: gathers the ground, its map, its buildings, its woods, and says what is lacking |
+| `ground.js`, `buildings.js`, `trees.js`, `units.js` | each of them in the frame of the view: x east, y up, z south, metres from its centre; pure |
+| `sight.js` | is a unit in sight, and what hides it; pure |
+| `camera.js`, `vectors.js` | around the table, from a unit, from a helicopter; pure |
+| `shape.js`, `models-ground.js`, `models-air.js` | the brush, and the volumes made with it; pure |
+| `picture.js`, `board.js` | the canvases that lie on the table and around it |
+| `renderer.js`, `meshes.js`, `shaders.js`, `gpu.js` | one picture: what is drawn, from which numbers, by which programs, through WebGL |
+| `hands.js`, `labels.js`, `card.js` | the finger, the mouse and the keys; the names; the words |
+
+`rp.js` gives it `reliefAround(centre, sideM)`, the altitudes of the relief tiles, and `pictureOfGround(centre, sideM, sizePx)`, the map that is shown as a picture with the north of DCS up; both answer null without a network. The view then takes `terrain.altitudeM`, or a flat ground, and says so.
+
+`data/tables/unit_sizes.json` holds the box that DCS gives each type (`boxesM`), our shape for it (`types`, `families`, `roles`), and the kinds of buildings of the map by their footprint (`scenery`): DCS does not say how high these are, so their height is supposed, and the view says it. A new type needs a line there only when the shape of its family does not suit it.
+
 **The panels** — `src/ui/panels/`. Each draws itself whole from the state, and changes it by `tryTo` (a field says the refusal under itself) or `act` (the foot of the page says it), both in `run.js`.
 
 | file | what it holds |
@@ -366,6 +385,7 @@ panel  = { id, icon, render(app), shows(app), foot(app) }   // → an element; c
 tool   = { id, icon, options(app), tap(app, { x, y }, place), take(app), wording(options) }   // src/ui/tools.js
 start  = { id, icon, run(app), inFoot(app) }       // ends with app.openMission(createStore(state, { terrain, tables })); inFoot: what it says once a mission is open
 output = { id, icon, run(app), missing(app) }      // missing: the key of the text that says why it cannot be given now
+command = { id, icon, run(), shows() }             // a button on the map, under the usual ones; its text is `command.<id>`
 ```
 
 An entry without its function (`tap`, `run`) is shown with "Planned for `version`", never as a dead button. A part acts through `app.store.run(op, input, label)` and shows a refusal with `message(…, { kind: 'error' })`; the frame redraws by itself. A field that must keep the focus while the panel is redrawn has a `name`.

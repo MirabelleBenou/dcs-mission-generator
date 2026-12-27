@@ -18,7 +18,7 @@ export function view3d(app) {
   };
   app.onChange(what => {
     if (what === 'mission') view?.close();
-    if (what === 'terrain' && view?.place) view.load(view.place.centre);
+    if (what === 'terrain') view?.reload();
   });
   onTheme(() => view?.dress());
   onLanguage(() => queueMicrotask(() => view?.write()));               // the page takes the new language in the same instant

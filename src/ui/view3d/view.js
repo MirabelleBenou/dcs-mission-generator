@@ -95,6 +95,7 @@ export class View {
   /** Gathers the ground around a point, then shows the table, and what is chosen on it. */
   async load(centre) {
     const mine = ++this.turn;
+    this.centre = centre;
     this.notes.textContent = t('view3d.loading');
     const place = await gatherPlace(centre, this.app.terrain);
     if (mine !== this.turn) return;
@@ -107,6 +108,11 @@ export class View {
     this.writeNotes();
     this.followState();
     this.goToChosen();
+  }
+
+  /** The terrain has come, or gone, even while the view was loading without it. */
+  reload() {
+    if (this.renderer) this.load(this.centre);
   }
 
   /** The units again, if what is on the table is not the same. */

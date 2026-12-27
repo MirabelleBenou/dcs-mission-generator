@@ -21,6 +21,19 @@ def test_without_a_network_it_opens_and_says_what_is_missing(page_with):
         assert view.text(f'view3d.lack.{lack}') in view.notes()
 
 
+def test_a_terrain_that_comes_while_it_loads_is_taken(page_with):
+    view = page_with(network=False)
+    said = view.page.evaluate("""async () => {
+      const { terrain } = missionGenerator, notes = () => document.querySelector('.mg-3d-notes').textContent;
+      missionGenerator.setTerrain(null);
+      document.querySelector('.mg-commands [name=view3d]').click();
+      missionGenerator.setTerrain(terrain);
+      while (!document.querySelector('.mg-3d-commands [name="view3d.all"]:enabled')) await new Promise(done => setTimeout(done, 50));
+      return notes();
+    }""")
+    assert view.text('view3d.lack.relief.coarse') in said
+
+
 def test_what_is_chosen_in_the_view_is_chosen_everywhere_and_the_other_way(page_with):
     view = page_with()
     view.select('group', view.truck)

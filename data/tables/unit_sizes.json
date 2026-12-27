@@ -1,6 +1,7 @@
 {
  "note": [
   "Shapes and sizes of the units and of the buildings in the 3D view.",
+  "Kept by hand. The boxes are facts measured in DCS World, Eagle Dynamics SA, for non-commercial use only; the shapes are ours.",
   "boxesM: what DCS 2.9.32 gives for the type: how far it goes ahead, behind, to the right, to the left, and up. Each model is stretched to its box.",
   "types: the shape of a type, and what the shape needs; sizeM (length, width, height) only without a box, rounded from public figures. Aircraft: aircraft.json has their size.",
   "families, roles: the shape of a type without a line of its own, by its family in vehicles.json, its category, or its role in statics.json; heightsM: the height of a building without a box, by its role.",
