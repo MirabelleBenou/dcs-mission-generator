@@ -157,7 +157,8 @@ function checkSupport({ drawn, byId, noted, order, after, terrain, tables, say, 
   drawn.filter((g) => g.side === enemy && g.category === 'vehicle' && rangeOf(g) > MEDIUM_RANGE_M)
     .forEach((g) => say('S7 a medium range', g));
   const [ourEnd, theirEnd] = [ours, foe].map((g) => g.route.at(-1) || g);
-  const isWithIt = (g) => ['airDefence', 'close'].includes(g.meta.role) && !/^second/.test(g.meta.slot);
+  // of a second objective, the main group: its own guard stands around it
+  const isWithIt = (g) => (/^second/.test(g.meta.slot) ? g.name === g.meta.site : ['airDefence', 'close'].includes(g.meta.role));
   drawn.filter((g) => g.side === enemy && isWithIt(g)).forEach((g) => {
     const ahead = distance(g, theirEnd) * Math.cos(between(heading(theirEnd, g), heading(theirEnd, ourEnd)) * Math.PI / 180);
     if (ahead > 600) say('S10 in front of its own line', g, Math.round(ahead));

@@ -50,6 +50,15 @@ test('close support: the enemy comes to ours or ours go to it, and the smoke mar
   assert.deepEqual([...new Set(stances)].sort(), ['advances', 'holds']);
 });
 
+test('close support: the fight begins five minutes before the players come, and nobody waits for it on the ground', () => {
+  seeds(8).forEach((seed) => {
+    const { result: { summary: { contact, flights: [flight], startUpMin } } } = play(genreOf('support', { seed }), flatland);
+    const lead = (flight.overS - contact.atS) / 60;
+    assert.ok(lead >= 5 && lead < 9, `${lead} min`);
+    assert.ok(flight.overS / 60 < startUpMin + flight.minutes / 2 + 7, 'half of its route, the engines, and a few minutes');
+  });
+});
+
 test('the smoke is asked for in the language of the order', () => {
   const asked = (lang) => smokeIn(play(genreOf('support', { lang }), flatland).after)[0].values.menuText;
   assert.notEqual(asked('fr'), asked('en'));
@@ -126,6 +135,8 @@ test('air defence: who hunts radars goes first; without him or a helicopter it i
   const { after } = play(order([HINDS, PHANTOMS]), flatland);
   assert.deepEqual(['flight1', 'flight2'].map((slot) => inSlot(after, slot)[0].task), ['CAS', 'SEAD']);
   assert.ok(overOf(after, 'flight1') - overOf(after, 'flight2') >= 300);
+  const jets = play(order([LIGHTNINGS, PHANTOMS]), flatland).after;
+  assert.equal(Math.round(overOf(jets, 'flight1') - overOf(jets, 'flight2')), 360, 'as fast as he is, the other waits');
   const isSaid = (flights, date) => play(order(flights, date), flatland).result.refused.some((r) => r.code === 'NOBODY_HUNTS_RADARS');
   const early = tables.loadouts.types['F-4E-45MC'].filter((l) => l.roles.includes('sead')).map((l) => l.from).sort()[0];
   assert.deepEqual([isSaid([LIGHTNINGS]), isSaid([PHANTOMS]), isSaid([HINDS])], [true, false, false]);

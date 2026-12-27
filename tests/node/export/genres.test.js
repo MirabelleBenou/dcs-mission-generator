@@ -36,10 +36,10 @@ function support({ start = near(4000, 1000), friends = near(-1500, -1500), genre
 
 const END = near(-9000, -7000);
 /** Trucks that pass the usual objective, and what they must not reach. */
-function interdiction() {
+function interdiction({ start = near(8000, 9000) } = {}) {
   const m = new Mission(),
     meta = { ...drawnAs('objective') },
-    column = m.vehicles('red', near(8000, 9000), ['Ural-375', 'Ural-375', 'Ural-375'], { name: 'Zebra', meta, route: [GOAL, END] });
+    column = m.vehicles('red', start, ['Ural-375', 'Ural-375', 'Ural-375'], { name: 'Zebra', meta, route: [GOAL, END] });
   m.vehicles('red', near(8200, 9200), ['ZSU-23-4 Shilka'], { name: 'Hornet', meta: drawnAs('airDefence'), route: [GOAL, END] });
   m.objective({ group: column }).flight('blue', 'HIND 1', 'Mi-24P', 2, ROUTE, { base: 28 });
   return noted(m, {
@@ -131,6 +131,7 @@ test('once a force was moved, the briefing says what it sees, and the friends ar
     assert.doesNotMatch(lines, /marche sur nos troupes|Appuyer|C’est réussi/, what);
     assert.match(lines, /Force amie à .* : 3 chars\./, what);
   });
+  assert.doesNotMatch(read(interdiction({ start: near(14000, 9000) }), 'situation').join('\n'), /vers 5 h/, 'its hour is no longer that');
   assert.doesNotMatch(read(support({ genre: 'anything' }), 'objective').join('\n'), /C’est réussi/, 'nor what no version ever wrote');
 });
 
