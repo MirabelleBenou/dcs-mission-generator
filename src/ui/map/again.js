@@ -1,7 +1,7 @@
 /**
- * Two taps in the same place are for the same thing. The first one chooses: the editing bar grows, or the card opens, the map slides to make
- * room, and the finger that comes back would fall on a tool, on a button, or on the ground beside. For a moment, it goes to what it was on.
- * The other way round, a tool that is taken may make the bar smaller: the finger that comes back puts nothing on the map.
+ * Two taps in the same place are for the same thing. The first one chooses: the editing bar grows, or the card opens, the map slides to
+ * make room, and the finger that comes back would fall on a tool, on a button, or on the ground beside. For a moment, it goes to what it
+ * was on. The other way round, a tool that is taken may make the bar smaller: the finger that comes back puts nothing on the map.
  */
 import { map, toLatLng } from '../rp.js';
 import { pointUnder } from './where.js';
