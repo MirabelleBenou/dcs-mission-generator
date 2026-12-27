@@ -35,14 +35,14 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
   const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
   // a column is met on its way: what is near it is near that place, and not near its start
-  const met = objective && { ...objective, ...story?.place };
+  const met = objective && { ...objective, ...story?.place }, way = wayThere(state, all, met);
   const context = { objective: met, unfolded, redraw: () => app.show('mission') }, row = group => groupRow(app, group, context);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
-    all.length > 0 && facts(state, all, met),
+    all.length > 0 && facts(state, all, way),
     checksSection(app),
-    state.meta.generator && drawSection(state, story, generator),
+    state.meta.generator && drawSection(state, { story, way }, generator),
     flights(ours, theirs, row),
     ...ROLES.map(role => rolePart(app, role, ours, context)),
     theirs.length > 0 && filePart(theirs, search, row));
@@ -86,8 +86,8 @@ function outcome(state, { genre, stance, atS, end, waves, startUpMin }) {
 }
 
 /** What the last draw says of itself: what it is won with, its budget, why there, what found no place. */
-function drawSection(state, story, generator) {
-  const { order, refused = [], summary } = state.meta.generator, why = summary?.objective?.why ?? [];
+function drawSection(state, { story, way }, generator) {
+  const { order, refused = [], summary } = state.meta.generator, why = (summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0 || Boolean(story?.startUpMin),
     summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
       : t('order.seed.short', { seed: order.seed }), body: [
@@ -100,20 +100,32 @@ function drawSection(state, story, generator) {
 
 // ---- the numbers
 
-function facts(state, all, objective) {
-  const players = all.filter(group => group.players > 0), [first] = players;
+/** From the first flight of players to the objective: how far, in how long once on its way there (or null), and from which airfield. */
+function wayThere(state, all, objective) {
+  const first = all.find(({ players }) => players > 0);
+  if (!objective || !first) return null;
+  const there = first.route.findIndex(point => distance(point, objective) < 3000);
+  return { distanceM: distance(first, objective), minutes: there > 0 ? minutesOf(first.route.slice(0, there + 1)) : null,
+    base: loadTables().theatres.theatres[state.theatre]?.airports[first.route[0]?.airbaseId] };
+}
+
+/** The draw counted from the middle of the airfield, before anything was placed: on the screen, one way has one length. */
+const asFlown = ({ code, params }, way) => ({ code, params: code === 'FLIGHT_FROM_BASE' && way?.base === params.base
+  ? { ...params, distanceM: way.distanceM, minutes: way.minutes ?? params.minutes } : params });
+
+function facts(state, all, way) {
+  const players = all.filter(group => group.players > 0);
   const ground = all.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
   const last = [number(ground), t('list.groundUnits', { n: ground })];
-  if (!objective || !first) {
+  if (!way) {
     const seats = players.reduce((sum, group) => sum + group.players, 0);
     const count = countOf(state), grouped = count.sets < count.groups;
     const what = grouped ? `${t('list.sets', { n: count.sets })}, ${t('count.groups', { n: count.groups })}`
       : t('list.groups', { n: count.groups });
     return factsRow([[number(count.sets), what], [number(seats), t('list.seats', { n: seats })], last]);
   }
-  const there = first.route.findIndex(point => distance(point, objective) < 3000);
-  return factsRow([[distanceText(distance(first, objective)), t('list.toObjective')],
-    [there > 0 ? `${minutesOf(first.route.slice(0, there + 1))} min` : '–', t('list.flightTime')], last]);
+  return factsRow([[distanceText(way.distanceM), t('list.toObjective')],
+    [way.minutes === null ? '–' : `${way.minutes} min`, t('list.flightTime')], last]);
 }
 
 const factsRow = list => el('div', { class: 'mg-facts' },

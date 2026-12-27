@@ -173,6 +173,18 @@ def test_the_budget_is_the_same_number_wherever_it_is_said(online):
         assert (mission.text(f"unspent.{left['code']}", points=left['points']) in said) is (left['points'] > 0)
 
 
+@pytest.mark.parametrize('genre', ['strike', 'support', 'interdiction', 'airDefence'])
+def test_the_way_to_the_objective_has_one_length_wherever_it_is_said(online, genre):
+    mission = online().with_terrain()
+    mission.draw('TIR-1', genre=genre)
+    mission.unfold()
+    far, minutes = mission.page.locator('.mg-facts b').all_inner_texts()[:2]
+    [reason] = [why for why in mission.page.evaluate('missionGenerator.store.state.meta.generator.summary.objective.why')
+                if why['code'] == 'FLIGHT_FROM_BASE']
+    said = mission.page.locator('[data-fold="mission.draw"]').inner_text()
+    assert mission.text('why.FLIGHT_FROM_BASE', base=reason['params']['base'], distance=far, minutes=minutes.split()[0]) in said
+
+
 def test_a_site_of_medium_range_only_comes_when_it_is_asked_for(online):
     mission = online().with_terrain()
     mission.start('generate')
