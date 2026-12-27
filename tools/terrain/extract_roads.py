@@ -1,9 +1,9 @@
 """Reads every road of the F10 map tiles, and makes a network of them.
 
 The skeleton of the drawn roads is cut wherever something is drawn over them: a bridge deck, a name, trees. The cuts are closed when
-two dead ends face each other, when a dead end almost touches another road, or when a line darker than the ground, under the trees,
-leads from a dead end to a road. Short dead ends and small islands are dropped. Distances below are in pixels of zoom 14 (7.8 m)
-unless they say metres.
+two dead ends face each other, close by or at the two ends of a long bridge, when a dead end almost touches another road, or when a
+line darker than the ground, under the trees, leads from a dead end to a road. Short dead ends and small islands are dropped.
+Distances below are in pixels of zoom 14 (7.8 m on Syria, 6 m on Germany) unless they say metres.
 
     python3 extract_roads.py --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out roads_fine.npz
 """
@@ -17,9 +17,9 @@ from skimage.graph import MCP_Geometric
 
 from graph import components, groups, join_chains
 from lines import length, simplify
-from skeleton import read_roads, road_mask, skeleton, trace
+from skeleton import deck_mask, read_roads, road_mask, skeleton, trace
 from theatres import GRIDS
-from tiles import open_tiles
+from tiles import TILE, Tiles
 
 SAME_NODE = 2.5
 GAP = 26                    # between two dead ends that face each other
@@ -30,6 +30,9 @@ DARK_SURE, DARK_LIKELY = 7, 4
 STUB_M = 60
 ISLAND_M = 1500
 TOLERANCE_M = 7
+DECK_LONGEST = 420          # 2.5 km
+DECK_REACH = 6              # between the end of the road and the deck
+SIDE = 40                   # tiles along a side of the squares worked at a time: 1.5 GB of memory
 
 
 def network(lines):
@@ -72,6 +75,48 @@ def close_gaps(edges):
             taken |= {i, j}
             added.append((ends[i][0], ends[j][0], places[[i, j]].round().astype(int), True))
     return edges + added, [e for i, e in enumerate(ends) if i not in taken]
+
+
+def across_decks(edges, deck):
+    """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first."""
+    ends = dead_ends(edges)
+    label = cv2.connectedComponents(cv2.dilate(deck, np.ones((3, 3), np.uint8)), connectivity=8)[1]
+    on = defaultdict(list)
+    for i, (_, point, _, _, _) in enumerate(ends):
+        column, row = point.astype(int)
+        around = label[max(0, row - DECK_REACH):row + DECK_REACH + 1, max(0, column - DECK_REACH):column + DECK_REACH + 1]
+        for k in np.unique(around[around > 0]):
+            on[k].append(i)
+    pairs = []
+    for group in on.values():
+        for k, i in enumerate(group):
+            for j in group[k + 1:]:
+                way = ends[j][1] - ends[i][1]
+                gap = np.hypot(*way)
+                if 0 < gap <= DECK_LONGEST and min(ends[i][2] @ way, -(ends[j][2] @ way)) / gap > 0.7:
+                    pairs.append((gap, i, j))
+    taken, added = set(), []
+    for _, i, j in sorted(set(pairs)):
+        path = None if i in taken or j in taken else _deck_path(deck, ends[i][1], ends[j][1])
+        if path is not None:
+            taken |= {i, j}
+            added.append((ends[i][0], ends[j][0], path, True))
+    return join_chains(edges + added)
+
+
+def _deck_path(deck, start, end):
+    """The way along a deck between two points, or None when it leaves the deck or goes round."""
+    corner = np.maximum(np.minimum(start, end).astype(int) - 12, 0)
+    column, row = np.maximum(start, end).astype(int) + 13
+    window = deck[corner[1]:row, corner[0]:column]
+    finder = MCP_Geometric(np.where(window > 0, 1.0, 5.0))
+    (a, b), (c, d) = start.astype(int) - corner, end.astype(int) - corner
+    finder.find_costs([(b, a)], [(d, c)])
+    path = np.array(finder.traceback((d, c)))
+    inner = path[DECK_REACH:-DECK_REACH] if len(path) > 4 * DECK_REACH else path
+    if window[inner[:, 0], inner[:, 1]].mean() < 0.8 or len(path) > 1.3 * np.hypot(*(end - start)) + 2:
+        return None
+    return path[:, ::-1] + corner
 
 
 class Vertices:
@@ -159,13 +204,34 @@ def _dark_path(light, point, way, targets):
     return best, path
 
 
-def prune(edges, metres):
+def prune(edges, metres, stub=STUB_M, island=ISLAND_M):
     """Drops short dead ends, three times over, then the parts of the network too small to matter."""
     for _ in range(3):
         degree = Counter(n for e in edges for n in e[:2])
-        edges = join_chains([e for e in edges if min(degree[e[0]], degree[e[1]]) > 1 or length(e[2]) * metres >= STUB_M])
+        edges = join_chains([e for e in edges if min(degree[e[0]], degree[e[1]]) > 1 or length(e[2]) * metres >= stub])
+    if not edges:
+        return edges
     label, size = components(max(n for e in edges for n in e[:2]) + 1, edges)
-    return [e for e in edges if size[label[e[0]]] * metres > ISLAND_M]
+    return [e for e in edges if size[label[e[0]]] * metres > island]
+
+
+def own_part(square, line):
+    """The parts of a line of pixels that belong to a square, in pixels of the whole.
+
+    A point beyond the eastern or the southern side is kept too, when the line goes there: the next square starts at that point.
+    """
+    line = line + square.offset
+    low = square.offset + (np.array(square.frame.shape[::-1]) - square.own.shape[::-1]) // 2
+    high = low + square.own.shape[::-1]
+    mine = ((line >= low) & (line < high)).all(1)
+    if mine.all():
+        return [line]
+    after = (line >= low).all(1) & ~mine
+    edge = np.flatnonzero(np.diff(np.concatenate([[False], mine, [False]]).astype(np.int8)))
+    out = []
+    for i, j in zip(edge[0::2], edge[1::2]):
+        out.append(line[i - int(i > 0 and after[i - 1]):j + int(j < len(line) and after[j])])
+    return out
 
 
 def smooth(line):
@@ -177,8 +243,10 @@ def smooth(line):
     return out
 
 
-def in_metres(edges, frame, theatre):
+def in_metres(edges, frame, theatre, tolerance=TOLERANCE_M):
     """The lines in DCS metres; the ends that share a node share a point."""
+    if not edges:
+        return []
     ends = defaultdict(list)
     for a, b, line, _ in edges:
         ends[a].append(line[0])
@@ -189,36 +257,67 @@ def in_metres(edges, frame, theatre):
     for a, b, line, _ in edges:
         line = frame.to_metres(theatre, smooth(line))
         line[0], line[-1] = place[a], place[b]
-        out.append(simplify(line, TOLERANCE_M))
+        out.append(simplify(line, tolerance))
     return out
 
 
-def extract(theatre, tiles, zoom):
-    """The roads of the tiles as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
-    frame, images = open_tiles(tiles, zoom)
-    marks, light = read_roads(frame, images)
-    edges = network(trace(skeleton(road_mask(marks))))
+def road_edges(square):
+    """The roads of a square, in pixels of its frame."""
+    marks, light = read_roads(square.frame, square.images())
+    lines = trace(skeleton(road_mask(marks)))
     del marks
-    print(f'{len(edges)} edges in the skeleton')
-    edges = touching(*close_gaps(edges))
-    edges = dark_paths(edges, light)
+    edges = network(lines) if lines else []
+    if not edges:
+        return edges
+    edges = across_decks(close_gaps(edges)[0], deck_mask(square))
+    return dark_paths(touching(edges, dead_ends(edges)), light)
+
+
+def read_lines(tiles, side, edges_of_square):
+    """What a function reads on every square, as one set of edges in pixels of the whole."""
+    lines = []
+    for square in tiles.squares(side):
+        edges = edges_of_square(square)
+        if square.frame == square.own:
+            return edges
+        lines += [part.astype(np.int32) for e in edges for part in own_part(square, e[2])]
+    return network(lines)
+
+
+def metres_per_pixel(frame, theatre):
+    """At the centre of a frame."""
     centre = np.array([[0.0, 0.0], [1.0, 1.0]]) + np.array(frame.shape[::-1]) / 2
-    metres = np.hypot(*np.diff(frame.to_metres(theatre, centre), axis=0)[0]) / np.sqrt(2)
-    edges = prune(edges, metres)
-    return in_metres(edges, frame, theatre), frame.outline(theatre)
+    return np.hypot(*np.diff(frame.to_metres(theatre, centre), axis=0)[0]) / np.sqrt(2)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def extract(theatre, tiles, zoom, side=SIDE, tolerance=TOLERANCE_M):
+    """The roads of the tiles as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
+    tiles = Tiles(tiles, zoom)
+    edges = prune(read_lines(tiles, side, road_edges), metres_per_pixel(tiles.frame, theatre))
+    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre)
+
+
+def tile_parser(description):
+    """The command line of the tools that read lines on the tiles."""
+    p = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--theatre', default='Syria', choices=GRIDS)
     p.add_argument('--tiles', required=True)
     p.add_argument('--zoom', type=int, default=14)
     p.add_argument('--source', required=True, help='the name of the tiles, for the header')
+    p.add_argument('--side', type=int, default=SIDE, help='tiles along a side of the squares worked at a time')
+    p.add_argument('--tolerance', type=float, default=TOLERANCE_M, help='how far, in metres, a line may be from what was read')
     p.add_argument('--out', required=True)
-    a = p.parse_args()
-    lines, zone = extract(a.theatre, a.tiles, a.zoom)
+    return p
+
+
+def write_lines(path, lines, zone, source):
     print(f'{len(lines)} edges, {sum(map(length, lines)) / 1000:.0f} km')
-    np.savez_compressed(a.out, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines], zone=zone, source=a.source)
+    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines], zone=zone, source=source)
+
+
+def main():
+    a = tile_parser(__doc__).parse_args()
+    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance), a.source)
 
 
 if __name__ == '__main__':

@@ -6,6 +6,10 @@ a main road of the map layers.
 
     python3 roads.py --layers <edition> --fine <roads_fine.npz>… --out <sections>
 
+Where the tiles cover the whole map, --everywhere: the layers only say which roads are main ones.
+
+    python3 roads.py --layers <edition> --fine <roads_fine.npz> --everywhere [--tolerance 10] --out <sections>
+
 When the road file of the game itself has been read, it replaces all of this: every road is known everywhere.
 
     python3 roads.py --game <reseau.zip> --main <kind of road>… --out <sections>
@@ -200,6 +204,10 @@ def from_layers(args, grid):
         return grid.contains(points[:, 0], points[:, 1])
 
     zones, fine_lines, sources = read_fine(args.fine)
+    if args.everywhere:
+        lines = [simplify(line, args.tolerance) for line in fine_lines if on_map(line).all()]
+        nodes, edges = build(lines, follow_main(lines, layer_lines(args.layers, 'routes', args.theatre)))
+        return nodes, edges, zones, [edition_of(args.layers), *sources]
     mains = keep_where(layer_lines(args.layers, 'routes', args.theatre), on_map)
     if args.window:
         fine_lines = keep_where(fine_lines, on_map)
@@ -213,7 +221,7 @@ def from_game(args, grid):
     if unknown:
         raise SystemExit(f'no road of this kind: {", ".join(sorted(unknown))}; there are {", ".join(sorted(set(kinds)))}')
     kept = [i for i, line in enumerate(lines) if grid.contains(line[:, 0], line[:, 1]).all()]
-    nodes, edges = build([simplify(lines[i], TOLERANCE_M) for i in kept], [kinds[i] in args.main for i in kept])
+    nodes, edges = build([simplify(lines[i], args.tolerance) for i in kept], [kinds[i] in args.main for i in kept])
     corners = [[grid.south, grid.west], [grid.north, grid.west], [grid.north, grid.east], [grid.south, grid.east]]
     return nodes, edges, [np.array(corners)], [source]
 
@@ -224,6 +232,9 @@ def main():
     p.add_argument('--fine', nargs='+', help='the networks read on the tiles, one a zone, from extract_roads.py')
     p.add_argument('--game', help='the network read in the road file of the game, mg-reseau-v1')
     p.add_argument('--main', nargs='*', default=[], help='with --game: the kinds of road that are main ones')
+    p.add_argument('--everywhere', action='store_true', help='with --fine: it is the network of the whole map')
+    p.add_argument('--tolerance', type=float, default=TOLERANCE_M,
+                   help='with --everywhere or --game: how far, in metres, a road may be from what was read')
     a = p.parse_args()
     if bool(a.game) == bool(a.layers and a.fine):
         p.error('give either --game, or --layers and --fine')

@@ -1,0 +1,37 @@
+"""Reads the railways of the F10 map tiles: the black lines. A double track, or a yard, is one line.
+
+    python3 extract_railways.py --theatre GermanyCW --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out rails.npz
+"""
+from extract_roads import (across_decks, close_gaps, dead_ends, in_metres, metres_per_pixel, network, prune, read_lines, tile_parser,
+                           touching, write_lines)
+from skeleton import deck_mask, rail_mask, skeleton, trace
+from tiles import Tiles
+
+STUB_M = 400
+ISLAND_M = 4000             # a name on the map is black too, and much shorter
+
+
+def rail_edges(square):
+    """The railways of a square, in pixels of its frame."""
+    lines = trace(skeleton(rail_mask(square)))
+    edges = network(lines) if lines else []
+    if not edges:
+        return edges
+    edges = across_decks(close_gaps(edges)[0], deck_mask(square))
+    return touching(edges, dead_ends(edges))
+
+
+def extract(theatre, tiles, zoom, side, tolerance):
+    """The railways as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
+    tiles = Tiles(tiles, zoom)
+    edges = prune(read_lines(tiles, side, rail_edges), metres_per_pixel(tiles.frame, theatre), STUB_M, ISLAND_M)
+    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre)
+
+
+def main():
+    a = tile_parser(__doc__).parse_args()
+    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance), a.source)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,12 +1,14 @@
 """The slope of the ground, one class per 100 m cell.
 
 The slope is measured over 200 m, from the cells on either side. A class is named by its upper limit, so that the terrain never
-says that the ground is flatter than it is. Where the relief is not known, the slope is in the steepest class.
+says that the ground is flatter than it is. Where the relief is not known, the slope is in the steepest class; with --cover, so it is
+where the ground was not seen, and nothing is placed there.
 
-    python3 slope.py --elevation elevation.npy --source <where the tiles come from> --out <sections>
+    python3 slope.py --elevation elevation.npy --source <where the tiles come from> [--cover <cover.npz>] --out <sections>
 """
 import numpy as np
 
+from ground import FINE, UNSEEN, read_cover
 from packing import pack_grid
 from theatres import CELL_M, GRIDS, grid_of, section_parser, write_section
 
@@ -20,13 +22,28 @@ def slope_deg(metres):
     return slopes
 
 
+def unseen(path, grid):
+    """The cells of the grid without any tile, from a cover."""
+    (cover, north, west), _ = read_cover(path)
+    seen = (cover != UNSEEN).reshape(cover.shape[0] // FINE, FINE, cover.shape[1] // FINE, FINE).any((1, 3))
+    out = np.ones((grid.rows, grid.columns), bool)
+    top, left = (grid.north - north) // CELL_M, (west - grid.west) // CELL_M
+    rows, columns = slice(max(0, top), top + seen.shape[0]), slice(max(0, left), left + seen.shape[1])
+    part = seen[max(0, -top):, max(0, -left):][:grid.rows - rows.start, :grid.columns - columns.start]
+    out[rows, columns] = ~part
+    return out
+
+
 def main():
     p = section_parser(__doc__)
     p.add_argument('--elevation', required=True, help='the altitudes, from elevation.py')
     p.add_argument('--source', required=True, help='the name of the relief, for the header')
+    p.add_argument('--cover', help='what was read on the tiles of the whole map, from extract_cover.py')
     a = p.parse_args()
     grid = grid_of(a)
     slopes = grid.part_of(GRIDS[a.theatre], slope_deg(np.load(a.elevation)))
+    if a.cover:
+        slopes = np.where(unseen(a.cover, grid), np.nan, slopes)
     data, meta = pack_grid(np.digitize(slopes, STEPS_DEG).astype(np.uint8), grid)
     write_section(a.out, 'slope', data, {**meta, 'stepsDeg': STEPS_DEG}, [a.source])
 

@@ -1,7 +1,7 @@
-"""Reads what covers the ground on the F10 map tiles: the green of the woods, the flat orange of the villages.
+"""Reads what covers the ground on the F10 map tiles: the green of the woods, the flat orange of the villages, the flat blue of the water.
 
 The map layers of an edition come from coarser tiles, and miss part of both. The result is a grid of 25 m cells over the zone of the
-tiles, each with the class of the pixel at its centre: 0 where there is neither.
+tiles, each with the class of the pixel at its centre: 0 where there is none of these, UNSEEN where there is no tile.
 
     python3 extract_cover.py --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out cover.npz
 """
@@ -10,47 +10,69 @@ import argparse
 import cv2
 import numpy as np
 
-from ground import FINE, FOREST, TOWN
+from ground import FINE, FOREST, TOWN, UNSEEN, WATER
 from projection import to_pixels
 from theatres import CELL_M, GRIDS
-from tiles import TILE, open_tiles
+from tiles import TILE, Tiles
 
-ORANGE = (68, 166, 240)     # blue, green, red: the villages have no shade of relief
+# Blue, green, red: these have no shade of relief. On Syria the water comes from the map layers.
+FLAT = {
+    'GermanyCW': {TOWN: (95, 187, 255), WATER: (138, 130, 36)},
+    'Syria': {TOWN: (68, 166, 240)},
+}
 NEAR = 6
 BAND = 200
+SIDE = 40                   # tiles along a side of the squares worked at a time
 
 
-def covered(image):
+def covered(image, flat):
     """The class of each pixel: FOREST, TOWN or 0. A wood is a hue of 51 to 120 degrees, bare ground is below 48."""
     s = image.astype(np.int16)
     blue, green, red = s[:, :, 0], s[:, :, 1], s[:, :, 2]
     most = np.maximum(red, green)
     wood = (blue <= red) & (100 * (green - blue) >= 85 * (red - blue)) & (100 * (most - blue) > 27 * most)
-    village = np.abs(s[:, :, :3] - ORANGE).max(2) <= NEAR
+    out = np.where(wood, FOREST, 0).astype(np.uint8)
+    for value, colour in flat.items():
+        out[np.abs(s[:, :, :3] - colour).max(2) <= NEAR] = value
     # a contour, a road or a house drawn over a wood or a village does not cut it
-    return cv2.medianBlur(np.where(village, TOWN, np.where(wood, FOREST, 0)).astype(np.uint8), 3)
+    return cv2.medianBlur(out, 3)
 
 
 def extract(theatre, tiles, zoom):
     """The cover, and the part of the grid of the theatre it stands on."""
-    frame, images = open_tiles(tiles, zoom)
-    drawn = np.zeros(frame.shape, np.uint8)
-    for y, x, image in images:
-        drawn[y:y + TILE, x:x + TILE] = covered(image)
-    south, west = frame.outline(theatre).min(0).astype(int)
-    north, east = frame.outline(theatre).max(0).astype(int)
-    grid = GRIDS[theatre].window(south, north, west, east)
-    size = CELL_M / FINE
-    out = np.zeros((grid.rows * FINE, grid.columns * FINE), np.uint8)
-    y = grid.west + (np.arange(out.shape[1]) + 0.5) * size
-    for row in range(0, out.shape[0], BAND):
-        x = grid.north - (np.arange(row, min(row + BAND, out.shape[0])) + 0.5) * size
-        column, line = to_pixels(theatre, *np.meshgrid(x, y, indexing='ij'), zoom)
+    tiles = Tiles(tiles, zoom)
+    grid = around(tiles.frame, theatre)
+    out = np.full((grid.rows * FINE, grid.columns * FINE), UNSEEN, np.uint8)
+    for square in tiles.squares(SIDE):
+        frame = square.own
+        drawn = np.full(frame.shape, UNSEEN, np.uint8)
+        for y, x, image in tiles.images(frame):
+            drawn[y:y + TILE, x:x + TILE] = covered(image, FLAT[theatre])
+        lay(drawn, frame, theatre, out, grid)
+    return out, grid
+
+
+def around(frame, theatre):
+    """The part of the grid of the theatre that holds a frame."""
+    outline = frame.outline(theatre)
+    (south, west), (north, east) = outline.min(0).astype(int), outline.max(0).astype(int)
+    return GRIDS[theatre].window(south, north, west, east)
+
+
+def lay(drawn, frame, theatre, out, grid):
+    """Copies the pixels of a frame on the fine cells whose centre they hold."""
+    size = CELL_M // FINE
+    part = around(frame, theatre)
+    first_row, first_column = (grid.north - part.north) // size, (part.west - grid.west) // size
+    under = out[first_row:first_row + part.rows * FINE, first_column:first_column + part.columns * FINE]
+    y = part.west + (np.arange(under.shape[1]) + 0.5) * size
+    for row in range(0, under.shape[0], BAND):
+        x = part.north - (np.arange(row, min(row + BAND, under.shape[0])) + 0.5) * size
+        column, line = to_pixels(theatre, *np.meshgrid(x, y, indexing='ij'), frame.zoom)
         column = np.floor(column).astype(int) - frame.left * TILE
         line = np.floor(line).astype(int) - frame.top * TILE
         inside = (column >= 0) & (line >= 0) & (column < drawn.shape[1]) & (line < drawn.shape[0])
-        out[row:row + len(x)][inside] = drawn[line[inside], column[inside]]
-    return out, grid
+        under[row:row + len(x)][inside] = drawn[line[inside], column[inside]]
 
 
 def main():
@@ -62,8 +84,8 @@ def main():
     p.add_argument('--out', required=True)
     a = p.parse_args()
     cover, grid = extract(a.theatre, a.tiles, a.zoom)
-    size = (CELL_M / FINE / 1000)**2
-    print(f'{(cover == FOREST).sum() * size:.0f} km2 of woods, {(cover == TOWN).sum() * size:.0f} km2 of villages')
+    counts = np.bincount(cover.ravel(), minlength=256) * (CELL_M / FINE / 1000)**2
+    print(f'{counts[FOREST]:.0f} km2 of woods, {counts[TOWN]:.0f} of villages, {counts[WATER]:.0f} of water, {counts[UNSEEN]:.0f} not seen')
     np.savez_compressed(a.out, cover=cover, north=grid.north, west=grid.west, source=a.source)
 
 

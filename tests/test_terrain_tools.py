@@ -22,8 +22,10 @@ import altitude  # noqa: E402
 import assemble  # noqa: E402
 import bridges  # noqa: E402
 import buildings  # noqa: E402
+import extract_bridges  # noqa: E402
 import extract_buildings  # noqa: E402
 import extract_cover  # noqa: E402
+import extract_railways  # noqa: E402
 import extract_roads  # noqa: E402
 import graph  # noqa: E402
 import ground  # noqa: E402
@@ -43,6 +45,7 @@ SOUTH, WEST = GRID.south, GRID.west
 ZOOM = 14
 # blue, green, red
 BARE, RED, GREY, GREEN, SHADED, ORANGE = (90, 160, 200), (10, 20, 160), (60, 75, 80), (20, 95, 100), (12, 83, 88), (68, 166, 240)
+BLUE, DECK, BLACK, CROSS = (138, 130, 36), (126, 150, 150), (0, 0, 0), (0, 0, 255)
 
 
 def at(x, y):
@@ -109,8 +112,8 @@ class Map:
         column, row = projection.to_pixels('Syria', *np.array([at(*p) for p in points], float).T, ZOOM)
         return np.stack([column - self.frame.left * tiles.TILE, row - self.frame.top * tiles.TILE], 1).round().astype(np.int32)
 
-    def road(self, *points, colour=RED):
-        cv2.polylines(self.image, [self.pixels(points)], False, colour, 2)
+    def road(self, *points, colour=RED, width=2):
+        cv2.polylines(self.image, [self.pixels(points)], False, colour, width)
 
     def patch(self, colour, *points):
         cv2.fillPoly(self.image, [self.pixels(points)], colour)
@@ -249,6 +252,64 @@ def test_a_road_is_followed_under_the_trees(tmp_path, small):
     assert parts_of(sheet.save(tmp_path / 'shaded'))[0] > 4600
 
 
+def test_the_roads_are_the_same_when_the_tiles_are_worked_by_squares(tmp_path, small):
+    sheet = Map()
+    for k in range(-2, 9):
+        sheet.road((400 * k, -900), (400 * k + 150, 4100))
+        sheet.road((-900, 400 * k), (4100, 400 * k + 90))
+    directory = sheet.save(tmp_path / 'tiles')
+    (one, zone), (many, same) = (extract_roads.extract('Syria', directory, ZOOM, side) for side in (4, 1))
+    assert len(one) == len(many) > 200
+    assert sum(map(lines.length, many)) == pytest.approx(sum(map(lines.length, one)), rel=1e-3)
+    assert np.array_equal(zone, same)
+
+
+def test_a_road_goes_on_over_a_long_bridge_but_not_through_a_wide_gap(tmp_path, small):
+    sheet = Map()
+    sheet.road((1600, -800), (1600, 1000))
+    sheet.road((1600, 1700), (1600, 3900))
+    assert parts_of(sheet.save(tmp_path / 'cut')) == pytest.approx([2200, 1800], rel=0.02)
+    sheet.road((1600, 1000), (1600, 1700), colour=DECK, width=3)
+    assert parts_of(sheet.save(tmp_path / 'bridge')) == pytest.approx([4700], rel=0.02)
+
+
+def test_the_sign_of_a_hospital_is_not_a_road(tmp_path, small):
+    sheet = Map()
+    sheet.road((1600, -800), (1600, 3900))
+    (centre,) = sheet.pixels([(2300, 1500)])
+    cv2.circle(sheet.image, centre.tolist(), 25, CROSS, 2)
+    sheet.road((2200, 1500), (2400, 1500), colour=CROSS, width=6)
+    assert parts_of(sheet.save(tmp_path / 'tiles')) == pytest.approx([4700], rel=0.02)
+
+
+def test_railways_water_and_bridges_are_read(monkeypatch, tmp_path, small):
+    monkeypatch.setitem(extract_cover.FLAT, 'Syria', {ground.TOWN: ORANGE, ground.WATER: BLUE})
+    sheet = Map()
+    sheet.road((-900, 1000), (4100, 1000), colour=BLUE, width=9)                    # a river that flows north, 70 m wide
+    sheet.road((-900, 700), (4100, 700))                                            # a road along its bank
+    sheet.road((1600, -900), (1600, 4100))
+    for x in (600, 625):
+        sheet.road((x, -900), (x, 4100), colour=BLACK)                              # a double track
+    sheet.road((2600, 2000), (2600, 2300), colour=BLACK, width=6)                   # a name
+    directory = sheet.save(tmp_path / 'tiles')
+    options = ['--tiles', directory, '--source', 'made up']
+    run(monkeypatch, extract_roads, *options, '--out', tmp_path / 'roads.npz')
+    run(monkeypatch, extract_railways, *options, '--out', tmp_path / 'rails.npz')
+    run(monkeypatch, extract_bridges, *options, '--theatre', 'Syria', '--roads', tmp_path / 'roads.npz', '--rails', tmp_path / 'rails.npz',
+        '--out', tmp_path / 'bridges.npz')
+    run(monkeypatch, bridges, '--found', tmp_path / 'bridges.npz', '--out', tmp_path)
+    found = json.loads((tmp_path / 'bridges.raw').read_text())
+    assert [b['kind'] for b in found] == ['road', 'rail']
+    for b, x in zip(found, (1600, 612)):
+        assert np.hypot(b['x'] - SOUTH - x, b['y'] - WEST - 1000) < 15
+        assert abs(b['headingDeg'] - 90) < 2 and 60 <= b['lengthM'] <= 110
+    run(monkeypatch, railways, '--tiles', tmp_path / 'rails.npz', '--out', tmp_path)
+    track, = json.loads((tmp_path / 'railways.raw').read_text())
+    assert abs(np.array(track)[:, 0] - SOUTH - 612).max() < 10
+    cover, grid = extract_cover.extract('Syria', directory, ZOOM)
+    assert cover[(grid.north - SOUTH - 2500) // 25, (WEST + 1000 - grid.west) // 25] == ground.WATER
+
+
 def game_roads(path, complete=True):
     """What the extraction from the road file of the game gives: a cross of two kinds of road, one unit being half a metre."""
     whole = {'arete_voie': np.array([0, 0, 1], 'u1'), 'arete_points': np.array([2, 3, 2], '<u4')}
@@ -297,6 +358,37 @@ def test_woods_and_villages_are_read_and_bare_ground_is_not(tmp_path, small):
     assert square[8:56, 8:56].min() == square[8:56, 8:56].max() == 0
     assert square[8:56, 72:120].min() == square[8:56, 72:120].max() == ground.TOWN
     assert square[72:120, 8:56].min() == square[72:120, 8:56].max() == ground.FOREST
+
+
+def test_nothing_is_placed_where_there_is_no_tile(monkeypatch, inputs, tmp_path):
+    directory = tmp_path / 'tiles'
+    Map().save(directory)
+    west = min(int(f.name.split('_')[1]) for f in directory.iterdir())
+    for f in directory.glob(f'{ZOOM}_{west + 1}_*.png'):
+        f.unlink()
+    run(monkeypatch, extract_cover, '--tiles', directory, '--source', 'made up', '--out', tmp_path / 'seen.npz')
+    np.save(tmp_path / 'flat.npy', np.zeros((32, 32), np.float32))
+    options = ['--elevation', tmp_path / 'flat.npy', '--source', 'made up', '--out', tmp_path]
+    run(monkeypatch, slope, *options)
+    assert (tmp_path / 'slope.raw').read_bytes() == bytes(4), 'flat everywhere'
+    run(monkeypatch, slope, *options, '--cover', tmp_path / 'seen.npz')
+    assert (tmp_path / 'slope.raw').read_bytes() != bytes(4)
+    cells = slope.unseen(tmp_path / 'seen.npz', GRID)
+    _, line = projection.to_pixels('Syria', GRID.north, WEST, ZOOM)
+    edge = projection.from_pixels('Syria', (west + 2) * tiles.TILE, line, ZOOM)
+    columns = int((edge[1] - WEST) // 100)
+    assert cells[:, :columns - 1].all() and not cells[:, columns + 2:].any()
+
+
+def test_the_roads_of_the_tiles_can_be_those_of_the_whole_map(monkeypatch, inputs):
+    line = np.array([at(1600, 100), at(1604, 1000), at(1600, 3100), at(200, 100), at(200, 3000)], float)
+    corners = np.array([at(0, 0), at(0, 3200), at(3200, 3200), at(3200, 0)], float)
+    np.savez(inputs / 'all.npz', points=line, counts=[3, 2], zone=corners, source='made up')
+    options = ['--layers', inputs / 'layers', '--fine', inputs / 'all.npz', '--everywhere', '--out', inputs]
+    for tolerance, inner in ((2, 1), (10, 0)):
+        run(monkeypatch, roads, *options, '--tolerance', tolerance)
+        meta = json.loads((inputs / 'roads.json').read_text())['meta']
+        assert (meta['edges'], meta['innerPoints']) == (2, inner)
 
 
 # ---------------------------------------------------------------- all together

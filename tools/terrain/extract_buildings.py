@@ -8,11 +8,12 @@ import cv2
 import numpy as np
 
 from theatres import GRIDS
-from tiles import TILE, open_tiles
+from tiles import TILE, Tiles
 
 LEAST_M = (22, 11)          # length and width under which a grey spot is too small to be measured
 FILLED = 0.55               # share of its rectangle that a building fills
 SMALLEST, LARGEST, WIDEST = 5, 900, 40      # pixels: surface, surface, side
+SIDE = 40                   # tiles along a side of the squares worked at a time
 
 
 def grey(image):
@@ -32,22 +33,27 @@ def rectangle(spot):
     return centre, length, width, (angle + 90) % 180
 
 
-def extract(theatre, tiles, zoom):
-    """The buildings as whole numbers: x, y, length, width in metres, heading in degrees."""
-    frame, images = open_tiles(tiles, zoom)
-    mask = np.zeros(frame.shape, np.uint8)
-    for y, x, image in images:
+def spots(square):
+    """The buildings whose north-west corner is in a square: centre, length, width in pixels of the whole, heading."""
+    mask = np.zeros(square.frame.shape, np.uint8)
+    for y, x, image in square.images():
         mask[y:y + TILE, x:x + TILE] = grey(image)
     count, label, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    found = []
-    for i in range(1, count):
-        x, y, w, h, surface = stats[i]
-        if not SMALLEST <= surface <= LARGEST or max(w, h) > WIDEST:
-            continue
+    left, top = square.offset
+    surface = stats[:, cv2.CC_STAT_AREA]
+    kept = (surface >= SMALLEST) & (surface <= LARGEST) & (stats[:, 2:4].max(1) <= WIDEST) & square.owns(stats[:, :2])
+    for i in np.flatnonzero(kept[1:]) + 1:
+        x, y, w, h, _ = stats[i]
         centre, length, width, heading = rectangle(label[y:y + h, x:x + w] == i)
-        if surface >= FILLED * length * width:
-            found.append((centre[0] + x, centre[1] + y, length, width, heading))
-    found = np.array(found)
+        if surface[i] >= FILLED * length * width:
+            yield centre[0] + x + left, centre[1] + y + top, length, width, heading
+
+
+def extract(theatre, tiles, zoom):
+    """The buildings as whole numbers: x, y, length, width in metres, heading in degrees."""
+    tiles = Tiles(tiles, zoom)
+    frame = tiles.frame
+    found = np.array([spot for square in tiles.squares(SIDE) for spot in spots(square)]).reshape(-1, 5)
     places = frame.to_metres(theatre, found[:, :2])
     metres = np.hypot(*(frame.to_metres(theatre, found[:, :2] + [0.5, 0]) - frame.to_metres(theatre, found[:, :2] - [0.5, 0])).T)
     out = np.column_stack([places, found[:, 2:4] * metres[:, None], found[:, 4]])
