@@ -86,7 +86,9 @@ def test_what_the_draw_is_won_with_is_no_longer_said_once_the_enemy_was_moved(on
     notice = mission.page.locator('[data-fold="mission.draw"] .mg-notice')
     assert notice.count() == 1
     foe = mission.page.evaluate('missionGenerator.store.state.meta.objective.group')
-    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': foe}], 'byBearingDeg': 90, 'byDistanceM': 3000})
+    # wherever the ground takes it
+    assert mission.page.evaluate("""id => [90, 0, 180, 270].some(byBearingDeg => missionGenerator.store.run('move_objects',
+      { refs: [{ kind: 'group', id }], byBearingDeg, byDistanceM: 3000 }, 'op.move').ok)""", foe)
     assert notice.count() == 0
     mission.page.keyboard.press('Control+z')
     assert notice.count() == 1

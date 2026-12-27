@@ -10,7 +10,10 @@ const SAME_PLACE_PX = 24;
 const WAIT_MS = 600;             // from the moment the page moved under the finger
 const BARS = '.mg-tools, .mg-card-map';
 
-/** @returns {() => void}  to call after each drawing: did the page move under the last tap? */
+/**
+ * @returns {{ look: () => void, forget: () => void }}  `look`, after each drawing: did the page move under the last tap? `forget`, when the
+ *   map is sent somewhere else on purpose: a tap is then for what it shows there
+ */
 export function followSecondTaps() {
   const frame = map().getContainer();
   let last = null, isSecond = false, isOurs = false;
@@ -18,10 +21,11 @@ export function followSecondTaps() {
     const { left, top } = frame.getBoundingClientRect(), { x, y } = map().latLngToContainerPoint(toLatLng(place));
     return { x: x + left, y: y + top };
   };
-  /** Where the place of the last tap is now, when it was on the map; and whether the bar or the card is under the finger. */
+  /** What is under the finger now: the bar or the card, or the place of the last tap, unless the map has slid by more than a finger. */
   const lookUnder = ({ place, x, y }) => {
-    const spot = place && spotOf(place), covered = document.elementFromPoint(x, y)?.closest(BARS);
-    return `${spot && `${Math.round(spot.x)} ${Math.round(spot.y)}`} ${Boolean(covered)}`;
+    if (document.elementFromPoint(x, y)?.closest(BARS)) return 'bar';
+    const spot = place ? spotOf(place) : { x, y };
+    return Math.hypot(spot.x - x, spot.y - y) < SAME_PLACE_PX ? 'same' : 'elsewhere';
   };
   const isThere = ({ clientX, clientY }) => Boolean(last) && Math.hypot(clientX - last.x, clientY - last.y) < SAME_PLACE_PX;
 
@@ -50,11 +54,12 @@ export function followSecondTaps() {
     last = onMap || event.target.closest(BARS) ? { x: event.clientX, y: event.clientY, place, until: 0 } : null;
     if (last) last.seen = lookUnder(last);
   }, true);
-  map().on('dragstart zoomstart', () => { last = null; });      // the user moves the map: what is under the finger is what it seems
+  const forget = () => { last = null; };
+  map().on('dragstart zoomstart', forget);                      // the user moves the map: what is under the finger is what it seems
 
-  return () => {
+  const look = () => {
     const now = last && lookUnder(last);
-    if (!last || now === last.seen) return;
-    Object.assign(last, { seen: now, until: performance.now() + WAIT_MS });
+    if (last && now !== last.seen) Object.assign(last, { seen: now, until: performance.now() + WAIT_MS });
   };
+  return { look, forget };
 }
