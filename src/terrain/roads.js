@@ -1,0 +1,128 @@
+import { CellIndex } from './cells.js';
+import { readNetwork } from './network.js';
+import { RouteFinder, alongTo } from './route.js';
+
+/** How far a road is looked for when nothing is said. */
+const REACH_M = 4000;
+/** How much further than its nearest road a point may be taken to a road, when its nearest one does not lead to the other point. */
+const DETOUR_M = 600;
+
+/** The roads of a theatre: main roads everywhere, every road inside the fine zones. */
+export class Roads {
+  /** @param {{ meta: object, data: Uint8Array }} section @param {object} bounds */
+  constructor(section, bounds) {
+    const network = readNetwork(section);
+    this.network = network;
+    this.fineZones = section.meta.fineZones;
+    this.finder = new RouteFinder(network);
+    this.segments = new CellIndex(bounds, network.x.length, (k, box) => {
+      if (k === network.start[network.edgeOf[k]]) return false;
+      box[0] = Math.min(network.x[k - 1], network.x[k]);
+      box[1] = Math.min(network.y[k - 1], network.y[k]);
+      box[2] = Math.max(network.x[k - 1], network.x[k]);
+      box[3] = Math.max(network.y[k - 1], network.y[k]);
+      return true;
+    });
+    this.spot = { x: 0, y: 0, distanceM: 0 };
+  }
+
+  /** 'fine' where every road of the game map is known, 'main' where only the main ones are. @returns {'fine' | 'main'} */
+  coverage(point) {
+    return this.fineZones.some((zone) => inside(zone, point)) ? 'fine' : 'main';
+  }
+
+  /**
+   * The nearest place on a road. The heading is that of the road, 0 to 180: it has no direction.
+   * @param {{ x: number, y: number }} point @param {number} [maxM]
+   * @returns {{ x: number, y: number, distanceM: number, headingDeg: number, main: boolean } | null}
+   */
+  nearest(point, maxM = REACH_M) {
+    const k = this.#nearestSegment(point, maxM);
+    if (k < 0) return null;
+    const { x, y, main, edgeOf } = this.network;
+    const { distanceM, ...spot } = this.#project(point, k);
+    const degrees = (Math.atan2(y[k] - y[k - 1], x[k] - x[k - 1]) * 180) / Math.PI;
+    return { x: spot.x, y: spot.y, distanceM, headingDeg: (degrees + 360) % 180, main: main[edgeOf[k]] === 1 };
+  }
+
+  /**
+   * The shortest way by road between two points. Each point joins its nearest road; when these two roads are not connected, both
+   * points join the connected part that costs least off the road, DETOUR_M further than their nearest road at most.
+   * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b @param {number} [maxOffRoadM]
+   * @returns {{ points: { x: number, y: number }[], lengthM: number, offRoadM: [number, number] } | null} `points` and `lengthM`
+   *   cover the road only; `offRoadM` is the straight distance from each point to it
+   */
+  path(a, b, maxOffRoadM = REACH_M) {
+    const fromA = this.#accesses(a, maxOffRoadM);
+    const fromB = this.#accesses(b, maxOffRoadM);
+    let best = null;
+    for (const [part, start] of fromA) {
+      const end = fromB.get(part);
+      if (end && (!best || start.distanceM + end.distanceM < best.start.distanceM + best.end.distanceM)) best = { start, end };
+    }
+    if (!best) return null;
+    const way = this.finder.find(this.#access(a, best.start.k), this.#access(b, best.end.k));
+    return { ...way, offRoadM: [best.start.distanceM, best.end.distanceM] };
+  }
+
+  /** The nearest segment of each connected part, for the parts that are hardly further than the nearest road. */
+  #accesses(point, maxM) {
+    const found = new Map();
+    const nearest = this.#nearestSegment(point, maxM);
+    if (nearest < 0) return found;
+    const limit = Math.min(maxM, this.#project(point, nearest).distanceM + DETOUR_M);
+    const { from, edgeOf, part } = this.network;
+    this.segments.near(point, limit, (k) => {
+      const { distanceM } = this.#project(point, k);
+      if (distanceM > limit) return;
+      const key = part[from[edgeOf[k]]];
+      const known = found.get(key);
+      if (!known) found.set(key, { k, distanceM });
+      else if (distanceM < known.distanceM) Object.assign(known, { k, distanceM });
+    });
+    return found;
+  }
+
+  #access(point, k) {
+    const { x, y, distanceM } = this.#project(point, k);
+    return { edge: this.network.edgeOf[k], k, alongM: alongTo(this.network, k, x, y), x, y, distanceM };
+  }
+
+  #nearestSegment(point, maxM) {
+    let best = -1;
+    let bestM = Infinity;
+    this.segments.outward(point, maxM, (k) => {
+      const { distanceM } = this.#project(point, k);
+      if (distanceM < bestM) {
+        bestM = distanceM;
+        best = k;
+      }
+    }, () => bestM);
+    return bestM <= maxM ? best : -1;
+  }
+
+  /** The place of the segment that ends at point `k` nearest to a point; always the same object, read it before the next call. */
+  #project(point, k) {
+    const { x, y } = this.network;
+    const ux = x[k] - x[k - 1];
+    const uy = y[k] - y[k - 1];
+    const square = ux * ux + uy * uy;
+    const share = square ? Math.min(1, Math.max(0, ((point.x - x[k - 1]) * ux + (point.y - y[k - 1]) * uy) / square)) : 0;
+    const { spot } = this;
+    spot.x = x[k - 1] + share * ux;
+    spot.y = y[k - 1] + share * uy;
+    spot.distanceM = Math.hypot(point.x - spot.x, point.y - spot.y);
+    return spot;
+  }
+}
+
+/** Whether a point lies in a ring of [x, y]. */
+function inside(ring, point) {
+  let odd = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[i];
+    const [bx, by] = ring[j];
+    if (ay > point.y !== by > point.y && point.x < ax + ((point.y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
+  }
+  return odd;
+}

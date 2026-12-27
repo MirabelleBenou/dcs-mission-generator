@@ -1,0 +1,78 @@
+"""The grid of each theatre, and the arguments every section tool shares."""
+import argparse
+import json
+import os
+from dataclasses import dataclass
+
+CELL_M = 100
+BLOCK = 16                  # cells along a side of a block: a grid holds whole blocks
+
+
+@dataclass(frozen=True)
+class Grid:
+    """Square cells of CELL_M metres; row 0 is the northern one, column 0 the western one."""
+    north: int
+    west: int
+    rows: int
+    columns: int
+
+    @property
+    def south(self):
+        return self.north - self.rows * CELL_M
+
+    @property
+    def east(self):
+        return self.west + self.columns * CELL_M
+
+    def contains(self, x, y):
+        """True on the map; takes numbers or arrays."""
+        return (x > self.south) & (x <= self.north) & (y >= self.west) & (y < self.east)
+
+    def window(self, south, north, west, east):
+        """The part of the grid that covers a window, in whole blocks."""
+        side = BLOCK * CELL_M
+        top, bottom = (self.north - north) // side, -(-(self.north - south) // side)
+        left, right = (west - self.west) // side, -(-(east - self.west) // side)
+        return Grid(self.north - top * side, self.west + left * side, (bottom - top) * BLOCK, (right - left) * BLOCK)
+
+    def part_of(self, whole, cells):
+        """The cells of this grid, from an array over the whole theatre."""
+        row, column = (whole.north - self.north) // CELL_M, (self.west - whole.west) // CELL_M
+        return cells[row:row + self.rows, column:column + self.columns]
+
+
+# The map without its margins. On Syria the relief climbs from sea level along the northern and southern edges: that skirt is left out.
+GRIDS = {
+    'Syria': Grid(north=470000, west=-580000, rows=9504, columns=11984),
+}
+
+
+def section_parser(description):
+    """The command line of a section tool: theatre, optional window, output directory."""
+    p = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--theatre', default='Syria', choices=GRIDS)
+    p.add_argument('--window', type=int, nargs=4, metavar=('SOUTH', 'NORTH', 'WEST', 'EAST'),
+                   help='only a part of the theatre, in DCS metres (a test terrain)')
+    p.add_argument('--out', required=True, help='the directory of the sections')
+    return p
+
+
+def grid_of(args):
+    """The grid asked for on the command line."""
+    grid = GRIDS[args.theatre]
+    return grid.window(*args.window) if args.window else grid
+
+
+def write_section(directory, name, data, meta, sources):
+    """One section, as the assembler wants it: raw bytes, and what the header says of them."""
+    os.makedirs(directory, exist_ok=True)
+    with open(os.path.join(directory, name + '.raw'), 'wb') as f:
+        f.write(data)
+    with open(os.path.join(directory, name + '.json'), 'w', encoding='utf-8') as f:
+        json.dump({'meta': meta, 'sources': sources}, f, ensure_ascii=False, indent=1, sort_keys=True)
+    print(f'{name}: {len(data)} bytes')
+
+
+def write_json_section(directory, name, value, sources):
+    """A section small enough to be plain JSON."""
+    write_section(directory, name, json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode(), {}, sources)
