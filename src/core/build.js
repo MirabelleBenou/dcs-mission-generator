@@ -1,26 +1,15 @@
 /** New groups, units, zones and stocks, as DCS writes them. Plain JavaScript that `fromJS` turns into tables. */
 import { get, list } from './lua.js';
 import { headingFields, newPoint } from './route.js';
-import { indexOf } from './walk.js';
+import { orderTasks } from './orders.js';
+import { indexOf, memo } from './walk.js';
 import { radians } from './geo.js';
 import { countryInfo, typeInfo } from './tables.js';
+import { newPayload } from './loadouts.js';
 import { Refusal } from './refusal.js';
 
+const isAircraft = (category) => category === 'plane' || category === 'helicopter';
 const DAY_START = { start_time: 0, tasks: {}, hidden: false };
-const ORDER_NUMBERS = { roe: 0, dispersalS: 8, alarm: 9 };
-
-/** The tasks that give a group its orders, at its first point. */
-export function orderTasks(orders = {}) {
-  return Object.keys(ORDER_NUMBERS)
-    .filter((name) => orders[name] !== undefined)
-    .map((name, i) => ({
-      number: i + 1,
-      auto: false,
-      enabled: true,
-      id: 'WrappedAction',
-      params: { action: { id: 'Option', params: { name: ORDER_NUMBERS[name], value: orders[name] } } },
-    }));
-}
 
 /** A unit of a ground group. */
 export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average' }) {
@@ -110,8 +99,8 @@ export function newStock(coalition) {
   };
 }
 
-/** An aircraft on the ground or in the air; `place` holds its stand, its height and its speed. */
-export function aircraftUnit(tables, { id, name, type, category, x, y, headingDeg, skill, onboard, callsign, livery, place }) {
+/** An aircraft on the ground or in the air; `place` holds its stand, its height and its speed. Without a loadout it has no weapon. */
+export function aircraftUnit(tables, { id, name, type, category, x, y, headingDeg, skill, onboard, callsign, livery, place, loadout }) {
   const info = typeInfo(tables, category, type),
     channels = Object.entries(info.radios ?? {});
   return {
@@ -132,13 +121,13 @@ export function aircraftUnit(tables, { id, name, type, category, x, y, headingDe
       Radio: Object.fromEntries(channels.map(([radio, list0]) => [radio, { channels: list0, modulations: {}, channelsNames: {} }])),
     }),
     ...(info.properties && { AddPropAircraft: info.properties }),
-    payload: { pylons: {}, fuel: info.fuelKg, flare: info.flare, chaff: info.chaff, gun: 100 },
+    payload: newPayload(tables, category, type, loadout),
   };
 }
 
-/** A flight; `start` is the table of its first point. */
-export function flightGroup(tables, { id, name, category, type, units, start, lateActivation = false }) {
-  const { task = 'Nothing', frequencyMhz = 251 } = typeInfo(tables, category, type);
+/** A flight; `start` is the table of its first point, which holds the actions of its task. */
+export function flightGroup(tables, { id, name, category, type, task, units, start, lateActivation = false }) {
+  const { frequencyMhz = 251 } = typeInfo(tables, category, type);
   return {
     ...DAY_START,
     groupId: id,
@@ -172,7 +161,7 @@ export function callsigns(tables, state, { country, type, category, count }, wan
   const flights = names.flatMap((name, i) =>
     Array.from({ length: 9 }, (_, n) => ({ rank: i + 1, flight: n + 1, name: `${name}${n + 1}` })),
   );
-  const chosen = wanted === undefined ? flights.find((f) => !used.flights.has(f.name)) : flights.find((f) => f.name === wanted);
+  const chosen = wanted === undefined ? flights.find((f) => !used.has(f.name)) : flights.find((f) => f.name === wanted);
   if (!chosen)
     throw wanted === undefined ? new Refusal('NO_FREE_CALLSIGN', { country }) : new Refusal('BAD_CALLSIGN', { callsign: wanted, names });
   return Array.from({ length: count }, (_, i) => ({ 1: chosen.rank, 2: chosen.flight, 3: i + 1, name: `${chosen.name}${i + 1}` }));
@@ -191,11 +180,11 @@ function numbers(first, count, wanted) {
   return Array.from({ length: count }, (_, i) => Number(first) + i);
 }
 
-function usedCallsigns(state) {
+/** The callsigns that a piece of the mission uses: the names of its flights, or the highest number. */
+const callsignsIn = memo(({ category, all }) => {
   const flights = new Set();
-  let highest = 100;
-  for (const { table, category } of indexOf(state.docs.mission.root).all) {
-    if (category !== 'plane' && category !== 'helicopter') continue;
+  let highest = 0;
+  for (const { table } of isAircraft(category) ? all : []) {
     for (const unit of list(get(table, 'units'))) {
       const callsign = get(unit, 'callsign'),
         name = get(callsign, 'name');
@@ -204,4 +193,12 @@ function usedCallsigns(state) {
     }
   }
   return { flights, highest };
+});
+
+function usedCallsigns(state) {
+  const used = indexOf(state.docs.mission.root).pieces.map(callsignsIn);
+  return {
+    has: (name) => used.some(({ flights }) => flights.has(name)),
+    highest: used.reduce((top, { highest }) => Math.max(top, highest), 100),
+  };
 }

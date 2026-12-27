@@ -138,17 +138,28 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `check_mission` |
 | put | `add_group`, `add_flight`, `add_static`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `add_unit`, `set_unit`, `change_side` |
+| settings | `set_group`, `add_unit`, `set_unit`, `set_payload`, `set_task`, `change_side` |
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
-| map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective` |
+| map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
 | frame | `new_mission`, `set_date_time`, `set_weather`, `set_briefing`, `apply_batch` |
+
+`orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
+
+`set_airbase({ airbaseId, side })` puts an airfield on a side, or on none (`'neutrals'`). A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
+
+**What a flight is for.** `add_flight` takes a `role`: `strike`, `cas`, `cap`, `sead`, `intercept`, `escort`, `afac`, `awacs`, `tanker`, `transport`, `recon`. Without one, players go on a `strike` and the others do what their type usually does. The role gives the task of DCS, the weapons of the year of the mission, and the fuel; the operation returns `role` and `loadout` (an id). A type that cannot take the role, or has no weapon for it yet, takes its usual one, with a warning when the role was asked for (`OTHER_ROLE`: `type`, `wanted`, `role`): a fighter on a strike goes as a fighter. A type that is armed in DCS and for which we have no weapon leaves with none and says so (`NO_LOADOUT`: `type`, `role`). This `role` is not that of `meta`.
+
+- `src/core/tasks.js`: `automaticActions(ctx, { category, type, country, task })`, the actions that the DCS editor puts at the first point of a flight for its task, marked `auto`; without them a patrol fires at nobody. `set_task({ groupId, task })` changes them with the task; the actions that somebody added stay, only their number follows. It leaves the weapons as they are. « Ground Attack », « Escort » and « Intercept » come with rules of behaviour and no target: somebody has to add one.
+- `src/core/loadouts.js`: `loadoutsOf(tables, type)`, the list for a screen; `defaultLoadout(tables, type, role, year)`, the newest that was there in that year, else the oldest; `stationsOf(tables, type)`, what each station takes; `weaponInfo(tables, clsid)`; `takeOffMass(tables, type, load)`.
+- `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
+- `data/tables/loadouts.json` is ours: by type, `{ id, roles, from, name: { fr, en }, pylons, fuelShare?, origin }`. `data/tables/pylons.json` holds the stations, the rules between them and the masses of DCS. Both come from `tools/tables/build_loadouts.py`, which refuses a loadout that DCS would not take; the words are in `our_loadouts.py`.
 
 An operation on a route returns `route` and `roadLegs`: by leg, `road` with its path, `unknown` when DCS will look for a road that we do not know, or `offRoad`. `place_template` takes a template that is already worked out: its groups, each unit with its place. A target is something that is already on the map of DCS: nothing is built, a trigger zone goes around it and follows it (none around a runway, which no condition of DCS can read).
 
 `tests/node/core/cases.js` holds an input that works for each operation, and one for each of its refusals: a new operation or a new refusal goes there too.
 
-The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' | 'scripts' }` for what is around the groups); it is null when another mission has come.
+The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' | 'scripts' }` for what is around the groups, `{ kind: 'airbase', id }` for an airfield); it is null when another mission has come.
 
 ```js
 createStore(state, { terrain, tables })
@@ -227,7 +238,7 @@ A draw goes through one file per stage: `order`, `mission` (what is there), `bas
 
 ## 9 · Checks — `src/core/checks.js`
 
-`check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
+`check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
 
 ## 10 · The page
 

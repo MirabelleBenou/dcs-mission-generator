@@ -7,6 +7,9 @@ import { requireGround, requireInside } from '../ground.js';
 import { befriend, chooseStands, findAirfield, onStand } from '../stands.js';
 import { headingTo, offset } from '../geo.js';
 import { typeInfo } from '../tables.js';
+import { ROLES, automaticActions } from '../tasks.js';
+import { assignment } from '../loadouts.js';
+import { clock } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, ID, META, NAME, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
 import { newNames, requireType, routed } from './add.js';
@@ -72,7 +75,7 @@ function requireStart({ start, airbaseId, stands, pos, count, route }) {
 
 /** The units of a new flight, its name and its first point. */
 function aircraft(ctx, category, input) {
-  const { country, type, count, player, start, pos, route, name, callsign } = input,
+  const { country, type, count, player, start, pos, route, name, callsign, task, loadout } = input,
     { state, tables } = ctx;
   const headingDeg = input.headingDeg ?? (route.length && pos ? headingTo(pos, route[0].pos) : 0);
   const { places, tie } = startOf(ctx, category, { ...input, headingDeg }),
@@ -81,21 +84,39 @@ function aircraft(ctx, category, input) {
   const made = called[0].name?.slice(0, -1) ?? typeInfo(tables, category, type).name ?? type;
   const names = newNames(state, name, made, Array(count).fill(undefined)),
     { x, y, alt, alt_type, speed } = places[0];
-  const first = newPoint({ x, y, alt, alt_type, speed, ...STARTS[start], ETA_locked: true, ...tie });
+  const orders = { id: 'ComboTask', params: { tasks: automaticActions(ctx, { category, type, country, task }) } };
+  const first = newPoint({ x, y, alt, alt_type, speed, ...STARTS[start], ETA_locked: true, ...tie, task: orders });
   const level = { alt: get(first, 'alt'), alt_type: get(first, 'alt_type'), speed: get(first, 'speed') };
   const units = places.map((place, i) => {
     const id = firstId + i,
       onboard = String(id).padStart(3, '0').slice(-3),
       skill = player ? 'Client' : 'High';
-    const own = { id, name: names.units[i], type, category, headingDeg, skill, onboard, callsign: called[i] };
+    const own = { id, name: names.units[i], type, category, headingDeg, skill, onboard, callsign: called[i], loadout };
     return aircraftUnit(tables, { ...own, x: place.x, y: place.y, place: { ...place, ...level } });
   });
   return { name: names.name, units, first };
 }
 
+/**
+ * What a new flight is for: `{ role, task, loadout, warnings }`. Players go on a strike unless it is said otherwise, the others do what
+ * their type usually does. Said: a role that the type cannot take, and a type for which we have no weapon.
+ */
+function missionOf({ state, tables }, category, { type, player, role }, ref) {
+  const year = Number(clock(state).date.slice(0, 4)),
+    given = assignment(tables, { category, type, role: role ?? (player ? 'strike' : undefined), year });
+  const said = (code, params) => ({ code, params: { type, ...params }, refs: [ref] });
+  return {
+    ...given,
+    warnings: [
+      ...(role !== undefined && given.role !== role ? [said('OTHER_ROLE', { wanted: role, role: given.role })] : []),
+      ...(given.loadout === null ? [said('NO_LOADOUT', { role: given.role })] : []),
+    ],
+  };
+}
+
 export const addFlight = defineOp({
   name: 'add_flight',
-  summary: 'Puts a flight on the map, of players or not.',
+  summary: 'Puts a flight on the map, of players or not, with the weapons and the orders of its role.',
   input: fields({
     side: SIDE,
     country: NAME,
@@ -111,6 +132,7 @@ export const addFlight = defineOp({
     'name?': NAME,
     'callsign?': NAME,
     'lateActivation?': YES_NO,
+    'role?': { enum: ROLES },
     'meta?': META,
   }),
   refuses: [
@@ -136,7 +158,13 @@ export const addFlight = defineOp({
     { code: 'BAD_CALLSIGN', when: 'the flights of this country do not have such a callsign' },
     { code: 'NO_FREE_CALLSIGN', when: 'every callsign of this country is taken' },
   ],
-  returns: { groupId: 'id of the group', unitIds: 'ids of its units', stands: 'the names of the stands, or null' },
+  returns: {
+    groupId: 'id of the group',
+    unitIds: 'ids of its units',
+    stands: 'the names of the stands, or null',
+    role: 'the role it has',
+    loadout: 'the id of its loadout, or null',
+  },
   run(ctx, input) {
     const { side, country, type, player, start, airbaseId, route = [], lateActivation, meta } = input;
     const { tables, state } = ctx,
@@ -146,8 +174,9 @@ export const addFlight = defineOp({
     if (player && !typeInfo(tables, category, type).task) throw new Refusal('NOT_FLYABLE', { type });
     requireStart({ ...input, route });
     const base = FROM_BASE.includes(start) ? befriend(state, airbaseId, side) : { state, joined: false };
-    const { name, units, first } = aircraft(ctx, category, { ...input, route });
-    const group = flightGroup(tables, { id: ref.id, name, category, type, units, start: first, lateActivation });
+    const { role, task, loadout, warnings } = missionOf(ctx, category, input, ref);
+    const { name, units, first } = aircraft(ctx, category, { ...input, route, task, loadout });
+    const group = flightGroup(tables, { id: ref.id, name, category, type, task, units, start: first, lateActivation });
     const table = routed(ctx, category, fromJS(group), route),
       stands = units.map((unit) => unit.parking_id);
     const refs = [{ kind: 'airbase', id: airbaseId }];
@@ -156,8 +185,10 @@ export const addFlight = defineOp({
       groupId: ref.id,
       unitIds: units.map((unit) => unit.unitId),
       stands: stands[0] === undefined ? null : stands,
+      role,
+      loadout: loadout?.id ?? null,
       changed: [ref],
-      warnings: base.joined ? [{ code: 'AIRBASE_JOINED_SIDE', params: { airbaseId, side }, refs }] : [],
+      warnings: [...(base.joined ? [{ code: 'AIRBASE_JOINED_SIDE', params: { airbaseId, side }, refs }] : []), ...warnings],
     };
   },
 });
