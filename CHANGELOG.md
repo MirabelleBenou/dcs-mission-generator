@@ -13,6 +13,14 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+## MG-V0.1.1 â€” 2026-12-27
+
+- **The length of the session is now a limit, not a warning.** The generator counts ten minutes before take-off and fifteen around the objective for helicopters, and flies the rest at 180 km/h: 105 km of route at most for 60 minutes, 195 for 90. With a place that you ask for, it takes a base that is close enough; when nothing is, it says how long the mission would have to be.
+- **Ground profile**, in the Display menu, works: it follows the flight or the group that you chose.
+- At the bottom of the map, two taps in the same place no longer take a tool or put something down.
+- The situation that both sides read no longer hints at the airfield that is struck.
+- The keyboard keeps its place when the terrain arrives.
+
 - When the objective is an airfield, the part of the briefing that both sides read no longer names it: the region is that of another one.
 - "Why here": each group says its own heading, and the guards of a site no longer say "at the draw" when nothing has moved.
 - A year is written "1984", no longer "1 984".
