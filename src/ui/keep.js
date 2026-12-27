@@ -11,7 +11,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { confirmLoss } from './kit.js';
 import { sayRefusal } from './refusals.js';
-import { titleOf } from './title.js';
+import { titleOf } from './names.js';
 
 const WAIT_MS = 1000;
 /** Older works go away by themselves: the home page says how many stay. */

@@ -157,8 +157,9 @@ def retouch(page):
 def build_page(clone, folder):
     """The bytes of the page, built in the temporary folder."""
     out = folder / 'page.html'
-    command = [sys.executable, '-B', str(clone / 'build_route_planner.py'), '--profile', 'mission-map', '--out', str(out), '--title', TITLE,
-               '--add-css', str(HERE / 'src' / 'page.css')]
+    command = [sys.executable, '-B', str(clone / 'build_route_planner.py'), '--profile', 'mission-map', '--out', str(out), '--title', TITLE]
+    for sheet in [HERE / 'src' / 'page.css', *sorted((HERE / 'src' / 'css').glob('*.css'))]:
+        command += ['--add-css', str(sheet)]
     for script in write_inputs(folder):
         command += ['--add-js', str(script)]
     r = subprocess.run(command, capture_output=True, text=True, cwd=str(folder))
