@@ -1,9 +1,10 @@
 /** What the stages read. Nothing here changes during a draw; what a stage decides goes in the scene. */
 
-import { reachOf } from './bases.js';
+import { reachOf, farthestM } from './bases.js';
 import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/budget.js';
 import { readFlights } from './flights.js';
 import { FAMILY_OF } from './kinds.js';
+import { SESSION } from '../core/limits.js';
 import { readMission } from './mission.js';
 import { resolverFor } from './templates.js';
 
@@ -27,7 +28,8 @@ import { resolverFor } from './templates.js';
  * @property {number} aircraft how many, or how many are expected
  * @property {'plane'|'helicopter'} category
  * @property {number} cruiseKmh that of the slowest
- * @property {{ minM: number, maxM: number }} reach
+ * @property {{ minM: number, maxM: number, mostM: number, longestM: number }} reach see `reachOf`
+ * @property {number} startUpMin until the last of them is in the air
  * @property {boolean} canSuppress somebody can hunt a radar
  */
 
@@ -41,7 +43,8 @@ export function createWorld(order, cleared, { terrain, tables }) {
   const enemy = order.side === 'blue' ? 'red' : 'blue';
   const mission = readMission(cleared, terrain, tables, enemy);
   const owner = { year: Number(order.date.slice(0, 4)), side: enemy, country: mission.countryOf(enemy) };
-  const { flights, refused } = readFlights(order, mission, tables);
+  const { flights: read, refused } = readFlights(order, mission, tables);
+  const flights = read.map((f) => ({ ...f, farthestM: farthestM(f, order.sessionMin) }));
   const budget = threatBudget(flights, order.players, order.difficulty, tables);
   const [speed, category] = [cruiseKmh(flights, order.players, tables), categoryOf(flights, order.players)];
   return {
@@ -53,7 +56,8 @@ export function createWorld(order, cleared, { terrain, tables }) {
     players: {
       flights, refused, category, cruiseKmh: speed,
       aircraft: countAircraft(flights, order.players),
-      reach: reachOf(speed, order.sessionMin, category),
+      reach: reachOf(flights.length ? flights : [{ category, cruiseKmh: speed }], order.sessionMin, category),
+      startUpMin: Math.max(...(flights.length ? flights : [{ category }]).map((f) => SESSION[f.category].startUpMin)),
       canSuppress: order.genre === 'airDefence' && flights.length ? flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },

@@ -3,7 +3,7 @@
 import { distance } from '../core/geo.js';
 import { contactOf, signalOf, timeAdvance } from './contact.js';
 import { GENRES } from './genres.js';
-import { CONTACT_LEAD_MIN, START_UP_MIN } from '../core/limits.js';
+import { CONTACT_LEAD_MIN, SESSION } from '../core/limits.js';
 import { followRoute, startMarch } from './march.js';
 
 /** The way that is flown goes round what the enemy placed since, and nobody starts his engines in ten minutes sharp. */
@@ -27,7 +27,7 @@ const LATE_S = 90;
  * @param {number} [arrivalS] the hour of the players over the objective, when their routes are known
  * @returns {object|null} the scene with everything at its hour, and `story`; null when the column finds no clear stretch to start from
  */
-export function settleStory(world, scene, arrivalS = Math.round((START_UP_MIN + ROUND_ABOUT_MIN + minutesToMeet(world, scene)) * 60)) {
+export function settleStory(world, scene, arrivalS = expectedS(world, scene)) {
   const settled = (SETTLE[world.order.genre] || (() => ({ objective: scene.objective, story: {} })))(world, scene, arrivalS);
   return settled && { ...scene, ...settled };
 }
@@ -42,6 +42,8 @@ export function waitForFlights(world, scene, flights) {
   if (!meeting || objective.given || !flights.length || firstS < meeting.atS + LATE_S) return scene;
   return settleStory(world, scene, firstS) ?? scene;
 }
+
+const expectedS = (world, scene) => Math.round((world.players.startUpMin + ROUND_ABOUT_MIN + minutesToMeet(world, scene)) * 60);
 
 /** The time to the objective of the last one there: a flight that found no room on the base of the others comes from further. */
 function minutesToMeet({ players }, { approach, base, objective, flights }) {
@@ -81,7 +83,7 @@ const SETTLE = {
 export function timeFlights(world, { story }, flights) {
   const { genre } = world.order;
   if (!GENRES[genre].keepsHours) return flights;
-  const naturalS = ({ route }) => Math.round((START_UP_MIN + route.minutesToObjective) * 60);
+  const naturalS = ({ category, route }) => Math.round((SESSION[category].startUpMin + route.minutesToObjective) * 60);
   const hunters = flights.filter((f) => f.role === 'sead');
   const isFirst = (f) => !hunters.length || hunters.includes(f);
   const firstS = Math.max(story.meeting ? story.meeting.atS : 0, ...flights.filter(isFirst).map(naturalS));

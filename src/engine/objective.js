@@ -1,16 +1,18 @@
 /** Where the mission happens: the base of the players, and the objective the enemy holds. */
 
-import { distance } from '../core/geo.js';
+import { distance, headingTo } from '../core/geo.js';
 import { airfieldDefencePoints, runwayOf } from './airfield.js';
 import { meetFriends } from './contact.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
+import { isInSession } from './bases.js';
 import { GENRES } from './genres.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
-import { SEARCH_RINGS_M, drawPoint, hasSide, inReach, isOnEnemySide, ringTouches, shuffle } from './search.js';
+import { travel } from './geometry.js';
+import { SEARCH_RINGS_M, drawPoint, hasSide, inReach, isAllowed, isOnEnemySide, isPossible, ringTouches, shuffle } from './search.js';
 import { findTemplate } from './templates.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 
@@ -43,12 +45,31 @@ const DECK_WIDTH_M = 16;
  * @returns {Scene|{ code: string, params?: object }}
  */
 export function chooseScene(world, random, bases) {
-  const { genre, objective: { kind: wanted } } = world.order;
+  const { genre, objective: { kind: wanted, near } } = world.order;
   const kinds = wanted === 'any' ? shuffle(random, GENRES[genre].kinds) : [wanted];
-  let failure = null;
   if (!bases.length) return { code: 'NO_BASE' };
+  // the best bases first, with every kind
+  const tiers = [...new Set(bases.map(({ tier }) => tier))].map((tier) => bases.filter((base) => base.tier === tier));
+  const mayReach = (base) => !near || isInSession(world, travel(near, headingTo(near, base), SEARCH_RINGS_M.at(-1)), base);
+  const tryAll = (asked, isWorth) => {
+    let failure = null;
+    for (const tier of tiers) {
+      const scene = tryKinds(asked, random, kinds, tier.filter(isWorth));
+      if (scene && !scene.code) return scene;
+      failure = failure || scene;
+    }
+    return failure || { code: 'NO_PLACE' };
+  };
+  const scene = tryAll(world, mayReach);
+  // a base that no session joins with the place that was asked, or with the side of the enemy: the mission is made, and that is said
+  const isAsked = near || world.players.flights.some((f) => f.base);
+  return scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true) : scene;
+}
+
+function tryKinds(world, random, kinds, bases) {
+  let failure = null;
   for (const kind of kinds) {
-    const search = SEARCH_OF_GENRE[genre] || SEARCHES[kind] || searchSite;
+    const search = SEARCH_OF_GENRE[world.order.genre] || SEARCHES[kind] || searchSite;
     for (const base of bases) {
       const objective = search(world, random, kind, base);
       if (!objective.code) return { kind, base, objective };
@@ -76,19 +97,19 @@ function searchSite(world, random, kind, base, complete = (site) => site) {
 
 /** Compares a few places where this group would stand, and keeps the likeliest. */
 function searchPlace(world, random, { kind, group, base, complete }) {
-  const { means, order, terrain } = world;
-  const { reach } = world.players;
+  const { means, terrain } = world;
   const layout = random() < 0.5 && findTemplate(group.templateId, means.tables).layouts.length > 1 ? 'B' : 'A';
   const template = means.resolve(group.templateId, group.level, layout);
   const reachesBase = (p) => isLongArm(template.rangeM) && covers(circleOf({ ...template, ...p }), base, BASE_MARGIN_M);
-  const accept = (p) => isOnEnemySide(world, p, base) && !reachesBase(p);
+  const accept = (p) => isAllowed(world, p, base) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
   const wanted = WANT_A_VIEW.has(kind) && terrain.altitudeM ? SITES_TO_COMPARE.forAView : SITES_TO_COMPARE.usual;
   let best = null;
   let seen = 0;
   let tried = 0;
   for (let i = 0; i < POINT_TRIES && tried < SITE_TRIES && seen < wanted; i++) {
-    const point = drawPoint(random, Math.max(i / POINT_TRIES, tried / SITE_TRIES), order.objective.near, base, reach);
+    const point = drawPoint(random, Math.max(i / POINT_TRIES, tried / SITE_TRIES), world, base);
+    if (!isPossible(world, point, base)) continue;
     if (terrain.ground(point) !== 'free' || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
     if (++tried > SITE_TRIES / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
     const placed = siteAt(world, template, point, rules);
@@ -138,7 +159,7 @@ function searchBuilding(world, random, kind, base) {
   for (const centre of centres.slice(0, 12)) {
     for (const radius of near ? SEARCH_RINGS_M : [TOWN_RADIUS_M]) {
       const large = terrain.buildings.near(centre, radius).filter((b) => b.lengthM >= BUILDING.minLengthM
-        && b.lengthM <= BUILDING.maxLengthM && b.widthM >= BUILDING.minWidthM && isOnEnemySide(world, b, base));
+        && b.lengthM <= BUILDING.maxLengthM && b.widthM >= BUILDING.minWidthM && isAllowed(world, b, base));
       if (!large.length) continue;
       const b = near ? large[0] : pick(random, large);
       return {
@@ -173,11 +194,12 @@ const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch };
 function pickOnMap(world, random, base, list, isAirfield = false) {
   const { near } = world.order.objective;
   if (near) {
-    const sorted = list.map((o) => ({ o, d: distance(o, near) })).filter((e) => e.d <= SEARCH_RINGS_M[SEARCH_RINGS_M.length - 1])
-      .sort((a, b) => a.d - b.d);
+    const sorted = list.map((o) => ({ o, d: distance(o, near) }))
+      .filter((e) => e.d <= SEARCH_RINGS_M.at(-1) && isPossible(world, e.o, base)).sort((a, b) => a.d - b.d);
     return sorted.length ? sorted[0].o : null;
   }
   const inRange = list.filter((o) => inReach(world, o, base) && (isAirfield || isOnEnemySide(world, o, base)));
   const covered = inRange.filter((o) => world.terrain.roads.coverage(o) === 'fine');
+  if (world.isTooFar) return inRange.toSorted((a, b) => distance(a, base) - distance(b, base))[0] ?? null;
   return inRange.length ? pick(random, covered.length ? covered : inRange) : null;
 }

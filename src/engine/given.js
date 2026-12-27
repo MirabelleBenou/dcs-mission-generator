@@ -5,7 +5,6 @@ import { runwayOf } from './airfield.js';
 import { candidateBases } from './bases.js';
 import { rangeOf } from '../core/budget.js';
 import { compared, friendsFacing, lineBetween } from './contact.js';
-import { START_UP_MIN } from '../core/limits.js';
 import { followRoute } from './march.js';
 import { runwayObjective } from './objective.js';
 import { strengthOf } from './strength.js';
@@ -91,7 +90,7 @@ function givenContact(world, random, objective, base) {
 function givenMarch(world, random, objective, base) {
   const { group, given } = objective;
   const { last } = world.mission;
-  const atS = Math.round((START_UP_MIN + distance(base, objective) * DETOUR / 1000 / world.players.cruiseKmh * 60) * 60);
+  const atS = Math.round((world.players.startUpMin + distance(base, objective) * DETOUR / 1000 / world.players.cruiseKmh * 60) * 60);
   const route = followRoute(world.terrain, group, atS);
   if (group.category !== 'vehicle' || !route) return notForGenre(objective);
   // the players keep the hour of the last draw, as long as nobody gave the column another way or another pace

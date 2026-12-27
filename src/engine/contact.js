@@ -8,7 +8,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
-import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, START_UP_MIN } from '../core/limits.js';
+import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN } from '../core/limits.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
 import { holdsMin, rolling, strengthOf, trimmedTo } from './strength.js';
@@ -140,7 +140,7 @@ function friendsAdvance(world, random, line, base) {
 /** Where a force starts, further back than its place on the line, with fields all the way. */
 function startOf(world, random, roll, place, foe, side, base) {
   const { terrain, mission } = world;
-  const minutes = START_UP_MIN + distance(place, base) / 1000 / world.players.cruiseKmh * 60;
+  const minutes = world.players.startUpMin + distance(place, base) / 1000 / world.players.cruiseKmh * 60;
   const [least, most] = ADVANCE.metres;
   const wantedM = Math.min(most, Math.max(least, minutes / 60 * ADVANCE.usualKmh * 1000));
   const others = mission.groups.filter((g) => g.side !== side && ['blue', 'red'].includes(g.side) && g.category === 'vehicle');

@@ -59,7 +59,7 @@ export const REASONS = {
 export const REFUSALS = [
   'BAD_ORDER', 'GENRE_NOT_YET', 'NO_TERRAIN', 'NO_BASE', 'NO_PLACE', 'NO_BRIDGE', 'NO_BUILDING', 'NO_AIRFIELD', 'NO_ROAD', 'NO_STAND',
   'NOT_FLYABLE', 'ENEMY_BASE',
-  'NOT_FOUND', 'TARGET_FRIENDLY', 'OBJECTIVE_FLIES', 'BUDGET_SPENT', 'NOT_IN_SERVICE', 'BASE_UNDER_THREAT', 'OUT_OF_REACH',
+  'NOT_FOUND', 'TARGET_FRIENDLY', 'OBJECTIVE_FLIES', 'BUDGET_SPENT', 'NOT_IN_SERVICE', 'BASE_UNDER_THREAT', 'TOO_FAR_FOR_SESSION',
   'INITIAL_POINT_UNDER_FIRE', 'WAY_OUT_UNDER_FIRE', 'WAY_UNDER_FIRE', 'ROUTE_KEPT', 'OBJECTIVE_NEUTRAL', 'FAR_FROM_ASKED',
   'DATE_OUT_OF_PERIOD', 'NOT_FOR_GENRE', 'NOBODY_HUNTS_RADARS', 'OVER_FRIENDS', 'FRIENDS_GONE', 'COLUMN_PASSED', 'SITE_FIRST',
   'GAVE_WAY',
@@ -77,7 +77,8 @@ export function because(code, params = {}) {
 }
 
 const round = (value) => Math.round(value);
-const nameOf = (base) => (base.airfield ? base.airfield.name : '');
+/** An airfield, or the pad that a flight starts beside. */
+const nameOf = (base) => (base.airfield || base.pad || { name: '' }).name;
 
 /** Where it is, from the nearest town or airfield. */
 function nearPlace(terrain, point) {

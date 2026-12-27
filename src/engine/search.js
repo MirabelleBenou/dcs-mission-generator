@@ -1,6 +1,7 @@
 /** Where an objective may be: within reach, on the side of the enemy, around the place that was asked. */
 
 import { distance } from '../core/geo.js';
+import { isInSession } from './bases.js';
 import { travel } from './geometry.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';
 import { between } from './random.js';
@@ -8,13 +9,21 @@ import { between } from './random.js';
 /** Around the place that was asked, one ring after another. */
 export const SEARCH_RINGS_M = [FAR_FROM_ASKED_M, 6000, 12000, 20000];
 const BASE_CLEARANCE_M = 6000;
+/** How much further than the session allows, when a base has nothing of the enemy within reach. */
+const FURTHER_M = 150000;
 
 export const hasSide = ({ airfields }, side) => airfields.some((a) => a.side === side);
 
+/** Where the players may go without a place having been asked: not too near, nor too far. */
 export const inReach = (world, p, base) => {
   const d = distance(p, base);
-  return d >= world.players.reach.minM * 0.7 && d <= world.players.reach.maxM;
+  const { minM, maxM } = world.players.reach;
+  return d >= minM * 0.7 && d <= maxM + (world.isTooFar ? FURTHER_M : 0) && isPossible(world, p, base);
 };
+
+/** A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. */
+export const isPossible = (world, p, base) => world.isTooFar || isInSession(world, p, base);
+export const isAllowed = (world, p, base) => isPossible(world, p, base) && isOnEnemySide(world, p, base);
 
 /** Closer to an enemy airfield than to one of ours, when the mission says whose they are. */
 export function isOnEnemySide(world, point, base) {
@@ -25,10 +34,11 @@ export function isOnEnemySide(world, point, base) {
   return nearestM(enemy) < nearestM(order.side);
 }
 
-/** Around the wanted place, wider and wider; or anywhere the players can reach. */
-export function drawPoint(random, progress, near, base, reach) {
+/** Around the wanted place, wider and wider; or anywhere the players can reach, and further and further when there is nothing there. */
+export function drawPoint(random, progress, { order, players: { reach }, isTooFar }, base) {
+  const { near } = order.objective;
   if (near) return travel(near, random() * 360, random() * SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)]);
-  return travel(base, random() * 360, between(random, reach.minM, reach.maxM));
+  return travel(base, random() * 360, between(random, reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)));
 }
 
 /** Does a ring around a point, up to a radius, touch this sort of ground? */

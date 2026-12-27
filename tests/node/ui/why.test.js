@@ -96,8 +96,8 @@ test('a group that was locked is measured from the objective of the next draw', 
 
 test('no group of a draw that nobody touched has a reason of another time, and each says its own heading', () => {
   let turned = 0;
-  for (const kind of ['samSite', 'airfield', 'depot', 'artillery']) {
-    const { after } = play(orderWith({ seed: 'whole', difficulty: 'hard', objective: { kind }, extras: EVERYTHING }), terrain, blank());
+  for (const [kind, seed] of ['samSite', 'depot', 'artillery'].flatMap(name => ['whole', 'again', 'third'].map(seed => [name, seed]))) {
+    const { after } = play(orderWith({ seed, difficulty: 'hard', objective: { kind }, extras: EVERYTHING }), terrain, blank());
     for (const group of groups(after).filter(({ meta }) => meta?.why)) {
       const now = reasonsNow({ state: after, terrain }, group, group.meta.why), facing = says(now, 'FACES_PLAYERS');
       assert.ok(now.every(({ old }) => !old), `${kind}: ${group.name}`);

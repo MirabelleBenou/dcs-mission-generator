@@ -3,7 +3,7 @@
 import { distance, headingTo } from '../core/geo.js';
 import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
 import { angleBetween, roundM, startOfPath } from './geometry.js';
-import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M, START_UP_MIN } from '../core/limits.js';
+import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 
 const TRIES = 150;
@@ -40,7 +40,7 @@ export function placeColumn(random, world, scene, group) {
   const spec = COLUMNS[sort];
   const template = means.resolve(group.templateId, group.level, spec.layout);
   const { lengthM: columnM } = columnOf(template);
-  const drivesMin = START_UP_MIN + approach.minutesToObjective + STILL_DRIVING_MIN;
+  const drivesMin = world.players.startUpMin + approach.minutesToObjective + STILL_DRIVING_MIN;
   const goal = sort === 'convoy' ? terrain.roads.nearest(objective, SNAP_M) : null;
   for (let i = 0; i < TRIES; i++) {
     const from = roadPoint(random, terrain, objective, spec.fromM);
