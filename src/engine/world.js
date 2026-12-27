@@ -4,6 +4,7 @@ import { reachOf, farthestM } from './bases.js';
 import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/budget.js';
 import { readFlights } from './flights.js';
 import { FAMILY_OF } from './kinds.js';
+import { SESSION } from '../core/limits.js';
 import { readMission } from './mission.js';
 import { resolverFor } from './templates.js';
 
@@ -28,6 +29,7 @@ import { resolverFor } from './templates.js';
  * @property {'plane'|'helicopter'} category
  * @property {number} cruiseKmh that of the slowest
  * @property {{ minM: number, maxM: number, mostM: number, longestM: number }} reach see `reachOf`
+ * @property {number} startUpMin until the last of them is in the air
  * @property {boolean} canSuppress somebody can hunt a radar
  */
 
@@ -55,6 +57,7 @@ export function createWorld(order, cleared, { terrain, tables }) {
       flights, refused, category, cruiseKmh: speed,
       aircraft: countAircraft(flights, order.players),
       reach: reachOf(flights.length ? flights : [{ category, cruiseKmh: speed }], order.sessionMin, category),
+      startUpMin: Math.max(...(flights.length ? flights : [{ category }]).map((f) => SESSION[f.category].startUpMin)),
       canSuppress: order.genre === 'airDefence' && flights.length ? flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },

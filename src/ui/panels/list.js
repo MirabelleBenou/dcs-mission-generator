@@ -127,13 +127,14 @@ const stillTooFar = ({ meta: { generator } }, checks) => checks.some(({ code, st
 const toldBy = (state, all) => (state.meta.generator ? storyOf(state, all, state.meta.generator.order?.side ?? 'blue') : null);
 
 /** What the mission is won with, and the hour that matters. */
-function outcome(state, { genre, stance, atS, end, waves, startUpMin }) {
+function outcome(state, { genre, stance, atS, end, stops, waves, startUpMin }) {
   const { startS } = clock(state), { summary } = state.meta.generator, hour = seconds => hourText(startS + seconds);
   const flown = startUpMin ? (summary.flights ?? []).map(({ overS }) => overS) : [], over = flown.length ? hour(Math.min(...flown)) : '';
-  const variant = { support: stance, airDefence: summary.kind === 'earlyWarning' ? 'radar' : 'site' }[genre];
+  const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
+  const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: hour(end.atS) } : {})];
   if (genre === 'support' && atS) said.push(t(over ? 'hours.support' : 'hours.support.alone', { hour: hour(atS), over }));
-  if (genre === 'interdiction') said.push(t('hours.interdiction', { hour: hour(atS) }));
+  if (genre === 'interdiction') said.push(t(stops ? 'hours.interdiction.stops' : 'hours.interdiction', { hour: hour(atS) }));
   if (genre === 'airDefence' && over) said.push(t('hours.airDefence', { over }));
   if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
   return notice({ title: t('success.title'), text: said.join(' ') });

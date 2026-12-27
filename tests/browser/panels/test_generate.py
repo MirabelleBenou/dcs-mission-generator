@@ -83,14 +83,15 @@ def test_another_genre_has_its_own_objectives_and_the_arrows_choose_it(online):
 
 def test_what_the_draw_is_won_with_is_no_longer_said_once_the_enemy_was_moved(online):
     mission = online().with_terrain().draw('APP-1', genre='support')
-    notice = mission.page.locator('[data-fold="mission.draw"] .mg-notice')
+    page = mission.page
+    notice = page.locator('[data-fold="mission.draw"] .mg-notice')
     assert notice.count() == 1
-    foe = mission.page.evaluate('missionGenerator.store.state.meta.objective.group')
-    # wherever the ground takes it
-    assert mission.page.evaluate("""id => [90, 0, 180, 270].some(byBearingDeg => missionGenerator.store.run('move_objects',
-      { refs: [{ kind: 'group', id }], byBearingDeg, byDistanceM: 3000 }, 'op.move').ok)""", foe)
-    assert notice.count() == 0
-    mission.page.keyboard.press('Control+z')
+    foe = page.evaluate('missionGenerator.store.state.meta.objective.group')
+    # wherever the ground takes them
+    moved = page.evaluate("""id => [0, 45, 90, 135, 180, 225, 270, 315].some(byBearingDeg => missionGenerator.store.run('move_objects',
+      { refs: [{ kind: 'group', id }], byBearingDeg, byDistanceM: 900 }, 'op.move').ok)""", foe)
+    assert moved and notice.count() == 0
+    page.keyboard.press('Control+z')
     assert notice.count() == 1
 
 

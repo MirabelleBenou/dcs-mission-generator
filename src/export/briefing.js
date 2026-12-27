@@ -154,7 +154,7 @@ function heldText(picture, words) {
   }
   if (story?.genre === 'interdiction') {
     if (story.atS === null) return words.say('situation.column.somewhere', { where });
-    return words.say('situation.column', { where, time: words.time(startS + story.atS) });
+    return words.say(story.stops ? 'situation.column.stops' : 'situation.column', { where, time: words.time(startS + story.atS) });
   }
   if (objective.ours) return words.say('situation.ours', { where, the: theObjective(words, objective) });
   const form = objective.moves && words.text('things', objective.thing, 'moving') ? 'moving' : 'held';
@@ -244,7 +244,7 @@ export function orderText({ objective, intel, story }, words) {
   const { place, radiusM } = objective,
     names = namesIn(words, objective);
   if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });
-  const own = { support: 'objective.support', interdiction: 'objective.stop' }[story?.genre];
+  const own = { support: 'objective.support', interdiction: story?.stops ? 'objective.destroy' : 'objective.stop' }[story?.genre];
   const order = own ? words.say(own, { the: theObjective(words, objective) }) : words.ofThing(objective.thing, 'order', names);
   if (intel !== 'none') return words.say('objective.order', { order, at: atOf(words, place) });
   if (!place.mgrs) return words.say('objective.order', { order, at: '' });
@@ -270,13 +270,14 @@ function objectiveLines(picture, words) {
 /** What the mission is won with, and the smoke that shows who is who. */
 function successLines({ objective: { thing }, story, startS }, words) {
   if (!story) return [];
-  const { genre, stance, end, signal } = story,
+  const { genre, stance, end, signal, stops } = story,
     lines = [];
   if (genre === 'interdiction' && end) {
     const values = { mgrs: end.place.mgrs, time: words.time(startS + end.atS) };
     lines.push(['objective.success', words.say(end.place.mgrs ? 'success.before' : 'success.beforeHour', values)]);
   } else {
-    const key = { strike: thing === 'runway' ? 'airfield' : 'destroyed', support: stance, interdiction: 'column' }[genre];
+    const struck = thing === 'runway' ? 'airfield' : 'destroyed',
+      key = { strike: struck, support: stance, interdiction: stops ? 'destroyed' : 'column' }[genre];
     lines.push(['objective.success', words.say(`success.${key ?? (thing === 'earlyWarning' ? 'radar' : 'silent')}`)]);
   }
   if (signal) lines.push(['objective.signal', words.say(`objective.signal.${signal.colour}`, { menuText: signal.menuText })]);
