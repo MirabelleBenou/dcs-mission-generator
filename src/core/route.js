@@ -7,6 +7,7 @@ import { assign, fromJS, get, isTable, keys, list, relist, setIn } from './lua.j
 import { distance, headingTo, radians } from './geo.js';
 import { requireGround, requireInside, waterOnLeg } from './ground.js';
 import { mapUnits } from './edit.js';
+import { onPad, requirePad } from './pads.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
 import { Refusal } from './refusal.js';
 
@@ -25,7 +26,7 @@ const POINT_TYPES = {
   turningPoint: { type: 'Turning Point', action: 'Turning Point' },
   flyOver: { type: 'Turning Point', action: 'Fly Over Point' },
   land: { type: 'Land', action: 'Landing' },
-  landRefuelRearm: { type: 'LandingReFuAr', action: 'LandingReFuAr' },
+  landRefuelRearm: { type: 'LandingReFuAr', action: 'LandingReFuAr', timeReFuAr: 10 }, // minutes, those of the DCS editor
 };
 export const WAYPOINT_TYPES = Object.keys(POINT_TYPES);
 /** The points where a flight comes down. */
@@ -35,7 +36,7 @@ const OWN_HEADING = ['From Ground Area', 'From Ground Area Hot'];
 const LOOP_M = 300;
 /** A point « On Road » that is further than this from its road is a place across country, and is left there. */
 export const NEAR_ROAD_M = 600;
-const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId'];
+const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId', 'padId'];
 
 /** The tables of the points of a group. */
 export function pointsOf(table) {
@@ -79,25 +80,29 @@ export function newPoint(fields) {
   });
 }
 
-/** A whole new waypoint: what the input does not say takes the usual values of the category. */
-export function waypoint(ctx, category, input) {
-  const { speedKmh, altM, altRef } = USUAL[category],
+/** A whole new waypoint of a group: what the input does not say takes the usual values of its category. */
+export function waypoint(ctx, group, input) {
+  const { category } = group,
+    { speedKmh, altM, altRef } = USUAL[category],
     usual = isAircraft(category) ? { altM, altRef } : {};
   const action = category === 'vehicle' ? { formation: 'Off Road' } : {};
   const speed = input.etaS === undefined ? { speedKmh } : {};
-  return newPoint({ x: input.pos.x, y: input.pos.y, ...pointFields(ctx, category, { ...usual, ...action, ...speed, ...input }) });
+  return newPoint({ x: input.pos.x, y: input.pos.y, ...pointFields(ctx, group, { ...usual, ...action, ...speed, ...input }) });
 }
 
 /**
  * The fields of a point of the Lua table, from those of the API. `old` is the point that they change, if any. Refused: NOT_FOR_CATEGORY,
- * SPEED_AND_TIME, BAD_VALUE for a speed that such a group never has, NEED_AIRBASE, and NOT_FOUND for an airfield that is unknown.
+ * SPEED_AND_TIME, BAD_VALUE for a speed that such a group never has or for an airfield and a pad together, NEED_AIRBASE, WRONG_PAD, and
+ * NOT_FOUND for an airfield or a pad that is unknown.
+ * @param {{ category: string, side: string }} group
  */
-export function pointFields(ctx, category, input, old = null) {
+export function pointFields(ctx, group, input, old = null) {
+  const { category } = group;
   for (const field of Object.keys(input)) {
     const wrong = FIELDS_OF_AIRCRAFT.includes(field) ? !isAircraft(category) : field === 'formation' && category !== 'vehicle';
     if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field, category });
   }
-  const { name, altM, altRef, speedKmh, etaS, type, formation, airbaseId } = input;
+  const { name, altM, altRef, speedKmh, etaS, type, formation, airbaseId, padId } = input;
   if (speedKmh !== undefined && etaS !== undefined) throw new Refusal('SPEED_AND_TIME');
   if (speedKmh > USUAL[category].maxKmh) throw new Refusal('BAD_VALUE', { field: 'speedKmh', maximum: USUAL[category].maxKmh });
   return {
@@ -107,18 +112,32 @@ export function pointFields(ctx, category, input, old = null) {
     ...(speedKmh !== undefined && { speed: speedKmh / KMH, speed_locked: true, ETA_locked: false }),
     ...(etaS !== undefined && { ETA: etaS, ETA_locked: true, speed_locked: false }),
     ...(formation !== undefined && { type: 'Turning Point', action: formation, formation_template: '' }),
-    ...typeAndBase(ctx, type, airbaseId, old),
+    ...typeAndBase(ctx, group, { type, airbaseId, padId }, old),
   };
 }
 
-/** What a point is, and the airfield it is on. One that lands is always on a base: that of `airbaseId`, or the one it has already. */
-function typeAndBase(ctx, type, airbaseId, old) {
-  if (airbaseId === undefined) {
+/** What ties a point to nothing. */
+export const NO_BASE = { airdromeId: undefined, helipadId: undefined, linkUnit: undefined };
+
+/**
+ * What a point is, and the airfield or the pad it is on. One that lands is always on a base: the one that is given, or the one it has
+ * already.
+ */
+function typeAndBase(ctx, group, { type, airbaseId, padId }, old) {
+  if (airbaseId === undefined && padId === undefined) {
     if (LANDS.includes(type) && !isTied(old)) throw new Refusal('NEED_AIRBASE', { type });
-    return type === undefined ? {} : POINT_TYPES[type];
+    return type === undefined ? {} : pointType(type, old);
   }
-  const field = requireAirbase(ctx, airbaseId);
-  return { ...POINT_TYPES[type ?? 'land'], airdromeId: airbaseId, ...(field && { x: field.x, y: field.y, alt: 0, alt_type: 'BARO' }) };
+  if (airbaseId !== undefined && padId !== undefined) throw new Refusal('BAD_VALUE', { field: 'airbaseId', with: 'padId' });
+  const place = padId === undefined ? requireAirbase(ctx, airbaseId) : placeOf(requirePad(ctx.state, padId, group)),
+    tie = padId === undefined ? { airdromeId: airbaseId } : onPad(padId);
+  return { ...pointType(type ?? 'land', old), ...NO_BASE, ...tie, ...(place && { x: place.x, y: place.y, alt: 0, alt_type: 'BARO' }) };
+}
+
+/** The fields of a type of point. One that already took fuel there takes as long as before; any other takes none. */
+function pointType(type, old) {
+  const fields = POINT_TYPES[type];
+  return { timeReFuAr: undefined, ...fields, ...(fields.timeReFuAr && { timeReFuAr: get(old, 'timeReFuAr') ?? fields.timeReFuAr }) };
 }
 
 /** The airfield as the terrain knows it, or null without one: then the list of the theatre says whether it exists. */

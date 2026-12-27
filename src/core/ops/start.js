@@ -2,15 +2,14 @@
 import { assign, get, relist, setIn } from '../lua.js';
 import { findGroup, mapUnits, saveGroup } from '../edit.js';
 import { isAircraft, placeOf } from '../kinds.js';
-import { pointsOf, putRoute, withHeading } from '../route.js';
+import { NO_BASE, pointsOf, putRoute, withHeading } from '../route.js';
 import { befriend } from '../stands.js';
-import { STARTS, START_REFUSALS, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
+import { STARTS, START_REFUSALS, lateWarnings, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
 import { groupById } from '../views.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, ID, NAME, POINT, REFUSALS, defineOp, fields } from './define.js';
+import { DEGREES, ID, NAME, POINT, REFUSALS, SECONDS, defineOp, fields } from './define.js';
 
 const NOT_ON_STAND = { parking: undefined, parking_id: undefined };
-const NO_BASE = { airdromeId: undefined, helipadId: undefined, linkUnit: undefined, grassAirfieldId: undefined };
 
 const PARKS = ['parkingCold', 'parkingHot'],
   ON_GROUND = ['groundCold', 'groundHot'];
@@ -37,7 +36,7 @@ function kept(view, { start, airbaseId, padId, pos }) {
 export const setStart = defineOp({
   name: 'set_start',
   touches: true,
-  summary: 'Changes where and how a flight starts: airfield, stands, pad, engines, on the ground or in the air. Its route follows.',
+  summary: 'Changes where, how and when a flight starts: airfield, stands, pad, engines, in the air, hour. Its route follows.',
   input: fields({
     groupId: ID,
     start: { enum: Object.keys(STARTS) },
@@ -46,6 +45,7 @@ export const setStart = defineOp({
     'stands?': { type: 'array', minItems: 1, items: NAME },
     'pos?': POINT,
     'headingDeg?': DEGREES,
+    'startS?': SECONDS,
   }),
   refuses: [
     REFUSALS.notFound,
@@ -57,16 +57,21 @@ export const setStart = defineOp({
     ...START_REFUSALS.filter(({ code }) => code !== 'NEED_POSITION'), // without one, the flight starts where it is
   ],
   returns: { stands: 'the names of the stands, or the places on the pad, or null', route: 'the points now, as in `GroupView.route`' },
-  run(ctx, { groupId, start, headingDeg, ...wanted }) {
+  run(ctx, { groupId, start, headingDeg, startS, ...wanted }) {
     const placement = findGroup(ctx.state, groupId),
       { table, category, side } = placement;
     if (!isAircraft(category)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'start', category });
     const view = groupById(ctx.state, groupId),
-      ways = ['route', 'points'];
+      ways = ['route', 'points'],
+      hour = startS === undefined ? {} : { ETA: startS },
+      late = lateWarnings(startS, view.players, { kind: 'group', id: groupId });
+    if (startS && view.lateActivation) throw new Refusal('BAD_VALUE', { field: 'startS', with: 'lateActivation' });
     if (staysThere(view, { start, headingDeg, ...wanted })) {
       const [first, ...rest] = pointsOf(table),
-        started = setIn(table, ways, relist(get(table, ...ways), [assign(first, STARTS[start]), ...rest]));
-      return answer(saveGroup(ctx.state, placement, started), groupId);
+        started = [assign(first, { ...STARTS[start], ...hour }), ...rest];
+      const next =
+        startS === undefined ? setIn(table, ways, relist(get(table, ...ways), started)) : putRoute(ctx, placement, started).table;
+      return answer(saveGroup(ctx.state, placement, next), groupId, late);
     }
     const [, next] = view.route,
       count = view.units.length,
@@ -80,11 +85,11 @@ export const setStart = defineOp({
     const parked = mapUnits(table, (unit, i) => ({ ...NOT_ON_STAND, ...places[i], ...level })),
       placed = headingDeg === undefined ? parked : withHeading(parked, category, () => headingDeg),
       [first, ...rest] = pointsOf(table);
-    const tied = { ...NO_BASE, ...tieOf(asked) },
-      at = assign(first, { ...placeOf(get(placed, 'units', 1)), ...level, ...STARTS[start], ...tied, ETA_locked: true }),
+    const tied = { ...NO_BASE, grassAirfieldId: undefined, ...tieOf(asked) },
+      at = assign(first, { ...placeOf(get(placed, 'units', 1)), ...level, ...STARTS[start], ...tied, ...hour, ETA_locked: true }),
       { table: routed } = putRoute(ctx, { table: placed, category }, [at, ...rest]);
     const joined = { code: 'AIRBASE_JOINED_SIDE', params: { airbaseId, side }, refs: [{ kind: 'airbase', id: airbaseId }] };
-    return answer(saveGroup(base.state, placement, routed), groupId, base.joined ? [joined] : []);
+    return answer(saveGroup(base.state, placement, routed), groupId, [...(base.joined ? [joined] : []), ...late]);
   },
 });
 

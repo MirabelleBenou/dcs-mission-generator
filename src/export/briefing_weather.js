@@ -56,6 +56,18 @@ function windText(words, [low, high]) {
     : words.say('weather.aloftCalm', { ground, altitude });
 }
 
+/** The wind of the bases that the flights leave, for their side alone: a base says who is there. */
+export function baseWindLines({ winds }, words) {
+  return winds.map(({ base, flights, fromDeg, speedKmh }) => {
+    const knots = knotsOf({ speedKmh }),
+      where = base ? words.at(base.name) : words.say('flights.windFrom', { flights: words.list(flights.map(({ name }) => name)) });
+    return [
+      `flights.wind.${base?.id ?? flights[0].id}`,
+      knots ? words.say('flights.wind', { where, heading: words.heading(fromDeg), knots }) : words.say('flights.calm', { where }),
+    ];
+  });
+}
+
 function airText(words, { temperatureC, qnhHpa }) {
   const other = words.lang === 'fr' ? words.number(qnhHpa * MMHG_PER_HPA) : words.number(qnhHpa * INHG_PER_HPA, 2);
   return words.say('weather.air', { celsius: words.number(temperatureC), hpa: String(Math.round(qnhHpa)), other });

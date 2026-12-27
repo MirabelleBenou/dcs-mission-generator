@@ -8,6 +8,8 @@ const onPad = { side: 'red', country: 'USSR', type: 'Mi-24P', count: 1, player: 
 const viper = { side: 'blue', country: 'USA', type: 'F-16C_50', count: 1, player: true, start: 'parkingHot', airbaseId: 16 };
 const farp = { side: 'red', country: 'USSR', pos: FREE, kind: 'singlePad' };
 const orbit = { groupId: 13, index: 1, task: 'orbit', params: { pattern: 'circle' } };
+const attack = { groupId: 13, index: 1, task: 'attackGroup', params: { targetId: 4 } };
+const ORDER = { groupId: 13, index: 1 };
 const bomber = [['set_task', { groupId: 13, task: 'Ground Attack' }]];
 const channel = (n, mhz) => ({ unitIds: [111], radio: 1, channels: [{ channel: n, mhz }] });
 
@@ -20,6 +22,7 @@ export const EQUIPMENT_WORKS = {
     position: 0,
   },
   remove_task: { groupId: 12, index: 1, taskIndex: 0 },
+  move_task: { groupId: 13, index: 0, taskIndex: 0, toTaskIndex: 1 },
   set_ai_option: { groupId: 13, option: 'reactionToThreat', value: 'abort', index: 1 },
   set_radio: { unitIds: [111, 112], radio: 2, channels: [{ channel: 1, mhz: 131.5, modulation: 'AM', name: 'Flight' }] },
   set_aircraft_options: { unitIds: [111], options: { HelmetMountedDevice: 2, LAU3ROF: 1 } },
@@ -53,6 +56,18 @@ export const EQUIPMENT_REFUSED = [
   ['remove_task', 'NOT_FOUND', { groupId: 999, index: 0 }],
   ['remove_task', 'NOT_FOR_CATEGORY', { groupId: 6, index: 0 }],
   ['remove_task', 'BAD_VALUE', { groupId: 12, index: 1, taskIndex: 1 }],
+  ['move_task', 'NOT_FOUND', { groupId: 999, index: 0, taskIndex: 0, toTaskIndex: 0 }],
+  ['move_task', 'NOT_FOR_CATEGORY', { groupId: 6, index: 0, taskIndex: 0, toTaskIndex: 0 }],
+  ['move_task', 'BAD_VALUE', { groupId: 12, index: 1, taskIndex: 0, toTaskIndex: 1 }],
+  [
+    'move_task',
+    'NEVER_REACHED',
+    { ...ORDER, taskIndex: 1, toTaskIndex: 0 },
+    [
+      ['add_task', attack],
+      ['add_task', orbit],
+    ],
+  ],
   ['set_ai_option', 'NOT_FOUND', { groupId: 999, option: 'roe', value: 'hold' }],
   ['set_ai_option', 'NOT_FOR_CATEGORY', { groupId: 6, option: 'roe', value: 'hold' }],
   ['set_ai_option', 'BAD_VALUE', { groupId: 4, option: 'roe', value: 'designatedOnly' }],
@@ -106,4 +121,6 @@ export const EQUIPMENT_REFUSED = [
   ['set_airbase', 'AIRBASE_OR_PAD', { side: 'red' }],
   ['set_airbase', 'NOT_FOR_CATEGORY', { padId: 81, side: 'red' }],
   ['set_airbase', 'STOCK_UNKNOWN', { airbaseId: 16, unlimited: false }],
+  ['set_airbase', 'STOCK_UNKNOWN', { airbaseId: 16, amounts: { weapons: 20 } }],
+  ['set_airbase', 'UNKNOWN_TYPE', { airbaseId: 16, amounts: { aircraft: { 'T-55': 2 } } }],
 ];

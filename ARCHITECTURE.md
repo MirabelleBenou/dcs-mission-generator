@@ -148,7 +148,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
 | settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `restore_group` |
-| tasks | `add_task`, `remove_task`, `set_ai_option` |
+| tasks | `add_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
@@ -156,7 +156,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
-`set_airbase({ airbaseId or padId, side?, dynamicSpawn?, hotStart?, unlimited? })` puts an airfield on a side, or on none (`'neutrals'`), and sets its stock or that of a pad (`src/core/stocks.js`): open to those who come during the game, with their engines running or not, without limits or with those of its lists. An airfield that opens gets the list of every aircraft that DCS brings, as in its editor (`dynamic_spawn.json`). It returns `stock`. A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
+`set_airbase({ airbaseId or padId, side?, dynamicSpawn?, hotStart?, unlimited?, amounts? })` puts an airfield on a side, or on none (`'neutrals'`), and sets its stock or that of a pad (`src/core/stocks.js`): open to those who come during the game, with their engines running or not, without limits or with those of its lists. An airfield that opens gets the list of every aircraft that DCS brings, as in its editor (`dynamic_spawn.json`). It returns `stock`. `amounts: { aircraft: { [type]: n }, otherAircraft, weapons, fuelT: { jet, gasoline, methanol, diesel } }` says how many there are: what is named is counted from then on, the rest stays as it was, and `unlimited: true` stops counting. The aircraft are all written, for the DCS editor puts a hundred of each that a list leaves out: `otherAircraft: 0` leaves only those that are named. `weapons` is the same number for each kind, and only where the DCS editor has listed them (`STOCK_UNKNOWN`): our tables have no name for a weapon of a stock. `stock.amounts` gives them back, null for what is not counted. A flight of another side that starts there is a warning, `AIRBASE_NOT_FRIENDLY`, with its ref, then a blocking check. `add_flight` still takes a neutral airfield for its side, and says so (`AIRBASE_JOINED_SIDE`).
 
 `restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
 
@@ -189,7 +189,7 @@ set_weather({
 
 - **The wind of DCS is not its setting.** It takes the wind « at 10 m » for that of the sea: on a base at 250 m it blows a third harder, and about twice as hard at 300 m above any ground. `windAt(winds, groundM, heightM)` gives the real one: the free wind is 45^0.2 times the setting at the level of the sea, the settings at 2000 and 8000 m, and a blend of the two vectors between two levels; under 500 m the ground slows it down by a power of the height, whose exponent falls with the altitude. The numbers are those that the VEAF measured in DCS 2.9.31 on the map of Syria (`dcs-wind-model`, in the white papers of its Mission Creation Tools), in a static weather; nobody has measured another map here.
 - `baseWind` works out the setting of the ground (`settingFor`). On a base above 1080 m the wind of 2000 m commands: both are set, and `WIND_OUT_OF_REACH` refuses another one at 2000 m given with it.
-- `weatherOnBase(state, terrain, side)` is the weather with the real wind on the base of the players in the place of the setting: the briefing and the METAR are written from it. `baseOfPlayers` says which base; a deck is at the level of the sea.
+- `weatherOnBase(state, terrain, side)` is the weather with the real wind on the base of the players in the place of the setting: the METAR is written from it. `baseOfPlayers` says which base; a deck is at the level of the sea. **The briefing tells one weather to everybody**, that of the mission, « at 10 m, at sea level »: the wind of a base would say who is there. That of each base (`windsAtStarts`) is in the flights of its own side.
 - **Fog** goes in `fog2`, the form that DCS keeps; the old one is read when there is no other. `autoFog` lets DCS make it. DCS does not have fog and dust at once: FOG_AND_DUST.
 - **A dynamic weather** has no cloud and no wind of ours: NO_WIND_IN_DYNAMIC. Nobody can foretell it, and the briefing says so.
 - `sunTimes({ date, lat, lon, utcOffsetH })`: by the clock of the map (`tables.weather.utcOffsetH`), good to a minute or two; no entry for a map whose clock nobody has read.
@@ -208,8 +208,11 @@ set_weather({
 
 **What a group is told at a point.** Three operations, and one list for a point: `tasksAt(state, groupId, index)` gives `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`, in the order in which DCS reads it. Something that we do not know shows under its DCS name (`dcs`), and keeps its place and its text.
 
-- `add_task({ groupId, index, task, params, position?, until?, when? })`. The names are those of `src/core/jobs.js`: `attackGroup`, `attackUnit`, `attackScenery`, `bombPoint`, `bombRunway`, `orbit`, `escort`, `follow`, `land`, `refuel`, `pickUp`, `dropOff`, `waitForTransport`, `fireAtPoint`, `hold`, `engageGroup`, `engageInZone`, `engageTargets`, `cap`, `sweep`, `cas`, `sead`, `antiShip`, `tanker`, `awacs`, `fac`, `designate`, `setFrequency`, `tacan`, `switchWaypoint`, `runScript`. The schema of `params` depends on the task: `taskParams()` of `src/core/ops/jobs.js` gives them all, as plain JSON.
-- `until: { durationS?, flag? }` says when it stops; `when: { flag?, chancePct? }` on what it starts.
+- `add_task({ groupId, index, task, params, position?, until?, when?, name?, enabled? })`. The names are those of `src/core/jobs.js`: `attackGroup`, `attackUnit`, `attackScenery`, `bombPoint`, `bombRunway`, `orbit`, `escort`, `follow`, `land`, `refuel`, `pickUp`, `dropOff`, `waitForTransport`, `fireAtPoint`, `hold`, `engageGroup`, `engageInZone`, `engageTargets`, `cap`, `sweep`, `cas`, `sead`, `antiShip`, `tanker`, `awacs`, `fac`, `designate`, `setFrequency`, `tacan`, `switchWaypoint`, `runScript`. The schema of `params` depends on the task: `taskParams()` of `src/core/ops/jobs.js` gives them all, as plain JSON.
+- `until: { durationS?, atS?, flag? }` says when it stops (`atS`: at that hour, in seconds from the start of the mission, however late the group came); `when: { flag?, chancePct? }` on what it starts.
+- `name` is what the author calls the task, and `enabled: false` leaves it in the list without doing it. To change a task, a screen takes it away and writes it again: it gives both back, as `tasksAt` says them. A task that a point has once (`cap`, `sead`…) keeps them by itself.
+- `move_task({ groupId, index, taskIndex, toTaskIndex })` changes the order.
+- An escort goes with the other flight as far as `untilIndex` in the route of that one, or to its end.
 - `jobsFor(category, task)` says what a group can be told with this task of DCS. **The DCS editor takes away without a word what is out of place** when it opens a mission: here it is refused (`TASK_NOT_FOR_ROLE`, with the tasks that would do), and `TASK_OUT_OF_PLACE` finds what a change of task left behind.
 - What would come after something that never ends is refused (`NEVER_REACHED`): an orbit without `until` keeps a flight for ever.
 - `set_ai_option({ groupId, option, value, index? })`: how it behaves from that point on; `null` takes the option away. `optionsFor(category)` of `src/core/options.js` gives the options with their values, for a screen.
@@ -217,12 +220,44 @@ set_weather({
 
 **Where a flight starts.** `set_start({ groupId, start, airbaseId | padId, stands?, pos?, headingDeg? })`: `parkingCold`, `parkingHot`, `runway`, `groundCold`, `groundHot` or `air`. Without a place, only the engines change. `add_flight` asks the same (`src/core/starts.js`), and takes `padId`, `seat` (`Client`, or `Player` for one aircraft alone) and `livery`.
 
+**Where it comes down.** A waypoint of type `land` or `landRefuelRearm` takes `airbaseId`, or `padId` for a helicopter: it is then tied to the pad as the DCS editor ties it, and stays on it when the pad moves (`src/core/landings.js`). `landRefuelRearm` stops for ten minutes, as in the editor.
+
+**At what hour.** Every hour is in seconds from the start of the mission. `startS`, in `add_flight` and `set_start`, is that of the start; `etaS`, at a waypoint, fixes when the flight passes, and its speed follows; the points without one follow from their speed. `UNREACHABLE_TIME` says the first hour that can be kept.
+
+- **A flight without players that starts later** has the form of the DCS editor: `start_time` and the hour of the first point, fixed. DCS puts it there at that hour, and not before: until then its stands look empty. It then starts its engines and taxies: count that time between `startS` and the `etaS` of the first waypoint, for the core only knows the way between them. No real mission of ours does it: they have only aircraft that stay parked (`uncontrolled`, which `set_group` sets), and flights that a trigger brings (`lateActivation`). To have it seen on its stand from the beginning, one needs `uncontrolled` and a trigger that gives it the command `Start`, which no sentence of ours writes.
+- **Players** take their seats when they come: with a `startS`, DCS makes them wait, and the operation says so (`PLAYERS_WAIT`). Leave it out, and fix the hour of their first waypoint.
+- `lateActivation` has its own hours, counted from the activation: BAD_VALUE with a `startS`.
+
+**Several flights together, one call per role.** `H` is the hour of the objective, in seconds; `tests/node/core/roles.test.js` runs all of this.
+
+```js
+// cap: on station from H-15 to H+20. The role brings « engage what flies »; the racetrack goes between its point and the next one
+run('add_flight', { ...ai, type: 'F-15C', role: 'cap', startS: H - 2700, route: [{ pos: a, altM, etaS: H - 900 }, { pos: b, altM, speedKmh }, home] });
+run('add_task', { groupId, index: 1, task: 'orbit', params: { pattern: 'raceTrack', altM, speedKmh }, until: { atS: H + 1200 } });
+// sead: the radars that cover the others, from H-12 to H+10. The role brings « engage the radars »
+run('add_flight', { ...ai, type: 'F-16C_50', role: 'sead', startS, route: [{ pos: a, altM, etaS: H - 720 }, { pos: b, altM, speedKmh }, home] });
+run('add_task', { groupId, index: 1, task: 'engageGroup', params: { targetId: samId, weapon: 'antiRadarMissiles' } });
+run('add_task', { groupId, index: 1, task: 'orbit', params: { pattern: 'raceTrack' }, until: { atS: H + 600 } });
+// support or strike: over the target at H-5; the attack is at the point before it
+run('add_flight', { ...ai, type: 'F-4E-45MC', role: 'cas', startS, route: [{ pos: ip, altM, speedKmh }, { pos: target, altM, etaS: H - 300 }, home] });
+run('add_task', { groupId, index: 1, task: 'attackGroup', params: { targetId, weapon: 'ironBombs' } });
+// escort: from the point where they meet to point 3 of the route of the others
+run('add_flight', { ...ai, type: 'F-15C', role: 'escort', startS, route: [{ pos: meeting, altM, etaS: H - 900 }, home] });
+run('add_task', { groupId, index: 1, task: 'escort', params: { targetId: strikeId, engageWithinKm: 60, untilIndex: 3 } });
+// players: no startS; the hour of the first point says when they leave
+run('add_flight', { ...players, type: 'Mi-24P', role: 'strike', route: [{ pos: first, etaS: H - 720 }, { pos: target, etaS: H }, home] });
+```
+
+`ai` is `{ side, country, count, player: false, start: 'parkingCold', airbaseId }`, `home` `{ pos, type: 'land', airbaseId }`. A plane that attacks a group or a unit goes on `cas` or `sead`: on a `strike`, the task « Ground Attack » of DCS, it can only be given places (`bombPoint`, `attackScenery`). A helicopter on a `strike` flies with « CAS »: groups and units, not places.
+
 **A pad.** `add_farp({ side, country, pos, kind: 'farp' | 'singlePad' | 'invisible', … })` puts the pad, its radio, its stock, and beside it the trucks without which DCS neither refuels nor arms (`SERVICE_MISSING` says what this country has not).
 
-**The equipment of a type.** `list_equipment({ type, what, country?, task? })`: `payloads`, `weapons`, `liveries`, `radios`, `options` or `tasks`.
+**The equipment of a type.** `list_equipment({ type, what, country?, task? })`: `payloads`, `weapons`, `liveries`, `callsigns`, `radios`, `options` or `tasks`.
 
 - `set_radio({ unitIds, radio, channels })`, for the aircraft of a player: DCS writes no radio for the others.
 - `set_aircraft_options({ unitIds, options })`. A setting that the aircraft of the file has and that our tables do not know can be changed too.
+- **A callsign** (`set_unit({ callsign })`) is, by country, a name or a number. A name, « Enfield12 », is the second of flight Enfield 1: the whole flight takes it, and its last figure is the place of the aircraft, as in the DCS editor; `callsigns` lists those of a country and a type. A number, of three figures at most, is that of one aircraft; the list is then empty. `CALLSIGN_TWICE` is a check.
+- **A number on the hull** (`onboard`) has three figures. DCS never gives one twice in a country: neither do we refuse it, it is said (`ONBOARD_TAKEN`).
 - **A livery** that nobody chose is that of the country, of its side if it has none (`defaultLivery` of `src/core/liveries.js`): without one, the DCS editor writes the first of its list. An empty text asks for the plain colours. A livery that DCS does not bring is written, and said (`LIVERY_UNKNOWN`): the player may have it.
 - `liveries.json`, `equipment.json` and `dynamic_spawn.json` come from `tools/tables/build_equipment.py`; the rule of the default liveries, and those that we chose, are in `default_liveries.py`.
 
