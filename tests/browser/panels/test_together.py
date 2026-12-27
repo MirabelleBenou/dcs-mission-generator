@@ -46,7 +46,7 @@ def test_a_set_fills_the_cards_and_they_can_still_be_changed(online, width, touc
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     mission.field('order.side=red').click()                           # what the East flew that year, which had nothing for SEAD
     assert pressed(mission) == ['full'] and cards(mission) == ['4 Mi-24P', '2 Su-25 strike', '2 MiG-21Bis cap']
-    assert mission.text('order.compose.missing', role='SEAD', year=1986) in full.inner_text()
+    assert mission.text('order.compose.missing.red', role='SEAD', year=1990) in full.inner_text()
     mission.field('order.period=modern').click()
     assert cards(mission) == ['4 Mi-24P', '2 Su-25 strike', '2 MiG-29S cap', '2 Su-25T sead']
     mission.fill('order.count.1', 4)

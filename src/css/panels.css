@@ -248,6 +248,7 @@ p.mg-label { margin-top: 14px; }
 .mg-presets { display: grid; gap: 8px; margin-top: 12px; }
 .mg-presets h4 { margin: 0; color: var(--mg-text-2); font: 500 13px/1.4 var(--f-ui); }
 .mg-whole { white-space: nowrap; }
+.mg-lack { display: block; }
 
 .mg-timeline { --mg-of-side: #4a8fdc; margin: 0 -18px; }
 .mg-timeline[data-side="red"] { --mg-of-side: #e0524a; }

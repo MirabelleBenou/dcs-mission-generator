@@ -42,9 +42,10 @@ function composeForMe(order, mission, set) {
   const choice = preset => {
     const { flights: list, missing } = composed(preset, mission, tables);
     const what = list.flatMap((flight, i) => [i ? ', ' : '', el('span', { class: 'mg-whole' }, flightText(flight, year))]);
-    const lacks = missing.map(role => t('order.compose.missing', { role: t(`order.role.${role}.short`), year }));
+    const lacks = missing.map(({ role, from }) =>
+      t(`order.compose.missing.${mission.side}`, { role: t(`order.role.${role}.short`), year: from }));
     return card({ icon: PICTURES[preset], name: `order.compose.${preset}`, title: t(`order.compose.${preset}`),
-      text: el('span', {}, ...what, ...lacks.map(text => `. ${text}`)), pressed: preset === now,
+      text: el('span', {}, ...what, ...lacks.map(text => el('span', { class: 'mg-lack' }, text))), pressed: preset === now,
       onClick: () => set({ flights: list, preset }) });
   };
   return el('div', { class: 'mg-presets', role: 'group', 'aria-label': t('order.compose') }, el('h4', {}, t('order.compose')),

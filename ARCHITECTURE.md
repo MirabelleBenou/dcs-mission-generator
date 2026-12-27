@@ -457,7 +457,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `zone.js` | the zone of the sentence that is open: its size, and the handle that slides it |
 | `look.js` | the colour of a side, the symbol of a group; the lists of the panels draw the same ones |
 | `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
-| `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
+| `routes.js`, `threats.js`, `outlines.js`, `orbits.js` | lines, circles and shapes, which nothing can touch; `orbits.js` works out the oval or the ring where the chosen flight goes round, from its `orbit` tasks: its width is supposed |
 | `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
 | `folded.js` | the list of what is folded under a symbol: a tap chooses, it never zooms instead |
 | `touch.js` | what a touch on a mark chooses |

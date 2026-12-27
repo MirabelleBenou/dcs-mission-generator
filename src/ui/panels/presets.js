@@ -27,17 +27,19 @@ export const PRESETS = Object.keys(ROLES_OF);
  * @param {'alone' | 'supported' | 'full'} preset
  * @param {{ side: 'blue' | 'red', year: number }} mission
  * @param {Object} tables
- * @returns {{ flights: { type: string, count: number, airfieldId: null, role?: string }[], missing: string[] }}  `missing`: the roles that
- *   this side had no aircraft for that year
+ * @returns {{ flights: { type: string, count: number, airfieldId: null, role?: string }[], missing: { role: string, from: number }[] }}
+ *   `missing`: the roles that this side had no aircraft for that year, and the year when one comes
  */
 export function composed(preset, { side, year }, tables) {
-  const known = FLOWN[side], isThere = type => !tooRecent(type, year, tables);
-  const isFit = (type, role) => !roleOptions(type, year, tables).find(option => option.role === role).why;
-  const can = role => known[role].find(type => isThere(type) && isFit(type, role));
-  const helicopters = { type: known.helicopters.find(isThere) ?? known.helicopters[0], count: 4, airfieldId: null };
-  const roles = ROLES_OF[preset], found = roles.filter(can);
+  const known = FLOWN[side], isThere = (type, when = year) => !tooRecent(type, when, tables);
+  const isFit = (type, role, when) => !roleOptions(type, when, tables).find(option => option.role === role).why;
+  const can = (role, when = year) => known[role].find(type => isThere(type, when) && isFit(type, role, when));
+  const firstYear = (role, when = year) => (can(role, when) ? when : firstYear(role, when + 1));   // each role has one today
+  const helicopters = { type: known.helicopters.find(type => isThere(type)) ?? known.helicopters[0], count: 4, airfieldId: null };
+  const roles = ROLES_OF[preset], found = roles.filter(role => can(role));
   const planes = found.map(role => ({ type: can(role), count: 2, airfieldId: null, role }));
-  return { flights: [helicopters, ...planes], missing: roles.filter(role => !found.includes(role)) };
+  const missing = roles.filter(role => !can(role)).map(role => ({ role, from: firstYear(role) }));
+  return { flights: [helicopters, ...planes], missing };
 }
 
 const said = ({ type, count, airfieldId, role, crew }) => [type, count, airfieldId ?? null, role ?? null, crew ?? null].join();

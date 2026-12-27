@@ -98,7 +98,7 @@ test('East and West each fly their own, in both periods', () => {
   assert.deepEqual(typesOf(full('blue', 1986)), ['Mi-24P', 'F-4E-45MC strike', 'Mirage-F1CE cap', 'F-4E-45MC sead']);
   assert.deepEqual(typesOf(full('blue', 2008)), ['Mi-24P', 'A-10C strike', 'M-2000C cap', 'F-16C_50 sead']);
   assert.deepEqual(typesOf(full('red', 1986)), ['Mi-24P', 'Su-25 strike', 'MiG-21Bis cap']);
-  assert.deepEqual(full('red', 1986).missing, ['sead'], 'no aircraft of the East that one can fly hunts radars before 1990');
+  assert.deepEqual(full('red', 1986).missing, [{ role: 'sead', from: 1990 }], 'the Su-25T is the first of the East that one can fly');
   assert.deepEqual(typesOf(full('red', 2008)), ['Mi-24P', 'Su-25 strike', 'MiG-29S cap', 'Su-25T sead']);
 });
 
