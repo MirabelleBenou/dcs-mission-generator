@@ -97,6 +97,10 @@ blankMission(tables, { theatre, date, startS, sides })
 
 `files` also holds `mission_generator_triggers.json`, the notes on our sentences (§11); no other module reads it.
 
+`draftMiz(state)` gives the same bytes without reading them again: for the copy that the page keeps while the user works. A mission that nobody changed is given back as the very file that came. What another tool left in the zip (comments, extra fields) stays.
+
+A mission may hold 512 MiB once unpacked and two million tables (TOO_LARGE); the biggest real one that we know has 13 MiB and 38 000. A file with bytes that are not UTF-8 is read and written back to the byte, and takes plain letters only: an operation that would put others there refuses with NOT_UTF8. Before version 19 the names are keys of the dictionary: ours are written so too (`src/core/dictionary.js`). `set_briefing` also writes in the other languages of the mission where they said the same as `DEFAULT`, and warns for the others (OTHER_LANGUAGE).
+
 A new mission takes the place of the one on the screen through `store.replace(state, label)`.
 
 `meta` holds what DCS has no place for, and only that:
@@ -196,6 +200,9 @@ terrain.credits  .sources           // to be shown with the map
 terrain.ground({ x, y })            // 'free' | 'water' | 'forest' | 'town' | 'airfield' | 'outside'
 terrain.slopeDeg({ x, y })          // the upper limit of its class: 3, 6, 10, 15, 25 or 90; never less than the real slope
 terrain.slopeStepsDeg               // [3, 6, 10, 15, 25]: a threshold is exact on one of these
+terrain.altitudeM({ x, y })         // metres, to about 10 m, from points 500 m apart; null off the map or where the relief is not known
+terrain.horizonDeg({ x, y }, headingDeg, { heightM = 10, reachM = 25000 })
+                                    // how high the ground stands that way, in degrees: what flies lower is hidden; null as above
 terrain.freeShare({ x, y }, radiusM)            // 0..1
 terrain.roads.coverage(point)                   // 'fine': every road is known; 'main': only the main ones
 terrain.roads.nearest(point, maxM = 4000)       // { x, y, distanceM, headingDeg (0..180), main } | null
@@ -209,7 +216,7 @@ terrain.airfields                               // [{ id, name, x, y, runways, s
 terrain.towns                                   // [{ name, x, y }], every named place, spelled as in the game
 ```
 
-`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. A town, for `ground`, is also any cell with a known building. The side of an airfield is a matter of the mission, not of the terrain.
+`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. No ground is below the sea in our relief: the valley of the Jordan is flat and at 0. A town, for `ground`, is also any cell with a known building, and in the fine zones what the F10 map paints as a village; an airfield, also any cell with a taxiway. The horizon tells nine masks of more than 3° out of ten; nearer than 500 m it sees nothing. The side of an airfield is a matter of the mission, not of the terrain.
 
 The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 

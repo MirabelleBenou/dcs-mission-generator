@@ -21,7 +21,7 @@ test('a file cut short is named so, wherever it is cut', async () => {
   for (const length of [2, 10, 100, whole.length >> 1, whole.length - 1]) await fails(whole.slice(0, length), 'truncated');
 });
 
-test('a file of another version is named so', () => fails(changed(4, 2), 'otherVersion'));
+test('a file of another version is named so', () => fails(changed(4, whole[4] + 1), 'otherVersion'));
 
 test('one changed bit is seen, in the header and in every section', async () => {
   const headerLength = new DataView(whole.buffer).getUint32(8, true);

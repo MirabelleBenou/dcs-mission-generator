@@ -2,6 +2,7 @@
 import { append, assign, fromJS, get, isTable, keys, list, relist, setIn } from '../lua.js';
 import { blankMission } from '../blank.js';
 import { addEntry, setText } from '../dictionary.js';
+import { followText } from '../languages.js';
 import { mission, sideOfCountry } from '../edit.js';
 import { normalDeg } from '../geo.js';
 import { briefing, clock, groups, weather } from '../views.js';
@@ -205,8 +206,14 @@ export const setBriefing = defineOp({
   input: fields(Object.fromEntries(Object.keys(TEXTS).map((name) => [`${name}?`, TEXT]))),
   returns: { briefing: 'the briefing now, as in `briefing(state)`' },
   run({ state }, wanted) {
-    const next = Object.entries(wanted).reduce((s, [name, text]) => setText(withKey(s, TEXTS[name]), [TEXTS[name]], text), state);
-    return { state: next, changed: [{ kind: 'mission', id: 'briefing' }], briefing: briefing(next) };
+    const warnings = [];
+    let next = state;
+    for (const [name, text] of Object.entries(wanted)) {
+      const { state: said, others } = writeText(next, TEXTS[name], text);
+      warnings.push(...others.map((language) => ({ code: 'OTHER_LANGUAGE', params: { language, field: name }, refs: [] })));
+      next = said;
+    }
+    return { state: next, changed: [{ kind: 'mission', id: 'briefing' }], warnings, briefing: briefing(next) };
   },
 });
 
@@ -223,6 +230,16 @@ export const setBriefingLine = defineOp({
     return same ? { corrections: state.meta.briefing } : { state: withMeta(state, { briefing: corrections }), changed, corrections };
   },
 });
+
+/** The state with a text of the briefing written, in `DEFAULT` and in the languages where nobody had translated it. */
+function writeText(state, field, text) {
+  const ready = withKey(state, field),
+    key = get(mission(ready), field),
+    before = get(ready.docs.dictionary?.root, key);
+  if (before === text) return { state, others: [] };
+  const written = setText(ready, [field], text);
+  return before === undefined ? { state: written, others: [] } : followText(written, key, before, text);
+}
 
 /** A mission without a key of the dictionary for a text gets one. */
 function withKey(state, field) {

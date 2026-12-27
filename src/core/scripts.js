@@ -17,6 +17,11 @@ export function keepScript(entry, text) {
   texts.set(entry, text);
 }
 
+/** The text of a script, or undefined for one that was never read. */
+export function textOfScript(entry) {
+  return texts.get(entry);
+}
+
 /** Does a script put this name between quotes? A name that is built piece by piece is not seen. */
 export function scriptNames(entry, name) {
   if (!quoted.has(entry)) quoted.set(entry, quotedIn(texts.get(entry) ?? ''));

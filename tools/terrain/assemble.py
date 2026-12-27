@@ -16,8 +16,8 @@ import zlib
 from theatres import GRIDS
 
 MAGIC = b'DMGT'
-VERSION = 1
-SECTIONS = ['ground', 'slope', 'roads', 'railways', 'bridges', 'buildings', 'airfields', 'towns']
+VERSION = 2
+SECTIONS = ['ground', 'slope', 'altitude', 'roads', 'railways', 'bridges', 'buildings', 'airfields', 'towns']
 
 
 def deflate(data):

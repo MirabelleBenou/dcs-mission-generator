@@ -1,8 +1,11 @@
+import { Altitude } from './altitude.js';
 import { Buildings } from './buildings.js';
 import { readTerrainFile } from './format.js';
 import { BlockGrid } from './grid.js';
 import { Roads } from './roads.js';
 
+/** How far a horizon is looked for: beyond, on this map, a height hardly stands out. */
+const HORIZON_REACH_M = 25000;
 /** What is said of a slope steeper than the last class, or not known. */
 const STEEPEST_DEG = 90;
 
@@ -19,6 +22,7 @@ export async function openTerrain(bytes) {
 class Terrain {
   #ground;
   #slope;
+  #altitude;
   #free;
 
   constructor(file) {
@@ -30,6 +34,7 @@ class Terrain {
     this.bounds = freeze(header.bounds);
     this.#ground = new BlockGrid(file.section('ground'));
     this.#slope = new BlockGrid(file.section('slope'));
+    this.#altitude = new Altitude(file.section('altitude'));
     this.groundClasses = freeze(file.section('ground').meta.classes);
     this.slopeStepsDeg = freeze(file.section('slope').meta.stepsDeg);
     this.#free = this.groundClasses.indexOf('free');
@@ -61,10 +66,38 @@ class Terrain {
     return this.slopeStepsDeg[this.#slope.at(point)] ?? STEEPEST_DEG;
   }
 
+  /**
+   * The altitude of the ground, to about 10 m; peaks and ravines narrower than 500 m are lost, and nothing is below the sea.
+   * @param {{ x: number, y: number }} point
+   * @returns {number | null} metres; null off the map, or where the relief is not known
+   */
+  altitudeM(point) {
+    return this.#onMap(point) ? orNull(this.#altitude.at(point.x, point.y)) : null;
+  }
+
+  /**
+   * How high the ground stands in a direction, seen from above a point: 0 is level, 3 hides whatever flies lower than 3 degrees.
+   * @param {{ x: number, y: number }} point
+   * @param {number} headingDeg
+   * @param {{ heightM?: number, reachM?: number }} [eye] the height of the eye above the ground, and how far it looks
+   * @returns {number | null} degrees, below 0 when the view plunges; null where altitudeM is
+   */
+  horizonDeg(point, headingDeg, { heightM = 10, reachM = HORIZON_REACH_M } = {}) {
+    return this.#onMap(point) ? orNull(this.#altitude.horizonDeg(point, headingDeg, heightM, reachM)) : null;
+  }
+
+  #onMap(point) {
+    return this.#ground.at(point) >= 0;
+  }
+
   /** The share of the ground that is free around a point, 0 to 1. @param {{ x: number, y: number }} point @param {number} radiusM */
   freeShare(point, radiusM) {
     return this.#ground.share(point, radiusM, this.#free);
   }
+}
+
+function orNull(number) {
+  return Number.isNaN(number) ? null : number;
 }
 
 function list(file, name) {

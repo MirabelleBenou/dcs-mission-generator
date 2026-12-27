@@ -1,17 +1,20 @@
 """The ground, one class per 100 m cell.
 
-The layers are drawn on 25 m cells, strongest class last: forest, town, water, airfield. A 100 m cell is free when three
-quarters of it is; otherwise it takes the class that covers most of it. A cell that holds a building is never free: the
-layers miss many villages that the map draws, and the buildings read on the map tiles say where they are.
+The layers are drawn on 25 m cells, strongest class last: forest, town, water, airfield. Inside the zones of the F10 tiles, the woods
+and the villages read there complete them. A 100 m cell is free when three quarters of it is; otherwise it takes the class that covers
+most of it. A cell that holds a building or a taxiway is never free.
 
-    python3 ground.py --layers <edition> --airfields <Syria.json> --buildings <buildings.npz> --out <sections>
+    python3 ground.py --layers <edition> --airfields <Syria.json> --taxiways <AirfieldsTaxiways> --buildings <buildings.npz> \\
+        --cover <cover.npz>... --out <sections>
 """
 import json
 
 import numpy as np
 
 from layers import edges_of, edition_of, polygon_edges
+from lines import distances, sample
 from packing import pack_grid
+from taxiways import read_taxiways
 from theatres import CELL_M, grid_of, section_parser, write_section
 
 CLASSES = ['free', 'water', 'forest', 'town', 'airfield']
@@ -22,6 +25,7 @@ AIRFIELD_SHARE = 0.25
 RUNWAY_MARGIN_M = 150
 STAND_RADIUS_M = 75
 CENTRE_RADIUS_M = 100
+TAXIWAY_MARGIN_M = 10
 BAND = 400                  # rows of cells worked at a time
 
 
@@ -76,20 +80,51 @@ def airfield_edges(airfields):
     return edges_of(rings, range(len(rings)))
 
 
-def building_cells(buildings, grid):
-    """The cells a building stands on, sampled every 5 m or less over its footprint."""
+def cells_of(points, grid):
+    """The cells that hold at least one of the points."""
+    row = np.floor((grid.north - points[:, 0]) / CELL_M).astype(int)
+    column = np.floor((points[:, 1] - grid.west) / CELL_M).astype(int)
+    on_map = (row >= 0) & (row < grid.rows) & (column >= 0) & (column < grid.columns)
     cells = np.zeros((grid.rows, grid.columns), bool)
+    cells[row[on_map], column[on_map]] = True
+    return cells
+
+
+def building_points(buildings):
+    """Points 5 m apart or less over the footprint of the buildings."""
     x, y, length, width, heading = buildings.T.astype(float)
     heading = np.radians(heading)
-    for u in np.linspace(-0.5, 0.5, 51):
-        for v in np.linspace(-0.5, 0.5, 51):
-            px = x + u * length * np.cos(heading) - v * width * np.sin(heading)
-            py = y + u * length * np.sin(heading) + v * width * np.cos(heading)
-            row = np.floor((grid.north - px) / CELL_M).astype(int)
-            column = np.floor((py - grid.west) / CELL_M).astype(int)
-            inside = (row >= 0) & (row < grid.rows) & (column >= 0) & (column < grid.columns)
-            cells[row[inside], column[inside]] = True
-    return cells
+    u, v = (g.ravel()[:, None] for g in np.meshgrid(np.linspace(-0.5, 0.5, 51), np.linspace(-0.5, 0.5, 51)))
+    return np.stack([(x + u * length * np.cos(heading) - v * width * np.sin(heading)).ravel(),
+                     (y + u * length * np.sin(heading) + v * width * np.cos(heading)).ravel()], 1)
+
+
+def taxiway_points(taxiways):
+    """Points 10 m apart or less over the taxiways and TAXIWAY_MARGIN_M on each side."""
+    out = []
+    for line, width in taxiways:
+        points, along = sample(line, 10)
+        marks = distances(line)
+        side = np.clip(np.searchsorted(marks, along, 'right') - 1, 0, len(line) - 2)
+        way = (line[side + 1] - line[side]) / np.maximum(marks[side + 1] - marks[side], 1e-9)[:, None]
+        reach = width / 2 + TAXIWAY_MARGIN_M
+        for offset in np.linspace(-reach, reach, int(np.ceil(reach / 5)) + 1):
+            out.append(points + offset * np.stack([-way[:, 1], way[:, 0]], 1))
+    return np.concatenate(out) if out else np.zeros((0, 2))
+
+
+def add_cover(fine, grid, first_row, cover):
+    """Where the layers say nothing, takes what was read on the tiles; `first_row` counts the fine rows above the band."""
+    drawn, north, west = cover
+    size = CELL_M // FINE
+    top, left = (north - grid.north) // size + first_row, (grid.west - west) // size
+    rows = slice(max(0, -top), min(fine.shape[0], drawn.shape[0] - top))
+    columns = slice(max(0, -left), min(fine.shape[1], drawn.shape[1] - left))
+    if rows.start >= rows.stop or columns.start >= columns.stop:
+        return
+    under = fine[rows, columns]
+    seen = drawn[rows.start + top:rows.stop + top, columns.start + left:columns.stop + left]
+    np.copyto(under, seen, where=(under == FREE) & (seen != FREE))
 
 
 def classify(fine):
@@ -103,33 +138,47 @@ def classify(fine):
     return out
 
 
-def ground(theatre, grid, layers, airfields, buildings):
+def ground(theatre, grid, layers, airfields, taxiways, buildings, covers):
     """The class of every cell of the grid."""
     drawn = [(FOREST, polygon_edges(layers, 'forets', theatre)), (TOWN, polygon_edges(layers, 'agglomerations', theatre)),
-             (WATER, polygon_edges(layers, 'eau', theatre)), (AIRFIELD, airfield_edges(airfields))]
+             (WATER, polygon_edges(layers, 'eau', theatre))]
+    fields = airfield_edges(airfields)
     out = np.empty((grid.rows, grid.columns), np.uint8)
     for row in range(0, grid.rows, BAND):
         rows = min(BAND, grid.rows - row)
         fine = np.zeros((rows * FINE, grid.columns * FINE), np.uint8)
         for value, edges in drawn:
             fine[fill(edges, grid, row * FINE, rows * FINE)] = value
+        for cover in covers:
+            add_cover(fine, grid, row * FINE, cover)
+        fine[fill(fields, grid, row * FINE, rows * FINE)] = AIRFIELD
         out[row:row + rows] = classify(fine)
-    out[building_cells(buildings, grid) & (out == FREE)] = TOWN
+    out[cells_of(building_points(buildings), grid) & (out == FREE)] = TOWN
+    out[cells_of(taxiway_points(taxiways), grid)] = AIRFIELD
     return out
+
+
+def read_cover(path):
+    with np.load(path) as f:
+        return (f['cover'], int(f['north']), int(f['west'])), str(f['source'])
 
 
 def main():
     p = section_parser(__doc__)
     p.add_argument('--layers', required=True, help='an edition of the map layers')
     p.add_argument('--airfields', required=True, help='the airfields read in the game, dcs-airfields-v1')
+    p.add_argument('--taxiways', required=True, help='the directory of the .rn5 files of the theatre')
     p.add_argument('--buildings', required=True, help='the buildings, from extract_buildings.py')
+    p.add_argument('--cover', nargs='*', default=[], help='the woods and the villages of the tiles, one a zone, from extract_cover.py')
     a = p.parse_args()
-    grid = grid_of(a)
     with open(a.airfields, encoding='utf-8') as f:
         airfields = json.load(f)
-    cells = ground(a.theatre, grid, a.layers, airfields['airdromes'], np.load(a.buildings)['buildings'])
-    data, meta = pack_grid(cells, grid)
-    write_section(a.out, 'ground', data, {**meta, 'classes': CLASSES}, [edition_of(a.layers), airfields['source']])
+    covers = [read_cover(path) for path in a.cover]
+    cells = ground(a.theatre, grid_of(a), a.layers, airfields['airdromes'], read_taxiways(a.taxiways),
+                   np.load(a.buildings)['buildings'], [cover for cover, _ in covers])
+    data, meta = pack_grid(cells, grid_of(a))
+    sources = [edition_of(a.layers), airfields['source'], 'DCS World taxiway files (.rn5)', *dict.fromkeys(s for _, s in covers)]
+    write_section(a.out, 'ground', data, {**meta, 'classes': CLASSES}, sources)
 
 
 if __name__ == '__main__':
