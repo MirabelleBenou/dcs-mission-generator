@@ -2,6 +2,7 @@
 import { append, assign, get, list, setIn } from '../lua.js';
 import { checkName, findGroup, findUnit, freeName, nextIds, saveGroup, setText, usedNames } from '../edit.js';
 import { aircraftUnit, callsignNames, hasStock, staticLook, vehicleUnit } from '../build.js';
+import { withOrders } from '../orders.js';
 import { isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
@@ -12,7 +13,7 @@ import { groupById } from '../views.js';
 import { typeInfo } from '../tables.js';
 import { withGroupMeta } from '../state.js';
 import { Refusal } from '../refusal.js';
-import { ID, NAME, PLAYER_SKILLS, POINT, REFUSALS, SKILL, TEXT, YES_NO, defineOp, fields } from './define.js';
+import { ID, NAME, ORDERS, PLAYER_SKILLS, POINT, REFUSALS, SKILL, TEXT, YES_NO, defineOp, fields } from './define.js';
 import { requireType, withStock } from './add.js';
 import { unitIn } from './place.js';
 
@@ -66,6 +67,7 @@ export const setGroup = defineOp({
     'hiddenOnMfd?': YES_NO,
     'hiddenOnPlanner?': YES_NO,
     'spawnChancePct?': { type: 'number', minimum: 0, maximum: 100 },
+    'orders?': ORDERS,
     'locked?': YES_NO,
   }),
   refuses: [
@@ -75,7 +77,7 @@ export const setGroup = defineOp({
     { code: 'BAD_FREQUENCY', when: 'no radio of this aircraft has it; `bandsMhz` gives those it has' },
   ],
   returns: { group: 'the group now, as in `groups(state)`' },
-  run(ctx, { groupId, name, locked, ...wanted }) {
+  run(ctx, { groupId, name, locked, orders = {}, ...wanted }) {
     const placement = findGroup(ctx.state, groupId),
       { table, category, path } = placement,
       ref = { kind: 'group', id: groupId };
@@ -83,7 +85,8 @@ export const setGroup = defineOp({
     if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
     if (wanted.frequencyMhz !== undefined) requireFrequency(ctx.tables, category, get(table, 'units', 1, 'type'), wanted.frequencyMhz);
     const changes = Object.entries(wanted).map(([field, value]) => [GROUP_KEYS[field].key, GROUP_KEYS[field].value?.(value) ?? value]);
-    const saved = saveGroup(ctx.state, placement, assign(table, Object.fromEntries(changes)));
+    const ordered = withOrders(placement, orders),
+      saved = saveGroup(ctx.state, placement, assign(ordered, Object.fromEntries(changes)));
     const { state: named, warnings } = rename(saved, path, 'group', ref, groupById(ctx.state, groupId).name, name);
     const renamed = named === saved ? named : withGroupMeta(named, groupId, { touched: true });
     const state = locked === undefined ? renamed : withGroupMeta(renamed, groupId, { locked });

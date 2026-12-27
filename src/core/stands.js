@@ -1,7 +1,8 @@
 /** The stands of an airfield: which ones an aircraft fits on, and which ones are free. */
 import { distance } from './geo.js';
-import { airbaseSides, groups } from './views.js';
-import { setIn } from './lua.js';
+import { airbaseSides, typeOfPoint } from './views.js';
+import { indexOf, memo } from './walk.js';
+import { get, list, setIn } from './lua.js';
 import { withRoot } from './state.js';
 import { typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
@@ -27,21 +28,24 @@ function fits(stand, category, sizeM) {
   return !sizeM || [stand.lengthM, stand.widthM, stand.heightM].every((room, i) => !room || !sizeM[i] || room > sizeM[i]);
 }
 
-/** The aircraft that are on the ground at the start, those that are statics too. */
-function parkedAircraft(state) {
-  const onGround = (group) =>
-    group.category === 'static' ? STATIC_AIRCRAFT.includes(group.units[0]?.kind) : group.route[0]?.type !== 'turningPoint';
-  return groups(state)
-    .filter((group) => ['static', 'plane', 'helicopter'].includes(group.category) && onGround(group))
-    .flatMap((group) => group.units.map((unit) => ({ x: unit.x, y: unit.y, groupId: group.id })));
-}
+/** The aircraft of a piece of the mission that are on the ground at the start, those that are statics too. */
+const parkedIn = memo(({ category, all }) => {
+  if (!['static', 'plane', 'helicopter'].includes(category)) return [];
+  const onGround = (table) =>
+    category === 'static'
+      ? STATIC_AIRCRAFT.includes(get(table, 'units', 1, 'category'))
+      : typeOfPoint(get(table, 'route', 'points', 1)) !== 'turningPoint';
+  return all
+    .filter(({ table }) => onGround(table))
+    .flatMap(({ id, table }) => list(get(table, 'units')).map((unit) => ({ x: get(unit, 'x'), y: get(unit, 'y'), groupId: id })));
+});
 
 /**
  * The stands of an airfield that a type fits on: `{ ...stand, takenBy }`, `takenBy` being the id of a group or null.
  * @param {{ state: object, terrain: object, tables: object }} ctx
  */
 export function standsFor({ state, terrain, tables }, airbaseId, category, type) {
-  const near = parkedAircraft(state),
+  const near = indexOf(state.docs.mission.root).pieces.flatMap(parkedIn),
     { sizeM } = typeInfo(tables, category, type);
   return findAirfield(terrain, airbaseId)
     .stands.filter((stand) => fits(stand, category, sizeM))
@@ -88,6 +92,13 @@ export function befriend(state, airbaseId, side) {
     now = airbaseSides(state)[airbaseId];
   if (now === side || !warehouses || now === undefined) return { state, joined: false };
   if (now !== 'neutrals') throw new Refusal('AIRBASE_NOT_FRIENDLY', { airbaseId, side: now });
-  const root = setIn(warehouses.root, ['airports', airbaseId, 'coalition'], side.toUpperCase());
-  return { state: withRoot(state, 'warehouses', root), joined: true };
+  return { state: withAirbaseSide(state, airbaseId, side), joined: true };
+}
+
+/** The state with an airfield of the mission on this side. The file writes the sides of airfields in capitals, and in the singular. */
+export function withAirbaseSide(state, airbaseId, side) {
+  if (airbaseSides(state)[airbaseId] === side) return state;
+  const path = ['airports', airbaseId, 'coalition'],
+    value = side === 'neutrals' ? 'NEUTRAL' : side.toUpperCase();
+  return withRoot(state, 'warehouses', setIn(state.docs.warehouses.root, path, value));
 }
