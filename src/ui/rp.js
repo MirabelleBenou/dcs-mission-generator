@@ -8,7 +8,7 @@
  */
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
-   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay */
+   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField */
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -98,6 +98,12 @@ function listen() {
   saveDisplay = () => {
     innerDisplay();
     tell('display');
+  };
+  // on a phone it brings a field that takes the focus to the middle of the panel, above the keyboard; a box to tick has no keyboard, and
+  // it would go away between the press and the release: the click would be lost
+  const innerReveal = revealPanelField;
+  revealPanelField = field => {
+    if (!field.matches('[type=checkbox], [type=radio], [type=range]')) innerReveal(field);
   };
   const innerLanguage = setLang;
   setLang = code => {
