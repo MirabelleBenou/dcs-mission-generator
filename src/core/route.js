@@ -33,6 +33,8 @@ export const LANDS = ['land', 'landRefuelRearm'];
 const OWN_HEADING = ['From Ground Area', 'From Ground Area Hot'];
 /** A route that ends this close to its start comes back to it. */
 const LOOP_M = 300;
+/** A point « On Road » that is further than this from its road is a place across country, and is left there. */
+export const NEAR_ROAD_M = 600;
 const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId'];
 
 /** The tables of the points of a group. */
@@ -45,10 +47,13 @@ export function isParked(table) {
   return isTied(pointsOf(table)[0]);
 }
 
-/** Does the route of this group come back to its start? That of a patrol does, and is then one thing with the group. */
-export function comesBack(table) {
+/**
+ * Does the route of this group come back to its start? That of a patrol does, and is then one thing with the group. Never that of an
+ * aircraft: its points are aimed at something.
+ */
+export function comesBack({ table, category }) {
   const points = pointsOf(table);
-  return points.length > 2 && distance(placeOf(points[0]), placeOf(points.at(-1))) < LOOP_M;
+  return !isAircraft(category) && points.length > 2 && distance(placeOf(points[0]), placeOf(points.at(-1))) < LOOP_M;
 }
 
 /** Is this point tied to an airfield, a pad or a ship? */
@@ -151,7 +156,8 @@ function pathBetween(terrain, a, b) {
  * @param {object | null} terrain
  * @returns {{ from: number, to: number, kind: 'road' | 'unknown' | 'offRoad', lengthM: number, points: { x: number, y: number }[] | null
  *   }[]}
- *   `unknown`: DCS will look for a road that we do not know. For a `road`, `points` is the path, and `lengthM` counts the way to it
+ *   `unknown`: DCS will look for a road that we do not know. For a `road`, `points` is the path, `offRoadM` the way across country from
+ *   each end to it, and `lengthM` counts them
  */
 export function roadLegs(points, terrain) {
   return points.slice(1).map((to, i) => {
@@ -160,7 +166,8 @@ export function roadLegs(points, terrain) {
     if (from.formation !== ON_ROAD || to.formation !== ON_ROAD) return straight;
     const path = pathBetween(terrain, { x: from.x, y: from.y }, { x: to.x, y: to.y });
     if (!path) return { ...straight, kind: 'unknown' };
-    return { ...straight, kind: 'road', lengthM: path.lengthM + path.offRoadM[0] + path.offRoadM[1], points: path.points };
+    const { lengthM, offRoadM, points: way } = path;
+    return { ...straight, kind: 'road', lengthM: lengthM + offRoadM[0] + offRoadM[1], points: way, offRoadM };
   });
 }
 
@@ -264,13 +271,30 @@ export function putRoute(ctx, { table, category }, points) {
 }
 
 /**
- * The table of a group moved as a whole, its route with it. The points that are tied to a base stay there.
+ * The points of a round that was moved, each of those that follow the roads back on the road that it takes, when that is near. The start
+ * stays where the group was put, and so do the points that come back on it: the round still closes.
+ */
+export function backOnRoads(terrain, points) {
+  const start = placeOf(points[0]),
+    legs = legsOf(points, terrain);
+  return points.map((point, i) => {
+    const [before, after] = [legs[i - 1], legs[i]].map((leg) => (leg?.kind === 'road' ? leg : null));
+    const farM = before ? before.offRoadM[1] : after ? after.offRoadM[0] : Infinity;
+    if (farM >= NEAR_ROAD_M || distance(placeOf(point), start) < LOOP_M) return point;
+    const { x, y } = before ? before.points.at(-1) : after.points[0];
+    return assign(point, { x, y });
+  });
+}
+
+/**
+ * The table of a group moved as a whole, its route with it. The points that are tied to a base stay there. `toRoads`: see backOnRoads().
  * @returns {{ table: object, legs: object[] }}
  */
-export function shiftGroup(ctx, { table, category }, by) {
+export function shiftGroup(ctx, { table, category }, by, { toRoads = false } = {}) {
   const moved = (t) => assign(t, { x: get(t, 'x') + by.x, y: get(t, 'y') + by.y });
   const points = pointsOf(table),
-    next = points.map((point) => (isTied(point) ? point : moved(point)));
+    shifted = points.map((point) => (isTied(point) ? point : moved(point))),
+    next = toRoads ? backOnRoads(ctx.terrain, shifted) : shifted;
   const units = get(table, 'units'),
     placed = setIn(moved(table), ['units'], relist(units, list(units).map(moved)));
   if (points.some(isTied)) return putRoute(ctx, { table: placed, category }, next);
@@ -278,8 +302,8 @@ export function shiftGroup(ctx, { table, category }, by) {
   // across country the legs are as long as they were; on the roads the way is another one, and so are the hours
   const legs = legsOf(next, ctx.terrain),
     timed = legs.some(({ kind }) => kind === 'road') ? retime(points, next, legs, category) : next;
-  const shifted = setIn(placed, ['route', 'points'], relist(get(table, 'route', 'points'), timed));
-  return { table: withoutSpans(shifted, category), legs };
+  const led = setIn(placed, ['route', 'points'], relist(get(table, 'route', 'points'), timed));
+  return { table: withoutSpans(led, category), legs };
 }
 
 /** The path between two points as DCS last computed it: an empty list makes it compute again when the mission is opened. */

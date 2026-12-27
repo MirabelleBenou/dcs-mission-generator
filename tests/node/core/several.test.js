@@ -106,6 +106,52 @@ test('a round that ends 300 m from its start is none, and neither is a route of 
   }
 });
 
+/** One road, x = -10000, and a way to it from as far as DCS looks. */
+const openCountry = () => {
+  const onRoad = ({ x, y }) => ({ x: -10000, y, distanceM: Math.abs(x + 10000) });
+  const path = (...ends) => {
+    const points = ends.map(onRoad);
+    return { points, lengthM: Math.abs(points[0].y - points[1].y), offRoadM: points.map(({ distanceM }) => distanceM) };
+  };
+  return { ...terrain, roads: { nearest: (point, maxM) => (onRoad(point).distanceM <= maxM ? onRoad(point) : null), path } };
+};
+
+test('the points of a round go back on the road when it is near, and the round still closes on the group', async () => {
+  const { store, does } = await smallStore({ terrain: openCountry() });
+  const { groupId } = does('add_group', { ...TANKS, pos: at(-10000, 0) });
+  const pointsNow = () => groupById(store.state, groupId).route.map(round);
+  does('set_route', { groupId, followRoads: true, points: [at(-10000, 6000), at(-10000, 9000), at(-10000, 0)].map((pos) => ({ pos })) });
+  const before = store.state;
+  const moveBy = (byDistanceM) => does('move_objects', { refs: [ref(groupId)], byBearingDeg: 0, byDistanceM, route: 'loop' });
+  moveBy(599);
+  assert.deepEqual(pointsNow(), [[-9401, 0], [-10000, 6000], [-10000, 9000], [-9401, 0]]);
+  store.undo();
+  assert.equal(store.state, before);
+  moveBy(600);
+  assert.deepEqual(pointsNow(), [[-9400, 0], [-9400, 6000], [-9400, 9000], [-9400, 0]], 'further, they stay across country');
+  store.undo();
+  does('rotate_objects', { refs: [ref(groupId)], byDeg: 4, route: 'loop' });
+  const [, first, second] = pointsNow();
+  assert.deepEqual([first[0], second[0]], [-10000, Math.round(-10000 - 9000 * Math.sin(4 * Math.PI / 180))]);
+});
+
+test('the round of a ship goes with it, that of a flight never does: its points are aimed at something', async () => {
+  const { store, does } = await smallStore();
+  const legs = [at(20000, 0), at(20000, 9000), at(0, 0)].map((pos) => ({ pos }));
+  const { groupId: flight } = does('add_flight', { side: 'blue', country: 'USA', type: 'F-4E-45MC', count: 1, player: false, start: 'air',
+    pos: at(0, 0), route: legs });
+  const ship = groups(store.state).find(({ category }) => category === 'ship'),
+    from = at(ship.x, ship.y);
+  does('delete_objects', { refs: [ref(9)] }); // what stands on its deck would hold it there
+  does('set_route', { groupId: ship.id, points: legs.map(({ pos }) => ({ pos: at(from.x + pos.x / 10, from.y + pos.y / 10) })) });
+  const wayOf = (id) => groupById(store.state, id).route.map(round),
+    before = [flight, ship.id].map(wayOf);
+  does('move_objects', { refs: [ref(flight), ref(ship.id)], byBearingDeg: 0, byDistanceM: 100, route: 'loop' });
+  const [flown, sailed] = [flight, ship.id].map(wayOf);
+  assert.deepEqual(flown, before[0].map(([x, y], i) => (i ? [x, y] : [x + 100, y])));
+  assert.deepEqual(sailed, before[1].map(([x, y]) => [x + 100, y]));
+});
+
 test('a round that comes on other roads has other hours', async () => {
   const { store, does, ids } = await pair(at(-5000, 0));
   const hours = () => groupById(store.state, ids[0]).route.map(({ etaS }) => Math.round(etaS));

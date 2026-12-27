@@ -915,6 +915,8 @@
  "route.paceOf": "Point {index} : allure",
  "route.noRoad": "Du point {from} au point {to}, aucune route trouvée : passe « Hors route », ou rapproche-les d’une route.",
  "route.noTerrain": "Sans le terrain, le chemin par la route n’est pas connu.",
+ "route.acrossCountry.one": "Point {points} : {distance} à travers champs pour rejoindre la route.",
+ "route.acrossCountry.other": "Points {points} : jusqu’à {distance} à travers champs pour rejoindre la route.",
  "route.detour": "Du point {from} au point {to}, {distance} par la route : un pont ou un col manque peut-être.",
 
  "pace.OffRoad": "Hors route",

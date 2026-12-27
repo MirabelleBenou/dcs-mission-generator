@@ -2,7 +2,7 @@
 import { assign, get, list, relist, setIn } from '../lua.js';
 import { centre, degrees, distance, headingTo, normalDeg, turn } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
-import { comesBack, headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
+import { backOnRoads, comesBack, headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
@@ -43,8 +43,10 @@ function turnGroup(ctx, state, ref, pivot, byDeg, { route = null, shift = { x: 0
   let next = mapUnits(table, (unit) => ({ ...place(unit), ...headingFields(category, heading(unit)) }));
   next = assign(next, placeOf(get(next, 'units', 1)));
   if (points.length > 1) {
-    const stays = (point, i) => isTied(point) || (i > 0 && route === 'loop' && !comesBack(table)),
-      { table: led } = putRoute(ctx, { table: next, category }, points.map((point, i) => (stays(point, i) ? point : turned(point))));
+    const isLoop = route === 'loop' && comesBack(placement),
+      stays = (point, i) => isTied(point) || (i > 0 && route === 'loop' && !isLoop),
+      way = points.map((point, i) => (stays(point, i) ? point : turned(point)));
+    const { table: led } = putRoute(ctx, { table: next, category }, isLoop ? backOnRoads(ctx.terrain, way) : way);
     requireStands(ctx, led, category);
     return saveGroup(state, placement, led);
   }

@@ -129,7 +129,9 @@ function moveStatic(ctx, { table, category }, by) {
 }
 
 /** What becomes of the route of a group that is moved or turned: see `route` in the operations. */
-export const LOOP = 'with `loop`, a route goes along only when it comes back to its start, as that of a patrol does';
+export const LOOP =
+  'with `loop`, only that of a ground group or of a ship that comes back to its start, as a patrol does, goes along, and its points go ' +
+  'back on the roads that they follow';
 
 /** Moves a group: its route goes along (`shift`), or only its start does (`keep`), or as its route says (`loop`). */
 export function moveGroup(ctx, state, ref, by, route) {
@@ -140,9 +142,9 @@ export function moveGroup(ctx, state, ref, by, route) {
   const [start, ...rest] = pointsOf(table),
     shift = (t) => assign(t, added(placeOf(t), by));
   const result =
-    rest.length && (route === 'keep' || (route === 'loop' && !comesBack(table)))
+    rest.length && (route === 'keep' || (route === 'loop' && !comesBack(placement)))
       ? putRoute(ctx, { table: mapUnits(table, (unit) => added(placeOf(unit), by)), category }, [shift(start), ...rest])
-      : shiftGroup(ctx, placement, by);
+      : shiftGroup(ctx, placement, by, { toRoads: route === 'loop' });
   requireStands(ctx, result.table, category);
   return saved(state, placement, result);
 }

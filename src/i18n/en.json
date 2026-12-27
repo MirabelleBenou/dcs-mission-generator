@@ -915,6 +915,8 @@
  "route.paceOf": "Point {index}: pace",
  "route.noRoad": "From point {from} to point {to}, no road found: choose “Off road”, or move them closer to one.",
  "route.noTerrain": "Without the terrain, the way by road is not known.",
+ "route.acrossCountry.one": "Point {points}: {distance} across country to reach the road.",
+ "route.acrossCountry.other": "Points {points}: up to {distance} across country to reach the road.",
  "route.detour": "From point {from} to point {to}, {distance} by road: a bridge or a pass may be missing.",
 
  "pace.OffRoad": "Off road",
