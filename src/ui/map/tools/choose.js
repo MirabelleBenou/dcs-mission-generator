@@ -6,6 +6,7 @@ import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
 import { isTogether, setOf } from '../../sets.js';
 import { groupOfRef, groupTitle, targetTitle } from '../../titles.js';
+import { canTurn } from '../handles.js';
 import { tapText } from '../place.js';
 
 const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
@@ -60,10 +61,11 @@ function togetherButton(session, { id }) {
     pressed: together, onClick: () => session.tool.set('choose', { alone: together ? key : null }) });
 }
 
-function textFor({ kind, id, point }, { units, route }, addPoints) {
+function textFor({ kind, id, point }, group, addPoints) {
+  const { units, route } = group;
   if (addPoints) return t('choose.addPoints');
   if (point !== null) return t('choose.point', { n: point });
-  if (kind === 'unit') return t('choose.unit', { n: units.findIndex(unit => unit.id === id) + 1 });
+  if (kind === 'unit') return t(canTurn(group) ? 'choose.unit' : 'choose.unit.onRoute', { n: units.findIndex(unit => unit.id === id) + 1 });
   if (isParkedView(route[0])) return t('choose.parked');
   return t(units.length > 1 ? 'choose.dragGroup' : 'choose.drag');
 }

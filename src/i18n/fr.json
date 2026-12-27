@@ -317,6 +317,7 @@
  "choose.dragGroup": "Glisse le groupe ; de près, touche une unité pour la bouger seule.",
  "choose.dragTarget": "Glisse vers un autre : la cible s’y accroche.",
  "choose.unit": "Unité {n} : glisse-la seule, tourne-la, ou retire-la.",
+ "choose.unit.onRoute": "Unité {n} : glisse-la seule, ou retire-la.",
  "choose.parked": "Au parking de sa base : il y reste.",
  "choose.addPoints": "Chaque toucher ajoute un point.",
  "choose.point": "Point {n} : glisse-le, ou retire-le.",

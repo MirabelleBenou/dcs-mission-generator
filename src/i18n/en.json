@@ -317,6 +317,7 @@
  "choose.dragGroup": "Drag the group; from close, tap a unit to move it alone.",
  "choose.dragTarget": "Drag to another one: the target snaps to it.",
  "choose.unit": "Unit {n}: drag it alone, turn it, or remove it.",
+ "choose.unit.onRoute": "Unit {n}: drag it alone, or remove it.",
  "choose.parked": "On the parking of its base: it stays there.",
  "choose.addPoints": "Each tap adds a point.",
  "choose.point": "Point {n}: drag it, or remove it.",
