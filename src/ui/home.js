@@ -41,7 +41,7 @@ export const triedInDcs = ({ inDcs }) => inDcs !== 'flown' && notice({ title: t(
 export const homePage = (app, { build, starts }, keeper) => el('div', { class: 'mg-home' },
   el('header', { class: 'mg-heading mg-heading-home' }, el('img', { src: build.insignia, alt: '', width: 72, height: 72 }),
     el('div', {}, el('h2', { tabindex: -1 }, t('home.title')), el('p', {}, t('home.text')))),
-  el('div', { class: 'mg-cards' }, ...starts.map(start => card({ icon: start.icon, version: start.version,
+  el('div', { class: 'mg-cards' }, ...starts.map(start => card({ icon: start.icon, version: start.version, name: `start-${start.id}`,
     title: t(`start.${start.id}.title`), text: t(`start.${start.id}.text`), onClick: start.run && (() => start.run(app)) }))),
   keptWorks(app, keeper),
   triedInDcs(build));
@@ -54,7 +54,8 @@ function keptWorks(app, keeper) {
   return el('section', { class: 'mg-part mg-kept' }, el('h3', {}, t('home.kept')), ...works.map(work => {
     const name = work.title || t('mission.unnamed');
     const text = [theatreName(work.theatre), t('home.kept.groups', { n: work.groups }), when.format(work.savedAt)].join(', ');
-    return el('div', { class: 'mg-kept-line' }, card({ icon: 'file', title: name, text, onClick: () => keeper.resume(work) }),
+    return el('div', { class: 'mg-kept-line' }, card({ icon: 'file', title: name, text, name: `work-${work.id}`,
+      onClick: () => keeper.resume(work) }),
       button({ label: t('home.kept.remove', { name }), icon: 'trash', iconOnly: true, quiet: true,
         onClick: () => remove(app, keeper, work, name) }));
   }), note(t('home.kept.text')));
