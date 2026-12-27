@@ -59,7 +59,8 @@ export function briefingOf(picture, lang, corrections) {
 
 function lineOf(key, written, corrections) {
   const kept = corrections && Object.hasOwn(corrections, key) ? corrections[key] : null;
-  return { key, text: kept?.text ?? written, written, corrected: Boolean(kept), stale: Boolean(kept) && kept.from !== written };
+  if (typeof kept?.text !== 'string') return { key, text: written, written, corrected: false, stale: false };
+  return { key, text: kept.text, written, corrected: true, stale: kept.from !== written };
 }
 
 /** What somebody typed: the title and the corrections. Our own sentences only say what the picture holds. */

@@ -182,7 +182,7 @@
     "place.at": " {atPlace}",
     "place.around": " dans le secteur {ofPlace}",
     "place.about": " à environ {distance} {towards} {ofPlace}",
-    "place.mgrs": " en {mgrs}",
+    "place.mgrs": " aux coordonnées {mgrs}",
     "at": ", en {mgrs}",
     "fromObjective": " à {distance} {towards} de l’objectif",
     "nearObjective": " à moins de 1 km de l’objectif",
