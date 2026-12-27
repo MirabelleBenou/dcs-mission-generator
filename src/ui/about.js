@@ -1,0 +1,43 @@
+/**
+ * « About »: the legal notices of the page. The licences of Mission Plan and of Mission Generator ask that every interface keeps them; the
+ * sentence that names Mission Plan is theirs, word for word, in every language.
+ */
+import { el } from './dom.js';
+import { t } from './i18n.js';
+import { triedInDcs } from './home.js';
+import { openWindow } from './kit.js';
+import { mapCredits } from './rp.js';
+
+const MISSION_PLAN = 'https://github.com/MirabelleBenou/dcs-mission-plan';
+const CODE = 'https://github.com/MirabelleBenou/dcs-mission-generator';
+export const ATTRIBUTION = 'Based on Mission Plan by MirabelleBenou and the 4th VEAW virtual wing — ';
+const COPYRIGHT = 'Copyright (C) 2026 MirabelleBenou';
+/** What the page is made with: its name, its licence, its address, and the key of what it is for. */
+const MADE_WITH = [
+  ['pydcs', 'LGPL-3.0-or-later', 'https://github.com/pydcs/dcs', 'about.pydcs'],
+  ['DCS Airfield Charts', 'MIT', 'https://github.com/MirabelleBenou/dcs-airfield-charts', 'about.charts'],
+  ['Leaflet', 'BSD-2-Clause', 'https://leafletjs.com', 'about.leaflet'],
+  ['MapLibre GL JS', 'BSD-3-Clause', 'https://maplibre.org', 'about.leaflet'],
+  ['milsymbol', 'MIT', 'https://github.com/spatialillusions/milsymbol', 'about.symbols'],
+];
+
+const link = address => el('a', { href: address, target: '_blank', rel: 'noopener noreferrer' }, address);
+const part = (key, ...body) => el('section', {}, el('h3', {}, t(key)), ...body);
+
+/** @param {import('./app.js').App} app @param {import('./shell.js').Page['build']} build */
+export function openAbout({ terrain }, build) {
+  const { version, pictogram } = build, { credits, sources = [] } = terrain ?? {};
+  openWindow({ title: t('about.title'), wide: true, body: [el('div', { class: 'mg-about-page' },
+    el('p', { class: 'mg-about-name' }, el('img', { src: pictogram, alt: '', width: 40, height: 40 }),
+      el('span', {}, el('b', {}, t('page.name')), el('span', {}, `${t('family')} · ${version}`))),
+    el('p', { class: 'mg-about-based', lang: 'en' }, ATTRIBUTION, link(MISSION_PLAN)),
+    triedInDcs(build),
+    part('about.code', el('p', {}, COPYRIGHT), el('p', {}, t('about.licence'), ' ', link(`${CODE}/blob/main/LICENSE`)),
+      el('p', {}, t('about.source'), ' ', link(CODE))),
+    part('about.terrain', el('p', { lang: credits ? 'en' : null }, credits ?? t('about.noTerrain')),
+      sources.length > 0 && el('ul', { lang: 'en' }, ...sources.map(source => el('li', {}, source)))),
+    part('about.map', el('p', {}, mapCredits())),
+    part('about.madeWith', el('ul', {}, ...MADE_WITH.map(([name, licence, address, what]) =>
+      el('li', {}, el('b', {}, name), ` (${licence}) : ${t(what)}. `, link(address))))),
+    part('about.dcs', el('p', {}, t('about.dcs.text'))))] });
+}

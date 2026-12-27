@@ -374,7 +374,7 @@ An entry without its function (`tap`, `run`) is shown with "Planned for `version
 
 **The offline page** is the same page with the terrain files of `data/terrain/index.json` at its end, as base64 in elements that the browser does not read; `embeddedFile(name)` of `src/ui/embedded.js` gives their bytes, or `null`. `build_mission_generator.py --offline <folder>` writes it outside the repository: it is made for each release by `tools/release.py`, and never committed.
 
-`globalThis.MG_BUILD` carries the version and `triedInDcs`, from `version_block.py`: until a mission has been flown, the home page and "Finish…" say so.
+`globalThis.MG_BUILD` carries the version and `inDcs` (`'no'`, `'opened'` or `'flown'`), from `version_block.py`: until a mission has been flown by players, the home page, « Finish… » and « About » say how far it went.
 
 ## 11 · Triggers — `src/core/triggers/`
 

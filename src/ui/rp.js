@@ -8,7 +8,8 @@
  */
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
-   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField */
+   layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
+   creditsOpen */
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -16,7 +17,7 @@ const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
 // our texts (src/i18n) that take the place of its own in the bar and on the map
 const OUR_TEXTS = {
   'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
-  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip',
+  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip', 'info.credits': 'about.title',
 };
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
@@ -26,7 +27,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], credits: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -104,6 +105,12 @@ function listen() {
   const innerReveal = revealPanelField;
   revealPanelField = field => {
     if (!field.matches('[type=checkbox], [type=radio], [type=range]')) innerReveal(field);
+  };
+  // the small « i » unfolds the credits of the background on the map; ours open with them
+  const innerCredits = creditsOpen;
+  creditsOpen = open => {
+    innerCredits(open);
+    if (open) tell('credits');
   };
   const innerLanguage = setLang;
   setLang = code => {
@@ -193,6 +200,10 @@ export const onMode = fn => listeners.mode.push(fn);
  * @param {(point: { x: number, y: number }, place: string) => void} fn
  */
 export const onTap = fn => listeners.tap.push(fn);
+/** The small « i » of the map was touched. @param {() => void} fn */
+export const onCredits = fn => listeners.credits.push(fn);
+/** The credits of the background that is on the map, as text. */
+export const mapCredits = () => map().attributionControl.getContainer().textContent.trim();
 
 // ---- the Display menu, symbols and layers
 

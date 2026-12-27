@@ -86,9 +86,9 @@ export function keepWork(app) {
   addEventListener('pagehide', flush);
   addEventListener('beforeunload', event => wouldBeLost() && event.preventDefault());
 
-  async function resume({ id, fileName, intel, side, bytes }) {
+  async function resume({ bytes, ...work }) {
     try {
-      app.openMission(createStore(await openMiz(bytes), { terrain: app.terrain, tables: loadTables() }), { id, fileName, intel, side });
+      app.openMission(createStore(await openMiz(bytes), { terrain: app.terrain, tables: loadTables() }), work);
     } catch (error) {
       if (!error.code) throw error;
       sayRefusal(error);

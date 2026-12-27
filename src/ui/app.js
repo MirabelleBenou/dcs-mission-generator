@@ -17,9 +17,12 @@
  *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool': those of the
  *   session; 'terrain', 'view': the property changed
  *
- * @typedef {{ id: string, fileName: string, intel: 'known'|'exact'|'none', side: 'blue'|'red'|null }} Work   `id`: under which it is kept
- *   on the device; `fileName`: the name of the file it comes from, without its extension, or ''; `intel`: what the players are told of the
- *   enemy; `side`: that of the players, when the user has said it
+ * @typedef {Object} Work
+ * @property {string} id         under which it is kept on the device
+ * @property {string} fileName   the name of the file it comes from, without its extension, or ''
+ * @property {'known'|'exact'|'none'} intel   what the players are told of the enemy
+ * @property {'blue'|'red'|null} side         that of the players, when the user has said it
+ * @property {boolean|null} ownBriefing       does the .miz take our briefing, when the user has said it
  */
 import { createSession } from './session.js';
 
@@ -37,10 +40,10 @@ export function createApp({ sayRefusal } = {}) {
     terrain: null,
     panel: 'mission',
     onMap: false,
-    openMission(store, { id = newId(), fileName = '', intel = 'known', side = null } = {}) {
+    openMission(store, { id = newId(), fileName = '', intel = 'known', side = null, ownBriefing = null } = {}) {
       app.store = store;
       app.session = createSession({ store, sayRefusal });
-      app.work = { id, fileName, intel, side };
+      app.work = { id, fileName, intel, side, ownBriefing };
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
       app.session.selection.subscribe(() => tell('selection'));

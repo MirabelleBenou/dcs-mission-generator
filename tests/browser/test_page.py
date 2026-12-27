@@ -42,7 +42,7 @@ def test_the_page_opens_on_syria_and_says_that_the_background_is_missing(open_pa
     centre = page.evaluate('RPMM.map().getCenter()')
     assert 33 < centre['lat'] < 37.5 and 32 < centre['lng'] < 41
     page.locator('#fallback', has_text='grille seule').wait_for()
-    assert page.locator('.mg-notice', has_text=TEXTS['fr']['notTried.title']).is_visible()
+    assert page.locator('.mg-notice', has_text=TEXTS['fr']['inDcs.opened.title']).is_visible()
 
 
 def test_the_settings_kept_on_the_device_are_our_own(open_page, server):

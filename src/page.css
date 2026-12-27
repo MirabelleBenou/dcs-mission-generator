@@ -57,6 +57,7 @@ body[data-theme] aside#panel#panel {
 .mg-signature {
   display: flex; align-items: center; gap: 6px; margin: auto 0 0; padding: 16px 18px 12px; color: var(--mg-text-2); font-size: 12px;
 }
+.mg-signature > span { flex: 1; }
 
 .mg-heading { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px 14px; border-bottom: 1px solid var(--mg-line); }
 .mg-heading > div { flex: 1; min-width: 0; }
