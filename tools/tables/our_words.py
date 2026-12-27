@@ -1,0 +1,296 @@
+"""What the tables hold that comes from us: families, names, the countries of each side, and the words for the buildings."""
+
+# Every ground type of DCS has one family; the first family whose list holds the type wins. Types that no list holds are in 'other'.
+FAMILIES = {
+    'tank': """T-34-85 T-55 T62M T-72B T-72B3 T-80B T-80UD T-90 TYPE-59 ZTZ96B M-60 M-1 Abrams|M1A2C_SEP_V3 Leopard1A3 Leopard-2 Leopard-2A5
+        leopard-2A4 leopard-2A4_trs Leclerc Challenger2 Chieftain_mk3 Merkava_Mk4 PT_76 CHAP_T64BV CHAP_T84OplotM CHAP_T90M CHAP_BMPT
+        M4_Sherman M4A4_Sherman_FF Centaur_IV Churchill_VII Cromwell_IV Tetrarch Tiger_I Tiger_II_H Pz_IV_H Pz_V_Panther_G Type_89_I_Go
+        Type_98_Ke_Ni M10_GMC JagdPz_IV Jagdpanther_G1 Elefant_SdKfz_184 Stug_III Stug_IV SturmPzIV M1128 Stryker MGS""",
+    'carrier': """BMP-1 BMP-2 BMP-3 BMD-1 BTR-60 BTR-70 BTR-80 BTR-82A BTR_D MTLB BRDM-2 BRDM-2_malyutka ZBD04A CHAP_BMP3_ERA
+        AAV7 LAV-25 M-113
+        M-2 Bradley| M1043 HMMWV Armament|M1045 HMMWV TOW|M1126 Stryker ICV|M1134 Stryker ATGM|CHAP_M1130 CHAP_M1296 CHAP_MATV
+        MaxxPro_MRAP MCV-80 Marder TPZ VAB_Mephisto CHAP_FV101 CHAP_FV107 Cobra Tigr_233036 HL_DSHK HL_KORD HL_B8M1 tt_DSHK tt_KORD
+        tt_B8M1 M2A1_halftrack M8_Greyhound Daimler_AC Sd_Kfz_234_2_Puma Sd_Kfz_251""",
+    'artillery': """2B11 mortar|SAU 2-C9|SAU Akatsia|SAU Gvozdika|SAU Msta|SpGH_Dana Grad-URAL Grad_FDDM Smerch Smerch_HE Uragan_BM-27 M-109
+        MLRS|MLRS FDDM| PLZ05 T155_Firtina L118_Unit CHAP_TOS1A CHAP_9K720_Cluster CHAP_9K720_HE CHAP_M142_ATACMS_M39A1
+        CHAP_M142_ATACMS_M48 CHAP_M142_GMLRS_M30 CHAP_M142_GMLRS_M31 Scud_B v1_launcher hy_launcher Silkworm_SR M12_GMC M2A1-105
+        LeFH_18-40-105 Pak40 Wespe124 SK_C_28_naval_gun""",
+    'sam': """S_75M_Volhov SNR_75V RD_75 5p73 s-125 ln|snr s-125 tr|p-19 s-125 sr|Kub 1S91 str|Kub 2P25 ln|Osa 9A33 ln|S-300PS 40B6M
+        tr|S-300PS 40B6MD sr| S-300PS 40B6MD sr_19J6|S-300PS 54K6 cp|S-300PS 5H63C 30H6_tr|S-300PS 5P85C ln|S-300PS 5P85D ln|S-300PS
+        64H6E sr|S-200_Launcher RPC_5N62V RLS_19J6 SA-11 Buk CC 9S470M1|SA-11 Buk LN 9A310M1|SA-11 Buk SR 9S18M1|Tor 9A331|CHAP_TorM2
+        CHAP_PantsirS1 2S6 Tunguska|Strela-1 9P31|Strela-10M3 SA-18 Igla manpad|SA-18 Igla comm|SA-18 Igla-S manpad|SA-18 Igla-S
+        comm|Igla manpad INS|HQ-7_LN_P HQ-7_LN_SP HQ-7_STR_SP Hawk cwar|Hawk ln|Hawk pcp| Hawk sr|Hawk tr|Patriot AMG|Patriot
+        ECS|Patriot EPP|Patriot cp|Patriot ln|Patriot str|NASAMS_Command_Post NASAMS_LN_B NASAMS_LN_C NASAMS_Radar_MPQ64F1
+        CHAP_IRISTSLM_CP CHAP_IRISTSLM_LN CHAP_IRISTSLM_STR Roland ADS|Roland Radar|rapier_fsa_blindfire_radar rapier_fsa_launcher
+        rapier_fsa_optical_tracker_unit M48 Chaparral|M1097 Avenger|M6 Linebacker|Soldier stinger|Stinger comm|Stinger comm dsr|Dog Ear
+        radar""",
+    'aaa': """ZSU-23-4 Shilka|ZSU_57_2 ZU-23 Closed Insurgent|ZU-23 Emplacement|ZU-23 Emplacement Closed|ZU-23 Insurgent|Ural-375
+        ZU-23|Ural-375 ZU-23 Insurgent| HL_ZU-23 tt_ZU-23 S-60_Type59_Artillery KS-19 SON_9 Vulcan Gepard HEMTT_C-RAM_Phalanx bofors40
+        fire_control Allies_Director M1_37mm M45_Quadmount QF_37_AA flak18 flak30 flak36 flak37 flak38 flak41 KDO_Mod40
+        Flakscheinwerfer_37 Maschinensatz_33 Type_3_80mm_AA Type_88_75mm_AA Type_94_25mm_AA_Truck Type_96_25mm_AA""",
+    'radar': """1L13 EWR|55G6 EWR|P14_SR FPS-117|FPS-117 Dome|FPS-117 ECS|FuMG-401 FuSe-65 GCI_station_MiG29 GPS_Spoofer_Blue
+        GPS_Spoofer_Red""",
+    'command': """Ural-375 PBU|SKP-11|ZIL-131 KUNG|Predator GCS|Predator TrojanSpirit|Sd_Kfz_2""",
+    'infantry': """Infantry AK|Infantry AK Ins|Infantry AK ver2|Infantry AK ver3|Soldier AK|Soldier M249|Soldier M4|Soldier M4 GRG|Soldier
+        RPG|Paratrooper AKS-74| Paratrooper RPG-16|JTAC soldier_mauser98 soldier_wwii_br_01 soldier_wwii_us""",
+    'train': """Boxcartrinity|Coach a passenger|Coach a platform|Coach a tank blue|Coach a tank yellow|Coach cargo|Coach cargo
+        open|DRG_Class_86
+        DR_50Ton_Flat_Wagon ES44AH Electric locomotive|German_covered_wagon_G10 German_tank_wagon Locomotive Tankcartrinity Wellcarnsc""",
+    'building': """Bunker Sandbox house1arm house2arm houseA_arm outpost outpost_road outpost_road_l outpost_road_r TACAN_beacon
+        prmg_gp_beacon
+        prmg_loc_beacon rsbn_beacon M30_CC""",
+    'civilian': """IKARUS Bus|LAZ Bus|LiAZ Bus|Trolley bus|VAZ Car|gaz-66_civil kamaz_tent_civil ural_4230_civil_b ural_4230_civil_t
+        ural_atz5_civil zil-131_civil r11_volvo_drivable""",
+    'truck': """ATMZ-5 ATZ-10 ATZ-5 ATZ-60_Maz ATZ-60_TANK Bedford_MWD Blitz_36-6700A CCKW_353 CHAP_HX77 CHAP_HX81_Tractor CHAP_M1083
+        CHAP_SLT50_Tractor CHAP_SLT50_Trailer GAZ-3307 GAZ-3308 GAZ-66 GD-20 HEMTT TFFT|Horch_901_typ_40_kfz_21 Hummer KAMAZ
+        Truck|KrAZ6322 Kubelwagen_82 LARC-V Land_Rover_101_FC Land_Rover_109_S3 M 818|M4_Tractor M978 HEMTT Tanker|MAZ-6303
+        MJ-1_drivable P20_drivable S_75_ZIL S_75_Zil_Trailer Sd_Kfz_7 TZ-22_KrAZ TZ-22_TANK TugHarlan_drivable Type_94_Truck
+        Type_98_So_Da UAZ-469 Ural ATsP-6|Ural-375 Ural-4320 APA-5D|Ural-4320-31 Ural-4320T Willys_MB ZIL-135 ZIL-4331 ZiL-131
+        APA-80|B600_drivable AA8 tacr2a generator_5i57 CHAP_Titan""",
+}
+
+# The words of the English names that differ from the French ones; the French names come from the study of the years of service.
+NAMES_EN = {
+    'S_75M_Volhov': 'S-75M launcher (SA-2)',
+    'SNR_75V': 'S-75 fire control radar (Fan Song)',
+    'p-19 s-125 sr': 'P-19 radar (Flat Face)',
+    '5p73 s-125 ln': 'S-125 launcher (SA-3)',
+    'snr s-125 tr': 'S-125 fire control radar (Low Blow)',
+    'Kub 1S91 str': 'Kub radar (SA-6)',
+    'Kub 2P25 ln': 'Kub launcher (SA-6)',
+    'S-300PS 5P85C ln': 'S-300PS 5P85S launcher',
+    'S-300PS 5P85D ln': 'S-300PS 5P85D launcher',
+    'S-300PS 40B6M tr': 'S-300 fire control radar on mast',
+    'S-300PS 40B6MD sr': 'S-300 low altitude radar (Clam Shell)',
+    'S-300PS 64H6E sr': 'S-300 search radar (Big Bird)',
+    'S-300PS 54K6 cp': 'S-300 command post',
+    'generator_5i57': '5I57 generator',
+    'SA-11 Buk LN 9A310M1': 'Buk-M1 launcher (SA-11)',
+    'SA-11 Buk SR 9S18M1': 'Buk search radar (Snow Drift)',
+    'SA-11 Buk CC 9S470M1': 'Buk command post',
+    'Dog Ear radar': 'PPRU-1 post (Dog Ear)',
+    'ZU-23 Emplacement Closed': 'ZU-23 in position',
+    'Ural-375 ZU-23': 'ZU-23 on truck',
+    'S-60_Type59_Artillery': 'S-60 57 mm gun',
+    'KS-19': 'KS-19 100 mm gun',
+    'SON_9': 'SON-9 fire control radar (Fire Can)',
+    '1L13 EWR': '1L13 Nebo-SV radar',
+    'P14_SR': 'P-14 radar (Tall King)',
+    'Infantry AK': 'Rifleman (AK)',
+    'Soldier AK': 'Rifleman (AK), other countries',
+    'ZU-23 Emplacement': 'ZU-23 in open position',
+    'SA-18 Igla manpad': 'Igla shooter',
+    '2B11 mortar': '2B11 120 mm mortar',
+    'SAU Gvozdika': '2S1 Gvozdika 122 mm',
+    'SAU Akatsia': '2S3 Akatsiya 152 mm',
+    'Ural-375': 'Ural truck',
+    'Ural-375 PBU': 'Command post on Ural',
+    'ATZ-5': 'ATZ-5 tanker',
+    'ATZ-10': 'ATZ-10 tanker',
+    'Ural-4320 APA-5D': 'APA-5D ground power unit',
+    'GAZ-66': 'GAZ-66 truck',
+    'KAMAZ Truck': 'KamAZ truck',
+    'ZIL-131 KUNG': 'ZIL-131 van',
+    'ZiL-131 APA-80': 'APA-80 generator',
+    'SKP-11': 'SKP-11 mobile control tower',
+    'Hawk ln': 'Hawk launcher',
+    'Hawk tr': 'Hawk illuminator',
+    'Hawk sr': 'Hawk search radar (PAR)',
+    'Hawk cwar': 'Hawk low altitude radar (CWAR)',
+    'Hawk pcp': 'Hawk command post (PCP)',
+    'Patriot ln': 'Patriot launcher',
+    'Patriot str': 'Patriot radar',
+    'Patriot ECS': 'Patriot engagement station (ECS)',
+    'Patriot EPP': 'Patriot power plant (EPP)',
+    'Patriot AMG': 'Patriot masts (AMG)',
+    'Patriot cp': 'Patriot battery command post',
+    'Roland Radar': 'Roland search radar',
+    'rapier_fsa_launcher': 'Rapier launcher',
+    'rapier_fsa_optical_tracker_unit': 'Rapier optical tracker',
+    'rapier_fsa_blindfire_radar': 'Blindfire radar',
+    'Soldier stinger': 'Stinger shooter',
+    'bofors40': 'Bofors 40 mm',
+    'M-109': 'M109 155 mm',
+    'M 818': 'M818 5-ton truck',
+    'M1043 HMMWV Armament': 'Armed Humvee',
+    'M978 HEMTT Tanker': 'HEMTT tanker',
+    'Soldier M4': 'Rifleman (M4)',
+    'FPS-117': 'AN/FPS-117 radar',
+    'FPS-117 ECS': 'AN/FPS-117 cabin',
+    'Bunker': 'Bunker',
+}
+
+# The usual countries of each side: a start that the user changes, not a claim about history. A country that is in no list is neutral.
+SIDES = {
+    'coldWar': {
+        'blue': [
+            'CJTF Blue',
+            'USA',
+            'UK',
+            'France',
+            'Germany',
+            'Canada',
+            'Belgium',
+            'The Netherlands',
+            'Norway',
+            'Denmark',
+            'Italy',
+            'Spain',
+            'Greece',
+            'Turkey',
+            'Portugal',
+            'Israel',
+            'USAF Aggressors',
+            'Australia',
+            'New Zealand',
+            'South Korea',
+            'Japan',
+        ],
+        'red': [
+            'CJTF Red',
+            'USSR',
+            'GDR',
+            'Syria',
+            'Poland',
+            'Czech Republic',
+            'Hungary',
+            'Bulgaria',
+            'Romania',
+            'Cuba',
+            'Vietnam',
+            'North Korea',
+            'Libya',
+            'Iraq',
+            'Russia',
+            'Insurgents',
+        ],
+    },
+    'modern': {
+        'blue': [
+            'CJTF Blue',
+            'USA',
+            'UK',
+            'France',
+            'Germany',
+            'Canada',
+            'Belgium',
+            'The Netherlands',
+            'Norway',
+            'Denmark',
+            'Italy',
+            'Spain',
+            'Greece',
+            'Turkey',
+            'Portugal',
+            'Israel',
+            'USAF Aggressors',
+            'Australia',
+            'New Zealand',
+            'South Korea',
+            'Japan',
+            'Poland',
+            'Czech Republic',
+            'Slovakia',
+            'Hungary',
+            'Bulgaria',
+            'Romania',
+            'Croatia',
+            'Slovenia',
+            'Georgia',
+            'Ukraine',
+            'Finland',
+            'Sweden',
+        ],
+        'red': [
+            'CJTF Red',
+            'Russia',
+            'Syria',
+            'Belarus',
+            'Iran',
+            'North Korea',
+            'Cuba',
+            'Venezuela',
+            'Insurgents',
+            'Abkhazia',
+            'South Ossetia',
+            'USSR',
+            'GDR',
+        ],
+    },
+}
+
+ROLES = {
+    'commandement': 'command',
+    'caserne': 'barracks',
+    'immeuble': 'building',
+    'transport': 'transport',
+    'usine': 'factory',
+    'centrale': 'power',
+    'eau': 'water',
+    'relais': 'relay',
+    'depot': 'depot',
+    'carburant': 'fuel',
+    'hangar': 'hangar',
+    'bunker': 'bunker',
+    'garde': 'guard',
+}
+
+BUILDINGS_EN = {
+    '.Command Center': 'Command centre',
+    'Military staff': 'Headquarters',
+    'af_hq': 'Command building (Syria)',
+    'FARP CP Blindage': 'Buried command post',
+    'Barracks 2': 'Barracks',
+    'house1arm': 'Armed barracks',
+    'houseA_arm': 'Armed building',
+    'Building01_PBR': 'Modern building 1',
+    'Building02_PBR': 'Modern building 2',
+    'Building04_PBR': 'Modern building 4',
+    'Supermarket A': 'Department store',
+    'Railway station': 'Railway station',
+    'Workshop A': 'Workshop, factory',
+    'Tech combine': 'Industrial plant',
+    'Tech hangar A': 'Factory hall',
+    'Repair workshop': 'Repair workshop',
+    'Boiler-house A': 'Boiler house, small power station',
+    'GeneratorF': 'Generator',
+    'Electric power box': 'Substation',
+    'Water tower A': 'Water tower',
+    'Pump station': 'Pumping station',
+    'Comms tower M': 'Radio relay',
+    'TV tower': 'Television tower',
+    'Warehouse': 'Warehouse',
+    '.Ammunition depot': 'Ammunition depot',
+    'Tank': 'Fuel tank',
+    'Tank 2': 'Large fuel tank 2',
+    'Tank 3': 'Large fuel tank 3',
+    'Fuel tank': 'Small fuel tank',
+    'Chemical tank A': 'Chemical tank',
+    'Oil derrick': 'Derrick',
+    'FARP Fuel Depot': 'Field fuel depot',
+    'FARP Ammo Dump Coating': 'Ammunition under a net',
+    'Hangar A': 'Metal hangar A',
+    'Hangar B': 'Metal hangar B',
+    'Shelter': 'Hardened aircraft shelter',
+    'Bunker': 'Bunker 2',
+    'Sandbox': 'Bunker 1',
+    'outpost': 'Outpost',
+    'house2arm': 'Armed watchtower',
+}
+
+# The statics that the group templates need and that are no target: type, category, shape, rate, role, names, size.
+MORE_STATICS = [
+    ['Invisible FARP', 'Heliports', 'invisiblefarp', 100, 'helipad', {'fr': 'Plot d’hélicoptère', 'en': 'Helicopter pad'}, None],
+    ['FARP Tent', 'Fortifications', 'PalatkaB', 50, 'camp', {'fr': 'Tente', 'en': 'Tent'}, [6, 5]],
+    ['Container brown', 'Fortifications', 'konteiner_brown', 100, 'depot', {'fr': 'Conteneur', 'en': 'Container'}, [6, 3]],
+    ['Container white', 'Fortifications', 'konteiner_white', 100, 'depot', {'fr': 'Conteneur blanc', 'en': 'White container'}, [6, 3]],
+]
+
+# The lowest and highest base of the clouds of a preset, in metres, where the table of DCS Mission Tools is wrong.
+CLOUD_BASES = {'RainyPreset1': [420, 2940], 'RainyPreset2': [840, 2520], 'RainyPreset3': [840, 2520], 'RainyPreset6': [1260, 2940]}
+
+# The simple weathers. Without a preset, a density of 0 is a clear sky.
+SIMPLE_WEATHER = {'clear': None, 'scattered': 'Preset5', 'overcast': 'Preset21', 'rain': 'RainyPreset1'}
+
+# The airfields that are the bullseye of the blue and of the red side in a new mission.
+BULLSEYES = ['Akrotiri', 'Damascus']

@@ -52,7 +52,9 @@ JSON tables are read with `import`-free code: the build embeds them and `src/cor
 | side | `'blue'`, `'red'`, `'neutrals'` |
 | category | `'vehicle'`, `'static'`, `'plane'`, `'helicopter'`, `'ship'` |
 
-A group is named by its `groupId`, a unit by its `unitId`: they do not change while a mission is open.
+A group is named by its `groupId`, a unit by its `unitId`: they do not change while a mission is open. Where several kinds are possible, a thing is a ref: `{ kind: 'group' | 'unit' | 'zone' | 'target', id }`, or `{ kind, name }` when only one has that name. A country is named by its DCS name (`'USSR'`).
+
+A point of a route is named by its place in `GroupView.route`: 0 is the start.
 
 ## 4 · Lua trees — `src/core/lua.js`
 
@@ -65,9 +67,14 @@ setIn(table, path, value)   // a new root; every table off the path is the same 
 removeIn(table, path)       // a new root
 renumber(table)             // a new table with keys 1..n, for lists where DCS wants no hole
 serialize(doc)              // the text; an untouched table is copied from doc.text
+list(table)                 // the values of the number keys, as an array
+relist(table, values)       // the table with these values at 1..n
+append(table, value)        // [table, key]
+assign(table, { key: value })   // several entries at once; undefined takes one away
+sameValue(a, b) / newDoc(name, value)
 ```
 
-Trees are immutable: two tables that are `===` are equal, so a view can be cached in a `WeakMap`. New text follows the layout of the DCS editor (tabs, `["key"] = `, `}, -- end of ["key"]`), numbers with the shortest text that reads back to the same double.
+Trees are immutable: two tables that are `===` are equal, so a view can be cached in a `WeakMap`. In a table that was changed, the lines of the entries that did not change are copied too, comments included. A text that cannot be read raises `LuaError` (`line`). New text follows the layout of the DCS editor (tabs, `["key"] = `, `}, -- end of ["key"]`), numbers with the shortest text that reads back to the same double.
 
 ## 5 · The state
 
@@ -75,10 +82,17 @@ Trees are immutable: two tables that are `===` are equal, so a view can be cache
 State = {
   theatre,                 // 'Syria'
   docs: { mission, warehouses, options, dictionary, mapResource },   // Lua documents, or null
-  files,                   // the other entries of the zip, kept as they are
-  meta                     // plain JSON, saved in the .miz as mission_generator.json
+  files,                   // the other entries of the zip, kept as they are, still packed
+  meta,                    // plain JSON, saved in the .miz as mission_generator.json
+  archive                  // where the mission comes from; for miz.js alone
 }
+
+await openMiz(bytes)                    // State; Refusal NOT_A_ZIP, NOT_A_MIZ, UNREADABLE_LUA { file, line }, DAMAGED, TOO_LARGE…
+await saveMiz(state)                    // bytes, read again and compared; Refusal REREAD_DIFFERS { file }
+blankMission(tables, { theatre, date, startS, sides })
 ```
+
+A new mission takes the place of the one on the screen through `store.replace(state, label)`.
 
 `meta` holds what DCS has no place for, and only that:
 
@@ -98,7 +112,7 @@ meta = {
 }
 ```
 
-`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, units, route, hidden, lateActivation, followsRoads, players, meta`), cached per table. Nothing outside `src/core` walks the Lua tables.
+`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, x, y, headingDeg, units, route, hidden, lateActivation, followsRoads, players, orders, meta`…; the types are at the head of the file), cached per table. A group is where its first unit is. Also: `groupById`, `groupOfUnit`, `zones`, `triggers`, `drawings`, `clock`, `briefing`, `weather`, `countriesOfSides`, `bullseyes`, `airbaseSides`. Nothing outside `src/core` walks the Lua tables.
 
 ## 6 · Operations — `src/core/ops/`
 
@@ -106,7 +120,11 @@ meta = {
 defineOp({ name, summary, input /* JSON Schema */, refuses: [{ code, when }], run(ctx, input) })
 ```
 
-`run` returns `{ state, changed: [refs], warnings: [{ code, params, refs }], ...returns }` or throws `Refusal(code, params)`. `ctx` holds `state`, `terrain` (or `null`), `tables`. The registry validates the input against the schema: an unknown field is refused, never ignored. Names are `verb_object`; units are in the parameter names.
+`run` returns `{ state, changed: [refs], warnings: [{ code, params, refs }], ...returns }` or throws `Refusal(code, params)`. `ctx` holds `state`, `terrain` (or `null`), `tables`: what `loadTables()` of `src/core/tables.js` gives, one table per file of `data/tables/`, named in camel case (`tables.countries`, `tables.serviceYears`…). In Node, run from the root of the repository. The registry validates the input against the schema: an unknown field is refused, never ignored. Names are `verb_object`; units are in the parameter names.
+
+`src/core/ops/registry.js` gives `listOperations()` (names, schemas, refusals, as plain JSON) and `runOperation(ctx, name, input)`, for whoever has no store.
+
+An operation that changes a group marks it `touched`. One that adds a group takes a `meta` (`source`, `role`, `template`, `level`, `threatPoints`, `why`…) for `meta.groups`; without it the group is `placed`. What is new is checked against the ground when there is a terrain; without one, nothing is refused and `check` says that nobody looked.
 
 `apply_batch({ label, operations: [{ op, input }], dryRun })` runs a list on one state; `'$0.groupId'` in an input stands for a value returned by an earlier operation.
 
@@ -115,10 +133,11 @@ The store wraps it for the screen:
 ```js
 createStore(state, { terrain, tables })
   .state  .canUndo  .canRedo  .undoLabel  .redoLabel
+  .terrain  .setTerrain(terrain)    // the terrain comes after the page
   .run(op, input, label)            // { ok, … } or { ok: false, error: { code, params } }; never throws a Refusal
   .undo()  .redo()  .replace(state, label)
   .gesture(label)                   // { update(op, input), commit(), cancel() }: each update starts again from the state before the gesture
-  .subscribe(fn)                    // fn({ state, changed })
+  .subscribe(fn)                    // fn({ state, changed }); changed is null when anything may have. Gives the function that stops it
 ```
 
 ## 7 · Terrain — `src/terrain/`

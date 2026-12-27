@@ -1,0 +1,112 @@
+/**
+ * The operations, by name: the only way to change a mission. The screen, the generator and, later, a language model all come through here.
+ */
+import { problemWith } from '../schema.js';
+import { groups } from '../views.js';
+import { Refusal } from '../refusal.js';
+import { NAME, YES_NO, defineOp, fields } from './define.js';
+import { addGroup } from './add.js';
+import { moveObjects } from './place.js';
+import { deleteObjects } from './remove.js';
+
+const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
+
+const applyBatch = defineOp({
+  name: 'apply_batch',
+  summary: 'Runs a list of operations: all of them, or none. One step of undo.',
+  input: fields({ label: NAME, operations: { type: 'array', items: fields({ op: NAME, input: { type: 'object' } }) }, 'dryRun?': YES_NO }),
+  refuses: [
+    { code: 'OPERATION_FAILED', when: 'an operation refuses: `index`, `op`, and its own `code` and `params`; nothing is changed' },
+    { code: 'NESTED_BATCH', when: 'a batch inside a batch' },
+  ],
+  returns: { results: 'what each operation returned', diff: 'the ids of the groups added, changed and removed' },
+  run(ctx, { operations, dryRun = false }) {
+    const results = [],
+      changed = [],
+      warnings = [];
+    let { state } = ctx;
+    operations.forEach(({ op, input }, index) => {
+      if (op === 'apply_batch') throw new Refusal('NESTED_BATCH', { index });
+      const {
+        state: next,
+        changed: refs,
+        warnings: said,
+        ...returned
+      } = attempt(() => runOperation({ ...ctx, state }, op, withEarlier(input, results)), { index, op });
+      state = next;
+      changed.push(...refs);
+      warnings.push(...said);
+      results.push(returned);
+    });
+    return {
+      state: dryRun ? ctx.state : state,
+      changed: dryRun ? [] : distinct(changed),
+      warnings,
+      results,
+      diff: diffOf(ctx.state, state),
+    };
+  },
+});
+
+function attempt(run, where) {
+  try {
+    return run();
+  } catch (error) {
+    if (!(error instanceof Refusal) || error.code === 'NESTED_BATCH') throw error;
+    throw new Refusal('OPERATION_FAILED', { ...where, code: error.code, params: error.params });
+  }
+}
+
+/**
+ * The input with every text `$0.groupId` replaced by what the first operation returned under that name; `$0.unitIds.1` is the second of a
+ * list.
+ */
+function withEarlier(value, results) {
+  if (Array.isArray(value)) return value.map((item) => withEarlier(item, results));
+  if (typeof value === 'object' && value !== null)
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withEarlier(v, results)]));
+  const [, index, path] = (typeof value === 'string' && RE_EARLIER.exec(value)) || [];
+  if (index === undefined) return value;
+  const found = path
+    .split('.')
+    .reduce((from, key) => (from !== null && typeof from === 'object' && Object.hasOwn(from, key) ? from[key] : undefined), results[index]);
+  if (found === undefined) throw new Refusal('BAD_VALUE', { field: value, allowed: Object.keys(results[index] ?? {}) });
+  return found;
+}
+
+function distinct(refs) {
+  return [...new Map(refs.map((ref) => [`${ref.kind} ${ref.id}`, ref])).values()];
+}
+
+function diffOf(before, after) {
+  const old = new Map(groups(before).map((g) => [g.id, g])),
+    now = groups(after),
+    ids = new Set(now.map((g) => g.id));
+  return {
+    added: now.filter((g) => !old.has(g.id)).map((g) => g.id),
+    changed: now.filter((g) => old.has(g.id) && old.get(g.id) !== g).map((g) => g.id),
+    removed: [...old.keys()].filter((id) => !ids.has(id)),
+  };
+}
+
+const operations = new Map([addGroup, moveObjects, deleteObjects, applyBatch].map((op) => [op.name, op]));
+
+/** Every operation: `{ name, kind, summary, input, refuses, returns }`, as plain JSON. */
+export function listOperations() {
+  return [...operations.values()].map(({ run, ...said }) => said);
+}
+
+/**
+ * Runs one operation. Its input is checked against its schema: an unknown field is refused, never ignored.
+ * @param {import('./define.js').Context} ctx
+ * @param {string} name
+ * @param {object} input
+ * @returns {{ state: object, changed: object[], warnings: object[] }}  with the other values that the operation returns
+ */
+export function runOperation(ctx, name, input) {
+  const op = operations.get(name);
+  if (!op) throw new Refusal('UNKNOWN_OPERATION', { op: name });
+  const problem = problemWith(op.input, input);
+  if (problem) throw new Refusal(problem.code, problem.params);
+  return { state: ctx.state, changed: [], warnings: [], ...op.run(ctx, input) };
+}
