@@ -10,18 +10,18 @@ import { Refusal } from '../refusal.js';
 import { DEGREES, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { resolveRefs } from './refs.js';
 
-const MOVABLE = ['group', 'unit', 'zone', 'target'];
+export const MOVABLE = ['group', 'unit', 'zone', 'target'];
 const placeOf = (table) => ({ x: get(table, 'x'), y: get(table, 'y') });
 const added = (point, by) => ({ x: point.x + by.x, y: point.y + by.y });
 
 /** Where a thing is: a group is where its first unit is. */
-function anchorOf(state, { kind, id }) {
+export function anchorOf(state, { kind, id }) {
   if (kind === 'group') return placeOf(get(findGroup(state, id).table, 'units', 1) ?? findGroup(state, id).table);
   if (kind === 'unit') return placeOf(unitIn(findUnit(state, id).table, id));
   return kind === 'zone' ? placeOf(findZone(state, id)) : state.meta.targets.find((target) => target.id === id);
 }
 
-function unitIn(table, id) {
+export function unitIn(table, id) {
   return list(get(table, 'units')).find((unit) => get(unit, 'unitId') === id);
 }
 
@@ -38,7 +38,7 @@ function requireFree(state, { table, category }, ref) {
 }
 
 /** Refuses a group with a unit where it cannot stand. */
-function requireStands(ctx, table, category) {
+export function requireStands(ctx, table, category) {
   const kind = get(table, 'units', 1, 'category'),
     road = get(pointsOf(table)[0], 'action') === 'On Road';
   for (const unit of list(get(table, 'units'))) {
@@ -55,7 +55,8 @@ function moveStatic(ctx, { table, category }, by) {
   return { table: next, legs: [] };
 }
 
-function moveGroup(ctx, state, ref, by, route) {
+/** Moves a group: its route goes along, or only its start does (`keep`). */
+export function moveGroup(ctx, state, ref, by, route) {
   const placement = findGroup(state, ref.id),
     { table, category } = placement;
   requireFree(state, placement, ref);

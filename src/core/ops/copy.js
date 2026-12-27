@@ -1,0 +1,218 @@
+/** Copying things, and giving a group to another country. */
+import { assign, get, isTable, list, relist, removeIn, setIn } from '../lua.js';
+import { findGroup, findZone, freeName, insertGroup, nextIds, putZone, sideOfCountry, takeOutGroup, usedNames } from '../edit.js';
+import { callsignNames, callsigns } from '../build.js';
+import { isParked, pointsOf, shiftGroup } from '../route.js';
+import { citationsOfGroup } from '../references.js';
+import { airbaseSides, groupById } from '../views.js';
+import { chooseStands, onStand } from '../stands.js';
+import { countryHas, countryInfo } from '../tables.js';
+import { withRoot } from '../state.js';
+import { Refusal } from '../refusal.js';
+import { ID, METRES, NAME, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
+import { anchorOf, requireStands } from './place.js';
+import { resolveRefs } from './refs.js';
+
+const USUAL_GAP_M = 100;
+const isAircraft = (category) => category === 'plane' || category === 'helicopter';
+
+/** The table with new callsigns for all its units, in the form of a country. */
+function recalled(ctx, state, table, { country, category }) {
+  const units = get(table, 'units'),
+    all = list(units);
+  const called = callsigns(ctx.tables, state, { country, type: get(all[0], 'type'), category, count: all.length });
+  return setIn(
+    table,
+    ['units'],
+    relist(
+      units,
+      all.map((unit, i) => setIn(unit, ['callsign'], called[i])),
+    ),
+  );
+}
+
+/** The table with another stand for each unit, on the same airfield. A pad has no second stand, and neither has a carrier. */
+function onOtherStands(ctx, state, table, category) {
+  const airbaseId = get(pointsOf(table)[0], 'airdromeId'),
+    units = get(table, 'units'),
+    all = list(units);
+  if (airbaseId === undefined || !ctx.terrain) throw new Refusal('NO_FREE_STAND', { airbaseId: airbaseId ?? null });
+  const stands = chooseStands({ ...ctx, state }, airbaseId, category, get(all[0], 'type'), all.length, {
+    from: { x: get(all[0], 'x'), y: get(all[0], 'y') },
+  });
+  const placed = setIn(
+      table,
+      ['units'],
+      relist(
+        units,
+        all.map((unit, i) => assign(unit, onStand(stands[i]))),
+      ),
+    ),
+    { x, y } = stands[0];
+  return setIn(assign(placed, { x, y }), ['route', 'points', 1], assign(pointsOf(table)[0], { x, y }));
+}
+
+/** One copy of a group. `ids` grows with the ids that were given, so that the copies cite each other and not the originals. */
+function copyGroup(ctx, state, id, by, ids) {
+  const placement = findGroup(state, id),
+    { side, country, category } = placement,
+    view = groupById(state, id);
+  if (view.units.some((unit) => unit.linkedTo !== null) && category === 'static')
+    throw new Refusal('KEPT_AS_IS', { kind: 'group', id, why: 'linked' });
+  const parked = isParked(placement.table),
+    next = nextIds(state),
+    used = usedNames(state),
+    name = freeName(view.name, used.group);
+  const moved = parked ? onOtherStands(ctx, state, placement.table, category) : shiftGroup(ctx, placement, by).table,
+    units = get(moved, 'units');
+  ids.group.set(id, next.group);
+  view.units.forEach((unit, i) => ids.unit.set(unit.id, next.unit + i));
+  const renamed = list(units).map((unit, i) => {
+    const unitName = freeName(view.units[i].name === view.name ? name : `${name}-${i + 1}`, used.unit);
+    used.unit.add(unitName);
+    return assign(unit, { unitId: next.unit + i, name: unitName });
+  });
+  let table = removeIn(assign(setIn(moved, ['units'], relist(units, renamed)), { groupId: next.group, name }), ['dynSpawnTemplate']);
+  if (!parked) requireStands(ctx, table, category);
+  if (isAircraft(category)) table = recalled(ctx, state, table, { country, category });
+  const { formation, spacingM } = view.meta ?? {},
+    notes = { source: 'placed', role: 'placed', ...(formation && { formation, spacingM }) };
+  const added = insertGroup(ctx, state, { side, country, category }, table, notes);
+  return { state: copyStocks(added, view.units, next.unit), id: next.group };
+}
+
+/** A depot and a pad come with their stock. */
+function copyStocks(state, units, firstId) {
+  const root = state.docs.warehouses?.root;
+  const next = units.reduce((t, unit, i) => {
+    const stock = get(t, 'warehouses', unit.id);
+    return isTable(stock) ? setIn(t, ['warehouses', firstId + i], stock) : t;
+  }, root);
+  return root ? withRoot(state, 'warehouses', next) : state;
+}
+
+/** What the copies cite among the things that were copied too becomes the copy. */
+function follow(state, ids) {
+  let next = state;
+  for (const id of ids.group.values()) {
+    const { path, table } = findGroup(next, id);
+    const own = citationsOfGroup(table)
+      .filter((c) => ids[c.kind]?.has(c.id))
+      .reduce((t, c) => setIn(t, c.path, ids[c.kind].get(c.id)), table);
+    next = withRoot(next, 'mission', setIn(next.docs.mission.root, path, own));
+  }
+  return next;
+}
+
+function copyZone(state, id, by) {
+  const zone = findZone(state, id),
+    used = usedNames(state).zone,
+    zoneId = nextIds(state).zone,
+    corners = get(zone, 'verticies');
+  const shift = (t) => assign(t, { x: get(t, 'x') + by.x, y: get(t, 'y') + by.y });
+  const copy = assign(shift(zone), { zoneId, name: freeName(String(get(zone, 'name')), used) });
+  return {
+    state: putZone(state, null, corners ? setIn(copy, ['verticies'], relist(corners, list(corners).map(shift))) : copy),
+    id: zoneId,
+  };
+}
+
+export const duplicateObjects = defineOp({
+  name: 'duplicate_objects',
+  summary: 'Copies groups and zones somewhere else, with all their settings.',
+  input: fields({ refs: refs(['group', 'zone']), to: POINT, 'count?': { type: 'integer', minimum: 1, maximum: 50 }, 'offsetM?': METRES }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.badGround,
+    REFUSALS.outside,
+    REFUSALS.noTime,
+    { code: 'NO_STAND', when: 'no other stand is free for a flight that is on its own' },
+    { code: 'NO_FREE_STAND', when: 'a flight on a pad or on a ship, or an airfield that we do not know' },
+    { code: 'NO_FREE_CALLSIGN', when: 'every callsign of the country is taken' },
+    { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
+  ],
+  returns: { created: 'the refs of the copies, in the order they were asked for' },
+  run(ctx, { refs: wanted, to, count = 1, offsetM = USUAL_GAP_M }) {
+    const found = resolveRefs(ctx.state, wanted),
+      from = anchorOf(ctx.state, found[0]),
+      created = [];
+    let { state } = ctx;
+    for (let copy = 0; copy < count; copy++) {
+      const by = { x: to.x - from.x, y: to.y - from.y + copy * offsetM },
+        ids = { group: new Map(), unit: new Map(), zone: new Map() };
+      for (const { kind, id } of found) {
+        const made = kind === 'group' ? copyGroup(ctx, state, id, by, ids) : copyZone(state, id, by);
+        if (kind === 'zone') ids.zone.set(id, made.id);
+        state = made.state;
+        created.push({ kind, id: made.id });
+      }
+      state = follow(state, ids);
+    }
+    return { state, changed: created, created };
+  },
+});
+
+export const changeSide = defineOp({
+  name: 'change_side',
+  summary: 'Gives a group to another country, and to the side of that country.',
+  input: fields({ groupId: ID, country: NAME }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.unknownCountry,
+    REFUSALS.notInCountry,
+    { code: 'COUNTRY_WITHOUT_SIDE', when: 'the country is neutral, or on no side' },
+    { code: 'NO_FREE_CALLSIGN', when: 'every callsign of the country is taken' },
+  ],
+  returns: { side: 'the side of the group now' },
+  run(ctx, { groupId, country }) {
+    const { state, tables } = ctx,
+      placement = findGroup(state, groupId),
+      { table, category } = placement,
+      info = countryInfo(tables, country);
+    if (!info) throw new Refusal('UNKNOWN_COUNTRY', { country });
+    const side = sideOfCountry(state, info.id);
+    if (side !== 'blue' && side !== 'red') throw new Refusal('COUNTRY_WITHOUT_SIDE', { country });
+    if (placement.countryId === info.id && placement.side === side) return { side };
+    const strange = list(get(table, 'units'))
+      .map((unit) => get(unit, 'type'))
+      .find((type) => !countryHas(tables, country, category, type));
+    if (strange) throw new Refusal('TYPE_NOT_IN_COUNTRY', { country, type: strange });
+    const notes = state.meta.groups[groupId],
+      without = takeOutGroup(state, placement),
+      warnings = [],
+      ref = { kind: 'group', id: groupId };
+    let moved = table;
+    if (isAircraft(category) && !fitsForm(tables, table, country, category)) {
+      moved = recalled(ctx, without, table, { country, category });
+      warnings.push({ code: 'CALLSIGNS_CHANGED', params: { country }, refs: [ref] });
+    }
+    const airbaseId = get(pointsOf(table)[0], 'airdromeId'),
+      sideOfBase = airbaseSides(state)[airbaseId];
+    if (sideOfBase && sideOfBase !== side)
+      warnings.push({ code: 'AIRBASE_NOT_FRIENDLY', params: { airbaseId, side: sideOfBase }, refs: [ref] });
+    const next = insertGroup(ctx, without, { side, country, category }, moved, { ...notes, touched: true });
+    return { state: withStockSide(next, table, side), changed: [ref], warnings, side };
+  },
+});
+
+/** Are the callsigns already in the form of this country: numbers, or names it uses? */
+function fitsForm(tables, table, country, category) {
+  const names = callsignNames(tables, country, category, get(table, 'units', 1, 'type'));
+  return list(get(table, 'units')).every((unit) =>
+    names ? names.some((n) => String(get(unit, 'callsign', 'name')).startsWith(n)) : typeof get(unit, 'callsign') === 'number',
+  );
+}
+
+/** The stock of a depot or a pad changes hands with it. */
+function withStockSide(state, table, side) {
+  const root = state.docs.warehouses?.root;
+  if (!root) return state;
+  const ids = list(get(table, 'units'))
+    .map((unit) => get(unit, 'unitId'))
+    .filter((id) => isTable(get(root, 'warehouses', id)));
+  return withRoot(
+    state,
+    'warehouses',
+    ids.reduce((t, id) => setIn(t, ['warehouses', id, 'coalition'], side), root),
+  );
+}
