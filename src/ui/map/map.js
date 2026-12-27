@@ -19,6 +19,7 @@ import { listenToHands } from './hands.js';
 import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
 import { labelLayer } from './labels.js';
+import { liftAboveBar } from './lift.js';
 import { outlineLayer } from './outlines.js';
 import { routeLayer } from './routes.js';
 import { threatLayer } from './threats.js';
@@ -37,22 +38,29 @@ const NEAR_ZOOM = 12, UNIT_ZOOM = 15;
  */
 export function drawMission(app, tapGround) {
   const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList();
-  let planned = false, scene = null;
+  let planned = false, scene = null, chosenAnew = false;
   const draw = () => {
     planned = false;
     foldedList.close();
     scene = app.store && sceneOf(app);
     document.body.classList.toggle('mg-marks-live', Boolean(scene?.touchable));
+    document.body.classList.toggle('mg-in-a-row', Boolean(scene?.tool.options.inARow));
     document.body.dataset.mgMode = mode();
     document.body.classList.toggle('mg-placing', Boolean(scene?.editing && (scene.tool.name !== 'choose' || scene.tool.options.addPoints)));
     for (const layer of layers) layer.draw(scene ?? NOTHING);
     card.draw(scene ?? NOTHING);
+    if (!chosenAnew || scene?.gesturing) return;              // under a hand that moves something, the map stays
+    chosenAnew = false;
+    if (scene?.editing) liftAboveBar(scene);
   };
   const redraw = () => {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
   layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), groupLayer(), unitLayer(), labelLayer(), handleLayer());
+
+  const chosen = () => { chosenAnew = true; };
+  onMode(chosen);
 
   app.onChange(what => {
     if (what === 'mission' && app.store) {
@@ -61,7 +69,10 @@ export function drawMission(app, tapGround) {
       session.onShow(ref => goTo(app, ref));
       if (thingsOf(store.state, loadTables()).length) showMission(app);      // an empty one leaves the view where it was
     }
-    if (what === 'selection') followChoice(app);
+    if (what === 'selection') {
+      chosen();
+      followChoice(app);
+    }
     if (what !== 'view') redraw();
   });
   for (const listen of [onMode, onDisplay, onLanguage, onUnits]) listen(redraw);

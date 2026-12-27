@@ -197,8 +197,9 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
   border: 1px solid var(--mg-line); border-radius: 8px;
   background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); container-type: inline-size;
 }
-/* the credits of the map stay in sight above the bar */
+/* the credits of the map stay in sight above what stands in their corner: our bar, that of the pencil or of the ruler, the card */
 .mapwrap .leaflet-bottom { bottom: var(--mg-tools-height, 0px); }
+.mapwrap .leaflet-bottom.leaflet-right { bottom: max(var(--mg-tools-height, 0px), var(--mg-corner-height, 0px)); }
 .mg-tool-head { display: flex; }
 .mg-tool-row { display: flex; flex: 1; min-width: 0; }
 .mg-tool-row button {

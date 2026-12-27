@@ -342,7 +342,9 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `folded.js` | the list of what is folded under a symbol: a tap chooses, it never zooms instead |
 | `touch.js` | what a touch on a mark chooses |
 | `contour.js` | the line around what is in hand; it can be touched, and is the whole |
+| `handles.js` | the points of the route in hand, and what turns it; a point that lies on its own group gives way to it, unless the points are in hand |
 | `gestures.js` | what a drag does: one operation of the core, run again at each step |
+| `lift.js` | moves the map just enough for what was chosen to stand above the editing bar |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
 | `tools/` | the six tools |
