@@ -16,3 +16,6 @@ Between two releases, the page shows its build number at the foot of the panel â
 **The page**
 - One HTML file, opened from the disk or from a server: the map of Syria, in the eight themes of DCS Mission Plan, in French and in English, on a computer, a tablet and a phone.
 - The map is the Route Planner of DCS Mission Plan `MP-V2.5.0`: same backgrounds, display options, search, ruler and drawing tools; symbols are NATO or silhouettes, as you choose.
+- Four tabs at the left of the map: Mission, Triggers, Settings, Briefing; below 1024 pixels, five tabs at the bottom, the map being one of them.
+- The home page and its three starts. *An empty map* opens the editing mode: a bar of six tools under the map, undo and redo, and *Finishâ€¦* with what will come out. What does not work yet says which version brings it.
+- The page says that nothing has been tried in DCS yet.

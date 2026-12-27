@@ -1,7 +1,7 @@
 """The rules of ARCHITECTURE.md that a machine can check."""
 import pytest
 
-from conftest import ROOT
+from common import ROOT
 
 FILES = sorted([*ROOT.glob('*.py'), *(p for folder in ('src', 'tools', 'tests') for p in (ROOT / folder).rglob('*')
                                       if p.suffix in ('.js', '.css', '.py'))])

@@ -1,4 +1,4 @@
-"""What the Python tests share: where the repository is, the clone of Mission Plan, a copy of the sources to build in."""
+"""What the Python tests share: the clone of Mission Plan, and a copy of the sources to build in."""
 import os
 import shutil
 import subprocess
@@ -7,9 +7,8 @@ from pathlib import Path
 
 import pytest
 
-sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT), str(ROOT / 'tools')]
+from common import ROOT
+
 SOURCES = ['build_mission_generator.py', 'version_block.py', 'mission_plan_base.json', 'src', 'tools', 'data', 'assets']
 
 

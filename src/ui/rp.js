@@ -13,6 +13,11 @@
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
 const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
+// our texts (src/i18n) that take the place of its own in the bar and on the map
+const OUR_TEXTS = {
+  'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
+  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip',
+};
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
   infantry: 'GPUCI---', mechanized: 'GPUCIZ--', armour: 'GPUCA---', recon: 'GPUCR---', artillery: 'GPUCF---', airDefence: 'GPUCD---',
@@ -29,19 +34,22 @@ let runOpen = null;
 
 /**
  * Prepares the Route Planner. To call while the page is being read, before it starts.
- * @param {{ theatres: string[], texts: { fr: Object, en: Object }, brand: { name: string, pictogram: string } }} options
- *   theatres: the only maps offered, the first one being the default; texts: our words for its keys; brand: what the bar shows on the left
+ * @param {{ theatres: string[], texts: { fr: Object, en: Object }, pictogram: string }} options
+ *   theatres: the only maps offered, the first one being the default; texts: our dictionaries; pictogram: the image at the left of the name
  */
-export function prepareMap({ theatres, texts, brand }) {
+export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
-  for (const code of ['fr', 'en']) Object.assign(I18N[code], texts[code]);
-  const title = document.querySelector('.tb-brand');
-  title.querySelector('.tb-brand-main').textContent = brand.name;
-  const pictogram = document.createElement('img');
-  pictogram.className = 'mg-pictogram';
-  pictogram.alt = '';
-  pictogram.src = brand.pictogram;
-  title.before(pictogram);
+  for (const code of ['fr', 'en']) {
+    for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
+      if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
+      I18N[code][theirs] = texts[code][ours];
+    }
+  }
+  const name = document.querySelector('.tb-brand');
+  name.querySelector('.tb-brand-main').textContent = texts.fr['page.name'].toUpperCase();
+  const image = document.createElement('img');
+  Object.assign(image, { className: 'mg-pictogram', alt: '', src: pictogram });
+  name.before(image);
   setOpenButton(null);
   listen();
 }
@@ -69,8 +77,8 @@ function listen() {
     runOpen();
   }, true);
   // in edit mode it adds a point to its route at each tap: here the tap goes to our tools
-  addPoint = (lat, lon) => {
-    tell('tap', toDcs({ lat, lng: lon }));
+  addPoint = (lat, lon, name) => {
+    tell('tap', toDcs({ lat, lng: lon }), name || '');
     return null;
   };
   addRef = () => null;
@@ -151,7 +159,11 @@ export const mode = () => Object.keys(MODES).find(name => MODES[name] === tapMod
 export const setMode = name => setTapMode(MODES[name]);
 /** @param {(mode: string) => void} fn */
 export const onMode = fn => listeners.mode.push(fn);
-/** A tap on the map in edit mode. @param {(point: { x: number, y: number }) => void} fn */
+/**
+ * A tap on the map in edit mode. On the mark of an airfield, or of an object of a layer, the point is that of the mark and `place` its
+ * name.
+ * @param {(point: { x: number, y: number }, place: string) => void} fn
+ */
 export const onTap = fn => listeners.tap.push(fn);
 
 // ---- symbols and layers
@@ -165,7 +177,9 @@ export function symbol({ kind, side, sizePx = 30 }) {
   const code = SYMBOLS[kind];
   if (!code || !SIDE_LETTERS[side]) throw new Error(`no symbol for ${kind}, ${side}`);
   const sidc = ((code[0] === 'C' ? 'G' : 'S') + SIDE_LETTERS[side] + code).padEnd(15, '-');
-  const drawing = symRender({ sidc, style: 'fill', name: '', formation: '' }, sizePx);
+  // a control measure has no frame to fill: only its line can take the colour of its side
+  const style = code[0] === 'C' ? 'line' : 'fill';
+  const drawing = symRender({ sidc, style, name: '', formation: '' }, sizePx);
   return { svg: drawing.svg, width: drawing.w, height: drawing.h, anchorX: drawing.ax, anchorY: drawing.ay };
 }
 

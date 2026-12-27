@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
+from common import ROOT
 import build_mission_generator as builder
-from conftest import ROOT
 
 PAGE = 'dist/dcs_mission_generator.html'
 

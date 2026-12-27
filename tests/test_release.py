@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import common  # noqa: F401
 import release
 
 REPO, TAG, BRANCH, TRIAL = 'owner/tool', 'MG-V2.0.0', 'release/MG-V2.0.0', 'release/essai-one'

@@ -3303,7 +3303,220 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 #tab-bar { display: none !important; }
 </style>
 <style data-profile-add="css">
-/* What Mission Generator adds to the page of the Route Planner. */
+/* What Mission Generator adds to the page of the Route Planner. Colours come from its tokens (--mp-*), so the eight themes follow. */
+
+body {
+  --mg-surface: var(--olive-deep);
+  --mg-field: var(--mp-field-bg);
+  --mg-line: var(--khaki);
+  --mg-text: var(--mp-text);
+  --mg-text-2: var(--mp-text-2);
+  --mg-accent: var(--mp-action);
+  --mg-chosen: rgba(208, 160, 70, .13);
+  --mg-bottom: 60px;
+}
+body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); }
+
+/* The surfaces of the page */
+#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-window-body, .mg-window-actions {
+  box-sizing: border-box;
+  color: var(--mg-text);
+  font: 500 14px/1.45 var(--f-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#mg *, .mg-bottom *, .mg-tools *, .mg-commands *, .mg-window * { box-sizing: border-box; }
+#mg [hidden], .mg-tools[hidden], .mg-tools [hidden], #btn-open[hidden] { display: none !important; }
+.mg-icon {
+  width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mg-note, .mg-card small, .mg-planned { color: var(--mg-text-2); font-size: 12px; }
+
+/* ---------- the bar ---------- */
+.mg-pictogram { flex: none; width: 26px; height: 26px; margin-right: -2px; }
+#tapmode { display: flex; }
+#tapmode .tb-btn[data-tap="wp"] { order: 1; display: inline-flex !important; align-items: center; gap: 6px; }
+#tapmode [data-tap="draw"] { order: 2; }
+#tapmode [data-tap="ruler"] { order: 3; }
+#tapmode [data-tap="wp"]::before {
+  content: ''; width: 14px; height: 14px; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='red' \
+stroke-width='2'%3E%3Cpath d='\
+M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* ---------- the panel ---------- */
+#panel > :not(#mg) { display: none !important; }
+body[data-theme] aside#panel#panel {
+  overflow: hidden !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important;
+  background: var(--mg-surface) !important;
+}
+#mg { display: flex; flex-direction: column; height: 100%; background: var(--mg-surface); }
+.mg-tabs { display: flex; flex: none; border-bottom: 1px solid var(--mg-line); }
+.mg-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mg-foot { display: flex; flex: none; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--mg-line); }
+.mg-foot > * { flex: 1; }
+.mg-foot > .mg-primary { flex: 2; }
+.mg-signature {
+  display: flex; align-items: center; gap: 6px; margin: auto 0 0; padding: 16px 18px 12px; color: var(--mg-text-2); font-size: 12px;
+}
+
+.mg-heading { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px 14px; border-bottom: 1px solid var(--mg-line); }
+.mg-heading > div { flex: 1; min-width: 0; }
+.mg-heading-home { align-items: center; }
+.mg-heading img { flex: none; }
+.mg-heading h2, .mg-empty h2 { margin: 0; color: var(--mg-text); font: 500 24px/1.15 var(--f-condensed); overflow-wrap: anywhere; }
+.mg-heading h2:focus, .mg-empty h2:focus { outline: none; }
+.mg-heading p { margin: 6px 0 0; color: var(--mg-text-2); font-size: 13px; }
+
+.mg-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px; text-align: center; }
+.mg-empty > .mg-icon { width: 32px; height: 32px; color: var(--mg-accent); }
+.mg-empty h2 { font-size: 18px; }
+.mg-empty p { max-width: 42ch; margin: 0; color: var(--mg-text-2); }
+
+/* ---------- bricks (src/ui/kit.js) ---------- */
+.mg-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--mg-line); border-radius: 4px; background: transparent; color: var(--mg-text); font: inherit;
+  white-space: nowrap; cursor: pointer;
+}
+.mg-button:hover { border-color: var(--mg-text-2); }
+.mg-button:disabled { opacity: .45; cursor: default; }
+.mg-button.mg-icon-only { flex: none; width: 44px; padding: 0; }
+#mg .mg-button.mg-quiet, .mg-tools .mg-button.mg-quiet { border-color: transparent !important; color: var(--mg-text-2) !important; }
+#mg .mg-button.mg-primary, .mg-window .mg-button.mg-primary {
+  border-color: var(--mp-action) !important; background: var(--mp-action) !important; color: var(--mp-on-action) !important;
+  font-weight: 700;
+}
+#mg .mg-button[aria-pressed="true"] { border-color: var(--mg-accent) !important; color: var(--mg-accent) !important; }
+
+.mg-cards { display: grid; gap: 10px; padding: 14px 18px; }
+.mg-cards-wide { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); padding: 14px 0 0; }
+.mg-card {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 12px 14px; border: 1px dashed var(--mg-line);
+  border-radius: 6px;
+  background: transparent; color: var(--mg-text); font: inherit; text-align: left;
+}
+.mg-card > .mg-icon { width: 26px; height: 26px; color: var(--mg-text-2); }
+.mg-card b, .mg-card small { display: block; }
+.mg-card small { margin-top: 2px; }
+button.mg-card { border-style: solid; cursor: pointer; }
+button.mg-card:hover { border-color: var(--mg-accent) !important; }
+button.mg-card > .mg-icon { color: var(--mg-accent); }
+.mg-planned { font-style: italic; white-space: nowrap; }
+
+.mg-notice {
+  margin: 0 18px 14px; padding: 10px 12px; border-left: 3px solid var(--mg-accent); background: var(--mg-chosen); font-size: 13px;
+}
+.mg-window .mg-notice { margin: 0; }
+
+.mg-section { border-bottom: 1px solid var(--mg-line); }
+.mg-section > .ui-fa-box { position: relative; }
+#mg .mg-section .ui-fold-head {
+  width: 100%; min-height: 52px; padding: 6px 56px 6px 18px; border: 0 !important; background: transparent !important;
+  color: var(--mg-text) !important;
+  font: 500 15px/1.2 var(--f-ui); letter-spacing: .06em; text-align: left; text-transform: uppercase;
+}
+.mg-section-body { padding: 0 18px 16px; }
+.mg-section-body p { margin: 0 0 4px; }
+
+.mg-field { margin-top: 12px; }
+.mg-field > label, .mg-label { display: block; margin-bottom: 6px; color: var(--mg-text-2); font-size: 13px; letter-spacing: .02em; }
+.mg-field :is(input, textarea) {
+  width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 2px solid var(--mg-line); border-radius: 4px 4px 0 0;
+  background: var(--mg-field);
+  color: var(--mp-field-fg); font: 400 14px/1.4 var(--f-mono); letter-spacing: 0; text-transform: none;
+}
+.mg-field textarea { padding: 10px; resize: vertical; }
+.mg-field [aria-invalid="true"] { border-bottom-color: var(--mp-warn); }
+.mg-refusal { margin: 4px 0 0; font-size: 13px; }
+.mg-refusal::before { content: '⚠ '; color: var(--mp-warn); }
+.mg-stepper { display: flex; align-items: stretch; gap: 4px; }
+.mg-stepper input { flex: 1; min-width: 0; text-align: center; }
+.mg-unit { align-self: center; color: var(--mg-text-2); }
+.mg-segmented { display: flex; border: 1px solid var(--mg-line); border-radius: 4px; }
+.mg-segmented button {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0 !important; background: transparent; color: var(--mg-text-2);
+  font: inherit; cursor: pointer;
+}
+.mg-segmented button + button { border-left: 1px solid var(--mg-line) !important; }
+.mg-segmented button[aria-checked="true"] {
+  background: var(--mg-chosen) !important; box-shadow: inset 0 -3px 0 var(--mg-accent); color: var(--mg-text) !important;
+}
+.mg-window-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* ---------- tabs ---------- */
+/* the themes of the Route Planner dress the buttons of its panel: the ids give ours the last word */
+#panel #mg .mg-tabs button, .mg-bottom button {
+  flex: 1 1 auto; min-width: 0; border: 0 !important; border-radius: 0 !important; background: transparent !important;
+  color: var(--mg-text-2) !important; font: inherit;
+  cursor: pointer;
+}
+#panel #mg .mg-tabs button { min-height: 52px; padding: 0 6px; border-bottom: 3px solid transparent !important; }
+.mg-bottom button {
+  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0;
+  border-top: 3px solid transparent !important; font-size: 12px;
+}
+#panel #mg .mg-tabs button[aria-selected="true"] { border-bottom-color: var(--mg-accent) !important; color: var(--mg-text) !important; }
+.mg-bottom button[aria-selected="true"] { border-top-color: var(--mg-accent) !important; color: var(--mg-text) !important; }
+.mg-bottom {
+  display: none; position: fixed; right: 0; bottom: 0; left: 0; z-index: 1200; height: var(--mg-bottom);
+  border-top: 1px solid var(--mg-line); background: var(--mg-surface);
+}
+
+/* ---------- on the map ---------- */
+.mg-commands { position: absolute; top: 104px; left: 12px; z-index: 900; display: flex; flex-direction: column; gap: 8px; }
+.mg-commands .mg-button { border-color: var(--mg-line); background: var(--mg-surface); }
+.mg-commands .mg-button:disabled { opacity: 1; }
+.mg-commands .mg-button:disabled .mg-icon { opacity: .45; }
+.mg-tools {
+  position: absolute; right: 12px; bottom: 14px; left: 12px; z-index: 1100; max-width: 860px; margin: 0 auto;
+  border: 1px solid var(--mg-line); border-radius: 8px;
+  background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); container-type: inline-size;
+}
+/* the credits of the map stay in sight above the bar */
+.mapwrap .leaflet-bottom { bottom: var(--mg-tools-height, 0px); }
+.mg-tool-head { display: flex; }
+.mg-tool-row { display: flex; flex: 1; min-width: 0; }
+.mg-tool-row button {
+  display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 48px; padding: 0 6px; border: 0;
+  border-bottom: 3px solid transparent; background: transparent; color: var(--mg-text-2); font: inherit; cursor: pointer;
+}
+.mg-tool-row button[aria-checked="true"] { border-bottom-color: var(--mg-accent); background: var(--mg-chosen); color: var(--mg-text); }
+@container (max-width: 640px) {
+  .mg-tool-row button { flex-direction: column; gap: 1px; font-size: 12px; }
+}
+.mg-tool-options {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 56px; padding: 8px 14px;
+  border-top: 1px solid var(--mg-line);
+}
+.mg-tool-options p { margin: 0; }
+
+/* ---------- focus: two pixels of accent, everywhere ---------- */
+:is(#mg, .mg-bottom, .mg-tools, .mg-commands, .mg-window) :focus-visible {
+  outline: 2px solid var(--mg-accent) !important; outline-offset: 2px !important;
+}
+:is(.mg-tabs, .mg-bottom, .mg-tool-row, .mg-segmented) :focus-visible, #mg .ui-fold-head:focus-visible { outline-offset: -4px !important; }
+
+/* ---------- below 1024 px: the panel or the map, five tabs at the bottom ---------- */
+@media (max-width: 1023.98px) {
+  #app { position: relative; display: block !important; height: calc(100dvh - var(--mp-top, 60px) - var(--mg-bottom)) !important; }
+  #app > .mapwrap, #app > #panel {
+    position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; max-height: none !important;
+  }
+  #app > :is(.rp-split, .ui-vsplit), .rp-full, .mg-tabs { display: none !important; }
+  body[data-mg-view="panel"] #app > .mapwrap, body[data-mg-view="map"] #app > #panel { visibility: hidden; }
+  .mg-bottom { display: flex; }
+  .mg-panel > :not(.mg-signature) { width: 100%; max-width: 720px; margin-inline: auto; }
+  .mg-commands { top: 60px; }
+  .mg-tools { right: 8px; bottom: 8px; left: 8px; }
+  #toast { bottom: calc(var(--mg-bottom) + 12px) !important; }
+  html.ui-kb .mg-bottom { display: none; }
+}
+@media (max-width: 719.98px) {
+  .mg-field :is(input, textarea) { font-size: 16px; }
+}
 
 </style>
 </head>
@@ -24582,12 +24795,175 @@ globalThis.MG_BUILD = Object.freeze({
 });
 
 globalThis.MG_DATA = Object.freeze({
-  "src/i18n/en.json": JSON.parse("{}"),
-  "src/i18n/fr.json": JSON.parse("{}")
+  "src/i18n/en.json": JSON.parse("{\"page.name\":\"Mission Generator\",\"page.short\":\"M·G\",\"page.subtitle\":\"PLACE, EDIT, GENERATE\",\"bar.open\":\"Open\",\"bar.open.tip\":\"Open a mission (.miz)\",\"mode.edit\":\"Edit\",\"family\":\"Squadron Ready Room family\",\"planned\":\"Planned for {version}\",\"notTried.title\":\"Not tried in DCS yet.\",\"notTried.text\":\"Keep a copy of your mission before you replace it.\",\"tabs.label\":\"Parts of the mission\",\"tab.mission\":\"Mission\",\"tab.mission.short\":\"Mission\",\"tab.map.short\":\"Map\",\"tab.triggers\":\"Triggers\",\"tab.triggers.short\":\"Triggers\",\"tab.settings\":\"Settings\",\"tab.settings.short\":\"Settings\",\"tab.briefing\":\"Briefing\",\"tab.briefing.short\":\"Briefing\",\"home.title\":\"New mission\",\"home.text\":\"Choose a start. You can always generate, place and edit later.\",\"start.generate.title\":\"Generate a mission\",\"start.generate.text\":\"Say what you want, the tool places everything; you edit it after.\",\"start.blank.title\":\"An empty map\",\"start.blank.text\":\"Place your units, your buildings and your flights by hand.\",\"start.open.title\":\"Open a .miz\",\"start.open.text\":\"An existing mission: yours, or your squadron’s.\",\"mission.unnamed\":\"Untitled mission\",\"mission.empty\":\"Nothing is placed yet.\",\"mission.close\":\"Close\",\"mission.close.title\":\"Close this mission?\",\"mission.close.text\":\"What you placed and edited will be lost.\",\"mission.close.verb\":\"Close the mission\",\"mission.placed\":\"What is placed\",\"mission.placed.text\":\"Groups, buildings and flights, with their settings.\",\"mission.checks\":\"Checks\",\"mission.checks.text\":\"What DCS would refuse or change, checked after every step.\",\"triggers.planned\":\"Write triggers by completing sentences, without a script.\",\"settings.planned\":\"Set the date, the time, the weather and the sides of the mission.\",\"briefing.planned\":\"Read and correct the briefing written from the mission.\",\"foot.generate\":\"Generate…\",\"foot.finish\":\"Finish…\",\"finish.title\":\"Finish the mission\",\"output.miz.title\":\"The mission (.miz)\",\"output.miz.text\":\"For DCS; it opens again here.\",\"output.missionPlan.title\":\"The Mission Plan work file\",\"output.missionPlan.text\":\"Briefing, flights, routes, datacards and threats.\",\"output.packages.title\":\"The flight packages\",\"output.packages.text\":\"One per player flight, for HQ and Mission Map.\",\"output.layers.title\":\"The layers\",\"output.layers.text\":\"The objective, the threats and your drawings.\",\"map.overview\":\"Whole theatre\",\"undo\":\"Undo\",\"undo.named\":\"Undo: {action}\",\"redo\":\"Redo\",\"redo.named\":\"Redo: {action}\",\"tools.label\":\"Editing tools\",\"tools.fold\":\"Fold the bar\",\"tools.unfold\":\"Unfold the bar\",\"tool.select\":\"Select\",\"tool.select.text\":\"Tap a group to select it, drag it to move it.\",\"tool.unit\":\"Unit\",\"tool.unit.text\":\"Places a group: type, number, formation, side.\",\"tool.template\":\"Template\",\"tool.template.text\":\"Places a ready-made group: SAM site, column, depot.\",\"tool.building\":\"Building\",\"tool.building.text\":\"Places a building.\",\"tool.target\":\"Target\",\"tool.target.text\":\"Marks a bridge, a building or a runway that is already on the map.\",\"tool.flight\":\"Flight\",\"tool.flight.text\":\"Places a flight, on the parking of a base or in the air.\",\"kit.close\":\"Close\",\"kit.more\":\"{label}: one more\",\"kit.less\":\"{label}: one less\",\"kit.atLeast\":\"A number of at least {min}.\",\"kit.between\":\"A number between {min} and {max}.\"}"),
+  "src/i18n/fr.json": JSON.parse("{\"page.name\":\"Mission Generator\",\"page.short\":\"M·G\",\"page.subtitle\":\"POSER, RETOUCHER, GÉNÉRER\",\"bar.open\":\"Ouvrir\",\"bar.open.tip\":\"Ouvrir une mission (.miz)\",\"mode.edit\":\"Édition\",\"family\":\"Squadron Ready Room family\",\"planned\":\"Prévu pour {version}\",\"notTried.title\":\"Pas encore essayé dans DCS.\",\"notTried.text\":\"Garde une copie de ta mission avant de la remplacer.\",\"tabs.label\":\"Parties de la mission\",\"tab.mission\":\"Mission\",\"tab.mission.short\":\"Mission\",\"tab.map.short\":\"Carte\",\"tab.triggers\":\"Déclencheurs\",\"tab.triggers.short\":\"Déclench.\",\"tab.settings\":\"Réglages\",\"tab.settings.short\":\"Réglages\",\"tab.briefing\":\"Briefing\",\"tab.briefing.short\":\"Briefing\",\"home.title\":\"Nouvelle mission\",\"home.text\":\"Choisis un départ. Tu pourras toujours générer, poser et retoucher ensuite.\",\"start.generate.title\":\"Générer une mission\",\"start.generate.text\":\"Dis l’intention, l’outil pose tout ; tu retouches après.\",\"start.blank.title\":\"Une carte vide\",\"start.blank.text\":\"Pose tes unités, tes bâtiments et tes vols à la main.\",\"start.open.title\":\"Ouvrir un .miz\",\"start.open.text\":\"Une mission existante : la tienne, celle de l’escadre.\",\"mission.unnamed\":\"Mission sans nom\",\"mission.empty\":\"Rien n’est posé pour l’instant.\",\"mission.close\":\"Fermer\",\"mission.close.title\":\"Fermer cette mission ?\",\"mission.close.text\":\"Ce que tu as posé et retouché sera perdu.\",\"mission.close.verb\":\"Fermer la mission\",\"mission.placed\":\"Ce qui est posé\",\"mission.placed.text\":\"Les groupes, les bâtiments et les vols, avec leurs réglages.\",\"mission.checks\":\"Contrôles\",\"mission.checks.text\":\"Ce que DCS refuserait ou changerait, vérifié après chaque geste.\",\"triggers.planned\":\"Écrire des déclencheurs avec des phrases à compléter, sans script.\",\"settings.planned\":\"Régler la date, l’heure, la météo et les camps de la mission.\",\"briefing.planned\":\"Lire et corriger le briefing écrit depuis la mission.\",\"foot.generate\":\"Générer…\",\"foot.finish\":\"Terminer…\",\"finish.title\":\"Terminer la mission\",\"output.miz.title\":\"La mission (.miz)\",\"output.miz.text\":\"Pour DCS ; elle se rouvre ici.\",\"output.missionPlan.title\":\"Le travail Mission Plan\",\"output.missionPlan.text\":\"Briefing, vols, routes, datacards et menaces.\",\"output.packages.title\":\"Les paquets de vol\",\"output.packages.text\":\"Un par vol de joueurs, pour HQ et Mission Map.\",\"output.layers.title\":\"Les calques\",\"output.layers.text\":\"L’objectif, les menaces et tes dessins.\",\"map.overview\":\"Vue d’ensemble\",\"undo\":\"Annuler\",\"undo.named\":\"Annuler : {action}\",\"redo\":\"Rétablir\",\"redo.named\":\"Rétablir : {action}\",\"tools.label\":\"Outils d’édition\",\"tools.fold\":\"Replier la barre\",\"tools.unfold\":\"Déplier la barre\",\"tool.select\":\"Choisir\",\"tool.select.text\":\"Touche un groupe pour le choisir, glisse-le pour le déplacer.\",\"tool.unit\":\"Unité\",\"tool.unit.text\":\"Pose un groupe : type, nombre, formation, camp.\",\"tool.template\":\"Gabarit\",\"tool.template.text\":\"Pose un groupe tout fait : site SAM, colonne, dépôt.\",\"tool.building\":\"Bâtiment\",\"tool.building.text\":\"Pose un bâtiment.\",\"tool.target\":\"Cible\",\"tool.target.text\":\"Désigne un pont, un immeuble ou une piste déjà sur la carte.\",\"tool.flight\":\"Vol\",\"tool.flight.text\":\"Pose un vol, au parking d’une base ou dans le ciel.\",\"kit.close\":\"Fermer\",\"kit.more\":\"{label} : un de plus\",\"kit.less\":\"{label} : un de moins\",\"kit.atLeast\":\"Un nombre d’au moins {min}.\",\"kit.between\":\"Un nombre entre {min} et {max}.\"}")
 });
 
 (() => {
 'use strict';
+
+/* src/ui/app.js */
+const $src_ui_app = (() => {
+/**
+ * What the parts of the page share: the open mission, the terrain, what is shown. No DOM here, so that it runs in Node too.
+ *
+ * @typedef {Object} App
+ * @property {Object|null} store     the open mission: what createStore of src/core returns (ARCHITECTURE.md, section 6); null at home
+ * @property {Object|null} terrain   the terrain of the theatre: what openTerrain returns (section 7); null until it is there
+ * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
+ * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
+ * @property {(store: Object) => void} openMission
+ * @property {() => void} closeMission
+ * @property {(terrain: Object|null) => void} setTerrain
+ * @property {(view: string) => void} show   a panel, or 'map'
+ * @property {(fn: (what: 'mission'|'state'|'terrain'|'view') => void) => void} onChange
+ *   'mission': another one, or none; 'state': an operation, an undo or a redo; 'terrain', 'view': the property changed
+ */
+
+/** @returns {App} */
+function createApp() {
+  const listeners = [];
+  const tell = what => listeners.forEach(fn => fn(what));
+  const app = {
+    store: null,
+    terrain: null,
+    panel: 'mission',
+    onMap: false,
+    openMission(store) {
+      app.store = store;
+      store.subscribe(() => app.store === store && tell('state'));
+      app.panel = 'mission';
+      tell('mission');
+    },
+    closeMission() {
+      app.store = null;
+      Object.assign(app, { panel: 'mission', onMap: false });
+      tell('mission');
+    },
+    setTerrain(terrain) {
+      app.terrain = terrain;
+      tell('terrain');
+    },
+    show(view) {
+      app.onMap = view === 'map';
+      if (!app.onMap) app.panel = view;
+      tell('view');
+    },
+    onChange: fn => listeners.push(fn),
+  };
+  return app;
+}
+return { createApp };
+})();
+
+/* src/ui/dom.js */
+const $src_ui_dom = (() => {
+/** Small helpers to build elements. Text always enters the page as text, never as HTML. */
+
+/**
+ * @param {string} tag
+ * @param {Object<string, *>} [attributes]  `onclick: fn` listens; `true` writes an empty attribute; `false`, `null` and `undefined`
+ *   write nothing
+ * @param {...(Node|string|null|undefined|false)} children
+ * @returns {HTMLElement}
+ */
+function el(tag, attributes = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value === false || value === null || value === undefined) continue;
+    if (name.startsWith('on')) element.addEventListener(name.slice(2), value);
+    else element.setAttribute(name, value === true ? '' : value);
+  }
+  element.append(...children.filter(child => child !== null && child !== undefined && child !== false));
+  return element;
+}
+
+// Line icons on a 24 × 24 grid, one per notion.
+const ICONS = {
+  back: 'M15 5l-7 7 7 7',
+  briefing: 'M4 5h16v11H4zM8 20h8M12 16v4',
+  building: 'M4 20V9l8-5 8 5v11zM10 20v-6h4v6',
+  dice: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01',
+  down: 'M6 9l6 6 6-6',
+  file: 'M6 3h8l5 5v13H6zM14 3v5h5',
+  finish: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  flight: 'M12 3v18M12 9l9 6M12 9l-9 6M12 18l4 3M12 18l-4 3',
+  folder: 'M3 7h6l2 2h10v10H3z',
+  layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
+  minus: 'M6 12h12',
+  overview: 'M3 5h18v14H3zM10 10h4v4h-4zM3 5l4 3M21 5l-4 3M3 19l4-3M21 19l-4-3',
+  package: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
+  plus: 'M12 6v12M6 12h12',
+  redo: 'M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h3',
+  select: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+  settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  target: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5',
+  template: 'M12 4l3 6H9zM6 14l3 6H3zM18 14l3 6h-6z',
+  triggers: 'M13 3L5 14h6l-1 7 8-11h-6z',
+  undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3',
+  unit: 'M12 4l6 15-6-4-6 4z',
+  up: 'M6 15l6-6 6 6',
+};
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** The names of icon(). */
+const iconNames = () => Object.keys(ICONS);
+
+/** An icon at the size and in the colour of the text around it. @param {string} name */
+function icon(name) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'mg-icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+return { el, iconNames, icon };
+})();
+
+/* src/ui/i18n.js */
+const $src_ui_i18n = (() => {
+/** The texts shown to the user: src/i18n/fr.json and en.json, which have the same keys. */
+
+let dictionary = {};
+let language = 'fr';
+
+/**
+ * @param {'fr'|'en'} code
+ * @param {Object<string, string>} texts  the dictionary of this language
+ */
+function useLanguage(code, texts) {
+  language = code;
+  dictionary = texts;
+}
+
+/** The dictionary of a language, from the tables embedded in the page. @param {string} code */
+const embeddedTexts = code => globalThis.MG_DATA[`src/i18n/${code}.json`];
+
+/**
+ * The text of a key. `{name}` stands for a parameter; a number is written as the language writes it.
+ * With a parameter `n`, a key without a text of its own has two, `key.one` and `key.other`: the language says which one goes with n.
+ * @param {string} key
+ * @param {Object<string, string|number>} [params]
+ * @returns {string}
+ */
+function t(key, params = {}) {
+  const text = dictionary[key] ?? dictionary[`${key}.${pluralForm(params.n)}`];
+  if (text === undefined) {
+    console.error(`no text for ${key} in ${language}`);
+    return key;
+  }
+  return text.replace(/\{(\w+)\}/g, (whole, name) => (name in params ? written(params[name]) : whole));
+}
+
+const pluralForm = n => (typeof n === 'number' && new Intl.PluralRules(language).select(n) === 'one' ? 'one' : 'other');
+const written = value => (typeof value === 'number' ? value.toLocaleString(language) : String(value));
+return { useLanguage, embeddedTexts, t };
+})();
 
 /* src/ui/rp.js */
 const $src_ui_rp = (() => {
@@ -24606,6 +24982,11 @@ const $src_ui_rp = (() => {
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
 const MODES = { read: 'read', edit: 'wp', draw: 'draw', ruler: 'ruler' };
+// our texts (src/i18n) that take the place of its own in the bar and on the map
+const OUR_TEXTS = {
+  'app.title': 'page.name', 'app.short': 'page.short', 'tb.subtitle': 'page.subtitle', 'tap.wp': 'mode.edit',
+  'tb.open.mm': 'bar.open', 'tb.open.mm.tip': 'bar.open.tip',
+};
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
   infantry: 'GPUCI---', mechanized: 'GPUCIZ--', armour: 'GPUCA---', recon: 'GPUCR---', artillery: 'GPUCF---', airDefence: 'GPUCD---',
@@ -24622,19 +25003,22 @@ let runOpen = null;
 
 /**
  * Prepares the Route Planner. To call while the page is being read, before it starts.
- * @param {{ theatres: string[], texts: { fr: Object, en: Object }, brand: { name: string, pictogram: string } }} options
- *   theatres: the only maps offered, the first one being the default; texts: our words for its keys; brand: what the bar shows on the left
+ * @param {{ theatres: string[], texts: { fr: Object, en: Object }, pictogram: string }} options
+ *   theatres: the only maps offered, the first one being the default; texts: our dictionaries; pictogram: the image at the left of the name
  */
-function prepareMap({ theatres, texts, brand }) {
+function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
-  for (const code of ['fr', 'en']) Object.assign(I18N[code], texts[code]);
-  const title = document.querySelector('.tb-brand');
-  title.querySelector('.tb-brand-main').textContent = brand.name;
-  const pictogram = document.createElement('img');
-  pictogram.className = 'mg-pictogram';
-  pictogram.alt = '';
-  pictogram.src = brand.pictogram;
-  title.before(pictogram);
+  for (const code of ['fr', 'en']) {
+    for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
+      if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
+      I18N[code][theirs] = texts[code][ours];
+    }
+  }
+  const name = document.querySelector('.tb-brand');
+  name.querySelector('.tb-brand-main').textContent = texts.fr['page.name'].toUpperCase();
+  const image = document.createElement('img');
+  Object.assign(image, { className: 'mg-pictogram', alt: '', src: pictogram });
+  name.before(image);
   setOpenButton(null);
   listen();
 }
@@ -24662,8 +25046,8 @@ function listen() {
     runOpen();
   }, true);
   // in edit mode it adds a point to its route at each tap: here the tap goes to our tools
-  addPoint = (lat, lon) => {
-    tell('tap', toDcs({ lat, lng: lon }));
+  addPoint = (lat, lon, name) => {
+    tell('tap', toDcs({ lat, lng: lon }), name || '');
     return null;
   };
   addRef = () => null;
@@ -24744,7 +25128,11 @@ const mode = () => Object.keys(MODES).find(name => MODES[name] === tapMode) || '
 const setMode = name => setTapMode(MODES[name]);
 /** @param {(mode: string) => void} fn */
 const onMode = fn => listeners.mode.push(fn);
-/** A tap on the map in edit mode. @param {(point: { x: number, y: number }) => void} fn */
+/**
+ * A tap on the map in edit mode. On the mark of an airfield, or of an object of a layer, the point is that of the mark and `place` its
+ * name.
+ * @param {(point: { x: number, y: number }, place: string) => void} fn
+ */
 const onTap = fn => listeners.tap.push(fn);
 
 // ---- symbols and layers
@@ -24758,7 +25146,9 @@ function symbol({ kind, side, sizePx = 30 }) {
   const code = SYMBOLS[kind];
   if (!code || !SIDE_LETTERS[side]) throw new Error(`no symbol for ${kind}, ${side}`);
   const sidc = ((code[0] === 'C' ? 'G' : 'S') + SIDE_LETTERS[side] + code).padEnd(15, '-');
-  const drawing = symRender({ sidc, style: 'fill', name: '', formation: '' }, sizePx);
+  // a control measure has no frame to fill: only its line can take the colour of its side
+  const style = code[0] === 'C' ? 'line' : 'fill';
+  const drawing = symRender({ sidc, style, name: '', formation: '' }, sizePx);
   return { svg: drawing.svg, width: drawing.w, height: drawing.h, anchorX: drawing.ax, anchorY: drawing.ay };
 }
 
@@ -24827,16 +25217,637 @@ const foldAllIcons = (heads, anyOpen, run) => uiFoldAll(heads, { any: anyOpen, l
 return { prepareMap, mapReady, map, leaflet, theatre, theatres, setTheatre, overlay, showOnMap, toLatLng, toDcs, toMgrs, mode, setMode, onMode, onTap, symbol, symbolKinds, layers, addLayerFile, setOpenButton, language, onLanguage, theme, onTheme, showMessage, askBeforeLoss, isOpen, keepOpen, foldAllIcons };
 })();
 
+/* src/ui/kit.js */
+const $src_ui_kit = (() => {
+const { el, icon } = $src_ui_dom;
+const { t } = $src_ui_i18n;
+const { askBeforeLoss, foldAllIcons, isOpen, keepOpen, showMessage } = $src_ui_rp;
+/**
+ * The bricks of every screen: one function each, which returns an element. A brick keeps what the user types; the caller hears of it by
+ * `onChange` and keeps the state. Texts are given already translated (`t(key)`); all of them enter the page as text.
+ */
+
+
+
+
+let lastId = 0;
+const newId = () => `mg-${++lastId}`;
+
+/**
+ * @param {{ label: string, onClick: () => void, icon?: string, primary?: boolean, quiet?: boolean, iconOnly?: boolean, disabled?: boolean,
+ *   pressed?: boolean }} options  `iconOnly`: the label becomes the tooltip and the accessible name; one `primary` button per screen
+ */
+function button({ label, onClick, icon: name, primary, quiet, iconOnly, disabled, pressed }) {
+  const look = ['mg-button', primary && 'mg-primary', quiet && 'mg-quiet', iconOnly && 'mg-icon-only'].filter(Boolean).join(' ');
+  return el('button', { type: 'button', class: look, onclick: onClick, disabled, title: iconOnly && label, 'aria-label': iconOnly && label,
+    'aria-pressed': pressed === undefined ? null : String(pressed) }, name && icon(name), !iconOnly && label);
+}
+
+/** A line of help or of state. @param {string} text */
+const note = text => el('p', { class: 'mg-note' }, text);
+
+/** Something to know before going on. @param {{ title: string, text: string }} options */
+const notice = ({ title, text }) => el('div', { class: 'mg-notice', role: 'note' }, el('b', {}, title), ' ', text);
+
+/** Says that a function is not there yet, and which version brings it. @param {string} version */
+const planned = version => el('small', { class: 'mg-planned' }, t('planned', { version }));
+
+/**
+ * A choice with its explanation. Without `onClick` it is not a button: it says which version brings it.
+ * @param {{ icon: string, title: string, text: string, onClick?: () => void, version?: string }} options
+ */
+function card({ icon: name, title, text, onClick, version }) {
+  const content = [icon(name), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && planned(version))];
+  if (!onClick) return el('div', { class: 'mg-card' }, ...content);
+  return el('button', { type: 'button', class: 'mg-card', onclick: onClick }, ...content);
+}
+
+// ---- folding sections
+
+/**
+ * A section that folds: the whole header is the button, and shows one line of summary when folded. Its state is kept on the device.
+ * @param {{ id: string, title: string, body: (Node|string)[], summary?: string, open?: boolean }} options  `open`: the first time (true)
+ */
+function section({ id, title, body, summary = '', open = true }) {
+  const now = isOpen(id, open);
+  const content = el('div', { class: 'mg-section-body', id: newId(), hidden: !now }, ...body);
+  const head = el('button', { type: 'button', class: 'ui-fold-head', 'aria-expanded': String(now), 'aria-controls': content.id,
+    onclick: () => fold(element, head.getAttribute('aria-expanded') === 'false') },
+  el('span', { class: 'mg-section-title' }, title), summary && el('span', { class: 'ui-sum' }, summary));
+  const element = el('section', { class: 'mg-section', 'data-fold': id }, el('div', { class: 'ui-fa-box' }, head), content);
+  return element;
+}
+
+function fold(element, open) {
+  element.querySelector('.ui-fold-head').setAttribute('aria-expanded', String(open));
+  element.querySelector('.mg-section-body').hidden = !open;
+  keepOpen(element.dataset.fold, open);
+  drawFoldAll(element.parentElement);
+}
+
+/**
+ * Puts "Fold all" at the right of the headers of the sections of an element, from two of them on. To call once they are in the page.
+ * @param {Element} parent
+ */
+function drawFoldAll(parent) {
+  const all = [...parent.querySelectorAll(':scope > .mg-section')];
+  const anyOpen = all.some(element => !element.querySelector('.mg-section-body').hidden);
+  foldAllIcons(all.map(element => element.querySelector('.ui-fold-head')), anyOpen, () => all.forEach(element => fold(element, !anyOpen)));
+}
+
+// ---- fields
+
+/**
+ * A control with its label, and the reason of a refusal right under it. `refuse(reason)` marks it, `refuse('')` clears the mark.
+ * @param {{ label: string, control: HTMLElement, around?: HTMLElement, help?: string }} options  `around`: what to show, when it
+ *   holds the control
+ * @returns {HTMLElement & { refuse: (reason: string) => void }}
+ */
+function field({ label, control, around = control, help }) {
+  control.id ||= newId();
+  const reason = el('p', { class: 'mg-refusal', id: `${control.id}-why`, role: 'alert', hidden: true });
+  const element = el('div', { class: 'mg-field' }, el('label', { for: control.id }, label), around, help && note(help), reason);
+  element.refuse = why => {
+    reason.textContent = why;
+    reason.hidden = !why;
+    control.setAttribute('aria-invalid', String(Boolean(why)));
+    if (why) control.setAttribute('aria-describedby', reason.id);
+    else control.removeAttribute('aria-describedby');
+  };
+  control.addEventListener('input', () => element.refuse(''));
+  return element;
+}
+
+/**
+ * A line, or several, of text. A refused text stays in the field.
+ * @param {{ label: string, value?: string, onChange: (value: string) => void, check?: (value: string) => string, type?: string,
+ *   placeholder?: string, lines?: number, name?: string, help?: string }} options  `check` returns the reason of a refusal, or ''
+ */
+function textField({ label, value = '', onChange, check = () => '', type = 'text', placeholder, lines = 1, name, help }) {
+  const control = lines > 1 ? el('textarea', { rows: lines, placeholder, name })
+    : el('input', { type, placeholder, name, autocomplete: 'off' });
+  control.value = value;
+  const element = field({ label, control, help });
+  control.addEventListener('change', () => {
+    const why = check(control.value);
+    element.refuse(why);
+    if (!why) onChange(control.value);
+  });
+  return element;
+}
+
+/**
+ * A number between − and +. A comma is read as a point; what is not a number between min and max is refused, with the reason.
+ * @param {{ label: string, value: number, onChange: (value: number) => void, min?: number, max?: number, step?: number, unit?: string,
+ *   name?: string }} options
+ */
+function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name }) {
+  const control = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', name, class: 'mg-number' });
+  const move = way => button({ label: t(way > 0 ? 'kit.more' : 'kit.less', { label }), icon: way > 0 ? 'plus' : 'minus', iconOnly: true,
+    onClick: () => take(Math.min(max, Math.max(min, value + way * step))) });
+  const [less, more] = [move(-1), move(1)];
+  const show = () => {
+    control.value = String(value);
+    less.disabled = value <= min;
+    more.disabled = value >= max;
+  };
+  const take = next => {
+    element.refuse('');
+    const changed = next !== value;
+    value = next;
+    show();
+    if (changed) onChange(value);
+  };
+  const around = el('div', { class: 'mg-stepper' }, less, control, unit && el('span', { class: 'mg-unit' }, unit), more);
+  const element = field({ label, control, around });
+  control.addEventListener('change', () => {
+    const typed = control.value.trim() === '' ? NaN : Number(control.value.trim().replace(',', '.'));
+    if (typed >= min && typed <= max && Number.isFinite(typed)) take(typed);
+    else element.refuse(max === Infinity ? t('kit.atLeast', { min }) : t('kit.between', { min, max }));
+  });
+  show();
+  return element;
+}
+
+/**
+ * A choice between a few values, all of them in sight.
+ * @param {{ label: string, value: string, options: { value: string, label: string }[], onChange: (value: string) => void }} options
+ */
+function segmented({ label, value, options, onChange }) {
+  const buttons = options.map(option => el('button', { type: 'button', role: 'radio', onclick: () => choose(option.value) }, option.label));
+  const mark = () => options.forEach((option, i) => {
+    buttons[i].setAttribute('aria-checked', String(option.value === value));
+    buttons[i].tabIndex = option.value === value ? 0 : -1;
+  });
+  const choose = next => {
+    const changed = next !== value;
+    value = next;
+    mark();
+    if (changed) onChange(value);
+  };
+  const group = el('div', { class: 'mg-segmented', role: 'radiogroup', 'aria-label': label, onkeydown: event => {
+    const next = moveByKey(event, buttons);
+    if (next >= 0) choose(options[next].value);
+  } }, ...buttons);
+  mark();
+  return el('div', { class: 'mg-field' }, el('span', { class: 'mg-label', 'aria-hidden': 'true' }, label), group);
+}
+
+/** Moves the focus in a row of buttons with the arrows, Home and End. Returns the place of the button that takes it, or -1. */
+function moveByKey(event, buttons) {
+  const at = buttons.indexOf(event.target.closest('button')), last = buttons.length - 1;
+  const to = { ArrowLeft: at - 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, Home: 0, End: last }[event.key];
+  if (at < 0 || to === undefined || event.altKey || event.ctrlKey || event.metaKey) return -1;
+  event.preventDefault();
+  const next = (to + buttons.length) % buttons.length;
+  buttons[next].focus();
+  return next;
+}
+
+/**
+ * A list to choose from. The Route Planner dresses it like every list of the family.
+ * @param {{ label: string, value: string, options: ({ value: string, label: string } | { group: string, options: { value: string,
+ *   label: string }[] })[], onChange: (value: string) => void, search?: boolean, name?: string }} options
+ */
+function select({ label, value, options, onChange, search, name }) {
+  const line = option => el('option', { value: option.value }, option.label);
+  const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => onChange(control.value) },
+    ...options.map(item => (item.group === undefined ? line(item) : el('optgroup', { label: item.group }, ...item.options.map(line)))));
+  control.value = value;
+  return field({ label, control });
+}
+
+// ---- windows and messages
+
+/**
+ * A window above the page. Escape, the cross and the backdrop close it; the Route Planner keeps the focus inside, and it goes back where
+ * it was.
+ * @param {{ title: string, body: (Node|string)[], actions?: HTMLElement[], wide?: boolean, onClose?: () => void }} options
+ * @returns {{ element: HTMLElement, close: () => void }}
+ */
+function openWindow({ title, body, actions = [], wide, onClose }) {
+  const before = document.activeElement;
+  const heading = el('h2', { class: 'ui-title', id: newId() }, title);
+  const close = () => {
+    if (!element.isConnected) return;
+    element.remove();
+    if (before?.isConnected) before.focus({ preventScroll: true });
+    onClose?.();
+  };
+  const cross = el('button', { type: 'button', class: 'ui-close', 'aria-label': t('kit.close'), onclick: close }, '×');
+  const element = el('div', { class: 'ui-modal mg-window', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': heading.id },
+    el('div', { class: 'ui-backdrop', onclick: close }),
+    el('div', { class: wide ? 'ui-panel ui-wide' : 'ui-panel' }, cross, heading, el('div', { class: 'mg-window-body' }, ...body),
+      actions.length > 0 && el('div', { class: 'mg-window-actions' }, ...actions)));
+  document.body.append(element);
+  (element.querySelector('.mg-primary') || cross).focus({ preventScroll: true });
+  return { element, close };
+}
+
+/**
+ * Asks before something is lost. The title is the question, the text says what will be lost, the verb is on the button.
+ * @param {{ title: string, text: string, verb: string, cancel?: string }} options
+ * @returns {Promise<boolean>}
+ */
+const confirmLoss = options => askBeforeLoss(options);
+
+/** A short message at the bottom of the page. @param {string} text @param {{ kind?: 'info'|'done'|'error', action?: Object }} [options] */
+const message = (text, options) => showMessage(text, options);
+return { button, note, notice, planned, card, section, drawFoldAll, field, textField, numberField, segmented, moveByKey, select, openWindow, confirmLoss, message };
+})();
+
+/* src/ui/home.js */
+const $src_ui_home = (() => {
+const { el } = $src_ui_dom;
+const { t } = $src_ui_i18n;
+const { card, notice } = $src_ui_kit;
+const { setMode } = $src_ui_rp;
+/** The home page: the ways to start. */
+
+
+
+
+
+/**
+ * @typedef {Object} Start
+ * @property {string} id         names its texts: `start.<id>.title` and `start.<id>.text`
+ * @property {string} icon
+ * @property {(app: import('./app.js').App) => void} [run]  without it, the start is shown with the version that brings it
+ * @property {string} [version]
+ */
+
+/** Stands in for the store of src/core, which is not plugged in yet: a mission with nothing in it and nothing to undo. */
+const nothingYet = () => ({
+  state: null, canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undo() {}, redo() {}, subscribe() {},
+});
+
+/** An empty map, ready to be edited. @type {Start} */
+const blankMap = {
+  id: 'blank',
+  icon: 'select',
+  run(app) {
+    app.openMission(nothingYet());
+    app.show('map');
+    setMode('edit');
+  },
+};
+
+/** What is said wherever a mission can leave the page, until one has been flown. @param {Object} build */
+const notTried = build => !build.triedInDcs && notice({ title: t('notTried.title'), text: t('notTried.text') });
+
+/**
+ * @param {import('./app.js').App} app
+ * @param {{ build: Object, starts: Start[] }} page
+ */
+const homePage = (app, { build, starts }) => el('div', { class: 'mg-home' },
+  el('header', { class: 'mg-heading mg-heading-home' }, el('img', { src: build.insignia, alt: '', width: 72, height: 72 }),
+    el('div', {}, el('h2', { tabindex: -1 }, t('home.title')), el('p', {}, t('home.text')))),
+  el('div', { class: 'mg-cards' }, ...starts.map(start => card({ icon: start.icon, version: start.version,
+    title: t(`start.${start.id}.title`), text: t(`start.${start.id}.text`), onClick: start.run && (() => start.run(app)) }))),
+  notTried(build));
+return { blankMap, notTried, homePage };
+})();
+
+/* src/ui/panels.js */
+const $src_ui_panels = (() => {
+const { el, icon } = $src_ui_dom;
+const { t } = $src_ui_i18n;
+const { button, confirmLoss, planned, section } = $src_ui_kit;
+/** The four panels at the left of the map. */
+
+
+
+
+/**
+ * @typedef {Object} Panel
+ * @property {string} id     names its tab: `tab.<id>`, and `tab.<id>.short` at the bottom of a narrow screen
+ * @property {string} icon
+ * @property {(app: import('./app.js').App) => Node} render  called when the panel appears, and again after each change; what the user is
+ *   typing in keeps the focus if it has a `name`
+ */
+
+/** A panel that is not there yet: one sentence, and the version that brings it. @returns {Panel} */
+const plannedPanel = (id, version) => ({
+  id,
+  icon: id,
+  render: () => el('div', { class: 'mg-empty' }, icon(id), el('h2', { tabindex: -1 }, t(`tab.${id}`)), el('p', {}, t(`${id}.planned`)),
+    planned(version)),
+});
+
+/** @type {Panel} */
+const missionPanel = {
+  id: 'mission',
+  icon: 'list',
+  render: app => el('div', {},
+    el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('mission.unnamed')), el('p', {}, t('mission.empty'))),
+      button({ label: t('mission.close'), quiet: true, onClick: () => close(app) })),
+    section({ id: 'mission.placed', title: t('mission.placed'), body: [el('p', {}, t('mission.placed.text')), planned('MG-V0.1.0')] }),
+    section({ id: 'mission.checks', title: t('mission.checks'), body: [el('p', {}, t('mission.checks.text')), planned('MG-V0.1.0')] })),
+};
+
+async function close(app) {
+  const question = { title: t('mission.close.title'), text: t('mission.close.text'), verb: t('mission.close.verb') };
+  if (!app.store.canUndo || await confirmLoss(question)) app.closeMission();
+}
+
+const triggersPanel = plannedPanel('triggers', 'MG-V0.3.0');
+const settingsPanel = plannedPanel('settings', 'MG-V0.1.0');
+const briefingPanel = plannedPanel('briefing', 'MG-V0.3.0');
+return { missionPanel, triggersPanel, settingsPanel, briefingPanel };
+})();
+
+/* src/ui/finish.js */
+const $src_ui_finish = (() => {
+const { el } = $src_ui_dom;
+const { t } = $src_ui_i18n;
+const { button, card, openWindow } = $src_ui_kit;
+const { notTried } = $src_ui_home;
+/** "Finish…": what comes out of the page. */
+
+
+
+
+
+/**
+ * @typedef {Object} Output
+ * @property {string} id         names its texts: `output.<id>.title` and `output.<id>.text`
+ * @property {string} icon
+ * @property {(app: import('./app.js').App) => void} [run]  without it, the output is shown with the version that brings it
+ * @property {string} [version]
+ */
+
+/**
+ * @param {import('./app.js').App} app
+ * @param {{ build: Object, outputs: Output[] }} page
+ */
+function openFinish(app, { build, outputs }) {
+  const cards = outputs.map(output => card({ icon: output.icon, version: output.version, title: t(`output.${output.id}.title`),
+    text: t(`output.${output.id}.text`), onClick: output.run && (() => output.run(app)) }));
+  const { close } = openWindow({
+    title: t('finish.title'),
+    wide: true,
+    body: [notTried(build) || '', el('div', { class: 'mg-cards mg-cards-wide' }, ...cards)],
+    actions: [button({ label: t('kit.close'), onClick: () => close() })],
+  });
+}
+return { openFinish };
+})();
+
+/* src/ui/tools.js */
+const $src_ui_tools = (() => {
+const { el, icon } = $src_ui_dom;
+const { t } = $src_ui_i18n;
+const { button, moveByKey, planned } = $src_ui_kit;
+const { isOpen, keepOpen, mode, onMode, onTap } = $src_ui_rp;
+/** The editing bar under the map: six tools, and what the chosen one needs to know. */
+
+
+
+
+
+/**
+ * @typedef {Object} Tool
+ * @property {string} id     names its texts: `tool.<id>` on the button, `tool.<id>.text` for what a tap on the map does
+ * @property {string} icon
+ * @property {(app: import('./app.js').App, point: { x: number, y: number }, place: string) => void} [tap]  a tap on the map with this
+ *   tool (`place`: see onTap in rp.js); without it, the bar says which version brings the tool
+ * @property {(app: import('./app.js').App) => Node} [options]  what to choose before the tap; instead of the sentence
+ * @property {string} [version]
+ */
+
+const FOLD = 'tools';
+
+/**
+ * @param {import('./app.js').App} app
+ * @param {Tool[]} tools
+ * @returns {{ element: HTMLElement, render: () => void }}
+ */
+function editingBar(app, tools) {
+  let chosen = tools[0];
+  const element = el('div', { class: 'mg-tools', hidden: true });
+
+  const choose = tool => {
+    chosen = tool;
+    render();
+    element.querySelector('[aria-checked=true]').focus();
+  };
+  const toolButton = tool => el('button', { type: 'button', role: 'radio', 'aria-checked': String(tool === chosen),
+    tabindex: tool === chosen ? 0 : -1, onclick: () => choose(tool) }, icon(tool.icon), t(`tool.${tool.id}`));
+  const fold = open => {
+    keepOpen(FOLD, open);
+    render();
+    element.querySelector('.mg-icon-only').focus();
+  };
+
+  const render = () => {
+    element.hidden = mode() !== 'edit';
+    if (element.hidden) return;
+    const open = isOpen(FOLD, true);
+    const row = el('div', { class: 'mg-tool-row', role: 'radiogroup', 'aria-label': t('tools.label'), onkeydown: event => {
+      const next = moveByKey(event, [...row.children]);
+      if (next >= 0) choose(tools[next]);
+    } }, ...tools.map(toolButton));
+    const foldButton = button({ label: t(open ? 'tools.fold' : 'tools.unfold'), icon: open ? 'down' : 'up', iconOnly: true, quiet: true,
+      onClick: () => fold(!open) });
+    const about = chosen.options?.(app) ?? el('p', {}, t(`tool.${chosen.id}.text`), ' ', !chosen.tap && planned(chosen.version));
+    element.replaceChildren(el('div', { class: 'mg-tool-head' }, row, foldButton),
+      el('div', { class: 'mg-tool-options', hidden: !open }, about));
+  };
+
+  // what the map keeps at its bottom goes above the bar, whose height follows its text
+  new ResizeObserver(() => {
+    const height = element.hidden ? 0 : element.offsetHeight + 14;
+    element.parentElement.style.setProperty('--mg-tools-height', `${height}px`);
+  }).observe(element);
+  onMode(render);
+  onTap((point, place) => chosen.tap?.(app, point, place));
+  return { element, render };
+}
+return { editingBar };
+})();
+
+/* src/ui/shell.js */
+const $src_ui_shell = (() => {
+const { el, icon } = $src_ui_dom;
+const { openFinish } = $src_ui_finish;
+const { homePage } = $src_ui_home;
+const { t } = $src_ui_i18n;
+const { button, drawFoldAll, moveByKey } = $src_ui_kit;
+const { mode, onMode, setMode, setOpenButton, showOnMap } = $src_ui_rp;
+const { editingBar } = $src_ui_tools;
+/** The frame of the page: the tabs, the panel, its foot, the commands on the map. */
+
+
+
+
+
+
+
+
+/**
+ * @typedef {Object} Page   the parts that src/main.js puts together
+ * @property {{ version: string, devMark: string, triedInDcs: boolean, pictogram: string, insignia: string }} build
+ * @property {import('./panels.js').Panel[]} panels
+ * @property {import('./tools.js').Tool[]} tools
+ * @property {import('./home.js').Start[]} starts
+ * @property {import('./finish.js').Output[]} outputs
+ */
+
+/**
+ * Builds the frame in the page of the Route Planner. To call once the map is ready.
+ * @param {import('./app.js').App} app
+ * @param {Page} page
+ * @returns {{ render: () => void }}  `render` writes everything again, after a change of language for example
+ */
+function buildShell(app, page) {
+  const mapTab = { id: 'map', icon: 'map' };
+  const [first, ...others] = page.panels;
+  const sideTabs = el('div', { class: 'mg-tabs', role: 'tablist' });
+  const bottomTabs = el('div', { class: 'mg-bottom', role: 'tablist' });
+  const content = el('div', { class: 'mg-panel', role: 'tabpanel', id: 'mg-panel' });
+  const foot = el('div', { class: 'mg-foot' });
+  const commands = el('div', { class: 'mg-commands' });
+  const tools = editingBar(app, page.tools);
+  document.getElementById('panel').append(el('div', { id: 'mg' }, sideTabs, content, foot));
+  document.querySelector('.mapwrap').append(commands, tools.element);
+  document.body.append(bottomTabs);
+
+  const start = id => page.starts.find(item => item.id === id);
+  const render = () => {
+    document.body.dataset.mgView = app.onMap ? 'map' : 'panel';
+    drawTabs(app, sideTabs, page.panels, app.panel, id => t(`tab.${id}`));
+    drawTabs(app, bottomTabs, [first, mapTab, ...others], app.onMap ? 'map' : app.panel, id => t(`tab.${id}.short`), true);
+    drawPanel(app, page, content);
+    drawFoot(app, page, foot, start('generate'));
+    drawCommands(app, commands);
+    tools.render();
+  };
+
+  setOpenButton(start('open').run ? () => start('open').run(app) : null);
+  onMode(name => name === 'edit' && !app.store && start('blank').run(app));
+  document.addEventListener('keydown', event => undoByKey(app, event));
+  app.onChange(what => {
+    render();
+    if (what === 'mission' && !app.store && mode() === 'edit') setMode('read');
+    if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
+  });
+  render();
+  return { render };
+}
+
+function drawTabs(app, row, tabs, current, label, withIcons) {
+  const focused = row.contains(document.activeElement);
+  const buttons = tabs.map(tab => el('button', { type: 'button', role: 'tab', 'data-tab': tab.id, 'aria-controls': 'mg-panel',
+    'aria-selected': String(tab.id === current), tabindex: tab.id === current ? 0 : -1, onclick: () => app.show(tab.id) },
+  withIcons && icon(tab.icon), label(tab.id)));
+  row.setAttribute('aria-label', t('tabs.label'));
+  row.onkeydown = event => {
+    const next = moveByKey(event, [...row.children]);
+    if (next >= 0) app.show(tabs[next].id);
+  };
+  row.replaceChildren(...buttons);
+  if (focused) row.querySelector('[aria-selected=true]').focus();
+}
+
+/** Writes the panel again. The place of the scroll and the field being typed in survive, unless it is another panel. */
+function drawPanel(app, page, content) {
+  const shown = app.store ? app.panel : `${app.panel} without a mission`;
+  const same = content.dataset.shown === shown;
+  const { scrollTop } = content;
+  const name = content.contains(document.activeElement) ? document.activeElement.name : '';
+  const panel = page.panels.find(item => item.id === app.panel);
+  const isHome = panel === page.panels[0] && !app.store;
+  content.replaceChildren(isHome ? homePage(app, page) : panel.render(app), signature(page.build));
+  content.dataset.shown = shown;
+  content.setAttribute('aria-label', t(`tab.${panel.id}`));
+  content.querySelectorAll('.mg-section:first-of-type').forEach(section => drawFoldAll(section.parentElement));
+  content.scrollTop = same ? scrollTop : 0;
+  if (same && name) content.querySelector(`[name="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+}
+
+function signature(build) {
+  const version = el('span', {}, build.version);
+  if (build.devMark) version.setAttribute(build.devMark, '');
+  const pictogram = el('img', { src: build.pictogram, alt: '', width: 24, height: 24 });
+  return el('p', { class: 'mg-signature' }, pictogram, t('family'), ' · ', version);
+}
+
+/** One full button per screen: generating before there is a mission, finishing after. */
+function drawFoot(app, page, foot, generate) {
+  const buttons = [
+    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app) }),
+    app.store && button({ label: t('foot.finish'), icon: 'finish', primary: true, onClick: () => openFinish(app, page) }),
+  ].filter(Boolean);
+  foot.hidden = !buttons.length;
+  foot.replaceChildren(...buttons);
+}
+
+function drawCommands(app, commands) {
+  const { store } = app;
+  const named = (key, action) => (action ? t(`${key}.named`, { action }) : t(key));
+  const command = options => button({ ...options, iconOnly: true });
+  commands.replaceChildren(
+    command({ label: t('map.overview'), icon: 'overview', onClick: () => showOnMap() }),
+    command({ label: named('undo', store?.undoLabel), icon: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
+    command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }));
+}
+
+/** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, except where the browser has its own undo, in drawing mode and under a window. */
+function undoByKey({ store }, event) {
+  const key = event.key.toLowerCase();
+  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key) || mode() === 'draw') return;
+  if (event.target.closest('input, textarea, [contenteditable], [role=dialog]')) return;
+  event.preventDefault();
+  const redo = key === 'y' || event.shiftKey;
+  if (redo && store.canRedo) store.redo();
+  if (!redo && store.canUndo) store.undo();
+}
+return { buildShell };
+})();
+
 /* src/main.js */
 const $src_main = (() => {
-const { prepareMap } = $src_ui_rp;
-/** The page: puts the parts together. */
+const { createApp } = $src_ui_app;
+const { blankMap } = $src_ui_home;
+const { embeddedTexts, useLanguage } = $src_ui_i18n;
+const { briefingPanel, missionPanel, settingsPanel, triggersPanel } = $src_ui_panels;
+const { language, mapReady, onLanguage, prepareMap } = $src_ui_rp;
+const { buildShell } = $src_ui_shell;
+/** The page: puts the parts together. A new panel, tool, start or output is a module of src/ui and one line here. */
 
 
-prepareMap({
-  theatres: ['Syria'],
-  texts: { fr: {}, en: {} },
-  brand: { name: 'MISSION GENERATOR', pictogram: globalThis.MG_BUILD.pictogram },
+
+
+
+
+
+const NEXT = 'MG-V0.1.0';
+const build = globalThis.MG_BUILD;
+const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
+
+const page = {
+  build,
+  panels: [missionPanel, triggersPanel, settingsPanel, briefingPanel],
+  starts: [{ id: 'generate', icon: 'dice', version: NEXT }, blankMap, { id: 'open', icon: 'folder', version: NEXT }],
+  tools: ['select', 'unit', 'template', 'building', 'target', 'flight'].map(id => ({ id, icon: id, version: NEXT })),
+  outputs: [
+    { id: 'miz', icon: 'file', version: NEXT },
+    { id: 'missionPlan', icon: 'briefing', version: NEXT },
+    { id: 'packages', icon: 'package', version: NEXT },
+    { id: 'layers', icon: 'layers', version: NEXT },
+  ],
+};
+
+prepareMap({ theatres: ['Syria'], texts, pictogram: build.pictogram });
+mapReady().then(() => {
+  const app = createApp();
+  useLanguage(language(), texts[language()]);
+  const shell = buildShell(app, page);
+  onLanguage(code => {
+    useLanguage(code, texts[code]);
+    shell.render();
+  });
+  globalThis.missionGenerator = app;       // for the console and the tests of the page
 });
 return {  };
 })();

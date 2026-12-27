@@ -4,8 +4,8 @@ import subprocess
 
 import pytest
 
+from common import ROOT
 import bundle
-from conftest import ROOT
 
 
 @pytest.fixture
