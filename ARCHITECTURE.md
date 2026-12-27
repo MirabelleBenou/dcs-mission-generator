@@ -121,7 +121,7 @@ meta = {
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
   objective: { group: groupId } | { target: id } | null,
   generator: { order, tries, slots, refused, summary } | null,   // the last draw: what was asked, the groups of each slot, what it said
-  briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then (section 12)
+  briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then. `dcs.…`: what the .miz was given (section 12)
   drawings: [layer]                      // what is drawn by hand on the map of the page, as the layers of Mission Plan
 }
 ```
@@ -359,7 +359,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 |---|---|
 | `sets.js` | what was put as one thing and stands in several groups, by the `site` of a draw or the `set` of a template: one line, moved and taken away whole unless one of its groups is in hand by itself |
 | `held.js` | what is in hand, and how it is taken (above) |
-| `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking |
+| `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
 | `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
@@ -427,6 +427,7 @@ writeBriefing(state, options)       // { lang, intel, title, sections: [{ id, ti
 options = {
   intel: 'known' | 'exact' | 'none',      // what the players are told of the enemy; 'known' if it is not said
   side: 'blue' | 'red',                   // the side the files are for; without it, that of the players or of what was placed
+  attackers: 'blue' | 'red',              // who goes for an objective that is only a place of the map, when no order says it; `side` if not said
   lang: 'fr' | 'en',
   terrain,                                // Terrain or null: only its towns and airfields, to say where things are
   seed, createdAt,                        // the ids and the date of the files: nothing here reads the clock or throws dice
@@ -435,11 +436,13 @@ options = {
 line = { key, text, written, corrected, stale }
 ```
 
-**In the `.miz`**, `withDcsTexts(state, options)` of `in_dcs.js` gives the mission with its briefing written where DCS shows it: the situation and the weather to everybody, the rest to the side of the players. The open mission does not change. A mission of ours always takes it; a file that has a text of somebody else (`whoseTexts`) keeps it unless the user says otherwise.
+**In the `.miz`**, `withDcsTexts(state, options)` of `in_dcs.js` gives the mission with its briefing written where DCS shows it. The players of both sides read the situation: it only has the context (theatre, region, date, hour) and the weather. Everything else is in the task of the side; when both sides have players, each has its own. The open mission does not change.
+
+**Whose briefing a file has.** `withDcsTexts` also notes in `meta.briefing` what it wrote (`dcs.situation`, `dcs.blueTask`, `dcs.redTask`, `dcs.title`) and what with (`dcs.intel`, `dcs.lang`, `dcs.side`). `fileBriefing(state)` compares them with a file that was just opened: `ours` only if the four are the same to the letter and the level is said; `changed` names those that are not. The page keeps the answer with the work (`work.file`), and `missionToGive(app)` of `finish.js` decides: a mission made here, or a file of ours, takes the briefing without a question, at the level and in the language of the file; a file of ours that nobody touched keeps it to the letter; any other file keeps its own unless the user ticks the box. `withLevel` only notes the level that was chosen.
 
 **The secrets.** The four are written from a picture of the mission (`picture.js`) that only has what the players are told; none of them reads the state. `known`: the objective, and the air defences that stand there from the start, each in the middle of its MGRS square of one kilometre; patrols, moving groups, late activations, groups hidden on the F10 map and other troops are left out. `none`: the objective, somewhere in a circle of 5 km whose centre is off. `exact`: everything. Below `exact`, a waypoint that stands for the objective or for a threat goes where they are said to be, so a package is not the route of the mission: `ROUTE_CHANGED` says which points. A new output starts from the picture too.
 
-**The briefing** has eight sections: `situation`, `enemy`, `objective`, `execution`, `flights`, `weather`, `timings`, `frequencies`. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language and, for the first four sections, one level. Corrected lines go to the work file as they are.
+**The briefing** has nine sections: `context`, `situation`, `enemy`, `objective`, `execution`, `flights`, `weather`, `timings`, `frequencies`. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language; for one side too, but in `context` and `weather`, that both sides read; and for one level in `situation`, `enemy`, `objective` and `execution`. Corrected lines go to the work file as they are.
 
 **Warnings** are for whoever makes the mission, never in a file: `{ code, params, refs }`.
 
