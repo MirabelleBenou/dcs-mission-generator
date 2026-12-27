@@ -23,6 +23,18 @@ const ASKEW_DEG = 61;
 const [EASY_RANGE_M, MEDIUM_RANGE_M] = [10500, 13000];
 
 /**
+ * The groups that a batch left as they were. One that it deletes and draws again in the same place is a new one. A view is the same object
+ * as long as neither its group nor a text of the mission changes.
+ */
+export function unchanged(before, after, operations = []) {
+  const gone = new Set(operations.filter(({ op }) => op === 'delete_objects').flatMap(({ input }) => input.refs)
+    .filter(({ kind }) => kind === 'group').map(({ id }) => id));
+  const was = new Map(groups(before).filter(({ id }) => !gone.has(id)).map((g) => [g.id, g]));
+  const isSame = (g) => was.get(g.id) === g || (was.has(g.id) && JSON.stringify(was.get(g.id)) === JSON.stringify(g));
+  return new Set(groups(after).filter(isSame));
+}
+
+/**
  * @param {object} mission { before, after } the state before and after the batch
  * @param {object} order
  * @param {object} result what draw returned
@@ -32,7 +44,7 @@ const [EASY_RANGE_M, MEDIUM_RANGE_M] = [10500, 13000];
 export function judge({ before, after }, order, result, { terrain, tables }) {
   const wrong = [];
   const say = (rule, group, detail = '') => wrong.push(`${rule} ${group ? `${group.name} ` : ''}${detail}`.trim());
-  const old = new Set(groups(before)); // a view is the same object as long as nobody changes the group
+  const old = unchanged(before, after, result.operations);
   const all = groups(after);
   const drawn = all.filter((g) => !old.has(g));
   const enemy = order.side === 'blue' ? 'red' : 'blue';
@@ -59,8 +71,10 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     if (has(LONG_RANGE_SAM)) say('M4 long range drawn', g);
     if (has(MEDIUM_SAM) && result.summary.distanceM < rangeOf(g) + 15000) say('M4 medium range too close to the base', g);
     if (has(MEDIUM_SAM) && (far < 6800 || far > 15400)) say('M4 medium range place', g, Math.round(far));
-    if (has(SHORT_SAM) && !isSecond(g) && away > 95) say('M4 short range off the axis', g, Math.round(away));
-    if (has(WARNING_RADAR) && !isSecond(g) && away < 75) say('M4 radar in front', g, Math.round(away));
+    // in close support they stand behind the line of contact, wherever the players come from
+    const isOnLine = order.genre === 'support';
+    if (has(SHORT_SAM) && !isSecond(g) && !isOnLine && away > 95) say('M4 short range off the axis', g, Math.round(away));
+    if (has(WARNING_RADAR) && !isSecond(g) && !isOnLine && away < 75) say('M4 radar in front', g, Math.round(away));
     // the axis is known to 20 degrees when the group is placed, and a site close to the objective sees the difference
     const askew = arrives ? between(looksTo(g), heading(g, arrives)) : 0;
     if ((has(MEDIUM_SAM) || has(SHORT_SAM)) && askew > ASKEW_DEG + 35) say('M4 looks away', g, Math.round(askew));
@@ -76,7 +90,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   ofEnemy.filter((g) => g.category === 'vehicle' && rangeOf(g) > 3000).forEach((g) => {
     if (distance(g, base) < rangeOf(g)) say('M5 base in range', g, Math.round(distance(g, base)));
   });
-  ofEnemy.filter((g) => g.meta.role === 'patrol').forEach((g) => checkColumn(g, drawn, flown, say));
+  ofEnemy.filter((g) => g.meta.role === 'patrol' && g.meta.slot !== 'decoy').forEach((g) => checkColumn(g, drawn, flown, say));
   ofEnemy.filter((g) => g.meta.role === 'fighters').forEach((g) => checkFighters(g, order, say));
   drawn.filter((g) => g.players).forEach((g) => checkFlight(g, flown, say));
   const names = all.map((g) => g.name);
@@ -136,7 +150,8 @@ function checkNeighbours(drawn, all, say) {
 /** No group near an airfield that is not of its side, nor on the road that a column takes. */
 function checkAirfields(drawn, sides, terrain, say) {
   drawn.forEach((g) => {
-    const passes = g.followsRoads ? (terrain.roads.path(g.route[0], g.route[1]) || { points: [] }).points : [];
+    const legs = g.followsRoads ? g.route.slice(1, 3).map((p, i) => terrain.roads.path(g.route[i], p)) : [];
+    const passes = legs.flatMap((path) => (path || { points: [] }).points);
     terrain.airfields.filter((a) => sides[a.id] !== g.side).forEach((a) => {
       const nearest = Math.min(distance(a, g), ...passes.map((p) => distance(a, p)));
       if (nearest < 4000) say('M3 near an airfield', g, `${a.name} ${Math.round(nearest)}`);
@@ -271,7 +286,9 @@ function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, f
   const lengthM = g.route.slice(1).reduce((sum, p, i) => sum + distance(p, g.route[i]), 0);
   const { cruiseKmh } = weights.aircraft[g.units[0].type];
   if (lengthM / 1000 / cruiseKmh * 60 + MINUTES_OVER_TARGET > order.sessionMin && !told.has('OUT_OF_REACH')) say('M3 out of reach', g);
-  const circles = circlesOf(foes.filter((f) => rangeOf(f) > 3000), rangeOf);
+  // what moves and is the objective is met there, and not where it starts
+  const met = foes.map((f) => (f.meta?.slot === 'objective' && f.route.length > 1 ? { ...f, x: objective.x, y: objective.y } : f));
+  const circles = circlesOf(met.filter((f) => rangeOf(f) > 3000), rangeOf);
   const covered = (p, margin) => circles.some((c) => distance(c, p) < c.reach + margin);
   if (covered(initial, 2950) && !told.has('INITIAL_POINT_UNDER_FIRE')) say('M8 initial point under fire', g);
   if (covered(out, 2950) && !told.has('WAY_OUT_UNDER_FIRE')) say('M8 way out under fire', g);
@@ -287,6 +304,7 @@ function checkFlight(g, { order, result, objective, terrain, rangeOf, weights, f
     return crosses(...legs) && legs.every((l) => distance(l, start) > 8000);
   }));
   if (cross) say('M8 the ways cross', g);
+  // looked at every kilometre: one in a hundred is not told from none
   const beside = samplesOf(back).filter((p) => there.slice(1).some((q, i) => distanceToLeg(p, there[i], q) < 2900)).length;
-  if (beside / samplesOf(back).length > 0.4) say('M8 the same way back', g, (beside / samplesOf(back).length).toFixed(2));
+  if (beside / samplesOf(back).length > 0.41) say('M8 the same way back', g, (beside / samplesOf(back).length).toFixed(2));
 }

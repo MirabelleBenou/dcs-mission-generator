@@ -1,13 +1,17 @@
 /** The players' flights: where they start and the way they go. */
 
-import { distance } from '../core/geo.js';
+import { distance, headingTo } from '../core/geo.js';
+import { assignment } from '../core/loadouts.js';
+import { roleOf } from '../core/tasks.js';
 import { aircraftFacts } from './budget.js';
 import { asBase, hasRoom, neighboursOf } from './bases.js';
+import { GENRES } from './genres.js';
+import { angleBetween } from './geometry.js';
 import { planRoute } from './route.js';
 
 const ON_AIRFIELD_M = 5000;
 /** A route read back from the mission may differ from what was written by a rounding. */
-const SAME = { metres: 2, kmh: 1 };
+const SAME = { metres: 2, kmh: 1, seconds: 2 };
 
 /**
  * The flights of the order, whether they are already in the mission or still to be placed.
@@ -17,9 +21,18 @@ export function readFlights(order, mission, tables) {
   const read = order.players.flights.map((asked, i) => {
     const isNew = asked.groupId === undefined;
     const flight = isNew ? newFlight(asked, order.side, mission, tables) : flightInMission(asked.groupId, mission, tables);
-    return flight.code ? { role: 'flight', ...flight } : { slot: `flight${i + 1}`, ...flight };
+    if (flight.code) return { role: 'flight', ...flight };
+    return { slot: `flight${i + 1}`, ...flight, role: roleIn(order, flight, tables) };
   });
   return { flights: read.filter((f) => !f.code), refused: read.filter((f) => f.code) };
+}
+
+/** What a flight is for in this mission. One that was there does what its author gave it to do. */
+function roleIn({ genre, date }, { type, category, group }, tables) {
+  const { roles } = GENRES[genre];
+  const year = Number(date.slice(0, 4));
+  const given = (role) => (group ? roleOf(group.task) : assignment(tables, { category, type, role, year }).role);
+  return roles.find((role) => given(role) === role) ?? roles.at(-1);
 }
 
 function newFlight({ type, count, airfieldId }, side, mission, tables) {
@@ -59,7 +72,10 @@ function isRouteOurs({ id, route, meta }, written) {
 
 /** The core puts a landing at the height and in the middle of its airfield: only the airfield says whose it is. */
 const isSamePoint = (p, ours) => (p.type === 'land' ? p.airbaseId === ours.airbaseId : distance(p, ours) < SAME.metres
-  && Math.abs(p.speedKmh - ours.speedKmh) < SAME.kmh && Math.abs(p.altM - ours.altM) < SAME.metres);
+  && Math.abs(p.altM - ours.altM) < SAME.metres && comesTheSame(p, ours));
+/** At a speed, or at an hour. */
+const comesTheSame = (p, ours) => (ours.etaS === undefined ? Math.abs(p.speedKmh - ours.speedKmh) < SAME.kmh
+  : p.timeLocked && Math.abs(p.etaS - ours.etaS) < SAME.seconds);
 
 /** Gives each flight a base with room for it beside the others. The ones without any are refused. */
 export function settleFlights(world, scene) {
@@ -90,6 +106,27 @@ export function chooseApproach(random, world, { base, objective }, circles) {
   return planRoute(random, needOf(world, objective, circles, { base, category, cruiseKmh }));
 }
 
+/** How high the ground stands between a site of missiles and helicopters that come from there, in degrees; undefined for any other case. */
+function hiddenDeg({ order, terrain }, objective, category, headingDeg) {
+  if (order.genre !== 'airDefence' || category !== 'helicopter' || !terrain.horizonDeg) return undefined;
+  return Math.max(0, terrain.horizonDeg(objective, headingDeg) ?? 0);
+}
+
+/** Nobody fires over his own troops. Helicopters come to a site of missiles from where the ground hides them best. */
+const OVER_FRIENDS = { withinDeg: 40, costM: 60000 };
+const IN_SIGHT = { hiddenFromDeg: 4, costPerDegM: 6000 };
+
+/** Does an arrival from there fire over our own troops? A coast or a border may leave no other way. */
+export const isOverFriends = (objective, headingDeg) => Boolean(objective.friends)
+  && angleBetween(headingDeg, headingTo(objective, objective.friends)) < OVER_FRIENDS.withinDeg;
+
+/** @returns {((headingDeg: number) => number)|undefined} what an arrival from there costs, in metres of detour */
+function dislikesOf(world, objective, category) {
+  if (objective.friends) return (headingDeg) => (isOverFriends(objective, headingDeg) ? OVER_FRIENDS.costM : 0);
+  return (headingDeg) => IN_SIGHT.costPerDegM
+    * Math.max(0, IN_SIGHT.hiddenFromDeg - (hiddenDeg(world, objective, category, headingDeg) ?? IN_SIGHT.hiddenFromDeg));
+}
+
 /** One route per base and speed: flights that leave together go together. */
 export function routeFlights(random, world, scene, circles) {
   const known = new Map();
@@ -99,10 +136,12 @@ export function routeFlights(random, world, scene, circles) {
       const need = needOf(world, scene.objective, circles, flight);
       known.set(key, planRoute(random(), { ...need, arrivalDeg: scene.approach.arrivalDeg }));
     }
-    return { ...flight, route: known.get(key) };
+    const route = known.get(key);
+    return { ...flight, route, hiddenDeg: hiddenDeg(world, scene.objective, flight.category, route.arrivalDeg) };
   });
 }
 
-const needOf = ({ order, terrain }, objective, circles, { base, category, cruiseKmh }) => ({
-  base, objective, circles, category, cruiseKmh, sessionMin: order.sessionMin, terrain,
+const needOf = (world, objective, circles, { base, category, cruiseKmh }) => ({
+  base, objective, circles, category, cruiseKmh, sessionMin: world.order.sessionMin, terrain: world.terrain,
+  dislikes: dislikesOf(world, objective, category),
 });

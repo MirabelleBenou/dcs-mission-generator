@@ -2,13 +2,15 @@
 
 import { distance } from '../core/geo.js';
 import { airfieldDefencePoints, runwayOf } from './airfield.js';
+import { meetFriends } from './contact.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
-import { travel } from './geometry.js';
+import { GENRES } from './genres.js';
 import { placeUnits } from './ground.js';
-import { OBJECTIVE_KINDS } from './kinds.js';
-import { BASE_MARGIN_M, FAR_FROM_ASKED_M } from './limits.js';
+import { BASE_MARGIN_M } from './limits.js';
+import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
-import { between, pick } from './random.js';
+import { pick } from './random.js';
+import { SEARCH_RINGS_M, drawPoint, hasSide, inReach, isOnEnemySide, ringTouches, shuffle } from './search.js';
 import { findTemplate } from './templates.js';
 import { circleOf, covers, isLongArm } from './threats.js';
 
@@ -20,10 +22,8 @@ const ROAD_WITHIN_M = 1500;
 const ROAD_TO_BUILDINGS_M = 400;
 const TOWN_CLEARANCE_M = 1500;
 const TOWN_NEAR_M = 6000;
-const SEARCH_RINGS_M = [FAR_FROM_ASKED_M, 6000, 12000, 20000];
 const TOWN_RADIUS_M = 1800;
 const BUILDING = { minLengthM: 30, maxLengthM: 160, minWidthM: 14 };
-const BASE_CLEARANCE_M = 6000;
 /** These want to see far: a height is worth more to them than a road or a town. */
 const WANT_A_VIEW = new Set(['earlyWarning', 'radioRelay']);
 const VIEW_WORTH_M = 20;
@@ -32,7 +32,7 @@ const DECK_WIDTH_M = 16;
 
 /**
  * @typedef {object} Scene
- * @property {string} kind one of the thirteen, or 'given' for what the user chose
+ * @property {string} kind one of those of the genre, or 'given' for what the user chose
  * @property {object} base { x, y, airfield }
  * @property {object} objective { x, y, radiusM } and what makes it: { template, units }, { target } or { airfield, runway, level }
  */
@@ -43,12 +43,12 @@ const DECK_WIDTH_M = 16;
  * @returns {Scene|{ code: string, params?: object }}
  */
 export function chooseScene(world, random, bases) {
-  const { kind: wanted } = world.order.objective;
-  const kinds = wanted === 'any' ? shuffle(random, OBJECTIVE_KINDS) : [wanted];
+  const { genre, objective: { kind: wanted } } = world.order;
+  const kinds = wanted === 'any' ? shuffle(random, GENRES[genre].kinds) : [wanted];
   let failure = null;
   if (!bases.length) return { code: 'NO_BASE' };
   for (const kind of kinds) {
-    const search = SEARCHES[kind] || searchSite;
+    const search = SEARCH_OF_GENRE[genre] || SEARCHES[kind] || searchSite;
     for (const base of bases) {
       const objective = search(world, random, kind, base);
       if (!objective.code) return { kind, base, objective };
@@ -58,13 +58,16 @@ export function chooseScene(world, random, bases) {
   return failure;
 }
 
-function searchSite(world, random, kind, base) {
+/**
+ * @param {(site: object, template: object) => object|null} [complete] what else has to fit around a site; without it, the site is enough
+ */
+function searchSite(world, random, kind, base, complete = (site) => site) {
   const { canSuppress } = world.players;
   const { groups, code } = objectiveGroups(kind, world.budget, world.means, { canSuppress, sam: world.order.objective.sam });
   if (code) return { code, ...(code === 'NOT_IN_SERVICE' && { params: { year: world.means.year } }) };
   let failure = null;
   for (const group of groups) {
-    const found = searchPlace(world, random, kind, group, base);
+    const found = searchPlace(world, random, { kind, group, base, complete });
     if (!found.code) return found;
     failure = failure || found;
   }
@@ -72,7 +75,7 @@ function searchSite(world, random, kind, base) {
 }
 
 /** Compares a few places where this group would stand, and keeps the likeliest. */
-function searchPlace(world, random, kind, group, base) {
+function searchPlace(world, random, { kind, group, base, complete }) {
   const { means, order, terrain } = world;
   const { reach } = world.players;
   const layout = random() < 0.5 && findTemplate(group.templateId, means.tables).layouts.length > 1 ? 'B' : 'A';
@@ -88,7 +91,8 @@ function searchPlace(world, random, kind, group, base) {
     const point = drawPoint(random, Math.max(i / POINT_TRIES, tried / SITE_TRIES), order.objective.near, base, reach);
     if (terrain.ground(point) !== 'free' || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
     if (++tried > SITE_TRIES / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
-    const site = siteAt(world, template, point, rules);
+    const placed = siteAt(world, template, point, rules);
+    const site = placed && complete(placed, template);
     if (!site) continue;
     seen++;
     const score = random() + (ringTouches(terrain, point, TOWN_NEAR_M, 'town') ? 1 : 0) + (site.roadM < 700 ? 0.6 : 0)
@@ -96,18 +100,24 @@ function searchPlace(world, random, kind, group, base) {
       + (WANT_A_VIEW.has(kind) ? viewScore(terrain, point, base) / VIEW_WORTH_M : 0);
     if (!best || score > best.score) best = { score, site };
   }
-  return best ? withinBudget(world, template, best.site) : { code: 'NO_PLACE' };
+  return best ? withinBudget(world, template, best.site, complete) : { code: 'NO_PLACE' };
 }
 
 /** Levels are nested, so a lower one stands where the higher one did. */
-function withinBudget(world, template, site) {
+function withinBudget(world, template, site, complete) {
   const left = world.budgetAt(site);
-  if (template.threatPoints <= left) return { ...site, template };
+  if (template.threatPoints <= left) return { template, ...site };
   const group = bestLevel(template.id, left, world.means);
   if (!group) return { code: 'BUDGET_SPENT' };
   const lighter = world.means.resolve(group.templateId, group.level, template.layout);
-  return { ...site, units: placeUnits(lighter.units, site, site.headingDeg), radiusM: lighter.radiusM, template: lighter };
+  const { x, y, headingDeg, roadM } = site;
+  const units = placeUnits(lighter.units, site, headingDeg);
+  const found = complete({ x, y, headingDeg, roadM, units, radiusM: lighter.radiusM }, lighter);
+  return found ? { template: lighter, ...found } : { code: 'NO_PLACE' };
 }
+
+/** Close support: a site of the enemy, with our force in front of it. */
+const searchContact = (world, random, kind, base) => searchSite(world, random, kind, base, meetFriends(world, random, base));
 
 /** Near a place, the nearest bridge. Anywhere, one whose deck was measured if there is one: a zone drawn around another may miss it. */
 function searchBridge(world, random, kind, base) {
@@ -156,9 +166,8 @@ export function runwayObjective({ means, budgetAt }, airfield, runway) {
   return { x: runway.x, y: runway.y, radiusM: runway.lengthM / 2, airfield, runway, level };
 }
 
-const hasSide = ({ airfields }, side) => airfields.some((a) => a.side === side);
-
 const SEARCHES = { bridge: searchBridge, building: searchBuilding, runway: searchRunway };
+const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch };
 
 /** One of the objects DCS already drew: the nearest to the wanted place, or any the players can reach. */
 function pickOnMap(world, random, base, list, isAirfield = false) {
@@ -171,40 +180,4 @@ function pickOnMap(world, random, base, list, isAirfield = false) {
   const inRange = list.filter((o) => inReach(world, o, base) && (isAirfield || isOnEnemySide(world, o, base)));
   const covered = inRange.filter((o) => world.terrain.roads.coverage(o) === 'fine');
   return inRange.length ? pick(random, covered.length ? covered : inRange) : null;
-}
-
-const inReach = (world, p, base) => {
-  const d = distance(p, base);
-  return d >= world.players.reach.minM * 0.7 && d <= world.players.reach.maxM;
-};
-
-/** Closer to an enemy airfield than to one of ours, when the mission says whose they are. */
-function isOnEnemySide(world, point, base) {
-  const { mission, order, enemy } = world;
-  if (distance(point, base) < BASE_CLEARANCE_M) return false;
-  if (order.objective.near || !hasSide(mission, enemy)) return true;
-  const nearestM = (side) => Math.min(...mission.airfields.filter((a) => a.side === side).map((a) => distance(a, point)));
-  return nearestM(enemy) < nearestM(order.side);
-}
-
-/** Around the wanted place, wider and wider; or anywhere the players can reach. */
-function drawPoint(random, progress, near, base, reach) {
-  if (near) return travel(near, random() * 360, random() * SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)]);
-  return travel(base, random() * 360, between(random, reach.minM, reach.maxM));
-}
-
-function ringTouches(terrain, point, radiusM, ground) {
-  for (let d = Math.min(500, radiusM); d <= radiusM; d += 500) {
-    for (let a = 0; a < 360; a += 45) if (terrain.ground(travel(point, a, d)) === ground) return true;
-  }
-  return false;
-}
-
-function shuffle(random, list) {
-  const out = list.slice();
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }

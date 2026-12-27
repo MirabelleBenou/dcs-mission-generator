@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { before, test } from 'node:test';
 import { groups } from '../../../src/core/views.js';
-import { OBJECTIVE_KINDS } from '../../../src/engine/kinds.js';
+import { GENRES } from '../../../src/engine/genres.js';
 import { LEVELS } from '../../../src/export/picture.js';
 import { LANGUAGES } from '../../../src/export/words.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
@@ -11,7 +11,7 @@ import { orderWith, play } from '../engine/mission_kit.js';
 import { assertKeeps, assertSound, outputsOf } from './checks.js';
 import { Mission } from './missions.js';
 
-const DRAWS = 208;
+const DRAWS = { strike: 208, support: 60, interdiction: 60, airDefence: 60 };
 const FLIGHTS = [
   [{ type: 'Mi-24P', count: 4 }],
   [{ type: 'Mi-24P', count: 2 }, { type: 'Mi-8MT', count: 2 }],
@@ -27,13 +27,15 @@ before(async () => {
 });
 
 /** A mission of the generator, its ids far from any other number, or null when nothing could be drawn. */
-function drawn(n) {
+function drawn(genre, n) {
   const [side, period] = [n % 2 ? 'red' : 'blue', n % 3 ? 'coldWar' : 'modern'],
     mission = new Mission({ title: `NOM ${n}`, startS: ((n * 700) % 1440) * 60 });
   mission.vehicles(side, { x: 260000, y: 380000 }, ['Ural-375'], { name: 'Far away' });
   const near = terrain.airfields.find((a) => a.name === BASES[n % BASES.length]),
-    objective = { kind: OBJECTIVE_KINDS[n % OBJECTIVE_KINDS.length], ...(n % 4 === 0 && { near: { x: near.x + 20000, y: near.y } }) };
+    { kinds } = GENRES[genre],
+    objective = { kind: kinds[n % kinds.length], ...(n % 4 === 0 && { near: { x: near.x + 20000, y: near.y } }) };
   const order = orderWith({
+    genre,
     seed: `briefing ${n}`,
     side,
     period,
@@ -46,16 +48,22 @@ function drawn(n) {
   return result.summary ? { state: after, enemy: groups(after).filter((g) => g.side !== side) } : null;
 }
 
-test('the missions of the generator have sound briefings, and their files keep the secrets', () => {
+/** Where the enemy goes is as secret as where it is. */
+const placesOnTheWay = (enemy) => enemy.flatMap(({ name, id, route }) => route.slice(1).map(({ x, y }) => ({ name, id, x, y, units: [] })));
+
+for (const [genre, draws] of Object.entries(DRAWS)) test(`${genre}: sound briefings, and files that keep the secrets`, () => {
   let read = 0;
-  for (let n = 0; n < DRAWS; n++) {
-    const mission = drawn(n);
+  for (let n = 0; n < draws; n++) {
+    const mission = drawn(genre, n);
     if (!mission) continue;
     read += 1;
     for (const lang of LANGUAGES)
       for (const intel of LEVELS) assertSound(writeBriefing(mission.state, { lang, intel, terrain }), `draw ${n}`);
     for (const intel of ['known', 'none'])
-      for (const output of outputsOf(mission.state, { intel, terrain })) assertKeeps(mission.state, output, mission.enemy);
+      for (const output of outputsOf(mission.state, { intel, terrain })) {
+        assertKeeps(mission.state, output, mission.enemy);
+        assertKeeps(mission.state, output, placesOnTheWay(mission.enemy));
+      }
   }
-  assert.ok(read >= DRAWS * 0.95, `only ${read} missions were drawn`);
+  assert.ok(read >= draws * 0.95, `only ${read} missions were drawn`);
 });

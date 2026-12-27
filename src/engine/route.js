@@ -33,8 +33,9 @@ const COST_M = {
  *
  * @param {() => number} random
  * @param {{ base: object, objective: object, circles: { x: number, y: number, reachM: number }[], category: string,
- *           cruiseKmh: number, sessionMin: number, terrain: object, arrivalDeg?: number }} need
- *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses
+ *           cruiseKmh: number, sessionMin: number, terrain: object, arrivalDeg?: number, dislikes?: (headingDeg: number) => number }} need
+ *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses, and `dislikes` says what coming
+ *   from a heading costs
  * @returns {{ points: { name: string, x: number, y: number }[], ip: { x: number, y: number }, arrivalDeg: number, lengthM: number,
  *   minutes: number, minutesToObjective: number, underFireM: number, avoidableM: number, ipSafe: boolean, exitSafe: boolean,
  *   inTime: boolean }} underFireM: all of it; avoidableM: without the attack itself, when the objective is what is covered
@@ -89,6 +90,7 @@ function measure(need, line, toBeat) {
   const offAxisDeg = arrivalDeg === undefined ? 0 : Math.max(0, angleBetween(comesFrom, arrivalDeg) - SPREAD_DEG.onAxis);
   let score = lengthM + Math.abs(distance(ip, objective) - wantedIpM) * 0.5 + offAxisDeg * COST_M.offAxisPerDeg
     + (angleBetween(comesFrom, headingTo(objective, back[0])) < OTHER_WAY_DEG ? COST_M.sameWay : 0)
+    + (need.dislikes ? need.dislikes(comesFrom) : 0)
     + (flags.inTime ? 0 : COST_M.late) + (flags.ipSafe ? 0 : COST_M.underFire) + (flags.exitSafe ? 0 : COST_M.underFire);
   if (score >= toBeat) return null;
   const fire = fireOn(need, line);

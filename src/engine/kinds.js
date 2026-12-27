@@ -1,4 +1,4 @@
-/** The thirteen objectives of a strike, and the groups each camp draws from. */
+/** What a mission may be about, and the groups each camp draws from. */
 
 /**
  * `templates`: we place it; `onMap`: DCS already drew it, and we only point at it.
@@ -24,9 +24,16 @@ export const OBJECTIVES = {
   building: { onMap: true },
   bridge: { onMap: true },
   runway: { onMap: true },
+  armour: { east: ['east-tanks'], nato: ['nato-tanks'] },
+  mechanised: { east: ['east-motorised'], nato: ['nato-mechanised'] },
+  convoy: { east: ['east-convoy'], nato: ['nato-convoy'] },
 };
 
-export const OBJECTIVE_KINDS = Object.keys(OBJECTIVES);
+/** The thirteen objectives of a strike. */
+export const OBJECTIVE_KINDS = [
+  'depot', 'commandPost', 'artillery', 'farp', 'samSite', 'earlyWarning', 'factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building',
+  'bridge', 'runway',
+];
 
 /** What defends an objective, by family of equipment and period; the first in use that year wins. */
 export const DEFENCES = {
@@ -39,6 +46,8 @@ export const DEFENCES = {
     earlyWarning: ['east-early-warning'],
     patrol: ['east-motorised'],
     convoy: ['east-convoy'],
+    decoy: ['east-convoy'],
+    escort: ['east-escort'],
     line: ['east-motorised'],
   },
   nato: {
@@ -50,6 +59,8 @@ export const DEFENCES = {
     earlyWarning: ['nato-early-warning'],
     patrol: ['nato-mechanised'],
     convoy: ['nato-convoy'],
+    decoy: ['nato-convoy'],
+    escort: ['nato-escort'],
     line: ['nato-mechanised'],
   },
 };

@@ -3,6 +3,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { legsOf, together } from './legs.js';
 
 const NEAR_BASE_M = 300000;
+const LOW_M = 50;
 const ENGINES_OFF = ['parking', 'ground'];
 const NEEDS_BASE = ['parking', 'parkingHot', 'runway'];
 
@@ -14,14 +15,45 @@ const pointsText = (words, points) => words.list(points.map((p) => p.name));
 export function executionLines(picture, words) {
   const { flights } = picture;
   if (!flights.length) return withoutFlights(picture, words);
-  return together(flights).flatMap((group) => {
+  return [...wayLines(flights, words), ...waveLines(picture, words)];
+}
+
+function wayLines(flights, words) {
+  return together(flights, isLow).flatMap((group) => {
     const [{ id }] = group,
       legs = legsOf(group[0].route);
     if (!legs) return [[`execution.${id}.out`, words.say('execution.toDraw', { flights: namesOf(words, group) })]];
     const lines = [[`execution.${id}.out`, outText(words, group, legs)]];
     if (legs.attack) lines.push([`execution.${id}.attack`, attackText(words, legs)]);
+    const low = lowText(words, group[0].route);
+    if (low) lines.push([`execution.${id}.low`, low]);
     return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)]];
   });
+}
+
+const isLow = (p) => p.altRef === 'AGL' && p.altM <= LOW_M && p.baseId === null;
+
+/** The stretch that is flown under the radars, from the first low point to the one where the flight climbs again. */
+function lowText(words, route) {
+  const first = route.findIndex((p, i) => i > 0 && isLow(p)),
+    last = route.findLastIndex(isLow);
+  if (first < 1 || last === first) return null;
+  const { name, altM } = route[first];
+  return words.say('execution.low', { from: name, to: route[last].name, height: words.metres(Math.round(altM)) });
+}
+
+/** Who goes first, and how long after the others come. */
+function waveLines({ flights, story }, words) {
+  const [first, ...others] = story?.waves ?? [],
+    say = (key, ids, values) => {
+      const wave = flights.filter((f) => ids.includes(f.id));
+      return words.say(`${key}.${wave.length > 1 ? 'many' : 'one'}`, { flights: namesOf(words, wave), ...values });
+    };
+  if (!first) return [];
+  return [
+    ['execution.first', say('execution.first', first.ids)],
+    ...others.map(({ ids, afterS }, i) => [`execution.then.${i + 1}`, say('execution.then', ids, { minutes: Math.round(afterS / 60) })]),
+  ];
 }
 
 function withoutFlights({ objective, bases }, words) {
@@ -96,15 +128,16 @@ function parkedText(words, { start, onPad, base, units }) {
 /** The flights that go the same way at the same hours: as many minutes, that is what is told. */
 export const togetherInTime = (flights, words) => together(flights, (point) => words.time(point.etaS));
 
-export function timingLines({ flights, startS }, words) {
+export function timingLines({ flights, startS, story }, words) {
   const lines = [['timings.start', words.say('timings.start', { time: words.time(startS) })]];
   for (const group of togetherInTime(flights, words)) {
     const hours = hoursOf(words, group[0], startS),
       values = { flights: namesOf(words, group), list: words.list(hours) };
     if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);
   }
-  if (lines.length > 1 && flights.some((f) => ENGINES_OFF.includes(f.start))) lines.push(['timings.engines', words.say('timings.engines')]);
-  return lines;
+  if (lines.length === 1 || !flights.some((f) => ENGINES_OFF.includes(f.start))) return lines;
+  const minutes = story?.startUpMin;
+  return [...lines, ['timings.engines', minutes ? words.say('timings.enginesIn', { minutes }) : words.say('timings.engines')]];
 }
 
 /** The hours of the points that matter: the one before the objective, the objective, the end. A route without hours has none to tell. */

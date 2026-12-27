@@ -17,7 +17,7 @@ const HELICOPTER_BASE = /FARP|HELIPAD|PAD_|GG_TOP/i;
  * @param {object} tables
  * @param {string} enemy the side that the players fight
  */
-export function readMission({ state, kept, last, heldSides }, terrain, tables, enemy) {
+export function readMission({ state, kept, last, heldSides, signals }, terrain, tables, enemy) {
   const all = groups(state);
   const owners = airbaseSides(state);
   const airfields = terrain.airfields.map((a) => ({ ...a, side: sideOf(owners[a.id]), isKnown: a.id in owners }));
@@ -37,7 +37,7 @@ export function readMission({ state, kept, last, heldSides }, terrain, tables, e
     helicopterBases: all.filter(isHelicopterBase).map((g) => ({ x: g.x, y: g.y, side: g.side })),
     group: (id) => all.find((g) => g.id === id),
     countryOf: (side) => countryOf(side, countriesOfSides(state), tables),
-    last, heldSides,
+    last, heldSides, signals,
 
     /** The slots that sites of the last draw still fill, when this draw strikes the same place. */
     filledAround: (objective) => new Set(last.objective && distance(last.objective, objective) < SAME_PLACE_M
@@ -78,7 +78,7 @@ function threatOf(group, isAsPlaced, tables) {
 }
 
 /** The level its crews stand for, from their skill. */
-function levelOf(group, tables) {
+export function levelOf(group, tables) {
   const skill = group.units[0] && group.units[0].skill;
   return LEVELS.find((level) => tables.templates.skills[level] === skill) || 'normal';
 }

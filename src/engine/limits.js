@@ -25,6 +25,10 @@ export const FRONT_M = 150000;
 
 /** From the start of the mission to the first wheels in the air: a cold start, the checks, the taxi. */
 export const START_UP_MIN = 10;
+/** The first shots are fired this long before the players come: they arrive in a fight, not before it, nor once it is over. */
+export const CONTACT_LEAD_MIN = 5;
+/** What a force has to stand without help, whatever the players do. */
+export const HOLDS_AT_LEAST_MIN = 10;
 export const TIME_ON_TARGET_MIN = 15;
 
 /** The players come from somewhere in this angle, on each side of the axis of arrival. */

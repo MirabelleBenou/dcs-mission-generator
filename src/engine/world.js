@@ -54,7 +54,8 @@ export function createWorld(order, cleared, { terrain, tables }) {
       flights, refused, category, cruiseKmh: speed,
       aircraft: countAircraft(flights, order.players),
       reach: reachOf(speed, order.sessionMin, category),
-      canSuppress: canSuppress(flights, order.players, tables),
+      canSuppress: order.genre === 'airDefence' && flights.length ? flights.some((f) => f.role === 'sead')
+        : canSuppress(flights, order.players, tables),
     },
     budgetAt: (point) => Math.max(0, budget - mission.threatPointsAround(point)),
   };
