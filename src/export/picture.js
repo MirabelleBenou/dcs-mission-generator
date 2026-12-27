@@ -41,6 +41,7 @@ import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } f
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
+import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { playerFlights } from './flights.js';
 import { hasProjection, mgrsOf, squareOf } from './projection.js';
@@ -89,12 +90,12 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     found = wanted ?? sideOfPlayers(state, all),
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
-  const context = { state, tables, intel, theatre: state.theatre, terrain },
+  const context = { state, tables, intel, theatre: state.theatre, terrain, surprises: surprisesIn(state, all) },
     isOurs = isObjectiveOurs(state, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
     story = isOurs ? null : storyOf(state, all, side), // it is told from the side that attacks
     site = siteOf(context, all, side, { ours: isOurs, story }),
     others = enemy.filter((g) => !site?.groups.includes(g)),
-    told = others.filter((g) => isTold(intel, g)),
+    told = others.filter((g) => isTold(context, g)),
     placed = told.filter((g) => intel === 'exact' || isDefence(g));
   const { flights, warnings } = playerFlights(
     state,
@@ -113,7 +114,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
       threats: placed.map((g) => ({ x: g.x, y: g.y, place: placeOf(context, g) })),
       untold: enemy.filter((g) => !placed.includes(g)).flatMap((g) => g.units),
     };
-  if (intel === 'known') warnHidden(others, warnings);
+  if (intel === 'known') warnHidden(context, others, warnings);
   const picture = {
     theatre: state.theatre,
     intel,
@@ -244,8 +245,9 @@ function isObjectiveOurs(state, all, side, attackers) {
  * The objective as the state has it: its place, the groups that make it, and the target of the map when it is one. A column is where the
  * players meet it, and what rolls with it is part of it. `ours`: of `side`.
  */
-function siteOf({ state, intel }, all, side, { ours, story }) {
-  const { group: groupId, target: targetId } = state.meta.objective ?? {},
+function siteOf(context, all, side, { ours, story }) {
+  const { state, intel } = context,
+    { group: groupId, target: targetId } = state.meta.objective ?? {},
     group = all.find((g) => g.id === groupId),
     target = state.meta.targets.find((t) => t.id === targetId),
     at = group ?? target;
@@ -253,7 +255,7 @@ function siteOf({ state, intel }, all, side, { ours, story }) {
   const rolls = (g) => story?.genre === 'interdiction' && Boolean(g.meta?.site) && g.meta.site === group.meta?.site,
     isPart = (g) => g.meta?.role === 'objective' || rolls(g);
   const around = all.filter(
-    (g) => g !== group && isPart(g) && g.side !== side && distance(g, at) < SITE_M && (intel === 'exact' || isOpen(g)),
+    (g) => g !== group && isPart(g) && g.side !== side && distance(g, at) < SITE_M && (intel === 'exact' || isOpen(context, g)),
   );
   const { x, y } = story?.place ?? at;
   return { x, y, main: group ?? null, target: group ? null : target, groups: [...(group ? [group] : []), ...around], ours };
@@ -307,14 +309,30 @@ const typesOf = (parts) => [...new Set(parts.flatMap((g) => g.units.map((u) => u
 // ---------------------------------------------------------------- the enemy
 
 /** Known: what stands there from the start, shoots at aircraft or sees them, and is not a surprise that somebody prepared. */
-function isTold(intel, group) {
+function isTold(context, group) {
+  const { intel } = context;
   if (group.players) return false;
   if (intel !== 'known') return intel === 'exact';
-  if (!isOpen(group) || moves(group) || group.meta?.role === 'patrol') return false;
+  if (!isOpen(context, group) || moves(group) || group.meta?.role === 'patrol') return false;
   return isAircraft(group) ? isFighter(group) : isDefence(group);
 }
 
-const isOpen = ({ lateActivation, hidden }) => !lateActivation && !hidden;
+/** What no level tells but `exact`: what is hidden on the F10 map, and the surprises. */
+const isOpen = ({ surprises }, { id, hidden }) => !hidden && !surprises.has(id);
+
+/**
+ * The groups that come later, and those that a trigger brings in or wakes. What was placed with one of these last ones stands beside it and
+ * would tell where it is, so it is a surprise too; but not what was placed with the objective, where the players are sent.
+ */
+function surprisesIn(state, all) {
+  const called = surprisesOf(state),
+    placedAs = ({ meta }) => meta?.site ?? meta?.set ?? null,
+    objective = all.find((g) => g.id === state.meta.objective?.group);
+  const together = new Set(all.filter((g) => called.has(g.id)).map(placedAs));
+  for (const known of [null, objective && placedAs(objective)]) together.delete(known);
+  return new Set(all.filter((g) => g.lateActivation || called.has(g.id) || together.has(placedAs(g))).map((g) => g.id));
+}
+
 const isDefence = ({ category, units }) => category !== 'static' && systemsOf(units.map((u) => u.type)).length > 0;
 const isFighter = ({ meta, task }) => meta?.role === 'fighters' || FIGHTER_TASKS.includes(task);
 
@@ -352,8 +370,8 @@ function seenAs({ tables }, group, place) {
 }
 
 /** The hidden flag of DCS is often forgotten on a site that everybody knows: say that it is left out. */
-function warnHidden(others, warnings) {
-  const hidden = others.filter((g) => g.hidden && isTold('known', { ...g, hidden: false }));
+function warnHidden(context, others, warnings) {
+  const hidden = others.filter((g) => g.hidden && isTold(context, { ...g, hidden: false }));
   if (!hidden.length) return;
   warnings.push({ code: 'HIDDEN_NOT_TOLD', params: { count: hidden.length }, refs: refsOf(hidden) });
 }
