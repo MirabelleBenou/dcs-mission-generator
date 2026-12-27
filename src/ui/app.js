@@ -4,15 +4,20 @@
  * @typedef {Object} App
  * @property {import('./session.js').Session|null} session  the open mission with what is chosen and the tool in hand; null at home
  * @property {Object|null} store     the open mission: what createStore of src/core returns (ARCHITECTURE.md, section 6); null at home
+ * @property {Work|null} work       what the page knows of the open mission and the mission does not say itself; null at home
  * @property {Object|null} terrain   the terrain of the theatre: what openTerrain returns (section 7); null until it is there
  * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
  * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
- * @property {(store: Object) => void} openMission
+ * @property {(store: Object, work?: Partial<Work>) => void} openMission
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
- * @property {(fn: (what: 'mission'|'state'|'terrain'|'view') => void) => void} onChange
- *   'mission': another one, or none; 'state': an operation, an undo or a redo; 'terrain', 'view': the property changed
+ * @property {(fn: (what: 'mission'|'state'|'selection'|'terrain'|'view') => void) => void} onChange
+ *   'mission': another one, or none; 'state': an operation, an undo or a redo; 'selection': another thing is chosen; 'terrain', 'view':
+ *   the property changed
+ *
+ * @typedef {{ id: string, fileName: string }} Work   `id`: under which it is kept on the device; `fileName`: the name of the file it comes
+ *   from, without its extension, or ''
  */
 import { createSession } from './session.js';
 
@@ -26,19 +31,21 @@ export function createApp({ sayRefusal } = {}) {
   const app = {
     store: null,
     session: null,
+    work: null,
     terrain: null,
     panel: 'mission',
     onMap: false,
-    openMission(store) {
+    openMission(store, { id = newId(), fileName = '' } = {}) {
       app.store = store;
       app.session = createSession({ store, sayRefusal });
+      app.work = { id, fileName };
       store.subscribe(() => app.store === store && tell('state'));
+      app.session.selection.subscribe(() => app.store === store && tell('selection'));
       app.panel = 'mission';
       tell('mission');
     },
     closeMission() {
-      app.store = null;
-      app.session = null;
+      Object.assign(app, { store: null, session: null, work: null });
       Object.assign(app, { panel: 'mission', onMap: false });
       tell('mission');
     },
@@ -56,3 +63,5 @@ export function createApp({ sayRefusal } = {}) {
   };
   return app;
 }
+
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
