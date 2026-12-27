@@ -95,6 +95,8 @@ await saveMiz(state)                    // bytes, read again and compared; Refus
 blankMission(tables, { theatre, date, startS, sides })
 ```
 
+`files` also holds `mission_generator_triggers.json`, the notes on our sentences (§11); no other module reads it.
+
 A new mission takes the place of the one on the screen through `store.replace(state, label)`.
 
 `meta` holds what DCS has no place for, and only that:
@@ -140,6 +142,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | settings | `set_group`, `add_unit`, `set_unit`, `change_side`, `restore_group` |
 | route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective` |
+| triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `remove_file`, `reorder_files` (§11) |
 | frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `correct_briefing`, `set_generator`, `apply_batch` |
 
 `restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
@@ -148,7 +151,7 @@ An operation on a route returns `route` and `roadLegs`: by leg, `road` with its 
 
 `tests/node/core/cases.js` holds an input that works for each operation, and one for each of its refusals: a new operation or a new refusal goes there too.
 
-The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' }` for what is around the groups); it is null when another mission has come.
+The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' | 'scripts' }` for what is around the groups); it is null when another mission has come.
 
 ```js
 createStore(state, { terrain, tables })
@@ -239,3 +242,29 @@ An entry without its function (`tap`, `run`) is shown with "Planned for `version
 **A text** is a key in both `src/i18n/fr.json` and `en.json` (same keys, checked by a test). The frame builds some of them from an id: `tab.<id>`, `tab.<id>.short`, `tool.<id>`, `tool.<id>.text`, `start.<id>.title`, `start.<id>.text`, `output.<id>.title`, `output.<id>.text`. With a number, write `key.one` and `key.other` and call `t('key', { n })`. Whatever comes from the user or from a file enters the page as text (`el(…)` of `src/ui/dom.js`), never as HTML.
 
 `globalThis.MG_BUILD` carries the version and `triedInDcs`, from `version_block.py`: until a mission has been flown, the home page and "Finish…" say so.
+
+## 11 · Triggers — `src/core/triggers/`
+
+DCS holds a trigger twice: `trigrules`, as its author wrote it, and `trig`, the text of the Lua that the game runs. `compile.js` writes the second from the first, to the letter as the DCS editor does. **A trigger of the file is listed and kept, never changed**; when one of ours goes away, those that follow move up and only their number changes.
+
+**A sentence** is one trigger, or two, that we write with conditions and actions of the DCS editor, never a script. There are twelve, a closed list: `data/tables/trigger_recipes.json` (`tables.triggerRecipes`) has the title, the sentence with its `{blanks}`, the traps and the fields of each, in French and in English; `sentences.js` has what each one writes.
+
+```js
+startValues(tables, recipe, 'fr')                     // recipes.js: what the blanks of a new sentence hold: numbers, choices, texts
+add_trigger({ recipe, name?, values })                // { sentenceId, values, traps, warnings }
+set_trigger({ sentenceId, name?, values? })           // only what changes; null empties a blank; no values: written again
+delete_trigger({ sentenceId })
+list_triggers({})                                     // { sentences, fromFile, scripts }
+  // sentences: [{ id, recipe, name, values, places, traps, problems: [{ code, params, refs }] }]
+  // fromFile:  [{ index, name, kind, event, conditions: [Piece], actions: [Piece], missing: [{ field, kind, id }] }]
+  // scripts:   [{ name, loadAt, problems }], in the order in which they load
+describeTrigger(state, index, tables)                 // describe.js: one of `fromFile`, ours or not
+```
+
+- **Fields.** `type` says what a blank takes: `group` (a `groupId`, of one of `categories`), `place` and `target` (a ref), `metres`, `seconds`, `percent`, `number` (with `min`, `max`, `default`; `shownIn` is the unit for the screen), `text` (with a `start` in each language), `choice`, `side`. A `side` that is not given is found: that of the flight, else the only side with players, else the one that faces the group; else MISSING_FIELD.
+- **A sentence id is not a trigger id.** A trigger is known by its place in the list (`{ kind: 'trigger', id: place }`), which can change; a sentence by its id, which does not (`{ kind: 'sentence', id }` in `changed`).
+- **Pieces.** `{ code, known, values }`: `code` is a predicate, `and` or `or`; the sentence of each is in `data/tables/trigger_catalog.json` (`tables.triggerCatalog`: `predicates`, `joins`, `kinds`, `events`). One that is not `known` is shown by its name. A value has a `type`, a `value`, and for a thing its `ref`, its `label` and whether it is `missing`. A script is said (number of lines, first line), never shown.
+- **What goes with a sentence.** Its texts are in the dictionary, its zone is its own. The group that it calls gets `lateActivation`, and loses it when no trigger calls it any more, unless it waited before us.
+- **The notes** say which sentence was written with which values. They are compared with the mission each time: a sentence that was changed in the DCS editor is a trigger of the file from then on (NOT_OURS).
+- **Scripts.** `add_file({ name, text, loadAt? })`: the file goes in the .miz as it is and loads when the mission starts, or one second later (`afterLibraries`), in the order of the list. `lua-check.js` reads it as the Lua 5.1 of DCS would: BAD_LUA, LUA_LIMIT. What asks for `os`, `io`, `lfs`, `require` or `package` is taken, with a warning.
+- **Checks.** `check.js` gives `sentenceProblems` and `scriptProblems`, in the form of the entries of `CHECKS` in `checks.js`, and `sentencesNaming`, in the form of `referencesTo`, for the names that the file does not say.

@@ -75,6 +75,9 @@ export function drawFoldAll(parent) {
 
 // ---- fields
 
+/** What a field was told by its `onChange`: the reason of a refusal, or ''. */
+const reasonOf = reply => (typeof reply === 'string' ? reply : '');
+
 /**
  * A control with its label, and the reason of a refusal right under it. `refuse(reason)` marks it, `refuse('')` clears the mark.
  * @param {{ label: string, control: HTMLElement, around?: HTMLElement, help?: string, hideLabel?: boolean }} options  `around`: what to
@@ -117,10 +120,11 @@ export function textField({ label, value = '', onChange, check = () => '', type 
 /**
  * A number between − and +. A comma is read as a point; what is not a number between min and max is refused, with the reason.
  * @param {{ label: string, value: number, onChange: (value: number) => string|void, min?: number, max?: number, step?: number,
- *   unit?: string, name?: string, bare?: boolean }} options  `bare`: without − and +, for a number that nobody counts one by one;
+ *   unit?: string, name?: string, bare?: boolean, hideLabel?: boolean }} options  `bare`: without − and +, for a number that nobody
+ *   counts one by one;
  *   `onChange` may return the reason of a refusal
  */
-export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name, bare }) {
+export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name, bare, hideLabel }) {
   const control = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', name, class: 'mg-number' });
   const move = way => button({ label: t(way > 0 ? 'kit.more' : 'kit.less', { label }), icon: way > 0 ? 'plus' : 'minus', iconOnly: true,
     name: name && `${name}${way > 0 ? '+' : '-'}`, onClick: () => take(Math.min(max, Math.max(min, value + way * step))) });
@@ -135,10 +139,11 @@ export function numberField({ label, value, onChange, min = 0, max = Infinity, s
     const changed = next !== value;
     value = next;
     show();
-    if (changed) element.refuse(onChange(value) || '');
+    if (changed) element.refuse(reasonOf(onChange(value)));
   };
   const around = el('div', { class: 'mg-stepper' }, !bare && less, control, unit && el('span', { class: 'mg-unit' }, unit), !bare && more);
-  const element = field({ label, control, around });
+  const element = field({ label, control, around, hideLabel });
+  if (hideLabel) control.setAttribute('aria-label', label);
   control.addEventListener('change', () => {
     const typed = control.value.trim() === '' ? NaN : Number(control.value.trim().replace(',', '.'));
     if (typed >= min && typed <= max && Number.isFinite(typed)) take(typed);
@@ -166,7 +171,7 @@ export function segmented({ label, value, options, onChange, name, hideLabel }) 
     const before = value;
     value = next;
     mark();
-    const why = (next !== before && onChange(next)) || '';
+    const why = next === before ? '' : reasonOf(onChange(next));
     reason.textContent = why;
     reason.hidden = !why;
     if (why) value = before;
@@ -249,7 +254,7 @@ export function select({ label, value, options, onChange, search, name, hideLabe
   const line = option => el('option', { value: option.value }, option.label);
   const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => {
     if (control.value === value) return;
-    const why = onChange(control.value) || '';
+    const why = reasonOf(onChange(control.value));
     if (!why) return;
     control.value = value;
     control.dispatchEvent(new Event('change', { bubbles: true }));

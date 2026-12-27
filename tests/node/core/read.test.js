@@ -5,6 +5,7 @@ import { groupById, groups } from '../../../src/core/views.js';
 import { handMadeTerrain, missionFiles, smallStore } from './helpers.js';
 
 const READS = {
+  list_triggers: {},
   describe_mission: {},
   list_objects: { kind: 'group' },
   get_object: { ref: { kind: 'group', id: 3 } },

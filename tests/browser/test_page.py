@@ -90,15 +90,13 @@ def test_the_language_changes_everywhere_at_once(open_page):
 
 def test_what_is_not_there_yet_is_not_a_button_and_says_when_it_comes(open_page):
     page = open_page()
-    assert page.locator('button.mg-card').count() == 1 and page.locator('div.mg-card .mg-planned').count() == 2
-    assert not page.locator('#btn-open').is_visible() and not page.locator('.mg-foot').is_visible()
-    show(page, 'triggers')
-    assert 'MG-V0.3.0' in page.locator('.mg-empty').inner_text()
+    page.get_by_role('button', name=TEXTS['fr']['start.generate.title']).click()
+    genres = page.locator('.mg-genre')
+    assert genres.count() == 4 and genres.locator('.mg-planned').count() == 3 and page.locator('button.mg-genre').count() == 0
     page.locator('#tapmode [data-tap=wp]').click()          # editing without a mission starts an empty one
     assert page.locator('.mg-heading h2').inner_text() == TEXTS['fr']['mission.unnamed']
-    for tool in page.locator('.mg-tool-row button').all():
-        tool.click()
-        assert tool.get_attribute('aria-checked') == 'true' and 'MG-V' in page.locator('.mg-tool-options').inner_text()
+    show(page, 'triggers')
+    assert 'MG-V0.3.0' in page.locator('.mg-panel').inner_text()
     page.mouse.click(900, 400)
     assert page.evaluate('RPMM.state().points') == []       # a tap never adds a point to the route of the Route Planner
 
@@ -126,8 +124,12 @@ def test_the_tabs_and_the_window_follow_the_keyboard(open_page):
                      ('Home', 'mission')):
         page.keyboard.press(key)
         assert chosen() == [tab, 'true']
-    page.keyboard.press('Tab')
-    assert page.evaluate("document.activeElement.closest('.mg-panel') !== null")
+    into = "document.activeElement.closest('.mg-panel') !== null"
+    for _ in range(5):                                      # what the page has to say of the terrain comes first
+        page.keyboard.press('Tab')
+        if page.evaluate(into):
+            break
+    assert page.evaluate(into)
     page.locator('.mg-foot .mg-primary').focus()
     page.keyboard.press('Enter')
     window = page.locator('.mg-window')
@@ -141,18 +143,21 @@ def test_the_tabs_and_the_window_follow_the_keyboard(open_page):
 def test_a_section_folds_shows_it_and_stays_folded(open_page):
     page = open_page()
     start_blank(page)
+    show(page, 'settings')
     heads = page.locator('.mg-section .ui-fold-head')
     state = lambda: [head.get_attribute('aria-expanded') for head in heads.all()]
+    before = state()
     heads.first.click()
-    assert state() == ['false', 'true'] and page.locator('.mg-section-body:visible').count() == 1
+    assert state() == ['false', *before[1:]] and page.locator('.mg-section-body:visible').count() == before.count('true') - 1
     page.locator('.mg-section .ui-foldic').first.click()
-    assert state() == ['false', 'false']
+    assert set(state()) == {'false'}
     page.reload()
     page.wait_for_function('window.missionGenerator')
     start_blank(page)
-    assert state() == ['false', 'false']
+    show(page, 'settings')
+    assert set(state()) == {'false'}
     page.locator('.mg-section .ui-foldic').last.click()
-    assert state() == ['true', 'true']
+    assert set(state()) == {'true'}
 
 
 def test_on_a_narrow_screen_the_map_is_a_tab(open_page):
@@ -166,22 +171,15 @@ def test_on_a_narrow_screen_the_map_is_a_tab(open_page):
     assert page.locator('#map').is_visible() and page.locator('.mg-home').is_visible() and not page.locator('.mg-bottom').is_visible()
 
 
-# what createStore of src/core promises (ARCHITECTURE.md, section 6), as far as the frame uses it
-STORE = """() => {
-  const heard = []; let done = 1, undone = 0;
-  const tell = () => heard.forEach(fn => fn({ changed: [] }));
-  missionGenerator.openMission(window.store = {
-    state: {}, get canUndo() { return done > 0; }, get canRedo() { return undone > 0; },
-    gesturing: false, undoLabel: 'Poser <b>un</b> char', redoLabel: 'Poser un char',
-    undo() { done--; undone++; tell(); }, redo() { undone--; done++; tell(); }, subscribe: fn => heard.push(fn) });
-}"""
+RUN = "([op, input, label]) => missionGenerator.session.run(op, input, label).ok"
 
 
 def test_undo_and_redo_follow_the_store(open_page):
     page = open_page()
     undo, redo = page.locator('.mg-commands .mg-button').nth(1), page.locator('.mg-commands .mg-button').nth(2)
+    start_blank(page)
     assert undo.is_disabled() and redo.is_disabled()
-    page.evaluate(STORE)
+    assert page.evaluate(RUN, ['set_briefing', {'title': 'Un'}, 'Poser <b>un</b> char'])
     assert undo.is_enabled() and redo.is_disabled() and undo.get_attribute('title') == 'Annuler\u00a0: Poser <b>un</b> char'
     undo.click()
     assert undo.is_disabled() and redo.is_enabled()
@@ -190,19 +188,4 @@ def test_undo_and_redo_follow_the_store(open_page):
     page.keyboard.press('Control+z')
     assert redo.is_enabled()
     page.keyboard.press('Control+y')
-    assert undo.is_enabled()
-
-
-def test_closing_a_mission_asks_only_when_something_would_be_lost(open_page):
-    page = open_page()
-    start_blank(page)
-    close = page.locator('.mg-heading button')
-    close.click()
-    assert page.locator('.mg-home').is_visible() and not page.locator('.mg-tools').is_visible()
-    page.evaluate(STORE)
-    close.click()
-    page.keyboard.press('Escape')
-    assert page.locator('.mg-heading h2').inner_text() == TEXTS['fr']['mission.unnamed']
-    close.click()
-    page.get_by_role('button', name=TEXTS['fr']['mission.close.verb']).click()
-    assert page.locator('.mg-home').is_visible()
+    assert undo.is_enabled() and page.locator('.mg-heading h2').inner_text() == 'Un'

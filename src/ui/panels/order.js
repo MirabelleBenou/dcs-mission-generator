@@ -144,7 +144,7 @@ function place(app, form) {
   if (!app.store) app.openMission(store);
   const { results } = store.run('apply_batch', batch, 'op.generate');
   showWhole(store.state);
-  message(t('order.placed', { n: tried.diff.added.length }), { kind: 'done', action: { label: t('undo'), run: () => store.undo() } });
+  message(t('order.placed', { n: tried.diff.added.length }), { kind: 'done' });
   return results ? '' : t('refusal.other', { code: 'NOTHING' });
 }
 
@@ -212,7 +212,7 @@ function flightCard(app, { type, count, airfieldId }, { index, alone, change, re
     .sort((a, b) => a.label.localeCompare(b.label));
   return el('div', { class: 'mg-box' },
     el('div', { class: 'mg-unit-head' }, el('b', {}, t('order.flight', { index: index + 1 })),
-      !alone && button({ label: t('order.removeFlight'), icon: 'cross', iconOnly: true, quiet: true, onClick: remove })),
+      !alone && button({ label: t('order.removeFlight'), icon: 'close', iconOnly: true, quiet: true, onClick: remove })),
     el('div', { class: 'mg-two' },
       select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: type, options: kinds, onChange: value => change(index, { type: value }) }),
       numberField({ label: t('flight.count'), name: `order.count.${index}`, value: count, min: 1, max: 4, onChange: value => change(index, { count: value }) })),

@@ -33,10 +33,10 @@ OVERFLOW = '() => {' + OURS + """
   return out;
 }"""
 
-# a button or a field under 44 pixels
+# a button or a field under 44 pixels; a box to tick counts with its line, which ticks it as well
 SMALL_TARGETS = '() => {' + OURS + """
   return shown.filter(e => e.matches('button, input, select, textarea')).filter(e => {
-    const { width, height } = e.getBoundingClientRect();
+    const { width, height } = (e.type === 'checkbox' && e.closest('label') || e).getBoundingClientRect();
     return width < 43.5 || height < 43.5;
   }).map(name);
 }"""

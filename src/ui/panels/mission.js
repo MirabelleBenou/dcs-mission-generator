@@ -1,5 +1,6 @@
 /** The tab "Mission": the home page, the order of the generator, the list, or the chosen thing. */
 import { homePage } from '../home.js';
+import { mode } from '../rp.js';
 import { groupOfRef } from '../titles.js';
 import { groupPanel } from './group.js';
 import { missionList } from './list.js';
@@ -14,10 +15,13 @@ export function missionPanel({ keeper, generator }) {
   const leave = async app => {
     if (await keeper.mayLeave()) app.closeMission();
   };
+  /** Side by side with the map in read mode, the list stays, and a card on the map says what is chosen: « Modifier… » brings its settings. */
+  const besideCard = () => mode() !== 'edit' && matchMedia('(min-width: 1024px)').matches;
   const shown = app => {
     if (generator.isOpen) return 'order';
     const chosen = app.session?.selection.get();
-    if (!chosen) return app.store ? 'list' : 'home';
+    if (!app.store) return 'home';
+    if (!chosen || besideCard()) return 'list';
     if (groupOfRef(app.store.state, chosen)) return 'group';
     return chosen.kind === 'target' ? 'target' : 'list';
   };
