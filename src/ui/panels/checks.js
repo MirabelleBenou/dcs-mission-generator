@@ -31,7 +31,8 @@ function line(app, { code, ok, params, refs }) {
   const title = firstText([`check.${code}`, 'check.other'], { code });
   if (ok) return el('li', {}, el('i', { 'aria-label': t('check.good') }, '✓'), el('b', {}, title));
   const [first = {}, ...others] = params.found ?? [];
-  const about = el('span', {}, firstText([`check.${code}.${first.why ?? first.code}`, `check.${code}.wrong`, 'check.other.wrong'], written(first)),
+  const keys = [`check.${code}.${first.why ?? first.code}`, `check.${code}.wrong`, 'check.other.wrong'];
+  const about = el('span', {}, firstText(keys, written(first)),
     others.length > 0 && ` ${t('check.others', { n: others.length })}`);
   return el('li', { class: 'mg-wrong' }, el('i', { 'aria-label': t('check.wrong') }, '⚠'), el('b', {}, title), about,
     el('span', { class: 'mg-links' }, ...distinctGroups(app.store.state, refs).slice(0, 4).map(group => el('button', { type: 'button',
