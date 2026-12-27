@@ -7,6 +7,7 @@
     "situation": "Situation",
     "enemy": "Ennemi",
     "objective": "Objectif",
+    "team": "Qui fait quoi",
     "execution": "Exécution",
     "flights": "Vols",
     "weather": "Météo",
@@ -163,6 +164,7 @@
     "tank": ["char", "chars"],
     "truck": ["véhicule", "véhicules"]
   },
+  "roles": { "strike": "attaque", "support": "appui", "sead": "SEAD", "cap": "couverture (CAP)", "escort": "escorte" },
   "tasks": {
     "AFAC": "Contrôle aérien avancé",
     "Antiship Strike": "Attaque de navires",
@@ -259,6 +261,19 @@
     "objective.moving": "En tout : {counts}.",
     "objective.free": "Aucun objectif n’est désigné.",
 
+    "team.hour": "Heure H : {time}, le vol principal est sur l’objectif.",
+    "team.one": "{flight} : {aircraft}, {role}{base}.",
+    "team.byAi": "{flight} : {aircraft} (IA), {role}{base}.",
+    "team.base": ", départ {fromBase}",
+    "team.over": "Décollage à {takeOff}, sur l’objectif à {over}.",
+    "team.overTarget": "Décollage à {takeOff}, sur sa cible à {over}.",
+    "team.station": "Décollage à {takeOff}, sur zone de {from} à {to}.",
+    "team.target": "Cible : {target}{at}.",
+    "team.radars": "les radars de l’adversaire",
+    "team.defences": "les défenses de l’objectif",
+    "team.objective": "l’objectif",
+    "team.frequency": "{mhz} MHz {modulation}.",
+
     "execution.toCreate": "Les vols restent à créer dans Mission Plan.",
     "execution.nearestBase": "Base amie la plus proche : {base}, à {distance} de l’objectif.",
     "execution.toDraw": "{flights} : la route reste à tracer.",
@@ -316,6 +331,7 @@
 
     "timings.start": "Début de la mission : {time}, heure locale.",
     "timings.flight": "{flights} : {list}.",
+    "timings.engine": "mise en route à {time}",
     "timings.point": "{point} à {time}",
     "timings.target": "objectif à {time}",
     "timings.landing": "arrivée à {time}",

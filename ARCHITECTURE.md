@@ -352,6 +352,22 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 - **Nothing is forced**: what finds no place is not placed, and `refused` says why. `summary` is `null` when there is no mission at all. When there is one, some codes are warnings: `DATE_OUT_OF_PERIOD`, `OBJECTIVE_NEUTRAL`, `FAR_FROM_ASKED` (more than 2 km from `near`), and for the role `flight` `TOO_FAR_FOR_SESSION`, `INITIAL_POINT_UNDER_FIRE`, `WAY_UNDER_FIRE` (`distanceM`), `WAY_OUT_UNDER_FIRE`, `BASE_UNDER_THREAT`, `NOBODY_HUNTS_RADARS`, `OVER_FRIENDS` (the only way in passes over our own troops), `FRIENDS_GONE` (`minutes`, `holdsMin`: in a fight that the user set up, ours do not last until the players come), `COLUMN_PASSED` (`minutes`: a column that was there will be further on its way), `ROUTE_KEPT`; for the role `objective`, `COLUMN_ARRIVES_FIRST` and `COLUMN_MEETS_FRIENDS`; for `escort`, why a column has none.
 - `summary`: `genre`, `kind`, `year`, `budget`, `threatPoints`, `alreadyThere` (points of the enemy that was there), `unspent`, `base`, `objective` (`x`, `y`, `why`), `distanceM`, `arrivalDeg`, `network` (`terrain.roads.coverage` at the objective), `flights` (`slot`, `lengthM`, `minutes`, `underFireM`), `airbases`, `routes`, `slots`. A target on the map has no `why` of its own: its reasons are in `summary.objective.why`.
 - **For the briefing and the triggers**, `summary` also has: `success` (`code`: `DESTROY_OBJECTIVE`, `FRIENDS_HOLD`, `STOP_BEFORE` or `SILENCE_SITE`; `groupId` or `targetId`, and `friendsId`); `meeting` (`x`, `y`, `atS`), where and when the players find the objective, when it moves; `contact` (`stance`: ours `holds` or `advances`; `x`, `y`, where it fights; `atS`, the first shots, once the two are in range; `ratio`, `holdsMin`, `line`); `end` (`x`, `y`, `atS`), what the column must not reach, or where it halts when `success` is `DESTROY_OBJECTIVE`; `start`, the place of what moves when the mission starts; `signals` (`sentenceId`, `site`, `on`, `colour`, `menuText`). Hours are seconds from the start. The ids are references of the batch in what `draw` returns, and numbers in `meta.generator.summary`.
+- **Flights that work together**: `summary.package` says who does what, and when. The timeline of the screen and « Who does what » of the briefing are ready for it; **the generator does not write it yet**, and without it neither is shown.
+
+```js
+package = {
+  atS,                                      // H: the main flight over the objective
+  flights: [{
+    slot, name, type, count, role, crew, base,
+    startS, takeOffS, onStationS, untilS,   // the engines, the take-off, over its place, away from it
+    atS?,                                   // over the objective: only for a flight that goes there
+    targetId?,                              // the group that it goes for; left out, it is the objective
+    why,
+  }],
+}
+```
+
+`teamOf(state, groups)` of `src/export/team.js` is the only place that reads it, and it takes nothing for granted: a file may hold anything there. A flight is found by the groups of its `slot`, else by its name, else by its `meta.slot`; one that is no longer there, whose role is unknown or whose hours do not follow each other is left out, and fewer than two flights are no team. Its number, its base, its frequency and who flies it are read from the mission, which may have changed since. Its hours hold as long as its route agrees: a flight with `atS` needs a point of its route within a minute of it, and one without it must not have been touched, or have a point within a minute of `onStationS`; else it is told without hours. So the route of a flight that does not pass over the objective has no point called `IP` or `OBJ`: the briefing would tell an attack.
 - **Heights**: when the terrain has `altitudeM({ x, y })`, radars of early warning and radio relays compare a few places and take the one that sees furthest. Without it, any place will do.
 - `src/engine/why.js` lists every reason with the names of its values (`REASONS`) and every refusal (`REFUSALS`), for the texts of the screen. `src/engine/kinds.js` gives the thirteen `OBJECTIVE_KINDS` of a strike, `src/engine/genres.js` the kinds of each genre.
 
@@ -441,7 +457,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `zone.js` | the zone of the sentence that is open: its size, and the handle that slides it |
 | `look.js` | the colour of a side, the symbol of a group; the lists of the panels draw the same ones |
 | `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
-| `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
+| `routes.js`, `threats.js`, `outlines.js`, `orbits.js` | lines, circles and shapes, which nothing can touch; `orbits.js` works out the oval or the ring where the chosen flight goes round, from its `orbit` tasks: its width is supposed |
 | `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
 | `folded.js` | the list of what is folded under a symbol: a tap chooses, it never zooms instead |
 | `touch.js` | what a touch on a mark chooses |
@@ -484,7 +500,8 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
-| `order_flights.js`, `roles.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; `roleOptions(type, year, tables)` says which roles a type can have that year, and what keeps it from the others. **The generator does not read `role` and `crew` yet** |
+| `order_flights.js`, `presets.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; above them, three sets that fill the cards with what a side flew that year. `roleOptions(type, year, tables)` of `src/core/roles.js` says which roles a type can have that year, and what keeps it from the others. **The generator does not read `role` and `crew` yet** |
+| `timeline.js` | the hours of the flights that work together, one bar each around H, in the order in which they arrive; a bar chooses its flight |
 | `equipment/` | what a group has and is told: one folded section each, whose summary is enough most of the time (below) |
 | `settings.js`, `briefing.js` | two other tabs |
 | `triggers/` | the tab of the triggers: `panel.js`; `sentence.js`, a sentence of ours whose blanks are its buttons; `blank.js` and `spot.js`, the choice that opens under it, and the finger on the map; `new.js`, the twelve as they would read here; `offered.js`, what suits a draw; `file.js`, those of the file; `of_group.js`, the section of a group; `words.js` and `write.js`, how a sentence reads and how it is written |
@@ -581,7 +598,7 @@ options = {
   intel: 'known' | 'exact' | 'none',      // what the players are told of the enemy; 'known' if it is not said
   side: 'blue' | 'red',                   // the side the files are for; without it, that of the players or of what was placed
   attackers: 'blue' | 'red',              // who goes for an objective that is only a place of the map, when no order says it; `side` if not said
-  lang: 'fr' | 'en',
+  lang: 'fr' | 'en',                      // of the briefing, of the work file and of the table in each package
   terrain,                                // Terrain or null: only its towns and airfields, to say where things are
   seed, createdAt,                        // the ids and the date of the files: nothing here reads the clock or throws dice
   drawings                                // layers drawn on the map, in dcs-layers-v1: they follow ours (work and layers)
@@ -595,7 +612,9 @@ line = { key, text, written, corrected, stale }
 
 **The secrets.** The four are written from a picture of the mission (`picture.js`) that only has what the players are told; none of them reads the state. `known`: the objective, and the air defences that stand there from the start, each in the middle of its MGRS square of one kilometre; patrols, moving groups, late activations, groups hidden on the F10 map and other troops are left out. `none`: the objective, somewhere in a circle of 5 km whose centre is off. `exact`: everything. Below `exact`, a waypoint that stands for the objective or for a threat goes where they are said to be, so a package is not the route of the mission: `ROUTE_CHANGED` says which points. A new output starts from the picture too.
 
-**The briefing** has nine sections: `context`, `situation`, `enemy`, `objective`, `execution`, `flights`, `weather`, `timings`, `frequencies`. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language; for one side too, but in `context` and `weather`, that both sides read; and for one level in `situation`, `enemy`, `objective` and `execution`. Corrected lines go to the work file as they are.
+**The briefing** has ten sections: `context`, `situation`, `enemy`, `objective`, `team`, `execution`, `flights`, `weather`, `timings`, `frequencies`; one that has nothing to say is not there. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language; for one side too, but in `context` and `weather`, that both sides read; and for one level in `situation`, `enemy`, `objective`, `team` and `execution`. Corrected lines go to the work file as they are.
+
+**Who does what** (`team`) is one line for each flight of the side that work together, the AI's too, in the order in which they arrive: aircraft, role, base, take-off, on station, target, frequency. What it says is not said again: no frequency of theirs in `frequencies`, no waves in `execution`. A target that this level hides is told by the role alone (« the enemy radars »). The other side reads nothing of it. The same lines are in the task of the side in DCS, in the work file (the mission, and the notes of each flight), and in each package, which has a `team` beside its flight: `{ title, hour, flights: [{ groupName, aircraft, role, crew, airdrome, startUp?, takeOff?, onStation?, until?, overObjective?, frequency, modulation, text }] }`, the hours as « 05:30:00 ». A reader of `dcs-flight-package-v2` that does not know `team` passes over it.
 
 What the last draw noted (`meta.generator.summary`) gives the briefing its genre, the hours and what the mission is won with (`src/export/story.js`), as long as the objective, the forces and their routes are still where the draw put them; once somebody moved them, the briefing only says what it sees. The hour of a column and its end are told to five minutes and to the kilometre when the objective is `known`, and not at all with `none`.
 

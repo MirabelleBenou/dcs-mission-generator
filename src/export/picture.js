@@ -21,17 +21,23 @@
  *   end: { place: Place, atS: number } | null, signal: { colour: string, menuText: string } | null,
  *   waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Told  what `storyOf` found, as far as this level tells it;
  *   `troops`: those to help, where they fight
+ * @typedef {{ atS: number, isOld: boolean, members: { id: number, name: string, models: { model: string, count: number }[], role: string,
+ *   crew: 'players' | 'ai', base: string | null, startS: number, takeOffS: number, onStationS: number, untilS: number, atS: number | null,
+ *   isOld: boolean, aim: 'objective' | 'other' | null, target: { thing: string, system: string | null, place: Place } | null,
+ *   frequencyMhz: number | null, modulation: 'AM' | 'FM' }[] }} TeamTold  who does what among the flights of the side, those of the AI
+ *   too; `target`: what it goes for when it is not the objective, as far as this level tells it
  * @typedef {{ theatre: string, intel: Intel, title: string, date: string, startS: number, side: string, weather: object,
  *   onBase: object, winds: { base: { id: number, name: string } | null, flights: { id: number, name: string }[], fromDeg: number,
  *   speedKmh: number }[],
- *   objective: Objective | null, story: Told | null, threats: Threat[], seen: Seen[], fighters: string[], friends: Seen[],
+ *   objective: Objective | null, story: Told | null, team: TeamTold | null, threats: Threat[], seen: Seen[], fighters: string[],
+ *   friends: Seen[],
  *   flights: import('./flights.js').Flight[], landmarks: { name: string, nameFr?: string, x: number, y: number }[],
  *   bases: { name: string, x: number, y: number }[], airfields: { name: string, x: number, y: number }[] }} Picture  `bases`: those of the
  *   side; `airfields`: those that have a runway, but for the one where the objective is; `seen`: the other groups of the enemy, for
  *   `exact` alone; `fighters`: the types that may come, for `known` alone; `weather`: the one that everybody reads, as the mission has it,
  *   its lowest wind that of the sea; `onBase`: the same with the wind of the base of the players; `winds`: that of each base they leave
  */
-import { airbaseSides, briefing, clock, groupById, groups, weather } from '../core/views.js';
+import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
@@ -42,6 +48,7 @@ import { namesInTexts, tellRoutes } from './secrets.js';
 import { storyOf } from './story.js';
 import { countsOf, isAircraft, modelOf, moves, thingOf } from './things.js';
 import { systemsOf } from './systems.js';
+import { teamOf } from './team.js';
 
 export const LEVELS = ['known', 'exact', 'none'];
 const OTHER_SIDE = { blue: 'red', red: 'blue' };
@@ -118,6 +125,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     winds: windsOf(context, side, flights),
     objective,
     story: story && toldOf(context, story),
+    team: teamToldOf(context, all, side, { placed, site }),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
     fighters: intel === 'known' ? modelsOf(told.filter(isAircraft), tables).map(({ model }) => model) : [],
@@ -145,6 +153,33 @@ function sideOfPlayers(state, all) {
     theirs = withRole(ENEMY_ROLES) ?? (objective?.group && groupById(state, objective.group)?.side);
   return generator?.order?.side ?? withRole(['friendly']) ?? OTHER_SIDE[theirs] ?? null;
 }
+
+/** The flights that the draw set to work together, for their own side alone. A target that is not told is left out, not its flight. */
+function teamToldOf(context, all, side, { placed, site }) {
+  const { state, tables } = context,
+    team = teamOf(state, all);
+  if (team?.side !== side) return null;
+  const targetOf = (id) => {
+    const group = placed.find((g) => g.id === id);
+    return group ? { thing: thingOf(group, tables), system: labelOf(group), place: placeOf(context, group) } : null;
+  };
+  const isObjective = (id) => id === null || Boolean(site?.groups.some((g) => g.id === id));
+  const members = team.members.map(({ group, targetId, ...member }) => {
+    const { id, name, units, route, frequencyMhz } = group,
+      base = route[0]?.airbaseId ?? null;
+    return {
+      ...{ id, name, frequencyMhz, modulation: rawGroup(state, id).modulation === 1 ? 'FM' : 'AM' },
+      models: modelsOf([{ units }], tables),
+      base: base === null ? null : nameOfBase(context, base),
+      ...member,
+      aim: targetId === null && member.atS === null ? null : isObjective(targetId) ? 'objective' : 'other',
+      target: targetOf(targetId),
+    };
+  });
+  return { atS: team.atS, isOld: team.isOld, members };
+}
+
+const labelOf = ({ units }) => systemsOf(units.map((u) => u.type))[0]?.label ?? null;
 
 /** The wind on each base that the flights of a side leave, told once; where they leave no base, by the flights that have the same. */
 function windsOf({ state, terrain }, side, flights) {

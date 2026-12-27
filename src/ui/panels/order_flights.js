@@ -1,11 +1,12 @@
 /** The flights of the order: who flies what, for what, from where. One card for each, that says it all at a glance. */
+import { flightRole, roleOptions, tooRecent } from '../../core/roles.js';
 import { loadTables } from '../../core/tables.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { button, note, numberField, section, segmented, select } from '../kit.js';
+import { button, card, note, numberField, section, segmented, select } from '../kit.js';
 import { anyTypeName, composition } from '../words.js';
 import { flightsThere, yearFor } from './asked.js';
-import { flightRole, roleOptions, tooRecent } from './roles.js';
+import { PRESETS, composed, presetOf } from './presets.js';
 
 const MOST_FLIGHTS = 6;
 
@@ -23,6 +24,7 @@ export function flightsPart(app, order, set) {
       set({ withFlights: value === 'true' }),
       options: [{ value: 'true', label: t('order.flights.here') }, { value: 'false', label: t('order.flights.no') }] }),
     ...(withFlights ? [
+      composeForMe(order, { side, year }, set),
       ...flights.map((flight, index) => flightCard(app, flight, { index, year, alone: flights.length === 1,
         change: changes => change(index, changes), remove: () => set({ flights: flights.toSpliced(index, 1) }) })),
       flights.every(({ crew }) => crew === 'ai') && note(t('order.crew.nobody')),
@@ -30,6 +32,24 @@ export function flightsPart(app, order, set) {
         onClick: () => set({ flights: [...flights, { ...flights.at(-1) }] }) }),
     ] : withoutFlights(order, set)),
   ].filter(Boolean) });
+}
+
+const PICTURES = { alone: 'flight', supported: 'cap', full: 'sead' };
+
+/** « Compose for me »: a touch fills the cards, that can all be changed. */
+function composeForMe(order, mission, set) {
+  const { year } = mission, tables = loadTables(), now = presetOf(order, mission, tables);
+  const choice = preset => {
+    const { flights: list, missing } = composed(preset, mission, tables);
+    const what = list.flatMap((flight, i) => [i ? ', ' : '', el('span', { class: 'mg-whole' }, flightText(flight, year))]);
+    const lacks = missing.map(({ role, from }) =>
+      t(`order.compose.missing.${mission.side}`, { role: t(`order.role.${role}.short`), year: from }));
+    return card({ icon: PICTURES[preset], name: `order.compose.${preset}`, title: t(`order.compose.${preset}`),
+      text: el('span', {}, ...what, ...lacks.map(text => el('span', { class: 'mg-lack' }, text))), pressed: preset === now,
+      onClick: () => set({ flights: list, preset }) });
+  };
+  return el('div', { class: 'mg-presets', role: 'group', 'aria-label': t('order.compose') }, el('h4', {}, t('order.compose')),
+    ...PRESETS.map(choice));
 }
 
 /** « 2 × F-16C (SEAD, IA) » */

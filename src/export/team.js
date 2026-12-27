@@ -1,0 +1,58 @@
+/**
+ * Who does what: the flights that the draw set to work together, each at its hour. They are read from `meta.generator.summary.package`,
+ * which is a note like any other: a file may hold anything there, and somebody may have changed a flight since.
+ *
+ * @typedef {{ group: import('../core/views.js').GroupView, role: import('../core/roles.js').FlightRole, crew: 'players' | 'ai',
+ *   startS: number, takeOffS: number, onStationS: number, untilS: number, atS: number | null, targetId: number | null,
+ *   isOld: boolean }} Member  in seconds from the start of the mission: the engines, the take-off, over its place, away from it; `atS`:
+ *   over the objective, for those that go there; `targetId`: the group that it goes for, when it is not the objective; `isOld`: it no
+ *   longer flies at these hours
+ * @typedef {{ side: string, atS: number, isOld: boolean, members: Member[] }} Team  `atS`: the hour that all the others are set by, that of
+ *   the main flight over the objective; the members come in the order in which they arrive
+ */
+import { FLIGHT_ROLES } from '../core/roles.js';
+import { isAircraft } from './things.js';
+
+const SAME_HOUR_S = 60;
+const HOURS = ['startS', 'takeOffS', 'onStationS', 'untilS'];
+
+/** @param {import('../core/state.js').State} state @param {import('../core/views.js').GroupView[]} all @returns {Team | null} */
+export function teamOf(state, all) {
+  const { order, slots, summary } = state.meta.generator ?? {},
+    { atS, flights } = summary?.package ?? {},
+    side = order?.side ?? 'blue';
+  if (!Number.isFinite(atS) || !Array.isArray(flights)) return null;
+  const ours = all.filter((group) => group.side === side && isAircraft(group)),
+    members = flights.map((flight) => memberOf(flight, ours, slots ?? {})).filter(Boolean);
+  if (members.length < 2) return null; // alone, a flight says it all in its own lines
+  members.sort((a, b) => a.onStationS - b.onStationS || a.group.id - b.group.id);
+  const main = members.filter((member) => member.atS === atS);
+  return { side, atS, isOld: !main.length || main.every(({ isOld }) => isOld), members };
+}
+
+function memberOf(flight, ours, slots) {
+  if (!HOURS.every((name, i) => Number.isFinite(flight?.[name]) && (i === 0 || flight[name] >= flight[HOURS[i - 1]]))) return null;
+  if (!FLIGHT_ROLES.includes(flight.role)) return null;
+  const ids = [slots[flight.slot]].flat(),
+    // by its slot when somebody gave it another name
+    isIt = [
+      ({ id }) => ids.includes(id),
+      ({ name }) => name === flight.name,
+      ({ meta }) => Boolean(meta?.slot) && meta.slot === flight.slot,
+    ],
+    group = isIt.map((test) => ours.find(test)).find(Boolean);
+  if (!group) return null;
+  const { role, startS, takeOffS, onStationS, untilS } = flight,
+    atS = Number.isFinite(flight.atS) ? flight.atS : null;
+  return {
+    group,
+    role,
+    crew: group.players ? 'players' : 'ai',
+    ...{ startS, takeOffS, onStationS, untilS, atS },
+    targetId: Number.isInteger(flight.targetId) ? flight.targetId : null,
+    isOld: !fliesAt(group, atS ?? onStationS) && (atS !== null || Boolean(group.meta?.touched)),
+  };
+}
+
+/** The route of a flight has a point at each hour that was given to it. */
+const fliesAt = ({ route }, hour) => route.some(({ etaS }) => Math.abs(etaS - hour) <= SAME_HOUR_S);
