@@ -51,6 +51,14 @@ test('a convoy is on the ground, on its road; a flight at its altitudes', () => 
   assert.deepEqual([air.rolls, air.points[1].alt, air.points[1].altRef, air.wayOf(...air.points)], [false, 300, 'AGL', undefined]);
 });
 
+test('a start on the ground and a landing are as high as the ground there, whatever the file says', () => {
+  const route = ['parkingCold', 'parkingHot', 'runway', 'groundCold', 'groundHot', 'turningPoint', 'flyOver', 'land', 'landRefuelRearm']
+    .map((type, i) => ({ x: i * 1000, y: 0, name: '', type, altM: i === 5 ? 700 : 0, altRef: 'MSL' }));
+  const { points } = routeOf({ id: 1, category: 'helicopter', name: 'A', units: [], route }, null, ({ x, y }) => ({ lat: x, lon: y }));
+  assert.deepEqual(points.map(({ alt, altRef }) => `${alt} ${altRef}`),
+    [...Array(5).fill('0 AGL'), '700 MSL', '0 MSL', '0 AGL', '0 AGL']);
+});
+
 test('only what fires from the other side, and reaches the route, counts', () => {
   const { store, vehicles, flight } = mission(), id = flight(at(0, 0), at(40000, 0));
   const near = vehicles('red', 'Osa 9A33 ln', at(20000, SEEN_BY_SA8 - 500));

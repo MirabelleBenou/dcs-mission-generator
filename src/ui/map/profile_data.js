@@ -17,6 +17,9 @@ import { groupOfRef, groupTitle } from '../titles.js';
 const TILE_PX = 256;
 const FOE = { blue: 'red', red: 'blue' };
 
+/** Every other point of a flight is on the ground: its start from a stand, a runway or a field, and its landing. */
+const IN_THE_AIR = ['turningPoint', 'flyOver'];
+
 const isFlight = ({ category }) => isAircraft(category);
 const goesSomewhere = ({ category, route }) => route.length > 1 && (isAircraft(category) || category === 'vehicle');
 
@@ -40,8 +43,9 @@ const wayKey = (from, to) => [from, to].map(({ lat, lon }) => `${lat},${lon}`).j
  */
 export function routeOf(group, terrain, toSpot) {
   const rolls = !isFlight(group), ways = new Map();
-  const points = group.route.map(({ x, y, name, altM, altRef }) => ({ ...toSpot({ x, y }), name, alt: rolls ? 0 : altM,
-    altRef: rolls ? 'AGL' : altRef }));
+  // a file gives no altitude, or that of the sea, to what stands on the ground: it is as high as the ground there
+  const points = group.route.map(({ x, y, name, type, altM, altRef }) => ({ ...toSpot({ x, y }), name,
+    ...(rolls || !IN_THE_AIR.includes(type) ? { alt: 0, altRef: 'AGL' } : { alt: altM, altRef }) }));
   for (const { from, to, points: road } of rolls ? roadLegs(group.route, terrain) : []) {
     if (road) ways.set(wayKey(points[from], points[to]), [points[from], ...road.map(toSpot), points[to]]);
   }

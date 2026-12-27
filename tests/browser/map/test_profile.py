@@ -114,6 +114,42 @@ def test_the_bar_stands_above_it_and_the_map_beside(editor):
     assert editor.page.locator('#rp-prof').count() == 0 and bar['y'] + bar['height'] > ground['y'] + ground['height'] - 20
 
 
+def test_a_flight_that_starts_on_the_ground_leaves_from_it(editor):
+    group = editor.ask('add_flight', side='blue', country='USA', type='UH-1H', count=1, player=True, start='groundCold',
+                       pos={'x': FIELD[0], 'y': FIELD[1]}, route=[{'pos': {'x': NORTH_EAST[0], 'y': NORTH_EAST[1]}, 'altM': 600,
+                                                                  'altRef': 'MSL'}])['groupId']
+    profile = chosen(editor, group)
+    first = lambda text: float(re.match(r'M?[\d.]+[, ]([\d.]+)', text)[1])
+    assert abs(first(profile.drawn('line')) - first(profile.drawn('edge'))) < 1.5
+
+
+def boxes(editor, *wanted):
+    return [editor.page.locator(at).bounding_box() for at in wanted]
+
+
+def test_the_card_of_the_read_mode_stands_above_it_and_scrolls_when_there_is_little_room(editor):
+    group = flight(editor, meta={'why': [{'code': 'ROUTE', 'params': {'lengthM': 20000, 'minutes': i}} for i in range(12)]})
+    editor.look(FIELD, 12)
+    chosen(editor, group)
+    editor.page.locator('#tapmode [data-tap=read]').click()
+    editor.page.evaluate('missionGenerator.session.selection.set(null)')
+    editor.tap_mark(f'group {group}')
+    card, close = editor.page.locator('.mg-card-map'), editor.page.locator('.mg-card-map header button')
+    card.wait_for()
+    assert card.locator('.mg-why li').count() == 12
+    for _ in ('open', 'folded'):
+        ground, bar, own, profile = boxes(editor, '#map', '#tapmode', '.mg-card-map', '#rp-prof')
+        assert own['y'] + own['height'] <= profile['y'], 'nothing of the profile is under it'
+        assert own['y'] >= bar['y'] + bar['height'] or own['x'] + own['width'] <= bar['x'], 'nor of the modes'
+        reasons = card.locator('.mg-why')
+        assert reasons.evaluate('list => { list.scrollTop = 9999; return list.scrollTop > 0 || list.scrollHeight === list.clientHeight; }')
+        assert close.is_visible() and all(button.bounding_box()['y'] + 43 < profile['y'] for button in card.locator('button').all())
+        editor.page.locator('#rp-prof .prof-fb').click()
+    toggle(editor, 'profile')
+    ground, own = boxes(editor, '#map', '.mg-card-map')
+    assert abs(ground['y'] + ground['height'] - own['y'] - own['height'] - 12) <= 1                   # back at the bottom of the map
+
+
 def test_a_hand_on_it_reads_the_ground_and_shows_the_place_on_the_map(editor):
     profile = chosen(editor, flight(editor))
     box = profile.box.locator('.prof-g').bounding_box()
@@ -185,22 +221,55 @@ TILE = png(STEPS >> 16, STEPS >> 8 & 255, STEPS & 255)
 
 
 @pytest.fixture
-def online(browser):
-    """A desk whose network has the relief, and nothing else."""
+def with_relief(browser):
+    """with_relief(width, height, finger): the page, on a network that has the relief and nothing else; `is_there`: or not even that."""
+    has = {'relief': True}
+
     def answer(route):
+        if not has['relief']:
+            return route.fulfill(status=404, headers=ANY_ORIGIN)
         if route.request.url.split('?')[0].endswith('relief.json'):
             return route.fulfill(status=200, headers=ANY_ORIGIN, body=json.dumps(RELIEF), content_type='application/json')
         if '/elevation/' in route.request.url:
             return route.fulfill(status=200, headers=ANY_ORIGIN, body=TILE, content_type='image/png')
         return route.fulfill(status=204, headers=ANY_ORIGIN)
-    context = browser.new_context(viewport={'width': 1440, 'height': 900}, locale='fr')
-    context.set_default_timeout(15000)
-    context.route(re.compile('^https?://'), answer)
-    page = context.new_page()
-    page.goto((ROOT / 'dist' / 'dcs_mission_generator.html').as_uri())
-    page.wait_for_function('window.missionGenerator')
-    yield Editor(page).start()
-    context.close()
+    contexts = []
+
+    def run(width=1440, height=900, finger=False, is_there=True):
+        has['relief'] = is_there
+        context = browser.new_context(viewport={'width': width, 'height': height}, locale='fr', has_touch=finger, is_mobile=finger)
+        contexts.append(context)
+        context.set_default_timeout(15000)
+        context.route(re.compile('^https?://'), answer)
+        page = context.new_page()
+        page.goto((ROOT / 'dist' / 'dcs_mission_generator.html').as_uri())
+        page.wait_for_function('window.missionGenerator')
+        return Editor(page, finger).start()
+    yield run
+    for context in contexts:
+        context.close()
+
+
+@pytest.fixture
+def online(with_relief):
+    return with_relief()
+
+
+@pytest.mark.parametrize('is_there', [True, False])
+@pytest.mark.parametrize('width, height, finger', [(1440, 900, False), (1024, 768, True), (390, 844, True), (360, 740, True)])
+def test_its_legend_is_whole_at_every_width(with_relief, width, height, finger, is_there):
+    editor = with_relief(width, height, finger, is_there)
+    group = flight(editor, alt=GROUND_M + 300)
+    editor.ask('add_group', side='red', country='USSR', pos={'x': FIELD[0], 'y': FIELD[1] + 1500}, units=[{'type': 'Osa 9A33 ln'}])
+    legend = chosen(editor, group).box.locator('.prof-leg')
+    editor.page.locator('#rp-prof .prof-zone').first.wait_for(state='attached')             # it speaks of the threats as well
+    said, whole, short = legend.inner_text(), legend.get_attribute('title'), TEXTS['profile.legend']
+    assert legend.evaluate('line => line.scrollWidth <= line.clientWidth') and len(said.split(' · ')) == (4 if is_there else 5), said
+    assert (TEXTS['profile.coarse'] in (whole or said)) != is_there
+    if finger:                                                   # fewer words, and all of them for who asks
+        assert said.endswith(short) and len(whole) > len(said)
+    else:
+        assert not said.endswith(short) and whole is None
 
 
 def test_the_relief_of_dcs_comes_first_and_ours_says_that_it_is_rough(online, desk):
@@ -229,6 +298,20 @@ def test_what_fires_on_the_flight_is_there_as_long_as_the_menu_shows_the_threats
     zones.first.wait_for(state='attached')
     online.ask('delete_objects', refs=[{'kind': 'group', 'id': red}])
     online.page.wait_for_function("document.querySelector('#rp-prof .prof-zone') === null")
+
+
+def test_the_names_of_threats_that_stand_together_are_not_written_one_on_the_other(online):
+    pilots = flight(online, alt=GROUND_M + 300)
+    for i, type in enumerate(('Osa 9A33 ln', 'Strela-1 9P31', 'ZSU-23-4 Shilka')):
+        online.ask('add_group', side='red', country='USSR', pos={'x': NORTH_EAST[0], 'y': NORTH_EAST[1] + 40 * i}, units=[{'type': type}])
+    chosen(online, pilots)
+    online.page.wait_for_function("document.querySelectorAll('#rp-prof .prof-zname').length === 3")
+    texts = online.page.locator('#rp-prof :is(.prof-zname, .prof-sv)').evaluate_all('''all => all.map(text => {
+      const { x, y, width, height } = text.getBBox();
+      return [x, y, x + width, y + height];
+    })''')
+    apart = lambda a, b: a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] + .1 or b[3] <= a[1] + .1
+    assert len(texts) > 3 and all(apart(a, b) for i, a in enumerate(texts) for b in texts[i + 1:]), texts
 
 
 # ---- the menu itself

@@ -22,3 +22,6 @@ export function targetName({ kind, airfieldId }, { theatres }, theatre) {
   const airfield = theatres.theatres[theatre]?.airports[airfieldId];
   return airfield ? t('target.runway.of', { ofName: wordsOf(language()).of(airfield) }) : t(`target.${kind}`);
 }
+
+/** A place after « partir », in French: « d’Al Qusayr », « du Caire »; the name alone in English, whose sentence says « from ». */
+export const fromPlace = name => (language() === 'fr' ? wordsOf('fr').of(name) : name);
