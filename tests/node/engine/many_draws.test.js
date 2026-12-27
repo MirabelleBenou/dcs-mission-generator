@@ -13,24 +13,20 @@ import { draw } from '../../../src/engine/draw.js';
 import { OBJECTIVE_KINDS } from '../../../src/engine/kinds.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
-import { openTerrain } from '../../../src/terrain/terrain.js';
 import { DATES, blank, contents, orderWith, play, tables } from './mission_kit.js';
+import { largeBases as bases, syria as terrain } from './syria.js';
 
 const PER_CASE = Number(process.env.MG_DRAWS || 1);
 const PRIVATE = process.env.MG_PRIVATE_MISSIONS;
 const MEAN_MS = 50;
-const FOLDER = 'data/terrain/';
-
-const { Syria } = JSON.parse(readFileSync(`${FOLDER}index.json`, 'utf8'));
-const terrain = await openTerrain(new Uint8Array(readFileSync(FOLDER + Syria.file)));
-const bases = terrain.airfields.filter((a) => a.runways.length && a.stands.filter((s) => s.plane && s.helicopter).length >= 12);
 
 /** What may be missing where the user insists on a place or on a base: the map has no such thing there. */
 const MAY_BE_MISSING = {
   bridge: 'NO_BRIDGE', building: 'NO_BUILDING', runway: 'NO_AIRFIELD',
 };
-/** What the core has no word for yet: an airfield that the enemy holds, and a helicopter that stands on its pad. */
-const KNOWN_WARNINGS = { runway: ['NEAR_AIRFIELD'], farp: ['SAME_PLACE'] };
+const YEARS = { coldWar: [1961, 1991], modern: [1992, 2012] };
+/** Before that year, some of the equipment of the lists did not exist. */
+const ALL_IN_SERVICE_FROM = 1970;
 
 function* cases() {
   for (const kind of OBJECTIVE_KINDS) for (const side of ['blue', 'red']) for (const period of Object.keys(DATES)) {
@@ -47,8 +43,9 @@ function orderOf({ kind, side, period, difficulty, flying, i }) {
   const type = random() < 0.5 ? 'Mi-24P' : { coldWar: 'F-4E-45MC', modern: 'F-16C_50' }[period];
   const flight = { type, count: 1 + Math.floor(random() * 4), ...(where === 'base' && { airfieldId: pick(random, bases).id }) };
   const expected = { expected: 2 + Math.floor(random() * 14), kind: pick(random, ['plane', 'helicopter']) };
+  const year = YEARS[period][0] + Math.floor(random() * (YEARS[period][1] - YEARS[period][0] + 1));
   const order = orderWith({
-    side, period, difficulty, seed, sessionMin: pick(random, [60, 90, 120, 180]), objective: { kind },
+    side, period, difficulty, seed, date: `${year}-06-15`, sessionMin: pick(random, [60, 90, 120, 180]), objective: { kind },
     players: flying ? { flights: [flight] } : { flights: [], ...expected },
     extras: { fighters: random() < 0.5, patrols: random() < 0.7, friendly: random() < 0.5 },
   });
@@ -73,13 +70,13 @@ test('every draw over Syria keeps the rules, and fails only where the map has no
     if (!result.summary) {
       const { code } = result.refused[0];
       failures[code] = (failures[code] || 0) + 1;
+      if (code === 'NOT_IN_SERVICE' && Number(order.date.slice(0, 4)) < ALL_IN_SERVICE_FROM) continue;
       if (where === 'anywhere') assert.equal(code, 'BUDGET_SPENT', JSON.stringify(order));
       else assert.ok(['BUDGET_SPENT', 'NO_PLACE', MAY_BE_MISSING[one.kind]].includes(code), JSON.stringify([code, order]));
       continue;
     }
     drawn++;
-    const warned = check(after, { terrain, tables }).filter((c) => !c.ok).map((c) => c.code);
-    assert.deepEqual(warned.filter((c) => !(KNOWN_WARNINGS[one.kind] || []).includes(c)), [], JSON.stringify(order));
+    assert.deepEqual(check(after, { terrain, tables }).filter((c) => !c.ok).map((c) => c.code), [], JSON.stringify(order));
   }
   assert.ok((failures.NO_PLACE || 0) <= drawn / 100, `${failures.NO_PLACE} orders without a place, for ${drawn} missions`);
   console.log(`# ${drawn} missions; not drawn: ${JSON.stringify(failures)}`);

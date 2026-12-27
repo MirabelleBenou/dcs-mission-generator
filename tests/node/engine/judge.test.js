@@ -49,6 +49,47 @@ test('a site that looks away, too many points, a type of another time', () => {
   says(verdict({ weights: { ...tables, serviceYears: { ...tables.serviceYears, vehicles } } }), 'M7 not in service');
 });
 
+test('a type that has left the service, a group without its site, more units than the machines can bear', () => {
+  const vehicles = Object.fromEntries(Object.entries(tables.serviceYears.vehicles)
+    .map(([type, [, model, , ...rest]]) => [type, [1950, model, 1970, ...rest]]));
+  says(verdict({ weights: { ...tables, serviceYears: { ...tables.serviceYears, vehicles } } }), 'M7 not in service');
+  const homeless = Object.fromEntries(Object.entries(good.after.meta.groups).map(([id, { site, ...meta }]) => [id, meta]));
+  says(verdict({ after: { ...good.after, meta: { ...good.after.meta, groups: homeless } } }), 'no site');
+  const [guard] = withRole(good.after, 'close');
+  const copies = Array.from({ length: 30 }, (_, i) => (
+    { op: 'duplicate_objects', input: { refs: [{ kind: 'group', id: guard.id }], to: { x: guard.x + 300 * (i + 1), y: guard.y } } }));
+  const crowd = apply(good.after, copies, ANYWHERE);
+  const noteOf = (g) => ({ why: [], ...g.meta, source: 'generated', site: g.name, slot: 'x' });
+  const asDrawn = Object.fromEntries(groups(crowd).map((g) => [g.id, noteOf(g)]));
+  says(verdict({ after: { ...crowd, meta: { ...crowd.meta, groups: asDrawn } } }), 'too many units');
+});
+
+test('a convoy that goes past the objective, a patrol that stops early, fighters that leave', () => {
+  const [convoy, patrol] = ['convoy', 'patrol'].map((slot) => groups(good.after).find((g) => g.meta.slot === slot));
+  const { objective } = good.result.summary;
+  const past = { x: objective.x + 2 * (objective.x - convoy.x), y: objective.y + 2 * (objective.y - convoy.y) };
+  const further = flatland.roads.nearest(past, 5000);
+  const rerouted = (g, points) => apply(good.after, [{ op: 'set_route', input: { groupId: g.id, points } }], ANYWHERE);
+  const onRoad = ({ x, y }) => ({ pos: { x, y }, speedKmh: 40, formation: 'On Road' });
+  says(verdict({ after: rerouted(convoy, [onRoad(further)]) }), 'M6 convoy goes past');
+  says(verdict({ after: rerouted(patrol, patrol.route.slice(1, 3).map(onRoad)) }), 'M6 patrol stops early');
+  const [fighters] = withRole(good.after, 'fighters');
+  const leg = ({ x, y }) => ({ pos: { x, y }, altM: 5000, altRef: 'MSL', speedKmh: 600 });
+  says(verdict({ after: rerouted(fighters, fighters.route.slice(1, 4).map(leg)) }), 'fighters gone too early');
+});
+
+test('a flight whose ways cross or are the same', () => {
+  const flight = groups(good.after).find((g) => g.players);
+  const [initial, over] = ['IP', 'OBJ'].map((name) => flight.route.findIndex((p) => p.name === name));
+  const movedTo = (index, x, y) => (
+    apply(good.after, [{ op: 'move_waypoint', input: { groupId: flight.id, index, to: { x, y } } }], ANYWHERE));
+  const [first, back] = [flight.route[1], flight.route[over + 1]];
+  assert.ok(initial > 1);
+  says(verdict({ after: movedTo(over + 1, first.x + 1500, first.y + 1500) }), 'M8 the same way back');
+  // the first point goes to the other side of the way back
+  says(verdict({ after: movedTo(1, 2 * back.x - first.x, 2 * back.y - first.y) }), 'M8 the ways cross');
+});
+
 test('a flight that misses the objective or comes back the way it came', () => {
   const flight = groups(good.after).find((g) => g.players);
   const point = (index, to) => apply(good.after, [{ op: 'move_waypoint', input: { groupId: flight.id, index, to } }], ANYWHERE);

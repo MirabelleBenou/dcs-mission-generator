@@ -109,6 +109,7 @@ meta = {
     role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
     slot,                                // which group of the draw it is
+    site,                                // the name of its site: the generator keeps or takes away a site as a whole
     set,                                 // the first group of its template
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
   } },
@@ -224,7 +225,7 @@ order = {
   side: 'blue' | 'red',                     // the players
   players: { flights: [{ groupId } | { type, count, airfieldId? }], expected?, kind?: 'plane' | 'helicopter' },
   sessionMin, difficulty: 'easy' | 'normal' | 'hard',
-  objective: { kind: 'any' | one of OBJECTIVE_KINDS, near?: { x, y } } | { groupId } | { targetId },
+  objective: { kind: 'any' | one of OBJECTIVE_KINDS, near?: { x, y }, sam?: 'short' | 'medium' } | { groupId } | { targetId },
   extras: { fighters, patrols, friendly },
   seed: 'text',
 }
@@ -232,11 +233,18 @@ order = {
 
 It returns a batch and changes nothing. Same order, same seed, same mission: same batch.
 
-- **What it may take away**: the groups and the targets of an earlier draw (`source: 'generated'`) that nobody locked or touched; the batch starts by deleting them. Everything else stays, is in no operation, keeps its ground, and its threats count in the budget. An objective to keep is passed as `groupId` or `targetId`.
-- **One group again**: `tries` is `{ [slot]: number }`. Each slot has its own stream of numbers; raising one draws that group again, around the others, which stay where they are. Only the route of the players may follow. The slots are `objective`, `close`, `guns`, `short`, `medium`, `light`, `earlyWarning`, `patrol`, `convoy`, `friendly`, `fighters`, `route`, `force` (what the enemy fields) and `name`. `summary.slots` gives, by slot, the place in the batch of the operation that adds it.
+- **A second draw** is worked out on the mission without the first (`src/engine/clean.js`): its groups, its targets, its stands, the sides that it gave to airfields. The same order then gives the same mission again. The batch ends with `set_generator`, which notes the order, `tries`, the groups of each slot, `refused` and `summary`: the next draw reads it, so a batch must be run whole. The screen has nothing to note itself.
+- **A site is one thing.** An objective with its guard, its stores and its parked aircraft, a battery with its trucks: every group carries the same `site` in its `meta`, and is named after it (`OBJ-01`, `OBJ-01-guard`, `OBJ-01-2`). A site stays whole as soon as one of its groups was touched, locked, or is named in the order; otherwise it goes away whole. Its names are given together, and never when something in the mission already starts with them. What stays keeps its ground, counts in the budget and fills its slot. An objective that stays is still the objective, from the same base, as long as the order wants the same sort of objective at the same place; another one is passed as `groupId` or `targetId`.
+- **The route of a flight that was there** is drawn when it has none, or when it still has the one that the last draw wrote (`summary.routes`): it is written with `touch: false`. Any other stays, and `ROUTE_KEPT` says so.
+- **The front.** On a mission where nobody said whose the airfields are, the base of the players and those closer to it than to the objective are theirs, the attacked one and those beyond are the enemy's, and the others stay neutral past 150 km. An airfield whose side the file or the user chose is not changed. `summary.airbases` says which ones the draw changed; the next draw makes them again, and those alone.
+- **The way in comes first**: the axis of arrival is chosen (`summary.arrivalDeg`, from the objective), then the defences are placed on it, then the routes are drawn against what was placed.
+- **How much**: the budget is the weight of the players times the difficulty. Past two flights, more ranges may cross over the objective, more groups come, then one or two smaller objectives within 15 km, never more than 120 units on the ground. `summary.unspent` is `{ points, code }`, what was left and why (`UNSPENT` in `why.js`).
+- **Missiles**: without a flight that hunts radars, a site that the draw chooses is of short range, and never past an SA-8 when it is easy. `objective.sam: 'medium'` asks for more.
+- **One group again**: `tries` is `{ [slot]: number }`. Each slot has its own stream of numbers; raising one draws that group again, around the others, which stay where they are. Only the route of the players may follow. The slots are `objective`, `close`, `guns`, `short`, `medium`, `light`, `earlyWarning`, `patrol`, `convoy`, `friendly`, `fighters`, `route`, `force` (what the enemy fields) and `name`; `guns2` is a second group of `guns`, and `second1` a second objective with its guard. `summary.slots` gives, by slot, the place in the batch of the operation that adds it; `meta.generator.slots`, its groups.
 - **The date** of the order becomes that of the mission, since it chooses the equipment.
-- **Nothing is forced**: what finds no place is not placed, and `refused` says why. `summary` is `null` when there is no mission at all. A refusal whose role is `flight` may also be a warning (`OUT_OF_REACH`, `INITIAL_POINT_UNDER_FIRE`, `ROUTE_KEPT`…).
-- `summary`: `kind`, `year`, `budget`, `threatPoints`, `alreadyThere` (points of the enemy that was there), `base`, `objective` (`x`, `y`, `why`), `distanceM`, `network` (`terrain.roads.coverage` at the objective), `flights`, `slots`. A target on the map has no `why` of its own: its reasons are in `summary.objective.why`.
+- **Nothing is forced**: what finds no place is not placed, and `refused` says why. `summary` is `null` when there is no mission at all. When there is one, some codes are warnings: `DATE_OUT_OF_PERIOD`, `OBJECTIVE_NEUTRAL`, `FAR_FROM_ASKED` (more than 2 km from `near`), and for the role `flight` `OUT_OF_REACH`, `INITIAL_POINT_UNDER_FIRE`, `WAY_UNDER_FIRE` (`distanceM`), `WAY_OUT_UNDER_FIRE`, `BASE_UNDER_THREAT`, `ROUTE_KEPT`.
+- `summary`: `kind`, `year`, `budget`, `threatPoints`, `alreadyThere` (points of the enemy that was there), `unspent`, `base`, `objective` (`x`, `y`, `why`), `distanceM`, `arrivalDeg`, `network` (`terrain.roads.coverage` at the objective), `flights` (`slot`, `lengthM`, `minutes`, `underFireM`), `airbases`, `routes`, `slots`. A target on the map has no `why` of its own: its reasons are in `summary.objective.why`.
+- **Heights**: when the terrain has `altitudeM({ x, y })`, radars of early warning and radio relays compare a few places and take the one that sees furthest. Without it, any place will do.
 - `src/engine/why.js` lists every reason with the names of its values (`REASONS`) and every refusal (`REFUSALS`), for the texts of the screen. `src/engine/kinds.js` gives the thirteen `OBJECTIVE_KINDS`.
 
 A template placed by hand goes through the same function as those of a draw:
@@ -248,7 +256,7 @@ resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, ta
 
 `templateInput(resolved, { side, name, route?, meta? })` makes the input of `place_template` from it. `part` is `site`, `support`, `guard`, `radar` or `static`: one DCS group for each, since a launcher needs its radar in its own group; when the layout is `moving`, one group for all. The year replaces what was not in service; a country that lacks a type gets its equivalent, or the group goes to the joint task force of its side: use the `country` that comes back.
 
-A draw goes through one file per stage: `order`, `mission` (what is there), `bases`, `objective` or `given`, `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (the only one that knows the names of the operations).
+A draw goes through one file per stage: `order`, `clean` (the last draw goes away), `mission` (what is there) and `world` (what the stages read), `bases`, `objective` or `given`, `front`, `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, `operations` (with `clean`, the only one that knows the names of the operations). A limit that several stages share is in `limits.js`, with its reason; `threats.js` is the only place that says whether a weapon counts, and how far.
 
 ## 9 · Checks — `src/core/checks.js`
 

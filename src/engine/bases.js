@@ -2,12 +2,13 @@
 
 import { distance } from '../core/geo.js';
 import { standsFor } from '../core/stands.js';
+import { BASE_MARGIN_M } from './limits.js';
+import { circleOf, covers } from './threats.js';
 
 const REACH_SHARE = 0.3;
 const REACH_MAX_M = { helicopter: 120000, plane: 200000 };
 const NEAREST_SHARE = 0.5;
 const NEAREST_MAX_M = { helicopter: 45000, plane: 80000 };
-const THREAT_MARGIN_M = 4000;
 const BASES_TO_TRY = 12;
 const BASES_NEAR_A_PLACE = 3;
 const COVERED_WITHIN_M = 40000;
@@ -29,37 +30,53 @@ export function hasRoom(world, airfield, flights) {
   });
 }
 
+const isAttacked = (airfield, objective) => Boolean(objective && objective.airfield) && objective.airfield.id === airfield.id;
+
 /**
- * The bases to try, likeliest first: the one of the flights when they have one, otherwise the friendly airfields that have room.
- * @param {{ x: number, y: number }} [given] an objective that is already chosen
+ * The bases to try, likeliest first: the one of the flights when they have one, otherwise the friendly airfields that have room for all of
+ * them, or for the first one when there is none: the others then go to the next airfields.
+ * @param {object} [given] an objective that is already chosen
  * @returns {{ x: number, y: number, airfield: object|null }[]}
  */
 export function candidateBases(world, random, given) {
-  const { mission, order, terrain, reach, flights } = world;
+  const { mission, order, terrain } = world;
+  const { flights, reach } = world.players;
   const placed = flights.find((f) => f.base);
   if (placed) return [placed.base];
   const target = given || order.objective.near;
-  const isSafe = (a) => !mission.threats.some((t) => distance(t, a) < t.rangeM + THREAT_MARGIN_M);
+  const isSafe = (a) => !mission.threats.some((t) => t.rangeM > 0 && covers(circleOf(t), a, BASE_MARGIN_M));
   const score = (a) => {
+    // the objective of the last draw is still there: so is the base it was flown from
+    if (order.objective.isKept && a.id === mission.last.baseId) return -1;
     if (target) return Math.max(0, reach.minM - distance(a, target), distance(a, target) - reach.maxM) / 1000 + random() * 20;
     return random() - (isCovered(terrain, a) ? 1 : 0);
   };
-  const ranked = mission.basesFor(order.side).filter((a) => a.runways.length && isSafe(a))
-    .map((airfield) => ({ airfield, score: score(airfield) })).sort((a, b) => a.score - b.score);
-  const usable = [];
-  for (const { airfield } of ranked) {
-    if (hasRoom(world, airfield, flights)) usable.push(asBase(airfield));
-    if (usable.length === (target ? BASES_NEAR_A_PLACE : BASES_TO_TRY)) break;
-  }
-  return usable;
+  const ranked = mission.airfields.filter((a) => a.runways.length && isOpenTo(order.side, a) && !isAttacked(a, given) && isSafe(a))
+    .map((airfield) => ({ airfield, score: score(airfield) }))
+    .sort((a, b) => ownFirst(a.airfield, b.airfield) || a.score - b.score);
+  const usableBy = (guests) => {
+    const usable = [];
+    for (const { airfield } of ranked) {
+      if (usable.length && ownFirst(usable[0].airfield, airfield)) break;
+      if (hasRoom(world, airfield, guests)) usable.push(asBase(airfield));
+      if (usable.length === (target ? BASES_NEAR_A_PLACE : BASES_TO_TRY)) break;
+    }
+    return usable;
+  };
+  const forAll = usableBy(flights);
+  return forAll.length || flights.length < 2 ? forAll : usableBy(flights.slice(0, 1));
 }
+
+/** A side flies from its own airfields; from a neutral one only when none of them will do. */
+const isOpenTo = (side, airfield) => airfield.side === side || airfield.side === null;
+const ownFirst = (a, b) => Number(a.side === null) - Number(b.side === null);
 
 export const asBase = (airfield) => ({ x: airfield.x, y: airfield.y, airfield });
 
 /** The other friendly airfields a short flight away, nearest first. */
-export function neighboursOf({ mission, order }, base) {
-  return mission.basesFor(order.side).filter((a) => a !== base.airfield && distance(a, base) <= NEIGHBOUR_M)
-    .sort((a, b) => distance(a, base) - distance(b, base)).map(asBase);
+export function neighboursOf({ mission, order }, base, objective) {
+  return mission.airfields.filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
+    && !isAttacked(a, objective)).sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base)).map(asBase);
 }
 
 /** Are the small roads known somewhere within a flight of here? */

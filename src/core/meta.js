@@ -21,6 +21,7 @@ export const GROUP_META = {
     spacingM: { type: ['number', 'null'], minimum: 0 },
     locked: { type: 'boolean' },
     slot: { type: 'string' }, // which of the groups of the draw it is
+    site: { type: 'string' }, // the name of its site: the generator keeps a site as a whole, or takes it away as a whole
     set: { type: 'integer', minimum: 1 }, // the first group of its template
     why: {
       type: 'array',

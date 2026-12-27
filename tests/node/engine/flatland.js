@@ -92,3 +92,7 @@ export const flatland = {
   airfields: AIRFIELDS,
   towns: TOWNS,
 };
+
+/** The same country with grass between the runways and the fences: guns can stand there. */
+const onTarmac = (p) => AIRFIELDS.some((a) => Math.abs(p.x - a.x) < 100 && Math.abs(p.y - a.y) < 1400);
+export const grassland = { ...flatland, ground: (p) => (ground(p) === 'airfield' && !onTarmac(p) ? 'free' : ground(p)) };

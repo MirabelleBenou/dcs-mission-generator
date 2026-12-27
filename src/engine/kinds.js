@@ -10,7 +10,10 @@ export const OBJECTIVES = {
   artillery: { east: ['east-artillery'], nato: ['nato-artillery'] },
   farp: { east: ['east-farp'], nato: ['nato-farp'] },
   samSite: {
-    east: { coldWar: ['east-sa6', 'east-sa3', 'east-sa8', 'east-air-defence'], modern: ['east-sa11', 'east-sa6', 'east-sa15', 'east-sa8'] },
+    east: {
+      coldWar: ['east-sa6', 'east-sa3', 'east-sa8', 'east-air-defence'],
+      modern: ['east-sa11', 'east-sa6', 'east-sa15', 'east-sa8', 'east-air-defence-modern'],
+    },
     nato: { coldWar: ['nato-hawk', 'nato-roland', 'nato-rapier'], modern: ['nato-hawk', 'nato-roland', 'nato-rapier'] },
   },
   earlyWarning: { east: ['east-early-warning'], nato: ['nato-early-warning'] },
@@ -42,8 +45,8 @@ export const DEFENCES = {
     close: ['nato-mechanised'],
     medium: ['nato-hawk'],
     short: { coldWar: ['nato-roland', 'nato-rapier'], modern: ['nato-rapier', 'nato-roland'] },
-    guns: { coldWar: ['nato-vulcan', 'nato-avenger'], modern: ['nato-avenger', 'nato-vulcan'] },
-    light: ['nato-avenger', 'nato-vulcan'],
+    guns: { coldWar: ['nato-vulcan', 'nato-avenger', 'nato-bofors'], modern: ['nato-avenger', 'nato-vulcan'] },
+    light: ['nato-avenger', 'nato-vulcan', 'nato-bofors'],
     earlyWarning: ['nato-early-warning'],
     patrol: ['nato-mechanised'],
     convoy: ['nato-convoy'],

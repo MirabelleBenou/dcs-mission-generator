@@ -5,7 +5,7 @@ import { clock, groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { OBJECTIVE_KINDS } from '../../../src/engine/kinds.js';
 import { LEVELS } from '../../../src/engine/templates.js';
-import { REASONS, REFUSALS } from '../../../src/engine/why.js';
+import { REASONS, REFUSALS, UNSPENT } from '../../../src/engine/why.js';
 import { airfieldAt, flatland } from './flatland.js';
 import { EVERYTHING, blank, contents, orderWith, play, tables, withRole } from './mission_kit.js';
 
@@ -42,7 +42,7 @@ test('drawing one group again leaves every other where it is', () => {
   const { result } = play(order, flatland);
   const { slots } = result.summary;
   assert.ok(Object.keys(slots).length >= 7, Object.keys(slots).join());
-  const written = (batch) => batch.operations.map((o) => JSON.stringify(o));
+  const written = (batch) => batch.operations.filter((o) => o.op !== 'set_generator').map((o) => JSON.stringify(o));
   for (const slot of Object.keys(slots)) {
     const again = play(order, flatland, blank(), { [slot]: 1 }).result;
     const changed = written(again).flatMap((text, i) => (text === written(result)[i] ? [] : [i]));
@@ -75,6 +75,7 @@ test('every reason and every refusal is one the screen knows, with its values', 
     result.refused.forEach((r) => assert.ok(REFUSALS.includes(r.code), r.code));
     groups(after).flatMap((g) => g.meta.why).forEach(known);
     result.summary.objective.why.forEach(known);
+    assert.ok(UNSPENT.includes(result.summary.unspent.code));
   }
 });
 

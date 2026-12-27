@@ -1,8 +1,10 @@
 /** Finds a place for a group that stays where it is. */
 
 import { distance, headingTo, normalDeg } from '../core/geo.js';
+import { isTown } from '../export/picture.js';
 import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
+import { heightAbove, maskTowards } from './heights.js';
 import { between } from './random.js';
 
 const TRIES = 550;
@@ -12,6 +14,8 @@ const OPEN_WITHIN_M = 300;
 const OPEN_SHARE = 0.6;
 const SHORT_LOOK_M = 200;
 const TURNS_DEG = [0, 15, -15, 30, -30];
+/** A radar or a mast takes the best of this many places. */
+const PLACES_TO_COMPARE = 10;
 
 /**
  * @typedef {object} SiteRules
@@ -20,6 +24,7 @@ const TURNS_DEG = [0, 15, -15, 30, -30];
  * @property {number} [roadWithinM] a road no further than this
  * @property {boolean} [nearOwn] may stand beside an airfield of its own side
  * @property {boolean} [around] may surround another site: only its units keep their distance
+ * @property {boolean} [wantsView] a radar or a mast: of a few places, the one that sees furthest towards `face`
  * @property {(p: { x: number, y: number }) => boolean} [accept]
  */
 
@@ -31,7 +36,7 @@ const TURNS_DEG = [0, 15, -15, 30, -30];
 export function siteAt(world, resolved, point, rules) {
   const { ground, terrain } = world;
   if (!rules.around && (terrain.ground(point) !== 'free' || !ground.apart(point, resolved.radiusM))) return null;
-  if (ground.tooCloseToBase(point, rules.side, { radiusM: resolved.radiusM, nearOwn: rules.nearOwn })) return null;
+  if (ground.tooCloseToBase(point, rules.side, { marginM: resolved.radiusM, nearOwn: rules.nearOwn })) return null;
   if (rules.accept && !rules.accept(point)) return null;
   const straight = headingTo(point, rules.face);
   for (const turn of TURNS_DEG) {
@@ -55,26 +60,33 @@ const roadNear = (terrain, point, withinM) => terrain.roads.nearest(point, Math.
  * @returns {object|null} null when nothing fits: the group is then not placed at all
  */
 export function findSite(random, world, resolved, area, rules) {
-  for (let i = 0; i < TRIES; i++) {
+  const wanted = rules.wantsView && world.terrain.altitudeM ? PLACES_TO_COMPARE : 1;
+  const found = [];
+  for (let i = 0; i < TRIES && found.length < wanted; i++) {
     const wider = i < WIDER_AFTER ? 1 : 1.25;
     const azimuth = area.headingDeg === undefined ? random() * 360 : area.headingDeg + (random() * 2 - 1) * area.spreadDeg * wider;
     const point = travel(area.centre, azimuth, between(random, area.minM, area.maxM));
     if (i < WIDER_AFTER && !rules.around && !isOpen(world.terrain, point, resolved.radiusM)) continue;
     const site = siteAt(world, resolved, point, rules);
-    if (site) return site;
+    if (site) found.push(site);
   }
-  return null;
+  if (found.length < 2) return found[0] || null;
+  const viewOf = (site) => viewScore(world.terrain, site, rules.face);
+  return found.map((site) => ({ site, score: viewOf(site) })).reduce((a, b) => (b.score > a.score ? b : a)).site;
 }
+
+/** What a place is worth to a radar or a mast: high above what surrounds it, and nothing in the way. In metres. */
+export const viewScore = (terrain, point, towards) => heightAbove(terrain, point) - 100 * maskTowards(terrain, point, towards);
 
 const isOpen = (terrain, point, radiusM) => terrain.freeShare(point, OPEN_WITHIN_M) >= OPEN_SHARE
   && !terrain.roads.nearest(point, radiusM / 2);
 
-/** The nearest named place, for the reader of the reasons. */
-export function nearestTown(terrain, point) {
+/** What a pilot can find on his map, for the reader of the reasons: the nearest town or airfield. The map also names barracks and dams. */
+export function nearestPlace({ towns, airfields }, point) {
   let best = null;
-  terrain.towns.forEach((town) => {
-    const d = distance(town, point);
-    if (!best || d < best.distanceM) best = { town, distanceM: d };
+  [...towns.filter(isTown), ...airfields].forEach(({ name, x, y }) => {
+    const distanceM = distance({ x, y }, point);
+    if (!best || distanceM < best.distanceM) best = { name, distanceM, headingDeg: headingTo({ x, y }, point) };
   });
   return best;
 }

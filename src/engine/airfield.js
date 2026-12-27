@@ -9,14 +9,17 @@ import { LEVELS, typeInYear } from './templates.js';
 const SEARCH_STEP_M = 22;
 const SEARCH_MAX_M = 420;
 
-/** Centre, heading and half length of the main runway, and the side its stands are on: 1 right, -1 left. */
-export function runwayFrame(airfield) {
-  const runway = airfield.runways.reduce((a, b) => (b.lengthM > a.lengthM ? b : a));
+/** The runway that an attack is about, for the target, the guns and the words alike: the one at a point, or else the longest. */
+export const runwayOf = ({ runways }, at = null) => runways.reduce((a, b) => (
+  (at ? distance(b, at) < distance(a, at) : b.lengthM > a.lengthM) ? b : a));
+
+/** Centre, heading and half length of a runway, and the side its stands are on: 1 right, -1 left. */
+function frameOf(airfield, runway) {
   const right = airfield.stands.reduce((sum, s) => {
     const off = headingTo(runway, s) - runway.headingDeg;
     return sum + distance(runway, s) * Math.sin(off * Math.PI / 180);
   }, 0);
-  return { x: runway.x, y: runway.y, headingDeg: runway.headingDeg, halfM: runway.lengthM / 2, standSide: right >= 0 ? 1 : -1, runway };
+  return { x: runway.x, y: runway.y, headingDeg: runway.headingDeg, halfM: runway.lengthM / 2, standSide: right >= 0 ? 1 : -1 };
 }
 
 /** The pieces of a level, with the types in service that year. */
@@ -32,12 +35,14 @@ export const airfieldDefencePoints = (level, means) => threatPoints(piecesOf(lev
 /**
  * Everything that stands on the airfield: { defence, stores, parked }, each a list of units.
  * A piece without free ground close to its place is left out.
- * @param {string|null} defended the level of its defence; null when the budget allows none
+ * @param {object} objective { airfield, runway, level }; the level is null when the budget allows no defence
+ * @param {{ x: number, y: number }} faced where the players come from
  */
-export function furnishAirfield(airfield, defended, means, world, playersBase) {
+export function furnishAirfield({ airfield, runway, level: defended }, world, faced) {
+  const { means } = world;
   const level = defended || 'easy';
-  const frame = runwayFrame(airfield);
-  const headingDeg = headingTo(frame, playersBase);
+  const frame = frameOf(airfield, runway);
+  const headingDeg = headingTo(frame, faced);
   const defence = [];
   const stores = [];
   let lastTank = null;
@@ -54,10 +59,11 @@ export function furnishAirfield(airfield, defended, means, world, playersBase) {
   });
   const parked = parkedAircraft(airfield, frame, level, means, world);
   return {
-    frame, defence, stores, parked, headingDeg,
-    points: threatPoints(defence, level, means.tables),
-    /** How far from the middle of the runway its weapons reach. */
-    reachM: rangeOf(defence, means.tables) + Math.max(0, ...defence.map((u) => distance(u, airfield))),
+    defence, stores, parked, level, headingDeg,
+    units: [...defence, ...stores, ...parked],
+    points: defended ? threatPoints(defence, level, means.tables) : 0,
+    rangeM: rangeOf(defence, means.tables),
+    radiusM: Math.max(0, ...defence.map((u) => distance(u, frame))),
   };
 }
 

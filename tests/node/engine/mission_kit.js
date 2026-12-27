@@ -51,4 +51,6 @@ export const contents = (state) => groups(state).map(({ name, side, category, un
   route: route.map(({ x, y }) => ({ x, y })),
 }));
 
+export const named = (state, name) => groups(state).find((g) => g.name === name);
+export const inSlot = (state, slot) => groups(state).filter((g) => g.meta && g.meta.slot === slot);
 export const withRole = (state, role) => groups(state).filter((g) => g.meta && g.meta.role === role);

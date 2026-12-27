@@ -48,10 +48,31 @@ BUILDING_SITES = [
         ("Comms tower M", 0, 0, 0), ("Electric power box", -25, 12, 0), ("af_hq", -10, -45, 0)]),
 ]
 
-# The study only draws an Eastern airfield. The Western one keeps its places and changes its equipment.
+# The study has nothing light for the West before the Vulcan (1969). Layouts of ours: level, type, x, y, heading, part.
+BOFORS_YEARS = [1950, 1985]
+BOFORS_LAYOUTS = [
+    ("A", "cercle autour du poste", "circle around the command post", [
+        (0, "bofors40", 60, 0, 0, "site"), (0, "bofors40", -30, 52, 0, "site"), (0, "bofors40", -30, -52, 0, "site"),
+        (0, "M 818", -70, 12, 0, "support"), (1, "bofors40", 30, 52, 0, "site"), (1, "bofors40", 30, -52, 0, "site"),
+        (1, "bofors40", -60, 0, 0, "site"), (1, "Land_Rover_109_S3", -5, 8, 0, "support"),
+        (2, "bofors40", 110, 60, 20, "site"), (2, "bofors40", 110, -60, 340, "site"), (2, "M-113", -110, 45, 180, "guard")]),
+    ("B", "arc", "arc", [
+        (0, "bofors40", 75, -30, 0, "site"), (0, "bofors40", 75, 30, 0, "site"), (0, "bofors40", 40, 80, 0, "site"),
+        (0, "M 818", -45, 25, 0, "support"), (1, "bofors40", 40, -80, 0, "site"), (1, "bofors40", -15, 105, 0, "site"),
+        (1, "bofors40", -15, -105, 0, "site"), (1, "Land_Rover_109_S3", 0, 0, 0, "support"),
+        (2, "bofors40", 130, -20, 0, "site"), (2, "bofors40", 130, 20, 0, "site"), (2, "M-113", -100, -30, 180, "guard")]),
+]
+BOFORS_ASKS = {
+    "easy": ("Un vol de deux, au-dessus de 2 000 m.", "A pair, above 2,000 m."),
+    "normal": ("Un vol de deux, vite, par le côté.", "A pair, fast, from the side."),
+    "hard": ("Quatre appareils, de deux côtés à la fois.", "Four aircraft, from two sides at once."),
+}
+
+# The study only draws an Eastern airfield. The Western one keeps its places and changes its equipment. Before 1984, the table of the
+# study puts the radar of a Hawk battery, retired in 2002, in place of the FPS-117.
 NATO_AIRFIELD_TYPES = {
     "ZU-23 Emplacement Closed": "Vulcan", "ZSU-23-4 Shilka": "M48 Chaparral", "Strela-1 9P31": "M48 Chaparral",
-    "p-19 s-125 sr": "Hawk sr", "SA-18 Igla manpad": "Soldier stinger", "S-60_Type59_Artillery": "bofors40",
+    "p-19 s-125 sr": "FPS-117", "SA-18 Igla manpad": "Soldier stinger", "S-60_Type59_Artillery": "bofors40",
     "SON_9": None, "Tank": "Tank", ".Ammunition depot": ".Ammunition depot", "Military staff": "Military staff",
 }
 STATIC_PARTS_ON_AIRFIELD = {"Tank", ".Ammunition depot", "Military staff"}
