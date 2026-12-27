@@ -24,6 +24,7 @@ const ICONS = {
   briefing: 'M4 5h16v11H4zM8 20h8M12 16v4',
   building: 'M4 20V9l8-5 8 5v11zM10 20v-6h4v6',
   choose: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
+  close: 'M6 6l12 12M18 6L6 18',
   dice: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01',
   down: 'M6 9l6 6 6-6',
   file: 'M6 3h8l5 5v13H6zM14 3v5h5',

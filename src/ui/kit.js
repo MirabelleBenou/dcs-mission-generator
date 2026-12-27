@@ -11,11 +11,11 @@ const newId = () => `mg-${++lastId}`;
 
 /**
  * @param {{ label: string, onClick: () => void, icon?: string, primary?: boolean, quiet?: boolean, iconOnly?: boolean, disabled?: boolean,
- *   pressed?: boolean }} options  `iconOnly`: the label becomes the tooltip and the accessible name; one `primary` button per screen
+ *   pressed?: boolean, name?: string }} options  `iconOnly`: the label becomes the tooltip and the accessible name; one `primary` button per screen
  */
-export function button({ label, onClick, icon: name, primary, quiet, iconOnly, disabled, pressed }) {
+export function button({ label, onClick, icon: name, primary, quiet, iconOnly, disabled, pressed, name: field }) {
   const look = ['mg-button', primary && 'mg-primary', quiet && 'mg-quiet', iconOnly && 'mg-icon-only'].filter(Boolean).join(' ');
-  return el('button', { type: 'button', class: look, onclick: onClick, disabled, title: iconOnly && label, 'aria-label': iconOnly && label,
+  return el('button', { type: 'button', class: look, name: field, onclick: onClick, disabled, title: iconOnly && label, 'aria-label': iconOnly && label,
     'aria-pressed': pressed === undefined ? null : String(pressed) }, name && icon(name), !iconOnly && label);
 }
 

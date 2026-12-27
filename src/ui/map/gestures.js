@@ -1,0 +1,108 @@
+/** What a drag does on the map: one operation of the core, run again at each step from where the gesture began, and one step of undo. */
+import { headingTo, normalDeg } from '../../core/geo.js';
+import { groupById, groupOfUnit } from '../../core/views.js';
+import { hasText, t } from '../i18n.js';
+import { message } from '../kit.js';
+import { refusalText } from '../refusals.js';
+import { sceneryNear } from './scenery.js';
+import { movedOnScreen } from './where.js';
+
+const STEP_DEG = 5;
+const DEG_PER_PIXEL = 0.5;       // for the arrows of the keyboard: one press, ten pixels, one step
+
+/**
+ * @param {import('../app.js').App} app
+ * @param {(spot: { x: number, y: number } | null, text?: string) => void} hint  says next to the finger why nothing moves
+ * @returns {{ hold: (grip: string, from: Object) => Object, nudge: (grip: string) => Object }}  see hands.js; null for what does not move
+ */
+export function createGestures(app, hint) {
+  const { session } = app, { state } = session.store;
+
+  /** What a grip moves: its operation, its input for a new place, and where it is now. */
+  const moves = grip => {
+    const [kind, number] = grip.split(' '), id = Number(number), chosen = session.selection.get();
+    if (kind === 'heading') return turning(state, chosen);
+    if (kind === 'point') return pointMove(state, chosen, id);
+    if (kind === 'target') return targetMove(app, id);
+    const alone = kind === 'unit' && chosen?.kind === 'unit' && chosen.id === id;
+    if (kind === 'unit' && !alone) return objectMove(state, { kind: 'group', id: groupOfUnit(state, id).id });
+    return kind === 'unit' || kind === 'group' ? objectMove(state, { kind, id }) : null;
+  };
+
+  const run = ({ op, label, ref }) => {
+    let gesture = null, refused = null;
+    return {
+      to(input, spot) {
+        if (!gesture && ref) session.selection.set(ref);
+        gesture ??= session.gesture(label);
+        const result = input && gesture.update(op, input);
+        refused = !input ? t('map.no.scenery') : result.ok ? null : reasonOf(result.error);
+        hint(refused && spot, refused);
+      },
+      end() {
+        gesture?.commit();
+        hint(null);
+        if (refused) message(t('map.stayed', { why: refused }), { kind: 'error' });
+      },
+      cancel() {
+        gesture?.cancel();
+        hint(null);
+      },
+    };
+  };
+
+  return {
+    hold(grip, from) {
+      const what = moves(grip);
+      if (!what) return null;
+      const { at, turns, inputAt } = what, drag = run(what);
+      // what moves keeps its place under the finger; what turns looks at it
+      const place = point => (turns ? point : { x: at.x + point.x - from.x, y: at.y + point.y - from.y });
+      return { move: (point, spot) => drag.to(inputAt(place(point)), spot), end: drag.end, cancel: drag.cancel };
+    },
+    nudge(grip) {
+      const what = moves(grip);
+      if (!what) return null;
+      const { at, turns, inputAt, inputBy } = what, drag = run(what);
+      const inputFor = ({ right, down }) => (turns ? inputBy((right - down) * DEG_PER_PIXEL) : inputAt(movedOnScreen(at, right, down)));
+      return { shift: pixels => drag.to(inputFor(pixels), null), end: drag.end };
+    },
+  };
+}
+
+function objectMove(state, ref) {
+  const group = ref.kind === 'group' ? groupById(state, ref.id) : groupOfUnit(state, ref.id);
+  const at = ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
+  return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs: [ref], to: { x, y }, route: 'keep' }) };
+}
+
+function pointMove(state, { id }, index) {
+  const at = groupById(state, id).route[index];
+  return { ref: { kind: 'group', id, point: index }, at, op: 'move_waypoint', label: 'op.movePoint',
+    inputAt: ({ x, y }) => ({ groupId: id, index, to: { x, y } }) };
+}
+
+/** A bridge, a building and a runway do not move: the target goes from one to another. */
+function targetMove({ store }, id) {
+  const ref = { kind: 'target', id }, at = store.state.meta.targets.find(target => target.id === id);
+  const inputAt = ({ x, y }) => {
+    if (at.kind === 'free') return { targetId: id, pos: { x, y } };
+    const found = sceneryNear(store.terrain, at.kind, { x, y });
+    return found && { targetId: id, ...found };
+  };
+  return { ref, at, op: 'set_target', label: 'op.move', inputAt };
+}
+
+function turning(state, chosen) {
+  const group = chosen.kind === 'group' ? groupById(state, chosen.id) : groupOfUnit(state, chosen.id);
+  const at = chosen.kind === 'group' ? group : group.units.find(({ id }) => id === chosen.id);
+  const { kind, id } = chosen, inputOf = deg => ({ refs: [{ kind, id }], headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
+  return { at, turns: true, op: 'rotate_objects', label: 'op.turn', inputAt: point => inputOf(headingTo(at, point)),
+    inputBy: byDeg => inputOf(at.headingDeg + byDeg) };
+}
+
+/** A few words for next to the finger. */
+function reasonOf({ code, params }) {
+  const key = code === 'OUTSIDE_THEATRE' ? 'map.no.outside' : `map.no.${params.why}`;
+  return hasText(key) ? t(key) : refusalText({ code, params });
+}

@@ -4,6 +4,7 @@ import { openFinish } from './finish.js';
 import { homePage } from './home.js';
 import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
+import { showMission } from './map/map.js';
 import { mode, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
 import { editingBar } from './tools.js';
 
@@ -110,7 +111,8 @@ function drawCommands(app, commands) {
   const named = (key, action) => (action ? t(`${key}.named`, { action: hasText(action) ? t(action) : action }) : t(key));
   const command = options => button({ ...options, iconOnly: true });
   commands.replaceChildren(
-    command({ label: t('map.overview'), icon: 'overview', onClick: () => showOnMap() }),
+    command({ label: t(store ? 'map.overview.mission' : 'map.overview'), icon: 'overview',
+      onClick: () => (store ? showMission(app) : showOnMap()) }),
     command({ label: named('undo', store?.undoLabel), icon: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
     command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }));
 }

@@ -4,6 +4,7 @@ import { message } from './kit.js';
 
 /** @param {{ code: string, params: Object }} error  as `store.run` gives it */
 export function refusalText({ code, params }) {
+  if (code === 'OPERATION_FAILED') return refusalText(params);       // a batch: what counts is what one of its operations said
   const key = `refusal.${code}`;
   return hasText(key) ? t(key, params) : t('refusal.other', { code });
 }
