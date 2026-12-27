@@ -21,6 +21,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 - **See in 3D**: a command on the map opens three kilometres around the chosen group, or around the middle of the map: the relief of DCS, the map lying on it, the buildings, the units at their size and heading, flights at their altitude. It follows what you change, and what you choose in it is chosen everywhere. "From the unit" and "From a helicopter" show what one sees from there; the second says whether the unit is in sight, or what hides it, 30 m above the ground and from 500 m to 5 km. The size of the vehicles is the one that DCS gives; the height of the buildings and the trees are supposed, and most houses are not recorded: the view says so.
 - **The templates, seen before they are placed**: each one from above, to scale, with the true size of its vehicles, or in 3D. The list is searched by name, role or vehicle, and filtered by period: the year of the mission, the Cold War, or today.
 - **Templates of your own**: start from one of ours, from a group of the map or from nothing; drag its units, turn them, add or take away, choose the DCS group of each. They are kept on the device, a file carries them to another one, and they are placed like ours. Ours never change.
+- When the objective is an airfield, the part of the briefing that both sides read no longer names it: the region is that of another one.
+- "Why here": each group says its own heading, and the guards of a site no longer say "at the draw" when nothing has moved.
+- French: "Piste d'Al Qusayr", "départ d'An Nasiriyah", "de Yabroud".
 
 ## MG-V0.1.0 — 2026-12-27
 

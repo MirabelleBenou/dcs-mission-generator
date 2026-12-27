@@ -9,6 +9,7 @@ import { distance } from '../../../src/core/geo.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { checksSummary, whyNotLooked } from '../../../src/ui/panels/checks.js';
+import { targetName } from '../../../src/ui/names.js';
 import { objectiveOf } from '../../../src/ui/titles.js';
 import { reasonsNow, whyText } from '../../../src/ui/why.js';
 import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
@@ -82,16 +83,42 @@ test('a convoy that no longer goes to the objective does not say so', () => {
   assert.ok(Math.abs(says(now, 'FROM_OBJECTIVE').params.distanceM - distance(objectiveOf(store.state), convoy())) < 1);
 });
 
-test('a group kept from an earlier draw is measured from the new objective', () => {
-  const { store, convoy } = drawn(), { generator } = store.state.meta, group = convoy();
-  const far = { ...generator, slots: { objective: generator.slots.objective } };
-  const state = { ...store.state, meta: { ...store.state.meta, generator: far } };
-  assert.ok(reasonsNow({ state, terrain }, group, group.meta.why).some(({ old }) => old), 'the draw that placed it is not the last one');
+test('a group that was locked is measured from the objective of the next draw', () => {
+  const { store, convoy } = drawn(), { id, meta: { why } } = convoy(), goal = objectiveOf(store.state);
+  assert.ok(store.run('set_group', { groupId: id, locked: true }).ok);
+  assert.deepEqual(ofGroup(store, convoy()).filter(({ old }) => old), [], 'it is still where its draw put it');
+  const next = [...'KLMNOPQRST'].map(seed => play(orderWith({ seed, objective: { kind: 'depot' } }), terrain, store.state));
+  const { after } = next.find(({ result, after: state }) => result.summary && distance(objectiveOf(state), goal) > 30000);
+  const kept = groups(after).find(group => group.id === id), said = reasonsNow({ state: after, terrain }, kept, why);
+  assert.ok(Math.abs(says(said, 'FROM_OBJECTIVE').params.distanceM - distance(objectiveOf(after), kept)) < 1);
+  assert.ok(says(said, 'ON_THE_ROAD').old);
+});
+
+test('no group of a draw that nobody touched has a reason of another time, and each says its own heading', () => {
+  let turned = 0;
+  for (const kind of ['samSite', 'airfield', 'depot', 'artillery']) {
+    const { after } = play(orderWith({ seed: 'whole', difficulty: 'hard', objective: { kind }, extras: EVERYTHING }), terrain, blank());
+    for (const group of groups(after).filter(({ meta }) => meta?.why)) {
+      const now = reasonsNow({ state: after, terrain }, group, group.meta.why), facing = says(now, 'FACES_PLAYERS');
+      assert.ok(now.every(({ old }) => !old), `${kind}: ${group.name}`);
+      if (!facing) continue;
+      assert.equal(facing.params.headingDeg, group.headingDeg);
+      turned += Math.round(group.headingDeg) !== says(group.meta.why, 'FACES_PLAYERS').params.headingDeg;
+    }
+  }
+  assert.ok(turned > 0, 'no vehicle was turned from its front: nothing was tried');
 });
 
 test('a way under fire says whether the objective is counted: the check leaves it aside, the sheet of the flight does not', () => {
   assert.match(texts['check.ROUTE_UNDER_FIRE'], /hors de l’objectif/);
   assert.match(whyText({ code: 'ROUTE_UNDER_FIRE', params: { distanceM: 20000 } }), /^Passe 20 km sous le feu, objectif compris$/);
+});
+
+test('a place takes the right « de »', () => {
+  const theatres = { theatres: { Here: { airports: { 1: 'Al Qusayr' } } } };
+  assert.equal(targetName({ kind: 'runway', airfieldId: 1 }, { theatres }, 'Here'), 'Piste d’Al Qusayr');
+  assert.match(whyText({ code: 'OTHER_BASE', params: { wanted: 'Hama', base: 'An Nasiriyah' } }), /départ d’An Nasiriyah$/);
+  assert.match(whyText({ code: 'NEAR_PLACE', params: { place: 'Yabroud', distanceM: 3000, headingDeg: 0 } }), /de Yabroud$/);
 });
 
 test('a number says one or several, and a type that nobody knows says its name', () => {
