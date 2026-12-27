@@ -956,5 +956,53 @@
 
  "bases.title": "Bases aériennes",
  "bases.base": "Base à déplacer",
- "bases.text": "Un vol ne part que d’une base de son camp."
+ "bases.text": "Un vol ne part que d’une base de son camp.",
+
+ "command.view3d": "Voir en 3D",
+ "view3d.title": "Vue en 3D",
+ "view3d.canvas": "Vue en 3D. Flèches : tourner ; avec Maj : déplacer ; + et − : approcher, éloigner ; Échap : revenir.",
+ "view3d.close": "Fermer la vue en 3D",
+ "view3d.north": "Nord en haut",
+ "view3d.stretch": "Exagérer le relief",
+ "view3d.all": "Toute la table",
+ "view3d.cardinals": "NESO",
+ "view3d.loading": "Chargement de la vue…",
+ "view3d.noWebgl": "La vue en 3D demande WebGL 2, que cet appareil ou ce navigateur n’a pas.",
+
+ "view3d.lack.relief.coarse": "Relief approché : un point tous les 500 m.",
+ "view3d.lack.relief.flat": "Relief inconnu : le sol est plat.",
+ "view3d.lack.map": "Fond de carte simplifié.",
+ "view3d.lack.buildings": "Bâtiments non relevés ici.",
+ "view3d.lack.houses": "Petites maisons non relevées.",
+
+ "view3d.touch": "Touche une unité pour la choisir.",
+ "view3d.unitOf": "unité {place} sur {count}",
+ "view3d.heading": "cap {heading}",
+ "view3d.altitude": "altitude {altitude}",
+ "view3d.altitude.flying": "altitude {altitude}, {above} au-dessus du sol",
+ "view3d.range": "portée {range}",
+ "view3d.fromUnit": "Vu de l’unité",
+ "view3d.fromHelicopter": "Vu d’un hélicoptère",
+ "view3d.back": "Retour à la table",
+ "view3d.distance": "Distance de l’hélicoptère",
+
+ "view3d.building": "Bâtiment du décor",
+ "view3d.building.source": "Emprise lue sur la carte F10.",
+ "view3d.shelter": "Abri d’avions",
+ "view3d.shelter.source": "Déduit des places de l’aérodrome.",
+ "view3d.dimensions": "{length} m sur {width} m, hauteur supposée {height} m",
+
+ "view3d.looking": "Regard au {heading}",
+ "view3d.overUnit": "{up} au-dessus de l’unité",
+ "view3d.inSight": "Unité en vue",
+ "view3d.hidden.building": "Masquée par un bâtiment",
+ "view3d.hidden.ground": "Masquée par le relief",
+ "view3d.hidden.trees": "Masquée par des arbres",
+ "view3d.fromThere": "depuis le {heading}, à {distance}, {up} au-dessus du sol",
+
+ "view3d.realSize": "Unités à leur taille",
+ "view3d.grown": "Unités grossies ×{times}",
+ "view3d.supposed": "supposés : {what}",
+ "view3d.supposed.heights": "hauteur des bâtiments",
+ "view3d.supposed.trees": "arbres"
 }

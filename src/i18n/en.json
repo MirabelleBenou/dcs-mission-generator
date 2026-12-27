@@ -956,5 +956,53 @@
 
  "bases.title": "Airfields",
  "bases.base": "Airfield to move",
- "bases.text": "A flight only starts from an airfield of its side."
+ "bases.text": "A flight only starts from an airfield of its side.",
+
+ "command.view3d": "See in 3D",
+ "view3d.title": "View in 3D",
+ "view3d.canvas": "View in 3D. Arrows: turn; with Shift: move; + and −: closer, further; Escape: go back.",
+ "view3d.close": "Close the view in 3D",
+ "view3d.north": "North up",
+ "view3d.stretch": "Exaggerate the relief",
+ "view3d.all": "The whole table",
+ "view3d.cardinals": "NESW",
+ "view3d.loading": "Loading the view…",
+ "view3d.noWebgl": "The view in 3D needs WebGL 2, which this device or browser does not have.",
+
+ "view3d.lack.relief.coarse": "Rough relief: one point every 500 m.",
+ "view3d.lack.relief.flat": "Unknown relief: the ground is flat.",
+ "view3d.lack.map": "Simplified map.",
+ "view3d.lack.buildings": "Buildings not recorded here.",
+ "view3d.lack.houses": "Small houses not recorded.",
+
+ "view3d.touch": "Tap a unit to choose it.",
+ "view3d.unitOf": "unit {place} of {count}",
+ "view3d.heading": "heading {heading}",
+ "view3d.altitude": "altitude {altitude}",
+ "view3d.altitude.flying": "altitude {altitude}, {above} above the ground",
+ "view3d.range": "range {range}",
+ "view3d.fromUnit": "From the unit",
+ "view3d.fromHelicopter": "From a helicopter",
+ "view3d.back": "Back to the table",
+ "view3d.distance": "Distance of the helicopter",
+
+ "view3d.building": "Building of the map",
+ "view3d.building.source": "Footprint read on the F10 map.",
+ "view3d.shelter": "Aircraft shelter",
+ "view3d.shelter.source": "Worked out from the stands of the airfield.",
+ "view3d.dimensions": "{length} m by {width} m, supposed height {height} m",
+
+ "view3d.looking": "Looking {heading}",
+ "view3d.overUnit": "{up} above the unit",
+ "view3d.inSight": "Unit in sight",
+ "view3d.hidden.building": "Hidden by a building",
+ "view3d.hidden.ground": "Hidden by the ground",
+ "view3d.hidden.trees": "Hidden by trees",
+ "view3d.fromThere": "from {heading}, {distance} away, {up} above the ground",
+
+ "view3d.realSize": "Units at their size",
+ "view3d.grown": "Units grown ×{times}",
+ "view3d.supposed": "supposed: {what}",
+ "view3d.supposed.heights": "height of the buildings",
+ "view3d.supposed.trees": "trees"
 }

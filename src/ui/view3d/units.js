@@ -1,0 +1,85 @@
+/** The units of the mission in the view: which ones, where, how high, and what each looks like. No DOM. */
+import { isAircraft } from '../../core/kinds.js';
+import { groups } from '../../core/views.js';
+import { TABLE_M, toView } from './ground.js';
+import { AIR_MODELS } from './models-air.js';
+import { GROUND_MODELS } from './models-ground.js';
+import { Shape } from './shape.js';
+import { RADIANS } from './vectors.js';
+
+const MODELS = { ...GROUND_MODELS, ...AIR_MODELS };
+const IN_THE_AIR = ['turningPoint', 'flyOver'];
+const HEAVY_M = 28;                            // a plane as long as this has engines under its wings
+
+/**
+ * @typedef {Object} ViewUnit
+ * @property {number} id
+ * @property {import('../../core/views.js').GroupView} group
+ * @property {import('../../core/views.js').UnitView} view
+ * @property {number} x  @property {number} z
+ * @property {number} y        where its wheels are, above the lowest point of the table
+ * @property {number} groundY  the ground under it
+ * @property {boolean} flying  it is in the air when the mission starts
+ * @property {number} turn     its heading, radians
+ * @property {{ key: string, kind: string, vertices: Float32Array, heightM: number, radiusM: number }} shape
+ */
+
+/**
+ * The units that stand or fly over the table.
+ * @param {import('../../core/state.js').State} state @param {Object} tables
+ * @param {{ x: number, y: number }} centre @param {import('./ground.js').Ground} ground
+ * @returns {ViewUnit[]}
+ */
+export function unitsOnTable(state, tables, centre, ground) {
+  return groups(state).flatMap(group => group.units.flatMap(view => {
+    const { x, z } = toView(centre, view);
+    if (Math.max(Math.abs(x), Math.abs(z)) >= TABLE_M / 2) return [];
+    const groundY = ground.heightAt(x, z), y = heightInAir(group, groundY, ground.baseM) ?? groundY;
+    return [{ id: view.id, group, view, x, z, y, groundY, flying: y > groundY, turn: view.headingDeg * RADIANS,
+      shape: shapeOf(tables, group.category, view) }];
+  }));
+}
+
+/** How high a flight is that starts in the air, or null for what starts on the ground. */
+function heightInAir({ category, route: [start] }, groundY, baseM) {
+  if (!isAircraft(category) || !IN_THE_AIR.includes(start?.type)) return null;
+  return start.altRef === 'AGL' ? groundY + start.altM : Math.max(groundY, start.altM - baseM);
+}
+
+const shapes = new Map();
+
+/** The model of a type, drawn once. */
+export function shapeOf(tables, category, { type, kind }) {
+  const key = `${category} ${kind ?? ''} ${type}`;
+  if (!shapes.has(key)) {
+    const { shape: name, ...size } = sizeOf(tables, category, { type, kind }), shape = new Shape();
+    MODELS[name](shape, size);
+    shapes.set(key, Object.freeze({ key, kind: name, vertices: new Float32Array(shape.vertices), heightM: shape.heightM,
+      radiusM: shape.radiusM }));
+  }
+  return shapes.get(key);
+}
+
+const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined);
+
+/** What unit_sizes.json says of a type: its own line, else that of its family. Aircraft and buildings have their size in their table. */
+export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics }, category, { type, kind }) {
+  const line = own(sizes.types, type), flies = own(aircraft.types, type), rolls = own(vehicles.types, type);
+  const stands = category === 'static' ? own(statics.types, type) : undefined;
+  if (stands) return building(sizes, stands, line);
+  if (flies) return flyer(sizes, flies, line);
+  const family = category === 'static' && kind === 'Heliports' ? null : sizes.families[rolls?.family ?? category] ?? sizes.families.truck;
+  return line ?? family ?? { ...sizes.roles.helipad, sizeM: [20, 20, sizes.heightsM.helipad] };
+}
+
+function building({ families, roles, heightsM }, { role, sizeM }, line) {
+  const usual = families.static, [length, width] = sizeM ?? usual.sizeM;
+  return { ...usual, ...roles[role], sizeM: [length, width, heightsM[role] ?? usual.sizeM[2]], ...line };
+}
+
+/** The length that DCS gives to a helicopter goes from one end of the rotors to the other: its body is shorter. */
+function flyer({ families }, { helicopter, sizeM }, line) {
+  const usual = families[helicopter ? 'helicopter' : 'plane'], size = { ...usual, ...line, sizeM: sizeM ?? usual.sizeM };
+  if (helicopter) return { bodyM: size.sizeM[0] * 0.8, ...size };
+  return size.sizeM[0] > HEAVY_M && !line ? { ...size, engines: 4, sweepDeg: 25 } : size;
+}
