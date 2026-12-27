@@ -1,13 +1,14 @@
 /** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
 import { loadTables } from '../../../core/tables.js';
-import { groupById } from '../../../core/views.js';
+import { groupById, groups } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
 import { el } from '../../dom.js';
 import { groupRef, heldBy, heldName, pointRef, stepBack } from '../../held.js';
 import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
 import { typeName } from '../../names.js';
-import { setOf } from '../../sets.js';
+import { isLocked, isSiteLocked, setOf } from '../../sets.js';
+import { chooseSeveral, duplicateAll, isSeveral, lock, movable, removeAll } from '../../several.js';
 import { groupOfRef, targetTitle } from '../../titles.js';
 import { canTurn } from '../handles.js';
 import { tapText } from '../place.js';
@@ -18,20 +19,46 @@ const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
 export const chooseTool = {
   id: 'choose',
   icon: 'choose',
-  wording: ({ addPoints }) => addPoints,
+  wording: ({ addPoints, several }) => `${addPoints} ${several}`,
   options(app) {
     const { session, store } = app, chosen = session.selection.get();
-    if (!chosen) return null;
+    if (isSeveral(session)) return severalOptions(app);
+    if (!chosen) return groups(store.state).length ? [severalButton(session), tapText(t('tool.choose.text'))] : null;
     if (chosen.kind === 'target') return targetOptions(app, chosen);
     if (chosen.kind === 'zone') return null;
     return groupOptions(app, chosen, groupOfRef(store.state, chosen));
   },
   tap({ session }, point) {
-    const { selection, tool } = session, chosen = selection.get();
-    if (chosen?.kind === 'group' && tool.get().options.addPoints) return extendRoute(session, chosen.id, point);
+    const { selection, many, tool } = session, chosen = selection.get(), { addPoints, several } = tool.get().options;
+    if (several) return undefined;                    // what was gathered one by one is not lost by a finger that falls beside
+    many.set([]);
+    if (chosen?.kind === 'group' && addPoints) return extendRoute(session, chosen.id, point);
     return selection.set(stepBack(session));
   },
 };
+
+/** « Plusieurs »: from then on each touch adds a group or takes it out, and a drag draws a frame. */
+const severalButton = session => {
+  const { several = false } = session.tool.get().options;
+  return button({ label: t('choose.several'), icon: 'several', name: 'choose-several', pressed: several,
+    onClick: () => chooseSeveral(session, !several) });
+};
+
+function severalOptions(app) {
+  const { session } = app, { state } = session.store, ids = session.many.get(), n = ids.length;
+  if (!n) return [severalButton(session), tapText(t('several.start'))];
+  const allLocked = ids.every(id => isLocked(groupById(state, id)));
+  return [
+    el('b', { class: 'mg-tool-name', role: 'status' }, t('several.chosen', { n })),
+    severalButton(session),
+    tapText(t(movable(session).groups.length ? 'several.drag' : 'several.allStay')),
+    details(app),
+    button({ label: t('choose.duplicate'), name: 'choose-duplicate', onClick: () => duplicateAll(session) }),
+    button({ label: t(allLocked ? 'lock.off' : 'lock.on'), icon: allLocked ? 'lock' : 'unlock', name: 'choose-lock', pressed: allLocked,
+      onClick: () => lock(session, ids, !allLocked) }),
+    button({ label: t('choose.delete'), name: 'choose-delete', onClick: () => removeAll(session) }),
+  ];
+}
 
 function targetOptions(app, { id }) {
   const { state } = app.store, target = state.meta.targets.find(item => item.id === id);
@@ -41,11 +68,15 @@ function targetOptions(app, { id }) {
 
 function groupOptions(app, chosen, group) {
   const { session } = app, { addPoints } = session.tool.get().options, { point } = chosen, held = heldBy(session);
+  const locked = isSiteLocked(session.store.state, group.id);
   const hasRoute = group.category !== 'static', more = MOST[group.category] ?? 1, counted = held.level !== 'site' && point === null;
   return [
     el('b', { class: 'mg-tool-name' }, heldText(session.store.state, held)),
     wholeButton(session, held),
-    tapText(textFor(chosen, held, addPoints)),
+    !addPoints && severalButton(session),
+    tapText(locked ? t('choose.locked') : textFor(chosen, held, addPoints)),
+    locked && button({ label: t('lock.off'), icon: 'lock', name: 'choose-lock', pressed: true,
+      onClick: () => lock(session, [group.id], false) }),
     !addPoints && counted && more > 1 && counter(session, group.units.length, more),
     point > 0 && button({ label: t('choose.removePoint'), name: 'choose-point', onClick: () => removePoint(session, chosen) }),
     hasRoute && button({ label: t(addPoints ? 'choose.points.done' : 'choose.points'), icon: addPoints ? '' : 'plus', name: 'choose-points',

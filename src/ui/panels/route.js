@@ -1,5 +1,5 @@
 /** The route of a group: its points in a table; on the map they are dragged. */
-import { MARCH_FORMATIONS, USUAL, roadLegs } from '../../core/route.js';
+import { MARCH_FORMATIONS, NEAR_ROAD_M, USUAL, roadLegs } from '../../core/route.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
@@ -37,13 +37,17 @@ function addButton(app, moves) {
     } });
 }
 
-/** What the roads do not say by themselves: no way between two points, or a long way round. */
+/** What the roads do not say by themselves: no way between two points, points that are far from their road, or a long way round. */
 function roadNotes(legs, terrain) {
   const lost = legs.find(({ kind }) => kind === 'unknown');
   if (lost) return [note(`⚠ ${t(terrain ? 'route.noRoad' : 'route.noTerrain', { from: lost.from, to: lost.to })}`)];
   const straight = ({ points }) => Math.hypot(points.at(-1).x - points[0].x, points.at(-1).y - points[0].y);
   const round = legs.find(leg => leg.kind === 'road' && leg.points.length > 1 && leg.lengthM > DETOUR * Math.max(500, straight(leg)));
-  return round ? [note(`⚠ ${t('route.detour', { from: round.from, to: round.to, distance: distanceText(round.lengthM) })}`)] : [];
+  const far = legs.filter(({ kind, offRoadM }) => kind === 'road' && offRoadM[1] >= NEAR_ROAD_M);
+  const across = far.length > 0 && t('route.acrossCountry', { n: far.length, points: far.map(({ to }) => to).join(', '),
+    distance: distanceText(Math.max(...far.map(({ offRoadM }) => offRoadM[1]))) });
+  const detour = round && t('route.detour', { from: round.from, to: round.to, distance: distanceText(round.lengthM) });
+  return [across, detour].filter(Boolean).map(text => note(`⚠ ${text}`));
 }
 
 // ---- the points

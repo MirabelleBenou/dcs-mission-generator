@@ -279,6 +279,13 @@ export function underBarPx() {
 /** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
 export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
 
+/** Are all these points in sight, with some room around them? @param {{ x: number, y: number }[]} points */
+export const isInSight = points => {
+  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - underBarPx() - top;
+  return points.map(point => map().latLngToContainerPoint(toLatLng(point)))
+    .every(({ x, y }) => x > inX && x < width - inX && y > top && y < bottom);
+};
+
 // ---- positions
 
 /** DCS metres, x north and y east, to a Leaflet position. */

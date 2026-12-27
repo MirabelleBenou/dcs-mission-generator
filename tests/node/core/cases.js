@@ -86,6 +86,8 @@ export const WORKS = {
     spawnChancePct: 50,
     orders: { roe: 3, immortal: true },
   },
+  lock_groups: { groupIds: [3, 4], locked: true },
+  copy_settings: { fromGroupId: 3, toGroupIds: [4, 5], sections: ['orders', 'skill'] },
   add_unit: { groupId: 3, skill: 'High' },
   set_unit: { unitId: 111, callsign: 'Uzi23', onboard: '42', livery: 'other', name: 'Lead' },
   set_payload: { groupId: 11, loadout: 'sead-1994', flare: 30 },
@@ -208,6 +210,10 @@ export const REFUSED = [
     [['add_flight', { ...inTheAir, route: [{ pos: FREE, type: 'land', airbaseId: 14, etaS: 1500 }] }]],
   ],
   ['duplicate_objects', 'KEPT_AS_IS', { refs: [group(9)], to: FREE }],
+
+  ['lock_groups', 'NOT_FOUND', { groupIds: [3, 999], locked: true }],
+  ['copy_settings', 'NOT_FOUND', { fromGroupId: 3, toGroupIds: [999], sections: ['orders'] }],
+  ['copy_settings', 'NOTHING_TO_COPY', { fromGroupId: 3, toGroupIds: [6], sections: ['orders'] }],
 
   ['move_objects', 'NOT_FOUND', { refs: [unit(999)], to: FREE }],
   ['move_objects', 'BAD_GROUND', { refs: [group(4)], to: LAKE }],

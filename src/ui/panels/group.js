@@ -13,6 +13,8 @@ import { sayRefusal } from '../refusals.js';
 import { refsTogether } from '../sets.js';
 import { groupOfRef, groupTitle, templateName } from '../titles.js';
 import { toMgrs } from '../rp.js';
+import { isSiteLocked } from '../sets.js';
+import { giveSettings, lock } from '../several.js';
 import { sideLabel } from '../side.js';
 import { conductSection } from './equipment/conduct.js';
 import { fittingsSection } from './equipment/fittings.js';
@@ -103,12 +105,17 @@ function sideSection(app, group) {
 
 function actions(app, group, generator) {
   const { objective } = app.store.state.meta, isObjective = objective?.group === group.id;
+  const locked = isSiteLocked(app.store.state, group.id);
   const isFlight = group.category === 'plane' || group.category === 'helicopter';
   return el('div', { class: 'mg-actions' },
     !isFlight && button({ label: isObjective ? t('group.isObjective') : t('group.makeObjective'), icon: 'target', pressed: isObjective,
       name: 'group.objective', onClick: () => act(app, 'set_objective', isObjective ? {} : { groupId: group.id }, 'op.objective') }),
     slotOf(app.store.state, group.id) && button({ label: t('group.anotherPlace'), icon: 'dice',
       onClick: () => generator.another(group.id) }),
+    button({ label: t(locked ? 'lock.off' : 'lock.on'), icon: locked ? 'lock' : 'unlock', pressed: locked, name: 'group.lock',
+      onClick: () => lock(app.session, [group.id], !locked) }),
+    button({ label: t('group.copySettings'), icon: 'settings', name: 'group.copySettings',
+      onClick: () => giveSettings(app.session, group.id) }),
     group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
     ['vehicle', 'static'].includes(group.category) && button({ label: t('group.toTemplate'), icon: 'template', name: 'group.toTemplate',
       onClick: () => toTemplate(app, group) }),

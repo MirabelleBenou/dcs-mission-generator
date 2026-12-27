@@ -227,6 +227,38 @@ def test_a_group_with_a_route_leaves_the_other_points_where_they_are(editor):
     assert far(place(route[0]), EAST) < 40 and far(place(route[1]), NORTH) < 1
 
 
+def test_a_patrol_on_the_roads_goes_back_on_them_or_says_how_far_they_are(editor):
+    near = """([x, y]) => missionGenerator.terrain.roads.nearest({ x, y }, 5000)"""
+    road_from = lambda point: editor.page.evaluate(near, list(place(point)))['distanceM']
+    start = editor.page.evaluate(near, list(FIELD))
+    turn = editor.page.evaluate(near, [start['x'] + 1500, start['y'] + 900])
+    group = editor.put_tanks((start['x'], start['y']))
+    editor.ask('set_route', groupId=group, followRoads=True, points=[{'pos': {'x': at['x'], 'y': at['y']}} for at in (turn, start)])
+    before = editor.group(group)
+    editor.look(FIELD, 13)
+    editor.drag(f'group {group}', (before['x'] + 250, before['y'] - 150))
+    after = editor.group(group)
+    moved = far(place(before), place(after))
+    assert moved > 100 and far(place(after['route'][0]), place(after['route'][2])) < 1                          # still a round
+    assert road_from(after['route'][1]) < 1 < far(place(after['route'][1]), place(before['route'][1]))
+
+
+def test_the_route_says_which_points_are_far_from_their_road(desk):
+    start = desk.page.evaluate("([x, y]) => missionGenerator.terrain.roads.nearest({ x, y }, 5000)", list(FIELD))
+    group = desk.put_tanks((start['x'], start['y']))
+    places = [(x, y) for x in range(34000, 48000, 500) for y in range(500, 14000, 500)]
+    lost = desk.page.evaluate("""([from, places]) => {
+      const { terrain } = missionGenerator;
+      return places.map(([x, y]) => ({ x, y }))
+        .find(place => terrain.ground(place) === 'free' && terrain.roads.path(from, place)?.offRoadM[1] > 700);
+    }""", [{'x': start['x'], 'y': start['y']}, places])
+    desk.ask('set_route', groupId=group, followRoads=True, points=[{'pos': lost}])
+    desk.choose('group', group)
+    desk.page.evaluate("document.querySelectorAll('.mg-panel .ui-fold-head[aria-expanded=false]').forEach(head => head.click())")
+    said = desk.page.locator('.mg-panel').inner_text()
+    assert 'à travers champs pour rejoindre la route' in said and 'Point 1' in said
+
+
 def test_the_flights_that_go_to_the_objective_follow_it_and_the_page_says_which(editor):
     objective = editor.put_tanks()
     editor.ask('set_objective', groupId=objective)

@@ -147,7 +147,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
 | put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `restore_group` |
+| settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `restore_group` |
 | tasks | `add_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
@@ -161,6 +161,13 @@ An operation that changes a group marks it `touched`. One that adds a group take
 `restore_group` puts a group back as it came from the file or from the generator: the state remembers what a group was before the user first changed it (`state.origins`), as long as the page is open; it is not saved.
 
 **Who puts by batch.** Every operation that changes a group that is there takes `touch: false`: the group is then not marked as taken in hand by the user. For the generator only.
+
+**Several things in one operation.** `move_objects`, `rotate_objects` and `duplicate_objects` take `refs`, and are one step of undo.
+
+- **The route** of a group that moves goes along (`shift`), or stays but for its start (`keep`). With `route: 'loop'`, which is what the page asks for, it goes along when it comes back to its start, the last point within 300 m of the first (`comesBack` of `src/core/route.js`): a patrol takes its round with it, a convoy still goes where it was going. That holds for ground groups and ships, never for an aircraft, whose points are aimed at something. A point of the round that follows the roads goes back on its road when that is less than 600 m away (`backOnRoads`), but for the start and what comes back on it; further, it stays, and the route says how much is across country. `rotate_objects` has `turn` and `loop`. The paths on the roads and the hours are worked out again.
+- **Room.** With `nearbyM`, a group that cannot stand where it falls takes the closest place around, up to that distance, and is named in `aside`; one that finds none stays as it was, with all of its site, and is named in `left`. The operation is refused when none finds any.
+- `copy_settings({ fromGroupId, toGroupIds, sections })` gives the settings of a group to others: `orders`, `formation`, `skill`, `route`, `load`, `livery`, `radio`, `aircraftOptions`. `sectionsOf(group)` says what a group has to give, `canTake(section, from, to)` who can take it; what a group could not take is in `skipped`.
+- `lock_groups({ groupIds, locked })`: the next draw leaves a locked group where it is, and the page neither moves it, turns it nor takes it away. Its settings stay open. Nothing of it is in the mission that DCS reads.
 
 **One question for each kind of unit** (`src/core/fitness.js`): what is refused when a unit is put is refused when it joins a group or changes, and the checks ask the same of what is there. An operation asks, builds, then puts away.
 
@@ -378,14 +385,18 @@ session.run(op, input, labelKey)     // store.run, and the refusal said in one s
 session.gesture(labelKey)            // store.gesture; a label is the key of a text, translated when it is shown
 session.selection                    // { get(), set(ref | null), subscribe(fn) }; ref: { kind, id, point, alone }, point: place of a waypoint in the route, or null;
                                      // alone: this group without the rest of its site
+session.many                         // { get(), set(ids), subscribe(fn) }: the ids of several groups in hand. Never with a selection: one empties the other
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
-                                     // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group
+                                     // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group, and { several }:
+                                     // true while each tap adds a group to those in hand, or takes it out
 session.show(ref)                    // the map goes there
 ```
 
 The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
 
 **What is in hand** — `src/ui/held.js`. A site that stands in several groups, one group, or one unit: `heldBy(session)` says which. The whole comes first, always: the first touch on any mark of a group gives its site or the group, the next one goes a step closer, to what is under the finger; what was just put, or chosen in the panel, is touched whole first. A unit moves alone only when it is the one in hand. `stepBack(session)` is one step back, for the button of the bar, Escape and a tap beside. After it has put something, a tool gives its place to `choose`, with the whole in hand, unless its option `inARow` is on; a touch on what is there already chooses it with every tool that puts things.
+
+**Several in hand** — `src/ui/several.js`. While `several` is on, a tap adds a group (its whole site, or all that a folded symbol stands for) or takes it out, and a drag that starts on the ground or on a group that is not in hand draws a frame; two fingers still move the map. With a mouse, the Shift key does both without the button. A drag of one of them, or of the disc in their middle, moves them all; the handle of the disc turns them around the middle. While the hand moves, only a picture of their symbols goes along (`carried.js`): the operation runs once, at the end, since with a hundred groups it takes longer than the time between two images. What stays where it is (locked, on the parking of a base, tied to another) does not stop the others, and the message at the end counts it. The panel chooses a whole side or a whole kind, and gives the settings of one group to the others.
 
 **The map** — `src/ui/map/`. `map.js` makes one `scene` out of the state, the selection, the tool and the view, and gives it to each layer; a layer touches only what is not as before. A view of the core that did not change is the same object, so what is drawn from it is kept.
 
@@ -408,6 +419,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `profile.js` | the ground profile of the Route Planner follows the chosen group; `profile_data.js` (pure) says what it is given: the route, the road under it, what fires on it, our terrain when the relief of DCS does not answer |
 | `profile_lent.js` | how it is given: its functions read our route in the place of its own for as long as each of them runs, so that it never keeps, draws or saves ours |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
+| `several.js`, `carried.js`, `frame.js` | what a drag does to several groups, the picture of them that goes along, the frame that takes them |
 | `tools/` | the six tools |
 
 **The view in 3D** — `src/ui/view3d/`. It lies over the map and shows three kilometres around the chosen thing, or around the middle of the map: the relief of DCS, the map that is shown, the buildings, the units. It reads the state and the session, and changes nothing but `session.selection`; when what is chosen is not on its table, it goes there. WebGL 2, without a library; no picture is drawn while nothing moves, and closing it gives the context back.

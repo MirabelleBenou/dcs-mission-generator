@@ -283,7 +283,7 @@ def test_a_set_takes_one_line_that_shows_it_whole_and_unfolds(with_sets):
 def choose_in_set(mission):
     """Chooses the main piece of the first set, in edit mode; gives the names of the whole set."""
     page = mission.page
-    sets(mission).first.locator('.mg-set-line .mg-button').click()
+    sets(mission).first.locator('.mg-set-line [name^="set."]').click()
     names = sets(mission).first.locator('.mg-set-pieces b').all_inner_texts()
     sets(mission).first.locator('.mg-set-line .mg-item').click()
     mission.edit()
