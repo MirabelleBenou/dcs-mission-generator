@@ -154,7 +154,7 @@ export function keepWork(app) {
     async mayLeave() {
       await flush();
       await lookAgain();
-      await readWorks().catch(() => {});        // nothing is kept here: the line says it
+      if (worthKeeping()) await readWorks().catch(() => {});        // nothing is kept here: the line says it
       return !wouldBeLost() || confirmLoss({ title: t('mission.close.title'), text: t('mission.close.text'),
         verb: t('mission.close.verb') });
     },
