@@ -34,7 +34,7 @@ BASE = HERE / 'mission_plan_base.json'
 BRAND = HERE / 'assets' / 'brand'
 TITLE = 'Mission Generator'
 DEV_MARK = 'data-dev-build'      # only in a build between two releases: the release action refuses a page that carries it
-MAP_MODULE = 'src/ui/rp.js'      # the only module that may use a name of the Route Planner
+MAP_MODULES = ('src/ui/rp.js', 'src/ui/rp_ground.js')      # the only modules that may use a name of the Route Planner
 
 # Every change made to the Route Planner: (name, reason, text of the page, text that replaces it). Each text must be there exactly once.
 RETOUCHES = [
@@ -119,22 +119,23 @@ RE_TOP_FUNCTION = r'(?m)^(?:async\s+)?function\s+(%s)\s*\('
 RE_TOP_VARIABLE = r'(?m)^(?:let|const|var)\s+(%s)\b'
 
 
-def used_names(source):
-    """What src/ui/rp.js uses: the names of its global comment, the members of RPMM, the other words that are not its own."""
+def used_names(module, source):
+    """What one of them uses: the names of its global comment, the members of RPMM, the other words that are not its own."""
     declared = re.search(r'/\*\s*global\s+([\w$,\s]+?)\s*\*/', source)
     if not declared:
-        die('%s has no /* global ... */ comment that lists the names of the Route Planner it uses' % MAP_MODULE)
+        die('%s has no /* global ... */ comment that lists the names of the Route Planner it uses' % module)
     names = set(re.split(r'[\s,]+', declared.group(1)))
-    code = bundle.mask(MAP_MODULE, source)
+    code = bundle.mask(module, source)
     members = set(re.findall(r'(?<![\w$.])RPMM\.([\w$]+)', code))
     words = set(re.findall(r'(?<![\w$.])[A-Za-z_$][\w$]*(?!\s*:)', code))
     own = set(re.findall(r'\b(?:const|let|function|class)\s+([\w$]+)', code))
-    return names, members, words - own
+    imported = set(re.findall(r'[\w$]+', ' '.join(re.findall(r'\bimport\s*\{([^{}]*)\}', code))))
+    return names, members, words - own - imported
 
 
-def verify_names(page, source):
-    """Every name that src/ui/rp.js uses must exist in the page, and be in its comment if it is one of the Route Planner."""
-    names, members, words = used_names(source)
+def verify_names(page, module, source):
+    """Every name that this module uses must exist in the page, and be in its comment if it is one of the Route Planner."""
+    names, members, words = used_names(module, source)
     found = set(re.findall(RE_TOP_FUNCTION % bundle.IDENT, page)) | set(re.findall(RE_TOP_VARIABLE % bundle.IDENT, page))
     if re.search(r'window\.RPMM\s*=', page):
         found.add('RPMM')
@@ -144,10 +145,10 @@ def verify_names(page, source):
     offered = set(re.findall(r'[A-Za-z_$][\w$]*', interface.group(1))) if interface else set()
     missing = sorted(names - found) + ['RPMM.' + m for m in sorted(members - offered)]
     if missing:
-        die('the Route Planner of the clone no longer has what %s uses: %s' % (MAP_MODULE, ', '.join(missing)))
+        die('the Route Planner of the clone no longer has what %s uses: %s' % (module, ', '.join(missing)))
     undeclared = sorted((words & found) - names)
     if undeclared:
-        die('%s uses names of the Route Planner that its /* global */ comment does not list: %s' % (MAP_MODULE, ', '.join(undeclared)))
+        die('%s uses names of the Route Planner that its /* global */ comment does not list: %s' % (module, ', '.join(undeclared)))
 
 
 # ---------------------------------------------------------------- the page
@@ -173,8 +174,9 @@ def build_page(clone, folder):
     if r.returncode != 0:
         die('the build of the Route Planner failed:\n' + (r.stdout + r.stderr).strip())
     page = out.read_bytes().decode('utf-8')
-    source = (HERE / MAP_MODULE).read_text(encoding='utf-8')
-    verify_names(page[:page.rindex('<script data-profile-add="js">')], source)
+    route_planner = page[:page.rindex('<script data-profile-add="js">')]
+    for module in MAP_MODULES:
+        verify_names(route_planner, module, (HERE / module).read_text(encoding='utf-8'))
     page = retouch(page)
     if (DEV_MARK in page) != (DEV_BUILD > 0):
         die('%s must be in the page when DEV_BUILD is not 0, and only then' % DEV_MARK)

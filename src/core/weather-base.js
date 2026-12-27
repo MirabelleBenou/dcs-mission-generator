@@ -26,13 +26,34 @@ export const groundOf = (terrain, point) => terrain?.altitudeM?.(point) ?? null;
  * @returns {Base | null}
  */
 export function baseOfPlayers(state, terrain, side) {
-  const flight = groups(state).find(
+  const [flight] = onTheGround(state, side);
+  return flight ? baseOf(state, terrain, flight) : null;
+}
+
+/** The flights of players that start from the ground. */
+const onTheGround = (state, side) =>
+  groups(state).filter(
     (group) => group.players && isAircraft(group.category) && group.route[0]?.type !== FLYING && (!side || group.side === side),
   );
-  if (!flight) return null;
+
+function baseOf(state, terrain, flight) {
   const { x, y, units, route } = flight,
     onDeck = groupOfUnit(state, units[0].linkedTo ?? route[0].padUnitId)?.category === 'ship';
   return { airbaseId: startsFrom(flight) || null, x, y, groundM: onDeck ? 0 : groundOf(terrain, { x, y }) };
+}
+
+/**
+ * The wind that really blows at 10 m where each flight of players starts. Nothing at the level of the sea, where it is that of the
+ * setting, nor where nobody knows the altitude, nor in a dynamic weather.
+ * @returns {{ groupId: number, airbaseId: number | null, fromDeg: number, speedKmh: number }[]}
+ */
+export function windsAtStarts(state, terrain, side) {
+  const now = weather(state);
+  if (now.dynamic) return [];
+  const starts = onTheGround(state, side).map((flight) => ({ flight, base: baseOf(state, terrain, flight) }));
+  return starts
+    .filter(({ base }) => base.groundM)
+    .map(({ flight, base }) => ({ groupId: flight.id, airbaseId: base.airbaseId, ...windAt(now.winds, base.groundM) }));
 }
 
 /** The weather with the wind that really blows at 10 m on the base of the players, in the place of the lowest setting. */

@@ -10,8 +10,8 @@ import { Refusal } from './refusal.js';
 
 const USUAL_FLIGHTS = 9; // after that, the DCS editor counts on: Enfield10
 const FIRST_NUMBER = 101;
-const RE_CALLSIGN = /^(.*?\D)(\d+)([1-9])$/;
-const RE_NUMBER = /^[1-9]\d{0,4}$/;
+const RE_CALLSIGN = /^(.*?\D)(\d{1,3})([1-9])$/;
+const RE_NUMBER = /^[1-9]\d{0,2}$/; // the box of the DCS editor takes three figures
 
 /** The names that the flights of a country can take, or null where a callsign is a number. */
 export function callsignNames(tables, country, category, type) {
@@ -86,13 +86,22 @@ export function callsignsOfFlight(tables, state, { country, type, category, coun
   return places.map((i) => inFlight(chosen, i + 1));
 }
 
-/** The callsign of one aircraft, « Enfield11 » or « 101 ». Refused: BAD_CALLSIGN. */
-export function callsignOf(tables, country, category, type, text) {
+/**
+ * The callsigns of the units of a flight, after one of them was given another, as the DCS editor does it. Where they are numbers, that of
+ * the unit alone changes. Where they are names, « Enfield12 » is the second of a flight: all take its name and its number, each keeps its
+ * place.
+ * @param {(object | number)[]} said  those they have now
+ * @param {number} at  which one, from 0
+ * @returns {(object | number)[]} Refused: BAD_CALLSIGN, with `place` when the last figure is not that of the aircraft
+ */
+export function withCallsign(tables, { country, category, type }, said, at, text) {
   const names = callsignNames(tables, country, category, type);
-  if (!names) return requireNumber(text);
+  if (!names) return said.with(at, requireNumber(text));
   const [, name, number, place] = RE_CALLSIGN.exec(text) ?? [];
   if (!names.includes(name) || Number(number) < 1) throw new Refusal('BAD_CALLSIGN', { callsign: text, names });
-  return inFlight(flight(names, name, Number(number)), Number(place));
+  if (Number(place) !== at + 1) throw new Refusal('BAD_CALLSIGN', { callsign: text, names, why: 'place', place: at + 1 });
+  const chosen = flight(names, name, Number(number));
+  return said.map((_, i) => inFlight(chosen, i + 1));
 }
 
 /** The callsign of one more aircraft in a flight: the first place that nobody has in it, or the first number that nobody has at all. */

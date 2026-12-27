@@ -6,7 +6,7 @@ import { callsignsOfFlight } from '../callsigns.js';
 import { requireAircraft, requireSeat } from '../fitness.js';
 import { newPoint } from '../route.js';
 import { befriend } from '../stands.js';
-import { STARTS, START_REFUSALS, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
+import { STARTS, START_REFUSALS, lateWarnings, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
 import { headingTo } from '../geo.js';
 import { PLAYER_SKILLS } from '../kinds.js';
 import { typeInfo } from '../tables.js';
@@ -15,7 +15,7 @@ import { assignment } from '../loadouts.js';
 import { defaultLivery, liveryWarnings } from '../liveries.js';
 import { clock } from '../views.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, ID, META, NAME, POINT, REFUSALS, SIDE, TEXT, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
+import { DEGREES, ID, META, NAME, POINT, REFUSALS, SECONDS, SIDE, TEXT, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
 import { newNames, routed } from './add.js';
 
 const MAX_FLIGHT = 4;
@@ -62,7 +62,7 @@ function buildFlight(ctx, flight, places) {
   return {
     name: names.name,
     units,
-    start: newPoint({ x, y, ...level, ...STARTS[start], ETA_locked: true, ...tieOf(flight), task: orders }),
+    start: newPoint({ x, y, ...level, ...STARTS[start], ETA: flight.startS ?? 0, ETA_locked: true, ...tieOf(flight), task: orders }),
   };
 }
 
@@ -99,6 +99,7 @@ export const addFlight = defineOp({
     'stands?': { type: 'array', minItems: 1, items: NAME },
     'pos?': POINT,
     'headingDeg?': DEGREES,
+    'startS?': SECONDS,
     'route?': { type: 'array', items: WAYPOINT },
     'role?': { enum: ROLES },
     'name?': NAME,
@@ -138,6 +139,7 @@ export const addFlight = defineOp({
       crew = (i) => (player && (seat === 'Client' || i === 0) ? seat : 'High'),
       skills = Array.from({ length: count }, (_, i) => crew(i)),
       flight = { ...input, category, route, legs: route.length, skills };
+    if (input.startS && lateActivation) throw new Refusal('BAD_VALUE', { field: 'startS', with: 'lateActivation' });
     if (input.seat && !player) throw new Refusal('BAD_VALUE', { field: 'seat', player });
     requireStart(flight);
     requireAircraft(ctx, { ...flight, skill: skills[0] });
@@ -150,7 +152,7 @@ export const addFlight = defineOp({
       ready = { ...flight, headingDeg, task, loadout },
       { name, units, start: first } = buildFlight(ctx, ready, placesOf(ctx, ready)),
       group = flightGroup(tables, { id: ref.id, name, category, type, task, units, start: first, lateActivation });
-    const table = routed(ctx, category, fromJS(group), route),
+    const table = routed(ctx, { category, side }, fromJS(group), route),
       notes = { source: 'placed', role: 'placed', ...meta };
     return {
       state: insertGroup(ctx, base.state, { side, country, category }, table, notes),
@@ -163,6 +165,7 @@ export const addFlight = defineOp({
       warnings: [
         ...(base.joined ? [{ code: 'AIRBASE_JOINED_SIDE', params: { airbaseId, side }, refs: [{ kind: 'airbase', id: airbaseId }] }] : []),
         ...warnings,
+        ...lateWarnings(input.startS, player, ref),
         ...liveryWarnings(tables, type, livery, ref),
       ],
     };

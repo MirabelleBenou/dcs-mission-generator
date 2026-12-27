@@ -29,7 +29,10 @@ export function editingBar(app, tools) {
   const inHand = () => tools.find(({ id }) => id === app.session.tool.get().name);
 
   const choose = tool => {
-    if (tool !== inHand() && tool.id !== 'choose') app.session.selection.set(null);
+    if (tool !== inHand() && tool.id !== 'choose') {
+      app.session.selection.set(null);
+      app.session.many.set([]);
+    }
     app.session.tool.set(tool.id);
     element.querySelector('[aria-checked=true]').focus();
     tool.take?.(app);
@@ -45,8 +48,8 @@ export function editingBar(app, tools) {
   const render = () => {
     element.hidden = mode() !== 'edit' || !app.session;
     if (element.hidden) return;
-    const open = isOpen(FOLD, true), tool = inHand(), { selection, store } = app.session, { options } = app.session.tool.get();
-    const shown = [app.session, tool, open, language(), selection.get(), store.state, tool.wording?.(options)];
+    const open = isOpen(FOLD, true), tool = inHand(), { selection, many, store } = app.session, { options } = app.session.tool.get();
+    const shown = [app.session, tool, open, language(), selection.get(), many.get(), store.state, tool.wording?.(options)];
     if (shown.every((part, i) => part === last[i])) return;
     last = shown;
     const focus = keepFocus(element);
@@ -60,6 +63,15 @@ export function editingBar(app, tools) {
       el('div', { class: 'mg-tool-options', hidden: !open }, ...(tool.options(app) ?? [el('p', {}, t(`tool.${tool.id}.text`))])));
     focus();
   };
+
+  // a finger that came down on the map takes nothing in the bar that grew under it before it was lifted
+  let cameDownHere = false;
+  document.addEventListener('pointerdown', event => { cameDownHere = element.contains(event.target); }, true);
+  element.addEventListener('click', event => {
+    if (cameDownHere || !event.detail) return;               // a key is no finger
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
 
   // what the map keeps at its bottom goes above the bar, whose height follows its text; so do the messages
   new ResizeObserver(() => {

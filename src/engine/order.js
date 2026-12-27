@@ -9,7 +9,8 @@ const ONE_OF = {
   difficulty: LEVELS,
   lang: ['fr', 'en'],
 };
-const SESSION_MIN = { least: 30, most: 360, usual: 120 };
+/** Below, nobody would have the time to come back. */
+const SESSION_MIN = { least: 45, most: 360, usual: 120 };
 const PERIODS = {
   coldWar: { from: 1960, to: 1991, usual: '1985-06-15' },
   modern: { from: 1992, to: Infinity, usual: '2008-05-12' },

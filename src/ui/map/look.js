@@ -79,6 +79,9 @@ export const unitLook = side => once(`unit ${side}`, () => ({ size: 26, html: `<
   <path class="mg-turns" d="M0-11L7 8 0 4-7 8z" fill="${SIDE_COLOURS[side]}" stroke="#f6f0dd" stroke-width="1.6"/></svg>` }));
 
 /** The handle that turns a group or a unit. */
-export const headingLook = side => once(`heading ${side}`, () => ({ size: 44, html: `<svg width="34" height="34" viewBox="-17 -17 34 34">
-  <circle r="14" fill="#f6f0dd" stroke="${SIDE_COLOURS[side]}" stroke-width="3"/>
-  <path class="mg-turns" d="M0-8L6 6 0 3-6 6z" fill="${SIDE_COLOURS[side]}"/></svg>` }));
+export const headingLook = side => once(`heading ${side}`, () => {
+  const colour = SIDE_COLOURS[side] ?? INK;                       // several groups have no side
+  return { size: 44, html: `<svg width="34" height="34" viewBox="-17 -17 34 34">
+  <circle r="14" fill="#f6f0dd" stroke="${colour}" stroke-width="3"/>
+  <path class="mg-turns" d="M0-8L6 6 0 3-6 6z" fill="${colour}"/></svg>` };
+});

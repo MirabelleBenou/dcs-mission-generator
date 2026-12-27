@@ -86,10 +86,66 @@ def test_what_the_draw_is_won_with_is_no_longer_said_once_the_enemy_was_moved(on
     notice = mission.page.locator('[data-fold="mission.draw"] .mg-notice')
     assert notice.count() == 1
     foe = mission.page.evaluate('missionGenerator.store.state.meta.objective.group')
-    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': foe}], 'byBearingDeg': 90, 'byDistanceM': 3000})
+    # wherever the ground takes it
+    assert mission.page.evaluate("""id => [90, 0, 180, 270].some(byBearingDeg => missionGenerator.store.run('move_objects',
+      { refs: [{ kind: 'group', id }], byBearingDeg, byDistanceM: 3000 }, 'op.move').ok)""", foe)
     assert notice.count() == 0
     mission.page.keyboard.press('Control+z')
     assert notice.count() == 1
+
+
+@pytest.mark.parametrize('language,width,touch', [('fr', 390, True), ('en', 1440, False)])
+def test_a_base_and_a_place_too_far_for_the_session_the_draw_says_first_what_it_would_take(online, language, width, touch):
+    mission = online(width, 844, language=language, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    palmyra = mission.field('order.base.0').locator('option', has_text='Palmyra').first.get_attribute('value')
+    mission.choose('order.base.0', palmyra)
+    mission.choose('order.near', 'Hama')
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')                         # some draws find no base that would do
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    [first, *_] = page.evaluate('missionGenerator.store.state.meta.generator.refused')
+    assert (first['code'], first['params']['sessionMin']) == ('TOO_FAR_FOR_SESSION', 60)
+    if width < 1024:
+        mission.tab('mission')
+    said = page.locator('.mg-far').inner_text()
+    assert first['params']['base'] in said and re.search(r'\d+ km', said) and '{' not in said, said
+    mission.unfold()
+    assert mission.text('check.TOO_FAR') in page.locator('.mg-checks .mg-wrong').first.inner_text()
+    assert said not in page.locator('[data-fold="mission.draw"]').inner_text(), 'once is enough'
+    # once the flight is gone, or its way shorter, nobody says it any more
+    mission.run('delete_objects', {'refs': [{'kind': 'group', 'id': g['id']} for g in groups(mission) if g['category'] == 'helicopter']})
+    assert page.locator('.mg-far').count() == 0
+
+
+@pytest.mark.parametrize('width,height,touch', [(390, 844, True), (1440, 900, False)])
+def test_what_a_draw_says_first_is_in_sight_after_each_draw(online, width, height, touch):
+    mission = online(width, height, touch=touch).with_terrain()
+    page, far = mission.page, mission.page.locator('.mg-far')
+    press = lambda button: button.tap() if touch else button.click()
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    tiyas = mission.field('order.base.0').locator('option', has_text='Tiyas').first.get_attribute('value')
+    mission.choose('order.base.0', tiyas)
+    mission.choose('order.near', 'Homs')
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')
+    for draw in range(3):
+        press(mission.button('order.generate'))
+        page.wait_for_function('missionGenerator.store?.state.meta.generator')
+        far.wait_for()
+        panel, said = page.locator('.mg-panel').bounding_box(), far.bounding_box()
+        assert page.locator('.mg-panel').evaluate('panel => panel.scrollTop') == 0, draw
+        assert said['y'] >= panel['y'] and said['y'] + said['height'] <= panel['y'] + panel['height'], draw
+        base = page.evaluate('missionGenerator.store.state.meta.generator.refused')[0]['params']['base']
+        assert base == 'Al Qusayr' and 'partir d’Al Qusayr' in far.inner_text(), base
+        mission.unfold()
+        press(mission.in_panel('list.changeOrder'))              # low in the panel: that is where it was left
 
 
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):
@@ -255,7 +311,7 @@ def test_a_set_takes_one_line_that_shows_it_whole_and_unfolds(with_sets):
 def choose_in_set(mission):
     """Chooses the main piece of the first set, in edit mode; gives the names of the whole set."""
     page = mission.page
-    sets(mission).first.locator('.mg-set-line .mg-button').click()
+    sets(mission).first.locator('.mg-set-line [name^="set."]').click()
     names = sets(mission).first.locator('.mg-set-pieces b').all_inner_texts()
     sets(mission).first.locator('.mg-set-line .mg-item').click()
     mission.edit()

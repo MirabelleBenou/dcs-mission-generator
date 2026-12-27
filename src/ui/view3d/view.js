@@ -5,10 +5,12 @@
 import { loadTables } from '../../core/tables.js';
 import { groupById } from '../../core/views.js';
 import { el, rewrite } from '../dom.js';
+import { heldBy, heldName, stepBack, touched } from '../held.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
 import { SIDE_COLOURS } from '../map/look.js';
 import { threatRange } from '../map/things.js';
+import { setOf } from '../sets.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 import { hitBuilding } from './buildings.js';
 import { numbersOf, paintBoard, themeOf } from './board.js';
@@ -30,7 +32,8 @@ const SIDES = Object.fromEntries(Object.entries(SIDE_COLOURS).map(([side, colour
 /** @param {import('../app.js').App} app @param {() => void} onClose */
 export class View {
   constructor(app, onClose) {
-    Object.assign(this, { app, onClose, place: null, camera: null, units: [], named: [], chosen: null, building: null, turn: 0 });
+    Object.assign(this, { app, onClose, place: null, camera: null, units: [], named: [], held: null, mates: [], chosen: null,
+      tapped: null, building: null, turn: 0 });
     this.stage = new Stage({ marks: () => this.marks(), onDrawn: () => this.writeAround(), tap: at => this.tap(at) });
     this.canvas = this.stage.canvas;
     this.labels = createLabels(id => this.chooseGroup(id));
@@ -121,9 +124,11 @@ export class View {
   /** What is chosen in the page is chosen here; when it is not on the table, the view goes there. */
   followChoice() {
     if (!this.place) return;
-    const ref = this.app.session.selection.get(), { chosen } = this, group = ref && groupOfRef(this.app.store.state, ref);
-    const mates = group ? this.units.filter(one => one.group.id === group.id) : [];
-    this.chosen = mates.find(({ id }) => id === (ref.kind === 'unit' ? ref.id : chosen?.id)) ?? mates[0] ?? null;
+    const { session, store: { state } } = this.app, ref = session.selection.get(), held = heldBy(session);
+    const together = held?.level === 'site' ? setOf(state, held.group.id).members : held ? [held.group] : [];
+    this.held = held;
+    this.mates = this.units.filter(one => together.some(({ id }) => id === one.group.id));
+    this.chosen = this.mates.find(({ id }) => id === (held.unitId ?? this.chosen?.id)) ?? this.mates[0] ?? null;
     if (this.chosen) this.building = null;
     this.camera.unit = this.chosen;
     if (!this.chosen && this.camera.mode !== 'table') this.camera.go(() => this.camera.seeAll(), performance.now());
@@ -146,8 +151,8 @@ export class View {
   }
 
   goToChosen() {
-    const { camera, chosen } = this;
-    if (camera && chosen) this.go(() => camera.seeUnits(this.units.filter(one => one.group === chosen.group)));
+    const { camera, mates } = this;
+    if (camera && mates.length) this.go(() => camera.seeUnits(mates));
   }
 
   // ---- what is done in it
@@ -162,10 +167,18 @@ export class View {
     this.canvas.focus({ preventScroll: true });
   }
 
-  /** A tap chooses a unit; on a building, it says what it is; elsewhere, nothing is chosen any more. */
+  /**
+   * A tap chooses, as on the map: all that stands together first, then, with the next taps, the group and the unit under the finger.
+   * On a building, it says what it is; elsewhere, nothing is chosen any more.
+   */
   tap(at) {
-    const { camera, place } = this, unit = this.unitAt(at);
-    if (unit) return this.choose({ kind: 'unit', id: unit.id });
+    const { camera, place, app: { session } } = this, unit = this.unitAt(at), now = session.selection.get();
+    if (unit) {
+      this.chosen = unit;                                      // from there one looks, even when its whole group is in hand
+      this.choose(touched(session, { groupId: unit.group.id, unitId: unit.id, again: now !== null && now === this.tapped, apart: true }));
+      this.tapped = session.selection.get();
+      return this.followChoice();
+    }
     if (camera.mode !== 'table') return;
     const way = camera.ray(at), { eye, stretch } = camera.frame, onTable = place.buildings.filter(building => building.onTable);
     this.choose(null);
@@ -230,13 +243,14 @@ export class View {
     return hiddenBy(camera.aim(unit), camera.pose().eye, { ground: place.ground, buildings: place.buildings, trees });
   }
 
-  /** One thing at a time: the eye comes back to the table, nothing is chosen any more, the view goes away. */
+  /** One thing at a time: the eye comes back to the table, one step back in what is in hand, then the view goes away. */
   stepBack(event) {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.preventDefault();
     event.stopPropagation();
     if (this.camera && this.camera.mode !== 'table') this.look('table');
-    else if (this.chosen || this.building) this.forget();
+    else if (this.held) this.choose(stepBack(this.app.session));
+    else if (this.building) this.forget();
     else this.close();
   }
 
@@ -262,14 +276,24 @@ export class View {
     this.redraw();
   }
 
-  /** The circle around the chosen unit, and that of the range of its group. */
+  /** Is a whole in hand, and not one unit? From a unit or a helicopter, one looks at a unit all the same. */
+  holdsMany() {
+    return this.camera?.mode === 'table' && this.held?.level !== 'unit' && this.mates.length > 1;
+  }
+
+  many() {
+    return { mates: this.mates, held: this.held, name: heldName(this.app.store.state, this.held) };
+  }
+
+  /** The circle around what is in hand, and that of the range of its group. */
   marks() {
     const { camera, chosen } = this;
     if (!chosen) return NO_MARKS;
     const { x, z, group, shape } = chosen, rangeM = threatRange(group, loadTables());
-    const radius = 1.44 * shape.radiusM * camera.growthOf(chosen);
+    const around = one => 1.44 * one.shape.radiusM * camera.growthOf(one), radius = around(chosen);
     const marks = { ...NO_MARKS, rangeColour: SIDES[group.side] };
     if (rangeM > 0 && rangeM < TABLE_M * 0.8) marks.range = [x, z, rangeM, Math.round(rangeM / 14)];
+    if (this.holdsMany()) return { ...marks, ring: [...circleAround(this.mates, around), 1] };
     return camera.mode === 'unit' ? marks : { ...marks, ring: [x, z, Math.max(radius, 2), 1], chosen: this.units.indexOf(chosen) };
   }
 
@@ -307,7 +331,8 @@ export class View {
 
   writeCard() {
     const { camera, chosen: unit, building, place } = this;
-    const shown = { unit, building, mode: camera?.mode ?? 'table', distanceM: camera?.helicopter.distanceM, baseM: place?.ground.baseM };
+    const shown = { unit, building, many: this.holdsMany() && this.many(), mode: camera?.mode ?? 'table',
+      distanceM: camera?.helicopter.distanceM, baseM: place?.ground.baseM };
     rewrite(this.card, cardOf(shown, { look: mode => this.look(mode), setDistance: metres => this.setDistance(metres),
       close: () => this.forget() }));
   }
@@ -323,7 +348,9 @@ export class View {
     this.sight.hidden = !sight;
     if (sight) [...this.sight.children].forEach((child, i) => say(child, i ? ` · ${sight[i]}` : sight[i]));
     this.labels.write(this.named);
-    this.labels.place(this.named, camera, { chosen, isHidden: unit => this.hiddenBy(unit) !== null, covered: this.covered() });
+    // what is in hand has its card and needs no name; with a unit in hand, the name of its group gives the whole back
+    this.labels.place(this.named, camera, { chosen, isHeld: id => this.held?.level !== 'unit' && this.held?.group.id === id,
+      isHidden: unit => this.hiddenBy(unit) !== null, covered: this.covered() });
     this.ruler.show(camera, { growth: Math.max(1, ...units.map(unit => camera.growthOf(unit))),
       supposed: [place.buildings.some(building => building.onTable) && 'heights', this.trees.length > 0 && 'trees'].filter(Boolean) });
   }
@@ -347,6 +374,15 @@ export class View {
     this.paintBoard();
     this.redraw();
   }
+}
+
+/** The smallest circle, or nearly, that holds these units with the one of each: x, z, radius. */
+function circleAround(units, radiusOf) {
+  const [x, z] = ['x', 'z'].map(axis => {
+    const all = units.map(unit => unit[axis]);
+    return (Math.min(...all) + Math.max(...all)) / 2;
+  });
+  return [x, z, Math.max(...units.map(unit => Math.hypot(unit.x - x, unit.z - z) + radiusOf(unit)))];
 }
 
 /** The groups that are named: a site of several groups goes by its main one, and buildings give way to units. */

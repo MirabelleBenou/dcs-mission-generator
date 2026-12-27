@@ -1,5 +1,6 @@
 /** The lines of the briefing about the flights of the players: the way, the aircraft, the hours, the frequencies. */
 import { distance, headingTo } from '../core/geo.js';
+import { baseWindLines } from './briefing_weather.js';
 import { legsOf, together } from './legs.js';
 
 const NEAR_BASE_M = 300000;
@@ -141,12 +142,14 @@ function backText(words, { base, landsAt }, { back, end, target, lengthM }) {
 
 // ---------------------------------------------------------------- flights
 
-export function flightLines({ flights }, words) {
+export function flightLines(picture, words) {
+  const { flights } = picture;
   if (!flights.length) return [['flights.none', words.say('flights.none')]];
-  return flights.map((flight) => {
+  const lines = flights.map((flight) => {
     const values = { flight: flight.name, aircraft: aircraftText(words, flight.units), start: parkedText(words, flight) };
     return [`flights.${flight.id}`, words.say('flights.one', values)];
   });
+  return [...lines, ...baseWindLines(picture, words)];
 }
 
 /** « 2 Mi-24P et 1 Mi-8MTV2 ». */

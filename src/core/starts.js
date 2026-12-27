@@ -1,9 +1,9 @@
 /** Where and how a flight starts: from a stand, a runway or a pad, on the ground or in the air. */
 import { get, list } from './lua.js';
-import { findUnit } from './edit.js';
 import { offset } from './geo.js';
 import { requireGround, requireInside } from './ground.js';
 import { KMH, placeOf } from './kinds.js';
+import { onPad, requirePad } from './pads.js';
 import { USUAL, pointFields } from './route.js';
 import { chooseStands, findAirfield, onStand } from './stands.js';
 import { typeInfo } from './tables.js';
@@ -48,27 +48,36 @@ export const START_REFUSALS = [
  *   headingDeg?: number }} asked
  */
 export function requireStart({ start, airbaseId, padId, stands, pos, count, legs, headingDeg }) {
-  const onPad = padId !== undefined;
-  if (onPad && !FROM_PAD.includes(start)) throw new Refusal('BAD_VALUE', { field: 'padId', start });
-  if (onPad && airbaseId !== undefined) throw new Refusal('BAD_VALUE', { field: 'airbaseId', with: 'padId' });
-  if (FROM_BASE.includes(start) && airbaseId === undefined && !onPad) throw new Refusal('NEED_AIRBASE', { start });
+  const parksOnPad = padId !== undefined;
+  if (parksOnPad && !FROM_PAD.includes(start)) throw new Refusal('BAD_VALUE', { field: 'padId', start });
+  if (parksOnPad && airbaseId !== undefined) throw new Refusal('BAD_VALUE', { field: 'airbaseId', with: 'padId' });
+  if (FROM_BASE.includes(start) && airbaseId === undefined && !parksOnPad) throw new Refusal('NEED_AIRBASE', { start });
   if (!FROM_BASE.includes(start) && !pos) throw new Refusal('NEED_POSITION', { start });
-  if (stands && (stands.length !== count || onPad)) throw new Refusal('BAD_VALUE', { field: 'stands', minItems: count, maxItems: count });
+  if (stands && (stands.length !== count || parksOnPad))
+    throw new Refusal('BAD_VALUE', { field: 'stands', minItems: count, maxItems: count });
   if (start === 'air' && !legs) throw new Refusal('FEW_POINTS', { minimum: 1 });
   if (headingDeg !== undefined && legs && !FROM_GROUND.includes(start)) throw new Refusal('HEADING_FROM_ROUTE', { start });
+}
+
+/**
+ * What a start later than the mission means: DCS puts the flight there at that hour, not before. A player who takes his seat before is told
+ * to wait.
+ */
+export function lateWarnings(startS, players, ref) {
+  return startS > 0 && players ? [{ code: 'PLAYERS_WAIT', params: { startS }, refs: [ref] }] : [];
 }
 
 /** The height and the speed at the start: `level`, those of the first leg, for a flight that starts in the air. */
 export function levelAtStart(ctx, { category, start, level = {} }) {
   if (start !== 'air') return ON_THE_GROUND;
   const { altM, altRef, speedKmh } = { ...USUAL[category], ...level },
-    { alt, alt_type } = pointFields(ctx, category, { altM, altRef });
+    { alt, alt_type } = pointFields(ctx, { category }, { altM, altRef });
   return { alt, alt_type, speed: speedKmh / KMH };
 }
 
 /** The fields of the first point that tie it to its base, beside its type and its action. */
 export function tieOf({ start, airbaseId, padId }) {
-  if (padId !== undefined) return { helipadId: padId, linkUnit: padId };
+  if (padId !== undefined) return onPad(padId);
   return FROM_BASE.includes(start) ? { airdromeId: airbaseId } : {};
 }
 
@@ -76,19 +85,13 @@ export function tieOf({ start, airbaseId, padId }) {
  * The places on a pad: DCS numbers them from 1, puts every helicopter in its middle and spreads them itself. Those that another flight has
  * are left out. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD.
  */
-function onPad({ state }, { padId, category, side, count, groupId }) {
+function placesOnPad({ state }, { padId, count, groupId, ...flight }) {
   const { root } = state.docs.mission,
-    pad = findUnit(state, padId),
-    unit = list(get(pad.table, 'units')).find((one) => get(one, 'unitId') === padId),
-    type = get(unit, 'type');
-  const wrong = (why, more) => new Refusal('WRONG_PAD', { padId, why, ...more });
-  if (category !== 'helicopter') throw wrong('plane');
-  if (get(unit, 'category') !== 'Heliports') throw wrong('notAPad', { type });
-  if (pad.side !== side) throw wrong('side', { side: pad.side });
+    unit = requirePad(state, padId, flight);
   const taken = indexOf(root)
     .all.filter(({ id, table }) => id !== groupId && get(table, 'route', 'points', 1, 'helipadId') === padId)
     .flatMap(({ table }) => list(get(table, 'units')).map((one) => String(get(one, 'parking'))));
-  const free = Array.from({ length: roomOf(type) }, (_, i) => String(i + 1)).filter((place) => !taken.includes(place));
+  const free = Array.from({ length: roomOf(get(unit, 'type')) }, (_, i) => String(i + 1)).filter((place) => !taken.includes(place));
   if (free.length < count) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room: free.length });
   return free.slice(0, count).map((place) => ({ ...placeOf(unit), ...ON_THE_GROUND, parking: place, parking_id: place }));
 }
@@ -99,7 +102,7 @@ function onPad({ state }, { padId, category, side, count, groupId }) {
  */
 export function placesOf(ctx, flight) {
   const { category, type, count, start, airbaseId, padId, stands, pos, headingDeg, groupId } = flight;
-  if (padId !== undefined) return onPad(ctx, flight);
+  if (padId !== undefined) return placesOnPad(ctx, flight);
   if (start === 'runway') return Array(count).fill(placeOfField(ctx, airbaseId));
   if (FROM_BASE.includes(start))
     return chooseStands(ctx, airbaseId, category, type, count, { names: stands, movingId: groupId }).map(onStand);

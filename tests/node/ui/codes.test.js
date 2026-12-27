@@ -31,19 +31,17 @@ const CALLER = ['UNKNOWN_OPERATION', 'MISSING_FIELD', 'UNKNOWN_FIELD', 'NESTED_B
   'OPERATION_FAILED'];
 /** A task keeps them as they are: no field sets them. */
 const NOT_SHOWN = ['priority', 'carrier'];
-/** No screen has them yet: the sentences for what they refuse come with it. */
-const later = name => /trigger|file/.test(name);
 const others = codes => codes.filter(code => !CALLER.includes(code));
 
 test('what an operation refuses is said', () => {
-  const refused = listOperations().filter(({ name }) => !later(name)).flatMap(({ refuses }) => refuses.map(({ code }) => code));
+  const refused = listOperations().flatMap(({ refuses }) => refuses.map(({ code }) => code));
   assert.ok(refused.length > 100);
   allHave(others(refused), code => [`refusal.${code}`]);
 });
 
 test('what the core notes in passing is said', () => {
-  const noted = codesOf('core/', /(?:code: |say\(|new Refusal\()'([A-Z_]+)'/g, name => !/trigger/.test(name));
-  allHave(others(noted), code => [`refusal.${code}`, `warning.${code}`, `check.${code}`, `order.role.${code}`]);
+  const noted = codesOf('core/', /(?:code: |say\(|new Refusal\()'([A-Z_]+)'/g);
+  allHave(others(noted), code => ['refusal', 'warning', 'check', 'check.TRIGGER_TO_SEE', 'order.role'].map(text => `${text}.${code}`));
 });
 
 test('each check has its name, and says what is wrong', async () => {

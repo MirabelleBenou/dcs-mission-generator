@@ -18,7 +18,7 @@ const along = (points, stepM = 500) => points.slice(1).flatMap((p, i) => {
 });
 const [BASE, OBJECTIVE] = [{ x: -60000, y: -60000 }, { x: 20000, y: 0 }];
 const plan = (seed, changes = {}) => planRoute(createRandom('way', seed), {
-  base: BASE, objective: OBJECTIVE, circles: [], category: 'helicopter', cruiseKmh: 220, sessionMin: 180, terrain: flatland, ...changes,
+  base: BASE, objective: OBJECTIVE, circles: [], category: 'helicopter', cruiseKmh: 220, longestM: 500000, terrain: flatland, ...changes,
 });
 const halves = ({ points }) => {
   const over = points.findIndex((p) => p.name === 'OBJ');
@@ -42,7 +42,7 @@ test('when there is no way around in time, the mission says how far the players 
   const units = ['Kub 1S91 str', 'Kub 2P25 ln'].map((type) => ({ type }));
   const site = { op: 'add_group', input: { side: 'red', country: 'CJTF Red', units, pos: { x: -33000, y: -38000 } } };
   const before = apply(blank(), [site], { ...flatland, ground: () => 'free' });
-  const order = orderWith({ players: hinds, sessionMin: 70, objective: { kind: 'depot', near: { x: 2000, y: 2000 } } });
+  const order = orderWith({ players: hinds, sessionMin: 90, objective: { kind: 'depot', near: { x: 2000, y: 2000 } } });
   const { summary, refused } = play(order, flatland, before).result;
   const told = refused.find((r) => r.code === 'WAY_UNDER_FIRE');
   assert.ok(told && told.params.distanceM > 500, JSON.stringify(refused));

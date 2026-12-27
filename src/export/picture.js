@@ -27,15 +27,18 @@
  *   frequencyMhz: number | null, modulation: 'AM' | 'FM' }[] }} TeamTold  who does what among the flights of the side, those of the AI
  *   too; `target`: what it goes for when it is not the objective, as far as this level tells it
  * @typedef {{ theatre: string, intel: Intel, title: string, date: string, startS: number, side: string, weather: object,
+ *   onBase: object, winds: { base: { id: number, name: string } | null, flights: { id: number, name: string }[], fromDeg: number,
+ *   speedKmh: number }[],
  *   objective: Objective | null, story: Told | null, team: TeamTold | null, threats: Threat[], seen: Seen[], fighters: string[],
  *   friends: Seen[],
  *   flights: import('./flights.js').Flight[], landmarks: { name: string, nameFr?: string, x: number, y: number }[],
  *   bases: { name: string, x: number, y: number }[], airfields: { name: string, x: number, y: number }[] }} Picture  `bases`: those of the
  *   side; `airfields`: those that have a runway, but for the one where the objective is; `seen`: the other groups of the enemy, for
- *   `exact` alone; `fighters`: the types that may come, for `known` alone
+ *   `exact` alone; `fighters`: the types that may come, for `known` alone; `weather`: the one that everybody reads, as the mission has it,
+ *   its lowest wind that of the sea; `onBase`: the same with the wind of the base of the players; `winds`: that of each base they leave
  */
-import { airbaseSides, briefing, clock, groupById, groups, rawGroup } from '../core/views.js';
-import { weatherOnBase } from '../core/weather-base.js';
+import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } from '../core/views.js';
+import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
 import { diceOf } from './dice.js';
@@ -117,7 +120,9 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     title: briefing(state).title.trim(),
     ...clock(state),
     side,
-    weather: weatherOnBase(state, terrain, side),
+    weather: weather(state),
+    onBase: weatherOnBase(state, terrain, side),
+    winds: windsOf(context, side, flights),
     objective,
     story: story && toldOf(context, story),
     team: teamToldOf(context, all, side, { placed, site }),
@@ -175,6 +180,19 @@ function teamToldOf(context, all, side, { placed, site }) {
 }
 
 const labelOf = ({ units }) => systemsOf(units.map((u) => u.type))[0]?.label ?? null;
+
+/** The wind on each base that the flights of a side leave, told once; where they leave no base, by the flights that have the same. */
+function windsOf({ state, terrain }, side, flights) {
+  const found = new Map();
+  for (const { groupId, airbaseId, fromDeg, speedKmh } of windsAtStarts(state, terrain, side)) {
+    const flight = flights.find(({ id }) => id === groupId),
+      place = airbaseId ?? `${Math.round(fromDeg)} ${Math.round(speedKmh)}`;
+    if (!flight) continue;
+    if (!found.has(place)) found.set(place, { base: flight.base, flights: [], fromDeg, speedKmh });
+    found.get(place).flights.push({ id: flight.id, name: flight.name });
+  }
+  return [...found.values()];
+}
 
 function nameOfBase({ tables, terrain, theatre }, id) {
   return tables.theatres.theatres[theatre]?.airports[id] ?? terrain?.airfields.find((a) => a.id === id)?.name ?? String(id);

@@ -162,7 +162,7 @@ function briefingKey(picture, briefing, words, seed) {
     sitac: {
       date: date.split('-').reverse().join('-'),
       points: [...['context', 'situation', 'enemy', 'weather'].flatMap((id) => textOf(briefing, id)), ...typedElsewhere(briefing)],
-      metar: metarOf(picture),
+      metar: metarOf({ ...picture, weather: picture.onBase }),
     },
     mission: {
       objectives: ['objective', 'team', 'execution', 'timings'].flatMap((id) => textOf(briefing, id)),
@@ -186,8 +186,10 @@ function briefingKey(picture, briefing, words, seed) {
   };
 }
 
-/** Mission Plan makes its own table of the flights and of the frequencies: only what somebody corrected there is worth a line. */
-const typedElsewhere = (briefing) => ['flights', 'frequencies'].flatMap((id) => textOf(briefing, id, (line) => line.corrected));
+const isWind = ({ key }) => key.includes('.flights.wind.');
+/** Mission Plan makes its own table of the flights and of the frequencies: a line there is what somebody corrected, or the wind. */
+const typedElsewhere = (briefing) =>
+  ['flights', 'frequencies'].flatMap((id) => textOf(briefing, id, (line) => line.corrected || isWind(line)));
 
 /** The bases that the flights leave from or land on. */
 function fieldsOf({ flights }) {

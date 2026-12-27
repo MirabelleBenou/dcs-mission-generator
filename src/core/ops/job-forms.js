@@ -96,9 +96,13 @@ function whereToLand({ ctx }, pos) {
   return { x: pos.x, y: pos.y };
 }
 
-/** Beside another group: behind it, above it and to its right, as far as the end of its route. */
-function beside(target, [behind, above, right]) {
-  const last = list(get(target.table, 'route', 'points')).length,
+/**
+ * Beside another group: behind it, above it and to its right, as far as a point of its route: the last one if it is not said, or if there
+ * are not as many.
+ */
+function beside(target, [behind, above, right], untilIndex) {
+  const count = list(get(target.table, 'route', 'points')).length,
+    last = Math.min(count, (untilIndex ?? count) + 1),
     until = last > 1 ? { lastWptIndex: last } : {};
   return {
     groupId: target.id,
@@ -110,7 +114,8 @@ function beside(target, [behind, above, right]) {
 }
 
 const OFFSET = { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number', minimum: -40000, maximum: 40000 } },
-  USUAL_OFFSET = [-500, 0, 200]; // that of the DCS editor
+  USUAL_OFFSET = [-500, 0, 200], // that of the DCS editor
+  UNTIL_INDEX = { type: 'integer', minimum: 1 };
 
 // ---------------------------------------------------------------- the beacons
 
@@ -253,15 +258,17 @@ export const FORMS = {
       'engageWithinKm?': { type: 'number', minimum: 1, maximum: 250 },
       'targets?': TARGETS,
       'offsetM?': OFFSET,
+      'untilIndex?': UNTIL_INDEX,
     }),
-    make(who, { targetId, engageWithinKm = 60, targets, offsetM = USUAL_OFFSET }) {
+    make(who, { targetId, engageWithinKm = 60, targets, offsetM = USUAL_OFFSET, untilIndex }) {
       const usual = who.placement.category === 'plane' ? ['planes'] : ['air', 'groundUnits'];
-      return { ...beside(friendlyGroup(who, targetId), offsetM), engagementDistMax: engageWithinKm * 1000, ...lookFor(targets ?? usual) };
+      const where = beside(friendlyGroup(who, targetId), offsetM, untilIndex);
+      return { ...where, engagementDistMax: engageWithinKm * 1000, ...lookFor(targets ?? usual) };
     },
   },
   follow: {
-    params: fields({ targetId: ID, 'offsetM?': OFFSET }),
-    make: (who, { targetId, offsetM = USUAL_OFFSET }) => beside(friendlyGroup(who, targetId), offsetM),
+    params: fields({ targetId: ID, 'offsetM?': OFFSET, 'untilIndex?': UNTIL_INDEX }),
+    make: (who, { targetId, offsetM = USUAL_OFFSET, untilIndex }) => beside(friendlyGroup(who, targetId), offsetM, untilIndex),
   },
   land: {
     params: fields({ pos: POINT, 'durationS?': SECONDS }),

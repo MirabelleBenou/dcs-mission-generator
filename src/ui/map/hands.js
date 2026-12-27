@@ -7,7 +7,9 @@
  * @typedef {{ shift: (pixels: { right: number, down: number }) => void, end: () => void }} Nudge  `pixels`: since the first press
  * @typedef {Object} Hands
  * @property {(grip: string, from: { x: number, y: number }) => Drag | null} hold  what moving this grip does; null leaves the map its pan
- * @property {(grip: string) => void} tap
+ * @property {(spot: { x: number, y: number }, shift: boolean) => Drag | null} frame  what a drag does where nothing is taken hold of, or
+ *   with the Shift key; null leaves the map its pan
+ * @property {(grip: string, shift: boolean) => void} tap  `shift`: with the Shift key
  * @property {(grip: string) => Nudge | null} nudge  what the arrows do to this grip
  */
 import { map } from '../rp.js';
@@ -29,8 +31,16 @@ function gripOf(event) {
     .sort((a, b) => far(a) - far(b))[0]?.dataset.grip ?? top;
 }
 
+/** What a tap is for: the disc of several groups is there to be dragged, a tap goes through it to the group that it covers. */
+function tapped(event) {
+  const grip = gripOf(event), { clientX: x, clientY: y } = event;
+  if (!grip?.startsWith('several') || x === undefined) return grip;
+  const under = document.elementsFromPoint(x, y).map(element => element.closest('.mg-mark[data-grip]')?.dataset.grip);
+  return under.find(other => other?.startsWith('group ') || other?.startsWith('unit ')) ?? grip;
+}
+
 /** @param {Hands} hands */
-export function listenToHands({ hold, tap, nudge }) {
+export function listenToHands({ hold, frame, tap, nudge }) {
   const container = map().getContainer();
   let held = null, deafUntil = 0;
 
@@ -44,15 +54,22 @@ export function listenToHands({ hold, tap, nudge }) {
     if (held?.moving) held.drag.cancel();
     release();
   };
+  const spotOf = event => {
+    const { left, top } = container.getBoundingClientRect();
+    return { x: event.clientX - left, y: event.clientY - top };
+  };
+  const onMap = event => !event.target.closest('.leaflet-control, button, a, input');
   const follow = () => {
-    const { drag, last } = held, { left, top } = container.getBoundingClientRect();
+    const { drag, last } = held;
     held.frame = 0;
-    drag.move(pointUnder(last), { x: last.clientX - left, y: last.clientY - top });
+    drag.move(pointUnder(last), spotOf(last));
   };
 
   container.addEventListener('pointerdown', event => {
     if (held) return cancel();                 // a second finger: the two of them zoom
-    const grip = event.isPrimary && event.button === 0 && gripOf(event), drag = grip && hold(grip, pointUnder(event));
+    if (!event.isPrimary || event.button !== 0) return undefined;
+    const grip = gripOf(event), taken = grip && !event.shiftKey ? hold(grip, pointUnder(event)) : null;
+    const drag = taken ?? (onMap(event) ? frame(spotOf(event), event.shiftKey) : null);
     if (!drag) return undefined;
     held = { drag, start: event, last: event, moving: false, frame: 0, panned: map().dragging.enabled() };
     map().dragging.disable();
@@ -96,10 +113,10 @@ export function listenToHands({ hold, tap, nudge }) {
 
   // the map must not hear of a tap on a mark, which would be a tap on the ground, nor of the click that a browser makes up after a drag
   container.addEventListener('click', event => {
-    const grip = gripOf(event), afterDrag = event.timeStamp < deafUntil;
+    const grip = tapped(event), afterDrag = event.timeStamp < deafUntil;
     if (!grip && !afterDrag) return;
     event.stopPropagation();
-    if (!afterDrag) tap(grip);
+    if (!afterDrag) tap(grip, event.shiftKey);
   }, true);
 
   listenToKeys(container, tap, nudge);
@@ -118,7 +135,7 @@ function listenToKeys(container, tap, nudge) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       event.stopPropagation();
-      tap(grip);
+      tap(grip, event.shiftKey);
     }
     if (!arrow) return;
     event.preventDefault();

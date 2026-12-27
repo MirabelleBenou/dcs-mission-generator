@@ -6,7 +6,7 @@ import { requireFrequency } from '../fitness.js';
 import { withOrders } from '../orders.js';
 import { referencesTo } from '../references.js';
 import { groupById } from '../views.js';
-import { withGroupMeta } from '../state.js';
+import { withGroupMeta, withMeta } from '../state.js';
 import { Refusal } from '../refusal.js';
 import { ID, NAME, ORDERS, REFUSALS, YES_NO, defineOp, fields } from './define.js';
 
@@ -74,5 +74,22 @@ export const setGroup = defineOp({
     const renamed = named === saved ? named : touch(named, originOf(ctx.state, placement));
     const state = locked === undefined ? renamed : withGroupMeta(renamed, groupId, { locked });
     return { state, changed: [ref], warnings, group: groupById(state, groupId) };
+  },
+});
+
+export const lockGroups = defineOp({
+  name: 'lock_groups',
+  summary:
+    'Locks groups, or frees them: the next draw keeps a locked group where it is, and the page does not let it move. Nothing for DCS.',
+  input: fields({ groupIds: { type: 'array', minItems: 1, items: ID }, locked: YES_NO }),
+  refuses: [REFUSALS.notFound],
+  run({ state }, { groupIds, locked }) {
+    for (const id of groupIds) findGroup(state, id);
+    const { groups } = state.meta,
+      others = groupIds.filter((id) => Boolean(groups[id]?.locked) !== locked);
+    if (!others.length) return { state };
+    const next = Object.fromEntries(others.map((id) => [id, Object.freeze({ ...groups[id], locked })]));
+    const changed = others.map((id) => ({ kind: 'group', id }));
+    return { state: withMeta(state, { groups: Object.freeze({ ...groups, ...next }) }), changed };
   },
 });
