@@ -176,7 +176,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
 - `data/tables/loadouts.json` is ours: by type, `{ id, roles, from, name: { fr, en }, pylons, fuelShare?, origin }`. `data/tables/pylons.json` holds the stations, the rules between them and the masses of DCS. Both come from `tools/tables/build_loadouts.py`, which refuses a loadout that DCS would not take; the words are in `our_loadouts.py`.
 
-**The objective moves, the flights follow.** When `move_objects` or `set_target` moves the objective (its group, or its target), the points of the flights that were aimed at it, within 300 m of it or written by the generator, move as much, in the same operation, and their hours are worked out again. Both return `followed`: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in the route; the list is empty when nothing followed. A locked flight stays, and so does one that could no longer keep a fixed hour: `OBJECTIVE_OFF_ROUTE` says so. A route that the generator wrote stays its own.
+**The objective moves, the flights follow.** When an operation moves the objective (its group, or its target), the points of the flights that were aimed at it, within 300 m of it or written by the generator, move as much, in the same operation, and their hours are worked out again. `runOperation` asks it of every operation, in one place, so none has to think of it: `move_objects`, `set_target`, `rotate_objects`, `restore_group`, but also a first unit that goes away, or each operation of a batch. They return `followed`: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in the route; the list is empty when nothing followed. Only those who attack it follow: a group has a side, and the others attack it; a target of the map is attacked by the side of the players who strike it, and an enemy patrol that flies over it stays. A locked flight stays, and so does one that could no longer keep a fixed hour: `OBJECTIVE_OFF_ROUTE` says so. A route that the generator wrote stays its own.
 
 **Who names it.** `find_references` and the refusal `STILL_REFERENCED` give, for each reference, `by` (`{ kind, id, name }`), `as` (`trigger`, `goal`, `task`, `link`, `stock`, `objective`, `target` or `script`: how it names the thing), `what` (the DCS name of the task, or null), `index` (the point of the route that gives the task, or null), `field`, and `breaks`. `by.name` is what the user knows it by, and is empty when it has no name: `by.id` then says which.
 
@@ -279,9 +279,11 @@ A draw goes through one file per stage: `order`, `clean` (the last draw goes awa
 
 - `good`: somebody looked, and found nothing;
 - `toSee`: `params.found` says what, one item for each finding, and `refs` the things that it is about;
-- `notLooked`: nobody could look. `why` says what lacked: `noTerrain`, `noTable`, `untouched` (a mission that was opened, where nothing was changed yet), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`. The sentence is `check.notLooked.<why>`.
+- `notLooked`: nobody could look. `why` says what lacked: `noTerrain`, `noTable`, `untouched` (a mission that was opened, where nothing was changed yet), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, `unknownType`. The sentence is `check.notLooked.<why>`.
 
-`check_mission` gives `findings`, what is `toSee`, and `notLooked`: `[{ code, why }]`. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here, and for what the players meet.
+What our tables know is judged; what they do not know is never good. `unknownType` says that a check found nothing wrong, and met types that it could not judge: `params.types` names them, for the sentence `check.notLooked.unknownType.named`, and `refs` their groups. No ship has a range in our tables, nor has a type that a mod brings; many types have no year.
+
+`check_mission` gives `findings`, what is `toSee`, and `notLooked`: `[{ code, why, types? }]`. Groups that come from the file and were not touched are never judged, but for a flight whose airfield changed hands here, and for what the players meet.
 
 **`NEEDS_MODULE`**: DCS has some ground types only with a module (`module` in `vehicles.json`: `wwii` or `supercarrier`); for whoever has not got it, it puts another vehicle there and says nothing. `vehicleTypes(tables, modules)` of `src/core/tables.js` and `list_types` leave them out unless `modules` asks for them, and the check says the ones that were put here. A module that the mission already needed when it was opened is not judged.
 
@@ -294,7 +296,7 @@ A draw goes through one file per stage: `order`, `clean` (the last draw goes awa
 | `TOO_MUCH_THREAT` | the points of the enemy that they meet, against their budget | `points`, `budget` |
 | `NO_ONE_FOR_SAM` | a missile of medium or long range, and no aircraft of players that hunts radars | `names` |
 | `TOO_FAR` | a way longer than the fuel lets, or than the session | `name`, `why`: `fuel` (`lengthM`, `rangeM`) or `time` (`minutes`, `sessionMin`) |
-| `OBJECTIVE_OFF_ROUTE` | a flight on a strike with no point within 2 km of the objective | `name`, `distanceM` |
+| `OBJECTIVE_OFF_ROUTE` | a flight on a strike with no point within 2 km of the objective; or, when no flight of players goes there, the nearest one. Those of its own side are not asked | `name`, `distanceM`, `why`: `nobody` for the second |
 | `HELICOPTER_WIND` | helicopters of players, and more than 20 kt on the ground | `speedKmh` |
 
 Those of the flights are in `src/core/flight-checks.js`. A stand is known by its place: several of an airfield may have one name painted on the ground (`UnitView.stand`), and their numbers (`standId`) change from one version of a map to the next. `TRIGGER_TO_SEE` and `SCRIPT_TO_SEE` give what `sentenceProblems` and `scriptProblems` find: `params.code` says what.
