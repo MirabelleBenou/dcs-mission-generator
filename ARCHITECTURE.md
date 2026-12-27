@@ -308,6 +308,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `marks.js` | marks kept by key: `groups.js`, `units.js`, `handles.js`, `labels.js` are made of them |
 | `routes.js`, `threats.js`, `outlines.js` | lines, circles and shapes, which nothing can touch |
 | `hands.js` | the finger, the mouse and the arrows on a mark; `data-grip` says what the mark holds |
+| `folded.js` | the list of what is folded under a symbol: a tap chooses, it never zooms instead |
 | `gestures.js` | what a drag does: one operation of the core, run again at each step |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
 | `scenery.js` | what is already on the map of DCS near a point; pure |

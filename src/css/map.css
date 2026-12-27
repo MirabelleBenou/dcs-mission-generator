@@ -84,8 +84,32 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-card-actions .mg-button { flex: 1; }
 .mg-card-map .mg-quiet { border-color: transparent; }
 
-/* under the search and the full screen of the Route Planner, which grow for a finger */
-@media (min-width: 1024px) and (pointer: coarse) { .mg-commands { top: 126px; } }
+/* ---------- what is folded under a symbol ---------- */
+.mg-folded-list {
+  position: absolute; z-index: 1000; display: flex; flex-direction: column; width: min(300px, calc(100% - 16px));
+  max-height: min(340px, calc(100% - var(--mg-tools-height, 0px) - 16px)); border: 1px solid var(--mg-line); border-radius: 6px;
+  background: var(--mg-surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); box-sizing: border-box; color: var(--mg-text);
+  font: 500 14px/1.45 var(--f-ui); letter-spacing: 0; text-transform: none;
+}
+.mg-folded-list[hidden] { display: none; }
+.mg-folded-list * { box-sizing: border-box; }
+.mg-folded-title { padding: 10px 14px 6px; font-weight: 500; }
+.mg-folded-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.mg-folded-list .mg-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 14px; border: 0; background: transparent;
+  color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
+}
+.mg-folded-list .mg-item:is(:hover, :focus-visible) { background: var(--mg-chosen); }
+.mg-folded-list :focus-visible { outline: 2px solid var(--mg-accent); outline-offset: -3px; }
+.mg-folded-list > .mg-button { flex: none; margin: 4px 8px 8px; border-color: var(--mg-line); }
+
+/* ---------- the search and the full screen of the Route Planner: two of our commands ---------- */
+#map :is(.rp-search .leaflet-bar, .rp-full) { overflow: hidden; border: 1px solid var(--mg-line); border-radius: 6px; box-shadow: none; }
+#map :is(.rp-search-btn, .rp-full-btn), #map :is(.rp-search-btn, .rp-full-btn):hover {
+  width: 44px; height: 44px; background: var(--mg-surface); color: var(--mg-text);
+}
+#map .rp-full-btn[aria-pressed="true"] { background: var(--mg-chosen); color: var(--mg-accent); }
+@media (min-width: 1024px) { .mg-commands { top: 122px; } }
 
 /* ---------- the editing bar ---------- */
 .mg-tools { max-width: 940px; }
@@ -136,7 +160,7 @@ body[data-mg-mode="edit"] .mg-mark[data-grip] { cursor: move; }
 .mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
 @media (max-width: 719.98px) {
   .mg-templates { grid-template-columns: minmax(0, 1fr); }
-  .mg-template-list { max-height: 30vh; }
+  .mg-template-list { max-height: none; }
 }
 
 /* a message says what a tap did: it must not cover the bar */

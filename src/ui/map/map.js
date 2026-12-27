@@ -9,6 +9,7 @@ import { refsTogether } from '../sets.js';
 import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, toLatLng } from '../rp.js';
 import { createCard } from './card.js';
+import { createFoldedList } from './folded.js';
 import { createGestures } from './gestures.js';
 import { groupLayer, leadsOf } from './groups.js';
 import { handleLayer, insertPoint } from './handles.js';
@@ -25,7 +26,6 @@ import { closeEnough, unitLayer } from './units.js';
 const touch = matchMedia('(pointer: coarse)');
 const narrow = matchMedia('(max-width: 1023.98px)');
 const NEAR_ZOOM = 12, UNIT_ZOOM = 15, DEEPEST_ZOOM = 17;
-const FAR_M = 400000;            // further than that from the middle of the mission, a group is left out of the first view
 
 /**
  * Draws the open mission of the page, and lets the hands change it. To call once the map is ready.
@@ -33,10 +33,11 @@ const FAR_M = 400000;            // further than that from the middle of the mis
  * @param {(point: { x: number, y: number }) => void} tapGround  what a finger on the ground does
  */
 export function drawMission(app, tapGround) {
-  const layers = [], hint = createHint(), card = createCard(app);
+  const layers = [], hint = createHint(), card = createCard(app), foldedList = createFoldedList();
   let planned = false, scene = null;
   const draw = () => {
     planned = false;
+    foldedList.close();
     scene = app.store && sceneOf(app);
     document.body.classList.toggle('mg-marks-live', Boolean(scene?.touchable));
     document.body.dataset.mgMode = mode();
@@ -67,18 +68,31 @@ export function drawMission(app, tapGround) {
 
   listenToKeyboard(app, tapGround);
 
-  const under = grip => scene?.leads.find(({ thing }) => thing.key === grip)?.under ?? [];
-  const holds = grip => mode() === 'edit' && app.session?.tool.get().name === 'choose' && !under(grip).length;
+  const holds = () => mode() === 'edit' && app.session?.tool.get().name === 'choose';
+  /** What is under this symbol and hides its choice: nothing when it is the objective, which comes first. */
+  const folded = grip => {
+    const lead = scene?.leads.find(({ thing }) => thing.key === grip);
+    return lead?.under.length && !lead.thing.objective ? [lead.thing, ...lead.under] : null;
+  };
   listenToHands({
-    hold: (grip, from) => (holds(grip) ? createGestures(app, hint).hold(grip, from) : null),
-    nudge: grip => (holds(grip) ? createGestures(app, hint).nudge(grip) : null),
-    tap: grip => (under(grip).length && map().getZoom() < DEEPEST_ZOOM ? unfold(grip, scene.things, under(grip)) : tap(app, grip)),
+    hold(grip, from) {
+      if (!holds()) return null;
+      const things = folded(grip), gestures = createGestures(app, hint);
+      return things ? gestures.stay(t('map.folded.hold', { n: things.length })) : gestures.hold(grip, from);
+    },
+    nudge: grip => (holds() ? createGestures(app, hint).nudge(grip) : null),
+    tap(grip) {
+      const things = folded(grip);
+      if (!things) return void tap(app, grip);
+      const { tables, nameOf } = scene;
+      foldedList.open(things, { tables, nameOf, onChoose: ({ key }) => tap(app, key), onCloser: () => goCloser(things) });
+    },
   });
 }
 
 const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], company: new Set(), close: new Set(),
   display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} }, selection: null, selected: null, objective: null,
-  editing: false, terrain: null };
+  editing: false, reading: false, terrain: null };
 
 /** All that the layers need to know, once for all of them. */
 function sceneOf({ store, session }) {
@@ -86,8 +100,8 @@ function sceneOf({ store, session }) {
   const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get(), editing = mode() === 'edit';
   const selected = things.find(thing => thing.key === key) ?? null, choosing = tool.name === 'choose' && !tool.options.addPoints;
   const company = new Set(selection ? refsTogether(session, selection).map(ref => `${ref.kind} ${ref.id}`) : []);
-  return { state, terrain, tables, company, things, tool, selection, selected, editing, display: display(), touch: touch.matches,
-    gesturing: store.gesturing, objective: things.find(thing => thing.objective) ?? null, close: closeEnough(things),
+  return { state, terrain, tables, company, things, tool, selection, selected, editing, reading: mode() === 'read', display: display(),
+    touch: touch.matches, gesturing: store.gesturing, objective: things.find(thing => thing.objective) ?? null, close: closeEnough(things),
     leads: leadsOf(things, selected), touchable: mode() === 'read' || (editing && choosing),
     nameOf: (thing, count = 0) => nameOf(thing, state, count) };
 }
@@ -120,9 +134,9 @@ function tap({ session }, grip) {
   else selection.set(group);
 }
 
-/** Goes close enough for the things that were folded together to come apart. */
-function unfold(grip, things, under) {
-  const views = [things.find(({ key }) => key === grip), ...under].map(({ view }) => view), before = map().getZoom();
+/** Goes close enough for the things that are folded together to come apart. */
+function goCloser(things) {
+  const views = things.map(({ view }) => view), before = map().getZoom();
   showOnMap(views, DEEPEST_ZOOM);
   if (map().getZoom() <= before) map().setView(toLatLng(views[0]), before + 1, { animate: false });
 }
@@ -139,13 +153,7 @@ function goTo(app, { kind, id, point = null }) {
   if (near > map().getZoom() || !map().getBounds().pad(-0.15).contains(place)) map().setView(place, near, { animate: false });
 }
 
-/** The whole mission, or the whole theatre when nothing is placed. A group that is alone very far away does not count. */
-export function showMission({ store }) {
-  const all = [...groups(store.state), ...store.state.meta.targets].filter(({ category }) => category !== 'static');
-  const things = all.length ? all : groups(store.state);
-  const middle = { x: median(things.map(({ x }) => x)), y: median(things.map(({ y }) => y)) };
-  const near = things.filter(({ x, y }) => Math.hypot(x - middle.x, y - middle.y) < FAR_M);
-  showOnMap(near.flatMap(thing => [thing, ...(thing.route ?? [])]));
+/** The whole mission: its groups, its buildings, its targets and its routes; the whole theatre when nothing is placed. */
+export function showMission({ store: { state } }) {
+  showOnMap([...groups(state), ...state.meta.targets].flatMap(thing => [thing, ...(thing.route ?? [])]));
 }
-
-const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;

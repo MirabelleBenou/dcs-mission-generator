@@ -71,6 +71,20 @@ def test_a_template(editor):
     assert editor.groups() == placed
 
 
+def test_the_button_of_the_templates_is_always_in_sight_and_one_thing_scrolls(editor):
+    editor.tool('template')
+    window = editor.page.get_by_role('dialog')
+    place = window.get_by_role('button', name=TEXTS['templates.place'])
+    scrolling = """window => [...window.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 1
+      && /auto|scroll/.test(getComputedStyle(e).overflowY)).map(e => e.className)"""
+    if editor.page.viewport_size['width'] < 720:
+        assert window.evaluate(scrolling) == ['mg-window-body']
+    for radio in ('SA-10', 'SA-8'):
+        window.get_by_role('radio', name=radio).click()
+        box, panel = place.bounding_box(), window.locator('.ui-panel').bounding_box()
+        assert box['y'] >= panel['y'] and box['y'] + box['height'] <= panel['y'] + panel['height']
+
+
 def test_a_target_that_is_on_the_map_already(editor):
     editor.tool('target')
     editor.look(BRIDGE, 13)

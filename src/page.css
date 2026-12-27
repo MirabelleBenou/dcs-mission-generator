@@ -161,7 +161,10 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
 .mg-segmented button[aria-checked="true"] {
   background: var(--mg-chosen) !important; box-shadow: inset 0 -3px 0 var(--mg-accent); color: var(--mg-text) !important;
 }
-.mg-window-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+/* the body scrolls, and nothing else: its buttons stay in sight */
+.mg-window .ui-panel { display: flex; flex-direction: column; overflow: hidden; }
+.mg-window-body { flex: 0 1 auto; min-height: 0; margin: -4px; padding: 4px; overflow-y: auto; }
+.mg-window-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 /* ---------- tabs ---------- */
 /* the themes of the Route Planner dress the buttons of its panel: the ids give ours the last word */

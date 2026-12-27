@@ -2,7 +2,7 @@
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
-from editor import FIELD, TEXTS, Editor
+from editor import FIELD, TEXTS, Editor, in_a_row
 
 TOOLS = ('choose', 'unit', 'template', 'building', 'target', 'flight')
 
@@ -14,22 +14,6 @@ def only_the_map(page):
 
 def mode(editor, name):
     editor.page.locator(f'#tapmode [data-tap={name}]').click()
-
-
-def in_a_row(editor, count, apart=60):
-    """Several groups close to each other."""
-    return [editor.put_tanks((FIELD[0] + i * apart, FIELD[1]), 1) for i in range(count)]
-
-
-def test_groups_that_cover_each_other_fold_and_a_tap_opens_them(editor):
-    in_a_row(editor, 4)
-    editor.page.evaluate('missionGenerator.session.selection.set(null)')
-    editor.look(FIELD, 11)
-    marks = editor.page.locator('.mg-mark[data-grip^=group]')
-    assert marks.count() == 1 and '3' in editor.page.locator('.mg-tag').inner_text()
-    box = marks.bounding_box()
-    editor.tap_at(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
-    assert marks.count() == 4 and len(editor.groups()) == 4
 
 
 def test_what_is_chosen_never_folds(desk):
@@ -59,6 +43,43 @@ def test_in_read_mode_a_tap_says_what_it_is_and_moves_nothing(editor):
     assert editor.group(group) == before
     card.get_by_role('button', name=TEXTS['card.edit']).click()
     assert not card.is_visible() and editor.page.locator('.mg-tools').is_visible()
+
+
+def test_the_card_leaves_its_place_to_the_ruler_and_to_the_pencil(editor):
+    editor.put_tanks()
+    card = editor.page.locator('.mg-card-map')
+    for name, shown in (('read', True), ('ruler', False), ('read', True), ('draw', False)):
+        mode(editor, name)
+        assert card.is_visible() is shown, name
+
+
+def test_the_whole_mission_is_its_buildings_its_targets_and_its_routes_too(desk):
+    away = [(FIELD[0] + 60000, FIELD[1]), (FIELD[0], FIELD[1] + 70000), (FIELD[0] - 40000, FIELD[1] + 50000)]
+    places = [{'x': x, 'y': y} for x, y in away]
+    desk.page.evaluate('missionGenerator.setTerrain(null)')
+    desk.ask('add_group', side='red', country='USSR', pos={'x': FIELD[0], 'y': FIELD[1]}, units=[{'type': 'T-72B'}],
+             route=[{'pos': places[0]}])
+    desk.ask('add_static', side='red', country='USSR', type='Warehouse', pos=places[1])
+    desk.ask('add_target', kind='free', pos=places[2])
+    desk.page.get_by_role('button', name=TEXTS['map.overview.mission']).click()
+    left, top, right, bottom = desk.page.evaluate("""() => {
+      const box = document.getElementById('map').getBoundingClientRect();
+      return [box.left, box.top, box.right, box.bottom];
+    }""")
+    for place in [FIELD, *away]:
+        x, y = desk.spot(place)
+        assert left < x < right and top < y < bottom, place
+
+
+@pytest.mark.parametrize('theme', THEMES)
+def test_every_command_of_the_map_has_the_dress_of_the_theme_and_the_size_of_a_finger(desk, theme):
+    set_theme(desk.page, theme)
+    looks = desk.page.evaluate("""() => [...document.querySelectorAll('.rp-search-btn, .rp-full-btn, .mg-commands button')].map(e => {
+      const { width, height, bottom, top } = e.getBoundingClientRect(), { backgroundColor, color } = getComputedStyle(e);
+      return { look: `${backgroundColor} ${color}`, small: Math.min(width, height) < 43.5, top, bottom };
+    })""")
+    assert len(looks) == 5 and len({one['look'] for one in looks}) == 1 and not any(one['small'] for one in looks), looks
+    assert all(above['bottom'] <= below['top'] for above, below in zip(looks, looks[1:])), looks
 
 
 def test_the_display_menu_is_obeyed(desk):
