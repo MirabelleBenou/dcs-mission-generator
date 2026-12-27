@@ -1,41 +1,14 @@
 /** New groups, units, zones and stocks, as DCS writes them. Plain JavaScript that `fromJS` turns into tables. */
-import { fromJS, get, isTable, list, relist, setIn } from './lua.js';
+import { get, list } from './lua.js';
 import { headingFields, newPoint } from './route.js';
-import { indexOf } from './walk.js';
+import { orderTasks } from './orders.js';
+import { indexOf, memo } from './walk.js';
 import { radians } from './geo.js';
 import { countryInfo, typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
+const isAircraft = (category) => category === 'plane' || category === 'helicopter';
 const DAY_START = { start_time: 0, tasks: {}, hidden: false };
-const ORDER_NUMBERS = { roe: 0, dispersalS: 8, alarm: 9 };
-
-/** The tasks that give a group its orders, at its first point. */
-export function orderTasks(orders = {}) {
-  return Object.keys(ORDER_NUMBERS)
-    .filter((name) => orders[name] !== undefined)
-    .map((name, i) => ({
-      number: i + 1,
-      auto: false,
-      enabled: true,
-      id: 'WrappedAction',
-      params: { action: { id: 'Option', params: { name: ORDER_NUMBERS[name], value: orders[name] } } },
-    }));
-}
-
-/** The table of a group with other orders; those that are not given stay. An order that is there already keeps its task and its place. */
-export function withOrders(table, orders) {
-  const path = ['route', 'points', 1, 'task', 'params', 'tasks'],
-    tasks = get(table, ...path);
-  const numberOf = (task) => (get(task, 'params', 'action', 'id') === 'Option' ? get(task, 'params', 'action', 'params', 'name') : undefined);
-  const old = isTable(tasks) ? list(tasks) : [],
-    fresh = orderTasks(orders).filter((task) => !old.some((t) => numberOf(t) === task.params.action.params.name));
-  const kept = old.map((task) => {
-    const name = Object.keys(ORDER_NUMBERS).find((n) => ORDER_NUMBERS[n] === numberOf(task));
-    return orders[name] === undefined ? task : setIn(task, ['params', 'action', 'params', 'value'], orders[name]);
-  });
-  const next = [...kept, ...fresh.map((task, i) => fromJS({ ...task, number: old.length + i + 1 }))];
-  return setIn(table, path, relist(isTable(tasks) ? tasks : fromJS({}), next));
-}
 
 /** A unit of a ground group. */
 export function vehicleUnit({ id, name, type, x, y, headingDeg, skill = 'Average' }) {
@@ -187,7 +160,7 @@ export function callsigns(tables, state, { country, type, category, count }, wan
   const flights = names.flatMap((name, i) =>
     Array.from({ length: 9 }, (_, n) => ({ rank: i + 1, flight: n + 1, name: `${name}${n + 1}` })),
   );
-  const chosen = wanted === undefined ? flights.find((f) => !used.flights.has(f.name)) : flights.find((f) => f.name === wanted);
+  const chosen = wanted === undefined ? flights.find((f) => !used.has(f.name)) : flights.find((f) => f.name === wanted);
   if (!chosen)
     throw wanted === undefined ? new Refusal('NO_FREE_CALLSIGN', { country }) : new Refusal('BAD_CALLSIGN', { callsign: wanted, names });
   return Array.from({ length: count }, (_, i) => ({ 1: chosen.rank, 2: chosen.flight, 3: i + 1, name: `${chosen.name}${i + 1}` }));
@@ -206,11 +179,11 @@ function numbers(first, count, wanted) {
   return Array.from({ length: count }, (_, i) => Number(first) + i);
 }
 
-function usedCallsigns(state) {
+/** The callsigns that a piece of the mission uses: the names of its flights, or the highest number. */
+const callsignsIn = memo(({ category, all }) => {
   const flights = new Set();
-  let highest = 100;
-  for (const { table, category } of indexOf(state.docs.mission.root).all) {
-    if (category !== 'plane' && category !== 'helicopter') continue;
+  let highest = 0;
+  for (const { table } of isAircraft(category) ? all : []) {
     for (const unit of list(get(table, 'units'))) {
       const callsign = get(unit, 'callsign'),
         name = get(callsign, 'name');
@@ -219,4 +192,12 @@ function usedCallsigns(state) {
     }
   }
   return { flights, highest };
+});
+
+function usedCallsigns(state) {
+  const used = indexOf(state.docs.mission.root).pieces.map(callsignsIn);
+  return {
+    has: (name) => used.some(({ flights }) => flights.has(name)),
+    highest: used.reduce((top, { highest }) => Math.max(top, highest), 100),
+  };
 }

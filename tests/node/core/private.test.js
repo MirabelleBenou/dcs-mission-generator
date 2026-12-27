@@ -28,6 +28,8 @@ const load = (name) => new Uint8Array(fs.readFileSync(path.join(folder, name)));
 const unpacked = (entry) => (entry.method === 8 ? inflateRawSync(entry.packed, { maxOutputLength: 2 ** 28 }) : Buffer.from(entry.packed));
 const same = (a, b) => a !== undefined && b !== undefined && Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
 const sameText = (before, after) => Object.keys(before).every((name) => before[name] === after[name]);
+const sizeOf = (name) => fs.statSync(path.join(folder, name)).size;
+const biggest = () => files.reduce((a, b) => (sizeOf(a) > sizeOf(b) ? a : b));
 const seconds = (since) => (performance.now() - since) / 1000;
 
 test('a real mission opened and saved holds the same files, to the byte', { skip }, async () => {
@@ -44,7 +46,7 @@ test('a real mission opened and saved holds the same files, to the byte', { skip
 });
 
 test('the biggest one opens in less than a second, and gives back a moved group in less than two', { skip }, async (t) => {
-  const bytes = load(files.reduce((a, b) => (fs.statSync(path.join(folder, a)).size > fs.statSync(path.join(folder, b)).size ? a : b)));
+  const bytes = load(biggest());
   let since = performance.now();
   const store = createStore(await openMiz(bytes), { tables }),
     count = groups(store.state).length,
@@ -57,6 +59,24 @@ test('the biggest one opens in less than a second, and gives back a moved group 
   const saved = seconds(since);
   t.diagnostic(`${count} groups: opened in ${opened.toFixed(2)} s, one moved, checked and saved in ${saved.toFixed(2)} s`);
   assert.ok(opened < 1 && saved < 2);
+});
+
+test('sixty groups are put in the biggest one in less than 150 ms', { skip }, async (t) => {
+  const store = createStore(await openMiz(load(biggest())), { tables }),
+    near = groups(store.state).find((g) => g.category === 'vehicle' && g.side !== 'neutrals');
+  const { side, country, x, y } = near,
+    { type } = near.units[0],
+    puts = Array.from({ length: 60 }, (_, i) => ({ side, country, pos: { x: x + 50 * i, y }, units: [{ type, count: 4 }] }));
+  const taken = [];
+  for (let k = 0; k < 7; k++) {
+    const since = performance.now();
+    assert.ok(store.run('apply_batch', { label: 'x', operations: puts.map((input) => ({ op: 'add_group', input })) }).ok);
+    taken.push(Math.round(1000 * seconds(since)));
+    store.undo();
+  }
+  t.diagnostic(`${groups(store.state).length} groups, sixty more: ${taken.join(', ')} ms`);
+  // the best of them: another program may take the machine for a while
+  assert.ok(Math.min(...taken) < 150);
 });
 
 test('random operations on real missions read back, and undoing all gives the first text', { skip }, async (t) => {

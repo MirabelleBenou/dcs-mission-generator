@@ -1,7 +1,8 @@
 /** The settings of a group and of its units, and one more unit. */
 import { append, assign, get, list, setIn } from '../lua.js';
 import { checkName, findGroup, findUnit, freeName, nextIds, originOf, saveGroup, setText, touch, usedNames } from '../edit.js';
-import { aircraftUnit, callsignNames, hasStock, staticLook, vehicleUnit, withOrders } from '../build.js';
+import { aircraftUnit, callsignNames, hasStock, staticLook, vehicleUnit } from '../build.js';
+import { withOrders } from '../orders.js';
 import { isParked, pointsOf } from '../route.js';
 import { groundProblem, requireGround } from '../ground.js';
 import { offset } from '../geo.js';
@@ -76,18 +77,16 @@ export const setGroup = defineOp({
     { code: 'BAD_FREQUENCY', when: 'no radio of this aircraft has it; `bandsMhz` gives those it has' },
   ],
   returns: { group: 'the group now, as in `groups(state)`' },
-  run(ctx, { groupId, name, orders, locked, ...wanted }) {
+  run(ctx, { groupId, name, locked, orders = {}, ...wanted }) {
     const placement = findGroup(ctx.state, groupId),
       { table, category, path } = placement,
       ref = { kind: 'group', id: groupId };
-    const wrong =
-      Object.keys(wanted).find((field) => GROUP_KEYS[field].for && !GROUP_KEYS[field].for.includes(category)) ??
-      (orders && category !== 'vehicle' && 'orders');
+    const wrong = Object.keys(wanted).find((field) => GROUP_KEYS[field].for && !GROUP_KEYS[field].for.includes(category));
     if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
     if (wanted.frequencyMhz !== undefined) requireFrequency(ctx.tables, category, get(table, 'units', 1, 'type'), wanted.frequencyMhz);
     const changes = Object.entries(wanted).map(([field, value]) => [GROUP_KEYS[field].key, GROUP_KEYS[field].value?.(value) ?? value]);
-    const set = assign(table, Object.fromEntries(changes)),
-      saved = saveGroup(ctx.state, placement, orders ? withOrders(set, orders) : set);
+    const ordered = withOrders(placement, orders),
+      saved = saveGroup(ctx.state, placement, assign(ordered, Object.fromEntries(changes)));
     const { state: named, warnings } = rename(saved, path, 'group', ref, groupById(ctx.state, groupId).name, name);
     const renamed = named === saved ? named : touch(named, originOf(ctx.state, placement));
     const state = locked === undefined ? renamed : withGroupMeta(renamed, groupId, { locked });
