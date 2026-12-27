@@ -9,6 +9,7 @@ import { sideLabel, sideMark } from '../side.js';
 import { sideOfPlayers } from '../titles.js';
 import { hourText, sideName, spoken } from '../words.js';
 import { noMission } from './empty.js';
+import { stockFields } from './equipment/stock.js';
 import { weatherSection } from './weather/section.js';
 import { sunNote } from './weather/sun.js';
 
@@ -73,7 +74,8 @@ function basesSection(app) {
     summary: t('sides.count', { blue: names('blue').length, red: names('red').length }),
     body: [onSide('blue', names('blue')), onSide('red', names('red')), note(t('bases.text')),
       ...mover({ name: 'bases', label: t('bases.base'), options: bases.map(({ id, name }) => ({ value: String(id), label: name })),
-        move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides') })] });
+        move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides'),
+        more: id => [el('p', { class: 'mg-label' }, t('stock.title')), ...stockFields(app, { airbaseId: Number(id) })] })] });
 }
 
 const onSide = (side, names) => el('p', { class: 'mg-countries' }, sideMark(side), ' ', el('b', {}, sideName(side)),
@@ -82,12 +84,16 @@ const onSide = (side, names) => el('p', { class: 'mg-countries' }, sideMark(side
 /** What the user picked last in each list: the drawing after a move shows it again. */
 const picked = {};
 
-/** A list, and the three sides that its choice can go to. `move` says why not. */
-function mover({ name, label, options, move }) {
+/** A list, and the three sides that its choice can go to. `move` says why not; `more` is what else can be set of the choice. */
+function mover({ name, label, options, move, more = () => [] }) {
   if (!options.some(({ value }) => value === picked[name])) picked[name] = options[0].value;
   const list = select({ label, name: `${name}.which`, search: true, value: picked[name], options,
-    onChange: value => { picked[name] = value; } });
+    onChange: value => {
+      picked[name] = value;
+      details.replaceChildren(...more(value));
+    } });
+  const details = el('div', {}, ...more(picked[name]));
   const to = side => button({ label: t('sides.to', { side: sideName(side).toLowerCase() }), name: `${name}.${side}`,
     onClick: () => list.refuse(move(picked[name], side)) });
-  return [list, el('div', { class: 'mg-row' }, to('blue'), to('red'), to('neutrals'))];
+  return [list, el('div', { class: 'mg-row' }, to('blue'), to('red'), to('neutrals')), details];
 }

@@ -365,7 +365,7 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 | `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
 | `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
-| `src/ui/kit.js` | the bricks: button, card, section, text, number, choice, list, window, confirmation, message |
+| `src/ui/kit.js` | the bricks: button, card, section, text, number, slider, choice, list, window, confirmation, message. The `body` of a section may be a function: it is called when the section first opens |
 | `src/ui/i18n.js` | `t('key', { n })` |
 
 **The session.** The map does not know the panels, the panels do not know the map: they meet in the state and in `app.session`, made by `openMission`.
@@ -428,9 +428,22 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
+| `equipment/` | what a group has and is told: one folded section each, whose summary is enough most of the time (below) |
 | `settings.js`, `triggers.js`, `briefing.js` | the other tabs |
 | `templates/` | the window of the templates: `filters.js` and `footprint.js` (pure), `plan.js` from above and to scale, `preview.js` in 3D, `shelf.js` those that the device keeps, `editor.js` and `hands.js` to change one |
 | `weather/` | the weather in the settings: `section.js` (its three ways), `clouds.js`, `wind.js`, `air.js`, `centres.js` with its `chart.js`; `sun.js` is a line of the date |
+
+| file of `equipment/` | what it holds |
+|---|---|
+| `scope.js`, `carried.js` | which aircraft a setting is for, all of them or the one in hand, and what gives its own to the others; what each of them has, read from its file |
+| `load.js`, `pylons.js` | the loadout: one that is ready first, then the stations. A station offers what `requirePylons` takes with what the others have; the mass follows the hand, and `TOO_HEAVY` comes with its two ways out |
+| `livery.js`, `radio.js`, `fittings.js`, `start.js`, `stock.js` | the livery, the frequency and the channels, the settings of the type, the start, what a base offers to players |
+| `conduct.js` | the options of the AI, from the start or from a point of the route |
+| `tasks.js`, `task_card.js`, `task_fields.js` | the tasks, point by point, each a sentence; the settings of the one that is open are drawn from `taskParams()` |
+| `jobs.js`, `words.js` | what each task needs, starts from and goes to; its sentence (`job.<name>`, `job.<name>.ask` in the list), and whether a real mission has shown it (`isSeen`) |
+| `pick.js`, `target.js` | something shown with a finger on the map: `pickOnMap(app, { text, onTouch })`; while it lasts, the map chooses and moves nothing |
+
+A task of the core with a new param needs a brick in `task_fields.js`; one that has none keeps its value. Changing a task writes it again in its place: what we cannot write as it was (a task or a condition of DCS that we do not know) is shown, kept, and can only be taken away.
 
 | file of `src/ui/` | what it holds |
 |---|---|
@@ -442,7 +455,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
 | `refusals.js`, `why.js`, `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
 | `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
-| `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
+| `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()`, `wayField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
 
 A refusal, a warning, a check, a reason of the generator is a code: `refusal.<code>`, `warning.<code>`, `check.<code>` with `.wrong`, `why.<code>`, `draw.<code>`, `told.<code>`, and `.<why>` for a more precise one. `tests/node/ui/codes.test.js` fails for a code without its sentence.
 

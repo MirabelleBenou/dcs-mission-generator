@@ -3,6 +3,7 @@ import { AI_SKILLS } from '../../core/ops/define.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../../core/layout.js';
 import { countryHas, loadTables, vehicleTypes } from '../../core/tables.js';
 import { remove } from '../actions.js';
+import { copyAllButton, inSight } from './equipment/scope.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { stepBack } from '../held.js';
@@ -99,15 +100,14 @@ export function unitsSection(app, group) {
     note(t('units.help'))].filter(Boolean) });
 }
 
-let lastSeen = null;
 
 /** The unit that has just been chosen, on the map perhaps, comes into sight with its settings; later the panel stays where it is. */
 function bringIntoSight(list, unit) {
-  if (unit !== null && unit !== lastSeen) {
+  if (unit !== null && unit !== inSight.unit) {
     requestAnimationFrame(() => ['.mg-unit-open', '[aria-expanded=true]'].forEach(part =>
       list.querySelector(part)?.scrollIntoView({ block: 'nearest' })));
   }
-  lastSeen = unit;
+  inSight.unit = unit;
 }
 
 function chooseUnit({ session }, { id }) {
@@ -170,6 +170,7 @@ function unitSettings(app, group, unit) {
     !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),
     category === 'vehicle' && skillList(unit, skill => set({ skill }, 'op.skill')),
     flies && unit.stand && note(t('units.stand', { stand: unit.stand })),
+    flies && units.length > 1 && copyAllButton(app, group, unit),
     units.length > 1 && button({ label: t('units.remove'), icon: 'trash', onClick: () => remove(app.session, ref) }),
   ].filter(Boolean);
 }

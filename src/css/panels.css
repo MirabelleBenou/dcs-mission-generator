@@ -206,10 +206,6 @@ p.mg-label { margin-top: 14px; }
   .mg-genres { grid-template-columns: minmax(0, 1fr); }
 }
 
-.mg-load { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0; font-size: 13px; }
-.mg-load dt { grid-column: 1; color: var(--mg-text-2); }
-.mg-load dd { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
-
 .mg-about-page { font-size: 14px; line-height: 1.5; }
 .mg-about-page :is(p, ul) { margin: 0 0 8px; }
 .mg-about-page ul { padding-left: 18px; }
