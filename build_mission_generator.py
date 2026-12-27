@@ -5,8 +5,8 @@
     python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --check  builds in a temporary folder and compares with dist/
 
 The clone must be at the commit pinned in mission_plan_base.json, and unmodified. Whatever goes wrong, nothing is written and the
-exit code is not zero. The code of the Route Planner is never copied here: it enters the page through the build of the clone, then RETOUCHES, and nothing
-else, changes it.
+exit code is not zero. The code of the Route Planner is never copied here: it enters the page through the build of the clone, then
+RETOUCHES, and nothing else, changes it.
 Standard library only.
 """
 import argparse
