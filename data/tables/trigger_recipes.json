@@ -26,7 +26,7 @@
 "around":{"type":"place"},
 "spawnId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
 "side":{"type":"side"}}},
-"ambush":{"title":{"fr":"Une embuscade","en":"An ambush"},"fr":"{groupId} reste muet et se réveille quand un joueur arrive à moins de {distanceM}.","en":"{groupId} stays silent and wakes when a player comes within {distanceM}.","traps":["WAKES_BUT_MAY_NOT_FIRE","WATCHES_THE_SIDE"],"fields":{
+"ambush":{"title":{"fr":"Une embuscade","en":"An ambush"},"fr":"{groupId} garde le silence et se réveille quand un joueur arrive à moins de {distanceM}.","en":"{groupId} stays silent and wakes when a player comes within {distanceM}.","traps":["WAKES_BUT_MAY_NOT_FIRE","WATCHES_THE_SIDE"],"fields":{
 "groupId":{"type":"group","categories":["vehicle","ship"]},
 "distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":5000},
 "side":{"type":"side"}}},

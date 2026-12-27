@@ -5,12 +5,14 @@
  * @typedef {{ side: 'blue' | 'red', language: 'fr' | 'en', nameOf?: (group: object) => string, calls?: number, spare?: number[] }} Wish
  *   `side`: that of the players; `nameOf`: how the screen calls a group; `calls`: the group that the sentence must make appear; `spare`:
  *   groups that something else is about to call
+ * @typedef {{ kind: 'spot', name: string, pos: { x: number, y: number }, radiusM: number }} Spot  a place that is not in the mission yet
  * @typedef {{ values: object } | { lacks: 'called' | 'objective' | 'flight' | 'column' | 'threat' | 'watched' | 'place' }} Start
  */
 import { distance } from '../geo.js';
 import { rangeOf } from '../budget.js';
 import { MEDIUM_RANGE_M, START_UP_MIN } from '../limits.js';
 import { shareOf } from '../player-checks.js';
+import { freeName, usedNames } from '../edit.js';
 import { groups } from '../views.js';
 import { sentencesOf } from './ours.js';
 import { shortOf, startValues } from './recipes.js';
@@ -162,9 +164,8 @@ const STARTS = {
       scene.players[0] ??
       scene.all.find(({ side, category }) => side === scene.side && AIRCRAFT.includes(category));
     if (!flight) return 'flight';
-    const friend = scene.all
-      .filter(({ side, category }) => side === scene.side && !AIRCRAFT.includes(category))
-      .sort(byNearest(scene.middle))[0];
+    // to its own base a flight has not to come back: it stands there as the mission starts, and the sentence would be true at once
+    const friend = scene.all.filter(({ side, category }) => side === scene.side && category === 'vehicle').sort(byNearest(scene.middle))[0];
     const around = friend ? refOf(friend) : placeIn(scene);
     return around ? { flightId: flight.id, around } : 'place';
   },
@@ -200,6 +201,25 @@ export function startOf(ctx, recipe, wish) {
   if (typeof found === 'string') return { lacks: found };
   const { fields } = ctx.tables.triggerRecipes.recipes[recipe];
   return { values: { ...startValues(ctx.tables, recipe, language), ...(fields.side && { side: wish.side }), ...found } };
+}
+
+/**
+ * The operations that write a sentence. A place that is touched on the map becomes a zone first, for the sentence to name it.
+ * @param {object} state
+ * @param {'add_trigger' | 'set_trigger'} op
+ * @param {{ values: Record<string, *> }} input  a value may be a `Spot`
+ * @returns {{ op: string, input: object }[]}
+ */
+export function writingOf(state, op, input) {
+  const [field, spot] = Object.entries(input.values).find(([, value]) => value?.kind === 'spot') ?? [];
+  if (!spot) return [{ op, input }];
+  const { name, pos, radiusM } = spot,
+    zone = { name: freeName(name, usedNames(state).zone), shape: 'circle', pos, radiusM };
+  const values = { ...input.values, [field]: { kind: 'zone', id: '$0.zoneId' } };
+  return [
+    { op: 'add_zone', input: zone },
+    { op, input: { ...input, values } },
+  ];
 }
 
 /** The sentences that make a group appear: those that one can start from the group. */

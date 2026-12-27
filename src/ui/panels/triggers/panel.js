@@ -7,7 +7,7 @@ import { fileTriggers } from './file.js';
 import { openNew } from './new.js';
 import { offeredSection } from './offered.js';
 import { sentenceCard } from './sentence.js';
-import { listed } from './write.js';
+import { listed, opened, setOpen } from './write.js';
 
 /** Past this many, those of the file are folded at first. */
 const FEW = 12;
@@ -21,6 +21,7 @@ export const triggersPanel = {
 };
 
 function page(app) {
+  if (opened.work !== app.work.id) setOpen(app);
   const { sentences, fromFile } = listed(app);
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('tab.triggers')),

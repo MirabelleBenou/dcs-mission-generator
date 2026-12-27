@@ -9,14 +9,14 @@ import { firstText } from '../../words.js';
 import { blankField, sideField } from './blank.js';
 import { frameSentence, showSentence, showZone } from './on_map.js';
 import { nameOf, partsOf, recipeOf, titleOfRecipe } from './words.js';
-import { change, listed, opened, removeSentence, start, writeAgain } from './write.js';
+import { change, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
 
 const blankName = ({ id }, field) => `trigger.${id}.${field}`;
 
 /** Opens a sentence, or one of its blanks, or folds it all when `id` is null. @param {import('../../app.js').App} app */
 export function open(app, sentence, field = null) {
   const isOther = sentence?.id !== opened.id;
-  Object.assign(opened, { id: sentence?.id ?? null, field });
+  setOpen(app, sentence?.id, field);
   if (isOther) showZone(app, sentence);
   if (sentence) frameSentence(app, sentence);
   app.show(app.panel);

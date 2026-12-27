@@ -27,6 +27,7 @@ export function nameOf(state, ref) {
     if (!group) return null;
     return groups(state).filter(one => groupTitle(one) === title).length < 2 ? title : fullName(group);
   }
+  if (ref.kind === 'spot') return ref.name;
   if (ref.kind === 'zone') return zones(state).find(({ id }) => id === ref.id)?.name ?? null;
   const target = state.meta.targets.find(({ id }) => id === ref.id);
   return target ? targetTitle(state, target) : null;

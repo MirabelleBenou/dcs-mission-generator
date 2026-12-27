@@ -2,7 +2,6 @@
 import { groupById, groupOfUnit, zones } from '../../../core/views.js';
 import { t } from '../../i18n.js';
 import { pickOnMap } from '../equipment/pick.js';
-import { changeToSpot } from './write.js';
 
 const SPOT_RADIUS_M = 100;
 
@@ -12,10 +11,9 @@ const refsUnder = (state, { things }) => things.map(({ kind, id }) => (kind === 
 
 /**
  * @param {import('../../app.js').App} app
- * @param {{ sentence: Object, field: string, blank: { type: string, categories?: string[] }, set: (value: *) => string,
- *   done: () => void }} options
+ * @param {{ blank: { type: string, categories?: string[] }, set: (value: *) => string, done: () => void }} options
  */
-export function pickBlank(app, { sentence, field, blank, set, done }) {
+export function pickBlank(app, { blank, set, done }) {
   const { type, categories } = blank;
   const take = touch => {
     const { state } = app.store, refs = refsUnder(state, touch);
@@ -25,7 +23,7 @@ export function pickBlank(app, { sentence, field, blank, set, done }) {
     }
     if (refs.length) return set(refs[0]);
     if (type === 'target') return t('triggers.pick.none');
-    return changeToSpot(app, sentence, field, { name: spotName(state), pos: touch.point, radiusM: SPOT_RADIUS_M });
+    return set({ kind: 'spot', name: spotName(state), pos: touch.point, radiusM: SPOT_RADIUS_M });
   };
   pickOnMap(app, { text: t(`triggers.pick.${type}`), onTouch: touch => {
     const why = take(touch);

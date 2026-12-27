@@ -313,6 +313,20 @@ def test_the_triggers_of_a_file_are_shown_kept_and_lead_to_the_map(online, small
     assert not mission.page.evaluate('missionGenerator.store.canUndo') and before is not None
 
 
+def test_the_sentence_that_is_open_is_forgotten_with_its_mission(online, small_miz):
+    mission = online()
+    for sentences_open in (1, 0):                                      # the second mission has a sentence with the same number
+        open_miz(mission, small_miz())
+        mission.tab('triggers')
+        if sentences_open:
+            add(mission, 'messageAtStart')
+        else:
+            mission.run('add_trigger', {'recipe': 'messageAtStart', 'name': 'x', 'values': values_kept})
+        assert mission.page.locator('.mg-said').count() == 1
+        assert mission.page.locator('.mg-said[data-open]').count() == sentences_open
+        values_kept = values(mission, 'messageAtStart')
+
+
 def screens(mission):
     yield 'offered'
     add(mission, 'playerNear')
