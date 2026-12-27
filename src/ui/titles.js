@@ -1,6 +1,6 @@
 /** What things are called on the screen: the mission, its groups, its targets, its objective. */
 import { loadTables } from '../core/tables.js';
-import { briefing, groupById, groupOfUnit } from '../core/views.js';
+import { briefing, groupById, groupOfUnit, groups } from '../core/views.js';
 import { localName, targetName } from './names.js';
 
 /** The title that the briefing gives, or the name of the file it comes from; '' for a mission without a name.
@@ -38,3 +38,12 @@ export function objectiveOf(state) {
 /** The group that a ref is about, its own or that of its unit. @returns {import('../core/views.js').GroupView | undefined} */
 export const groupOfRef = (state, { kind, id }) => (kind === 'group' ? groupById(state, id) : kind === 'unit' ? groupOfUnit(state, id)
   : undefined);
+
+/** The side that the files are for: what the user said, that of the players, or the one the generator was told; undefined without any. */
+export function sideOfPlayers({ store: { state }, work }) {
+  if (work.side) return work.side;
+  const seats = { blue: 0, red: 0 };
+  for (const { side, players } of groups(state)) if (side in seats) seats[side] += players;
+  if (seats.blue !== seats.red) return seats.blue > seats.red ? 'blue' : 'red';
+  return state.meta.generator?.order.side;
+}

@@ -1,6 +1,7 @@
 /** Finding what an operation is about. */
 import { groups, zones } from '../views.js';
-import { locate } from '../edit.js';
+import { locate, mission } from '../edit.js';
+import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 
 const CLOSE = 5;
@@ -43,5 +44,5 @@ function idOfName(state, kind, name) {
 
 /** The id of the group that holds a unit. */
 export function groupIdOfUnit(state, unitId) {
-  return groups(state).find((group) => group.units.some((unit) => unit.id === unitId)).id;
+  return indexOf(mission(state)).units.get(unitId).id;
 }

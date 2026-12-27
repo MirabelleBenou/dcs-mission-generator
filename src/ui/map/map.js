@@ -5,6 +5,7 @@
 import { loadTables } from '../../core/tables.js';
 import { groupById, groupOfUnit, groups, zones } from '../../core/views.js';
 import { t } from '../i18n.js';
+import { refsTogether } from '../sets.js';
 import { groupOfRef, groupTitle, targetTitle } from '../titles.js';
 import { display, map, mode, onDisplay, onLanguage, onMode, showOnMap, toLatLng } from '../rp.js';
 import { createCard } from './card.js';
@@ -75,15 +76,17 @@ export function drawMission(app, tapGround) {
   });
 }
 
-const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], close: new Set(), display: { routes: 'none', threats: false },
-  tool: { name: 'choose', options: {} }, selection: null, selected: null, objective: null, editing: false, terrain: null };
+const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], company: new Set(), close: new Set(),
+  display: { routes: 'none', threats: false }, tool: { name: 'choose', options: {} }, selection: null, selected: null, objective: null,
+  editing: false, terrain: null };
 
 /** All that the layers need to know, once for all of them. */
 function sceneOf({ store, session }) {
   const { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
   const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get(), editing = mode() === 'edit';
   const selected = things.find(thing => thing.key === key) ?? null, choosing = tool.name === 'choose' && !tool.options.addPoints;
-  return { state, terrain, tables, things, tool, selection, selected, editing, display: display(), touch: touch.matches,
+  const company = new Set(selection ? refsTogether(session, selection).map(ref => `${ref.kind} ${ref.id}`) : []);
+  return { state, terrain, tables, company, things, tool, selection, selected, editing, display: display(), touch: touch.matches,
     gesturing: store.gesturing, objective: things.find(thing => thing.objective) ?? null, close: closeEnough(things),
     leads: leadsOf(things, selected), touchable: mode() === 'read' || (editing && choosing),
     nameOf: (thing, count = 0) => nameOf(thing, state, count) };

@@ -7,6 +7,7 @@ import { latLonOf, layersKey, requireProjection } from './layers.js';
 import { flightWarnings, packedRoute, startOf } from './packages.js';
 import { pictureOf } from './picture.js';
 import { legsOf, passesAtM, together } from './legs.js';
+import { togetherInTime } from './briefing_flights.js';
 import { wordsOf } from './words.js';
 
 const FORMAT = 'dcs-mission-plan-work-v1';
@@ -240,20 +241,17 @@ function phaseOf(picture, briefing, words, flight) {
   const { objective } = picture,
     { name, task, units, base, route } = flight,
     legs = legsOf(route),
-    [{ id }] = together(picture.flights).find((group) => group.includes(flight));
+    leader = (groups) => groups.find((group) => group.includes(flight))[0].id;
   const strikes = Boolean(objective && legs?.target),
     the = strikes && theObjective(words, objective);
-  const mine = (section, line) => line.key.includes(`${section}.${id}.`) || line.key.endsWith(`${section}.${id}`);
+  const mine = (section, id) => textOf(briefing, section, (line) => `${line.key}.`.includes(`.${section}.${id}.`));
   return {
     title: strikes ? words.say(objective.ours ? 'work.protect' : 'work.strike', { the }) : (words.text('tasks', task) ?? ''),
     objective: strikes ? words.typeset(orderText(picture, words)) : '',
-    execution: textOf(briefing, 'execution', (line) => mine('execution', line)).map((text) => ({ text, subtasks: [] })),
+    execution: mine('execution', leader(together(picture.flights))).map((text) => ({ text, subtasks: [] })),
     flightPlan: route.map((p) => p.name).join(' – '),
     threatLevel: threatLevel(picture, flight),
-    notes: [
-      ...textOf(briefing, 'flights', (line) => line.key.endsWith(`flights.${flight.id}`)),
-      ...textOf(briefing, 'timings', (line) => mine('timings', line)),
-    ].join(' '),
+    notes: [...mine('flights', flight.id), ...mine('timings', leader(togetherInTime(picture.flights, words)))].join(' '),
     images: [],
     squadron: '',
     aircraft: units[0].type,

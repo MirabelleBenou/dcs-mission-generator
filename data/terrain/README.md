@@ -6,7 +6,7 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 
 | section | what | from |
 |---|---|---|
-| `ground` | one class per 100 m cell: free, water, forest, town, airfield, outside | map layers, airfields, buildings |
+| `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, buildings |
 | `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10 |
 | `roads` | the main roads of the whole theatre; every road inside the fine zones | map layers; F10 map tiles, zoom 14 |
 | `railways` | the railways | map layers |
@@ -15,7 +15,7 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | `airfields` | airfields, runways, parking stands | read in the mission editor |
 | `towns` | the named places | map layers |
 
-Not known: the taxiways, isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs.
+Not known: the relief of two corners, south-west and south-east (the slope is 90° there), the taxiways, isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs.
 
 ## Sources and licences
 
@@ -27,20 +27,29 @@ None of this has been checked by driving on it in DCS.
 
 ## Making a file again
 
-Python 3.12 or later, with `numpy`, `scipy`, `opencv-python-headless` and, for the two tools that read tiles, `scikit-image`. Each tool says what it wants with `--help`. The same inputs give the same bytes.
+Python 3.12 or later, with `numpy`, `scipy`, `opencv-python-headless` and, for `extract_roads.py`, `scikit-image`. Each tool says what it wants with `--help`. The same inputs give the same bytes.
+
+The tiles are PNGs of 256 pixels named `<zoom>_<column>_<row>.png`, all the tiles of a zone in one directory. First what is read on them; the roads of the 6,586 tiles around Homs take 5 minutes and 5 GB of memory.
 
 ```sh
 cd tools/terrain
-python3 elevation.py --tiles <relief tiles> --zoom 10 --out work/elevation.npy
-python3 ground.py    --layers <edition> --airfields <game/Syria.json> --buildings work/buildings.npz --elevation work/elevation.npy --out work/sections
-python3 slope.py     --elevation work/elevation.npy --source "DCS relief tiles, zoom 10" --out work/sections
-python3 roads.py     --layers <edition> --fine work/roads_fine.npz --out work/sections
-python3 railways.py  --layers <edition> --out work/sections
-python3 bridges.py   --layers <edition> --surveyed <bridges.json> --out work/sections
-python3 buildings.py --buildings work/buildings.npz --out work/sections
-python3 airfields.py --airfields <game/Syria.json> --shelters <abris/Syria.json> --out work/sections
-python3 towns.py     --layers <edition> --out work/sections
-python3 assemble.py  --sections work/sections --edition syria-20261226 --out ../../data/terrain
+python3 extract_roads.py     --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/roads_fine.npz
+python3 extract_buildings.py --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/buildings.npz
+python3 elevation.py --tiles <relief tiles> --zoom 10 --out .work/elevation.npy
+```
+
+Then one command a section, and the one that puts them together.
+
+```sh
+python3 ground.py    --layers <edition> --airfields <game/Syria.json> --buildings .work/buildings.npz --out .work/sections
+python3 slope.py     --elevation .work/elevation.npy --source "DCS relief tiles, zoom 10" --out .work/sections
+python3 roads.py     --layers <edition> --fine .work/roads_fine.npz --out .work/sections
+python3 railways.py  --layers <edition> --out .work/sections
+python3 bridges.py   --layers <edition> --surveyed <bridges.json> --out .work/sections
+python3 buildings.py --buildings .work/buildings.npz --out .work/sections
+python3 airfields.py --airfields <game/Syria.json> --shelters <abris/Syria.json> --out .work/sections
+python3 towns.py     --layers <edition> --out .work/sections
+python3 assemble.py  --sections .work/sections --edition syria-20261226 --out ../../data/terrain
 ```
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.

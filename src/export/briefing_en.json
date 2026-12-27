@@ -103,9 +103,9 @@
     "powerPlant": { "the": "the power plant", "order": "Destroy the power plant", "held": "The enemy holds a power plant{where}." },
     "radioRelay": { "the": "the radio relay", "order": "Destroy the radio relay", "held": "An enemy radio relay is on the air{where}." },
     "runway": {
-      "the": "the runway {ofAirfield}",
-      "order": "Strike the runway {ofAirfield}",
-      "held": "The enemy is using the runway {ofAirfield}."
+      "the": "the runway {atAirfield}",
+      "order": "Strike the runway {atAirfield}",
+      "held": "The enemy is using the runway {atAirfield}."
     },
     "samSite": {
       "the": "the {system} site",
@@ -131,16 +131,16 @@
   },
   "counted": {
     "aircraft": ["aircraft", "aircraft"],
-    "airDefence": ["anti-aircraft gun or launcher", "anti-aircraft guns or launchers"],
+    "airDefence": ["anti-aircraft weapon", "anti-aircraft weapons"],
     "artillery": ["artillery piece", "artillery pieces"],
     "carrier": ["armoured vehicle", "armoured vehicles"],
     "command": ["command vehicle", "command vehicles"],
-    "infantry": ["rifleman", "riflemen"],
+    "infantry": ["soldier", "soldiers"],
     "installation": ["installation", "installations"],
     "radar": ["radar", "radars"],
     "ship": ["ship", "ships"],
     "tank": ["tank", "tanks"],
-    "truck": ["truck or light vehicle", "trucks or light vehicles"]
+    "truck": ["vehicle", "vehicles"]
   },
   "tasks": {
     "AFAC": "Forward air control",
@@ -162,7 +162,7 @@
     "place.at": " {atPlace}",
     "place.around": " in the area {ofPlace}",
     "place.about": " about {distance} {towards} {ofPlace}",
-    "place.mgrs": " at {mgrs}",
+    "place.mgrs": " at grid {mgrs}",
     "at": ", at {mgrs}",
     "fromObjective": " {distance} {towards} of the objective",
     "nearObjective": " less than 1 km from the objective",

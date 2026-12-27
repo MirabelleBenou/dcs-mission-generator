@@ -7,7 +7,7 @@ import { distance } from './geo.js';
 import { groundProblem, waterOnLeg } from './ground.js';
 import { roadLegs } from './route.js';
 import { brokenCitations } from './references.js';
-import { airbaseSides, clock, countriesOfSides, groups } from './views.js';
+import { airbaseSides, clock, countriesOfSides, groups, startsFrom } from './views.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
 
@@ -124,14 +124,17 @@ function standShared({ state, ours }) {
   });
 }
 
-function airbaseNotFriendly({ state, ours }) {
-  const sides = airbaseSides(state);
-  return ours
-    .filter(
-      (group) =>
-        isAircraft(group) && group.route[0]?.type !== 'turningPoint' && (sides[group.route[0]?.airbaseId] ?? group.side) !== group.side,
-    )
-    .map((group) => ({ params: { airbaseId: group.route[0].airbaseId, side: group.side }, refs: [groupRef(group)] }));
+/** A flight on the airfield of another side. One that came with the file is judged too, if its airfield changed hands since. */
+function airbaseNotFriendly({ state }) {
+  const sides = airbaseSides(state),
+    before = state.archive ? airbaseSides(state.archive) : sides;
+  const wrong = (group) => {
+    const id = startsFrom(group);
+    return id !== null && (group.meta || sides[id] !== before[id]) && (sides[id] ?? group.side) !== group.side;
+  };
+  return groups(state)
+    .filter(wrong)
+    .map((group) => ({ params: { airbaseId: startsFrom(group), side: group.side }, refs: [groupRef(group)] }));
 }
 
 function badGround({ terrain, ours }) {

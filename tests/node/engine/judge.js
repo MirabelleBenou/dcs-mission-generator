@@ -39,6 +39,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   const onGround = (g) => g.category === 'vehicle' || g.category === 'static';
 
   drawn.filter(onGround).forEach((g) => checkGround(g, terrain, say));
+  drawn.filter((g) => g.category === 'static').forEach((g) => checkRoads(g, terrain, tables.statics.types, say));
   checkNeighbours(drawn.filter(onGround), all, say);
   const target = result.summary.kind === 'runway' && objective;
   checkAirfields(drawn.filter(onGround), { sides: airbaseSides(after), target, enemy }, terrain, say);
@@ -83,6 +84,14 @@ function checkGround(g, terrain, say) {
     else if (terrain.slopeDeg(u) > 12) say('M2 slope', g, `${u.type} ${terrain.slopeDeg(u)}`);
   });
   g.route.slice(1).filter(() => !g.followsRoads).forEach((p) => { if (terrain.ground(p) === 'water') say('M6 into water', g); });
+}
+
+/** No building across a road. */
+function checkRoads(g, terrain, buildings, say) {
+  g.units.filter((u) => buildings[u.type] && buildings[u.type].sizeM).forEach((u) => {
+    const half = Math.min(...buildings[u.type].sizeM) / 2;
+    if (terrain.roads.nearest(u, half)) say('M2 across a road', g, u.type);
+  });
 }
 
 function checkNeighbours(drawn, all, say) {

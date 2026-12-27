@@ -93,7 +93,9 @@ export function randomOperation(state, random) {
       hiddenOnMap: yes(),
       ...(yes() && { name: `G "${whole(50)}" \\ é` }),
       ...(yes() && { lateActivation: yes() }),
+      ...(yes() && { orders: { immortal: yes(), ...(yes() && { roe: 2 + whole(3) }), ...(yes() && { alarm: whole(3) }) } }),
     }),
+    set_airbase: () => ({ airbaseId: pick([14, 16, 44]), side: pick(['blue', 'red', 'neutrals']) }),
     add_unit: () => ({ groupId, ...(yes() && { type: pick(VEHICLES) }) }),
     set_unit: () => ({
       unitId: unit.id,

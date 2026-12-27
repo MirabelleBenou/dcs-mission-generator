@@ -75,9 +75,9 @@ export const setCountrySide = defineOp({
 export const setGenerator = defineOp({
   name: 'set_generator',
   summary: 'Notes the order that the generator was given and what it said, to draw again later: nothing for DCS.',
-  input: fields({ order: { type: 'object' }, 'refused?': { type: 'array', items: { type: 'object' } }, 'summary?': { type: ['object', 'null'] } }),
-  run({ state }, { order, refused = [], summary = null }) {
-    return { state: withMeta(state, { generator: { order, refused, summary } }), changed: [{ kind: 'mission', id: 'generator' }] };
+  input: fields({ order: { type: 'object' }, 'tries?': { type: 'object' }, 'slots?': { type: 'object' }, 'refused?': { type: 'array', items: { type: 'object' } }, 'summary?': { type: ['object', 'null'] } }),
+  run({ state }, { order, tries = {}, slots = {}, refused = [], summary = null }) {
+    return { state: withMeta(state, { generator: { order, tries, slots, refused, summary } }), changed: [{ kind: 'mission', id: 'generator' }] };
   },
 });
 
@@ -193,8 +193,8 @@ export const setBriefing = defineOp({
   },
 });
 
-export const correctBriefing = defineOp({
-  name: 'correct_briefing',
+export const setBriefingLine = defineOp({
+  name: 'set_briefing_line',
   summary: 'Corrects a line of the briefing that is written from the mission, or gives back ours: `text` null.',
   input: fields({ key: NAME, text: { type: ['string', 'null'] }, 'from?': TEXT }),
   returns: { corrections: 'every correction, by the key of its line' },

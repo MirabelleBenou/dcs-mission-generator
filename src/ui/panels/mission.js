@@ -11,7 +11,7 @@ import { targetPanel } from './target.js';
  * @returns {import('../shell.js').Panel}
  */
 export function missionPanel({ keeper, generator }) {
-  const search = { text: '' };
+  const search = { text: '' }, unfolded = new Set();
   const leave = async app => {
     if (await keeper.mayLeave()) app.closeMission();
   };
@@ -28,8 +28,8 @@ export function missionPanel({ keeper, generator }) {
   const views = {
     home: (app, page) => homePage(app, page, keeper),
     order: app => generator.render(app),
-    list: app => missionList(app, { search, generator, onClose: () => leave(app) }),
-    group: app => groupPanel(app),
+    list: app => missionList(app, { search, unfolded, generator, onClose: () => leave(app) }),
+    group: app => groupPanel(app, generator),
     target: app => targetPanel(app),
   };
   return {

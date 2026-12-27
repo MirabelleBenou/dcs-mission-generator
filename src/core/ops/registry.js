@@ -2,11 +2,12 @@
  * The operations, by name: the only way to change a mission. The screen, the generator and, later, a language model all come through here.
  */
 import { problemWith } from '../schema.js';
-import { groups } from '../views.js';
+import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addStatic, placeTemplate } from './add.js';
 import { addFlight } from './flight.js';
+import { setAirbase } from './airbases.js';
 import { changeSide, duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
 import { arrangeUnits, rotateObjects } from './turn.js';
@@ -14,7 +15,7 @@ import { deleteObjects } from './remove.js';
 import { addUnit, setGroup, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
-import { correctBriefing, newMission, setBriefing, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
+import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 import { TRIGGER_OPS } from './triggers.js';
@@ -91,13 +92,17 @@ function distinct(refs) {
 }
 
 function diffOf(before, after) {
-  const old = new Map(groups(before).map((g) => [g.id, g])),
-    now = groups(after),
-    ids = new Set(now.map((g) => g.id));
+  const [old, now] = [before, after].map((state) => indexOf(state.docs.mission.root)),
+    byTable = new Map(old.all.map((placement) => [placement.table, placement]));
+  const changed = ({ id, table, side, countryId }) => {
+    const was = byTable.get(table);
+    return was?.side !== side || was.countryId !== countryId || before.meta.groups[id] !== after.meta.groups[id];
+  };
+  const ids = (placements) => placements.map(({ id }) => id);
   return {
-    added: now.filter((g) => !old.has(g.id)).map((g) => g.id),
-    changed: now.filter((g) => old.has(g.id) && old.get(g.id) !== g).map((g) => g.id),
-    removed: [...old.keys()].filter((id) => !ids.has(id)),
+    added: ids(now.all.filter(({ id }) => !old.groups.has(id))),
+    changed: ids(now.all.filter((placement) => old.groups.has(placement.id) && changed(placement))),
+    removed: ids(old.all.filter(({ id }) => !now.groups.has(id))),
   };
 }
 
@@ -137,10 +142,11 @@ const registry = new Map(
     addTarget,
     setTarget,
     setObjective,
+    setAirbase,
     setDateTime,
     setWeather,
     setBriefing,
-    correctBriefing,
+    setBriefingLine,
     setCountrySide,
     setGenerator,
     applyBatch,

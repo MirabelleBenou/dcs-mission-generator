@@ -63,7 +63,8 @@ export function icon(name) {
   svg.setAttribute('class', 'mg-icon');
   svg.setAttribute('aria-hidden', 'true');
   const path = document.createElementNS(SVG, 'path');
-  path.setAttribute('d', ICONS[name]);
+  if (!Object.hasOwn(ICONS, name)) console.error(`no icon ${name}`);      // the tests fail; the user only sees a button without a picture
+  path.setAttribute('d', ICONS[name] ?? '');
   svg.append(path);
   return svg;
 }

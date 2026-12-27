@@ -14,14 +14,14 @@ import { map } from '../rp.js';
 import { pointUnder } from './where.js';
 
 const SLOP_PX = { mouse: 4, touch: 9, pen: 6 };
-const LATE_CLICK_MS = { mouse: 0, touch: 400, pen: 400 };
+const LATE_CLICK_MS = { mouse: 50, touch: 400, pen: 400 };
 const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
 /** @param {Hands} hands */
 export function listenToHands({ hold, tap, nudge }) {
   const container = map().getContainer();
   const gripOf = event => event.target.closest?.('[data-grip]')?.dataset.grip;
-  let held = null;
+  let held = null, deafUntil = 0;
 
   const release = () => {
     if (!held) return;
@@ -66,7 +66,7 @@ export function listenToHands({ hold, tap, nudge }) {
       held.last = event;
       follow();
       held.drag.end();
-      swallowClick(LATE_CLICK_MS[event.pointerType] ?? 0);
+      deafUntil = performance.now() + LATE_CLICK_MS[event.pointerType];
     }
     release();
   });
@@ -83,22 +83,15 @@ export function listenToHands({ hold, tap, nudge }) {
     cancel();
   }, true);
 
-  // the map must not hear of a tap on a mark: it would be a tap on the ground
+  // the map must not hear of a tap on a mark, which would be a tap on the ground, nor of the click that a browser makes up after a drag
   container.addEventListener('click', event => {
-    const grip = gripOf(event);
-    if (!grip) return;
+    const grip = gripOf(event), afterDrag = performance.now() < deafUntil;
+    if (!grip && !afterDrag) return;
     event.stopPropagation();
-    tap(grip);
+    if (!afterDrag) tap(grip);
   }, true);
 
   listenToKeys(container, gripOf, tap, nudge);
-}
-
-/** The click that a browser makes up at the end of a drag is not a tap. */
-function swallowClick(delayMs) {
-  const stop = event => event.stopPropagation();
-  window.addEventListener('click', stop, { capture: true, once: true });
-  setTimeout(() => window.removeEventListener('click', stop, { capture: true }), delayMs);
 }
 
 /** Enter taps the mark that has the focus; the arrows move it, and the whole press is one gesture. */

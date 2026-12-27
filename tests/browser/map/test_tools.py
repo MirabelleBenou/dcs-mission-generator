@@ -63,9 +63,12 @@ def test_a_template(editor):
     assert window.locator('.mg-plan path').count() > 1
     window.get_by_role('button', name=TEXTS['templates.place']).click()
     editor.tap(FIELD)
-    [group] = editor.groups()
-    assert (group['meta']['template'], group['meta']['level']) == ('east-sa8', 'easy')
-    undo_and_redo(editor)
+    placed = editor.groups()
+    assert {(group['meta']['template'], group['meta']['level']) for group in placed} == {('east-sa8', 'easy')}
+    editor.undo()
+    assert editor.groups() == []                                 # however many groups it has, it is one step
+    editor.redo()
+    assert editor.groups() == placed
 
 
 def test_a_target_that_is_on_the_map_already(editor):

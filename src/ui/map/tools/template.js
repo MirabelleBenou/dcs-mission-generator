@@ -3,11 +3,11 @@ import { normalDeg } from '../../../core/geo.js';
 import { freeName, usedNames } from '../../../core/edit.js';
 import { loadTables } from '../../../core/tables.js';
 import { clock } from '../../../core/views.js';
-import { findTemplate, resolveTemplate } from '../../../engine/templates.js';
+import { findTemplate, resolveTemplate, templateInput } from '../../../engine/templates.js';
 import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
 import { localName } from '../../names.js';
-import { countryOf, facing, put, setOption, sideField, tapText } from '../place.js';
+import { countryOf, facing, put, sideField, tapText } from '../place.js';
 import { openTemplates } from '../templates.js';
 
 const START = { side: 'red', template: null, level: 'normal', layout: 'A' };
@@ -39,7 +39,7 @@ export const templateTool = {
     const ahead = facing(state, side, pos), name = freeName(nameOf(template), usedNames(state).group);
     const wanted = { ...pos, level, layout, year: yearOf(state), side, country };
     const turned = by => resolveTemplate(template, { ...wanted, headingDeg: normalDeg(ahead + by) }, tables);
-    const inputs = TURNS_DEG.map(by => inputOf(turned(by), side, name));
+    const inputs = TURNS_DEG.map(by => templateInput(turned(by), { side, name }));
     put(app, { op: 'place_template', inputs, label: 'op.placeTemplate', refOf: ({ groupIds }) => ({ kind: 'group', id: groupIds[0] }) });
   },
 };
@@ -48,16 +48,4 @@ function choose(app) {
   const { side, template, level, layout } = now(app);
   const onChoose = chosen => app.session.tool.set('template', chosen);
   openTemplates({ template, level, layout, side, year: yearOf(app.store.state), onChoose });
-}
-
-/** The input of `place_template`: its vehicles make one group, which moves as one; DCS wants a group for each static. */
-function inputOf({ id: templateId, level, country, units, skill, alarm, dispersalS, threatPoints }, side, name) {
-  const piece = ({ type, x, y, headingDeg }) => ({ type, pos: { x, y }, headingDeg });
-  const vehicles = units.filter(({ category }) => category === 'vehicle').map(unit => ({ ...piece(unit), skill }));
-  const statics = units.filter(({ category }) => category === 'static').map(piece);
-  const groups = [
-    ...(vehicles.length ? [{ category: 'vehicle', name, units: vehicles, orders: { alarm, ...(dispersalS && { dispersalS }) } }] : []),
-    ...(statics.length ? [{ category: 'static', units: statics }] : []),
-  ];
-  return { templateId, level, side, country, threatPoints, groups };
 }

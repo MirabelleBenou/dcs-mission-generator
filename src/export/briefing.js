@@ -59,7 +59,8 @@ export function briefingOf(picture, lang, corrections) {
 
 function lineOf(key, written, corrections) {
   const kept = corrections && Object.hasOwn(corrections, key) ? corrections[key] : null;
-  return { key, text: kept?.text ?? written, written, corrected: Boolean(kept), stale: Boolean(kept) && kept.from !== written };
+  if (typeof kept?.text !== 'string') return { key, text: written, written, corrected: false, stale: false };
+  return { key, text: kept.text, written, corrected: true, stale: kept.from !== written };
 }
 
 /** What somebody typed: the title and the corrections. Our own sentences only say what the picture holds. */
@@ -109,7 +110,7 @@ export function membersText(words, { counts, models }) {
 
 /** The names that a sentence about the objective may need. */
 function namesIn(words, { system, airfield }) {
-  return { system, ofAirfield: airfield && words.of(airfield) };
+  return { system, ofAirfield: airfield && words.of(airfield), atAirfield: airfield && words.at(airfield) };
 }
 
 export const theObjective = (words, objective) => words.ofThing(objective.thing, 'the', namesIn(words, objective));
@@ -229,7 +230,7 @@ function objectiveLines(picture, words) {
 function sizeText(words, { thing, size }) {
   if (!size?.lengthM) return null;
   const { headingDeg, lengthM, widthM } = size,
-    length = words.metres(lengthM);
+    length = words.metres(lengthM < 1000 ? lengthM : Math.round(lengthM / 10) * 10);
   if (thing === 'building') return widthM ? words.say('objective.building', { length, width: words.metres(widthM) }) : null;
   if (headingDeg === null || (thing !== 'bridge' && thing !== 'runway')) return null;
   return words.say(`objective.${thing}`, { length, heading: words.heading(headingDeg) });

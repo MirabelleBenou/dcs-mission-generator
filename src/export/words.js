@@ -88,11 +88,12 @@ export function wordsOf(lang) {
       return `${number(km, km < 9.95 && Math.round(km * 10) % 10 ? 1 : 0)} km`;
     },
     metres: (value) => `${number(value)} m`,
-    /** Seconds after midnight, of any day: « 5 h 30 », « 05:30 ». */
+    /** Seconds after midnight, of any day: « 5 h 30 », « 5 h », « 05:30 ». */
     time(seconds) {
       const minutes = Math.round(seconds / 60) % 1440,
         [h, m] = [Math.floor(minutes / 60), String(minutes % 60).padStart(2, '0')];
-      return french ? `${h} h ${m}` : `${String(h).padStart(2, '0')}:${m}`;
+      if (french) return m === '00' ? `${h} h` : `${h} h ${m}`;
+      return `${String(h).padStart(2, '0')}:${m}`;
     },
     /** « 14 mai 1986 », « 1er juin 1985 », « 14 May 1986 ». */
     date(iso) {

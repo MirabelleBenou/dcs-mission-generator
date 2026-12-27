@@ -5,6 +5,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
 import { map, setMode, toMgrs } from '../rp.js';
+import { whyList } from '../why.js';
 import { composition, distanceText } from '../words.js';
 import { groupLook, targetLook } from './look.js';
 
@@ -36,6 +37,7 @@ function content({ session }, { kind, id, view }, tables, title) {
     el('header', {}, look, el('b', {}, title), close),
     kind === 'group' && el('p', {}, composition(view)),
     el('p', {}, [toMgrs(view), route].filter(Boolean).join(', ')),
+    view.meta?.why?.length > 0 && whyList(view.meta.why),
     el('div', { class: 'mg-card-actions' }, button({ label: t('card.edit'), onClick: () => setMode('edit') }),
       button({ label: t('choose.delete'), onClick: () => remove(session, { kind, id }) })),
   ].filter(Boolean);

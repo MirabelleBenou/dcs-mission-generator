@@ -11,6 +11,15 @@ const stockOf = (state, unitId) => get(state.docs.warehouses.root, 'warehouses',
 
 // ---------------------------------------------------------------- statics and templates
 
+const piece = (type, x) => ({ category: 'vehicle', units: [{ type, pos: { x, y: 0 } }] });
+const twoGroups = {
+  templateId: 'east-sa8',
+  level: 'easy',
+  side: 'red',
+  country: 'USSR',
+  groups: [piece('Osa 9A33 ln', 0), piece('T-55', 80)],
+};
+
 test('a static says its shape, and a depot or a pad has its stock', async () => {
   const { store, does } = await smallStore();
   const { groupId, unitId } = does('add_static', {
@@ -120,6 +129,22 @@ test('copies in a row stand apart, a depot with its stock and a zone with its co
     ['Bridge-1', 'Bridge-2', 'Bridge-3'],
   );
   assert.deepEqual(copies[1].corners[0], { x: 24000 - 15050, y: 54990 - 62000 + 200 });
+});
+
+test('a template that is copied whole is one still; a part of it is a group like any other', async () => {
+  const { store, does } = await smallStore();
+  const [main, guard] = does('place_template', twoGroups).groupIds,
+    metaOf = (id) => groupById(store.state, id).meta;
+  const copies = does('duplicate_objects', { refs: [group(main), group(guard)], to: { x: 9000, y: 0 } }).created.map(({ id }) => id);
+  assert.deepEqual(
+    copies.map((id) => [metaOf(id).template, metaOf(id).set]),
+    [
+      ['east-sa8', undefined],
+      ['east-sa8', copies[0]],
+    ],
+  );
+  const [alone] = does('duplicate_objects', { refs: [group(guard)], to: { x: 9500, y: 0 } }).created;
+  assert.equal(metaOf(alone.id).template, undefined);
 });
 
 test('the copy of a parked flight goes on other stands, and a model of dynamic spawn stays the only one', async () => {

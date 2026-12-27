@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { openTerrain } from '../../../src/terrain/terrain.js';
-import { bytesOf } from './helpers.js';
+import { bytesOf, drawPoint, nearestByHand, randomFrom, shortestByHand } from './helpers.js';
 
 const index = JSON.parse(new TextDecoder().decode(bytesOf('data/terrain/index.json')));
 
@@ -28,6 +28,22 @@ for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
     }
     for (const places of [terrain.airfields, terrain.bridges]) {
       assert.equal(new Set(places.map((p) => p.id)).size, places.length);
+    }
+  });
+
+  test(`${file} gives the shortest ways, in the thick of the network too`, async () => {
+    const { bounds, roads } = await openTerrain(data);
+    const { network } = roads;
+    const random = randomFrom(7);
+    for (let compared = 0; compared < 4;) {
+      const a = drawPoint({ bounds }, random);
+      const b = { x: a.x + 40000 * (random() - 0.5), y: a.y + 40000 * (random() - 0.5) };
+      if (roads.coverage(a) !== 'fine' || roads.coverage(b) !== 'fine') continue;
+      const [atA, atB] = [nearestByHand(network, a), nearestByHand(network, b)];
+      const path = roads.path(atA, atB);
+      if (network.part[network.from[atA.edge]] !== network.part[network.from[atB.edge]]) continue;
+      assert.ok(Math.abs(path.lengthM - shortestByHand(network, atA, atB)) < 1e-6);
+      compared++;
     }
   });
 }

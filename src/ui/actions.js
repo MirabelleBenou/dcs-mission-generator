@@ -1,19 +1,35 @@
 /** What can be done to a chosen thing, from the bar under the map as from the panel. */
 import { groupById } from '../core/views.js';
 import { offset } from '../core/geo.js';
+import { el } from './dom.js';
 import { t } from './i18n.js';
-import { confirmLoss } from './kit.js';
+import { button, confirmLoss, openWindow } from './kit.js';
 import { sayRefusal } from './refusals.js';
+import { isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
 import { groupOfRef } from './titles.js';
 
 const BESIDE_M = [500, 1000, 2000];
 
 /** Takes a thing away. If a trigger, a task or a link still names it, asks first. @param {import('./session.js').Session} session */
-export const remove = (session, { kind, id }) => removeAnd(session, { kind, id }, 'op.delete');
+export async function remove(session, { kind, id }) {
+  const refs = kind === 'group' && isTogether(session, id) ? await askWhole(setOf(session.store.state, id), id) : [{ kind, id }];
+  if (refs) await removeAnd(session, refs, 'op.delete');
+}
 
-async function removeAnd(session, ref, label, after = []) {
+/** A group of a set: the whole set first, then this group alone. @returns {Promise<Object[] | null>}  null when the user gives up */
+const askWhole = (set, id) => new Promise(answer => {
+  const choice = (label, chosen, primary) => button({ label, primary, onClick: () => {
+    answer(chosen.map(group => ({ kind: 'group', id: group.id })));
+    close();
+  } });
+  const { close } = openWindow({ title: t('delete.set.title', { name: setTitle(set) }), onClose: () => answer(null),
+    body: [el('p', {}, t('delete.set.text', { n: set.members.length, pieces: piecesText(set.members) }))],
+    actions: [choice(t('choose.thisGroup'), [{ id }]), choice(t('choose.wholeSite'), set.members, true)] });
+});
+
+async function removeAnd(session, refs, label, after = []) {
   const run = evenIfReferenced => session.store.run('apply_batch',
-    { label, operations: [{ op: 'delete_objects', input: { refs: [ref], evenIfReferenced } }, ...after] }, label);
+    { label, operations: [{ op: 'delete_objects', input: { refs, evenIfReferenced } }, ...after] }, label);
   const result = run(false);
   if (result.ok) return;
   const { code, params } = result.error.params;
@@ -22,9 +38,9 @@ async function removeAnd(session, ref, label, after = []) {
   if (await confirmLoss({ title: t('delete.named.title'), text: t('delete.named.text', { n }), verb: t('delete.named.verb') })) run(true);
 }
 
-/** Puts a copy of a group beside it, where the ground takes it, and chooses the copy. */
+/** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */
 export function duplicate(session, id) {
-  const { store } = session, group = groupById(store.state, id), refs = [{ kind: 'group', id }];
+  const { store } = session, group = groupById(store.state, id), refs = refsTogether(session, { kind: 'group', id });
   const places = BESIDE_M.flatMap(far => [90, 135, 45, 180, 0, 225, 315, 270].map(way => offset(group, way, far)));
   let result = null;
   for (const to of places) {
@@ -48,5 +64,5 @@ export function changeCount(session, way) {
 function takeOut(session, { id: groupId, meta, units }, unit) {
   const inOrder = meta?.formation && unit !== units.at(-1);
   const closeUp = inOrder ? [{ op: 'arrange_units', input: { groupId, layout: meta.formation } }] : [];
-  removeAnd(session, { kind: 'unit', id: unit.id }, 'op.removeUnit', closeUp);
+  removeAnd(session, [{ kind: 'unit', id: unit.id }], 'op.removeUnit', closeUp);
 }

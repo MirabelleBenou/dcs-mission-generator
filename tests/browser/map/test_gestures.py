@@ -156,6 +156,29 @@ def test_a_group_with_a_route_leaves_the_other_points_where_they_are(editor):
     assert far(place(route[0]), EAST) < 40 and far(place(route[1]), NORTH) < 1
 
 
+def test_a_site_in_several_groups_moves_as_one_until_the_user_says_otherwise(editor):
+    editor.tool('template')
+    window = editor.page.get_by_role('dialog')
+    window.get_by_role('radio', name='SA-8').click()
+    window.get_by_role('button', name=TEXTS['templates.place']).click()
+    editor.tap(FIELD)
+    before = editor.groups()
+    main = before[0]['id']
+    assert len(before) > 1
+    editor.tool('choose')
+    editor.choose('group', main)
+    editor.look(FIELD, 14)
+    editor.drag(f'group {main}', (FIELD[0], FIELD[1] + 400))
+    after = editor.groups()
+    shifts = {round(new['y'] - old['y']) for old, new in zip(before, after)}
+    assert len(shifts) == 1 and shifts != {0}
+    editor.button('choose.wholeSite').click()
+    editor.look((after[0]['x'], after[0]['y']), 14)
+    editor.drag(f'group {main}', (after[0]['x'], after[0]['y'] + 300))
+    alone = editor.groups()
+    assert alone[0]['y'] > after[0]['y'] + 200 and alone[1:] == after[1:]
+
+
 def test_a_target_goes_from_one_bridge_to_another(editor):
     editor.look((50400, 950), 15)
     editor.ask('add_target', kind='bridge', pos={'x': 50337.6, 'y': 865.7}, headingDeg=145.6, lengthM=46, widthM=14)

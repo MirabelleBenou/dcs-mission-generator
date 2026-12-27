@@ -46,11 +46,16 @@ export const AI_SKILLS = ['Average', 'Good', 'High', 'Excellent', 'Random'];
 export const PLAYER_SKILLS = ['Client', 'Player'];
 export const SKILL = { enum: [...AI_SKILLS, ...PLAYER_SKILLS] };
 export const META = GROUP_META;
-/** Rules of engagement: 2 free, 3 return fire, 4 hold. Alarm: 0 automatic, 1 green, 2 red. Dispersal under fire, in seconds. */
+/**
+ * What a group is told at its start. Rules of engagement: 2 free, 3 return fire, 4 hold. Alarm: 0 automatic, 1 green, 2 red. Dispersal
+ * under fire, in seconds. src/core/orders.js says who can be told what.
+ */
 export const ORDERS = fields({
   'roe?': { enum: [2, 3, 4] },
   'alarm?': { enum: [0, 1, 2] },
   'dispersalS?': { type: 'integer', minimum: 0, maximum: 3600 },
+  'immortal?': YES_NO,
+  'invisible?': YES_NO,
 });
 export const WAYPOINT_FIELDS = {
   'name?': TEXT,
@@ -72,7 +77,7 @@ export function refs(kinds) {
 /**
  * Refusals that several operations share. Two more can come from any that changes a group: AMBIGUOUS_ID, when the file has two things with
  * one id, and
- * KEPT_AS_IS, when a group of the file has no unit, no point or no place.
+ * KEPT_AS_IS, when a group of the file has no unit, no point or no place, or no list of tasks where one is needed.
  */
 export const REFUSALS = {
   notFound: { code: 'NOT_FOUND', when: 'nothing has this id or this name; `close` gives the names that look like it' },

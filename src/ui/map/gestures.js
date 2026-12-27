@@ -4,6 +4,7 @@ import { groupOfUnit } from '../../core/views.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
+import { refsTogether } from '../sets.js';
 import { groupOfRef } from '../titles.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
@@ -22,12 +23,12 @@ export function createGestures(app, hint) {
   /** What a grip moves: its operation, its input for a new place, and where it is now. */
   const moves = grip => {
     const [kind, number] = grip.split(' '), id = Number(number), chosen = session.selection.get();
-    if (kind === 'heading') return turning(state, chosen);
+    if (kind === 'heading') return turning(session, chosen);
     if (kind === 'point') return pointMove(state, chosen, id);
     if (kind === 'target') return targetMove(app, id);
     const alone = kind === 'unit' && chosen?.kind === 'unit' && chosen.id === id;
-    if (kind === 'unit' && !alone) return objectMove(state, { kind: 'group', id: groupOfUnit(state, id).id });
-    return kind === 'unit' || kind === 'group' ? objectMove(state, { kind, id }) : null;
+    if (kind === 'unit' && !alone) return objectMove(session, { kind: 'group', id: groupOfUnit(state, id).id });
+    return kind === 'unit' || kind === 'group' ? objectMove(session, { kind, id }) : null;
   };
 
   const run = ({ op, label, ref }) => {
@@ -77,9 +78,10 @@ function thingOf(state, ref) {
   return ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
 }
 
-function objectMove(state, ref) {
-  const at = thingOf(state, ref);
-  return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs: [ref], to: { x, y }, route: 'keep' }) };
+/** A group takes along the set it belongs to, a battery its support, unless the user said otherwise in the bar. */
+function objectMove(session, ref) {
+  const at = thingOf(session.store.state, ref), refs = refsTogether(session, ref);
+  return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs, to: { x, y }, route: 'keep' }) };
 }
 
 function pointMove(state, chosen, index) {
@@ -99,9 +101,10 @@ function targetMove({ store }, id) {
   return { ref, at, op: 'set_target', label: 'op.move', inputAt };
 }
 
-function turning(state, chosen) {
-  const at = thingOf(state, chosen);
-  const { kind, id } = chosen, inputOf = deg => ({ refs: [{ kind, id }], headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
+function turning(session, { kind, id }) {
+  const at = thingOf(session.store.state, { kind, id }), refs = refsTogether(session, { kind, id });
+  const pivot = refs.length > 1 ? 'together' : 'each';
+  const inputOf = deg => ({ refs, pivot, headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
   return { at, turns: true, op: 'rotate_objects', label: 'op.turn', inputAt: point => inputOf(headingTo(at, point)),
     inputBy: byDeg => inputOf(at.headingDeg + byDeg) };
 }

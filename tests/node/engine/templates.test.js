@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadTables, typeInfo } from '../../../src/core/tables.js';
-import { LEVELS, inUse, resolveTemplate, typeInYear } from '../../../src/engine/templates.js';
+import { typeInfo } from '../../../src/core/tables.js';
+import { groups } from '../../../src/core/views.js';
+import { LEVELS, inUse, resolveTemplate, templateInput, typeInYear } from '../../../src/engine/templates.js';
+import { flatland } from './flatland.js';
+import { apply, blank, tables } from './mission_kit.js';
 
-const tables = loadTables();
 const { templates, sites } = tables.templates;
 const YEARS = [1961, 1968, 1975, 1985, 1991, 2005, 2024];
 const PADS = new Set(['Invisible FARP']);
@@ -82,6 +84,19 @@ test('a country without a type gets its equivalent; without any, the group goes 
     else got.units.filter((u) => u.category === 'vehicle').forEach((u) => assert.ok(owned(country).has(u.type), `${country} ${u.type}`));
   });
   assert.ok(results.some(({ country, got }) => got.country === country) && results.some(({ country, got }) => got.country !== country));
+});
+
+test('a template placed by hand goes through the core: every one, at every level', () => {
+  const anywhere = { ...flatland, ground: () => 'free' };
+  for (const { template, year, levels } of everyState()) {
+    if (year !== 1985) continue;
+    levels.forEach((resolved) => {
+      const op = { op: 'place_template', input: templateInput(resolved, { side: 'red', name: 'Hand' }) };
+      const placed = groups(apply(blank(), [op], anywhere));
+      assert.equal(placed.reduce((sum, g) => sum + g.units.length, 0), resolved.units.length, template.id);
+      assert.equal(placed.reduce((sum, g) => sum + g.meta.threatPoints, 0), resolved.threatPoints, template.id);
+    });
+  }
 });
 
 test('an unknown template is an error', () => {

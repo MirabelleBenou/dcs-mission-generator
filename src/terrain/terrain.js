@@ -45,7 +45,7 @@ class Terrain {
   /**
    * What the ground is, on 100 m cells. A cell is free when three quarters of it is, and no building is known there.
    * @param {{ x: number, y: number }} point
-   * @returns {'free' | 'water' | 'forest' | 'town' | 'airfield' | 'outside'} 'outside': off the map, or where the relief is not known
+   * @returns {'free' | 'water' | 'forest' | 'town' | 'airfield' | 'outside'} 'outside': off the map
    */
   ground(point) {
     const value = this.#ground.at(point);

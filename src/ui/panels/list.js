@@ -5,12 +5,14 @@ import { groups } from '../../core/views.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
+import { showOnMap } from '../rp.js';
+import { piecesText, setOf, setTitle } from '../sets.js';
 import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
 import { composition, distanceText, number } from '../words.js';
 import { checksSection } from './checks.js';
-import { drawnText, whyList } from './why.js';
+import { drawnText, whyList } from '../why.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
 const KINDS = { vehicle: 'vehicle', static: 'static', plane: 'air', helicopter: 'air', ship: 'ship' };
@@ -22,20 +24,20 @@ export const fromFile = group => !group.meta?.source;
 
 /**
  * @param {import('../app.js').App} app
- * @param {{ search: { text: string }, generator: import('./order.js').Generator, onClose: () => void }} options  `search` is kept from
- *   one drawing to the next
+ * @param {{ search: { text: string }, unfolded: Set<string>, generator: import('./order.js').Generator, onClose: () => void }} options
+ *   `search` and `unfolded`, the keys of the sets that show their pieces, are kept from one drawing to the next
  */
-export function missionList(app, { search, generator, onClose }) {
+export function missionList(app, { search, unfolded, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state);
   const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
-  const row = group => groupRow(app, group, objective);
+  const context = { objective, unfolded, redraw: () => app.show('mission') }, row = group => groupRow(app, group, context);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     all.length > 0 && facts(all, objective),
     checksSection(app),
     state.meta.generator && drawSection(state.meta.generator, generator),
     flights(ours, theirs, row),
-    ...ROLES.map(role => rolePart(app, role, ours, row)),
+    ...ROLES.map(role => rolePart(app, role, ours, context)),
     theirs.length > 0 && filePart(theirs, search, row));
 }
 
@@ -85,23 +87,45 @@ function flights(ours, theirs, row) {
   return part(t('list.flights'), [note(inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length }) : t('list.noFlights'))]);
 }
 
-function rolePart(app, role, ours, row) {
-  const rows = ours.filter(group => roleOf(group) === role && !(isFlight(group) && group.players)).map(row);
-  const targets = app.store.state.meta.targets.filter(target => targetRole(app.store.state, target) === role);
-  const all = [...targets.map(target => targetRow(app, target)), ...rows];
-  return all.length > 0 && part(t(`list.role.${role}`), all);
+function rolePart(app, role, ours, context) {
+  const { state } = app.store, sets = new Set(ours.filter(group => !(isFlight(group) && group.players)).map(({ id }) => setOf(state, id)));
+  const rows = [...sets].filter(({ main }) => roleOf(main) === role).map(set => setRow(app, set, context));
+  const targets = state.meta.targets.filter(target => targetRole(state, target) === role).map(target => targetRow(app, target));
+  return (targets.length > 0 || rows.length > 0) && part(t(`list.role.${role}`), [...targets, ...rows]);
 }
 
-const roleOf = ({ meta }) => (ROLES.includes(meta.role) ? meta.role : 'placed');
+const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed');
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
 const part = (title, rows) => el('section', { class: 'mg-part' }, el('h3', {}, title), ...rows);
 
-/** What a list row says of a group. */
-export function groupRow(app, group, objective) {
-  const title = groupTitle(group), more = group.meta?.template && title !== group.name ? `${group.name} · ` : '';
-  const isObjective = objective?.ref.kind === 'group' && objective.ref.id === group.id;
-  return row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())), title: `${title}${group.meta?.touched ? ' ✎' : ''}`,
-    detail: more + composition(group), distanceM: objective && !isObjective && !fromFile(group) ? distance(group, objective) : null });
+/** A set takes one line, which unfolds to choose one of its pieces. Touching the line chooses the main one and shows all of them. */
+function setRow(app, set, context) {
+  const { key, main, members } = set, { unfolded, redraw } = context;
+  if (members.length === 1) return groupRow(app, main, context);
+  const open = unfolded.has(key), name = setTitle(set), ref = { kind: 'group', id: main.id };
+  const toggle = () => {
+    if (!unfolded.delete(key)) unfolded.add(key);
+    redraw();
+  };
+  const line = row(app, { ref, picture: drawing(groupLook(main, loadTables())), title: `${name}${members.some(isTouched) ? ' ✎' : ''}`,
+    detail: `${main.name} · ${piecesText(members)}`, distanceM: awayFrom(context.objective, main), show: () => showOnMap(members) });
+  const fold = button({ label: t(open ? 'list.fold' : 'list.unfold', { name }), icon: open ? 'up' : 'down', iconOnly: true, quiet: true,
+    name: `set.${key}`, onClick: toggle });
+  fold.setAttribute('aria-expanded', String(open));
+  return el('div', { class: 'mg-set' }, el('div', { class: 'mg-set-line' }, line, fold),
+    open && el('div', { class: 'mg-set-pieces' }, ...members.map(group => pieceRow(app, group))));
+}
+
+const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
+  title: group.name, detail: composition(group), distanceM: null });
+
+const isTouched = ({ meta }) => Boolean(meta?.touched);
+const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'group' && objective.ref.id === group.id) ? distance(group, objective) : null);
+
+function groupRow(app, group, { objective }) {
+  const title = groupTitle(group), more = title === group.name ? '' : `${group.name} · `;
+  return row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
+    title: `${title}${isTouched(group) ? ' ✎' : ''}`, detail: more + composition(group), distanceM: fromFile(group) ? null : awayFrom(objective, group) });
 }
 
 function targetRow(app, target) {
@@ -109,11 +133,11 @@ function targetRow(app, target) {
     detail: t('list.onMap'), distanceM: null });
 }
 
-function row(app, { ref, picture, title, detail, distanceM }) {
+function row(app, { ref, picture, title, detail, distanceM, show = () => app.session.show(ref) }) {
   const chosen = app.session.selection.get(), on = chosen?.kind === ref.kind && chosen.id === ref.id;
   return el('button', { type: 'button', class: 'mg-item', 'aria-current': on ? 'true' : null, onclick: () => {
     app.session.selection.set(ref);
-    app.session.show(ref);
+    show();
   } }, el('span', { class: 'mg-item-picture' }, picture), el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)),
   distanceM !== null && el('span', { class: 'mg-item-end' }, distanceText(distanceM)));
 }
