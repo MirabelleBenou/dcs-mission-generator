@@ -1496,7 +1496,9 @@
  "view3d.lack.buildings": "Buildings not recorded here.",
  "view3d.lack.homes": "Most blocks and houses are not recorded.",
 
- "view3d.touch": "Tap a unit to choose it.",
+ "view3d.touch": "Tap a group to choose it; again, for a single unit.",
+ "view3d.again.site": "Tap again: a single group of the site.",
+ "view3d.again.group": "Tap again: a single unit.",
  "view3d.unitOf": "unit {place} of {count}",
  "view3d.heading": "heading {heading}",
  "view3d.altitude": "altitude {altitude}",

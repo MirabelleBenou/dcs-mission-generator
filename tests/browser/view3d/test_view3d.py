@@ -10,7 +10,7 @@ def test_it_opens_on_the_chosen_group_with_the_ground_of_dcs_and_the_map_on_it(p
     view.select('group', view.tanks)
     view.open()
     assert f'{int(GROUND_M)} m' in view.card().replace('\xa0', ' ')
-    assert '1 sur 3' in view.card()
+    assert '3 × T-72B' in view.card()
     assert view.text('view3d.lack.map') not in view.notes() and view.text('view3d.lack.relief.coarse') not in view.notes()
 
 
@@ -41,14 +41,46 @@ def test_what_is_chosen_in_the_view_is_chosen_everywhere_and_the_other_way(page_
     truck = view.units(view.truck)[0]['id']
     view.view.locator('.mg-3d-card header button').click()
     assert view.chosen() is None
-    view.still().click()                                          # the view still looks at the truck
-    assert view.chosen() == {'kind': 'unit', 'id': truck, 'point': None, 'alone': False}
+    for ref in ({'kind': 'group', 'id': view.truck}, {'kind': 'unit', 'id': truck}):
+        view.still().click()                                      # the view still looks at the truck
+        assert view.chosen() == {**ref, 'point': None, 'alone': False}
     tank = view.units(view.tanks)[1]['id']
     view.select('unit', tank)
     assert view.text('view3d.unitOf', place=2, count=3) in view.card()
     view.press('all')
     view.view.locator('.mg-3d-label', has_text='Truck').click()
     assert view.chosen()['id'] == view.truck
+
+
+def test_the_whole_comes_first_then_the_group_then_the_unit_and_escape_goes_back(page_with):
+    view, (x, y) = page_with(), FIELD
+    piece = lambda category, kind, dx: {'category': category, 'units': [{'type': kind, 'pos': {'x': x + 400 + dx, 'y': y}}]}
+    launcher, truck, _ = view.run('place_template', templateId='east-sa8', level='normal', side='red', country='USSR', threatPoints=3,
+                                  groups=[piece('vehicle', 'Osa 9A33 ln', 60), piece('vehicle', 'Ural-375', 0),
+                                          piece('static', 'FARP Tent', -60)])['groupIds']
+    view.select('group', launcher)
+    view.open()                                                   # the truck is in the middle of the site
+    whole, alone = {'kind': 'group', 'id': launcher, 'alone': False}, {'kind': 'group', 'id': truck, 'alone': True}
+    unit = {'kind': 'unit', 'id': view.units(truck)[0]['id'], 'alone': False}
+    for step in (whole, alone, unit):
+        view.click()
+        assert view.chosen() == {**step, 'point': None}
+    for step in (alone, whole):
+        view.page.keyboard.press('Escape')
+        assert view.chosen() == {**step, 'point': None}
+    assert view.text('view3d.again.site') in view.card()
+    view.page.keyboard.press('Escape')
+    assert view.chosen() is None and view.view.is_visible()
+
+
+def test_the_name_of_a_group_gives_it_back_when_one_of_its_units_is_in_hand(page_with):
+    view = page_with()
+    view.select('unit', view.units(view.tanks)[1]['id'])
+    view.open()
+    name = view.view.locator('.mg-3d-label', has_text='Tanks')
+    name.click()
+    assert view.chosen() == {'kind': 'group', 'id': view.tanks, 'point': None, 'alone': False}
+    assert not name.is_visible() and view.text('view3d.again.group') in view.still().card()
 
 
 def test_a_change_made_elsewhere_shows_at_once(page_with):

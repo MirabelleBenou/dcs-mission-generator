@@ -1496,7 +1496,9 @@
  "view3d.lack.buildings": "Bâtiments non relevés ici.",
  "view3d.lack.homes": "La plupart des immeubles et des maisons ne sont pas relevés.",
 
- "view3d.touch": "Touche une unité pour la choisir.",
+ "view3d.touch": "Touche un groupe pour le choisir ; encore, pour une seule unité.",
+ "view3d.again.site": "Touche encore : un seul groupe du site.",
+ "view3d.again.group": "Touche encore : une seule unité.",
  "view3d.unitOf": "unité {place} sur {count}",
  "view3d.heading": "cap {heading}",
  "view3d.altitude": "altitude {altitude}",

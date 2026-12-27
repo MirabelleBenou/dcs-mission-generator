@@ -9,7 +9,7 @@ import { typeName } from '../names.js';
 import { sideMark } from '../side.js';
 import { groupTitle } from '../titles.js';
 import { distanceText, heightText } from '../units.js';
-import { number } from '../words.js';
+import { composition, number } from '../words.js';
 import { EYE_OVER_UNIT_M, HELICOPTER, HELICOPTER_UP_M } from './camera.js';
 import { RADIANS } from './vectors.js';
 
@@ -22,17 +22,20 @@ const headingText = heading => `${String(Math.round(normalDeg(heading / RADIANS)
 /**
  * The card of what is chosen.
  * @param {{ unit: import('./units.js').ViewUnit|null, building: import('./buildings.js').Building|null, mode: string, distanceM: number,
- *   baseM: number }} shown
+ *   baseM: number, many: { mates: import('./units.js').ViewUnit[], held: import('../held.js').Held, name: string } | null }} shown
+ *   `many`: a whole group or site is in hand; `unit` is then the one from which one looks
  * @param {{ look: (mode: string) => void, setDistance: (metres: number) => void, close: () => void }} acts
  * @returns {HTMLElement[]}
  */
-export function cardOf({ unit, building, mode, distanceM, baseM }, { look, setDistance, close }) {
+export function cardOf({ unit, building, many, mode, distanceM, baseM }, { look, setDistance, close }) {
   if (!unit && !building) return [el('p', {}, t('view3d.touch'))];
   const cross = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: close });
   if (!unit) return [header(t(building.shelter ? 'view3d.shelter' : 'view3d.building'), cross), ...aboutBuilding(building)];
   const from = (name, label) => button({ label: mode === name ? t('view3d.back') : label, pressed: mode === name, name: `view3d.${name}`,
     onClick: () => look(mode === name ? 'table' : name) });
-  return [header(typeName(loadTables(), unit.group.category, unit.view.type), cross), ...aboutUnit(unit, baseM),
+  const about = many ? [header(many.name, cross), ...aboutMany(many, unit, baseM)]
+    : [header(typeName(loadTables(), unit.group.category, unit.view.type), cross), ...aboutUnit(unit, baseM)];
+  return [...about,
     el('div', { class: 'mg-3d-actions' }, from('unit', t('view3d.fromUnit')), from('helicopter', t('view3d.fromHelicopter'))),
     mode === 'helicopter' && numberField({ label: t('view3d.distance'), value: distanceM / KM, min: HELICOPTER.least / KM,
       max: HELICOPTER.most / KM, step: HELICOPTER.step / KM, unit: 'km', name: 'view3d.distance', onChange: km => setDistance(km * KM) }),
@@ -41,14 +44,26 @@ export function cardOf({ unit, building, mode, distanceM, baseM }, { look, setDi
 
 const header = (title, cross) => el('header', {}, el('h3', {}, title), cross);
 
-function aboutUnit({ group, view, y, groundY, flying, turn }, baseM) {
-  const place = group.units.findIndex(({ id }) => id === view.id) + 1, rangeM = threatRange(group, loadTables());
-  const facts = [t('view3d.heading', { heading: headingText(turn) }),
-    t(flying ? 'view3d.altitude.flying' : 'view3d.altitude', { altitude: heightText(y + baseM), above: heightText(y - groundY) }),
+const line = facts => el('p', {}, facts.filter(Boolean).join(' · '));
+
+/** How high it is, and how far it fires. */
+function factsOf({ group, y, groundY, flying }, baseM) {
+  const rangeM = threatRange(group, loadTables());
+  return [t(flying ? 'view3d.altitude.flying' : 'view3d.altitude', { altitude: heightText(y + baseM), above: heightText(y - groundY) }),
     rangeM > 0 && t('view3d.range', { range: distanceText(rangeM) })];
+}
+
+function aboutUnit(unit, baseM) {
+  const { group, view, turn } = unit, place = group.units.findIndex(({ id }) => id === view.id) + 1;
   return [el('p', {}, sideMark(group.side), ` ${groupTitle(group)}`,
     group.units.length > 1 && `, ${t('view3d.unitOf', { place, count: group.units.length })}`),
-  el('p', {}, facts.filter(Boolean).join(' · '))];
+  line([t('view3d.heading', { heading: headingText(turn) }), ...factsOf(unit, baseM)])];
+}
+
+/** What a group or a site is made of, and what the next touch gives. */
+function aboutMany({ mates, held }, unit, baseM) {
+  const made = [...new Set(mates.map(({ group }) => group))].map(composition).join(', ');
+  return [el('p', {}, sideMark(held.group.side), ` ${made}`), line(factsOf(unit, baseM)), el('p', {}, t(`view3d.again.${held.level}`))];
 }
 
 const aboutBuilding = ({ lengthM, widthM, heightM, shelter }) => [
