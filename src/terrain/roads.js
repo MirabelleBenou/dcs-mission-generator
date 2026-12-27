@@ -46,6 +46,23 @@ export class Roads {
   }
 
   /**
+   * The roads that pass within a radius, each whole from one junction to the next: they may go on past the radius.
+   * @param {{ x: number, y: number }} point @param {number} radiusM
+   * @returns {{ main: boolean, points: { x: number, y: number }[] }[]}
+   */
+  near(point, radiusM) {
+    const { x, y, start, edgeOf, main } = this.network;
+    const found = new Set();
+    this.segments.near(point, radiusM, (k) => {
+      if (!found.has(edgeOf[k]) && this.#project(point, k).distanceM <= radiusM) found.add(edgeOf[k]);
+    });
+    return [...found].sort((a, b) => a - b).map((e) => ({
+      main: main[e] === 1,
+      points: Array.from({ length: start[e + 1] - start[e] }, (_, i) => ({ x: x[start[e] + i], y: y[start[e] + i] })),
+    }));
+  }
+
+  /**
    * The shortest way by road between two points. Each point joins its nearest road; when these two roads are not connected, both
    * points join the connected part that costs least off the road, DETOUR_M further than their nearest road at most.
    * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b @param {number} [maxOffRoadM]

@@ -1,0 +1,76 @@
+/** What is asked of the generator: what the form holds, and the order that the generator reads. */
+import { siteOf } from '../../engine/clean.js';
+import { clock, groupById, groups } from '../../core/views.js';
+import { objectiveOf } from '../titles.js';
+
+const MODERN_FROM = 1992;
+export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };
+const SEED_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/** A seed that can be read aloud. */
+export const newSeed = () => Array.from({ length: 6 },
+  (_, i) => (i === 4 ? '-' : '') + SEED_LETTERS[Math.floor(Math.random() * SEED_LETTERS.length)])
+  .join('');
+
+/** What the form starts from. */
+export function freshOrder() {
+  return { period: 'coldWar', sessionMin: 90, side: 'blue', withFlights: true,
+    flights: [{ type: 'Mi-24P', count: 4, airfieldId: null }], expected: 6,
+    kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
+    fighters: false, patrols: true, friendly: false, seed: newSeed() };
+}
+
+/** With a mission open, its year says the period, and its last draw the rest. */
+export function orderFor(state, order) {
+  const last = state.meta.generator?.order?.form;
+  return { ...order, ...last, period: periodOf(state) };
+}
+
+const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar');
+
+/** The day of the mission, unless another period is asked for: the year chooses the equipment. */
+export const dateFor = (state, period) => (periodOf(state) === period ? clock(state).date : USUAL_DATES[period]);
+
+const isDrawn = ({ meta }) => meta?.source === 'generated';
+
+/**
+ * What the next draw takes away: a site of the last one that nobody touched or locked. A site stays whole as soon as one of its groups was.
+ * @returns {(group: import('../../core/views.js').GroupView) => boolean}
+ */
+export function redrawnIn(state) {
+  const held = new Set(groups(state).filter(group => isDrawn(group) && (group.meta.touched || group.meta.locked)).map(siteOf));
+  return group => isDrawn(group) && !held.has(siteOf(group));
+}
+
+/** The flights of players that the next draw leaves where they are. */
+export function flightsThere(state, side) {
+  const isRedrawn = redrawnIn(state);
+  return groups(state).filter(group => group.players > 0 && group.side === side && !isRedrawn(group));
+}
+
+/** What the user made the objective. That of a draw is the business of the generator, which keeps it if its site stays. */
+export function chosenObjective(state) {
+  const objective = objectiveOf(state);
+  if (!objective) return null;
+  const { kind, id } = objective.ref, { meta } = kind === 'group' ? groupById(state, id) : {};
+  const isOfDraw = kind === 'group' ? meta?.source === 'generated' && meta.slot === 'objective'
+    : state.meta.targets.find(target => target.id === id).source === 'generated';
+  return isOfDraw ? null : objective;
+}
+
+/** The order of ARCHITECTURE.md, section 8. `form` goes along: the notes of the draw keep it for the next one. */
+export function engineOrder(form, state) {
+  const { startS } = clock(state), chosen = chosenObjective(state);
+  const there = flightsThere(state, form.side).map(({ id }) => ({ groupId: id }));
+  const more = form.withFlights && !there.length ? form.flights.map(({ type, count, airfieldId }) =>
+    ({ type, count, ...(airfieldId && { airfieldId }) })) : [];
+  return {
+    genre: 'strike', period: form.period, date: dateFor(state, form.period), startS, side: form.side, sessionMin: form.sessionMin,
+    difficulty: form.difficulty, seed: form.seed,
+    players: { flights: [...there, ...more], expected: form.expected, kind: form.kind },
+    objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
+      ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
+    extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly },
+    form,
+  };
+}

@@ -23,6 +23,27 @@ test('the nearest road is the nearest of all', () => {
   }
 });
 
+test('the roads near a point are all there, whole, and no other', () => {
+  const random = randomFrom(9);
+  const { network } = roads;
+  for (let i = 0; i < 60; i++) {
+    const point = drawPoint(terrain, random);
+    const radiusM = 200 + 2000 * random();
+    const expected = [];
+    for (let e = 0; e < network.edges; e++) {
+      const line = Array.from({ length: network.start[e + 1] - network.start[e] },
+        (_, k) => ({ x: network.x[network.start[e] + k], y: network.y[network.start[e] + k] }));
+      if (distanceToLine(point, line) <= radiusM) expected.push({ main: network.main[e] === 1, points: line });
+    }
+    assert.deepEqual(roads.near(point, radiusM), expected);
+  }
+});
+
+function distanceToLine(point, line) {
+  const network = { x: line.map((p) => p.x), y: line.map((p) => p.y), start: [0, line.length], edges: 1 };
+  return nearestByHand(network, point).distanceM;
+}
+
 test('a path is the shortest one, joins the two points and follows the roads', () => {
   const random = randomFrom(4);
   let found = 0;

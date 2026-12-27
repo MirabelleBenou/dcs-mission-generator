@@ -13,16 +13,19 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **See in 3D**: a command on the map opens three kilometres around the chosen group, or around the middle of the map: the relief of DCS, the map lying on it, the buildings, the units at their size and heading, flights at their altitude. It follows what you change, and what you choose in it is chosen everywhere. "From the unit" and "From a helicopter" show what one sees from there; the second says whether the unit is in sight, or what hides it, 30 m above the ground and from 500 m to 5 km. The size of the vehicles is the one that DCS gives; the height of the buildings and the trees are supposed, and most houses are not recorded: the view says so.
+
 ## MG-V0.1.0 â€” 2026-12-27
 
-The first version: open a mission or start from an empty map, edit, generate a strike if you like, take the files. **Nothing has been tried in DCS yet**: the missions are read back and compared, none has been opened in the game. Keep a copy of yours.
+The first version: open a mission or start from an empty map, edit, generate a strike if you like, take the files. **Tried in DCS World 2.9.32**: the missions of the tool open in the mission editor without a message and play; convoys follow the roads, batteries, guards and patrols fire, a marked bridge or building is destroyed as expected. **Nobody has flown one from the cockpit yet**, and nothing was tried in multiplayer. Keep a copy of your mission before you replace it.
 
 **The mission file**
 - A `.miz` opens and comes out as it was: every file of it is the same, byte for byte, as long as you touch nothing; then only what you touch changes. Triggers, scripts and what the tool cannot edit are kept, and listed.
 - Everything can be undone and redone. The work is kept on the device, and found again when the page opens.
 
 **The map and its six tools**
-- Choose, Unit, Template, Building, Target, Flight, with a mouse or a finger: put, drag, turn, duplicate, remove. A whole site moves together, or one unit alone.
+- Choose, Unit, Template, Building, Target, Flight, with a mouse or a finger: put, drag, turn, duplicate, remove. The first touch takes the whole group, the second one the unit; after a group is put, the tool goes back to Choose, unless you ask for several in a row.
+- An objective that moves takes with it the flights that go to it.
 - Routes: points added, inserted, dragged, removed; the path follows the roads of the map while you drag. Speed and formation at each point.
 - 35 templates of ground groups, East and NATO, at three levels, with the vehicles of the year of the mission.
 - Bridges, buildings and runways that are already on the map of DCS can be marked as targets.
@@ -33,9 +36,9 @@ The first version: open a mission or start from an empty map, edit, generate a s
 - It adds to the mission and leaves alone what you placed, opened, locked or changed. The same order with the same seed gives the same mission. It says why each group is where it is, and what it could not place.
 
 **Checks, settings, briefing**
-- Checks after every step: ground under each unit, slope, stands, hours, threat to the players, objects one on the other. They warn; the mission stays yours.
+- Checks after every step: ground under each unit, slope, stands, hours, threat to the players, objects one on the other. A check that could not look says so. They warn; the mission stays yours.
 - Date, hour, weather (simple, or one of the presets of DCS), side of each country and airfield.
-- A briefing written from the mission, in French or in English, that you can correct line by line.
+- A briefing written from the mission, in French or in English, that you can correct line by line; it goes in the `.miz`, and DCS shows it to the players.
 
 **What goes out**
 - The `.miz`, a work file for DCS Mission Plan, a flight package for each player flight, and map layers. What the players are told of the enemy is up to you: reported, exact, or nothing.
@@ -43,5 +46,7 @@ The first version: open a mission or start from an empty map, edit, generate a s
 **The page**
 - One HTML file, online or from the disk, on a computer, a tablet and a phone; French and English; the eight themes of DCS Mission Plan. The map is its Route Planner (`MP-V2.5.0` and what followed): backgrounds, search, ruler, drawings, NATO symbols or silhouettes.
 - Online, the terrain of Syria (7 MB) is downloaded once and kept on the device. `dcs_mission_generator_offline.html` has it inside.
+
+- When the mission editor of DCS saves the mission again, it keeps the units and drops the notes of this tool (what was generated, what you locked): open the `.miz` that came from here, not the one saved over it, to generate again.
 
 **Not yet**: maps other than Syria open without their ground, roads and stands; close support, interdiction and air defence missions; tasks and loadouts to set by hand; triggers and scripts to write.

@@ -8,7 +8,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 
 > ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou). A big thank you for your support!
 
-> **Not tried in DCS yet.** The missions it writes are read back and compared, but none has been opened or flown in the game. Keep a copy of your mission before you replace it.
+> **First version.** Its missions open and play in DCS World 2.9.32, but nobody has flown one from the cockpit yet. Keep a copy of your mission before you replace it.
 
 ## What it does today
 
@@ -31,7 +31,7 @@ French and English, eight themes. Nothing leaves your device: your missions are 
 
 **Offline**: download `dcs_mission_generator_offline.html` (15 MB) from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
 
-Each release gives the SHA-256 of its two files. A browser of 2023 or later is needed: Chrome or Edge 105, Firefox 113, Safari 16.4.
+Each release gives the SHA-256 of its two files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
 
 ## Sources and licences
 
@@ -39,8 +39,8 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
-- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, and what each pylon can carry (`data/tables/pylons.json`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
-- The credits of the map backgrounds are under the small "i" of the map.
+- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, what each pylon can carry and the aircraft of a dynamic spawn (`data/tables/pylons.json` and `dynamic_spawn.json`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
+- "About", at the foot of the panel or behind the small "i" of the map, says all this in the page; the credits of the map background are on the map.
 - Squadron Ready Room insignia: original artwork of the project; lettering from Oswald (SIL Open Font License 1.1), converted to outlines. The licence of the font is in [`assets/brand/OFL-Oswald.txt`](assets/brand/OFL-Oswald.txt).
 
 *This project is not affiliated with or endorsed by Eagle Dynamics, the developers of DCS World.*

@@ -3,7 +3,9 @@
  * so an
  * operation or a refusal that is added without a case fails.
  */
+import { WEATHER_REFUSED } from './weather-cases.js';
 import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
+import { EQUIPMENT_REFUSED, EQUIPMENT_WORKS } from './equipment-cases.js';
 
 const at = (x, y) => ({ x, y });
 const group = (id) => ({ kind: 'group', id });
@@ -103,6 +105,7 @@ export const WORKS = {
   set_airbase: { airbaseId: 44, side: 'red' },
   set_country_side: { country: 'Finland', side: 'blue' },
   set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
+  set_drawings: { layers: [{ id: 'l1', name: 'Drawn', visible: true, items: [{ id: 'i1', type: 'circle', radiusNm: 5 }] }] },
   set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {
@@ -121,6 +124,7 @@ export const WORKS = {
       { op: 'add_static', input: depot },
     ],
   },
+  ...EQUIPMENT_WORKS,
   ...TRIGGER_WORKS,
 };
 
@@ -425,6 +429,7 @@ export const REFUSED = [
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],
   ['set_weather', 'FOG_AND_DUST', { fog: { visibilityM: 100, thicknessM: 100 }, dust: { visibilityM: 500 } }],
   ['set_weather', 'MISSING_FIELD', { mode: 'preset' }],
+  ...WEATHER_REFUSED,
 
   ['get_object', 'NOT_FOUND', { ref: group(999) }],
   ['get_object', 'AMBIGUOUS_NAME', { ref: { kind: 'zone', name: 'Same' } }],
@@ -440,6 +445,7 @@ export const REFUSED = [
   ['apply_batch', 'OPERATION_FAILED', { label: 'x', operations: [{ op: 'add_unit', input: { groupId: 999 } }] }],
   ['apply_batch', 'NESTED_BATCH', { label: 'x', operations: [{ op: 'apply_batch', input: { label: 'y', operations: [] } }] }],
   ['apply_batch', 'NOT_IN_A_BATCH', { label: 'x', operations: [{ op: 'new_mission', input: { theatre: 'Syria' } }] }],
+  ...EQUIPMENT_REFUSED,
   ...TRIGGER_REFUSED,
 ];
 

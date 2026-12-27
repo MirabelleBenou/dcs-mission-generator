@@ -1,6 +1,6 @@
 /** What is around the groups: the name of the mission, its day and hour, its weather, the side of each country and of each airfield. */
 import { loadTables } from '../../core/tables.js';
-import { briefing, clock, countriesOfSides, weather } from '../../core/views.js';
+import { briefing, clock, countriesOfSides } from '../../core/views.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
@@ -9,7 +9,8 @@ import { sideLabel, sideMark } from '../side.js';
 import { sideOfPlayers } from '../titles.js';
 import { hourText, sideName, spoken } from '../words.js';
 import { noMission } from './empty.js';
-import { weatherSection } from './weather.js';
+import { weatherSection } from './weather/section.js';
+import { sunNote } from './weather/sun.js';
 
 /** @type {import('../shell.js').Panel} */
 export const settingsPanel = {
@@ -27,7 +28,7 @@ function settings(app) {
       placeholder: app.work.fileName, onChange: title => { act(app, 'set_briefing', { title: title.trim() }, 'op.title'); } }),
     segmented({ label: t('order.side'), name: 'settings.side', value: sideOfPlayers(app) ?? '', onChange: side => app.setWork({ side }),
       options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) })),
-    dateSection(app, clock(state)), weatherSection(app, weather(state)),
+    dateSection(app, clock(state)), weatherSection(app),
     sidesSection(app, countriesOfSides(state)), basesSection(app));
 }
 
@@ -47,7 +48,7 @@ function dateSection(app, { date, startS }) {
       cell('time', t('settings.hour'), hourText(startS), value => {
         const [hours, minutes] = value.split(':').map(Number);
         return set({ startS: hours * 3600 + minutes * 60 });
-      }))] });
+      })), ...[sunNote(app)].filter(Boolean)] });
 }
 
 // ---- who is on which side

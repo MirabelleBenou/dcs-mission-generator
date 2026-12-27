@@ -8,7 +8,8 @@ import { isAircraft } from './kinds.js';
 import { LANDS } from './route.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
-import { airbaseSides, groups, startsFrom } from './views.js';
+import { airbaseSides, groups, startsFrom, tasksAt } from './views.js';
+import { mayDo } from './jobs.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
 const flightsOf = (ours) => ours.filter((group) => isAircraft(group.category));
@@ -112,4 +113,29 @@ export function callsignTwice({ state, ours }) {
       params: { callsign: some[0].unit.callsign },
       refs: [...new Set(some.map(({ group }) => group.id))].map((id) => ({ kind: 'group', id })),
     }));
+}
+
+/** Everything that a flight is told along its route: `[{ index, … }]`, as `tasksAt` says it. */
+const toldTo = (state, { id, route }) =>
+  route.flatMap(({ tasks }, index) => (tasks ? tasksAt(state, id, index).map((told) => ({ index, ...told })) : []));
+
+/** What a flight is told that its task does not allow: the DCS editor takes it away when it opens the mission. */
+export function taskOutOfPlace({ state, ours }) {
+  return flightsOf(ours).flatMap((group) =>
+    toldTo(state, group)
+      .filter(({ task }) => task && !mayDo(task, group.category, group.task))
+      .map(({ index, task }) => ({ params: { index, task, has: group.task }, refs: [groupRef(group)] })),
+  );
+}
+
+/** The tasks of DCS with which a flight attacks nobody by itself, and what gives it somebody. */
+const WAITS = ['Ground Attack', 'Pinpoint Strike', 'Runway Attack', 'Intercept', 'Escort'];
+const GIVES_A_TARGET = /^(?:attack|bomb|engage|escort)/;
+
+/** A flight without a player that has weapons, and nothing to use them on. */
+export function withoutTarget({ state, ours }) {
+  return flightsOf(ours)
+    .filter((group) => !group.players && WAITS.includes(group.task))
+    .filter((group) => !toldTo(state, group).some(({ task, enabled }) => enabled && GIVES_A_TARGET.test(task ?? '')))
+    .map((group) => ({ params: { name: group.name, has: group.task }, refs: [groupRef(group)] }));
 }

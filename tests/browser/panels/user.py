@@ -69,6 +69,13 @@ class Mission:
             self.tab('map')                                       # on a phone, the modes are on the map
         self.page.locator('#tapmode [data-tap=wp]').click()
 
+    def another_tab(self, address):
+        """The page again, in the same browser."""
+        page = self.page.context.new_page()
+        page.goto(address)
+        page.wait_for_function('window.missionGenerator')
+        return Mission(page, 'fr')
+
     # ---- the state behind the page
 
     def ask(self, op, **given):

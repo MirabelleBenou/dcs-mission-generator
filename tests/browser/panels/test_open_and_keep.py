@@ -120,7 +120,7 @@ def test_when_nothing_can_be_kept_the_page_says_so_and_asks_before_a_loss(online
     page.locator('.mg-home').wait_for()
 
 
-@pytest.mark.parametrize('name, content, code', [('photo', b'\x89PNG not a mission', 'NOT_A_ZIP'), ('coupee', None, 'NOT_A_ZIP')])
+@pytest.mark.parametrize('name, content, code', [('photo', b'\x89PNG not a mission', 'NOT_A_ZIP'), ('coupee', None, 'DAMAGED')])
 def test_a_file_that_is_no_mission_is_refused_in_one_sentence(online, small_miz, tmp_path, name, content, code):
     mission, path = online(), tmp_path / f'{name}.miz'
     path.write_bytes(content or small_miz().read_bytes()[:500])
@@ -169,3 +169,79 @@ def test_leaving_right_after_a_change_asks_until_it_is_kept(online, server):
     assert asked == ['beforeunload']
     page.reload()
     page.wait_for_function('window.missionGenerator?.store')
+
+
+# ---- where the page puts what it says, and the focus
+
+COVERED = """() => {
+  const toast = document.querySelector('#toast').getBoundingClientRect();
+  const over = other => other.width > 0 && toast.left < other.right && other.left < toast.right && toast.top < other.bottom
+    && other.top < toast.bottom;
+  const inSight = button => {
+    const { x, y, width, height } = button.getBoundingClientRect(), under = document.elementsFromPoint(x + width / 2, y + height / 2);
+    return button.contains(under.find(element => !element.closest('#toast')));
+  };
+  return [...document.querySelectorAll('.mg-foot button, .mg-bottom button, .mg-tools button')]
+    .filter(button => over(button.getBoundingClientRect()) && inSight(button)).map(button => button.textContent);
+}"""
+
+
+@pytest.mark.parametrize('width', [360, 390, 768, 1024, 1440])
+def test_a_message_covers_no_button_of_the_foot_nor_of_the_bar(online, width):
+    mission = online(width, 844, touch=width < 1024).with_terrain().draw('TIR-1')
+    page = mission.page
+    toast = page.locator('#toast.show')
+
+    def says(run):
+        run()
+        toast.wait_for()
+        page.wait_for_timeout(400)                                # it slides in
+        assert page.evaluate(COVERED) == [], toast.inner_text()
+    says(lambda: mission.button('order.again').click())
+    if width < 1024:
+        page.locator('[data-tab=map]:visible').click()
+        assert page.evaluate(COVERED) == []
+        mission.tab('mission')
+    mission.run('delete_objects', {'refs': [{'kind': 'group', 'id': item['id']} for item in
+                                            mission.ask('list_objects', kind='group', limit=200)['items']]})
+    page.evaluate("""missionGenerator.session.run('set_group', { groupId: 9999, name: 'x' }, 'op.rename')""")      # a refusal
+    says(lambda: None)
+
+
+@pytest.mark.parametrize('width', [390, 1440])
+def test_after_an_empty_map_the_keyboard_is_on_the_first_tool(online, width):
+    mission = online(width, 844)
+    mission.page.get_by_role('button', name=mission.texts['start.blank.title']).focus()
+    mission.page.keyboard.press('Enter')
+    assert mission.page.evaluate("document.activeElement.textContent") == mission.texts['tool.choose']
+
+
+# ---- one work in two tabs
+
+def two_tabs(online, server):
+    """The same work in two tabs of one browser, each with a change of its own: the first one is written."""
+    first = online(address=server + 'dcs_mission_generator.html').with_terrain()
+    first.start('blank')
+    first.run('set_briefing', {'title': 'Le premier'})
+    wait_kept(first.page, 'Le premier')
+    second = first.another_tab(server + 'dcs_mission_generator.html')
+    second.page.locator('.mg-kept button').first.click()
+    second.page.wait_for_function('missionGenerator.store')
+    first.run('set_briefing', {'title': 'Changé par le premier'})
+    wait_kept(first.page, 'Changé par le premier')
+    second.run('set_briefing', {'title': 'Changé par le second'})
+    second.page.locator('.mg-status', has_text=second.text('keep.other.title')).wait_for()
+    assert 'Changé par le premier' in [work['title'] for work in second.page.evaluate(KEPT)]
+    return first, second
+
+
+@pytest.mark.parametrize('choice, titles', [('both', ['Changé par le premier', 'Changé par le second']),
+                                            ('mine', ['Changé par le second']), ('theirs', ['Changé par le premier'])])
+def test_a_second_tab_never_writes_over_the_first_without_asking(online, server, choice, titles):
+    _first, second = two_tabs(online, server)
+    second.button(f'keep.other.{choice}').click()
+    second.page.wait_for_timeout(1000)
+    assert sorted(work['title'] for work in second.page.evaluate(KEPT)) == titles
+    assert second.page.locator('.mg-status', has_text=second.text('keep.other.title')).count() == 0
+    second.tab('mission')
+    assert second.page.locator('.mg-heading h2').inner_text() == titles[-1]

@@ -1,20 +1,27 @@
 /** The frame of the page: the tabs, the panel, its foot, the commands on the map. */
+import { openAbout } from './about.js';
 import { el, icon } from './dom.js';
 import { openFinish } from './finish.js';
 import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
-import { mode, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
+import { mode, onCredits, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
 import { editingBar } from './tools.js';
 
 /**
  * @typedef {Object} Page   the parts that src/main.js puts together
- * @property {{ version: string, devMark: string, triedInDcs: boolean, pictogram: string, insignia: string }} build
+ * @property {{ version: string, devMark: string, inDcs: 'no'|'opened'|'flown', pictogram: string, insignia: string }} build
  * @property {Panel[]} panels
  * @property {import('./tools.js').Tool[]} tools
  * @property {import('./home.js').Start[]} starts
  * @property {import('./finish.js').Output[]} outputs
  * @property {{ element: HTMLElement, render: () => void }[]} status  lines above the panel, empty when all is well: each redraws itself
+ * @property {Command[]} commands
+ */
+
+/**
+ * A command on the map, under the usual ones. Its text is `command.<id>`.
+ * @typedef {{ id: string, icon: string, run: () => void, shows: () => boolean }} Command
  */
 
 /**
@@ -26,6 +33,9 @@ import { editingBar } from './tools.js';
  * @property {(app: import('./app.js').App) => string} [shows]  what is on the screen, when one tab shows several things
  * @property {(app: import('./app.js').App) => HTMLElement[] | null} [foot]  its own buttons, in the place of the usual ones
  */
+
+/** The modes of the map that need a mission: what they make belongs to it. */
+const CHANGES = ['edit', 'draw'];
 
 /**
  * Builds the frame in the page of the Route Planner. To call once the map is ready.
@@ -45,6 +55,8 @@ export function buildShell(app, page) {
   document.getElementById('panel').append(el('div', { id: 'mg' }, sideTabs, ...page.status.map(({ element }) => element), content, foot));
   document.querySelector('.mapwrap').append(commands, tools.element);
   document.body.append(bottomTabs);
+  // the messages go above it
+  new ResizeObserver(() => document.documentElement.style.setProperty('--mg-foot-height', `${foot.offsetHeight}px`)).observe(foot);
 
   const start = id => page.starts.find(item => item.id === id);
   const render = () => {
@@ -53,19 +65,22 @@ export function buildShell(app, page) {
     drawTabs(app, bottomTabs, [first, mapTab, ...others], app.onMap ? 'map' : app.panel, id => t(`tab.${id}.short`), true);
     drawPanel(app, page, content);
     drawFoot(app, page, foot, start('generate'));
-    drawCommands(app, commands);
+    drawCommands(app, commands, page.commands);
     tools.render();
   };
 
   setOpenButton(start('open').run ? () => start('open').run(app) : null);
   onMode(name => {
-    if (name === 'edit' && !app.store) start('blank').run(app);
-    else render();
+    if (CHANGES.includes(name) && !app.store) {
+      start('blank').run(app);
+      setMode(name);
+    } else render();
   });
+  onCredits(() => openAbout(app, page.build));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();
-    if (what === 'mission' && !app.store && mode() === 'edit') setMode('read');
+    if (what === 'mission' && !app.store && CHANGES.includes(mode())) setMode('read');
     if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
   });
   render();
@@ -92,7 +107,7 @@ function drawPanel(app, page, content) {
   const shown = `${panel.id} ${panel.shows?.(app) ?? ''}`, before = content.dataset.shown;
   const name = before === shown && content.contains(document.activeElement) ? nameOf(document.activeElement) : '';
   if (before !== undefined) scrolls.set(before, content.scrollTop);
-  content.replaceChildren(panel.render(app, page), signature(page.build));
+  content.replaceChildren(panel.render(app, page), signature(app, page.build));
   content.dataset.shown = shown;
   content.setAttribute('aria-label', t(`tab.${panel.id}`));
   content.querySelectorAll('.mg-section:first-of-type').forEach(section => drawFoldAll(section.parentElement));
@@ -109,18 +124,20 @@ function focusOn(control) {
   else control?.focus({ preventScroll: true });
 }
 
-function signature(build) {
+function signature(app, build) {
   const version = el('span', {}, build.version);
   if (build.devMark) version.setAttribute(build.devMark, '');
   const pictogram = el('img', { src: build.pictogram, alt: '', width: 24, height: 24 });
-  return el('p', { class: 'mg-signature' }, pictogram, t('family'), ' · ', version);
+  return el('p', { class: 'mg-signature' }, pictogram, el('span', {}, t('family'), ' · ', version),
+    button({ label: t('about.title'), name: 'about', quiet: true, onClick: () => openAbout(app, build) }));
 }
 
 /** One full button per screen: that of the panel if it has its own foot; else generating before there is a mission, finishing after. */
 function drawFoot(app, page, foot, generate) {
   const panel = page.panels.find(item => item.id === app.panel);
   const buttons = panel.foot?.(app) ?? [
-    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app),
+    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, name: 'generate',
+      onClick: () => generate.run(app),
       ...generate.inFoot?.(app) }),
     app.store && button({ label: t('foot.finish'), icon: 'finish', primary: true, onClick: () => openFinish(app, page) }),
   ].filter(Boolean);
@@ -128,7 +145,7 @@ function drawFoot(app, page, foot, generate) {
   foot.replaceChildren(...buttons);
 }
 
-function drawCommands(app, commands) {
+function drawCommands(app, commands, others) {
   const { store } = app;
   const named = (key, action) => (action ? t(`${key}.named`, { action: hasText(action) ? t(action) : action }) : t(key));
   const command = options => button({ ...options, iconOnly: true });
@@ -136,13 +153,15 @@ function drawCommands(app, commands) {
     command({ label: t(store ? 'map.overview.mission' : 'map.overview'), icon: 'overview',
       onClick: () => (store ? showMission(app) : showOnMap()) }),
     command({ label: named('undo', store?.undoLabel), icon: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
-    command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }));
+    command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }),
+    ...others.filter(({ shows }) => shows())
+      .map(({ id, icon, run }) => command({ label: t(`command.${id}`), icon, name: id, onClick: run })));
 }
 
 /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, except where the browser has its own undo, in drawing mode and under a window. */
 function undoByKey({ store }, event) {
   const key = event.key.toLowerCase();
-  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key) || mode() === 'draw') return;
+  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key)) return;
   if (event.target.closest('input, textarea, [contenteditable], [role=dialog]')) return;
   event.preventDefault();
   const redo = key === 'y' || event.shiftKey;

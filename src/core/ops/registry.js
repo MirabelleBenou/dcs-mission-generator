@@ -10,6 +10,10 @@ import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addStatic, placeTemplate } from './add.js';
 import { addFlight } from './flight.js';
 import { setPayload, setTask } from './payload.js';
+import { addTask, removeTask, setAiOption } from './jobs.js';
+import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
+import { setStart } from './start.js';
+import { addFarp } from './farp.js';
 import { setAirbase } from './airbases.js';
 import { changeSide, duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
@@ -19,7 +23,9 @@ import { setGroup } from './groups.js';
 import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
-import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
+import { setDrawings } from './drawings.js';
+import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator } from './frame.js';
+import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 import { TRIGGER_OPS } from './triggers.js';
@@ -120,10 +126,12 @@ const registry = new Map(
     listTypes,
     listAirbases,
     listStands,
+    listEquipment,
     checkMission,
     addGroup,
     addFlight,
     addStatic,
+    addFarp,
     placeTemplate,
     duplicateObjects,
     moveObjects,
@@ -137,6 +145,12 @@ const registry = new Map(
     setUnit,
     setPayload,
     setTask,
+    addTask,
+    removeTask,
+    setAiOption,
+    setRadio,
+    setAircraftOptions,
+    setStart,
     setRoute,
     addWaypoint,
     moveWaypoint,
@@ -155,6 +169,7 @@ const registry = new Map(
     setBriefing,
     setBriefingLine,
     setGenerator,
+    setDrawings,
     applyBatch,
     ...TRIGGER_OPS,
   ].map((op) => [op.name, op]),

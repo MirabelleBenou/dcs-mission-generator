@@ -17,7 +17,8 @@ import {
 } from './limits.js';
 import { circleOf, covers, isLongArm, threatOf, underFire } from './threats.js';
 import { roleOf } from './tasks.js';
-import { groupById, groups, weather } from './views.js';
+import { groupById, groups } from './views.js';
+import { weatherOnBase } from './weather-base.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
 const other = (side) => (side === 'blue' ? 'red' : 'blue');
@@ -99,25 +100,42 @@ function meetingPlace(state, { route }) {
   return meetings.reduce((best, one) => (one.away < best.away ? one : best), { at: objectivePlace(state), away: Infinity }).at;
 }
 
+const answers = new WeakMap();
+
+/** What a flight meets, worked out once, for as long as neither it, nor the enemies, nor the place where it finds the objective changes. */
+function answered(question, flight, enemies, objective) {
+  const at = objective && `${objective.x} ${objective.y}`;
+  let last = answers.get(flight);
+  if (last?.enemies !== enemies || last.at !== at) answers.set(flight, (last = { enemies, at, said: new Map() }));
+  if (!last.said.has(question)) last.said.set(question, question(flight, enemies, objective));
+  return last.said.get(question);
+}
+
+function metByOne({ route }, enemies, objective) {
+  const places = objective ? [...route, objective] : route;
+  return enemies.filter(({ reach }) => places.some((place) => covers(reach, place, CONCERNS_WITHIN_M)));
+}
+
 /** Those that some players would meet: near the objective, over their base or over their way. */
 function metBy(state, enemies, flights) {
-  const places = flights.flatMap((flight) => [...flight.route, meetingPlace(state, flight)]).filter(Boolean);
-  return enemies.filter(({ reach }) => places.some((place) => covers(reach, place, CONCERNS_WITHIN_M)));
+  const met = new Set(flights.flatMap((flight) => answered(metByOne, flight, enemies, meetingPlace(state, flight))));
+  return enemies.filter((arms) => met.has(arms));
 }
 
 const sidesOf = (flights) => ['blue', 'red'].map((side) => ({ side, own: flights.filter((flight) => flight.side === side) }));
 const bySide = (ctx, find) => sidesOf(ctx.flights).flatMap(({ side, own }) => (own.length ? find(own, enemiesOf(ctx, side), side) : []));
 const namesOf = (arms) => arms.map(({ group }) => group.name);
 
+const eachFlight = (ctx, question) =>
+  bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, meetingPlace(ctx.state, flight))));
+const refsOf = (flight, arms) => [flight, ...arms.map(({ group }) => group)].map(groupRef);
+
 /** A flight that starts within the range of something. */
-export function baseUnderFire(ctx) {
-  return bySide(ctx, (own, enemies) =>
-    own.flatMap((flight) => {
-      const over = enemies.filter(({ reach, circles }) => covers(reach, flight) && circles.some((circle) => covers(circle, flight)));
-      if (!over.length) return [];
-      return [{ params: { name: flight.name, by: namesOf(over) }, refs: [flight, ...over.map(({ group }) => group)].map(groupRef) }];
-    }),
-  );
+export const baseUnderFire = (ctx) => eachFlight(ctx, fireOnStart);
+
+function fireOnStart(flight, enemies) {
+  const over = enemies.filter(({ reach, circles }) => covers(reach, flight) && circles.some((circle) => covers(circle, flight)));
+  return over.length ? [{ params: { name: flight.name, by: namesOf(over) }, refs: refsOf(flight, over) }] : [];
 }
 
 /** The legs of a route; the attack is the leg to the objective, and the one that leaves it. */
@@ -130,22 +148,8 @@ function legsOf(route, objective) {
 const nearLegs = (enemies, legs) =>
   enemies.filter(({ circles, reach }) => circles.length && legs.some(({ from, to }) => lengthInCircle(from, to, reach, reach.reachM) > 0));
 
-const ways = new WeakMap();
-
 /** How far a flight goes under fire without need: what covers the objective is met there, whatever the way. */
-export function routeUnderFire(ctx) {
-  return bySide(ctx, (own, enemies) =>
-    own.flatMap((flight) => {
-      const objective = meetingPlace(ctx.state, flight),
-        at = objective && `${objective.x} ${objective.y}`;
-      const last = ways.get(flight);
-      if (last?.enemies === enemies && last.at === at) return last.found;
-      const found = fireOnWay(flight, enemies, objective);
-      ways.set(flight, { enemies, at, found });
-      return found;
-    }),
-  );
-}
+export const routeUnderFire = (ctx) => eachFlight(ctx, fireOnWay);
 
 function fireOnWay(flight, enemies, objective) {
   const legs = legsOf(flight.route, objective),
@@ -154,7 +158,7 @@ function fireOnWay(flight, enemies, objective) {
     distanceM = Math.round(underFire(legs, fire(near), objective).avoidableM);
   if (distanceM <= BRUSH_M) return [];
   const by = near.filter((arms) => underFire(legs, fire([arms]), objective).avoidableM > BRUSH_M);
-  return [{ params: { name: flight.name, distanceM, by: namesOf(by) }, refs: [flight, ...by.map(({ group }) => group)].map(groupRef) }];
+  return [{ params: { name: flight.name, distanceM, by: namesOf(by) }, refs: refsOf(flight, by) }];
 }
 
 const typesOf = (own) => own.map(({ units, category }) => ({ type: units[0].type, count: units.length, category }));
@@ -218,9 +222,9 @@ export function objectiveOffRoute({ state, flights }) {
     });
 }
 
-/** Helicopters of players in a wind that they can hardly hold. */
-export function helicopterWind({ state, flights }) {
-  const { speedKmh } = weather(state).winds[0],
+/** Helicopters of players in a wind that they can hardly hold, as it blows on their base. */
+export function helicopterWind({ state, flights, terrain }) {
+  const { speedKmh } = weatherOnBase(state, terrain).winds[0],
     own = flights.filter(({ category }) => category === 'helicopter');
   return own.length && speedKmh > HELICOPTER_WIND_KMH ? [{ params: { speedKmh: Math.round(speedKmh) }, refs: own.map(groupRef) }] : [];
 }

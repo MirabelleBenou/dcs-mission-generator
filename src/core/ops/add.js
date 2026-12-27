@@ -2,12 +2,13 @@
 import { fromJS, setIn } from '../lua.js';
 import { insertGroup, freeName, nextIds, usedNames, checkName } from '../edit.js';
 import { hasStock, newStock, staticGroup, vehicleGroup } from '../build.js';
-import { requireStatic, requireVehicle } from '../fitness.js';
+import { isAircraftStatic, requireStatic, requireVehicle } from '../fitness.js';
 import { pointsOf, putRoute, waypoint } from '../route.js';
 import { headingTo } from '../geo.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { ON_ROAD } from '../kinds.js';
 import { withRoot } from '../state.js';
+import { defaultLivery } from '../liveries.js';
 import { Refusal } from '../refusal.js';
 import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
 
@@ -104,7 +105,19 @@ export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg 
   if (name !== undefined) checkName('group', name, used);
   const groupName = name ?? freeName(type.replace(/^\./, ''), used.group),
     unitName = freeName(groupName, used.unit);
-  const group = staticGroup({ id: ids.group, unitId: ids.unit, name: groupName, unitName, type, look, ...pos, headingDeg, livery, dead });
+  const colours = livery ?? (isAircraftStatic(look.category) ? defaultLivery(ctx.tables, type, { country, side }) : undefined);
+  const group = staticGroup({
+    id: ids.group,
+    unitId: ids.unit,
+    name: groupName,
+    unitName,
+    type,
+    look,
+    ...pos,
+    headingDeg,
+    livery: colours,
+    dead,
+  });
   const next = insertGroup(ctx, state, { side, country, category: 'static' }, fromJS(group), { source: 'placed', role: 'placed', ...meta });
   return { state: hasStock(look.category) ? withStock(next, ids.unit, side) : next, groupId: ids.group, unitIds: [ids.unit] };
 }

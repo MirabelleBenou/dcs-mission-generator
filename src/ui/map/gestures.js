@@ -1,11 +1,13 @@
 /** What a drag does on the map: one operation of the core, run again at each step from where the gesture began, and one step of undo. */
 import { headingTo, normalDeg } from '../../core/geo.js';
 import { groupOfUnit } from '../../core/views.js';
+import { groupRef, heldBy, pointRef, takenBy, wholeRef } from '../held.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
-import { refsTogether } from '../sets.js';
+import { refsOf } from '../sets.js';
 import { groupOfRef } from '../titles.js';
+import { spoken } from '../words.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 
@@ -15,7 +17,8 @@ const DEG_PER_PIXEL = 0.5;       // for the arrows of the keyboard: one press, t
 /**
  * @param {import('../app.js').App} app
  * @param {(spot: { x: number, y: number } | null, text?: string) => void} hint  says next to the finger why nothing moves
- * @returns {{ hold: (grip: string, from: Object) => Object, nudge: (grip: string) => Object }}  see hands.js; null for what does not move
+ * @returns {{ hold: (grip: string, from: Object) => Object, nudge: (grip: string) => Object, stay: (why: string) => Object }}
+ *   see hands.js; null for what does not move; `stay` only says why
  */
 export function createGestures(app, hint) {
   const { session } = app, { state } = session.store;
@@ -23,28 +26,34 @@ export function createGestures(app, hint) {
   /** What a grip moves: its operation, its input for a new place, and where it is now. */
   const moves = grip => {
     const [kind, number] = grip.split(' '), id = Number(number), chosen = session.selection.get();
-    if (kind === 'heading') return turning(session, chosen);
-    if (kind === 'point') return pointMove(state, chosen, id);
+    if (kind === 'heading') return turning(state, chosen);
+    if (kind === 'point') return pointMove(session, id);
     if (kind === 'target') return targetMove(app, id);
-    const alone = kind === 'unit' && chosen?.kind === 'unit' && chosen.id === id;
-    if (kind === 'unit' && !alone) return objectMove(session, { kind: 'group', id: groupOfUnit(state, id).id });
-    return kind === 'unit' || kind === 'group' ? objectMove(session, { kind, id }) : null;
+    if (kind === 'site') return objectMove(state, wholeRef(state, id));
+    if (kind === 'whole') return objectMove(state, groupRef(state, id));
+    if (kind === 'group') return objectMove(state, takenBy(session, id));
+    if (kind !== 'unit') return null;
+    // a unit goes alone once it is the one in hand; before that, it takes its group along
+    const inHand = chosen?.kind === 'unit' && chosen.id === id;
+    return objectMove(state, inHand ? { kind, id } : takenBy(session, groupOfUnit(state, id).id));
   };
 
   const run = ({ op, label, ref }) => {
-    let gesture = null, refused = null;
+    let gesture = null, refused = null, followed = [];
     return {
       to(input, spot) {
         if (!gesture && ref) session.selection.set(ref);
         gesture ??= session.gesture(label);
         const result = input && gesture.update(op, input);
         refused = !input ? t('map.no.scenery') : result.ok ? null : reasonOf(result.error);
+        if (result?.ok) followed = result.followed ?? [];
         hint(refused && spot, refused);
       },
       end() {
         gesture?.commit();
         hint(null);
         if (refused) message(t('map.stayed', { why: refused }), { kind: 'error' });
+        else if (followed.length) message(followedText(followed), { kind: 'done' });
       },
       cancel() {
         gesture?.cancel();
@@ -54,6 +63,14 @@ export function createGestures(app, hint) {
   };
 
   return {
+    stay: why => ({
+      move: (point, spot) => hint(spot, why),
+      end() {
+        hint(null);
+        message(why);
+      },
+      cancel: () => hint(null),
+    }),
     hold(grip, from) {
       const what = moves(grip);
       if (!what) return null;
@@ -72,21 +89,24 @@ export function createGestures(app, hint) {
   };
 }
 
+/** The flights whose route went with the objective. */
+const followedText = flights => t('map.followed', { n: flights.length, flights: spoken().list(flights.map(({ name }) => name)) });
+
 /** The group, or the unit, with its place and its heading. */
 function thingOf(state, ref) {
   const group = groupOfRef(state, ref);
   return ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
 }
 
-/** A group takes along the set it belongs to, a battery its support, unless the user said otherwise in the bar. */
-function objectMove(session, ref) {
-  const at = thingOf(session.store.state, ref), refs = refsTogether(session, ref);
+/** A site goes whole: a battery without its radar is no battery. @param {import('../held.js').Ref} ref */
+function objectMove(state, ref) {
+  const at = thingOf(state, ref), refs = refsOf(state, ref);
   return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs, to: { x, y }, route: 'keep' }) };
 }
 
-function pointMove(state, chosen, index) {
-  const { id, route } = groupOfRef(state, chosen), at = route[index];
-  return { ref: { kind: 'group', id, point: index }, at, op: 'move_waypoint', label: 'op.movePoint',
+function pointMove(session, index) {
+  const { id, route } = heldBy(session).group, at = route[index];
+  return { ref: pointRef(session, index), at, op: 'move_waypoint', label: 'op.movePoint',
     inputAt: ({ x, y }) => ({ groupId: id, index, to: { x, y } }) };
 }
 
@@ -101,8 +121,8 @@ function targetMove({ store }, id) {
   return { ref, at, op: 'set_target', label: 'op.move', inputAt };
 }
 
-function turning(session, { kind, id }) {
-  const at = thingOf(session.store.state, { kind, id }), refs = refsTogether(session, { kind, id });
+function turning(state, ref) {
+  const at = thingOf(state, ref), refs = refsOf(state, ref);
   const pivot = refs.length > 1 ? 'together' : 'each';
   const inputOf = deg => ({ refs, pivot, headingDeg: normalDeg(Math.round(deg / STEP_DEG) * STEP_DEG) });
   return { at, turns: true, op: 'rotate_objects', label: 'op.turn', inputAt: point => inputOf(headingTo(at, point)),

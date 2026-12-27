@@ -79,7 +79,7 @@ test('a task that is switched off gives no order; of two that give the same, the
   does('set_group', { groupId: 3, orders: { roe: 2 } });
   assert.deepEqual(
     list(tasksOf(store.state, 3)).map((task) => get(task, 'params', 'action', 'params', 'value')),
-    [4, 2, 2],
+    [4, 0, 2], // the DCS editor says 0 for a ground group that fires at will; its scripts say 2, as we do
   );
   const off = await withFirstPoint(3, ['task', 'params', 'tasks'], [roe(1, 4, false)]);
   off.does('set_group', { groupId: 3, orders: { roe: 2 } });
@@ -87,7 +87,7 @@ test('a task that is switched off gives no order; of two that give the same, the
     toJS(tasksOf(off.store.state, 3)).map(({ number, enabled, params }) => [number, enabled, params.action.params.value]),
     [
       [1, false, 4],
-      [2, true, 2],
+      [2, true, 0],
     ],
   );
 });

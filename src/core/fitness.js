@@ -6,6 +6,8 @@ import { staticLook } from './build.js';
 import { requireGround } from './ground.js';
 import { isAircraft, isPlayer } from './kinds.js';
 import { fits } from './stands.js';
+import { get, list } from './lua.js';
+import { indexOf, memo } from './walk.js';
 import { countryHas, typeInfo } from './tables.js';
 import { Refusal } from './refusal.js';
 
@@ -24,6 +26,21 @@ export function isFlyable(tables, category, type) {
 export function requireCrew(tables, category, type, skill) {
   if (category === 'static') throw new Refusal('NOT_FOR_CATEGORY', { field: 'skill', category });
   if (isPlayer(skill) && !isFlyable(tables, category, type)) throw new Refusal('NOT_FLYABLE', { type });
+}
+
+const SOLO = 'Player';
+/** The units of a piece of the mission that hold the one seat « Player ». */
+const soloIn = memo(({ all }) =>
+  all.flatMap(({ table }) => list(get(table, 'units')).filter((unit) => get(unit, 'skill') === SOLO)).map((unit) => get(unit, 'unitId')),
+);
+
+/** « Player » is the seat of a game alone, and DCS has one of them for a whole mission. Refused: PLAYER_TAKEN. */
+export function requireSeat({ state }, skill, unitId = null) {
+  if (skill !== SOLO) return;
+  const [other] = indexOf(state.docs.mission.root)
+    .pieces.flatMap(soloIn)
+    .filter((id) => id !== unitId);
+  if (other !== undefined) throw new Refusal('PLAYER_TAKEN', { unitId: other });
 }
 
 /** Has the aircraft a radio for this frequency? Where the tables do not know its radios, nobody can tell. */

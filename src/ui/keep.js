@@ -1,15 +1,17 @@
 /**
  * The work keeps itself on the device, as the .miz it would give, a moment after each change. Reloading the page brings it back; the home
- * page offers the last ones. When the device will not keep it, a line says so and leaving asks first.
+ * page offers the last ones. When the device will not keep it, a line says so and leaving asks first. Two tabs may have the same work: the
+ * second one to change it says so, and writes over the other only if the user wants it.
  */
 import { draftMiz, openMiz } from '../core/miz.js';
 import { createStore } from '../core/store.js';
 import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
-import { forget, keep, readAllKept } from './device.js';
+import { newId } from './app.js';
+import { forget, keepUnless, readAllKept } from './device.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
-import { confirmLoss } from './kit.js';
+import { button, confirmLoss } from './kit.js';
 import { sayRefusal } from './refusals.js';
 import { titleOf } from './titles.js';
 
@@ -35,9 +37,22 @@ const OPEN_HERE = 'mg.work';                    // in sessionStorage: the work o
 export function keepWork(app) {
   const element = el('div', { class: 'mg-status', role: 'status' });
   let works = [], written = null, noted = null, kept = null, writing = Promise.resolve(), timer = 0, problem = '';
+  let mine = 0, opened = 0, other = null;                   // when this tab last wrote or read the work; what another tab wrote since
 
-  const render = () => element.replaceChildren(...(problem && app.store
+  const render = () => element.replaceChildren(...(!app.store ? [] : other ? conflict() : problem
     ? [el('p', {}, el('b', {}, t('keep.failed.title')), ' ', t(`keep.failed.${problem}`), ' ', t('keep.failed.advice'))] : []));
+
+  function conflict() {
+    const settle = run => () => {
+      const theirs = other;
+      other = null;
+      run(theirs);
+    };
+    return [el('p', {}, el('b', {}, t('keep.other.title')), ' ', t('keep.other.text')), el('div', { class: 'mg-row' },
+      button({ label: t('keep.other.both'), onClick: settle(() => app.setWork({ id: newId() })) }),
+      button({ label: t('keep.other.mine'), onClick: settle(({ savedAt }) => { mine = savedAt; flush(); }) }),
+      button({ label: t('keep.other.theirs'), onClick: settle(resume) }))];
+  }
 
   /** Nothing is lost with an empty map that nobody touched. */
   const worthKeeping = () => app.store && (app.store.state.archive || app.store.canUndo || app.store.canRedo);
@@ -46,13 +61,18 @@ export function keepWork(app) {
 
   async function write() {
     clearTimeout(timer);
-    if (!pending()) return;
+    if (!pending() || other) return;
     const { store: { state }, work } = app;
     [written, noted] = [state, work];
     try {
       const copy = { ...work, title: titleOf(app), theatre: state.theatre, groups: groups(state).length, savedAt: Date.now(),
         bytes: await draftMiz(state) };
-      await keep('work', work.id, copy);
+      other = await keepUnless('work', work.id, copy, ({ savedAt }) => savedAt !== mine);
+      if (other) {
+        written = null;
+        return render();
+      }
+      mine = copy.savedAt;
       kept = state;
       problem = '';
       await setWorks([copy, ...works.filter(({ id }) => id !== work.id)]);
@@ -74,7 +94,10 @@ export function keepWork(app) {
 
   app.onChange(what => {
     if (what === 'mission') {
-      written = null;
+      [other, mine] = [null, opened];
+      // what was just read is kept already: writing it again would look like a change to another tab
+      [written, noted, kept] = opened ? [app.store.state, app.work, app.store.state] : [null, null, null];
+      opened = 0;
       remember(app.work?.id);
     }
     if (!['mission', 'state', 'view'].includes(what)) return;
@@ -86,9 +109,11 @@ export function keepWork(app) {
   addEventListener('pagehide', flush);
   addEventListener('beforeunload', event => wouldBeLost() && event.preventDefault());
 
-  async function resume({ id, fileName, intel, side, bytes }) {
+  async function resume({ bytes, ...work }) {
     try {
-      app.openMission(createStore(await openMiz(bytes), { terrain: app.terrain, tables: loadTables() }), { id, fileName, intel, side });
+      const state = await openMiz(bytes);
+      opened = work.savedAt;
+      app.openMission(createStore(state, { terrain: app.terrain, tables: loadTables() }), work);
     } catch (error) {
       if (!error.code) throw error;
       sayRefusal(error);
@@ -115,8 +140,8 @@ export function keepWork(app) {
       } catch {
         return;                                 // nothing is kept here: the first change will say it
       }
-      const mine = works.find(({ id }) => id === remembered());
-      if (mine && !app.store) await resume(mine);
+      const last = works.find(({ id }) => id === remembered());
+      if (last && !app.store) await resume(last);
     },
   };
 }

@@ -46,8 +46,13 @@ jobs:
           python -B tools/fetch_mission_plan.py "$RUNNER_TEMP/mp"
           echo "MG_MP=$RUNNER_TEMP/mp" >> "$GITHUB_ENV"
 
+      # the branch of one lot does not carry the built page: it is built here, so that the whole suite can play on it
       - name: Check that dist/ is what the sources build
-        run: python -B build_mission_generator.py --mp "$MG_MP" --check
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main|lot/integration*) python -B build_mission_generator.py --mp "$MG_MP" --check ;;
+            *) python -B build_mission_generator.py --mp "$MG_MP" ;;
+          esac
 
       - name: Install the test tools
         run: |

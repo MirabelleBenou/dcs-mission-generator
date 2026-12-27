@@ -138,6 +138,19 @@ test('an objective that drives is met on its way: a flight may go to any place o
   assert.deepEqual(said('OBJECTIVE_OFF_ROUTE').params.found.map(({ distanceM }) => distanceM), [9000]);
 });
 
+test('two flights that meet the same column in two places are each judged from their own', () => {
+  const { does, said } = scene();
+  const route = [{ pos: at(80000, 0), speedKmh: 40 }];
+  const column = does('add_group', { side: 'red', country: 'USSR', units: [{ type: 'T-55' }], pos: at(20000, 0), route });
+  does('set_objective', { groupId: column.groupId });
+  does('add_group', { ...SA6, pos: at(25000, 0) });
+  const goes = (name, ...xs) => does('add_flight', { ...PHANTOMS, name, role: 'cas', route: xs.map((x) => ({ pos: at(x, 0) })) });
+  goes('BY THE BATTERY', 100000, 30000);
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'good', 'it covers the column there: nobody can keep out of it');
+  goes('FURTHER ON', 100000, 75000, 40000);
+  assert.deepEqual(said('ROUTE_UNDER_FIRE').params.found.map(({ name }) => name), ['FURTHER ON']);
+});
+
 test('a flight that waits on its stand for the hour of its first point has no longer way for that', () => {
   const { does, said } = scene();
   const { groupId } = does('add_flight', { ...PARKED, airbaseId: 14 });

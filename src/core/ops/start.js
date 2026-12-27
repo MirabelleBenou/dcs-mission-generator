@@ -1,0 +1,95 @@
+/** Another start for a flight that is there: another airfield, other stands, a pad, the engines, the air. */
+import { assign, get, relist, setIn } from '../lua.js';
+import { findGroup, mapUnits, saveGroup } from '../edit.js';
+import { isAircraft, placeOf } from '../kinds.js';
+import { pointsOf, putRoute, withHeading } from '../route.js';
+import { befriend } from '../stands.js';
+import { STARTS, START_REFUSALS, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
+import { groupById } from '../views.js';
+import { Refusal } from '../refusal.js';
+import { DEGREES, ID, NAME, POINT, REFUSALS, defineOp, fields } from './define.js';
+
+const NOT_ON_STAND = { parking: undefined, parking_id: undefined };
+const NO_BASE = { airdromeId: undefined, helipadId: undefined, linkUnit: undefined, grassAirfieldId: undefined };
+
+const PARKS = ['parkingCold', 'parkingHot'],
+  ON_GROUND = ['groundCold', 'groundHot'];
+
+/** Does the flight stay where it is, and change only its engines? */
+function staysThere(view, { start, airbaseId, padId, stands, pos, headingDeg }) {
+  const [now] = view.route;
+  if (headingDeg !== undefined || stands || pos) return false;
+  if (ON_GROUND.includes(start)) return ON_GROUND.includes(now.type);
+  const same = (asked, has) => asked === undefined || asked === has;
+  return PARKS.includes(start) && PARKS.includes(now.type) && same(airbaseId, now.airbaseId) && same(padId, now.padUnitId);
+}
+
+/** What the flight keeps of its start when it is not told: its base, or its place when it leaves the base. */
+function kept(view, { start, airbaseId, padId, pos }) {
+  const [now] = view.route,
+    [{ x, y }] = view.units,
+    parks = PARKS.includes(start);
+  if (!parks && start !== 'runway') return { pos: pos ?? { x, y } };
+  if (airbaseId !== undefined || padId !== undefined) return {};
+  return parks && now.padUnitId !== null ? { padId: now.padUnitId } : { airbaseId: now.airbaseId ?? undefined };
+}
+
+export const setStart = defineOp({
+  name: 'set_start',
+  touches: true,
+  summary: 'Changes where and how a flight starts: airfield, stands, pad, engines, on the ground or in the air. Its route follows.',
+  input: fields({
+    groupId: ID,
+    start: { enum: Object.keys(STARTS) },
+    'airbaseId?': ID,
+    'padId?': ID,
+    'stands?': { type: 'array', minItems: 1, items: NAME },
+    'pos?': POINT,
+    'headingDeg?': DEGREES,
+  }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.notForCategory,
+    REFUSALS.badGround,
+    REFUSALS.outside,
+    REFUSALS.noTime,
+    REFUSALS.wrongStand,
+    ...START_REFUSALS.filter(({ code }) => code !== 'NEED_POSITION'), // without one, the flight starts where it is
+  ],
+  returns: { stands: 'the names of the stands, or the places on the pad, or null', route: 'the points now, as in `GroupView.route`' },
+  run(ctx, { groupId, start, headingDeg, ...wanted }) {
+    const placement = findGroup(ctx.state, groupId),
+      { table, category, side } = placement;
+    if (!isAircraft(category)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'start', category });
+    const view = groupById(ctx.state, groupId),
+      ways = ['route', 'points'];
+    if (staysThere(view, { start, headingDeg, ...wanted })) {
+      const [first, ...rest] = pointsOf(table),
+        started = setIn(table, ways, relist(get(table, ...ways), [assign(first, STARTS[start]), ...rest]));
+      return answer(saveGroup(ctx.state, placement, started), groupId);
+    }
+    const [, next] = view.route,
+      count = view.units.length,
+      asked = { start, ...wanted, ...kept(view, { start, ...wanted }) };
+    requireStart({ ...asked, count, legs: view.route.length - 1, headingDeg });
+    const flight = { ...asked, side, category, count, groupId, type: view.units[0].type, headingDeg: headingDeg ?? view.headingDeg },
+      { airdromeId: airbaseId } = tieOf(asked);
+    const base = airbaseId === undefined ? { state: ctx.state, joined: false } : befriend(ctx.state, airbaseId, side),
+      level = levelAtStart(ctx, { category, start, level: next && { altM: next.altM, altRef: next.altRef, speedKmh: next.speedKmh } }),
+      places = placesOf(ctx, flight);
+    const parked = mapUnits(table, (unit, i) => ({ ...NOT_ON_STAND, ...places[i], ...level })),
+      placed = headingDeg === undefined ? parked : withHeading(parked, category, () => headingDeg),
+      [first, ...rest] = pointsOf(table);
+    const tied = { ...NO_BASE, ...tieOf(asked) },
+      at = assign(first, { ...placeOf(get(placed, 'units', 1)), ...level, ...STARTS[start], ...tied, ETA_locked: true }),
+      { table: routed } = putRoute(ctx, { table: placed, category }, [at, ...rest]);
+    const joined = { code: 'AIRBASE_JOINED_SIDE', params: { airbaseId, side }, refs: [{ kind: 'airbase', id: airbaseId }] };
+    return answer(saveGroup(base.state, placement, routed), groupId, base.joined ? [joined] : []);
+  },
+});
+
+function answer(state, groupId, warnings = []) {
+  const { units, route } = groupById(state, groupId),
+    parks = PARKS.includes(route[0].type);
+  return { state, changed: [{ kind: 'group', id: groupId }], stands: parks ? units.map((unit) => unit.stand) : null, route, warnings };
+}

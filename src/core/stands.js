@@ -41,11 +41,14 @@ const parkedIn = memo(({ category, all }) => {
 });
 
 /**
- * The stands of an airfield that a type fits on: `{ ...stand, takenBy }`, `takenBy` being the id of a group or null.
+ * The stands of an airfield that a type fits on: `{ ...stand, takenBy }`, `takenBy` being the id of a group or null. Those of the group
+ * `movingId` are free: it is leaving them.
  * @param {{ state: object, terrain: object, tables: object }} ctx
  */
-export function standsFor({ state, terrain, tables }, airbaseId, category, type) {
-  const near = indexOf(state.docs.mission.root).pieces.flatMap(parkedIn),
+export function standsFor({ state, terrain, tables }, airbaseId, category, type, movingId) {
+  const near = indexOf(state.docs.mission.root)
+      .pieces.flatMap(parkedIn)
+      .filter(({ groupId }) => groupId !== movingId),
     sizeM = typeInfo(tables, category, type)?.sizeM;
   return findAirfield(terrain, airbaseId)
     .stands.filter((stand) => fits(stand, category, sizeM))
@@ -53,11 +56,11 @@ export function standsFor({ state, terrain, tables }, airbaseId, category, type)
 }
 
 /**
- * Free stands for a flight, close to one another, from `from` or from the middle of the airfield.
+ * Free stands for a flight, close to one another, from `from` or from the middle of the airfield; `movingId` is the flight, if it is there.
  * Refused: NO_STAND; for the stands that were asked for by name, NOT_FOUND, STAND_TAKEN and WRONG_STAND.
  */
-export function chooseStands(ctx, airbaseId, category, type, count, { names, from } = {}) {
-  const usable = standsFor(ctx, airbaseId, category, type),
+export function chooseStands(ctx, airbaseId, category, type, count, { names, from, movingId } = {}) {
+  const usable = standsFor(ctx, airbaseId, category, type, movingId),
     field = findAirfield(ctx.terrain, airbaseId);
   if (names) return names.reduce((chosen, name) => [...chosen, namedStand(field, usable, name, chosen)], []);
   const chosen = [];

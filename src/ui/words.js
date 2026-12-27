@@ -1,4 +1,4 @@
-/** Words and numbers as the user reads them: the names of types and sides, distances, hours. */
+/** Words and numbers as the user reads them: the names of types and sides, numbers, hours; distances are in units.js. */
 import { loadTables, typeInfo } from '../core/tables.js';
 import { wordsOf } from '../export/words.js';
 import { hasText, language, t } from './i18n.js';
@@ -7,7 +7,7 @@ import { typeName } from './names.js';
 /** The name of a type whose category is not known, as in a refusal. @param {string} type */
 export function anyTypeName(type) {
   const tables = loadTables(), category = ['vehicle', 'static', 'plane', 'helicopter'].find(item => typeInfo(tables, item, type));
-  return category ? typeName(tables, category, type) : type;
+  return typeName(tables, category ?? 'vehicle', type);
 }
 
 /** 'Bleu', 'Rouge', 'Neutre'. */
@@ -22,9 +22,6 @@ export function composition({ units, category }) {
 
 /** The numbers, the places and the days as the briefing says them. */
 export const spoken = () => wordsOf(language());
-
-/** « 400 m », « 2,5 km », « 53 km ». @param {number} metres */
-export const distanceText = metres => spoken().distance(metres);
 
 /** A number as the language writes it. @param {number} value */
 export const number = value => value.toLocaleString(language());

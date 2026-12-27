@@ -7,11 +7,12 @@ import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
 import { warningText } from '../refusals.js';
 import { showOnMap } from '../rp.js';
-import { piecesText, setOf, setTitle } from '../sets.js';
+import { countOf, piecesText, setOf, setTitle } from '../sets.js';
 import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
-import { composition, distanceText, number } from '../words.js';
+import { distanceText } from '../units.js';
+import { composition, number } from '../words.js';
 import { checksSection } from './checks.js';
 import { drawnText, whyList } from '../why.js';
 
@@ -35,7 +36,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
-    all.length > 0 && facts(all, objective),
+    all.length > 0 && facts(state, all, objective),
     checksSection(app),
     state.meta.generator && drawSection(state.meta.generator, generator),
     flights(ours, theirs, row),
@@ -68,22 +69,26 @@ function strangeThings(store) {
 function drawSection({ order, refused = [], summary }, generator) {
   const why = summary?.objective?.why ?? [];
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
-    summary: summary ? t('list.budget', { points: summary.threatPoints, budget: summary.budget })
+    summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
       : t('order.seed.short', { seed: order.seed }), body: [
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
+      summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { points: summary.unspent.points })),
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }
 
 // ---- the numbers
 
-function facts(all, objective) {
+function facts(state, all, objective) {
   const players = all.filter(group => group.players > 0), [first] = players;
   const ground = all.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
   const last = [number(ground), t('list.groundUnits', { n: ground })];
   if (!objective || !first) {
     const seats = players.reduce((sum, group) => sum + group.players, 0);
-    return factsRow([[number(all.length), t('list.groups', { n: all.length })], [number(seats), t('list.seats', { n: seats })], last]);
+    const count = countOf(state), grouped = count.sets < count.groups;
+    const what = grouped ? `${t('list.sets', { n: count.sets })}, ${t('count.groups', { n: count.groups })}`
+      : t('list.groups', { n: count.groups });
+    return factsRow([[number(count.sets), what], [number(seats), t('list.seats', { n: seats })], last]);
   }
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
   return factsRow([[distanceText(distance(first, objective)), t('list.toObjective')],
@@ -132,7 +137,9 @@ function setRow(app, set, context) {
     open && el('div', { class: 'mg-set-pieces' }, ...members.map(group => pieceRow(app, group))));
 }
 
-const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
+/** Touched here, a group of a set is in hand by itself. */
+const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id, alone: true },
+  picture: drawing(groupLook(group, loadTables())),
   title: group.name, detail: composition(group), distanceM: null });
 
 const isTouched = ({ meta }) => Boolean(meta?.touched);
@@ -153,7 +160,8 @@ function targetRow(app, target) {
 }
 
 function row(app, { ref, picture, title, detail, distanceM, show = () => app.session.show(ref) }) {
-  const chosen = app.session.selection.get(), on = chosen?.kind === ref.kind && chosen.id === ref.id;
+  const chosen = app.session.selection.get();
+  const on = chosen?.kind === ref.kind && chosen.id === ref.id && chosen.alone === Boolean(ref.alone);
   return el('button', { type: 'button', class: 'mg-item', 'aria-current': on ? 'true' : null, onclick: () => {
     app.session.selection.set(ref);
     show();

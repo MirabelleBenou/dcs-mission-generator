@@ -231,7 +231,7 @@ test('another type takes away what belonged to the old one', async () => {
   );
   does('set_unit', { unitId: 131, type: 'F-15C' });
   const strike = get(tableOf(store.state, 13), 'units', 1);
-  assert.deepEqual([get(strike, 'type'), get(strike, 'livery_id')], ['F-15C', undefined]);
+  assert.deepEqual([get(strike, 'type'), get(strike, 'livery_id')], ['F-15C', '12th Fighter SQN (AK)']);
 });
 
 test('the statics of a template take the name of their piece; what a static does not take is refused', async () => {

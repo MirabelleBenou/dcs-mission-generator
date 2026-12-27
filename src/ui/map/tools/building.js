@@ -1,7 +1,7 @@
 /** The tool that puts a building, or any static that we know. */
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
-import { countryOf, put, sideField, tapText, typeField } from '../place.js';
+import { countryOf, inARowButton, put, sideField, tapText, typeField } from '../place.js';
 
 const START = { side: 'red', type: '.Command Center' };
 const now = ({ session }) => ({ ...START, ...session.tool.get().options });
@@ -10,12 +10,14 @@ const now = ({ session }) => ({ ...START, ...session.tool.get().options });
 export const buildingTool = {
   id: 'building',
   icon: 'building',
+  wording: ({ inARow }) => inARow,
   options(app) {
     const { side, type } = now(app);
     return [
       sideField(app, side),
       typeField(app, { label: t('tool.building'), types: loadTables().statics.types, value: type,
         familyOf: ({ role }) => t(`building.${role}`) }),
+      inARowButton(app),
       tapText(t('tool.tapToPlace')),
     ];
   },

@@ -26,11 +26,12 @@ export const blankMap = {
     app.openMission(createStore(blankMission(tables), { terrain: app.terrain, tables }));
     app.show('map');
     setMode('edit');
+    document.querySelector('.mg-tool-row button')?.focus({ preventScroll: true });       // the button that was pressed is gone
   },
 };
 
-/** What is said wherever a mission can leave the page, until one has been flown. @param {Object} build */
-export const notTried = build => !build.triedInDcs && notice({ title: t('notTried.title'), text: t('notTried.text') });
+/** How far DCS has gone with a mission of ours: said wherever one can leave the page, until players have flown it. @param {Object} build */
+export const triedInDcs = ({ inDcs }) => inDcs !== 'flown' && notice({ title: t(`inDcs.${inDcs}.title`), text: t(`inDcs.${inDcs}.text`) });
 
 /**
  * @param {import('./app.js').App} app
@@ -43,7 +44,7 @@ export const homePage = (app, { build, starts }, keeper) => el('div', { class: '
   el('div', { class: 'mg-cards' }, ...starts.map(start => card({ icon: start.icon, version: start.version,
     title: t(`start.${start.id}.title`), text: t(`start.${start.id}.text`), onClick: start.run && (() => start.run(app)) }))),
   keptWorks(app, keeper),
-  notTried(build));
+  triedInDcs(build));
 
 /** What was being worked on, kept on this device: one touch and it is back. */
 function keptWorks(app, keeper) {

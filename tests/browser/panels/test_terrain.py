@@ -1,7 +1,7 @@
 """The terrain: downloaded once, checked, kept; and what the page says when it cannot be."""
 import pytest
 
-from user import ANY_ORIGIN, INDEX, TERRAIN
+from user import ANY_ORIGIN, INDEX, TERRAIN, open_miz
 
 FAILED = r'Failed to load resource'
 STATUS = '.mg-status'
@@ -50,7 +50,7 @@ def test_a_download_that_fails_says_why_and_the_page_goes_on(online, why, answer
     mission.start('blank')
     assert mission.run('add_group', {'side': 'red', 'country': 'USSR', 'pos': {'x': 0, 'y': 0}, 'units': [{'type': 'T-55'}]})
     mission.tab('mission')
-    assert mission.text('check.GROUND_NOT_LOOKED_AT.wrong') in mission.page.locator('.mg-checks').inner_text()
+    assert mission.text('check.notLooked.noTerrain') in mission.page.locator('.mg-checks').inner_text()
 
 
 def test_the_file_can_be_chosen_by_hand_and_is_checked_as_well(online, tmp_path):
@@ -75,3 +75,63 @@ def test_a_device_with_no_room_left_says_so_and_the_terrain_serves_all_the_same(
     full = """IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };"""
     mission = online(script=full).with_terrain()
     mission.page.locator('#toast', has_text=mission.text('terrain.notKept.noRoom')).wait_for()
+
+
+# ---- the generator cannot do without it
+
+def slowly(waiting):
+    """The network gives nothing until the test says so; a script then hands the bytes over in two halves."""
+    return dict(terrain=lambda route: waiting.append(route), script="""
+      const network = window.fetch;
+      window.fetch = async (...asked) => {
+        const { body } = await network(...asked), bytes = new Uint8Array(await new Response(body).arrayBuffer());
+        const half = Math.floor(bytes.length * 0.43);
+        return new Response(new ReadableStream({ async start(stream) {
+          stream.enqueue(bytes.slice(0, half));
+          await new Promise(done => { window.giveTheRest = done; });
+          stream.enqueue(bytes.slice(half));
+          stream.close();
+        } }));
+      };""")
+
+
+@pytest.mark.parametrize('width', [390, 1440])
+def test_a_draw_asked_for_during_the_download_starts_when_the_terrain_is_there(online, width):
+    waiting = []
+    mission = online(width, 844, touch=width < 1024, **slowly(waiting))
+    page = mission.page
+    mission.start('generate')
+    page.wait_for_timeout(100)
+    waiting[0].fulfill(body=TERRAIN.read_bytes(), headers=ANY_ORIGIN)
+    page.wait_for_function('Boolean(window.giveTheRest)')
+    main = page.locator('.mg-foot .mg-primary')
+    assert main.inner_text() == mission.text('order.generate')
+    main.click()
+    assert main.inner_text() == mission.text('order.waiting', percent=42)
+    assert page.evaluate('missionGenerator.store') is None and page.locator('#toast.show').count() == 0
+    page.evaluate('giveTheRest()')
+    page.wait_for_function('missionGenerator.store?.state.meta.generator')
+
+
+def test_going_back_gives_the_draw_up(online):
+    waiting = []
+    mission = online(terrain=lambda route: waiting.append(route))
+    mission.start('generate')
+    mission.button('order.generate').click()
+    mission.button('order.back').click()
+    waiting[0].fulfill(body=TERRAIN.read_bytes(), headers=ANY_ORIGIN)
+    mission.with_terrain()
+    mission.page.wait_for_timeout(300)
+    assert mission.page.evaluate('missionGenerator.store') is None
+
+
+def test_without_a_terrain_the_order_says_from_the_start_that_nothing_can_be_drawn(online, small_miz):
+    mission = online(terrain=lambda route: route.abort(), allow=FAILED)
+    page, cannot = mission.page, mission.page.locator('.mg-panel .mg-notice', has_text=mission.text('order.cannot'))
+    mission.button('terrain.retry').wait_for()
+    mission.start('generate')
+    assert mission.text('order.cannot.missing') in cannot.inner_text() and mission.button('order.generate').is_disabled()
+    mission.button('order.back').click()
+    open_miz(mission, small_miz('Ailleurs', theatre='Caucasus'))
+    mission.button('foot.generate').click()
+    assert mission.text('order.cannot.unknown', name='Caucase') in cannot.inner_text() and mission.button('order.generate').is_disabled()

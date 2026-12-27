@@ -4,7 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { listOperations } from '../../../src/core/ops/registry.js';
-import { REASONS, REFUSALS } from '../../../src/engine/why.js';
+import { draw } from '../../../src/engine/draw.js';
+import { OBJECTIVE_KINDS } from '../../../src/engine/kinds.js';
+import { REASONS, REFUSALS, UNSPENT } from '../../../src/engine/why.js';
+import { flatland } from '../engine/flatland.js';
+import { EVERYTHING, blank, orderWith } from '../engine/mission_kit.js';
 import { smallMission, tables } from '../core/helpers.js';
 
 const root = new URL('../../../src/', import.meta.url);
@@ -44,6 +48,22 @@ test('each check has its name, and says what is wrong', async () => {
 test('the generator gives its reasons and its refusals in sentences', () => {
   allHave(Object.keys(REASONS), code => [`why.${code}`]);
   allHave(REFUSALS, code => [`draw.${code}`]);
+  allHave(UNSPENT, code => [`unspent.${code}`]);
+});
+
+test('every role that the generator can name has its words', () => {
+  // what its sources write: the role of a refusal, the slot of a group, what the purse buys; that of `add_flight` is another word
+  const written = codesOf('engine/',
+    /(?:(?<!player: \w+, )role: |slot: |nothing\(|orRefuse\(|said\([^']*, |\.(?:add|addSecond|cover)\()['`]([a-zA-Z]+)/g);
+  assert.ok(new Set(written).size > 10);
+  // and what it says over many orders
+  const said = OBJECTIVE_KINDS.flatMap(kind => ['easy', 'hard'].flatMap(difficulty => ['A', 'B'].flatMap(seed => {
+    const players = { flights: [{ type: 'Mi-24P', count: 1 }] };
+    const order = orderWith({ seed, difficulty, objective: { kind }, extras: EVERYTHING, players });
+    return draw(order, { terrain: flatland, state: blank(), tables }).refused.map(({ role }) => role);
+  })));
+  assert.ok(said.length > 0);
+  allHave([...written, ...said], role => [`draw.role.${role}`]);
 });
 
 test('what an export leaves out is said', () => {
