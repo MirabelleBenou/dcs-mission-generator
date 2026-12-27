@@ -1,0 +1,92 @@
+/** What is around the groups: the name of the mission, its day and hour, its weather, the side of each country and of each airfield. */
+import { loadTables } from '../../core/tables.js';
+import { briefing, clock, countriesOfSides, weather } from '../../core/views.js';
+import { act, tryTo } from './run.js';
+import { el } from '../dom.js';
+import { t } from '../i18n.js';
+import { button, field, note, section, segmented, select, textField } from '../kit.js';
+import { sideLabel, sideMark } from '../side.js';
+import { sideOfPlayers } from '../titles.js';
+import { hourText, sideName, spoken } from '../words.js';
+import { noMission } from './empty.js';
+import { weatherSection } from './weather.js';
+
+/** @type {import('../shell.js').Panel} */
+export const settingsPanel = {
+  id: 'settings',
+  icon: 'settings',
+  shows: app => app.work?.id ?? '',
+  render: app => (app.store ? settings(app) : noMission('settings')),
+};
+
+function settings(app) {
+  const { state } = app.store;
+  return el('div', {},
+    el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('settings.title')))),
+    el('div', { class: 'mg-pad' }, textField({ label: t('settings.name'), name: 'settings.name', value: briefing(state).title,
+      placeholder: app.work.fileName, onChange: title => { act(app, 'set_briefing', { title: title.trim() }, 'op.title'); } }),
+    segmented({ label: t('order.side'), name: 'settings.side', value: sideOfPlayers(app) ?? '', onChange: side => app.setWork({ side }),
+      options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) })),
+    dateSection(app, clock(state)), weatherSection(app, weather(state)),
+    sidesSection(app, countriesOfSides(state)), basesSection(app));
+}
+
+// ---- date and hour
+
+function dateSection(app, { date, startS }) {
+  const cell = (type, label, value, change) => {
+    const control = el('input', { type, name: `settings.${type}`, required: true });
+    control.value = value;
+    const cellField = field({ label, control });
+    control.addEventListener('change', () => cellField.refuse(control.value ? change(control.value) : t('settings.incomplete')));
+    return cellField;
+  };
+  const set = input => tryTo(app, 'set_date_time', input, 'op.date');
+  return section({ id: 'settings.date', title: t('settings.date'), summary: `${spoken().date(date)}, ${hourText(startS)}`, body: [
+    el('div', { class: 'mg-two' }, cell('date', t('settings.day'), date, value => set({ date: value })),
+      cell('time', t('settings.hour'), hourText(startS), value => {
+        const [hours, minutes] = value.split(':').map(Number);
+        return set({ startS: hours * 3600 + minutes * 60 });
+      }))] });
+}
+
+// ---- who is on which side
+
+function sidesSection(app, sides) {
+  const { countries } = loadTables().countries, nameOf = new Map(Object.entries(countries).map(([name, { id }]) => [id, name]));
+  const names = side => sides[side].map(id => nameOf.get(id) ?? `n° ${id}`).sort();
+  return section({ id: 'settings.sides', title: t('sides.title'), open: false,
+    summary: t('sides.count', { blue: sides.blue.length, red: sides.red.length }),
+    body: [...['blue', 'red'].map(side => onSide(side, names(side))), note(t('sides.text')),
+      ...mover({ name: 'sides', label: t('sides.country'), options: Object.keys(countries).sort()
+        .map(name => ({ value: name, label: name })),
+        move: (country, side) => tryTo(app, 'set_country_side', { country, side }, 'op.sides') })] });
+}
+
+/** DCS gives a flight no start on an airfield of the other side. */
+function basesSection(app) {
+  const { airbases } = app.store.run('list_airbases', { limit: 1000 }), bases = airbases.sort((a, b) => a.name.localeCompare(b.name));
+  if (!bases.length) return null;                              // the tables do not know the airfields of every theatre
+  const names = side => bases.filter(base => base.side === side).map(({ name }) => name);
+  return section({ id: 'settings.bases', title: t('bases.title'), open: false,
+    summary: t('sides.count', { blue: names('blue').length, red: names('red').length }),
+    body: [onSide('blue', names('blue')), onSide('red', names('red')), note(t('bases.text')),
+      ...mover({ name: 'bases', label: t('bases.base'), options: bases.map(({ id, name }) => ({ value: String(id), label: name })),
+        move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides') })] });
+}
+
+const onSide = (side, names) => el('p', { class: 'mg-countries' }, sideMark(side), ' ', el('b', {}, sideName(side)),
+  ` ${names.join(', ') || '–'}`);
+
+/** What the user picked last in each list: the drawing after a move shows it again. */
+const picked = {};
+
+/** A list, and the three sides that its choice can go to. `move` says why not. */
+function mover({ name, label, options, move }) {
+  if (!options.some(({ value }) => value === picked[name])) picked[name] = options[0].value;
+  const list = select({ label, name: `${name}.which`, search: true, value: picked[name], options,
+    onChange: value => { picked[name] = value; } });
+  const to = side => button({ label: t('sides.to', { side: sideName(side).toLowerCase() }), name: `${name}.${side}`,
+    onClick: () => list.refuse(move(picked[name], side)) });
+  return [list, el('div', { class: 'mg-row' }, to('blue'), to('red'), to('neutrals'))];
+}

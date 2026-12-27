@@ -2,41 +2,65 @@
  * What the parts of the page share: the open mission, the terrain, what is shown. No DOM here, so that it runs in Node too.
  *
  * @typedef {Object} App
+ * @property {import('./session.js').Session|null} session  the open mission with what is chosen and the tool in hand; null at home
  * @property {Object|null} store     the open mission: what createStore of src/core returns (ARCHITECTURE.md, section 6); null at home
+ * @property {Work|null} work       what the page knows of the open mission and the mission does not say itself; null at home
  * @property {Object|null} terrain   the terrain of the theatre: what openTerrain returns (section 7); null until it is there
  * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
  * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
- * @property {(store: Object) => void} openMission
+ * @property {(store: Object, work?: Partial<Work>) => void} openMission
+ * @property {(changes: Partial<Work>) => void} setWork
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
- * @property {(fn: (what: 'mission'|'state'|'terrain'|'view') => void) => void} onChange
- *   'mission': another one, or none; 'state': an operation, an undo or a redo; 'terrain', 'view': the property changed
+ * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'terrain'|'view') => void) => void} onChange
+ *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool': those of the
+ *   session; 'terrain', 'view': the property changed
+ *
+ * @typedef {{ id: string, fileName: string, intel: 'known'|'exact'|'none', side: 'blue'|'red'|null }} Work   `id`: under which it is kept
+ *   on the device; `fileName`: the name of the file it comes from, without its extension, or ''; `intel`: what the players are told of the
+ *   enemy; `side`: that of the players, when the user has said it
  */
+import { createSession } from './session.js';
 
-/** @returns {App} */
-export function createApp() {
+/**
+ * @param {{ sayRefusal?: (error: { code: string, params: Object }) => void }} [page]  how the page says that an operation was refused
+ * @returns {App}
+ */
+export function createApp({ sayRefusal } = {}) {
   const listeners = [];
   const tell = what => listeners.forEach(fn => fn(what));
   const app = {
     store: null,
+    session: null,
+    work: null,
     terrain: null,
     panel: 'mission',
     onMap: false,
-    openMission(store) {
+    openMission(store, { id = newId(), fileName = '', intel = 'known', side = null } = {}) {
       app.store = store;
-      store.subscribe(() => app.store === store && tell('state'));
+      app.session = createSession({ store, sayRefusal });
+      app.work = { id, fileName, intel, side };
+      // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
+      store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
+      app.session.selection.subscribe(() => tell('selection'));
+      app.session.tool.subscribe(() => tell('tool'));
       app.panel = 'mission';
       tell('mission');
     },
     closeMission() {
-      app.store = null;
+      Object.assign(app, { store: null, session: null, work: null });
       Object.assign(app, { panel: 'mission', onMap: false });
       tell('mission');
     },
     setTerrain(terrain) {
       app.terrain = terrain;
+      app.store?.setTerrain(terrain);
       tell('terrain');
+    },
+    setWork(changes) {
+      app.work = { ...app.work, ...changes };
+      tell('view');
     },
     show(view) {
       app.onMap = view === 'map';
@@ -47,3 +71,5 @@ export function createApp() {
   };
   return app;
 }
+
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

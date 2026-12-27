@@ -1,0 +1,47 @@
+/** In read mode, what the chosen thing is, in a card on the map. The panel says the rest. */
+import { distance } from '../../core/geo.js';
+import { remove } from '../actions.js';
+import { el } from '../dom.js';
+import { t } from '../i18n.js';
+import { button } from '../kit.js';
+import { map, setMode, toMgrs } from '../rp.js';
+import { whyList } from '../why.js';
+import { composition, distanceText } from '../words.js';
+import { groupLook, targetLook } from './look.js';
+
+/** @param {import('../app.js').App} app @returns {{ draw: (scene: Object) => void }} */
+export function createCard(app) {
+  const element = el('section', { class: 'mg-card-map', hidden: true, 'aria-live': 'polite' });
+  map().getContainer().parentElement.append(element);
+  let shown = null;
+  return {
+    draw({ selected, editing, tables, nameOf }) {
+      const thing = editing ? null : selected;
+      element.hidden = !thing;
+      if (thing && (shown?.thing !== thing || shown.title !== nameOf(thing))) {
+        shown = { thing, title: nameOf(thing) };
+        element.replaceChildren(...content(app, thing, tables, shown.title));
+      }
+      // the messages go above it
+      document.documentElement.style.setProperty('--mg-card-height', `${element.offsetHeight}px`);
+    },
+  };
+}
+
+function content({ session }, { kind, id, view }, tables, title) {
+  const look = el('span', { class: 'mg-card-look' });
+  look.innerHTML = (kind === 'target' ? targetLook(view) : groupLook(view, tables)).html;       // our drawing: nothing of the file is in it
+  const route = kind === 'group' && view.route.length > 1 && t('card.route', { distance: distanceText(lengthM(view)) });
+  const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });
+  return [
+    el('header', {}, look, el('b', {}, title), close),
+    kind === 'group' && el('p', {}, composition(view)),
+    el('p', {}, [toMgrs(view), route].filter(Boolean).join(', ')),
+    view.meta?.why?.length > 0 && whyList(view.meta.why),
+    el('div', { class: 'mg-card-actions' }, button({ label: t('card.edit'), onClick: () => setMode('edit') }),
+      button({ label: t('choose.delete'), onClick: () => remove(session, { kind, id }) })),
+  ].filter(Boolean);
+}
+
+/** As the crow flies from point to point; the panel gives the length on the roads. */
+const lengthM = ({ route }) => route.slice(1).reduce((sum, point, i) => sum + distance(route[i], point), 0);

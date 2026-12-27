@@ -1,9 +1,9 @@
 /** The frame of the page: the tabs, the panel, its foot, the commands on the map. */
 import { el, icon } from './dom.js';
 import { openFinish } from './finish.js';
-import { homePage } from './home.js';
-import { t } from './i18n.js';
+import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
+import { showMission } from './map/map.js';
 import { mode, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
 import { editingBar } from './tools.js';
 
@@ -14,6 +14,7 @@ import { editingBar } from './tools.js';
  * @property {import('./tools.js').Tool[]} tools
  * @property {import('./home.js').Start[]} starts
  * @property {import('./finish.js').Output[]} outputs
+ * @property {{ element: HTMLElement, render: () => void }[]} status  lines above the panel, empty when all is well: each redraws itself
  */
 
 /**
@@ -31,7 +32,7 @@ export function buildShell(app, page) {
   const foot = el('div', { class: 'mg-foot' });
   const commands = el('div', { class: 'mg-commands' });
   const tools = editingBar(app, page.tools);
-  document.getElementById('panel').append(el('div', { id: 'mg' }, sideTabs, content, foot));
+  document.getElementById('panel').append(el('div', { id: 'mg' }, sideTabs, ...page.status.map(({ element }) => element), content, foot));
   document.querySelector('.mapwrap').append(commands, tools.element);
   document.body.append(bottomTabs);
 
@@ -47,7 +48,10 @@ export function buildShell(app, page) {
   };
 
   setOpenButton(start('open').run ? () => start('open').run(app) : null);
-  onMode(name => name === 'edit' && !app.store && start('blank').run(app));
+  onMode(name => {
+    if (name === 'edit' && !app.store) start('blank').run(app);
+    else render();
+  });
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();
@@ -55,7 +59,7 @@ export function buildShell(app, page) {
     if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
   });
   render();
-  return { render };
+  return { render: () => { page.status.forEach(line => line.render()); render(); }, tapGround: tools.tap };
 }
 
 function drawTabs(app, row, tabs, current, label, withIcons) {
@@ -72,20 +76,27 @@ function drawTabs(app, row, tabs, current, label, withIcons) {
   if (focused) row.querySelector('[aria-selected=true]').focus();
 }
 
-/** Writes the panel again. The place of the scroll and the field being typed in survive, unless it is another panel. */
+/** Writes the panel again. What it shows (`panel.shows`) keeps the place of its scroll and the field being typed in. */
 function drawPanel(app, page, content) {
-  const shown = app.store ? app.panel : `${app.panel} without a mission`;
-  const same = content.dataset.shown === shown;
-  const { scrollTop } = content;
-  const name = content.contains(document.activeElement) ? document.activeElement.name : '';
   const panel = page.panels.find(item => item.id === app.panel);
-  const isHome = panel === page.panels[0] && !app.store;
-  content.replaceChildren(isHome ? homePage(app, page) : panel.render(app), signature(page.build));
+  const shown = `${panel.id} ${panel.shows?.(app) ?? ''}`, before = content.dataset.shown;
+  const name = before === shown && content.contains(document.activeElement) ? nameOf(document.activeElement) : '';
+  if (before !== undefined) scrolls.set(before, content.scrollTop);
+  content.replaceChildren(panel.render(app, page), signature(page.build));
   content.dataset.shown = shown;
   content.setAttribute('aria-label', t(`tab.${panel.id}`));
   content.querySelectorAll('.mg-section:first-of-type').forEach(section => drawFoldAll(section.parentElement));
-  content.scrollTop = same ? scrollTop : 0;
-  if (same && name) content.querySelector(`[name="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+  content.scrollTop = scrolls.get(shown) ?? 0;
+  if (name) focusOn(content.querySelector(`[name="${CSS.escape(name)}"]`));
+}
+
+const scrolls = new Map();
+/** The Route Planner puts a button of its own before each list, and hides the list. */
+const nameOf = control => control.name || (control.matches('.tbm-trigger') ? control.nextElementSibling?.name : '');
+
+function focusOn(control) {
+  if (control?.matches('select')) setTimeout(() => control.parentElement?.querySelector('.tbm-trigger')?.focus({ preventScroll: true }));
+  else control?.focus({ preventScroll: true });
 }
 
 function signature(build) {
@@ -95,10 +106,12 @@ function signature(build) {
   return el('p', { class: 'mg-signature' }, pictogram, t('family'), ' · ', version);
 }
 
-/** One full button per screen: generating before there is a mission, finishing after. */
+/** One full button per screen: that of the panel if it has its own foot; else generating before there is a mission, finishing after. */
 function drawFoot(app, page, foot, generate) {
-  const buttons = [
-    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app) }),
+  const panel = page.panels.find(item => item.id === app.panel);
+  const buttons = panel.foot?.(app) ?? [
+    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app),
+      ...generate.inFoot?.(app) }),
     app.store && button({ label: t('foot.finish'), icon: 'finish', primary: true, onClick: () => openFinish(app, page) }),
   ].filter(Boolean);
   foot.hidden = !buttons.length;
@@ -107,10 +120,11 @@ function drawFoot(app, page, foot, generate) {
 
 function drawCommands(app, commands) {
   const { store } = app;
-  const named = (key, action) => (action ? t(`${key}.named`, { action }) : t(key));
+  const named = (key, action) => (action ? t(`${key}.named`, { action: hasText(action) ? t(action) : action }) : t(key));
   const command = options => button({ ...options, iconOnly: true });
   commands.replaceChildren(
-    command({ label: t('map.overview'), icon: 'overview', onClick: () => showOnMap() }),
+    command({ label: t(store ? 'map.overview.mission' : 'map.overview'), icon: 'overview',
+      onClick: () => (store ? showMission(app) : showOnMap()) }),
     command({ label: named('undo', store?.undoLabel), icon: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
     command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }));
 }

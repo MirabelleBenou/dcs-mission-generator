@@ -1,0 +1,171 @@
+"""Opening a mission, keeping the work, giving it back: nothing that the user did is lost, nothing that they did not do changes."""
+import zipfile
+
+import pytest
+
+from user import open_miz
+
+BROKEN_STORAGE = "Object.defineProperty(window, 'indexedDB', { value: undefined });"
+
+
+def contents(path):
+    with zipfile.ZipFile(path) as archive:
+        return {info.filename: archive.read(info) for info in archive.infolist()}
+
+
+def give(mission, output='miz'):
+    """The file of an output of « Terminer… »."""
+    mission.page.locator('.mg-foot .mg-primary').click()
+    with mission.page.expect_download() as download:
+        mission.page.locator('.mg-window').get_by_role('button', name=mission.texts[f'output.{output}.title']).click()
+    mission.page.keyboard.press('Escape')
+    return download.value
+
+
+KEPT = """async () => {
+  const database = await new Promise(done => { const r = indexedDB.open('mission-generator'); r.onsuccess = () => done(r.result); });
+  const all = database.transaction('work').objectStore('work').getAll();
+  return new Promise(done => { all.onsuccess = () => done(all.result.map(({ id, title }) => ({ id, title }))); });
+}"""
+
+
+def wait_kept(page, title):
+    """The work keeps itself a moment after the last change."""
+    for _ in range(100):
+        if {'id': page.evaluate('missionGenerator.work.id'), 'title': title} in page.evaluate(KEPT):
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(f'{title} is not kept')
+
+
+def test_a_mission_opened_and_given_back_untouched_is_the_same(online, small_miz):
+    mission, path = online(), small_miz()
+    open_miz(mission, path)
+    page = mission.page
+    assert mission.text('list.untouched') in page.locator('.mg-heading p').inner_text()
+    file = give(mission)
+    assert contents(file.path()) == contents(path) and file.suggested_filename.endswith('.miz')
+
+
+def test_what_is_given_reads_back_as_what_was_on_the_screen(online, small_miz, tmp_path):
+    mission = online().with_terrain()
+    open_miz(mission, small_miz())
+    page = mission.page
+    mission.tab('settings')
+    mission.fill('settings.name', 'Deux « ponts »')
+    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': 4}], 'byBearingDeg': 90, 'byDistanceM': 200})
+    look = "() => JSON.stringify([missionGenerator.store.state.meta.groups, document.querySelector('.mg-heading h2').textContent])"
+    mission.tab('mission')
+    before, path = page.evaluate(look), tmp_path / 'again.miz'
+    give(mission).save_as(path)
+    open_miz(mission, path)
+    page.wait_for_function('missionGenerator.work.fileName === "again"')
+    assert page.evaluate(look) == before
+
+
+@pytest.mark.parametrize('start', ['file', 'blank'])
+def test_reloading_the_page_brings_the_work_back(online, server, small_miz, start):
+    mission = online(address=server + 'dcs_mission_generator.html').with_terrain()
+    page = mission.page
+    if start == 'file':
+        open_miz(mission, small_miz())
+    else:
+        mission.start('blank')
+    mission.run('set_briefing', {'title': 'Gardée'})
+    wait_kept(page, 'Gardée')
+    page.reload()
+    page.wait_for_function('window.missionGenerator?.store')
+    mission.tab('mission')
+    assert page.locator('.mg-heading h2').inner_text() == 'Gardée' and not page.evaluate('missionGenerator.store.canUndo')
+
+
+def test_closing_keeps_the_work_and_the_home_page_offers_it(online, server):
+    mission = online(address=server + 'dcs_mission_generator.html')
+    page, close = mission.page, mission.button('mission.close')
+    mission.start('blank')
+    close.click()
+    assert page.locator('.mg-home').is_visible() and page.locator('.mg-kept').count() == 0       # nobody touched it
+    for title in ('Un', 'Deux <b>'):
+        mission.start('blank')
+        mission.run('set_briefing', {'title': title})
+        close.click()
+        page.locator('.mg-home').wait_for()
+    names = page.locator('.mg-kept-line b')
+    assert names.all_inner_texts() == ['Deux <b>', 'Un']
+    names.last.click()
+    page.wait_for_function('missionGenerator.store')
+    assert page.locator('.mg-heading h2').inner_text() == 'Un'
+    close.click()
+    mission.button('home.kept.remove', name='Un').click()
+    mission.button('home.kept.verb').click()
+    page.wait_for_function("document.querySelectorAll('.mg-kept-line').length === 1")
+    assert names.all_inner_texts() == ['Deux <b>']
+
+
+def test_when_nothing_can_be_kept_the_page_says_so_and_asks_before_a_loss(online):
+    mission = online(script=BROKEN_STORAGE).with_terrain()
+    page, close = mission.page, mission.button('mission.close')
+    mission.start('blank')
+    close.click()
+    assert page.locator('.mg-home').is_visible()                                                # nothing would be lost
+    mission.start('blank')
+    mission.run('set_briefing', {'title': 'Un'})
+    page.locator('.mg-status', has_text=mission.text('keep.failed.title')).wait_for()
+    close.click()
+    page.locator('#ui-confirm').get_by_text(mission.text('mission.close.title')).wait_for()
+    page.keyboard.press('Escape')
+    assert page.locator('.mg-heading h2').inner_text() == 'Un'
+    close.click()
+    mission.button('mission.close.verb').click()
+    page.locator('.mg-home').wait_for()
+
+
+@pytest.mark.parametrize('name, content, code', [('photo', b'\x89PNG not a mission', 'NOT_A_ZIP'), ('coupee', None, 'NOT_A_ZIP')])
+def test_a_file_that_is_no_mission_is_refused_in_one_sentence(online, small_miz, tmp_path, name, content, code):
+    mission, path = online(), tmp_path / f'{name}.miz'
+    path.write_bytes(content or small_miz().read_bytes()[:500])
+    with mission.page.expect_file_chooser() as chooser:
+        mission.page.locator('#btn-open').click()
+    chooser.value.set_files(path)
+    mission.page.locator('#toast', has_text=mission.text(f'refusal.{code}')).wait_for()
+    assert mission.page.evaluate('missionGenerator.store') is None
+
+
+def test_a_mission_of_another_theatre_opens_without_a_terrain_and_says_it(online, small_miz):
+    mission = online().with_terrain()
+    page = mission.page
+    open_miz(mission, small_miz('Ailleurs', theatre='Caucasus'))
+    line = page.locator('.mg-status', has_text=mission.text('terrain.unknown.text'))
+    line.wait_for()
+    assert page.evaluate('[RPMM.state().theatre, missionGenerator.terrain]') == ['Caucasus', None]
+    assert mission.run('set_group', {'groupId': 4, 'name': 'Chars'})
+    mission.tab('settings')
+    mission.fill('settings.name', 'Au Caucase')
+    assert contents(give(mission).path())['theatre'] == b'Caucasus'
+    mission.tab('mission')
+    mission.button('mission.close').click()
+    page.wait_for_function("missionGenerator.terrain && RPMM.state().theatre === 'Syria'")
+    assert not line.is_visible()
+
+
+def test_a_map_that_cannot_be_drawn_is_refused(online, small_miz):
+    mission = online()
+    with mission.page.expect_file_chooser() as chooser:
+        mission.page.locator('#btn-open').click()
+    chooser.value.set_files(small_miz('Irak', theatre='Iraq'))
+    mission.page.locator('#toast', has_text='Iraq').or_(mission.page.locator('#toast', has_text='Irak')).first.wait_for()
+    assert mission.page.evaluate('missionGenerator.store') is None
+
+
+def test_leaving_right_after_a_change_asks_until_it_is_kept(online, server):
+    mission = online(address=server + 'dcs_mission_generator.html')
+    page, asked = mission.page, []
+    page.on('dialog', lambda dialog: (asked.append(dialog.type), dialog.dismiss()))
+    mission.start('blank')
+    mission.tab('settings')
+    mission.fill('settings.name', 'Pressée')
+    page.evaluate("void setTimeout(() => location.reload(), 0)")
+    wait_kept(page, 'Pressée')
+    assert asked == ['beforeunload']
+    page.reload()
+    page.wait_for_function('window.missionGenerator?.store')

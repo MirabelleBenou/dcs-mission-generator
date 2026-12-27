@@ -168,3 +168,13 @@ test('the copy of a flight that starts on the runway starts there too, on no sta
   assert.deepEqual(placeOf(second), placeOf(first));
   assert.equal(get(second, 'route', 'points', 1, 'action'), 'From Runway');
 });
+
+test('the copy of a parked flight faces the first leg from its own stand', async () => {
+  const { store, does } = await scene();
+  const { groupId } = does('add_flight', { ...without(PARKED, 'pos'), stands: ['12'], route: [{ pos: at(221570, -20000) }] });
+  const [copy] = does('duplicate_objects', { refs: [group(groupId)], to: at(0, 0) }).created;
+  const { units, route } = groupById(store.state, copy.id);
+  assert.notDeepEqual([units[0].x, units[0].y], [groupById(store.state, groupId).units[0].x, groupById(store.state, groupId).units[0].y]);
+  const wanted = (Math.atan2(route[1].y - route[0].y, route[1].x - route[0].x) * 180) / Math.PI;
+  assert.ok(Math.abs(units[0].headingDeg - ((wanted + 360) % 360)) < 0.01);
+});

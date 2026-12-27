@@ -1,28 +1,29 @@
 /** The home page: the ways to start. */
+import { blankMission } from '../core/blank.js';
+import { createStore } from '../core/store.js';
+import { loadTables } from '../core/tables.js';
 import { el } from './dom.js';
-import { t } from './i18n.js';
-import { card, notice } from './kit.js';
-import { setMode } from './rp.js';
+import { language, t } from './i18n.js';
+import { button, card, confirmLoss, note, notice } from './kit.js';
+import { setMode, theatreName } from './rp.js';
 
 /**
  * @typedef {Object} Start
  * @property {string} id         names its texts: `start.<id>.title` and `start.<id>.text`
  * @property {string} icon
  * @property {(app: import('./app.js').App) => void} [run]  without it, the start is shown with the version that brings it
+ * @property {(app: import('./app.js').App) => { label: string, onClick: () => void } | undefined} [inFoot]  what its button at the
+ *   foot of the panel says and does instead
  * @property {string} [version]
  */
-
-/** Stands in for the store of src/core, which is not plugged in yet: a mission with nothing in it and nothing to undo. */
-const nothingYet = () => ({
-  state: null, canUndo: false, canRedo: false, undoLabel: '', redoLabel: '', undo() {}, redo() {}, subscribe() {},
-});
 
 /** An empty map, ready to be edited. @type {Start} */
 export const blankMap = {
   id: 'blank',
-  icon: 'select',
+  icon: 'choose',
   run(app) {
-    app.openMission(nothingYet());
+    const tables = loadTables();
+    app.openMission(createStore(blankMission(tables), { terrain: app.terrain, tables }));
     app.show('map');
     setMode('edit');
   },
@@ -34,10 +35,32 @@ export const notTried = build => !build.triedInDcs && notice({ title: t('notTrie
 /**
  * @param {import('./app.js').App} app
  * @param {{ build: Object, starts: Start[] }} page
+ * @param {import('./keep.js').Keeper} keeper
  */
-export const homePage = (app, { build, starts }) => el('div', { class: 'mg-home' },
+export const homePage = (app, { build, starts }, keeper) => el('div', { class: 'mg-home' },
   el('header', { class: 'mg-heading mg-heading-home' }, el('img', { src: build.insignia, alt: '', width: 72, height: 72 }),
     el('div', {}, el('h2', { tabindex: -1 }, t('home.title')), el('p', {}, t('home.text')))),
   el('div', { class: 'mg-cards' }, ...starts.map(start => card({ icon: start.icon, version: start.version,
     title: t(`start.${start.id}.title`), text: t(`start.${start.id}.text`), onClick: start.run && (() => start.run(app)) }))),
+  keptWorks(app, keeper),
   notTried(build));
+
+/** What was being worked on, kept on this device: one touch and it is back. */
+function keptWorks(app, keeper) {
+  const works = keeper.works();
+  if (!works.length) return null;
+  const when = new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  return el('section', { class: 'mg-part mg-kept' }, el('h3', {}, t('home.kept')), ...works.map(work => {
+    const name = work.title || t('mission.unnamed');
+    const text = [theatreName(work.theatre), t('home.kept.groups', { n: work.groups }), when.format(work.savedAt)].join(', ');
+    return el('div', { class: 'mg-kept-line' }, card({ icon: 'file', title: name, text, onClick: () => keeper.resume(work) }),
+      button({ label: t('home.kept.remove', { name }), icon: 'trash', iconOnly: true, quiet: true,
+        onClick: () => remove(app, keeper, work, name) }));
+  }), note(t('home.kept.text')));
+}
+
+async function remove(app, keeper, work, name) {
+  if (!await confirmLoss({ title: t('home.kept.ask', { name }), text: t('home.kept.lost'), verb: t('home.kept.verb') })) return;
+  await keeper.remove(work);
+  app.show('mission');
+}

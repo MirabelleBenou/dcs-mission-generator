@@ -1,6 +1,6 @@
 /**
- * The callsigns of the flights, in the form their country uses: the name of a flight, its number and the place in it (« Enfield11 »), or a
- * number for each aircraft.
+ * The callsigns of the flights, in the form their country uses: the name of a flight, its number and the place in it (« Enfield11 »), or
+ * a number for each aircraft.
  */
 import { get, list } from './lua.js';
 import { indexOf, memo } from './walk.js';

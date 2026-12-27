@@ -169,7 +169,7 @@ const sameSpot = (a, b) => sameLook(a, b, ['x', 'y', 'action']);
 const sameArrival = (a, b) =>
   sameLook(a, b, ['speed', 'speed_locked', 'ETA_locked']) && (get(a, 'ETA_locked') !== true || sameLook(a, b, ['ETA']));
 
-/** The old leg that goes the same way as the one that ends at point `i`, as its two ends, or null. The one in the same place comes first. */
+/** The old leg that goes the same way as the one that ends at point `i`, as its two ends, or null. That of the same place comes first. */
 function oldLeg(before, points, i) {
   const same = (k) => k > 0 && k < before.length && sameSpot(before[k], points[i]) && sameSpot(before[k - 1], points[i - 1]);
   const at = same(i) ? i : before.findIndex((_, k) => same(k));
@@ -212,6 +212,12 @@ function retime(before, points, legs, category) {
   });
 }
 
+/** Did the group cross water already to come to this point? The file had it so: that is no reason to refuse to take a unit away. */
+function wasWet(terrain, before, point) {
+  const at = before.findIndex((old) => sameSpot(old, point));
+  return at > 0 && Boolean(waterOnLeg(terrain, placeOf(before[at - 1]), placeOf(point)));
+}
+
 /** Refuses a leg across the water, and a point where the group cannot stand. Only what is new is looked at. */
 function requireRoute({ terrain }, category, before, points) {
   points.forEach((point, i) => {
@@ -222,7 +228,7 @@ function requireRoute({ terrain }, category, before, points) {
     if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, {}, { index: i });
     if (!i || category !== 'vehicle' || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
     const wet = waterOnLeg(terrain, placeOf(points[i - 1]), place);
-    if (wet) throw new Refusal('BAD_GROUND', { why: 'water', index: i, ...wet });
+    if (wet && !wasWet(terrain, before, point)) throw new Refusal('BAD_GROUND', { why: 'water', index: i, ...wet });
   });
 }
 

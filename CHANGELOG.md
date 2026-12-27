@@ -19,3 +19,6 @@ Between two releases, the page shows its build number at the foot of the panel â
 - Four tabs at the left of the map: Mission, Triggers, Settings, Briefing; below 1024 pixels, five tabs at the bottom, the map being one of them.
 - The home page and its three starts. *An empty map* opens the editing mode: a bar of six tools under the map, undo and redo, and *Finishâ€¦* with what will come out. What does not work yet says which version brings it.
 - The page says that nothing has been tried in DCS yet.
+
+**The offline page**
+- `dcs_mission_generator_offline.html`, with each release: the same page with the terrain of Syria inside. Nothing is downloaded, except the map backgrounds when there is a network.

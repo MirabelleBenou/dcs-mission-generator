@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build Mission Generator: the map is the Route Planner of DCS Mission Plan (its "mission-map" profile), the rest is src/.
 
-    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan>          writes dist/dcs_mission_generator.html
-    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --check  builds in a temporary folder and compares with dist/
+    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan>                     writes dist/dcs_mission_generator.html
+    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --check             writes nothing: compares with dist/
+    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --offline <folder>  writes dcs_mission_generator_offline.html
+                                                                                               there: the same page, with its terrain
 
 The clone must be at the commit pinned in mission_plan_base.json, and unmodified. Whatever goes wrong, nothing is written and the
 exit code is not zero. The code of the Route Planner is never copied here: it enters the page through the build of the clone, then
@@ -11,6 +13,7 @@ Standard library only.
 """
 import argparse
 import base64
+import hashlib
 import json
 import re
 import subprocess
@@ -25,6 +28,8 @@ from version_block import DEV_BUILD, SUITE_VERSION, TRIED_IN_DCS  # noqa: E402
 import bundle  # noqa: E402
 
 DIST = HERE / 'dist' / 'dcs_mission_generator.html'
+OFFLINE_NAME = 'dcs_mission_generator_offline.html'
+TERRAIN = HERE / 'data' / 'terrain'
 BASE = HERE / 'mission_plan_base.json'
 BRAND = HERE / 'assets' / 'brand'
 TITLE = 'Mission Generator'
@@ -157,8 +162,9 @@ def retouch(page):
 def build_page(clone, folder):
     """The bytes of the page, built in the temporary folder."""
     out = folder / 'page.html'
-    command = [sys.executable, '-B', str(clone / 'build_route_planner.py'), '--profile', 'mission-map', '--out', str(out), '--title', TITLE,
-               '--add-css', str(HERE / 'src' / 'page.css')]
+    command = [sys.executable, '-B', str(clone / 'build_route_planner.py'), '--profile', 'mission-map', '--out', str(out), '--title', TITLE]
+    for sheet in [HERE / 'src' / 'page.css', *sorted((HERE / 'src' / 'css').glob('*.css'))]:
+        command += ['--add-css', str(sheet)]
     for script in write_inputs(folder):
         command += ['--add-js', str(script)]
     r = subprocess.run(command, capture_output=True, text=True, cwd=str(folder))
@@ -173,33 +179,64 @@ def build_page(clone, folder):
     return page.encode('utf-8')
 
 
-def write_dist(data):
-    """dist/ holds the old page or the new one, never a half."""
-    DIST.parent.mkdir(exist_ok=True)
-    part = DIST.with_suffix('.part')
+def with_terrain(page):
+    """The same page with the terrain files of the index inside, as text that the browser leaves alone; src/ui/embedded.js reads them."""
+    elements = []
+    for theatre, entry in sorted(bundle.read_json(TERRAIN / 'index.json').items()):
+        try:
+            raw = (TERRAIN / entry['file']).read_bytes()
+        except OSError as e:
+            die('data/terrain/%s unreadable (%s)' % (entry['file'], e))
+        if hashlib.sha256(raw).hexdigest() != entry['sha256']:
+            die('data/terrain/%s is not the file that index.json describes (%s)' % (entry['file'], theatre))
+        elements.append(b'<script type="text/plain" data-file="%s">%s</script>\n' % (entry['file'].encode(), base64.b64encode(raw)))
+    end = b'</body>\n</html>\n'
+    if not page.endswith(end):
+        die('the end of the page is not where the terrain goes')
+    return page[:-len(end)] + b''.join(elements) + end
+
+
+def write_page(path, data):
+    """The file is the old page or the new one, never a half."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix('.part')
     try:
         part.write_bytes(data)
-        part.replace(DIST)
+        part.replace(path)
     finally:
         part.unlink(missing_ok=True)
+
+
+def check_dist(data):
+    if not DIST.is_file():
+        die('dist/%s is missing' % DIST.name)
+    if DIST.read_bytes() != data:
+        die('dist/%s is not what this source builds: run build_mission_generator.py and commit it' % DIST.name)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Build dist/%s from src/ and a clone of dcs-mission-plan.' % DIST.name)
     parser.add_argument('--mp', required=True, help='a clone of dcs-mission-plan, at the commit of mission_plan_base.json')
-    parser.add_argument('--check', action='store_true', help='write nothing: compare with dist/ (exit code 1 if it differs)')
+    way = parser.add_mutually_exclusive_group()
+    way.add_argument('--check', action='store_true', help='write nothing: compare with dist/ (exit code 1 if it differs)')
+    way.add_argument('--offline', metavar='FOLDER', help='write %s in this folder, and leave dist/ alone' % OFFLINE_NAME)
     options = parser.parse_args(argv)
     clone = Path(options.mp).resolve()
     check_clone(clone)
+    offline = Path(options.offline).resolve() / OFFLINE_NAME if options.offline else None
+    if offline and offline.is_relative_to(HERE):
+        die('--offline writes outside the repository: this file is never committed')
     with tempfile.TemporaryDirectory(prefix='mg_build_') as folder:
         data = build_page(clone, Path(folder))
-    if not options.check:
-        write_dist(data)
-    elif not DIST.is_file():
-        die('dist/%s is missing' % DIST.name)
-    elif DIST.read_bytes() != data:
-        die('dist/%s is not what this source builds: run build_mission_generator.py and commit it' % DIST.name)
-    print('[OK] dist/%s%s - %d bytes - %s' % (DIST.name, ' is up to date' if options.check else '', len(data), version()))
+    if options.check:
+        check_dist(data)
+    elif offline:
+        data = with_terrain(data)
+        write_page(offline, data)
+    else:
+        write_page(DIST, data)
+    said = str(offline) if offline else 'dist/%s%s' % (DIST.name, ' is up to date' if options.check else '')
+    print('[OK] %s - %d bytes - %s' % (said, len(data), version()))
 
 
 if __name__ == '__main__':
