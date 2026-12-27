@@ -1,0 +1,46 @@
+# Terrain files
+
+One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.json`: theatre → file, sha256, size. `src/terrain/` reads them; `tools/terrain/` makes them. They are never embedded in the page.
+
+## What is inside
+
+| section | what | from |
+|---|---|---|
+| `ground` | one class per 100 m cell: free, water, forest, town, airfield, outside | map layers, airfields, buildings |
+| `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10 |
+| `roads` | the main roads of the whole theatre; every road inside the fine zones | map layers; F10 map tiles, zoom 14 |
+| `railways` | the railways | map layers |
+| `bridges` | the crossings of roads and railways with rivers; some decks measured one by one | map layers; F10 map tiles, zooms 15 and 16 |
+| `buildings` | footprint and heading of the buildings drawn on the map, inside the fine zones | F10 map tiles, zoom 14 |
+| `airfields` | airfields, runways, parking stands | read in the mission editor |
+| `towns` | the named places | map layers |
+
+Not known: the taxiways, isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs.
+
+## Sources and licences
+
+- **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
+- The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`.
+- The parameters of the map projection are those published by [pydcs](https://github.com/pydcs/dcs).
+
+None of this has been checked by driving on it in DCS.
+
+## Making a file again
+
+Python 3.12 or later, with `numpy`, `scipy`, `opencv-python-headless` and, for the two tools that read tiles, `scikit-image`. Each tool says what it wants with `--help`. The same inputs give the same bytes.
+
+```sh
+cd tools/terrain
+python3 elevation.py --tiles <relief tiles> --zoom 10 --out work/elevation.npy
+python3 ground.py    --layers <edition> --airfields <game/Syria.json> --buildings work/buildings.npz --elevation work/elevation.npy --out work/sections
+python3 slope.py     --elevation work/elevation.npy --source "DCS relief tiles, zoom 10" --out work/sections
+python3 roads.py     --layers <edition> --fine work/roads_fine.npz --out work/sections
+python3 railways.py  --layers <edition> --out work/sections
+python3 bridges.py   --layers <edition> --surveyed <bridges.json> --out work/sections
+python3 buildings.py --buildings work/buildings.npz --out work/sections
+python3 airfields.py --airfields <game/Syria.json> --shelters <abris/Syria.json> --out work/sections
+python3 towns.py     --layers <edition> --out work/sections
+python3 assemble.py  --sections work/sections --edition syria-20261226 --out ../../data/terrain
+```
+
+The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
