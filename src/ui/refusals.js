@@ -31,7 +31,7 @@ function sentence(family, code, params) {
 
 function written(params) {
   return Object.fromEntries(Object.entries(params).map(([name, value]) =>
-    [name, value !== null && WRITTEN[name] ? WRITTEN[name](value) : value]));
+    [name, value !== null && WRITTEN[name] ? WRITTEN[name](value) : Array.isArray(value) ? value.join(', ') : value]));
 }
 
 /** Says a refusal at the bottom of the page. @param {{ code: string, params: Object }} error */

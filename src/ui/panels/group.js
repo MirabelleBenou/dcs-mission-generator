@@ -22,7 +22,8 @@ export function groupPanel(app, generator) {
   const { state } = app.store, group = groupOfRef(state, app.session.selection.get()), { category } = group;
   const isFlight = category === 'plane' || category === 'helicopter';
   return el('div', {}, backRow(app, group), about(group),
-    group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'), body: [whyList(group.meta.why)] }),
+    group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
+      body: [whyList(group.meta.why)] }),
     isFlight && flightSection(app, group),
     category !== 'static' && routeSection(app, group),
     category === 'vehicle' && group.units.length > 1 && formationSection(app, group),
@@ -53,7 +54,8 @@ function about(group) {
   const template = group.meta?.template && templateName(group.meta.template);
   const level = group.meta?.level && t(`level.${group.meta.level}`).toLowerCase();
   return el('p', { class: 'mg-about' }, sideLabel(group.side), el('span', {}, t(source)),
-    template && el('span', {}, level ? t('group.template', { template, level }) : template), el('span', { class: 'mg-data' }, toMgrs(group)));
+    template && el('span', {}, level ? t('group.template', { template, level }) : template),
+      el('span', { class: 'mg-data' }, toMgrs(group)));
 }
 
 // ---- side and country
@@ -63,7 +65,8 @@ function countriesFor(app, group) {
   const tables = loadTables(), nameOf = new Map(Object.entries(tables.countries.countries).map(([name, { id }]) => [id, name]));
   const hasAll = name => group.units.every(({ type }) => countryHas(tables, name, group.category, type));
   const sides = countriesOfSides(app.store.state);
-  return Object.fromEntries(['blue', 'red'].map(side => [side, sides[side].map(id => nameOf.get(id)).filter(name => name && hasAll(name)).sort()]));
+  return Object.fromEntries(['blue', 'red']
+    .map(side => [side, sides[side].map(id => nameOf.get(id)).filter(name => name && hasAll(name)).sort()]));
 }
 
 function sideSection(app, group) {
@@ -85,7 +88,8 @@ function actions(app, group, generator) {
   return el('div', { class: 'mg-actions' },
     !isFlight && button({ label: isObjective ? t('group.isObjective') : t('group.makeObjective'), icon: 'target', pressed: isObjective,
       name: 'group.objective', onClick: () => act(app, 'set_objective', isObjective ? {} : { groupId: group.id }, 'op.objective') }),
-    slotOf(app.store.state, group.id) && button({ label: t('group.anotherPlace'), icon: 'dice', onClick: () => generator.another(group.id) }),
+    slotOf(app.store.state, group.id) && button({ label: t('group.anotherPlace'), icon: 'dice',
+      onClick: () => generator.another(group.id) }),
     group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
     button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'group', id: group.id }) }));
 }

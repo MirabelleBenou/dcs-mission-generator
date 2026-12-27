@@ -7,7 +7,8 @@ import { sideName } from './words.js';
 
 /** @param {import('./app.js').App} app @param {() => void} onChange */
 export const toldChoice = (app, onChange) => el('div', {},
-  segmented({ label: t('told.title'), name: 'told', value: app.work.intel, options: LEVELS.map(value => ({ value, label: t(`told.${value}`) })),
+  segmented({ label: t('told.title'), name: 'told', value: app.work.intel,
+    options: LEVELS.map(value => ({ value, label: t(`told.${value}`) })),
     onChange: intel => {
       app.setWork({ intel });
       onChange();

@@ -38,7 +38,10 @@ class Mission:
 
     def choose(self, name, value):
         """A value of a list that the Route Planner dresses: its own button hides the list."""
-        self.field(name).evaluate("""(list, value) => { list.value = value; list.dispatchEvent(new Event('change', { bubbles: true })); }""", value)
+        self.field(name).evaluate("""(list, value) => {
+          list.value = value;
+          list.dispatchEvent(new Event('change', { bubbles: true }));
+        }""", value)
 
     def unfold(self):
         self.page.evaluate("document.querySelectorAll('.mg-panel .ui-fold-head[aria-expanded=false]').forEach(head => head.click())")

@@ -55,6 +55,7 @@ export const restoreGroup = defineOp({
     const { [groupId]: touched, ...others } = named.meta.groups,
       { [groupId]: origins, ...kept } = named.origins ?? {};
     const groups = Object.freeze(meta ? { ...others, [groupId]: meta } : others);
-    return { state: Object.freeze({ ...withMeta(named, { groups }), origins: Object.freeze(kept) }), changed: [{ kind: 'group', id: groupId }] };
+    return { state: Object.freeze({ ...withMeta(named, { groups }), origins: Object.freeze(kept) }),
+      changed: [{ kind: 'group', id: groupId }] };
   },
 });

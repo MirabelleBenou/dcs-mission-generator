@@ -75,9 +75,11 @@ export const setCountrySide = defineOp({
 export const setGenerator = defineOp({
   name: 'set_generator',
   summary: 'Notes the order that the generator was given and what it said, to draw again later: nothing for DCS.',
-  input: fields({ order: { type: 'object' }, 'tries?': { type: 'object' }, 'slots?': { type: 'object' }, 'refused?': { type: 'array', items: { type: 'object' } }, 'summary?': { type: ['object', 'null'] } }),
+  input: fields({ order: { type: 'object' }, 'tries?': { type: 'object' }, 'slots?': { type: 'object' },
+    'refused?': { type: 'array', items: { type: 'object' } }, 'summary?': { type: ['object', 'null'] } }),
   run({ state }, { order, tries = {}, slots = {}, refused = [], summary = null }) {
-    return { state: withMeta(state, { generator: { order, tries, slots, refused, summary } }), changed: [{ kind: 'mission', id: 'generator' }] };
+    return { state: withMeta(state, { generator: { order, tries, slots, refused, summary } }),
+      changed: [{ kind: 'mission', id: 'generator' }] };
   },
 });
 

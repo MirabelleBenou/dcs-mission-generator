@@ -139,7 +139,7 @@ def test_every_symbol_is_drawn_in_both_styles_and_the_side_changes_it(parts):
 
 def test_an_overlay_has_its_own_height_and_the_map_can_show_points(parts):
     seen = parts.evaluate("""() => {
-      const { rp } = parts, group = rp.overlay('units', 620), at = { x: 50000, y: 20000 };
+      const { rp } = parts, group = rp.overlay('test', 620), at = { x: 50000, y: 20000 };
       rp.leaflet().circleMarker(rp.toLatLng(at), { pane: group.options.pane }).addTo(group);
       rp.showOnMap([at, { x: 60000, y: 30000 }]);
       const zoom = rp.map().getZoom(), inside = rp.map().getBounds().contains(rp.toLatLng(at));

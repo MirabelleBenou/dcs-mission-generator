@@ -6,7 +6,7 @@
  * @typedef {{ key: string, main: GroupView, members: GroupView[] }} GroupSet  `members`: all of them, the main one first
  */
 import { loadTables } from '../core/tables.js';
-import { groups } from '../core/views.js';
+import { groupById, groups } from '../core/views.js';
 import { t } from './i18n.js';
 import { groupTitle } from './titles.js';
 
@@ -18,7 +18,7 @@ export function setsOf(state) {
   if (last) return last;
   const byKey = new Map(), byGroup = new Map();
   for (const group of all) {
-    const key = keyOf(group), set = byKey.get(key) ?? { key, main: group, members: [] };
+    const key = keyOf(state, group), set = byKey.get(key) ?? { key, main: group, members: [] };
     set.members.push(group);
     byKey.set(key, set);
     byGroup.set(group.id, set);
@@ -27,8 +27,12 @@ export function setsOf(state) {
   return byGroup;
 }
 
-function keyOf({ id, side, meta }) {
-  if (meta?.set) return `group ${meta.set}`;
+function keyOf(state, { id, side, meta }) {
+  if (meta?.set) {
+    // once the main group is gone, DCS and the core may give its id to another
+    const isMain = groupById(state, meta.set)?.meta?.template === meta.template;
+    return `${isMain ? 'group' : 'rest'} ${meta.set}`;
+  }
   const onAirfield = meta?.source === 'generated' && !meta.template && meta.why?.find(({ code }) => code === 'ON_AIRFIELD');
   return onAirfield && meta.role === 'objective' ? `airfield ${onAirfield.params.airfield} ${side}` : `group ${id}`;
 }
@@ -61,7 +65,8 @@ const PARTS_OF_SAM = [
   ['command', /\b(p?cp|CC|ECS|EPP|AMG)\b/],
 ];
 const COUNTED = ['tank', 'carrier', 'artillery', 'aaa', 'radar', 'command', 'truck', 'infantry'];
-const IN_ORDER = ['launcher', 'radar', 'aaa', 'tank', 'carrier', 'artillery', 'command', 'truck', 'infantry', 'shoulder', 'vehicle', 'aircraft', 'building'];
+const IN_ORDER = ['launcher', 'radar', 'aaa', 'tank', 'carrier', 'artillery', 'command', 'truck', 'infantry', 'shoulder', 'vehicle',
+  'aircraft', 'building'];
 
 function pieceOf(tables, category, { type, kind }) {
   if (category === 'plane' || category === 'helicopter' || kind === 'Planes' || kind === 'Helicopters') return 'aircraft';

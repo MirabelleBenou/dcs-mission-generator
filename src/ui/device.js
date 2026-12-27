@@ -1,6 +1,7 @@
 /**
- * What the page keeps on the device: the terrain files and the missions being worked on. Big things, so in IndexedDB; the small settings are
- * kept by the Route Planner. Each function rejects with a DeviceError when the browser will not keep anything, or has no room left.
+ * What the page keeps on the device: the terrain files and the missions being worked on. Big things, so in IndexedDB; the small
+ * settings are kept by the Route Planner. Each function rejects with a DeviceError when the browser will not keep anything, or has no
+ * room left.
  */
 
 const NAME = 'mission-generator';

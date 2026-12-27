@@ -5,6 +5,7 @@ import { groups } from '../../core/views.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
+import { warningText } from '../refusals.js';
 import { showOnMap } from '../rp.js';
 import { piecesText, setOf, setTitle } from '../sets.js';
 import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
@@ -33,6 +34,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
   const context = { objective, unfolded, redraw: () => app.show('mission') }, row = group => groupRow(app, group, context);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
+    state.archive && strangeThings(app.store),
     all.length > 0 && facts(all, objective),
     checksSection(app),
     state.meta.generator && drawSection(state.meta.generator, generator),
@@ -43,7 +45,8 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
 
 function heading(app, { all, theirs, objective, onClose }) {
   const touched = theirs.filter(({ meta }) => meta?.touched).length;
-  const file = theirs.length > 0 && [t('list.read', { n: theirs.length }), touched ? t('list.touched', { n: touched }) : t('list.untouched')];
+  const file = theirs.length > 0 && [t('list.read', { n: theirs.length }), touched ? t('list.touched', { n: touched })
+    : t('list.untouched')];
   const about = file ? file.join(' ') : !all.length ? t('mission.empty') : objective ? t('list.objective', { objective: objective.title })
     : t('list.noObjective');
   return el('header', { class: 'mg-heading' },
@@ -51,11 +54,22 @@ function heading(app, { all, theirs, objective, onClose }) {
     button({ label: t('mission.close'), quiet: true, onClick: onClose }));
 }
 
+const saidOfFile = new WeakMap();
+
+/** What the user should know of a file that comes from outside: a module it needs, a newer DCS, units that are not known here. */
+function strangeThings(store) {
+  const { archive } = store.state;
+  if (!saidOfFile.has(archive)) saidOfFile.set(archive, store.run('describe_mission', {}).warnings);
+  const said = saidOfFile.get(archive);
+  return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(warning => el('li', {}, warningText(warning))));
+}
+
 /** What the last draw says of itself: its budget, why there, what found no place. */
 function drawSection({ order, refused = [], summary }, generator) {
   const why = summary?.objective?.why ?? [];
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
-    summary: summary ? t('list.budget', { points: summary.threatPoints, budget: summary.budget }) : t('order.seed.short', { seed: order.seed }), body: [
+    summary: summary ? t('list.budget', { points: summary.threatPoints, budget: summary.budget })
+      : t('order.seed.short', { seed: order.seed }), body: [
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
@@ -76,7 +90,8 @@ function facts(all, objective) {
     [there > 0 ? `${Math.round((first.route[there].etaS - first.route[0].etaS) / 60)} min` : '–', t('list.flightTime')], last]);
 }
 
-const factsRow = list => el('div', { class: 'mg-facts' }, ...list.map(([value, text]) => el('div', {}, el('b', {}, value), el('span', {}, text))));
+const factsRow = list => el('div', { class: 'mg-facts' },
+  ...list.map(([value, text]) => el('div', {}, el('b', {}, value), el('span', {}, text))));
 
 // ---- the groups
 
@@ -84,7 +99,8 @@ function flights(ours, theirs, row) {
   const mine = ours.filter(group => isFlight(group) && group.players > 0), inFile = theirs.filter(({ players }) => players > 0);
   if (mine.length) return part(t('list.flights'), mine.map(row));
   const seats = inFile.reduce((sum, { players }) => sum + players, 0);
-  return part(t('list.flights'), [note(inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length }) : t('list.noFlights'))]);
+  return part(t('list.flights'), [note(inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length })
+    : t('list.noFlights'))]);
 }
 
 function rolePart(app, role, ours, context) {
@@ -120,16 +136,19 @@ const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id }
   title: group.name, detail: composition(group), distanceM: null });
 
 const isTouched = ({ meta }) => Boolean(meta?.touched);
-const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'group' && objective.ref.id === group.id) ? distance(group, objective) : null);
+const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'group' && objective.ref.id === group.id)
+  ? distance(group, objective) : null);
 
 function groupRow(app, group, { objective }) {
   const title = groupTitle(group), more = title === group.name ? '' : `${group.name} · `;
   return row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
-    title: `${title}${isTouched(group) ? ' ✎' : ''}`, detail: more + composition(group), distanceM: fromFile(group) ? null : awayFrom(objective, group) });
+    title: `${title}${isTouched(group) ? ' ✎' : ''}`, detail: more + composition(group), distanceM: fromFile(group) ? null
+      : awayFrom(objective, group) });
 }
 
 function targetRow(app, target) {
-  return row(app, { ref: { kind: 'target', id: target.id }, picture: drawing(targetLook(target)), title: targetTitle(app.store.state, target),
+  return row(app, { ref: { kind: 'target', id: target.id }, picture: drawing(targetLook(target)),
+    title: targetTitle(app.store.state, target),
     detail: t('list.onMap'), distanceM: null });
 }
 
@@ -138,7 +157,8 @@ function row(app, { ref, picture, title, detail, distanceM, show = () => app.ses
   return el('button', { type: 'button', class: 'mg-item', 'aria-current': on ? 'true' : null, onclick: () => {
     app.session.selection.set(ref);
     show();
-  } }, el('span', { class: 'mg-item-picture' }, picture), el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)),
+  } }, el('span', { class: 'mg-item-picture' }, picture),
+    el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)),
   distanceM !== null && el('span', { class: 'mg-item-end' }, distanceText(distanceM)));
 }
 
@@ -157,10 +177,12 @@ function filePart(theirs, search, row) {
     const words = search.text.trim().toLowerCase();
     const found = words ? theirs.filter(group => `${group.name} ${composition(group)}`.toLowerCase().includes(words)) : theirs;
     lists.replaceChildren(...SIDES.flatMap(side => ['vehicle', 'static', 'air', 'ship'].map(kind =>
-      kindPart(found.filter(group => group.side === side && KINDS[group.category] === kind), side, kind, Boolean(words), row))).filter(Boolean),
+      kindPart(found.filter(group => group.side === side && KINDS[group.category] === kind), side, kind, Boolean(words), row)))
+        .filter(Boolean),
     found.length ? '' : note(t('list.nothingFound')));
   };
-  const field = el('input', { type: 'search', name: 'search', placeholder: t('list.search'), 'aria-label': t('list.search'), autocomplete: 'off',
+  const field = el('input', { type: 'search', name: 'search', placeholder: t('list.search'), 'aria-label': t('list.search'),
+    autocomplete: 'off',
     oninput: () => {
       search.text = field.value;
       draw();

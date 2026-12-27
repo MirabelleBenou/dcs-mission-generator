@@ -54,7 +54,8 @@ export function drawMission(app, tapGround) {
       const { store, session } = app;
       store.subscribe(() => app.store === store && redraw());
       session.onShow(ref => goTo(app, ref));
-      showMission(app);
+      if (groups(store.state).length || store.state.meta.targets.length) showMission(app);
+           // an empty mission leaves the map where it is
     }
     if (what === 'selection') followChoice(app);
     if (what !== 'view') redraw();

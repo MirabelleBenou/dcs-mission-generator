@@ -28,7 +28,8 @@ const adding = ({ session }) => Boolean(session.tool.get().options.addPoints);
 
 function addButton(app, moves) {
   const on = adding(app);
-  return button({ label: on ? t('route.done') : t(moves ? 'route.addPoints' : 'route.draw'), icon: on ? undefined : 'plus', pressed: on, name: 'route.add',
+  return button({ label: on ? t('route.done') : t(moves ? 'route.addPoints' : 'route.draw'), icon: on ? undefined : 'plus', pressed: on,
+    name: 'route.add',
     onClick: () => {
       app.session.tool.set('choose', { addPoints: !on });
       setMode('edit');
@@ -50,7 +51,8 @@ function roadNotes(legs, terrain) {
 function pointsTable(app, group, legs) {
   const flies = group.category === 'plane' || group.category === 'helicopter', ground = group.category === 'vehicle';
   const middle = flies ? t('route.altitude') : ground ? t('route.pace') : '';
-  const head = el('div', { class: 'mg-leg mg-leg-head' }, el('span', {}), el('span', {}), el('span', {}, middle), el('span', {}, 'km/h'), el('span', {}));
+  const head = el('div', { class: 'mg-leg mg-leg-head' }, el('span', {}), el('span', {}), el('span', {}, middle), el('span', {}, 'km/h'),
+    el('span', {}));
   return el('div', { class: 'mg-legs' }, head, ...group.route.map((point, index) =>
     pointRow(app, group, { point, index, leg: legs[index - 1], flies, ground })));
 }
@@ -70,7 +72,8 @@ function pointRow(app, group, { point, index, leg, flies, ground }) {
   };
   const speed = numberCell({ label: t('route.speed', { name }), name: `point.${index}.speed`, value: Math.round(point.speedKmh), min: 1,
     max: USUAL[group.category].maxKmh, disabled: tied && !index, onChange: speedKmh => set({ speedKmh }, 'op.speed'), say });
-  const altitude = flies && numberCell({ label: t('route.altitudeOf', { name }), name: `point.${index}.alt`, value: Math.round(point.altM), min: 0,
+  const altitude = flies && numberCell({ label: t('route.altitudeOf', { name }), name: `point.${index}.alt`,
+    value: Math.round(point.altM), min: 0,
     max: MOST_ALTITUDE_M, disabled: tied, onChange: altM => set({ altM }, 'op.altitude'), say });
   return el('div', { class: 'mg-leg', 'aria-current': chosen ? 'true' : null },
     el('button', { type: 'button', class: 'mg-leg-number', name: `point.${index}`, 'aria-label': t('route.show', { name }), onclick: () => {
@@ -86,7 +89,8 @@ function pointRow(app, group, { point, index, leg, flies, ground }) {
 }
 
 function numberCell({ label, name, value, min, max, disabled, onChange, say }) {
-  const control = el('input', { type: 'text', inputmode: 'numeric', name, 'aria-label': label, title: label, disabled, autocomplete: 'off' });
+  const control = el('input', { type: 'text', inputmode: 'numeric', name, 'aria-label': label, title: label, disabled,
+    autocomplete: 'off' });
   control.value = value;
   control.addEventListener('change', () => {
     const typed = Number(control.value.trim().replace(',', '.'));
@@ -98,9 +102,11 @@ function numberCell({ label, name, value, min, max, disabled, onChange, say }) {
 
 function paceList(point, index, set, say) {
   const known = MARCH_FORMATIONS.includes(point.formation);
-  const options = [...(known ? [] : [point.formation]), ...MARCH_FORMATIONS].map(pace => el('option', { value: pace, selected: pace === point.formation },
+  const options = [...(known ? [] : [point.formation]), ...MARCH_FORMATIONS]
+    .map(pace => el('option', { value: pace, selected: pace === point.formation },
     known || pace !== point.formation ? t(`pace.${pace.replace(' ', '')}`) : pace));
   const control = el('select', { name: `point.${index}.pace`, 'aria-label': t('route.paceOf', { index }),
-    onchange: () => control.value !== point.formation && say(set({ formation: control.value }, 'op.pace'), control, point.formation) }, ...options);
+    onchange: () => control.value !== point.formation && say(set({ formation: control.value }, 'op.pace'), control,
+      point.formation) }, ...options);
   return el('span', { class: 'mg-field mg-leg-pace' }, control);
 }

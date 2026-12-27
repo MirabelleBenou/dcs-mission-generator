@@ -541,6 +541,9 @@
  "warning.CALLSIGNS_CHANGED": "Les indicatifs ont changé avec le pays.",
  "warning.AIRBASE_NOT_FRIENDLY": "Sa base de départ est dans l’autre camp.",
  "warning.AIRBASE_JOINED_SIDE": "La base a rejoint le camp {side}.",
+ "warning.MODULES_REQUIRED": "Cette mission demande des modules : {modules}.",
+ "warning.NEWER_VERSION": "Cette mission vient d’une version de DCS plus récente que celles connues ici.",
+ "warning.TYPES_NOT_KNOWN": "Unités inconnues ici, elles restent telles quelles : {types}.",
 
  "group.back": "Retour à la mission",
  "group.name": "Nom du groupe",
@@ -891,5 +894,10 @@
  "piece.aircraft.one": "{n} appareil",
  "piece.aircraft.other": "{n} appareils",
  "piece.building.one": "{n} bâtiment",
- "piece.building.other": "{n} bâtiments"
+ "piece.building.other": "{n} bâtiments",
+
+ "bases.title": "Bases aériennes",
+ "bases.base": "Base à déplacer",
+ "bases.text": "Un vol ne part que d’une base de son camp.",
+ "bases.noTerrain": "Le nom des bases vient du terrain, qui n’est pas encore là."
 }

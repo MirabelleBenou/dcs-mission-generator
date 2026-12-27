@@ -57,7 +57,8 @@ function groupOptions(app, chosen, group) {
 /** « Tout le site » first: a launcher without its radar is no battery. Pressed, the whole set follows the group. */
 function togetherButton(session, { id }) {
   const { key, members } = setOf(session.store.state, id), together = isTogether(session, id);
-  return members.length > 1 && button({ label: t(together ? 'choose.wholeSite' : 'choose.thisGroup'), name: 'choose-together', pressed: together,
+  return members.length > 1 && button({ label: t(together ? 'choose.wholeSite' : 'choose.thisGroup'), name: 'choose-together',
+    pressed: together,
     onClick: () => session.tool.set('choose', { alone: together ? key : null }) });
 }
 
