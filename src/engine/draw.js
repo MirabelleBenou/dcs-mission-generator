@@ -45,16 +45,17 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   if (!terrain) return nothing('order', { code: 'NO_TERRAIN' });
   const random = (slot, retry = tries[slot] || 0) => createRandom(read.order.seed, slot, retry);
   const cleared = clearLastDraw(state, read.order, { terrain, tables });
-  const empty = createWorld({ ...read.order, objective: cleared.objective }, cleared, { terrain, tables });
+  // the world without the last draw
+  const bare = createWorld({ ...read.order, objective: cleared.objective }, cleared, { terrain, tables });
 
-  const chosen = sceneOf({ ...empty, ground: createGround(terrain, empty.mission, tables) }, random('objective'));
-  if (chosen.code) return nothing('objective', chosen, empty.players.refused);
-  const settled = settleFlights(empty, chosen);
+  const chosen = sceneOf({ ...bare, ground: createGround(terrain, bare.mission, tables) }, random('objective'));
+  if (chosen.code) return nothing('objective', chosen, bare.players.refused);
+  const settled = settleFlights(bare, chosen);
   const placed = { ...chosen, flights: settled.flights };
   placed.bases = settled.flights.length ? settled.flights.map((f) => f.base) : [chosen.base];
 
-  const front = drawFront(empty, placed);
-  const world = { ...empty, mission: withFront(empty.mission, front) };
+  const front = drawFront(bare, placed);
+  const world = { ...bare, mission: withFront(bare.mission, front) };
   const known = world.mission.threats.filter((t) => isLongArm(t.rangeM)).map(circleOf);
   const scene = { ...placed, approach: chooseApproach(random('approach'), world, placed, [...known, ...circlesOf([placed.objective])]) };
   const forces = placeForces(world, scene, random, tries);
@@ -63,7 +64,7 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   // the reasons speak of the axis that is flown
   const flown = flights.length ? { ...scene, approach: flights[0].route } : scene;
   const written = writeOperations(world, flown, { ...forces, front, removal: cleared.removal, before: state }, flights);
-  const refused = [...empty.players.refused, ...settled.refused, ...forces.refused, ...warnings(world, scene, flights)];
+  const refused = [...bare.players.refused, ...settled.refused, ...forces.refused, ...warnings(world, scene, flights)];
   const summary = { ...summarize(world, flown, forces, flights), ...written.notes };
   return {
     operations: [...written.operations, noteDraw({ order, tries, refused, summary }, written)],

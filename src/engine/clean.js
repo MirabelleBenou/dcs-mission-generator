@@ -16,10 +16,10 @@ export const siteOf = ({ id, meta }) => meta.site || `#${id}`;
  * @param {object} state
  * @param {object} order a read order
  * @param {{ terrain: object, tables: object }} context
- * @returns {{ state: object, removal: object|null, kept: object[], objective: object, last: object, fixedSides: object[] }}
+ * @returns {{ state: object, removal: object|null, kept: object[], objective: object, last: object, heldSides: object[] }}
  *   state: the mission without what goes away; removal: the refs to delete, null when there are none; kept: the groups of earlier draws
  *   that stay; objective: that of the order, or the last one when its site stays; last: what the last draw noted;
- *   fixedSides: the airfields of the last draw that somebody gave to another side since
+ *   heldSides: of the airfields that it gave to a side, those that stay as they are: somebody changed them, or a flight stays there
  */
 export function clearLastDraw(state, order, { terrain, tables }) {
   const all = groups(state);
@@ -43,7 +43,7 @@ export function clearLastDraw(state, order, { terrain, tables }) {
     state: lent.reduce((from, { airbaseId }) => run(from, 'set_airbase', { airbaseId, side: 'neutrals' }), without),
     removal: refs.length ? refs : null,
     kept, objective, last,
-    fixedSides: last.airbases.filter(({ airbaseId, side }) => sides[airbaseId] !== undefined && sides[airbaseId] !== side),
+    heldSides: last.airbases.filter((a) => sides[a.airbaseId] !== undefined && !lent.includes(a)),
   };
 }
 
@@ -58,7 +58,7 @@ function objectiveOf(state, { objective, side }, kept) {
   return isOurs && stays.length ? { ...objective, targetId: held.target, isKept: true } : objective;
 }
 
-const isSameWish = (now, then) => !then
+const isSameWish = (now, then) => !then || then.groupId !== undefined || then.targetId !== undefined
   || (now.kind === (then.kind ?? 'any') && now.near?.x === then.near?.x && now.near?.y === then.near?.y);
 
 /** The notes of the last draw. They come from the file, so anything may be in them. */
@@ -68,7 +68,7 @@ function notesOf(state) {
   const { base, objective } = summary || {};
   return {
     airbases: listOf('airbases', (a) => Number.isInteger(a.airbaseId) && (a.side === 'blue' || a.side === 'red')),
-    routes: listOf('routes', (r) => Number.isInteger(r.groupId) && Array.isArray(r.points)),
+    routes: listOf('routes', (r) => Number.isInteger(r.groupId) && Array.isArray(r.points) && r.points.every(Boolean)),
     baseId: base && Number.isInteger(base.airfieldId) ? base.airfieldId : null,
     objective: objective && Number.isFinite(objective.x) && Number.isFinite(objective.y) ? { x: objective.x, y: objective.y } : null,
   };

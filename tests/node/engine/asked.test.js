@@ -104,18 +104,16 @@ test('the runway that is announced, defended, flown over and struck is one and t
   assert.equal(summary.objective.why.find((w) => w.code === 'RUNWAY_TARGET').params.runway, '01-19');
 });
 
-test('a place is a town or an airfield, not a barracks; past 10 km, it says where to look', () => {
-  const towns = [{ name: 'SAA 312th Brigade', x: 20500, y: 5000 }, { name: 'Hama', x: 20000, y: 9000 }];
+test('a place is a town or an airfield, not a barracks; the reason says how far and which way', () => {
+  const towns = [{ name: 'SAA 312th Brigade', x: 26000, y: 10000 }, { name: 'Hama', x: 20000, y: 9000 }];
   const airfields = [airfieldAt(1, 'Vale', -60000, -65000), airfieldAt(2, 'Mid', 46000, 60000)];
   const terrain = { ...flatland, towns, airfields };
   const said = (near) => {
     const { summary } = drawn(orderWith({ sessionMin: 240, objective: { kind: 'bridge', near } }), { terrain });
-    return summary.objective.why.find((w) => /PLACE/.test(w.code));
+    return summary.objective.why.find((w) => w.code === 'NEAR_PLACE').params;
   };
-  assert.deepEqual([said({ x: 35000, y: 10000 }).code, said({ x: 35000, y: 10000 }).params.place], ['FAR_FROM_PLACE', 'Hama']);
-  assert.deepEqual([said({ x: 35000, y: 60000 }).code, said({ x: 35000, y: 60000 }).params.place], ['FAR_FROM_PLACE', 'Mid']);
-  const near = said({ x: 35000, y: 60000 }).params;
-  assert.deepEqual([near.distanceM, near.headingDeg], [11000, 180]);
+  assert.equal(said({ x: 35000, y: 10000 }).place, 'Hama', 'the barracks are nearer');
+  assert.deepEqual(said({ x: 35000, y: 60000 }), { place: 'Mid', distanceM: 11000, headingDeg: 180 });
 });
 
 test('in the sixties, the West has its Bofors: an easy or normal mission is not left without a gun', () => {

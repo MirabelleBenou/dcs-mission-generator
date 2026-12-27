@@ -2,6 +2,7 @@
 
 import { DEFENCES, OBJECTIVES, forPeriod } from './kinds.js';
 import { MAX_GROUND_UNITS, MEDIUM_RANGE_M } from './limits.js';
+import { kindOfSlot } from './names.js';
 import { LEVELS, findTemplate, inUse } from './templates.js';
 
 const OBJECTIVE_SHARE = 0.4;
@@ -170,7 +171,7 @@ function openPurse(need, means) {
     room -= choice.units;
     return choice;
   };
-  const listOf = (slot) => available(lists[slot.replace(/\d+$/, '')], means);
+  const listOf = (slot) => available(lists[kindOfSlot(slot)], means);
   const add = (slot, highest, share = 1) => {
     if (need.filled.has(slot)) return true;
     const choice = choose(listOf(slot), highest, left * share);

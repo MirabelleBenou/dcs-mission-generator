@@ -34,18 +34,16 @@ function orderOf(random, i) {
   return { order: { ...order, players: { flights: [{ groupId: groups(before)[0].id }] } }, before };
 }
 
-/** Locks, renames or turns one to three groups of the draw, as somebody would: { state, sites } */
+/** Locks, renames or gives other orders to one to three groups of the draw, as somebody would: { state, sites } */
 function touched(random, state) {
   const sites = new Set();
   let next = state;
   for (let k = 1 + Math.floor(random() * 3); k > 0; k--) {
     const g = pick(random, groups(next).filter((one) => one.meta.source === 'generated'));
-    const canTurn = g.category === 'vehicle' && !g.followsRoads && !g.meta.locked && g.meta.slot !== 'objective';
-    next = apply(next, [pick(random, [
-      { op: 'set_group', input: { groupId: g.id, locked: true } },
-      { op: 'set_group', input: { groupId: g.id, locked: false, name: `Mine ${k}` } },
-      ...(canTurn ? [{ op: 'rotate_objects', input: { refs: [{ kind: 'group', id: g.id }], byDeg: 3 } }] : []),
-    ])], syria);
+    if (!g) break; // a bridge and a flight that was there: the draw placed nothing on the ground
+    const others = g.category === 'vehicle' ? [{ locked: false, orders: { alarm: 1 } }] : [];
+    const changes = pick(random, [{ locked: true }, { locked: false, name: `Mine ${k}` }, ...others]);
+    next = apply(next, [{ op: 'set_group', input: { groupId: g.id, ...changes } }], syria);
     sites.add(g.meta.site);
   }
   return { state: next, sites };

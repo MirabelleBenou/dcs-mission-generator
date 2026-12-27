@@ -11,7 +11,6 @@ import { isLongArm } from './threats.js';
 /** Every reason the generator can give, with the names of its values. */
 export const REASONS = {
   NEAR_PLACE: ['place', 'distanceM', 'headingDeg'],
-  FAR_FROM_PLACE: ['place', 'distanceM', 'headingDeg'],
   FLIGHT_FROM_BASE: ['base', 'distanceM', 'minutes'],
   ROAD_NEARBY: ['distanceM'],
   CHOSEN_BY_YOU: [],
@@ -55,8 +54,6 @@ export const REFUSALS = [
 /** Why points are left: `summary.unspent.code`. */
 export const UNSPENT = ['ENOUGH_COVER', 'ENOUGH_UNITS'];
 
-/** Further than this, a place says where to look and no longer where it is. */
-const NEAR_PLACE_M = 10000;
 const HIGH_FROM_M = 30;
 
 /** @returns {{ code: string, params: object }} */
@@ -72,8 +69,7 @@ function nearPlace(terrain, point) {
   const near = nearestPlace(terrain, point);
   if (!near) return [];
   const { name: place, distanceM, headingDeg } = near;
-  const code = distanceM > NEAR_PLACE_M ? 'FAR_FROM_PLACE' : 'NEAR_PLACE';
-  return [because(code, { place, distanceM: round(distanceM), headingDeg: round(headingDeg) })];
+  return [because('NEAR_PLACE', { place, distanceM: round(distanceM), headingDeg: round(headingDeg) })];
 }
 
 function onHeight(terrain, point) {

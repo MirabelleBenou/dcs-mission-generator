@@ -25,12 +25,15 @@ const halves = ({ points }) => {
   return [points.slice(0, over + 1), points.slice(over)];
 };
 
-test('a site halfway is flown around, there and back, as long as the time allows it', () => {
+test('a site halfway, or two in a row, are flown around, there and back, as long as the time allows it', () => {
   for (let i = 0; i < 20; i++) {
-    const site = { x: -20000 + 1500 * (i % 5), y: -30000 + 1500 * (i % 4), reachM: 25000 };
-    const route = plan(i, { circles: [site] });
-    assert.ok(route.inTime && route.avoidableM < 500, `${i}: ${Math.round(route.avoidableM)} m under fire`);
-    assert.ok(along(route.points).every((p) => metres(p, site) > site.reachM - 500));
+    const halfway = [{ x: -20000 + 1500 * (i % 5), y: -30000 + 1500 * (i % 4), reachM: 30000 }];
+    const inRow = [{ x: -42000 + 500 * i, y: -30000, reachM: 14000 }, { x: -8000, y: -34000 + 500 * i, reachM: 14000 }];
+    [halfway, inRow].forEach((circles) => {
+      const route = plan(i, { circles });
+      assert.ok(route.inTime && route.avoidableM < 500, `${i}: ${Math.round(route.avoidableM)} m under fire`);
+      circles.forEach((c) => assert.ok(along(route.points).every((p) => metres(p, c) > c.reachM - 500)));
+    });
   }
 });
 
@@ -56,6 +59,16 @@ test('the way back is another way: it does not cross the way in, and two thirds 
     assert.ok(meet.length === 0 || meet.every((p) => metres(p, OBJECTIVE) < 1500), `${i}: the ways cross`);
     const beside = along(back).filter((p) => along(there).some((q) => metres(p, q) < 3000)).length / along(back).length;
     assert.ok(beside <= 0.4, `${i}: ${beside.toFixed(2)} of the way back is the way in`);
+  }
+});
+
+test('when a site leaves one side only, both ways take it and still stay apart', () => {
+  for (let i = 0; i < 40; i++) {
+    const [side, offM] = [i % 2 ? 1 : -1, 24000 + 500 * (i % 7)];
+    const site = { x: -20000 - side * 0.6 * offM, y: -30000 + side * 0.8 * offM, reachM: 25000 };
+    const [there, back] = halves(plan(i, { circles: [site], arrivalDeg: 217 + side * (i % 4) * 8 }));
+    const beside = along(back).filter((p) => along(there).some((q) => metres(p, q) < 3000)).length / along(back).length;
+    assert.ok(beside <= 0.36, `${i}: ${beside.toFixed(2)} of the way back is the way in`);
   }
 });
 

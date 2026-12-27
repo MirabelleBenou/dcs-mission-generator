@@ -1,8 +1,8 @@
 /** What moves on the side of the enemy keeps the hours of the players: fighters, patrols, convoys. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inSlot, orderWith, play } from './mission_kit.js';
-import { flatland } from './flatland.js';
+import { airfieldAt, flatland } from './flatland.js';
+import { apply, inSlot, orderWith, play } from './mission_kit.js';
 
 const metres = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const minutesOf = (route) => route.slice(1).reduce((sum, p, i) => sum + metres(p, route[i]) / 1000 / p.speedKmh * 60, 0);
@@ -56,8 +56,17 @@ test('a convoy stops where its road passes closest to the objective, and is stil
 });
 
 test('a column keeps 4 km from an airfield that is not of its side, all along its road', () => {
-  for (let i = 0; i < 20; i++) {
-    const order = orderWith({ seed: `K${i}`, objective: { kind: 'depot', near: { x: 5000, y: 12000 } }, extras: { patrols: true } });
-    play(order, flatland); // the judge looks at every point of the road
+  // an airfield that the user kept neutral, 3,950 m from a road
+  const airfields = flatland.airfields.map((a) => (a.name === 'Mid' ? airfieldAt(a.id, a.name, -6050, 5000) : a));
+  const terrain = { ...flatland, airfields };
+  const { id } = airfields.find((a) => a.name === 'Mid');
+  const order = orderWith({ objective: { kind: 'depot', near: { x: -14000, y: 14000 } }, extras: { patrols: true } });
+  const { after } = play(order, terrain);
+  const neutral = apply(after, [{ op: 'set_airbase', input: { airbaseId: id, side: 'neutrals' } }], terrain);
+  let columns = 0;
+  for (let i = 0; i < 25; i++) {
+    const again = play({ ...order, seed: `K${i}` }, terrain, neutral).after; // the judge looks at every point of the road
+    columns += inSlot(again, 'patrol').length + inSlot(again, 'convoy').length;
   }
+  assert.ok(columns > 25);
 });

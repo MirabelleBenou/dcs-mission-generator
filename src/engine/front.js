@@ -12,7 +12,7 @@ import { FOREIGN_AIRFIELD_M, FRONT_M } from './limits.js';
 export function drawFront({ mission, order, enemy }, { bases, objective }) {
   const [base] = bases;
   const homes = new Set(bases.map((b) => b.airfield && b.airfield.id));
-  const chosen = new Set(mission.fixedSides.map((a) => a.airbaseId));
+  const chosen = new Set(mission.heldSides.map((a) => a.airbaseId));
   const other = { [order.side]: enemy, [enemy]: order.side };
   const sideOf = (airfield) => {
     if (homes.has(airfield.id)) return order.side;

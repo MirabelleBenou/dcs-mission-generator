@@ -14,7 +14,7 @@ import { circleOf, covers, isLongArm } from './threats.js';
 
 const POINT_TRIES = 4000;
 const SITE_TRIES = 500;
-const SITES_TO_COMPARE = 8;
+const SITES_TO_COMPARE = { usual: 8, forAView: 30 };
 const ROAD_WITHIN_M = 1500;
 /** A plant stands beside a road, as long as there is such a place. */
 const ROAD_TO_BUILDINGS_M = 400;
@@ -26,7 +26,7 @@ const BUILDING = { minLengthM: 30, maxLengthM: 160, minWidthM: 14 };
 const BASE_CLEARANCE_M = 6000;
 /** These want to see far: a height is worth more to them than a road or a town. */
 const WANT_A_VIEW = new Set(['earlyWarning', 'radioRelay']);
-const VIEW_WORTH_M = 50;
+const VIEW_WORTH_M = 20;
 /** The decks that were measured are 15 or 16 m wide. */
 const DECK_WIDTH_M = 16;
 
@@ -80,10 +80,11 @@ function searchPlace(world, random, kind, group, base) {
   const reachesBase = (p) => isLongArm(template.rangeM) && covers(circleOf({ ...template, ...p }), base, BASE_MARGIN_M);
   const accept = (p) => isOnEnemySide(world, p, base) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
+  const wanted = WANT_A_VIEW.has(kind) && terrain.altitudeM ? SITES_TO_COMPARE.forAView : SITES_TO_COMPARE.usual;
   let best = null;
   let seen = 0;
   let tried = 0;
-  for (let i = 0; i < POINT_TRIES && tried < SITE_TRIES && seen < SITES_TO_COMPARE; i++) {
+  for (let i = 0; i < POINT_TRIES && tried < SITE_TRIES && seen < wanted; i++) {
     const point = drawPoint(random, Math.max(i / POINT_TRIES, tried / SITE_TRIES), order.objective.near, base, reach);
     if (terrain.ground(point) !== 'free' || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
     if (++tried > SITE_TRIES / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;

@@ -7,7 +7,15 @@ import { EVERYTHING, inSlot, orderWith, play } from './mission_kit.js';
 
 /** Long hills from north to south, 300 m high, one every eight kilometres. */
 const altitudeM = ({ y }) => 200 + 150 * Math.cos(y / 8000 * 2 * Math.PI);
-const HILLS = { ...flatland, altitudeM };
+/** The highest angle, looked for every 500 m. */
+function horizonDeg(point, headingDeg, { heightM, reachM }) {
+  const [c, s] = [Math.cos(headingDeg * Math.PI / 180), Math.sin(headingDeg * Math.PI / 180)];
+  const eyeM = altitudeM(point) + heightM;
+  const angles = Array.from({ length: reachM / 500 }, (_, i) => 500 * (i + 1))
+    .map((d) => Math.atan2(altitudeM({ x: point.x + d * c, y: point.y + d * s }) - eyeM, d));
+  return Math.max(...angles) * 180 / Math.PI;
+}
+const HILLS = { ...flatland, altitudeM, horizonDeg };
 const HINDS = { flights: [{ type: 'Mi-24P', count: 4 }, { type: 'Mi-24P', count: 4 }] };
 const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
 

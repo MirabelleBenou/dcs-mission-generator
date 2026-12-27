@@ -55,17 +55,17 @@ export function noteDraw({ order, tries, refused, summary }, { operations, slots
 
 /**
  * Only the airfields that change are written: those of the last draw go back to neutral, those of this one take their side.
- * @returns {{ airbaseId: number, side: string }[]} those that the next draw may take back, and those that somebody changed since
+ * @returns {{ airbaseId: number, side: string }[]} what to note: those of this draw, and those of earlier ones that stay as they are
  */
 function writeFront({ world, push }, { before, front }) {
-  const { fixedSides } = world.mission;
+  const { heldSides } = world.mission;
   const [now, then] = [airbaseSides(before), airbaseSides(world.state)];
   const wanted = new Map(front.map(({ airbaseId, side }) => [airbaseId, side]));
   Object.keys(now).map(Number).forEach((airbaseId) => {
     const side = wanted.get(airbaseId) || then[airbaseId];
     if (side !== now[airbaseId]) push('set_airbase', { airbaseId, side });
   });
-  return [...front, ...fixedSides.filter((a) => !wanted.has(a.airbaseId))];
+  return [...front, ...heldSides.filter((a) => !wanted.has(a.airbaseId))];
 }
 
 /** @returns {object|null} what to declare as the objective of the mission */
