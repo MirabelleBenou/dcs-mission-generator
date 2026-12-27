@@ -11,12 +11,53 @@ const NEEDS_BASE = ['parking', 'parkingHot', 'runway'];
 const namesOf = (words, flights) => words.list(flights.map((f) => f.name));
 const pointsText = (words, points) => words.list(points.map((p) => p.name));
 
+// ---------------------------------------------------------------- who does what
+
+/** One line for each flight that works with the others, in the order in which they arrive. */
+export function teamLines({ team, startS }, words) {
+  if (!team) return [];
+  const { atS, isOld, members } = team,
+    hour = isOld ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]];
+  return [...hour, ...members.map((member) => [`team.${member.id}`, memberText(words, member, startS)])];
+}
+
+/** « FLT-02 : 2 F-16C, SEAD, de Hama. Décollage à 7 h 41, sur zone de 7 h 58 à 8 h 20. Cible : le site SA-6. 305,000 MHz AM. » */
+function memberText(words, member, startS) {
+  const { name, models, role, crew, base, takeOffS, onStationS, untilS, atS, aim, isOld, frequencyMhz, modulation } = member,
+    time = (seconds) => words.time(startS + seconds);
+  const who = words.say(crew === 'ai' ? 'team.byAi' : 'team.one', {
+    flight: name,
+    aircraft: words.list(models.map(({ model, count }) => `${count} ${model}`)),
+    role: words.text('roles', role),
+    base: base ? words.say('team.base', { fromBase: words.from(base) }) : '',
+  });
+  const hours = { takeOff: time(takeOffS), from: time(onStationS), to: time(untilS), over: atS === null ? '' : time(atS) };
+  const parts = [
+    who,
+    !isOld && words.say(atS === null ? 'team.station' : aim === 'other' ? 'team.overTarget' : 'team.over', hours),
+    targetText(words, member),
+    frequencyMhz && words.say('team.frequency', { mhz: words.number(frequencyMhz, 3), modulation }),
+  ];
+  return parts.filter(Boolean).join(' ');
+}
+
+/** What it goes for: a site that the players are told of, else what its role says; those that keep the sky go for nothing. */
+function targetText(words, { role, target, aim, atS, isOld }) {
+  if (target) {
+    const at = target.place.mgrs ? words.say('at', { mgrs: target.place.mgrs }) : '';
+    return words.say('team.target', { target: words.ofThing(target.thing, 'the', { system: target.system }), at });
+  }
+  if (aim === 'objective' && atS !== null && !isOld) return ''; // its hour has just said it
+  const what = aim === 'objective' ? 'team.objective' : role === 'sead' ? 'team.radars' : aim ? 'team.defences' : null;
+  return what ? words.say('team.target', { target: words.say(what), at: '' }) : '';
+}
+
 // ---------------------------------------------------------------- execution
 
 export function executionLines(picture, words) {
   const { flights } = picture;
   if (!flights.length) return withoutFlights(picture, words);
-  return [...wayLines(flights, words), ...waveLines(picture, words)];
+  return [...wayLines(flights, words), ...(picture.team ? [] : waveLines(picture, words))];
 }
 
 function wayLines(flights, words) {
@@ -131,14 +172,17 @@ function parkedText(words, { start, onPad, base, units }) {
 /** The flights that go the same way at the same hours: as many minutes, that is what is told. */
 export const togetherInTime = (flights, words) => together(flights, (point) => words.time(point.etaS));
 
-export function timingLines({ flights, startS, story }, words) {
+export function timingLines({ flights, startS, story, team }, words) {
   const lines = [['timings.start', words.say('timings.start', { time: words.time(startS) })]];
+  const enginesAt = (flight) => team?.members.find((member) => member.id === flight.id && !member.isOld)?.startS;
   for (const group of togetherInTime(flights, words)) {
-    const hours = hoursOf(words, group[0], startS),
+    const engines = enginesAt(group[0]),
+      ready = engines === undefined ? [] : [words.say('timings.engine', { time: words.time(startS + engines) })],
+      hours = [...ready, ...hoursOf(words, group[0], startS)],
       values = { flights: namesOf(words, group), list: words.list(hours) };
     if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);
   }
-  if (lines.length === 1 || !flights.some((f) => ENGINES_OFF.includes(f.start))) return lines;
+  if (lines.length === 1 || !flights.some((f) => ENGINES_OFF.includes(f.start) && enginesAt(f) === undefined)) return lines;
   const minutes = story?.startUpMin;
   return [...lines, ['timings.engines', minutes ? words.say('timings.enginesIn', { minutes }) : words.say('timings.engines')]];
 }
@@ -161,8 +205,10 @@ function hoursOf(words, { route, landsAt }, startS) {
 
 // ---------------------------------------------------------------- frequencies
 
-export function frequencyLines({ flights }, words) {
-  const tuned = flights.filter((f) => f.frequencyMhz);
+export function frequencyLines({ flights, team }, words) {
+  const isSaid = ({ id }) => team?.members.some((member) => member.id === id),
+    tuned = flights.filter((f) => f.frequencyMhz && !isSaid(f));
+  if (!tuned.length && team) return [];
   if (!tuned.length) return [['frequencies.none', words.say('frequencies.none')]];
   return tuned.map(({ id, name, frequencyMhz, modulation }) => [
     `frequencies.${id}`,

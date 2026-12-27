@@ -1,5 +1,6 @@
 /** The form of « Generate… »: the order given to the generator. Everything has a value to start from. */
 import { GENRES } from '../../engine/genres.js';
+import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
@@ -8,8 +9,9 @@ import { button, note, notice, section, segmented, select, textField, tick } fro
 import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
 import { spoken } from '../words.js';
-import { USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn } from './asked.js';
+import { USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn, yearFor } from './asked.js';
 import { flightsPart } from './order_flights.js';
+import { flightsFor } from './presets.js';
 
 const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers' };
 const SESSIONS = ['60', '90', '120'];
@@ -57,16 +59,21 @@ function missionPart(app, order, set) {
   const choice = (name, value, values, change) =>
     segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options: values, onChange: change });
   const periods = ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }));
+  // the flights that were composed for the user are those of the side and of the year
+  const missionOf = asked => ({ side: asked.side, year: yearFor(app.store?.state, asked.period) });
+  const setWithFlights = changes => set({ ...changes,
+    flights: flightsFor(order, missionOf(order), missionOf({ ...order, ...changes }), loadTables()) });
   return section({ id: 'order.mission', title: t('order.mission'),
     summary: `${t(`genre.${genre}`)}, ${t(`period.${period}`).toLowerCase()}`, body: [
     genreChoice(order, set),
-    choice('period', period, periods, value => set({ period: value })),
+    choice('period', period, periods, value => setWithFlights({ period: value })),
     app.store && dateFor(app.store.state, period) !== clock(app.store.state).date
       && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
     choice('session', String(sessionMin), SESSIONS.map(value => ({ value, label: `${value} min` })),
       value => set({ sessionMin: Number(value) })),
     GENRES[genre].keepsHours && note(t('order.session.hours')),
-    choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })), value => set({ side: value })),
+    choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })),
+      value => setWithFlights({ side: value })),
   ].filter(Boolean) });
 }
 

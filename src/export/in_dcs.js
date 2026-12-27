@@ -20,7 +20,7 @@ const NOTE = 'dcs.';
 
 /** The font of DCS is not ours: its spaces are the plain ones. */
 const plain = text => text.replace(/[\u00a0\u202f]/g, ' ');
-const write = sections => sections.filter(({ lines }) => lines.length)
+const write = sections => sections
   .map(({ title, lines }) => plain([title.toUpperCase(), ...lines.map(({ text }) => text)].join('\n'))).join('\n\n');
 
 /**

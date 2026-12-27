@@ -111,3 +111,9 @@ export function wordsOf(lang) {
     to: (name) => (french ? atName(name) : `to ${name}`),
   };
 }
+
+/** « 05:30:00 », of whatever day. */
+export function clockText(seconds) {
+  const s = Math.round(seconds) % 86400;
+  return [s / 3600, (s / 60) % 60, s % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
+}

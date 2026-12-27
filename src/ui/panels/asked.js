@@ -1,10 +1,10 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
+import { flightRole } from '../../core/roles.js';
 import { siteOf } from '../../engine/clean.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
-import { flightRole } from './roles.js';
 
 const MODERN_FROM = 1992;
 export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };

@@ -243,3 +243,42 @@ p.mg-label { margin-top: 14px; }
 .mg-about-name { display: flex; align-items: center; gap: 12px; }
 .mg-about-name > span > * { display: block; }
 .mg-about-based { padding: 10px 12px; border-left: 3px solid var(--mg-accent); background: var(--mg-chosen); }
+
+/* ---------- the flights that work together: the sets that fill the cards, and their hours ---------- */
+.mg-presets { display: grid; gap: 8px; margin-top: 12px; }
+.mg-presets h4 { margin: 0; color: var(--mg-text-2); font: 500 13px/1.4 var(--f-ui); }
+.mg-whole { white-space: nowrap; }
+.mg-lack { display: block; }
+
+.mg-timeline { --mg-of-side: #4a8fdc; margin: 0 -18px; }
+.mg-timeline[data-side="red"] { --mg-of-side: #e0524a; }
+.mg-time-axis { position: relative; height: 20px; margin: 0 18px; color: var(--mg-text-2); font: 400 12px/20px var(--f-mono); }
+.mg-time-axis > * { position: absolute; transform: translateX(-50%); }
+.mg-time-axis > b { left: 50%; color: var(--mg-text); font-weight: 700; }
+#mg .mg-time-line {
+  display: block; width: 100%; min-height: 52px; padding: 6px 18px 8px; border: 0; border-left: 3px solid transparent !important;
+  background: transparent; color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
+}
+#mg .mg-time-line:hover { background: var(--mg-chosen); }
+#mg .mg-time-line[aria-current] { border-left-color: var(--mg-accent) !important; background: var(--mg-chosen); }
+.mg-time-who { display: flex; align-items: baseline; gap: 2px 8px; flex-wrap: wrap; }
+.mg-time-who .mg-icon { flex: none; align-self: center; width: 18px; height: 18px; }
+.mg-time-who b { font-weight: 500; }
+.mg-time-who small { flex: 1; min-width: 0; color: var(--mg-text-2); font-size: 12px; }
+.mg-time-who em { font: 400 12px/1.4 var(--f-mono); }
+/* H goes through every bar */
+.mg-time-bar {
+  position: relative; display: block; height: 12px; margin-top: 5px;
+}
+.mg-time-bar::after {
+  content: ''; position: absolute; top: -3px; bottom: -3px; left: 50%; width: 2px; margin-left: -1px; background: var(--mg-text);
+  box-shadow: 0 0 0 1px var(--mg-surface);
+}
+.mg-time-bar > i { position: absolute; top: 0; height: 100%; }
+:is(.mg-time-bar, .mg-time-legend) .mg-there { min-width: 4px; background: var(--mg-of-side); }
+:is(.mg-time-bar, .mg-time-legend) .mg-way { background: linear-gradient(var(--mg-of-side), var(--mg-of-side)) 0 50% / 100% 3px no-repeat; }
+:is(.mg-time-bar, .mg-time-legend) .mg-engines {
+  border: 1px solid var(--mg-of-side); background: repeating-linear-gradient(135deg, var(--mg-of-side) 0 2px, transparent 2px 5px);
+}
+#mg .mg-time-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 18px 0; color: var(--mg-text-2); font-size: 12px; }
+.mg-time-legend i { display: inline-block; width: 22px; height: 10px; margin-right: 6px; vertical-align: -1px; }

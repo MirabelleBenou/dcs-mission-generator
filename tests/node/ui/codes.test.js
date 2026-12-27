@@ -41,7 +41,7 @@ test('what an operation refuses is said', () => {
 
 test('what the core notes in passing is said', () => {
   const noted = codesOf('core/', /(?:code: |say\(|new Refusal\()'([A-Z_]+)'/g);
-  allHave(others(noted), code => [`refusal.${code}`, `warning.${code}`, `check.${code}`, `check.TRIGGER_TO_SEE.${code}`]);
+  allHave(others(noted), code => ['refusal', 'warning', 'check', 'check.TRIGGER_TO_SEE', 'order.role'].map(text => `${text}.${code}`));
 });
 
 test('each check has its name, and says what is wrong', async () => {
