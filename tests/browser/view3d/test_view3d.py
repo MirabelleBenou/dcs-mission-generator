@@ -9,7 +9,7 @@ def test_it_opens_on_the_chosen_group_with_the_ground_of_dcs_and_the_map_on_it(p
     view = page_with()
     view.select('group', view.tanks)
     view.open()
-    assert f'{view.texts["map.metres"].replace("{n}", str(int(GROUND_M)))}' in view.card()
+    assert f'{int(GROUND_M)} m' in view.card().replace('\xa0', ' ')
     assert '1 sur 3' in view.card()
     assert view.text('view3d.lack.map') not in view.notes() and view.text('view3d.lack.relief.coarse') not in view.notes()
 
@@ -42,7 +42,7 @@ def test_what_is_chosen_in_the_view_is_chosen_everywhere_and_the_other_way(page_
     view.view.locator('.mg-3d-card header button').click()
     assert view.chosen() is None
     view.still().click()                                          # the view still looks at the truck
-    assert view.chosen() == {'kind': 'unit', 'id': truck, 'point': None}
+    assert view.chosen() == {'kind': 'unit', 'id': truck, 'point': None, 'alone': False}
     tank = view.units(view.tanks)[1]['id']
     view.select('unit', tank)
     assert view.text('view3d.unitOf', place=2, count=3) in view.card()
@@ -102,7 +102,7 @@ def test_a_flight_is_seen_at_its_altitude(page_with):
     view.run('set_waypoint', groupId=flight, index=0, altM=2000, altRef='MSL')
     view.select('group', flight)
     view.open()
-    above = f'{2000 - int(GROUND_M):,}'.replace(',', '\u202f')
+    above = f'{2000 - int(GROUND_M):,}'.replace(',', ' ')
     assert f'{above} m' in view.card().replace('\xa0', ' ')
 
 

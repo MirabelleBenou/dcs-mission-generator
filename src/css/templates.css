@@ -18,6 +18,7 @@
 .mg-template :is(b, small) { display: block; font-weight: 500; overflow-wrap: anywhere; }
 .mg-template small { color: var(--mg-text-2); font-size: 12px; }
 .mg-template[aria-checked="true"] { border-left-color: var(--mg-accent); background: var(--mg-chosen); }
+.mg-template[aria-checked="true"] small { color: var(--mg-text); }
 
 /* ---------- the plan ---------- */
 :is(.mg-plan, .mg-plan-small, .mg-plan-3d) {
@@ -43,6 +44,7 @@
 /* ---------- one of the user ---------- */
 .mg-template-detail > .mg-field { margin-top: 0; }
 .mg-template-unit, .mg-template-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; }
+.mg-template-unit > :first-child { grid-column: 1 / -1; }
 .mg-template-add { grid-template-columns: minmax(0, 1fr) auto; }
 .mg-template-back { display: none; }
 

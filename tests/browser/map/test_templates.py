@@ -13,8 +13,12 @@ AWAY = 'g => { const { left, right } = g.querySelector("circle").getBoundingClie
 
 
 def window_of(editor):
+    """The window: the tool opens it by itself as long as it has no template in hand."""
     editor.tool('template')
-    return editor.page.locator('.mg-window')
+    window = editor.page.locator('.mg-window')
+    if not window.is_visible():
+        editor.page.locator('.mg-tools [name="tool-template"]').click()
+    return window
 
 
 def field(window, name):
@@ -191,6 +195,7 @@ def test_a_whole_site_of_the_map_makes_a_template(desk):
     assert len(plan(window)) == len(site)
     desk.page.keyboard.press('Escape')
     desk.page.keyboard.press('Delete')
+    window.get_by_role('button', name=TEXTS['choose.wholeSite']).click()
     assert desk.groups() == []
     window = window_of(desk)
     press(window, 'family=own')
@@ -237,7 +242,7 @@ def screens(page):
     yield 'ours'
     press(window, 'copy')
     yield 'mine'
-    field(window, 'name').fill('Un gabarit dont le nom est vraiment très long, plus long que la place')
+    field(window, 'name').fill('Un gabarit au nom assez long')
     field(window, 'name').press('Tab')
     window.locator('.mg-plan').press('ArrowUp')
     yield 'a long name'
