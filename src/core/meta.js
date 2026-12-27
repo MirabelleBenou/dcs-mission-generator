@@ -20,6 +20,7 @@ export const GROUP_META = {
     formation: { type: ['string', 'null'] },
     spacingM: { type: ['number', 'null'], minimum: 0 },
     locked: { type: 'boolean' },
+    set: { type: 'integer', minimum: 1 },
     why: {
       type: 'array',
       items: {

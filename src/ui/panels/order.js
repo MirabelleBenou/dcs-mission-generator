@@ -4,7 +4,8 @@ import { OBJECTIVE_KINDS } from '../../engine/kinds.js';
 import { blankMission } from '../../core/blank.js';
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
-import { clock, groups } from '../../core/views.js';
+import { clock, groupById, groups } from '../../core/views.js';
+import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, message, note, numberField, planned, section, segmented, select, textField, tick } from '../kit.js';
@@ -14,7 +15,7 @@ import { refusalText } from '../refusals.js';
 import { showOnMap } from '../rp.js';
 import { sideLabel } from '../side.js';
 import { anyTypeName, composition, spoken } from '../words.js';
-import { drawnText } from './why.js';
+import { drawnText } from '../why.js';
 
 const GENRES = [['strike', 'target'], ['support', 'unit'], ['interdiction', 'flight'], ['airDefence', 'triggers']];
 const LATER = 'MG-V0.2.0';
@@ -71,6 +72,7 @@ export function createGenerator(app) {
   function generate(asked, tries) {
     const why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
+    if (!tries) message(t('order.placed', { n: groups(app.store.state).filter(isRedrawn).length }), { kind: 'done' });
     order = asked;
     isOpen = false;
     refresh();
@@ -84,7 +86,9 @@ export function createGenerator(app) {
     const { order: last, tries } = app.store.state.meta.generator, slot = slotOf(app.store.state, groupId);
     generate(last.form, { ...tries, [slot]: (tries[slot] ?? 0) + 1 });
     const [id] = [app.store.state.meta.generator.slots[slot]].flat();
-    if (id !== undefined) app.session.selection.set({ kind: 'group', id });
+    if (id === undefined) return message(t('order.noOtherPlace'));
+    app.session.selection.set({ kind: 'group', id });
+    app.session.show({ kind: 'group', id });
   }
 
   return {
@@ -121,8 +125,10 @@ const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM 
 const dateFor = (state, period) => (periodOf(state) === period ? clock(state).date : USUAL_DATES[period]);
 
 /** The flights of players that the next draw leaves where they are. */
-const flightsThere = (state, side) => groups(state).filter(({ players, side: own, meta }) =>
-  players > 0 && own === side && !(meta?.source === 'generated' && !meta.touched && !meta.locked));
+const flightsThere = (state, side) => groups(state).filter(group => group.players > 0 && group.side === side && !isRedrawn(group));
+
+/** What the last draw placed and nobody touched or locked: the next draw takes it away. */
+const isRedrawn = ({ meta }) => meta?.source === 'generated' && !meta.touched && !meta.locked;
 
 function engineOrder(form, state) {
   const { startS } = clock(state), date = dateFor(state, form.period), objective = objectiveOf(state), mine = objective && isKept(state, objective.ref);
@@ -140,8 +146,7 @@ function engineOrder(form, state) {
 /** An objective that the user chose stays; one of an earlier draw goes with it. */
 function isKept(state, { kind, id }) {
   if (kind === 'target') return state.meta.targets.find(target => target.id === id)?.source !== 'generated';
-  const { meta } = groups(state).find(group => group.id === id);
-  return meta?.source !== 'generated' || Boolean(meta.touched || meta.locked);
+  return !isRedrawn(groupById(state, id));
 }
 
 // ---- drawing: on a blank mission if there is none, tried before it is written, one step of undo
@@ -159,7 +164,6 @@ function place(app, form, tries = {}) {
   if (!app.store) app.openMission(store);
   const { results } = store.run('apply_batch', batch, 'op.generate');
   showWhole(store.state);
-  message(t('order.placed', { n: tried.diff.added.length }), { kind: 'done' });
   return results ? '' : t('refusal.other', { code: 'NOTHING' });
 }
 
@@ -180,8 +184,8 @@ function showWhole(state) {
 
 /** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched it. */
 export function slotOf(state, groupId) {
-  const { generator, groups: notes } = state.meta, { source, touched, locked } = notes[groupId] ?? {};
-  if (!generator?.slots || source !== 'generated' || touched || locked) return undefined;
+  const { generator } = state.meta;
+  if (!generator?.slots || !isRedrawn(groupById(state, groupId))) return undefined;
   return Object.keys(generator.slots).find(slot => [generator.slots[slot]].flat().includes(groupId));
 }
 
@@ -258,7 +262,7 @@ function objectivePart(app, { objective, near }, set) {
   }
   const kinds = Object.entries(FAMILIES).map(([family, list]) => ({ group: t(`objective.family.${family}`),
     options: list.filter(kind => OBJECTIVE_KINDS.includes(kind)).map(kind => ({ value: kind, label: t(`objective.${kind}`) })) }));
-  const towns = [...(app.terrain?.towns ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const towns = (app.terrain?.towns ?? []).filter(isTown).sort((a, b) => a.name.localeCompare(b.name));
   return section({ id: 'order.objective', title, open: false,
     summary: `${objective === 'any' ? t('order.any') : t(`objective.${objective}`)}${near ? `, ${near.name}` : ''}`, body: [
       select({ label: t('order.nature'), name: 'order.nature', value: objective, onChange: value => set({ objective: value }),

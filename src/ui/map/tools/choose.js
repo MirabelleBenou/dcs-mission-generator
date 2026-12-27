@@ -4,6 +4,7 @@ import { changeCount, duplicate, remove } from '../../actions.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button } from '../../kit.js';
+import { isTogether, setOf } from '../../sets.js';
 import { groupTitle, targetTitle } from '../../titles.js';
 import { tapText } from '../place.js';
 
@@ -44,12 +45,20 @@ function groupOptions(app, chosen, group) {
     tapText(textFor(chosen, group, addPoints)),
     !addPoints && point === null && more > 1 && counter(session, group.units.length, more),
     point > 0 && button({ label: t('choose.removePoint'), name: 'choose-point', onClick: () => removePoint(session, chosen) }),
+    !addPoints && togetherButton(session, group),
     hasRoute && button({ label: t(addPoints ? 'choose.points.done' : 'choose.points'), icon: addPoints ? '' : 'plus', name: 'choose-points',
       pressed: Boolean(addPoints), onClick: () => togglePoints(app, group.id) }),
     details(app),
     !addPoints && button({ label: t('choose.duplicate'), name: 'choose-duplicate', onClick: () => duplicate(session, group.id) }),
     deleteButton(app),
   ];
+}
+
+/** « Tout le site » first: a launcher without its radar is no battery. Pressed, the whole set follows the group. */
+function togetherButton(session, { id }) {
+  const { key, members } = setOf(session.store.state, id), together = isTogether(session, id);
+  return members.length > 1 && button({ label: t(together ? 'choose.wholeSite' : 'choose.thisGroup'), name: 'choose-together', pressed: together,
+    onClick: () => session.tool.set('choose', { alone: together ? key : null }) });
 }
 
 function textFor({ kind, id, point }, { units, route }, addPoints) {

@@ -109,6 +109,7 @@ meta = {
     touched, locked,
     role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
+    set,                                 // of a template in several groups: the id of its main group, noted on each of the others
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
   } },
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],

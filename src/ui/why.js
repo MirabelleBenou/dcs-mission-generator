@@ -1,7 +1,7 @@
 /** Why a group is where it is: the reasons of the generator, each in a sentence. */
-import { el } from '../dom.js';
-import { t } from '../i18n.js';
-import { anyTypeName, distanceText, spoken } from '../words.js';
+import { el } from './dom.js';
+import { t } from './i18n.js';
+import { anyTypeName, distanceText, spoken } from './words.js';
 
 /** How the values of a reason are written, by their name. */
 const WRITTEN = {

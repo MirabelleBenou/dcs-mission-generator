@@ -15,7 +15,7 @@ import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
 import { formationSection, unitsSection } from './units.js';
-import { whyList } from './why.js';
+import { whyList } from '../why.js';
 
 /** @param {import('../app.js').App} app @param {import('./order.js').Generator} generator */
 export function groupPanel(app, generator) {

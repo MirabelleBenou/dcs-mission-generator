@@ -102,5 +102,5 @@ function paceList(point, index, set, say) {
     known || pace !== point.formation ? t(`pace.${pace.replace(' ', '')}`) : pace));
   const control = el('select', { name: `point.${index}.pace`, 'aria-label': t('route.paceOf', { index }),
     onchange: () => control.value !== point.formation && say(set({ formation: control.value }, 'op.pace'), control, point.formation) }, ...options);
-  return el('span', { class: 'mg-leg-pace' }, control);
+  return el('span', { class: 'mg-field mg-leg-pace' }, control);
 }

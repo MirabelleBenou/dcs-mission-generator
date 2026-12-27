@@ -4,6 +4,7 @@ import { groupById, groupOfUnit } from '../../core/views.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
+import { refsTogether } from '../sets.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 
@@ -25,8 +26,8 @@ export function createGestures(app, hint) {
     if (kind === 'point') return pointMove(state, chosen, id);
     if (kind === 'target') return targetMove(app, id);
     const alone = kind === 'unit' && chosen?.kind === 'unit' && chosen.id === id;
-    if (kind === 'unit' && !alone) return objectMove(state, { kind: 'group', id: groupOfUnit(state, id).id });
-    return kind === 'unit' || kind === 'group' ? objectMove(state, { kind, id }) : null;
+    if (kind === 'unit' && !alone) return objectMove(session, { kind: 'group', id: groupOfUnit(state, id).id });
+    return kind === 'unit' || kind === 'group' ? objectMove(session, { kind, id }) : null;
   };
 
   const run = ({ op, label, ref }) => {
@@ -70,10 +71,12 @@ export function createGestures(app, hint) {
   };
 }
 
-function objectMove(state, ref) {
+/** A group takes along the set it belongs to, a battery its support, unless the user said otherwise in the bar. */
+function objectMove(session, ref) {
+  const { state } = session.store, refs = refsTogether(session, ref);
   const group = ref.kind === 'group' ? groupById(state, ref.id) : groupOfUnit(state, ref.id);
   const at = ref.kind === 'group' ? group : group.units.find(({ id }) => id === ref.id);
-  return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs: [ref], to: { x, y }, route: 'keep' }) };
+  return { ref, at, op: 'move_objects', label: 'op.move', inputAt: ({ x, y }) => ({ refs, to: { x, y }, route: 'keep' }) };
 }
 
 function pointMove(state, { id }, index) {
