@@ -3,6 +3,7 @@ import { map, toLatLng } from '../rp.js';
 import { offset } from '../../core/geo.js';
 import { t } from '../i18n.js';
 import { systemName } from '../names.js';
+import { distanceText } from '../units.js';
 import { markLayer } from './marks.js';
 import { inside, sight, where } from './where.js';
 
@@ -98,7 +99,7 @@ export function labelLayer() {
 
 const textOf = ({ units }, rangeM, tables) => {
   const { type } = units.find(unit => tables.threatWeights.units[unit.type]?.rangeM === rangeM);
-  return `${systemName(tables, type)} · ${t('map.km', { n: Math.round(rangeM / 100) / 10 })}`;
+  return `${systemName(tables, type)} · ${distanceText(rangeM)}`;
 };
 
 /** Spots on the circle, from its top, a little further on each side in turn; under the symbol when the circle is out of sight. */

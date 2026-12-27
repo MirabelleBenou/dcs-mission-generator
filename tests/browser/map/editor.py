@@ -23,6 +23,12 @@ VIEW = """([x, y, zoom]) => {
 }"""
 
 
+
+def in_a_row(editor, count, apart=60):
+    """Several groups close to each other."""
+    return [editor.put_tanks((FIELD[0] + i * apart, FIELD[1]), 1) for i in range(count)]
+
+
 class Editor:
     def __init__(self, page, finger=False):
         self.page, self.finger = page, finger

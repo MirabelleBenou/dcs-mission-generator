@@ -5,7 +5,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section, tick } from '../kit.js';
 import { setMode, toMgrs } from '../rp.js';
-import { distanceText } from '../words.js';
+import { distanceText } from '../units.js';
 
 const MOST_ALTITUDE_M = 30000;
 const DETOUR = 3;

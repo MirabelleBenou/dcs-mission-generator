@@ -2,7 +2,7 @@
 import { distance, offset } from '../../core/geo.js';
 
 /** How far from the finger we look, in metres. */
-const REACH_M = { bridge: 2500, building: 400, runway: 4000 };
+export const REACH_M = { bridge: 2500, building: 400, runway: 4000 };
 const BRIDGE_WIDTH_M = 14;
 const FREE_M = 30;
 export const SCENERY_KINDS = ['bridge', 'building', 'runway', 'free'];

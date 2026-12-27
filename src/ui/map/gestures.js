@@ -15,7 +15,8 @@ const DEG_PER_PIXEL = 0.5;       // for the arrows of the keyboard: one press, t
 /**
  * @param {import('../app.js').App} app
  * @param {(spot: { x: number, y: number } | null, text?: string) => void} hint  says next to the finger why nothing moves
- * @returns {{ hold: (grip: string, from: Object) => Object, nudge: (grip: string) => Object }}  see hands.js; null for what does not move
+ * @returns {{ hold: (grip: string, from: Object) => Object, nudge: (grip: string) => Object, stay: (why: string) => Object }}
+ *   see hands.js; null for what does not move; `stay` only says why
  */
 export function createGestures(app, hint) {
   const { session } = app, { state } = session.store;
@@ -54,6 +55,14 @@ export function createGestures(app, hint) {
   };
 
   return {
+    stay: why => ({
+      move: (point, spot) => hint(spot, why),
+      end() {
+        hint(null);
+        message(why);
+      },
+      cancel: () => hint(null),
+    }),
     hold(grip, from) {
       const what = moves(grip);
       if (!what) return null;
