@@ -82,6 +82,33 @@ export function resolveTemplate(id, options, tables) {
 export const resolverFor = ({ year, side, country }, tables) => (id, level, layout = 'A') => (
   resolveTemplate(id, { level, layout, year, side, country }, tables));
 
+const PARTS = ['site', 'support', 'guard', 'radar'];
+
+/** A unit as the operations of the core take it. */
+export const pieceOf = ({ type, x, y, headingDeg }) => ({ type, pos: { x, y }, headingDeg });
+
+/**
+ * The input of `place_template` for a resolved template: one group per part, since a launcher needs its radar in its own group, and one
+ * static for each building. The first group is the main one.
+ * @param {object} resolved what `resolveTemplate` gives; its units may have been moved since
+ * @param {{ side: string, name: string, route?: object[], meta?: object }} how the points of a route are those of the core
+ */
+export function templateInput(resolved, { side, name, route = [], meta }) {
+  const { id, level, country, threatPoints: points, units, moving, skill, alarm, dispersalS } = resolved;
+  const vehicles = units.filter((u) => u.category === 'vehicle');
+  const statics = units.filter((u) => u.category === 'static');
+  const parts = moving ? [vehicles] : PARTS.map((part) => vehicles.filter((u) => u.part === part));
+  const groups = parts.filter((list) => list.length).map((list, i) => ({
+    category: 'vehicle', name: i ? `${name}-${list[0].part}` : name, units: list.map((u) => ({ ...pieceOf(u), skill })),
+    ...(route.length && { route }), orders: { alarm, ...(dispersalS && { dispersalS }) },
+  }));
+  if (statics.length) {
+    const nameOf = (i) => (groups.length || i ? `${name}-${i + 1}` : name);
+    groups.push({ category: 'static', units: statics.map((u, i) => ({ ...pieceOf(u), name: nameOf(i) })) });
+  }
+  return { templateId: id, level, side, country, threatPoints: points, groups, ...(meta && { meta }) };
+}
+
 /** Swaps the types a country does not own; if one has no equivalent, the group goes to the joint task force of its side. */
 function typesForCountry(types, country, side, year, tables) {
   const owned = country && ownedTypes(country, tables);
