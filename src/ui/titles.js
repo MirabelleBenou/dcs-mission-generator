@@ -1,6 +1,7 @@
 /** What things are called on the screen: the mission, its groups, its targets, its objective. */
 import { loadTables } from '../core/tables.js';
 import { briefing, groupById, groupOfUnit, groups } from '../core/views.js';
+import { t } from './i18n.js';
 import { localName, targetName, typeName } from './names.js';
 
 /** The title that the briefing gives, or the name of the file it comes from; '' for a mission without a name.
@@ -18,10 +19,18 @@ export function templateName(id) {
  * What a group is: « Section SA-8 » when it comes from a template, « Centre de commandement » when it still has the name that DCS gives its
  * type; otherwise its name.
  */
-export function groupTitle({ name, category, meta, units: [first] }) {
-  const own = meta?.template && templateName(meta.template);
-  const isNamedByType = first && [name, name.replace(/-\d+$/, '')].includes(first.type.replace(/^\./, ''));
-  return own || (isNamedByType ? typeName(loadTables(), category, first.type) : name);
+export function groupTitle(group) {
+  const { name, category, meta, units: [first] } = group, own = meta?.template && templateName(meta.template);
+  return own || (isNamedByType(group) ? typeName(loadTables(), category, first.type) : name);
+}
+
+const isNamedByType = ({ name, units: [first] }) => first && [name, name.replace(/-\d+$/, '')].includes(first.type.replace(/^\./, ''));
+
+/** What a line says after the title of a group: its name, or only its number when DCS named it by its type; '' when that says no more. */
+export function nameAfterTitle(group) {
+  if (!isNamedByType(group)) return groupTitle(group) === group.name ? '' : group.name;
+  const [, number] = /-(\d+)$/.exec(group.name.slice(group.units[0].type.replace(/^\./, '').length)) ?? [];
+  return number ? t('cited.number', { id: number }) : '';
 }
 
 /** « Piste de Hama », « Pont ». @param {Object} state @param {Object} target  one of `state.meta.targets` */

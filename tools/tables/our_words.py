@@ -64,6 +64,14 @@ MODULES = {
         US Carrier Technician Static Yellow|""",
 }
 
+# The types that the study does not name and that a mission often has: French, then English.
+MORE_NAMES = {
+    'RD_75': ('Radar de télémétrie RD-75', 'RD-75 range-finding radar'),
+    'RLS_19J6': ('Radar de veille 19J6 (Tin Shield)', '19J6 search radar (Tin Shield)'),
+    'RPC_5N62V': ('Radar de tir S-200 (Square Pair)', 'S-200 fire control radar (Square Pair)'),
+    'S-200_Launcher': ('Lanceur S-200 (SA-5)', 'S-200 launcher (SA-5)'),
+}
+
 # The words of the English names that differ from the French ones; the French names come from the study of the years of service.
 NAMES_EN = {
     'S_75M_Volhov': 'S-75M launcher (SA-2)',

@@ -1,6 +1,12 @@
-/** Why a group is where it is: the reasons of the generator, each in a sentence. */
+/**
+ * Why a group is where it is: the reasons of the generator, each in a sentence. The draw wrote them once; when things have moved since,
+ * what can be measured again is, what is no longer true goes away, and the rest says that it dates from the draw.
+ */
+import { distance, headingTo } from '../core/geo.js';
+import { nearestPlace } from '../engine/place.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
+import { objectiveOf } from './titles.js';
 import { distanceText, heightText } from './units.js';
 import { anyTypeName, spoken } from './words.js';
 
@@ -26,8 +32,77 @@ export function whyText({ code, params = {} }) {
   return t(`why.${code}${variant}`, values);
 }
 
-/** @param {{ code: string, params?: Object }[]} reasons */
-export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(reason => el('li', {}, whyText(reason))));
+// ---- as things stand now
+
+/** An objective this far from where the draw had put it has moved; less is only the first of its units, not its middle. */
+const MOVED_M = 500;
+/** A convoy stops where its road passes closest to the objective. */
+const ARRIVES_WITHIN_M = 3000;
+
+/**
+ * What is measured again: the new values, null when the reason is no longer true, undefined when nothing here can tell.
+ * @type {Object<string, (now: { here: Object, goal: Object|null, base: Object|undefined, terrain: Object|null, rangeM: number|undefined },
+ *   then: Object) => Object|null|undefined>}
+ */
+const MEASURED = {
+  NEAR_PLACE({ here, terrain }) {
+    const { name: place, ...near } = (terrain && nearestPlace(terrain, here)) ?? {};
+    return place && { place, ...near };
+  },
+  FLIGHT_FROM_BASE({ here, base }, { base: name, distanceM, minutes }) {
+    const metres = base?.name === name && distance(base, here);
+    return metres && distanceM ? { base: name, distanceM: metres, minutes: Math.round(minutes * metres / distanceM) } : undefined;
+  },
+  FROM_OBJECTIVE: fromGoal,
+  SECOND_OBJECTIVE: fromGoal,
+  FRIENDLY_LINE: fromGoal,
+  WEAPON_RANGE: ({ here, goal }, { rangeM }) => (goal ? { rangeM, coversObjective: distance(goal, here) < rangeM } : undefined),
+  BASE_OUT_OF_REACH({ here, base, rangeM }, { base: name }) {
+    if (base?.name !== name || !rangeM) return undefined;
+    const distanceM = distance(base, here);
+    return distanceM > rangeM ? { base: name, distanceM } : null;
+  },
+  DRIVES_TO_OBJECTIVE({ here: { route }, goal }) {
+    return goal && route?.length && distance(route.at(-1), goal) < ARRIVES_WITHIN_M ? {} : null;
+  },
+  ROUTE({ here: { route } }) {
+    if (!route?.length) return undefined;
+    const lengthM = route.slice(1).reduce((sum, point, i) => sum + distance(route[i], point), 0);
+    return { lengthM, minutes: Math.round((route.at(-1).etaS - route[0].etaS) / 60) };
+  },
+};
+
+function fromGoal({ here, goal }) {
+  if (!goal) return undefined;
+  return goal.ref.id === here.id ? null : { distanceM: distance(goal, here), headingDeg: headingTo(goal, here) };
+}
+
+/** What hangs on a place, and cannot be measured here. */
+const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND', 'FACES_PLAYERS',
+  'ON_THE_ROAD', 'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP'];
+
+/**
+ * @param {{ state: Object, terrain: Object|null }} store
+ * @param {import('../core/views.js').GroupView | null} group  the one that the reasons are about; null for the objective of the draw
+ * @param {{ code: string, params?: Object }[]} reasons
+ * @returns {{ code: string, params: Object, old: boolean }[]}  `old`: true at the time of the draw, and nobody can say since
+ */
+export function reasonsNow({ state, terrain }, group, reasons) {
+  const { summary, slots } = state.meta.generator ?? {}, goal = objectiveOf(state), here = group ?? goal;
+  const isOfLastDraw = !group || !slots || Object.values(slots).flat().includes(group.id);
+  const hasMoved = !isOfLastDraw || group?.meta?.touched || !goal || !summary?.objective || distance(summary.objective, goal) > MOVED_M;
+  if (!hasMoved) return reasons.map(({ code, params = {} }) => ({ code, params, old: false }));
+  const now = { here, goal, base: summary?.base, terrain, rangeM: reasons.find(({ code }) => code === 'WEAPON_RANGE')?.params.rangeM };
+  return reasons.flatMap(({ code, params = {} }) => {
+    const measured = here && MEASURED[code]?.(now, params);
+    if (measured === null && here) return [];
+    return [{ code, params: measured || params, old: !measured && (code in MEASURED || OF_THE_DRAW.includes(code)) }];
+  });
+}
+
+/** @param {{ code: string, params?: Object }[]} reasons  as `reasonsNow` gives them */
+export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(reason =>
+  el('li', {}, reason.old ? t('why.then', { text: whyText(reason) }) : whyText(reason))));
 
 /** What the generator could not do, or wants the players to know. @param {{ role: string, code: string, params?: Object }} refused */
 export const drawnText = ({ role, code, params = {} }) => t(`draw.${code}`,
