@@ -59,6 +59,13 @@ export function refsTogether(session, ref) {
   return [ref, ...members.filter(({ id }) => id !== ref.id).map(({ id }) => ({ kind: 'group', id }))];
 }
 
+/** « 9 ensembles, 14 groupes »: the lines of the list, then what DCS has. @param {Object} state @param {GroupView[]} [some] */
+export function countOf(state, some = groups(state)) {
+  const sets = new Set(some.map(({ id }) => setOf(state, id))).size;
+  return { sets, groups: some.length, text: sets === some.length ? t('count.groups', { n: sets })
+    : `${t('count.sets', { n: sets })}, ${t('count.groups', { n: some.length })}` };
+}
+
 // ---- what a set is made of
 
 const PARTS_OF_SAM = [

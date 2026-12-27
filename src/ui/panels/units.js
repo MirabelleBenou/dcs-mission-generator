@@ -9,6 +9,7 @@ import { t } from '../i18n.js';
 import { button, dial, note, numberField, section, select } from '../kit.js';
 import { refsTogether } from '../sets.js';
 import { typeName } from '../names.js';
+import { heightField } from '../units.js';
 
 const SHOWN = 24;
 const MOST_SPACING_M = 500;
@@ -23,7 +24,7 @@ const headingIsFree = ({ route, category }) => category === 'static' || route.le
 
 /** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
 export function formationSection(app, group) {
-  const { formation = null, spacingM = USUAL_SPACING_M } = group.meta ?? {};
+  const { formation = null, spacingM = USUAL_SPACING_M } = group.meta ?? {}, length = heightField();
   const arrange = changes => tryTo(app, 'arrange_units', { groupId: group.id, layout: formation ?? 'column', spacingM, ...changes },
     'op.arrange');
   const names = el('div', { class: 'mg-layouts', role: 'group', 'aria-label': t('formation.title') }, ...LAYOUT_NAMES.map(layout =>
@@ -33,8 +34,9 @@ export function formationSection(app, group) {
   return section({ id: 'group.formation', title: t('formation.title'), open: false,
     summary: formation ? t(`layout.${formation}`) : t('formation.free'), body: [names,
       el('div', { class: 'mg-two' },
-        numberField({ label: t('formation.spacing'), name: 'group.spacing', bare: true, value: Math.round(spacingM), min: MIN_SPACING_M,
-          max: MOST_SPACING_M, onChange: metres => arrange({ spacingM: metres }) }),
+        numberField({ label: t('formation.spacing', { unit: length.unit }), name: 'group.spacing', bare: true,
+          value: length.shown(spacingM), min: Math.ceil(length.shown(MIN_SPACING_M)), max: length.shown(MOST_SPACING_M),
+          onChange: typed => arrange({ spacingM: Math.max(MIN_SPACING_M, length.kept(typed)) }) }),
         headingIsFree(group) && headingField(app, group, { kind: 'group', id: group.id }, t('formation.heading'))),
       note(t(headingIsFree(group) ? 'formation.help' : 'formation.onRoute'))] });
 }

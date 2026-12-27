@@ -7,7 +7,7 @@ import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
 import { warningText } from '../refusals.js';
 import { showOnMap } from '../rp.js';
-import { piecesText, setOf, setTitle } from '../sets.js';
+import { countOf, piecesText, setOf, setTitle } from '../sets.js';
 import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
 import { sideMark } from '../side.js';
@@ -36,7 +36,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
-    all.length > 0 && facts(all, objective),
+    all.length > 0 && facts(state, all, objective),
     checksSection(app),
     state.meta.generator && drawSection(state.meta.generator, generator),
     flights(ours, theirs, row),
@@ -79,13 +79,16 @@ function drawSection({ order, refused = [], summary }, generator) {
 
 // ---- the numbers
 
-function facts(all, objective) {
+function facts(state, all, objective) {
   const players = all.filter(group => group.players > 0), [first] = players;
   const ground = all.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
   const last = [number(ground), t('list.groundUnits', { n: ground })];
   if (!objective || !first) {
     const seats = players.reduce((sum, group) => sum + group.players, 0);
-    return factsRow([[number(all.length), t('list.groups', { n: all.length })], [number(seats), t('list.seats', { n: seats })], last]);
+    const count = countOf(state), grouped = count.sets < count.groups;
+    const what = grouped ? `${t('list.sets', { n: count.sets })}, ${t('count.groups', { n: count.groups })}`
+      : t('list.groups', { n: count.groups });
+    return factsRow([[number(count.sets), what], [number(seats), t('list.seats', { n: seats })], last]);
   }
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
   return factsRow([[distanceText(distance(first, objective)), t('list.toObjective')],

@@ -65,6 +65,22 @@ def test_what_is_touched_or_put_by_hand_stays_through_another_draw(online):
     assert [group for group in groups(mission) if group['name'] == 'À moi']
 
 
+def test_what_stays_through_the_next_draw_is_said_by_site(online):
+    mission = online().with_terrain().draw('TIR-1')
+    items = groups(mission)
+    site = {item['id']: mission.group(item['id'])['meta'].get('site') for item in items}
+    piece = next(item for item in items if item['side'] == 'red' and list(site.values()).count(site[item['id']]) > 1)
+    whole = {item['name'] for item in items if site[item['id']] == site[piece['id']]}
+    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': piece['id']}], 'byBearingDeg': 90, 'byDistanceM': 60})
+    mission.unfold()
+    mission.in_panel('list.changeOrder').click()
+    said = mission.page.locator('.mg-panel').inner_text()
+    assert f"({site[piece['id']]})" in said and said.count(mission.text('order.kept', list='')[:20]) == 1
+    mission.button('order.back').click()
+    mission.button('order.again').click()
+    assert whole <= {item['name'] for item in groups(mission)}
+
+
 def test_a_flight_put_by_hand_is_led_to_the_objective_of_each_draw(online):
     mission = online().with_terrain()
     mission.start('blank')

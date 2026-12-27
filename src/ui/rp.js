@@ -10,7 +10,9 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, creditsOpen */
+   readNum, cfLayer, persistLayers, creditsOpen, TOWNS */
+
+import { familiar } from './familiar.js';
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -43,12 +45,14 @@ let runOpen = null;
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
+  for (const [key, text] of Object.entries(I18N.fr)) if (typeof text === 'string') I18N.fr[key] = familiar(text);
   for (const code of ['fr', 'en']) {
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
       I18N[code][theirs] = texts[code][ours];
     }
   }
+  for (const town of Object.values(TOWNS).flat()) town[0] = town[0].replace(/%$/, '');       // a few names of DCS end like that
   const name = document.querySelector('.tb-brand');
   name.querySelector('.tb-brand-main').textContent = texts.fr['page.name'].toUpperCase();
   const image = document.createElement('img');

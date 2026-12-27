@@ -120,7 +120,7 @@ def test_when_nothing_can_be_kept_the_page_says_so_and_asks_before_a_loss(online
     page.locator('.mg-home').wait_for()
 
 
-@pytest.mark.parametrize('name, content, code', [('photo', b'\x89PNG not a mission', 'NOT_A_ZIP'), ('coupee', None, 'NOT_A_ZIP')])
+@pytest.mark.parametrize('name, content, code', [('photo', b'\x89PNG not a mission', 'NOT_A_ZIP'), ('coupee', None, 'DAMAGED')])
 def test_a_file_that_is_no_mission_is_refused_in_one_sentence(online, small_miz, tmp_path, name, content, code):
     mission, path = online(), tmp_path / f'{name}.miz'
     path.write_bytes(content or small_miz().read_bytes()[:500])
@@ -214,3 +214,34 @@ def test_after_an_empty_map_the_keyboard_is_on_the_first_tool(online, width):
     mission.page.get_by_role('button', name=mission.texts['start.blank.title']).focus()
     mission.page.keyboard.press('Enter')
     assert mission.page.evaluate("document.activeElement.textContent") == mission.texts['tool.choose']
+
+
+# ---- one work in two tabs
+
+def two_tabs(online, server):
+    """The same work in two tabs of one browser, each with a change of its own: the first one is written."""
+    first = online(address=server + 'dcs_mission_generator.html').with_terrain()
+    first.start('blank')
+    first.run('set_briefing', {'title': 'Le premier'})
+    wait_kept(first.page, 'Le premier')
+    second = first.another_tab(server + 'dcs_mission_generator.html')
+    second.page.locator('.mg-kept button').first.click()
+    second.page.wait_for_function('missionGenerator.store')
+    first.run('set_briefing', {'title': 'Changé par le premier'})
+    wait_kept(first.page, 'Changé par le premier')
+    second.run('set_briefing', {'title': 'Changé par le second'})
+    second.page.locator('.mg-status', has_text=second.text('keep.other.title')).wait_for()
+    assert 'Changé par le premier' in [work['title'] for work in second.page.evaluate(KEPT)]
+    return first, second
+
+
+@pytest.mark.parametrize('choice, titles', [('both', ['Changé par le premier', 'Changé par le second']),
+                                            ('mine', ['Changé par le second']), ('theirs', ['Changé par le premier'])])
+def test_a_second_tab_never_writes_over_the_first_without_asking(online, server, choice, titles):
+    _first, second = two_tabs(online, server)
+    second.button(f'keep.other.{choice}').click()
+    second.page.wait_for_timeout(1000)
+    assert sorted(work['title'] for work in second.page.evaluate(KEPT)) == titles
+    assert second.page.locator('.mg-status', has_text=second.text('keep.other.title')).count() == 0
+    second.tab('mission')
+    assert second.page.locator('.mg-heading h2').inner_text() == titles[-1]

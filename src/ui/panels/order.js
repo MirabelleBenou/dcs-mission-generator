@@ -10,6 +10,7 @@ import { localName } from '../names.js';
 import { objectiveOf, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { showOnMap, theatreName } from '../rp.js';
+import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
 import { USUAL_DATES, engineOrder, freshOrder, newSeed, orderFor, redrawnIn } from './asked.js';
 import { orderForm } from './order_form.js';
@@ -83,7 +84,8 @@ export function createGenerator(app, terrain) {
   function generate(asked, tries) {
     const why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
-    if (!tries) message(t('order.placed', { n: groups(app.store.state).filter(redrawnIn(app.store.state)).length }), { kind: 'done' });
+    const { state } = app.store;
+    if (!tries) message(t('order.placed', { count: countOf(state, groups(state).filter(redrawnIn(state))).text }), { kind: 'done' });
     order = asked;
     isOpen = false;
     refresh();

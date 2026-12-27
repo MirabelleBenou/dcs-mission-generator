@@ -15,14 +15,20 @@ export const toldChoice = (app, onChange) => el('div', {},
     } }),
   note(`${t(`told.${app.work.intel}.text`)} ${t('told.scope')}`));
 
+/** Nothing is wrong and there is nothing to do: it is only good to know. */
+const FOR_INFORMATION = ['ROUTE_CHANGED'];
+
 /** What the exports say to whoever makes the mission: never in a file. @param {import('../export/picture.js').Warning[]} warnings */
 export function warningsList(warnings) {
-  const said = [...new Set(warnings.map(sentence))];
-  return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(text => el('li', {}, text)));
+  const listOf = (look, some) => some.length > 0 && el('ul', { class: look },
+    ...[...new Set(some.map(sentence))].map(text => el('li', {}, text)));
+  const isInformation = ({ code }) => FOR_INFORMATION.includes(code);
+  return warnings.length > 0 && el('div', {}, listOf('mg-warnings', warnings.filter(warning => !isInformation(warning))),
+    listOf('mg-informations', warnings.filter(isInformation)));
 }
 
 function sentence({ code, params }) {
   const values = Object.fromEntries(Object.entries(params).map(([name, value]) =>
     [name, Array.isArray(value) ? value.join(', ') : name === 'side' ? sideName(value).toLowerCase() : value]));
-  return hasText(`told.${code}`) ? t(`told.${code}`, { ...values, n: params.count ?? params.n }) : code;
+  return hasText(`told.${code}`) ? t(`told.${code}`, { ...values, n: params.count ?? params.points?.length ?? params.n }) : code;
 }

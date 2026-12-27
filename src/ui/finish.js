@@ -15,6 +15,7 @@ import { button, card, message, note, openWindow, tick } from './kit.js';
 import { sideOfPlayers, titleOf } from './titles.js';
 import { checksOf } from './panels/checks.js';
 import { sayRefusal } from './refusals.js';
+import { countOf } from './sets.js';
 import { toldChoice, warningsList } from './told.js';
 
 /**
@@ -46,12 +47,16 @@ function countsText(state) {
   const all = groups(state), ground = all.filter(({ category }) => category === 'vehicle')
     .reduce((sum, { units }) => sum + units.length, 0);
   const seats = all.reduce((sum, { players }) => sum + players, 0);
-  return [t('finish.ground', { n: ground }), t('finish.groups', { n: all.length }), t('finish.seats', { n: seats })].join(', ') + '.';
+  return [t('finish.ground', { n: ground }), countOf(state).text, t('finish.seats', { n: seats })].join(', ') + '.';
 }
 
 function checksLine(app) {
-  const wrong = checksOf(app).filter(({ ok }) => !ok);
-  if (!wrong.length) return el('p', { class: 'mg-good' }, `✓ ${t('finish.checksGood')}`);
+  const checks = checksOf(app), wrong = checks.filter(({ state }) => state === 'toSee');
+  const unlooked = checks.filter(({ state }) => state === 'notLooked').length;
+  if (!wrong.length) {
+    if (unlooked === checks.length) return el('p', {}, t('finish.checksNone'));
+    return el('p', { class: 'mg-good' }, `✓ ${t('finish.checksGood')}${unlooked ? ` ${t('finish.checksUnlooked', { n: unlooked })}` : ''}`);
+  }
   const names = wrong.map(({ code }) => t(`check.${code}`)).join(', ');
   return el('p', {}, `⚠ ${t('finish.checksWrong', { names })}`, wrong.some(({ severity }) => severity === 'blocking')
     && ` ${t('finish.blocking')}`);

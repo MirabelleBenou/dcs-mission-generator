@@ -55,21 +55,26 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 .mg-set-pieces { margin-left: 32px; border-left: 1px solid var(--mg-line); }
 #mg .mg-set-pieces .mg-item { min-height: 44px; padding-left: 10px; }
 
-.mg-checks, .mg-why, .mg-warnings, .mg-triggers { margin: 0; padding: 0; list-style: none; }
+.mg-checks, .mg-why, .mg-warnings, .mg-informations, .mg-triggers { margin: 0; padding: 0; list-style: none; }
 .mg-checks li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 6px; padding: 5px 0; font-size: 13px; }
 .mg-checks li > i { font-style: normal; }
 .mg-checks li b { font-weight: 500; }
 .mg-checks li > :is(span) { grid-column: 2; color: var(--mg-text-2); }
 .mg-wrong > i { color: var(--mp-warn); }
+.mg-unlooked b { color: var(--mg-text-2); }
 .mg-links { display: flex; flex-wrap: wrap; gap: 0 14px; }
 #mg .mg-link {
   min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--mg-text); font: inherit; text-align: left;
   text-decoration: underline; text-decoration-color: var(--mg-accent); text-underline-offset: 3px; cursor: pointer;
 }
-.mg-why li, .mg-warnings li { position: relative; padding: 3px 0 3px 18px; font-size: 13px; }
+.mg-why li, .mg-warnings li, .mg-informations li { position: relative; padding: 3px 0 3px 18px; font-size: 13px; }
 .mg-why li::before { content: '–'; position: absolute; left: 4px; color: var(--mg-text-2); }
 .mg-warnings li::before { content: '⚠'; position: absolute; left: 0; color: var(--mp-warn); }
-#mg article ~ .mg-warnings, #mg .mg-heading + .mg-warnings { padding: 10px 18px; border-bottom: 1px solid var(--mg-line); }
+.mg-informations li { color: var(--mg-text-2); }
+.mg-informations li::before { content: 'i'; position: absolute; left: 4px; font: italic 700 13px/1.5 var(--f-mono); }
+#mg .mg-heading + .mg-warnings, #mg .mg-heading + div:has(> :is(.mg-warnings, .mg-informations)) {
+  padding: 10px 18px; border-bottom: 1px solid var(--mg-line);
+}
 
 /* ---------- the chosen group ---------- */
 .mg-back { display: flex; align-items: flex-start; gap: 4px; padding: 8px 12px 8px 6px; border-bottom: 1px solid var(--mg-line); }
@@ -138,15 +143,17 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 }
 .mg-dial .mg-icon { width: 26px; height: 26px; margin: auto; }
 
-.mg-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 12px; }
+/* two on a line, or one when a name does not fit */
+.mg-units { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #mg .mg-units button {
-  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 4px 10px; border: 1px solid var(--mg-line);
+  display: flex; flex: 1 1 calc(50% - 4px); align-items: center; gap: 8px; min-width: max-content; min-height: 44px; padding: 4px 10px;
+  border: 1px solid var(--mg-line);
   border-radius: 4px;
   background: transparent; color: var(--mg-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
 }
 .mg-units :is(b, small) { color: var(--mg-text-2); font-weight: 500; }
 .mg-units small { font-size: 12px; }
-.mg-units span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-units span { flex: 1; }
 .mg-adder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .mg-unit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .mg-unit-head b { font-weight: 500; }

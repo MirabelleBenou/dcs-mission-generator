@@ -1,6 +1,7 @@
 /** What can be done to a chosen thing, from the bar under the map as from the panel. */
 import { groupById } from '../core/views.js';
 import { offset } from '../core/geo.js';
+import { citedText } from './cited.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
 import { button, confirmLoss, openWindow } from './kit.js';
@@ -34,8 +35,8 @@ async function removeAnd(session, refs, label, after = []) {
   if (result.ok) return;
   const { code, params } = result.error.params;
   if (code !== 'STILL_REFERENCED') return void sayRefusal(result.error);
-  const n = params.references.filter(({ breaks }) => breaks).length;
-  if (await confirmLoss({ title: t('delete.named.title'), text: t('delete.named.text', { n }), verb: t('delete.named.verb') })) run(true);
+  const text = citedText(params.references);
+  if (await confirmLoss({ title: t('delete.named.title'), text, verb: t('delete.named.verb') })) run(true);
 }
 
 /** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */

@@ -1,7 +1,7 @@
 /** Why a group is where it is: the reasons of the generator, each in a sentence. */
 import { el } from './dom.js';
 import { t } from './i18n.js';
-import { distanceText } from './units.js';
+import { distanceText, heightText } from './units.js';
 import { anyTypeName, spoken } from './words.js';
 
 /** How the values of a reason are written, by their name. */
@@ -14,6 +14,7 @@ const WRITTEN = {
   lengthM: metres => ({ length: distanceText(metres) }),
   widthM: metres => ({ width: distanceText(metres) }),
   rangeM: metres => ({ range: distanceText(metres) }),
+  heightM: metres => ({ height: heightText(metres) }),
   headingDeg: deg => ({ towards: spoken().towards(deg), heading: spoken().heading(deg) }),
 };
 

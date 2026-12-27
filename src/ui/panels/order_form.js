@@ -1,14 +1,15 @@
 /** The form of « Generate… »: the order given to the generator. Everything has a value to start from. */
 import { OBJECTIVE_KINDS } from '../../engine/kinds.js';
 import { loadTables } from '../../core/tables.js';
-import { clock } from '../../core/views.js';
+import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, notice, numberField, planned, section, segmented, select, textField, tick } from '../kit.js';
+import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
 import { anyTypeName, composition, spoken } from '../words.js';
-import { USUAL_DATES, chosenObjective, dateFor, flightsThere, newSeed } from './asked.js';
+import { USUAL_DATES, chosenObjective, dateFor, flightsThere, newSeed, redrawnIn } from './asked.js';
 
 const GENRES = [['strike', 'target'], ['support', 'unit'], ['interdiction', 'flight'], ['airDefence', 'triggers']];
 const LATER = 'MG-V0.2.0';
@@ -31,8 +32,16 @@ export function orderForm(app, order, set, why) {
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('start.generate.title')),
       el('p', {}, t('order.text')))),
-    why && notice({ title: t('order.cannot'), text: why }),
+    why && notice({ title: t('order.cannot'), text: why }), app.store && keptPart(app.store.state),
     ...parts.map(part => part(app, order, set)));
+}
+
+/** What the next draw leaves where it is: whole sites, since the user touched one of their groups. */
+function keptPart(state) {
+  const isRedrawn = redrawnIn(state), stays = groups(state).filter(group => group.meta?.source === 'generated' && !isRedrawn(group));
+  const sets = new Set(stays.map(({ id }) => setOf(state, id)));
+  const names = [...sets].map(set => `${setTitle(set)} (${set.main.meta.site ?? set.main.name})`);
+  return names.length > 0 && note(t('order.kept', { list: names.join(', ') }));
 }
 
 function missionPart(app, { period, sessionMin, side }, set) {

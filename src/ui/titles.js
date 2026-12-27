@@ -1,7 +1,7 @@
 /** What things are called on the screen: the mission, its groups, its targets, its objective. */
 import { loadTables } from '../core/tables.js';
 import { briefing, groupById, groupOfUnit, groups } from '../core/views.js';
-import { localName, targetName } from './names.js';
+import { localName, targetName, typeName } from './names.js';
 
 /** The title that the briefing gives, or the name of the file it comes from; '' for a mission without a name.
  * @param {import('./app.js').App} app */
@@ -14,8 +14,15 @@ export function templateName(id) {
   return name ? localName(name) : null;
 }
 
-/** What a group is, « Section SA-8 », when it comes from a template; otherwise its name. */
-export const groupTitle = group => (group.meta?.template && templateName(group.meta.template)) || group.name;
+/**
+ * What a group is: « Section SA-8 » when it comes from a template, « Centre de commandement » when it still has the name that DCS gives its
+ * type; otherwise its name.
+ */
+export function groupTitle({ name, category, meta, units: [first] }) {
+  const own = meta?.template && templateName(meta.template);
+  const isNamedByType = first && [name, name.replace(/-\d+$/, '')].includes(first.type.replace(/^\./, ''));
+  return own || (isNamedByType ? typeName(loadTables(), category, first.type) : name);
+}
 
 /** « Piste de Hama », « Pont ». @param {Object} state @param {Object} target  one of `state.meta.targets` */
 export const targetTitle = ({ theatre }, target) => targetName(target, loadTables(), theatre);
