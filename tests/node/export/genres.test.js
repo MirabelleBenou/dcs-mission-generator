@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withMeta } from '../../../src/core/state.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
+import { dcsTexts } from '../../../src/export/in_dcs.js';
 import { exportLayers } from '../../../src/export/layers.js';
 import { GOAL, HOME, Mission, PLACES, ROUTE } from './missions.js';
 
@@ -17,11 +18,12 @@ function noted(mission, summary) {
 }
 
 /** Tanks come to ours, which wait 2 km to the south-west; the players are there 5 min after the first shots. */
-function support({ start = near(4000, 1000), friends = near(-1500, -1500), genre = 'support' } = {}) {
+function support({ start = near(4000, 1000), friends = near(-1500, -1500), genre = 'support', red = false } = {}) {
   const m = new Mission(),
     foe = m.vehicles('red', start, ['T-55', 'T-55', 'T-55', 'T-55'], { name: 'Zebra', meta: drawnAs('objective'), route: [GOAL] }),
     ours = m.vehicles('blue', friends, ['M-60', 'M-60', 'M-60'], { name: 'Lion', meta: drawnAs('friendly') });
   m.objective({ group: foe }).flight('blue', 'HIND 1', 'Mi-24P', 2, ROUTE, { base: 28 });
+  if (red) m.flight('red', 'FISHBED', 'MiG-21Bis', 1, ROUTE, { base: 28 });
   return noted(m, {
     genre,
     objective: { ...GOAL },
@@ -36,12 +38,13 @@ function support({ start = near(4000, 1000), friends = near(-1500, -1500), genre
 
 const END = near(-9000, -7000);
 /** Trucks that pass the usual objective, and what they must not reach. */
-function interdiction({ start = near(8000, 9000) } = {}) {
+function interdiction({ start = near(8000, 9000), red = false } = {}) {
   const m = new Mission(),
     meta = { ...drawnAs('objective') },
     column = m.vehicles('red', start, ['Ural-375', 'Ural-375', 'Ural-375'], { name: 'Zebra', meta, route: [GOAL, END] });
   m.vehicles('red', near(8200, 9200), ['ZSU-23-4 Shilka'], { name: 'Hornet', meta: drawnAs('airDefence'), route: [GOAL, END] });
   m.objective({ group: column }).flight('blue', 'HIND 1', 'Mi-24P', 2, ROUTE, { base: 28 });
+  if (red) m.flight('red', 'FISHBED', 'MiG-21Bis', 1, ROUTE, { base: 28 });
   return noted(m, {
     genre: 'interdiction',
     objective: { ...GOAL },
@@ -55,12 +58,13 @@ function interdiction({ start = near(8000, 9000) } = {}) {
 }
 
 /** Phantoms first, then helicopters close to the ground. */
-function airDefence({ laterS = 900 } = {}) {
+function airDefence({ laterS = 900, red = false } = {}) {
   const m = new Mission(),
     site = m.vehicles('red', GOAL, ['Osa 9A33 ln', 'Osa 9A33 ln'], { name: 'Zebra', meta: drawnAs('objective') });
   const later = ROUTE.map((p, i) => ({ ...p, ...(i && { etaS: p.etaS + laterS }), ...(i > 1 && i < 5 && { altM: 30 }) }));
   m.objective({ group: site }).flight('blue', 'RHINO', 'F-4E-45MC', 2, ROUTE, { base: 28 });
   m.flight('blue', 'HIND 1', 'Mi-24P', 2, later, { base: 28 });
+  if (red) m.flight('red', 'FISHBED', 'MiG-21Bis', 1, ROUTE, { base: 28 });
   return noted(m, {
     genre: 'airDefence',
     objective: { ...GOAL },
@@ -77,7 +81,7 @@ const read = (state, id, options = {}) => {
 };
 
 test('close support, in both languages', () => {
-  assert.deepEqual(read(support(), 'situation').slice(1), [
+  assert.deepEqual(read(support(), 'situation'), [
     'L’adversaire marche sur nos troupes à 25 km au nord-est de Homs. Le contact est attendu vers 5 h 42.',
     'Elles tiennent une ligne à 2 km au sud-ouest de l’objectif, en 37S CV 440 564 : 3 chars.',
     'Sans appui, elles tiendraient environ 17 min : c’est une estimation.',
@@ -93,7 +97,7 @@ test('close support, in both languages', () => {
 });
 
 test('an interdiction tells where the column passes and where it must not be, to the kilometre and to five minutes', () => {
-  assert.equal(read(interdiction(), 'situation')[1],
+  assert.equal(read(interdiction(), 'situation')[0],
     'Une colonne adverse roule vers le front. Elle passe à 25 km au nord-est de Homs vers 5 h 45.');
   assert.deepEqual(read(interdiction(), 'objective').slice(0, 2), [
     'Arrêter la colonne de ravitaillement, en 37S CV 45 57.',
@@ -102,6 +106,20 @@ test('an interdiction tells where the column passes and where it must not be, to
   const exact = read(interdiction(), 'objective', { intel: 'exact' });
   assert.match(exact[1], /Elle y serait vers 6 h 12\./);
   assert.match(exact.at(-1), /1 arme antiaérienne/, 'the escort is part of it');
+});
+
+test('those who hold the objective are not told what the draw noted for those who attack it', () => {
+  const task = (state) => {
+    const { situation, blueTask } = dcsTexts(state, { terrain: PLACES });
+    assert.doesNotMatch(situation, /colonne|troupes|objectif|réussi/i);
+    assert.match(blueTask, /C’est réussi/);
+    return dcsTexts(state, { terrain: PLACES, lang: 'fr' }).redTask;
+  };
+  for (const make of [interdiction, support, airDefence]) {
+    const red = make({ red: true });
+    assert.match(task(red), /Un objectif ami est à protéger/, make.name);
+    assert.doesNotMatch(task(red), /C’est réussi|roule vers le front|marche sur nos troupes|passe en premier|fumigène/i, make.name);
+  }
 });
 
 test('without intelligence, neither the hour of a column nor its end is told', () => {

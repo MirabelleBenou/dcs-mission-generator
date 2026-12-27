@@ -5,7 +5,8 @@ import { blankMission } from '../../../src/core/blank.js';
 import { check } from '../../../src/core/checks.js';
 import { openMiz } from '../../../src/core/miz.js';
 import { setIn } from '../../../src/core/lua.js';
-import { withRoot } from '../../../src/core/state.js';
+import { withMeta, withRoot } from '../../../src/core/state.js';
+import { indexOf } from '../../../src/core/walk.js';
 import { offset } from '../../../src/core/geo.js';
 import { createStore } from '../../../src/core/store.js';
 import { groupById } from '../../../src/core/views.js';
@@ -203,6 +204,76 @@ test('the batteries of the file count as soon as a flight is put, and the player
   // a battery alone: the players of the file are looked at against it, and not against what the file had
   const { groupId } = does('add_group', { side: 'blue', country: 'USA', units: [{ type: 'Hawk ln' }], pos: at(40000, -21000) });
   assert.deepEqual(fire().params.found, [{ name: 'Hip', by: [groupById(store.state, groupId).name] }]);
+});
+
+const typeOf = (state, groupId, type) =>
+  withRoot(
+    state,
+    'mission',
+    setIn(state.docs.mission.root, [...indexOf(state.docs.mission.root).groups.get(groupId).path, 'units', 1, 'type'], type),
+  );
+const one = (state, code) => {
+  const { state: judged, why, params, refs } = check(state, { terrain, tables }).find((c) => c.code === code);
+  return { judged, why, types: params.types, ids: refs.map(({ id }) => id) };
+};
+const OF_THE_FIRE = OF_THE_PLAYERS.slice(0, 4);
+
+test('a ship, or a battery that a mod brings, close to the players: nobody says that all is well, and its type is named', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const near = { ...HINDS, side: 'red', country: 'USSR', pos: at(-60000, -100000), route: [{ pos: at(-40000, -100000) }] };
+  does('add_flight', near); // 20 km from the aircraft carrier of the file
+  for (const code of OF_THE_FIRE) {
+    const { judged, why, types, ids } = one(store.state, code);
+    if (judged === 'toSee') continue;
+    assert.deepEqual([code, judged, why, types, ids], [code, 'notLooked', 'unknownType', ['Stennis'], [10]]);
+  }
+  assert.equal(one(store.state, 'BASE_UNDER_FIRE').judged === 'good', false);
+  const other = scene(),
+    { groupId } = other.does('add_group', { ...SHILKA, pos: at(195000, 0) });
+  other.does('add_flight', HINDS);
+  assert.equal(other.said('BASE_UNDER_FIRE').state, 'good');
+  const strange = typeOf(other.store.state, groupId, 'Some-SAM');
+  for (const code of OF_THE_FIRE) {
+    assert.deepEqual(one(strange, code), { judged: 'notLooked', why: 'unknownType', types: ['Some-SAM'], ids: [groupId] }, code);
+  }
+  // what is wrong is said first, and what is too far for any weapon that we know is not in the way
+  other.does('add_group', { ...SA6, pos: at(205000, 0) });
+  assert.equal(one(typeOf(other.store.state, groupId, 'Some-SAM'), 'BASE_UNDER_FIRE').judged, 'toSee');
+  const far = scene(),
+    away = far.does('add_group', { ...SHILKA, pos: at(-100000, 0) }).groupId;
+  far.does('add_flight', HINDS);
+  assert.equal(one(typeOf(far.store.state, away, 'Some-SAM'), 'BASE_UNDER_FIRE').judged, 'good');
+});
+
+test('an aircraft that our tables do not know has no fuel that we could count, nor weight against the enemy', () => {
+  const { store, does } = scene();
+  const { groupId } = does('add_flight', { ...HINDS, count: 1, route: [{ pos: at(-250000, 0) }] });
+  assert.equal(one(store.state, 'TOO_FAR').judged, 'toSee');
+  const unknown = { judged: 'notLooked', why: 'unknownType', types: ['A-29B'], ids: [groupId] };
+  assert.deepEqual(one(typeOf(store.state, groupId, 'A-29B'), 'TOO_FAR'), unknown);
+  assert.equal(one(typeOf(store.state, groupId, 'A-29B'), 'TOO_MUCH_THREAT').judged, 'good', 'there is nothing to bear');
+  does('add_group', { ...SA6, pos: at(190000, 0) });
+  for (const code of ['TOO_MUCH_THREAT', 'NO_ONE_FOR_SAM']) {
+    assert.equal(one(store.state, code).judged, 'toSee', code);
+    assert.deepEqual(one(typeOf(store.state, groupId, 'A-29B'), code), unknown, code);
+  }
+});
+
+test('an objective where no flight of players goes is said, whatever they were told to do; those who defend it are not asked', () => {
+  const { store, does, said } = scene();
+  const { groupId } = does('add_group', { ...SHILKA, pos: at(50000, 0) });
+  does('set_objective', { groupId });
+  does('add_flight', { ...PHANTOMS, side: 'red', country: 'USSR', type: 'MiG-29A', role: 'cap' });
+  assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'good');
+  const patrol = (x) => does('add_flight', { ...PHANTOMS, role: 'cap', route: [{ pos: at(x, 0) }] }).groupId;
+  const [, near] = [patrol(150000), patrol(120000)];
+  const { params, refs } = said('OBJECTIVE_OFF_ROUTE');
+  assert.deepEqual(params.found, [{ why: 'nobody', name: groupById(store.state, near).name, distanceM: 70000 }]);
+  assert.deepEqual(refs, [{ kind: 'group', id: near }]);
+  does('add_flight', { ...PHANTOMS, route: [{ pos: at(50000, 0) }] });
+  assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'good');
+  const gone = withMeta(store.state, { objective: { group: 999 } });
+  assert.deepEqual(one(gone, 'OBJECTIVE_OFF_ROUTE').why, 'noObjective');
 });
 
 test('a check that nobody could make is never good, and says what lacked', async () => {

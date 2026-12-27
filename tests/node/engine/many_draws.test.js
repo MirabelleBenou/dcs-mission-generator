@@ -82,7 +82,10 @@ for (const genre of Object.keys(GENRES)) test(`${genre}: every draw over Syria k
     }
     drawn++;
     const said = result.refused.map(({ code }) => code);
-    const found = check(after, { terrain, tables }).filter((c) => c.state === 'toSee').map((c) => c.code);
+    // whoever orders an aircraft before its time is told so, and gets it
+    const isOrdered = ({ type }) => order.players.flights.some((flight) => flight.type === type);
+    const found = check(after, { terrain, tables })
+      .filter((c) => c.state === 'toSee' && !(c.code === 'TOO_RECENT' && c.params.found.every(isOrdered))).map((c) => c.code);
     assert.deepEqual(found.filter((code) => !said.includes(SAID_BY_THE_DRAW[code])), [], JSON.stringify(order));
   }
   assert.ok((failures.NO_PLACE || 0) <= drawn / 100, `${failures.NO_PLACE} orders without a place, for ${drawn} missions`);

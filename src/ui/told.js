@@ -1,19 +1,31 @@
 /** What the players are told of the enemy: the choice, and what the files leave out because of it. */
 import { LEVELS } from '../export/picture.js';
+import { LANGUAGES } from '../export/words.js';
 import { el } from './dom.js';
-import { hasText, t } from './i18n.js';
+import { hasText, language, t } from './i18n.js';
 import { note, segmented } from './kit.js';
+import { sideOfPlayers } from './titles.js';
 import { sideName } from './words.js';
 
+/** What the briefing and the files are written with. A file of ours keeps its language, whatever that of the page.
+ * @param {import('./app.js').App} app */
+export const toldWith = app => ({ lang: app.work.lang ?? language(), intel: app.work.intel, side: sideOfPlayers(app),
+  terrain: app.terrain });
+
 /** @param {import('./app.js').App} app @param {() => void} onChange */
-export const toldChoice = (app, onChange) => el('div', {},
-  segmented({ label: t('told.title'), name: 'told', value: app.work.intel,
-    options: LEVELS.map(value => ({ value, label: t(`told.${value}`) })),
-    onChange: intel => {
-      app.setWork({ intel });
-      onChange();
-    } }),
-  note(`${t(`told.${app.work.intel}.text`)} ${t('told.scope')}`));
+export function toldChoice(app, onChange) {
+  const { work } = app, isForeign = work.file.lang && work.file.lang !== language();
+  const change = changes => {
+    app.setWork(changes);
+    onChange();
+  };
+  return el('div', {},
+    segmented({ label: t('told.title'), name: 'told', value: work.intel,
+      options: LEVELS.map(value => ({ value, label: t(`told.${value}`) })), onChange: intel => change({ intel }) }),
+    note(`${t(`told.${work.intel}.text`)} ${t('told.scope')}`),
+    isForeign && segmented({ label: t('told.lang'), name: 'told.lang', value: work.lang ?? language(),
+      options: LANGUAGES.map(value => ({ value, label: t(`told.lang.${value}`) })), onChange: lang => change({ lang }) }));
+}
 
 /** Nothing is wrong and there is nothing to do: it is only good to know. */
 const FOR_INFORMATION = ['ROUTE_CHANGED'];

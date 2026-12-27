@@ -2,11 +2,11 @@
 import { writeBriefing } from '../../export/briefing.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
-import { language, t } from '../i18n.js';
+import { t } from '../i18n.js';
 import { button, note } from '../kit.js';
-import { sideOfPlayers, titleOf } from '../titles.js';
+import { titleOf } from '../titles.js';
 import { noMission } from './empty.js';
-import { warningsList } from '../told.js';
+import { toldWith, warningsList } from '../told.js';
 
 /** @type {import('../shell.js').Panel} */
 export const briefingPanel = {
@@ -17,8 +17,7 @@ export const briefingPanel = {
 };
 
 function page(app) {
-  const { state } = app.store, { sections, warnings } = writeBriefing(state,
-    { lang: language(), intel: app.work.intel, side: sideOfPlayers(app), terrain: app.terrain });
+  const { sections, warnings } = writeBriefing(app.store.state, toldWith(app));
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')),
       el('p', {}, t(`told.${app.work.intel}.short`), ' ', t('briefing.help')))),

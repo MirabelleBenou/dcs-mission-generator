@@ -43,7 +43,7 @@ The first version: open a mission or start from an empty map, edit, generate a s
 **Checks, settings, briefing**
 - Checks after every step: ground under each unit, slope, stands, hours, threat to the players, objects one on the other. A check that could not look says so. They warn; the mission stays yours.
 - Date, hour, weather (simple, or one of the presets of DCS), side of each country and airfield.
-- A briefing written from the mission, in French or in English, that you can correct line by line; it goes in the `.miz`, and DCS shows it to the players.
+- A briefing written from the mission, in French or in English, that you can correct line by line; it goes in the `.miz`: each side reads its own task. The briefing of a mission that you open stays, unless you ask for ours.
 
 **What goes out**
 - The `.miz`, a work file for DCS Mission Plan, a flight package for each player flight, and map layers. What the players are told of the enemy is up to you: reported, exact, or nothing.

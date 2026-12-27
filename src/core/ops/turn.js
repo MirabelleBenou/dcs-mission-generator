@@ -8,7 +8,7 @@ import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, ID, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
+import { DEGREES, FOLLOWED, ID, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
 import { MOVABLE, anchorOf, requireStands, unitIn } from './place.js';
 import { resolveRefs } from './refs.js';
 
@@ -79,7 +79,7 @@ function turnTarget(state, { id }, pivot, byDeg) {
 export const rotateObjects = defineOp({
   name: 'rotate_objects',
   touches: true,
-  summary: 'Turns things: each on its own first unit, or all together around their middle.',
+  summary: 'Turns things: each on its own first unit, or all together around their middle. The flights follow the objective.',
   input: fields({
     refs: refs(MOVABLE),
     'headingDeg?': DEGREES,
@@ -96,7 +96,7 @@ export const rotateObjects = defineOp({
     { code: 'HEADING_FROM_ROUTE', when: 'DCS takes the heading from the first leg: turn the route instead' },
     { code: 'KEPT_AS_IS', when: 'a zone that follows a unit' },
   ],
-  returns: { rotated: 'the refs that turned' },
+  returns: { rotated: 'the refs that turned', followed: FOLLOWED },
   run(ctx, { refs: wanted, headingDeg, byDeg, faceTo, pivot = 'each' }) {
     if ([headingDeg, byDeg, faceTo].filter((given) => given !== undefined).length !== 1) {
       throw new Refusal('NEED_ONE_TARGET', { allowed: ['headingDeg', 'byDeg', 'faceTo'] });

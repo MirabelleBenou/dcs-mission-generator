@@ -79,6 +79,7 @@ def test_what_stays_through_the_next_draw_is_said_by_site(online):
     mission.button('order.back').click()
     mission.button('order.again').click()
     assert whole <= {item['name'] for item in groups(mission)}
+    mission.page.locator('#toast', has_text=mission.text('order.stayed.other', n=len(whole))).wait_for()
 
 
 def test_a_flight_put_by_hand_is_led_to_the_objective_of_each_draw(online):
@@ -112,7 +113,8 @@ def test_the_budget_is_the_same_number_wherever_it_is_said(online):
         mission.unfold()
         said = mission.page.locator('.mg-section', has_text=mission.text('list.draw')).inner_text()
         assert mission.text('list.budget', points=spent, budget=summary['budget']) in said
-        assert (mission.text(f"unspent.{left['code']}", points=left['points']) in said) is (left['points'] > 0)
+        number = 'one' if left['points'] < 2 else 'other'
+        assert (mission.text(f"unspent.{left['code']}.{number}", n=left['points']) in said) is (left['points'] > 0)
 
 
 def test_a_site_of_medium_range_only_comes_when_it_is_asked_for(online):

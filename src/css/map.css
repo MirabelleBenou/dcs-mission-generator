@@ -10,9 +10,10 @@ body { --mg-blue: #1f5fa8; --mg-red: #b3261e; --mg-neutrals: #5b7a3a; --mg-ink: 
 /* a tap goes through the marks to the ground, except where they are there to be taken */
 .mg-marks-live .mg-mark[data-grip], .leaflet-container .mg-handle[data-grip] { pointer-events: auto; touch-action: none; cursor: pointer; }
 body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-hand)[data-grip] { cursor: move; }
-/* the line around what is in hand, and the names, are taken like the symbols */
-.mg-marks-live .mg-contour-hand { pointer-events: stroke; touch-action: none; cursor: pointer; }
-.mg-marks-live .mg-tag[data-grip] > span { pointer-events: auto; touch-action: none; cursor: inherit; }
+/* the line around what is in hand, and the names, are taken like the symbols; while several are put in a row, they leave the ground free
+   for the next one */
+.mg-marks-live:not(.mg-in-a-row) .mg-contour-hand { pointer-events: stroke; touch-action: none; cursor: pointer; }
+.mg-marks-live:not(.mg-in-a-row) .mg-tag[data-grip] > span { pointer-events: auto; touch-action: none; cursor: inherit; }
 .mg-turns { transform: rotate(var(--turn, 0deg)); }
 .mg-mark.mg-on::after {
   content: ''; position: absolute; inset: -5px; border: 3px solid var(--mg-paper); border-radius: 50%; outline: 2px solid var(--mg-ink);
@@ -33,6 +34,9 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-knob.mg-red, .mg-tag.mg-red > span { border-color: var(--mg-red); color: #8f1d17; }
 .mg-knob.mg-blue, .mg-tag.mg-blue > span { border-color: var(--mg-blue); color: #1a4c86; }
 .mg-handle.mg-on::after { inset: 2px; }
+/* a point that is on its own group: the hand takes the group, and its number stands beside the symbol */
+.mg-aside .mg-knob { transform: translate(21px, 21px) scale(.8); }
+.mg-ahead .mg-knob { transform: rotate(var(--turn, 0deg)) translateY(-34px) rotate(calc(-1 * var(--turn, 0deg))) scale(.8); }
 /* from the thing to the handle that turns it */
 .mg-stem {
   position: absolute; bottom: 50%; left: 50%; width: 7px; margin-left: -3.5px; border: 2px solid var(--mg-paper);

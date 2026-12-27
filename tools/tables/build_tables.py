@@ -81,6 +81,8 @@ def vehicles(tools, study):
         table[name] = {'family': families.get(name, 'other')}
         if name in french:
             table[name]['name'] = {'fr': french[name], 'en': our.NAMES_EN.get(name, french[name])}
+        if name in our.MORE_NAMES:
+            table[name]['name'] = dict(zip(('fr', 'en'), our.MORE_NAMES[name]))
         if name in modules:
             table[name]['module'] = modules[name]
     note = 'Families and names are ours; a type without a name goes by the one DCS gives it. module: DCS has the type only with that one.'

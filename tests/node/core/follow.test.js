@@ -28,6 +28,14 @@ async function scene(changes = {}) {
   return { store, does, refuses, objective, guard, flight };
 }
 
+/** The same, with an objective of the generator: what was put by hand has nothing to go back to. */
+async function generated() {
+  const made = await scene(),
+    { groupId: objective } = made.does('add_group', { ...TANKS, pos: PLACE, meta: { source: 'generated', role: 'objective' } });
+  made.does('set_objective', { groupId: objective });
+  return { ...made, objective };
+}
+
 test('a flight that was going to the objective follows it, in the same step, and its hours are worked out again', async () => {
   const { store, does, objective, guard, flight } = await scene();
   const before = store.state,
@@ -99,6 +107,95 @@ test('a flight that could no longer keep an hour that was fixed stays where it i
   assert.deepEqual(does('move_objects', { refs: [{ kind: 'group', id: objective }], to: at(-200000, 300000) }).followed, []);
   assert.deepEqual(placesOf(store.state, flight)[2], [100200, 10100]);
   assert.equal(stateOf(store.state, 'OBJECTIVE_OFF_ROUTE').state, 'toSee');
+});
+
+test('the objective that goes back to where it was brings its flights back', async () => {
+  const { store, does, objective, flight } = await generated();
+  const place = groupById(store.state, objective);
+  does('move_objects', { refs: [{ kind: 'group', id: objective }], to: at(101800, 10000) });
+  const { followed, changed } = does('restore_group', { groupId: objective });
+  assert.deepEqual([followed.length, changed.map(({ id }) => id)], [1, [objective, flight]]);
+  const { x, y } = groupById(store.state, objective);
+  assert.deepEqual([x, y], [place.x, place.y]);
+  assert.deepEqual(placesOf(store.state, flight)[2], [100200, 10100]);
+});
+
+test('a site that turns around its middle takes its flights along, and one that turns on itself does not', async () => {
+  const { store, does, objective, guard, flight } = await scene();
+  const refs = [objective, guard].map((id) => ({ kind: 'group', id }));
+  assert.deepEqual(does('rotate_objects', { refs, byDeg: 90 }).followed, []);
+  assert.equal(does('rotate_objects', { refs, byDeg: 180, pivot: 'together' }).followed.length, 1);
+  assert.deepEqual(placesOf(store.state, flight)[2], [100700, 10100]);
+});
+
+test('whatever moves the objective, the flights follow: its first unit goes away, the start of its route moves, a batch', async () => {
+  const { store, does, objective, flight } = await scene();
+  const gap = () => {
+    const [{ x, y }, [fx, fy]] = [groupById(store.state, objective), placesOf(store.state, flight)[2]];
+    return [Math.round(fx - x), Math.round(fy - y)];
+  };
+  const before = gap(),
+    [first] = groupById(store.state, objective).units;
+  assert.equal(does('delete_objects', { refs: [{ kind: 'unit', id: first.id }] }).followed.length, 1);
+  assert.deepEqual(gap(), before);
+  assert.equal(does('move_waypoint', { groupId: objective, index: 0, to: at(103000, 12000) }).followed.length, 1);
+  assert.deepEqual(gap(), before);
+  // each operation of a batch has its own, and the batch does not move them a second time
+  const input = (x) => ({ refs: [{ kind: 'group', id: objective }], to: at(x, 12000) });
+  const operations = [105000, 107000].map((x) => ({ op: 'move_objects', input: input(x) }));
+  const { results } = does('apply_batch', { label: 'x', operations });
+  assert.deepEqual([results.map(({ followed }) => followed.length), gap()], [[1, 1], before]);
+  store.undo();
+  assert.deepEqual(gap(), before);
+});
+
+test('a column is met on its way: a flight follows that place, as far as it moves', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const { groupId: column } = does('add_group', { ...TANKS, pos: PLACE, route: [{ pos: at(100000, 50000) }] });
+  does('set_objective', { groupId: column });
+  const meets = (y) =>
+    does('add_flight', { ...STRIKE, pos: at(200000, 0), route: [{ pos: at(140000, 0) }, { pos: at(100100, y) }] }).groupId;
+  const [half, end] = [meets(30000), meets(50000)],
+    points = () => [half, end].map((id) => placesOf(store.state, id)[2]);
+  const drag = (route) => does('move_objects', { refs: [{ kind: 'group', id: column }], to: at(104000, 10000), route }).followed;
+  assert.deepEqual(
+    [drag('shift').map(({ byDistanceM }) => byDistanceM), points()],
+    [
+      [4000, 4000],
+      [
+        [104100, 30000],
+        [104100, 50000],
+      ],
+    ],
+  );
+  store.undo();
+  // its start moves alone: half of that is felt half way, and nothing at the end
+  assert.deepEqual(
+    [drag('keep').map(({ byDistanceM }) => byDistanceM), points()],
+    [
+      [2000],
+      [
+        [102100, 30000],
+        [100100, 50000],
+      ],
+    ],
+  );
+});
+
+test('a patrol of the enemy that flies over a target of the map does not follow it', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const { targetId } = does('add_target', { kind: 'bridge', pos: PLACE });
+  does('set_objective', { targetId });
+  const over = { player: false, role: 'cap', pos: at(0, 0), route: [{ pos: at(100100, 10000) }, { pos: at(60000, 0) }] };
+  const patrol = does('add_flight', { ...STRIKE, ...over, side: 'red', country: 'USSR', type: 'MiG-29A' }).groupId;
+  const move = (x) => does('move_objects', { refs: [{ kind: 'target', id: targetId }], to: at(x, 10000) }).followed.map((f) => f.groupId);
+  assert.deepEqual(move(105000), []);
+  assert.deepEqual(placesOf(store.state, patrol)[1], [100100, 10000]);
+  // nor when somebody strikes it: he follows, with his escort, and the patrol stays
+  store.undo();
+  const strike = does('add_flight', { ...STRIKE, pos: at(200000, 0), route: [{ pos: PLACE }] }).groupId,
+    escort = does('add_flight', { ...STRIKE, ...over, pos: at(201000, 0), type: 'F-15C' }).groupId;
+  assert.deepEqual(move(105000), [strike, escort]);
 });
 
 /** The mission of an order, and the same with its objective 2 km away or more, where the ground lets it stand. */
