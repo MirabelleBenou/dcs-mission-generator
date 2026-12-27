@@ -1,7 +1,7 @@
 /* The map: marks, handles, labels, the card of the read mode, and what the six tools put in the editing bar.
    A colour on the map says the side, in every theme (chapter "Map" of the design guide, K3): it does not come from the tokens. */
 
-.mapwrap { --mg-blue: #1f5fa8; --mg-red: #b3261e; --mg-neutrals: #5b7a3a; --mg-ink: #1a1a1a; --mg-paper: #f4ecd8; }
+body { --mg-blue: #1f5fa8; --mg-red: #b3261e; --mg-neutrals: #5b7a3a; --mg-ink: #1a1a1a; --mg-paper: #f4ecd8; }
 :is(.mg-mark, .mg-tag, .mg-card-map, .mg-hint) * { box-sizing: border-box; }
 
 /* ---------- marks ---------- */
