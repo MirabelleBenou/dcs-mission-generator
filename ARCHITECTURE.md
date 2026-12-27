@@ -20,7 +20,7 @@ mission_plan_base.json       the pinned commit of DCS Mission Plan (the map is i
 src/core/                    Lua, zip, .miz, state, operations, views, checks
 src/terrain/                 reading a terrain file; ground, roads, bridges, buildings, airfields
 src/engine/                  the generator: templates, threat budget, objective, placement
-src/export/                  Mission Plan work file, flight packages, layers
+src/export/                  Mission Plan work file, flight packages, layers, briefing (and its sentences, briefing_fr.json, briefing_en.json)
 src/ui/                      the screen; src/ui/rp.js is the only file that touches the Route Planner
 src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
@@ -39,7 +39,7 @@ tests/browser/               pytest + Playwright: the built page
 
 `python3 -B tools/bundle.py` checks the modules reached from `src/main.js` in a second, without Mission Plan: it names the file and the line of what it refuses. One name per `export const`, one statement per line for `import`.
 
-JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/export/*.json`, `src/i18n/*.json`. A key written twice in one of them stops the build.
+JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files. In the page, `globalThis.MG_DATA` holds them by their path from the root of the repository: `MG_DATA['data/tables/units.json']`. Embedded: `data/tables/*.json`, `data/terrain/index.json`, `src/i18n/*.json`, `src/export/*.json`. A key written twice in one of them stops the build.
 
 **Style.** JSDoc types on every exported function. Lines of 140 characters at most, files of 600 lines at most. Names say what they hold. Comments say why, not what. Code, comments, commit messages in English.
 
@@ -113,8 +113,8 @@ meta = {
   } },
   targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
   objective: { group: groupId } | { target: id } | null,
-  generator: { order, refused, summary } | null,   // the last draw: what was asked, what found no place, its numbers
-  briefing: { [key]: { text, from } }  // the lines of the written briefing that somebody corrected; `from`: what ours said then
+  generator: { order, tries, refused, summary } | null,   // the last draw: what was asked, what found no place, its numbers
+  briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then (section 12)
 }
 ```
 
@@ -302,3 +302,43 @@ describeTrigger(state, index, tables)                 // describe.js: one of `fr
 - **The notes** say which sentence was written with which values. They are compared with the mission each time: a sentence that was changed in the DCS editor is a trigger of the file from then on (NOT_OURS).
 - **Scripts.** `add_file({ name, text, loadAt? })`: the file goes in the .miz as it is and loads when the mission starts, or one second later (`afterLibraries`), in the order of the list. `lua-check.js` reads it as the Lua 5.1 of DCS would: BAD_LUA, LUA_LIMIT. What asks for `os`, `io`, `lfs`, `require` or `package` is taken, with a warning.
 - **Checks.** `check.js` gives `sentenceProblems` and `scriptProblems`, in the form of the entries of `CHECKS` in `checks.js`, and `sentencesNaming`, in the form of `referencesTo`, for the names that the file does not say.
+
+## 12 · What goes out — `src/export/`
+
+Four functions, pure: the state and the options in, plain objects out. The caller turns a `file` into JSON and saves it.
+
+```js
+exportWork(state, options)          // { file, warnings }                       dcs-mission-plan-work-v1       work.js
+exportPackages(state, options)      // { files: [{ flight, file }], warnings }  dcs-flight-package-v2          packages.js
+exportLayers(state, options)        // { file, warnings }                       dcs-layers-v1                  layers.js
+writeBriefing(state, options)       // { lang, intel, title, sections: [{ id, title, lines }], warnings }      briefing.js
+
+options = {
+  intel: 'known' | 'exact' | 'none',      // what the players are told of the enemy; 'known' if it is not said
+  side: 'blue' | 'red',                   // the side the files are for; without it, that of the players or of what was placed
+  lang: 'fr' | 'en',
+  terrain,                                // Terrain or null: only its towns and airfields, to say where things are
+  seed, createdAt,                        // the ids and the date of the files: nothing here reads the clock or throws dice
+  drawings                                // layers drawn on the map, in dcs-layers-v1: they follow ours (work and layers)
+}
+line = { key, text, written, corrected, stale }
+```
+
+**The secrets.** The four are written from a picture of the mission (`picture.js`) that only has what the players are told; none of them reads the state. `known`: the objective, and the air defences that stand there from the start, each in the middle of its MGRS square of one kilometre; patrols, moving groups, late activations, groups hidden on the F10 map and other troops are left out. `none`: the objective, somewhere in a circle of 5 km whose centre is off. `exact`: everything. Below `exact`, a waypoint that stands for the objective or for a threat goes where they are said to be, so a package is not the route of the mission: `ROUTE_CHANGED` says which points. A new output starts from the picture too.
+
+**The briefing** has eight sections: `situation`, `enemy`, `objective`, `execution`, `flights`, `weather`, `timings`, `frequencies`. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language and, for the first four sections, one level. Corrected lines go to the work file as they are.
+
+**Warnings** are for whoever makes the mission, never in a file: `{ code, params, refs }`.
+
+| code | what it says |
+|---|---|
+| `ROUTE_CHANGED` | `flight`, `points`: these waypoints are not where the mission has them |
+| `HIDDEN_NOT_TOLD` | `count` air defences are left out because they are hidden on the F10 map |
+| `NAME_IN_TEXT` | the title or the corrected line `key` has the `name` of an enemy group |
+| `SIDE_ASSUMED`, `OTHER_SIDE_FLIGHTS` | nothing says which `side` the files are for; `count` player flights are on the other one |
+| `AI_IN_FLIGHT` | `left` units of the `flight` are flown by the AI and are not in the files |
+| `TOO_MANY_UNITS`, `TOO_MANY_POINTS`, `TOO_MANY_ROUTES` | more than Mission Plan takes: 4 units, 30 points, 12 routes; `kept`, `left` or `flights` |
+| `TYPE_NOT_IN_MISSION_PLAN` | the `type` of a `flight` is to be chosen again there |
+| `RUNWAY_START` | the `flight` starts on the runway; Mission Plan only knows stands |
+
+A map without a projection (Iraq, the Marianas of 1944) has a briefing, and a `Refusal('NO_PROJECTION')` for the three files.

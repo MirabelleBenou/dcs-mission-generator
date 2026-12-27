@@ -4,8 +4,8 @@
  */
 import { systemsOf } from './systems.js';
 
-/** What the role of a template of the generator makes; the other roles are things of their own. */
-const THING_OF_TEMPLATE = { samLong: 'samSite', samMedium: 'samSite', samShort: 'samSite' };
+/** The roles of the missile templates of the generator: their units say which missile. The other roles are things of their own. */
+const MISSILE_ROLES = ['samLong', 'samMedium', 'samShort'];
 const THING_OF_STATIC = {
   command: 'commandPost',
   barracks: 'barracks',
@@ -36,6 +36,19 @@ const THING_OF_FAMILY = {
 };
 /** What we count, by family of data/tables/vehicles.json. The other families are vehicles like the others. */
 const COUNTED = { sam: 'airDefence', aaa: 'airDefence', radar: 'radar', tank: 'tank', carrier: 'carrier', artillery: 'artillery' };
+const IN_ORDER = [
+  'installation',
+  'ship',
+  'aircraft',
+  'tank',
+  'carrier',
+  'artillery',
+  'airDefence',
+  'radar',
+  'command',
+  'truck',
+  'infantry',
+];
 const PARKED = ['parkingCold', 'parkingHot', 'runway', 'groundCold', 'groundHot'];
 const MOVES_FROM_M = 500;
 
@@ -61,8 +74,8 @@ const SYMBOLS = {
 export const symbolOf = (thing) => SYMBOLS[thing] ?? null;
 export const isAircraft = ({ category }) => category === 'plane' || category === 'helicopter';
 
-/** The usual name of an aircraft: « Mi-8MTV2 » for the type `Mi-8MT`. */
-export const modelOf = (tables, type) => tables.aircraft.types[type]?.name ?? type;
+/** The usual name of an aircraft: « Mi-8MTV2 » for the type `Mi-8MT`. Which module it comes from is nothing to a pilot. */
+export const modelOf = (tables, type) => (tables.aircraft.types[type]?.name ?? type).replace(/ \(FC\)$/, '');
 
 /** Does a ground group go somewhere, or a ship? */
 export function moves({ category, route }) {
@@ -80,16 +93,10 @@ function countedAs(tables, category, { type, kind }) {
   return COUNTED[known?.family] ?? 'truck';
 }
 
-/** How many of each: `{ tank: 10, truck: 2 }`. */
+/** How many of each, what matters most first: `{ tank: 10, truck: 2 }`. */
 export function countsOf(groups, tables) {
-  const counts = {};
-  for (const { category, units } of groups) {
-    for (const unit of units) {
-      const what = countedAs(tables, category, unit);
-      counts[what] = (counts[what] ?? 0) + 1;
-    }
-  }
-  return counts;
+  const found = groups.flatMap(({ category, units }) => units.map((unit) => countedAs(tables, category, unit)));
+  return Object.fromEntries(IN_ORDER.map((what) => [what, found.filter((f) => f === what).length]).filter(([, n]) => n));
 }
 
 function templateRole({ meta }, { templates }) {
@@ -100,7 +107,7 @@ function templateRole({ meta }, { templates }) {
 /** @returns {string} a key of `things` */
 export function thingOf(group, tables) {
   const role = templateRole(group, tables);
-  if (role) return THING_OF_TEMPLATE[role] ?? role;
+  if (role && !MISSILE_ROLES.includes(role)) return role;
   if (isAircraft(group)) return PARKED.includes(group.route[0]?.type) ? 'aircraft' : 'flight';
   if (group.category === 'ship') return 'ship';
   const counts = countsOf([group], tables);

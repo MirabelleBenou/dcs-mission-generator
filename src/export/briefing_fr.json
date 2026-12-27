@@ -151,16 +151,16 @@
   },
   "counted": {
     "aircraft": ["appareil", "appareils"],
-    "airDefence": ["véhicule ou canon antiaérien", "véhicules ou canons antiaériens"],
+    "airDefence": ["arme antiaérienne", "armes antiaériennes"],
     "artillery": ["pièce d’artillerie", "pièces d’artillerie"],
     "carrier": ["véhicule blindé", "véhicules blindés"],
-    "command": ["poste de commandement", "postes de commandement"],
+    "command": ["véhicule de commandement", "véhicules de commandement"],
     "infantry": ["fantassin", "fantassins"],
     "installation": ["installation", "installations"],
     "radar": ["radar", "radars"],
     "ship": ["navire", "navires"],
     "tank": ["char", "chars"],
-    "truck": ["véhicule léger ou camion", "véhicules légers ou camions"]
+    "truck": ["véhicule", "véhicules"]
   },
   "tasks": {
     "AFAC": "Contrôle aérien avancé",
@@ -182,7 +182,7 @@
     "place.at": " {atPlace}",
     "place.around": " dans le secteur {ofPlace}",
     "place.about": " à environ {distance} {towards} {ofPlace}",
-    "place.mgrs": " en {mgrs}",
+    "place.mgrs": " aux coordonnées {mgrs}",
     "at": ", en {mgrs}",
     "fromObjective": " à {distance} {towards} de l’objectif",
     "nearObjective": " à moins de 1 km de l’objectif",
