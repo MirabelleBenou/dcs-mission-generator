@@ -12,20 +12,31 @@ import { Refusal } from './refusal.js';
 
 export const mission = (state) => state.docs.mission.root;
 
-/** Where a group sits, or NOT_FOUND. Two groups with one id cannot be told apart: AMBIGUOUS_ID. */
-export function findGroup(state, id) {
-  return find(indexOf(mission(state)), 'group', id);
-}
-
-/** Where the group of a unit sits, or NOT_FOUND. */
-export function findUnit(state, id) {
-  return find(indexOf(mission(state)), 'unit', id);
-}
-
-function find(index, kind, id) {
+/** Where a group sits, whatever is in it. Refused: NOT_FOUND; AMBIGUOUS_ID, for two groups with one id cannot be told apart. */
+export function locate(state, kind, id) {
+  const index = indexOf(mission(state));
   if (index.repeated[kind].has(id)) throw new Refusal('AMBIGUOUS_ID', { kind, id });
   const placement = (kind === 'group' ? index.groups : index.units).get(id);
   if (!placement) throw new Refusal('NOT_FOUND', { kind, id });
+  return placement;
+}
+
+/** Where a group sits, for an operation that changes it. One that has no unit, no point or no place is kept as it is. */
+export function findGroup(state, id) {
+  return whole(locate(state, 'group', id), { kind: 'group', id });
+}
+
+/** Where the group of a unit sits, in the same way. */
+export function findUnit(state, id) {
+  return whole(locate(state, 'unit', id), { kind: 'unit', id });
+}
+
+function whole(placement, ref) {
+  const units = list(get(placement.table, 'units')),
+    points = list(get(placement.table, 'route', 'points'));
+  const placed = (table) => Number.isFinite(get(table, 'x')) && Number.isFinite(get(table, 'y'));
+  if (!units.length || !points.length || ![placement.table, ...units, ...points].every(placed))
+    throw new Refusal('KEPT_AS_IS', { ...ref, why: 'incomplete' });
   return placement;
 }
 

@@ -21,7 +21,7 @@ const LAYOUTS = {
       [-1, 1],
       [-2, 0],
     ][i % 4];
-    return [(ahead - 3 * Math.floor(i / 4)) * DIAGONAL, right * DIAGONAL];
+    return [ahead * DIAGONAL - Math.floor(i / 4) * (2 * DIAGONAL + 1), right * DIAGONAL];
   },
   echelonLeft: (i) => [-i * DIAGONAL, -i * DIAGONAL],
   echelonRight: (i) => [-i * DIAGONAL, i * DIAGONAL],

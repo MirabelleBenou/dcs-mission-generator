@@ -4,12 +4,13 @@ const TURN = 2 * Math.PI;
 
 /** Degrees in [0, 360), without the noise of the conversion. */
 export function degrees(radians) {
-  return normalDeg(Math.round(radians * (180 / Math.PI) * 1e6) / 1e6);
+  return normalDeg(Math.round(normalDeg(radians * (180 / Math.PI)) * 1e6) / 1e6);
 }
 
 /** The same direction, in [0, 360). */
 export function normalDeg(deg) {
-  return ((deg % 360) + 360) % 360 || 0;
+  const rest = deg % 360;
+  return rest < 0 ? rest + 360 : rest || 0;
 }
 
 /** Radians in [0, 2π): the only form that every part of DCS reads. */

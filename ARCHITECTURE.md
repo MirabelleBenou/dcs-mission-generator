@@ -126,9 +126,23 @@ defineOp({ name, summary, input /* JSON Schema */, refuses: [{ code, when }], ru
 
 An operation that changes a group marks it `touched`. One that adds a group takes a `meta` (`source`, `role`, `template`, `level`, `threatPoints`, `why`…) for `meta.groups`; without it the group is `placed`. What is new is checked against the ground when there is a terrain; without one, nothing is refused and `check` says that nobody looked.
 
-`apply_batch({ label, operations: [{ op, input }], dryRun })` runs a list on one state; `'$0.groupId'` in an input stands for a value returned by an earlier operation.
+`apply_batch({ label, operations: [{ op, input }], dryRun })` runs a list on one state; `'$0.groupId'` in an input stands for a value returned by an earlier operation (`'$0.unitIds.1'` for the second of a list).
 
-The store wraps it for the screen:
+| | operations |
+|---|---|
+| ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `check_mission` |
+| put | `add_group`, `add_flight`, `add_static`, `place_template`, `duplicate_objects` |
+| place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
+| settings | `set_group`, `add_unit`, `set_unit`, `change_side` |
+| route | `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
+| map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_briefing`, `apply_batch` |
+
+An operation on a route returns `route` and `roadLegs`: by leg, `road` with its path, `unknown` when DCS will look for a road that we do not know, or `offRoad`. `place_template` takes a template that is already worked out: its groups, each unit with its place. A target is something that is already on the map of DCS: nothing is built, a trigger zone goes around it and follows it (none around a runway, which no condition of DCS can read).
+
+`tests/node/core/cases.js` holds an input that works for each operation, and one for each of its refusals: a new operation or a new refusal goes there too.
+
+The store wraps it for the screen. `changed` holds the refs of what changed (`{ kind: 'mission', id: 'weather' | 'clock' | 'briefing' | 'objective' }` for what is around the groups); it is null when another mission has come.
 
 ```js
 createStore(state, { terrain, tables })
@@ -137,7 +151,7 @@ createStore(state, { terrain, tables })
   .run(op, input, label)            // { ok, … } or { ok: false, error: { code, params } }; never throws a Refusal
   .undo()  .redo()  .replace(state, label)
   .gesture(label)                   // { update(op, input), commit(), cancel() }: each update starts again from the state before the gesture
-  .subscribe(fn)                    // fn({ state, changed }); changed is null when anything may have. Gives the function that stops it
+  .subscribe(fn)                    // fn({ state, changed })
 ```
 
 ## 7 · Terrain — `src/terrain/`
@@ -177,7 +191,7 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 
 ## 9 · Checks — `src/core/checks.js`
 
-`check(state, { terrain, tables })` gives `[{ code, ok, params, refs }]`. It is run after every operation. Groups that come from the file and were not touched are never judged.
+`check(state, { terrain, tables })` gives `[{ code, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide. It is run after every operation. Groups that come from the file and were not touched are never judged; without a terrain, `GROUND_NOT_LOOKED_AT` says that the ground was not checked.
 
 ## 10 · The page
 

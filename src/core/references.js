@@ -230,3 +230,12 @@ function nameOf(state, { kind, id }) {
   if (kind === 'zone') return zones(state).find((z) => z.id === id)?.name ?? '';
   return kind === 'trigger' ? (triggers(state)[id - 1]?.name ?? '') : '';
 }
+
+/** Does a task of this group send it to a point of its route by its number? Those numbers do not follow when points come and go. */
+export function namesWaypoints(table) {
+  let found = false;
+  walk(table, [], (node) => {
+    found ||= ['goToWaypointIndex', 'fromWaypointIndex', 'nWaypointIndx'].some((key) => get(node, key) !== undefined);
+  });
+  return found;
+}
