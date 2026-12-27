@@ -95,8 +95,8 @@ def test_every_command_of_the_map_has_the_dress_of_the_theme_and_the_size_of_a_f
 
 def test_the_display_menu_is_obeyed(desk):
     desk.ask('add_group', side='red', country='USSR', pos={'x': FIELD[0], 'y': FIELD[1]}, units=[{'type': 'Osa 9A33 ln'}])
-    tags = desk.page.locator('.mg-tag')
-    assert 'SA-8' in ' '.join(tags.all_inner_texts())
+    threat = desk.page.locator('.mg-tag:has-text("SA-8 ·")')      # with its range: the name of the group can hold the system too
+    assert threat.count() == 1
     mark = desk.page.locator('.mg-mark[data-grip^=group]')
     mark.click()
     symbol, look = mark.inner_html(), mark.get_attribute('class')
@@ -104,7 +104,7 @@ def test_the_display_menu_is_obeyed(desk):
     desk.page.locator('.dsp-panel [data-ss=sil]').click()
     assert mark.inner_html() != symbol and mark.get_attribute('class') == look and 'mg-on' in look      # still in hand
     desk.page.locator('.dsp-panel [data-k=threats]').click()
-    assert 'SA-8' not in ' '.join(tags.all_inner_texts())
+    assert threat.count() == 0
 
 
 def test_the_arrows_move_what_has_the_focus_and_a_press_is_one_step(desk):
