@@ -5,6 +5,7 @@ import { roundDeg, roundM } from './geometry.js';
 
 const CELL_M = 1000;
 const ROAD_CLEARANCE_M = 12;
+const KERB_M = 5;
 const GAP_M = 30;
 const STATIC_EXTRA_M = 30;
 const SITE_MARGIN_M = 60;
@@ -20,8 +21,9 @@ const MAX_SLOPE_DEG = { static: 6, site: 8, radar: 8, support: 12, guard: 12 };
  * @param {{ x: number, y: number, side: string|null }[]} airfields
  * @param {{ x: number, y: number, side: string }[]} helicopterBases
  * @param {{ x: number, y: number, category: string }[]} standing the units already in the mission
+ * @param {object} tables
  */
-export function createGround(terrain, { airfields, helicopterBases, standing }) {
+export function createGround(terrain, { airfields, helicopterBases, standing }, tables) {
   const points = createPointIndex();
   const sites = [];
   const airfieldIndex = createPointIndex();
@@ -31,12 +33,13 @@ export function createGround(terrain, { airfields, helicopterBases, standing }) 
   standing.forEach((u) => points.add(u, u.category === 'static' ? STATIC_EXTRA_M : 0));
 
   const gapOf = (unit) => GAP_M + (unit.category === 'static' ? STATIC_EXTRA_M : 0);
+  const roadGapOf = ({ category, type }) => Math.max(ROAD_CLEARANCE_M, category === 'static' ? halfSize(type, tables) + KERB_M : 0);
   const isFree = (unit) => terrain.ground(unit) === 'free' && terrain.slopeDeg(unit) <= MAX_SLOPE_DEG[unit.part]
     && !points.anyWithin(unit, gapOf(unit));
 
   return {
     /** May these units stand here, on this ground, beside these neighbours and off the roads? The roads come last: they take longer. */
-    holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, ROAD_CLEARANCE_M)),
+    holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, roadGapOf(u))),
 
     /** No neighbour close to this point, whatever the ground. */
     isClear: (point, gapM) => !points.anyWithin(point, gapM),
@@ -60,6 +63,12 @@ export function createGround(terrain, { airfields, helicopterBases, standing }) 
       sites.push({ x: plan.x, y: plan.y, radiusM: plan.radiusM });
     },
   };
+}
+
+/** From the middle of a building to its corners. */
+function halfSize(type, { statics }) {
+  const known = statics.types[type];
+  return known && known.sizeM ? Math.hypot(...known.sizeM) / 2 : 0;
 }
 
 /** Turns and moves units resolved at the origin with a heading of 0. */

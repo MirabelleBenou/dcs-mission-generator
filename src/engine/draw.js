@@ -77,7 +77,7 @@ function createWorld(order, { terrain, state, tables }) {
   return {
     order, terrain, state, tables, mission, means, flights, budget,
     unknownFlights: refused,
-    ground: createGround(terrain, mission),
+    ground: createGround(terrain, mission, tables),
     cruiseKmh: speed,
     reach: reachOf(speed, order.sessionMin, categoryOf(flights, order.players)),
     canSuppress: canSuppress(flights, order.players, tables),
@@ -145,7 +145,7 @@ function placeSlots(world, scene, slots, airfield, random, tries) {
   const { objective } = scene;
   const plans = new Map();
   const groundWithout = (slot) => {
-    const ground = createGround(world.terrain, world.mission);
+    const ground = createGround(world.terrain, world.mission, world.tables);
     if (objective.airfield) ground.claim(objective.airfield);
     if (objective.units) ground.occupy(objective);
     if (airfield) ground.occupy({ ...objective, units: [...airfield.defence, ...airfield.stores, ...airfield.parked] });

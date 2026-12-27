@@ -23,6 +23,7 @@ export class Roads {
       box[3] = Math.max(network.y[k - 1], network.y[k]);
       return true;
     });
+    /** What #project fills in, so that looking at thousands of segments makes no object. */
     this.spot = { x: 0, y: 0, distanceM: 0 };
   }
 
@@ -40,9 +41,8 @@ export class Roads {
     const k = this.#nearestSegment(point, maxM);
     if (k < 0) return null;
     const { x, y, main, edgeOf } = this.network;
-    const { distanceM, ...spot } = this.#project(point, k);
     const degrees = (Math.atan2(y[k] - y[k - 1], x[k] - x[k - 1]) * 180) / Math.PI;
-    return { x: spot.x, y: spot.y, distanceM, headingDeg: (degrees + 360) % 180, main: main[edgeOf[k]] === 1 };
+    return { ...this.#project(point, k), headingDeg: (degrees + 360) % 180, main: main[edgeOf[k]] === 1 };
   }
 
   /**
@@ -84,8 +84,8 @@ export class Roads {
   }
 
   #access(point, k) {
-    const { x, y, distanceM } = this.#project(point, k);
-    return { edge: this.network.edgeOf[k], k, alongM: alongTo(this.network, k, x, y), x, y, distanceM };
+    const { x, y } = this.#project(point, k);
+    return { edge: this.network.edgeOf[k], k, alongM: alongTo(this.network, k, x, y), x, y };
   }
 
   #nearestSegment(point, maxM) {
