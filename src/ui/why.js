@@ -3,9 +3,12 @@
  * what can be measured again is, what is no longer true goes away, and the rest says that it dates from the draw.
  */
 import { distance, headingTo } from '../core/geo.js';
+import { groupById } from '../core/views.js';
+import { angleBetween } from '../engine/geometry.js';
 import { nearestPlace } from '../engine/place.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
+import { redrawnIn } from './panels/asked.js';
 import { objectiveOf } from './titles.js';
 import { distanceText, heightText } from './units.js';
 import { anyTypeName, spoken } from './words.js';
@@ -13,7 +16,7 @@ import { anyTypeName, spoken } from './words.js';
 /** How the values of a reason are written, by their name. */
 const WRITTEN = {
   place: name => ({ place: name, ofPlace: spoken().of(name) }),
-  base: name => ({ base: name, ofBase: spoken().of(name) }),
+  base: name => ({ base: name, ofBase: spoken().of(name), fromBase: spoken().from(name) }),
   wanted: name => ({ wanted: name }),
   airfield: name => ({ airfield: name, ofAirfield: spoken().of(name) }),
   distanceM: metres => ({ distance: distanceText(metres) }),
@@ -36,6 +39,8 @@ export function whyText({ code, params = {} }) {
 
 /** An objective this far from where the draw had put it has moved; less is only the first of its units, not its middle. */
 const MOVED_M = 500;
+/** The vehicles of a site do not all look the same way: turned further than this from the front, one does not face the players. */
+const FACING_DEG = 45;
 /** A convoy stops where its road passes closest to the objective. */
 const ARRIVES_WITHIN_M = 3000;
 
@@ -57,6 +62,7 @@ const MEASURED = {
   SECOND_OBJECTIVE: fromGoal,
   FRIENDLY_LINE: fromGoal,
   WEAPON_RANGE: ({ here, goal }, { rangeM }) => (goal ? { rangeM, coversObjective: distance(goal, here) < rangeM } : undefined),
+  FACES_PLAYERS: ({ here }, { headingDeg }) => facing(here, headingDeg),
   BASE_OUT_OF_REACH({ here, base, rangeM }, { base: name }) {
     if (base?.name !== name || !rangeM) return undefined;
     const distanceM = distance(base, here);
@@ -77,8 +83,13 @@ function fromGoal({ here, goal }) {
   return goal.ref.id === here.id ? null : { distanceM: distance(goal, here), headingDeg: headingTo(goal, here) };
 }
 
+/** The heading of this very group, when it is still that of the front. */
+function facing({ headingDeg }, front) {
+  return angleBetween(headingDeg, front) <= FACING_DEG ? { headingDeg } : null;
+}
+
 /** What hangs on a place, and cannot be measured here. */
-const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND', 'FACES_PLAYERS',
+const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND',
   'ON_THE_ROAD', 'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP'];
 
 /**
@@ -88,16 +99,28 @@ const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROU
  * @returns {{ code: string, params: Object, old: boolean }[]}  `old`: true at the time of the draw, and nobody can say since
  */
 export function reasonsNow({ state, terrain }, group, reasons) {
-  const { summary, slots } = state.meta.generator ?? {}, goal = objectiveOf(state), here = group ?? goal;
-  const isOfLastDraw = !group || !slots || Object.values(slots).flat().includes(group.id);
-  const hasMoved = !isOfLastDraw || group?.meta?.touched || !goal || !summary?.objective || distance(summary.objective, goal) > MOVED_M;
-  if (!hasMoved) return reasons.map(({ code, params = {} }) => ({ code, params, old: false }));
+  const { summary } = state.meta.generator ?? {}, goal = objectiveOf(state), here = group ?? goal;
+  const hasMoved = (group && (group.meta.touched || !isOfLastDraw(state, group))) || !goal || !summary?.objective
+    || distance(summary.objective, goal) > MOVED_M;
+  if (!hasMoved) {
+    return reasons.flatMap(({ code, params = {} }) => {
+      const said = code === 'FACES_PLAYERS' && group ? facing(group, params.headingDeg) : params;
+      return said ? [{ code, params: said, old: false }] : [];
+    });
+  }
   const now = { here, goal, base: summary?.base, terrain, rangeM: reasons.find(({ code }) => code === 'WEAPON_RANGE')?.params.rangeM };
   return reasons.flatMap(({ code, params = {} }) => {
     const measured = here && MEASURED[code]?.(now, params);
     if (measured === null && here) return [];
     return [{ code, params: measured || params, old: !measured && (code in MEASURED || OF_THE_DRAW.includes(code)) }];
   });
+}
+
+/** A draw takes away what nobody touched or locked: what is held may be older than the last one, unless its site has a place in it. */
+function isOfLastDraw(state, group) {
+  if (redrawnIn(state)(group)) return true;
+  const placed = Object.values(state.meta.generator?.slots ?? {}).flat();
+  return placed.some(id => id === group.id || groupById(state, id)?.meta?.site === group.meta.site);
 }
 
 /** @param {{ code: string, params?: Object }[]} reasons  as `reasonsNow` gives them */

@@ -15,8 +15,8 @@ export const FAULTS = [
 ];
 export const FRENCH_FAULTS = [
   /(?<!\p{L})(de|à) les?(?!\p{L})/iu,
-  /(?<!\p{L})(de|le|la) [aeiouyàâéèêëîïôû]/iu,
-  /(?<!\p{L})d’[^aeiouyàâéèêëîïôûh]/iu,
+  /(?<!\p{L})(de|le|la) ([aeiouàâéèêëîïôû]|y[^aeiouy])/iu,
+  /(?<!\p{L})d’([^aeiouyàâéèêëîïôûh]|y[aeiouy])/iu,
   /(?<!\p{L})(au|du) (l’|la |les )/iu,
   /[^\u00a0][:;?!%](?!\/)/,
   /\b[01] [\p{L} ’-]*(chars|blindés|armes|appareils|installations|véhicules|radars|navires|fantassins)\b/u,

@@ -6,7 +6,8 @@
 export const LANGUAGES = ['fr', 'en'];
 const NBSP = '\u00a0';
 const EIGHTH = 45;
-const VOWEL = /^[aeiouyàâäéèêëîïôöûü]/i;
+/** What « de » loses its vowel before; « de Yabroud », but « d’Ypres ». */
+const VOWEL = /^([aeiouàâäéèêëîïôöûü]|y[^aeiouy])/i;
 const loaded = {};
 
 /** The build embeds the two files in the page; in Node they are read from the repository, like the tables. */
