@@ -113,7 +113,8 @@ const placeOf = ({ x, y }) => ({ x: roundM(x), y: roundM(y) });
 function writeFighters({ world, scene, push, nameFor }, flight) {
   const { side, country } = world.means;
   return push('add_flight', {
-    side, country, type: flight.type, count: flight.count, player: false, start: 'air', name: nameFor('fighters'), pos: placeOf(flight),
+    side, country, type: flight.type, count: flight.count, player: false, role: 'cap', start: 'air', name: nameFor('fighters'),
+    pos: placeOf(flight),
     route: flight.route.map((p) => ({ pos: placeOf(p), altM: p.altM, altRef: 'MSL', speedKmh: p.speedKmh })),
     meta: { source: 'generated', role: 'fighters', threatPoints: fighterPoints(flight.count), why: whyFighters(scene, flight) },
   });
@@ -134,8 +135,8 @@ function writeFlight({ world, push, nameFor }, flight) {
   }
   const { side } = world.order;
   push('add_flight', {
-    side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: true, start: 'parkingCold',
-    airbaseId: base.airfield.id, name: nameFor('flight'), route: points,
+    side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: true, role: world.order.genre,
+    start: 'parkingCold', airbaseId: base.airfield.id, name: nameFor('flight'), route: points,
     meta: { source: 'generated', role: 'flight', why: whyRoute(flight) },
   });
 }

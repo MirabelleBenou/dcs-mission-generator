@@ -45,7 +45,8 @@ export function outputsOf(state, options) {
 export function contentsOf(value, found = { numbers: [], texts: [] }) {
   if (typeof value === 'number') found.numbers.push(value);
   else if (typeof value === 'string') {
-    if (value.startsWith('{')) contentsOf(JSON.parse(value), found);
+    // a weapon of DCS is « {R-60} »: only a brace before a quote, or before another one, opens a JSON text
+    if (/^\{["}]/.test(value)) contentsOf(JSON.parse(value), found);
     else found.texts.push(value);
   } else if (value && typeof value === 'object') {
     for (const [key, inside] of Object.entries(value)) {
