@@ -10,7 +10,7 @@ import { openTerrain } from '../../../src/terrain/terrain.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { checksSummary, whyNotLooked } from '../../../src/ui/panels/checks.js';
 import { objectiveOf } from '../../../src/ui/titles.js';
-import { reasonsNow } from '../../../src/ui/why.js';
+import { reasonsNow, whyText } from '../../../src/ui/why.js';
 import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
 
 const tables = loadTables(), texts = JSON.parse(fs.readFileSync('src/i18n/fr.json', 'utf8'));
@@ -76,6 +76,11 @@ test('a group kept from an earlier draw is measured from the new objective', () 
   const far = { ...generator, slots: { objective: generator.slots.objective } };
   const state = { ...store.state, meta: { ...store.state.meta, generator: far } };
   assert.ok(reasonsNow({ state, terrain }, group, group.meta.why).some(({ old }) => old), 'the draw that placed it is not the last one');
+});
+
+test('a way under fire says whether the objective is counted: the check leaves it aside, the sheet of the flight does not', () => {
+  assert.match(texts['check.ROUTE_UNDER_FIRE'], /hors de l’objectif/);
+  assert.match(whyText({ code: 'ROUTE_UNDER_FIRE', params: { distanceM: 20000 } }), /^Passe 20 km sous le feu, objectif compris$/);
 });
 
 test('a number says one or several, and a type that nobody knows says its name', () => {
