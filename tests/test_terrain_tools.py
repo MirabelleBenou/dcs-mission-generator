@@ -1,0 +1,363 @@
+"""The tools that make a terrain file, on a square of 3.2 km made up here: what goes in is written or drawn below."""
+import csv
+import gzip
+import json
+import struct
+import subprocess
+import sys
+
+import pytest
+
+from common import ROOT
+
+np = pytest.importorskip('numpy')
+cv2 = pytest.importorskip('cv2')
+pytest.importorskip('scipy')
+pytest.importorskip('skimage')
+sys.path.insert(0, str(ROOT / 'tools' / 'terrain'))
+
+import airfields  # noqa: E402
+import altitude  # noqa: E402
+import assemble  # noqa: E402
+import bridges  # noqa: E402
+import buildings  # noqa: E402
+import extract_buildings  # noqa: E402
+import extract_cover  # noqa: E402
+import extract_roads  # noqa: E402
+import graph  # noqa: E402
+import ground  # noqa: E402
+import lines  # noqa: E402
+import packing  # noqa: E402
+import projection  # noqa: E402
+import railways  # noqa: E402
+import roads  # noqa: E402
+import slope  # noqa: E402
+import taxiways  # noqa: E402
+import theatres  # noqa: E402
+import tiles  # noqa: E402
+import towns  # noqa: E402
+
+GRID = theatres.Grid(north=-10000, west=60000, rows=32, columns=32)
+SOUTH, WEST = GRID.south, GRID.west
+ZOOM = 14
+# blue, green, red
+BARE, RED, GREY, GREEN, SHADED, ORANGE = (90, 160, 200), (10, 20, 160), (60, 75, 80), (20, 95, 100), (12, 83, 88), (68, 166, 240)
+
+
+def at(x, y):
+    """A point given from the south-west corner of the square."""
+    return [SOUTH + x, WEST + y]
+
+
+def rectangle(x0, y0, x1, y1):
+    return [at(x0, y0), at(x0, y1), at(x1, y1), at(x1, y0), at(x0, y0)]
+
+
+def to_degrees(points):
+    lat, lon = projection.to_degrees('Syria', *np.array(points, float).T)
+    return np.round(np.stack([lon, lat], 1), 8).tolist()
+
+
+# ---------------------------------------------------------------- what goes in
+
+LAYERS = {
+    'forets': [[rectangle(2400, 0, 3200, 800), rectangle(2700, 300, 2900, 500)]],       # a wood with a clearing
+    'agglomerations': [[rectangle(0, 2400, 800, 3200)]],
+    'eau': [[rectangle(0, 0, 400, 400)]],
+}
+LINES = {
+    'routes': [[at(1600, 0), at(1600, 3200)], [at(0, 1200), at(3200, 1200)]],
+    'rail': [[at(600, 100), at(600, 3100)]],
+    'cours_eau': [[at(0, 1050), at(2000, 1050)]],
+}
+AIRFIELD = {'id': 7, 'name': 'Somewhere', 'x': SOUTH + 2400, 'z': WEST + 2400, 'runways': [{'name': '09-27', 'start': '09', 'end': '27'}],
+            'runway_geometry': [{'name': '9', 'x': SOUTH + 2400, 'z': WEST + 2400, 'course': -np.pi / 2, 'length': 500, 'width': 40}],
+            'stands': [{'name': 'A1', 'crossroad_index': 3, 'x': SOUTH + 2050, 'z': WEST + 2050, 'heli': True, 'plane': False,
+                        'length': 20, 'width': 18, 'height': 7}]}
+TAXIWAY = [at(2050, 2050), at(2050, 2950)]
+
+
+def write_layer(path, kind, shapes):
+    rows = [json.dumps({'type': 'Feature', 'id': i, 'properties': {}, 'geometry': {'type': kind, 'coordinates': s}}, separators=(',', ':'))
+            for i, s in enumerate(shapes)]
+    with gzip.open(path, 'wt', encoding='utf-8') as f:
+        f.write('{"type":"FeatureCollection","features":[' + ',\n'.join(rows) + ']}')
+
+
+def rn5(kinds, stretches):
+    """A taxiway file of the game with these stretches: [(place in kinds, points)]."""
+    def text(s):
+        return struct.pack('<I', len(s)) + s.encode()
+    out = bytes(32) + text('t5::rn5file') + bytes(4) + struct.pack('<I', len(kinds)) + b''.join(map(text, kinds)) + struct.pack('<I', 0)
+    out += struct.pack('<I', len(stretches))
+    for i, (kind, points) in enumerate(stretches):
+        out += struct.pack('<9I', 0, i, kind, 0, 0, 0, 0, 0, len(points)) + b''.join(struct.pack('<3d', x, 0, y) for x, y in points)
+        out += struct.pack('<I', 1) + bytes(64) + struct.pack('<2I', 0, 2) + bytes(40) + bytes(12)
+    return out
+
+
+class Map:
+    """A sheet of bare ground cut in tiles, on which things are drawn in metres from the corner of the square."""
+
+    def __init__(self):
+        left, top = (int(v // tiles.TILE) for v in projection.to_pixels('Syria', GRID.north, WEST, ZOOM))
+        self.frame = tiles.Frame(ZOOM, left - 1, top - 1, 4, 4)
+        self.image = np.full((*self.frame.shape, 3), BARE, np.uint8)
+
+    def pixels(self, points):
+        column, row = projection.to_pixels('Syria', *np.array([at(*p) for p in points], float).T, ZOOM)
+        return np.stack([column - self.frame.left * tiles.TILE, row - self.frame.top * tiles.TILE], 1).round().astype(np.int32)
+
+    def road(self, *points, colour=RED):
+        cv2.polylines(self.image, [self.pixels(points)], False, colour, 2)
+
+    def patch(self, colour, *points):
+        cv2.fillPoly(self.image, [self.pixels(points)], colour)
+
+    def save(self, directory):
+        directory.mkdir()
+        for i in range(self.frame.across):
+            for j in range(self.frame.down):
+                part = self.image[j * tiles.TILE:(j + 1) * tiles.TILE, i * tiles.TILE:(i + 1) * tiles.TILE]
+                cv2.imwrite(str(directory / f'{ZOOM}_{self.frame.left + i}_{self.frame.top + j}.png'), part)
+        return str(directory)
+
+
+@pytest.fixture
+def small(monkeypatch):
+    """The theatre is the square."""
+    monkeypatch.setitem(theatres.GRIDS, 'Syria', GRID)
+
+
+@pytest.fixture
+def inputs(tmp_path, small):
+    """Every input of the tools, in files."""
+    layers = tmp_path / 'layers'
+    layers.mkdir()
+    (layers / 'MANIFESTE.json').write_text('{"edition": "made-up"}')
+    for name, shapes in LAYERS.items():
+        write_layer(layers / f'{name}.geojson.gz', 'Polygon', [[to_degrees(ring) for ring in shape] for shape in shapes])
+    for name, shapes in LINES.items():
+        write_layer(layers / f'{name}.geojson.gz', 'LineString', [to_degrees(shape) for shape in shapes])
+    with open(layers / 'noms.csv', 'w', encoding='utf-8', newline='') as f:
+        (lon, lat), = to_degrees([at(500, 2700)])
+        csv.writer(f).writerows([['nom', 'lat', 'lon', 'type'], ['Village%', lat, lon, '']])
+    (tmp_path / 'taxiways').mkdir()
+    (tmp_path / 'taxiways' / 'Somewhere.rn5').write_bytes(rn5(['taxiway_12_5m', 'runway_40m'], [(0, TAXIWAY), (1, TAXIWAY)]))
+    (tmp_path / 'airfields.json').write_text(json.dumps({'source': 'made up', 'airdromes': [AIRFIELD]}))
+    (tmp_path / 'shelters.json').write_text(json.dumps({'source': 'made up', 'airdromes': {'7': [3]}}))
+    (tmp_path / 'bridges.json').write_text(json.dumps({'ponts': []}))
+    ramp = np.tile(np.arange(32) * 20.0, (32, 1)).astype(np.float32)        # climbs eastwards by one in five, 11.3 degrees
+    ramp[:5, :5] = np.nan
+    np.save(tmp_path / 'elevation.npy', ramp)
+    return tmp_path
+
+
+# ---------------------------------------------------------------- the bricks
+
+def test_the_projection_puts_an_airfield_where_the_game_does():
+    assert np.hypot(*(projection.to_metres('Syria', 34.5692756, 36.5714537) - [-51906.965, 60013.205])) < 0.1
+    lat, lon = projection.to_degrees('Syria', -51906.965, 60013.205)
+    assert (round(float(lat), 6), round(float(lon), 6)) == (34.569276, 36.571454)
+
+
+def test_whole_numbers_are_written_seven_bits_at_a_time():
+    assert packing.varints([0, -1, 1, 63, 64, -65, 300]) == bytes([0, 1, 2, 126, 128, 1, 129, 1, 216, 4])
+
+
+def test_a_grid_is_an_index_of_blocks_then_the_mixed_ones():
+    cells = np.zeros((16, 32), np.uint8)
+    cells[:, :16] = 3
+    cells[0, 17] = 5
+    data, meta = packing.pack_grid(cells, theatres.Grid(1600, 0, 16, 32))
+    assert data == bytes([3, 255, 0x50]) + bytes(127)
+    assert (meta['rows'], meta['columns']) == (16, 32)
+
+
+def test_a_line_is_cut_and_crossed_at_a_distance_from_its_start():
+    line = np.array([[0, 0], [0, 100], [100, 100]], float)
+    assert [p.tolist() for p in lines.cut(line, [50, 150])] == [[[0, 0], [0, 50]], [[0, 50], [0, 100], [50, 100]], [[50, 100], [100, 100]]]
+    assert lines.crossings([line], [np.array([[50, 0], [50, 200]], float)]) == [(0, 150.0, 0, 100.0)]
+    assert lines.crossings([line]) == []
+
+
+def test_two_crossing_roads_make_one_node_and_four_edges():
+    cross = [np.array([[0, -100], [0, 100]], float), np.array([[-100, 0], [100, 0]], float)]
+    nodes, edges = graph.build(roads.main_network(cross), [True] * 4)
+    assert (len(nodes), len(edges)) == (5, 4)
+    label, size = graph.components(len(nodes), edges)
+    assert size.tolist() == [400.0]
+
+
+def test_a_road_that_stops_just_short_of_another_is_joined_to_it():
+    short = [np.array([[0, -500], [0, 500]], float), np.array([[40, 0], [600, 0]], float)]
+    nodes, edges = graph.build(roads.main_network(short), [True] * 4)
+    assert (len(nodes), len(edges)) == (4, 3)
+
+
+def test_a_taxiway_file_gives_the_middle_lines_and_the_widths():
+    data = rn5(['taxiway_12_5m', 'runway_40m'], [(0, TAXIWAY), (1, TAXIWAY), (0, TAXIWAY[::-1])])
+    found = taxiways.read_file(data, 'x.rn5')
+    assert [(line.tolist(), width) for line, width in found] == [(TAXIWAY, 12.5), (TAXIWAY[::-1], 12.5)]
+    with pytest.raises(ValueError, match='x.rn5'):
+        taxiways.read_file(data[:-100], 'x.rn5')
+    with pytest.raises(ValueError, match='not a .rn5'):
+        taxiways.read_file(bytes(200), 'x.rn5')
+
+
+def test_a_slope_and_an_altitude_are_those_of_the_ramp():
+    ramp = np.tile(np.arange(20) * 20.0, (20, 1))
+    assert np.allclose(slope.slope_deg(ramp)[:, 1:-1], 11.31, atol=0.01)
+    ramp[0:5, 0:5] = np.nan
+    steps = altitude.coarse(ramp)
+    assert steps.tolist() == [[0, 15, 25, 35], [5, 15, 25, 35], [5, 15, 25, 35], [5, 15, 25, 35]]
+    assert altitude.differences(steps)[1].tolist() == [5, 5, 5, 5]
+
+
+# ---------------------------------------------------------------- what is read on the tiles
+
+def test_roads_are_read_and_the_cut_of_a_bridge_is_closed(tmp_path, small):
+    sheet = Map()
+    sheet.road((1600, 200), (1600, 3000))
+    sheet.road((300, 1500), (2900, 1500))
+    sheet.patch(BARE, (1580, 2300), (1620, 2300), (1620, 2420), (1580, 2420))       # a bridge deck hides the road
+    sheet.road((3000, 200), (3000, 500))                                            # too short an island
+    found, zone = extract_roads.extract('Syria', sheet.save(tmp_path / 'tiles'), ZOOM)
+    assert len(found) == 4
+    assert sum(map(lines.length, found)) == pytest.approx(2800 + 2600, rel=0.01)
+    ends = np.array([p for line in found for p in (line[0], line[-1])])
+    assert (np.hypot(*(ends - at(1600, 1500)).T) < 10).sum() == 4
+    assert zone[:, 0].min() < SOUTH and zone[:, 1].max() > GRID.east
+
+
+def parts_of(directory):
+    """The length of each connected part of the roads read on the tiles, the longest first."""
+    found = extract_roads.extract('Syria', directory, ZOOM)[0]
+    nodes, edges = graph.build(found, [False] * len(found))
+    return sorted(graph.components(len(nodes), edges)[1].tolist(), reverse=True)
+
+
+def test_a_road_is_followed_under_the_trees(tmp_path, small):
+    sheet = Map()
+    sheet.road((1600, -800), (1600, 1300))
+    sheet.road((1600, 1800), (1600, 3900))
+    sheet.road((2600, 200), (2600, 3000))
+    sheet.patch(GREEN, (1200, 1300), (2000, 1300), (2000, 1800), (1200, 1800))
+    assert parts_of(sheet.save(tmp_path / 'hidden')) == pytest.approx([2800, 2100, 2100], rel=0.02)
+    sheet.road((1600, 1300), (1600, 1800), colour=SHADED)
+    assert parts_of(sheet.save(tmp_path / 'shaded'))[0] > 4600
+
+
+def test_a_building_is_read_with_its_size_and_heading(tmp_path, small):
+    sheet = Map()
+    along, across = np.array([np.cos(np.radians(30)), np.sin(np.radians(30))]) * 60, np.array([-0.5, np.sqrt(0.75)]) * 20
+    middle = np.array([1000, 2000])
+    sheet.patch(GREY, *(middle + s * along + t * across for s, t in ((1, 1), (1, -1), (-1, -1), (-1, 1))))
+    sheet.patch(GREY, (2000, 2000), (2000, 2008), (2008, 2008), (2008, 2000))       # a hut
+    (x, y, length, width, heading), = extract_buildings.extract('Syria', sheet.save(tmp_path / 'tiles'), ZOOM)
+    assert np.hypot(x - SOUTH - 1000, y - WEST - 2000) < 8
+    assert length == pytest.approx(120, abs=16) and width == pytest.approx(40, abs=16), 'two pixels'
+    assert heading == pytest.approx(30, abs=4)
+
+
+def test_woods_and_villages_are_read_and_bare_ground_is_not(tmp_path, small):
+    sheet = Map()
+    sheet.patch(GREEN, (0, 0), (1600, 0), (1600, 1600), (0, 1600))
+    sheet.patch(ORANGE, (1600, 1600), (3200, 1600), (3200, 3200), (1600, 3200))
+    cover, grid = extract_cover.extract('Syria', sheet.save(tmp_path / 'tiles'), ZOOM)
+    top, left = (grid.north - GRID.north) // 25, (WEST - grid.west) // 25
+    square = cover[top:top + 128, left:left + 128]
+    assert square[8:56, 8:56].min() == square[8:56, 8:56].max() == 0
+    assert square[8:56, 72:120].min() == square[8:56, 72:120].max() == ground.TOWN
+    assert square[72:120, 8:56].min() == square[72:120, 8:56].max() == ground.FOREST
+
+
+# ---------------------------------------------------------------- all together
+
+
+
+def run(monkeypatch, tool, *args):
+    monkeypatch.setattr(sys, 'argv', [tool.__name__, *map(str, args)])
+    tool.main()
+
+
+def make(monkeypatch, inputs, out):
+    """All the sections and the file, from the inputs."""
+    layers = ['--layers', inputs / 'layers', '--out', out]
+    field = ['--airfields', inputs / 'airfields.json']
+    relief = ['--elevation', inputs / 'elevation.npy', '--source', 'made up', '--out', out]
+    np.savez(inputs / 'buildings.npz', buildings=np.array([[SOUTH + 1050, WEST + 2050, 40, 20, 0]]), source='made up')
+    cover = np.zeros((40, 40), np.uint8)
+    cover[8:24, 8:24] = ground.TOWN                                 # 400 m square, its north-west corner 1,000 m in from both sides
+    np.savez(inputs / 'cover.npz', cover=cover, north=GRID.north - 800, west=WEST + 800, source='made up')
+    square = np.array([at(0, 0), at(0, 3200), at(1500, 3200), at(1500, 0)], float)
+    fine = np.array([at(100, 1200), at(1490, 1200), at(800, 200), at(800, 1200)], float)
+    np.savez(inputs / 'fine.npz', points=np.array([fine[0], fine[3], fine[3], fine[1], fine[2], fine[3]]), counts=[2, 2, 2], zone=square,
+             source='made up')
+    run(monkeypatch, ground, *layers, *field, '--taxiways', inputs / 'taxiways', '--buildings', inputs / 'buildings.npz',
+        '--cover', inputs / 'cover.npz')
+    run(monkeypatch, slope, *relief)
+    run(monkeypatch, altitude, *relief)
+    run(monkeypatch, roads, *layers, '--fine', inputs / 'fine.npz')
+    run(monkeypatch, railways, *layers)
+    run(monkeypatch, bridges, *layers, '--surveyed', inputs / 'bridges.json')
+    run(monkeypatch, buildings, '--buildings', inputs / 'buildings.npz', '--out', out)
+    run(monkeypatch, airfields, *field, '--shelters', inputs / 'shelters.json', '--out', out)
+    run(monkeypatch, towns, *layers)
+    file = out / 'square.mgt'
+    run(monkeypatch, assemble, '--sections', out, '--edition', 'made-up', '--file', file)
+    return file
+
+
+READ = '''
+import { readFileSync } from 'node:fs';
+import { openTerrain } from './src/terrain/terrain.js';
+const t = await openTerrain(new Uint8Array(readFileSync(process.argv[1])));
+const { minX, minY } = t.bounds;
+const at = (x, y) => ({ x: minX + x, y: minY + y });
+const letters = { free: '.', water: '~', forest: 'f', town: 't', airfield: 'a' };
+const row = (r) => Array.from({ length: 32 }, (_, c) => letters[t.ground(at(3150 - 100 * r, 50 + 100 * c))]).join('');
+const rows = Array.from({ length: 32 }, (_, r) => row(r));
+console.log(JSON.stringify({
+  rows, slope: t.slopeDeg(at(1000, 1000)), altitude: t.altitudeM(at(1000, 1650)),
+  unknown: [t.slopeDeg(at(3150, 50)), t.altitudeM(at(3150, 50))],
+  path: t.roads.path(at(800, 250), at(3000, 1250)), coverage: [t.roads.coverage(at(100, 100)), t.roads.coverage(at(3000, 100))],
+  bridges: t.bridges, railways: t.railways, buildings: t.buildings.near(at(1050, 2050), 10), airfields: t.airfields, towns: t.towns,
+}));
+'''
+
+
+def test_the_whole_chain_gives_a_file_that_says_what_was_put_in(monkeypatch, inputs):
+    file = make(monkeypatch, inputs, inputs / 'one')
+    assert make(monkeypatch, inputs, inputs / 'two').read_bytes() == file.read_bytes()
+
+    said = subprocess.run(['node', '--input-type=module', '-e', READ, str(file)], cwd=ROOT, capture_output=True, text=True, check=True)
+    t = json.loads(said.stdout)
+    cells = {(x, y): t['rows'][31 - x][y] for x in range(32) for y in range(32)}     # in hundreds of metres from the south-west corner
+
+    def alike(x0, y0, x1, y1):
+        return {cells[x, y] for x in range(x0, x1) for y in range(y0, y1)}
+
+    assert alike(0, 0, 4, 4) == {'~'}
+    assert alike(0, 24, 8, 32) == {'t'}
+    assert alike(27, 3, 29, 5) == {'.'}, 'the clearing'
+    assert alike(24, 0, 27, 8) == alike(29, 0, 32, 8) == {'f'}
+    assert alike(18, 10, 22, 14) == {'t'}, 'the village read on the tiles'
+    assert cells[10, 20] == 't' and cells[10, 21] == cells[11, 20] == '.', 'the building'
+    assert alike(20, 20, 21, 30) == {'a'}, 'the taxiway'
+    assert alike(23, 21, 25, 27) == {'a'}, 'the runway'
+    assert alike(5, 5, 15, 20) == {'.'}
+
+    assert (t['slope'], t['unknown']) == (15, [90, None])
+    assert t['altitude'] == pytest.approx(320, abs=10)
+    assert t['coverage'] == ['fine', 'main']
+    assert t['path']['lengthM'] == pytest.approx(950 + 2200, abs=5)
+    assert [(b['kind'], b['lengthM'], b['measured'], round(b['x'] - SOUTH), round(b['y'] - WEST)) for b in t['bridges']] == [
+        ('road', 46, False, 1600, 1050), ('rail', 96, False, 600, 1050)]
+    assert [(p['x'] - SOUTH, p['y'] - WEST) for p in t['railways'][0]] == [(600, 100), (600, 3100)]
+    assert t['buildings'][0] == {'x': SOUTH + 1050, 'y': WEST + 2050, 'lengthM': 40, 'widthM': 20, 'headingDeg': 0, 'distanceM': 0}
+    field, = t['airfields']
+    assert field['runways'] == [{'name': '09-27', 'ends': ['09', '27'], 'x': SOUTH + 2400, 'y': WEST + 2400, 'headingDeg': 90,
+                                 'lengthM': 500, 'widthM': 40}]
+    assert (field['stands'][0]['id'], field['stands'][0]['helicopter'], field['stands'][0]['sheltered']) == (3, True, True)
+    assert t['towns'] == [{'name': 'Village', 'x': SOUTH + 500, 'y': WEST + 2700}]
