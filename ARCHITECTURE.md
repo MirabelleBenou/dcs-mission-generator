@@ -1,0 +1,156 @@
+# Architecture
+
+This page is the contract between the parts of Mission Generator. A change here is a change for everyone: make it in the same commit as the code that needs it.
+
+## 1 · Principles
+
+1. **The mission file is the source of truth.** The page never copies a mission into a model of its own. It reads the Lua tables of the `.miz` into immutable trees that remember where each value sits in the original text.
+2. **What was not touched comes out byte for byte.** An edit rebuilds only the tables on its path; everything else is copied from the original text. What the tool cannot edit is kept, and listed.
+3. **Every change is a named operation.** The screen, the generator, and later a language model call the same ones. One operation is one step of undo; a batch is all or nothing, and one step.
+4. **Refuse or warn.** Refuse what DCS refuses, deletes or silently turns into something else, and a unit placed on impossible ground. Warn about the rest.
+5. **The core has no screen.** `src/core`, `src/terrain`, `src/engine` and `src/export` never read the DOM, the clock or `Math.random`. They run in Node as well as in the page, and give the same result for the same input.
+6. **It works alone.** The page is one HTML file. The Ready Room adds (a mission to start from, a place to hand things in), it is never needed.
+
+## 2 · Layout
+
+```
+build_mission_generator.py   builds dist/dcs_mission_generator.html
+version_block.py             the one version number
+mission_plan_base.json       the pinned commit of DCS Mission Plan (the map is its Route Planner)
+src/core/                    Lua, zip, .miz, state, operations, views, checks
+src/terrain/                 reading a terrain file; ground, roads, bridges, buildings, airfields
+src/engine/                  the generator: templates, threat budget, objective, placement
+src/export/                  Mission Plan work file, flight packages, layers
+src/ui/                      the screen; src/ui/rp.js is the only file that touches the Route Planner
+src/i18n/fr.json, en.json    every text shown to the user
+src/main.js                  entry point of the page
+data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
+data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/
+tools/                       makers of data/, release and housekeeping scripts
+tests/node/                  node --test: core, terrain, engine, export
+tests/browser/               pytest + Playwright: the built page
+```
+
+**Modules.** Plain ES modules, no dependency, no build step in Node. The page cannot use modules, so `build_mission_generator.py` bundles them. To keep that bundler small:
+- only `import { a, b as c } from './x.js'`, on one line or several, with relative paths ending in `.js`;
+- only `export function`, `export async function`, `export class`, `export const`; no default export, no re-export, no `export { … }`, no dynamic import, no top-level `await`;
+- no import cycle.
+
+JSON tables are read with `import`-free code: the build embeds them and `src/core/tables.js` hands them out; in Node the same function reads the files.
+
+**Style.** JSDoc types on every exported function. Lines of 140 characters at most, files of 600 lines at most. Names say what they hold. Comments say why, not what. Code, comments, commit messages in English.
+
+## 3 · Units and names
+
+| quantity | rule |
+|---|---|
+| position | `{ x, y }` in metres, as in the `.miz`: `x` north, `y` east |
+| heading | degrees in the API (`headingDeg`), 0 north, clockwise; radians only inside the Lua tables |
+| distance, altitude | metres (`distanceM`, `altM`) |
+| speed | km/h in the API (`speedKmh`), m/s inside the Lua tables |
+| time | seconds from the start of the mission (`etaS`) |
+| side | `'blue'`, `'red'`, `'neutrals'` |
+| category | `'vehicle'`, `'static'`, `'plane'`, `'helicopter'`, `'ship'` |
+
+A group is named by its `groupId`, a unit by its `unitId`: they do not change while a mission is open.
+
+## 4 · Lua trees — `src/core/lua.js`
+
+```js
+parseLua(text)              // 'mission = { … }' → { name, root, text }
+get(table, ...path)         // the value: a table node, or a plain string, number or boolean; undefined if absent
+keys(table)                 // in file order
+toJS(node) / fromJS(value)  // deep copies; an array becomes a table with keys 1..n
+setIn(table, path, value)   // a new root; every table off the path is the same object
+removeIn(table, path)       // a new root
+renumber(table)             // a new table with keys 1..n, for lists where DCS wants no hole
+serialize(doc)              // the text; an untouched table is copied from doc.text
+```
+
+Trees are immutable: two tables that are `===` are equal, so a view can be cached in a `WeakMap`. New text follows the layout of the DCS editor (tabs, `["key"] = `, `}, -- end of ["key"]`), numbers with the shortest text that reads back to the same double.
+
+## 5 · The state
+
+```js
+State = {
+  theatre,                 // 'Syria'
+  docs: { mission, warehouses, options, dictionary, mapResource },   // Lua documents, or null
+  files,                   // the other entries of the zip, kept as they are
+  meta                     // plain JSON, saved in the .miz as mission_generator.json
+}
+```
+
+`meta` holds what DCS has no place for, and only that:
+
+```js
+meta = {
+  format: 'dcs-mission-generator-v1',
+  groups: { [groupId]: {
+    source: 'generated' | 'placed',      // no entry: the group comes from the file and was not touched
+    touched, locked,
+    role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'placed'
+    template, level, threatPoints, formation, spacingM,
+    why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
+  } },
+  targets: [{ id, kind: 'bridge' | 'building' | 'runway' | 'free', x, y, headingDeg, lengthM, widthM, airfieldId, zoneId, source }],
+  objective: { group: groupId } | { target: id } | null,
+  generator: { order, tries } | null
+}
+```
+
+`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, units, route, hidden, lateActivation, followsRoads, players, meta`), cached per table. Nothing outside `src/core` walks the Lua tables.
+
+## 6 · Operations — `src/core/ops/`
+
+```js
+defineOp({ name, summary, input /* JSON Schema */, refuses: [{ code, when }], run(ctx, input) })
+```
+
+`run` returns `{ state, changed: [refs], warnings: [{ code, params, refs }], ...returns }` or throws `Refusal(code, params)`. `ctx` holds `state`, `terrain` (or `null`), `tables`. The registry validates the input against the schema: an unknown field is refused, never ignored. Names are `verb_object`; units are in the parameter names.
+
+`apply_batch({ label, operations: [{ op, input }], dryRun })` runs a list on one state; `'$0.groupId'` in an input stands for a value returned by an earlier operation.
+
+The store wraps it for the screen:
+
+```js
+createStore(state, { terrain, tables })
+  .state  .canUndo  .canRedo  .undoLabel  .redoLabel
+  .run(op, input, label)            // { ok, … } or { ok: false, error: { code, params } }; never throws a Refusal
+  .undo()  .redo()  .replace(state, label)
+  .gesture(label)                   // { update(op, input), commit(), cancel() }: each update starts again from the state before the gesture
+  .subscribe(fn)                    // fn({ state, changed })
+```
+
+## 7 · Terrain — `src/terrain/`
+
+```js
+openTerrain(bytes)                  // Terrain, from a .mgt file
+terrain.theatre  .bounds  .edition
+terrain.ground({ x, y })            // 'free' | 'water' | 'forest' | 'town' | 'airfield' | 'outside'
+terrain.slopeDeg({ x, y })
+terrain.freeShare({ x, y }, radiusM)            // 0..1
+terrain.roads.nearest(point, maxM)              // { x, y, distanceM } | null
+terrain.roads.path(a, b)                        // { points, lengthM, offRoadM: [atA, atB] } | null
+terrain.bridges                                 // [{ id, x, y, headingDeg, lengthM, kind: 'road' | 'rail' }]
+terrain.buildings.near(point, radiusM)          // [{ x, y, lengthM, widthM, headingDeg, distanceM }]
+terrain.airfields                               // [{ id, name, x, y, side?, runways, stands }]
+terrain.towns                                   // [{ name, nameFr?, x, y }]
+```
+
+The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so.
+
+## 8 · The generator — `src/engine/`
+
+```js
+draw(order, { terrain, state, tables })   // { operations, name, refused: [{ role, code }] }
+```
+
+It returns a batch and changes nothing. Same order, same seed, same mission: same batch. One random stream per group, so that drawing one again does not move the others. It adds; it never moves or removes what the user placed, opened, locked or touched.
+
+## 9 · Checks — `src/core/checks.js`
+
+`check(state, { terrain, tables })` gives `[{ code, ok, params, refs }]`. It is run after every operation. Groups that come from the file and were not touched are never judged.
+
+## 10 · The page
+
+`src/ui/rp.js` wraps the Route Planner; no other file names one of its globals. The build fails if a name it needs is missing from the pinned commit. Every text goes through `src/i18n`; the two files have the same keys, checked by a test.
