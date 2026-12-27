@@ -2,14 +2,15 @@
 import { assign, get, list, relist, setIn } from '../lua.js';
 import { centre, degrees, distance, headingTo, normalDeg, turn } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
-import { headingFields, isParked, pointsOf } from '../route.js';
+import { headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, ID, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
-import { MOVABLE, anchorOf, requireStands, unitIn } from './place.js';
+import { followObjective } from '../follow.js';
+import { DEGREES, ID, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
+import { FOLLOWED, MOVABLE, ROOM, anchorOf, eachWithRoom, requireStands, unitIn, withRoom } from './place.js';
 import { resolveRefs } from './refs.js';
 
 const OWN_HEADING = ['groundCold', 'groundHot'];
@@ -28,16 +29,26 @@ function requireOwnHeading(state, groupId, ref) {
   if (category !== 'static' && route.length > 1 && !OWN_HEADING.includes(route[0].type)) throw new Refusal('HEADING_FROM_ROUTE', ref);
 }
 
-function turnGroup(ctx, state, ref, pivot, byDeg) {
+function turnGroup(ctx, state, ref, pivot, byDeg, { withRoute = false, shift = { x: 0, y: 0 } } = {}) {
   const placement = findGroup(state, ref.id),
     { table, category } = placement;
-  requireOwnHeading(state, ref.id, ref);
+  if (!withRoute) requireOwnHeading(state, ref.id, ref);
   if (isParked(table)) throw new Refusal('PARKED', ref);
-  const turned = (t) => assign(t, turn(placeOf(t), pivot, byDeg)),
+  const place = (t) => {
+      const { x, y } = turn(placeOf(t), pivot, byDeg);
+      return { x: x + shift.x, y: y + shift.y };
+    },
+    turned = (t) => assign(t, place(t)),
     heading = (t) => degrees(get(t, 'heading') ?? 0) + byDeg;
-  const point = pointsOf(table)[0];
-  let next = mapUnits(table, (unit) => ({ ...turn(placeOf(unit), pivot, byDeg), ...headingFields(category, heading(unit)) }));
-  next = setIn(assign(next, placeOf(get(next, 'units', 1))), ['route', 'points', 1], turned(point));
+  const points = pointsOf(table);
+  let next = mapUnits(table, (unit) => ({ ...place(unit), ...headingFields(category, heading(unit)) }));
+  next = assign(next, placeOf(get(next, 'units', 1)));
+  if (points.length > 1) {
+    const { table: led } = putRoute(ctx, { table: next, category }, points.map((point) => (isTied(point) ? point : turned(point))));
+    requireStands(ctx, led, category);
+    return saveGroup(state, placement, led);
+  }
+  next = setIn(next, ['route', 'points', 1], turned(points[0]));
   if (category === 'static') next = setIn(next, ['heading'], get(next, 'units', 1, 'heading'));
   requireStands(ctx, next, category);
   return saveGroup(state, placement, next);
@@ -79,13 +90,17 @@ function turnTarget(state, { id }, pivot, byDeg) {
 export const rotateObjects = defineOp({
   name: 'rotate_objects',
   touches: true,
-  summary: 'Turns things: each on its own first unit, or all together around their middle.',
+  summary:
+    'Turns things: each on its own first unit, or all together around their middle. With `route: turn`, the route of a group turns with ' +
+    'it. The flights that were going to the objective follow it.',
   input: fields({
     refs: refs(MOVABLE),
     'headingDeg?': DEGREES,
     'byDeg?': DEGREES,
     'faceTo?': POINT,
     'pivot?': { enum: ['each', 'together'] },
+    'route?': { enum: ['turn'] },
+    'nearbyM?': METRES,
   }),
   refuses: [
     REFUSALS.notFound,
@@ -96,8 +111,8 @@ export const rotateObjects = defineOp({
     { code: 'HEADING_FROM_ROUTE', when: 'DCS takes the heading from the first leg: turn the route instead' },
     { code: 'KEPT_AS_IS', when: 'a zone that follows a unit' },
   ],
-  returns: { rotated: 'the refs that turned' },
-  run(ctx, { refs: wanted, headingDeg, byDeg, faceTo, pivot = 'each' }) {
+  returns: { rotated: 'the refs that turned', followed: FOLLOWED, ...ROOM },
+  run(ctx, { refs: wanted, headingDeg, byDeg, faceTo, pivot = 'each', route, nearbyM = 0 }) {
     if ([headingDeg, byDeg, faceTo].filter((given) => given !== undefined).length !== 1) {
       throw new Refusal('NEED_ONE_TARGET', { allowed: ['headingDeg', 'byDeg', 'faceTo'] });
     }
@@ -105,17 +120,30 @@ export const rotateObjects = defineOp({
       anchors = found.map((ref) => anchorOf(ctx.state, ref)),
       middle = centre(anchors);
     const angleOf = (ref, from) => byDeg ?? (headingDeg ?? headingTo(from, faceTo)) - headingOf(ctx.state, ref);
+    const aside = [];
     const turns = {
-      group: turnGroup,
-      unit: turnUnit,
-      zone: (_, ...rest) => turnZone(...rest),
-      target: (_, ...rest) => turnTarget(...rest),
+      group: (state, ref, ...how) => {
+        const { put, asideM } = withRoom({ x: 0, y: 0 }, nearbyM, (shift) =>
+          turnGroup(ctx, state, ref, ...how, { withRoute: route === 'turn', shift }),
+        );
+        return { state: put, asideM };
+      },
+      unit: (state, ...how) => ({ state: turnUnit(ctx, state, ...how) }),
+      zone: (state, ...how) => ({ state: turnZone(state, ...how) }),
+      target: (state, ...how) => ({ state: turnTarget(state, ...how) }),
     };
-    const state = found.reduce((s, ref, i) => {
-      const together = pivot === 'together';
-      return turns[ref.kind](ctx, s, ref, together ? middle : anchors[i], together ? angleOf(found[0], middle) : angleOf(ref, anchors[i]));
-    }, ctx.state);
-    return { state, changed: found, rotated: found };
+    const together = pivot === 'together',
+      anchorsOf = new Map(found.map((ref, i) => [ref, anchors[i]]));
+    const { state, done, left } = eachWithRoom(ctx.state, found, nearbyM, (now, ref) => {
+      const from = together ? middle : anchorsOf.get(ref);
+      return turns[ref.kind](now, ref, from, together ? angleOf(found[0], middle) : angleOf(ref, from));
+    });
+    for (const { ref, step } of done) if (step.asideM) aside.push({ groupId: ref.id, byDistanceM: step.asideM });
+    const rotated = done.map(({ ref }) => ref);
+    const groupIds = new Set(rotated.filter(({ kind }) => kind === 'group').map(({ id }) => id)),
+      { state: next, followed } = followObjective(ctx, ctx.state, state, groupIds);
+    const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
+    return { state: next, changed: [...rotated, ...flights], rotated, followed, aside, left };
   },
 });
 

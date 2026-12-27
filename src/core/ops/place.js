@@ -26,6 +26,72 @@ export function unitIn(table, id) {
   return list(get(table, 'units')).find((unit) => get(unit, 'unitId') === id);
 }
 
+const RINGS_M = [50, 100, 200, 300, 500];
+const WAYS_DEG = [0, 45, 90, 135, 180, 225, 270, 315];
+const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
+
+/**
+ * Puts a group at a place, or at the closest place around that takes it: among many groups there is always one that falls in a wood.
+ * Refused with the reason of the place that was asked for.
+ * @template T
+ * @param {{ x: number, y: number }} by  the shift that was asked for
+ * @param {number} nearbyM  how far from it the group may go; 0: there or nowhere
+ * @param {(by: { x: number, y: number }) => T} put  refuses a place that does not do
+ * @returns {{ put: T, asideM: number }}
+ */
+export function withRoom(by, nearbyM, put) {
+  const ring = (asideM) => WAYS_DEG.map((way) => ({ shift: offset(by, way, asideM), asideM })),
+    around = RINGS_M.filter((far) => far <= nearbyM).flatMap(ring);
+  let refusal = null;
+  for (const { shift, asideM } of [{ shift: by, asideM: 0 }, ...around]) {
+    try {
+      return { put: put(shift), asideM };
+    } catch (error) {
+      if (!(error instanceof Refusal) || !NO_ROOM.includes(error.code)) throw error;
+      refusal ??= error;
+    }
+  }
+  throw refusal;
+}
+
+/** What the operations that take `nearbyM` say of the groups that did not go where they were sent. */
+export const ROOM = {
+  aside: 'the groups that stand aside, for want of room: `[{ groupId, byDistanceM }]`',
+  left: 'the groups that found no room at all, and stay as they were: `[{ groupId, why }]`; the groups of a site stay together',
+};
+
+/**
+ * Does something to each of these things, one after the other. With `nearbyM`, a group that finds no room is left as it was, and its site
+ * with it: a launcher does not go without its radar. Refused when no group finds any.
+ * @param {object} state
+ * @param {{ kind: string, id: number }[]} found
+ * @param {number} nearbyM
+ * @param {(state: object, ref: { kind: string, id: number }) => { state: object }} step
+ * @returns {{ state: object, done: { ref: { kind: string, id: number }, step: object }[], left: { groupId: number, why: string }[] }}
+ */
+export function eachWithRoom(state, found, nearbyM, step) {
+  const siteOf = ({ kind, id }) => (kind === 'group' ? `group ${state.meta.groups[id]?.set ?? id}` : `${kind} ${id}`),
+    sites = Map.groupBy(found, siteOf),
+    done = [],
+    left = [];
+  let now = state,
+    refusal = null;
+  for (const refs of sites.values()) {
+    const steps = [];
+    try {
+      for (const ref of refs) steps.push({ ref, step: step(steps.at(-1)?.step.state ?? now, ref) });
+      now = steps.at(-1).step.state;
+      done.push(...steps);
+    } catch (error) {
+      if (!nearbyM || !(error instanceof Refusal) || !NO_ROOM.includes(error.code)) throw error;
+      refusal ??= error;
+      left.push(...refs.map(({ id }) => ({ groupId: id, why: error.params.why ?? 'outside' })));
+    }
+  }
+  if (!done.length) throw refusal;
+  return { state: now, done, left };
+}
+
 /** The groups of a piece that stand on a unit: on the deck of a ship, or on a pad. */
 const carriedIn = memo((piece) =>
   piece.all
@@ -140,13 +206,16 @@ export const FOLLOWED =
 export const moveObjects = defineOp({
   name: 'move_objects',
   touches: true,
-  summary: 'Moves groups, units, zones and targets together. The flights that were going to the objective follow it.',
+  summary:
+    'Moves groups, units, zones and targets together. The flights that were going to the objective follow it. With `nearbyM`, a group ' +
+    'that cannot stand where it falls goes to the closest place that takes it.',
   input: fields({
     refs: refs(MOVABLE),
     'to?': POINT,
     'byBearingDeg?': DEGREES,
     'byDistanceM?': METRES,
     'route?': { enum: ['shift', 'keep'] },
+    'nearbyM?': METRES,
   }),
   refuses: [
     REFUSALS.notFound,
@@ -158,27 +227,27 @@ export const moveObjects = defineOp({
     { code: 'CARRIES_OBJECTS', when: 'other groups stand on this ship or this pad' },
     { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
   ],
-  returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route', followed: FOLLOWED },
-  run(ctx, { refs: wanted, route = 'shift', ...where }) {
+  returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route', followed: FOLLOWED, ...ROOM },
+  run(ctx, { refs: wanted, route = 'shift', nearbyM = 0, ...where }) {
     const found = resolveRefs(ctx.state, wanted),
       by = shiftOf(ctx.state, found[0], where);
-    const roadLegs = {};
-    let { state } = ctx;
-    for (const ref of found) {
-      const step =
-        ref.kind === 'group'
-          ? moveGroup(ctx, state, ref, by, route)
-          : ref.kind === 'unit'
-            ? moveUnit(ctx, state, ref, by)
-            : ref.kind === 'zone'
-              ? moveZone(ctx, state, ref, by)
-              : moveTarget(ctx, state, ref, by);
-      state = step.state;
+    const roadLegs = {},
+      aside = [];
+    const moves = { group: (state, ref, shift) => moveGroup(ctx, state, ref, shift, route) };
+    for (const [kind, move] of Object.entries({ unit: moveUnit, zone: moveZone, target: moveTarget }))
+      moves[kind] = (state, ref, shift) => move(ctx, state, ref, shift);
+    const { state, done, left } = eachWithRoom(ctx.state, found, nearbyM, (now, ref) => {
+      const { put, asideM } = withRoom(by, ref.kind === 'group' ? nearbyM : 0, (shift) => moves[ref.kind](now, ref, shift));
+      return { ...put, asideM };
+    });
+    for (const { ref, step } of done) {
+      if (step.asideM) aside.push({ groupId: ref.id, byDistanceM: step.asideM });
       if (step.legs.length) roadLegs[ref.kind === 'unit' ? get(findUnit(state, ref.id).table, 'groupId') : ref.id] = step.legs;
     }
-    const groupIds = new Set(found.filter(({ kind }) => kind === 'group').map(({ id }) => id)),
+    const moved = done.map(({ ref }) => ref),
+      groupIds = new Set(moved.filter(({ kind }) => kind === 'group').map(({ id }) => id)),
       { state: next, followed } = followObjective(ctx, ctx.state, state, groupIds);
     const flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
-    return { state: next, changed: [...found, ...flights], moved: found, roadLegs, followed };
+    return { state: next, changed: [...moved, ...flights], moved, roadLegs, followed, aside, left };
   },
 });

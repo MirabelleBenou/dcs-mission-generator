@@ -19,7 +19,8 @@ import { changeSide, duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
 import { arrangeUnits, rotateObjects } from './turn.js';
 import { deleteObjects } from './remove.js';
-import { setGroup } from './groups.js';
+import { lockGroups, setGroup } from './groups.js';
+import { copySettings } from './settings.js';
 import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
@@ -140,6 +141,8 @@ const registry = new Map(
     deleteObjects,
     changeSide,
     setGroup,
+    lockGroups,
+    copySettings,
     restoreGroup,
     addUnit,
     setUnit,

@@ -280,6 +280,8 @@
  "refusal.UNSAFE_NAME": "A file of this archive has a dangerous name: it is not opened.",
  "refusal.UNREADABLE_LUA": "The file “{file}” of the mission cannot be read, line {line}.",
  "refusal.REREAD_DIFFERS": "The file read back differs from the mission: it is not given. Please report it.",
+ "refusal.OTHER_KIND": "Not the same kind of group.",
+ "refusal.NOTHING_TO_COPY": "None of these groups can take these settings.",
  "refusal.NOTHING_TO_RESTORE": "Nothing to restore for this group.",
  "refusal.COUNTRY_IN_USE": "{country} has groups in the mission ({count}): change their side first.",
  "refusal.NO_PROJECTION": "No files for this map yet.",

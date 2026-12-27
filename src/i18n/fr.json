@@ -280,6 +280,8 @@
  "refusal.UNSAFE_NAME": "Un fichier de cette archive porte un nom dangereux : elle ne s’ouvre pas.",
  "refusal.UNREADABLE_LUA": "Le fichier « {file} » de la mission est illisible, ligne {line}.",
  "refusal.REREAD_DIFFERS": "Le fichier relu diffère de la mission : il n’est pas donné. Signale-le.",
+ "refusal.OTHER_KIND": "Pas le même genre de groupe.",
+ "refusal.NOTHING_TO_COPY": "Aucun de ces groupes ne peut prendre ces réglages.",
  "refusal.NOTHING_TO_RESTORE": "Rien à rétablir pour ce groupe.",
  "refusal.COUNTRY_IN_USE": "{country} a des groupes dans la mission ({count}) : change d’abord leur camp.",
  "refusal.NO_PROJECTION": "Pas encore de fichiers pour cette carte.",

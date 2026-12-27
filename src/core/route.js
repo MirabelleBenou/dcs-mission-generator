@@ -43,7 +43,8 @@ export function isParked(table) {
   return isTied(pointsOf(table)[0]);
 }
 
-function isTied(point) {
+/** Is this point tied to an airfield, a pad or a ship? */
+export function isTied(point) {
   return ['airdromeId', 'helipadId', 'linkUnit'].some((key) => get(point, key) !== undefined);
 }
 
