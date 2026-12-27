@@ -6,6 +6,7 @@ import { loadTables } from '../../../src/core/tables.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { judge } from './judge.js';
+import { judgeGenre } from './judge_genres.js';
 
 export const tables = loadTables();
 export const DATES = { coldWar: '1985-06-15', modern: '2008-05-12' };
@@ -40,16 +41,21 @@ export function play(order, terrain, before = blank(), tries = {}) {
   const result = draw(order, { terrain, state: before, tables, tries });
   if (!result.summary) return { result, before, after: before };
   const after = apply(before, result.operations, terrain);
-  assert.deepEqual(judge({ before, after }, order, result, { terrain, tables }), [], JSON.stringify(order));
+  const wrong = [judge, judgeGenre].flatMap((reads) => reads({ before, after }, order, result, { terrain, tables }));
+  assert.deepEqual(wrong, [], JSON.stringify(order));
   return { result, before, after };
 }
 
 /** What stands in a mission, without the ids: two missions that say the same are the same for whoever flies them. */
-export const contents = (state) => groups(state).map(({ name, side, category, units, route, meta }) => ({
-  name, side, category, meta,
-  units: units.map(({ type, x, y, headingDeg }) => ({ type, x, y, headingDeg })),
-  route: route.map(({ x, y }) => ({ x, y })),
-}));
+export function contents(state) {
+  const all = groups(state);
+  const first = (id) => all.find((g) => g.id === id)?.name; // a set is told by the id of its first group
+  return all.map(({ name, side, category, units, route, meta }) => ({
+    name, side, category, meta: meta?.set ? { ...meta, set: first(meta.set) } : meta,
+    units: units.map(({ type, x, y, headingDeg }) => ({ type, x, y, headingDeg })),
+    route: route.map(({ x, y }) => ({ x, y })),
+  }));
+}
 
 export const named = (state, name) => groups(state).find((g) => g.name === name);
 export const inSlot = (state, slot) => groups(state).filter((g) => g.meta && g.meta.slot === slot);

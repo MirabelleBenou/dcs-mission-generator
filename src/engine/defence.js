@@ -1,6 +1,6 @@
 /** The groups that defend an objective: who stands where. */
 
-import { distance, normalDeg } from '../core/geo.js';
+import { distance, headingTo, normalDeg } from '../core/geo.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { findSite } from './place.js';
@@ -20,6 +20,8 @@ const AREAS = {
   medium: { fromCentre: true, minM: 7000, maxM: 15000, behind: true, spreadDeg: 100 },
   earlyWarning: { fromCentre: true, minM: 9000, maxM: 24000, behind: true, spreadDeg: 65 },
 };
+/** What is a little further forward than the objective is still level with it. */
+const LEVEL_M = 300;
 const ROAD_WITHIN_M = { short: 2500, guns: 2500, medium: 2500, earlyWarning: 3500 };
 
 /**
@@ -27,11 +29,13 @@ const ROAD_WITHIN_M = { short: 2500, guns: 2500, medium: 2500, earlyWarning: 350
  * @returns {object|null} a plan without its reasons, or null when no ground holds it
  */
 export function placeDefence(random, world, scene, group) {
-  const { objective, bases, approach } = scene;
+  const { bases, approach } = scene;
+  const objective = { ...scene.objective, ...scene.objective.covered };
   const sort = kindOfSlot(group.slot);
   const resolve = (layout) => world.means.resolve(group.templateId, group.level, layout);
-  const sparesBases = ({ rangeM, radiusM }) => (p) => (
-    !isLongArm(rangeM) || !bases.some((b) => covers(circleOf({ ...p, rangeM, radiusM }), b, BASE_MARGIN_M)));
+  const isBehind = behindTheLine(scene.objective);
+  const spares = ({ rangeM, radiusM }) => (p) => isBehind(p)
+    && (!isLongArm(rangeM) || !bases.some((b) => covers(circleOf({ ...p, rangeM, radiusM }), b, BASE_MARGIN_M)));
   const rules = {
     side: world.enemy, face: approach.ip, roadWithinM: ROAD_WITHIN_M[sort], nearOwn: Boolean(objective.airfield),
     wantsView: sort === 'earlyWarning',
@@ -40,21 +44,32 @@ export function placeDefence(random, world, scene, group) {
   if (group.slot === 'guns' && RING_LAYOUTS.has(group.templateId) && objective.template && objective.radiusM <= RING_AROUND_UP_TO_M) {
     const ring = resolve('B');
     const here = { centre: objective, minM: 0, maxM: 1 };
-    const site = findSite(random, world, ring, here, { ...rules, around: true, accept: sparesBases(ring) });
+    const site = findSite(random, world, ring, here, { ...rules, around: true, accept: spares(ring) });
     if (site) return { ...site, template: ring, ring: true };
   }
   const { fromCentre, behind, minM, maxM, spreadDeg } = AREAS[sort];
   const edge = fromCentre ? 0 : objective.radiusM;
   const outskirts = !fromCentre && world.terrain.ground(objective) === 'town' ? OUTSKIRTS_M : 0;
-  const headingDeg = behind ? normalDeg(approach.arrivalDeg + 180) : approach.arrivalDeg;
+  const headingDeg = depthOf(objective) ?? (behind ? normalDeg(approach.arrivalDeg + 180) : approach.arrivalDeg);
   const area = { centre: objective, minM: edge + minM, maxM: edge + maxM + outskirts, headingDeg, spreadDeg };
   for (const layout of random() < 0.5 ? ['A', 'B'] : ['B', 'A']) {
     const template = resolve(layout);
     if (template.moving) continue;
-    const site = findSite(random, world, template, area, { ...rules, accept: sparesBases(template) });
+    const site = findSite(random, world, template, area, { ...rules, accept: spares(template) });
     if (site) return { ...site, template };
   }
   return null;
+}
+
+/** Away from the friends who face the enemy, when there are any. */
+const depthOf = ({ x, y, friends }) => (friends ? headingTo(friends, { x, y }) : undefined);
+
+/** Where friends face the enemy, what comes with the enemy stands behind it: neither between the two nor further forward on a flank. */
+function behindTheLine({ x, y, friends }) {
+  if (!friends) return () => true;
+  const lineM = distance({ x, y }, friends);
+  const behindM = (p) => ((p.x - friends.x) * (x - friends.x) + (p.y - friends.y) * (y - friends.y)) / lineM;
+  return (p) => behindM(p) >= lineM - LEVEL_M;
 }
 
 const SECOND_M = { nearest: 4000, farthest: 15000, clearance: 1000 };
@@ -72,7 +87,8 @@ export function placeSecond(random, world, scene, second) {
     centre: objective, minM: Math.max(SECOND_M.nearest, rangeM + SECOND_M.clearance), maxM: SECOND_M.farthest,
     headingDeg: normalDeg(approach.arrivalDeg + 180), spreadDeg: SECOND_SPREAD_DEG,
   };
-  const accept = (p) => !bases.some((b) => distance(b, p) < rangeM + template.radiusM + BASE_MARGIN_M);
+  const isBehind = behindTheLine(objective);
+  const accept = (p) => isBehind(p) && !bases.some((b) => distance(b, p) < rangeM + template.radiusM + BASE_MARGIN_M);
   const rules = { side: world.enemy, face: approach.ip, roadWithinM: SECOND_ROAD_M, accept };
   const site = findSite(random, world, template, area, rules);
   if (!site) return null;

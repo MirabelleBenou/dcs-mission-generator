@@ -53,6 +53,12 @@ export function bestLevel(templateId, most, means, highest = LEVELS.indexOf(mean
 /** The templates of a list that were in use that year, best first. */
 const available = (list, means) => forPeriod(list, means.period).filter((id) => inUse(findTemplate(id, means.tables), means.year));
 
+/** The air defence that rolls with a column, or null. @returns {Choice|null} */
+export function escortFor(means, most) {
+  const [id] = available(DEFENCES[means.family].escort, means);
+  return id ? bestLevel(id, most, means) : null;
+}
+
 /**
  * The groups that can make an objective, likeliest first. One that would eat most of the budget comes after the others, at its easiest
  * level.
@@ -103,9 +109,10 @@ function scaleOf(aircraft) {
  * objective, then, as long as they are many, more of it and second objectives.
  *
  * @param {() => number} random
- * @param {{ kind: string, left: number, units: number, aircraft: number, canSuppress: boolean, extras: object, covering: number[],
- *           filled: Set<string>, baseM: number }} need units: those already there; covering: the ranges that already reach the objective;
- *   filled: the slots that need nothing, since a site of an earlier draw stays in them; baseM: from the objective to the nearest base
+ * @param {{ kind: string, defends: import('./genres.js').Defends, template?: string, left: number, units: number, aircraft: number,
+ *           canSuppress: boolean, extras: object, covering: number[], filled: Set<string>, baseM: number }} need template: that of the
+ *   objective; units: those already there; covering: the ranges that already reach the objective; filled: the slots that need nothing,
+ *   since a site of an earlier draw stays in them; baseM: from the objective to the nearest base
  * @param {Means} means
  * @returns {{ groups: (Choice & { slot: string, guard?: Choice[] })[], fighters: number, refused: object[], unspentCode: string }}
  */
@@ -115,30 +122,36 @@ export function chooseForce(random, need, means) {
   const scale = scaleOf(need.aircraft);
   const hasMissiles = need.kind === 'samSite' || need.covering.some((rangeM) => rangeM > MEDIUM_RANGE_M);
   const onAirfield = need.kind === 'runway';
+  const { defends = {} } = need;
+  const { close = need.kind !== 'samSite' } = defends;
   const refused = [];
   const orRefuse = (role, isDone) => { if (!isDone) refused.push({ role, code: 'BUDGET_SPENT' }); };
 
+  // what makes the genre comes before what the players may ask besides
+  const isCovered = rank === 2 && defends.covered;
+  if (defends.guns) purse.cover('guns', isCovered ? 0 : rank);
+  if (isCovered) purse.cover('short', rank);
+  if (rank === 2 && defends.decoy) orRefuse('decoy', purse.add('decoy', 0));
   const fighters = need.extras.fighters && !need.filled.has('fighters') ? purse.payFighters(scale.fighters) : null;
   if (fighters !== null) orRefuse('fighters', fighters);
   if (need.extras.patrols) {
     orRefuse('patrol', purse.add('patrol', 0, PATROL_SHARE));
-    orRefuse('convoy', purse.add('convoy', 0, CONVOY_SHARE));
+    if (defends.convoy !== false) orRefuse('convoy', purse.add('convoy', 0, CONVOY_SHARE));
   }
-  if (!onAirfield && need.kind !== 'samSite') purse.add('close', 0);
-  if (rank === 2 && !hasMissiles && need.canSuppress && purse.left() >= MEDIUM_FROM_POINTS) purse.cover('medium', 1);
+  if (!onAirfield && close) purse.add('close', 0);
+  const canBeMedium = rank === 2 && !hasMissiles && need.canSuppress && defends.medium !== false;
+  if (canBeMedium && purse.left() >= MEDIUM_FROM_POINTS) purse.cover('medium', 1);
   const missilesFirst = rank > 0 && random() < 0.5;
   if (missilesFirst) purse.cover('short', rank - 1);
   if (!onAirfield) purse.cover('guns', rank);
   if (rank > 0 && !missilesFirst) purse.cover('short', rank);
   if (rank > 0 && need.kind !== 'earlyWarning' && purse.hasMissiles()) purse.add('earlyWarning', 0);
   if (!onAirfield) purse.cover('light', rank > 0 ? 1 : 0);
-  if (!purse.hasAirDefence() && !need.covering.length && !purse.isInService()) {
-    refused.push({ role: 'airDefence', code: 'NOT_IN_SERVICE', params: { year: means.year } });
-  }
+  refused.push(...missingDefence(purse, need, means));
 
   // the units are counted too: what brings few points for many trucks comes light
   for (let round = 2; round < 2 + scale.rounds; round++) {
-    purse.add(`close${round}`, 0);
+    if (close) purse.add(`close${round}`, 0);
     purse.cover(`guns${round}`, rank);
     if (rank > 0) purse.cover(`short${round}`, rank);
     purse.cover(`light${round}`, rank);
@@ -146,6 +159,18 @@ export function chooseForce(random, need, means) {
   }
   for (let i = 1; i <= scale.seconds; i++) purse.addSecond(`second${i}`, need.kind, rank);
   return { groups: purse.groups, fighters: fighters || 0, refused, unspentCode: purse.isFull() ? 'ENOUGH_UNITS' : 'ENOUGH_COVER' };
+}
+
+/** The air defence that a mission of this sort has, and that this one has not. */
+function missingDefence(purse, { covering, defends = {} }, { year, difficulty }) {
+  const why = (...slots) => (purse.isInService(...slots) ? { code: 'BUDGET_SPENT' } : { code: 'NOT_IN_SERVICE', params: { year } });
+  const isBare = !purse.hasAirDefence() && !covering.length;
+  if (isBare && !purse.isInService('guns', 'light', 'short')) return [{ role: 'airDefence', ...why('guns', 'light', 'short') }];
+  const isUncovered = defends.covered && difficulty === 'hard' && !purse.has('short') && !purse.has('medium');
+  return [
+    ...(defends.guns && !purse.has('guns') ? [{ role: 'guns', ...why('guns') }] : []),
+    ...(isUncovered ? [{ role: 'short', ...why('short') }] : []),
+  ];
 }
 
 /** What may still be bought: points of threat, units, and ranges over the objective. */
@@ -172,13 +197,17 @@ function openPurse(need, means) {
     return choice;
   };
   const leavesWay = (id) => means.resolve(id, 'easy').rangeM + CLEAR_OF_MEDIUM_M < need.baseM;
-  const listOf = (slot) => available(lists[kindOfSlot(slot)], means).filter((id) => slot !== 'medium' || leavesWay(id));
+  // the system that covers a site is another one as long as there is one: the same would fall to the same weapon
+  const isTwin = (id) => Boolean(need.defends?.covered) && id === need.template;
+  const listOf = (slot) => available(lists[kindOfSlot(slot)], means).filter((id) => slot !== 'medium' || leavesWay(id))
+    .sort((a, b) => isTwin(a) - isTwin(b));
   const add = (slot, highest, share = 1) => {
-    if (need.filled.has(slot)) return true;
+    if (need.filled.has(slot) || groups.some((g) => g.slot === slot)) return true;
     const choice = choose(listOf(slot), highest, left * share);
     if (choice) groups.push({ slot, ...choice });
     return Boolean(choice);
   };
+  const standsStill = (kind) => !findTemplate(OBJECTIVES[kind][means.family][0], means.tables).layouts[0].moving;
   const isPlaced = (...slots) => groups.some((g) => slots.includes(g.slot));
   return {
     groups, add,
@@ -186,11 +215,12 @@ function openPurse(need, means) {
     isFull: () => wasShort,
     /** Air defence, as long as the ranges that cross stay few. */
     cover: (slot, highest) => {
-      if (!need.filled.has(slot) && covering < mostCovering && add(slot, highest)) covering++;
+      if (!need.filled.has(slot) && !isPlaced(slot) && covering < mostCovering && add(slot, highest)) covering++;
     },
+    has: (slot) => need.filled.has(slot) || isPlaced(slot),
     hasMissiles: () => isPlaced('medium', 'short'),
     hasAirDefence: () => isPlaced('medium', 'short', 'guns', 'light'),
-    isInService: () => ['guns', 'light', 'short'].some((slot) => listOf(slot).length),
+    isInService: (...slots) => slots.some((slot) => listOf(slot).length),
     payFighters: (most) => {
       const count = Array.from({ length: most }, (_, i) => most - i).find((n) => fighterPoints(n) <= left * FIGHTERS_SHARE) || 0;
       left -= fighterPoints(count);
@@ -199,7 +229,7 @@ function openPurse(need, means) {
     /** One more objective of the same sort but smaller, or a site of missiles, with guns and a guard of its own. */
     addSecond: (slot, kind, highest) => {
       if (need.filled.has(slot)) return;
-      const isPlaceable = kind !== 'given' && kind !== 'samSite' && !OBJECTIVES[kind].onMap;
+      const isPlaceable = kind !== 'given' && kind !== 'samSite' && !OBJECTIVES[kind].onMap && standsStill(kind);
       const { groups: found } = objectiveGroups(isPlaceable ? kind : 'samSite', left * SECOND_SHARE, means, { canSuppress: false });
       const main = choose(found.map((g) => g.templateId), Math.max(0, highest - 1), left * SECOND_SHARE);
       if (!main) return;

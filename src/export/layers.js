@@ -45,7 +45,8 @@ export const layersKey = (picture, words, seed, drawings) => ({
 });
 
 function layerOf(picture, words, seed, source) {
-  const { theatre, objective, threats, seen, friends } = picture;
+  const { theatre, objective, story, threats, seen } = picture,
+    friends = [...(story?.troops ? [story.troops] : []), ...picture.friends];
   const items = [
     ...(objective ? objectiveItems(words, objective) : []),
     ...threats.flatMap(({ system, places }) => places.map((place) => threatItem(system, place))),
