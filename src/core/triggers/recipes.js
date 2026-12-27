@@ -1,0 +1,139 @@
+/**
+ * The blanks of a sentence: what each one takes, what stands in for one that is left out, and what it names in the mission. The table
+ * `data/tables/trigger_recipes.json` says it all; nothing here knows one sentence from another.
+ */
+import { list } from '../lua.js';
+import { groupById, groups, zones } from '../views.js';
+import { problemWith } from '../schema.js';
+import { Refusal } from '../refusal.js';
+import { resolveRef } from '../ops/refs.js';
+
+const SIDES = ['blue', 'red']; // DCS shows its messages and its menus to these two only
+const PLACE_KINDS = ['group', 'target', 'zone'],
+  TARGET_KINDS = ['group', 'target'];
+const MARK_RADIUS_M = 100; // for a zone of which only the middle counts
+
+const refSchema = (kinds) => ({
+  type: 'object',
+  properties: { kind: { enum: kinds }, id: { type: 'integer' }, name: { type: 'string' } },
+  required: ['kind'],
+  additionalProperties: false,
+});
+
+const SCHEMAS = {
+  group: () => ({ type: 'integer', minimum: 1 }),
+  place: () => refSchema(PLACE_KINDS),
+  target: () => refSchema(TARGET_KINDS),
+  side: () => ({ enum: SIDES }),
+  text: ({ optional }) => ({ type: 'string', minLength: optional ? 0 : 1 }),
+  choice: ({ choices }) => ({ enum: Object.keys(choices) }),
+  metres: ({ min, max }) => ({ type: 'number', minimum: min, maximum: max }),
+  number: ({ min, max }) => ({ type: 'integer', minimum: min, maximum: max }),
+};
+SCHEMAS.seconds = SCHEMAS.percent = SCHEMAS.number;
+
+/** One recipe of the table. Refused: UNKNOWN_RECIPE. */
+export function recipeOf({ triggerRecipes: { recipes } }, name) {
+  if (!Object.hasOwn(recipes, name)) throw new Refusal('UNKNOWN_RECIPE', { recipe: name, allowed: Object.keys(recipes) });
+  return recipes[name];
+}
+
+/** The JSON Schema of the values of a sentence. What may be left out: what has a usual value, and the side, which is found. */
+export function schemaOfValues(recipe) {
+  const all = Object.entries(recipe.fields),
+    asked = ([, field]) => !field.optional && field.default === undefined && field.type !== 'side';
+  return {
+    type: 'object',
+    properties: Object.fromEntries(all.map(([name, field]) => [name, SCHEMAS[field.type](field)])),
+    required: all.filter(asked).map(([name]) => name),
+    additionalProperties: false,
+  };
+}
+
+/** What the blanks hold when the screen opens a new sentence: numbers, choices, and texts in one of our two languages. */
+export function startValues(tables, recipe, language) {
+  const starts = Object.entries(recipeOf(tables, recipe).fields).map(([name, field]) => [name, field.default ?? field.start?.[language]]);
+  return Object.fromEntries(starts.filter(([, value]) => value !== undefined));
+}
+
+/**
+ * The values of a sentence with nothing left to guess: the usual ones filled in, each ref by its id, the side found.
+ * Refused: BAD_VALUE, MISSING_FIELD, UNKNOWN_FIELD, NOT_FOUND, AMBIGUOUS_NAME, NOT_FOR_CATEGORY, KEPT_AS_IS.
+ */
+export function completeValues({ state, tables }, recipeName, values) {
+  const recipe = recipeOf(tables, recipeName),
+    problem = problemWith(schemaOfValues(recipe), values, 'values');
+  if (problem) throw new Refusal(problem.code, problem.params);
+  const complete = {};
+  for (const [name, field] of Object.entries(recipe.fields)) {
+    const value = values[name] ?? field.default;
+    if (value === undefined || value === '') continue;
+    if (field.type === 'group') requireCategory(state, name, field, value);
+    complete[name] = field.type === 'place' || field.type === 'target' ? resolveRef(state, value) : value;
+    if (field.type === 'place') requireStill(state, complete[name]);
+  }
+  if (recipe.fields.side && !complete.side) complete.side = sideOf(state, complete);
+  return complete;
+}
+
+function requireCategory(state, field, { categories }, id) {
+  const { kind } = resolveRef(state, { kind: 'group', id }),
+    { category } = groupById(state, id);
+  if (!categories.includes(category)) throw new Refusal('NOT_FOR_CATEGORY', { kind, id, field, category, allowed: categories });
+}
+
+/** Whose sentence it is: that of the flight it watches, else that of the only side with players, else the one that faces what it names. */
+function sideOf(state, { flightId, groupId, target, around, at, spawnId }) {
+  const facing = (id) => ({ blue: 'red', red: 'blue' })[groupById(state, id)?.side];
+  const withPlayers = SIDES.filter((side) => groups(state).some((group) => group.side === side && group.players));
+  const named = [groupId, ...[target, around, at].map((ref) => (ref?.kind === 'group' ? ref.id : undefined)), spawnId].find(Boolean);
+  const side = (flightId && groupById(state, flightId).side) ?? (withPlayers.length === 1 ? withPlayers[0] : facing(named));
+  if (!SIDES.includes(side)) throw new Refusal('MISSING_FIELD', { field: 'values.side' });
+  return side;
+}
+
+/** The groups and the other things that a sentence names, by the name of the blank: `[{ field, kind, id }]`. */
+export function refsOfValues(values) {
+  return Object.entries(values).flatMap(([field, value]) => {
+    if (field.endsWith('Id')) return [{ field, kind: 'group', id: value }];
+    return value?.kind ? [{ field, kind: value.kind, id: value.id }] : [];
+  });
+}
+
+/** Where a thing is, or null when it is gone. */
+export function placeOf(state, { kind, id }) {
+  const find = { group: () => groupById(state, id), target: () => targetOf(state, id), zone: () => zones(state).find((z) => z.id === id) },
+    found = find[kind]();
+  return found ? { x: found.x, y: found.y } : null;
+}
+
+/** Refuses a zone that follows a unit: the file says where it is from there, and it moves. */
+function requireStill(state, { kind, id }) {
+  if (kind === 'zone' && zones(state).find((zone) => zone.id === id).linkedTo) throw new Refusal('KEPT_AS_IS', { kind, id, why: 'linked' });
+}
+
+function targetOf(state, id) {
+  return state.meta.targets.find((target) => target.id === id);
+}
+
+/** The zone that a sentence needs, or null: around what it names, or around the group that waits. */
+export function zoneOfValues(state, { around, at, distanceM, groupId }) {
+  const middle = around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null),
+    place = middle && placeOf(state, middle);
+  return place && { ...place, radius: distanceM ?? MARK_RADIUS_M };
+}
+
+/**
+ * The units and the zones that a sentence names without the user saying so. Refused: CANNOT_BE_SEEN, for what no condition of DCS sees
+ * destroyed: a runway, or a target of the map that has no zone.
+ */
+export function namedBy(state, { target, flightId }, recipe) {
+  if (target?.kind === 'target') {
+    const { kind, zoneId } = targetOf(state, target.id);
+    if (kind === 'runway' || !zoneId) throw new Refusal('CANNOT_BE_SEEN', { ...target, why: kind === 'runway' ? 'runway' : 'noZone' });
+    return { targetZoneId: zoneId };
+  }
+  const units = (id) => ({ unitIds: groupById(state, id).units.map((unit) => unit.id) });
+  if (target) return groupById(state, target.id).category === 'static' ? units(target.id) : {}; // DCS names a static by its unit
+  return recipe === 'flightLanded' ? units(flightId) : {};
+}

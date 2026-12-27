@@ -8,6 +8,7 @@ import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup } from './add.js';
 import { moveObjects } from './place.js';
 import { deleteObjects } from './remove.js';
+import { TRIGGER_OPS } from './triggers.js';
 
 const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
 
@@ -89,7 +90,7 @@ function diffOf(before, after) {
   };
 }
 
-const operations = new Map([addGroup, moveObjects, deleteObjects, applyBatch].map((op) => [op.name, op]));
+const operations = new Map([addGroup, moveObjects, deleteObjects, applyBatch, ...TRIGGER_OPS].map((op) => [op.name, op]));
 
 /** Every operation: `{ name, kind, summary, input, refuses, returns }`, as plain JSON. */
 export function listOperations() {

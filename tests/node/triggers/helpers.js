@@ -1,0 +1,97 @@
+/** What the tests of the triggers share: the small mission with triggers of its own, and a real Lua to run what we write. */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { compileRule } from '../../../src/core/triggers/compile.js';
+import { fromJS, setIn } from '../../../src/core/lua.js';
+import { withRoot } from '../../../src/core/state.js';
+import { withSavedSentences } from '../../../src/core/triggers/reopen.js';
+import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { createStore } from '../../../src/core/store.js';
+import { smallStore, tables, textsOf } from '../core/helpers.js';
+
+const REAL_LUA = fileURLToPath(new URL('./real_lua.py', import.meta.url));
+
+/** The groups of the small mission that the tests name. */
+export const CONVOY = 3,
+  TARGET = 4,
+  RESERVE = 5, // waits already
+  DEPOT = 6, // a static
+  HAWK = 7,
+  VIPER = 11, // two planes, blue
+  HIP = 14; // one player, red
+
+const OPENED = 'opened';
+
+/** One value for each blank that has no usual one, for the small mission. */
+export const EXAMPLES = {
+  groupDestroyed: { target: { kind: 'group', id: TARGET }, text: 'Well done.' },
+  playerNear: { around: { kind: 'group', id: TARGET }, spawnId: CONVOY },
+  ambush: { groupId: TARGET },
+  reinforceAtTime: { spawnId: CONVOY, text: 'Here they come.' },
+  reinforceMaybe: { spawnId: CONVOY },
+  reactToLosses: { groupId: TARGET, spawnId: CONVOY },
+  convoyLeaves: { groupId: CONVOY },
+  flightLanded: { flightId: VIPER, around: { kind: 'group', id: HAWK }, text: 'Aboard.' },
+  radioCommand: { menuText: 'Smoke', at: { kind: 'group', id: TARGET } },
+  threatSwitchedOff: { menuText: 'Cut it', groupId: TARGET },
+  messageAtStart: { text: 'Good hunting.', side: 'blue' },
+  endMission: { target: { kind: 'group', id: TARGET }, text: 'Over.' },
+};
+
+/** Triggers as another author would have written them: once with an event, each time, and one that the catalogue does not know. */
+export const FILE_RULES = [
+  {
+    rules: [{ predicate: 'c_group_dead', group: TARGET }],
+    eventlist: 'dead',
+    comment: 'On an event',
+    predicate: 'triggerOnce',
+    actions: [{ predicate: 'a_activate_group', group: RESERVE }],
+  },
+  {
+    rules: [{ predicate: 'c_unit_in_zone', unit: 111, zone: 1 }, { predicate: 'or' }, { predicate: 'c_time_after', seconds: 600 }],
+    eventlist: '',
+    comment: 'Each time',
+    predicate: 'triggerFront',
+    actions: [{ predicate: 'a_do_script', text: 'local a = "mission.trig.func[2]=nil;"\nprint(a)' }],
+  },
+];
+
+/** The small mission with the triggers above in the place of its own, saved and opened again, in a store. */
+export async function storeWithTriggers(rules = FILE_RULES) {
+  const kit = await smallStore(),
+    before = kit.store.state;
+  const written = rules.map(fromJS),
+    texts = written.flatMap((rule, i) => compileRule(tables.triggerCatalog, rule, i + 1) ?? []);
+  const lists = { conditions: {}, actions: {}, func: {}, funcStartup: {}, events: {}, flag: {}, custom: {}, customStartup: {} };
+  const trig = texts.reduce((table, [path, value]) => setIn(table, path, value), fromJS(lists)),
+    root = setIn(setIn(before.docs.mission.root, ['trigrules'], written), ['trig'], trig);
+  kit.store.replace(await openMiz(await saveMiz(withRoot(before, 'mission', root))), OPENED);
+  return kit;
+}
+
+/** Undoes everything that was done since the mission was opened: its texts must be those of the start, to the byte. */
+export function undoesToTheStart(store, before) {
+  while (store.undoLabel !== OPENED) assert.ok(store.undo());
+  assert.deepEqual(textsOf(store.state), before);
+}
+
+/** Saves the mission and opens it again, as the page does. */
+export async function reopened(state) {
+  return createStore(await withSavedSentences(await openMiz(await saveMiz(state))), { tables });
+}
+
+/** What each job gives in a real Lua (see real_lua.py), or null where there is none. */
+export function inRealLua(jobs) {
+  const { stdout, stderr, status } = spawnSync('python3', ['-I', REAL_LUA], { input: JSON.stringify(jobs), encoding: 'utf8' });
+  if (status === null) return null;
+  if (status !== 0) throw new Error(stderr);
+  const out = JSON.parse(stdout);
+  return out.missing ? null : out;
+}
+
+/** The job that plays the triggers of a mission. */
+export function playing(state, world) {
+  const { mission, dictionary, mapResource } = textsOf(state);
+  return { mission, dictionary, mapResource, predicates: Object.keys(tables.triggerCatalog.predicates), ...world };
+}

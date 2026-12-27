@@ -1,0 +1,140 @@
+/**
+ * What each sentence of the assistant writes in the mission: conditions and actions of the DCS editor, never a script, so that it opens
+ * and changes there. Each is a plain function of its values and of what was made for it, so that writing it twice gives the same.
+ *
+ * @typedef {{ keys: Record<string, string>, zoneId?: number, unitIds?: number[], targetZoneId?: number, late?: boolean }} Made
+ *   `keys`: the keys of its texts, by the name of the blank; `zoneId`: the zone that is its own; `unitIds`: the units it names one by
+ *   one; `targetZoneId`: the zone of a target of the map; `late`: it is the one that made its group wait
+ * @typedef {{ id: number, recipe: string, name: string, values: object, made: Made }} Sentence  one entry of `meta.triggers`
+ */
+
+/** The counter that every sentence adds its points to. */
+export const POINTS_FLAG = 'MG_POINTS';
+/** The recipe that loads the scripts of the user. It is not a sentence: the operations on files write it. */
+export const SCRIPTS = 'loadScripts';
+
+const MESSAGE_S = 15,
+  ON_THE_GROUND_M = 5,
+  STANDS_STILL_MPS = 1;
+const CHOSEN = 1,
+  ANSWERED = 2;
+const SMOKE_COLOURS = { green: '0', red: '1', white: '2', orange: '3', blue: '4' };
+
+const after = (seconds) => ({ predicate: 'c_time_after', seconds });
+const flagIs = (flag, value) => ({ predicate: 'c_flag_equals', flag, value });
+const activate = (group) => ({ predicate: 'a_activate_group', group });
+const text = (key) => ({ text: key, KeyDict_text: key });
+const once = (rules, actions) => ({ predicate: 'triggerOnce', rules, actions });
+const always = (rules, actions) => ({ predicate: 'triggerContinious', rules, actions });
+
+/** Any of these lists of conditions: « and » holds tighter than « or », so no bracket is needed, and DCS has none. */
+const anyOf = (lists) => lists.flatMap((conditions, i) => (i ? [{ predicate: 'or' }, ...conditions] : conditions));
+
+/** The name that a sentence gives to its flag and to its smoke. */
+export const flagOf = (id) => `MG_${id}`;
+
+function message(side, key, seconds = MESSAGE_S) {
+  if (!key) return [];
+  return [{ predicate: 'a_out_text_delay_s', coalitionlist: side, ...text(key), seconds, clearview: false, start_delay: 0 }];
+}
+
+function destroyed({ id }, { unitIds, targetZoneId }) {
+  if (targetZoneId) return { predicate: 'c_dead_zone', zone: targetZoneId };
+  return unitIds ? { predicate: 'c_unit_dead', unit: unitIds[0] } : { predicate: 'c_group_dead', group: id };
+}
+
+/** The flight in the zone, or any aircraft of the side: vehicles that are already there must not count. */
+function near({ flightId, side }, { zoneId: zone }) {
+  if (flightId) return [[{ predicate: 'c_part_of_group_in_zone', group: flightId, zone }]];
+  return ['AIRPLANE', 'HELICOPTER'].map((unitType) => [{ predicate: 'c_part_of_coalition_in_zone', coalitionlist: side, zone, unitType }]);
+}
+
+function landed(unit, zone) {
+  return [
+    { predicate: 'c_unit_in_zone', unit, zone },
+    { predicate: 'c_unit_altitude_lower_AGL', unit, altitude: ON_THE_GROUND_M },
+    { predicate: 'c_unit_speed_lower', unit, speedU: STANDS_STILL_MPS },
+  ];
+}
+
+function menuItem(side, key, flag) {
+  const item = { predicate: 'a_add_radio_item_for_coalition', coalitionlist: side, radiotext: key, KeyDict_radiotext: key };
+  return once([after(1)], [{ ...item, flag, value: CHOSEN }]);
+}
+
+/** What stops at the first second must not start in the same one. */
+const fromSecond2 = (lists) => lists.map((conditions) => [after(2), ...conditions]);
+
+const WRITERS = {
+  groupDestroyed: ({ target, points, side }, made) => [
+    once(
+      [destroyed(target, made)],
+      [...message(side, made.keys.text), ...(points > 0 ? [{ predicate: 'a_inc_flag', flag: POINTS_FLAG, value: points }] : [])],
+    ),
+  ],
+  playerNear: (values, made) => [once(anyOf(near(values, made)), [activate(values.spawnId)])],
+  ambush: (values, made) => [
+    once([after(1)], [{ predicate: 'a_group_off', group: values.groupId }]),
+    once(anyOf(fromSecond2(near(values, made))), [{ predicate: 'a_group_on', group: values.groupId }]),
+  ],
+  reinforceAtTime: ({ afterS, spawnId, side }, { keys }) => [once([after(afterS)], [activate(spawnId), ...message(side, keys.text)])],
+  reinforceMaybe: ({ afterS, chancePercent, spawnId }, made, flag) => [
+    { predicate: 'triggerStart', rules: [], actions: [{ predicate: 'a_set_flag_random', flag, min_value: 1, max_value: 100 }] },
+    once([after(afterS), { predicate: 'c_flag_less', flag, value: chancePercent + 1 }], [activate(spawnId)]),
+  ],
+  reactToLosses: ({ groupId, remainingPercent, delayS, spawnId }, made, flag) => [
+    once([{ predicate: 'c_group_life_less', group: groupId, percent: remainingPercent }], [{ predicate: 'a_set_flag', flag }]),
+    once([{ predicate: 'c_time_since_flag', flag, seconds: delayS }], [activate(spawnId)]),
+  ],
+  convoyLeaves: (values, made) => [
+    once([after(1)], [{ predicate: 'a_group_stop', group: values.groupId }]),
+    once(anyOf([...fromSecond2(near(values, made)), [after(values.afterS)]]), [{ predicate: 'a_group_resume', group: values.groupId }]),
+  ],
+  flightLanded: ({ side }, { unitIds, zoneId, keys }) => [
+    once(anyOf(unitIds.map((unit) => landed(unit, zoneId))), message(side, keys.text)),
+  ],
+  // the command stays in the menu: DCS gives the number of one that is taken off to the next, and an open menu would then run that one
+  radioCommand: ({ side, colour }, { zoneId, keys }, flag) => [
+    menuItem(side, keys.menuText, flag),
+    always(
+      [flagIs(flag, CHOSEN)],
+      [
+        { predicate: 'a_set_flag_value', flag, value: ANSWERED },
+        { predicate: 'a_explosion_marker', zone: zoneId, altitude: 1, color: SMOKE_COLOURS[colour], name: flag },
+      ],
+    ),
+  ],
+  threatSwitchedOff: ({ side, groupId }, { keys }, flag) => [
+    menuItem(side, keys.menuText, flag),
+    once([flagIs(flag, CHOSEN)], [{ predicate: 'a_group_off', group: groupId }]),
+  ],
+  messageAtStart: ({ side, durationS }, { keys }) => [once([after(1)], message(side, keys.text, durationS))],
+  endMission: ({ target, afterS, delayS, side }, made) => [
+    once(
+      [after(afterS), destroyed(target, made)],
+      [...message(side, made.keys.text), { predicate: 'a_end_mission', winner: side, ...text(made.keys.text), start_delay: delayS }],
+    ),
+  ],
+  [SCRIPTS]: ({ files }, { keys }) => {
+    const load = (when) =>
+      files.filter(({ loadAt }) => loadAt === when).map(({ name }) => ({ predicate: 'a_do_script_file', file: keys[name] }));
+    return [{ predicate: 'triggerStart', rules: [], actions: load('start') }, once([after(1)], load('afterLibraries'))].filter(
+      ({ actions }) => actions.length,
+    );
+  },
+};
+
+/**
+ * The entries of `trigrules` that a sentence stands for, as plain JavaScript.
+ * @param {Sentence} sentence
+ */
+export function rulesOfSentence({ id, recipe, name, values, made }) {
+  const rules = WRITERS[recipe](values, made, flagOf(id));
+  return rules.map((rule, i) => ({
+    rules: rule.rules,
+    eventlist: '',
+    comment: rules.length > 1 ? `${name} (${i + 1})` : name,
+    predicate: rule.predicate,
+    actions: rule.actions,
+  }));
+}
