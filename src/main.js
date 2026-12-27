@@ -23,6 +23,7 @@ import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, units }
 import { buildShell } from './ui/shell.js';
 import { followTerrain } from './ui/terrain.js';
 import { useUnits } from './ui/units.js';
+import { view3d } from './ui/view3d/command.js';
 
 const USUAL_THEATRE = 'Syria';
 const build = globalThis.MG_BUILD;
@@ -42,6 +43,7 @@ mapReady().then(async () => {
     starts: [generator.start, blankMap, openFile(keeper)],
     tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
     outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
+    commands: [view3d(app)],
   });
   drawMission(app, shell.tapGround);
   followDrawings(app);

@@ -37,6 +37,7 @@ const ICONS = {
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
   minus: 'M6 12h12',
+  north: 'M12 2l4 10-4 10-4-10zM8 12h8',
   overview: 'M3 5h18v14H3zM10 10h4v4h-4zM3 5l4 3M21 5l-4 3M3 19l4-3M21 19l-4-3',
   package: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
   plus: 'M12 6v12M6 12h12',
@@ -50,6 +51,7 @@ const ICONS = {
   undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3',
   unit: 'M12 4l6 15-6-4-6 4z',
   up: 'M6 15l6-6 6 6',
+  view3d: 'M3 7.5A3 3 0 1 1 6 12a3 3 0 1 1-3 4M13 7v10h2.5a5 5 0 0 0 0-10z',
 };
 const SVG = 'http://www.w3.org/2000/svg';
 

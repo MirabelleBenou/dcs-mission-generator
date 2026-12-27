@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **See in 3D**: a command on the map opens three kilometres around the chosen group, or around the middle of the map: the relief of DCS, the map lying on it, the buildings, the units at their size and heading, flights at their altitude. It follows what you change, and what you choose in it is chosen everywhere. "From the unit" and "From a helicopter" show what one sees from there; the second says whether the unit is in sight, or what hides it, 30 m above the ground and from 500 m to 5 km. The size of the vehicles is the one that DCS gives; the height of the buildings and the trees are supposed, and most houses are not recorded: the view says so.
+
 ## MG-V0.1.0 â€” 2026-12-27
 
 The first version: open a mission or start from an empty map, edit, generate a strike if you like, take the files. **Nothing has been tried in DCS yet**: the missions are read back and compared, none has been opened in the game. Keep a copy of yours.
