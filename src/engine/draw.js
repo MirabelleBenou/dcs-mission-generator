@@ -117,7 +117,7 @@ function placeForces(world, scene, random, tries) {
     airfield, fighters,
     groups: [...plans].filter(([, plan]) => plan).map(([slot, plan]) => ({ slot, ...plan })),
     points: spent + placed.reduce((sum, g) => sum + g.points, 0) + (fighters ? fighterPoints(fighters.count) : 0),
-    refused: [...force.refused, ...missing],
+    refused: [...(airfield && !objective.level ? [{ role: 'airDefence', code: 'BUDGET_SPENT' }] : []), ...force.refused, ...missing],
   };
 }
 

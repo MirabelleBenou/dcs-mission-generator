@@ -7,8 +7,11 @@ import { between } from './random.js';
 
 const TRIES = 700;
 const WIDER_AFTER = 400;
+/** Open ground first; a clearing in a wood or a gap in a town only when nothing else is left. */
+const OPEN_WITHIN_M = 300;
+const OPEN_SHARE = 0.6;
 const SHORT_LOOK_M = 200;
-const TURNS_DEG = [0, 15, -15, 30, -30, 45, -45];
+const TURNS_DEG = [0, 15, -15, 30, -30];
 
 /**
  * @typedef {object} SiteRules
@@ -21,7 +24,7 @@ const TURNS_DEG = [0, 15, -15, 30, -30, 45, -45];
  */
 
 /**
- * The group at this very point, turned at most 45 degrees away from what it should face, or null.
+ * The group at this very point, turned at most 30 degrees away from what it should face, or null.
  * @param {object} resolved a template resolved at the origin with a heading of 0
  * @param {SiteRules} rules
  */
@@ -56,6 +59,7 @@ export function findSite(random, world, resolved, area, rules) {
     const wider = i < WIDER_AFTER ? 1 : 1.25;
     const azimuth = area.headingDeg === undefined ? random() * 360 : area.headingDeg + (random() * 2 - 1) * area.spreadDeg * wider;
     const point = travel(area.centre, azimuth, between(random, area.minM, area.maxM));
+    if (i < WIDER_AFTER && world.terrain.freeShare(point, OPEN_WITHIN_M) < OPEN_SHARE) continue;
     const site = siteAt(world, resolved, point, rules);
     if (site) return site;
   }

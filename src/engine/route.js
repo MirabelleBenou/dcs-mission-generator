@@ -12,6 +12,8 @@ const IP_WANTED_M = { helicopter: 10000, plane: 25000 };
 const IP_SPREAD_DEG = 80;
 const SIDE_STEP = 0.24;
 const OTHER_WAY_DEG = 35;
+/** What each fault is worth, in metres of detour. */
+const COST_M = { sameWay: 400000, late: 150000, underFire: 80000 };
 
 /**
  * Take-off, point 1, initial point, objective, way out, landing.
@@ -51,6 +53,8 @@ function straightAndBack(need) {
 /** A point on the way from a to b, stepped to the right. */
 const beside = (a, b, share, rightM) => offset(a, headingTo(a, b), distance(a, b) * share, rightM);
 
+const costOf = (isWrong, metres) => (isWrong ? metres : 0);
+
 function measure({ base, objective, threats, cruiseKmh, sessionMin }, way, ip, exit) {
   const line = [base, way, ip, objective, exit, base];
   const lengthM = pathLength(line);
@@ -63,8 +67,8 @@ function measure({ base, objective, threats, cruiseKmh, sessionMin }, way, ip, e
   const [ipSafe, exitSafe] = [safe(ip), safe(exit)];
   const inTime = minutes + TIME_ON_TARGET_MIN <= sessionMin;
   const sameWay = angleBetween(headingTo(objective, ip), headingTo(objective, exit)) < OTHER_WAY_DEG;
-  const score = lengthM + underFireM * 3 + [!ipSafe && 80000, !exitSafe && 80000, !inTime && 150000, sameWay && 60000]
-    .reduce((sum, cost) => sum + (cost || 0), 0);
+  const score = lengthM + underFireM * 3 + costOf(sameWay, COST_M.sameWay) + costOf(!inTime, COST_M.late)
+    + costOf(!ipSafe, COST_M.underFire) + costOf(!exitSafe, COST_M.underFire);
   return {
     points: ['BASE', 'WP1', 'IP', 'OBJ', 'WP4', 'BASE'].map((name, i) => ({ name, x: line[i].x, y: line[i].y })),
     lengthM, minutes, underFireM, ipSafe, exitSafe, inTime, score,

@@ -32,14 +32,16 @@ export const airfieldDefencePoints = (level, means) => threatPoints(piecesOf(lev
 /**
  * Everything that stands on the airfield: { defence, stores, parked }, each a list of units.
  * A piece without free ground close to its place is left out.
+ * @param {string|null} defended the level of its defence; null when the budget allows none
  */
-export function furnishAirfield(airfield, level, means, world, playersBase) {
+export function furnishAirfield(airfield, defended, means, world, playersBase) {
+  const level = defended || 'easy';
   const frame = runwayFrame(airfield);
   const headingDeg = headingTo(frame, playersBase);
   const defence = [];
   const stores = [];
   let lastTank = null;
-  piecesOf(level, means).forEach((piece) => {
+  piecesOf(level, means).filter((p) => defended || p.part === 'static').forEach((piece) => {
     const wanted = piece.besideM === undefined
       ? offset(frame, frame.headingDeg, piece.along * frame.halfM, piece.acrossM * frame.standSide)
       : lastTank && travel(lastTank, frame.headingDeg, piece.besideM);

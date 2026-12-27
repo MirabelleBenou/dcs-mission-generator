@@ -35,7 +35,7 @@ export function createGround(terrain, { airfields, helicopterBases, standing }) 
     && !points.anyWithin(unit, gapOf(unit));
 
   return {
-    /** May these units stand here, on this ground, beside these neighbours and off the roads? The roads come last: they take the longest. */
+    /** May these units stand here, on this ground, beside these neighbours and off the roads? The roads come last: they take longer. */
     holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, ROAD_CLEARANCE_M)),
 
     /** No neighbour close to this point, whatever the ground. */

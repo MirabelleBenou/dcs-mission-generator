@@ -14,6 +14,8 @@ const WARNING_RADAR = /^(1L13|55G6|P14_SR|FPS-117$)/;
 const SKILL_FACTOR = { Average: 1, Good: 1.2, High: 1.4 };
 const FIGHTER_POINTS = 2;
 const MINUTES_OVER_TARGET = 15;
+/** A site may turn by 30 degrees to find its ground, and some layouts are 30 degrees askew themselves. */
+const ASKEW_DEG = 61;
 
 /**
  * @param {object} mission { before, after } the state before and after the batch
@@ -51,7 +53,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     if (has(MEDIUM_SAM) && (far < 6900 || far > 15400)) say('M4 medium range place', g, Math.round(far));
     if (has(SHORT_SAM) && away > 75) say('M4 short range off the axis', g, Math.round(away));
     if (has(WARNING_RADAR) && away < 90) say('M4 radar in front', g, Math.round(away));
-    if (has(MEDIUM_SAM) && between(g.units[0].headingDeg, heading(g, base)) > 60) say('M4 looks away', g);
+    if ((has(MEDIUM_SAM) || has(SHORT_SAM)) && between(looksTo(g), heading(g, base)) > ASKEW_DEG) say('M4 looks away', g);
   });
   ofEnemy.filter((g) => g.category === 'vehicle' && rangeOf(g) > 3000).forEach((g) => {
     if (distance(g, base) < rangeOf(g)) say('M5 base in range', g, Math.round(distance(g, base)));
@@ -61,6 +63,12 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   const names = all.map((g) => g.name);
   names.filter((n, i) => names.indexOf(n) !== i).forEach((n) => say('name twice', null, n));
   return wrong;
+}
+
+/** The heading its vehicles share. */
+function looksTo(g) {
+  const sum = (f) => g.units.reduce((total, u) => total + f(u.headingDeg * Math.PI / 180), 0);
+  return Math.atan2(sum(Math.sin), sum(Math.cos)) * 180 / Math.PI;
 }
 
 function checkGround(g, terrain, say) {

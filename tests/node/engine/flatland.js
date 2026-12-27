@@ -69,7 +69,7 @@ function path(a, b) {
 }
 
 const BRIDGES = steps(ROAD_STEP_M).filter((y) => y > COAST_Y)
-  .map((y, i) => ({ id: i + 1, x: RIVER_X, y, headingDeg: 0, lengthM: 220, kind: 'road' }));
+  .map((y, i) => ({ id: i + 1, x: RIVER_X, y, headingDeg: 0, lengthM: 220, kind: 'road', measured: i % 2 === 0 }));
 
 /** Six buildings in the middle of each town that was read closely. */
 const blockAt = (town, i) => ({ x: town.x + 60 * i, y: town.y + 40 * (i % 2), lengthM: 20 + 6 * i, widthM: 18, headingDeg: 30 * i });

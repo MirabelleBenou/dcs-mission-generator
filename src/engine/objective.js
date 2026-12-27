@@ -10,9 +10,12 @@ import { siteAt } from './place.js';
 import { between, pick } from './random.js';
 import { findTemplate } from './templates.js';
 
+const POINT_TRIES = 4000;
 const SITE_TRIES = 500;
 const SITES_TO_COMPARE = 8;
 const ROAD_WITHIN_M = 1500;
+/** A plant stands beside a road, as long as there is such a place. */
+const ROAD_TO_BUILDINGS_M = 400;
 const TOWN_CLEARANCE_M = 1500;
 const TOWN_NEAR_M = 6000;
 const SEARCH_RINGS_M = [2500, 6000, 12000, 20000];
@@ -69,14 +72,15 @@ function searchPlace(world, random, group, base) {
   const layout = random() < 0.5 && findTemplate(group.templateId, means.tables).layouts.length > 1 ? 'B' : 'A';
   const template = means.resolve(group.templateId, group.level, layout);
   const reachesBase = (p) => template.rangeM > 0 && distance(p, base) <= template.rangeM + BASE_MARGIN_M;
-  const rules = {
-    side: means.side, face: base, roadWithinM: ROAD_WITHIN_M, accept: (p) => isOnEnemySide(world, p, base) && !reachesBase(p),
-  };
+  const accept = (p) => isOnEnemySide(world, p, base) && !reachesBase(p);
+  const rules = { side: means.side, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
   let best = null;
   let seen = 0;
-  for (let i = 0; i < SITE_TRIES && seen < SITES_TO_COMPARE; i++) {
-    const point = drawPoint(random, i / SITE_TRIES, order.objective.near, base, world.reach);
+  let tried = 0;
+  for (let i = 0; i < POINT_TRIES && tried < SITE_TRIES && seen < SITES_TO_COMPARE; i++) {
+    const point = drawPoint(random, Math.max(i / POINT_TRIES, tried / SITE_TRIES), order.objective.near, base, world.reach);
     if (terrain.ground(point) !== 'free' || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
+    if (++tried > SITE_TRIES / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
     const site = siteAt(world, template, point, rules);
     if (!site) continue;
     seen++;
@@ -97,13 +101,13 @@ function withinBudget(world, template, site) {
   return { ...site, units: placeUnits(lighter.units, site, site.headingDeg), radiusM: lighter.radiusM, template: lighter };
 }
 
+/** A bridge whose deck was measured, if there is one: a zone drawn around another may miss it. */
 function searchBridge(world, random, kind, base) {
-  const found = pickOnMap(world, random, base, world.terrain.bridges);
+  const { bridges } = world.terrain;
+  const found = pickOnMap(world, random, base, bridges.filter((b) => b.measured)) || pickOnMap(world, random, base, bridges);
   if (!found) return { code: 'NO_BRIDGE' };
-  return {
-    x: found.x, y: found.y, radiusM: found.lengthM / 2,
-    target: { kind, x: found.x, y: found.y, headingDeg: found.headingDeg, lengthM: found.lengthM, widthM: DECK_WIDTH_M },
-  };
+  const { x, y, headingDeg, lengthM, measured } = found;
+  return { x, y, radiusM: lengthM / 2, target: { kind, x, y, headingDeg, lengthM, ...(measured && { widthM: DECK_WIDTH_M }) } };
 }
 
 /** Large buildings are only known where the map was read closely: look around the towns there. */
@@ -134,7 +138,6 @@ function searchRunway(world, random, kind, base) {
   const airfield = pickOnMap(world, random, base, theirs, true);
   if (!airfield) return { code: 'NO_AIRFIELD' };
   const level = chooseAirfieldLevel((l) => airfieldDefencePoints(l, means), world.budgetAt(airfield), means.difficulty);
-  if (!level) return { code: 'BUDGET_SPENT' };
   return { x: airfield.x, y: airfield.y, radiusM: airfield.runways[0].lengthM / 2, airfield, level };
 }
 

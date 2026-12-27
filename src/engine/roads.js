@@ -1,16 +1,19 @@
 /** Patrols and convoys: columns that start on a road and stay on it. */
 
-import { distance } from '../core/geo.js';
-import { alongPath, roundM, travel } from './geometry.js';
+import { distance, headingTo } from '../core/geo.js';
+import { alongPath, angleBetween, roundM, travel } from './geometry.js';
 import { between } from './random.js';
 
-const TRIES = 60;
+const TRIES = 120;
 const SNAP_M = 2500;
 const ON_ROAD_M = 30;
 const MAX_DETOUR = 2;
 const CLEAR_START_M = 60;
 const BASE_CLEARANCE_M = 12000;
 const MAX_LEGS = 6;
+/** Past this distance from the objective, the sector the players come from is theirs. */
+const ENEMY_GROUND_M = 6000;
+const PLAYERS_SECTOR_DEG = 60;
 
 const COLUMNS = {
   patrol: { fromM: [3000, 12000], toM: [2500, 12000], lengthM: [4000, 16000], speedKmh: 30, layout: 'B' },
@@ -24,6 +27,8 @@ const COLUMNS = {
 export function placeColumn(random, world, scene, slot, group) {
   const { terrain, ground, means } = world;
   const { objective, bases } = scene;
+  const axis = headingTo(objective, bases[0]);
+  const isTheirs = (p) => distance(objective, p) > ENEMY_GROUND_M && angleBetween(headingTo(objective, p), axis) < PLAYERS_SECTOR_DEG;
   const spec = COLUMNS[slot];
   const template = means.resolve(group.templateId, group.level, spec.layout);
   const column = template.units.map((u) => ({ unit: u, behindM: template.units[0].x - u.x }));
@@ -31,12 +36,12 @@ export function placeColumn(random, world, scene, slot, group) {
   for (let i = 0; i < TRIES; i++) {
     const from = roadPoint(random, terrain, objective, spec.fromM);
     const to = from && roadPoint(random, terrain, objective, spec.toM);
-    if (!to || distance(from, to) < spec.lengthM[0] || distance(from, to) > spec.lengthM[1]) continue;
+    if (!to || isTheirs(from) || distance(from, to) < spec.lengthM[0] || distance(from, to) > spec.lengthM[1]) continue;
     if (bases.some((b) => distance(b, from) < BASE_CLEARANCE_M)) continue;
     const path = terrain.roads.path(from, to);
     const longest = Math.min(spec.lengthM[1], distance(from, to) * MAX_DETOUR);
     if (!path || path.lengthM > longest || path.offRoadM.some((m) => m > ON_ROAD_M)) continue;
-    if (path.points.some((p, k) => k % 4 === 0 && ground.tooCloseToBase(p, means.side))) continue;
+    if (path.points.some((p) => isTheirs(p) || ground.tooCloseToBase(p, means.side))) continue;
     const units = column.map(({ unit, behindM }) => onPath(unit, path.points, columnM - behindM));
     if (!units.every((u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water')) continue;
     const head = units[0];
