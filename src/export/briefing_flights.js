@@ -93,9 +93,12 @@ function parkedText(words, { start, onPad, base, units }) {
 
 // ---------------------------------------------------------------- timings
 
+/** The flights that go the same way at the same hours: as many minutes, that is what is told. */
+export const togetherInTime = (flights, words) => together(flights, (point) => words.time(point.etaS));
+
 export function timingLines({ flights, startS }, words) {
   const lines = [['timings.start', words.say('timings.start', { time: words.time(startS) })]];
-  for (const group of together(flights)) {
+  for (const group of togetherInTime(flights, words)) {
     const hours = hoursOf(words, group[0], startS),
       values = { flights: namesOf(words, group), list: words.list(hours) };
     if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);

@@ -25,11 +25,15 @@ export function legsOf(route) {
   };
 }
 
-/** The flights that go the same way are told together: their place, their base and their points are the same. */
-export function together(flights) {
+/**
+ * The flights that go the same way are told together: they start alike, from the same base, and their points are the same.
+ * @param {import('./flights.js').Flight[]} flights
+ * @param {(point: object) => unknown} [and]  what else must be the same, for each point
+ */
+export function together(flights, and = () => null) {
   const groups = new Map();
   for (const flight of flights) {
-    const way = flight.route.slice(1).map((p) => [p.name, Math.round(p.x), Math.round(p.y), Math.round(p.etaS / 60)]),
+    const way = flight.route.slice(1).map((p) => [p.name, Math.round(p.x), Math.round(p.y), and(p)]),
       key = JSON.stringify([flight.start, flight.onPad, flight.base?.id ?? null, way]);
     groups.set(key, [...(groups.get(key) ?? []), flight]);
   }

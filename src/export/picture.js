@@ -28,6 +28,7 @@ import { loadTables } from '../core/tables.js';
 import { diceOf } from './dice.js';
 import { playerFlights } from './flights.js';
 import { hasProjection, mgrsOf, squareOf } from './projection.js';
+import { namesInTexts, tellRoutes } from './secrets.js';
 import { countsOf, isAircraft, modelOf, moves, thingOf } from './things.js';
 import { systemsOf } from './systems.js';
 
@@ -40,10 +41,13 @@ const OFF_CENTRE_M = [1500, 3500];
 const SITE_M = 3000;
 const FRIENDS_M = 20000;
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
-/** A waypoint this close to the objective stands for it, so it goes where the objective is said to be. */
-const ON_TARGET_M = { known: 1000, exact: 1000, none: 2500 };
-/** A waypoint this close to an enemy that is hidden, or told to the kilometre, is told to the kilometre as well. */
-const REVEALS_M = 1000;
+/** The map of DCS also has the names of barracks, hotels and mosques: nobody finds his way by them. */
+const NOT_A_TOWN = new RegExp(
+  '[\\d%&(]|\\b(Academy|Bank|Base|Basilica|Beach|Brigade|Building|Castle|Cent(er|re)|Church|Citadel|Dam|Division|Factory|Ground|Hall|' +
+    'Hospital|Hotel|Krak|Mall|Mine|Ministry|Monastery|Mosque|Park|Port|Regiment|Stadium|Station|Storage|Temple|Tower|Town|University|' +
+    'and|of|the)\\b',
+  'i',
+);
 
 /**
  * @param {import('../core/state.js').State} state
@@ -60,14 +64,20 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
   const context = { state, tables, intel, theatre: state.theatre, terrain },
     site = siteOf(context, all, side),
     others = enemy.filter((g) => !site?.groups.includes(g)),
-    told = others.filter((g) => isTold(intel, g));
+    told = others.filter((g) => isTold(intel, g)),
+    placed = told.filter((g) => intel === 'exact' || isDefence(g));
   const { flights, warnings } = playerFlights(state, all.filter((g) => g.side === side), {
     tables,
     nameOfBase: (id) => nameOfBase(context, id),
   });
   warnOtherFlights(enemy, warnings);
   const objective = site && objectiveOf(context, site),
-    routes = tellRoutes(context, { flights, site, objective, enemy, warnings });
+    secrets = {
+      groups: intel === 'exact' ? [] : enemy,
+      objective: site && !objective.ours ? { x: site.x, y: site.y, place: objective.place } : null,
+      threats: placed.map((g) => ({ x: g.x, y: g.y, place: placeOf(context, g) })),
+      untold: enemy.filter((g) => !placed.includes(g)).flatMap((g) => g.units),
+    };
   if (intel === 'known') warnHidden(others, warnings);
   const picture = {
     theatre: state.theatre,
@@ -81,11 +91,11 @@ export function pictureOf(state, { intel = 'known', side: wanted, terrain = null
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
     fighters: intel === 'known' ? modelsOf(told.filter(isAircraft), tables).map(({ model }) => model) : [],
     friends: friendsOf(context, all, side, objective),
-    flights: routes,
-    landmarks: terrain?.towns ?? [],
+    flights: tellRoutes(flights, intel, site, secrets, warnings),
+    landmarks: (terrain?.towns ?? []).filter(({ name }) => !NOT_A_TOWN.test(name)),
     bases: basesOf(state, terrain, side),
   };
-  return { picture, warnings, namesIn: (texts) => (intel === 'exact' ? [] : namesInTexts(texts, enemy)) };
+  return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };
 }
 
 /** The side that the files are for: that of the players, or the one that the objective does not belong to. */
@@ -239,58 +249,4 @@ function friendsOf(context, all, side, objective) {
     .filter((g) => g.side === side && g.category === 'vehicle' && !g.lateActivation && distance(g, objective.place) < FRIENDS_M)
     .sort((a, b) => distance(a, objective.place) - distance(b, objective.place))
     .map((g) => seenAs(context, g, named(context.theatre, g, 3)));
-}
-
-// ---------------------------------------------------------------- the routes
-
-/** The routes, without what they would give away: where the objective and the hidden groups are, and how these are called. */
-function tellRoutes(context, { flights, site, objective, enemy, warnings }) {
-  const { intel } = context,
-    blurs = intel !== 'exact',
-    secrets = blurs ? { names: namesOf(enemy), places: enemy.flatMap((g) => g.units) } : { names: [], places: [] };
-  return flights.map((flight) => {
-    const changed = [],
-      route = [];
-    flight.route.forEach((point, i) => {
-      const told = { ...point };
-      if (i > 0 && point.baseId === null && site && distance(point, site) <= ON_TARGET_M[intel]) {
-        told.isTarget = true;
-        if (blurs && !objective.ours) Object.assign(told, { x: objective.place.x, y: objective.place.y });
-      } else if (i > 0 && point.baseId === null && secrets.places.some((unit) => distance(point, unit) <= REVEALS_M)) {
-        const { x, y } = placeOf(context, point);
-        Object.assign(told, { x, y });
-      }
-      if (secrets.names.some((name) => mentions(point.name, name))) told.name = `WP${i}`;
-      const before = route.at(-1);
-      if (told.isTarget && before?.isTarget && told.x === before.x && told.y === before.y) changed.push(i);
-      else route.push(told);
-      if (told.x !== point.x || told.y !== point.y || told.name !== point.name) changed.push(i);
-    });
-    if (changed.length)
-      warnings.push({
-        code: 'ROUTE_BLURRED',
-        params: { flight: flight.name, points: [...new Set(changed)] },
-        refs: refsOf([flight]),
-      });
-    return { ...flight, route };
-  });
-}
-
-const namesOf = (enemy) => enemy.flatMap((g) => [g.name, ...g.units.map((u) => u.name)]).filter((name) => name.trim());
-
-/** The title and the corrections are left as they were typed: whoever wrote them is told, and decides. */
-function namesInTexts(texts, enemy) {
-  const names = namesOf(enemy);
-  return texts.flatMap(({ key, text }) => {
-    const name = names.find((n) => mentions(text, n));
-    return name === undefined ? [] : [{ code: 'NAME_IN_TEXT', params: { key, name }, refs: [] }];
-  });
-}
-
-/** Is the whole name in the text, as words of their own? */
-function mentions(text, name) {
-  const at = text.toLowerCase().indexOf(name.trim().toLowerCase());
-  if (at < 0) return false;
-  const isWord = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
-  return !isWord(text[at - 1]) && !isWord(text[at + name.trim().length]);
 }
