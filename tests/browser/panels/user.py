@@ -61,7 +61,12 @@ class Mission:
     def select(self, kind, id):
         self.page.evaluate('ref => missionGenerator.session.selection.set(ref)', {'kind': kind, 'id': id})
 
+    def select_nothing(self):
+        self.page.evaluate('missionGenerator.session.selection.set(null)')
+
     def edit(self):
+        if not self.page.locator('#tapmode').is_visible():
+            self.tab('map')                                       # on a phone, the modes are on the map
         self.page.locator('#tapmode [data-tap=wp]').click()
 
     # ---- the state behind the page
