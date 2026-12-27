@@ -2,7 +2,7 @@
 
 import { distance, headingTo } from '../core/geo.js';
 import { alongPath, angleBetween, roundM, startOfPath, travel } from './geometry.js';
-import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M, START_UP_MIN } from './limits.js';
+import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M, START_UP_MIN } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { between } from './random.js';
 

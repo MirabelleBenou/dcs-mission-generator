@@ -2,7 +2,7 @@
 
 import { distance } from '../core/geo.js';
 import { roundM, travel } from './geometry.js';
-import { START_UP_MIN } from './limits.js';
+import { START_UP_MIN } from '../core/limits.js';
 import { between } from './random.js';
 
 const BEHIND_M = [18000, 40000];

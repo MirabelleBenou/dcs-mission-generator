@@ -10,7 +10,7 @@ import { countryInfo } from '../tables.js';
 import { withMeta, withRoot } from '../state.js';
 import { KMH } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, METRES, NAME, REFUSALS, SIDE, TEXT, defineOp, fields } from './define.js';
+import { DEGREES, LONG_TEXT, METRES, NAME, REFUSALS, SIDE, TEXT, TITLE, defineOp, fields } from './define.js';
 
 const DATE = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
 const START = { type: 'integer', minimum: 0, maximum: 86399 };
@@ -202,14 +202,15 @@ const TEXTS = {
 
 export const setBriefing = defineOp({
   name: 'set_briefing',
-  summary: 'Writes the briefing: the title, the situation, the task of each side; what is not given stays.',
-  input: fields(Object.fromEntries(Object.keys(TEXTS).map((name) => [`${name}?`, TEXT]))),
+  summary:
+    'Writes the briefing: the title, on one line, the situation and the task of each side, as long as they have to be; the rest stays.',
+  input: fields(Object.fromEntries(Object.keys(TEXTS).map((name) => [`${name}?`, name === 'title' ? TITLE : LONG_TEXT]))),
   returns: { briefing: 'the briefing now, as in `briefing(state)`' },
   run({ state }, wanted) {
     const warnings = [];
     let next = state;
     for (const [name, text] of Object.entries(wanted)) {
-      const { state: said, others } = writeText(next, TEXTS[name], text);
+      const { state: said, others } = writeText(next, TEXTS[name], text.replace(/\r\n?/g, '\n'));
       warnings.push(...others.map((language) => ({ code: 'OTHER_LANGUAGE', params: { language, field: name }, refs: [] })));
       next = said;
     }
@@ -220,7 +221,7 @@ export const setBriefing = defineOp({
 export const setBriefingLine = defineOp({
   name: 'set_briefing_line',
   summary: 'Corrects a line of the briefing that is written from the mission, or gives back ours: `text` null.',
-  input: fields({ key: NAME, text: { type: ['string', 'null'] }, 'from?': TEXT }),
+  input: fields({ key: NAME, text: { ...LONG_TEXT, type: ['string', 'null'] }, 'from?': TEXT }),
   returns: { corrections: 'every correction, by the key of its line' },
   run({ state }, { key, text, from = '' }) {
     const { [key]: old, ...others } = state.meta.briefing;

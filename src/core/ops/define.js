@@ -37,6 +37,9 @@ export function fields(shape) {
 }
 
 export const TEXT = { type: 'string' };
+/** A text that DCS shows: letters, tabs and, but for a title, new lines. Other control characters are refused, and half a letter too. */
+export const TITLE = { type: 'string', pattern: '^[^\\u0000-\\u0008\\u000a-\\u001f\\u007f\\ud800-\\udfff]*$' };
+export const LONG_TEXT = { type: 'string', pattern: '^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f\\ud800-\\udfff]*$' };
 export const NAME = { type: 'string', minLength: 1 };
 export const YES_NO = { type: 'boolean' };
 export const METRES = { type: 'number', minimum: 0 };

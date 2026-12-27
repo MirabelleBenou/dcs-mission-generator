@@ -22,8 +22,13 @@ export function rangeOf(units, tables) {
   return units.reduce((longest, u) => Math.max(longest, (tables.threatWeights.units[u.type] || {}).rangeM || 0), 0);
 }
 
+/** Two flights count in full, each other aircraft for half: thirty players do not meet four times what eight do in the same place. */
+const FULL_WEIGHT_UP_TO = 8;
+const beyondCounts = (aircraft) => Math.min(1, (aircraft + FULL_WEIGHT_UP_TO) / (2 * aircraft));
+
 /**
- * The points the enemy may spend: the weight of the players' aircraft times the difficulty.
+ * The points the enemy may spend: the weight of the players' aircraft times the difficulty. Past eight aircraft, the others count for half,
+ * whatever the order of the flights.
  * @param {{ type: string, count: number, category?: string }[]} flights
  * @param {{ expected?: number, kind?: string }} players used when no flight is placed
  */
@@ -31,12 +36,12 @@ export function threatBudget(flights, players, difficulty, tables) {
   const weight = flights.length
     ? flights.reduce((sum, f) => sum + f.count * aircraftFacts(f.type, tables, f.category).weight, 0)
     : (players.expected || DEFAULT_PLAYERS) * DEFAULT_WEIGHT[players.kind || 'helicopter'];
-  return Math.floor(weight * tables.threatWeights.difficulty[difficulty] + EPSILON);
+  return Math.floor(weight * beyondCounts(countAircraft(flights, players)) * tables.threatWeights.difficulty[difficulty] + EPSILON);
 }
 
 /** How many aircraft the enemy will meet. */
-export const countAircraft = (flights, players) => (
-  flights.length ? flights.reduce((sum, f) => sum + f.count, 0) : players.expected || DEFAULT_PLAYERS);
+export const countAircraft = (flights, players) =>
+  flights.length ? flights.reduce((sum, f) => sum + f.count, 0) : players.expected || DEFAULT_PLAYERS;
 
 /** Can one of these flights deal with a radar site? */
 export function canSuppress(flights, players, tables) {

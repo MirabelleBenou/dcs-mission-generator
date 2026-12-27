@@ -1,4 +1,7 @@
-/** The limits that several stages share, each with its reason. A number that one stage alone uses stays in the file of that stage. */
+/**
+ * The limits that the generator and the checks share, each with its reason: what the one draws, the others must not call wrong. A number
+ * that one stage alone uses stays in the file of that stage.
+ */
 
 /** Ground troops this close to an airfield of another side would take it, or stand on its aprons. */
 export const FOREIGN_AIRFIELD_M = 4000;
@@ -13,8 +16,12 @@ export const BASE_MARGIN_M = 4000;
 export const SHORT_ARM_M = 3000;
 /** The initial point and the way out are this far from the edge of a circle: room for a turn. */
 export const SAFE_MARGIN_M = 3000;
+/** Under fire for less than this, a leg only brushes the circle. */
+export const BRUSH_M = 500;
 /** Past this range a site is of medium range at least: a mission holds one at most, and only a flight that hunts radars can bear it. */
 export const MEDIUM_RANGE_M = 13000;
+/** A site of medium range only defends an objective that leaves the players this much way outside its circle: room to turn around it. */
+export const CLEAR_OF_MEDIUM_M = 15000;
 
 /** What the machines of the players, and the server, carry without a stutter. The enemy, the friends and the buildings all count. */
 export const MAX_GROUND_UNITS = 120;
@@ -29,3 +36,14 @@ export const TIME_ON_TARGET_MIN = 15;
 export const ARRIVAL_SPREAD_DEG = 60;
 /** What the user asked near a place, and that stands further, is said. */
 export const FAR_FROM_ASKED_M = 2000;
+
+/** An enemy this close to the objective, its range included, is one that the players meet: it counts in what they can bear. */
+export const CONCERNS_WITHIN_M = 10000;
+/** A flight whose nearest point is this far from the objective does not go there. */
+export const OFF_ROUTE_M = 2000;
+/** A point this close to the objective is aimed at it. */
+export const AIMED_WITHIN_M = 300;
+/** Of the fuel, what is flown on the way; the rest is for the fight, the wait and the reserve. */
+export const FUEL_ON_THE_WAY = 0.75;
+/** Twenty knots: above it, a helicopter is hard to hold on its pad. */
+export const HELICOPTER_WIND_KMH = 37;

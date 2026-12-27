@@ -1,10 +1,10 @@
 /** The groups that defend an objective: who stands where. */
 
 import { distance, normalDeg } from '../core/geo.js';
-import { BASE_MARGIN_M } from './limits.js';
+import { BASE_MARGIN_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { findSite } from './place.js';
-import { circleOf, covers, isLongArm } from './threats.js';
+import { circleOf, covers, isLongArm } from '../core/threats.js';
 
 /** No unit stands among houses, so the guards of a building in town are looked for as far as this. */
 const OUTSKIRTS_M = 2000;

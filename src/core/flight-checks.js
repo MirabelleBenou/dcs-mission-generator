@@ -139,22 +139,3 @@ export function withoutTarget({ state, ours }) {
     .filter((group) => !toldTo(state, group).some(({ task, enabled }) => enabled && GIVES_A_TARGET.test(task ?? '')))
     .map((group) => ({ params: { name: group.name, has: group.task }, refs: [groupRef(group)] }));
 }
-
-const MEDIUM_RANGE_M = 13000; // the same limit as the generator: below it, one can fly around or under
-
-/**
- * Missiles that reach far, and no aircraft of the players to deal with their radar: one that can hunt it, as the generator counts them, or
- * helicopters that come under it.
- */
-export function nobodyForRadars({ state, tables, ours }) {
-  const { units = {}, aircraft = {} } = tables.threatWeights ?? {},
-    reaches = (unit) => (units[unit.type]?.rangeM ?? 0) > MEDIUM_RANGE_M,
-    copes = (flight) => flight.category === 'helicopter' || flight.task === 'SEAD' || flight.units.some(({ type }) => aircraft[type]?.sead);
-  const flown = groups(state).filter(({ players }) => players > 0);
-  return ['blue', 'red'].flatMap((side) => {
-    const flights = flown.filter((flight) => flight.side === side),
-      sites = ours.filter((group) => group.category === 'vehicle' && ![side, 'neutrals'].includes(group.side) && group.units.some(reaches));
-    if (!flights.length || !sites.length || flights.some(copes)) return [];
-    return [{ params: { side, names: sites.map(({ name }) => name) }, refs: sites.map(groupRef) }];
-  });
-}

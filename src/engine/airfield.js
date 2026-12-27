@@ -3,7 +3,7 @@
 import { distance, headingTo, offset } from '../core/geo.js';
 import { standsFor } from '../core/stands.js';
 import { roundDeg, roundM, travel } from './geometry.js';
-import { rangeOf, threatPoints } from './budget.js';
+import { rangeOf, threatPoints } from '../core/budget.js';
 import { LEVELS, typeInYear } from './templates.js';
 
 const SEARCH_STEP_M = 22;
