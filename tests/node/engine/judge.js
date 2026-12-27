@@ -2,7 +2,7 @@
  * Reads a mission after a draw and says which rules it breaks. It knows the terrain, the tables and the mission, and nothing of how the
  * generator works: it borrows no function from it, so that a mistake there is not made twice here.
  */
-import { airbaseSides, groups } from '../../../src/core/views.js';
+import { airbaseSides, clock, groups } from '../../../src/core/views.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const heading = (a, b) => (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 360) % 360;
@@ -44,7 +44,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   checkAirfields(drawn.filter(onGround), { sides: airbaseSides(after), target, enemy }, terrain, say);
   checkHelicopterBases(ofEnemy.filter(onGround), all, order.side, say);
   checkBudget(ofEnemy, all.filter((g) => old.has(g.id) && g.side === enemy), result.summary, weights, rangeOf, say);
-  checkYears(ofEnemy, Number(order.date.slice(0, 4)), tables.serviceYears.vehicles, say);
+  checkYears(ofEnemy, Number(clock(after).date.slice(0, 4)), tables.serviceYears.vehicles, say);
 
   ofEnemy.filter((g) => g.category === 'vehicle' && g.meta.role !== 'objective').forEach((g) => {
     const has = (pattern) => g.units.some((u) => pattern.test(u.type));

@@ -13,7 +13,8 @@ const RIVER_HALF_WIDTH_M = 100;
 const FINE_WITHIN_M = 90000;
 const WOOD_SHARE = 0.08;
 
-const airfieldAt = (id, name, x, y) => ({
+/** An airfield with one runway from west to east and 24 stands east of its middle. */
+export const airfieldAt = (id, name, x, y) => ({
   id, name, x, y,
   runways: [{ name: '09-27', x, y, headingDeg: 90, lengthM: 2600, widthM: 60 }],
   stands: Array.from({ length: 24 }, (_, i) => ({
