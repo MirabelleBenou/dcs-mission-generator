@@ -7,6 +7,7 @@ import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { judge } from './judge.js';
 import { judgeGenre } from './judge_genres.js';
+import { judgeJoint } from './judge_joint.js';
 
 export const tables = loadTables();
 export const DATES = { coldWar: '1985-06-15', modern: '2008-05-12' };
@@ -41,7 +42,7 @@ export function play(order, terrain, before = blank(), tries = {}) {
   const result = draw(order, { terrain, state: before, tables, tries });
   if (!result.summary) return { result, before, after: before };
   const after = apply(before, result.operations, terrain);
-  const wrong = [judge, judgeGenre].flatMap((reads) => reads({ before, after }, order, result, { terrain, tables }));
+  const wrong = [judge, judgeGenre, judgeJoint].flatMap((reads) => reads({ before, after }, order, result, { terrain, tables }));
   assert.deepEqual(wrong, [], JSON.stringify(order));
   return { result, before, after };
 }

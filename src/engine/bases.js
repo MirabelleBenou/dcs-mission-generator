@@ -14,26 +14,27 @@ const FARTHEST_M = 200000;
 const NEAREST_SHARE = 0.5;
 const NEAREST_MAX_M = { helicopter: 45000, plane: 80000 };
 /** Closer to the place that was asked, an airfield is on the front line, and the flight is over before it began. */
-const NEAREST_BASE_M = { helicopter: 15000, plane: 40000 };
+export const NEAREST_BASE_M = { helicopter: 15000, plane: 40000 };
 const BASES_TO_TRY = 12;
 const BASES_NEAR_A_PLACE = 3;
 const COVERED_WITHIN_M = 40000;
 const NEIGHBOUR_M = 60000;
 
-/** How far an objective may be for one flight, at the very most. */
-export const farthestM = (pace, sessionMin) => longestWayM(pace, sessionMin) / 2 / TIGHT_LOOP;
+/** How far an objective may be from its base, at the very most, for a way of this length. */
+export const farthestM = (longestM) => longestM / 2 / TIGHT_LOOP;
 
 /**
  * Nearest and farthest objective for flights that go together: the one that goes the least far in the session decides.
  * @param {import('../core/session.js').Pace[]} paces
+ * @param {number} [waitsUntilMin] see `longestWayM`
  * @returns {{ minM: number, maxM: number, mostM: number, longestM: number }} maxM: with room for a way back that is another one; mostM: the
  *   furthest that the session allows at all; longestM: the whole way
  */
-export function reachOf(paces, sessionMin, category) {
-  const longestM = Math.min(...paces.map((pace) => longestWayM(pace, sessionMin)));
+export function reachOf(paces, sessionMin, category, waitsUntilMin) {
+  const longestM = Math.min(...paces.map((pace) => longestWayM(pace, sessionMin, waitsUntilMin)));
   const maxM = Math.min(longestM / 2 / LOOP, FARTHEST_M);
   const minM = Math.min(maxM * NEAREST_SHARE, NEAREST_MAX_M[category]);
-  return { minM, maxM, mostM: longestM / 2 / TIGHT_LOOP, longestM };
+  return { minM, maxM, mostM: farthestM(longestM), longestM };
 }
 
 /** Does a mission to this place fit in the session, from this base, and from those that some flights have already? */
@@ -132,6 +133,22 @@ export function neighboursOf({ mission, order }, base, objective, flight) {
   return mission.airfields.filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
     && distance(a, objective) <= mostM && !isAttacked(a, objective))
     .sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base));
+}
+
+/**
+ * Where a flight of another part than the main one may leave from: the airfields on our side of the front, out of fire, the nearest that its
+ * sort of aircraft may have first.
+ */
+export function airfieldsNearest(world, { base, objective }, { category }) {
+  const { mission, order } = world;
+  const isOnOurSide = (a) => a.side === order.side || distance(a, base) < distance(a, objective);
+  const fits = mission.airfields.filter((a) => (a.runways.length || category === 'helicopter') && isOpenTo(order.side, a)
+    && isOnOurSide(a) && !isAttacked(a, objective) && isSafe(world, a));
+  return fits.map((place) => {
+    const metres = distance(place, objective);
+    const isTooNear = metres < NEAREST_BASE_M[category];
+    return { place, tier: tierOf(place) + (isTooNear ? TIER.tooNear : 0), score: isTooNear ? -metres : metres };
+  }).sort((a, b) => a.tier - b.tier || a.score - b.score).map(({ place }) => place);
 }
 
 /** The base nearest to the objective from which this flight would do its mission in the session, or null. */

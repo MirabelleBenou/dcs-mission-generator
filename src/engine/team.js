@@ -1,0 +1,89 @@
+/** Who does what when several flights work together: the part of each one, and what does not go together, which is said and stops nobody. */
+
+import { roleOptions, tooRecent } from '../core/roles.js';
+import { roleOf } from '../core/tasks.js';
+import { GENRES } from './genres.js';
+
+/** What `add_flight` calls each role of an order. */
+const CORE_ROLES = { strike: 'strike', support: 'cas', sead: 'sead', cap: 'cap', escort: 'escort' };
+const AS_ASKED = Object.fromEntries(Object.entries(CORE_ROLES).map(([asked, core]) => [core, asked]));
+const STRIKERS = new Set(['strike', 'support']);
+/** What the planes without a role are given, one after the other: what is still missing comes first. */
+const missingFirst = (genre) => (genre === 'airDefence' ? ['sead', 'strike', 'cap'] : [strikeIn(genre), 'cap', 'sead']);
+/** Against vehicles that fight or drive, the weapons of close support. */
+const strikeIn = (genre) => (GENRES[genre].roles.includes('cas') ? 'support' : 'strike');
+
+/**
+ * @typedef {'main'|'attack'|'sead'|'cap'|'escort'} Part `main`: over the objective at H, the helicopters when there are some, and those who
+ *   hunt radars when nobody else strikes; `attack`: the planes that open the way for the helicopters
+ */
+
+/**
+ * Do these flights work together, each at its own hour? Those that nobody told apart, all helicopters or all planes, go to the objective
+ * side by side, as a flight alone does.
+ */
+const isTeam = (flights) => flights.length > 0 && (flights.some((f) => f.asked.role || f.asked.crew === 'ai' || isCover(roleInMission(f)))
+  || new Set(flights.map((f) => f.category)).size > 1);
+
+const isCover = (role) => role === 'cap' || role === 'escort';
+/** What a flight that was there is for, from the task that it has. */
+const roleInMission = ({ group }) => (group ? AS_ASKED[roleOf(group.task)] : undefined);
+
+/**
+ * @param {object} order a read order
+ * @param {object[]} flights as `readFlights` gives them, with `asked`: { role, crew }
+ * @returns {{ isTeam: boolean, flights: object[], refused: object[] }} the flights with `part`, `rank` among those of the same part,
+ *   `teamRole`, that of the order, `role`, that of the core, and `crew`
+ */
+export function readTeam(order, flights, tables) {
+  if (!isTeam(flights)) return { isTeam: false, flights: flights.map((f) => ({ ...f, part: 'main', crew: 'players' })), refused: [] };
+  const year = Number(order.date.slice(0, 4));
+  const said = [];
+  const say = (code, params) => said.push({ role: 'flight', code, ...(params && { params }) });
+  const taken = new Set();
+  const named = flights.map((flight) => {
+    const { type, asked, group } = flight;
+    const whyNot = new Map(roleOptions(type, year, tables).map(({ role, why }) => [role, why]));
+    const wanted = asked.role ?? roleInMission(flight);
+    const problem = wanted && !group ? whyNot.get(wanted) : null;
+    if (problem) say('ROLE_NOT_POSSIBLE', { type, wanted, why: problem.code, year: problem.params.year ?? null });
+    if (!group && tooRecent(type, year, tables)) say('AIRCRAFT_TOO_RECENT', { type, year: tooRecent(type, year, tables) });
+    const role = wanted && !problem ? wanted : null;
+    if (role && flight.category === 'plane') taken.add(role);
+    return { flight, role, can: (one) => !whyNot.get(one) };
+  }).map(({ flight, role, can }) => ({ ...flight, teamRole: role ?? bestRole(order, flight, { taken, can }) }));
+
+  const planesStrike = named.some((f) => f.category === 'plane' && STRIKERS.has(f.teamRole));
+  // nobody follows helicopters at the speed of a fighter: he keeps the sky over them
+  const roles = named.map((f) => {
+    if (f.teamRole !== 'escort' || planesStrike) return f;
+    say('ESCORT_AS_CAP', { type: f.type });
+    return { ...f, teamRole: 'cap' };
+  });
+  const strikers = roles.filter((f) => STRIKERS.has(f.teamRole));
+  const rotors = strikers.filter((f) => f.category === 'helicopter');
+  const main = new Set([rotors, strikers, roles.filter((f) => f.teamRole === 'sead')].find((some) => some.length) ?? []);
+  if (!main.size) say('NOBODY_TO_COVER');
+  else if (!strikers.length && order.genre !== 'airDefence') say('NOBODY_STRIKES');
+  const partOf = (f) => (main.has(f) ? 'main' : STRIKERS.has(f.teamRole) ? 'attack' : f.teamRole);
+  const parts = roles.map((f) => ({
+    ...f, part: partOf(f), role: CORE_ROLES[f.teamRole], crew: f.group ? crewOf(f.group) : f.asked.crew ?? 'players',
+  }));
+  const rankOf = (f, i) => parts.slice(0, i).filter((other) => other.part === f.part).length;
+  return { isTeam: true, refused: said, flights: parts.map((f, i) => ({ ...f, rank: rankOf(f, i) })) };
+}
+
+const crewOf = ({ players }) => (players ? 'players' : 'ai');
+
+/** The role that suits a type best among the others: helicopters strike, and planes do what nobody does yet. */
+function bestRole({ genre }, { category }, { taken, can }) {
+  const strike = strikeIn(genre);
+  if (category === 'helicopter') return can(strike) || !can('cap') ? strike : 'cap';
+  const wanted = missingFirst(genre);
+  const role = wanted.find((one) => !taken.has(one) && can(one)) ?? wanted.find(can) ?? strike;
+  taken.add(role);
+  return role;
+}
+
+/** The points of the ground are for those who strike it: a flight that keeps the sky meets fighters. */
+export const strikesGround = ({ part }) => !isCover(part);

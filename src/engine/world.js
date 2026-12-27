@@ -1,13 +1,18 @@
 /** What the stages read. Nothing here changes during a draw; what a stage decides goes in the scene. */
 
-import { reachOf, farthestM } from './bases.js';
+import { NEAREST_BASE_M, farthestM, reachOf } from './bases.js';
 import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/budget.js';
 import { readFlights } from './flights.js';
 import { FAMILY_OF } from './kinds.js';
 import { SESSION } from '../core/limits.js';
-import { paceKmh } from '../core/session.js';
+import { longestWayM, paceKmh } from '../core/session.js';
+import { soonestTogetherMin } from './hours.js';
 import { readMission } from './mission.js';
+import { readTeam, strikesGround } from './team.js';
 import { resolverFor } from './templates.js';
+
+/** How much further than the nearest base a mission must be able to go, to have a choice of places. */
+const ROOM = 1.3;
 
 /**
  * @typedef {object} World
@@ -24,9 +29,13 @@ import { resolverFor } from './templates.js';
  * @property {object} ground where a unit may stand; it fills up as groups are placed
  *
  * @typedef {object} Players
- * @property {object[]} flights
- * @property {object[]} refused the flights of the order that are not possible
- * @property {number} aircraft how many, or how many are expected
+ * @property {object[]} flights those that go over the objective together: all of them, unless they work together each in his part
+ * @property {object[]} others the rest of a team: see `team.js`
+ * @property {boolean} isTeam
+ * @property {object[]} refused the flights of the order that are not possible, and the parts that cannot be
+ * @property {number} aircraft how many the enemy meets from the ground, or how many are expected
+ * @property {number} keepSky how many keep the sky or escort the others: they meet fighters
+ * @property {boolean} huntsOnly somebody hunts radars and does nothing else
  * @property {'plane'|'helicopter'} category
  * @property {number} kmh the pace of the slowest: see `paceKmh`
  * @property {{ minM: number, maxM: number, mostM: number, longestM: number }} reach see `reachOf`
@@ -45,8 +54,18 @@ export function createWorld(order, cleared, { terrain, tables }) {
   const mission = readMission(cleared, terrain, tables, enemy);
   const owner = { year: Number(order.date.slice(0, 4)), side: enemy, country: mission.countryOf(enemy) };
   const { flights: read, refused } = readFlights(order, mission, tables);
-  const flights = read.map((f) => ({ ...f, farthestM: farthestM(f, order.sessionMin) }));
-  const budget = threatBudget(flights, order.players, order.difficulty, tables);
+  const team = readTeam(order, read, tables);
+  const leaders = team.flights.filter((f) => f.part === 'main');
+  // when nobody goes over the objective, the first one decides where the mission is
+  const first = leaders.length ? leaders : team.flights.slice(0, 1);
+  const waitsUntilMin = team.isTeam ? waitsFor(first, order.sessionMin) : 0;
+  const flights = first.map((f) => {
+    const longestM = longestWayM(f, order.sessionMin, waitsUntilMin);
+    return { ...f, longestM, farthestM: farthestM(longestM) };
+  });
+  // who keeps the sky does not bring more tanks: he brings fighters
+  const strikers = team.flights.filter(strikesGround);
+  const budget = threatBudget(strikers.length ? strikers : flights, order.players, order.difficulty, tables);
   const category = categoryOf(flights, order.players);
   const paces = flights.length ? flights : [{ category, cruiseKmh: cruiseKmh([], order.players, tables) }];
   return {
@@ -56,16 +75,27 @@ export function createWorld(order, cleared, { terrain, tables }) {
       ...owner, family: FAMILY_OF[enemy], period: order.period, difficulty: order.difficulty, tables, resolve: resolverFor(owner, tables),
     },
     players: {
-      flights, refused, category, kmh: Math.min(...paces.map(paceKmh)),
-      aircraft: countAircraft(flights, order.players),
-      reach: reachOf(paces, order.sessionMin, category),
+      flights, category, kmh: Math.min(...paces.map(paceKmh)), isTeam: team.isTeam,
+      others: team.flights.filter((f) => !first.includes(f)), refused: [...refused, ...team.refused],
+      aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
+      keepSky: countOf(team.flights.filter((f) => !strikesGround(f))), huntsOnly: team.flights.some((f) => f.part === 'sead'),
+      reach: reachOf(paces, order.sessionMin, category, waitsUntilMin),
       startUpMin: Math.max(...paces.map((f) => SESSION[f.category].startUpMin)),
-      canSuppress: order.genre === 'airDefence' && flights.length ? flights.some((f) => f.role === 'sead')
+      canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },
     budgetAt: (point) => Math.max(0, budget - mission.threatPointsAround(point)),
   };
 }
+
+/** Those who come last wait for the others: the objective is close enough for them to be back in time, unless no place would be left. */
+function waitsFor(flights, sessionMin) {
+  const minutes = soonestTogetherMin(sessionMin);
+  const isRoomLeft = flights.every((f) => farthestM(longestWayM(f, sessionMin, minutes)) > ROOM * NEAREST_BASE_M[f.category]);
+  return isRoomLeft ? minutes : 0;
+}
+
+const countOf = (flights) => flights.reduce((sum, f) => sum + f.count, 0);
 
 function categoryOf(flights, players) {
   if (!flights.length) return players.kind || 'helicopter';

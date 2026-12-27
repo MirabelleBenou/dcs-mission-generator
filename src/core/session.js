@@ -16,9 +16,14 @@ const ROUND_MIN = 5;
 export const paceKmh = ({ category, cruiseKmh }) => Math.round(SESSION[category].kmh ?? SESSION[category].cruiseShare * cruiseKmh);
 const onSiteMin = ({ category }) => SESSION[category].startUpMin + SESSION[category].overMin;
 
-/** The longest way, there and back, detours included, in metres. @param {Pace} pace */
-export function longestWayM(pace, sessionMin) {
-  const flyingMin = Math.max(0, sessionMin - onSiteMin(pace));
+/**
+ * The longest way, there and back, detours included, in metres.
+ * @param {Pace} pace
+ * @param {number} [waitsUntilMin] he waits for others: he is over the objective at that minute at the soonest, and still comes back in time
+ */
+export function longestWayM(pace, sessionMin, waitsUntilMin = 0) {
+  const backMin = sessionMin - SESSION[pace.category].overMin - waitsUntilMin;
+  const flyingMin = Math.max(0, Math.min(sessionMin - onSiteMin(pace), 2 * backMin));
   return Math.min(SESSION[pace.category].mostM, Math.round(flyingMin * paceKmh(pace) * 1000 / 60));
 }
 

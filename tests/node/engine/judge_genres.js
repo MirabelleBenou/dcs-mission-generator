@@ -4,7 +4,7 @@
  */
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
-import { WAY, unchanged } from './judge.js';
+import { WAY, isSentThere, unchanged } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const heading = (a, b) => (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 360) % 360;
@@ -27,7 +27,7 @@ export function judgeGenre({ before, after }, order, result, { terrain, tables }
   // the summary that stays in the mission: the references of the batch are numbers there
   const noted = after.meta.generator.summary;
   const context = {
-    all, drawn: all.filter((g) => !old.has(g)), byId, noted, order, terrain, tables, say, told: new Set(result.refused.map((r) => r.code)),
+    all, drawn: all.filter((g) => !old.has(g)).filter(isSentThere(after)), byId, noted, order, terrain, tables, say, told: new Set(result.refused.map((r) => r.code)),
     refused: new Set(result.refused.map((r) => r.role)),
     enemy: order.side === 'blue' ? 'red' : 'blue', after, isAsked: order.objective.groupId !== undefined,
     rangeOf: (g) => Math.max(0, ...g.units.map((u) => (tables.threatWeights.units[u.type] || {}).rangeM || 0)),

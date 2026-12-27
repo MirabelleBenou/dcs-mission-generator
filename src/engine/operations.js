@@ -6,6 +6,7 @@ import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
 import { GENRES } from './genres.js';
 import { roundM } from './geometry.js';
+import { flyingS } from './hours.js';
 import { createNamer, kindOfSlot } from './names.js';
 import { pieceOf, templateInput } from './templates.js';
 import {
@@ -20,6 +21,10 @@ const GUARD_NAMES = { close: 'GRD', guns: 'AD', escort: 'AD', friends: 'FRD' };
 const [AUTOMATIC, RED] = [0, 2];
 /** Between the initial point and the way out, helicopters stay under the radar of the site that they come for. */
 const UNDER_RADAR_M = 30;
+/** The planes of a team, by what they do: those who strike under those who watch. Two that do the same are this far apart. */
+const PART_ALTITUDE_M = { attack: 4500, escort: 5500, sead: 6400, cap: 7600 };
+const BETWEEN_FLIGHTS_M = 400;
+const ESCORT_WITHIN_KM = 60;
 const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
 
 /**
@@ -27,8 +32,9 @@ const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { alt
  * @param {object} scene
  * @param {object} drawn { removals, before, front, airfield, groups, fighters }
  * @param {object[]} flights each with its route
- * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number>, notes: object }} the operations in the order
- *   they must run (`$3.groupId` is what the fourth one returns), which of them places each slot, and what the next draw will need to know
+ * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number>, refused: object[], notes: object }} the
+ *   operations in the order they must run (`$3.groupId` is what the fourth one returns), which of them places each slot, and what the next
+ *   draw will need to know
  */
 export function writeOperations(world, scene, drawn, flights) {
   const operations = [];
@@ -47,11 +53,22 @@ export function writeOperations(world, scene, drawn, flights) {
   const signals = [...world.mission.signals, ...writeSignal(context, { site, friends, enemy: objective.groupId })];
   drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
   if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
-  const routes = flights.map((flight) => writeFlight(context, flight)).filter(Boolean);
+  const isTeam = flights.some((f) => f.hours);
+  // in the order in which they were given their stands: those over the objective first
+  const written = Object.fromEntries(flights.toSorted((a, b) => (b.part === 'main') - (a.part === 'main'))
+    .map((flight) => [flight.slot, writeFlight(context, flight)]));
+  const routes = flights.map(({ slot }) => written[slot].noted).filter(Boolean);
+  // the first group of a site is the one that shoots
+  const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
+    : target.slot === 'airfield' ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
+  const refused = isTeam ? writeTasks(context, flights, written, idOf) : [];
+  const together = isTeam ? packageOf(flights, written, idOf) : null;
+  // the briefing finds each flight of a team by its slot
+  if (together) flights.forEach(({ slot }) => { if (written[slot].index !== undefined) slots[slot] = written[slot].index; });
   // a column that is there before the players is no longer to be stopped
   const code = scene.objective.march?.isStopped ? 'DESTROY_OBJECTIVE' : GENRES[world.order.genre].success;
   const success = { code, ...objective, ...(friends !== undefined && { friendsId: friends }) };
-  return { operations, slots, notes: { airbases, routes, signals, success } };
+  return { operations, slots, refused, notes: { airbases, routes, signals, success, ...(together && { package: together }) } };
 }
 
 /** Smoke on demand, from the radio menu of DCS. The one of a site that stayed is still there. */
@@ -94,7 +111,7 @@ function writeFront({ world, push }, { before, front }) {
 function writeObjective(context, airfield) {
   const { world, scene, nameFor, push } = context;
   const { objective } = scene;
-  if (airfield) writeAirfield(context, airfield);
+  if (airfield) context.airfield = writeAirfield(context, airfield);
   if (objective.given) return { ...objective.given, ...writeFacing(context) };
   if (objective.template) {
     const site = nameFor('objective');
@@ -126,22 +143,24 @@ const runwayTarget = ({ airfield, runway: { x, y, headingDeg, lengthM, widthM } 
   kind: 'runway', x, y, headingDeg, lengthM, widthM, airfieldId: airfield.id,
 });
 
-/** The guns and missiles of an airfield, in one group; its stores and its parked aircraft, one static each: one site all the same. */
+/**
+ * The guns and missiles of an airfield, in one group; its stores and its parked aircraft, one static each: one site all the same.
+ * @returns {number|undefined} the place of the operation that adds the guns
+ */
 function writeAirfield({ world, scene, nameFor, push }, airfield) {
   const { side, country } = world.means;
   const { level } = airfield;
   const site = nameFor('objective');
   const notes = { source: 'generated', slot: 'objective', site, why: whyOnAirfield(scene.objective.airfield) };
-  if (airfield.defence.length) {
-    push('add_group', {
-      side, country, name: site, pos: placeOf(airfield.defence[0]), orders: { alarm: level === 'easy' ? AUTOMATIC : RED },
-      units: airfield.defence.map((u) => ({ ...pieceOf(u), skill: world.tables.templates.skills[level] })),
-      meta: { ...notes, role: 'airDefence', level, threatPoints: airfield.points },
-    });
-  }
+  const index = airfield.defence.length ? push('add_group', {
+    side, country, name: site, pos: placeOf(airfield.defence[0]), orders: { alarm: level === 'easy' ? AUTOMATIC : RED },
+    units: airfield.defence.map((u) => ({ ...pieceOf(u), skill: world.tables.templates.skills[level] })),
+    meta: { ...notes, role: 'airDefence', level, threatPoints: airfield.points },
+  }) : undefined;
   [...airfield.stores, ...airfield.parked].forEach((unit, i) => push('add_static', {
     side, country, ...pieceOf(unit), name: `${site}-${i + 1}`, meta: { ...notes, role: 'objective' },
   }));
+  return index;
 }
 
 /** @returns {number} the place of the operation that adds the main group */
@@ -184,6 +203,7 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
   const notes = { source: 'generated', role: 'fighters', slot: 'fighters', site: name, threatPoints: fighterPoints(flight.count) };
   return push('add_flight', {
     side, country, type: flight.type, count: flight.count, player: false, role: 'cap', start: 'air', name, pos: placeOf(flight),
+    ...(flight.startS && { startS: flight.startS }),
     route: flight.route.map((p) => ({ pos: placeOf(p), altM: p.altM, altRef: 'MSL', speedKmh: p.speedKmh })),
     meta: { ...notes, why: whyFighters(scene, flight) },
   });
@@ -191,37 +211,63 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
 
 /**
  * A flight to place comes with its route. One that is there already only gets a route when it has none, or still has the one we wrote.
- * @returns {object|null} the route written for a flight that was there, to know it again
+ * @returns {{ index?: number, name: string, noted?: object }} the place of the operation that adds it; `noted`: the route written for a
+ *   flight that was there, to know it again
  */
 function writeFlight({ world, push, nameFor }, flight) {
-  const { base, route, category, kmh } = flight;
-  if (flight.group && !flight.routable) return null;
-  const [, ...ahead] = route.points;
-  const isLow = (name, i) => world.order.genre === 'airDefence' && category === 'helicopter'
-    && (['IP', 'OBJ'].includes(name) || ahead[i - 1]?.name === 'OBJ');
-  const points = ahead.map((p, i) => ({
-    pos: placeOf(p), name: p.name, ...(i || flight.overS === undefined ? { speedKmh: kmh } : { etaS: hourOfFirst(flight) }),
-    ...CRUISE_ALTITUDE[category], ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
-    ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
-  }));
+  const { base, category, crew, hours } = flight;
+  if (flight.group && !flight.routable) return { name: flight.group.name };
+  const points = pointsOf(world, flight);
   if (flight.group) {
-    const { id: groupId } = flight.group;
+    const { id: groupId, name } = flight.group;
     push('set_route', { groupId, points, touch: false });
     const noted = ({ pos, altM, speedKmh, etaS, airbaseId }) => (
       { ...pos, altM, ...(etaS === undefined ? { speedKmh } : { etaS }), ...(airbaseId && { airbaseId }) });
-    return { groupId, points: points.map(noted) };
+    return { name, noted: { groupId, points: points.map(noted) } };
   }
   const { side } = world.order;
   const name = nameFor('flight');
   // beside a pad, in a row to the east, as `besidePad` found it clear
   const start = base.airfield ? { start: 'parkingCold', airbaseId: base.airfield.id }
     : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
-  push('add_flight', {
-    side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: true, role: flight.role,
-    ...start, name, route: points,
+  const isAi = crew === 'ai';
+  // the AI goes for a group with the weapons of close support: with those of a strike, DCS only gives it places
+  const role = isAi && category === 'plane' && flight.role === 'strike' && !placeToStrike(flight.target) ? 'cas' : flight.role;
+  const index = push('add_flight', {
+    side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,
+    ...start, ...(isAi && { startS: hours.startS }), name, route: points,
     meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight) },
   });
-  return null;
+  return { index, name };
+}
+
+/** The route as the core takes it: a pace, and an hour where one is kept. */
+function pointsOf(world, flight) {
+  const { base, route, category, kmh, overS, hours } = flight;
+  const [, ...ahead] = route.points;
+  const isLow = (name, i) => world.order.genre === 'airDefence' && category === 'helicopter'
+    && (['IP', 'OBJ'].includes(name) || ahead[i - 1]?.name === 'OBJ');
+  const etaOf = (i) => {
+    if (i === 0) return hours ? Math.round(hours.takeOffS + flyingS(flight, 0, 1)) : overS === undefined ? undefined : hourOfFirst(flight);
+    // the racetrack is flown once more to its end, then home
+    return isOnStation(flight) && i + 1 === route.last ? Math.round(hours.untilS + flyingS(flight, route.key, route.last)) : undefined;
+  };
+  return ahead.map((p, i) => {
+    const etaS = etaOf(i);
+    return {
+      pos: placeOf(p), name: p.name, ...(etaS === undefined ? { speedKmh: p.kmh ?? kmh } : { etaS }),
+      ...altitudeOf(flight), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
+      ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
+    };
+  });
+}
+
+const isOnStation = ({ part }) => part === 'cap' || part === 'sead';
+
+/** Those who fly together do not fly at the same height. */
+function altitudeOf({ category, part, rank = 0 }) {
+  const usual = CRUISE_ALTITUDE[category];
+  return category === 'plane' && PART_ALTITUDE_M[part] ? { ...usual, altM: PART_ALTITUDE_M[part] + rank * BETWEEN_FLIGHTS_M } : usual;
 }
 
 /** A flight waits on the ground, not over the enemy: it is at its first point at the hour that brings it over the objective on time. */
@@ -229,3 +275,58 @@ function hourOfFirst({ overS, route: { points }, kmh }) {
   const over = points.findIndex((p) => p.name === 'OBJ');
   return Math.round(overS - pathLength(points.slice(1, over + 1)) / 1000 / kmh * 3600);
 }
+
+/** What is not a group and that a plane can only be sent to by its place: a bridge, a building, a runway. */
+const placeToStrike = (target) => (target?.isObjective && !target.given?.groupId && !target.template ? target : null);
+
+/**
+ * What the flights of a team do once they are there. Players know it from their briefing, and see their racetrack; the AI needs to be told.
+ * @param {{ [slot: string]: { index: number } }} written where each flight was added
+ * @param {(target: object) => number|string} idOf the group that a target is
+ * @returns {object[]} what the AI cannot do
+ */
+function writeTasks({ push }, flights, written, idOf) {
+  const refused = [];
+  flights.filter((f) => written[f.slot].index !== undefined).forEach((flight) => {
+    const { part, crew, target, route, hours, type } = flight;
+    const groupId = `$${written[flight.slot].index}.groupId`;
+    const tell = (index, task, params, until) => push('add_task', { groupId, index, task, params, ...(until && { until }), touch: false });
+    const isAi = crew === 'ai';
+    if (isAi && part === 'sead' && target) tell(route.key, 'engageGroup', { targetId: idOf(target), weapon: 'antiRadarMissiles' });
+    if (isOnStation(flight)) {
+      const { altM } = altitudeOf(flight);
+      tell(route.key, 'orbit', { pattern: 'raceTrack', altM, speedKmh: flight.kmh }, { atS: hours.untilS });
+    }
+    if (!isAi) return;
+    const led = flights.find((f) => f.slot === flight.leads);
+    if (part === 'escort' && written[led.slot].index !== undefined) {
+      const params = { targetId: `$${written[led.slot].index}.groupId`, engageWithinKm: ESCORT_WITHIN_KM, untilIndex: led.route.last };
+      tell(route.key, 'escort', params);
+    }
+    if (part !== 'main' && part !== 'attack') return;
+    const place = placeToStrike(target);
+    if (!place) tell(route.key - 1, 'attackGroup', { targetId: idOf(target) });
+    else if (flight.category === 'plane') tell(route.key - 1, 'bombPoint', { pos: placeOf(place) });
+    else refused.push({ role: 'flight', code: 'AI_CANNOT_STRIKE', params: { type } });
+  });
+  return refused;
+}
+
+/** Who does what, for the briefing and the screen; null when the hour of a team is that of a route that is not ours. */
+function packageOf(flights, written, idOf) {
+  const main = flights.filter((f) => f.part === 'main' && isOurs(f));
+  if (!main.length) return null;
+  return {
+    atS: main[0].hours.objectiveS,
+    flights: flights.filter(isOurs).map((flight) => {
+      const { slot, type, count, teamRole, crew, base, target, overS, hours: { startS, takeOffS, onStationS, untilS } } = flight;
+      return {
+        slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
+        startS, takeOffS, onStationS, untilS, ...(overS !== undefined && { atS: overS }),
+        ...(target && !target.isObjective && { targetId: idOf(target) }), why: whyRoute(flight),
+      };
+    }),
+  };
+}
+
+const isOurs = ({ group, routable }) => !group || routable;
