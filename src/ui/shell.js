@@ -106,7 +106,8 @@ function signature(build) {
 function drawFoot(app, page, foot, generate) {
   const panel = page.panels.find(item => item.id === app.panel);
   const buttons = panel.foot?.(app) ?? [
-    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app) }),
+    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, onClick: () => generate.run(app),
+      ...generate.inFoot?.(app) }),
     app.store && button({ label: t('foot.finish'), icon: 'finish', primary: true, onClick: () => openFinish(app, page) }),
   ].filter(Boolean);
   foot.hidden = !buttons.length;

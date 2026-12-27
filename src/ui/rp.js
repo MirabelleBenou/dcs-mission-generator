@@ -215,6 +215,8 @@ export const symbolKinds = () => Object.keys(SYMBOLS);
 
 /** The layers of the map, drawn by hand or read from a file: { id, name, visible, items } each. */
 export const layers = () => RPMM.layers();
+/** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
+export const drawnLayers = () => structuredClone(layers().filter(({ source }) => source?.kind !== 'battleground'));
 
 /**
  * Adds the layers of a CombatFlite file to those of the map.

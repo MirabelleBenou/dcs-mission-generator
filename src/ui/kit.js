@@ -32,10 +32,10 @@ export const planned = version => el('small', { class: 'mg-planned' }, t('planne
 
 /**
  * A choice with its explanation. Without `onClick` it is not a button: it says which version brings it.
- * @param {{ icon: string, title: string, text: string, onClick?: () => void, version?: string }} options
+ * @param {{ icon: string, title: string, text: string, onClick?: (event: Event) => void, version?: string }} options
  */
 export function card({ icon: name, title, text, onClick, version }) {
-  const content = [icon(name), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && planned(version))];
+  const content = [icon(name), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && version && planned(version))];
   if (!onClick) return el('div', { class: 'mg-card' }, ...content);
   return el('button', { type: 'button', class: 'mg-card', onclick: onClick }, ...content);
 }
@@ -150,8 +150,9 @@ export function numberField({ label, value, onChange, min = 0, max = Infinity, s
 
 /**
  * A choice between a few values, all of them in sight.
- * @param {{ label: string, value: string, options: { value: string, label: string|Node }[], onChange: (value: string) => void,
- *   name?: string, hideLabel?: boolean }} options  `hideLabel`: the label is only said, where the title above says it already
+ * @param {{ label: string, value: string, options: { value: string, label: string|Node }[], onChange: (value: string) => string|void,
+ *   name?: string, hideLabel?: boolean }} options  `hideLabel`: the label is only said, where the title above says it already;
+ *   `onChange` may return the reason of a refusal: the choice then goes back to what it was
  */
 export function segmented({ label, value, options, onChange, name, hideLabel }) {
   const buttons = options.map(option => el('button', { type: 'button', role: 'radio', name: name && `${name}=${option.value}`,
@@ -160,18 +161,23 @@ export function segmented({ label, value, options, onChange, name, hideLabel }) 
     buttons[i].setAttribute('aria-checked', String(option.value === value));
     buttons[i].tabIndex = option.value === value ? 0 : -1;
   });
+  const reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true });
   const choose = next => {
-    const changed = next !== value;
+    const before = value;
     value = next;
     mark();
-    if (changed) onChange(value);
+    const why = (next !== before && onChange(next)) || '';
+    reason.textContent = why;
+    reason.hidden = !why;
+    if (why) value = before;
+    mark();
   };
   const group = el('div', { class: 'mg-segmented', role: 'radiogroup', 'aria-label': label, onkeydown: event => {
     const next = moveByKey(event, buttons);
     if (next >= 0) choose(options[next].value);
   } }, ...buttons);
   mark();
-  return el('div', { class: 'mg-field' }, !hideLabel && el('span', { class: 'mg-label', 'aria-hidden': 'true' }, label), group);
+  return el('div', { class: 'mg-field' }, !hideLabel && el('span', { class: 'mg-label', 'aria-hidden': 'true' }, label), group, reason);
 }
 
 /**

@@ -1,19 +1,19 @@
 /** The texts shown to the user: src/i18n/fr.json and en.json, which have the same keys. */
 
 let dictionary = {};
-let language = 'fr';
+let current = 'fr';
 
 /**
  * @param {'fr'|'en'} code
  * @param {Object<string, string>} texts  the dictionary of this language
  */
 export function useLanguage(code, texts) {
-  language = code;
+  current = code;
   dictionary = texts;
 }
 
 /** 'fr' or 'en'. */
-export const currentLanguage = () => language;
+export const language = () => current;
 
 /** The dictionary of a language, from the tables embedded in the page. @param {string} code */
 export const embeddedTexts = code => globalThis.MG_DATA[`src/i18n/${code}.json`];
@@ -31,11 +31,11 @@ export const hasText = key => key in dictionary || `${key}.other` in dictionary;
 export function t(key, params = {}) {
   const text = dictionary[key] ?? dictionary[`${key}.${pluralForm(params.n)}`];
   if (text === undefined) {
-    console.error(`no text for ${key} in ${language}`);
+    console.error(`no text for ${key} in ${current}`);
     return key;
   }
   return text.replace(/\{(\w+)\}/g, (whole, name) => (name in params ? written(params[name]) : whole));
 }
 
-const pluralForm = n => (typeof n === 'number' && new Intl.PluralRules(language).select(n) === 'one' ? 'one' : 'other');
-const written = value => (typeof value === 'number' ? value.toLocaleString(language) : String(value));
+const pluralForm = n => (typeof n === 'number' && new Intl.PluralRules(current).select(n) === 'one' ? 'one' : 'other');
+const written = value => (typeof value === 'number' ? value.toLocaleString(current) : String(value));

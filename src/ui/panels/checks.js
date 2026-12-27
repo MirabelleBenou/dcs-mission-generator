@@ -4,8 +4,8 @@ import { loadTables } from '../../core/tables.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { section } from '../kit.js';
-import { groupOfRef, groupTitle } from '../names.js';
-import { firstText, number, sideName, typeName } from '../words.js';
+import { groupOfRef, groupTitle } from '../titles.js';
+import { anyTypeName, firstText, number, sideName } from '../words.js';
 
 /** @param {import('../app.js').App} app @returns {Object[]}  what `check` of src/core gives, what is wrong first */
 export function checksOf({ store, terrain }) {
@@ -46,6 +46,6 @@ function distinctGroups(state, refs) {
   return [...new Map(refs.map(ref => groupOfRef(state, ref)).filter(Boolean).map(group => [group.id, group])).values()];
 }
 
-const WRITTEN = { type: type => typeName(type), side: sideName, detour: number };
+const WRITTEN = { type: anyTypeName, side: sideName, detour: number };
 const written = params => Object.fromEntries(Object.entries(params).map(([name, value]) =>
   [name, value !== null && WRITTEN[name] ? WRITTEN[name](value) : value]));

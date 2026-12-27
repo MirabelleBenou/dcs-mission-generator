@@ -88,6 +88,8 @@ export const WORKS = {
     winds: [{ altM: 0, fromDeg: 270, speedKmh: 18 }],
     fog: { visibilityM: 2000, thicknessM: 100 },
   },
+  set_country_side: { country: 'Finland', side: 'blue' },
+  set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
   correct_briefing: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_briefing: { title: 'Two bridges', situation: 'Line one\nLine « two »', redTask: '', neutralTask: 'x' },
   apply_batch: {
@@ -123,6 +125,8 @@ export const REFUSED = [
   ['add_group', 'NOT_FOR_CATEGORY', { ...tanks, route: [{ pos: at(9000, 0), type: 'land' }] }],
   ['add_group', 'GROUP_FULL', { ...tanks, units: [{ type: 'T-55', count: 99 }, { type: 'T-55' }] }],
 
+  ['set_country_side', 'UNKNOWN_COUNTRY', { country: 'Atlantis', side: 'red' }],
+  ['set_country_side', 'COUNTRY_IN_USE', { country: 'USSR', side: 'blue' }],
   ['restore_group', 'NOT_FOUND', { groupId: 999 }],
   ['restore_group', 'NOTHING_TO_RESTORE', { groupId: 3 }],
   [

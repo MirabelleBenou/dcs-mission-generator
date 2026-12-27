@@ -2,11 +2,11 @@
 import { hasText, t } from './i18n.js';
 import { message } from './kit.js';
 import { theatreName } from './rp.js';
-import { hourText, sideName, typeName } from './words.js';
+import { anyTypeName, hourText, sideName } from './words.js';
 
 /** How the params that are names of the program are written for the user; the others go in as they are. */
 const WRITTEN = {
-  type: type => typeName(type),
+  type: anyTypeName,
   side: sideName,
   theatre: theatreName,
   earliestS: hourText,
@@ -18,8 +18,15 @@ const WRITTEN = {
 /** @param {{ code: string, params: Object }} error  as `store.run` gives it */
 export function refusalText({ code, params = {} }) {
   if (code === 'OPERATION_FAILED') return refusalText(params);
-  const key = [`refusal.${code}.${params.why ?? params.kind}`, `refusal.${code}`].find(hasText);
-  return key ? t(key, written(params)) : t('refusal.other', { code });
+  return sentence('refusal', code, params);
+}
+
+/** What an operation did but wants the user to know: `warning.<code>`. @param {{ code: string, params: Object }} warning */
+export const warningText = ({ code, params }) => sentence('warning', code, params);
+
+function sentence(family, code, params) {
+  const key = [`${family}.${code}.${params.why ?? params.field ?? params.kind}`, `${family}.${code}`].find(hasText);
+  return key ? t(key, written(params)) : t(`${family}.other`, { code });
 }
 
 function written(params) {

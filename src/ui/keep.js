@@ -11,7 +11,7 @@ import { el } from './dom.js';
 import { t } from './i18n.js';
 import { confirmLoss } from './kit.js';
 import { sayRefusal } from './refusals.js';
-import { titleOf } from './names.js';
+import { titleOf } from './titles.js';
 
 const WAIT_MS = 1000;
 /** Older works go away by themselves: the home page says how many stay. */
@@ -19,7 +19,7 @@ export const MOST_KEPT = 5;
 const OPEN_HERE = 'mg.work';                    // in sessionStorage: the work of this tab, which a reload brings back
 
 /**
- * @typedef {{ id: string, title: string, fileName: string, theatre: string, groups: number, savedAt: number, bytes: Uint8Array }} Kept
+ * @typedef {import('./app.js').Work & { title: string, theatre: string, groups: number, savedAt: number, bytes: Uint8Array }} Kept
  *
  * @typedef {Object} Keeper
  * @property {HTMLElement} element    the line that says that the work is not kept; empty when all is well
@@ -83,9 +83,9 @@ export function keepWork(app) {
   addEventListener('pagehide', flush);
   addEventListener('beforeunload', event => problem && pending() && event.preventDefault());
 
-  async function resume({ id, fileName, bytes }) {
+  async function resume({ id, fileName, intel, bytes }) {
     try {
-      app.openMission(createStore(await openMiz(bytes), { terrain: app.terrain, tables: loadTables() }), { id, fileName });
+      app.openMission(createStore(await openMiz(bytes), { terrain: app.terrain, tables: loadTables() }), { id, fileName, intel });
     } catch (error) {
       if (!error.code) throw error;
       sayRefusal(error);

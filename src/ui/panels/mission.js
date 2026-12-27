@@ -1,6 +1,6 @@
 /** The tab "Mission": the home page, the order of the generator, the list, or the chosen thing. */
 import { homePage } from '../home.js';
-import { groupOfRef } from '../names.js';
+import { groupOfRef } from '../titles.js';
 import { groupPanel } from './group.js';
 import { missionList } from './list.js';
 import { targetPanel } from './target.js';
@@ -24,7 +24,7 @@ export function missionPanel({ keeper, generator }) {
   const views = {
     home: (app, page) => homePage(app, page, keeper),
     order: app => generator.render(app),
-    list: app => missionList(app, { search, onClose: () => leave(app) }),
+    list: app => missionList(app, { search, generator, onClose: () => leave(app) }),
     group: app => groupPanel(app),
     target: app => targetPanel(app),
   };

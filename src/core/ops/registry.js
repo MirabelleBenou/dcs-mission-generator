@@ -14,7 +14,7 @@ import { deleteObjects } from './remove.js';
 import { addUnit, setGroup, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
-import { correctBriefing, newMission, setBriefing, setDateTime, setWeather } from './frame.js';
+import { correctBriefing, newMission, setBriefing, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 
@@ -140,7 +140,8 @@ const registry = new Map(
     setWeather,
     setBriefing,
     correctBriefing,
-    correctBriefing,
+    setCountrySide,
+    setGenerator,
     applyBatch,
   ].map((op) => [op.name, op]),
 );

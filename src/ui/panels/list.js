@@ -1,14 +1,16 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
+import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
-import { el, icon } from '../dom.js';
+import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
-import { groupTitle, objectiveOf, targetTitle, titleOf } from '../names.js';
-import { symbol } from '../rp.js';
-import { symbolKind } from '../symbols.js';
-import { composition, distanceText, number, sideName } from '../words.js';
+import { groupTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
+import { groupLook, targetLook } from '../map/look.js';
+import { sideMark } from '../side.js';
+import { composition, distanceText, number } from '../words.js';
 import { checksSection } from './checks.js';
+import { drawnText, whyList } from './why.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
 const KINDS = { vehicle: 'vehicle', static: 'static', plane: 'air', helicopter: 'air', ship: 'ship' };
@@ -20,9 +22,10 @@ export const fromFile = group => !group.meta?.source;
 
 /**
  * @param {import('../app.js').App} app
- * @param {{ search: { text: string }, onClose: () => void }} options  `search` is kept from one drawing to the next
+ * @param {{ search: { text: string }, generator: import('./order.js').Generator, onClose: () => void }} options  `search` is kept from
+ *   one drawing to the next
  */
-export function missionList(app, { search, onClose }) {
+export function missionList(app, { search, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state);
   const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
   const row = group => groupRow(app, group, objective);
@@ -30,6 +33,7 @@ export function missionList(app, { search, onClose }) {
     heading(app, { all, theirs, objective, onClose }),
     all.length > 0 && facts(all, objective),
     checksSection(app),
+    state.meta.generator && drawSection(state.meta.generator, generator),
     flights(ours, theirs, row),
     ...ROLES.map(role => rolePart(app, role, ours, row)),
     theirs.length > 0 && filePart(theirs, search, row));
@@ -43,6 +47,16 @@ function heading(app, { all, theirs, objective, onClose }) {
   return el('header', { class: 'mg-heading' },
     el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')), el('p', {}, about)),
     button({ label: t('mission.close'), quiet: true, onClick: onClose }));
+}
+
+/** What the last draw says of itself: its budget, why there, what found no place. */
+function drawSection({ order, refused = [], summary }, generator) {
+  const why = summary?.objective?.why ?? [];
+  return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
+    summary: summary ? t('list.budget', { points: summary.threatPoints, budget: summary.budget }) : t('order.seed.short', { seed: order.seed }), body: [
+      why.length > 0 && whyList(why),
+      refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
+      button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }
 
 // ---- the numbers
@@ -86,12 +100,12 @@ const part = (title, rows) => el('section', { class: 'mg-part' }, el('h3', {}, t
 export function groupRow(app, group, objective) {
   const title = groupTitle(group), more = group.meta?.template && title !== group.name ? `${group.name} · ` : '';
   const isObjective = objective?.ref.kind === 'group' && objective.ref.id === group.id;
-  return row(app, { ref: { kind: 'group', id: group.id }, picture: groupPicture(group), title: `${title}${group.meta?.touched ? ' ✎' : ''}`,
+  return row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())), title: `${title}${group.meta?.touched ? ' ✎' : ''}`,
     detail: more + composition(group), distanceM: objective && !isObjective && !fromFile(group) ? distance(group, objective) : null });
 }
 
 function targetRow(app, target) {
-  return row(app, { ref: { kind: 'target', id: target.id }, picture: icon('target'), title: targetTitle(app.store.state, target),
+  return row(app, { ref: { kind: 'target', id: target.id }, picture: drawing(targetLook(target)), title: targetTitle(app.store.state, target),
     detail: t('list.onMap'), distanceM: null });
 }
 
@@ -104,12 +118,10 @@ function row(app, { ref, picture, title, detail, distanceM }) {
   distanceM !== null && el('span', { class: 'mg-item-end' }, distanceText(distanceM)));
 }
 
-/** The symbol of a group, as on the map; a square of its side for what has none. */
-export function groupPicture(group) {
-  const kind = symbolKind(group);
-  if (!kind) return el('span', { class: 'mg-square', 'data-side': group.side }, icon(group.category === 'ship' ? 'ship' : 'building'));
+/** The drawing of a thing, as on the map. */
+function drawing({ html }) {
   const holder = el('span', {});
-  holder.innerHTML = symbol({ kind, side: group.side, sizePx: 28 }).svg;          // drawn by the Route Planner from a code of ours
+  holder.innerHTML = html;                                    // made from codes of ours, never from a text of the file
   return holder;
 }
 
@@ -141,6 +153,3 @@ function kindPart(found, side, kind, open, row) {
   return section({ id: `file.${side}.${kind}${open ? '.found' : ''}`, title, summary: number(found.length), open,
     body: [...found.slice(0, SHOWN).map(row), more > 0 && note(t('list.more', { n: more }))].filter(Boolean) });
 }
-
-/** The side, by its colour, its shape and its name: a square for blue, a diamond for red. */
-export const sideMark = side => el('span', { class: 'mg-side', 'data-side': side, title: sideName(side), role: 'img', 'aria-label': sideName(side) });
