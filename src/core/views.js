@@ -236,7 +236,6 @@ export function weather(state) {
       fromDeg: normalDeg(number(get(table, 'wind', key, 'dir')) + 180),
       speedKmh: number(get(table, 'wind', key, 'speed')) * KMH,
     });
-  const fog = get(table, 'enable_fog') === true;
   return {
     dynamic: number(get(table, 'atmosphere_type')) !== 0,
     preset: text(get(table, 'clouds', 'preset')),
@@ -246,13 +245,15 @@ export function weather(state) {
     temperatureC: number(get(table, 'season', 'temperature')),
     qnhHpa: Math.round(number(get(table, 'qnh'), 760) * HPA_PER_MMHG * 10) / 10,
     winds: [wind(0, 'atGround'), wind(2000, 'at2000'), wind(8000, 'at8000')],
-    fog: fog ? { visibilityM: number(fogValue(table, 'visibility')), thicknessM: number(fogValue(table, 'thickness')) } : null,
+    fog: fogOf(table),
     dust: get(table, 'enable_dust') === true ? { visibilityM: number(get(table, 'dust_density')) } : null,
   };
 }
 
-function fogValue(table, key) {
-  return get(table, 'fog2', 'manual', 1, key) ?? get(table, 'fog', key);
+/** The fog at the start: in the recent form if the mission has it, else in the old one. */
+function fogOf(table) {
+  const start = get(table, 'fog2', 'manual', 1) ?? (get(table, 'enable_fog') === true ? get(table, 'fog') : undefined);
+  return isTable(start) ? { visibilityM: number(get(start, 'visibility')), thicknessM: number(get(start, 'thickness')) } : null;
 }
 
 /** The ids of the countries of each side. */
