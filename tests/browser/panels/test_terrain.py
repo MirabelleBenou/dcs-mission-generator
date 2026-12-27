@@ -50,7 +50,7 @@ def test_a_download_that_fails_says_why_and_the_page_goes_on(online, why, answer
     mission.start('blank')
     assert mission.run('add_group', {'side': 'red', 'country': 'USSR', 'pos': {'x': 0, 'y': 0}, 'units': [{'type': 'T-55'}]})
     mission.tab('mission')
-    assert mission.text('check.GROUND_NOT_LOOKED_AT.wrong') in mission.page.locator('.mg-checks').inner_text()
+    assert mission.text('check.notLooked.noTerrain') in mission.page.locator('.mg-checks').inner_text()
 
 
 def test_the_file_can_be_chosen_by_hand_and_is_checked_as_well(online, tmp_path):
