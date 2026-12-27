@@ -54,7 +54,8 @@ function keptWorks(app, keeper) {
     const name = work.title || t('mission.unnamed');
     const text = [theatreName(work.theatre), t('home.kept.groups', { n: work.groups }), when.format(work.savedAt)].join(', ');
     return el('div', { class: 'mg-kept-line' }, card({ icon: 'file', title: name, text, onClick: () => keeper.resume(work) }),
-      button({ label: t('home.kept.remove', { name }), icon: 'trash', iconOnly: true, quiet: true, onClick: () => remove(app, keeper, work, name) }));
+      button({ label: t('home.kept.remove', { name }), icon: 'trash', iconOnly: true, quiet: true,
+        onClick: () => remove(app, keeper, work, name) }));
   }), note(t('home.kept.text')));
 }
 

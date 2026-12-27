@@ -1,0 +1,135 @@
+"""« Générer… »: from the order to a mission that can be changed, drawn again whole or in part, and undone in one step."""
+import re
+
+import pytest
+
+
+def groups(mission):
+    return mission.ask('list_objects', kind='group', limit=200)['items']
+
+
+def sets(mission):
+    return mission.page.locator('.mg-set')
+
+
+def test_an_order_gives_a_mission_that_can_be_flown_and_one_undo_takes_it_away(online):
+    mission = online().with_terrain()
+    page = mission.page
+    mission.start('generate')
+    assert page.locator('.mg-genre .mg-planned').count() == 3
+    mission.order('TIR-1', fighters=True)
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    placed = groups(mission)
+    assert {'red', 'blue'} <= {group['side'] for group in placed} and any(group['category'] == 'helicopter' for group in placed)
+    assert page.locator('.mg-heading p').inner_text().startswith(mission.text('list.objective', objective='').removesuffix('.'))
+    assert page.locator('.mg-why li').count() > 0 and page.locator('.mg-checks .mg-wrong').count() == 0
+    assert mission.button('order.again').is_visible()
+    page.keyboard.press('Control+z')
+    assert groups(mission) == [] and page.evaluate('missionGenerator.store.state.meta.generator') is None
+    page.keyboard.press('Control+y')
+    assert groups(mission) == placed
+
+
+def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):
+    first = online().with_terrain().draw('TIR-7')
+    same = groups(first)
+    first.button('order.again').click()
+    assert groups(first) != same and first.page.evaluate('missionGenerator.store.state.meta.generator.order.seed') != 'TIR-7'
+    assert groups(online().with_terrain().draw('TIR-7')) == same
+
+
+def test_another_position_moves_one_group_and_leaves_the_others(online):
+    mission = online().with_terrain().draw('TIR-1')
+    before = {group['name']: (group['x'], group['y']) for group in groups(mission)}
+    row = mission.page.locator('.mg-part', has_text=mission.text('list.role.close')).locator('.mg-item').first
+    row.click()
+    mission.edit()
+    mission.button('group.anotherPlace').click()
+    moved = [name for name, place in {g['name']: (g['x'], g['y']) for g in groups(mission)}.items() if before.get(name) != place]
+    assert moved and len(moved) < len(before)
+    assert mission.group(mission.chosen()['id'])['name'] in moved
+    mission.page.keyboard.press('Control+z')
+    assert {group['name']: (group['x'], group['y']) for group in groups(mission)} == before
+
+
+def test_what_is_touched_or_put_by_hand_stays_through_another_draw(online):
+    mission = online().with_terrain().draw('TIR-1')
+    touched = next(group for group in groups(mission) if group['side'] == 'red' and group['category'] == 'vehicle')
+    mission.select('group', touched['id'])
+    mission.edit()
+    mission.fill('group.name', 'À moi')
+    mission.button('group.back').click()
+    mission.button('order.again').click()
+    assert [group for group in groups(mission) if group['name'] == 'À moi']
+
+
+# ---- what was put as one thing
+
+@pytest.fixture
+def with_sets(online):
+    """A generated mission where a battery stands in several groups."""
+    mission = online().with_terrain().draw('TIR-1')
+    assert sets(mission).count() > 0
+    return mission
+
+
+def test_a_set_takes_one_line_that_shows_it_whole_and_unfolds(with_sets):
+    mission, line = with_sets, sets(with_sets).first
+    page, title = mission.page, line.locator('b').first.inner_text()
+    assert re.search(r'\d+ \w+', line.locator('small').first.inner_text())
+    line.locator('.mg-item').click()
+    main = mission.chosen()
+    assert main['kind'] == 'group'
+    mission.button('list.unfold', name=title.removesuffix(' ✎')).click()
+    pieces = sets(mission).first.locator('.mg-set-pieces .mg-item')
+    assert pieces.count() > 1
+    pieces.nth(1).click()
+    assert mission.chosen()['id'] != main['id'] and pieces.nth(1).get_attribute('aria-current') == 'true'
+    page.locator('.mg-set button[aria-expanded=true]').first.click()
+    assert page.locator('.mg-set-pieces').count() == 0
+
+
+def choose_in_set(mission):
+    """Chooses the main piece of the first set, in edit mode; gives the names of the whole set."""
+    page = mission.page
+    sets(mission).first.locator('.mg-set-line .mg-button').click()
+    names = sets(mission).first.locator('.mg-set-pieces b').all_inner_texts()
+    sets(mission).first.locator('.mg-set-line .mg-item').click()
+    mission.edit()
+    page.wait_for_selector('[name=choose-together]')
+    return names
+
+
+@pytest.mark.parametrize('whole', [True, False])
+def test_taking_a_piece_away_offers_the_whole_site_first(with_sets, whole):
+    mission, page = with_sets, with_sets.page
+    names, before = choose_in_set(mission), {group['name'] for group in groups(mission)}
+    mission.in_panel('group.delete').click()
+    window = page.locator('.mg-window')
+    choice = window.locator('.mg-primary')
+    assert choice.inner_text().strip().lower() == mission.text('choose.wholeSite').lower()
+    (choice if whole else window.get_by_role('button', name=mission.text('choose.thisGroup'))).click()
+    page.wait_for_function("!document.querySelector('.mg-window')")
+    gone = before - {group['name'] for group in groups(mission)}
+    assert gone == set(names) if whole else len(gone) == 1 and gone < set(names)
+    page.keyboard.press('Control+z')
+    assert {group['name'] for group in groups(mission)} == before
+
+
+def test_dragging_a_piece_takes_the_whole_site_unless_told_otherwise(with_sets):
+    mission, page = with_sets, with_sets.page
+    names, places = choose_in_set(mission), lambda: {group['name']: (group['x'], group['y']) for group in groups(mission)}
+
+    def drag():
+        before, mark = places(), page.locator(f'.mg-mark[data-grip="group {mission.chosen()["id"]}"]').bounding_box()
+        x, y = mark['x'] + mark['width'] / 2, mark['y'] + mark['height'] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 30, y + 10, steps=3)
+        page.mouse.up()
+        return {name for name, place in places().items() if place != before[name]}
+    assert drag() == set(names)
+    page.locator('[name=choose-together]').click()
+    alone = drag()
+    assert len(alone) == 1 and alone < set(names)

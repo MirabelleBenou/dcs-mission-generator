@@ -12,12 +12,16 @@ const PLAYERS = 'Client';
 /** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
 export function flightSection(app, group) {
   const { units, category, route } = group, [{ type }] = units, flyable = Boolean(typeInfo(loadTables(), category, type)?.task);
-  return section({ id: 'group.flight', title: t('flight.title'), summary: `${units.length} × ${typeName(loadTables(), category, type)}`, body: [
+  return section({ id: 'group.flight', title: t('flight.title'),
+    summary: `${units.length} × ${typeName(loadTables(), category, type)}`, body: [
     el('div', { class: 'mg-two' },
-      units.length === 1 ? select({ label: t('flight.type'), value: type, name: 'flight.type', search: true, options: typesLike(category, type),
+      units.length === 1 ? select({ label: t('flight.type'), value: type, name: 'flight.type', search: true,
+        options: typesLike(category, type),
         onChange: next => tryTo(app, 'set_unit', { unitId: units[0].id, type: next }, 'op.type') })
-        : el('div', { class: 'mg-field' }, el('span', { class: 'mg-label' }, t('flight.type')), el('p', { class: 'mg-fixed' }, typeName(loadTables(), category, type))),
-      numberField({ label: t('flight.count'), name: 'flight.count', value: units.length, min: 1, max: MOST, onChange: wanted => resize(app, group, wanted) })),
+        : el('div', { class: 'mg-field' }, el('span', { class: 'mg-label' }, t('flight.type')),
+          el('p', { class: 'mg-fixed' }, typeName(loadTables(), category, type))),
+      numberField({ label: t('flight.count'), name: 'flight.count', value: units.length, min: 1, max: MOST, onChange: wanted =>
+        resize(app, group, wanted) })),
     flyable && pilots(app, group),
     note(startText(route[0], app)),
     units.length > 1 && note(t('flight.oneType')),
@@ -35,7 +39,8 @@ function resize(app, { id, units }, wanted) {
 function typesLike(category, current) {
   const { types } = loadTables().aircraft;
   const same = Object.keys(types).filter(type => types[type].helicopter === (category === 'helicopter') && types[type].task);
-  return [...new Set([current, ...same])].map(type => ({ value: type, label: typeName(loadTables(), category, type) })).sort((a, b) => a.label.localeCompare(b.label));
+  return [...new Set([current, ...same])].map(type => ({ value: type, label: typeName(loadTables(), category, type) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 function pilots(app, { units, players }) {

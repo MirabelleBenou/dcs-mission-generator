@@ -542,6 +542,9 @@
  "warning.CALLSIGNS_CHANGED": "The callsigns changed with the country.",
  "warning.AIRBASE_NOT_FRIENDLY": "Its departure airfield is on the other side.",
  "warning.AIRBASE_JOINED_SIDE": "The airfield has joined the {side} side.",
+ "warning.MODULES_REQUIRED": "This mission needs modules: {modules}.",
+ "warning.NEWER_VERSION": "This mission comes from a version of DCS newer than those known here.",
+ "warning.TYPES_NOT_KNOWN": "Units not known here, they stay as they are: {types}.",
 
  "group.back": "Back to the mission",
  "group.name": "Name of the group",
@@ -892,5 +895,9 @@
  "piece.aircraft.one": "{n} aircraft",
  "piece.aircraft.other": "{n} aircraft",
  "piece.building.one": "{n} building",
- "piece.building.other": "{n} buildings"
+ "piece.building.other": "{n} buildings",
+
+ "bases.title": "Airfields",
+ "bases.base": "Airfield to move",
+ "bases.text": "A flight only starts from an airfield of its side."
 }

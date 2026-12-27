@@ -18,7 +18,8 @@ export function ordersSection(app, group) {
   const box = (label, name, value, change) => tick({ label, name: `orders.${name}`, value, onChange: change });
   return section({ id: 'group.orders', title: t('orders.title'), open: false, summary: summaryOf(group), body: [
     (category === 'vehicle' || category === 'ship') && el('div', { class: 'mg-two' }, list('roe', 2, ROE), list('alarm', 0, ALARM)),
-    category === 'vehicle' && box(t('orders.disperse'), 'disperse', orders.dispersalS > 0, on => set({ orders: { dispersalS: on ? DISPERSAL_S : 0 } })),
+    category === 'vehicle' && box(t('orders.disperse'), 'disperse', orders.dispersalS > 0,
+      on => set({ orders: { dispersalS: on ? DISPERSAL_S : 0 } })),
     box(t('orders.late'), 'late', lateActivation, on => set({ lateActivation: on })),
     box(t('orders.hidden'), 'hidden', hidden, on => set({ hiddenOnMap: on })),
     ...['immortal', 'invisible'].map(name => box(t(`orders.${name}`), name, orders[name] === true, on => set({ orders: { [name]: on } }))),
@@ -26,6 +27,7 @@ export function ordersSection(app, group) {
 }
 
 function summaryOf({ lateActivation, hidden, orders }) {
-  const said = [lateActivation && t('orders.late.short'), hidden && t('orders.hidden.short'), orders.alarm === 2 && t('orders.alarm.red.short')];
+  const said = [lateActivation && t('orders.late.short'), hidden && t('orders.hidden.short'),
+    orders.alarm === 2 && t('orders.alarm.red.short')];
   return said.filter(Boolean).join(', ') || t('orders.usual');
 }

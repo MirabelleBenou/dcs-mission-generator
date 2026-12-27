@@ -87,7 +87,8 @@ const reasonOf = reply => (typeof reply === 'string' ? reply : '');
 export function field({ label, control, around = control, help, hideLabel }) {
   control.id ||= newId();
   const reason = el('p', { class: 'mg-refusal', id: `${control.id}-why`, role: 'alert', hidden: true });
-  const element = el('div', { class: 'mg-field' }, !hideLabel && el('label', { for: control.id }, label), around, help && note(help), reason);
+  const element = el('div', { class: 'mg-field' }, !hideLabel && el('label', { for: control.id }, label), around,
+    help && note(help), reason);
   element.refuse = why => {
     reason.textContent = why;
     reason.hidden = !why;

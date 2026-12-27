@@ -17,7 +17,8 @@ export const briefingPanel = {
 };
 
 function page(app) {
-  const { state } = app.store, { sections, warnings } = writeBriefing(state, { lang: language(), intel: app.work.intel, side: sideOfPlayers(app), terrain: app.terrain });
+  const { state } = app.store, { sections, warnings } = writeBriefing(state,
+    { lang: language(), intel: app.work.intel, side: sideOfPlayers(app), terrain: app.terrain });
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')),
       el('p', {}, t(`told.${app.work.intel}.short`), ' ', t('briefing.help')))),
@@ -34,7 +35,8 @@ function editable(app, line) {
     box.querySelector('textarea').focus();
   } }, text);
   const marks = !corrected ? [] : [el('div', { class: 'mg-row' }, note(t(stale ? 'briefing.stale' : 'briefing.corrected')),
-    button({ label: t('briefing.giveBack'), quiet: true, onClick: () => act(app, 'set_briefing_line', { key, text: null }, 'op.correct') })),
+    button({ label: t('briefing.giveBack'), quiet: true, onClick: () => act(app, 'set_briefing_line', { key, text: null },
+      'op.correct') })),
   stale && note(t('briefing.now', { text: written }))].filter(Boolean);
   const box = el('div', { class: corrected ? 'mg-corrected' : '' }, shown, ...marks);
   return box;

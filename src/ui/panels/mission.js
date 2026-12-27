@@ -15,7 +15,7 @@ export function missionPanel({ keeper, generator }) {
   const leave = async app => {
     if (await keeper.mayLeave()) app.closeMission();
   };
-  /** Side by side with the map in read mode, the list stays, and a card on the map says what is chosen: « Modifier… » brings its settings. */
+  /** Beside the map in read mode, the list stays and a card on the map says what is chosen: « Modifier… » brings its settings. */
   const besideCard = () => mode() !== 'edit' && matchMedia('(min-width: 1024px)').matches;
   const shown = app => {
     if (generator.isOpen) return 'order';
@@ -35,7 +35,8 @@ export function missionPanel({ keeper, generator }) {
   return {
     id: 'mission',
     icon: 'list',
-    shows: app => `${shown(app)} ${app.work?.id ?? ''} ${shown(app) === 'group' ? groupOfRef(app.store.state, app.session.selection.get()).id : ''}`,
+    shows: app => `${shown(app)} ${app.work?.id ?? ''} ${shown(app) === 'group' ? groupOfRef(app.store.state,
+      app.session.selection.get()).id : ''}`,
     render: (app, page) => views[shown(app)](app, page),
     foot: app => (generator.isOpen ? generator.foot(app) : null),
   };

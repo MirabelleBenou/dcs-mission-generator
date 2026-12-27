@@ -13,7 +13,8 @@ import { backButton } from './group.js';
 export function targetPanel(app) {
   const { state } = app.store, { id } = app.session.selection.get(), target = state.meta.targets.find(item => item.id === id);
   const isObjective = state.meta.objective?.target === id, { kind, lengthM, widthM, headingDeg } = target;
-  const size = lengthM && (widthM ? t('target.size', { length: distanceText(lengthM), width: distanceText(widthM) }) : distanceText(lengthM));
+  const size = lengthM && (widthM ? t('target.size', { length: distanceText(lengthM), width: distanceText(widthM) })
+    : distanceText(lengthM));
   const facts = [size && t('target.measures', { size }), headingDeg !== null && t('target.heading', { heading: Math.round(headingDeg) })];
   return el('div', {},
     el('header', { class: 'mg-back' }, backButton(app), el('h2', { tabindex: -1 }, targetTitle(state, target))),
@@ -21,7 +22,8 @@ export function targetPanel(app) {
     section({ id: 'target', title: t('target.title'), body: [
       ...facts.filter(Boolean).map(text => el('p', {}, text)), note(t(kind === 'runway' ? 'target.runwayCount' : 'target.zoneCount'))] }),
     el('div', { class: 'mg-actions' },
-      button({ label: isObjective ? t('group.isObjective') : t('group.makeObjective'), icon: 'target', pressed: isObjective, name: 'group.objective',
+      button({ label: isObjective ? t('group.isObjective') : t('group.makeObjective'), icon: 'target', pressed: isObjective,
+        name: 'group.objective',
         onClick: () => act(app, 'set_objective', isObjective ? {} : { targetId: id }, 'op.objective') }),
       button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'target', id }) })));
 }

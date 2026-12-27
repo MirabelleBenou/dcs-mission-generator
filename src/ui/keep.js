@@ -106,7 +106,8 @@ export function keepWork(app) {
     },
     async mayLeave() {
       await flush();
-      return !wouldBeLost() || confirmLoss({ title: t('mission.close.title'), text: t('mission.close.text'), verb: t('mission.close.verb') });
+      return !wouldBeLost() || confirmLoss({ title: t('mission.close.title'), text: t('mission.close.text'),
+        verb: t('mission.close.verb') });
     },
     async start() {
       try {

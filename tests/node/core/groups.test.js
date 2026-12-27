@@ -87,6 +87,7 @@ test('a template puts its groups with what they cost, one group for each static'
     7,
   );
   assert.ok(views.every((v) => v.meta.template === 'east-sa6' && v.meta.source === 'generated' && v.meta.level === 'hard'));
+  assert.deepEqual(views.map((v) => v.meta.set), [undefined, groupIds[0], groupIds[0], groupIds[0]]);
   assert.deepEqual([views[0].units[0].headingDeg, views[0].orders.alarm], [200, 2]);
   store.undo();
   assert.equal(groupById(store.state, groupIds[0]), undefined);

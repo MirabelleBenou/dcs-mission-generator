@@ -100,6 +100,20 @@ def test_every_gesture_goes_back_and_comes_again(desk, name):
     assert desk.groups() == before
 
 
+def test_the_end_of_a_drag_is_not_a_tap_even_on_a_slow_page(editor):
+    group = editor.put_tanks()
+    editor.page.evaluate("""() => {
+      const slow = () => {                                      // as long as a drawing can take
+        const end = performance.now() + 150;
+        while (performance.now() < end);
+      };
+      missionGenerator.store.subscribe(() => queueMicrotask(slow));
+    }""")
+    editor.drag(f'group {group}', EAST, steps=2)
+    editor.page.wait_for_timeout(100)
+    assert editor.page.evaluate('missionGenerator.session.selection.get()?.id') == group
+
+
 def test_a_group_stops_at_the_shore_and_says_why(editor):
     editor.look((FIELD[0], 4500), 12)
     group = editor.put_tanks((FIELD[0], 4600))

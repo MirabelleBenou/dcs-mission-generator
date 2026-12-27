@@ -19,7 +19,8 @@ const WRITTEN = {
 /** @param {{ code: string, params?: Object }} reason */
 export function whyText({ code, params = {} }) {
   const values = Object.assign({ ...params }, ...Object.entries(params).map(([name, value]) => WRITTEN[name]?.(value) ?? {}));
-  const variant = code === 'WEAPON_RANGE' && !params.coversObjective ? '.short' : code === 'ON_THE_ROAD' && params.network === 'main' ? '.main' : '';
+  const variant = code === 'WEAPON_RANGE' && !params.coversObjective ? '.short' : code === 'ON_THE_ROAD' && params.network === 'main'
+    ? '.main' : '';
   return t(`why.${code}${variant}`, values);
 }
 

@@ -69,7 +69,8 @@ export function saveGroup(state, placement, table) {
 /** What a group was before the user changed it for the first time: that is what `restore_group` puts back. */
 export function originOf(state, { side, country, category, table }) {
   const id = get(table, 'groupId');
-  return state.origins?.[id] ?? Object.freeze({ side, country, category, table, name: groupById(state, id).name, meta: state.meta.groups[id] });
+  return state.origins?.[id] ?? Object.freeze({ side, country, category, table, name: groupById(state, id).name,
+    meta: state.meta.groups[id] });
 }
 
 /** The state with a group marked as changed by the user. */

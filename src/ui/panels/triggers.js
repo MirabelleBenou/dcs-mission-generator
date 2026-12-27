@@ -32,10 +32,12 @@ function list(state) {
 
 function line({ index, name, kind, event, conditions, actions }, context) {
   const { triggerCatalog: catalog } = context.tables, own = names => names?.[language()];
-  const when = [own(Object.values(catalog.kinds).find(({ code }) => code === kind)) ?? kind, own(catalog.events[event])].filter(Boolean).join(', ');
+  const when = [own(Object.values(catalog.kinds).find(({ code }) => code === kind)) ?? kind, own(catalog.events[event])]
+    .filter(Boolean).join(', ');
   return el('li', {}, el('b', {}, name || t('triggers.unnamed', { index })), el('small', {}, when),
     el('p', {}, el('span', {}, t('triggers.when')), ' ', ...(conditions.length ? sentences(conditions, context) : [t('triggers.always')])),
-    el('p', {}, el('span', {}, t('triggers.then')), ' ', ...(actions.length ? sentences(actions, context, ', ') : [t('triggers.nothing')])));
+    el('p', {}, el('span', {}, t('triggers.then')), ' ',
+      ...(actions.length ? sentences(actions, context, ', ') : [t('triggers.nothing')])));
 }
 
 /** The pieces one after the other; the joins of the conditions stand between them. */
@@ -79,7 +81,8 @@ function valueText({ type, value, label, start }, { tables, airports }) {
   if (type === 'airbase') return airports[value] ?? String(value);
   if (type === 'unitType') return typeName(tables, 'vehicle', String(value));
   if (value === null || value === undefined || value === '') return t('triggers.any');
-  return WRITTEN[type] ? WRITTEN[type](typeof value === 'string' && type !== 'text' && type !== 'side' ? Number(value) || value : value) : String(value);
+  return WRITTEN[type] ? WRITTEN[type](typeof value === 'string' && type !== 'text' && type !== 'side' ? Number(value) || value : value)
+    : String(value);
 }
 
 function shortened(text) {

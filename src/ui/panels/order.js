@@ -42,7 +42,8 @@ const FAMILIES = {
  */
 
 /** A seed that can be read aloud. */
-const newSeed = () => Array.from({ length: 6 }, (_, i) => (i === 4 ? '-' : '') + SEED_LETTERS[Math.floor(Math.random() * SEED_LETTERS.length)])
+const newSeed = () => Array.from({ length: 6 },
+  (_, i) => (i === 4 ? '-' : '') + SEED_LETTERS[Math.floor(Math.random() * SEED_LETTERS.length)])
   .join('');
 
 /** @param {import('../app.js').App} app @returns {Generator} */
@@ -96,7 +97,8 @@ export function createGenerator(app) {
     get isOpen() {
       return isOpen;
     },
-    start: { id: 'generate', icon: 'dice', run: open, inFoot: ({ store }) => store?.state.meta.generator && { label: t('order.again'), onClick: again } },
+    start: { id: 'generate', icon: 'dice', run: open, inFoot: ({ store }) => store?.state.meta.generator && { label: t('order.again'),
+      onClick: again } },
     open,
     render: () => orderForm(app, order, set),
     foot: () => [
@@ -109,8 +111,10 @@ export function createGenerator(app) {
 // ---- the order: what the form holds, and what the generator reads
 
 function freshOrder() {
-  return { period: 'coldWar', sessionMin: 90, side: 'blue', withFlights: true, flights: [{ type: 'Mi-24P', count: 4, airfieldId: null }], expected: 6,
-    kind: 'helicopter', objective: 'any', near: null, difficulty: 'normal', fighters: false, patrols: true, friendly: false, seed: newSeed() };
+  return { period: 'coldWar', sessionMin: 90, side: 'blue', withFlights: true,
+    flights: [{ type: 'Mi-24P', count: 4, airfieldId: null }], expected: 6,
+    kind: 'helicopter', objective: 'any', near: null, difficulty: 'normal', fighters: false, patrols: true, friendly: false,
+    seed: newSeed() };
 }
 
 /** With a mission open, its year says the period, and its last draw the rest. */
@@ -131,13 +135,17 @@ const flightsThere = (state, side) => groups(state).filter(group => group.player
 const isRedrawn = ({ meta }) => meta?.source === 'generated' && !meta.touched && !meta.locked;
 
 function engineOrder(form, state) {
-  const { startS } = clock(state), date = dateFor(state, form.period), objective = objectiveOf(state), mine = objective && isKept(state, objective.ref);
+  const { startS } = clock(state), date = dateFor(state, form.period), objective = objectiveOf(state),
+    mine = objective && isKept(state, objective.ref);
   const there = flightsThere(state, form.side).map(({ id }) => ({ groupId: id }));
-  const more = form.withFlights && !there.length ? form.flights.map(({ type, count, airfieldId }) => ({ type, count, ...(airfieldId && { airfieldId }) })) : [];
+  const more = form.withFlights && !there.length ? form.flights.map(({ type, count, airfieldId }) =>
+    ({ type, count, ...(airfieldId && { airfieldId }) })) : [];
   return {
-    genre: 'strike', period: form.period, date, startS, side: form.side, sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
+    genre: 'strike', period: form.period, date, startS, side: form.side, sessionMin: form.sessionMin, difficulty: form.difficulty,
+    seed: form.seed,
     players: { flights: [...there, ...more], expected: form.expected, kind: form.kind },
-    objective: { kind: mine ? 'any' : form.objective, ...(form.near && { near: form.near }), ...(mine && { [`${objective.ref.kind}Id`]: objective.ref.id }) },
+    objective: { kind: mine ? 'any' : form.objective, ...(form.near && { near: form.near }),
+      ...(mine && { [`${objective.ref.kind}Id`]: objective.ref.id }) },
     extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly },
     form,
   };
@@ -194,19 +202,25 @@ export function slotOf(state, groupId) {
 function orderForm(app, order, set) {
   const parts = [missionPart, flightsPart, objectivePart, enemyPart, seedPart];
   return el('div', {},
-    el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('start.generate.title')), el('p', {}, t('order.text')))),
+    el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('start.generate.title')),
+      el('p', {}, t('order.text')))),
     ...parts.map(part => part(app, order, set)));
 }
 
 function missionPart(app, { period, sessionMin, side }, set) {
-  const choice = (name, value, values, change) => segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options: values, onChange: change });
+  const choice = (name, value, values, change) =>
+    segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options: values, onChange: change });
   const periods = ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }));
-  return section({ id: 'order.mission', title: t('order.mission'), summary: `${t('genre.strike')}, ${t(`period.${period}`).toLowerCase()}`, body: [
+  return section({ id: 'order.mission', title: t('order.mission'),
+    summary: `${t('genre.strike')}, ${t(`period.${period}`).toLowerCase()}`, body: [
     choice('period', period, periods, value => set({ period: value })),
-    app.store && dateFor(app.store.state, period) !== clock(app.store.state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
-    el('div', { class: 'mg-genres' }, ...GENRES.map(([genre, picture], i) => el('div', { class: 'mg-genre', 'data-on': i ? null : '' }, icon(picture),
+    app.store && dateFor(app.store.state, period) !== clock(app.store.state).date
+      && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
+    el('div', { class: 'mg-genres' }, ...GENRES.map(([genre, picture], i) => el('div', { class: 'mg-genre', 'data-on': i ? null : '' },
+      icon(picture),
       el('span', {}, el('b', {}, t(`genre.${genre}`)), el('small', {}, t(`genre.${genre}.text`)), i > 0 && planned(LATER))))),
-    choice('session', String(sessionMin), SESSIONS.map(value => ({ value, label: `${value} min` })), value => set({ sessionMin: Number(value) })),
+    choice('session', String(sessionMin), SESSIONS.map(value => ({ value, label: `${value} min` })),
+      value => set({ sessionMin: Number(value) })),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })), value => set({ side: value })),
   ].filter(Boolean) });
 }
@@ -221,7 +235,8 @@ function flightsPart(app, order, set) {
   const summary = withFlights ? flights.map(({ count, type }) => `${count} × ${anyTypeName(type)}`).join(', ') : t('order.flights.none');
   const change = (index, changes) => set({ flights: flights.map((flight, i) => (i === index ? { ...flight, ...changes } : flight)) });
   return section({ id: 'order.flights', title, summary, body: [
-    segmented({ label: title, hideLabel: true, name: 'order.withFlights', value: String(withFlights), onChange: value => set({ withFlights: value === 'true' }),
+    segmented({ label: title, hideLabel: true, name: 'order.withFlights', value: String(withFlights), onChange: value =>
+      set({ withFlights: value === 'true' }),
       options: [{ value: 'true', label: t('order.flights.here') }, { value: 'false', label: t('order.flights.no') }] }),
     ...(withFlights ? [
       ...flights.map((flight, index) => flightCard(app, flight, { index, alone: flights.length === 1, change,
@@ -235,22 +250,28 @@ function flightsPart(app, order, set) {
 function flightCard(app, { type, count, airfieldId }, { index, alone, change, remove }) {
   const { types } = loadTables().aircraft, flown = Object.keys(types).filter(name => types[name].task);
   const kinds = [['order.helicopters', true], ['order.planes', false]].map(([key, helicopter]) => ({ group: t(key), options: flown
-    .filter(name => types[name].helicopter === helicopter).map(name => ({ value: name, label: anyTypeName(name) })).sort((a, b) => a.label.localeCompare(b.label)) }));
-  const bases = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length).map(({ id, name }) => ({ value: String(id), label: name }))
+    .filter(name => types[name].helicopter === helicopter).map(name => ({ value: name, label: anyTypeName(name) }))
+      .sort((a, b) => a.label.localeCompare(b.label)) }));
+  const bases = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
+    .map(({ id, name }) => ({ value: String(id), label: name }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return el('div', { class: 'mg-box' },
     el('div', { class: 'mg-unit-head' }, el('b', {}, t('order.flight', { index: index + 1 })),
       !alone && button({ label: t('order.removeFlight'), icon: 'close', iconOnly: true, quiet: true, onClick: remove })),
     el('div', { class: 'mg-two' },
-      select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: type, options: kinds, onChange: value => change(index, { type: value }) }),
-      numberField({ label: t('flight.count'), name: `order.count.${index}`, value: count, min: 1, max: 4, onChange: value => change(index, { count: value }) })),
+      select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: type, options: kinds, onChange: value =>
+        change(index, { type: value }) }),
+      numberField({ label: t('flight.count'), name: `order.count.${index}`, value: count, min: 1, max: 4, onChange: value =>
+        change(index, { count: value }) })),
     select({ label: t('order.base'), name: `order.base.${index}`, search: true, value: String(airfieldId ?? ''),
-      options: [{ value: '', label: t('order.any') }, ...bases], onChange: value => change(index, { airfieldId: Number(value) || null }) }));
+      options: [{ value: '', label: t('order.any') }, ...bases], onChange: value =>
+        change(index, { airfieldId: Number(value) || null }) }));
 }
 
 function withoutFlights({ expected, kind }, set) {
   return [note(t('order.noFlights.text')),
-    numberField({ label: t('order.expected'), name: 'order.expected', value: expected, min: 1, max: 40, onChange: value => set({ expected: value }) }),
+    numberField({ label: t('order.expected'), name: 'order.expected', value: expected, min: 1, max: 40, onChange: value =>
+      set({ expected: value }) }),
     segmented({ label: t('order.kind'), name: 'order.kind', value: kind, onChange: value => set({ kind: value }),
       options: ['helicopter', 'plane'].map(value => ({ value, label: t(`order.kind.${value}`) })) })];
 }
@@ -258,7 +279,8 @@ function withoutFlights({ expected, kind }, set) {
 function objectivePart(app, { objective, near }, set) {
   const chosen = app.store && objectiveOf(app.store.state), title = t('order.objective');
   if (chosen && isKept(app.store.state, chosen.ref)) {
-    return section({ id: 'order.objective', title, summary: chosen.title, body: [note(t('order.objective.chosen', { objective: chosen.title }))] });
+    return section({ id: 'order.objective', title, summary: chosen.title,
+      body: [note(t('order.objective.chosen', { objective: chosen.title }))] });
   }
   const kinds = Object.entries(FAMILIES).map(([family, list]) => ({ group: t(`objective.family.${family}`),
     options: list.filter(kind => OBJECTIVE_KINDS.includes(kind)).map(kind => ({ value: kind, label: t(`objective.${kind}`) })) }));
@@ -287,7 +309,8 @@ function enemyPart(app, { difficulty, fighters, patrols, friendly }, set) {
 
 function seedPart(app, { seed }, set) {
   return section({ id: 'order.seed', title: t('order.draw'), open: false, summary: t('order.seed.short', { seed }), body: [
-    el('div', { class: 'mg-adder' }, textField({ label: t('order.seed'), name: 'order.seed', value: seed, onChange: value => set({ seed: value.trim() }),
+    el('div', { class: 'mg-adder' }, textField({ label: t('order.seed'), name: 'order.seed', value: seed, onChange: value =>
+      set({ seed: value.trim() }),
       check: value => (value.trim() ? '' : t('order.seed.empty')) }),
     button({ label: t('order.newSeed'), icon: 'dice', iconOnly: true, onClick: () => set({ seed: newSeed() }) })),
     note(t('order.seed.text'))] });

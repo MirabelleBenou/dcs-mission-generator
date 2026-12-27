@@ -12,7 +12,8 @@ import { typeName } from '../names.js';
 const SHOWN = 24;
 const MOST_SPACING_M = 500;
 const SVG = 'http://www.w3.org/2000/svg';
-const FAMILIES = ['tank', 'carrier', 'infantry', 'artillery', 'aaa', 'sam', 'radar', 'command', 'truck', 'civilian', 'building', 'train', 'other'];
+const FAMILIES = ['tank', 'carrier', 'infantry', 'artillery', 'aaa', 'sam', 'radar', 'command', 'truck', 'civilian', 'building',
+  'train', 'other'];
 
 // ---- how they stand
 
@@ -22,7 +23,8 @@ const headingIsFree = ({ route, category }) => category === 'static' || route.le
 /** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
 export function formationSection(app, group) {
   const { formation = null, spacingM = USUAL_SPACING_M } = group.meta ?? {};
-  const arrange = changes => tryTo(app, 'arrange_units', { groupId: group.id, layout: formation ?? 'column', spacingM, ...changes }, 'op.arrange');
+  const arrange = changes => tryTo(app, 'arrange_units', { groupId: group.id, layout: formation ?? 'column', spacingM, ...changes },
+    'op.arrange');
   const names = el('div', { class: 'mg-layouts', role: 'group', 'aria-label': t('formation.title') }, ...LAYOUT_NAMES.map(layout =>
     el('button', { type: 'button', name: `layout.${layout}`, 'aria-pressed': String(layout === formation),
       onclick: () => act(app, 'arrange_units', { groupId: group.id, layout, spacingM }, 'op.arrange') }, picture(layout),
@@ -38,7 +40,8 @@ export function formationSection(app, group) {
 
 /** Four units laid out, seen from above, the front at the top. */
 function picture(layout) {
-  const places = placesOf(layout, 4, { x: 0, y: 0 }, 0, 11), middle = axis => (Math.max(...places.map(p => p[axis])) + Math.min(...places.map(p => p[axis]))) / 2;
+  const places = placesOf(layout, 4, { x: 0, y: 0 }, 0, 11),
+    middle = axis => (Math.max(...places.map(p => p[axis])) + Math.min(...places.map(p => p[axis]))) / 2;
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '-24 -24 48 48');
   svg.setAttribute('aria-hidden', 'true');
@@ -54,7 +57,8 @@ function picture(layout) {
 export function headingField(app, { headingDeg }, ref, label) {
   const input = deg => ({ refs: [ref], headingDeg: deg });
   let gesture = null;
-  const number = numberField({ label, name: `${ref.kind}.heading`, bare: true, value: Math.round(headingDeg) % 360, min: 0, max: 359, unit: '°',
+  const number = numberField({ label, name: `${ref.kind}.heading`, bare: true, value: Math.round(headingDeg) % 360, min: 0,
+    max: 359, unit: '°',
     onChange: deg => tryTo(app, 'rotate_objects', input(deg), 'op.turn') });
   const arrow = dial({ label: t('heading.turn'), name: `${ref.kind}.dial`, value: headingDeg,
     onTurn: deg => {
@@ -110,7 +114,8 @@ function counter(app, group) {
 function adder(app, group) {
   const last = group.units.at(-1).type;
   let type = last;
-  const list = select({ label: t('units.type'), hideLabel: true, value: last, name: 'units.type', search: true, options: vehicleOptions(group.country, last),
+  const list = select({ label: t('units.type'), hideLabel: true, value: last, name: 'units.type', search: true,
+    options: vehicleOptions(group.country, last),
     onChange: value => { type = value; } });
   return el('div', { class: 'mg-adder' }, list, button({ label: t('units.add'), icon: 'plus', name: 'units.add', onClick: () =>
     list.refuse(tryTo(app, 'add_unit', { groupId: group.id, type }, 'op.addUnit')) }));
@@ -137,13 +142,15 @@ function staticOptions(current) {
 function unitCard(app, group, unit) {
   const { category, units } = group, index = units.indexOf(unit) + 1, ref = { kind: 'unit', id: unit.id };
   const set = (changes, label) => tryTo(app, 'set_unit', { unitId: unit.id, ...changes }, label);
-  const options = category === 'vehicle' ? vehicleOptions(group.country, unit.type) : category === 'static' ? staticOptions(unit.type) : null;
+  const options = category === 'vehicle' ? vehicleOptions(group.country, unit.type) : category === 'static'
+    ? staticOptions(unit.type) : null;
   const flies = category === 'plane' || category === 'helicopter';
   return [
     el('div', { class: 'mg-unit-head' }, el('b', {}, t('units.one', { index, type: typeName(loadTables(), category, unit.type) })),
       button({ label: t('units.back'), icon: 'close', iconOnly: true, quiet: true,
         onClick: () => app.session.selection.set({ kind: 'group', id: group.id }) })),
-    options && select({ label: t('units.type'), value: unit.type, name: 'unit.type', search: true, options, onChange: type => set({ type }, 'op.type') }),
+    options && select({ label: t('units.type'), value: unit.type, name: 'unit.type', search: true, options, onChange: type =>
+      set({ type }, 'op.type') }),
     !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),
     category === 'vehicle' && skillList(unit, skill => set({ skill }, 'op.skill')),
     flies && unit.stand && note(t('units.stand', { stand: unit.stand })),

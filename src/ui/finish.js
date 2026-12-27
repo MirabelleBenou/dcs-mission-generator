@@ -34,14 +34,16 @@ export function openFinish(app, { build, outputs }) {
   const draw = () => body.replaceChildren(...[
     el('p', {}, countsText(app.store.state)), checksLine(app), notTried(build),
     toldChoice(app, draw), warningsList(exportWorkOf(app)?.warnings ?? []),
-    el('h3', {}, t('finish.files')), el('div', { class: 'mg-cards mg-cards-wide' }, ...outputs.map(output => outputCard(app, output)))].filter(Boolean));
+    el('h3', {}, t('finish.files')), el('div', { class: 'mg-cards mg-cards-wide' }, ...outputs.map(output => outputCard(app, output)))]
+      .filter(Boolean));
   draw();
   const { close } = openWindow({ title: t('finish.title'), wide: true, body: [body],
     actions: [button({ label: t('kit.close'), onClick: () => close() })] });
 }
 
 function countsText(state) {
-  const all = groups(state), ground = all.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
+  const all = groups(state), ground = all.filter(({ category }) => category === 'vehicle')
+    .reduce((sum, { units }) => sum + units.length, 0);
   const seats = all.reduce((sum, { players }) => sum + players, 0);
   return [t('finish.ground', { n: ground }), t('finish.groups', { n: all.length }), t('finish.seats', { n: seats })].join(', ') + '.';
 }
@@ -50,7 +52,8 @@ function checksLine(app) {
   const wrong = checksOf(app).filter(({ ok }) => !ok);
   if (!wrong.length) return el('p', { class: 'mg-good' }, `✓ ${t('finish.checksGood')}`);
   const names = wrong.map(({ code }) => t(`check.${code}`)).join(', ');
-  return el('p', {}, `⚠ ${t('finish.checksWrong', { names })}`, wrong.some(({ severity }) => severity === 'blocking') && ` ${t('finish.blocking')}`);
+  return el('p', {}, `⚠ ${t('finish.checksWrong', { names })}`, wrong.some(({ severity }) => severity === 'blocking')
+    && ` ${t('finish.blocking')}`);
 }
 
 function outputCard(app, output) {
