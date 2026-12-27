@@ -50,8 +50,8 @@ function roadNotes(legs, terrain) {
 function pointsTable(app, group, legs) {
   const flies = group.category === 'plane' || group.category === 'helicopter', ground = group.category === 'vehicle';
   const middle = flies ? t('route.altitude') : ground ? t('route.pace') : '';
-  const head = el('div', { class: 'mg-point mg-point-head' }, el('span', {}), el('span', {}), el('span', {}, middle), el('span', {}, 'km/h'), el('span', {}));
-  return el('div', { class: 'mg-points' }, head, ...group.route.map((point, index) =>
+  const head = el('div', { class: 'mg-leg mg-leg-head' }, el('span', {}), el('span', {}), el('span', {}, middle), el('span', {}, 'km/h'), el('span', {}));
+  return el('div', { class: 'mg-legs' }, head, ...group.route.map((point, index) =>
     pointRow(app, group, { point, index, leg: legs[index - 1], flies, ground })));
 }
 
@@ -72,12 +72,12 @@ function pointRow(app, group, { point, index, leg, flies, ground }) {
     max: USUAL[group.category].maxKmh, disabled: tied && !index, onChange: speedKmh => set({ speedKmh }, 'op.speed'), say });
   const altitude = flies && numberCell({ label: t('route.altitudeOf', { name }), name: `point.${index}.alt`, value: Math.round(point.altM), min: 0,
     max: MOST_ALTITUDE_M, disabled: tied, onChange: altM => set({ altM }, 'op.altitude'), say });
-  return el('div', { class: 'mg-point', 'aria-current': chosen ? 'true' : null },
-    el('button', { type: 'button', class: 'mg-point-number', name: `point.${index}`, 'aria-label': t('route.show', { name }), onclick: () => {
+  return el('div', { class: 'mg-leg', 'aria-current': chosen ? 'true' : null },
+    el('button', { type: 'button', class: 'mg-leg-number', name: `point.${index}`, 'aria-label': t('route.show', { name }), onclick: () => {
       app.session.selection.set(ref);
       app.session.show(ref);
     } }, String(index)),
-    el('span', { class: 'mg-point-name' }, el('span', {}, name), el('small', {}, toMgrs(point), leg && `, ${distanceText(leg.lengthM)}`)),
+    el('span', { class: 'mg-leg-name' }, el('span', {}, name), el('small', {}, toMgrs(point), leg && `, ${distanceText(leg.lengthM)}`)),
     altitude || (ground ? paceList(point, index, set, say) : el('span', {})),
     speed,
     index > 0 ? button({ label: t('route.remove', { name }), icon: 'close', iconOnly: true, quiet: true,
@@ -102,5 +102,5 @@ function paceList(point, index, set, say) {
     known || pace !== point.formation ? t(`pace.${pace.replace(' ', '')}`) : pace));
   const control = el('select', { name: `point.${index}.pace`, 'aria-label': t('route.paceOf', { index }),
     onchange: () => control.value !== point.formation && say(set({ formation: control.value }, 'op.pace'), control, point.formation) }, ...options);
-  return el('span', { class: 'mg-point-pace' }, control);
+  return el('span', { class: 'mg-leg-pace' }, control);
 }

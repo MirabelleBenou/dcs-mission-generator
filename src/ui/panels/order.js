@@ -144,7 +144,7 @@ function place(app, form) {
   if (!app.store) app.openMission(store);
   const { results } = store.run('apply_batch', batch, 'op.generate');
   showWhole(store.state);
-  message(t('order.placed', { n: tried.diff.added.length }), { kind: 'done', action: { label: t('undo'), run: () => store.undo() } });
+  message(t('order.placed', { n: tried.diff.added.length }), { kind: 'done' });
   return results ? '' : t('refusal.other', { code: 'NOTHING' });
 }
 

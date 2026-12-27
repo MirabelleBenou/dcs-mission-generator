@@ -21,7 +21,7 @@ export function groupPanel(app) {
   const { state } = app.store, group = groupOfRef(state, app.session.selection.get()), { category } = group;
   const isFlight = category === 'plane' || category === 'helicopter';
   return el('div', {}, backRow(app, group), about(group),
-    group.meta?.why?.length > 0 && section({ id: 'group.why', title: t('group.why'), body: [whyList(group.meta.why)] }),
+    group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'), body: [whyList(group.meta.why)] }),
     isFlight && flightSection(app, group),
     category !== 'static' && routeSection(app, group),
     category === 'vehicle' && group.units.length > 1 && formationSection(app, group),

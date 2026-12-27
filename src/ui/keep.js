@@ -13,7 +13,7 @@ import { confirmLoss } from './kit.js';
 import { sayRefusal } from './refusals.js';
 import { titleOf } from './titles.js';
 
-const WAIT_MS = 1000;
+const WAIT_MS = 250;
 /** Older works go away by themselves: the home page says how many stay. */
 export const MOST_KEPT = 5;
 const OPEN_HERE = 'mg.work';                    // in sessionStorage: the work of this tab, which a reload brings back
@@ -34,25 +34,28 @@ const OPEN_HERE = 'mg.work';                    // in sessionStorage: the work o
 /** @param {import('./app.js').App} app @returns {Keeper} */
 export function keepWork(app) {
   const element = el('div', { class: 'mg-status', role: 'status' });
-  let works = [], written = null, writing = Promise.resolve(), timer = 0, problem = '';
+  let works = [], written = null, told = '', kept = null, writing = Promise.resolve(), timer = 0, problem = '';
 
   const render = () => element.replaceChildren(...(problem && app.store
     ? [el('p', {}, el('b', {}, t('keep.failed.title')), ' ', t(`keep.failed.${problem}`), ' ', t('keep.failed.advice'))] : []));
 
   /** Nothing is lost with an empty map that nobody touched. */
-  const pending = () => app.store && app.store.state !== written && (app.store.state.archive || app.store.canUndo || app.store.canRedo);
+  const worthKeeping = () => app.store && (app.store.state.archive || app.store.canUndo || app.store.canRedo);
+  const pending = () => worthKeeping() && (app.store.state !== written || app.work.intel !== told);
+  const wouldBeLost = () => worthKeeping() && app.store.state !== kept;
 
   async function write() {
     clearTimeout(timer);
     if (!pending()) return;
     const { store: { state }, work } = app;
-    written = state;
+    [written, told] = [state, work.intel];
     try {
-      const kept = { ...work, title: titleOf(app), theatre: state.theatre, groups: groups(state).length, savedAt: Date.now(),
+      const copy = { ...work, title: titleOf(app), theatre: state.theatre, groups: groups(state).length, savedAt: Date.now(),
         bytes: await draftMiz(state) };
-      await keep('work', work.id, kept);
+      await keep('work', work.id, copy);
+      kept = state;
       problem = '';
-      await setWorks([kept, ...works.filter(({ id }) => id !== work.id)]);
+      await setWorks([copy, ...works.filter(({ id }) => id !== work.id)]);
     } catch (error) {
       if (typeof error.code !== 'string') throw error;
       written = null;
@@ -74,14 +77,14 @@ export function keepWork(app) {
       written = null;
       remember(app.work?.id);
     }
-    if (what !== 'mission' && what !== 'state') return;
+    if (!['mission', 'state', 'view'].includes(what)) return;
     clearTimeout(timer);
     timer = setTimeout(flush, WAIT_MS);
     render();
   });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
   addEventListener('pagehide', flush);
-  addEventListener('beforeunload', event => problem && pending() && event.preventDefault());
+  addEventListener('beforeunload', event => wouldBeLost() && event.preventDefault());
 
   async function resume({ id, fileName, intel, bytes }) {
     try {
@@ -103,7 +106,7 @@ export function keepWork(app) {
     },
     async mayLeave() {
       await flush();
-      return !pending() || confirmLoss({ title: t('mission.close.title'), text: t('mission.close.text'), verb: t('mission.close.verb') });
+      return !wouldBeLost() || confirmLoss({ title: t('mission.close.title'), text: t('mission.close.text'), verb: t('mission.close.verb') });
     },
     async start() {
       try {

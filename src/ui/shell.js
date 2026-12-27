@@ -48,7 +48,10 @@ export function buildShell(app, page) {
   };
 
   setOpenButton(start('open').run ? () => start('open').run(app) : null);
-  onMode(name => name === 'edit' && !app.store && start('blank').run(app));
+  onMode(name => {
+    if (name === 'edit' && !app.store) start('blank').run(app);
+    else render();
+  });
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();

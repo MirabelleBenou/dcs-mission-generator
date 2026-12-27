@@ -7,9 +7,9 @@
 .mg-status progress { display: block; width: 100%; height: 6px; margin-top: 8px; accent-color: var(--mg-accent); }
 .mg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .mg-pad { padding: 4px 18px 16px; border-bottom: 1px solid var(--mg-line); }
-.mg-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: end; }
+.mg-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
 .mg-data { font-family: var(--f-mono); font-size: 13px; }
-.mg-fixed { min-height: 44px; margin: 0; padding-top: 12px; }
+p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 #mg .mg-section-body > .mg-button { width: 100%; margin-top: 12px; }
 
 /* ---------- a line that is chosen, a side ---------- */
@@ -75,27 +75,27 @@
   font-size: 13px; }
 .mg-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; padding: 14px 18px; }
 
-.mg-points { margin-top: 6px; }
-.mg-point {
+.mg-legs { margin-top: 6px; }
+.mg-leg {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 96px 58px 44px; gap: 0 6px; align-items: center; min-height: 52px; padding: 4px 0;
   border-bottom: 1px solid var(--mg-line);
 }
-.mg-point-head { min-height: 0; color: var(--mg-text-2); font-size: 12px; }
-.mg-point[aria-current] { background: var(--mg-chosen); }
-.mg-point .mg-refusal { grid-column: 1 / -1; }
-#mg .mg-point-number {
+.mg-leg-head { min-height: 0; color: var(--mg-text-2); font-size: 12px; }
+.mg-leg[aria-current] { background: var(--mg-chosen); }
+.mg-leg .mg-refusal { grid-column: 1 / -1; }
+#mg .mg-leg-number {
   min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--mg-line); border-radius: 50%; background: transparent; color: var(--mg-text);
   font: 500 14px/1 var(--f-mono); cursor: pointer;
 }
-.mg-point[aria-current] .mg-point-number { border-color: var(--mg-accent) !important; }
-.mg-point-name { min-width: 0; font-size: 13px; }
-.mg-point-name small { display: block; color: var(--mg-text-2); font: 400 12px/1.35 var(--f-mono); overflow-wrap: anywhere; }
-#mg .mg-point input {
+.mg-leg[aria-current] .mg-leg-number { border-color: var(--mg-accent) !important; }
+.mg-leg-name { min-width: 0; font-size: 13px; }
+.mg-leg-name small { display: block; color: var(--mg-text-2); font: 400 12px/1.35 var(--f-mono); overflow-wrap: anywhere; }
+#mg .mg-leg input {
   width: 100%; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; border-bottom: 2px solid var(--mg-line); border-radius: 4px 4px 0 0;
   background: var(--mg-field); color: var(--mp-field-fg); font: 400 14px/1.4 var(--f-mono); text-align: center;
 }
-#mg .mg-point input:disabled { opacity: .5; }
-.mg-point-pace { min-width: 0; }
+#mg .mg-leg input:disabled { opacity: .5; }
+.mg-leg-pace { min-width: 0; }
 
 .mg-layouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
 #mg .mg-layouts button {
@@ -142,7 +142,10 @@ p.mg-label { margin-top: 14px; }
 .mg-triggers li { padding: 10px 18px; border-bottom: 1px solid var(--mg-line); font-size: 13px; overflow-wrap: anywhere; }
 .mg-triggers li b { font-weight: 500; }
 .mg-triggers p { margin: 2px 0 0; }
-.mg-triggers p span { color: var(--mg-text-2); }
+.mg-triggers p span, .mg-triggers li small { color: var(--mg-text-2); }
+.mg-triggers li small { margin-left: 10px; font-size: 12px; }
+.mg-triggers em { font-style: normal; font-weight: 500; }
+.mg-triggers .mg-gone { text-decoration: underline; text-decoration-color: var(--mp-warn); }
 .mg-briefing { padding: 4px 18px 18px; }
 .mg-briefing h3, .mg-finish h3 { margin: 16px 0 2px; color: var(--mg-text-2); font: 500 14px/1.4 var(--f-ui); }
 #mg .mg-line {
@@ -162,7 +165,7 @@ p.mg-label { margin-top: 14px; }
 .mg-good { color: var(--mg-text); }
 
 @media (max-width: 719.98px) {
-  .mg-point { grid-template-columns: 44px minmax(0, 1fr) 88px 52px 44px; gap: 0 4px; }
-  #mg .mg-point input { font-size: 16px; }
+  .mg-leg { grid-template-columns: 44px minmax(0, 1fr) 88px 52px 44px; gap: 0 4px; }
+  #mg .mg-leg input { font-size: 16px; }
   .mg-genres { grid-template-columns: minmax(0, 1fr); }
 }
