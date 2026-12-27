@@ -686,7 +686,7 @@
  "units.count": "Nombre",
  "units.more.one": "Et {n} autre.",
  "units.more.other": "Et {n} autres.",
- "units.help": "Touche une unité ici, ou de près sur la carte.",
+ "units.help": "Touche une unité ici ; ou de près sur la carte, une fois son groupe choisi.",
  "units.type": "Type",
  "units.add": "Ajouter",
  "units.heading": "Cap",

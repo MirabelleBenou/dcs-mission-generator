@@ -17,17 +17,16 @@ const SLOP_PX = { mouse: 4, touch: 9, pen: 6 };
 const LATE_CLICK_MS = { mouse: 50, touch: 400, pen: 400 };
 const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-/** What is under the hand. Marks are wider than what they show: where two of a kind overlap, it is the closest one, not the one on top. */
+/** What is under the hand. The marks of the units are wider than their arrows: where some overlap, it is the closest, not the top one. */
 function gripOf(event) {
-  const top = event.target.closest?.('[data-grip]'), { clientX: x, clientY: y } = event;
-  if (!top?.matches('.mg-mark') || x === undefined) return top?.dataset.grip;
-  const kindOf = mark => mark.dataset.grip.split(' ')[0], far = mark => {
+  const top = event.target.closest?.('[data-grip]')?.dataset.grip, { clientX: x, clientY: y } = event;
+  if (!top?.startsWith('unit ') || x === undefined) return top;
+  const far = mark => {
     const { left, right, top: above, bottom } = mark.getBoundingClientRect();
     return Math.hypot((left + right) / 2 - x, (above + bottom) / 2 - y);
   };
-  const marks = document.elementsFromPoint(x, y).map(element => element.closest('.mg-mark[data-grip]'))
-    .filter(mark => mark && kindOf(mark) === kindOf(top));
-  return marks.reduce((best, mark) => (far(mark) < far(best) ? mark : best), top).dataset.grip;
+  return document.elementsFromPoint(x, y).map(element => element.closest('[data-grip^="unit "]')).filter(Boolean)
+    .sort((a, b) => far(a) - far(b))[0]?.dataset.grip ?? top;
 }
 
 /** @param {Hands} hands */

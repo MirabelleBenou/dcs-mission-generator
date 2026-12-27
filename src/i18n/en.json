@@ -686,7 +686,7 @@
  "units.count": "Number",
  "units.more.one": "And {n} more.",
  "units.more.other": "And {n} more.",
- "units.help": "Tap a unit here, or on the map when close.",
+ "units.help": "Tap a unit here; or on the map from close, once its group is chosen.",
  "units.type": "Type",
  "units.add": "Add",
  "units.heading": "Heading",

@@ -97,10 +97,12 @@ def test_the_display_menu_is_obeyed(desk):
     desk.ask('add_group', side='red', country='USSR', pos={'x': FIELD[0], 'y': FIELD[1]}, units=[{'type': 'Osa 9A33 ln'}])
     tags = desk.page.locator('.mg-tag')
     assert 'SA-8' in ' '.join(tags.all_inner_texts())
-    symbol = desk.page.locator('.mg-mark[data-grip^=group]').inner_html()
+    mark = desk.page.locator('.mg-mark[data-grip^=group]')
+    mark.click()
+    symbol, look = mark.inner_html(), mark.get_attribute('class')
     desk.page.locator('#btn-display').click()
     desk.page.locator('.dsp-panel [data-ss=sil]').click()
-    assert desk.page.locator('.mg-mark[data-grip^=group]').inner_html() != symbol
+    assert mark.inner_html() != symbol and mark.get_attribute('class') == look and 'mg-on' in look      # still in hand
     desk.page.locator('.dsp-panel [data-k=threats]').click()
     assert 'SA-8' not in ' '.join(tags.all_inner_texts())
 
