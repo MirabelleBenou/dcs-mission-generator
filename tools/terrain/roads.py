@@ -4,7 +4,7 @@ The fine network wins inside its zones. The main roads are cut at the edge of a 
 Outside, main roads are joined where they cross, and where one stops within JOIN_M of another. An edge is `main` when it follows
 a main road of the map layers.
 
-    python3 roads.py --layers <edition> --fine <roads_fine.npz> --out <sections>
+    python3 roads.py --layers <edition> --fine <roads_fine.npz>… --out <sections>
 """
 import cv2
 import numpy as np
@@ -178,16 +178,24 @@ def network(mains, zones, fine_lines):
     return build(outer + pieces, [True] * len(outer) + follow_main(pieces, mains))
 
 
+def read_fine(paths):
+    """The zones, the lines and the sources of the networks read on the tiles. Two zones that touch are not tied to each other."""
+    zones, lines, sources = [], [], []
+    for path in paths:
+        with np.load(path) as f:
+            zones.append(f['zone'])
+            lines += np.split(f['points'], np.cumsum(f['counts'])[:-1])
+            sources.append(str(f['source']))
+    return zones, lines, sources
+
+
 def main():
     p = section_parser(__doc__)
     p.add_argument('--layers', required=True, help='an edition of the map layers')
-    p.add_argument('--fine', required=True, help='the network read on the tiles, from extract_roads.py')
+    p.add_argument('--fine', required=True, nargs='+', help='the networks read on the tiles, one a zone, from extract_roads.py')
     a = p.parse_args()
     grid = grid_of(a)
-    with np.load(a.fine) as f:
-        zones = [f['zone']]
-        fine_lines = [p.astype(float) for p in np.split(f['points'], np.cumsum(f['counts'])[:-1])]
-        source = str(f['source'])
+    zones, fine_lines, sources = read_fine(a.fine)
 
     def on_map(points):
         return grid.contains(points[:, 0], points[:, 1])
@@ -201,7 +209,7 @@ def main():
     print(f'{parts.sum():.0f} km, {main_km:.0f} of main roads; {len(parts)} parts, the largest {parts[:5].round()} km')
     data, meta = encode(nodes, edges, grid)
     meta['fineZones'] = [zone.round().astype(int).tolist() for zone in zones]
-    write_section(a.out, 'roads', data, meta, [edition_of(a.layers), source])
+    write_section(a.out, 'roads', data, meta, [edition_of(a.layers), *sources])
 
 
 if __name__ == '__main__':

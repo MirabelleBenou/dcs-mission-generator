@@ -182,7 +182,7 @@ terrain.airfields                               // [{ id, name, x, y, runways, s
 terrain.towns                                   // [{ name, x, y }], every named place, spelled as in the game
 ```
 
-`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map, or where the relief is not known. A town, for `ground`, is also any cell with a known building. The side of an airfield is a matter of the mission, not of the terrain.
+`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. A town, for `ground`, is also any cell with a known building. The side of an airfield is a matter of the mission, not of the terrain.
 
 The page downloads a terrain file on first use, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 

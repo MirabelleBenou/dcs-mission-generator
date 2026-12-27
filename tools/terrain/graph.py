@@ -15,10 +15,10 @@ def build(lines, flags):
     """Nodes (n, 2) and edges [(a, b, line, flag)]; ends closer than SAME_NODE_M are one node, chains are joined."""
     ends = np.array([p for line in lines for p in (line[0], line[-1])])
     pairs = cKDTree(ends).query_pairs(SAME_NODE_M, output_type='ndarray')
-    label = _groups(len(ends), pairs)
+    label = groups(len(ends), pairs)
     edges = [(int(label[2 * i]), int(label[2 * i + 1]), line, flag) for i, (line, flag) in enumerate(zip(lines, flags))]
     edges = [e for e in edges if e[0] != e[1] or length(e[2]) > 4 * SAME_NODE_M]
-    edges = _join_chains(edges)
+    edges = join_chains(edges)
     used = sorted({n for e in edges for n in e[:2]})
     count = np.bincount(label)
     centre = np.stack([np.bincount(label, ends[:, k]) / count for k in (0, 1)], 1)
@@ -33,22 +33,23 @@ def build(lines, flags):
 
 def components(count, edges):
     """The connected part each node belongs to, and the length of each part."""
-    label = _groups(count, np.array([e[:2] for e in edges]))
+    label = groups(count, np.array([e[:2] for e in edges]))
     size = np.zeros(label.max() + 1)
     for e in edges:
         size[label[e[0]]] += length(e[2])
     return label, size
 
 
-def _groups(count, pairs):
+def groups(count, pairs):
+    """The number of the group each of `count` things belongs to, from the pairs that hold together."""
     if not len(pairs):
         return np.arange(count)
     ones = np.ones(len(pairs), np.uint8)
     return connected_components(coo_matrix((ones, (pairs[:, 0], pairs[:, 1])), (count, count)), directed=False)[1]
 
 
-def _join_chains(edges):
-    """Joins two edges that meet, alone, at a node and carry the same flag."""
+def join_chains(edges):
+    """Joins two edges (a, b, line, flag) that meet, alone, at a node and carry the same flag."""
     edges = dict(enumerate(edges))
     touching = defaultdict(list)
     for i, (a, b, _, _) in edges.items():

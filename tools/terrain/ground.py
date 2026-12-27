@@ -2,11 +2,9 @@
 
 The layers are drawn on 25 m cells, strongest class last: forest, town, water, airfield. A 100 m cell is free when three
 quarters of it is; otherwise it takes the class that covers most of it. A cell that holds a building is never free: the
-layers miss many villages that the map draws, and the buildings read on the map tiles say where they are. Where the relief is not
-known, only water is kept: the rest is outside.
+layers miss many villages that the map draws, and the buildings read on the map tiles say where they are.
 
-    python3 ground.py --layers <edition> --airfields <Syria.json> --buildings <buildings.npz> \
-        --elevation elevation.npy --out <sections>
+    python3 ground.py --layers <edition> --airfields <Syria.json> --buildings <buildings.npz> --out <sections>
 """
 import json
 
@@ -14,10 +12,10 @@ import numpy as np
 
 from layers import edges_of, edition_of, polygon_edges
 from packing import pack_grid
-from theatres import CELL_M, GRIDS, grid_of, section_parser, write_section
+from theatres import CELL_M, grid_of, section_parser, write_section
 
-CLASSES = ['free', 'water', 'forest', 'town', 'airfield', 'outside']
-FREE, WATER, FOREST, TOWN, AIRFIELD, OUTSIDE = range(6)
+CLASSES = ['free', 'water', 'forest', 'town', 'airfield']
+FREE, WATER, FOREST, TOWN, AIRFIELD = range(5)
 FINE = 4                    # fine cells along a side of a cell
 FREE_SHARE = 0.75
 AIRFIELD_SHARE = 0.25
@@ -105,8 +103,8 @@ def classify(fine):
     return out
 
 
-def ground(theatre, grid, layers, airfields, buildings, known):
-    """The class of every cell of the grid; `known` says where the relief is known."""
+def ground(theatre, grid, layers, airfields, buildings):
+    """The class of every cell of the grid."""
     drawn = [(FOREST, polygon_edges(layers, 'forets', theatre)), (TOWN, polygon_edges(layers, 'agglomerations', theatre)),
              (WATER, polygon_edges(layers, 'eau', theatre)), (AIRFIELD, airfield_edges(airfields))]
     out = np.empty((grid.rows, grid.columns), np.uint8)
@@ -117,7 +115,6 @@ def ground(theatre, grid, layers, airfields, buildings, known):
             fine[fill(edges, grid, row * FINE, rows * FINE)] = value
         out[row:row + rows] = classify(fine)
     out[building_cells(buildings, grid) & (out == FREE)] = TOWN
-    out[~known & (out != WATER)] = OUTSIDE
     return out
 
 
@@ -126,13 +123,11 @@ def main():
     p.add_argument('--layers', required=True, help='an edition of the map layers')
     p.add_argument('--airfields', required=True, help='the airfields read in the game, dcs-airfields-v1')
     p.add_argument('--buildings', required=True, help='the buildings, from extract_buildings.py')
-    p.add_argument('--elevation', required=True, help='the altitudes, from elevation.py')
     a = p.parse_args()
     grid = grid_of(a)
-    known = ~np.isnan(grid.part_of(GRIDS[a.theatre], np.load(a.elevation, mmap_mode='r')))
     with open(a.airfields, encoding='utf-8') as f:
         airfields = json.load(f)
-    cells = ground(a.theatre, grid, a.layers, airfields['airdromes'], np.load(a.buildings)['buildings'], known)
+    cells = ground(a.theatre, grid, a.layers, airfields['airdromes'], np.load(a.buildings)['buildings'])
     data, meta = pack_grid(cells, grid)
     write_section(a.out, 'ground', data, {**meta, 'classes': CLASSES}, [edition_of(a.layers), airfields['source']])
 
