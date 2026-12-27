@@ -19,7 +19,7 @@ import { createGenerator } from './ui/panels/order.js';
 import { settingsPanel } from './ui/panels/settings.js';
 import { triggersPanel } from './ui/panels/triggers.js';
 import { sayRefusal } from './ui/refusals.js';
-import { language, mapReady, onLanguage, onUnits, prepareMap, units } from './ui/rp.js';
+import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, units } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
 import { followTerrain } from './ui/terrain.js';
 import { useUnits } from './ui/units.js';
@@ -53,6 +53,7 @@ mapReady().then(async () => {
     useUnits(units());
     shell.render();
   });
+  onSymbols(shell.render);
   await keeper.start();
   shell.render();
   globalThis.missionGenerator = app;       // for the console and the tests of the page

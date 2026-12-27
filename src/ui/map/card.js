@@ -20,9 +20,9 @@ export function createCard(app) {
     draw({ selected, reading, tables, nameOf }) {
       const thing = reading ? selected : null;      // the ruler and the pencil have a bar in its place
       element.hidden = !thing;
-      const parts = thing && content(app, thing, tables, nameOf(thing)), text = parts?.map(part => part.textContent).join();
-      if (thing && (shown?.thing !== thing || shown.text !== text)) {
-        shown = { thing, text };
+      const parts = thing && content(app, thing, tables, nameOf(thing)), html = parts?.map(part => part.outerHTML).join();
+      if (thing && (shown?.thing !== thing || shown.html !== html)) {
+        shown = { thing, html };
         element.replaceChildren(...parts);
       }
     },

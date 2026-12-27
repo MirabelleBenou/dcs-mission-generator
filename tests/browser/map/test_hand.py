@@ -172,6 +172,15 @@ def test_the_panel_opens_the_unit_in_the_list_of_its_group(desk):
     assert desk.chosen() == ('group', group['id'], False)
 
 
+def test_when_the_unit_in_hand_goes_away_its_group_is_in_hand(desk):
+    group = put(desk)
+    for take_away in (lambda: desk.page.keyboard.press('Delete'), lambda: desk.button('choose.count.less').click()):
+        desk.choose('unit', desk.group(group['id'])['units'][1]['id'])
+        take_away()
+        assert desk.chosen() == ('group', group['id'], False)
+    assert len(desk.group(group['id'])['units']) == 2
+
+
 def test_enter_in_the_middle_of_the_map_never_puts_one_thing_on_another(desk):
     desk.tool('unit')
     desk.page.locator('#map').focus()

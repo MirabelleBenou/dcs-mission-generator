@@ -30,7 +30,7 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [], units: [], layers: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], units: [], layers: [], symbols: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -99,10 +99,17 @@ function listen() {
     if (mode() !== before) tell('mode', mode());
   };
   const innerDisplay = saveDisplay;
+  let drawnAs = null;
   saveDisplay = () => {
     innerDisplay();
     tell('display');
+    // its menu also writes at each step of a slider: what draws a symbol only hears of a change of drawing
+    const { symbols } = display();
+    if (symbols === drawnAs) return;
+    drawnAs = symbols;
+    tell('symbols');
   };
+  mapReady().then(() => { drawnAs = display().symbols; });
   const innerPersist = persistLayers;
   persistLayers = () => {
     const kept = innerPersist();
@@ -266,6 +273,8 @@ export const onTap = fn => listeners.tap.push(fn);
 export const display = () => ({ routes: DISP.routes, threats: DISP.threats, symbols: DISP.symSet });
 /** @param {() => void} fn */
 export const onDisplay = fn => listeners.display.push(fn);
+/** Another drawing of the symbols, NATO or silhouettes: all that shows one is to be drawn again. @param {() => void} fn */
+export const onSymbols = fn => listeners.symbols.push(fn);
 /** The units of the Display menu. @returns {import('./units.js').Units} */
 export const units = () => ({ ...RPMM.state().units });
 /** @param {() => void} fn */

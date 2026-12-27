@@ -98,7 +98,7 @@ class Editor:
         return self.page.locator('.mg-tools').get_by_role('button', name=TEXTS[key], exact=True)
 
     def mark(self, grip):
-        return self.page.locator(f'[data-grip="{grip}"]')
+        return self.page.locator(f'.mg-mark[data-grip="{grip}"]')
 
     def tap(self, place):
         self.tap_at(*self.spot(place))
