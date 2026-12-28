@@ -46,8 +46,8 @@ mapReady().then(async () => {
     outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
     commands: [view3d(app)],
   });
+  followDrawings(app);                // first: a mission that opens is shown whole, with its drawings
   drawMission(app, shell.tapGround);
-  followDrawings(app);
   followProfile(app);
   onLanguage(code => {
     useLanguage(code, texts[code]);
