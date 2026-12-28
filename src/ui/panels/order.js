@@ -1,5 +1,6 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 import { draw } from '../../engine/draw.js';
+import { showDraw } from '../map/map.js';
 import { blankMission } from '../../core/blank.js';
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
@@ -7,9 +8,9 @@ import { groupById, groups } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { button, message, relabel } from '../kit.js';
 import { localName } from '../names.js';
-import { groupOfRef, objectiveOf, titleOf } from '../titles.js';
+import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
-import { showOnMap, theatreName } from '../rp.js';
+import { theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
 import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn } from './asked.js';
@@ -166,16 +167,11 @@ function place(app, form, tries = {}) {
   if (!tried.ok) return refusalText(tried.error);
   if (!app.store) app.openMission(store);
   store.run('apply_batch', batch, 'op.generate');
-  showWhole(store.state);
+  showDraw(app);
   return '';
 }
 
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
-
-function showWhole(state) {
-  const objective = objectiveOf(state), players = groups(state).filter(group => group.players);
-  showOnMap([objective, ...players].filter(Boolean));
-}
 
 /** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched its site. */
 export function slotOf(state, groupId) {
