@@ -4,7 +4,9 @@ import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
 import { exportLayers } from '../export/layers.js';
 import { exportPackages } from '../export/packages.js';
-import { withDcsTexts, withLevel } from '../export/in_dcs.js';
+import { withF10 } from '../export/f10.js';
+import { dcsMaps, drawOf, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
+import { SIZE_PX } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
 import { exportWork } from '../export/work.js';
 import { el } from './dom.js';
@@ -12,7 +14,8 @@ import { fileName, giveFile } from './files.js';
 import { triedInDcs } from './home.js';
 import { t } from './i18n.js';
 import { button, card, message, note, openWindow, tick } from './kit.js';
-import { titleOf } from './titles.js';
+import { pngOf } from './png.js';
+import { sideOfPlayers, titleOf } from './titles.js';
 import { checksOf } from './panels/checks.js';
 import { sayRefusal } from './refusals.js';
 import { countOf } from './sets.js';
@@ -67,11 +70,12 @@ const isOurs = ({ fileName, file }) => !fileName || file.whose === 'ours';
 
 /**
  * A mission of ours takes the briefing. The file of somebody else never gets one by itself, whatever was changed in it: only when the
- * generator has put a mission there and nobody has written its text.
+ * generator has put a mission there since it was opened, and nobody has written its text. A draw that came in the file without a briefing
+ * was given so on purpose.
  */
-function takesBriefing({ store: { state }, work }) {
-  const isDrawn = Boolean(state.meta.generator?.summary);
-  return isOurs(work) || (work.ownBriefing ?? (work.file.whose === 'none' && isDrawn));
+function takesBriefing({ store: { state }, work, work: { file } }) {
+  const draw = drawOf(state);
+  return isOurs(work) || (work.ownBriefing ?? (file.whose === 'none' && draw !== null && draw !== file.draw));
 }
 
 function briefingChoice(app) {
@@ -84,11 +88,34 @@ function briefingChoice(app) {
 }
 
 /**
- * The mission as the .miz has it. A file of ours that nobody touched keeps its briefing to the letter.
+ * The mission as the .miz has it, with its briefing and what is drawn for the F10 map. A file of ours that nobody touched is the same, to
+ * the letter.
  * @param {import('./app.js').App} app
  * @returns {{ ok: true, state: Object } | { ok: false, error: { code: string, params: Object } }}
  */
 export function missionToGive(app) {
+  const told = withBriefing(app), { state } = app.store;
+  if (!told.ok || (told.state === state && !app.isTouched())) return told;
+  return withF10(told.state, { tables: loadTables(), side: sideOfPlayers(app) });
+}
+
+/**
+ * The same with the maps of its briefing, that only the browser can turn into pictures. A mission is given without them if it cannot, and
+ * `lacksMaps` says so.
+ */
+export async function missionWithMaps(app) {
+  const written = missionToGive(app);
+  if (!written.ok || (written.state === app.store.state && !app.isTouched())) return written;
+  const { blue, red } = dcsMaps(written.state, toldWith(app)), draw = async svg => svg && pngOf(svg, SIZE_PX);
+  const tables = loadTables();
+  try {
+    return withMaps(written.state, { tables, maps: { blue: await draw(blue), red: await draw(red) } });
+  } catch {
+    return { ...withMaps(written.state, { tables, maps: { blue: null, red: null } }), lacksMaps: true };
+  }
+}
+
+function withBriefing(app) {
   const { store: { state }, work, work: { file } } = app, tables = loadTables(), asIs = { ok: true, state };
   const isSameLevel = work.intel === (file.intel ?? 'known');
   if (!takesBriefing(app)) return isSameLevel ? asIs : withLevel(state, { tables, intel: work.intel });
@@ -126,10 +153,11 @@ export const mizOutput = {
   async run(app) {
     const name = `${nameOf(app)}.miz`;
     try {
-      const written = missionToGive(app);
+      const written = await missionWithMaps(app);
       if (!written.ok) return sayRefusal(written.error);
       giveFile(name, await saveMiz(written.state));
-      done(name);
+      if (written.lacksMaps) message(t('briefingMap.failed'));
+      else done(name);
     } catch (error) {
       if (typeof error.code !== 'string') throw error;
       sayRefusal(error);

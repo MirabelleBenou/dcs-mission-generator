@@ -217,6 +217,8 @@ p.mg-label { margin-top: 14px; }
 }
 #mg .mg-line:hover { background: var(--mg-chosen); }
 .mg-corrected { padding-left: 8px; border-left: 3px solid var(--mg-accent); }
+.mg-map-picture { display: block; width: 100%; max-width: 600px; height: auto; margin: 8px 0; border-radius: 6px; }
+.mg-unread { margin: 0; padding: 6px 0; color: var(--mg-text-2); overflow-wrap: anywhere; }
 
 /* ---------- home, "Finish…" ---------- */
 .mg-kept { padding-bottom: 10px; }

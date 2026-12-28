@@ -22,15 +22,7 @@ def tab(online):
 
 
 def step(mission, gesture, label='op.trigger'):
-    """One gesture is one step of undo. On a phone, the buttons that undo are on the map."""
-    if mission.page.locator('.mg-commands').is_visible():
-        return mission.step(gesture, label)
-
-    def then_to_the_map():
-        gesture()
-        mission.tab('map')
-    mission.step(then_to_the_map, label)
-    mission.tab('triggers')
+    mission.step_in('triggers', gesture, label)
 
 
 def click(mission, name):

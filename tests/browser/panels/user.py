@@ -120,6 +120,17 @@ class Mission:
         redo.click()
         assert page.evaluate('missionGenerator.store.state === after'), label
 
+    def step_in(self, tab, gesture, label):
+        """The same from a tab. On a phone, the buttons that undo are on the map."""
+        if self.page.locator('.mg-commands').is_visible():
+            return self.step(gesture, label)
+
+        def then_to_the_map():
+            gesture()
+            self.tab('map')
+        self.step(then_to_the_map, label)
+        self.tab(tab)
+
     # ---- the generator
 
     def draw(self, seed='TIR-1', genre=None, **ticks):
