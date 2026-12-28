@@ -174,20 +174,25 @@ export function tasksAt(state, groupId, index) {
   return entriesOf(list(get(placement?.table, 'route', 'points'))[index]).map((entry) => entryView(entry, placement.category));
 }
 
-/** The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. */
+/**
+ * The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. The file says where one that goes
+ * with a unit is from there; here it is where it stands as the mission starts.
+ */
 export function zones(state) {
   return zoneTables(state.docs.mission.root).map((zone) => {
-    const corners = list(get(zone, 'verticies')).map((c) => ({ x: number(get(c, 'x')), y: number(get(c, 'y')) }));
+    const linkedTo = number(get(zone, 'linkUnit'), null),
+      carrier = linkedTo === null ? null : groupOfUnit(state, linkedTo)?.units.find(({ id }) => id === linkedTo);
+    const place = (table) => ({ x: number(get(table, 'x')) + (carrier?.x ?? 0), y: number(get(table, 'y')) + (carrier?.y ?? 0) });
+    const corners = list(get(zone, 'verticies')).map(place);
     return {
       id: get(zone, 'zoneId'),
       name: translated(state, get(zone, 'name')),
       shape: get(zone, 'type') === 2 ? 'quad' : 'circle',
-      x: number(get(zone, 'x')),
-      y: number(get(zone, 'y')),
+      ...place(zone),
       radiusM: number(get(zone, 'radius')),
       corners: corners.length ? corners : null,
       hidden: get(zone, 'hidden') === true,
-      linkedTo: number(get(zone, 'linkUnit'), null),
+      linkedTo,
     };
   });
 }

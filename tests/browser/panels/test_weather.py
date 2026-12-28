@@ -122,14 +122,28 @@ def test_what_the_players_are_told_is_the_wind_of_their_base(settings, size):
     assert re.search(r'240°? .*22 kt', said), said
 
 
-def test_the_sky_is_picked_by_its_picture_with_the_keyboard(settings):
+@pytest.mark.parametrize('language, name', [('fr', 'Couvert et pluie 1'), ('en', 'Overcast And Rain 1')])
+def test_each_preset_has_a_sky_of_its_own_named_in_the_language(settings, language, name):
+    mission = settings(language=language)
+    click(mission, 'weather.mode=preset')
+    click(mission, 'weather.preset')
+    skies = mission.page.evaluate("""() => [...document.querySelectorAll('.mg-skies button')].map(tile => ({ name: tile.name,
+      said: tile.querySelector('b').textContent, sky: tile.querySelector('svg').innerHTML, sun: Boolean(tile.querySelector('.mg-sky-sun')),
+      rain: Boolean(tile.querySelector('.mg-sky-rain')) }))""")
+    assert len({sky['sky'] for sky in skies}) == len({sky['said'] for sky in skies}) == 35
+    assert [sky['said'] for sky in skies if sky['name'] == 'preset=RainyPreset1'] == [name]
+    assert sum(sky['rain'] for sky in skies) == 7 and not any(sky['rain'] and sky['sun'] for sky in skies)
+    assert mission.page.locator('.mg-window img').count() == 0
+
+
+def test_the_sky_is_picked_by_its_drawing_with_the_keyboard(settings):
     mission = settings()
     click(mission, 'weather.mode=preset')
     keys = mission.page.keyboard
     mission.field('weather.preset').focus()
     keys.press('Enter')
     window = mission.page.locator('.mg-window')
-    assert window.get_by_role('radio').count() == 35 and window.locator('img').count() == 34
+    assert window.get_by_role('radio').count() == 35 and window.locator('svg.mg-sky-picture').count() == 35
     assert window.get_by_role('radio', checked=True).evaluate('tile => tile === document.activeElement')
 
     def pick():

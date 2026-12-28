@@ -7,6 +7,7 @@
  */
 import { asRead, assign, fromJS, get, list } from '../lua.js';
 import { freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
+import { heldAt, linkedTo } from '../links.js';
 import { groupById } from '../views.js';
 import { indexOf, zoneTables } from '../walk.js';
 import { isCited } from '../references.js';
@@ -113,7 +114,7 @@ export function nextSentenceId(state, tables) {
 export function writeSentence(ctx, state, { id, recipe, name, values, made }, old = null, { afresh = false } = {}) {
   const [worded, keys] = putTexts(state, values, old?.made.keys ?? {});
   const stays = old && !afresh && isSamePlace(middleOf(old.values), middleOf(values));
-  const [zoned, zoneId] = putCircle(ctx, worded, { id: old?.made.zoneId, stays }, name, zoneOfValues(state, values));
+  const [zoned, zoneId] = putCircle(ctx, worded, { id: old?.made.zoneId, stays }, name, zoneOfValues(state, { recipe, values }));
   const parts = { keys: { ...made?.keys, ...keys }, ...(zoneId && { zoneId }), ...namedBy(state, values, recipe) },
     sentence = { id, recipe, name, values, made: parts };
   const next = putRules(zoned, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
@@ -155,13 +156,18 @@ const isSamePlace = (a, b) => a?.kind === b?.kind && a?.id === b?.id;
 /** The state with the zone of a sentence, made or changed, and its id. `stays`: only its radius changes. */
 function putCircle(ctx, state, { id: oldId, stays }, name, circle) {
   if (!circle) return [state, undefined];
-  const { radiusM, ...pos } = circle,
-    old = oldId && zoneTable(state, oldId);
-  if (old) return [putZone(state, old, assign(old, { ...(!stays && pos), radius: radiusM })), oldId];
-  const free = freeName(name, usedNames(state).zone),
-    added = addZone.run({ ...ctx, state, terrain: null }, { name: free, shape: 'circle', pos, radiusM }); // the place is taken already
-  return [added.state, added.zoneId];
+  const { radiusM, carrier, x, y } = circle,
+    old = oldId && zoneTable(state, oldId),
+    place = carrier ? linkedTo(carrier, { x, y }) : heldAt({ x, y });
+  if (old) return [putZone(state, old, assign(old, { ...(!stays && place), radius: radiusM })), oldId];
+  const free = freeName(name, usedNames(state).zone);
+  const { state: added, zoneId } = addZone.run({ ...ctx, state, terrain: null }, { name: free, shape: 'circle', pos: { x, y }, radiusM });
+  const zone = zoneTable(added, zoneId);
+  return [carrier ? putZone(added, zone, assign(zone, place)) : added, zoneId];
 }
+
+/** The zones that are those of our sentences. @returns {Set<number>} */
+export const ownZones = (state, tables) => new Set(sentencesOf(state, tables).flatMap(({ made }) => made.zoneId ?? []));
 
 /** Makes the group that a sentence calls wait. Each of our sentences that calls it remembers that it did not wait before them. */
 function holdGroup(state, sentence, old) {

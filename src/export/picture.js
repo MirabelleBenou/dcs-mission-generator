@@ -80,8 +80,8 @@ export const isTown = ({ name }) => !NOT_A_TOWN.test(name);
 /**
  * @param {import('../core/state.js').State} state
  * @param {PictureOptions} [options]
- * @returns {{ picture: Picture, warnings: Warning[], namesIn: (texts: { key: string, text: string }[]) => Warning[] }}  `namesIn` finds,
- *   in what somebody typed, the names that this level hides
+ * @returns {{ picture: Picture, warnings: Warning[], namesIn: (texts: { key: string, text: string }[]) => Warning[], known: Set<number> }}
+ *   `namesIn` finds, in what somebody typed, the names that this level hides; `known`: the groups of the enemy that this level tells
  */
 export function pictureOf(state, { intel = 'known', side: wanted, attackers, terrain = null } = {}) {
   if (!LEVELS.includes(intel)) throw new RangeError(`no level of intelligence is called ${intel}`);
@@ -138,7 +138,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),
   };
-  return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };
+  const known = [...told, ...(intel === 'none' ? [site?.main].filter(Boolean) : (site?.groups ?? []))];
+  return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups), known: new Set(known.map(({ id }) => id)) };
 }
 
 /**

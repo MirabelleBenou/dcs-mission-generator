@@ -58,9 +58,10 @@ export function writeOperations(world, scene, drawn, flights) {
 function writeSignal({ world, scene, push }, { site, friends, enemy }) {
   const { signal } = scene.story;
   if (!signal || world.mission.signals.length) return [];
-  const { menuText } = startValues(world.tables, 'radioCommand', world.order.lang);
+  const recipe = 'radioCommand', { lang } = world.order;
+  const { menuText } = startValues(world.tables, recipe, lang), name = world.tables.triggerRecipes.recipes[recipe].title[lang];
   const at = { kind: 'group', id: signal.on === 'friends' ? friends : enemy };
-  const index = push('add_trigger', { recipe: 'radioCommand', values: { menuText, colour: signal.colour, at, side: world.order.side } });
+  const index = push('add_trigger', { recipe, name, values: { menuText, colour: signal.colour, at, side: world.order.side } });
   // between two forces of the user, it belongs to no site of ours: the next draw takes it away
   return [{ sentenceId: `$${index}.sentenceId`, site: site ?? '', ...signal, menuText }];
 }

@@ -126,7 +126,7 @@ meta = {
 }
 ```
 
-`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, x, y, headingDeg, units, route, hidden, lateActivation, followsRoads, players, orders, meta`…; the types are at the head of the file), cached per table. A group is where its first unit is. Also: `tasksAt(state, groupId, index)`, what a point of a route tells the group (section 6), `groupById`, `groupOfUnit`, `zones`, `triggers`, `drawings`, `clock`, `briefing`, `weather`, `countriesOfSides`, `bullseyes`, `airbaseSides`. Nothing outside `src/core` walks the Lua tables.
+`src/core/views.js` reads the tree for everybody else: `groups(state)` gives one frozen `GroupView` per group (`id, name, side, country, category, x, y, headingDeg, units, route, hidden, lateActivation, followsRoads, players, orders, meta`…; the types are at the head of the file), cached per table. A group is where its first unit is. Also: `tasksAt(state, groupId, index)`, what a point of a route tells the group (section 6), `groupById`, `groupOfUnit`, `zones`, `triggers`, `drawings`, `clock`, `briefing`, `weather`, `countriesOfSides`, `bullseyes`, `airbaseSides`. Nothing outside `src/core` walks the Lua tables. A zone that goes with a unit (`linkedTo`) is given where it stands as the mission starts; the file has its place from the unit.
 
 ## 6 · Operations — `src/core/ops/`
 
@@ -195,7 +195,7 @@ set_weather({
 - **Fog** goes in `fog2`, the form that DCS keeps; the old one is read when there is no other. `autoFog` lets DCS make it. DCS does not have fog and dust at once: FOG_AND_DUST.
 - **A dynamic weather** has no cloud and no wind of ours: NO_WIND_IN_DYNAMIC. Nobody can foretell it, and the briefing says so.
 - `sunTimes({ date, lat, lon, utcOffsetH })`: by the clock of the map (`tables.weather.utcOffsetH`), good to a minute or two; no entry for a map whose clock nobody has read.
-- `tables.weather` and `tables.cloudPictures` come from `tools/tables/build_weather.py`, which takes them from the Weather Editor of Mission Tools.
+- `tables.weather` comes from `tools/tables/build_weather.py`: the presets from the Weather Editor of Mission Tools, their layers (`layers: [[cover, baseM]]`) from DCS Real Weather. There is no picture of the game in the repository: `skyPicture(name, preset)` of `src/ui/panels/weather/sky.js` draws each sky from its layers.
 
 **What names a thing** is in one list, `src/core/citations.js`. An id that is free again is not given to another thing as long as something in the file says that number, in a field that we know or not.
 
@@ -509,7 +509,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `triggers/` | the tab of the triggers: `panel.js`; `sentence.js`, a sentence of ours whose blanks are its buttons; `blank.js` and `spot.js`, the choice that opens under it, and the finger on the map; `new.js`, the twelve as they would read here; `offered.js`, what suits a draw; `file.js`, those of the file; `of_group.js`, the section of a group; `words.js` and `write.js`, how a sentence reads and how it is written |
 | `scripts/` | the scripts of the user, a section of the settings |
 | `templates/` | the window of the templates: `filters.js` and `footprint.js` (pure), `plan.js` from above and to scale, `preview.js` in 3D, `shelf.js` those that the device keeps, `editor.js` and `hands.js` to change one |
-| `weather/` | the weather in the settings: `section.js` (its three ways), `clouds.js`, `wind.js`, `air.js`, `centres.js` with its `chart.js`; `sun.js` is a line of the date |
+| `weather/` | the weather in the settings: `section.js` (its three ways), `clouds.js`, `sky.js` (the drawing of a preset), `wind.js`, `air.js`, `centres.js` with its `chart.js`; `sun.js` is a line of the date |
 
 | file of `equipment/` | what it holds |
 |---|---|
@@ -564,12 +564,12 @@ DCS holds a trigger twice: `trigrules`, as its author wrote it, and `trig`, the 
 **A sentence** is one trigger, or two, that we write with conditions and actions of the DCS editor, never a script. There are twelve, a closed list: `data/tables/trigger_recipes.json` (`tables.triggerRecipes`) has the title, the sentence with its `{blanks}`, the traps and the fields of each, in French and in English; `sentences.js` has what each one writes.
 
 ```js
-startOf(ctx, recipe, { side, language, nameOf?, calls? })   // starts.js: { values }, true in this mission as they stand, or { lacks }
+startOf(ctx, recipe, { side, language, toldAs?, calls? })   // starts.js: { values }, true in this mission as they stand, or { lacks }
 proposalsFor(ctx, wish)                               // proposals.js: two or three `{ recipe, values }` that suit the last draw
 add_trigger({ recipe, name?, values })                // { sentenceId, values, traps, warnings }
 set_trigger({ sentenceId, name?, values? })           // only what changes; null empties a blank; no values: written again
 delete_trigger({ sentenceId })
-list_triggers({})                                     // { sentences, fromFile, scripts }
+list_triggers({ untold? })                            // { sentences, fromFile, scripts }; untold: { side, names }, what players must not read
   // sentences: [{ id, recipe, name, values, places, zoneId, traps, problems: [{ code, params, refs }] }]
   // fromFile:  [{ index, name, kind, event, conditions: [Piece], actions: [Piece], missing: [{ field, kind, id }] }]
   // scripts:   [{ name, loadAt, problems }], in the order in which they load
@@ -579,11 +579,12 @@ describeTrigger(state, index, tables)                 // describe.js: one of `fr
 - **Fields.** `type` says what a blank takes: `group` (a `groupId`, of one of `categories`), `place` and `target` (a ref), `metres`, `seconds`, `percent`, `number` (with `min`, `max`, `default`; `shownIn` is the unit for the screen), `text` (with a `start` in each language), `choice`, `side`. A `side` that is not given is found: that of the flight, else the only side with players, else the one that faces the group; else MISSING_FIELD.
 - **A sentence id is not a trigger id.** A trigger is known by its place in the list (`{ kind: 'trigger', id: place }`), which can change; a sentence by its id, which does not (`{ kind: 'sentence', id }` in `changed`).
 - **What a sentence starts with** is about the mission that is open: its objective, the patrol closest to it, the hour at which its players arrive, a distance at which none of them is when it starts. A group that already waits is called first, none is called twice, and nothing is offered that a check would complain of. `unseen` in the table: nobody has seen this sentence play in DCS yet, and the screen says so.
-- **Its zone** goes around what it names. When somebody moves it, it stays there while the words change (`ZONE_APART` says how far it is); `set_trigger` without `values`, or another place, puts it back.
+- **Its zone** goes around what it names. When somebody moves it, it stays there while the words change (`ZONE_APART` says how far it is); `set_trigger` without `values`, or another place, puts it back. **Around a group that has a way to go, it goes with it**: `linkUnit` on the first unit, as the DCS editor writes it (`src/core/links.js`), since the players meet a column somewhere else than where it starts. Two exceptions: the convoy that the sentence itself holds, and a group that comes later. When the group gets its route after the sentence was written, `ZONE_STAYS_BEHIND` says so. Nobody has seen such a zone play in DCS yet, and the screen says it.
 - **Pieces.** `{ code, known, values }`: `code` is a predicate, `and` or `or`; the sentence of each is in `data/tables/trigger_catalog.json` (`tables.triggerCatalog`: `predicates`, `joins`, `kinds`, `events`). One that is not `known` is shown by its name. A value has a `type`, a `value`, and for a thing its `ref`, its `label` and whether it is `missing`. A script is said (number of lines, first line), never shown.
 - **What goes with a sentence.** Its texts are in the dictionary, its zone is its own. The group that it calls gets `lateActivation`, and loses it when no trigger calls it any more, unless it waited before us.
 - **The notes** say which sentence was written with which values. They are compared with the mission each time: a sentence that was changed in the DCS editor is a trigger of the file from then on (NOT_OURS).
 - **Scripts.** `set_file({ name, text?, loadAt? })` gives one another text or another hour. The few lines typed on the screen are `mission_lines.lua`, which loads after all the others. `add_file({ name, text, loadAt? })`: the file goes in the .miz as it is and loads when the mission starts, or one second later (`afterLibraries`), in the order of the list. `lua-check.js` reads it as the Lua 5.1 of DCS would: BAD_LUA, LUA_LIMIT. What asks for `os`, `io`, `lfs`, `require` or `package` is taken, with a warning.
+- **What the players may read.** The core does not know what they are told; whoever calls it says so. `namesFor(state, { intel, side }, titleOf)` of `src/export/names.js` gives `toldAs(group)`, the name that the briefing gives a group of the enemy, or null, which `startOf` writes in a menu, and `untold`, which `list_triggers` and `check` take: a menu, or the message of the start, that has one of these names is said (`NAME_TOLD`). The texts that show later are not looked at: they tell what has just happened.
 - **Checks.** `check.js` gives `sentenceProblems` and `scriptProblems`, in the form of the entries of `CHECKS` in `checks.js`, and `sentencesNaming`, in the form of `referencesTo`, for the names that the file does not say.
 
 ## 12 · What goes out — `src/export/`
