@@ -5,6 +5,7 @@ import { withMeta } from '../../../src/core/state.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { dcsTexts } from '../../../src/export/in_dcs.js';
 import { exportLayers } from '../../../src/export/layers.js';
+import { toldHour } from '../../../src/export/story.js';
 import { GOAL, HOME, Mission, PLACES, ROUTE } from './missions.js';
 
 const near = (north, east) => ({ x: GOAL.x + north, y: GOAL.y + east });
@@ -157,4 +158,11 @@ test('the troops to help are on the map layer as well', () => {
   const { file } = exportLayers(support(), { seed: 's' });
   assert.equal(JSON.stringify(file).match(/"lat"/g).length >= 3, true);
   assert.ok(file.layers[0].items.some(({ sidc }) => sidc?.[1] === 'F'), 'a friend');
+});
+
+test('an hour of a column is round on the clock, to five minutes, but with « exact »; any other hour is to the minute', () => {
+  const hourOf = (genre, intel, seconds) => toldHour({ genre }, seconds, { startS: 19680, intel }) + 19680;
+  // 05:28 and 59 min 40 s: 06:27:40
+  assert.deepEqual(['known', 'none', 'exact'].map((intel) => hourOf('interdiction', intel, 3580)), [23400, 23400, 23280]);
+  assert.equal(hourOf('support', 'known', 3580), 23280);
 });

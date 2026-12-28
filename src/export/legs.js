@@ -40,13 +40,20 @@ export function together(flights, and = () => null) {
   return [...groups.values()];
 }
 
-/** How close a route comes to a place, in metres. */
-export function passesAtM(route, place) {
-  const toLeg = (a, b) => {
+/**
+ * Where a route comes closest to a place: how far from it, and at what hour, as if each leg were flown at one speed.
+ * @param {{ x: number, y: number, etaS: number }[]} route
+ * @returns {{ awayM: number, etaS: number }}
+ */
+export function closestTo(route, place) {
+  const onLeg = (a, b) => {
     const [dx, dy] = [b.x - a.x, b.y - a.y],
       square = dx * dx + dy * dy,
       share = square ? Math.min(1, Math.max(0, ((place.x - a.x) * dx + (place.y - a.y) * dy) / square)) : 0;
-    return Math.hypot(a.x + share * dx - place.x, a.y + share * dy - place.y);
+    return { awayM: Math.hypot(a.x + share * dx - place.x, a.y + share * dy - place.y), etaS: a.etaS + share * (b.etaS - a.etaS) };
   };
-  return Math.min(...route.map((p, i) => toLeg(route[Math.max(0, i - 1)], p)));
+  return route.map((p, i) => onLeg(route[Math.max(0, i - 1)], p)).reduce((best, one) => (one.awayM < best.awayM ? one : best));
 }
+
+/** How close a route comes to a place, in metres. */
+export const passesAtM = (route, place) => closestTo(route, place).awayM;
