@@ -33,8 +33,7 @@ export function scaleOf({ atS, members }) {
 export function timelineSection(app) {
   const { state } = app.store, team = teamOf(state, groups(state));
   if (!team) return null;
-  // to the nearest minute, as the briefing says them
-  const { startS } = clock(state), hour = seconds => hourText(Math.round((startS + seconds) / MINUTE) * MINUTE), scale = scaleOf(team);
+  const { startS } = clock(state), hour = seconds => hourText(startS + seconds), scale = scaleOf(team);
   return section({ id: 'mission.timeline', title: t('timeline.title'), summary: t('timeline.hour', { hour: hour(team.atS) }), body: [
     el('div', { class: 'mg-timeline', 'data-side': team.side },
       axis(scale, team), ...team.members.map(member => line(app, member, { scale, hour })), legend()),

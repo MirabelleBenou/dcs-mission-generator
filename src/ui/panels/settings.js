@@ -29,7 +29,7 @@ function settings(app) {
     el('div', { class: 'mg-pad' }, textField({ label: t('settings.name'), name: 'settings.name', value: briefing(state).title,
       placeholder: app.work.fileName, onChange: title => { act(app, 'set_briefing', { title: title.trim() }, 'op.title'); } }),
     segmented({ label: t('order.side'), name: 'settings.side', value: sideOfPlayers(app) ?? '', onChange: side => app.setWork({ side }),
-      options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) })),
+      options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) }), note(t('settings.side.text'))),
     dateSection(app, clock(state)), weatherSection(app), scriptsSection(app),
     sidesSection(app, countriesOfSides(state)), basesSection(app));
 }

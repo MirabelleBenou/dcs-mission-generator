@@ -281,6 +281,11 @@ export function randomMission(n) {
     const more = { task: pick(['CAS', 'CAP', 'SEAD', 'Nothing', undefined]) };
     m.flight(ours, `VOL ${n}-${i}`, pick(['Mi-24P', 'Mi-8MT', 'F-4E-45MC', 'UH-1H']), 1 + upTo(4), points, { ...start, ...more });
   }
+  for (let i = upTo(3); i > 0; i--) {
+    const points = [HOME, near(30000), { x: at.x, y: at.y }, HOME].map((p, k) => ({ ...p, etaS: maybe(0.8) ? 900 * k : 0 })),
+      task = pick(['CAS', 'CAP', 'SEAD', 'AWACS', 'Refueling', 'Transport', 'Escort', 'Reconnaissance', 'AFAC', 'Nothing', undefined]);
+    m.flight(ours, `AILE ${n}-${i}`, pick(['F-4E-45MC', 'MiG-21Bis', 'E-3A']), 1 + upTo(4), points, { player: false, task, base: 38 });
+  }
   if (maybe(0.1)) m.weather({ fog2: { mode: 2 } });
   else if (maybe(0.3)) {
     const moment = (time) => [time, maybe(0.3) ? 0 : 50 + upTo(9000), 50 + upTo(400)];

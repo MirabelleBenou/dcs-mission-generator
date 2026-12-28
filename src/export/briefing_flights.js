@@ -5,6 +5,7 @@ import { legsOf, together } from './legs.js';
 
 const NEAR_BASE_M = 300000;
 const LOW_M = 50;
+const MOST_WING = 12;
 const ENGINES_OFF = ['parking', 'ground'];
 const NEEDS_BASE = ['parking', 'parkingHot', 'runway'];
 
@@ -56,8 +57,8 @@ function targetText(words, { role, target, aim, atS, isOld }) {
 
 export function executionLines(picture, words) {
   const { flights } = picture;
-  if (!flights.length) return withoutFlights(picture, words);
-  return [...wayLines(flights, words), ...(picture.team ? [] : waveLines(picture, words))];
+  const ways = flights.length ? wayLines(flights, words) : withoutFlights(picture, words);
+  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words)];
 }
 
 function wayLines(flights, words) {
@@ -96,6 +97,39 @@ function waveLines({ flights, story }, words) {
     ['execution.first', say('execution.first', first.ids)],
     ...others.map(({ ids, afterS }, i) => [`execution.then.${i + 1}`, say('execution.then', ids, { minutes: Math.round(afterS / 60) })]),
   ];
+}
+
+/** What the AI does on our side, one sentence a flight; those that work with the players are told with them. */
+function wingLines({ wing, team, startS }, words) {
+  const others = wing.filter(({ id }) => !team?.members.some((member) => member.id === id)),
+    left = others.length - MOST_WING;
+  const lines = others.slice(0, MOST_WING).map((flight) => [`execution.${flight.id}.ai`, wingText(words, flight, startS)]);
+  return left > 0 ? [...lines, ['execution.ai', words.say(`wing.more.${words.plural(left)}`, { n: left })]] : lines;
+}
+
+/** « RHINO (2 F-4E, IA) attaque l’objectif à 6 h 25. Départ de Hama. 305,000 MHz AM. » */
+function wingText(words, flight, startS) {
+  const { name, models, doing, isLate, aim, target, escorted, base, frequencyMhz, modulation } = flight,
+    at = target?.place.mgrs ? words.say('at', { mgrs: target.place.mgrs }) : '',
+    other = target ? words.ofThing(target.thing, 'the', { system: target.system }) : words.say('wing.other');
+  const parts = [
+    words.say(isLate ? 'wing.later' : `wing.${doing}`, {
+      ...{ flight: name, aircraft: words.list(models.map(({ model, count }) => `${count} ${model}`)), at },
+      ...{ target: aim === 'objective' ? words.say('team.objective') : other, escorted: escorted ?? words.say('wing.another') },
+      when: busyText(words, flight, startS, doing === 'attack' && at),
+    }),
+    base && words.say('wing.base', { fromBase: words.from(base) }),
+    frequencyMhz && words.say('team.frequency', { mhz: words.number(frequencyMhz, 3), modulation }),
+  ];
+  return parts.filter(Boolean).join(' ');
+}
+
+function busyText(words, { atS, fromS, untilS }, startS, isAfterPlace) {
+  const time = (seconds) => words.time(startS + seconds);
+  if (atS !== null) return words.say(isAfterPlace ? 'wing.afterPlace' : 'wing.at', { time: time(atS) });
+  if (fromS === null) return '';
+  if (untilS === null) return words.say('wing.from', { time: time(fromS) });
+  return words.say('wing.during', { from: time(fromS), to: time(untilS) });
 }
 
 function withoutFlights({ objective, bases }, words) {
