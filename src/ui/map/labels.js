@@ -1,13 +1,15 @@
 /**
- * The names on the map (K8): the objective, what is chosen, the points of the flights, the threats, and how many groups are folded. The
- * name of a thing can be touched, like its symbol.
+ * The names on the map (K8): the objective, what is chosen, the points of one flight and the names of the others on their routes, the
+ * threats, and how many groups are folded. The name of a thing can be touched, like its symbol.
  */
+import { isAircraft } from '../../core/kinds.js';
 import { map, toLatLng } from '../rp.js';
 import { offset } from '../../core/geo.js';
 import { t } from '../i18n.js';
 import { systemName } from '../names.js';
 import { distanceText } from '../units.js';
 import { markLayer } from './marks.js';
+import { mainFlight } from './profile_data.js';
 import { inside, sight, where } from './where.js';
 
 const LETTER_PX = 7.4, SIDES_PX = 14, HALF_HEIGHT_PX = 12;
@@ -15,6 +17,8 @@ const GAP_PX = 24, ABOVE_PX = 38;
 const LINE_PX = 18;               // from the line around what is in hand to the middle of its label
 const MOST_THREATS = 14, MOST_FLIGHTS = 6, MOST_UNITS = 300;
 const LONGEST = 24;
+const ALONG = [1 / 2, 1 / 3, 2 / 3, 1 / 5, 4 / 5]; // where a name may stand on a leg
+const APART_PX = 16;              // closer than that to another route, a name could be that of the other one
 
 const cut = text => (text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` : text);
 
@@ -37,6 +41,30 @@ export function placeLabels(labels, taken, size) {
     placed.set(key, spot);
   }
   return placed;
+}
+
+/**
+ * The places for a name on a route, the best first: away from the other routes, on the longest legs, in their middle. Pure.
+ * @typedef {{ x: number, y: number }} Point
+ * @param {Point[]} route @param {Point[][]} others  in pixels
+ * @returns {Point[]}
+ */
+export function placesOnRoute(route, others) {
+  const legsOf = points => points.slice(1).map((to, i) => [points[i], to]), theirs = others.flatMap(legsOf);
+  const between = ([a, b], part) => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part });
+  const legs = legsOf(route).sort((a, b) => lengthOf(b) - lengthOf(a));
+  const places = ALONG.flatMap(part => legs.map(leg => between(leg, part)));
+  const isApart = place => theirs.every(leg => toLeg(place, leg) >= APART_PX);
+  return [...places.filter(isApart), ...places.filter(place => !isApart(place))];
+}
+
+const lengthOf = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y);
+
+/** From a point to the closest one of a leg. */
+function toLeg({ x, y }, [a, b]) {
+  const [right, down] = [b.x - a.x, b.y - a.y], square = right ** 2 + down ** 2;
+  const part = square ? Math.min(1, Math.max(0, ((x - a.x) * right + (y - a.y) * down) / square)) : 0;
+  return Math.hypot(a.x + right * part - x, a.y + down * part - y);
 }
 
 function boxOf({ x, y, text, align }) {
@@ -99,16 +127,40 @@ export function labelLayer() {
     const { x, y } = spotOf(point);
     return marks.some(mark => Math.hypot(mark.x - x, mark.y - y) < GAP_PX);
   };
-  const flightPoints = ({ things, leads }) => {
+  // every flight has a « WP1 »: only one of them says its points, the chosen one or else the main one
+  const flightsOf = ({ things, selected, state }) => {
+    const flights = things.filter(({ kind, view }) => kind === 'group' && isAircraft(view.category) && view.route.length > 1);
+    const main = flights.find(thing => thing === selected) ?? flights.find(({ id }) => id === mainFlight(state)?.id);
+    return { flights, main };
+  };
+  const pointsOf = ({ leads }, { key, view }) => {
     const marks = leads.map(({ thing }) => spotOf(thing.view));
-    return things.filter(({ view }) => view.players).slice(0, MOST_FLIGHTS)
-      .flatMap(({ key, view }) => view.route.slice(1).filter(point => point.name && !onSymbol(point, marks))
-        .map((point, i) => ({ key: `${key} ${i}`, side: 'ink', spots: beside(point, cut(point.name)) })));
+    return view.route.slice(1).filter(point => point.name && !onSymbol(point, marks))
+      .map((point, i) => ({ key: `${key} ${i}`, side: 'ink', spots: beside(point, cut(point.name)) }));
+  };
+  /** The other flights, players first, then ours: the name of each, once, on its route. */
+  const namesOnRoutes = ({ display }, { flights, main }) => {
+    const rank = ({ side, view }) => (view.players ? 0 : side === main?.side ? 1 : 2), ways = new Map();
+    const wayOf = thing => {
+      if (!ways.has(thing)) ways.set(thing, thing.view.route.map(spotOf));
+      return ways.get(thing);
+    };
+    if (display.routes !== 'all') return [];
+    const named = flights.filter(thing => thing !== main).sort((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS);
+    return named.map(thing => {
+      const others = [...named, main].filter(other => other && other !== thing).map(wayOf), text = cut(thing.view.name);
+      return { key: `way ${thing.key}`, side: thing.view.players ? 'ink' : thing.side,
+        spots: placesOnRoute(wayOf(thing), others).map(place => ({ ...place, text, align: 'centre' })) };
+    });
+  };
+  const flightNames = scene => {
+    const found = flightsOf(scene);
+    return [...namesOnRoutes(scene, found), ...(found.main ? pointsOf(scene, found.main) : [])];
   };
 
   return {
     draw(scene) {
-      const labels = [...named(scene), ...threats(scene), ...folded(scene), ...flightPoints(scene)];
+      const labels = [...named(scene), ...threats(scene), ...folded(scene), ...flightNames(scene)];
       const known = new Map(labels.map(label => [label.key, label]));
       const symbols = scene.leads.map(({ thing }) => thing.view), units = scene.things.filter(({ key }) => scene.close.has(key))
         .flatMap(({ view }) => view.units).slice(0, MOST_UNITS);

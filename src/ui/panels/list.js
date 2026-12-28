@@ -18,7 +18,7 @@ import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
 import { composition, hourText, number } from '../words.js';
 import { checksOf, checksSection } from './checks.js';
-import { farNotice, stillTooFar } from './far.js';
+import { farNotice, isPad, stillTooFar } from './far.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { timelineSection } from './timeline.js';
 
@@ -44,7 +44,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
     timelineSection(app),
-    far && farNotice(far),
+    far && farNotice(state, far, generator),
     checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
     ...allGroups(app, { search, unfolded, met }));
@@ -145,7 +145,7 @@ function outcome({ store: { state }, work: { intel } }, story) {
 /** What the last draw says of itself, but for what was said above: what it is won with, its budget, why there, what found no place. */
 function drawSection(app, { story, way, far }, generator) {
   const { store, store: { state } } = app, { order, refused: all = [], summary } = state.meta.generator;
-  const refused = all.filter(item => item !== far);
+  const refused = all.filter(item => item !== far && !isPad(item));
   const why = reasonsNow(store, null, summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0 || Boolean(story?.startUpMin),
     summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })

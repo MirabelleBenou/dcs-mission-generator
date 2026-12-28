@@ -1,5 +1,6 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 import { draw } from '../../engine/draw.js';
+import { showDraw } from '../map/map.js';
 import { blankMission } from '../../core/blank.js';
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
@@ -7,12 +8,12 @@ import { groupById, groups } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { button, message, relabel } from '../kit.js';
 import { localName } from '../names.js';
-import { groupOfRef, objectiveOf, titleOf } from '../titles.js';
+import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
-import { showOnMap, theatreName } from '../rp.js';
+import { theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad } from './asked.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -27,6 +28,7 @@ const BUTTON = 'generate';
  * @property {(app: import('../app.js').App) => HTMLElement[]} foot
  * @property {() => void} open
  * @property {(groupId: number) => void} another   draws one group of the last draw again
+ * @property {() => void} fromPad   draws the last order again, its helicopters leaving from a forward pad
  */
 
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
@@ -96,6 +98,9 @@ export function createGenerator(app, terrain) {
   /** Another draw of the same order: what was placed, opened or touched stays. */
   const again = () => whenReady(() => generate({ ...order, ...lastForm(app.store.state), seed: newSeed() }));
 
+  /** The same draw from a forward pad: what the user reads first when no base is near enough. */
+  const fromPad = () => whenReady(() => generate(withPad({ ...order, ...lastForm(app.store.state) })));
+
   /** One group of the last draw goes somewhere else; the others stay where they are. */
   function another(groupId) {
     const { tries } = app.store.state.meta.generator, last = lastForm(app.store.state), slot = slotOf(app.store.state, groupId);
@@ -110,6 +115,7 @@ export function createGenerator(app, terrain) {
 
   return {
     another,
+    fromPad,
     get isOpen() {
       return isOpen;
     },
@@ -166,16 +172,11 @@ function place(app, form, tries = {}) {
   if (!tried.ok) return refusalText(tried.error);
   if (!app.store) app.openMission(store);
   store.run('apply_batch', batch, 'op.generate');
-  showWhole(store.state);
+  showDraw(app);
   return '';
 }
 
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
-
-function showWhole(state) {
-  const objective = objectiveOf(state), players = groups(state).filter(group => group.players);
-  showOnMap([objective, ...players].filter(Boolean));
-}
 
 /** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched its site. */
 export function slotOf(state, groupId) {

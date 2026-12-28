@@ -2,7 +2,7 @@
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
-import { map, underBarPx } from '../rp.js';
+import { coveredPx, map } from '../rp.js';
 import { composition } from '../words.js';
 import { groupLook, targetLook } from './look.js';
 import { where } from './where.js';
@@ -71,6 +71,6 @@ function row({ kind, view }, { tables, name, onClick }) {
 function placeOf({ x, y }, { offsetWidth: width, offsetHeight: height }, frame) {
   const right = x + BESIDE_PX, left = x - BESIDE_PX - width, room = frame.clientWidth - EDGE_PX;
   const beside = right + width <= room ? right : left >= EDGE_PX ? left : Math.max(EDGE_PX, Math.min(x - width / 2, room - width));
-  const lowest = frame.clientHeight - underBarPx() - EDGE_PX - height;
+  const lowest = frame.clientHeight - coveredPx() - EDGE_PX - height;
   return { left: `${beside}px`, top: `${Math.max(EDGE_PX, Math.min(y - height / 2, lowest))}px` };
 }

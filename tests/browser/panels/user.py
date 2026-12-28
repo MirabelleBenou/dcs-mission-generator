@@ -182,11 +182,14 @@ def open_miz(mission, path):
 
 # ---- several flights that work together
 
-def draw_together(mission, preset='full', seed='TIR-1'):
-    """A mission of several flights: drawn from one of the sets that are ready, with the note of who does what."""
+def draw_together(mission, preset='full', seed='TIR-1', before=None):
+    """A mission of several flights: drawn from one of the sets that are ready, with the note of who does what. `before`: what is changed in
+    the order first."""
     mission.start('generate')
     mission.unfold()
     mission.field(f'order.compose.{preset}').click()
+    if before:
+        before(mission)
     mission.fill('order.seed', seed)
     mission.button('order.generate').click()
     mission.page.wait_for_function('missionGenerator.store')

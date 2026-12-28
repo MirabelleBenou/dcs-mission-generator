@@ -369,7 +369,7 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
   - **The enemy answers**: who keeps the sky brings no tank but fighters, from H−10 to H+10, one for one at most when the mission is normal; they are paid apart, and counted in `summary.budget`. Who hunts radars has one to hunt, before the rest is filled, or it is said.
   - **The AI** starts at its hour and is told what to do (`engageGroup`, `attackGroup` or `bombPoint`, `orbit`, `escort`); players only have the racetrack, for the map. `AI_CANNOT_STRIKE`: the task of helicopters in DCS knows no target of the map and no building.
   - What does not go together is said and stops nobody: `ROLE_NOT_POSSIBLE` (`type`, `wanted`, `why`, `year?`), `AIRCRAFT_TOO_RECENT`, `NOBODY_TO_COVER`, `NOBODY_STRIKES`, `NO_RADAR_TO_HUNT`, `NO_FREE_SKY`. Nothing of this was seen in DCS.
-- **A forward pad** (`farp.js`): when no airfield is near enough for a mission of helicopters, `FARP_POSSIBLE` (`distanceM`) follows `TOO_FAR_FOR_SESSION`. With `players.farp`, it is placed: 30 to 45 km from the objective, on our side, near a road and 15 km away from the enemy, with its trucks (slot `farp`). The first flight starts on it and lands on it, the others start beside it.
+- **A forward pad** (`farp.js`): when no airfield is near enough for a mission of helicopters, `FARP_POSSIBLE` (`distanceM`) follows `TOO_FAR_FOR_SESSION`. With `players.farp`, it is placed: 30 to 45 km from the objective, on our side, near a road and 15 km away from the enemy, with its trucks (slot `farp`). The first flight starts on it and lands on it, the others start beside it. A helicopter flight with an `airfieldId` leaves no room for a pad: on the screen, one puts the other out (`wantsPad` and `withPad` of `asked.js`).
 - `summary.package` says who does what, and when, for the timeline of the screen and « Who does what » of the briefing; without it neither is shown.
 
 ```js
@@ -458,7 +458,7 @@ session.many                         // { get(), set(ids), subscribe(fn) }: the 
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
                                      // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group, and { several }:
                                      // true while each tap adds a group to those in hand, or takes it out
-session.show(ref)                    // the map goes there
+session.show(ref)                    // the map goes there; with { way: true }, it shows the whole route of a group, and the oval where it waits
 ```
 
 The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.
@@ -515,10 +515,10 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | file | what it holds |
 |---|---|
 | `mission.js` | which of these is on the screen: the home page, the order, the list, the chosen thing |
-| `list.js`, `checks.js`, `far.js` | what is in the mission, and what is wrong with it; what the draw says of a way that is too long, in the list and in a flight |
+| `list.js`, `checks.js`, `far.js` | what is in the mission, and what is wrong with it; what the draw says of a way that is too long, in the list and in a flight, with the button that places a forward pad when one would do (`generator.fromPad`: the same seed) |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
-| `order_flights.js`, `presets.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; above them, three sets that fill the cards with what a side flew that year. `roleOptions(type, year, tables)` of `src/core/roles.js` says which roles a type can have that year, and what keeps it from the others. A flight that was equipped since the last draw goes back in the place of its card (`flightsOf` in `asked.js`) |
+| `order_flights.js`, `presets.js` | the card of each flight, a line until it is touched when there are several: its type, number, role, who flies it (`players` or `ai`), its base; above them, three sets that fill the cards with what a side flew that year. `roleOptions(type, year, tables)` of `src/core/roles.js` says which roles a type can have that year, and what keeps it from the others. A flight that was equipped since the last draw goes back in the place of its card (`flightsOf` in `asked.js`) |
 | `timeline.js` | the hours of the flights that work together, one bar each around H, in the order in which they arrive; a bar chooses its flight |
 | `equipment/` | what a group has and is told: one folded section each, whose summary is enough most of the time (below) |
 | `settings.js`, `briefing.js` | two other tabs; `briefing/`: the lines, who sees the drawings on the F10 map, the map, the notes of whoever runs the mission |

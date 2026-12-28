@@ -1,5 +1,5 @@
 /** The editing bar says more once something is chosen, and grows: what is in hand must not end under it. */
-import { map, underBarPx } from '../rp.js';
+import { coveredPx, map } from '../rp.js';
 
 const MARGIN_PX = 12;
 const TOP_PX = 64;               // the modes stand there
@@ -16,7 +16,7 @@ export function liftAboveBar({ selected, selection, many }) {
     .map(element => (element.matches('.mg-tag') ? element.firstElementChild : element).getBoundingClientRect());
   const [main, ...others] = boxesOf(many.size ? ['several', 'several-turn'] : gripsOf(selected, selection));
   if (!main || main.bottom < top || main.top > bottom) return;
-  const lowest = Math.max(...[main, ...others].map(box => box.bottom)) + MARGIN_PX - (bottom - underBarPx());
+  const lowest = Math.max(...[main, ...others].map(box => box.bottom)) + MARGIN_PX - (bottom - coveredPx());
   const by = Math.min(lowest, main.top - top - TOP_PX);
   if (by > 0) map().panBy([0, by], { animate: false });
 }
