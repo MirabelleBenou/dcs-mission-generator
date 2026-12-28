@@ -32,6 +32,7 @@ ISLAND_M = 1500
 TOLERANCE_M = 7
 DECK_LONGEST = 420          # 2.5 km
 DECK_REACH = 6              # between the end of the road and the deck
+UNDER = 7                   # a road that passes under a bridge is drawn over it, and cuts it
 SIDE = 40                   # tiles along a side of the squares worked at a time: 1.5 GB of memory
 
 
@@ -80,7 +81,7 @@ def close_gaps(edges):
 def across_decks(edges, deck):
     """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first."""
     ends = dead_ends(edges)
-    label = cv2.connectedComponents(cv2.dilate(deck, np.ones((3, 3), np.uint8)), connectivity=8)[1]
+    label = cv2.connectedComponents(cv2.dilate(deck, np.ones((UNDER, UNDER), np.uint8)), connectivity=8)[1]
     on = defaultdict(list)
     for i, (_, point, _, _, _) in enumerate(ends):
         column, row = point.astype(int)

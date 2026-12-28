@@ -271,6 +271,9 @@ def test_a_road_goes_on_over_a_long_bridge_but_not_through_a_wide_gap(tmp_path, 
     assert parts_of(sheet.save(tmp_path / 'cut')) == pytest.approx([2200, 1800], rel=0.02)
     sheet.road((1600, 1000), (1600, 1700), colour=DECK, width=3)
     assert parts_of(sheet.save(tmp_path / 'bridge')) == pytest.approx([4700], rel=0.02)
+    sheet.road((1300, -800), (1300, 3900))
+    sheet.road((-800, 1600), (4000, 1600))                                          # another passes under it, and does not meet it
+    assert parts_of(sheet.save(tmp_path / 'above')) == pytest.approx([4800 + 4700, 4700], rel=0.02)
 
 
 def test_the_sign_of_a_hospital_is_not_a_road(tmp_path, small):

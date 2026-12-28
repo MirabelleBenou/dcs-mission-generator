@@ -10,7 +10,8 @@ MARGIN = 24
 AROUND = 11                 # side of the square in which a road covers little
 SURE, LIKELY = 1, 2
 SYMBOL_EDGE = np.ones((5, 5), np.uint8)
-DECK = (126, 150, 150)      # blue, green, red: a long bridge, a viaduct, and the concrete of the airfields
+# Blue, green, red: the long bridges and the viaducts. The first is also the concrete of the airfields, the last the grey of the buildings.
+DECKS = [(126, 150, 150), (106, 149, 169), (51, 75, 77)]
 WIDEST_DECK = 13
 
 
@@ -31,7 +32,8 @@ def deck_mask(square):
     """The ribbons of the colour of the bridges; the aprons and the runways are too wide."""
     found = np.zeros(square.frame.shape, np.uint8)
     for y, x, image in square.images():
-        found[y:y + TILE, x:x + TILE] = np.abs(image[:, :, :3].astype(np.int16) - DECK).max(2) <= 12
+        colours = image[:, :, :3].astype(np.int16)
+        found[y:y + TILE, x:x + TILE] = np.any([np.abs(colours - deck).max(2) <= 12 for deck in DECKS], 0)
     found = cv2.morphologyEx(found, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     return found & ~cv2.morphologyEx(found, cv2.MORPH_OPEN, np.ones((WIDEST_DECK, WIDEST_DECK), np.uint8)) & 1
 
