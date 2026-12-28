@@ -24,7 +24,6 @@ function readAll() {
   }
 }
 
-/** @returns {boolean}  false when the device did not keep them */
 function writeAll(all) {
   try {
     localStorage.setItem(KEY, JSON.stringify(all));
@@ -32,8 +31,10 @@ function writeAll(all) {
   } catch {
     inMemory = all;
   }
-  return inMemory === null;
 }
+
+/** Did the device keep them, the last time that one changed? */
+export const areKept = () => inMemory === null;
 
 /** @returns {OwnTemplate[]}  the last one made first */
 export const ownTemplates = () => readAll().filter(template => !problemOf(template)).reverse();
@@ -41,13 +42,13 @@ export const ownTemplates = () => readAll().filter(template => !problemOf(templa
 /** A new id, and the name itself or the first one that is free after it. @param {string} name */
 export const newOwn = name => ({ id: `own-${newId()}`, name: freeName(name, new Set(ownTemplates().map(own => own.name))) });
 
-/** Keeps a template, in the place of the one that had its id. @param {OwnTemplate} own @returns {boolean}  as `writeAll` */
+/** Keeps a template, in the place of the one that had its id. @param {OwnTemplate} own */
 export function keepOwn(own) {
   const all = readAll();
-  return writeAll(all.some(({ id }) => id === own.id) ? all.map(old => (old.id === own.id ? own : old)) : [...all, own]);
+  writeAll(all.some(({ id }) => id === own.id) ? all.map(old => (old.id === own.id ? own : old)) : [...all, own]);
 }
 
-/** @param {string} id @returns {boolean} */
+/** @param {string} id */
 export const forgetOwn = id => writeAll(readAll().filter(own => own.id !== id));
 
 const contentOf = ({ id, ...rest }) => JSON.stringify(rest);
@@ -55,18 +56,17 @@ const contentOf = ({ id, ...rest }) => JSON.stringify(rest);
 /**
  * Adds the templates of a file. One that is there already, to the letter, is not added twice; none takes the place of another.
  * @param {OwnTemplate[]} list
- * @returns {{ added: OwnTemplate[], kept: boolean }}
+ * @returns {OwnTemplate[]}  those that were added
  */
 export function takeIn(list) {
   const added = [];
-  let kept = true;
   for (const own of list) {
     if (ownTemplates().some(old => contentOf(old) === contentOf(own))) continue;
     const taken = { ...own, ...newOwn(own.name) };
-    kept = keepOwn(taken);
+    keepOwn(taken);
     added.push(taken);
   }
-  return { added, kept };
+  return added;
 }
 
 /** A template by its id, ours or one of the user, for who places it; null when it is not there any more. */

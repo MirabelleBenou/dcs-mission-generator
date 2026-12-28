@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blankMission } from '../../../src/core/blank.js';
+import { check } from '../../../src/core/checks.js';
+import { findGroup } from '../../../src/core/edit.js';
+import { removeIn, setIn } from '../../../src/core/lua.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
+import { withRoot } from '../../../src/core/state.js';
 import {
   addUnit, asTemplate, copyOf, emptyTemplate, moveUnit, readTemplates, removeUnit, setPart, templateOfGroups, templatesFile, turnUnit,
 } from '../../../src/core/templates-own.js';
@@ -113,21 +117,79 @@ test('more groups than we have names for stay apart', () => {
   assert.deepEqual(groups(place(blank, resolved)).map(({ units }) => units.length).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7]);
 });
 
-test('a file gives back what was put in it', () => {
-  const list = [copyOf(ours('east-sa6'), named), { ...copyOf(ours('nato-farp'), named), id: 'own-2', name: 'Élan « A »' }];
-  assert.deepEqual(readTemplates(templatesFile(list), tables), list);
+/** The map with a building, as another mission could hold it: of a type that is not in our tables, in the words of DCS. */
+function withBuilding(fields) {
+  const depot = { side: 'red', country: 'USSR', type: 'Warehouse', pos: { x: -30000, y: 70000 }, headingDeg: 30 };
+  const { state, groupId } = runOperation({ state: blank, terrain: null, tables }, 'add_static', depot);
+  const at = [...findGroup(state, groupId).path, 'units', 1], bare = ['shape_name', 'rate']
+    .reduce((now, field) => removeIn(now, [...at, field]), state.docs.mission.root);
+  const root = Object.entries(fields).reduce((now, [field, value]) => setIn(now, [...at, field], value), bare);
+  return withRoot(state, 'mission', root);
+}
+
+test('a building that our tables do not know is put again as its mission says, once its template was in a file too', () => {
+  for (const look of [{ category: 'Fortifications', shape_name: 'a_shape', rate: 100 },
+    { category: 'Infantry', rate: 1, livery_id: 'winter' },
+    { category: 'Cargos', shape_name: 'a_crate', rate: 100, mass: 1200, canCargo: true },
+    { category: 'Effects', effectPreset: 2, effectTransparency: 0.5 }]) {
+    const state = withBuilding({ type: 'Not in our tables', ...look }), [before] = groups(state);
+    const own = templateOfGroups([before], named, tables), { templates: [read], broken } = readTemplates(templatesFile([own]), tables);
+    assert.deepEqual([read, broken], [own, []]);
+    const { headingDeg, x, y } = before, resolved = workOut(asTemplate(read), { year, side: 'blue', headingDeg, x, y }, tables);
+    const after = place(blank, resolved, 'blue'), [{ units: [unit] }] = groups(after);
+    assert.deepEqual([unit.type, unit.x, unit.y, Math.round(unit.headingDeg)], ['Not in our tables', x, y, 30]);
+    assert.deepEqual(unit.look, look);
+    assert.equal(check(after, { terrain: null, tables }).find(({ code }) => code === 'UNKNOWN_TYPE').state, 'good');
+  }
+  // of what we know, the tables say how it looks
+  assert.equal('look' in templateOfGroups(groups(withBuilding({ shape_name: 'other' })), named, tables).units[0], false);
 });
 
-test('a file from elsewhere is read with care, and refused whole', () => {
-  const good = copyOf(ours('east-sa6'), named), file = change => templatesFile([good, { ...good, id: 'own-2', ...change }]);
+test('what could not be placed is refused as soon as it is made, with the reason', () => {
+  const [building] = groups(withBuilding({})), group = (units, orders = {}) => ({ ...building, category: 'vehicle', orders, units });
+  const vehicle = { ...building.units[0], type: 'T-55', look: null, skill: 'Average' };
+  const make = groups => templateOfGroups(groups, named, tables);
+  refuses('UNKNOWN_TYPE', () => make([group([{ ...vehicle, type: 'from a mod' }])]));
+  refuses('UNKNOWN_SHAPE', () => make([{ ...building, units: [{ ...building.units[0], type: 'from a mod', look: null }] }]));
+  refuses('TOO_WIDE', () => make([group([vehicle, { ...vehicle, x: vehicle.x + 8000 }])]));
+  refuses('GROUP_FULL', () => make([group(Array(100).fill(vehicle))]));
+  refuses('GROUP_FULL', () => make(Array(401).fill(building)));
+  // DCS takes any time for a dispersal; we have a longest one
+  assert.equal(make([group([vehicle], { dispersalS: 86400.5 })]).dispersalS, 3600);
+});
+
+test('a group of a template never has more vehicles than DCS takes', () => {
+  const [unit] = copyOf(ours('east-tanks'), named).units, row = (count, part) => Array(count).fill({ ...unit, part });
+  const own = { ...emptyTemplate(named), units: [...row(99, 'site'), ...row(99, 'guard')] };
+  refuses('GROUP_FULL', () => addUnit(own, { type: 'T-55', part: 'site' }, tables));
+  refuses('GROUP_FULL', () => setPart(own, 0, 'guard'));
+  assert.equal(addUnit(own, { type: 'T-55', part: 'support' }, tables).units.length, 199);
+  assert.equal(readTemplates(templatesFile([own, { ...own, moving: true }]), tables).broken[0].reason.code, 'GROUP_FULL');
+});
+
+test('a file gives back what was put in it', () => {
+  const list = [copyOf(ours('east-sa6'), named), { ...copyOf(ours('nato-farp'), named), id: 'own-2', name: 'Élan « A »' }];
+  assert.deepEqual(readTemplates(templatesFile(list), tables), { templates: list, broken: [] });
+});
+
+test('a file from elsewhere is read with care: what is spoilt in it is left out and named, the rest is there', () => {
   for (const text of ['', '{', '[]', '{"format":"other","templates":[]}', '{"type":"FeatureCollection"}', 'null']) {
     refuses('NOT_TEMPLATES', () => readTemplates(text, tables));
   }
-  const [unit] = good.units;
-  for (const change of [{ id: 'east-sa6' }, { name: ' ' }, { level: 'x' }, { role: 'x' }, { units: [] }, { alarm: 7 }, { more: 1 },
-    { units: [{ ...unit, ahead: 1e9 }] }, { units: [{ ...unit, part: '__proto__' }] }, { units: [{ ...unit, headingDeg: null }] }]) {
-    refuses('BAD_TEMPLATE', () => readTemplates(file(change), tables));
+  const good = copyOf(ours('east-sa6'), named), [unit] = good.units, last = { ...good, id: 'own-3', name: 'Last' };
+  const left = change => {
+    const { templates, broken } = readTemplates(templatesFile([good, { ...good, id: 'own-2', name: 'Odd', ...change }, last]), tables);
+    assert.deepEqual(templates, [good, last]);
+    return broken.map(({ name, reason: { code } }) => [name, code]);
+  };
+  for (const change of [{ id: 'east-sa6' }, { level: 'x' }, { role: 'x' }, { units: [] }, { alarm: 7 }, { more: 1 },
+    { units: [{ ...unit, ahead: 1e9 }] }, { units: [{ ...unit, part: '__proto__' }] }, { units: [{ ...unit, headingDeg: null }] },
+    { units: [{ ...unit, part: 'static', look: { shape_name: 'x' } }] }, { units: [{ ...unit, look: { category: 'x', unitId: 1 } }] }]) {
+    assert.deepEqual(left(change), [['Odd', 'BAD_TEMPLATE']]);
   }
-  refuses('UNKNOWN_TYPE', () => readTemplates(file({ units: [{ ...unit, type: 'from a mod' }] }), tables));
-  refuses('UNKNOWN_TYPE', () => readTemplates(file({ units: [{ ...unit, part: 'static' }] }), tables));       // a launcher is no building
+  for (const name of [' ', null, 7]) assert.deepEqual(left({ name }), [['#2', 'BAD_TEMPLATE']]);
+  assert.deepEqual(left({ units: [{ ...unit, type: 'from a mod' }] }), [['Odd', 'UNKNOWN_TYPE']]);
+  assert.deepEqual(left({ units: [{ ...unit, part: 'static' }] }), [['Odd', 'UNKNOWN_SHAPE']]);       // a launcher is no building
+  assert.deepEqual(readTemplates(JSON.stringify({ format: JSON.parse(templatesFile([good])).format, templates: [null] }), tables).broken
+    .map(({ name }) => name), ['#1']);
 });

@@ -14,7 +14,7 @@ import { refusalText } from '../../refusals.js';
 import { composition } from '../../words.js';
 import { listenToPlan, placeText } from './hands.js';
 import { planOf } from './plan.js';
-import { forgetOwn, keepOwn, newOwn } from './shelf.js';
+import { areKept, forgetOwn, keepOwn, newOwn } from './shelf.js';
 
 const FIRST_TYPE = 'vehicle T-72B';
 
@@ -38,7 +38,7 @@ export class Editor {
 
   /** Shows a template. Its past stays as long as it is the same one. */
   open(own) {
-    if (this.own?.id !== own.id) Object.assign(this, { past: [], future: [], chosen: 0, said: '', kept: true });
+    if (this.own?.id !== own.id) Object.assign(this, { past: [], future: [], chosen: 0, said: '' });
     this.own = own;
   }
 
@@ -66,7 +66,8 @@ export class Editor {
     this.own = next;
     this.chosen = Math.max(0, Math.min(chosen, next.units.length - 1));
     this.said = '';
-    this.kept = next.units.length ? keepOwn(next) : forgetOwn(next.id);
+    if (next.units.length) keepOwn(next);
+    else forgetOwn(next.id);
     this.onChange(next);
   }
 
@@ -126,7 +127,7 @@ export class Editor {
       segmented({ label: t('templates.level'), value: own.level, name: 'templates.level',
         options: LEVELS.map(value => ({ value, label: t(`level.${value}`) })), onChange: level => this.change(() => ({ ...own, level })) }),
       note(t('templates.level.own')),
-      !this.kept && notice({ title: t('templates.notKept.title'), text: t('templates.notKept.text') }),
+      !areKept() && notice({ title: t('templates.notKept.title'), text: t('templates.notKept.text') }),
     ];
   }
 
