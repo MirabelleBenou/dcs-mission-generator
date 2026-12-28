@@ -89,6 +89,100 @@ def test_the_timeline_fits_the_screen_and_a_bar_chooses_its_flight(online, width
     assert page.evaluate(OVERFLOW) == []
 
 
+# where the groups and the points of their routes are on the screen, and what is left of the map above what stands at its bottom
+SEEN = """() => {
+  const { store } = missionGenerator, map = RPMM.map(), frame = map.getContainer().getBoundingClientRect();
+  const groups = store.run('list_objects', { kind: 'group', limit: 1000 }, 'x').items
+    .map(({ id }) => store.run('get_object', { ref: { kind: 'group', id }, parts: ['route'] }, 'x').object);
+  const standing = [...document.querySelectorAll('.mg-tools, .mg-card-map')].filter(({ offsetHeight }) => offsetHeight);
+  const spot = ({ x, y }) => {
+    const { lat, lon } = RPMM.dcsToLl('Syria', x, y), at = map.latLngToContainerPoint([lat, lon]);
+    return [frame.left + at.x, frame.top + at.y];
+  };
+  return { frame: [frame.left, frame.top, frame.right, Math.min(frame.bottom, ...standing.map(e => e.getBoundingClientRect().top))],
+    spots: Object.fromEntries(groups.map(({ name, x, y, route }) => [name, [{ x, y }, ...route].map(spot)])) };
+}"""
+
+
+def outside(frame, spots):
+    left, top, right, bottom = frame
+    return [spot for spot in spots if not (left < spot[0] < right and top < spot[1] < bottom)]
+
+
+def fly_by_themselves(mission):
+    """All the flights of the order but the first one go to the AI."""
+    for i in (1, 2, 3):
+        mission.field(f'order.crew.{i}=ai').click()
+
+
+@pytest.mark.parametrize('width, touch, way', [(1440, False, 'read'), (1440, False, 'profile'), (1024, True, 'edit'), (390, True, 'read')])
+def test_a_draw_is_shown_whole_with_the_flights_of_the_ai(online, width, touch, way):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+    if way == 'profile':
+        page.locator('#btn-display').click()
+        page.locator('#dsp-panel [data-k=profile]').click()
+        page.keyboard.press('Escape')
+    draw_together(mission, before=fly_by_themselves)
+    if way == 'edit':
+        mission.edit()
+        mission.button('order.again').click()
+        page.wait_for_function("missionGenerator.store.state.meta.generator.order.seed !== 'TIR-1'")
+    page.wait_for_timeout(300)                                         # the profile takes its place under the map
+    seen = page.evaluate(SEEN)
+    assert len(seen['spots']) > 10
+    assert {name: lost for name, spots in seen['spots'].items() if (lost := outside(seen['frame'], spots))} == {}
+
+
+@pytest.mark.parametrize('width, touch', [(1440, False), (390, True)])
+def test_a_bar_shows_the_whole_way_of_its_flight_and_the_oval_where_it_waits(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+    draw_together(mission)
+    ovals = 0
+    for i in range(4):
+        mission.select_nothing()
+        if touch:
+            mission.tab('mission')
+        name = lines(mission).nth(i).locator('b').inner_text()
+        lines(mission).nth(i).click()
+        page.wait_for_function('name => document.querySelector(".mg-card-map b")?.textContent.includes(name)', arg=name)
+        seen = page.evaluate(SEEN)
+        assert outside(seen['frame'], seen['spots'][name]) == [], name
+        for oval in page.locator('#map .mg-orbit').all():
+            box = oval.bounding_box()
+            corners = [(box['x'], box['y']), (box['x'] + box['width'], box['y'] + box['height'])]
+            assert outside(seen['frame'], corners) == [], name
+            ovals += 1
+    assert ovals >= 2                                                  # that of the CAP, and that of the SEAD
+
+
+def tags(mission):
+    return mission.page.locator('#map .mg-tag > span').all_inner_texts()
+
+
+def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_name(online):
+    mission = online().with_terrain()
+    page = mission.page
+    draw_together(mission)
+    flights = {lines(mission).nth(i).locator('b').inner_text() for i in range(4)}
+    main = page.evaluate("""() => {
+      const { atS, flights } = missionGenerator.store.state.meta.generator.summary.package;
+      return flights.find(flight => flight.atS === atS).name;
+    }""")
+    for chosen in (None, *sorted(flights)):
+        if chosen:
+            mission.page.locator('.mg-time-line', has_text=chosen).click()
+            page.wait_for_timeout(100)
+        said, talks = tags(mission), chosen or main
+        assert said.count('WP1') <= 1, chosen
+        assert all(said.count(name) == 1 for name in flights - {talks}), (chosen, said)
+    page.locator('#btn-display').click()
+    page.locator('#dsp-panel [data-routes=active]').click()
+    page.keyboard.press('Escape')
+    assert not flights - {talks} & set(tags(mission))                  # the routes of the others are not drawn: neither are their names
+
+
 def test_the_timeline_reads_in_each_theme_without_its_colours(online):
     mission = online(390, 844, touch=True).with_terrain()
     page = mission.page

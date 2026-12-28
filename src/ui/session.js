@@ -22,7 +22,8 @@
  * @property {{ get: () => { name: ToolName, options: Object }, set: (name: ToolName, options?: Object) => void,
  *   subscribe: (fn: (tool: { name: ToolName, options: Object }) => void) => (() => void) }} tool  each tool keeps its options: `set` adds
  *   to them
- * @property {(ref: { kind: string, id: number, point?: number | null }) => void} show  the map goes there
+ * @property {(ref: { kind: string, id: number, point?: number | null, way?: boolean }) => void} show  the map goes there; `way`: it shows
+ *   all of the route of a group
  * @property {(fn: (ref: Object) => void) => (() => void)} onShow  for the map alone
  */
 import { groupById, groupOfUnit, zones } from '../core/views.js';

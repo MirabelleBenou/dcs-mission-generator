@@ -1,6 +1,6 @@
 /**
  * The hours of the flights that the draw set to work together: one bar each, around the hour when the main one is over the objective. It
- * reads at a glance on a phone, and a touch on a bar chooses the flight.
+ * reads at a glance on a phone, and a touch on a bar chooses the flight and shows its whole way.
  */
 import { teamOf } from '../../export/team.js';
 import { clock, groups } from '../../core/views.js';
@@ -57,7 +57,7 @@ function line(app, member, { scale: { at }, hour }) {
   return el('button', { type: 'button', class: 'mg-time-line', name: `timeline.${group.id}`, 'aria-current': isChosen ? 'true' : null,
     'aria-label': `${group.name}, ${about.join(', ')}. ${hours}`, title: hours, onclick: () => {
       app.session.selection.set(ref);
-      app.session.show(ref);
+      app.session.show({ ...ref, way: true });
     } },
   el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), el('b', {}, group.name), el('small', {}, about.join(' · ')),
     el('em', {}, there)),

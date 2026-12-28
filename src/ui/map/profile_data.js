@@ -12,6 +12,7 @@ import { isAircraft } from '../../core/kinds.js';
 import { roadLegs } from '../../core/route.js';
 import { groups } from '../../core/views.js';
 import { systemsOf } from '../../export/systems.js';
+import { teamOf } from '../../export/team.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 
 const TILE_PX = 256;
@@ -26,11 +27,17 @@ const goesSomewhere = ({ category, route }) => route.length > 1 && (isAircraft(c
 /** How many groups have a route on the map. */
 export const countRoutes = state => groups(state).filter(({ route }) => route.length > 1).length;
 
-/** The group whose route is shown: the chosen one, or else the first flight of players; null without any. */
+/** The flight of players that the hour of a mission is set by, or else the first one that has a route; null without any. */
+export function mainFlight(state) {
+  const all = groups(state), isOurs = group => group.players > 0 && isFlight(group) && goesSomewhere(group), team = teamOf(state, all);
+  const main = team?.members.find(({ atS, group }) => atS === team.atS && isOurs(group));
+  return main?.group ?? all.find(isOurs) ?? null;
+}
+
+/** The group whose route is shown: the chosen one, or else the main flight. */
 export function groupToShow(state, chosen) {
   const group = chosen && groupOfRef(state, chosen);
-  if (group && goesSomewhere(group)) return group;
-  return groups(state).find(one => one.players && isFlight(one) && goesSomewhere(one)) ?? null;
+  return group && goesSomewhere(group) ? group : mainFlight(state);
 }
 
 const wayKey = (from, to) => [from, to].map(({ lat, lon }) => `${lat},${lon}`).join('>');

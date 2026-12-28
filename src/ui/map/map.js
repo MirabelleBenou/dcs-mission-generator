@@ -24,6 +24,7 @@ import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
 import { labelLayer } from './labels.js';
 import { liftAboveBar } from './lift.js';
+import { orbitsOf } from './orbits.js';
 import { outlineLayer } from './outlines.js';
 import { routeLayer } from './routes.js';
 import { createSeveralGestures } from './several.js';
@@ -183,19 +184,33 @@ function followChoice(app) {
   if ((isGroup || many.get().length) && mode() === 'edit' && !narrow.matches && app.panel !== 'mission') app.show('mission');
 }
 
-/** Shows a thing of the mission; what is seen already does not move the map. */
-function goTo(app, { kind, id, point = null }) {
+/** Shows a thing of the mission, or with `way` all of its route; what is seen already does not move the map. */
+function goTo(app, { kind, id, point = null, way = false }) {
   const { state } = app.store;
   if (!app.onMap && narrow.matches) app.show('map');
+  // once the card, which says what it is, has taken its place
+  if (way) return queueMicrotask(() => showOnMap(extentOf(state, [groupById(state, id)])));
   const thing = { group: () => groupById(state, id), unit: () => groupOfUnit(state, id).units.find(unit => unit.id === id),
     zone: () => zones(state).find(zone => zone.id === id), target: () => state.meta.targets.find(target => target.id === id) }[kind]();
-  if (!thing) return;
+  if (!thing) return undefined;
   const place = toLatLng(point === null ? thing : thing.route[point]);
   const near = Math.max(map().getZoom(), kind === 'unit' ? UNIT_ZOOM : NEAR_ZOOM);
   if (near > map().getZoom() || !map().getBounds().pad(-0.15).contains(place)) map().setView(place, near, { animate: false });
+  return undefined;
 }
+
+/** All the places where these groups and targets are drawn: with their routes, and the ovals where the flights wait. */
+const extentOf = (state, things) => things
+  .flatMap(thing => (thing.route ? [thing, ...thing.route, ...orbitsOf(state, thing).flat()] : [thing]));
 
 /** The whole mission: its groups, its buildings, its targets and its routes; the whole theatre when nothing is placed. */
 export function showMission({ store: { state } }) {
-  showOnMap([...groups(state), ...state.meta.targets].flatMap(thing => [thing, ...(thing.route ?? [])]));
+  showOnMap(extentOf(state, [...groups(state), ...state.meta.targets]));
+}
+
+/** What the last draw placed, all of it, and every flight of players: the rest of a mission that was opened may be far away. */
+export function showDraw({ store: { state } }) {
+  const { objective, targets, generator } = state.meta, drawn = new Set(Object.values(generator.slots).flat());
+  const isOfIt = ({ id, players }) => drawn.has(id) || players > 0 || id === objective?.group;
+  showOnMap(extentOf(state, [...groups(state).filter(isOfIt), ...targets.filter(({ id }) => id === objective?.target)]));
 }

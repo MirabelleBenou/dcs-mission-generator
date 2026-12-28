@@ -456,7 +456,7 @@ session.many                         // { get(), set(ids), subscribe(fn) }: the 
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
                                      // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group, and { several }:
                                      // true while each tap adds a group to those in hand, or takes it out
-session.show(ref)                    // the map goes there
+session.show(ref)                    // the map goes there; with { way: true }, it shows the whole route of a group, and the oval where it waits
 ```
 
 The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'flight'`. A selection empties itself when its thing goes away.

@@ -260,28 +260,33 @@ export function overlay(name, zIndex) {
   return L.layerGroup([], { pane }).addTo(map());
 }
 
+/** On a small screen something must still be seen: what stands at the bottom counts for no more than this part of the height. */
+const MOST_COVERED = 0.6;
+
 /** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
 export function showOnMap(points = [], maxZoom = 13) {
   if (points.length) {
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, underBarPx()] });
+    const covered = Math.min(coveredPx(), map().getSize().y * MOST_COVERED);
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, covered] });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());
   map().setView(centre, zoom, { animate: false });
 }
 
-/** How much of the map our editing bar hides, from the bottom. */
-export function underBarPx() {
-  const bar = document.querySelector('.mg-tools:not([hidden])');
-  return bar ? Math.max(0, map().getContainer().getBoundingClientRect().bottom - bar.getBoundingClientRect().top) : 0;
-}
-
 /** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
 export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
 
+/** How much of the map is hidden, from the bottom, by what stands there: our editing bar, the card, its own bars. */
+export function coveredPx() {
+  const standing = [...document.querySelectorAll('.mg-tools, .mg-card-map'), ...mapBars()].filter(({ offsetHeight }) => offsetHeight);
+  const { bottom } = map().getContainer().getBoundingClientRect();
+  return Math.max(0, ...standing.map(element => bottom - element.getBoundingClientRect().top));
+}
+
 /** Are all these points in sight, with some room around them? @param {{ x: number, y: number }[]} points */
 export const isInSight = points => {
-  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - underBarPx() - top;
+  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - coveredPx() - top;
   return points.map(point => map().latLngToContainerPoint(toLatLng(point)))
     .every(({ x, y }) => x > inX && x < width - inX && y > top && y < bottom);
 };

@@ -4,7 +4,7 @@ import { blankMission } from '../../../../src/core/blank.js';
 import { createStore } from '../../../../src/core/store.js';
 import { loadTables } from '../../../../src/core/tables.js';
 import { countryFor } from '../../../../src/ui/countries.js';
-import { placeLabels } from '../../../../src/ui/map/labels.js';
+import { placeLabels, placesOnRoute } from '../../../../src/ui/map/labels.js';
 import { symbolKind } from '../../../../src/ui/map/look.js';
 import { fold, thingsOf, threatRange } from '../../../../src/ui/map/things.js';
 
@@ -76,4 +76,12 @@ test('a label takes the first place that is free, and one that is needed is alwa
   const placed = placeLabels(labels, [], { x: 400, y: 300 });
   assert.deepEqual([...placed].map(([key, { align }]) => [key, align]), [['a', 'right'], ['b', 'left'], ['d', 'right']]);
   assert.equal(placeLabels([{ key: 'out', spots: spots(395, 100, 'right') }], [], { x: 400, y: 300 }).size, 0);
+});
+
+test('the name of a flight goes on the longest leg that no other flight takes', () => {
+  const at = (x, y) => ({ x, y }), route = [at(0, 0), at(300, 0), at(300, 100)];
+  assert.deepEqual(placesOnRoute(route, [])[0], at(150, 0));
+  assert.deepEqual(placesOnRoute(route, [[at(0, 5), at(280, 5)]])[0], at(300, 50));
+  assert.equal(placesOnRoute(route, [route]).length, 10, 'when they go together all the way, anywhere will do');
+  assert.deepEqual(placesOnRoute([at(0, 0)], []), []);
 });
