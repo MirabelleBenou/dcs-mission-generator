@@ -5,6 +5,13 @@
 .mg-status p { margin: 0; }
 .mg-status a { color: inherit; overflow-wrap: anywhere; }
 .mg-status progress { display: block; width: 100%; height: 6px; margin-top: 8px; accent-color: var(--mg-accent); }
+.mg-reading { display: flex; align-items: center; gap: 10px; }
+.mg-reading i {
+  flex: none; width: 18px; height: 18px; border: 2px solid var(--mg-line); border-top-color: var(--mg-accent); border-radius: 50%;
+  animation: mg-turn 1s linear infinite;
+}
+@keyframes mg-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .mg-reading i { animation: none; } }
 .mg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .mg-pad { padding: 4px 18px 16px; border-bottom: 1px solid var(--mg-line); }
 .mg-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }

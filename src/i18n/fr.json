@@ -561,6 +561,7 @@
  "keep.other.theirs": "Prendre l’autre",
 
  "terrain.loading": "Terrain, {name} : {done} sur {total} Mo",
+ "terrain.reading": "Lecture du terrain, {name}…",
  "terrain.missing": "Terrain absent ({name}).",
  "terrain.without": "Sans lui, ni sol, ni routes, ni places de parking ; le reste marche.",
  "terrain.why.offline": "Pas de réseau.",
@@ -1389,6 +1390,7 @@
  "order.newDate": "La mission passera au {date} : l’année choisit le matériel.",
  "order.noOtherPlace": "Pas d’autre place pour ce groupe : il n’est plus posé. Annule pour le retrouver.",
  "order.waiting": "Terrain : {percent} %",
+ "order.reading": "Lecture du terrain…",
  "order.cannot": "Impossible de générer ici.",
  "order.cannot.missing": "Le générateur a besoin du terrain : réessaie, ou ouvre son fichier, avec les boutons du haut du panneau.",
  "order.cannot.unknown": "Le terrain de ce théâtre ({name}) n’existe pas encore dans l’outil : il génère en Syrie et en Allemagne.",

@@ -3,6 +3,7 @@ import { Buildings } from './buildings.js';
 import { readTerrainFile } from './format.js';
 import { BlockGrid } from './grid.js';
 import { Roads } from './roads.js';
+import { byPieces, inSteps } from './steps.js';
 
 /** How far a horizon is looked for: beyond, on this map, a height hardly stands out. */
 const HORIZON_REACH_M = 25000;
@@ -10,12 +11,29 @@ const HORIZON_REACH_M = 25000;
 const STEEPEST_DEG = 90;
 
 /**
- * Opens a terrain file. Rejects with a TerrainFileError when it is not one, is cut short, damaged, or of another version.
+ * Opens a terrain file, in steps that let the page answer. Rejects with a TerrainFileError when it is not one, is cut short, damaged, or of
+ * another version.
  * @param {Uint8Array} bytes
  * @returns {Promise<Terrain>}
  */
 export async function openTerrain(bytes) {
-  return new Terrain(await readTerrainFile(bytes));
+  const file = await readTerrainFile(bytes);
+  return new Terrain(file, await inSteps(partsOf(file)));
+}
+
+/** What takes time in a file. */
+function* partsOf(file) {
+  const { bounds } = file.header;
+  const parts = { altitude: yield* Altitude.of(file.section('altitude')), roads: yield* Roads.of(file.section('roads'), bounds),
+    buildings: yield* Buildings.of(file.section('buildings'), bounds) };
+  for (const name of ['railways', 'bridges', 'airfields', 'towns']) {
+    const things = JSON.parse(new TextDecoder().decode(file.section(name).data));
+    yield;
+    const all = name === 'railways' ? things.map((line) => line.map(([x, y]) => ({ x, y }))) : things;
+    yield* byPieces(all.length, (from, to) => all.slice(from, to).forEach(freeze));
+    parts[name] = Object.freeze(all);
+  }
+  return parts;
 }
 
 /** The ground of a theatre. Positions are DCS metres, `x` north and `y` east; nothing here changes once open. */
@@ -25,7 +43,7 @@ class Terrain {
   #altitude;
   #free;
 
-  constructor(file) {
+  constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns }) {
     const { header } = file;
     this.theatre = header.theatre;
     this.edition = header.edition;
@@ -34,17 +52,11 @@ class Terrain {
     this.bounds = freeze(header.bounds);
     this.#ground = new BlockGrid(file.section('ground'));
     this.#slope = new BlockGrid(file.section('slope'));
-    this.#altitude = new Altitude(file.section('altitude'));
+    this.#altitude = altitude;
     this.groundClasses = freeze(file.section('ground').meta.classes);
     this.slopeStepsDeg = freeze(file.section('slope').meta.stepsDeg);
     this.#free = this.groundClasses.indexOf('free');
-    this.roads = new Roads(file.section('roads'), this.bounds);
-    this.buildings = new Buildings(file.section('buildings'), this.bounds);
-    this.railways = list(file, 'railways').map((line) => line.map(([x, y]) => ({ x, y })));
-    this.bridges = list(file, 'bridges');
-    this.airfields = list(file, 'airfields');
-    this.towns = list(file, 'towns');
-    for (const value of [this.railways, this.bridges, this.airfields, this.towns]) freeze(value);
+    Object.assign(this, { roads, buildings, railways, bridges, airfields, towns });
   }
 
   /**
@@ -98,10 +110,6 @@ class Terrain {
 
 function orNull(number) {
   return Number.isNaN(number) ? null : number;
-}
-
-function list(file, name) {
-  return JSON.parse(new TextDecoder().decode(file.section(name).data));
 }
 
 function freeze(value) {

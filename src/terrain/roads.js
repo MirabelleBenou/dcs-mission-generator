@@ -9,13 +9,10 @@ const DETOUR_M = 600;
 
 /** The roads of a theatre: main roads everywhere, every road inside the fine zones. */
 export class Roads {
-  /** @param {{ meta: object, data: Uint8Array }} section @param {object} bounds */
-  constructor(section, bounds) {
-    const network = readNetwork(section);
-    this.network = network;
-    this.fineZones = section.meta.fineZones;
-    this.finder = new RouteFinder(network);
-    this.segments = new CellIndex(bounds, network.x.length, (k, box) => {
+  /** In steps (steps.js). @param {{ meta: object, data: Uint8Array }} section @param {object} bounds @returns {Generator<void, Roads>} */
+  static *of(section, bounds) {
+    const network = yield* readNetwork(section);
+    const segments = yield* CellIndex.of(bounds, network.x.length, (k, box) => {
       if (k === network.start[network.edgeOf[k]]) return false;
       box[0] = Math.min(network.x[k - 1], network.x[k]);
       box[1] = Math.min(network.y[k - 1], network.y[k]);
@@ -23,6 +20,14 @@ export class Roads {
       box[3] = Math.max(network.y[k - 1], network.y[k]);
       return true;
     });
+    return new Roads(network, segments, section.meta.fineZones);
+  }
+
+  constructor(network, segments, fineZones) {
+    this.network = network;
+    this.segments = segments;
+    this.fineZones = fineZones;
+    this.finder = new RouteFinder(network);
     /** What #project fills in, so that looking at thousands of segments makes no object. */
     this.spot = { x: 0, y: 0, distanceM: 0 };
   }

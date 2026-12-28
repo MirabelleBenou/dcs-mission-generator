@@ -8,8 +8,12 @@ const LOOK_EVERY_M = 250;
 
 /** The altitude of the ground, known at points 500 m apart and drawn straight between them. */
 export class Altitude {
-  /** @param {{ meta: object, data: Uint8Array }} section */
-  constructor({ meta, data }) {
+  /** In steps (steps.js). @param {{ meta: object, data: Uint8Array }} section @returns {Generator<void, Altitude>} */
+  static *of({ meta, data }) {
+    return new Altitude(meta, yield* new ColumnReader(data).values(meta.rows * meta.columns));
+  }
+
+  constructor(meta, steps) {
     this.north = meta.north;
     this.west = meta.west;
     this.cellM = meta.cellM;
@@ -17,8 +21,8 @@ export class Altitude {
     this.columns = meta.columns;
     this.stepM = meta.stepM;
     /** Altitudes in steps plus one; 0 where the relief is not known. */
-    this.steps = new ColumnReader(data).values(meta.rows * meta.columns);
-    const { steps, columns } = this;
+    this.steps = steps;
+    const { columns } = this;
     for (let i = 0; i < steps.length;) {
       for (let column = 0, west = 0; column < columns; column++, i++) {
         const north = i >= columns ? steps[i - columns] : 0;
