@@ -137,6 +137,65 @@ def test_a_draw_is_shown_whole_with_the_flights_of_the_ai(online, width, touch, 
     assert {name: lost for name, spots in seen['spots'].items() if (lost := outside(seen['frame'], spots))} == {}
 
 
+def named_by_hand(mission):
+    """The flights of the AI get a name from the user, who keeps them so; gives these names."""
+    items = mission.ask('list_objects', kind='group', limit=200)['items']
+    names = {'FLT-02': 'Attaque 2', 'FLT-03': 'Couverture 3', 'FLT-04': 'Radars 4'}
+    for item in items:
+        if item['name'] in names:
+            mission.ask('set_group', groupId=item['id'], name=names[item['name']])
+    return set(names.values())
+
+
+@pytest.mark.parametrize('width, touch', [(1440, False), (390, True)])
+def test_another_draw_is_shown_with_the_flights_that_somebody_named(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+
+    def far_apart(mission):
+        fly_by_themselves(mission)
+        for i, field in enumerate(('Hariri', 'Palmyra', 'Palmyra', 'Palmyra')):
+            base = mission.field(f'order.base.{i}').locator('option', has_text=field).first.get_attribute('value')
+            mission.choose(f'order.base.{i}', base)
+    draw_together(mission, before=far_apart)
+    kept = named_by_hand(mission)
+    if touch:
+        mission.tab('mission')
+    mission.unfold()
+    mission.button('list.changeOrder').click()
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')
+    mission.button('order.generate').click()
+    page.wait_for_function("missionGenerator.store.state.meta.generator.order.seed === 'TIR-2'")
+    if touch:
+        mission.tab('map')
+    seen = page.evaluate(SEEN)
+    assert kept <= set(seen['spots'])
+    assert {name: lost for name in kept if (lost := outside(seen['frame'], seen['spots'][name]))} == {}
+
+
+def main_flight(mission):
+    return mission.page.evaluate("""() => {
+      const { atS, flights } = missionGenerator.store.state.meta.generator.summary.package;
+      return flights.find(flight => flight.atS === atS).name;
+    }""")
+
+
+@pytest.mark.parametrize('seed', ['TEL-1', 'TEL-2', 'TEL-3'])
+def test_on_a_phone_the_routes_bear_numbers_when_there_is_no_room_for_all_the_names(online, seed):
+    mission = online(390, 844, touch=True).with_terrain()
+    draw_together(mission, seed=seed)
+    mission.tab('map')
+    mission.page.wait_for_timeout(100)
+    said = tags(mission)
+    assert [said.count(number) for number in ('01', '02', '03', '04')] == [1] * 4, said
+    assert not [text for text in said if text.startswith('FLT-')], 'all in the same way'
+    boxes = [tag.bounding_box() for tag in mission.page.locator('#map .mg-tag > span').all()]
+    over = [(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:] if a['x'] < b['x'] + b['width'] and b['x'] < a['x'] + a['width']
+            and a['y'] < b['y'] + b['height'] and b['y'] < a['y'] + a['height']]
+    assert over == [], 'they are measured, and none is over another'
+
+
 @pytest.mark.parametrize('width, touch', [(1440, False), (390, True)])
 def test_a_bar_shows_the_whole_way_of_its_flight_and_the_oval_where_it_waits(online, width, touch):
     mission = online(width, 844, touch=touch).with_terrain()
@@ -169,21 +228,18 @@ def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_na
     page = mission.page
     draw_together(mission)
     flights = {lines(mission).nth(i).locator('b').inner_text() for i in range(4)}
-    main = page.evaluate("""() => {
-      const { atS, flights } = missionGenerator.store.state.meta.generator.summary.package;
-      return flights.find(flight => flight.atS === atS).name;
-    }""")
+    main = main_flight(mission)
     for chosen in (None, *sorted(flights)):
         if chosen:
             mission.page.locator('.mg-time-line', has_text=chosen).click()
             page.wait_for_timeout(100)
         said, talks = tags(mission), chosen or main
         assert said.count('WP1') <= 1, chosen
-        assert all(said.count(name) == 1 for name in flights - {talks}), (chosen, said)
+        assert all(said.count(name) == 1 for name in flights), (chosen, said)
     page.locator('#btn-display').click()
     page.locator('#dsp-panel [data-routes=active]').click()
     page.keyboard.press('Escape')
-    assert not flights - {talks} & set(tags(mission))                  # the routes of the others are not drawn: neither are their names
+    assert not (flights - {talks}) & set(tags(mission))                # the routes of the others are not drawn: neither are their names
 
 
 def test_the_timeline_reads_in_each_theme_without_its_colours(online):

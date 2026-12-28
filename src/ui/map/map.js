@@ -14,6 +14,7 @@ import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, 
 import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
+import { placesDrawn } from './drawings.js';
 import { createFoldedList } from './folded.js';
 import { createFrame } from './frame.js';
 import { createGestures } from './gestures.js';
@@ -203,14 +204,19 @@ function goTo(app, { kind, id, point = null, way = false }) {
 const extentOf = (state, things) => things
   .flatMap(thing => (thing.route ? [thing, ...thing.route, ...orbitsOf(state, thing).flat()] : [thing]));
 
-/** The whole mission: its groups, its buildings, its targets and its routes; the whole theatre when nothing is placed. */
-export function showMission({ store: { state } }) {
-  showOnMap(extentOf(state, [...groups(state), ...state.meta.targets]));
+/** The whole mission: its groups, its buildings, its targets, its routes and its drawings; the whole theatre when nothing is placed. */
+export function showMission(app) {
+  const { state } = app.store;
+  showOnMap([...extentOf(state, [...groups(state), ...state.meta.targets]), ...placesDrawn(app)]);
 }
 
-/** What the last draw placed, all of it, and every flight of players: the rest of a mission that was opened may be far away. */
+/**
+ * What the last draw placed, all of it, with the flights of its order that somebody touched, which it keeps, and those of the players: the
+ * rest of a mission that was opened may be far away.
+ */
 export function showDraw({ store: { state } }) {
   const { objective, targets, generator } = state.meta, drawn = new Set(Object.values(generator.slots).flat());
-  const isOfIt = ({ id, players }) => drawn.has(id) || players > 0 || id === objective?.group;
+  const isOfIt = ({ id, players, meta }) => drawn.has(id) || players > 0 || id === objective?.group
+    || (meta?.source === 'generated' && meta.role === 'flight');
   showOnMap(extentOf(state, [...groups(state).filter(isOfIt), ...targets.filter(({ id }) => id === objective?.target)]));
 }

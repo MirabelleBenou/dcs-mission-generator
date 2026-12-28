@@ -4,7 +4,7 @@ import { blankMission } from '../../../../src/core/blank.js';
 import { createStore } from '../../../../src/core/store.js';
 import { loadTables } from '../../../../src/core/tables.js';
 import { countryFor } from '../../../../src/ui/countries.js';
-import { placeLabels, placesOnRoute } from '../../../../src/ui/map/labels.js';
+import { placeLabels, placesOnRoute, shortNames } from '../../../../src/ui/map/labels.js';
 import { symbolKind } from '../../../../src/ui/map/look.js';
 import { fold, thingsOf, threatRange } from '../../../../src/ui/map/things.js';
 
@@ -84,4 +84,9 @@ test('the name of a flight goes on the longest leg that no other flight takes', 
   assert.deepEqual(placesOnRoute(route, [[at(0, 5), at(280, 5)]])[0], at(300, 50));
   assert.equal(placesOnRoute(route, [route]).length, 10, 'when they go together all the way, anywhere will do');
   assert.deepEqual(placesOnRoute([at(0, 0)], []), []);
+});
+
+test('a flight is known by the number of its name, unless another one has it', () => {
+  assert.deepEqual(shortNames(['FLT-01', 'FLT-02', 'Radars 4', 'Viper', '12']), ['01', '02', '4', '', '']);
+  assert.deepEqual(shortNames(['Colt 1', 'Viper 1', 'Viper 2']), ['', '', '2']);
 });
