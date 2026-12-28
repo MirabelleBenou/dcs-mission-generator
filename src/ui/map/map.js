@@ -204,6 +204,12 @@ function goTo(app, { kind, id, point = null, way = false }) {
 const extentOf = (state, things) => things
   .flatMap(thing => (thing.route ? [thing, ...thing.route, ...orbitsOf(state, thing).flat()] : [thing]));
 
+/** Shows all these places on the map. @param {import('../app.js').App} app @param {{ x: number, y: number }[]} places */
+export function showPlaces(app, places) {
+  if (!app.onMap && narrow.matches) app.show('map');
+  queueMicrotask(() => showOnMap(places));               // once the map has its size
+}
+
 /** The whole mission: its groups, its buildings, its targets, its routes and its drawings; the whole theatre when nothing is placed. */
 export function showMission(app) {
   const { state } = app.store;

@@ -2,7 +2,7 @@
  * What is drawn by hand on the map belongs to the open mission: it is kept with it, goes away with it, and is undone like the rest. The
  * Route Planner draws, and says so after each change; the mission is what counts.
  */
-import { offset } from '../../core/geo.js';
+import { placesOf } from '../../export/drawn_places.js';
 import { f10Drawings } from '../../export/f10.js';
 import { sidedLayers } from '../layer_sides.js';
 import { copiedLayer, drawnLayers, onLayers, showLayers, shownLayers } from '../rp.js';
@@ -40,6 +40,5 @@ export function placesDrawn(app) {
   // what the user drew himself counts before he has said who it is for
   const toWhom = ({ to, source }) => to ?? (source.kind === 'drawn' ? 'all' : null);
   const drawings = sidedLayers(app, shownLayers()).map(layer => ({ ...layer, to: toWhom(layer) }));
-  return f10Drawings({ ...state, meta: { ...state.meta, drawings } }).drawings.flatMap(({ points, pos, radiusM = 0 }) =>
-    points ?? [0, 90, 180, 270].map(deg => offset(pos, deg, radiusM)));
+  return f10Drawings({ ...state, meta: { ...state.meta, drawings } }).drawings.flatMap(placesOf);
 }

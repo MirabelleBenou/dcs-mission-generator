@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withMeta } from '../../../src/core/state.js';
+import { mainFlightOf } from '../../../src/core/team.js';
 import { groups } from '../../../src/core/views.js';
 import { MAP_KEY, dcsMaps } from '../../../src/export/in_dcs.js';
-import { SIZE_PX, mapPicture } from '../../../src/export/map_picture.js';
+import { SIZE_PX, mapOf, mapPicture } from '../../../src/export/map_picture.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { toLatLon } from '../../../src/export/projection.js';
 import { EVERYTHING, orderWith, play } from '../engine/mission_kit.js';
@@ -97,6 +98,38 @@ test('twelve flights at most are drawn, and those of one way are named together'
   for (let i = 0; i < 5; i++) together.flight('blue', `HIND ${i + 1}`, 'Mi-24P', 2, ROUTE, { base: 38 });
   const svg = mapPicture(together.state, {});
   assert.ok(ways(svg) === 1 && textsOn(svg).includes('HIND 1, HIND 2 +3'), textsOn(svg).join());
+});
+
+test('of flights that work together, each has its name once, or its number, and a single one says its points', () => {
+  const flights = [
+    { type: 'Mi-24P', count: 4 },
+    { type: 'F-4E-45MC', count: 2, role: 'strike' },
+    { type: 'Mirage-F1CE', count: 2, role: 'cap' },
+    { type: 'F-4E-45MC', count: 2, role: 'sead' },
+  ];
+  for (const seed of ['QUATRE', 'CINQ', 'SIX', 'SEPT', 'HUIT']) {
+    const { after } = play(orderWith({ genre: 'strike', seed, extras: EVERYTHING, players: { flights } }), syria),
+      { flights: told, team } = pictureOf(after, { terrain: syria }).picture,
+      texts = textsOn(mapPicture(after, { terrain: syria })),
+      times = (text) => texts.filter((one) => one === text).length;
+    assert.equal(told.length, 4);
+    const short = told.map(({ name }) => name.match(/\d+$/)[0]);
+    assert.ok(told.every(({ name }, i) => times(name) + times(short[i]) === 1), `${seed}: ${texts}`);
+    const { route } = mainFlightOf(team, told),
+      points = texts.filter((text) => /^(WP\d|IP|TGT)$/.test(text));
+    assert.ok(points.length > 1 && new Set(points).size === points.length, `${seed}: ${points}`);
+    assert.ok(points.every((name) => route.some((p) => p.name === name)), seed);
+  }
+});
+
+test('a drawing that is too far away for the map is said by its name; one that comes onto it is not', () => {
+  const look = { type: 'circle', showName: true, color: '#7030a0' },
+    ring = (name, x, y, radiusNm) => ({ ...look, id: name, name, radiusNm, ...toLatLon('Syria', { x, y }) }),
+    away = 200000,
+    items = [ring('Far', GOAL.x - away, GOAL.y, 5), ring('Wide', GOAL.x - away, GOAL.y, 110), ring('Here', GOAL.x, GOAL.y, 5)],
+    all = { id: 'l', name: 'Plan', visible: true, source: { kind: 'drawn', file: '' }, items, to: 'blue' };
+  const of = (side) => mapOf(withMeta(strike().state, { drawings: [all, { ...all, id: 'r', to: 'red' }] }), { side }).outside;
+  assert.deepEqual([of('blue'), of('red')], [['Far'], ['Far']]);
 });
 
 test('of the drawings, it has those that the side sees on its F10 map', () => {

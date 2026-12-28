@@ -1,5 +1,6 @@
 /** The lines of the briefing about the flights of the players: the way, the aircraft, the hours, the frequencies. */
 import { distance, headingTo } from '../core/geo.js';
+import { START_UP_MIN } from '../core/limits.js';
 import { baseWindLines } from './briefing_weather.js';
 import { legsOf, together } from './legs.js';
 
@@ -225,9 +226,18 @@ export function timingLines({ flights, startS, story, team }, words) {
       values = { flights: namesOf(words, group), list: words.list(hours) };
     if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);
   }
-  if (lines.length === 1 || !flights.some((f) => ENGINES_OFF.includes(f.start) && enginesAt(f) === undefined)) return lines;
-  const minutes = story?.startUpMin;
+  const cold = flights.filter((f) => ENGINES_OFF.includes(f.start) && enginesAt(f) === undefined);
+  if (lines.length === 1 || !cold.length) return lines;
+  const minutes = story?.startUpMin ?? leftForEngines(cold);
   return [...lines, ['timings.engines', minutes ? words.say('timings.enginesIn', { minutes }) : words.say('timings.engines')]];
+}
+
+/** The minutes that the first hour of each leaves on the ground, for the one that has the least; null when that is not enough to start. */
+function leftForEngines(flights) {
+  const least = Math.min(...flights.map(({ route: [start, first] }) => (
+    first?.speedKmh > 0 ? (first.etaS - start.etaS) / 60 - distance(start, first) / 1000 / first.speedKmh * 60 : 0)));
+  // the hours are written to the second
+  return least + 0.1 >= START_UP_MIN ? Math.floor(least + 0.1) : null;
 }
 
 /** The hours of the points that matter: the one before the objective, the objective, the end. A route without hours has none to tell. */

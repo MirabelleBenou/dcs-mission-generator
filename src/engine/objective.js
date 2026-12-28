@@ -67,7 +67,11 @@ export function chooseScene(world, random, bases) {
   const scene = tryAll(world, mayReach);
   // a base that no session joins with the place that was asked, or with the side of the enemy: the mission is made, and that is said
   const isAsked = near || world.players.flights.some((f) => f.base);
-  return scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true) : scene;
+  const further = scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true) : scene;
+  if (!further.code || near || !hasSide(world.mission, world.enemy)) return further;
+  // the airfields that somebody gave the enemy are too far from a base that somebody chose: the mission is on this side of them
+  const nearer = tryAll({ ...world, isAnywhere: true }, () => true);
+  return nearer.code ? further : { ...nearer, isAnywhere: true };
 }
 
 function tryKinds(world, random, kinds, bases) {
@@ -182,7 +186,7 @@ function searchRunway(world, random, kind, base) {
   const { mission, means, enemy } = world;
   const homes = [base, ...world.players.flights.map((f) => f.base)].map((b) => b && b.airfield && b.airfield.id);
   const theirs = mission.airfields.filter((a) => a.runways.length && !homes.includes(a.id)
-    && a.side === (hasSide(mission, enemy) ? enemy : null));
+    && a.side === (hasSide(mission, enemy) && !world.isAnywhere ? enemy : null));
   const airfield = pickOnMap(world, random, base, theirs, true);
   if (!airfield) return { code: 'NO_AIRFIELD' };
   return runwayObjective(world, airfield, runwayOf(airfield));

@@ -181,6 +181,25 @@ def test_a_copy_of_a_layer_that_came_with_a_file_stays_for_whom_the_layer_was(on
     assert page.evaluate('missionGenerator.store.state.meta.drawings.map(({ to }) => to)') == ['red', 'red']
 
 
+def test_what_the_next_draw_leaves_far_behind_is_said_and_shown(online):
+    mission = online().with_terrain().draw('TIR-1')
+    page = mission.page
+    far = {**CIRCLE, 'name': 'Palmyre', 'lat': 34.55, 'lon': 40.0}                    # nothing is drawn as far to the east
+    layer = {'id': 'mine', 'name': 'Plan', 'visible': True, 'source': {'kind': 'drawn', 'file': ''}, 'items': [far], 'to': 'blue'}
+    mission.ask('set_drawings', layers=[layer])
+    mission.tab('mission')
+    mission.button('order.again').click()
+    said = page.locator('#toast.show')
+    wanted = mission.texts['order.farDrawings.one'].replace('{n}', '1').replace('{names}', 'Palmyre')
+    said.filter(has_text=wanted).wait_for()
+    said.get_by_role('button', name=mission.text('order.farDrawings.show')).click()
+    page.wait_for_function("RPMM.map().getBounds().contains([34.55, 40.0]) && RPMM.map().getZoom() > 8")
+    mission.tab('briefing')
+    mission.fold('briefing.map')
+    outside = mission.texts['briefingMap.outside.one'].replace('{n}', '1').replace('{names}', 'Palmyre')
+    assert outside in page.locator('.mg-panel').inner_text()
+
+
 def map_of(path):
     """The map of the blue side in a .miz, as its width and its height, and what names it there; None without one."""
     with zipfile.ZipFile(path) as archive:

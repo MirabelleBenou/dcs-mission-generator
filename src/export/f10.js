@@ -50,29 +50,46 @@ export const layersFor = (state, side) => state.meta.drawings.filter(isSeenBy(si
 /**
  * @typedef {'UNNAMED' | 'POINTS' | 'MANY' | 'LETTERS' | 'DAMAGED'} WhyLeft  a symbol without a name, which would be nothing there; more
  *   points than a drawing takes; more drawings than a mission takes; letters that this mission cannot hold; what is no drawing any more
+ * @typedef {{ layer: object, name: string, to: 'blue' | 'red' | 'all' | 'nobody', made: import('../core/f10.js').Drawing[],
+ *   why?: WhyLeft }} DrawnItem  something drawn on the page, by its name or that of its layer, as the drawings that it makes for DCS: none
+ *   when it is for nobody, or when it cannot be written, and `why`
+ * @param {import('../core/state.js').State} state
+ * @returns {DrawnItem[]}
+ */
+export function drawnItems(state) {
+  const isKnown = hasProjection(state.theatre);
+  let count = 0;
+  return state.meta.drawings.flatMap((layer) => {
+    const to = viewersOf(layer);
+    return layer.items.map((item) => {
+      const { made = [], why } = to === 'nobody' || !isKnown ? {} : writable(state, layer, item, to),
+        isTooMany = !why && count + made.length > MOST_DRAWINGS,
+        name = titleOf(item.name) || titleOf(item.text) || titleOf(layer.name);
+      if (!why && !isTooMany) count += made.length;
+      return { layer, name, to, made: isTooMany ? [] : made, ...((why || isTooMany) && { why: why ?? 'MANY' }) };
+    });
+  });
+}
+
+/**
  * @param {import('../core/state.js').State} state
  * @returns {{ drawings: import('../core/f10.js').Drawing[], counts: Record<'blue' | 'red' | 'all' | 'nobody', number>,
  *   left: { name: string, why: WhyLeft }[] }}  what goes on the F10 map; how many of what is on the page go to whom; and what cannot be
  *   written, that `counts` leaves out
  */
 export function f10Drawings(state) {
-  const drawings = [],
-    left = [],
-    counts = { blue: 0, red: 0, all: 0, nobody: 0 },
-    isKnown = hasProjection(state.theatre);
-  for (const layer of state.meta.drawings) {
-    const to = viewersOf(layer);
-    for (const item of layer.items) {
-      const { made, why } = to === 'nobody' || !isKnown ? {} : writable(state, layer, item, to);
-      if (why || (made && drawings.length + made.length > MOST_DRAWINGS)) {
-        left.push({ name: titleOf(item.name) || titleOf(item.text) || titleOf(layer.name), why: why ?? 'MANY' });
-        continue;
-      }
-      counts[to] += 1;
-      drawings.push(...(made ?? []));
-    }
-  }
-  return { drawings, counts, left };
+  const items = drawnItems(state),
+    going = items.filter(({ why }) => !why),
+    counts = { blue: 0, red: 0, all: 0, nobody: 0 };
+  for (const { to } of going) counts[to] += 1;
+  const left = items.filter(({ why }) => why).map(({ name, why }) => ({ name, why }));
+  return { drawings: going.flatMap(({ made }) => made), counts, left };
+}
+
+/** The first of these names, once each, and a sign when there are more of them. @param {string[]} names */
+export function firstNames(names) {
+  const first = [...new Set(names.filter(Boolean))].slice(0, MOST_NAMES);
+  return names.length > first.length ? [...first, '…'] : first;
 }
 
 /** An item as the drawings that it makes, or why it cannot be written. */
@@ -127,10 +144,8 @@ export function f10Warnings(state, options) {
   return [
     ...[...cited].map((name) => ({ code: 'NAME_IN_DRAWING', params: { name }, refs: [] })),
     ...[...reasons].map((reason) => {
-      const names = left.filter(({ why }) => why === reason).map(({ name }) => name),
-        first = [...new Set(names.filter(Boolean))].slice(0, MOST_NAMES);
-      const said = names.length > first.length ? [...first, '…'] : first;
-      return { code: `DRAWING_${reason}`, params: { count: names.length, names: said }, refs: [] };
+      const names = left.filter(({ why }) => why === reason).map(({ name }) => name);
+      return { code: `DRAWING_${reason}`, params: { count: names.length, names: firstNames(names) }, refs: [] };
     }),
   ];
 }
