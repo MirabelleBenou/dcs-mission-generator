@@ -185,6 +185,14 @@ def test_a_line_is_cut_and_crossed_at_a_distance_from_its_start():
     assert lines.crossings([line]) == []
 
 
+def test_a_loop_and_a_hairpin_are_kept_when_a_line_is_simplified():
+    loop = np.array([[0, 0], [0, 100], [100, 100], [100, 3], [100, 0], [0, 0]], float)
+    assert lines.simplify(loop, 5).tolist() == [[0, 0], [0, 100], [100, 100], [100, 0], [0, 0]]
+    hairpin = np.array([[0, 0], [200, 2], [400, 0], [400, 20], [10, 20]], float)
+    assert lines.simplify(hairpin, 5).tolist() == [[0, 0], [400, 0], [400, 20], [10, 20]]
+    assert lines.simplify(np.array([[0, 0], [50, 2], [100, 0]], float), 5).tolist() == [[0, 0], [100, 0]]
+
+
 def test_two_crossing_roads_make_one_node_and_four_edges():
     cross = [np.array([[0, -100], [0, 100]], float), np.array([[-100, 0], [100, 0]], float)]
     nodes, edges = graph.build(roads.main_network(cross), [True] * 4)
