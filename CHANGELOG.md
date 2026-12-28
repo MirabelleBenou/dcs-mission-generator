@@ -63,7 +63,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **Notes for whoever runs the mission**: what it does by itself, the radio commands, what is not certain. To copy: they are in no file, since they tell what the players must not read.
 - **A map in the briefing of DCS**, if you tick it: the objective, the threats and their range, the ways, the bases, as precise as what the players are told. It joins the pictures that the mission has; not seen in the game yet.
 - A mission that you open never gets our briefing by itself, even when it has none: you tick the box if you want it. It is only ticked for you when a mission was drawn in a file without a briefing.
-- A mission of ours that you changed, and whose page was loaded again since, is given with its briefing up to date.
+- A mission of ours that you changed, and whose page was loaded again since, is given with its briefing up to date. So is a work that an older version kept on the device.
 - A briefing that would run over 6,000 characters for a side tells twelve flights, all those whose lines you corrected first, and counts the others. The Mission Plan file still has the way of each.
 - The briefing names the FARP that a flight leaves, stands beside or comes back to, and never gives an airfield by its number: "an airfield" when nobody knows its name.
 

@@ -92,6 +92,10 @@ test('a shape without its place is refused, and so is who sees a layer that is n
     assert.deepEqual([error.code, error.params.field], ['MISSING_FIELD', field]);
   }
   assert.equal(store.run('show_drawings', { layerId: 'none', to: 'blue' }).error.code, 'NOT_FOUND');
+  const twins = ['all', 'blue'].map((to) => ({ id: 'twin', items: [], to }));
+  store.run('set_drawings', { layers: twins });
+  assert.ok(store.run('show_drawings', { layerId: 'twin', to: 'nobody' }).ok);
+  assert.deepEqual(store.state.meta.drawings.map(({ to }) => to), ['nobody', 'nobody'], 'two of the same id go together');
   store.run('set_drawings', { layers: [{ id: 'one', items: [] }] });
   assert.ok(store.run('show_drawings', { layerId: 'one', to: 'all' }).ok);
   const { drawings } = store.state.meta;

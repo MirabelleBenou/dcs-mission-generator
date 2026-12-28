@@ -2,8 +2,9 @@
  * Who a layer drawn by hand is for, once and for all: it is written in the layer when it is born, so that no other choice, nor the flights
  * that come later, can send it to the other side.
  */
-import { groups } from '../core/views.js';
+import { VIEWERS_OF_LAYER } from '../core/meta.js';
 import { withMeta } from '../core/state.js';
+import { groups } from '../core/views.js';
 import { sideOfPlayers } from './titles.js';
 
 const SIDES = ['blue', 'red'];
@@ -22,19 +23,39 @@ export function onlySideOfPlayers(app) {
 }
 
 /**
- * The mission with a side in each of its layers: before 0.3 they had none. What came with a file, or was hidden, waits for a choice.
+ * The mission with a side in each of its layers: before 0.3 they had none. What came with a file, or was hidden, waits for a choice. A file
+ * that somebody changed by hand never opens a layer: a side that means nothing is nobody, and of two layers with the same name for the
+ * page, the choice holds for both, so the narrower one does.
  * @param {import('../core/state.js').State} state
  * @param {'blue' | 'red' | null} side
  */
 export function withLayerSides(state, side) {
-  const { drawings } = state.meta;
-  if (drawings.every(layer => layer.to !== undefined)) return state;
-  const usual = ({ source, visible }) => (source?.kind === DRAWN && visible !== false ? side : null);
-  return withMeta(state, { drawings: drawings.map(layer => (layer.to === undefined ? { ...layer, to: usual(layer) } : layer)) });
+  const { drawings } = state.meta, sides = new Map();
+  for (const layer of drawings) {
+    const own = sideIn(layer, side);
+    sides.set(layer.id, sides.has(layer.id) ? narrower(sides.get(layer.id), own) : own);
+  }
+  if (drawings.every(({ id, to }) => to === sides.get(id))) return state;
+  return withMeta(state, { drawings: drawings.map(layer => ({ ...layer, to: sides.get(layer.id) })) });
 }
 
-/** The layers as the page has them now, each with the side that it had, or with that of a layer that is born. */
-export function sidedLayers(app, layers) {
+function sideIn({ to, source, visible }, side) {
+  if (to === undefined) return source?.kind === DRAWN && visible !== false ? side : null;
+  return to === null || VIEWERS_OF_LAYER.includes(to) ? to : 'nobody';
+}
+
+function narrower(one, other) {
+  if (one === other || other === 'all') return one;
+  if (one === 'all') return other;
+  return one === null || other === null ? null : 'nobody';
+}
+
+/**
+ * The layers as the page has them now, each with the side that it had. One that is born has that of the layer that it is a copy of
+ * (`copied`, its id), else the one of a new layer.
+ */
+export function sidedLayers(app, layers, copied = null) {
   const old = new Map(app.store.state.meta.drawings.map(({ id, to }) => [id, to ?? null]));
-  return layers.map(layer => ({ ...layer, to: old.has(layer.id) ? old.get(layer.id) : onlySideOfPlayers(app) }));
+  const born = () => (old.has(copied) ? old.get(copied) : onlySideOfPlayers(app));
+  return layers.map(layer => ({ ...layer, to: old.has(layer.id) ? old.get(layer.id) : born() }));
 }
