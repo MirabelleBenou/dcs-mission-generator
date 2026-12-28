@@ -5,7 +5,7 @@ import { groups, tasksAt } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { teamOf } from '../../../src/core/team.js';
 import { apply, inSlot, orderWith, play } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const HINDS = { type: 'Mi-24P', count: 4 };

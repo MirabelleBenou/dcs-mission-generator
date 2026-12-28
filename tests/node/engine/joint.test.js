@@ -14,7 +14,7 @@ import { LEVELS } from '../../../src/engine/templates.js';
 import { flatland } from './flatland.js';
 import { judgeJoint } from './judge_joint.js';
 import { DATES, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const SAID_BY_THE_DRAW = { ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
 const DRAWS = Number(process.env.MG_DRAWS || 1);
@@ -117,13 +117,15 @@ test('a site that is silenced before the others come is told to them, and is no 
   const alerted = (missions) => missions.filter(({ result }) => alerts.some((code) => codes(result).includes(code))).length;
   assert.ok(alerted(hunted) <= hunted.length / 4, `${alerted(hunted)} alerts, for a second site that nobody hunts`);
   // before the hunters are on station, it is as dangerous as ever
-  const [{ after, result }] = told;
-  const { generator } = after.meta;
-  const late = generator.summary.package.flights.map((f) => (f.role === 'sead' ? { ...f, onStationS: f.untilS } : f));
-  const summary = { ...generator.summary, package: { ...generator.summary.package, flights: late } };
-  const state = { ...after, meta: { ...after.meta, generator: { ...generator, summary } } };
+  const unhunted = ({ meta, ...state }) => {
+    const { generator } = meta, { summary } = generator;
+    const flights = summary.package.flights.map((f) => (f.role === 'sead' ? { ...f, onStationS: f.untilS } : f));
+    return { ...state, meta: { ...meta, generator: { ...generator, summary: { ...summary, package: { ...summary.package, flights } } } } };
+  };
   const found = (one) => check(one, { terrain: syria, tables }).some((c) => c.code === 'ROUTE_UNDER_FIRE' && c.state === 'toSee');
-  assert.deepEqual([found(after), found(state), alerts.some((code) => codes(result).includes(code))], [false, true, false]);
+  const quiet = told.filter(({ result }) => !alerts.some((code) => codes(result).includes(code))).map(({ after }) => after);
+  assert.ok(quiet.length && !quiet.some(found));
+  assert.ok(quiet.some((state) => found(unhunted(state))));
 });
 
 test('each flight has its own frequency, and all of them one: in the bands of their radios, on the first channels of the players', () => {

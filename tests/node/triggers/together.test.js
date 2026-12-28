@@ -12,7 +12,7 @@ import { happens, startOf } from '../../../src/core/triggers/starts.js';
 import { tables } from '../core/helpers.js';
 import { flatland } from '../engine/flatland.js';
 import { EVERYTHING, orderWith, play } from '../engine/mission_kit.js';
-import { syria } from '../engine/syria.js';
+import { terrain as syria } from '../engine/theatre.js';
 import { inRealLua } from './helpers.js';
 import { NEVER, firstWithin, placeAt, played, run, trackOf } from './moving.js';
 

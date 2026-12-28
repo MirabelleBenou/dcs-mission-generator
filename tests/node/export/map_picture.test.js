@@ -9,7 +9,7 @@ import { SIZE_PX, mapOf, mapPicture } from '../../../src/export/map_picture.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { toLatLon } from '../../../src/export/projection.js';
 import { EVERYTHING, orderWith, play } from '../engine/mission_kit.js';
-import { syria } from '../engine/syria.js';
+import { terrain as syria } from '../engine/theatre.js';
 import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, defended, strike } from './missions.js';
 
 const UNDO = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&amp;': '&' };

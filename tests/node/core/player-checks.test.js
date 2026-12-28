@@ -11,7 +11,7 @@ import { distance, offset } from '../../../src/core/geo.js';
 import { createStore } from '../../../src/core/store.js';
 import { groupById } from '../../../src/core/views.js';
 import { flatland } from '../engine/flatland.js';
-import { syria } from '../engine/syria.js';
+import { terrain as syria } from '../engine/theatre.js';
 import { handMadeTerrain, missionFiles, mizOf, smallStore, tables } from './helpers.js';
 
 const at = (x, y) => ({ x, y });
