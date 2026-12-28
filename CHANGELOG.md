@@ -23,6 +23,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 - With nothing told of the enemy, the point where a flight attacks a site is as vague as the objective.
 - **A forward pad for helicopters**, with its trucks, when all your airfields are too far: the draw says so first, and one touch places it. A pad and a base of your choice exclude each other, and the order says which holds.
 - **Another draw keeps what you gave to a flight**: with only its loadout, its paint or its name changed, it follows the new objective; a route that you drew, or a padlock, holds it where it is.
+- **A flight that you take away goes out of the order too**: the next draw no longer brings it back, a message says so, and undoing gives both back. The last flight of pilots stays in the order, and that is said.
+- When a flight behind a padlock leaves no timeline, a sentence says which one, with the button that opens the padlock. A flight whose base you changed goes back to that of the draw in one touch. A target that a task has lost is said with the tasks, no longer with the triggers.
 - In close support, our troops are on a line of their own, "Our troops": choosing or moving them no longer takes the enemy with them.
 - The time that a flight waits on the ground is no longer hidden in the speed of its first leg (37 km/h): it leaves later, and flies at its pace.
 - **What you placed yourself counts**: the column of an interdiction stays 5 km away from your troops, and nothing drives over what stands there; a column of yours is met where it will be, and when the flights cannot stop it in time, the draw and the briefing say that it is to be destroyed where it halts.

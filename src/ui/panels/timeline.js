@@ -3,10 +3,13 @@
  * reads at a glance on a phone, and a touch on a bar chooses the flight and shows its whole way.
  */
 import { teamOf } from '../../export/team.js';
+import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
+import { isRouteOurs } from '../../engine/flights.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
-import { note, section } from '../kit.js';
+import { button, note, section } from '../kit.js';
+import { lock } from '../several.js';
 import { composition, hourText } from '../words.js';
 
 const MINUTE = 60;
@@ -29,10 +32,37 @@ export function scaleOf({ atS, members }) {
   return { at: seconds => 50 + (seconds - atS) / half * 50, ticks: [...after.toReversed().map(minutes => -minutes), ...after] };
 }
 
-/** @param {import('../app.js').App} app @returns {HTMLElement | null}  nothing without a mission of several flights */
+/** Were these flights asked to work together? Several of one kind that nobody told apart go side by side, and have no timeline. */
+const worksTogether = cards => cards.length > 1 && (cards.some(({ role, crew }) => role || crew === 'ai')
+  || new Set(cards.map(({ type }) => Boolean(loadTables().aircraft.types[type]?.helicopter))).size > 1);
+
+/**
+ * The flight that keeps the others from working together: the main one, which the last draw could not send where it sends them.
+ * @returns {{ group: import('../../core/views.js').GroupView, why: 'locked' | 'unlocked' | 'ownRoute' } | null}
+ */
+export function whoHolds(state) {
+  const { refused = [], order } = state.meta.generator ?? {}, all = groups(state);
+  if (!order?.form?.withFlights || !worksTogether(order.form.flights) || teamOf(state, all)) return null;
+  const kept = refused.filter(({ code }) => code === 'ROUTE_KEPT').map(({ params }) => all.find(({ id }) => id === params?.groupId))
+    .filter(Boolean);
+  const group = kept.find(({ category }) => category === 'helicopter') ?? kept[0];
+  return group ? { group, why: group.meta?.locked ? 'locked' : isRouteOurs(group) ? 'unlocked' : 'ownRoute' } : null;
+}
+
+/** In the place of the timeline, and of « Who does what »: why there is none, with the padlock to open. @returns {HTMLElement | null} */
+export function noTimeline(app) {
+  const held = whoHolds(app.store.state);
+  if (!held) return null;
+  const { group: { id, name }, why } = held;
+  return el('div', { class: 'mg-notice mg-no-timeline', role: 'note' }, t(`timeline.${why}`, { name }), why === 'locked'
+    && el('div', { class: 'mg-row' }, button({ label: t('timeline.unlock', { name }), icon: 'unlock', name: 'timeline.unlock',
+      onClick: () => lock(app.session, [id], false) })));
+}
+
+/** @param {import('../app.js').App} app @returns {HTMLElement | null}  nothing when no flights were asked to work together */
 export function timelineSection(app) {
   const { state } = app.store, team = teamOf(state, groups(state));
-  if (!team) return null;
+  if (!team) return noTimeline(app);
   const { startS } = clock(state), hour = seconds => hourText(startS + seconds), scale = scaleOf(team);
   return section({ id: 'mission.timeline', title: t('timeline.title'), summary: t('timeline.hour', { hour: hour(team.atS) }), body: [
     el('div', { class: 'mg-timeline', 'data-side': team.side },

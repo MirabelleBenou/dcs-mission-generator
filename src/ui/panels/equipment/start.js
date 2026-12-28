@@ -7,9 +7,10 @@ import { t } from '../../i18n.js';
 import { button, note, numberField, section, segmented, select } from '../../kit.js';
 import { groupTitle } from '../../titles.js';
 import { sideName } from '../../words.js';
-import { tryTo } from '../run.js';
+import { act, tryTo } from '../run.js';
 import { hourField, hourOf } from './hours.js';
 import { pickOnMap } from './pick.js';
+import { airbaseName } from './words.js';
 
 const WAYS = ['parking', 'runway', 'ground', 'air'];
 const ENGINES = { parking: ['parkingCold', 'parkingHot'], ground: ['groundCold', 'groundHot'] };
@@ -38,6 +39,19 @@ function summaryOf({ store }, { route: [{ type, airbaseId, padUnitId, etaS }], u
       && t('start.stands.short', { n: stands.length, stands: stands.join(', ') }),
     etaS > 0 && t('start.at', { hour: hourOf(store, etaS) })]
     .filter(Boolean).join(', ');
+}
+
+/**
+ * A button that gives back to a flight the base that the draw had given it, when somebody chose another one; null when nobody did. The next
+ * draw then moves it again with the others.
+ */
+export function baseOfDraw(app, { id, meta, route: [first] }) {
+  const { generator } = app.store.state.meta, drawn = generator?.summary?.routes?.find(({ groupId }) => groupId === id)?.start?.airbaseId;
+  if (meta?.source !== 'generated' || meta.locked || drawn === undefined || first.airbaseId === drawn) return null;
+  const start = wayOf(first.type) === 'parking' ? first.type : 'parkingCold';
+  return el('div', { class: 'mg-choices' }, el('button', { type: 'button', class: 'mg-choice', name: 'start.baseOfDraw',
+    onclick: () => act(app, 'set_start', { groupId: id, start, airbaseId: drawn }, 'op.start') },
+  el('span', {}, t('start.baseOfDraw')), el('small', {}, airbaseName(app.store.state, drawn))));
 }
 
 function startBody(app, group) {
