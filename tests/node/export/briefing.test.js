@@ -5,7 +5,7 @@ import { writeBriefing } from '../../../src/export/briefing.js';
 import { LEVELS } from '../../../src/export/picture.js';
 import { LANGUAGES } from '../../../src/export/words.js';
 import { FAULTS, FRENCH_FAULTS, assertSound } from './checks.js';
-import { GOAL, HOME, Mission, PLACES, addSecrets, randomMission, strike, tables } from './missions.js';
+import { GOAL, HOME, Mission, PLACES, addSecrets, fogOf, randomMission, strike, tables } from './missions.js';
 
 const MISSIONS = 300;
 test('the faults that we look for are found', () => {
@@ -179,4 +179,22 @@ test('flights that leave together are told together, and each at its own hours',
     'HIND 1 : IP à 5 h 40 et objectif à 5 h 45.',
     'HIP 1 : IP à 5 h 50 et objectif à 6 h.',
   ]);
+});
+
+test('a fog that comes, changes or is left to DCS is said, with its hour when it has one', () => {
+  const said = (changes, options) =>
+    linesOf(writeBriefing(strike().weather(changes).state, options), 'weather').filter((line) => /brouillard|fog/i.test(line));
+  const night = fogOf([[0, 6000, 300], [1800, 100, 300], [3600, 100, 300], [5400, 3000, 150], [7200, 0, 0]]);
+  assert.deepEqual(said(night), [
+    'Brouillard : visibilité 6 km, sur 300 m d’épaisseur.',
+    'Vers 6 h, le brouillard s’épaissit : visibilité 100 m, sur 300 m d’épaisseur.',
+    'Vers 7 h, le brouillard se lève : visibilité 3 km, sur 150 m d’épaisseur.',
+    'Vers 7 h 30, le brouillard est parti.',
+  ]);
+  const later = fogOf([[0, 0, 0], [1800, 100, 300]]);
+  assert.deepEqual(said(later), ['Vers 6 h, du brouillard : visibilité 100 m, sur 300 m d’épaisseur.']);
+  assert.deepEqual(said(later, { lang: 'en' }), ['At about 06:00, fog: visibility 100 m, 300 m thick.']);
+  assert.deepEqual(said({ ...later, atmosphere_type: 1 }), said(later), 'the sky that DCS makes does not hide it');
+  assert.deepEqual(said({ fog2: { mode: 2 } }), ['Brouillard possible : DCS en fait selon le temps, sans heure connue.']);
+  assert.deepEqual(said({ fog2: { mode: 1 }, enable_fog: true, fog: { visibility: 800, thickness: 100 } }), []);
 });

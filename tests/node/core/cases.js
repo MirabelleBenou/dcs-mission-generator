@@ -78,6 +78,12 @@ export const WORKS = {
   arrange_units: { groupId: 4, layout: 'line', spacingM: 60 },
   delete_objects: { refs: [group(5), unit(33), zone(2)], evenIfReferenced: true },
   change_side: { groupId: 13, country: 'France' },
+  change_sides: {
+    changes: [
+      { groupId: 13, country: 'France' },
+      { groupId: 4, country: 'USA' },
+    ],
+  },
   set_group: {
     groupId: 3,
     name: 'Column',
@@ -272,6 +278,10 @@ export const REFUSED = [
   ['change_side', 'UNKNOWN_COUNTRY', { groupId: 4, country: 'Atlantis' }],
   ['change_side', 'TYPE_NOT_IN_COUNTRY', { groupId: 7, country: 'USSR' }],
   ['change_side', 'COUNTRY_WITHOUT_SIDE', { groupId: 4, country: 'Abkhazia' }],
+  ['change_sides', 'NOT_FOUND', { changes: [{ groupId: 999, country: 'USA' }] }],
+  ['change_sides', 'UNKNOWN_COUNTRY', { changes: [{ groupId: 4, country: 'Atlantis' }] }],
+  ['change_sides', 'TYPE_NOT_IN_COUNTRY', { changes: [{ groupId: 7, country: 'USSR' }] }],
+  ['change_sides', 'COUNTRY_WITHOUT_SIDE', { changes: [{ groupId: 4, country: 'Abkhazia' }] }],
 
   ['set_group', 'NOT_FOUND', { groupId: 999, hiddenOnMap: true }],
   ['set_group', 'NAME_TAKEN', { groupId: 4, name: 'Convoy' }],

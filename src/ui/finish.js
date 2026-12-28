@@ -1,4 +1,5 @@
 /** « Terminer… »: what the players are told, the checks, the files. */
+import { isOnlyLocked } from '../core/locks.js';
 import { saveMiz } from '../core/miz.js';
 import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
@@ -67,7 +68,8 @@ const isOurs = ({ fileName, file }) => !fileName || file.whose === 'ours';
 
 /** A mission of ours takes the briefing; one with a text of somebody else, even in part, keeps it unless the user says otherwise. */
 function takesBriefing({ store: { state }, work }) {
-  return isOurs(work) || (work.ownBriefing ?? (work.file.whose === 'none' && Object.keys(state.meta.groups).length > 0));
+  const isChanged = Object.values(state.meta.groups).some(notes => !isOnlyLocked(notes));
+  return isOurs(work) || (work.ownBriefing ?? (work.file.whose === 'none' && isChanged));
 }
 
 function briefingChoice(app) {

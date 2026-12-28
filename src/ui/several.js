@@ -10,7 +10,7 @@ import { countryFor } from './countries.js';
 import { wholeRef } from './held.js';
 import { t } from './i18n.js';
 import { message } from './kit.js';
-import { sayRefusal } from './refusals.js';
+import { refusalText, sayRefusal, warningText } from './refusals.js';
 import { isSiteLocked, setOf } from './sets.js';
 import { spoken } from './words.js';
 
@@ -146,11 +146,11 @@ export function changeSideOfAll(session, side) {
   const { state } = session.store, tables = loadTables(), others = groupsInHand(session).filter(group => group.side !== side);
   const wanted = others.map(({ id, category, units }) => ({ groupId: id,
     country: countryFor(state, tables, { side, category, types: units.map(({ type }) => type) }) }));
-  const operations = wanted.filter(({ country }) => country).map(input => ({ op: 'change_side', input }));
-  const stay = others.length - operations.length, without = stay ? t('several.noCountry', { n: stay }) : '';
-  if (!operations.length) return void message(without || t('several.already'), { kind: without ? 'error' : 'info' });
-  const result = session.run('apply_batch', { label: 'op.side', operations }, 'op.side');
-  if (result.ok) message([t(`several.side.${side}`, { n: operations.length }), without].filter(Boolean).join(' '), { kind: 'done' });
+  const changes = wanted.filter(({ country }) => country);
+  const stay = others.length - changes.length, without = stay ? t('several.noCountry', { n: stay }) : '';
+  if (!changes.length) return void message(without || t('several.already'), { kind: without ? 'error' : 'info' });
+  const result = session.run('change_sides', { changes }, 'op.side');
+  if (result.ok) say({ ...result, others: [without] }, {}, t(`several.side.${side}`, { n: result.moved.length }));
 }
 
 /** Gives some settings of a group to the others in hand. @param {number} fromId @param {string[]} sections */
@@ -159,22 +159,31 @@ export function copySettings(session, fromId, sections) {
   const result = session.run('copy_settings', { fromGroupId: fromId, toGroupIds, sections }, 'op.copySettings');
   if (!result.ok) return;
   const done = new Set(Object.values(result.copied).flat()).size, partly = new Set(result.skipped.map(({ groupId }) => groupId)).size;
-  message([t('several.settings', { n: done }), partly ? t('several.settings.partly', { n: partly }) : ''].filter(Boolean).join(' '),
-    { kind: 'done' });
+  say({ ...result, others: [partly ? t('several.settings.partly', { n: partly }) : ''] }, {}, t('several.settings', { n: done }));
 }
 
 // ---- what is said at the end
 
 const sayOf = (result, stays) => result.ok && say(result, stays);
 
-/** What did not go as the others: nothing is said when all went well. */
-function say({ followed = [], aside = [], left = [], notCopied = 0 }, stays, done = '') {
+const NO_ROOM = ['BAD_GROUND', 'OUTSIDE_THEATRE'];
+
+/** Those that stayed for another reason than the ground: how many, and the reason of the first. */
+function leftText(left) {
+  const others = left.filter(({ code }) => !NO_ROOM.includes(code)), room = left.length - others.length;
+  return [room && t('several.left', { n: room }), others.length && t('several.refused', { n: others.length, why: refusalText(others[0]) })];
+}
+
+/** What did not go as the others, and what the operation wants the user to know: nothing is said when all went well. */
+function say({ followed = [], aside = [], left = [], notCopied = 0, warnings = [], others = [] }, stays, done = '') {
   const said = [
+    ...others,
     followed.length && t('map.followed', { n: followed.length, flights: spoken().list(followed.map(({ name }) => name)) }),
     aside.length && t('several.aside', { n: aside.length }),
-    left.length && t('several.left', { n: left.length }),
+    ...leftText(left),
     notCopied && t('several.notCopied', { n: notCopied }),
     ...Object.entries(stays).filter(([, n]) => n).map(([why, n]) => t(`several.stays.${why}`, { n })),
+    ...new Set(warnings.map(warningText)),
   ].filter(Boolean);
   if (done || said.length) message([done, ...said].filter(Boolean).join(' '), { kind: left.length || notCopied ? 'info' : 'done' });
 }

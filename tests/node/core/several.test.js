@@ -1,9 +1,12 @@
 /** Several groups at once: each operation is one step, and what one of them cannot do does not stop the others. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ENTRIES } from '../../../src/core/entries.js';
 import { centre, distance } from '../../../src/core/geo.js';
+import { get, list, toJS } from '../../../src/core/lua.js';
 import { sectionsOf } from '../../../src/core/ops/settings.js';
 import { groupById, groups } from '../../../src/core/views.js';
+import { indexOf } from '../../../src/core/walk.js';
 import { handMadeTerrain, smallStore, textsOf, undoesAll } from './helpers.js';
 
 const at = (x, y) => ({ x, y });
@@ -24,7 +27,7 @@ test('a group that would fall in the water stands aside, at the closest place th
   const { does, refuses, ids, places } = await pair();
   const refs = ids.map(ref),
     by = { byBearingDeg: 0, byDistanceM: 0 };
-  refuses('move_objects', { refs, to: at(LAKE_EDGE.x, LAKE_EDGE.y - 500) }, 'BAD_GROUND');
+  refuses('move_objects', { refs, to: at(LAKE_EDGE.x, LAKE_EDGE.y - 500), allOrNothing: true }, 'BAD_GROUND');
   const { aside } = does('move_objects', { refs, to: at(LAKE_EDGE.x, LAKE_EDGE.y - 500), nearbyM: 500 });
   assert.deepEqual(aside.map(({ groupId }) => groupId), [ids[1]]);
   const [first, second] = places();
@@ -53,7 +56,8 @@ test('a group that finds no room stays, and its site with it: a launcher does no
     // the launcher would stand on the shore, its truck in the middle of the lake
     { moved, left } = does('move_objects', { refs, to: at(-12000, 46000), nearbyM: 200 });
   assert.deepEqual(moved.map(({ id }) => id), ids);
-  assert.deepEqual(left, site.map((groupId) => ({ groupId, why: 'water' })));
+  assert.deepEqual(left, site.map((id) => ({ ...ref(id), code: 'BAD_GROUND', params: left.find((one) => one.id === id).params })));
+  assert.ok(left.every(({ params }) => params.why === 'water'));
   for (const id of site) assert.equal(groupById(store.state, id), groupById(before, id));
   store.undo();
   assert.equal(store.state, before);
@@ -193,7 +197,7 @@ test('the settings of a group go to others, section by section, in one step that
 
   does('copy_settings', { fromGroupId: from, toGroupIds: [to], sections: ['orders'] });
   const told = groupById(store.state, to);
-  assert.equal(told.lateActivation, true);
+  assert.equal(told.lateActivation, false, 'what makes the first appear calls nobody else');
   assert.deepEqual([told.orders.roe, told.orders.alarm, told.orders.invisible, told.orders.dispersalS], [4, 2, true, 0]);
   assert.equal(told.units[0].skill, 'Average', 'a section that was not asked for stays');
 
@@ -249,4 +253,51 @@ test('every group of the mission can be locked and freed in one step, and the fi
 
 test('the middle that things turn around is the mean of their places', () => {
   assert.deepEqual(centre([at(0, 0), at(0, 30), at(90, 0)]), at(30, 10));
+});
+
+test('of several, a convoy that cannot keep its hour stays, and the others go; all or none when it is asked', async () => {
+  const { does, refuses, ids } = await pair();
+  const { groupId: convoy } = does('add_group', { ...TANKS, pos: at(5000, 2000), units: [{ type: 'Ural-375', count: 2 }],
+    route: [{ pos: at(9000, 2000), etaS: 150 }] });
+  const refs = [...ids, convoy].map(ref), way = { to: at(1000, 7000), route: 'keep' };
+  refuses('move_objects', { refs, ...way, allOrNothing: true }, 'UNREACHABLE_TIME');
+  const { moved, left } = does('move_objects', { refs, ...way });
+  assert.deepEqual(moved.map(({ id }) => id), ids);
+  assert.deepEqual(left.map(({ id, code }) => [id, code]), [[convoy, 'UNREACHABLE_TIME']]);
+  assert.ok(left[0].params.earliestS > 150);
+});
+
+test('of several, one that is locked stays, and is said with the others', async () => {
+  const { store, does, ids } = await pair();
+  does('lock_groups', { groupIds: [ids[0]], locked: true });
+  const [x] = [groupById(store.state, ids[0]).x];
+  const ways = [['move_objects', { byBearingDeg: 90, byDistanceM: 300 }], ['rotate_objects', { byDeg: 20, pivot: 'together' }]];
+  for (const [op, input] of ways) {
+    const { left } = does(op, { refs: ids.map(ref), ...input });
+    assert.deepEqual(left.map(({ id, code }) => [id, code]), [[ids[0], 'LOCKED']]);
+  }
+  assert.equal(groupById(store.state, ids[0]).x, x);
+});
+
+test('the copy of a transport shares the troops out among its own aircraft', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const red = { side: 'red', country: 'USSR' };
+  const squads = [2000, 2300, 2600].map((y) => {
+    const { groupId } = does('add_group', { ...red, pos: at(1000, y), units: [{ type: 'Infantry AK ver2', count: 4 }] });
+    does('add_task', { groupId, index: 0, task: 'waitForTransport', params: {} });
+    return groupId;
+  });
+  const { groupId } = does('add_flight', { ...red, type: 'Mi-8MT', count: 2, player: false, start: 'groundCold', pos: at(3000, 3000),
+    role: 'transport', route: [{ pos: at(2000, 2000) }] });
+  does('add_task', { groupId, index: 1, task: 'pickUp', params: { groupIds: squads, pos: at(1500, 2500) } });
+  const shares = (id) => {
+    const { units } = groupById(store.state, id), table = indexOf(store.state.docs.mission.root).groups.get(id).table;
+    const { distribution } = toJS(list(get(table, 'route', 'points', 2, ...ENTRIES)).at(-1)).params;
+    return units.map((unit) => distribution[unit.id]);
+  };
+  const [alone] = does('duplicate_objects', { refs: [ref(groupId)], to: at(6000, 3000) }).created;
+  assert.deepEqual([shares(groupId), shares(alone.id)], [[[squads[0], squads[2]], [squads[1]]], [[squads[0], squads[2]], [squads[1]]]]);
+  const { created } = does('duplicate_objects', { refs: [groupId, ...squads].map(ref), to: at(6000, 6000) });
+  const [flight, a, b, c] = created.map(({ id }) => id);
+  assert.deepEqual(shares(flight), [[a, c], [b]]);
 });
