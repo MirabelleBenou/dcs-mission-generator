@@ -52,9 +52,9 @@ function hoursOf(own, { key, last, crew, category, tasks }) {
   // whoever has an hour at his first point waits for it on the ground
   const leavesS = Math.round(first.timeLocked ? Math.max(start.etaS, first.etaS - flyingS) : start.etaS);
   const startUpS = SESSION[category].startUpMin * 60;
-  const lateS = crew === 'players' && ENGINES_OFF.has(start.type) ? Math.max(0, startUpS - leavesS) : 0;
+  const lateS = crew === 'players' && ENGINES_OFF.has(start.type) ? Math.max(0, Math.round(start.etaS) + startUpS - leavesS) : 0;
   const takeOffS = leavesS + lateS;
-  const startS = Math.max(0, crew === 'ai' ? Math.min(takeOffS, start.etaS) : takeOffS - startUpS);
+  const startS = crew === 'ai' ? Math.min(takeOffS, start.etaS) : Math.max(start.etaS, takeOffS - startUpS);
   const onStationS = Math.max(takeOffS, Math.round(own[key].etaS) + lateS);
   const until = tasks.find(({ task }) => task === 'orbit')?.until?.atS ?? own[last].etaS + lateS;
   const untilS = Math.max(onStationS, Math.round(until));

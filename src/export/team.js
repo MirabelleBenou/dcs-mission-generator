@@ -47,7 +47,7 @@ function memberOf(flight, ours, slots) {
   if (!group) return null;
   const { role, startS, takeOffS, onStationS, untilS } = flight,
     atS = Number.isFinite(flight.atS) ? flight.atS : null,
-    // the hours of a route that somebody drew leave out the engines, and ours do not
+    // the hours of a route that nobody locked leave out the engines, and ours do not
     lateS = Number.isFinite(flight.lateS) ? flight.lateS : 0;
   return {
     group,

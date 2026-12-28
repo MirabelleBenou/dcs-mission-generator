@@ -5,7 +5,7 @@ import { contactOf, isFight, signalOf, timeAdvance } from './contact.js';
 import { driveOf } from './drive.js';
 import { GENRES } from './genres.js';
 import { metOnTheWay } from './given.js';
-import { readyMin, settleHours } from './hours.js';
+import { readyMin, settleHours, waitForOwnHours } from './hours.js';
 import { CONTACT_LEAD_MIN, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
 import { startMarch } from './march.js';
 
@@ -122,9 +122,15 @@ export function timeFlights(world, { story }, flights) {
   const { genre, sessionMin } = world.order;
   if (world.players.isTeam) return settleHours(flights, { sessionMin, notBeforeS: story.meeting ? story.meeting.atS : 0 });
   if (!GENRES[genre].keepsHours) return flights;
-  const naturalS = ({ category, route }) => Math.round((SESSION[category].startUpMin + route.minutesToObjective) * 60);
+  const naturalS = ({ category, route, opensS = 0 }) => Math.round(opensS + (SESSION[category].startUpMin + route.minutesToObjective) * 60);
   const hunters = flights.filter((f) => f.role === 'sead');
   const isFirst = (f) => !hunters.length || hunters.includes(f);
-  const firstS = Math.max(story.meeting ? story.meeting.atS : 0, ...flights.filter(isFirst).map(naturalS));
-  return flights.map((f) => ({ ...f, overS: isFirst(f) ? firstS : Math.max(naturalS(f), firstS + AFTER_HUNTERS_S) }));
+  const homeS = ({ overS, category, route }) => overS + (route.minutes - route.minutesToObjective + SESSION[category].overMin) * 60;
+  return waitForOwnHours(flights, (isCounted) => {
+    const firstS = Math.max(story.meeting ? story.meeting.atS : 0, ...flights.filter((f) => isFirst(f) && isCounted(f)).map(naturalS));
+    return { atS: firstS, flights: flights.map((f) => {
+      const wantedS = isFirst(f) ? firstS : firstS + AFTER_HUNTERS_S;
+      return { ...f, overS: Math.max(naturalS(f), wantedS), ...(!isCounted(f) && naturalS(f) > wantedS && { isBehind: true }) };
+    }) };
+  }, homeS, sessionMin);
 }

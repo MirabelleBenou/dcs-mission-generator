@@ -65,9 +65,12 @@ function flightInMission({ groupId, airfieldId }, mission, tables) {
   const isMovable = routable && group.meta?.source === 'generated' && isStartOurs(group, written);
   // it may be asked to stay on its airfield: nothing else tells whether it is there by its own choice
   const asked = isMovable && airfieldId !== undefined && mission.airfields.find((a) => a.id === airfieldId);
+  const base = isMovable ? (asked ? asBase(asked) : null) : at;
+  const startsS = Math.round(group.route[0]?.etaS ?? 0);
   return {
-    group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: isMovable ? (asked ? asBase(asked) : null) : at, at,
-    routable, isMovable, ...(written?.role && { lastRole: written.role }),
+    group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base, at,
+    routable, isMovable, startsS, opensS: isHourOurs(group, written, startsS) ? 0 : startsS,
+    ...(written && { lastNote: written, ...(written.role && { lastRole: written.role }) }), isStartOurs: isStartOurs(group, written),
   };
 }
 
@@ -80,8 +83,12 @@ export function isRouteOurs({ route, meta }, written) {
   return written?.points.length === points.length && points.every((p, i) => isSamePoint(p, written.points[i]));
 }
 
+/** The hour at which it starts is ours as long as it is the one that the draw gave; any other is that of who set it. */
+const isHourOurs = ({ meta }, written, startsS) => (written?.start?.startS === undefined ? meta?.source === 'generated' && !meta.touched
+  : Math.abs(startsS - written.start.startS) <= SAME.seconds);
+
 /** On the airfield that the draw gave it, whatever its stands, or beside the same pad. */
-const isStartOurs = ({ route: [start], meta }, written) => !meta.touched || (written?.start?.airbaseId !== undefined
+export const isStartOurs = ({ route: [start], meta }, written) => !meta.touched || (written?.start?.airbaseId !== undefined
   ? start.airbaseId === written.start.airbaseId : Boolean(written?.start) && distance(start, written.start) < SAME.metres);
 
 /** The core puts a landing at the height and in the middle of its airfield: only the airfield says whose it is. */
