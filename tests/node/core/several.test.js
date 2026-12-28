@@ -93,6 +93,34 @@ test('a patrol goes with its round, a convoy keeps where it goes: moved or turne
   assert.deepEqual(pointsOf(convoy), [[-500, 500], [4000, 1000], [9000, 1000]]);
 });
 
+test('a route that passes by its start again is a round, wherever it ends; one that only leaves in small steps is none', async () => {
+  const { store, does, ids } = await pair();
+  const [there, back] = [at(6000, 0), at(0, 200)],
+    [id] = ids,
+    wayNow = () => groupById(store.state, id).route.slice(1).map(round);
+  for (const [points, byM] of [
+    [[there, back, there], 500],
+    [[there, at(0, 310), there], 0],
+    [[at(100, 0), at(250, 0), there], 0],
+  ]) {
+    does('set_route', { groupId: id, points: points.map((pos) => ({ pos })) });
+    does('move_objects', { refs: [ref(id)], byBearingDeg: 0, byDistanceM: 500, route: 'loop' });
+    assert.deepEqual(wayNow(), points.map(({ x, y }) => [x + byM, y]));
+    store.undo();
+  }
+});
+
+test('a patrol of the draw goes with its way even when it drives it once; a convoy, which has the same role, does not', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const last = (id) => round(groupById(store.state, id).route.at(-1));
+  for (const [slot, x] of [['patrol', 6500], ['patrol2', 6500], ['convoy', 6000], ['convoy2', 6000]]) {
+    const meta = { source: 'generated', role: 'patrol', slot };
+    const { groupId } = does('add_group', { ...TANKS, pos: at(0, 0), route: [{ pos: at(6000, 0) }], meta });
+    does('move_objects', { refs: [ref(groupId)], byBearingDeg: 0, byDistanceM: 500, route: 'loop' });
+    assert.deepEqual(last(groupId), [x, 0], slot);
+  }
+});
+
 test('a round that ends 300 m from its start is none, and neither is a route of one leg', async () => {
   const { store, does, ids } = await pair();
   const last = () => round(groupById(store.state, ids[0]).route.at(-1));

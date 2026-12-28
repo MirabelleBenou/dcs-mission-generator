@@ -2,14 +2,14 @@
 import { assign, get, list, relist, setIn } from '../lua.js';
 import { centre, degrees, distance, headingTo, normalDeg, turn } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
-import { backOnRoads, comesBack, headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
+import { backOnRoads, headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
 import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, FOLLOWED, ID, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
-import { LOOP, MOVABLE, ROOM, anchorOf, eachWithRoom, requireStands, unitIn, withRoom } from './place.js';
+import { LOOP, MOVABLE, ROOM, anchorOf, eachWithRoom, goesRound, requireStands, unitIn, withRoom } from './place.js';
 import { resolveRefs } from './refs.js';
 
 const OWN_HEADING = ['groundCold', 'groundHot'];
@@ -43,7 +43,7 @@ function turnGroup(ctx, state, ref, pivot, byDeg, { route = null, shift = { x: 0
   let next = mapUnits(table, (unit) => ({ ...place(unit), ...headingFields(category, heading(unit)) }));
   next = assign(next, placeOf(get(next, 'units', 1)));
   if (points.length > 1) {
-    const isLoop = route === 'loop' && comesBack(placement),
+    const isLoop = route === 'loop' && goesRound(state, placement),
       stays = (point, i) => isTied(point) || (i > 0 && route === 'loop' && !isLoop),
       way = points.map((point, i) => (stays(point, i) ? point : turned(point)));
     const { table: led } = putRoute(ctx, { table: next, category }, isLoop ? backOnRoads(ctx.terrain, way) : way);
