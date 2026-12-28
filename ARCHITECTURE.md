@@ -222,7 +222,7 @@ set_weather({
 
 **Where it comes down.** A waypoint of type `land` or `landRefuelRearm` takes `airbaseId`, or `padId` for a helicopter: it is then tied to the pad as the DCS editor ties it, and stays on it when the pad moves (`src/core/landings.js`). `landRefuelRearm` stops for ten minutes, as in the editor.
 
-**At what hour.** Every hour is in seconds from the start of the mission. `startS`, in `add_flight` and `set_start`, is that of the start; `etaS`, at a waypoint, fixes when the flight passes, and its speed follows; the points without one follow from their speed. `UNREACHABLE_TIME` says the first hour that can be kept.
+**At what hour.** Every hour is in seconds from the start of the mission. `startS`, in `add_flight` and `set_start`, is that of the start; `etaS`, at a waypoint, fixes when the flight passes, and its speed follows; the points without one follow from their speed. A flight may have both, `etaS` and `speedKmh`: it flies at that speed and waits before it goes, on its stand or on its racetrack. Without the speed, the wait would be in it: 40 km/h to the first point. `UNREACHABLE_TIME` says the first hour that can be kept.
 
 - **A flight without players that starts later** has the form of the DCS editor: `start_time` and the hour of the first point, fixed. DCS puts it there at that hour, and not before: until then its stands look empty. It then starts its engines and taxies: count that time between `startS` and the `etaS` of the first waypoint, for the core only knows the way between them. No real mission of ours does it: they have only aircraft that stay parked (`uncontrolled`, which `set_group` sets), and flights that a trigger brings (`lateActivation`). To have it seen on its stand from the beginning, one needs `uncontrolled` and a trigger that gives it the command `Start`, which no sentence of ours writes.
 - **Players** take their seats when they come: with a `startS`, DCS makes them wait, and the operation says so (`PLAYERS_WAIT`). Leave it out, and fix the hour of their first waypoint.
@@ -232,7 +232,8 @@ set_weather({
 
 ```js
 // cap: on station from H-15 to H+20. The role brings « engage what flies »; the racetrack goes between its point and the next one
-run('add_flight', { ...ai, type: 'F-15C', role: 'cap', startS: H - 2700, route: [{ pos: a, altM, etaS: H - 900 }, { pos: b, altM, speedKmh }, home] });
+run('add_flight', { ...ai, type: 'F-15C', role: 'cap', startS: H - 2700,
+  route: [{ pos: a, altM, etaS: H - 900, speedKmh }, { pos: b, altM, etaS: H + 1500, speedKmh }, home] });
 run('add_task', { groupId, index: 1, task: 'orbit', params: { pattern: 'raceTrack', altM, speedKmh }, until: { atS: H + 1200 } });
 // sead: the radars that cover the others, from H-12 to H+10. The role brings « engage the radars »
 run('add_flight', { ...ai, type: 'F-16C_50', role: 'sead', startS, route: [{ pos: a, altM, etaS: H - 720 }, { pos: b, altM, speedKmh }, home] });

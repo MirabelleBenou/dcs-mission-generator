@@ -163,7 +163,7 @@ export const REFUSED = [
   ['add_flight', 'BAD_GROUND', { ...inTheAir, start: 'groundCold', pos: LAKE }],
   ['add_flight', 'OUTSIDE_THEATRE', { ...inTheAir, pos: NOWHERE, route: [waypoint] }],
   ['add_flight', 'UNREACHABLE_TIME', { ...hind, route: [{ pos: at(0, 0), etaS: 10 }] }],
-  ['add_flight', 'SPEED_AND_TIME', { ...hind, route: [{ pos: at(0, 0), etaS: 9000, speedKmh: 100 }] }],
+  ['add_flight', 'SPEED_AND_TIME', { ...hind, route: [{ pos: at(0, 0), etaS: 9000, speedKmh: 5 }] }],
   ['add_flight', 'NOT_FOUND', { ...hind, airbaseId: airbaseId + 985 }],
   ['add_flight', 'NOT_FLYABLE', { ...hind, type: 'Mi-26' }],
   ['add_flight', 'NEED_AIRBASE', { ...inTheAir, start: 'runway' }],

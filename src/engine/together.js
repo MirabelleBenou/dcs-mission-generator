@@ -175,11 +175,11 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }) {
   const fromAxis = (plan) => angleBetween(headingTo(objective, plan), scene.approach.arrivalDeg);
   const sites = [
     ...(radarM(own) ? [{ ...place, radiusM: objective.radiusM, rangeM: rangeOf(own, tables) }] : []),
-    ...(airfield && radarM(airfield.defence) ? [{ ...place, isObjective: false, slot: 'airfield', radiusM: 0, rangeM: airfield.rangeM }] : []),
+    ...(airfield && radarM(airfield.defence) ? [{ ...place, isObjective: false, isAirfield: true, radiusM: 0, rangeM: airfield.rangeM }] : []),
     ...drawn.filter((plan) => radarM(plan.units)).map((plan) => ({ ...plan, rangeM: plan.template.rangeM })),
     ...mission.threats.filter((t) => t.id !== objective.group?.id && radarM(mission.group(t.id).units)).map((t) => ({ ...t, groupId: t.id })),
-  ].map(({ x, y, slot, groupId, isObjective, radiusM, rangeM }) => (
-    { x, y, slot, groupId, isObjective, rangeM, reachM: isLongArm(rangeM) ? circleOf({ x, y, radiusM, rangeM }).reachM : 0 }));
+  ].map(({ x, y, slot, groupId, isObjective, isAirfield, radiusM, rangeM }) => (
+    { x, y, slot, groupId, isObjective, isAirfield, rangeM, reachM: isLongArm(rangeM) ? circleOf({ x, y, radiusM, rangeM }).reachM : 0 }));
   const covers = (site) => distance(site, objective) < site.reachM;
   const radars = sites.filter((site) => covers(site) || distance(site, objective) < CONCERNS_M)
     .sort((a, b) => covers(b) - covers(a) || b.reachM - a.reachM);

@@ -42,7 +42,7 @@ test('what is won, and with what', () => {
 
 test('close support: too far, behind a hill, too weak, too late, or without its smoke', () => {
   const { verdict, moved, find, rerouted, after } = goodOne('support', { seed: 'S1' });
-  const [foe, ours] = [find('OBJ-01'), find('OBJ-01-FRD')];
+  const [foe, ours] = [find('OBJ-01'), find('FRD-01')];
   const [comes, waits] = foe.route.length > 1 ? [foe, ours] : [ours, foe];
   says(verdict({ state: moved(waits, 9000) }), 'S2 not face to face');
   const inHole = (p) => (Math.hypot(p.x - comes.route[1].x, p.y - comes.route[1].y) > 900 ? 0 : -60);
@@ -64,7 +64,7 @@ const withGroup = (state, side, type, { x, y }) => apply(state, [{ op: 'add_grou
 test('close support: woods between the two, a force that drives over somebody, or that reaches nobody', () => {
   const { verdict, find, after } = goodOne('support', { seed: 'S1' });
   assert.deepEqual(verdict({}), []);
-  const [foe, ours] = [find('OBJ-01'), find('OBJ-01-FRD')];
+  const [foe, ours] = [find('OBJ-01'), find('FRD-01')];
   const comes = foe.route.length > 1 ? foe : ours;
   const waits = comes === foe ? ours : foe;
   const to = comes.route.at(-1);

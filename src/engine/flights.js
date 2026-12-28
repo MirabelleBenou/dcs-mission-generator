@@ -57,23 +57,29 @@ function flightInMission(groupId, mission, tables) {
   const { type } = group.units[0];
   const { category } = group;
   const { cruiseKmh } = aircraftFacts(type, tables, category);
+  const written = mission.last.routes.find((r) => r.groupId === groupId);
+  const at = { x: group.x, y: group.y, airfield: onField ? airfield : null };
+  const routable = isRouteOurs(group, written);
+  // of a flight that we placed, only the route and the start hold it where it is: its weapons, its name and its paint go with it
+  const isMovable = routable && group.meta?.source === 'generated' && isStartOurs(group, written);
   return {
-    group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }),
-    base: { x: group.x, y: group.y, airfield: onField ? airfield : null },
-    routable: isRouteOurs(group, mission.last.routes),
+    group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: isMovable ? null : at, at,
+    routable, isMovable, ...(written?.role && { lastRole: written.role }),
   };
 }
 
 /** We may draw the route of a flight that has none, or still has the one that the last draw wrote. Any other belongs to its author. */
-function isRouteOurs({ id, route, meta }, written) {
+function isRouteOurs({ route, meta }, written) {
   if (meta && meta.locked) return false;
   const [, ...points] = route;
   if (!points.length) return true;
   if (meta && meta.source === 'generated' && !meta.touched) return true;
-  const ours = written.find((r) => r.groupId === id);
-  if (!ours || ours.points.length !== points.length) return false;
-  return points.every((p, i) => isSamePoint(p, ours.points[i]));
+  return written?.points.length === points.length && points.every((p, i) => isSamePoint(p, written.points[i]));
 }
+
+/** On the airfield that the draw gave it, whatever its stands, or beside the same pad. */
+const isStartOurs = ({ route: [start], meta }, written) => !meta.touched || (written?.start?.airbaseId !== undefined
+  ? start.airbaseId === written.start.airbaseId : Boolean(written?.start) && distance(start, written.start) < SAME.metres);
 
 /** The core puts a landing at the height and in the middle of its airfield: only the airfield says whose it is. */
 const isSamePoint = (p, ours) => (p.type === 'land' ? p.airbaseId === ours.airbaseId : distance(p, ours) < SAME.metres
@@ -92,11 +98,13 @@ export function settleFlights(world, scene) {
   const refused = [];
   const settled = [];
   const settle = (flight, wanted, further) => {
-    if (flight.group) {
-      settled.push({ ...flight, base: wanted });
+    const isThere = wanted && flight.at?.airfield && flight.at.airfield === wanted.airfield;
+    if (flight.group && (!flight.isMovable || isThere)) {
+      settled.push({ ...flight, base: isThere ? flight.at : wanted });
       return;
     }
-    const guestsOf = (place) => [...settled.filter((f) => !f.group && f.base.airfield === place), flight];
+    const isGuest = (f) => !f.group || f.isMoved;
+    const guestsOf = (place) => [...settled.filter((f) => isGuest(f) && f.base.airfield === place), flight];
     const roomIn = (place) => roomAt(world, place, place.runways ? guestsOf(place) : [flight]);
     const first = wanted && (wanted.airfield || wanted.pad);
     const place = [...(first ? [first] : []), ...further].find(roomIn);
@@ -106,7 +114,7 @@ export function settleFlights(world, scene) {
     }
     const base = roomIn(place);
     if (base.pad) world.ground.occupy({ ...base, radiusM: 0, units: rowFrom(base, flight.count) });
-    settled.push({ ...flight, base, ...(first && place !== first && { wantedBase: wanted }) });
+    settled.push({ ...flight, base, ...(flight.group && { isMoved: true }), ...(first && place !== first && { wantedBase: wanted }) });
   };
   const { flights, others } = world.players;
   flights.forEach((flight) => {

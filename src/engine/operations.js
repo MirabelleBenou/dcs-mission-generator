@@ -17,7 +17,7 @@ import {
 /** The role that a sort of group plays; every other one is air defence. */
 const ROLE_OF = { close: 'close', patrol: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly', second: 'objective' };
 /** What a group that comes with an objective is, in the name of its site. */
-const GUARD_NAMES = { close: 'GRD', guns: 'AD', escort: 'AD', friends: 'FRD' };
+const GUARD_NAMES = { close: 'GRD', guns: 'AD', escort: 'AD' };
 /** Alarm states of DCS. */
 const [AUTOMATIC, RED] = [0, 2];
 /** Between the initial point and the way out, helicopters stay under the radar of the site that they come for. */
@@ -61,7 +61,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const routes = flights.map(({ slot }) => written[slot].noted).filter(Boolean);
   // the first group of a site is the one that shoots
   const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
-    : target.slot === 'airfield' ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
+    : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
   const refused = isTeam ? writeTasks(context, flights, written, idOf) : [];
   const together = isTeam ? packageOf(context, flights, written, idOf) : null;
   // the briefing finds each flight of a team by its slot
@@ -108,12 +108,12 @@ function writeFront({ world, push }, { before, front }) {
   return [...front, ...heldSides.filter((a) => !wanted.has(a.airbaseId))];
 }
 
-/** @returns {object} what to declare as the objective of the mission, with the site that it is and the friends that face it */
+/** @returns {object} what to declare as the objective of the mission, with the friends that face it and their site */
 function writeObjective(context, airfield) {
   const { world, scene, nameFor, push } = context;
   const { objective } = scene;
   if (airfield) context.airfield = writeAirfield(context, airfield);
-  if (objective.given) return { ...objective.given, ...writeFacing(context) };
+  if (objective.given) return { ...objective.given, ...writeFriends(context) };
   if (objective.template) {
     const site = nameFor('objective');
     const notes = { role: 'objective', slot: 'objective', why: whyObjective(world, scene) };
@@ -122,22 +122,21 @@ function writeObjective(context, airfield) {
       const escort = { role: 'airDefence', slot: 'objective', why: whyEscort(plan) };
       writeTemplate(context, { ...plan, name: `${site}-${GUARD_NAMES[plan.slot]}`, site }, escort);
     });
-    return { groupId: `$${index}.groupIds.0`, ...writeFacing(context, site) };
+    return { groupId: `$${index}.groupIds.0`, ...writeFriends(context) };
   }
   const { x, y, ...target } = objective.target || runwayTarget(objective);
   return { targetId: `$${push('add_target', { ...target, pos: { x, y }, source: 'generated' })}.targetId` };
 }
 
-/** The force to help: part of the site of the enemy that it faces, or a site of its own when that one was there. */
-function writeFacing(context, ofEnemy) {
+/** The force to help, a site of its own: whoever takes ours in hand does not take the enemy's with it. */
+function writeFriends(context) {
   const { world, scene, nameFor } = context;
   const { friends, isThere } = scene.objective;
   if (!friends) return {};
   if (isThere) return { friends: friends.group.id };
-  const site = ofEnemy ?? nameFor('friendly');
-  const plan = { ...friends, site, name: ofEnemy ? `${site}-${GUARD_NAMES.friends}` : site };
-  const notes = { role: 'friendly', slot: ofEnemy ? 'objective' : 'friends', why: whyContact(world, scene) };
-  return { site, friends: `$${writeTemplate(context, plan, notes, world.order.side)}.groupIds.0` };
+  const site = nameFor('friendly');
+  const notes = { role: 'friendly', slot: 'friends', why: whyContact(world, scene) };
+  return { site, friends: `$${writeTemplate(context, { ...friends, name: site }, notes, world.order.side)}.groupIds.0` };
 }
 
 const runwayTarget = ({ airfield, runway: { x, y, headingDeg, lengthM, widthM } }) => ({
@@ -212,34 +211,43 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
 
 /**
  * A flight to place comes with its route. One that is there already only gets a route when it has none, or still has the one we wrote.
- * @returns {{ index?: number, name: string, noted?: object }} the place of the operation that adds it; `noted`: the route written for a
- *   flight that was there, to know it again
+ * @returns {{ index?: number, ref?: number|string, name: string, noted?: object }} index: the place of the operation that adds it; ref: its
+ *   group, when its route is ours; noted: what we wrote, to know the next time what is still ours
  */
 function writeFlight({ world, scene, push, nameFor }, flight) {
   const { base, category, crew, hours } = flight;
   if (flight.group && !flight.routable) return { name: flight.group.name };
   const points = pointsOf(world, flight);
-  if (flight.group) {
-    const { id: groupId, name } = flight.group;
-    push('set_route', { groupId, points, touch: false });
-    const noted = ({ pos, altM, speedKmh, etaS, airbaseId }) => (
-      { ...pos, altM, ...(etaS === undefined ? { speedKmh } : { etaS }), ...(airbaseId && { airbaseId }) });
-    return { name, noted: { groupId, points: points.map(noted) } };
-  }
-  const { side } = world.order;
-  const name = nameFor('flight');
   // beside a pad, in a row to the east, as `besidePad` found it clear
   const start = base.airfield ? { start: 'parkingCold', airbaseId: base.airfield.id }
     : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
   const isAi = crew === 'ai';
+  const noteFor = (groupId) => ({
+    groupId, points: points.map(notedPoint), start: base.airfield ? { airbaseId: base.airfield.id } : placeOf(base),
+    ...(hours && { role: flight.teamRole }),
+  });
+  if (flight.group) {
+    const { id: groupId, name } = flight.group;
+    if (flight.isMoved || (isAi && flight.isMovable)) {
+      push('set_start', { groupId, ...start, ...(isAi && hours && { startS: hours.startS }), touch: false });
+    }
+    push('set_route', { groupId, points, touch: false });
+    return { ref: groupId, name, noted: noteFor(groupId) };
+  }
+  const { side } = world.order;
+  const name = nameFor('flight');
   const role = isAi ? roleOfAi(world.tables, flight) : flight.role;
   const index = push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,
     ...start, ...(isAi && { startS: hours.startS }), name, route: points,
     meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight, scene.objective) },
   });
-  return { index, name };
+  return { index, ref: `$${index}.groupId`, name, noted: noteFor(`$${index}.groupId`) };
 }
+
+/** What is known again of a point: where it is, and at what hour or at what pace one comes to it. */
+const notedPoint = ({ pos, altM, speedKmh, etaS, airbaseId }) => (
+  { ...pos, altM, ...(etaS === undefined ? { speedKmh } : { etaS }), ...(airbaseId && { airbaseId }) });
 
 /** The route as the core takes it: a pace, and an hour where one is kept. */
 function pointsOf(world, flight) {
@@ -255,7 +263,8 @@ function pointsOf(world, flight) {
   return ahead.map((p, i) => {
     const etaS = etaOf(i);
     return {
-      pos: placeOf(p), name: p.name, ...(etaS === undefined ? { speedKmh: p.kmh ?? kmh } : { etaS }),
+      // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
+      pos: placeOf(p), name: p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
       ...altitudeOf(flight), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
       ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
     };
@@ -294,15 +303,15 @@ function roleOfAi(tables, { type, category, part, role, target }) {
 
 /**
  * What the flights of a team do once they are there. Players know it from their briefing, and see their racetrack; the AI needs to be told.
- * @param {{ [slot: string]: { index: number } }} written where each flight was added
+ * @param {{ [slot: string]: { ref?: number|string } }} written the group of each flight whose route is ours
  * @param {(target: object) => number|string} idOf the group that a target is
  * @returns {object[]} what the AI cannot do
  */
 function writeTasks({ world, push }, flights, written, idOf) {
   const refused = [];
-  flights.filter((f) => written[f.slot].index !== undefined).forEach((flight) => {
+  flights.filter((f) => written[f.slot].ref !== undefined).forEach((flight) => {
     const { part, crew, target, route, hours, type } = flight;
-    const groupId = `$${written[flight.slot].index}.groupId`;
+    const { ref: groupId } = written[flight.slot];
     const tell = (index, task, params, until) => push('add_task', { groupId, index, task, params, ...(until && { until }), touch: false });
     const isAi = crew === 'ai';
     if (isAi && part === 'sead' && target) tell(route.key, 'engageGroup', { targetId: idOf(target), weapon: 'antiRadarMissiles' });
@@ -312,8 +321,8 @@ function writeTasks({ world, push }, flights, written, idOf) {
     }
     if (!isAi) return;
     const led = flights.find((f) => f.slot === flight.leads);
-    if (part === 'escort' && written[led.slot].index !== undefined) {
-      const params = { targetId: `$${written[led.slot].index}.groupId`, engageWithinKm: ESCORT_WITHIN_KM, untilIndex: led.route.last };
+    if (part === 'escort' && written[led.slot].ref !== undefined) {
+      const params = { targetId: written[led.slot].ref, engageWithinKm: ESCORT_WITHIN_KM, untilIndex: led.route.last };
       tell(route.key, 'escort', params);
     }
     if (part !== 'main' && part !== 'attack') return;

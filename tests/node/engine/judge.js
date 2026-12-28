@@ -20,6 +20,8 @@ export const WAY = {
 };
 /** With less room than this, there is no time for a way back that is another one. */
 const LOOP = 1.07;
+/** Of the pace of a type, the least that a leg is written with. */
+const LEAST_PACE = 0.6;
 const START_UP_MIN = 10;
 const ROUND_ABOUT_MIN = 10;
 const MOST_GROUND_UNITS = 120;
@@ -103,6 +105,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   // those that come for a team have hours of their own: see `judge_joint.js`
   if (!teamIn(after) && !isOnlyCover(after)) ofEnemy.filter((g) => g.meta.role === 'fighters').forEach((g) => checkFighters(g, order, say));
   going.filter((g) => g.players).forEach((g) => checkFlight(g, flown, say));
+  drawn.filter((g) => ['plane', 'helicopter'].includes(g.category)).forEach((g) => checkPace(g, weights, say));
   const names = all.map((g) => g.name);
   names.filter((n, i) => names.indexOf(n) !== i).forEach((n) => say('name twice', null, n));
   return wrong;
@@ -186,7 +189,8 @@ function checkSites(drawn, all, say) {
   drawn.filter((g) => g.meta.source === 'generated').forEach((g) => {
     const { site, slot } = g.meta;
     if (!site || !slot) say('no site', g);
-    else if (g.name !== site && !g.name.startsWith(`${site}-`)) say('not named after its site', g, site);
+    // the user gives the names that he wants
+    else if (!g.meta.touched && g.name !== site && !g.name.startsWith(`${site}-`)) say('not named after its site', g, site);
     else if (ofOthers.has(site)) say('site taken twice', g, site);
   });
 }
@@ -293,6 +297,14 @@ function samplesOf(points) {
 function crosses(a, b, c, d) {
   const turn = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
   return turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+}
+
+/** Nobody flies slowly to be on time: he waits on the ground, or on his racetrack. An escort goes at the pace of the others. */
+function checkPace(g, weights, say) {
+  const { cruiseKmh } = weights.aircraft[g.units[0].type] ?? {};
+  if (!cruiseKmh) return;
+  const least = Math.min(...g.route.slice(1).map((p) => p.speedKmh));
+  if (least < LEAST_PACE * WAY[g.category].kmh(cruiseKmh)) say('M8 slower than it flies', g, Math.round(least));
 }
 
 function checkFlight(g, { site, order, result, objective, terrain, rangeOf, weights, foes }, say) {

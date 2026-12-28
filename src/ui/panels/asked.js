@@ -1,6 +1,6 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
 import { flightRole } from '../../core/roles.js';
-import { siteOf } from '../../engine/clean.js';
+import { heldSites, siteOf } from '../../engine/clean.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { language } from '../i18n.js';
@@ -47,14 +47,26 @@ export const isDrawn = ({ meta }) => meta?.source === 'generated';
  * @returns {(group: import('../../core/views.js').GroupView) => boolean}
  */
 export function redrawnIn(state) {
-  const held = new Set(groups(state).filter(group => isDrawn(group) && (group.meta.touched || group.meta.locked)).map(siteOf));
+  const held = heldSites(state);
   return group => isDrawn(group) && !held.has(siteOf(group));
 }
 
-/** The flights of players that the next draw leaves where they are. */
-export function flightsThere(state, side) {
+/** The flights of players that the user put in the mission himself: the draw is made for them. */
+export const flightsThere = (state, side) => groups(state).filter(group => group.players > 0 && group.side === side && !isDrawn(group));
+
+/** The flights of the last draw that somebody equipped, named or locked: they stay, each in the place of the card that it came from. */
+function flightsKept(state, side) {
   const isRedrawn = redrawnIn(state);
-  return groups(state).filter(group => group.players > 0 && group.side === side && !isRedrawn(group));
+  return groups(state).filter(group => isDrawn(group) && group.meta.role === 'flight' && group.side === side && !isRedrawn(group));
+}
+
+/** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
+function flightsOf(form, state) {
+  const kept = flightsKept(state, form.side), year = yearFor(state, form.period);
+  const ofCard = (flight, i) => kept.find(({ meta, units }) => meta.slot === `flight${i + 1}` && units[0]?.type === flight.type);
+  const cards = form.withFlights ? form.flights.map((flight, i) => ofCard(flight, i) ?? flight) : [];
+  return [...cards, ...kept.filter(group => !cards.includes(group))]
+    .map(one => (kept.includes(one) ? { groupId: one.id } : askedOf(one, year)));
 }
 
 /** What the user made the objective. That of a draw is the business of the generator, which keeps it if its site stays. */
@@ -77,11 +89,10 @@ function askedOf(flight, year) {
 export function engineOrder(form, state) {
   const { startS } = clock(state), chosen = chosenObjective(state);
   const there = flightsThere(state, form.side).map(({ id }) => ({ groupId: id }));
-  const more = form.withFlights && !there.length ? form.flights.map(flight => askedOf(flight, yearFor(state, form.period))) : [];
   return {
     genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
     sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
-    players: { flights: [...there, ...more], expected: form.expected, kind: form.kind },
+    players: { flights: there.length ? there : flightsOf(form, state), expected: form.expected, kind: form.kind },
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
     // in close support, our troops are the matter itself

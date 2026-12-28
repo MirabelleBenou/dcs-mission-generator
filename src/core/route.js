@@ -103,14 +103,15 @@ export function pointFields(ctx, group, input, old = null) {
     if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field, category });
   }
   const { name, altM, altRef, speedKmh, etaS, type, formation, airbaseId, padId } = input;
-  if (speedKmh !== undefined && etaS !== undefined) throw new Refusal('SPEED_AND_TIME');
+  if (speedKmh !== undefined && etaS !== undefined && !isAircraft(category)) throw new Refusal('SPEED_AND_TIME');
   if (speedKmh > USUAL[category].maxKmh) throw new Refusal('BAD_VALUE', { field: 'speedKmh', maximum: USUAL[category].maxKmh });
   return {
     ...(name !== undefined && { name }),
     ...(altM !== undefined && { alt: altM }),
     ...(altRef !== undefined && { alt_type: altRef === 'AGL' ? 'RADIO' : 'BARO' }),
     ...(speedKmh !== undefined && { speed: speedKmh / KMH, speed_locked: true, ETA_locked: false }),
-    ...(etaS !== undefined && { ETA: etaS, ETA_locked: true, speed_locked: false }),
+    // with both, the speed is what it flies, and the rest of the time it waits at the point before: `retime` sees to it
+    ...(etaS !== undefined && { ETA: etaS, ETA_locked: true, speed_locked: speedKmh !== undefined }),
     ...(formation !== undefined && { type: 'Turning Point', action: formation, formation_template: '' }),
     ...typeAndBase(ctx, group, { type, airbaseId, padId }, old),
   };
@@ -214,13 +215,27 @@ function oldLeg(before, points, i) {
 /** Is this still the start that DCS wrote? Its hour is always fixed. */
 const isStart = (before, first) => Boolean(before) && sameSpot(before, first) && get(first, 'ETA_locked') === true;
 
+/** How much faster than its hour asks for a flight is, before one says that it waits: roundings, and the turns that DCS counts. */
+const WAITS_FROM = 1.05;
+/** Is this the end of a leg before which the flight waits, on its stand or on a racetrack? Its hour is fixed, and it flies faster than that. */
+function waitsBefore(from, to) {
+  const took = get(to, 'ETA') - get(from, 'ETA');
+  return get(to, 'ETA_locked') === true && took > 0 && get(to, 'speed') * took > distance(placeOf(from), placeOf(to)) * WAITS_FROM;
+}
+/** Was this point, with its speed, one that its flight waited for? It moved, or its hour did: not both. */
+const waitedFor = (before, point) => before.some((old, k) => k > 0 && sameLook(old, point, ['speed'])
+  && (sameSpot(old, point) || sameLook(old, point, ['ETA'])) && waitsBefore(before[k - 1], old));
+
 /**
  * The points with the hours and speeds that follow from them. A leg that goes the same way keeps the time that DCS gave it, for DCS knows
- * the road better than we do; with another speed, it takes as much more or less.
+ * the road better than we do; with another speed, it takes as much more or less. An aircraft that has its hour and its speed keeps both: it
+ * waits before it goes, for as long as it is too early.
  */
 function retime(before, points, legs, category) {
   const { speedKmh, maxKmh } = USUAL[category],
     [first] = points;
+  const isAsked = (point) => get(point, 'speed_locked') === true && get(point, 'ETA_locked') === true
+    && !before.some((old) => sameLook(old, point, ['ETA', 'speed', 'speed_locked']));
   let hour = get(first, 'ETA') ?? 0;
   return points.map((point, i) => {
     if (!i) return isStart(before[0], first) ? first : assign(first, { ETA: hour, ETA_locked: true, speed_locked: true });
@@ -233,17 +248,21 @@ function retime(before, points, legs, category) {
       hour = hourBefore;
       return assign(point, { ETA: hour });
     }
-    const lengthM = took > 0 && get(old.to, 'speed') > 0 ? took * get(old.to, 'speed') : legs[i - 1].lengthM;
+    const isKnown = took > 0 && get(old.to, 'speed') > 0 && !(isAircraft(category) && waitsBefore(old.from, old.to)),
+      lengthM = isKnown ? took * get(old.to, 'speed') : legs[i - 1].lengthM;
     if (!fixed) {
       const speed = get(point, 'speed') > 0 ? get(point, 'speed') : speedKmh / KMH;
       hour = start + lengthM / speed;
       return assign(point, { ETA: hour, ETA_locked: false, speed, speed_locked: true });
     }
     hour = get(point, 'ETA');
-    const speed = lengthM / (hour - start);
-    if (!(hour > start) || speed * KMH > maxKmh)
+    const needed = lengthM / (hour - start);
+    if (!(hour > start) || needed * KMH > maxKmh)
       throw new Refusal('UNREACHABLE_TIME', { index: i, earliestS: Math.ceil(start + (lengthM / maxKmh) * KMH) });
-    return assign(point, { speed, speed_locked: false });
+    const own = get(point, 'speed');
+    if (isAsked(point) && own < needed * (1 - 1e-6)) throw new Refusal('SPEED_AND_TIME');
+    const isBoth = isAircraft(category) && (isAsked(point) || waitedFor(before, point));
+    return assign(point, { speed: isBoth ? Math.max(needed, own) : needed, speed_locked: false });
   });
 }
 

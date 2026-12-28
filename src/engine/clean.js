@@ -11,6 +11,21 @@ const isDrawn = ({ meta }) => Boolean(meta) && meta.source === 'generated';
 export const siteOf = ({ id, meta }) => meta.site || `#${id}`;
 
 /**
+ * The sites of earlier draws that stay: somebody touched one of their groups, locked it or named it. Two forces at grips are two sites,
+ * and one mission: whoever holds one holds the other.
+ * @param {(group: object) => boolean} [isNamed]
+ * @returns {Set<string>} their names, as `siteOf` gives them
+ */
+export function heldSites(state, isNamed = () => false) {
+  const drawn = groups(state).filter(isDrawn);
+  const held = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
+  const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
+  const atGrips = friendsId === undefined ? [] : drawn.filter(({ id }) => id === groupId || id === friendsId).map(siteOf);
+  if (atGrips.some((site) => held.has(site))) atGrips.forEach((site) => held.add(site));
+  return held;
+}
+
+/**
  * A group of an earlier draw goes away unless somebody touched it, locked it, or names it in the order; its whole site stays with it.
  *
  * @param {object} state
@@ -27,7 +42,7 @@ export function clearLastDraw(state, order, { terrain, tables }) {
   const last = notesOf(state);
   const isNamed = ({ id }) => id === order.objective.groupId || order.players.flights.some((f) => f.groupId === id);
   const drawn = all.filter(isDrawn);
-  const keptSites = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
+  const keptSites = heldSites(state, isNamed);
   const kept = drawn.filter((g) => keptSites.has(siteOf(g)));
   const objective = objectiveOf(state, order, kept);
 

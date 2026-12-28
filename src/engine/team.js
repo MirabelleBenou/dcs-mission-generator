@@ -28,8 +28,8 @@ const isTeam = (flights) => flights.length > 0 && (flights.some((f) => f.asked.r
 /** A helicopter that goes for radars goes over them: only a plane fires from afar. */
 const strikes = ({ category, teamRole }) => STRIKERS.has(teamRole) || (teamRole === 'sead' && category === 'helicopter');
 const isCover = (role) => role === 'cap' || role === 'escort';
-/** What a flight that was there is for, from the task that it has. */
-const roleInMission = ({ group }) => (group ? AS_ASKED[roleOf(group.task)] : undefined);
+/** What a flight that was there is for: what the last draw made of it, or the task that it has. */
+const roleInMission = ({ group, lastRole }) => lastRole ?? (group ? AS_ASKED[roleOf(group.task)] : undefined);
 
 /**
  * @param {object} order a read order
