@@ -1,6 +1,7 @@
 /** The objective, the threats and the friends as a layer of the map, for the Route Planner and Mission Map: `dcs-layers-v1`. */
 import { Refusal } from '../core/refusal.js';
 import { idOf } from './dice.js';
+import { layersFor } from './f10.js';
 import { pictureOf } from './picture.js';
 import { hasProjection, toLatLon } from './projection.js';
 import { symbolOf } from './things.js';
@@ -27,21 +28,21 @@ export function latLonOf(theatre, point) {
 
 /**
  * @param {import('../core/state.js').State} state
- * @param {{ lang?: 'fr' | 'en', seed?: string, drawings?: object[] } & import('./picture.js').PictureOptions} [options]  `drawings`: the
- *   layers that were drawn by hand on the map, in the same format; they follow ours, as they are
+ * @param {{ lang?: 'fr' | 'en', seed?: string } & import('./picture.js').PictureOptions} [options]  the layers that were drawn by hand for
+ *   this side follow ours, as they are
  * @returns {{ file: object, warnings: import('./picture.js').Warning[] }}
  */
-export function exportLayers(state, { lang = 'fr', seed = '', drawings = [], ...options } = {}) {
+export function exportLayers(state, { lang = 'fr', seed = '', ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings } = pictureOf(state, options),
     layer = layerOf(picture, wordsOf(lang), seed, { kind: 'combatflite', file: 'Mission Generator' });
-  return { file: { format: FORMAT, layers: [layer, ...drawings] }, warnings };
+  return { file: { format: FORMAT, layers: [layer, ...layersFor(state, picture.side)] }, warnings };
 }
 
 /** The same layer, as the work file keeps it: `drawn`, so that it can be changed in the Route Planner. */
-export const layersKey = (picture, words, seed, drawings) => ({
+export const layersKey = (state, picture, words, seed) => ({
   format: FORMAT,
-  layers: [layerOf(picture, words, seed, { kind: 'drawn', file: '' }), ...drawings],
+  layers: [layerOf(picture, words, seed, { kind: 'drawn', file: '' }), ...layersFor(state, picture.side)],
 });
 
 function layerOf(picture, words, seed, source) {

@@ -7,6 +7,7 @@ import { blankMission } from '../core/blank.js';
 import { entriesOf, withEntries } from '../core/entries.js';
 import { distance } from '../core/geo.js';
 import { assign, fromJS, get, isTable, keys, list, relist, removeIn, setIn } from '../core/lua.js';
+import { siteKey } from '../core/locks.js';
 import { mentions } from '../core/mentions.js';
 import { runOperation } from '../core/ops/registry.js';
 import { referencesTo } from '../core/references.js';
@@ -20,6 +21,8 @@ import { RESOURCE_FOLDER, fileOfKey } from '../core/triggers/texts.js';
 import { scriptsOf, textOfUserScript } from '../core/triggers/user-scripts.js';
 import { airbaseSides, clock, drawings, groups, startsFrom, tasksAt, zones } from '../core/views.js';
 import { indexOf } from '../core/walk.js';
+import { BY_RANK } from './frequencies.js';
+import { newNumbers, renumbered, withUsualCallsigns, withoutCallsigns } from './numbers.js';
 
 const isDrawn = ({ meta }) => meta?.source === 'generated';
 const isAircraft = ({ category }) => category === 'plane' || category === 'helicopter';
@@ -47,54 +50,76 @@ export const pick = (object, names) => Object.fromEntries(names.filter((name) =>
 
 /**
  * @typedef {object} Flight one that the training is drawn for
- * @property {number} groupId
+ * @property {number} groupId its number in the training
+ * @property {number} wasId the one that it had
  * @property {string|null} role that it had in a team
  * @property {'players'|'ai'} crew
  * @property {number|undefined} airfieldId where it starts, and stays
  * @property {boolean} isFromPad it started from a pad that goes away
+ * @property {boolean} isUsual it is as the draw left it
+ * @property {boolean} isRetuned its frequency came from the seed of the draw, and tells it: it is to have another
  * @property {number} startS the hour that somebody gave it, or 0
  *
  * @param {import('../core/state.js').State} state a mission that was drawn
- * @param {{ terrain: object, tables: object }} context
+ * @param {{ terrain: object, tables: object, around: 'same'|'twin' }} context elsewhere, what somebody made the objective does not go: it
+ *   is the answer
  * @returns {{ state: object, flights: Flight[], restore: (state: object) => object, isKnown: (place: { x: number, y: number }) => boolean,
  *   stays: object, left: object }}
  *   state: a new mission that only holds what stays; restore: gives the flights their notes back, once it is drawn; isKnown: something of
  *   the draw was at this very place, or a flight went there; stays, left: what to say, see `trainingFrom`
  */
-export function carried(state, { terrain, tables }) {
+export function carried(state, { terrain, tables, around }) {
   const { order, summary } = state.meta.generator;
-  const all = groups(state);
+  const all = groups(state), aim = aimOf(state, all), isAimLeft = around === 'twin' && aim !== null;
   const ours = all.filter((g) => isAircraft(g) && g.side === order.side
     && (g.players > 0 || (isDrawn(g) && g.meta.role === 'flight')));
-  const drawn = all.filter((g) => isDrawn(g) && !ours.includes(g));
-  const targets = state.meta.targets.filter((t) => t.source === 'generated');
-  const gone = namesOf(state, drawn);
+  const drawn = all.filter((g) => isDrawn(g) && !ours.includes(g)), leaving = [...drawn, ...(isAimLeft ? aim.groups : [])];
+  const targets = state.meta.targets.filter((t) => t.source === 'generated' || (isAimLeft && t === aim.target));
+  const gone = namesOf(state, leaving);
   const scripts = scriptsOf(state, tables);
   const told = scripts.filter(({ name }) => speaksOf(textOfUserScript(state, name), gone)).map(({ name }) => name);
 
   const pads = drawn.filter((g) => g.category === 'static' && g.meta.slot === 'farp');
-  const flights = ours.map((g) => flightOf(g, { summary, pads })).sort((a, b) => a.slot.localeCompare(b.slot) || a.groupId - b.groupId);
-  const { state: bare, triggersGone } = withoutDraw(unheld(state), { drawn, targets, told, gone, summary, terrain, tables });
-  const made = assembled(bare, { flights, tables });
+  const known = ours.map((g) => flightOf(g, { summary, pads })).sort((a, b) => a.slot.localeCompare(b.slot) || a.wasId - b.wasId);
+  const { state: bare, triggersGone, aiming } = withoutDraw(unheld(state), {
+    drawn: leaving, targets, told, gone, summary, terrain, tables });
+  const { state: made, flights } = assembled(bare, { flights: known, tables });
 
   const stays = groups(made).filter((g) => !flights.some((f) => f.groupId === g.id));
   const isOurs = ({ recipe }) => recipe !== SCRIPTS;
   return {
-    state: made, flights, isKnown: placesOf([...drawn.flatMap(standsAt), ...ours.flatMap(goesBy)]),
+    state: made, flights, isKnown: placesOf([...leaving.flatMap(standsAt), ...ours.flatMap(goesBy)]),
     restore: (next) => withMeta(next, { groups: { ...next.meta.groups, ...notesBack(next, state, { flights, stays }) } }),
     stays: {
       groups: stays.map(({ name }) => name), zones: zones(made).length, scripts: scriptsOf(made, tables).map(({ name }) => name),
       triggers: rulesOf(made).length - (scriptsOf(made, tables).length ? placesOfScripts(made, tables) : 0),
+      targets: made.meta.targets, aim: isAimLeft ? null : aim?.said ?? null,
+      aiming: aiming.filter((name) => stays.some((g) => g.name === name)),
     },
     left: {
       sentences: sentencesOf(state, tables).filter(isOurs).length - (summary?.signals?.length ?? 0),
-      triggers: triggersGone, goals: list(get(state.docs.mission.root, 'goals')).length, scripts: told,
+      aim: isAimLeft ? aim.said : null, radios: flights.filter((f) => f.isRetuned).length, triggers: triggersGone, scripts: told,
+      goals: list(get(state.docs.mission.root, 'goals')).length,
       touched: drawn.filter((g) => g.meta.touched || g.meta.locked).length,
-      drawings: drawings(state).length + (state.meta.drawings ?? []).reduce((sum, { items }) => sum + items.length, 0),
+      // those of the page that were written on the map of DCS are counted once
+      drawings: drawings(state).length - (state.meta.f10?.length ?? 0)
+        + (state.meta.drawings ?? []).reduce((sum, { items }) => sum + items.length, 0),
       files: state.files.map(({ name }) => name).filter((name) => name !== NOTES_FILE && !made.files.some((f) => f.name === name)
         && !told.some((script) => name === RESOURCE_FOLDER + script)).length,
     },
   };
+}
+
+/**
+ * What somebody made the objective himself, or null: a target, or a group with all of its site, for its trucks would show where it stood.
+ * @returns {{ groups: object[], target: object|undefined, said: { group?: string, target?: object } }|null}
+ */
+function aimOf({ meta: { objective, targets, groups: notes } }, all) {
+  const target = targets.find((t) => t.id === objective?.target), group = all.find((g) => g.id === objective?.group);
+  if (target) return target.source === 'generated' ? null : { groups: [], target, said: { target } };
+  if (!group || isDrawn(group)) return null;
+  const isWithIt = ({ id }) => siteKey(notes, id) === siteKey(notes, group.id);
+  return { groups: all.filter((g) => isWithIt(g) && !g.players), target: undefined, said: { group: group.name } };
 }
 
 const placesOfScripts = (state, tables) => sentencesOf(state, tables).filter(({ recipe }) => recipe === SCRIPTS)
@@ -128,8 +153,10 @@ function flightOf(group, { summary, pads }) {
   const { id, name, meta, players, route: [start] } = group;
   const part = summary?.package?.flights?.find((f) => f.name === name || (isDrawn(group) && f.slot === meta.slot));
   const isAtPad = pads.some((pad) => start?.padUnitId === pad.units[0].id || (!start?.airbaseId && distance(pad, group) < AT_PAD_M));
-  return { groupId: id, slot: (isDrawn(group) && meta.slot) || '', role: part?.role ?? null, crew: players ? 'players' : 'ai',
-    airfieldId: start?.airbaseId ?? undefined, isFromPad: isAtPad, isDrawn: isDrawn(group), startS: ownHourOf(group, summary) };
+  const isRetuned = Boolean(part) && isDrawn(group) && summary.package.tuning !== BY_RANK;
+  return { wasId: id, isRetuned, slot: (isDrawn(group) && meta.slot) || '', role: part?.role ?? null, crew: players ? 'players' : 'ai',
+    airfieldId: start?.airbaseId ?? undefined, isFromPad: isAtPad, isDrawn: isDrawn(group),
+    isUsual: isDrawn(group) && !meta.touched, startS: ownHourOf(group, summary) };
 }
 
 /** The hour at which somebody chose that it starts; that of the last draw is not one, and the training gives its own. */
@@ -154,10 +181,13 @@ function withoutDraw(state, { drawn, targets, told, gone, summary, terrain, tabl
     ...leftBehind(state, unscripted).map((id) => ({ kind: 'zone', id }))];
   const circles = targets.filter(({ zoneId }) => zoneId).map(({ zoneId: id }) => ({ kind: 'zone', id }));
   const { state: silent, count: triggersGone } = withoutTold(unscripted, { names: gone, refs: [...refs, ...circles], tables });
+  // a group that stays, and that went for one of the draw, still shows the way
+  const aiming = [...new Set(referencesTo(silent, refs).filter(({ by }) => by.kind === 'group').map(({ by }) => by.name))];
   const bare = refs.length ? run(silent, 'delete_objects', { refs, evenIfReferenced: true }) : silent;
   const used = new Set(groups(bare).map(startsFrom)), sides = airbaseSides(bare);
   const lent = (summary?.airbases ?? []).filter(({ airbaseId, side }) => sides[airbaseId] === side && !used.has(airbaseId));
-  return { triggersGone, state: lent.reduce((from, { airbaseId }) => run(from, 'set_airbase', { airbaseId, side: 'neutrals' }), bare) };
+  const given = lent.reduce((from, { airbaseId }) => run(from, 'set_airbase', { airbaseId, side: 'neutrals' }), bare);
+  return { triggersGone, aiming, state: given };
 }
 
 /** The zones of the sentences whose triggers somebody changed or took away in the editor of DCS: they still stand around the enemy. */
@@ -188,8 +218,11 @@ function withoutTold(state, { names, refs, tables }) {
   return { count: places.length, state: quiet };
 }
 
-/** A new mission of the same day and place, with what stays of this one. */
-function assembled(bare, { flights, tables }) {
+/**
+ * A new mission of the same day and place, with what stays of this one.
+ * @returns {{ state: object, flights: Flight[] }} the flights under their new numbers
+ */
+function assembled(bare, { flights: known, tables }) {
   const { date, startS } = clock(bare), [Year, Month, Day] = date.split('-').map(Number);
   const fresh = blankMission(tables, { theatre: bare.theatre, date: { Year, Month, Day }, startS });
   const { root } = bare.docs.mission;
@@ -199,17 +232,24 @@ function assembled(bare, { flights, tables }) {
   [...FRAME, ...(hasTriggers ? TRIGGERS : [])].forEach((name) => take(name));
   ['blue', 'red', 'neutrals'].forEach((side) => take('coalition', side, 'country'));
   take('triggers', 'zones');
-  const { groups: placements } = indexOf(root);
+  const { groups: placements } = indexOf(root), numbers = newNumbers(bare, known.map(({ wasId: groupId }) => ({ groupId })));
+  const flights = known.map((flight) => ({ ...flight, groupId: numbers.get(flight.wasId).group }));
   flights.forEach((flight) => {
-    const { path, table } = placements.get(flight.groupId);
-    next = setIn(next, path, stripped(bare, flight, table));
+    const { path, table } = placements.get(flight.wasId);
+    next = setIn(next, path, renumbered(stripped(bare, flight, table), numbers.get(flight.wasId)));
+  });
+  // nobody chose the callsigns of a flight that is as the draw left it: they count from the first again
+  const usual = flights.filter((flight) => flight.isUsual).map((flight) => ({ ...flight, ...placements.get(flight.wasId) }));
+  usual.forEach(({ path }) => { next = setIn(next, path, withoutCallsigns(get(next, ...path))); });
+  usual.forEach(({ path, country, category }) => {
+    next = setIn(next, path, withUsualCallsigns(get(next, ...path), withRoot(fresh, 'mission', next), tables, { country, category }));
   });
   const written = withRoot(fresh, 'mission', next);
-  return withNotesOf(withDocs(written, bare, hasTriggers), bare, flights);
+  return { flights, state: withNotesOf(withDocs(written, bare), bare, flights) };
 }
 
 /** A flight on the ground with its engines off, and nothing to do yet. */
-function stripped(state, { groupId, isFromPad, startS }, table) {
+function stripped(state, { wasId: groupId, isFromPad, startS }, table) {
   const unitOf = (unit) => only(unit, OF_AN_AIRCRAFT);
   const start = get(table, 'route', 'points', 1);
   const isHeld = tasksAt(state, groupId, 0).map(({ auto, option }) => auto || option !== null);
@@ -222,8 +262,11 @@ function stripped(state, { groupId, isFromPad, startS }, table) {
     route: { points: [free] } });
 }
 
-/** The stocks of what stays, the settings of the game, and the texts and the files that the triggers that stay ask for. */
-function withDocs(state, bare, hasTriggers) {
+/**
+ * The stocks of what stays, the settings of the game, and the texts and the files that it asks for: in a file of before the version 19 of
+ * the format, every name is a key of the dictionary.
+ */
+function withDocs(state, bare) {
   const { docs } = bare;
   let next = state;
   const airports = get(docs.warehouses?.root, 'airports');
@@ -233,7 +276,6 @@ function withDocs(state, bare, hasTriggers) {
   own.forEach((id) => { next = withRoot(next, 'warehouses', setIn(next.docs.warehouses.root, ['warehouses', id], get(stocks, id))); });
   const difficulty = get(docs.options?.root, 'difficulty');
   if (isTable(difficulty)) next = withRoot(next, 'options', setIn(next.docs.options.root, ['difficulty'], difficulty));
-  if (!hasTriggers) return next;
 
   const named = keysIn(next.docs.mission.root);
   const files = [];
@@ -261,11 +303,14 @@ function keysIn(value, found = new Set()) {
 function withNotesOf(state, bare, flights) {
   const { groups: known, targets } = bare.meta;
   const there = new Set(groups(state).map(({ id }) => id)), circles = new Set(zones(state).map(({ id }) => id));
-  const notes = Object.fromEntries(Object.entries(known).filter(([id]) => there.has(Number(id)))
+  // those of the flights go by their new numbers
+  const were = new Set(flights.map((f) => f.wasId));
+  const notes = Object.fromEntries(Object.entries(known).filter(([id]) => there.has(Number(id)) && !were.has(Number(id)))
     .map(([id, meta]) => [id, Object.freeze(pick(meta, OF_THE_NOTES))]));
   flights.forEach((flight, i) => {
     // one that can go elsewhere is as the draw left it; the others stay where their author put them
     if (flight.isDrawn || flight.isFromPad) notes[flight.groupId] = drawnNotes(state, flight, i);
+    else if (known[flight.wasId]) notes[flight.groupId] = Object.freeze(pick(known[flight.wasId], OF_THE_NOTES));
   });
   const placed = targets.map((t) => ({ ...t, zoneId: circles.has(t.zoneId) ? t.zoneId : null }));
   const scripts = notesOf(bare).filter(({ recipe }) => recipe === SCRIPTS);
@@ -279,9 +324,9 @@ const drawnNotes = (state, { groupId, startS }, i) => Object.freeze({
 });
 
 /** What somebody had taken in hand still is; what he had placed himself is his again, with the padlock that he had put on it. */
-const notesBack = (next, state, { flights, stays }) => Object.fromEntries([...flights.map((f) => f.groupId), ...stays.map((g) => g.id)]
-  .filter((id) => state.meta.groups[id]).map((id) => {
-    const { [id]: was } = state.meta.groups, { [id]: now } = next.meta.groups;
+const notesBack = (next, state, { flights, stays }) => Object.fromEntries([...flights.map((f) => [f.groupId, f.wasId]),
+  ...stays.map(({ id }) => [id, id])].filter(([, wasId]) => state.meta.groups[wasId]).map(([id, wasId]) => {
+    const { [wasId]: was } = state.meta.groups, { [id]: now } = next.meta.groups;
     if (was.source !== 'generated') return [id, Object.freeze(pick(was, OF_THE_NOTES))];
     return [id, Object.freeze({ ...now, ...pick(was, ['touched', 'locked']) })];
   }));

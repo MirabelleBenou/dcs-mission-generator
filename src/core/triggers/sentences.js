@@ -20,6 +20,7 @@ const MESSAGE_S = 15,
   STANDS_STILL_MPS = 1;
 const CHOSEN = 1,
   ANSWERED = 2;
+const UNIT_TYPES = { plane: 'AIRPLANE', helicopter: 'HELICOPTER' };
 const SMOKE_COLOURS = { green: '0', red: '1', white: '2', orange: '3', blue: '4' };
 
 const after = (seconds) => ({ predicate: 'c_time_after', seconds });
@@ -45,10 +46,11 @@ function destroyed({ id }, { unitIds, targetZoneId }) {
   return unitIds ? { predicate: 'c_unit_dead', unit: unitIds[0] } : { predicate: 'c_group_dead', group: id };
 }
 
-/** The flight in the zone, or any aircraft of the side: vehicles that are already there must not count. */
-function near({ flightId, side }, { zoneId: zone }) {
+/** The flight in the zone, or any aircraft of the side, or its helicopters alone: vehicles that are already there must not count. */
+function near({ flightId, side, aircraft }, { zoneId: zone }) {
   if (flightId) return [[{ predicate: 'c_part_of_group_in_zone', group: flightId, zone }]];
-  return ['AIRPLANE', 'HELICOPTER'].map((unitType) => [{ predicate: 'c_part_of_coalition_in_zone', coalitionlist: side, zone, unitType }]);
+  const types = aircraft ? [UNIT_TYPES[aircraft]] : Object.values(UNIT_TYPES);
+  return types.map((unitType) => [{ predicate: 'c_part_of_coalition_in_zone', coalitionlist: side, zone, unitType }]);
 }
 
 function landed(unit, zone) {

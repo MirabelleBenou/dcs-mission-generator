@@ -16,8 +16,9 @@ import { syria } from './syria.js';
 
 const bytesOf = (text) => new TextEncoder().encode(text);
 /** Words that are nowhere else, one for each thing that somebody can write. */
-const SECRETS = ['CHOUETTE', 'HIBOU', 'FOUINE', 'BLAIREAU', 'HERISSON', 'LOUTRE', 'MARTRE', 'TAUPE', 'GENETTE', 'PUTOIS', 'MARMOTTE'];
-const [OWL, DRAWN, TOLD, LINE, PAGE, POINT, EVENT, EVENT_ID, GOAL, RENAMED, F10] = SECRETS;
+const SECRETS = ['CHOUETTE', 'HIBOU', 'FOUINE', 'BLAIREAU', 'HERISSON', 'LOUTRE', 'MARTRE', 'GENETTE', 'PUTOIS', 'MARMOTTE'];
+const [OWL, DRAWN, TOLD, LINE, PAGE, POINT, EVENT, GOAL, RENAMED, F10] = SECRETS;
+const EVENT_ID = '0a1b2c3d-1111-4222-8333-00000000beef';
 /** Far from everything that is drawn: somebody put it there, and it stays. */
 const HIS_PLACE = { x: 41234.5, y: 398765.25 };
 /** What he placed himself, that says nothing of the draw. */
@@ -57,12 +58,13 @@ export async function livedIn(state) {
   does('set_briefing', { title: `Assaut sur ${TOLD}`, situation: `${TOLD} se tient en ${grid}.`, blueTask: TOLD, redTask: TOLD });
   does('set_briefing_line', { key: 'fr.context.when', text: `La veille, ${LINE}.`, from: 'x' });
 
+  const event = { event_id: EVENT_ID, occ_date: '2026-01-02', titre: EVENT, debut: '2026-01-02T20:00:00Z' };
   const f10At = { x: objective.x - 1111.5, y: objective.y + 2222.25 };
-  const whole = withF10(withMeta(store.state, { event: { titre: EVENT, event_id: EVENT_ID } }), { name: F10, ...f10At });
+  const whole = withF10(withMeta(store.state, { event }), { name: F10, ...f10At });
   const pages = [`KNEEBOARD/IMAGES/${PAGE}.png`, `l10n/DEFAULT/${PAGE}.png`, `l10n/FR/${PAGE}.txt`];
   const files = [...whole.files, ...pages.map((name) => storedEntry(name, bytesOf(`${PAGE} ${grid}`)))];
   const full = await openMiz(await saveMiz(Object.freeze({ ...whole, files: Object.freeze(files) })));
-  return { state: full, words: [...SECRETS, order.seed, 'veille.lua'], places: [drawnAt, f10At] };
+  return { state: full, words: [...SECRETS, EVENT_ID, order.seed, 'veille.lua'], places: [drawnAt, f10At] };
 }
 
 /** Triggers of the file: one that is for everybody, then three that speak of the enemy, by its number, its name and its unit. */

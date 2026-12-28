@@ -5,7 +5,7 @@ import { SESSION } from '../core/limits.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
-import { channelsFor, tuneTeam } from './frequencies.js';
+import { BY_RANK, channelsFor, tuneTeam } from './frequencies.js';
 import { GENRES } from './genres.js';
 import { roundDeg, roundM } from './geometry.js';
 import { flyingS } from './hours.js';
@@ -34,8 +34,7 @@ const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { alt
 /**
  * @param {import('./world.js').World} world
  * @param {object} scene
- * @param {object} drawn { removals, before, front, airfield, groups, fighters, radio, namesFrom }: radio, the numbers that choose the
- *   frequencies; namesFrom, the first number of the sites
+ * @param {object} drawn { removals, before, front, airfield, groups, fighters, namesFrom }: namesFrom, the first number of the sites
  * @param {object[]} flights each with its route
  * @returns {{ operations: { op: string, input: object }[], owners: (string|null)[], slots: Object<string, number>, refused: object[],
  *   notes: object }} the operations in the order they must run (`$3.groupId` is what the fourth one returns), the flight that each one is
@@ -79,7 +78,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
     : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
   const refused = isTeam ? writeTasks(context, flights, written, idOf) : [];
-  const commonMhz = isTeam ? writeRadios(context, flights, written, drawn.radio) : null;
+  const commonMhz = isTeam ? writeRadios(context, flights, written) : null;
   const together = isTeam ? packageOf(context, flights, written, idOf, commonMhz) : null;
   // the briefing finds each flight of a team by its slot
   if (together) flights.forEach(({ slot }) => { if (written[slot].index !== undefined) slots[slot] = written[slot].index; });
@@ -255,13 +254,15 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
     : base.isOnPad ? { start: 'parkingCold', padId } : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
   const isAi = crew === 'ai';
   const deed = isAi && hours ? deedOf(world, flight) : null;
-  // the hour that somebody gave is his; players take their place at the beginning, whatever the AI had been told before them
-  const startS = flight.opensS || (isAi && hours ? hours.startS : 0);
+  // the hour that somebody gave is his; players take their place at the beginning, whatever the AI had been told before them; one that
+  // waits to be called has no hour to start at
+  const isCalled = Boolean(flight.group?.lateActivation);
+  const startS = isCalled ? flight.startsS : flight.opensS || (isAi && hours ? hours.startS : 0);
   // the base and the hour that somebody chose are his at every draw: the note keeps ours, and never takes his for one of them
   const { startS: lastS, ...lastPlace } = flight.lastNote?.start ?? {};
   const isOurPlace = !flight.group || flight.isStartOurs || flight.isMoved;
   const place = base.airfield ? { airbaseId: base.airfield.id } : placeOf(base);
-  const notedS = flight.opensS ? lastS : startS;
+  const notedS = flight.opensS || isCalled ? lastS : startS;
   const noteFor = (groupId) => ({
     groupId, points: points.map(notedPoint),
     start: { ...(isOurPlace ? place : lastPlace), ...(notedS !== undefined && { startS: notedS }) },
@@ -272,7 +273,8 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
     if (flight.isMoved || Math.abs(flight.startsS - startS) > 1) {
       // from the new start, at the new hour, the last route may ask for what nobody can do: this one asks for no hour yet
       push('set_route', { groupId, points: points.map(({ etaS, ...point }) => point), touch: false });
-      push('set_start', { groupId, ...(flight.isMoved ? start : { start: startsAs(flight.group) }), startS, touch: false });
+      const from = flight.isMoved ? startingAs(start, startsAs(flight.group)) : { start: startsAs(flight.group) };
+      push('set_start', { groupId, ...from, ...(!isCalled && { startS }), touch: false });
     }
     push('set_route', { groupId, points, touch: false });
     if (deed?.task) push('set_task', { groupId, task: deed.task, touch: false });
@@ -292,10 +294,15 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
 
 /** What `set_start` calls the start that a flight has. */
 const startsAs = ({ route: [{ type }] }) => (type === 'turningPoint' ? 'air' : type);
+const HOT = new Set(['parkingHot', 'groundHot']);
+/** From its new place, a flight starts as somebody chose: with its engines running, or on the runway. The draw itself only starts cold. */
+const startingAs = ({ start: cold, ...place }, chosen) => ({
+  ...place, start: chosen === 'runway' && place.airbaseId !== undefined ? 'runway' : HOT.has(chosen) ? cold.replace('Cold', 'Hot') : cold,
+});
 
 /** What is known again of a point: where it is, and at what hour or at what pace one comes to it. */
 const notedPoint = ({ pos, altM, speedKmh, etaS, airbaseId, padId }) => (
-  { ...pos, altM, ...(etaS === undefined ? { speedKmh } : { etaS }), ...(airbaseId && { airbaseId }), ...(padId && { padId }) });
+  { ...pos, altM, speedKmh, ...(etaS !== undefined && { etaS }), ...(airbaseId && { airbaseId }), ...(padId && { padId }) });
 
 /** The route as the core takes it: a pace, and an hour where one is kept. */
 function pointsOf(world, flight, padId) {
@@ -370,16 +377,19 @@ function writeTasks({ push, forFlight }, flights, written, idOf) {
  * One frequency for each flight that we place, and one that all of them share, on the first channels of the players.
  * @returns {number|null} the shared one
  */
-function writeRadios({ world: { tables, mission, order }, push, forFlight }, flights, written, random) {
-  const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
-  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken, shared: order.players.commonMhz });
-  flights.forEach(({ slot, type, crew, group }) => forFlight({ slot }, () => {
+function writeRadios({ world: { tables, mission, order }, push, forFlight }, flights, written) {
+  // those that are given up count no more: what replaces them would tell them
+  const isGivenUp = new Set(flights.filter((f) => f.isRetuned).map(({ group }) => group.id));
+  const taken = mission.groups.filter(({ id }) => !isGivenUp.has(id)).map((g) => g.frequencyMhz).filter(Boolean);
+  const { commonMhz, bySlot } = tuneTeam(flights, { tables, taken, shared: order.players.commonMhz });
+  flights.forEach(({ slot, type, crew, group, isRetuned }) => forFlight({ slot }, () => {
     const { ref: groupId, index } = written[slot];
     const ownMhz = bySlot[slot];
     if (ownMhz !== undefined) push('set_group', { groupId, frequencyMhz: ownMhz, touch: false });
     // of a flight that somebody equipped, the radios are his
-    const set = crew === 'players' && !group ? channelsFor(type, { ownMhz, commonMhz }, tables) : null;
-    if (set) push('set_radio', { unitIds: `$${index}.unitIds`, ...set, touch: false });
+    const set = crew === 'players' && (!group || isRetuned) ? channelsFor(type, { ownMhz, commonMhz }, tables) : null;
+    const unitIds = group ? group.units.map(({ id }) => id) : `$${index}.unitIds`;
+    if (set) push('set_radio', { unitIds, ...set, touch: false });
   }));
   return commonMhz;
 }
@@ -393,7 +403,7 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
   // alone and without anybody over the objective, a flight has no hour to share
   if (told.length < 2 && !told.some((f) => f.part === 'main' && !f.fixed)) return null;
   return {
-    atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
+    atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }), tuning: BY_RANK,
     flights: told.map((flight) => {
       const { slot, type, count, part, teamRole, crew, base, target, hours: { startS, takeOffS, onStationS, untilS, lateS } } = flight;
       const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);

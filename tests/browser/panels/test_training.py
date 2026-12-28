@@ -18,7 +18,7 @@ def open_training(mission):
     page.locator('.mg-foot .mg-primary').click()
     page.locator('.mg-window').get_by_role('button', name=mission.texts['output.training.title']).click()
     window = page.locator('.mg-window').last
-    assert window.locator('h2').inner_text() == mission.texts['training.title']
+    assert window.locator('h2').text_content() == mission.texts['training.title']
     return window
 
 
@@ -41,6 +41,7 @@ def test_a_training_is_given_with_the_same_flights_and_nothing_of_the_enemy(onli
     window.locator('[name="training.around=same"]').click()
     assert mission.texts['training.around.same.text'] in window.inner_text()
     window.locator('[name="training.level=easier"]').click()
+    assert page.evaluate(OVERFLOW) == []
     files = []
     for label in ('training.draw', 'training.again'):
         with page.expect_download() as download:

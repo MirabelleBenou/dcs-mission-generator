@@ -9,8 +9,8 @@ import { objectiveOf, targetTitle } from '../../titles.js';
 import { distanceText, heightField, wayField } from '../../units.js';
 import { sideName } from '../../words.js';
 import { pickBlank } from './spot.js';
-import { fullName } from './words.js';
-import { listed } from './write.js';
+import { choicesIn, fullName, recipeOf } from './words.js';
+import { changeAll, listed } from './write.js';
 
 const SIDES = ['red', 'blue', 'neutrals'];
 const MINUTE_S = 60;
@@ -41,7 +41,7 @@ const inUnits = ({ unit, kept }, { label, name, value, blank: { min, max }, set 
 };
 
 const FIELDS = {
-  group: (app, options) => [thingList(app, options, groupOptions(app, options)), onTheMap(app, options)],
+  group: (app, options) => [groupList(app, options), onTheMap(app, options)],
   place: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   target: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   metres: (app, options) => [options.blank.shownIn === 'm' ? inUnits(heightField(), options, 50) : inUnits(wayField(), options, 1)],
@@ -65,6 +65,22 @@ const FIELDS = {
 
 const thingList = (app, options, lines) => select({ label: options.label, name: options.name, search: true, options: lines,
   value: valueOf(options.value), onChange: picked => once(options)(refOf(picked, options.blank)) });
+
+/** The groups, and before them what may be said instead of one: « un joueur », « un hélicoptère de notre camp ». */
+function groupList(app, options) {
+  const { sentence, field, done } = options, { fields } = recipeOf(sentence.recipe);
+  const others = choicesIn(fields, field), chosen = others.find(([name]) => sentence.values[name])?.[0];
+  if (!others.length) return thingList(app, options, groupOptions(app, options));
+  const kinds = others.flatMap(([name, { choices }]) => Object.entries(choices).map(([choice, names]) => (
+    { value: `${name}=${choice}`, label: names[language()] })));
+  const none = Object.fromEntries(others.map(([name]) => [name, null]));
+  const valuesOf = picked => (kinds.some(({ value }) => value === picked)
+    ? { [field]: null, ...none, ...Object.fromEntries([picked.split('=')]) } : { [field]: refOf(picked, options.blank), ...none });
+  const lines = groupOptions(app, options).flatMap(line => (line.value === NOBODY ? [line, ...kinds] : [line]));
+  return select({ label: options.label, name: options.name, search: true, options: lines,
+    value: chosen ? `${chosen}=${sentence.values[chosen]}` : valueOf(options.value),
+    onChange: picked => once({ set: values => changeAll(app, sentence, values), done })(valuesOf(picked)) });
+}
 
 const onTheMap = (app, options) => button({ label: t('triggers.pick'), icon: 'map', name: `${options.name}.pick`,
   onClick: () => pickBlank(app, options) });

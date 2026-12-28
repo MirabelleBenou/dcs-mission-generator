@@ -81,11 +81,20 @@ test('a file without a briefing gets none by itself, whatever was changed, unles
   app.setWork({ ownBriefing: true });
   assert.match(briefing(await give(app)).situation, /La mission commence à/);
 
+  const drawIn = (page, seed) =>
+    assert.ok(page.store.run('set_generator', { order: { genre: 'strike', side: 'blue', seed }, summary: { budget: 12 } }).ok);
   const drawn = pageWith(state, FILE);
-  assert.ok(drawn.store.run('set_generator', { order: { genre: 'strike', side: 'blue' }, refused: [], summary: { budget: 12 } }).ok);
+  drawIn(drawn, 'A');
   assert.match(briefing(await give(drawn)).situation, /La mission commence à/);
   drawn.setWork({ ownBriefing: false });
-  assert.deepEqual(briefing(await give(drawn)), without);
+  const refused = await give(drawn);
+  assert.deepEqual(briefing(refused), without);
+
+  const again = pageWith(refused, FILE);
+  moved(again);
+  assert.deepEqual(briefing(await give(again)), without, 'he did not want it the first time');
+  drawIn(again, 'B');
+  assert.match(briefing(await give(again)).situation, /La mission commence à/, 'another mission, another briefing');
 });
 
 test('a file that does not say its level keeps its briefing', async () => {

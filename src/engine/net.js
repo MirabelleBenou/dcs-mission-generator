@@ -10,6 +10,8 @@ const RE_EARLIER = /^\$(\d+)(\..+)$/;
 /** What a flight is left without, by the operation that was refused. */
 const WITHOUT = { add_flight: 'flight', set_route: 'route', set_start: 'start', set_task: 'task', add_task: 'task', set_group: 'radio',
   set_radio: 'radio' };
+/** The same for what is no flight's. */
+const MISSION_WITHOUT = { set_date_time: 'date', set_airbase: 'airbase', add_trigger: 'signal' };
 const unlocked = (points) => points?.map(({ etaS, ...point }) => point);
 const withoutHours = ({ op, input: { startS, ...input } }) => (
   { op, input: { ...input, route: unlocked(input.route), points: unlocked(input.points) } });
@@ -21,29 +23,80 @@ const hasHours = ({ input: { startS, route, points } }) => startS !== undefined 
  * @param {{ op: string, input: object }[]} operations
  * @param {(string|null)[]} owners the name of the flight that each one is for, null for the rest
  * @param {{ state: object, terrain: object, tables: object }} context
- * @returns {{ operations: { op: string, input: object }[], refused: object[], moved: (value: *) => * }} operations that the core takes, all
- *   of them; moved: any value, a list or an object, where what was called `$12` has its new number; what leads nowhere any more is
- *   undefined
+ * @returns {{ operations: { op: string, input: object }[], refused: object[], moved: (value: *) => *, noted: (notes: object) => object }}
+ *   operations that the core takes, all of them; moved: any value, a list or an object, where what was called `$12` has its new number;
+ *   what leads nowhere any more is undefined; noted: the notes of the draw, that only say what the mission holds
  */
 export function caught(operations, owners, context) {
-  const refused = [];
+  const refused = [], lost = new Map();
+  const lose = (name, what, why) => lost.set(name, new Map([...(lost.get(name) ?? []), [what, why]]));
   let left = operations.map((operation, at) => ({ ...operation, at }));
   for (;;) {
     const { index, code } = failureOf(left, context);
     if (index === null) break;
     const { at, ...failed } = left[index], name = owners[at];
-    const say = (what) => refused.push(name === null ? { role: failed.input.meta?.role ?? 'order', code: 'NO_PLACE' }
-      : { role: 'flight', code: 'FLIGHT_WITHOUT', params: { name, what, why: code } });
     if (hasHours(failed)) {
       left = left.with(index, { ...clean(withoutHours(failed)), at });
-      say('hours');
+      if (name !== null) lose(name, failed.op === 'set_start' ? 'startHour' : 'hours', code);
       continue;
     }
-    say(WITHOUT[failed.op] ?? 'task');
-    left = withoutOne(left, index);
+    const without = withoutOne(left, index), isStill = new Set(without.map((one) => one.at));
+    if (name === null) refused.push(aboutMission(failed));
+    else lose(name, WITHOUT[failed.op] ?? 'task', code);
+    // what leaned on it goes with it: a flight that was to attack a group that is not there has no target
+    left.filter((one) => !isStill.has(one.at) && owners[one.at] !== null && owners[one.at] !== name)
+      .forEach((one) => lose(owners[one.at], 'target', code));
+    left = without;
   }
-  const places = new Map(left.map(({ at }, i) => [at, i]));
-  return { refused: distinct(refused), operations: left.map(({ op, input }) => ({ op, input })), moved: (value) => renamed(value, places) };
+  const places = new Map(left.map(({ at }, i) => [at, i])), moved = (value) => renamed(value, places);
+  return {
+    operations: left.map(({ op, input }) => ({ op, input })), moved,
+    refused: distinct([...refused, ...[...lost].flatMap(([name, whats]) => saidOf(name, whats))]),
+    noted: (notes) => moved(notesWithout(notes, { lost, operations, owners, state: context.state })),
+  };
+}
+
+const aboutMission = ({ op, input: { meta } }) => (meta?.role ? { role: meta.role, code: 'NO_PLACE' }
+  : { role: 'order', code: 'DRAW_WITHOUT', params: { what: MISSION_WITHOUT[op] ?? 'part' } });
+
+/** What takes in the rest is said alone: a flight that is not there has neither hours nor target. */
+const SAYS_IT_ALL = { route: ['hours'], start: ['startHour'], task: ['target'] };
+function saidOf(name, whats) {
+  const said = whats.has('flight') ? ['flight'] : [...whats.keys()]
+    .filter((what) => ![...whats.keys()].some((other) => SAYS_IT_ALL[other]?.includes(what)));
+  return said.map((what) => ({ role: 'flight', code: 'FLIGHT_WITHOUT', params: { name, what, why: whats.get(what) } }));
+}
+
+/**
+ * What the draw notes of its flights is what the next one knows its own work by: hours that were not written, or a route that stayed as it
+ * was, would pass for somebody else's. Whoever is not there, or does not go where the draw wanted, is not told with the others.
+ */
+function notesWithout({ routes, package: team, ...notes }, { lost, operations, owners, state }) {
+  if (!lost.size) return { ...notes, routes, ...(team && { package: team }) };
+  const refs = new Map(owners.flatMap((name, i) => {
+    const { op, input } = operations[i];
+    return name === null ? [] : [[op === 'add_flight' ? `$${i}.groupId` : input.groupId, name]];
+  }));
+  const last = state.meta.generator?.summary?.routes ?? [];
+  const noted = routes.map((route) => {
+    const whats = lost.get(refs.get(route.groupId)), before = last.find((r) => r.groupId === route.groupId);
+    if (!whats) return route;
+    const start = whats.has('start') ? before?.start
+      : whats.has('startHour') ? { ...route.start, startS: before?.start?.startS } : route.start;
+    const own = whats.has('route') ? before && { points: before.points } : whats.has('hours') && { points: unlocked(route.points) };
+    return own === undefined ? undefined : { ...route, ...own, start };
+  }).filter(Boolean);
+  const isWithout = ({ name }, what) => Boolean(lost.get(name)?.has(what));
+  const flights = team?.flights.filter((flight) => !isWithout(flight, 'flight') && !isWithout(flight, 'route')).map((flight) => {
+    const { atS, ...others } = flight;
+    return {
+      // no hour at its points: DCS counts them from its start, without the engines
+      ...(isWithout(flight, 'hours') && { lateS: flight.takeOffS - flight.startS }),
+      // without its target, it is over nothing
+      ...others, ...(atS !== undefined && !isWithout(flight, 'target') && { atS }),
+    };
+  });
+  return { ...notes, routes: noted, ...(flights?.length && { package: { ...team, flights } }) };
 }
 
 /**

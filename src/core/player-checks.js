@@ -175,7 +175,7 @@ function huntedBy(state, { targetId, onStationS, atS }) {
 }
 
 /** The way of a flight with its hours, the wait on the ground left out: `entersAtS` asks for it. */
-function flownWay([start, first, ...more]) {
+export function flownWay([start, first, ...more]) {
   if (!first) return [];
   const { x, y } = start;
   return [{ x, y, etaS: first.etaS - distance(start, first) / 1000 / Math.max(1, first.speedKmh) * 3600 }, first, ...more];

@@ -46,7 +46,7 @@ for (const genre of Object.keys(GENRES)) test(`${genre}: a training keeps every 
     if (!after.meta.generator) continue;
     made++;
     const around = i % 2 ? 'same' : 'twin', easier = i % 3 === 0, told = `${genre} ${i} ${around}`;
-    const training = trainingFrom(after, { terrain, tables, seed: `T${i}`, around, easier });
+    const training = trainingFrom(after, { terrain, tables, random: createRandom('chance', genre, i), around, easier });
     assert.ok(training.state, `${told}: ${JSON.stringify(training.problem)}`);
     const { draw } = training;
     assert.deepEqual(judged(draw, draw.order, draw.result, terrain), [], told);

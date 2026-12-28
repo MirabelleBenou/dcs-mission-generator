@@ -1,4 +1,5 @@
 /** A new mission: what DCS writes when one has just chosen a map, with nothing on it. */
+import { noDrawings } from './f10.js';
 import { newDoc } from './lua.js';
 import { newState } from './state.js';
 import { storedEntry } from './zip.js';
@@ -7,8 +8,6 @@ import { Refusal } from './refusal.js';
 
 const VERSION = 23; // the form of the missions of DCS 2.9
 const ROLES = ['artillery_commander', 'instructor', 'observer', 'forward_observer'];
-const LAYERS = ['Red', 'Blue', 'Neutral', 'Common', 'Author'];
-const VIEWERS = ['Observer', 'Instructor', 'ForwardObserver', 'Spectrator', 'ArtilleryCommander', 'Pilot'];
 const TEXTS = { descriptionText: 1, descriptionRedTask: 2, descriptionBlueTask: 3, descriptionNeutralsTask: 4, sortie: 5 };
 const DIFFICULTY = {
   units: 'metric',
@@ -106,10 +105,7 @@ function missionOf({ theatre, place, date, startS, coalitions }) {
     trigrules: {},
     trig: each(['conditions', 'actions', 'func', 'funcStartup', 'events', 'custom', 'customStartup', 'flag'], {}),
     result: { total: 0, offline: results, blue: results, red: results },
-    drawings: {
-      layers: LAYERS.map((name) => ({ name, visible: true, objects: {} })),
-      options: { hiddenOnF10Map: each(VIEWERS, { Neutral: false, Blue: false, Red: false }) },
-    },
+    drawings: noDrawings(),
   };
 }
 

@@ -9,10 +9,10 @@
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
-   syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
-   profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead, profMeta, profNavSig,
-   profRender, profSetH, profSync, profTile */
+   syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drCopyLayer, drRenderSheet, drSel, drSheetHtml, drUpdateDesc,
+   drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
+   thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
+   profMeta, profNavSig, profRender, profSetH, profSync, profTile */
 
 import { familiar } from './familiar.js';
 import { lendRoute } from './map/profile_lent.js';
@@ -150,6 +150,12 @@ function listen() {
     const kept = innerPersist();
     if (!replacing) tell('layers');
     return kept;
+  };
+  const innerCopy = drCopyLayer;
+  drCopyLayer = layer => {
+    copied = layer?.id ?? null;
+    innerCopy(layer);
+    copied = null;
   };
   // it calls this one after any change of its settings, those that come from another tab too
   const innerSync = syncControls;
@@ -364,8 +370,22 @@ export const layers = () => RPMM.layers();
 const isDrawn = ({ source }) => source?.kind !== 'battleground';
 /** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
 export const drawnLayers = () => structuredClone(layers().filter(isDrawn));
+/** The same, with only what is seen: the eye of a layer hides all of it, and the Display menu a kind of items. */
+export const shownLayers = () => drawnLayers().filter(({ visible }) => visible)
+  .map(layer => ({ ...layer, items: layer.items.filter(item => cfItemShown(layer, item)) }));
+const MOST_DRAWN_NAMES = 80;
+/** Where the names and the texts of the drawings are on the map, in its pixels: `[left, top, right, bottom]` each. */
+export function drawnNames() {
+  const frame = map().getContainer(), names = [...frame.querySelectorAll('.cf-name, .cf-pt-nm, .cf-tx')].slice(0, MOST_DRAWN_NAMES);
+  if (!names.length) return [];                              // nothing to measure: the browser has no page to lay out
+  const { left: x, top: y } = frame.getBoundingClientRect();
+  return names.map(name => name.getBoundingClientRect()).map(({ left, top, right, bottom }) => [left - x, top - y, right - x, bottom - y]);
+}
 /** After each change of a layer by hand. @param {() => void} fn */
 export const onLayers = fn => listeners.layers.push(fn);
+let copied = null;
+/** The layer that « Copy to draw » is making a copy of, while the change is told; null for any other change. @returns {string | null} */
+export const copiedLayer = () => copied;
 let replacing = false;
 /**
  * Puts these layers in the place of those that are there, without telling. They may come from a file: what cannot be read is left out.

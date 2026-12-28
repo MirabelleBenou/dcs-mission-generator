@@ -3,7 +3,7 @@
  * worked out again from the places and the paces, with nothing borrowed from the generator; what it told is then compared with them.
  */
 import { groups, tasksAt } from '../../../src/core/views.js';
-import { teamOf } from '../../../src/export/team.js';
+import { teamOf } from '../../../src/core/team.js';
 import { WAY } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -15,6 +15,8 @@ const [NEAR_M, NEAR_S, NEAR_BASE_M, NEAR_TARGET_M, ATTACK_S] = [2000, 5 * MIN, 1
 /** A plane that attacks comes down on its target: from there on, its height does not count. How fast one climbs after take-off, and what
  * height keeps a plane that only passes away from helicopters. */
 const [DIVES_WITHIN_M, CLIMBS, ABOVE_M] = [25000, 0.25, 1500];
+/** An AI whose engines somebody chose to have running leaves this soon. */
+const AI_IS_HOT_MIN = { runway: 1, groundHot: 2, parkingHot: 5 };
 const COVER = new Set(['cap', 'escort']);
 const HOLDS = new Set(['cap', 'sead']);
 const FIGHTERS_AROUND_MIN = 10;
@@ -117,7 +119,7 @@ function stationOf({ at }, hour) {
 function checkClock(member, { team, after, order, told, say }) {
   const { name, role, crew, atS, targetId, startS, takeOffS, onStationS, untilS, group, way, kmh } = member;
   const { route, category } = group;
-  const { startMin, overMin } = WAY[category];
+  const { overMin } = WAY[category], startMin = (crew === 'ai' && AI_IS_HOT_MIN[route[0].type]) || WAY[category].startMin;
   if (startS < 0 || startS > takeOffS || takeOffS > onStationS || onStationS > untilS) say('J2 hours out of order', name);
   if (takeOffS - startS < startMin * MIN - 1) say('J2 no time to start', name, takeOffS - startS);
   // the AI leaves as soon as it has started: with an hour that somebody gave, that may be long before it has to

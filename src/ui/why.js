@@ -144,7 +144,7 @@ export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(r
  */
 export function drawnText({ role, code, params: own = {} }, pad) {
   const isTooFar = code === 'TOO_FAR_FOR_SESSION', params = { ...own, ...pad?.params };
-  const variant = isTooFar ? wayOut(params, pad) : code === 'FLIGHT_WITHOUT' ? `.${params.what}` : '';
+  const variant = isTooFar ? wayOut(params, pad) : params.what ? `.${params.what}` : code === 'OWN_HOUR' && params.fits ? '.fits' : '';
   return t(`draw.${code}${variant}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
     type: params.type && anyTypeName(params.type),
     ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),

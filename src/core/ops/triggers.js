@@ -5,7 +5,7 @@ import { problemsOf } from '../triggers/check.js';
 import { rulesOf } from '../triggers/lists.js';
 import { notesOf } from '../triggers/notes.js';
 import { nextSentenceId, removeSentence, sentencesOf, writeSentence } from '../triggers/ours.js';
-import { completeValues, recipeOf } from '../triggers/recipes.js';
+import { completeValues, recipeOf, trapsOf } from '../triggers/recipes.js';
 import { LOAD_AT, SCRIPTS } from '../triggers/sentences.js';
 import { addScript, changeScript, removeScript, reorderScripts, scriptsOf, warningsOfScript } from '../triggers/user-scripts.js';
 import { ID, NAME, REFUSALS, SIDE, TEXT, defineOp, fields } from './define.js';
@@ -47,14 +47,13 @@ function requireSomethingToDo({ recipe, values }) {
 function write(ctx, draft, old, how) {
   requireSomethingToDo(draft);
   const { state, sentence } = writeSentence(ctx, ctx.state, draft, old, how),
-    { id, recipe, values, made } = sentence,
-    { traps } = recipeOf(ctx.tables, recipe);
+    { id, values, made } = sentence;
   const touched = [
     { kind: 'sentence', id },
     ...[...new Set([values.spawnId, old?.values.spawnId])].filter(Boolean).map((group) => ({ kind: 'group', id: group })),
     ...(made.zoneId ? [{ kind: 'zone', id: made.zoneId }] : []),
   ];
-  return { state, changed: touched, warnings: problemsOf(state, sentence), sentenceId: id, values, traps };
+  return { state, changed: touched, warnings: problemsOf(state, sentence), sentenceId: id, values, traps: trapsOf(ctx.tables, sentence) };
 }
 
 export const addTrigger = defineOp({
@@ -126,7 +125,7 @@ export const listTriggers = defineOp({
 
 function sentenceView(state, tables, sentence, untold) {
   const { id, recipe, name, values, places, made } = sentence;
-  const { traps } = recipeOf(tables, recipe);
+  const traps = trapsOf(tables, sentence);
   return { id, recipe, name, values, places, zoneId: made.zoneId ?? null, traps, problems: problemsOf(state, sentence, untold) };
 }
 

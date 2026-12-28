@@ -4,6 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { createStore } from '../../../src/core/store.js';
 import { briefing } from '../../../src/core/views.js';
+import { createRandom } from '../../../src/engine/random.js';
 import { createApp } from '../../../src/ui/app.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { trainingOutput, trainingToGive } from '../../../src/ui/training.js';
@@ -19,7 +20,7 @@ function pageWith(state, terrain = syria) {
   return app;
 }
 const drawn = () => play(orderWith({ seed: 'REAL-9', lang: 'fr' }), syria).after;
-const wanted = { around: 'twin', easier: false, seed: 'OTHER-9' };
+const wanted = { around: 'twin', easier: false, random: createRandom('chance') };
 
 test('it is written at the level and in the language that the work has, and the mission stays as it is', async () => {
   const app = pageWith(drawn()), { state } = app.store;

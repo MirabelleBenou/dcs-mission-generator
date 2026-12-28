@@ -52,8 +52,17 @@ const READ = {
 const MEASURES = ['metres', 'seconds', 'percent'];
 const held = (text, { type }) => (MEASURES.includes(type) ? text.replaceAll(' ', '\u00a0') : text);
 
-/** What stands in a blank that is left empty: anybody of the side for a flight, nothing for a text. */
-const emptyText = ({ none }) => none?.[language()] ?? t('triggers.nothing');
+/**
+ * What stands in a blank that is left empty: anybody of the side for a flight, unless another field that has no blank of its own says who;
+ * nothing for a text.
+ */
+function emptyText(field, { fields }, values) {
+  const said = choicesIn(fields, field).find(([name]) => values[name]);
+  return (said ? said[1].choices[values[said[0]]] : fields[field].none)?.[language()] ?? t('triggers.nothing');
+}
+
+/** The fields that are chosen in the blank of another one: `[name, row]`. */
+export const choicesIn = (fields, field) => Object.entries(fields).filter(([, row]) => row.in === field);
 
 /**
  * @param {Object} state
@@ -65,7 +74,7 @@ export function partsOf(state, { recipe, values }) {
   const parts = row[language()].split(/(\{\w+\})/).filter(Boolean).map(part => {
     const field = /^\{(\w+)\}$/.exec(part)?.[1], blank = row.fields[field], value = values[field];
     if (!field) return { text: part };
-    if (value === undefined) return { field, text: emptyText(blank) };
+    if (value === undefined) return { field, text: emptyText(field, row, values) };
     const text = READ[blank.type](state, value, blank);
     if (text === null) return { field, text: t('triggers.goneThing'), missing: true };
     return { field, text: held(text, blank), isText: blank.type === 'text' };

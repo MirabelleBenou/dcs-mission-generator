@@ -35,7 +35,7 @@ const fileOf = async (state, intel = 'known') => {
   return saveMiz(written.state);
 };
 const train = (state, wanted = {}) => {
-  const made = trainingFrom(state, { ...context, seed: 'OTHER-1', ...wanted });
+  const made = trainingFrom(state, { ...context, random: createRandom('chance'), ...wanted });
   assert.ok(made.state, JSON.stringify(made.problem));
   return made;
 };
@@ -47,7 +47,7 @@ test('nothing of the real mission is in the file of its training: no place, no n
     const secrets = { places: placesIn(mission, { spared }), words: wordsIn(mission, { spared }) };
     assert.ok(toldIn(await textsOf(await saveMiz(mission)), secrets).length > 50, 'the search finds the real one in its own file');
     for (const around of ['same', 'twin']) {
-      const { state } = train(mission, { around, seed: `OTHER-${i}` });
+      const { state } = train(mission, { around, random: createRandom('chance', genre, i) });
       const away = distance(objectiveOf(mission), objectiveOf(state));
       // the same runway is the same runway: around it, only what stands on the map itself may be alike
       const isSameTarget = away < 1 && state.meta.generator.summary.success.targetId !== undefined;
@@ -72,9 +72,10 @@ test('nor what somebody wrote, drew or renamed; what he placed himself stays, an
 
     const { state, stays: kept, left } = train(mission, { around });
     assert.deepEqual(toldIn(await textsOf(await fileOf(state, 'exact')), secrets), [], `${genre} ${around}`);
-    assert.deepEqual(kept, { groups: STAYS.groups, zones: 1, scripts: [STAYS.script], triggers: 1 }, genre);
+    const his = { groups: STAYS.groups, zones: 1, scripts: [STAYS.script], triggers: 1, targets: [], aim: null, aiming: [] };
+    assert.deepEqual(kept, his, genre);
     const { sentences, ...others } = left;
     assert.ok(sentences > 0);
-    assert.deepEqual(others, { triggers: 3, goals: 1, scripts: ['veille.lua'], touched: 1, drawings: 2, files: 3 });
+    assert.deepEqual(others, { aim: null, radios: 0, triggers: 3, goals: 1, scripts: ['veille.lua'], touched: 1, drawings: 2, files: 3 });
   }
 });

@@ -50,7 +50,7 @@ function newFlight({ type, count, airfieldId }, side, mission, tables) {
   return { ...flight, base: asBase(airfield) };
 }
 
-function flightInMission({ groupId, airfieldId }, mission, tables) {
+function flightInMission({ groupId, airfieldId, isRetuned }, mission, tables) {
   const group = mission.group(groupId);
   if (!group || !group.units.length) return { code: 'NOT_FOUND', params: { groupId } };
   const airfield = mission.airfields.reduce((best, a) => (!best || distance(a, group) < distance(best, group) ? a : best), null);
@@ -69,7 +69,8 @@ function flightInMission({ groupId, airfieldId }, mission, tables) {
   const startsS = Math.round(group.route[0]?.etaS ?? 0);
   return {
     group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base, at,
-    routable, isMovable, startsS, opensS: isHourOurs(group, written, startsS) ? 0 : startsS,
+    routable, isMovable, ...(isRetuned && { isRetuned }), startsS,
+    opensS: group.lateActivation || isHourOurs(group, written, startsS) ? 0 : startsS,
     ...(written && { lastNote: written, ...(written.role && { lastRole: written.role }) }), isStartOurs: isStartOurs(group, written),
   };
 }

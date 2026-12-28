@@ -67,8 +67,8 @@ export function keepWork(app) {
     const { store: { state }, work } = app;
     [written, noted] = [state, work];
     try {
-      const copy = { ...work, title: titleOf(app), theatre: state.theatre, groups: groups(state).length, savedAt: Date.now(),
-        bytes: await draftMiz(state) };
+      const copy = { ...work, touched: app.isTouched(), title: titleOf(app), theatre: state.theatre, groups: groups(state).length,
+        savedAt: Date.now(), bytes: await draftMiz(app.stateToWrite()) };
       other = await keepUnless('work', work.id, copy, ({ savedAt }) => savedAt !== mine);
       if (other) {
         written = null;
@@ -131,11 +131,18 @@ export function keepWork(app) {
   addEventListener('pagehide', flush);
   addEventListener('beforeunload', event => wouldBeLost() && event.preventDefault());
 
+  /**
+   * Before 0.3, a work did not say whether it had been changed. It then counts as changed: a briefing that is up to date is worth more than
+   * a file that is the same to the byte.
+   */
+  const wasTouched = ({ touched, layersFor }) => Boolean(touched) || layersFor === undefined;
+
   async function resume({ bytes, ...work }) {
     try {
       const state = await openMiz(bytes);
       opened = work.savedAt;
-      app.openMission(createStore(state, { terrain: app.terrain, tables: loadTables() }), work);
+      const store = createStore(state, { terrain: app.terrain, tables: loadTables() });
+      app.openMission(store, { ...work, touched: wasTouched(work) });
     } catch (error) {
       if (!error.code) throw error;
       sayRefusal(error);

@@ -81,7 +81,7 @@ function details(app, sentence) {
   return [
     fields.side && !sentence.values.flightId && sideField({ sentence, set: side => change(app, sentence, 'side', side) }),
     ...traps.map(trap => note(all[trap][language()])),
-    unseen && note(t('triggers.unseen')),
+    (unseen || Object.keys(sentence.values).some(name => fields[name]?.unseen)) && note(t('triggers.unseen')),
     sentence.zoneId && note(aboutZone(app.store, sentence)),
     el('div', { class: 'mg-row' }, button({ label: t('triggers.show'), icon: 'map', name: `trigger.${sentence.id}.show`,
       onClick: () => showSentence(app, sentence) })),

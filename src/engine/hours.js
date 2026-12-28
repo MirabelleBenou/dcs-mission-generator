@@ -48,7 +48,10 @@ export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLA
 /** Seconds from one place of a route to another, at the pace of the flight, or at that of those that it goes with. */
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
-const startUpS = ({ category }) => SESSION[category].startUpMin * 60;
+/** The AI goes as soon as it is there: with its engines running, or on the runway, it is in the air so soon. Not seen in DCS. */
+const HOT_MIN = { parkingHot: 5, groundHot: 2, runway: 1 };
+const startUpS = ({ category, crew, group }) => (
+  (crew === 'ai' && HOT_MIN[group?.route[0]?.type]) || SESSION[category].startUpMin) * 60;
 /** Home so much after the end of the session is still in time. */
 export const LATE_HOME_MIN = 1;
 
@@ -59,7 +62,7 @@ export const LATE_HOME_MIN = 1;
  * @param {(isCounted: (flight: object) => boolean) => { flights: object[], atS: number }} settle the hours, set by those that count
  * @param {(flight: object) => number} homeS when a flight that has its hours is back
  * @param {number} sessionMin
- * @returns {object[]} the flights with their hours; `isUnlocked`: no hour at its points
+ * @returns {object[]} the flights with their hours; `isUnlocked`: no hour at its points; `isHomeInTime`: it is, were it alone
  */
 export function waitForOwnHours(flights, settle, homeS, sessionMin) {
   const all = settle(() => true);
@@ -68,7 +71,9 @@ export function waitForOwnHours(flights, settle, homeS, sessionMin) {
   const isOwn = (f) => Boolean(f.opensS) && !f.fixed;
   if (!flights.some(isOwn) || !all.flights.some((f) => !f.fixed && isLate(f) && (f.crew !== 'ai' || isOwn(f)))) return all.flights;
   const others = flights.some((f) => !isOwn(f)) ? settle((f) => !isOwn(f)) : all;
-  return (others.atS < all.atS ? others : all).flights.map((f) => (isOwn(f) && (f.isBehind || isLate(f)) ? { ...f, isUnlocked: true } : f));
+  const isHomeInTime = ({ slot }) => !isLate(settle((f) => f.slot === slot).flights.find((f) => f.slot === slot));
+  return (others.atS < all.atS ? others : all).flights
+    .map((f) => (isOwn(f) && (f.isBehind || isLate(f)) ? { ...f, isUnlocked: true, isHomeInTime: isHomeInTime(f) } : f));
 }
 
 /**
@@ -108,7 +113,9 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
     // a site of long range is silenced before the first of the others comes within it, as far as the hour lets the hunters be there
     const firstS = Math.min(...flights.filter((f) => COME_AFTER.has(f.part))
       .map((f) => entersAtS(wayWith(f, comesS(f, atS)), flight.target)));
-    return Math.max(readyS(flight), atS - MOST_BEFORE_S, Math.min(usualS, firstS - SILENT_AFTER_S - MARGIN_S));
+    const soonS = Math.max(readyS(flight), atS - MOST_BEFORE_S, Math.min(usualS, firstS - SILENT_AFTER_S - MARGIN_S));
+    // one that is ready after its usual hour is late, and that is said: its place is no later for that
+    return Math.min(soonS, usualS);
   };
   return flights.map((flight) => {
     const { part, route: { key, last, points }, category, crew, fixed, opensS = 0 } = flight;

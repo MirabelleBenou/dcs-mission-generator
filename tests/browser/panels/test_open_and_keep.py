@@ -97,6 +97,52 @@ def test_reloading_the_page_brings_the_work_back(online, server, small_miz, star
     assert page.locator('.mg-heading h2').inner_text() == 'Gardée' and not page.evaluate('missionGenerator.store.canUndo')
 
 
+def test_a_file_of_ours_that_was_changed_before_the_page_was_loaded_again_is_still_a_changed_one(online, server, tmp_path):
+    mission = online(address=server + 'dcs_mission_generator.html').with_terrain().draw('TIR-1')
+    page, path = mission.page, tmp_path / 'ours.miz'
+    give(mission).save_as(path)
+    open_miz(mission, path)
+    page.wait_for_function("missionGenerator.work.fileName === 'ours'")
+    page.wait_for_timeout(1500)                                        # what nobody touched is kept as it came
+    assert contents(give(mission).path()) == contents(path)
+    mission.run('set_briefing', {'title': 'Autre nom'})
+    mission.run('set_date_time', {'startS': 9 * 3600})
+    wait_kept(page, 'Autre nom')
+    page.reload()
+    page.wait_for_function('window.missionGenerator?.store')
+    mission.with_terrain()
+    assert b'9 h, heure locale' in contents(give(mission).path())['l10n/DEFAULT/dictionary'].replace('\u00a0'.encode(), b' ')
+
+
+# the works of the device as a version before 0.3 left them: nothing says whether they were changed
+AS_BEFORE = """async () => {
+  const database = await new Promise(done => { const r = indexedDB.open('mission-generator'); r.onsuccess = () => done(r.result); });
+  const store = database.transaction('work', 'readwrite').objectStore('work');
+  const all = await new Promise(done => { const r = store.getAll(); r.onsuccess = () => done(r.result); });
+  await Promise.all(all.map(({ layersFor, ...work }) => new Promise(done => {
+    store.put({ ...work, touched: false }, work.id).onsuccess = done;
+  })));
+  return all.map(({ touched }) => touched);
+}"""
+
+
+def test_a_work_that_an_older_version_kept_is_given_with_its_briefing_up_to_date(online, server, tmp_path):
+    mission = online(address=server + 'dcs_mission_generator.html').with_terrain().draw('TIR-1')
+    page, path = mission.page, tmp_path / 'ours.miz'
+    give(mission).save_as(path)
+    open_miz(mission, path)
+    page.wait_for_function("missionGenerator.work.fileName === 'ours'")
+    mission.run('set_briefing', {'title': 'Autre nom'})
+    mission.run('set_date_time', {'startS': 9 * 3600})
+    wait_kept(page, 'Autre nom')
+    assert True in page.evaluate(AS_BEFORE)
+    page.reload()
+    page.wait_for_function('window.missionGenerator?.store')
+    mission.with_terrain()
+    assert page.evaluate('missionGenerator.isTouched()')
+    assert b'9 h, heure locale' in contents(give(mission).path())['l10n/DEFAULT/dictionary'].replace('\u00a0'.encode(), b' ')
+
+
 def test_closing_keeps_the_work_and_the_home_page_offers_it(online, server):
     mission = online(address=server + 'dcs_mission_generator.html')
     page, close = mission.page, mission.button('mission.close')

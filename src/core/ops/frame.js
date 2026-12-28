@@ -126,15 +126,21 @@ export const setBriefing = defineOp({
 
 export const setBriefingLine = defineOp({
   name: 'set_briefing_line',
-  summary: 'Corrects a line of the briefing that is written from the mission, or gives back ours: `text` null.',
-  input: fields({ key: NAME, text: { ...LONG_TEXT, type: ['string', 'null'] }, 'from?': TEXT }),
+  summary:
+    'Corrects a line of the briefing that is written from the mission, or gives back ours: `text` null. `level`: what the players were ' +
+    'told of the enemy when it was written.',
+  input: fields({ key: NAME, text: { ...LONG_TEXT, type: ['string', 'null'] }, 'from?': TEXT, 'level?': NAME }),
   returns: { corrections: 'every correction, by the key of its line' },
-  run({ state }, { key, text, from = '' }) {
-    const { [key]: old, ...others } = state.meta.briefing;
-    const corrections = text === null ? others : { ...others, [key]: { text, from } };
-    const same = text === null ? !old : old?.text === text && old.from === from;
+  run({ state }, { key, text, from = '', level }) {
+    const { briefing, briefingLevels = {} } = state.meta,
+      { [key]: old, ...others } = briefing,
+      { [key]: oldLevel, ...otherLevels } = briefingLevels;
+    const corrections = text === null ? others : { ...others, [key]: { text, from } },
+      kept = text ? level : undefined; // a line that was taken away tells nothing
+    if (oldLevel === kept && (text === null ? !old : old?.text === text && old.from === from)) return { corrections: briefing };
+    const levels = oldLevel === kept ? {} : { briefingLevels: kept === undefined ? otherLevels : { ...otherLevels, [key]: kept } };
     const changed = [{ kind: 'mission', id: 'briefing' }];
-    return same ? { corrections: state.meta.briefing } : { state: withMeta(state, { briefing: corrections }), changed, corrections };
+    return { state: withMeta(state, { briefing: corrections, ...levels }), changed, corrections };
   },
 });
 

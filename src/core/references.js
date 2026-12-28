@@ -105,14 +105,17 @@ export function isCited(state, kind, id) {
   return false;
 }
 
-/** The citations of things that do not exist: `[{ kind, id, field, by }]`, `by` with its name as in a `Reference`. */
+/** The citations of things that do not exist: `[{ kind, id, field, by, as, what, index }]`, the last four as in a `Reference`. */
 export function brokenCitations(state) {
   const { groups: byGroup, units } = indexOf(state.docs.mission.root),
     zoneIds = new Set(zones(state).map((z) => z.id));
   const exists = { group: (id) => byGroup.has(id), unit: (id) => units.has(id), zone: (id) => zoneIds.has(id) };
   return [...citations(state)]
     .filter(({ kind, id }) => !exists[kind](id))
-    .map(({ kind, id, field, by }) => ({ kind, id, field, by: { ...by, name: nameOf(state, by) } }));
+    .map((citation) => {
+      const { kind, id, field, by } = citation;
+      return { kind, id, field, by: { ...by, name: nameOf(state, by) }, ...howCited(citation) };
+    });
 }
 
 /**

@@ -10,8 +10,8 @@ import { el } from './dom.js';
 import { fileName, giveFile } from './files.js';
 import { t } from './i18n.js';
 import { button, message, note, notice, openWindow, relabel, segmented } from './kit.js';
-import { newSeed } from './panels/asked.js';
 import { sayRefusal } from './refusals.js';
+import { targetTitle } from './titles.js';
 import { toldWith } from './told.js';
 import { distanceText } from './units.js';
 import { drawnText, whyList } from './why.js';
@@ -34,7 +34,9 @@ function openTraining(app) {
     Object.assign(wanted, changes);
     render();
   };
-  const keeps = trainingKeeps(app.store.state, { terrain: app.terrain, tables: loadTables() });
+  const context = { terrain: app.terrain, tables: loadTables() };
+  const keeps = { twin: trainingKeeps(app.store.state, { ...context, around: 'twin' }),
+    same: trainingKeeps(app.store.state, { ...context, around: 'same' }) };
   const { difficulty } = app.store.state.meta.generator.order;
   const render = () => body.replaceChildren(...[
     el('p', {}, t('training.text')),
@@ -44,11 +46,10 @@ function openTraining(app) {
     difficulty !== LEVELS[0] && segmented({ label: t('training.level'), name: 'training.level',
       value: wanted.easier ? 'easier' : 'same', onChange: level => change({ easier: level === 'easier' }),
       options: ['same', 'easier'].map(value => ({ value, label: t(`training.level.${value}`) })) }),
-    ...keptLines(keeps), said].filter(Boolean));
+    ...keptLines(app.store.state, keeps[wanted.around]), note(t('training.many')), said].filter(Boolean));
   const give = button({ label: t('training.draw'), icon: 'dice', primary: true, name: 'training.draw', onClick: async () => {
     give.disabled = true;
-    const made = await giveTraining(app, wanted);
-    give.disabled = false;
+    const made = await giveTraining(app, wanted).finally(() => { give.disabled = false; });
     if (!made) return;
     said.replaceChildren(el('p', { class: 'mg-good' }, made.told), whyList(made.refused));
     relabel(give, t('training.again'));
@@ -59,7 +60,8 @@ function openTraining(app) {
 }
 
 /** What stays and could tell something, then what is left out. */
-function keptLines({ stays, left }) {
+function keptLines(state, { stays, left }) {
+  const titleOfAim = aim => aim && (aim.group ?? targetTitle(state, aim.target));
   const counted = (key, n) => n > 0 && t(`training.${key}`, { n });
   const named = (key, names) => names.length > 0 && t(`training.${key}`, { names: names.join(', ') });
   const line = (key, parts) => {
@@ -67,8 +69,12 @@ function keptLines({ stays, left }) {
     return what && notice({ title: t(`training.${key}`), text: t(`training.${key}.text`, { what }) });
   };
   return [
-    line('stays', [...stays.groups, counted('zones', stays.zones), counted('triggers', stays.triggers), named('scripts', stays.scripts)]),
-    line('left', [counted('sentences', left.sentences), counted('told', left.triggers), named('toldScripts', left.scripts),
+    line('stays', [...stays.groups, ...stays.targets.map(target => targetTitle(state, target)), counted('zones', stays.zones),
+      counted('triggers', stays.triggers), named('scripts', stays.scripts)]),
+    stays.aim && notice({ title: t('training.aim'), text: t('training.aim.stays', { name: titleOfAim(stays.aim) }) }),
+    stays.aiming.length > 0 && notice({ title: t('training.aiming'), text: t('training.aiming.text', { names: stays.aiming.join(', ') }) }),
+    line('left', [left.aim && t('training.aim.left', { name: titleOfAim(left.aim) }), counted('radios', left.radios),
+      counted('sentences', left.sentences), counted('told', left.triggers), named('toldScripts', left.scripts),
       counted('goals', left.goals), counted('touched', left.touched), counted('drawings', left.drawings), counted('files', left.files)]),
   ];
 }
@@ -93,10 +99,13 @@ async function giveTraining(app, wanted) {
   }
 }
 
+/** The chance of the browser: nobody can play it again, and nothing of it is written. */
+const chance = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+
 /** A training as its .miz has it, with its briefing. @returns {{ state: Object, refused: { code: string }[] }} */
-export function trainingToGive(app, { around, easier, seed = newSeed() }) {
+export function trainingToGive(app, { around, easier, random = chance }) {
   const { store: { state }, terrain, work } = app, tables = loadTables(), told = toldWith(app);
-  const made = trainingFrom(state, { terrain, tables, seed, around, easier, lang: told.lang });
+  const made = trainingFrom(state, { terrain, tables, random, around, easier, lang: told.lang });
   if (made.problem) throw Object.assign(new Error(made.problem.code), { role: 'objective', ...made.problem, isOfDraw: true });
   const written = withDcsTexts(made.state, { ...told, tables, saidSide: work.side });
   if (!written.ok) throw Object.assign(new Error(written.error.code), written.error);

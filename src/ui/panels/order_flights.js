@@ -31,7 +31,8 @@ export function flightsPart(app, order, set) {
       flights.every(({ crew }) => crew === 'ai') && note(t('order.crew.nobody')),
       flights.length < MOST_FLIGHTS && button({ label: t('order.addFlight'), icon: 'plus', name: 'order.addFlight', onClick: () => {
         keepOpen(foldOf(flights.length), true);                // the one that comes is the one to fill in
-        set({ flights: [...flights, { ...flights.at(-1) }] });
+        const { placed, ...like } = flights.at(-1);
+        set({ flights: [...flights, like] });
       } }),
       ...forwardPad(app, order, set),
     ] : withoutFlights(order, set)),

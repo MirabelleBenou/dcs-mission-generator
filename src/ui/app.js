@@ -11,6 +11,7 @@
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
  * @property {(changes: Partial<Work>) => void} setWork
  * @property {() => boolean} isTouched   was the open mission changed since its file was opened?
+ * @property {() => Object} stateToWrite  the mission for a file: as it came, to the byte, while nobody has changed anything
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
@@ -27,8 +28,10 @@
  * @property {'fr'|'en'|null} lang            that of the briefing, when it is not that of the page
  * @property {'blue'|'red'|null} side         that of the players, when the user has said it
  * @property {boolean|null} ownBriefing       does the .miz take our briefing, when the user has said it
+ * @property {'blue'|'red'|null} layersFor    who the layers that did not say it were for when the mission was opened
  */
 import { fileBriefing } from '../export/in_dcs.js';
+import { onlySideOfPlayers, withLayerSides } from './layer_sides.js';
 import { createSession } from './session.js';
 
 /**
@@ -38,7 +41,7 @@ import { createSession } from './session.js';
 export function createApp({ sayRefusal } = {}) {
   const listeners = [];
   const tell = what => listeners.forEach(fn => fn(what));
-  let first = null;                                         // the state that came with the open mission
+  let came = null, first = null;                            // the open mission as it came, and once its old layers have a side
   const app = {
     store: null,
     session: null,
@@ -47,11 +50,14 @@ export function createApp({ sayRefusal } = {}) {
     panel: 'mission',
     onMap: false,
     openMission(store, { id = newId(), fileName = '', file = fileBriefing(store.state), touched = false, intel = file.intel ?? 'known',
-      lang = file.lang, side = file.side, ownBriefing = null } = {}) {
+      lang = file.lang, side = file.side, ownBriefing = null, layersFor } = {}) {
       app.store = store;
-      first = store.state;
-      app.session = createSession({ store, sayRefusal });
       app.work = { id, fileName, file, touched, intel, lang, side, ownBriefing };
+      app.work.layersFor = layersFor === undefined ? onlySideOfPlayers(app) : layersFor;
+      came = store.state;
+      first = withLayerSides(came, app.work.layersFor);
+      store.begin(first);
+      app.session = createSession({ store, sayRefusal });
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
       app.session.selection.subscribe(() => tell('selection'));
@@ -61,6 +67,7 @@ export function createApp({ sayRefusal } = {}) {
       tell('mission');
     },
     isTouched: () => app.work.touched || app.store.state !== first,
+    stateToWrite: () => (app.store.state === first ? came : app.store.state),
     closeMission() {
       Object.assign(app, { store: null, session: null, work: null });
       Object.assign(app, { panel: 'mission', onMap: false });

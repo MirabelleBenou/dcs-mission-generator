@@ -121,20 +121,20 @@ function compose(order, context, isAdvising) {
   const first = main.find((f) => !f.fixed || f.fixed.isOver);
   const flown = first ? { ...scene, approach: first.route } : scene;
   const written = writeOperations(world, flown, {
-    ...forces, front, removals: cleared.removals, before: state, radio: random('radio'), namesFrom: context.namesFrom,
+    ...forces, front, removals: cleared.removals, before: state, namesFrom: context.namesFrom,
   }, flights);
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
   // the session that is advised is only looked at: nobody will write that one
   const kept = isAdvising ? caught(written.operations, written.owners, { state, terrain, tables })
-    : { operations: written.operations, refused: [], moved: (value) => value };
+    : { operations: written.operations, refused: [], moved: (value) => value, noted: (value) => value };
   if (!kept.operations.some(({ op }) => op === 'set_objective')) return nothing('objective', { code: 'NO_PLACE' }, kept.refused);
   const refused = [
     ...kept.refused, ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late), ...bare.players.refused,
     ...settled.refused, ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights), ...ownHours(flights),
     ...keptApart(flights), ...keptElsewhere(flights), ...beyondFuel(world, flights), ...warnings(world, scene, flights),
   ];
-  const notes = kept.moved(written.notes);
+  const notes = kept.noted(written.notes);
   const slots = placesOf(kept.moved(asRefs(written.slots)));
   const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter((r) => r.groupId !== undefined) };
   return {
@@ -340,9 +340,9 @@ function aboutPad(world, flight, objective) {
   return pad ? [{ role: 'flight', code: 'FARP_POSSIBLE', params: { distanceM: Math.round(distance(pad, objective)) } }] : [];
 }
 
-/** Whoever has an hour of his own, that the session does not hold, is not waited for. */
-const ownHours = (flights) => flights.filter((f) => f.isUnlocked)
-  .map(({ group, opensS }) => ({ role: 'flight', code: 'OWN_HOUR', params: { name: group.name, minutes: Math.round(opensS / 60) } }));
+/** Whoever has an hour of his own, that the session does not hold, is not waited for. `fits`: it holds him, not those who would wait. */
+const ownHours = (flights) => flights.filter((f) => f.isUnlocked).map(({ group: { name }, opensS, isHomeInTime }) => (
+  { role: 'flight', code: 'OWN_HOUR', params: { name, minutes: Math.round(opensS / 60), ...(isHomeInTime && { fits: true }) } }));
 
 /** At the end of the route of somebody else, no session is too short: he drew it. */
 const isHomeLate = ({ hours, fixed, isUnlocked }, sessionMin) => Boolean(hours) && !fixed && !isUnlocked

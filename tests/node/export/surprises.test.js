@@ -9,6 +9,7 @@ import { writeBriefing } from '../../../src/export/briefing.js';
 import { dcsTexts } from '../../../src/export/in_dcs.js';
 import { exportLayers } from '../../../src/export/layers.js';
 import { exportPackages } from '../../../src/export/packages.js';
+import { mapPicture } from '../../../src/export/map_picture.js';
 import { exportWork } from '../../../src/export/work.js';
 import { assertKeeps } from './checks.js';
 import { joint } from './joint.js';
@@ -20,6 +21,7 @@ const OUTPUTS = {
   'the layers': exportLayers,
   'the work file': exportWork,
   'the packages': exportPackages,
+  'the map of the briefing': mapPicture,
 };
 const near = (north, east) => ({ x: GOAL.x + north, y: GOAL.y + east });
 const PLACE = near(5210.5, -9170.5);

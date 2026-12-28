@@ -47,14 +47,7 @@ def wait_for(mission, names_wanted):
 
 
 def step(mission, gesture, label):
-    if mission.page.locator('.mg-commands').is_visible():
-        return mission.step(gesture, label)
-
-    def then_to_the_map():
-        gesture()
-        mission.tab('map')
-    mission.step(then_to_the_map, label)
-    mission.tab('settings')
+    mission.step_in('settings', gesture, label)
 
 
 @pytest.mark.parametrize('size', [(390, 844), (1440, 900)])

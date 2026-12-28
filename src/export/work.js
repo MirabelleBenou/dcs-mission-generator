@@ -1,6 +1,6 @@
 /** The work file of DCS Mission Plan, `dcs-mission-plan-work-v1`: the briefing filled in, the flights, their routes, the map layer. */
 import { loadTables } from '../core/tables.js';
-import { briefingOf, orderText, readableBriefingOf, theObjective, typedTexts, untoldText } from './briefing.js';
+import { briefingOf, levelWarnings, readableBriefingOf, theObjective, typedTexts } from './briefing.js';
 import { metarOf } from './briefing_weather.js';
 import { idOf } from './dice.js';
 import { latLonOf, layersKey, requireProjection } from './layers.js';
@@ -21,11 +21,11 @@ const FAR_M = 6000;
  * The file has only what we know: Mission Plan makes the datacards from the flights, and clears what is not there. The settings of whoever
  * opens it (units, headings) stay as they are.
  * @param {import('../core/state.js').State} state
- * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string, drawings?: object[] } & import('./picture.js').PictureOptions} [options]
- *   `seed` makes the ids, `createdAt` is an ISO date, left out when it is not given; `drawings` as in `exportLayers`
+ * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string } & import('./picture.js').PictureOptions} [options]  `seed` makes the
+ *   ids, `createdAt` is an ISO date, left out when it is not given
  * @returns {{ file: object, warnings: import('./picture.js').Warning[] }}
  */
-export function exportWork(state, { lang = 'fr', seed = '', createdAt, drawings = [], ...options } = {}) {
+export function exportWork(state, { lang = 'fr', seed = '', createdAt, ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings, namesIn } = pictureOf(state, options),
     words = wordsOf(lang),
@@ -35,7 +35,7 @@ export function exportWork(state, { lang = 'fr', seed = '', createdAt, drawings 
   const keys = {
     mp_theatre_v1: { theatre },
     briefing_state_v2: briefingKey(picture, briefing, words, { seed, corrections: state.meta.briefing }),
-    route_layers_v1: layersKey(picture, words, seed, drawings),
+    route_layers_v1: layersKey(state, picture, words, seed),
     ...(flights.length && {
       flight_set_v1: { format: 'dcs-flight-set-v1', theatre, flights },
       route_set_v1: { format: 'dcs-route-set-v1', active: 0, routes },
@@ -48,7 +48,8 @@ export function exportWork(state, { lang = 'fr', seed = '', createdAt, drawings 
     theatre,
     keys: Object.fromEntries(Object.entries(keys).map(([key, value]) => [key, JSON.stringify(value)])),
   };
-  return { file, warnings: [...warnings, ...limits, ...namesIn(typedTexts(briefing))] };
+  const typed = typedTexts(briefing);
+  return { file, warnings: [...warnings, ...limits, ...namesIn(typed), ...levelWarnings(state, picture, typed)] };
 }
 
 // ---------------------------------------------------------------- flights and routes
@@ -168,7 +169,7 @@ function briefingKey(picture, briefing, words, { seed, corrections }) {
     mission: {
       objectives: ['objective', 'team', 'execution', 'timings'].flatMap((id) => textOf(read, id)),
       farp: fieldsOf(picture),
-      threats: threatCells(picture, words),
+      threats: threatCells(picture, words, textOf(briefing, 'enemy', isUntold)),
       targets: targetsOf(picture, words),
     },
     phases: picture.flights.map((flight) => phaseOf(picture, briefing, words, flight)),
@@ -203,8 +204,11 @@ function fieldsOf({ flights }) {
   ];
 }
 
+/** What the briefing says in the place of the threats, when the players are told nothing of them. */
+const isUntold = ({ key }) => key.endsWith('.enemy.unknown');
+
 /** The four boxes of the threats. Armour is that of the objective, and of everything else when everything is told. */
-function threatCells(picture, words) {
+function threatCells(picture, words, [untold = '']) {
   const { intel, objective, threats, seen } = picture,
     all = [...(objective?.defences ?? []), ...threats.map((t) => t.system)],
     unique = [...new Map(all.map((s) => [s.id, s])).values()];
@@ -214,7 +218,7 @@ function threatCells(picture, words) {
       .map(({ label, fireM }) => words.typeset(fireM ? `${label} (${words.distance(fireM)})` : label))
       .join(', ');
   const radars = cell('radar'),
-    note = intel === 'none' ? untoldText(picture, words) : radars && radarsText(unique, words);
+    note = intel === 'none' ? untold : radars && radarsText(unique, words);
   const { types } = loadTables().vehicles,
     ground = [...new Set([...(objective?.types ?? []), ...seen.flatMap((g) => g.types)])],
     ofFamily = (family) => ground.filter((t) => types[t]?.family === family).map((t) => types[t].name?.[words.lang] ?? t);
@@ -246,12 +250,13 @@ function phaseOf(picture, briefing, words, flight) {
     { name, task, units, base, pad, route } = flight,
     legs = legsOf(route),
     leader = (groups) => groups.find((group) => group.includes(flight))[0].id;
-  const strikes = Boolean(objective && legs?.target),
-    the = strikes && theObjective(words, objective);
   const mine = (section, id) => textOf(briefing, section, (line) => `${line.key}.`.includes(`.${section}.${id}.`));
+  // the order as the briefing gives it: once somebody has taken it away, nothing here says it in other words
+  const [order] = objective && legs?.target ? mine('objective', 'order') : [],
+    the = order && theObjective(words, objective);
   return {
-    title: strikes ? words.say(objective.ours ? 'work.protect' : 'work.strike', { the }) : (words.text('tasks', task) ?? ''),
-    objective: strikes ? words.typeset(orderText(picture, words)) : '',
+    title: order ? words.say(objective.ours ? 'work.protect' : 'work.strike', { the }) : (words.text('tasks', task) ?? ''),
+    objective: order ?? '',
     execution: mine('execution', leader(together(picture.flights))).map((text) => ({ text, subtasks: [] })),
     flightPlan: route.map((p) => p.name).join(' – '),
     threatLevel: threatLevel(picture, flight),
