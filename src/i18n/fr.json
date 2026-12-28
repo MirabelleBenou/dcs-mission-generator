@@ -1456,6 +1456,7 @@
  "draw.OBJECTIVE_FLIES": "L’objectif désigné vole : choisis un groupe au sol.",
  "draw.OBJECTIVE_NEUTRAL": "L’objectif désigné n’est d’aucun camp.",
  "draw.FAR_FROM_ASKED": "Rien de ce genre plus près du lieu demandé : l’objectif en est à {distance}.",
+ "draw.ENEMY_BASES_TOO_FAR": "Les terrains donnés à l’adversaire sont trop loin de la base de départ : l’objectif est plus près des nôtres que des siens.",
  "draw.DATE_OUT_OF_PERIOD": "{year} n’est pas dans la période choisie : le matériel suit l’année.",
  "draw.BUDGET_SPENT": "{role} : trop cher pour ce qui reste du budget de menace, donc pas posé.",
  "draw.SITE_FIRST.one": "{role} : pas posé, le site à neutraliser prend {n} point sur {budget}.",

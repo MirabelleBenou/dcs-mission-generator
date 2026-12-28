@@ -83,10 +83,13 @@ function keptPoints({ id, name, route }, warnings) {
   return [...route.slice(0, MAX_POINTS - 1), route.at(-1)];
 }
 
-/** A route of the Route Planner. One fixed hour is enough: it works out the others from the speeds. */
+/**
+ * A route of the Route Planner. One fixed hour is enough: it works out the others from the speeds. That of the target, else that of the
+ * first point on the way: whoever waits on the ground is there from the start of the mission, and that is not when he leaves.
+ */
 function routeOf({ theatre, date, startS }, { name }, points, rid, seed) {
   const target = points.findIndex((p) => p.isTarget),
-    timed = target > 0 && points[target].etaS ? target : 0;
+    timed = target > 0 && points[target].etaS ? target : Math.max(0, points.findIndex((p, i) => i > 0 && p.etaS > 0));
   return {
     rid,
     name,
