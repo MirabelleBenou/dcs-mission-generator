@@ -264,6 +264,7 @@
 
     "team.hour": "Heure H : {time}, le vol principal est sur l’objectif.",
     "team.common": "Fréquence commune : {mhz} MHz {modulation}.",
+    "team.commonOfPlayers": "Fréquence commune des joueurs : {mhz} MHz {modulation}.",
     "team.one": "{flight} : {aircraft}, {role}{base}.",
     "team.byAi": "{flight} : {aircraft} (IA), {role}{base}.",
     "team.base": ", départ {fromBase}",

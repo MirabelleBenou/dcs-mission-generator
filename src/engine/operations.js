@@ -1,6 +1,7 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
 import { pathLength } from '../core/geo.js';
+import { hasChannelFor } from '../core/radios.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
@@ -9,7 +10,7 @@ import { GENRES } from './genres.js';
 import { roundDeg, roundM } from './geometry.js';
 import { flyingS } from './hours.js';
 import { createNamer, kindOfSlot } from './names.js';
-import { followObjective } from './sentences.js';
+import { followDraw } from './sentences.js';
 import { deedOf, roleOfAi } from './tasks.js';
 import { pieceOf, templateInput } from './templates.js';
 import {
@@ -29,8 +30,6 @@ const UNDER_RADAR_M = 30;
 const PART_ALTITUDE_M = { attack: 4500, escort: 5500, sead: 6400, cap: 7600 };
 const BETWEEN_FLIGHTS_M = 400;
 const ESCORT_WITHIN_KM = 60;
-/** Where the operation that places a slot says its first group. */
-const FIRST_GROUP = { place_template: 'groupIds.0', add_flight: 'groupId' };
 const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
 
 /**
@@ -84,9 +83,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const together = isTeam ? packageOf(context, flights, written, idOf, commonMhz) : null;
   // the briefing finds each flight of a team by its slot
   if (together) flights.forEach(({ slot }) => { if (written[slot].index !== undefined) slots[slot] = written[slot].index; });
-  const placedIn = (slot) => written[slot]?.ref ?? (slot === 'friends' ? friends
-    : slots[slot] !== undefined ? `$${slots[slot]}.${FIRST_GROUP[operations[slots[slot]].op]}` : undefined);
-  followObjective({ ...drawn, tables: world.tables }, objective, placedIn).forEach(({ op, input }) => push(op, input));
+  followDraw({ ...drawn, tables: world.tables }, objective, operations).forEach(({ op, input }) => push(op, input));
   // a column that is there before the players is no longer to be stopped
   const code = scene.objective.march?.isStopped ? 'DESTROY_OBJECTIVE' : GENRES[world.order.genre].success;
   const success = { code, ...objective, ...(friends !== undefined && { friendsId: friends }) };
@@ -379,12 +376,15 @@ function writeTasks({ push, forFlight }, flights, written, idOf) {
 }
 
 /**
- * One frequency for each flight that we place, and one that all of them share, on the first channels of the players.
+ * One frequency for each flight that we place, and one that the players share, on their first channels: that of the last draw as long as a
+ * flight that somebody made his own has it, since nobody changes its radios.
  * @returns {number|null} the shared one
  */
-function writeRadios({ world: { tables, mission, order }, push, forFlight }, flights, written, random) {
+function writeRadios({ world: { state, tables, mission }, push, forFlight }, flights, written, random) {
   const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
-  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken });
+  const lastMhz = state.meta.generator?.summary?.package?.commonMhz ?? null;
+  const isKept = lastMhz !== null && flights.some(({ group }) => group?.players && hasChannelFor(state, tables, group.id, lastMhz));
+  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken, sharedMhz: isKept ? lastMhz : null });
   flights.forEach(({ slot, type, crew, group }) => forFlight({ slot }, () => {
     const { ref: groupId, index } = written[slot];
     const ownMhz = bySlot[slot];

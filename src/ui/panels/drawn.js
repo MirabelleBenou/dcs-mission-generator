@@ -61,12 +61,13 @@ function placed(state) {
   return [count && t('order.placed', { count }), kept && t('order.stayed', { n: kept })];
 }
 
-/** What became of the sentences of the triggers: those that go with the new objective, and those that somebody has to look at again. */
+/** The sentences of the triggers: those that go with the new objective, those that lost what they name, those that call from afar. */
 function sentencesNow(before, state, read) {
-  const touched = sentencesAfterDraw(before, state, loadTables()), again = touched.filter(({ fate }) => fate !== 'follows');
-  const n = touched.length - again.length;
-  return [n && t('order.sentencesFollow', { n }),
-    again.length && t('order.sentencesAgain', { n: again.length, list: again.map(({ id }) => read.get(id)).join(' ; ') })];
+  const touched = sentencesAfterDraw(before, state, loadTables());
+  return ['follows', 'gone', 'left'].map(now => {
+    const some = touched.filter(({ fate }) => fate === now);
+    return some.length && t(`order.sentences.${now}`, { n: some.length, list: some.map(({ id }) => read.get(id)).join(' ; ') });
+  });
 }
 
 /** Each sentence of the mission in its words: after the draw, what it names may be gone. */
