@@ -2,9 +2,10 @@
 import { saveMiz } from '../core/miz.js';
 import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
+import { writeBriefing } from '../export/briefing.js';
+import { f10Drawings, f10Warnings, withF10 } from '../export/f10.js';
 import { exportLayers } from '../export/layers.js';
 import { exportPackages } from '../export/packages.js';
-import { withF10 } from '../export/f10.js';
 import { dcsMaps, drawOf, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
 import { SIZE_PX } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
@@ -15,7 +16,8 @@ import { triedInDcs } from './home.js';
 import { t } from './i18n.js';
 import { button, card, message, note, openWindow, tick } from './kit.js';
 import { pngOf } from './png.js';
-import { sideOfPlayers, titleOf } from './titles.js';
+import { titleOf } from './titles.js';
+import { openDrawings, whoSees } from './panels/briefing/drawings.js';
 import { checksOf } from './panels/checks.js';
 import { sayRefusal } from './refusals.js';
 import { countOf } from './sets.js';
@@ -38,12 +40,26 @@ export function openFinish(app, { build, outputs }) {
   const body = el('div', { class: 'mg-finish' });
   const draw = () => body.replaceChildren(...[
     el('p', {}, countsText(app.store.state)), checksLine(app), triedInDcs(build),
-    toldChoice(app, draw), briefingChoice(app), warningsList(exportWorkOf(app)?.warnings ?? []),
+    toldChoice(app, draw), briefingChoice(app), warningsList(warningsOf(app)), drawingsLine(app, () => close()),
     el('h3', {}, t('finish.files')), el('div', { class: 'mg-cards mg-cards-wide' }, ...outputs.map(output => outputCard(app, output)))]
       .filter(Boolean));
   draw();
   const { close } = openWindow({ title: t('finish.title'), wide: true, body: [body],
     actions: [button({ label: t('kit.close'), onClick: () => close() })] });
+}
+
+/** What the files say of the enemy that they should not, whatever the map. */
+const warningsOf = app => (exportWorkOf(app) ?? writeBriefing(app.store.state, toldWith(app))).warnings;
+
+/** What is drawn on the map leaves with the files: how much, for whom, and what stays here. */
+function drawingsLine(app, close) {
+  const { state } = app.store;
+  if (!state.meta.drawings.some(({ items }) => items.length)) return null;
+  return el('div', { class: 'mg-drawn' }, el('p', {}, t('finish.drawings', { who: whoSees(f10Drawings(state)) }), ' ',
+    button({ label: t('finish.drawings.choose'), quiet: true, name: 'finish.drawings', onClick: () => {
+      close();
+      openDrawings(app);
+    } })), warningsList(f10Warnings(state, toldWith(app))));
 }
 
 function countsText(state) {
@@ -95,8 +111,9 @@ function briefingChoice(app) {
  */
 export function missionToGive(app) {
   const told = withBriefing(app), { state } = app.store;
-  if (!told.ok || (told.state === state && !app.isTouched())) return told;
-  return withF10(told.state, { tables: loadTables(), side: sideOfPlayers(app) });
+  if (!told.ok) return told;
+  if (told.state === state && !app.isTouched()) return { ok: true, state: app.stateToWrite() };
+  return withF10(told.state, { tables: loadTables() });
 }
 
 /**
@@ -105,7 +122,7 @@ export function missionToGive(app) {
  */
 export async function missionWithMaps(app) {
   const written = missionToGive(app);
-  if (!written.ok || (written.state === app.store.state && !app.isTouched())) return written;
+  if (!written.ok || (written.state === app.stateToWrite() && !app.isTouched())) return written;
   const { blue, red } = dcsMaps(written.state, toldWith(app)), draw = async svg => svg && pngOf(svg, SIZE_PX);
   const tables = loadTables();
   try {
@@ -139,8 +156,7 @@ function outputCard(app, output) {
 // ---- the files
 
 const nameOf = app => fileName(titleOf(app), 'mission');
-const options = app => ({ ...toldWith(app), seed: app.work.id, drawings: app.store.state.meta.drawings,
-  createdAt: new Date().toISOString() });
+const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString() });
 const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
 const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));
 const giveJson = (name, file) => giveFile(name, `${JSON.stringify(file, null, 1)}\n`, 'application/json');

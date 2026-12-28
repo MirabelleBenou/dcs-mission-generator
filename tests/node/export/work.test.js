@@ -6,6 +6,7 @@ import { exportLayers } from '../../../src/export/layers.js';
 import { exportPackages } from '../../../src/export/packages.js';
 import { mgrsOf } from '../../../src/export/projection.js';
 import { exportWork } from '../../../src/export/work.js';
+import { withMeta } from '../../../src/core/state.js';
 import { clock, weather } from '../../../src/core/views.js';
 import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, fogOf, randomMission, strike } from './missions.js';
 
@@ -175,10 +176,11 @@ test('a corrected line is in the work file, whatever its section', () => {
 
 test('the layers say the same as the briefing, and take the drawings of the map as they are', () => {
   const drawing = { id: 'mine', name: 'Lines', visible: true, source: { kind: 'drawn', file: '' }, items: [] },
-    { file } = exportLayers(strike().state, { drawings: [drawing] });
+    state = withMeta(strike().state, { drawings: [{ ...drawing, to: 'blue' }] }),
+    { file } = exportLayers(state);
   assert.deepEqual(file.layers[1], drawing);
   assert.equal(file.layers[0].source.kind, 'combatflite');
-  assert.deepEqual(keysOf(exportWork(strike().state, { drawings: [drawing] })).route_layers_v1.layers[1], drawing);
+  assert.deepEqual(keysOf(exportWork(state)).route_layers_v1.layers[1], drawing);
   const threats = file.layers[0].items.filter((item) => item.threat).map((item) => [item.name, item.sidc, item.threat]);
   assert.deepEqual(threats, [
     ['SA-8', 'SHGPEWMS-------', 'sa-8'],

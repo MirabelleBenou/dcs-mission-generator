@@ -1,6 +1,7 @@
 /**
  * What DCS has no place for: how a group came here, the targets that are already on the map, the objective, the order given to the
- * generator, what is drawn on the map of the page, who sees it on the F10 map (`drawingsFor`), and what was written there (`f10`).
+ * generator, what is drawn on the map of the page, what of it was written on the F10 map (`f10`), and what the players were told of the
+ * enemy when somebody wrote a line of the briefing (`briefingLevels`).
  * Saved in the .miz as mission_generator.json, so it is read back with the same care as any file from outside.
  */
 import { problemWith } from './schema.js';
@@ -57,7 +58,10 @@ const TARGET = {
   additionalProperties: false,
 };
 
-/** The layers of Mission Plan. What is in an item is for the page to check when it draws it. */
+/**
+ * The layers of Mission Plan. What is in an item is for the page to check when it draws it. `to`, one of VIEWERS_OF_LAYER, says who a layer
+ * is for in all that is given; one that has none is for nobody.
+ */
 export const DRAWINGS = {
   type: 'array',
   items: {
@@ -67,7 +71,6 @@ export const DRAWINGS = {
   },
 };
 
-/** Who sees a layer on the F10 map. Without a word of the user, the page decides. */
 export const VIEWERS_OF_LAYER = ['blue', 'red', 'all', 'nobody'];
 
 const META = {
@@ -95,7 +98,7 @@ const META = {
       },
     },
     drawings: DRAWINGS,
-    drawingsFor: { type: 'object', additionalProperties: { enum: VIEWERS_OF_LAYER } },
+    briefingLevels: { type: 'object' },
     f10: { type: 'array', items: { type: 'object' } },
   },
   required: ['format', 'groups', 'targets'],

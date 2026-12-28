@@ -7,7 +7,7 @@ import { membersText, withFewFlights } from './briefing.js';
 import { f10Drawings } from './f10.js';
 import { together } from './legs.js';
 import { pictureOf } from './picture.js';
-import { wordsOf } from './words.js';
+import { wellFormed, wordsOf } from './words.js';
 
 export const SIZE_PX = 900;
 /** The map is between two bands: the title above, the scale below. */
@@ -32,7 +32,12 @@ const AROUND = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1
 const FARTHER = [0, 20, 40];
 const MOST_TOWNS = 14;
 
-const escaped = (text) => String(text).replace(/[&<>"]/g, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]);
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+/** One line for a picture: it does not open at all with a sign that XML has no place for. */
+const escaped = (text) =>
+  wellFormed(text)
+    .replace(/[\u0000-\u001f\ufffe\uffff]+/g, ' ')
+    .replace(/[&<>"]/g, (sign) => ESCAPES[sign]);
 const px = (value) => String(Math.round(value * 10) / 10);
 
 /**
@@ -45,7 +50,7 @@ export function mapPicture(state, { lang = 'fr', ...options }) {
     words = wordsOf(lang),
     frame = frameOf(picture);
   if (!frame) return null;
-  const seen = f10Drawings(state, { side: picture.side }).drawings.filter(({ to }) => to === picture.side || to === 'all'),
+  const seen = f10Drawings(state).drawings.filter(({ to }) => to === picture.side || to === 'all'),
     page = { frame, words, labels: createLabels() };
   for (const { place, half } of marksOf(picture)) page.labels.keepFree(frame.at(place), half);
   // the words that matter most take their place first
@@ -252,7 +257,10 @@ function border({ title, date, intel, objective }, { frame, words }) {
 }
 
 /** A title that leaves room for the day. */
-const shortened = (title) => (title.length > MOST_LETTERS ? `${title.slice(0, MOST_LETTERS - 1).trimEnd()}…` : title);
+const shortened = (title) => {
+  const letters = [...title];
+  return letters.length > MOST_LETTERS ? `${letters.slice(0, MOST_LETTERS - 1).join('').trimEnd()}…` : title;
+};
 
 /**
  * Words that never cover each other: each goes to the first free side of its place, some a little farther (`isFar`), and is left out when

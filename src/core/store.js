@@ -75,6 +75,11 @@ export function createStore(first, { terrain = null, tables }) {
       return open !== null;
     },
 
+    /** Puts right what was just opened, before anybody does anything: this is then the first state, and no step of undo. */
+    begin(next) {
+      state = next;
+    },
+
     /** The terrain comes after the page: until then, what needs the ground says so. */
     setTerrain(next) {
       land = next;

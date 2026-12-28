@@ -23,8 +23,8 @@ export const bytesOf = async file => new Uint8Array(await file.arrayBuffer());
 const FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f]+/g;
 
 /** A name that every system accepts. @param {string} name @param {string} otherwise  when nothing is left of it */
-export const fileName = (name, otherwise) => name.replace(FORBIDDEN, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80)
-  || otherwise;
+export const fileName = (name, otherwise) => [...name.replace(FORBIDDEN, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '')]
+  .slice(0, 80).join('') || otherwise;
 
 /**
  * Hands a file to the user, as a download.
