@@ -20,6 +20,10 @@ const MOST_PLACES = 5;
 const MOST_FRIENDS = 3;
 const MOST_SEEN = 12;
 const SEEN_WITHIN_M = 30000;
+/** A longer task is not read before a flight: more flights than this are then counted, not told. */
+const MOST_LETTERS = 6000;
+const MOST_FLIGHTS = 12;
+const OF_A_FLIGHT = /\.(?:execution|flights|timings|frequencies)\.(\d+)(?:\.|$)/;
 /** What both sides may read: it says where and when, never what for. */
 export const FOR_EVERYBODY = ['context', 'weather'];
 /** What does not depend on what the players are told of the enemy: a correction there holds at every level. */
@@ -46,11 +50,11 @@ const SECTIONS = {
  */
 export function writeBriefing(state, { lang = 'fr', ...options } = {}) {
   const { picture, warnings, namesIn: hiddenNamesIn } = pictureOf(state, options),
-    briefing = briefingOf(picture, lang, state.meta.briefing);
+    briefing = readableBriefingOf(picture, lang, state.meta.briefing);
   return { ...briefing, warnings: [...warnings, ...hiddenNamesIn(typedTexts(briefing))] };
 }
 
-/** The same, from a picture. */
+/** The same, from a picture, however long it is. */
 export function briefingOf(picture, lang, corrections) {
   const words = wordsOf(lang);
   const sections = Object.entries(SECTIONS).map(([id, linesOf]) => {
@@ -63,6 +67,36 @@ export function briefingOf(picture, lang, corrections) {
   const told = sections.filter(({ lines }) => lines.length);
   return { lang, intel: picture.intel, title: picture.title || words.text('untitled'), sections: told };
 }
+
+/**
+ * The briefing as somebody reads it: when it says too much for one side, a dozen flights are told and the others are counted. Those that
+ * somebody corrected a line of come first, then those that the draw set an hour for.
+ */
+export function readableBriefingOf(picture, lang, corrections) {
+  const whole = briefingOf(picture, lang, corrections),
+    flightsLeft = picture.flights.length - MOST_FLIGHTS;
+  if (flightsLeft <= 0 || lengthOf(whole) <= MOST_LETTERS) return whole;
+  const { flights, winds, team, story } = picture,
+    waves = story?.waves ?? [];
+  const corrected = new Set(Object.keys(corrections ?? {}).map((key) => Number(OF_A_FLIGHT.exec(key)?.[1]))),
+    timed = new Set([...(team?.members ?? []).map(({ id }) => id), ...waves.flatMap(({ ids }) => ids)]),
+    rank = ({ id }) => (corrected.has(id) ? 0 : timed.has(id) ? 1 : 2);
+  const told = new Set(flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS)),
+    isTold = (id) => [...told].some((flight) => flight.id === id);
+  const few = {
+    ...picture,
+    ...{ flights: flights.filter((flight) => told.has(flight)), flightsLeft },
+    winds: winds.map((wind) => ({ ...wind, flights: wind.flights.filter(({ id }) => isTold(id)) })).filter((wind) => wind.flights.length),
+    story: story && { ...story, waves: waves.filter(({ ids }) => ids.some(isTold)) },
+  };
+  return briefingOf(few, lang, corrections);
+}
+
+/** What the task of a side has to hold. */
+const lengthOf = ({ sections }) =>
+  sections
+    .filter(({ id }) => !FOR_EVERYBODY.includes(id))
+    .reduce((sum, { title, lines }) => lines.reduce((length, { text }) => length + text.length + 1, sum + title.length + 2), 0);
 
 function lineOf(key, written, corrections) {
   const kept = corrections && Object.hasOwn(corrections, key) ? corrections[key] : null;
