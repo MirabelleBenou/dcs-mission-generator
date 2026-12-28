@@ -43,6 +43,23 @@ test('what one looks at is in the middle, or in the middle of what the card leav
   }
 });
 
+test('under a card, a group is seen whole in what is left of the picture, and a finger still finds the ground', () => {
+  const group = [[0, 0], [150, 20], [-140, 60], [10, 160], [-30, -150]].map(([x, z]) => unitAt(400 + x, -300 + z));
+  for (const [size, covered] of [[[390, 720], { top: 0, bottom: 0 }], [[390, 720], { top: 60, bottom: 300 }],
+    [[390, 720], { top: 0, bottom: 420 }], [[844, 272, 202], { top: 56, bottom: 90 }]]) {
+    const camera = cameraOn(null, size);
+    camera.seeUnits(group, covered);
+    camera.compute(0);
+    for (const { x, y, z } of group) {
+      const [across, down] = camera.toScreen([x, y, z]);
+      assert.ok(across > 0 && across < size[0] && down > covered.top && down < size[1] - covered.bottom, `${size}: ${across} ${down}`);
+    }
+    const pixel = [200, 250], way = camera.ray(pixel);
+    const spot = camera.frame.eye.map((value, axis) => value + camera.hitGround(way) * way[axis]);
+    camera.toScreen(spot).slice(0, 2).forEach((value, i) => near(value, pixel[i], 0.5));
+  }
+});
+
 test('the helicopter is as far as asked, 30 m above the ground under it, and looks at the unit', () => {
   const unit = unitAt(700, 200), camera = cameraOn(unit);
   for (const distanceM of [500, 2000, 5000]) {

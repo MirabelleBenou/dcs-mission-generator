@@ -35,9 +35,10 @@ export function looking(eye, direction) {
 /**
  * @param {number} tangent  of half the height of the field of view
  * @param {number} aside    how far to the right of the middle one looks, in halves of the width
+ * @param {number} lift     how far above it, in halves of the height
  */
-export const perspective = (tangent, widthToHeight, near, far, aside) => new Float32Array([1 / tangent / widthToHeight, 0, 0, 0,
-  0, 1 / tangent, 0, 0, -aside, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
+export const perspective = (tangent, widthToHeight, near, far, aside, lift) => new Float32Array([1 / tangent / widthToHeight, 0, 0, 0,
+  0, 1 / tangent, 0, 0, -aside, -lift, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
 
 /** A box without perspective, for the light of the sun: `half` its half width, `deep` its half depth. */
 export const parallel = (half, deep) => new Float32Array([1 / half, 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, -1 / deep, 0, 0, 0, 0, 1]);
