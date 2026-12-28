@@ -153,7 +153,7 @@ test('a group that changes country goes to its side, with its stock and callsign
   const { warnings } = does('change_side', { groupId: 14, country: 'USA' });
   assert.deepEqual(
     warnings.map((w) => w.code),
-    ['CALLSIGNS_CHANGED'],
+    ['PAD_NOT_FRIENDLY', 'CALLSIGNS_CHANGED'],
   );
   assert.equal(groupById(store.state, 14).units[0].callsign, 'Enfield21');
   assert.deepEqual(does('change_side', { groupId: 13, country: 'UK' }).warnings, []);

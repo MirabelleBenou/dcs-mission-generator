@@ -7,7 +7,7 @@ import { exportPackages } from '../../../src/export/packages.js';
 import { mgrsOf } from '../../../src/export/projection.js';
 import { exportWork } from '../../../src/export/work.js';
 import { clock, weather } from '../../../src/core/views.js';
-import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, randomMission, strike } from './missions.js';
+import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, fogOf, randomMission, strike } from './missions.js';
 
 const keysOf = ({ file }) => Object.fromEntries(Object.entries(file.keys).map(([key, text]) => [key, JSON.parse(text)]));
 const codesOf = ({ warnings }) => warnings.map((w) => w.code);
@@ -244,6 +244,10 @@ test('the METAR says what the mission sets, and nothing of a dynamic weather', (
   assert.equal(metar({ clouds, ...fog }), '140530Z 00000KT 0800 RA FG OVC049 20/XX Q1013');
   assert.equal(metar({ clouds: { base: 1680, density: 0, preset: 'Preset13' } }), '140530Z 00000KT 9999 BKN055 20/XX Q1013');
   assert.equal(metar({ atmosphere_type: 1 }), '');
+  // what comes later is after the weather of the start, where Mission Plan stops reading
+  const night = fogOf([[0, 0, 0], [1800, 100, 300], [5400, 3000, 150], [7200, 0, 0]]);
+  assert.equal(metar(night), '140530Z 00000KT 9999 NSC 20/XX Q1013 BECMG AT0600 0100 FG BECMG AT0700 3000 BR BECMG AT0730 9999 NSW');
+  assert.equal(metar({ fog2: { mode: 2 } }), '140530Z 00000KT 9999 NSC 20/XX Q1013 RMK FG POSSIBLE');
 });
 
 test('the wind that is told is the one that blows on the base of the players, not the setting of DCS', () => {

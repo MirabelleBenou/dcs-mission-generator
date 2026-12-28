@@ -327,6 +327,11 @@
     "weather.aloftCalm": "{ground} À {altitude} : nul.",
     "weather.air": "Température : {celsius} °C. QNH : {hpa} hPa, soit {other} mmHg.",
     "weather.fog": "Brouillard : visibilité {visibility}, sur {thickness} d’épaisseur.",
+    "weather.fog.comes": "Vers {time}, du brouillard : visibilité {visibility}, sur {thickness} d’épaisseur.",
+    "weather.fog.thickens": "Vers {time}, le brouillard s’épaissit : visibilité {visibility}, sur {thickness} d’épaisseur.",
+    "weather.fog.lifts": "Vers {time}, le brouillard se lève : visibilité {visibility}, sur {thickness} d’épaisseur.",
+    "weather.fog.gone": "Vers {time}, le brouillard est parti.",
+    "weather.fog.auto": "Brouillard possible : DCS en fait selon le temps, sans heure connue.",
     "weather.dust": "Poussière : visibilité {visibility}.",
 
     "timings.start": "Début de la mission : {time}, heure locale.",

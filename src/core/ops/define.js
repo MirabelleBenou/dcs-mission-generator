@@ -5,6 +5,8 @@
 import { PLAYER_SKILLS } from '../kinds.js';
 import { MARCH_FORMATIONS, WAYPOINT_TYPES } from '../route.js';
 import { GROUP_META } from '../meta.js';
+import { problemWith } from '../schema.js';
+import { Refusal } from '../refusal.js';
 import { SIDES, CATEGORIES } from '../state.js';
 
 /**
@@ -22,6 +24,16 @@ import { SIDES, CATEGORIES } from '../state.js';
 export function defineOp({ kind = 'write', refuses = [], returns = {}, touches = false, input, ...op }) {
   const properties = touches ? { ...input.properties, touch: { type: 'boolean' } } : input.properties;
   return Object.freeze({ kind, refuses, returns, input: { ...input, properties }, ...op });
+}
+
+/**
+ * Runs an operation from inside another one: what it is given is checked as `runOperation` does, for it may come from a file.
+ * @param {{ input: object, run: (ctx: Context, input: object) => Result }} op
+ */
+export function runChecked(op, ctx, input) {
+  const problem = problemWith(op.input, input);
+  if (problem) throw new Refusal(problem.code, problem.params);
+  return op.run(ctx, input);
 }
 
 /** The schema of an object that takes these fields and no other. A name that ends with ? is optional. */
@@ -84,12 +96,14 @@ export function refs(kinds) {
 
 /** What an operation says of the flights that followed the objective. Any that moves it gives it, whether it says so here or not. */
 export const FOLLOWED =
-  'the flights whose points moved with the objective: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in their route';
+  'the flights whose points moved with the objective: `[{ groupId, name, indexes, tasks, byBearingDeg, byDistanceM }]`, `indexes` in ' +
+  'their route; `tasks`: how many of their tasks aim at its new place';
 
 /**
  * Refusals that several operations share. NOT_UTF8 can come from any that writes a text, when the file is in another encoding. Two more can
  * come from any that changes a group: AMBIGUOUS_ID, when the file has two things with one id, and
- * KEPT_AS_IS, when a group of the file has no unit, no point or no place, or no list of tasks where one is needed.
+ * KEPT_AS_IS, when a group of the file has no unit, no point or no place, or no list of tasks where one is needed. LOCKED comes from any
+ * that would move a group whose padlock is on, or take it away (`src/core/locks.js`).
  */
 export const REFUSALS = {
   notFound: { code: 'NOT_FOUND', when: 'nothing has this id or this name; `close` gives the names that look like it' },

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { before, test } from 'node:test';
+import { createStore } from '../../../src/core/store.js';
+import { proposalsFor } from '../../../src/core/triggers/proposals.js';
 import { groups } from '../../../src/core/views.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { LEVELS } from '../../../src/export/picture.js';
@@ -9,7 +11,7 @@ import { writeBriefing } from '../../../src/export/briefing.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 import { orderWith, play } from '../engine/mission_kit.js';
 import { assertKeeps, assertSound, outputsOf } from './checks.js';
-import { Mission } from './missions.js';
+import { Mission, tables } from './missions.js';
 
 const DRAWS = { strike: 208, support: 60, interdiction: 60, airDefence: 60 };
 const FLIGHTS = [
@@ -66,4 +68,31 @@ for (const [genre, draws] of Object.entries(DRAWS)) test(`${genre}: sound briefi
       }
   }
   assert.ok(read >= draws * 0.95, `only ${read} missions were drawn`);
+});
+
+test('the ambush that the screen offers after a draw is in no file: they are the same without it', () => {
+  let ambushes = 0;
+  for (const genre of Object.keys(DRAWS))
+    for (let n = 0; n < 12; n++) {
+      const mission = drawn(genre, n);
+      if (!mission) continue;
+      const store = createStore(mission.state, { terrain, tables }),
+        does = (op, input) => assert.ok(store.run(op, input).ok, `${genre} ${n}: ${op}`);
+      const wish = { side: mission.state.meta.generator.order.side, language: 'fr', nameOf: ({ name }) => name },
+        offered = proposalsFor({ state: store.state, tables }, wish).find(({ recipe }) => recipe === 'ambush');
+      if (!offered) continue;
+      ambushes += 1;
+      does('add_trigger', offered);
+      const { groupId } = offered.values,
+        withIt = store.state,
+        all = groups(withIt),
+        siteOf = (id) => all.find((g) => g.id === id)?.meta?.site,
+        isWithIt = siteOf(groupId) !== siteOf(withIt.meta.objective.group),
+        isGone = ({ id }) => id === groupId || (isWithIt && siteOf(id) === siteOf(groupId));
+      does('delete_trigger', { sentenceId: store.run('list_triggers', {}).sentences.at(-1).id });
+      does('delete_objects', { refs: all.filter(isGone).map(({ id }) => ({ kind: 'group', id })) });
+      for (const intel of ['known', 'none'])
+        assert.deepEqual(outputsOf(withIt, { intel, terrain }), outputsOf(store.state, { intel, terrain }), `${genre} ${n}, ${intel}`);
+    }
+  assert.ok(ambushes > 20, `only ${ambushes} were offered`);
 });
