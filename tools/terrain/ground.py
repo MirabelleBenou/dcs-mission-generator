@@ -1,7 +1,7 @@
 """The ground, one class per 100 m cell.
 
-The layers are drawn on 25 m cells, strongest class last: forest, town, water, airfield. Inside the zones of the F10 tiles, the woods
-and the villages read there complete them. A 100 m cell is free when three quarters of it is; otherwise it takes the class that covers
+The layers are drawn on 25 m cells, strongest class last: forest, town, water, airfield; an edition may lack some. Inside the zones of the
+F10 tiles, what was read there completes them. A 100 m cell is free when three quarters of it is; otherwise it takes the class that covers
 most of it. A cell that holds a building or a taxiway is never free.
 
     python3 ground.py --layers <edition> --airfields <Syria.json> --taxiways <AirfieldsTaxiways> --buildings <buildings.npz> \\
@@ -19,6 +19,7 @@ from theatres import CELL_M, grid_of, section_parser, write_section
 
 CLASSES = ['free', 'water', 'forest', 'town', 'airfield']
 FREE, WATER, FOREST, TOWN, AIRFIELD = range(5)
+UNSEEN = 255                # in what is read on the tiles: no tile there
 FINE = 4                    # fine cells along a side of a cell
 FREE_SHARE = 0.75
 AIRFIELD_SHARE = 0.25
@@ -27,6 +28,7 @@ STAND_RADIUS_M = 75
 CENTRE_RADIUS_M = 100
 TAXIWAY_MARGIN_M = 10
 BAND = 400                  # rows of cells worked at a time
+MANY = 10000                # buildings worked at a time
 
 
 def fill(edges, grid, first_row, rows):
@@ -124,7 +126,7 @@ def add_cover(fine, grid, first_row, cover):
         return
     under = fine[rows, columns]
     seen = drawn[rows.start + top:rows.stop + top, columns.start + left:columns.stop + left]
-    np.copyto(under, seen, where=(under == FREE) & (seen != FREE))
+    np.copyto(under, seen, where=(under == FREE) & (seen != FREE) & (seen != UNSEEN))
 
 
 def classify(fine):
@@ -153,7 +155,8 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers):
             add_cover(fine, grid, row * FINE, cover)
         fine[fill(fields, grid, row * FINE, rows * FINE)] = AIRFIELD
         out[row:row + rows] = classify(fine)
-    out[cells_of(building_points(buildings), grid) & (out == FREE)] = TOWN
+    for first in range(0, len(buildings), MANY):
+        out[cells_of(building_points(buildings[first:first + MANY]), grid) & (out == FREE)] = TOWN
     out[cells_of(taxiway_points(taxiways), grid)] = AIRFIELD
     return out
 

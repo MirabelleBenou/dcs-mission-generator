@@ -62,6 +62,10 @@ jobs:
       - name: Build, tools and page tests (pytest)
         run: python -m pytest -n 4 --dist loadfile -p no:cacheprovider --durations=10 --junitxml=junit.xml tests/ 2>&1 | tee suite.log
 
+      # the same tests of the generator on the other map; the first step has done Syria
+      - name: Generator tests on Germany (Node)
+        run: MG_THEATRE=GermanyCW node --test $(grep -l "from './theatre.js'" tests/node/engine/*.test.js)
+
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v4

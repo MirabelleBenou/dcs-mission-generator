@@ -26,7 +26,7 @@ src/page.css, src/css/       the frame and the bricks; then one sheet per part, 
 src/i18n/fr.json, en.json    every text shown to the user
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
-data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline page of a release
+data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline pages of a release, one a theatre
 tools/                       makers of data/, release and housekeeping scripts
 tests/node/                  node --test: core, terrain, engine, export
 tests/browser/               pytest + Playwright: the built page
@@ -83,7 +83,7 @@ Trees are immutable: two tables that are `===` are equal, so a view can be cache
 
 ```js
 State = {
-  theatre,                 // 'Syria'
+  theatre,                 // 'Syria', 'GermanyCW': as the .miz names it
   docs: { mission, warehouses, options, dictionary, mapResource },   // Lua documents, or null
   files,                   // the other entries of the zip, kept as they are, still packed
   meta,                    // plain JSON, saved in the .miz as mission_generator.json
@@ -590,7 +590,7 @@ An entry without its function (`tap`, `run`) is shown with "Planned for `version
 
 **A text** is a key in both `src/i18n/fr.json` and `en.json` (same keys, checked by a test). The frame builds some of them from an id: `tab.<id>`, `tab.<id>.short`, `tool.<id>`, `tool.<id>.text`, `start.<id>.title`, `start.<id>.text`, `output.<id>.title`, `output.<id>.text`. With a number, write `key.one` and `key.other` and call `t('key', { n })`. Whatever comes from the user or from a file enters the page as text (`el(…)` of `src/ui/dom.js`), never as HTML.
 
-**The offline page** is the same page with the terrain files of `data/terrain/index.json` at its end, as base64 in elements that the browser does not read; `embeddedFile(name)` of `src/ui/embedded.js` gives their bytes, or `null`. `build_mission_generator.py --offline <folder>` writes it outside the repository: it is made for each release by `tools/release.py`, and never committed.
+**An offline page** is the same page with the terrain of one theatre at its end, as base64 in an element that the browser does not read; it starts on that theatre and offers no other. One is made for each theatre of `data/terrain/index.json`: a single one would be the page and all the terrains, 36 MB with two of them. `embeddedFile(name)` of `src/ui/embedded.js` gives their bytes, or `null`. `build_mission_generator.py --offline <folder>` writes them outside the repository: they are made for each release by `tools/release.py`, and never committed.
 
 `globalThis.MG_BUILD` carries the version and `inDcs` (`'no'`, `'opened'` or `'flown'`), from `version_block.py`: until a mission has been flown by players, the home page, « Finish… » and « About » say how far it went.
 

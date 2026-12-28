@@ -73,14 +73,23 @@ const ENEMY_ROLES = ['objective', 'close', 'airDefence', 'patrol', 'fighters'];
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
 /** The map of DCS also has the names of barracks, hotels and mosques: nobody finds his way by them. */
 const NOT_A_TOWN = new RegExp(
-  '[\\d%&(]|\\b(Academy|Bank|Base|Basilica|Beach|Brigade|Building|Castle|Cent(er|re)|Church|Citadel|Dam|Division|Factory|Ground|Hall|' +
-    'Hospital|Hotel|Krak|Mall|Mine|Ministry|Monastery|Mosque|Park|Port|Regiment|Stadium|Station|Storage|Temple|Tower|Town|University|' +
-    'and|of|the)\\b',
+  '[\\d%&]|\\b(Academy|Bank|Base|Basilica|Beach|Brigade|Building|Castle|Cathedral|Cent(er|re)|Church|Citadel|Column|Dam|Division|Factory|' +
+    'Fair|Gate|Ground|Hall|Headquarters|Hospital|Hotel|Krak|Lighthouse|Mall|Mine|Ministry|Monastery|Monument|Mosque|Palace|Park|Port|' +
+    'Prison|Regiment|Stadium|Station|Storage|Temple|Tower|Town|University|Watertower|and|of|the)\\b',
+  'i',
+);
+/** The same in German and in French, and the few that no word tells. « Burg » alone is a town. */
+const NOT_A_TOWN_THERE = new RegExp(
+  '\\b(Anlage|Burg \\w+|\\w*halle \\w+|Hauptbahnhof|[\\w-]+haus|[\\w-]+kirche|Oper|Palais|Schloss|\\w+turm)\\b|' +
+    '^(Colonius|Hammershus|Reichstag|Teufelsberg|Valentin)$',
   'i',
 );
 
 /** Among the places that the map names, some are barracks, factories or stations. @param {{ name: string }} place */
-export const isTown = ({ name }) => !NOT_A_TOWN.test(name);
+export function isTown({ name }) {
+  const words = name.replaceAll('_', ' ');
+  return !NOT_A_TOWN.test(words) && !NOT_A_TOWN_THERE.test(words);
+}
 
 /**
  * @param {import('../core/state.js').State} state

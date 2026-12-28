@@ -7,7 +7,7 @@ import { indexOf } from '../../../src/core/walk.js';
 import { draw } from '../../../src/engine/draw.js';
 import { flatland, grassland } from './flatland.js';
 import { EVERYTHING, apply, blank, contents, inSlot, named, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const PHANTOMS = { flights: [{ type: 'F-4E-45MC', count: 4 }] };
 const SITE_ORDER = orderWith({ objective: { kind: 'samSite' }, players: PHANTOMS });

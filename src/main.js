@@ -30,14 +30,15 @@ import { view3d } from './ui/view3d/command.js';
 const USUAL_THEATRE = 'Syria';
 const build = globalThis.MG_BUILD;
 const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
+const index = globalThis.MG_DATA['data/terrain/index.json'], others = Object.keys(index).filter(theatre => theatre !== USUAL_THEATRE);
 
-prepareMap({ theatres: [USUAL_THEATRE], texts, pictogram: build.pictogram });
+prepareMap({ theatres: [USUAL_THEATRE, ...others], texts, pictogram: build.pictogram });
 searchBy(pageSearch);
 mapReady().then(async () => {
   useLanguage(language(), texts[language()]);
   useUnits(units());
   const app = createApp({ sayRefusal });
-  const terrain = followTerrain(app, { index: globalThis.MG_DATA['data/terrain/index.json'], usual: USUAL_THEATRE });
+  const terrain = followTerrain(app, { index, usual: USUAL_THEATRE });
   const keeper = keepWork(app), generator = createGenerator(app, terrain);
   const shell = buildShell(app, {
     build,

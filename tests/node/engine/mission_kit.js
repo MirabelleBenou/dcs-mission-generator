@@ -11,6 +11,7 @@ import { judgeGenre } from './judge_genres.js';
 import { judgeJoint } from './judge_joint.js';
 
 export const tables = loadTables();
+export const THEATRE = process.env.MG_THEATRE || 'Syria';
 export const DATES = { coldWar: '1985-06-15', modern: '2008-05-12' };
 export const EVERYTHING = { fighters: true, patrols: true, friendly: true };
 
@@ -26,7 +27,7 @@ export function orderWith(changes = {}) {
   };
 }
 
-const BLANK = blankMission(tables);
+const BLANK = blankMission(tables, { theatre: THEATRE });
 /** A state never changes, so one blank mission serves everybody. */
 export const blank = () => BLANK;
 

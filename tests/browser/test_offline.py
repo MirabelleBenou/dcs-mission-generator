@@ -10,19 +10,16 @@ import bundle
 INDEX = json.loads((ROOT / 'data' / 'terrain' / 'index.json').read_text(encoding='utf-8'))
 
 
-@pytest.fixture(scope='module')
-def offline_page(tmp_path_factory):
-    path = tmp_path_factory.mktemp('offline') / builder.OFFLINE_NAME
-    path.write_bytes(builder.with_terrain(builder.DIST.read_bytes()))
-    return path
-
-
-def test_it_has_its_terrain_without_a_network_and_without_the_device(open_page, offline_page):
+@pytest.mark.parametrize('theatre', INDEX)
+def test_it_has_its_terrain_without_a_network_and_without_the_device(open_page, tmp_path, theatre):
+    offline_page = tmp_path / 'offline.html'
+    offline_page.write_bytes(builder.with_terrain(builder.DIST.read_bytes(), theatre))
     page, asked = open_page(), []
     page.on('request', lambda request: asked.append(request.url))
     page.goto(offline_page.as_uri())
     page.wait_for_function('window.missionGenerator?.terrain')
-    assert page.evaluate('[missionGenerator.terrain.theatre, missionGenerator.terrain.airfields.length > 50]') == ['Syria', True]
+    assert page.evaluate('[missionGenerator.terrain.theatre, missionGenerator.terrain.airfields.length > 50]') == [theatre, True]
+    assert page.locator('#theatre option').evaluate_all('all => all.map(one => one.value)') == [theatre]
     assert asked == [offline_page.as_uri()]
     page.wait_for_timeout(300)
     assert page.locator('.mg-status').all_inner_texts() == [''] * page.locator('.mg-status').count()      # nothing is missing

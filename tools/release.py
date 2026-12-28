@@ -6,7 +6,7 @@ The branch is a commit of main plus two files, and nothing else:
     .release/manifest.json   {"tag": "MG-V0.1.0", "title": "MG-V0.1.0: edit and strike", "commit": "<the 40 characters of the commit>"}
     .release/notes.md        the text of the release; it ends with "## Version numbers" and that paragraph of CHANGELOG.md, word for word
 
-release/MG-V<x.y.z>     every check, then the two pages are built from the commit and published with their SHA-256; the branch is deleted
+release/MG-V<x.y.z>     every check, then the pages are built from the commit and published with their SHA-256; the branch is deleted
 release/essai-<name>    the same checks and the same build; publishes nothing and writes the result in .release/CHECK.md (a trial, which may
                         be done on another commit than the head of main)
 
@@ -27,7 +27,8 @@ import urllib.request
 from pathlib import Path
 
 FOLDER = '.release'
-PAGE, OFFLINE = 'dcs_mission_generator.html', 'dcs_mission_generator_offline.html'
+PAGE = 'dcs_mission_generator.html'
+OFFLINE = 'dcs_mission_generator_offline_*.html'                 # one a theatre
 RE_TAG = re.compile(r'MG-V(\d+\.\d+\.\d+)')
 RE_TRIAL = re.compile(r'release/essai-[A-Za-z0-9._-]+')
 RE_COMMIT = re.compile(r'[0-9a-f]{40}')
@@ -181,14 +182,17 @@ class Release:
         return 'the action Tests is green: %s' % runs[0]['html_url']
 
     def build(self):
-        """The two pages, built here from the commit; the first one must be the page that the commit carries."""
+        """The page and its offline copies, built here from the commit; the first one must be the page that the commit carries."""
         with tempfile.TemporaryDirectory(prefix='release-') as folder:
             for options in (['--check'], ['--offline', folder]):
                 command = [sys.executable, '-B', str(self.root / 'build_mission_generator.py'), '--mp', str(self.mission_plan), *options]
                 r = subprocess.run(command, capture_output=True, text=True)
                 if r.returncode:
                     raise Failure('the build failed: %s' % (r.stderr or r.stdout).strip())
-            self.files = {PAGE: (self.root / 'dist' / PAGE).read_bytes(), OFFLINE: (Path(folder) / OFFLINE).read_bytes()}
+            offline = sorted(Path(folder).glob(OFFLINE))
+            if not offline:
+                raise Failure('the build gave no offline page')
+            self.files = {PAGE: (self.root / 'dist' / PAGE).read_bytes(), **{path.name: path.read_bytes() for path in offline}}
         return 'built: ' + '; '.join('%s, %d bytes, SHA-256 %s' % (name, len(data), sha256(data)) for name, data in self.files.items())
 
     # ------------------------------------------------------------ publishing

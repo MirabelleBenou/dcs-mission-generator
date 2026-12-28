@@ -6,7 +6,7 @@ import { createStore } from '../../../src/core/store.js';
 import { groupById, groups } from '../../../src/core/views.js';
 import { distance, offset } from '../../../src/core/geo.js';
 import { EVERYTHING, blank, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const DRAWS = 20;
 const PLACES = [1500, 2500, 800].flatMap((metres) => Array.from({ length: 24 }, (_, i) => [i * 15, metres]));

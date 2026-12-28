@@ -11,7 +11,7 @@ import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { unchanged } from './judge.js';
 import { apply, blank, contents, orderWith, play, tables } from './mission_kit.js';
-import { largeBases, syria } from './syria.js';
+import { largeBases, terrain as syria } from './theatre.js';
 
 const DRAWS = 25 * Number(process.env.MG_DRAWS || 1);
 const JETS = { coldWar: 'F-4E-45MC', modern: 'F-16C_50' };
