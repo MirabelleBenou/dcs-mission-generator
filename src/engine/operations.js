@@ -1,6 +1,7 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
 import { pathLength } from '../core/geo.js';
+import { hasChannelFor } from '../core/radios.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
@@ -379,12 +380,15 @@ function writeTasks({ push, forFlight }, flights, written, idOf) {
 }
 
 /**
- * One frequency for each flight that we place, and one that all of them share, on the first channels of the players.
+ * One frequency for each flight that we place, and one that the players share, on their first channels: that of the last draw as long as a
+ * flight that somebody made his own has it, since nobody changes its radios.
  * @returns {number|null} the shared one
  */
-function writeRadios({ world: { tables, mission, order }, push, forFlight }, flights, written, random) {
+function writeRadios({ world: { state, tables, mission }, push, forFlight }, flights, written, random) {
   const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
-  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken });
+  const lastMhz = state.meta.generator?.summary?.package?.commonMhz ?? null;
+  const isKept = lastMhz !== null && flights.some(({ group }) => group?.players && hasChannelFor(state, tables, group.id, lastMhz));
+  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken, sharedMhz: isKept ? lastMhz : null });
   flights.forEach(({ slot, type, crew, group }) => forFlight({ slot }, () => {
     const { ref: groupId, index } = written[slot];
     const ownMhz = bySlot[slot];

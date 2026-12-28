@@ -34,9 +34,20 @@ test('one line for each flight, in the order in which they arrive, in French', (
   ]);
 });
 
+/** The same mission with a frequency on the second channel of every player. */
+function tuned(state, mhz) {
+  const store = createStore(state, { terrain: PLACES, tables });
+  for (const { units } of groups(state).filter(({ players }) => players)) {
+    const unitIds = units.map(({ id }) => id);
+    assert.ok(store.run('set_radio', { unitIds, radio: 1, channels: [{ channel: 2, mhz }] }, 'test').ok);
+  }
+  return store.state;
+}
+
 test('the frequency that they share comes with the hour', () => {
   const { state } = joint().m,
-    shared = generatorWith(state, (team) => ({ ...team, commonMhz: 265 }));
+    noted = generatorWith(state, (team) => ({ ...team, commonMhz: 265 })),
+    shared = tuned(noted, 265);
   assert.equal(teamIn(shared)[1], 'Fréquence commune : 265,000 MHz AM.');
   const [{ file }] = exportPackages(shared, { terrain: PLACES, createdAt: '2026-01-01T00:00:00.000Z', seed: 's' }).files;
   assert.ok(JSON.stringify(file).includes('"commonFrequency":265'));

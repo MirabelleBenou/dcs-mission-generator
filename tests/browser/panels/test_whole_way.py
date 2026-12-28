@@ -9,7 +9,8 @@ from user import open_miz
 from test_open_and_keep import give
 
 SCREENS = [(390, 844, True), (1024, 768, True), (1440, 900, False)]
-OUTPUTS = {'missionPlan': 'json', 'layers': 'json', 'miz': 'miz'}
+OUTPUTS = {'missionPlan': '_Mission_Plan.json', 'layers': '_calques.json', 'miz': '.miz'}
+DATED = r'_\d{4}-\d\d-\d\d_\d{4}'
 
 
 def tap(mission, x, y):
@@ -39,23 +40,26 @@ def mission(online, request):
     return mission
 
 
-def finish(mission):
-    """Every file that « Terminer… » gives: its name and its content."""
+def finish(mission, name):
+    """What each file that « Terminer… » gives holds. All have the name of the mission, then the day and the hour."""
     if mission.page.locator('[data-tab=mission]:visible').count():
         mission.tab('mission')
     files = {}
     for output, kind in OUTPUTS.items():
         download = give(mission, output)
-        assert download.suggested_filename.endswith(kind)
-        files[output] = names_in(download.path()) if kind == 'miz' else json.loads(download.path().read_text(encoding='utf-8'))
+        assert re.fullmatch(re.escape(name) + DATED + re.escape(kind), download.suggested_filename)
+        files[output] = names_in(download.path()) if kind == '.miz' else json.loads(download.path().read_text(encoding='utf-8'))
     return files
 
 
 def test_generated(mission):
     mission.draw('TIR-3')
-    files = finish(mission)
+    mission.run('set_briefing', {'title': 'Tonnerre lointain'})
+    files = finish(mission, 'Tonnerre_lointain')
     assert '["Mi-24P"]' in files['miz'] or '"Mi-24P"' in files['miz']
     assert files['missionPlan'] and files['layers']
+    flights = [flight['name'] for flight in mission.ask('list_objects', kind='group')['items'] if flight['name'].startswith('FLT-')]
+    assert re.fullmatch('Tonnerre_lointain' + DATED + f'_{flights[0]}.json', give(mission, 'packages').suggested_filename)
 
 
 def test_from_an_empty_map(mission):
@@ -67,13 +71,14 @@ def test_from_an_empty_map(mission):
     page.wait_for_function("missionGenerator.store.state.docs.mission && missionGenerator.store.canUndo")
     placed = mission.ask('list_objects', kind='group')['items']
     assert len(placed) == 1
-    assert placed[0]['name'] in finish(mission)['miz']
+    assert placed[0]['name'] in finish(mission, 'mission')['miz']
 
 
 def test_from_a_file(mission, small_miz):
-    open_miz(mission, small_miz())
+    path = small_miz()
+    open_miz(mission, path)
     mission.run('set_group', {'groupId': 4, 'name': 'Retouché'})
-    assert 'Retouché' in finish(mission)['miz']
+    assert 'Retouché' in finish(mission, path.stem)['miz']
 
 
 # ---- the briefing in the .miz

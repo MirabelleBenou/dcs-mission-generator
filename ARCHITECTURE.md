@@ -388,7 +388,7 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 ```js
 package = {
   atS,                                      // H: the main flight over the objective
-  commonMhz?,                               // a frequency that the radios of all of them have; that of each flight is in its group
+  commonMhz?,                               // the frequency that the flights of players share, when there are two or more
   flights: [{
     slot, name, type, count, role, crew, base,
     startS, takeOffS, onStationS, untilS,   // the engines, the take-off, over its place, away from it
@@ -400,6 +400,7 @@ package = {
 ```
 
 `teamOf(state, groups)` of `src/core/team.js` is the only place that reads it, and it takes nothing for granted: a file may hold anything there. A flight is found by the groups of its `slot`, else by its name, else by its `meta.slot`; one that is no longer there, whose role is unknown or whose hours do not follow each other is left out, and fewer than two flights are no team. Its number, its base, its frequency and who flies it are read from the mission, which may have changed since. Its hours hold as long as its route agrees: a flight with `atS` needs a point of its route within a minute of it, and one without it must not have been touched, or have a point within a minute of `onStationS`; else it is told without hours. So the route of a flight that does not pass over the objective has no point called `IP` or `OBJ`: the briefing would tell an attack.
+`commonOf(state, tables, team)` of `src/core/team-radio.js` says who no longer has the frequency that the players share, by `radiosOfFlight`: the briefing and the packages only tell one that they all have, and `NO_COMMON_FREQUENCY` names those that lost it. An aircraft whose radios have no channel for it turns a knob, and is not judged; the AI hears its own frequency alone, so one flight of players shares nothing. A draw keeps the last one as long as a flight that somebody made his own has it.
 - **Heights**: when the terrain has `altitudeM({ x, y })`, radars of early warning and radio relays compare a few places and take the one that sees furthest. Without it, any place will do.
 - `src/engine/why.js` lists every reason with the names of its values (`REASONS`) and every refusal (`REFUSALS`), for the texts of the screen. `src/engine/kinds.js` gives the thirteen `OBJECTIVE_KINDS` of a strike, `src/engine/genres.js` the kinds of each genre.
 
@@ -446,7 +447,7 @@ What our tables know is judged; what they do not know is never good. `unknownTyp
 | `OBJECTIVE_OFF_ROUTE` | a flight on a strike with no point within 2 km of the objective, or of the road of a column; or, when no flight of players goes there, the nearest one. Those of its own side are not asked, and a flight of a team goes for its own target | `name`, `distanceM`, `why`: `nobody` for the second |
 | `HELICOPTER_WIND` | helicopters of players, and more than 20 kt on the ground | `speedKmh` |
 
-**What puts it right.** An item of `found` may have `fix`, `{ op, input }`: the operation that does it. The line of the check then has a button, whose text is `check.<code>.fix`. `CHANNEL_APART` has one (`name`, `frequencyMhz`, `mhz`, `channel` as the cockpit calls it).
+**What puts it right.** An item of `found` may have `fix`, `{ op, input }`: the operation that does it. The line of the check then has a button, whose text is `check.<code>.fix`. `CHANNEL_APART` has one (`name`, `frequencyMhz`, `mhz`, `channel` as the cockpit calls it), and `NO_COMMON_FREQUENCY` (`name`, `mhz`) one for each flight.
 
 Those of the flights are in `src/core/flight-checks.js`. A stand is known by its place: several of an airfield may have one name painted on the ground (`UnitView.stand`), and their numbers (`standId`) change from one version of a map to the next. `TRIGGER_TO_SEE` and `SCRIPT_TO_SEE` give what `sentenceProblems` and `scriptProblems` find: `params.code` says what.
 
@@ -572,7 +573,7 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
-| `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
+| `finish.js`, `told.js` | « Finish… »: the four files, named by `datedName` of `files.js` (the mission or the file it comes from, then the day and the hour of the device), and what the players are told of the enemy |
 | `refusals.js`, `why.js` (the reasons of a draw, measured again once something has moved), `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
 | `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
 | `search.js`, `search_words.js`, `lists.js` | one rule for every search: the lists that the Route Planner draws and its search of the map (`searchBy` of `rp.js` gives them ours), the templates, the groups of the file. The start of a word, without accents, capitals nor hyphens; other names of the same thing, by language; what sounds alike; then, only when nothing answers, the middle of a word or one wrong letter from six letters on. A new name goes in `search_words.js`: `tests/node/ui/search.test.js` refuses one that finds nothing, and counts, family by family, what comes and should not |
