@@ -27,7 +27,7 @@ import { isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
-import { overPlace, routeOthers } from './together.js';
+import { overPlace, pastTheHunters, routeOthers } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
@@ -99,7 +99,8 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
   const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
-  const flights = timeFlights(world, scene, routed.flights);
+  const timed = timeFlights(world, scene, routed.flights);
+  const flights = world.players.isTeam ? pastTheHunters(timed, everyCircle(world, scene, forces)) : timed;
   if (forces.comeLater) callFighters(random('fighters'), world, scene, forces, flights);
 
   // the reasons speak of the axis that is flown
@@ -124,9 +125,12 @@ const nothing = (role, { code, params }, more = []) => ({
   operations: [], name: null, refused: [{ role, code, ...(params && { params }) }, ...more], summary: null,
 });
 
+/** Every range that a way should keep out of, once the enemy is placed. */
+const everyCircle = (world, goal, forces) => [...knownCircles(world.mission, goal.objective), ...circlesOf(sitesOf(goal, forces))];
+
 /** The flights over the objective first; the others of a team go around them. In the order of the order. */
 function routeAll(random, world, goal, forces) {
-  const circles = [...knownCircles(world.mission, goal.objective), ...circlesOf(sitesOf(goal, forces))];
+  const circles = everyCircle(world, goal, forces);
   const all = [...goal.flights, ...goal.others];
   const main = routeFlights(random, world, { ...goal, flights: all.filter((f) => f.part === 'main') }, circles);
   if (!world.players.isTeam) return { flights: main, refused: [] };

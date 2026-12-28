@@ -93,7 +93,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     if (isSaidSo && !isOnAxis) say('M9 not on the axis', g, Math.round(away));
   });
   const site = all.find((g) => g.id === after.meta.objective?.group)?.meta?.site;
-  const flown = { site, order, result, objective, terrain, rangeOf, weights, foes: all.filter((g) => g.side === enemy) };
+  const flown = { after, site, order, result, objective, terrain, rangeOf, weights, foes: all.filter((g) => g.side === enemy) };
   if (!order.objective.sam && !order.objective.groupId) checkMissiles(ofEnemy, order, flown, say);
   const placed = drawn.filter(onGround).reduce((sum, g) => sum + g.units.length, 0);
   if (placed > MOST_GROUND_UNITS) say('too many units', null, placed);
@@ -286,6 +286,32 @@ function circlesOf(foes, rangeOf) {
   return [...bySite.values()];
 }
 
+const siteNameOf = (f) => (f.meta && f.meta.site) || f.id;
+
+/** In a team, the sites that somebody hunts from his racetrack, a minute at least before this flight comes within their range. */
+function silencedFor(g, state, foes, rangeOf) {
+  const { package: team } = state.meta.generator.summary;
+  const isInTeam = team && team.flights.some((f) => f.name === g.name);
+  const hunters = isInTeam ? team.flights.filter((f) => f.role === 'sead' && f.atS === undefined) : [];
+  const [start, first] = g.route;
+  const leftS = first.etaS - distance(start, first) / first.speedKmh * 3.6;
+  const comesS = (site) => {
+    const near = foes.filter((f) => siteNameOf(f) === site && rangeOf(f) > 3000);
+    for (let i = 1; i < g.route.length; i++) {
+      const [a, b] = [g.route[i - 1], g.route[i]];
+      const fromS = i === 1 ? leftS : a.etaS;
+      for (let k = 0; k <= 100; k++) {
+        const p = { x: a.x + (b.x - a.x) * k / 100, y: a.y + (b.y - a.y) * k / 100 };
+        if (near.some((f) => distance(f, p) < rangeOf(f))) return fromS + (b.etaS - fromS) * k / 100;
+      }
+    }
+    return Infinity;
+  };
+  const sites = hunters.map((f) => ({ f, target: foes.find((foe) => foe.id === (f.targetId ?? state.meta.objective.group)) }))
+    .filter(({ target }) => target);
+  return new Set(sites.filter(({ f, target }) => comesS(siteNameOf(target)) >= f.onStationS + 50).map(({ target }) => siteNameOf(target)));
+}
+
 /** The way there and the way back are looked at every kilometre. */
 function samplesOf(points) {
   return points.slice(1).flatMap((p, i) => {
@@ -308,7 +334,7 @@ function checkPace(g, weights, say) {
   if (least < LEAST_PACE * WAY[g.category].kmh(cruiseKmh)) say('M8 slower than it flies', g, Math.round(least));
 }
 
-function checkFlight(g, { site, order, result, objective, terrain, rangeOf, weights, foes }, say) {
+function checkFlight(g, { after, site, order, result, objective, terrain, rangeOf, weights, foes }, say) {
   const told = new Set(result.refused.map((r) => r.code));
   if (told.has('ROUTE_KEPT')) return;
   if (g.route.length < 6) { say('M8 no route', g, g.route.length); return; }
@@ -327,7 +353,8 @@ function checkFlight(g, { site, order, result, objective, terrain, rangeOf, weig
   // what moves and is the objective is met there, and not where it starts
   const isMet = (f) => f.meta?.slot === 'objective' && f.meta.site === site && f.route.length > 1;
   const met = foes.map((f) => (isMet(f) ? { ...f, x: objective.x, y: objective.y } : f));
-  const circles = circlesOf(met.filter((f) => rangeOf(f) > 3000), rangeOf);
+  const silent = silencedFor(g, after, foes, rangeOf);
+  const circles = circlesOf(met.filter((f) => rangeOf(f) > 3000 && !silent.has(siteNameOf(f))), rangeOf);
   const covered = (p, margin) => circles.some((c) => distance(c, p) < c.reach + margin);
   if (covered(initial, 2950) && !told.has('INITIAL_POINT_UNDER_FIRE')) say('M8 initial point under fire', g);
   if (covered(out, 2950) && !told.has('WAY_OUT_UNDER_FIRE')) say('M8 way out under fire', g);

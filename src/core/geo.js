@@ -58,6 +58,16 @@ export function along(from, to, step) {
 /** The length of a broken line. */
 export const pathLength = (points) => points.slice(1).reduce((sum, p, i) => sum + distance(points[i], p), 0);
 
+/** How far along the segment a-b a circle begins, 0 when a is in it; null when the segment stays outside. */
+export function entryInCircle(a, b, centre, radiusM) {
+  if (distance(a, centre) < radiusM) return 0;
+  if (!lengthInCircle(a, b, centre, radiusM)) return null;
+  const length = distance(a, b);
+  const middle = ((centre.x - a.x) * (b.x - a.x) + (centre.y - a.y) * (b.y - a.y)) / length;
+  const off = distance(centre, { x: a.x + (b.x - a.x) * middle / length, y: a.y + (b.y - a.y) * middle / length });
+  return middle - Math.sqrt(radiusM * radiusM - off * off);
+}
+
 /** Length of the part of the segment a-b inside a circle. */
 export function lengthInCircle(a, b, centre, radiusM) {
   const length = distance(a, b);

@@ -1442,6 +1442,7 @@
  "why.HUNTS_FROM": "Tire de loin : à {distance} des radars qu’il fait taire",
  "why.GOES_WITH": "Accompagne l’attaque, de son premier point à sa sortie",
  "why.ON_STATION": "Sur zone de H−{before} à H+{after} min",
+ "why.SILENCED_BEFORE": "Passe {distance} à portée d’un site que le SEAD fait taire avant",
  "why.FORWARD_PAD": "FARP avancée, à {distance} de l’objectif, avec ses camions",
 
  "weather.mode.simple": "Simple",

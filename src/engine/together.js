@@ -2,13 +2,13 @@
 
 import { distance, headingTo, pathLength } from '../core/geo.js';
 import { rangeOf } from '../core/budget.js';
-import { circleOf, isLongArm } from '../core/threats.js';
+import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../core/threats.js';
 import { angleBetween } from './geometry.js';
 import { needOf } from './flights.js';
-import { beforeMin } from './hours.js';
+import { COME_AFTER, beforeMin, wayWith } from './hours.js';
 import { longestWayM } from '../core/session.js';
 import { planCap, planEscort, planHalfway, planSead } from './stations.js';
-import { planRoute } from './route.js';
+import { planRoute, safetyOf } from './route.js';
 
 /** Between the axis of the helicopters and that of the planes; a route comes within 20 degrees of the axis that it is given. */
 const APART_DEG = { asked: 62, others: 25, friends: 60, least: 40 };
@@ -45,6 +45,33 @@ export function routeOthers(random, world, scene, { main, forces, circles }) {
     if (planned.code) refused.push({ role: 'flight', code: planned.code, params: { type: flight.type } });
   }));
   return { flights: scene.others.map(({ slot }) => context.done.find((f) => f.slot === slot)), refused };
+}
+
+/**
+ * A site that the hunters hold in check before the others come within its range is no danger on their way any more: it counts in nothing
+ * that is said of it, but for its length, `silencedM`.
+ * @param {object[]} flights with their `hours`
+ * @param {{ x: number, y: number, reachM: number }[]} circles
+ */
+export function pastTheHunters(flights, circles) {
+  const hunters = flights.filter((f) => f.part === 'sead' && f.target?.reachM);
+  return flights.map((flight) => {
+    if (!COME_AFTER.has(flight.part)) return flight;
+    const { route, hours } = flight;
+    const way = wayWith(flight, hours.onStationS);
+    const isSilent = (circle) => hunters.some(({ target, hours: { onStationS } }) => target.x === circle.x && target.y === circle.y
+      && entersAtS(way, circle) >= onStationS + SILENT_AFTER_S);
+    const left = circles.filter((circle) => !isSilent(circle));
+    if (left.length === circles.length) return flight;
+    // an escort goes for nothing: all that it meets is on its way
+    const seen = flight.part === 'escort' ? underWay(route, left) : safetyOf(route, left);
+    return { ...flight, route: { ...route, ...seen, silencedM: route.underFireM - seen.underFireM } };
+  });
+}
+
+function underWay({ points }, circles) {
+  const { underFireM } = underFire(points.slice(1).map((to, i) => ({ from: points[i], to })), circles, null);
+  return { underFireM, avoidableM: underFireM };
 }
 
 /** The key of a route over a place is that place; what leaves it is the next point. */

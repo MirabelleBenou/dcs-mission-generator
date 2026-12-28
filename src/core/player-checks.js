@@ -16,7 +16,7 @@ import {
 } from './limits.js';
 import { roadLegs } from './route.js';
 import { longestWayM, neededMin, wayLengthM } from './session.js';
-import { circleOf, covers, isLongArm, threatOf, underFire } from './threats.js';
+import { SILENT_AFTER_S, circleOf, covers, entersAtS, isLongArm, threatOf, underFire } from './threats.js';
 import { roleOf } from './tasks.js';
 import { groupById, groups } from './views.js';
 import { weatherOnBase } from './weather-base.js';
@@ -152,11 +152,32 @@ const teamIn = ({ meta }) => {
 };
 const isPartOf = ({ name, meta }, part) => part.name === name || (Boolean(meta?.slot) && part.slot === meta.slot);
 
-/** What a flight goes for: the group that is its own in a team, as long as it is there; else the objective, where it is met. */
+/**
+ * What a flight goes for: the group that is its own in a team, as long as it is there; else the objective, where it is met. `silent`: the
+ * sites that others of the team hunt, `{ site, fromS }`, and from when they no longer count for those who come behind.
+ */
 function goalOf(state, flight, terrain) {
-  const { targetId } = teamIn(state).find((part) => isPartOf(flight, part)) ?? {},
-    own = Number.isInteger(targetId) && groupById(state, targetId);
-  return own ? { x: own.x, y: own.y } : meetingPlace(state, flight, terrain);
+  const parts = teamIn(state),
+    part = parts.find((one) => isPartOf(flight, one)),
+    own = Number.isInteger(part?.targetId) && groupById(state, part.targetId),
+    met = meetingPlace(state, flight, terrain),
+    // a column that drives is met on its way by the others: where it starts, it is no danger to this one either
+    place = own ? { x: own.x, y: own.y, rolls: met?.rolls } : met;
+  const silent = !part || part.role === 'sead' ? [] : parts.filter(({ role }) => role === 'sead').flatMap((one) => huntedBy(state, one));
+  return place && silent.length ? { ...place, silent } : place;
+}
+
+/** The site that a flight keeps silent from its racetrack, as long as both are there. */
+function huntedBy(state, { targetId, onStationS, atS }) {
+  const hunted = groupById(state, targetId ?? state.meta.objective?.group);
+  return hunted && atS === undefined && Number.isFinite(onStationS) ? [{ site: siteOf(hunted), fromS: onStationS + SILENT_AFTER_S }] : [];
+}
+
+/** The way of a flight with its hours, the wait on the ground left out: `entersAtS` asks for it. */
+function flownWay([start, first, ...more]) {
+  if (!first) return [];
+  const { x, y } = start;
+  return [{ x, y, etaS: first.etaS - distance(start, first) / 1000 / Math.max(1, first.speedKmh) * 3600 }, first, ...more];
 }
 
 /** The flights of players with those of the AI that work with them: together they bear more, and hunt what the others cannot. */
@@ -178,7 +199,7 @@ const answers = new WeakMap();
 
 /** What a flight meets, worked out once, for as long as neither it, nor the enemies, nor the place where it finds the objective changes. */
 function answered(question, flight, enemies, objective) {
-  const at = objective && `${objective.x} ${objective.y} ${objective.rolls}`;
+  const at = objective && `${objective.x} ${objective.y} ${objective.rolls} ${JSON.stringify(objective.silent)}`;
   let last = answers.get(flight);
   if (last?.enemies !== enemies || last.at !== at) answers.set(flight, (last = { enemies, at, said: new Map() }));
   if (!last.said.has(question)) last.said.set(question, question(flight, enemies, objective));
@@ -241,7 +262,10 @@ export const routeUnderFire = (ctx) => eachFlightWith(ctx, fireOnWay, strangersO
 
 function fireOnWay(flight, enemies, objective) {
   const legs = legsOf(flight.route, objective),
-    near = nearLegs(enemies, legs).filter(({ group }) => siteOf(group) !== objective?.rolls),
+    way = flownWay(flight.route),
+    isSilent = ({ group, reach }) =>
+      objective?.silent?.some(({ site, fromS }) => site === siteOf(group) && entersAtS(way, reach) >= fromS),
+    near = nearLegs(enemies, legs).filter((arms) => siteOf(arms.group) !== objective?.rolls && !isSilent(arms)),
     fire = (arms) => arms.flatMap(({ circles }) => circles),
     distanceM = Math.round(underFire(legs, fire(near), objective).avoidableM);
   if (distanceM <= BRUSH_M) return [];

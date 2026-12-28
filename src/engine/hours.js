@@ -6,6 +6,7 @@
 import { distance } from '../core/geo.js';
 import { SESSION } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
+import { SILENT_AFTER_S, entersAtS } from '../core/threats.js';
 
 /** Shorter than this, a session leaves nobody the time to wait: the others come nearer to H. */
 const SHORT_SESSION_MIN = 80;
@@ -18,6 +19,10 @@ const STATION = {
 const ATTACK_BEFORE_MIN = [5, 6, 4];
 /** Those who hold the sky do so until the main flights are gone, however short the session. */
 const LEAST_AFTER_S = 5 * 60;
+/** Those who are behind the hunters. These are on station so much before the first of them is in range, and never longer before H. */
+export const COME_AFTER = new Set(['main', 'attack', 'escort']);
+const MARGIN_S = 30;
+const MOST_BEFORE_S = 20 * 60;
 /** What a plane flies to its place, as long as nobody knows its base. */
 const PLANE_WAY_MIN = 10;
 const HOUR_S = 3600;
@@ -57,11 +62,19 @@ export function settleHours(flights, { sessionMin, notBeforeS }) {
     const led = ledOf(flight);
     return led ? beforeMin(led, sessionMin) * 60 + flyingS(led, 1, led.route.key) : beforeMin(flight, sessionMin) * 60;
   };
-  const soonest = flights.map((f) => startUpS(f) + flyingS(f, 0, f.route.key) + beforeS(f));
-  const atS = Math.ceil(Math.max(notBeforeS, ...soonest) / 60) * 60;
+  const readyS = (f) => startUpS(f) + flyingS(f, 0, f.route.key);
+  const atS = Math.ceil(Math.max(notBeforeS, ...flights.map((f) => readyS(f) + beforeS(f))) / 60) * 60;
+  const inPlaceS = (flight) => {
+    const usualS = atS - beforeS(flight);
+    if (flight.part !== 'sead' || !flight.target?.reachM) return usualS;
+    // a site of long range is silenced before the first of the others comes within it, as far as the hour lets the hunters be there
+    const firstS = Math.min(...flights.filter((f) => COME_AFTER.has(f.part))
+      .map((f) => entersAtS(wayWith(f, atS - beforeS(f)), flight.target)));
+    return Math.max(readyS(flight), atS - MOST_BEFORE_S, Math.min(usualS, firstS - SILENT_AFTER_S - MARGIN_S));
+  };
   return flights.map((flight) => {
     const { part, route: { key, last, points }, category, crew } = flight;
-    const onStationS = Math.round(atS - beforeS(flight));
+    const onStationS = Math.round(inPlaceS(flight));
     const homeS = flyingS(flight, last, points.length - 1);
     const station = STATION[part] && stationOf(flight, sessionMin);
     // across its racetrack once more, then home
@@ -78,5 +91,9 @@ export function settleHours(flights, { sessionMin, notBeforeS }) {
     };
   });
 }
+
+/** The way of a flight with the hour of each of its points, from the one at which it is in its place. */
+export const wayWith = (flight, onStationS) => flight.route.points.map(({ x, y }, i) => (
+  { x, y, etaS: onStationS + (i < flight.route.key ? -flyingS(flight, i, flight.route.key) : flyingS(flight, flight.route.key, i)) }));
 
 const isOverObjective = ({ part, target }) => part === 'main' || (part === 'attack' && target.isObjective);

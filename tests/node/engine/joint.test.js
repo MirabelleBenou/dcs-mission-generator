@@ -104,6 +104,24 @@ test('the enemy answers what comes: fighters for who keeps the sky, one for one 
   for (let i = 0; i < 6; i++) assert.ok(foes([HINDS, FALCONS], { objective, seed: `F${i}` }).radars > 0);
 });
 
+test('a site that is silenced before the others come is told to them, and is no alert; one that nobody hunts still is', () => {
+  const alerts = ['INITIAL_POINT_UNDER_FIRE', 'WAY_OUT_UNDER_FIRE', 'WAY_UNDER_FIRE'];
+  const over = (flights) => Array.from({ length: 20 }, (_, i) => play(joint({ seed: `J${i}`, sessionMin: 60, players: { flights } }), syria));
+  const hunted = over([MIRAGES, PHANTOMS, HINDS, FALCONS]);
+  const told = hunted.filter(({ after }) => teamIn(after).flights.some((f) => f.why.some((w) => w.code === 'SILENCED_BEFORE')));
+  assert.ok(told.length > 10);
+  const alerted = (missions) => missions.filter(({ result }) => alerts.some((code) => codes(result).includes(code))).length;
+  assert.ok(alerted(hunted) <= hunted.length / 4, `${alerted(hunted)} alerts, for a second site that nobody hunts`);
+  // before the hunters are on station, it is as dangerous as ever
+  const [{ after, result }] = told;
+  const { generator } = after.meta;
+  const late = generator.summary.package.flights.map((f) => (f.role === 'sead' ? { ...f, onStationS: f.untilS } : f));
+  const summary = { ...generator.summary, package: { ...generator.summary.package, flights: late } };
+  const state = { ...after, meta: { ...after.meta, generator: { ...generator, summary } } };
+  const found = (one) => check(one, { terrain: syria, tables }).some((c) => c.code === 'ROUTE_UNDER_FIRE' && c.state === 'toSee');
+  assert.deepEqual([found(after), found(state), alerts.some((code) => codes(result).includes(code))], [false, true, false]);
+});
+
 test('an escort goes with the attack, not with helicopters: over these, it keeps the sky', () => {
   const { after } = play(joint({ players: { flights: [PHANTOMS, EAGLES].map(byAi) } }), syria);
   const [led, escort] = ['flight1', 'flight2'].map((slot) => inSlot(after, slot)[0]);

@@ -1442,6 +1442,7 @@
  "why.HUNTS_FROM": "Fires from afar: {distance} from the radars that it silences",
  "why.GOES_WITH": "Goes with the attack, from its first point to its way out",
  "why.ON_STATION": "On station from H−{before} to H+{after} min",
+ "why.SILENCED_BEFORE": "Flies {distance} within range of a site that the SEAD silences first",
  "why.FORWARD_PAD": "A forward pad, {distance} from the objective, with its trucks",
 
  "weather.mode.simple": "Simple",
