@@ -7,7 +7,7 @@ import { note, section, select } from '../../kit.js';
 import { sortable } from '../../sortable.js';
 import { taskName } from '../../words.js';
 import { act, tryTo } from '../run.js';
-import { ASKED, FAMILIES, firstValues, pointFor, roleFor, suggestions } from './jobs.js';
+import { ASKED, FAMILIES, givingOf, roleFor, suggestions, targetKind } from './jobs.js';
 import { pickTarget } from './target.js';
 import { openTask, taskCard } from './task_card.js';
 import { isSeen, pointName, sentenceOf } from './words.js';
@@ -48,15 +48,17 @@ const placeAfter = (place, from, to) => {
  * flight can only do in another role says which one, and changes it by the same gesture: DCS takes away what its role does not allow.
  */
 function adder(app, group) {
-  const { state } = app.store, roleOf = job => roleFor(loadTables(), group, job), can = job => roleOf(job) !== undefined;
+  const { state } = app.store, tables = loadTables();
+  const roleOf = (job, params) => roleFor(tables, state, group, job, params ? targetKind(tables, state, params) : null);
+  const can = (job, params) => roleOf(job, params) !== undefined;
   const line = ({ job, params }) => {
-    const role = roleOf(job), text = params ? sentenceOf(state, group, { task: job, params }) : t(`job.${job}.ask`);
+    const role = roleOf(job, params), text = params ? sentenceOf(state, group, { task: job, params }) : t(`job.${job}.ask`);
     const words = isSeen(job) ? text : t('tasks.unseen', { task: text });
-    return { value: JSON.stringify({ job, params, role }), label: role ? t('tasks.inRole', { task: words, role: taskName(role) })
+    return { value: JSON.stringify({ job, params }), label: role ? t('tasks.inRole', { task: words, role: taskName(role) })
       : words, role };
   };
   const ready = suggestions(state, group, can).map(line), all = Object.entries(FAMILIES)
-    .map(([family, jobs]) => ({ group: t(`tasks.${family}`), options: jobs.filter(can).map(job => line({ job })) }));
+    .map(([family, jobs]) => ({ group: t(`tasks.${family}`), options: jobs.filter(job => can(job)).map(job => line({ job })) }));
   const now = all.map(({ group: title, options }) => ({ group: title, options: options.filter(({ role }) => !role) }));
   const later = { group: t('tasks.otherRole'), options: all.flatMap(({ options }) => options.filter(({ role }) => role)) };
   return select({ label: t('tasks.add'), name: 'tasks.add', search: true, value: '',
@@ -64,22 +66,20 @@ function adder(app, group) {
       ...[{ group: t('tasks.ready'), options: ready }, ...now, later].filter(({ options }) => options.length)],
     onChange: value => {
       if (!value) return '';
-      const { job, params, role } = JSON.parse(value), field = ASKED[job];
-      if (params || !field) return give(app, group, { job, role }, params);
-      pickTarget(app, job, field, picked => give(app, group, { job, role }, { [field]: picked }));
+      const { job, params } = JSON.parse(value), field = ASKED[job];
+      if (params || !field) return give(app, group, job, params);
+      pickTarget(app, job, field, picked => give(app, group, job, { [field]: picked }));
       return '';
     } });
 }
 
 /** Gives a task, and opens it: what it starts from can be changed at once. @returns {string} the reason of a refusal, or '' */
-function give(app, { id }, { job, role }, target = {}) {
+function give(app, { id }, job, target = {}) {
   const { store, session } = app, group = groupById(store.state, id);
   if (!group) return t('refusal.NOT_FOUND');
-  const index = pointFor(group, job, session.selection.get()?.point ?? null);
-  const { params, until } = firstValues(group, job, index, store.terrain);
-  const input = { groupId: id, index, task: job, params: { ...params, ...target }, ...(until && { until }) };
-  const why = role ? tryTo(app, 'apply_batch', { label: 'op.addTask', operations: [{ op: 'set_task', input: { groupId: id, task: role } },
-    { op: 'add_task', input }] }, 'op.addTask') : tryTo(app, 'add_task', input, 'op.addTask');
+  const { role, index, operations } = givingOf(loadTables(), store, group, job, target, session.selection.get()?.point ?? null);
+  if (role === undefined) return t('tasks.noRole');
+  const why = tryTo(app, 'apply_batch', { label: 'op.addTask', operations }, 'op.addTask');
   if (why) return why;
   openTask.key = `${id} ${index} ${tasksAt(store.state, id, index).findLastIndex(({ task }) => task === job)}`;
   app.show(app.panel);

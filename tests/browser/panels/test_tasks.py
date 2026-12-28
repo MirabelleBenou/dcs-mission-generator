@@ -65,6 +65,22 @@ def heads(mission):
     return [text.split('\n')[0] for text in mission.page.locator('.mg-task-head').all_inner_texts()]
 
 
+def test_a_fighter_told_to_attack_the_ground_no_longer_leaves_it_alone(front):
+    mission = front(type='F-4E-45MC', role='cap', player=False)
+
+    def spared():
+        start = mission.ask('get_object', ref={'kind': 'group', 'id': mission.id}, parts=['tasks'])['object']['tasks'][0]
+        actions = [entry['params']['action']['params'] for entry in start['params']['tasks'] if entry['id'] == 'WrappedAction']
+        return [action['value'] for action in actions if action.get('name') == 17]                # « no attack on the ground »
+    assert spared() == [True]
+    mission.ask('set_objective', groupId=mission.foe)
+    ready = mission.options('tasks.add')[mission.text('tasks.ready')]
+    attack = next(text for text in ready if text.startswith('Attaquer'))
+    assert mission.text('flight.task.CAS') in attack                                        # the list says it first
+    mission.step(lambda: mission.choose('tasks.add', ready[attack]), 'op.addTask')
+    assert mission.group(mission.id)['task'] == 'CAS' and spared() == []
+
+
 def test_a_whole_sentence_is_one_gesture(front):
     mission = front()
     ready = mission.options('tasks.add')[mission.text('tasks.ready')]

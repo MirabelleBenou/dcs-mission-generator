@@ -1124,6 +1124,7 @@
  "flight.load": "Emport",
  "flight.unarmed": "Sans arme",
  "flight.unknownWeapon": "arme inconnue ici",
+ "flight.loadForRole": "Emport de ce rôle : {load}",
 
  "orders.title": "Attributs",
  "orders.usual": "par défaut",
@@ -1721,6 +1722,7 @@
  "livery.unknown": "{livery} (absente de DCS)",
  "livery.folder": "Livrée de ton escadre : le nom de son dossier",
  "livery.text": "Une livrée ajoutée doit être sur chaque PC : sinon DCS y montre les couleurs d’origine.",
+ "livery.default": "Livrée par défaut",
 
  "radio.title": "Radio",
  "radio.flight": "Fréquence du vol",
@@ -1843,6 +1845,7 @@
  "tasks.text": "Touche d’abord un point de la route pour y mettre la tâche ; sinon elle va où elle a un sens.",
  "tasks.otherRole": "Avec un autre rôle du vol",
  "tasks.inRole": "{task} – rôle : {role}",
+ "tasks.noRole": "Aucun rôle de cet appareil ne permet d’attaquer cette cible.",
 
  "job.attackGroup": "Attaquer {target}",
  "job.attackGroup.ask": "Attaquer un groupe…",

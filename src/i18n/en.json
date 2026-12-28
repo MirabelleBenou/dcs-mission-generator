@@ -1124,6 +1124,7 @@
  "flight.load": "Loadout",
  "flight.unarmed": "Unarmed",
  "flight.unknownWeapon": "weapon not known here",
+ "flight.loadForRole": "Loadout of this role: {load}",
 
  "orders.title": "Attributes",
  "orders.usual": "usual",
@@ -1721,6 +1722,7 @@
  "livery.unknown": "{livery} (not in DCS)",
  "livery.folder": "Livery of your squadron: the name of its folder",
  "livery.text": "A livery that was added must be on every PC: without it, DCS shows the plain colours there.",
+ "livery.default": "Default livery",
 
  "radio.title": "Radio",
  "radio.flight": "Frequency of the flight",
@@ -1843,6 +1845,7 @@
  "tasks.text": "Touch a point of the route first to put the task there; without one, it goes where it makes sense.",
  "tasks.otherRole": "With another role of the flight",
  "tasks.inRole": "{task} – role: {role}",
+ "tasks.noRole": "No role of this aircraft lets it attack this target.",
 
  "job.attackGroup": "Attack {target}",
  "job.attackGroup.ask": "Attack a group…",

@@ -512,14 +512,14 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 
 | file of `equipment/` | what it holds |
 |---|---|
-| `scope.js`, `carried.js` | which aircraft a setting is for, all of them or the one in hand, and what gives its own to the others; what each of them has, read from its file |
-| `load.js`, `pylons.js` | the loadout: one that is ready first, then the stations. A station offers what `requirePylons` takes with what the others have; the mass follows the hand, and `TOO_HEAVY` comes with its two ways out |
+| `scope.js`, `copy.js`, `carried.js`, `weapon_names.js` | which aircraft a setting is for, all of them or the one in hand; what gives its own to the others: all that passes, and in words what does not; what each of them has, read from its file; the short names of its weapons (`short` in `loadouts.json`, else the name of DCS cut) |
+| `load.js`, `pylons.js` | the loadout: one that is ready first, then the stations. A station offers what `requirePylons` takes with what the others have; the mass follows the hand, and `TOO_HEAVY` comes with its two ways out. A flight whose role changed is offered the loadout of the new one, and keeps its own until it is taken |
 | `livery.js`, `callsign.js`, `radio.js`, `fittings.js`, `start.js` | the livery, the callsign and the numbers, the frequency and the channels, the settings of the type, the start and its hour |
 | `stock.js`, `stock_amounts.js` | what a base offers to players, and how many: the types that are counted apart, and one number for all the others |
 | `hours.js` | an hour to type, by the clock of the theatre, where the core counts seconds from the start of the mission |
 | `conduct.js` | the options of the AI, from the start or from a point of the route |
 | `tasks.js`, `task_card.js`, `task_fields.js` | the tasks, point by point, each a sentence; the settings of the one that is open are drawn from `taskParams()` |
-| `jobs.js`, `words.js` | what each task needs, starts from and goes to; its sentence (`job.<name>`, `job.<name>.ask` in the list), and whether a real mission has shown it (`isSeen`) |
+| `jobs.js`, `words.js` | what each task needs, starts from and goes to; the role that serves it (`roleFor`): that of the flight if it does, else the best for the target (`SERVE`: ground, radar, ship, aircraft), for DCS allows more roles than those that make sense; its sentence (`job.<name>`, `job.<name>.ask` in the list), and whether a real mission has shown it (`isSeen`) |
 | `pick.js`, `target.js` | something shown with a finger on the map: `pickOnMap(app, { text, onTouch })`; while it lasts, the map chooses and moves nothing |
 
 A task of the core with a new param needs a brick in `task_fields.js`, and in `job-forms.js` the DCS fields that it writes (`WRITES`); one that has no brick keeps its value. The card gives `change_task` only what changes, so what it does not show stays. A task or a condition that we do not know is only shown, with its name of DCS.

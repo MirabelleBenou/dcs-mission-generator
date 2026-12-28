@@ -100,6 +100,25 @@ def test_the_mass_follows_the_hand_and_what_is_too_heavy_has_two_ways_out(new_fl
     assert mission.page.locator('.mg-too-heavy').count() == 1 and mission.text('load.heavy.short') in mission.summary('group.load')
 
 
+def test_another_role_offers_its_loadout_and_does_not_impose_it(new_flight):
+    mission = new_flight(type='Mirage-F1CE', role='strike')
+    bombs, offer = weapons(mission), mission.field('flight.loadForRole')
+    assert offer.count() == 0
+    mission.step(lambda: mission.choose('flight.task', 'Escort'), 'op.role')
+    assert weapons(mission) == bombs and 'S530F' in offer.inner_text()
+    mission.step(lambda: offer.click(), 'op.load')
+    assert weapons(mission) != bombs and 'S530F' in mission.summary('group.load') and offer.count() == 0
+    # one station changed by hand: the words stay short, and nothing more is offered
+    mission.fold('group.load')
+    mission.unfold()
+    station = next(iter(weapons(mission)[0]))
+    mission.step(lambda: mission.choose(f'pylon.{station}', ''), 'op.load')
+    mission.choose('flight.task', 'CAS')
+    assert offer.count() == 0
+    said = mission.summary('group.load')
+    assert 'S530F' in said and 'Magic 1' in said and ' - ' not in said and '(' not in said
+
+
 def test_one_aircraft_is_armed_alone_and_gives_what_it_has_to_the_flight(new_flight):
     mission = new_flight(count=3)
     ids = [unit['id'] for unit in mission.group(mission.id)['units']]
