@@ -24,7 +24,7 @@ export function exportPackages(state, { lang = 'fr', createdAt, ...options } = {
   const { picture, warnings, namesIn } = pictureOf(state, options),
     { theatre, date, flights } = picture;
   const table = briefingOf(picture, lang, state.meta.briefing).sections.find(({ id }) => id === 'team'),
-    team = picture.team && packedTeam(picture, table);
+    team = picture.team && table && packedTeam(picture, table);
   const files = flights.map((flight) => ({
     flight: flight.name,
     file: {
@@ -51,7 +51,9 @@ function packedTeam({ team: { atS, isOld, members }, startS }, { title, lines })
       until: hour(m.untilS),
       overObjective: hour(m.atS),
     });
-  const flights = members.map((member) => ({
+  // a flight whose line somebody took away is not in the table
+  const lineOf = ({ id }) => lines.find(({ key }) => key.endsWith(`.team.${id}`));
+  const flights = members.filter(lineOf).map((member) => ({
     groupName: member.name,
     aircraft: member.models,
     role: member.role,
@@ -60,9 +62,9 @@ function packedTeam({ team: { atS, isOld, members }, startS }, { title, lines })
     ...(!member.isOld && hoursOf(member)),
     frequency: member.frequencyMhz,
     modulation: member.modulation,
-    text: lines.find(({ key }) => key.endsWith(`.team.${member.id}`)).text,
+    text: lineOf(member).text,
   }));
-  return { title, hour: isOld ? null : hour(atS), flights };
+  return flights.length ? { title, hour: isOld ? null : hour(atS), flights } : null;
 }
 
 /** What Mission Plan cannot take of a flight. */

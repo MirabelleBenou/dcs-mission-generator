@@ -114,6 +114,8 @@ export const WORKS = {
   set_country_side: { country: 'Finland', side: 'blue' },
   set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
   set_drawings: { layers: [{ id: 'l1', name: 'Drawn', visible: true, items: [{ id: 'i1', type: 'circle', radiusNm: 5 }] }] },
+  show_drawings: { layerId: 'l1', to: 'all' },
+  write_drawings: { drawings: [{ kind: 'circle', to: 'blue', name: 'Ring', colour: '#ff0000', pos: FREE, radiusM: 5000 }] },
   set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {
@@ -139,6 +141,7 @@ export const WORKS = {
 /** What must be done first on a mission for some of the inputs. */
 export const BEFORE = {
   set_target: [['add_target', bridge]],
+  show_drawings: [['set_drawings', { layers: [{ id: 'l1', name: 'Drawn', items: [] }] }]],
   restore_group: [['set_waypoint', { groupId: 3, index: 1, name: 'Halt' }]],
   ...TRIGGER_BEFORE,
 };
@@ -448,6 +451,8 @@ export const REFUSED = [
   ['set_date_time', 'BAD_VALUE', { date: '1985-13-01' }],
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],
   ['set_weather', 'FOG_AND_DUST', { fog: { visibilityM: 100, thicknessM: 100 }, dust: { visibilityM: 500 } }],
+  ['show_drawings', 'NOT_FOUND', { layerId: 'none', to: 'all' }],
+  ['write_drawings', 'MISSING_FIELD', { drawings: [{ kind: 'text', to: 'all', name: 'Word', colour: '#ff0000', pos: FREE }] }],
   ['set_weather', 'MISSING_FIELD', { mode: 'preset' }],
   ...WEATHER_REFUSED,
 

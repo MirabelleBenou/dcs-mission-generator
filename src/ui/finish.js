@@ -5,6 +5,7 @@ import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
 import { exportLayers } from '../export/layers.js';
 import { exportPackages } from '../export/packages.js';
+import { withF10 } from '../export/f10.js';
 import { withDcsTexts, withLevel } from '../export/in_dcs.js';
 import { hasProjection } from '../export/projection.js';
 import { exportWork } from '../export/work.js';
@@ -13,7 +14,7 @@ import { fileName, giveFile } from './files.js';
 import { triedInDcs } from './home.js';
 import { t } from './i18n.js';
 import { button, card, message, note, openWindow, tick } from './kit.js';
-import { titleOf } from './titles.js';
+import { sideOfPlayers, titleOf } from './titles.js';
 import { checksOf } from './panels/checks.js';
 import { sayRefusal } from './refusals.js';
 import { countOf } from './sets.js';
@@ -82,11 +83,18 @@ function briefingChoice(app) {
 }
 
 /**
- * The mission as the .miz has it. A file of ours that nobody touched keeps its briefing to the letter.
+ * The mission as the .miz has it, with its briefing and what is drawn for the F10 map. A file of ours that nobody touched is the same, to
+ * the letter.
  * @param {import('./app.js').App} app
  * @returns {{ ok: true, state: Object } | { ok: false, error: { code: string, params: Object } }}
  */
 export function missionToGive(app) {
+  const told = withBriefing(app), { state } = app.store;
+  if (!told.ok || (told.state === state && !app.isTouched())) return told;
+  return withF10(told.state, { tables: loadTables(), side: sideOfPlayers(app) });
+}
+
+function withBriefing(app) {
   const { store: { state }, work, work: { file } } = app, tables = loadTables(), asIs = { ok: true, state };
   const isSameLevel = work.intel === (file.intel ?? 'known');
   if (!takesBriefing(app)) return isSameLevel ? asIs : withLevel(state, { tables, intel: work.intel });
