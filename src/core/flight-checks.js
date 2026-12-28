@@ -9,6 +9,8 @@ import { isAircraft } from './kinds.js';
 import { LANDS } from './route.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
+import { teamOf } from './team.js';
+import { commonOf } from './team-radio.js';
 import { airbaseSides, groupOfUnit, groups, startsFrom, tasksAt } from './views.js';
 import { mayDo } from './jobs.js';
 
@@ -124,6 +126,15 @@ export function channelApart({ state, tables, ours }) {
       fix = { op: 'set_radio', input: { unitIds, radio, channels: [{ channel, mhz: flightMhz }] } };
     return [{ params: { name, frequencyMhz: flightMhz, mhz, channel: shown, fix }, refs: [groupRef({ id })] }];
   });
+}
+
+/** The flights of players that no longer have the frequency that their team shares, each with the operation that gives it back. */
+export function noCommonFrequency({ state, tables }) {
+  const { mhz, without = [] } = commonOf(state, tables, teamOf(state, groups(state))) ?? {};
+  return without.map(({ group, unitIds, radio, channel }) => ({
+    params: { name: group.name, mhz, fix: { op: 'set_radio', input: { unitIds, radio, channels: [{ channel, mhz }] } } },
+    refs: [groupRef(group)],
+  }));
 }
 
 /** A point that lands on no airfield, no pad and no ship. */

@@ -21,8 +21,9 @@
  *   end: { place: Place, atS: number } | null, signal: { colour: string, menuText: string } | null,
  *   waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Told  what `storyOf` found, as far as this level tells it;
  *   `troops`: those to help, where they fight
- * @typedef {{ atS: number, isOld: boolean, members: { id: number, name: string, models: { model: string, count: number }[], role: string,
- *   crew: 'players' | 'ai', base: { name: string | null } | null, startS: number, takeOffS: number, onStationS: number, untilS: number,
+ * @typedef {{ atS: number, commonMhz: number | null, isOld: boolean, members: { id: number, name: string,
+ *   models: { model: string, count: number }[], role: string, crew: 'players' | 'ai', base: { name: string | null } | null,
+ *   startS: number, takeOffS: number, onStationS: number, untilS: number,
  *   atS: number | null, isOld: boolean, aim: 'objective' | 'other' | null,
  *   target: { thing: string, system: string | null, place: Place } | null,
  *   frequencyMhz: number | null, modulation: 'AM' | 'FM' }[] }} TeamTold  who does what among the flights of the side, those of the AI
@@ -47,6 +48,7 @@ import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
 import { teamOf } from '../core/team.js';
+import { commonOf } from '../core/team-radio.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { isOnGround, playerFlights } from './flights.js';
@@ -195,7 +197,8 @@ function teamToldOf(context, all, side, { placed, site }) {
       target: targetOf(targetId),
     };
   });
-  return { atS: team.atS, commonMhz: team.commonMhz, isOld: team.isOld, members };
+  const common = commonOf(state, tables, team);
+  return { atS: team.atS, commonMhz: common && !common.without.length ? common.mhz : null, isOld: team.isOld, members };
 }
 
 /**

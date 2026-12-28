@@ -22,7 +22,9 @@ export function teamLines({ team, startS }, words) {
   const { atS, commonMhz, isOld, members } = team,
     hasMain = members.some((member) => member.atS === atS),
     hour = isOld || !hasMain ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]],
-    common = commonMhz ? [['team.common', words.say('team.common', { mhz: words.number(commonMhz, 3), modulation: 'AM' })]] : [];
+    withAi = members.some(({ crew }) => crew === 'ai'), // it hears its own frequency and no other
+    said = commonMhz && words.say(withAi ? 'team.commonOfPlayers' : 'team.common', { mhz: words.number(commonMhz, 3), modulation: 'AM' }),
+    common = said ? [['team.common', said]] : [];
   return [...hour, ...common, ...members.map((member) => [`team.${member.id}`, memberText(words, member, startS)])];
 }
 
