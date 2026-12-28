@@ -137,10 +137,14 @@ function isOfLastDraw(state, group) {
 export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(reason =>
   el('li', {}, reason.old ? t('why.then', { text: whyText(reason) }) : whyText(reason))));
 
-/** What the generator could not do, or wants the players to know. @param {{ role: string, code: string, params?: Object }} refused */
-export function drawnText({ role, code, params = {} }) {
-  const isTooFar = code === 'TOO_FAR_FOR_SESSION';
-  return t(`draw.${code}${isTooFar ? wayOut(params) : ''}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
+/**
+ * What the generator could not do, or wants the players to know.
+ * @param {{ role: string, code: string, params?: Object }} refused
+ * @param {{ params: Object }} [pad]  the forward pad that would do, for a way that is too far
+ */
+export function drawnText({ role, code, params: own = {} }, pad) {
+  const isTooFar = code === 'TOO_FAR_FOR_SESSION', params = { ...own, ...pad?.params };
+  return t(`draw.${code}${isTooFar ? wayOut(params, pad) : ''}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
     type: params.type && anyTypeName(params.type),
     ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),
     ...(isTooFar && params.base && { base: fromPlace(params.base) }),
@@ -148,5 +152,5 @@ export function drawnText({ role, code, params = {} }) {
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }) });
 }
 
-/** What would make a way fit: a longer session, another base, one of the two, or nothing. */
-const wayOut = ({ neededMin, base }) => `.${neededMin ? 'time' : 'never'}${base ? 'OrBase' : ''}`;
+/** What would make a way fit: a longer session, another base, a pad where no base will do, one of two, or nothing. */
+const wayOut = ({ neededMin, base }, pad) => `.${neededMin ? 'time' : 'never'}${base ? 'OrBase' : pad ? 'OrPad' : ''}`;
