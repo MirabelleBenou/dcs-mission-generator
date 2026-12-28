@@ -119,6 +119,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
       groups: intel === 'exact' ? [] : enemy,
       objective: site && !objective.ours ? { x: site.x, y: site.y, place: objective.place } : null,
       threats: placed.map((g) => ({ x: g.x, y: g.y, place: placeOf(context, g) })),
+      aims: intel === 'exact' ? [] : aimsOf(state, all, side).filter((g) => !placed.includes(g))
+        .map((g) => ({ x: g.x, y: g.y, place: circleAround(context, g) })),
       untold: enemy.filter((g) => !placed.includes(g)).flatMap((g) => g.units),
     };
   if (intel === 'known') warnHidden(context, others, warnings);
@@ -164,6 +166,13 @@ function sideOfPlayers(state, all) {
   return generator?.order?.side ?? withRole(['friendly']) ?? OTHER_SIDE[theirs] ?? null;
 }
 
+/** The groups that the flights of a team go for, beside the objective. */
+function aimsOf(state, all, side) {
+  const team = teamOf(state, all),
+    ids = team?.side === side ? team.members.map(({ targetId }) => targetId) : [];
+  return all.filter((g) => ids.includes(g.id) && g.id !== state.meta.objective?.group);
+}
+
 /** The flights that the draw set to work together, for their own side alone. A target that is not told is left out, not its flight. */
 function teamToldOf(context, all, side, { placed, site }) {
   const { state, tables } = context,
@@ -185,7 +194,7 @@ function teamToldOf(context, all, side, { placed, site }) {
       target: targetOf(targetId),
     };
   });
-  return { atS: team.atS, isOld: team.isOld, members };
+  return { atS: team.atS, commonMhz: team.commonMhz, isOld: team.isOld, members };
 }
 
 /**

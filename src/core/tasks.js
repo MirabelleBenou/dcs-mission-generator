@@ -94,6 +94,9 @@ const BEACON = command('ActivateBeacon', {
   frequency: 962000000,
 });
 
+/** Does DCS tell a flight with this task to leave the ground alone? */
+export const sparesGround = (category, task) => category === 'plane' && Boolean(OF_A_PLANE[task]?.includes(NO_GROUND_ATTACK));
+
 /** What a flight with this task of DCS engages by itself, as the parameters of the action. */
 export const engageLike = (task) => AGAINST[task].params;
 

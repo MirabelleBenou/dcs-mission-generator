@@ -2,11 +2,10 @@
  * What a task needs before it can be given: something to show on the map, or values to start from. The core says who may do what, and
  * refuses the rest.
  */
-import { JOBS, mayDo } from '../../../core/jobs.js';
-import { typeInfo } from '../../../core/tables.js';
-import { speaksAsNato } from '../../../core/tasks.js';
+import { roleFor, targetKind } from '../../../core/job-roles.js';
+import { JOBS } from '../../../core/jobs.js';
+import { airbaseSides, groups } from '../../../core/views.js';
 import { objectiveOf } from '../../titles.js';
-import { airbaseSides, groupById, groupOfUnit, groups, tasksAt } from '../../../core/views.js';
 
 /** In the list of what can be told, by family. */
 export const FAMILIES = {
@@ -36,55 +35,6 @@ export function pointFor({ route }, job, chosen) {
   if (FROM_THE_START.includes(job)) return 0;
   const last = Math.max(0, route.findLastIndex(({ type }) => !LANDS.includes(type)));
   return FAMILIES.strike.includes(job) && last > 1 ? last - 1 : last;
-}
-
-/**
- * The roles that serve a task, the best first, by what it is about: DCS allows more of them, and not one that keeps away from the ground.
- * The others, that only one role can do, need no list.
- */
-const SERVE = {
-  ground: ['CAS', 'Ground Attack', 'Pinpoint Strike', 'Runway Attack', 'AFAC', 'Antiship Strike', 'SEAD'],
-  radar: ['SEAD', 'CAS', 'Ground Attack', 'AFAC'],
-  ship: ['Antiship Strike', 'CAS', 'Ground Attack', 'AFAC'],
-  air: ['CAP', 'Fighter Sweep', 'Intercept', 'CAS'],
-  friend: ['Escort', 'SEAD'],
-  troops: ['Transport', 'CAS', 'Ground Attack'],
-};
-/** What the tasks are about before anybody has shown a target; the second one for a type that has no role for the first. */
-const ABOUT = { escort: ['friend'], pickUp: ['troops'], dropOff: ['troops'] },
-  FOES = ['ground', 'air'],
-  ON_THE_GROUND = ['ground', 'radar', 'ship'],
-  LOCKED_ON_HEAT = /igla|stinger|strela|manpad|avenger|chaparral|linebacker/i;
-
-/** What this very target is, or null for a place: it says who can deal with it. */
-export function targetKind(tables, state, { targetId, unitId }) {
-  const group = targetId === undefined ? unitId !== undefined && groupOfUnit(state, unitId) : groupById(state, targetId);
-  if (!group) return null;
-  if (group.category !== 'vehicle') return { plane: 'air', helicopter: 'air', ship: 'ship', static: 'ground' }[group.category];
-  const [{ type }] = group.units, family = tables.vehicles.types[type]?.family;
-  return family === 'radar' || (family === 'sam' && !LOCKED_ON_HEAT.test(type)) ? 'radar' : 'ground';
-}
-
-/** Was the flight told, for the role that it has, to leave the ground alone? That goes away with the role; what somebody chose does not. */
-const leavesGround = (state, { id, route }) => route.some((_, index) => tasksAt(state, id, index)
-  .some(({ option, value, auto, enabled }) => option === 'noGroundAttack' && value === true && auto && enabled));
-
-/**
- * The role in which a group can be told this: null for the one that it has, as long as it lets it be done; undefined when none of its type
- * would do, or when what it needs is not there: a beacon, or a country that has forward controllers.
- * @param {string | null} [kind]  that of the target, once it is known (`targetKind`)
- */
-export function roleFor(tables, state, group, job, kind = null) {
-  const { category, task, country, units: [{ type }] } = group, info = typeInfo(tables, category, type), { tasks } = JOBS[job];
-  if (!JOBS[job].for.includes(category)) return undefined;
-  if (job === 'tacan' && category === 'plane' && !(info?.beacon && info.callsigns === 'tanker')) return undefined;
-  if (['fac', 'designate'].includes(job) && !speaksAsNato(tables, country)) return undefined;
-  const isAttack = ['attackGroup', 'attackUnit', 'engageGroup'].includes(job), about = kind && isAttack ? [kind] : ABOUT[job] ?? FOES;
-  const isKept = mayDo(job, category, task), sparesGround = isAttack && isKept && leavesGround(state, group);
-  if (isKept && !(sparesGround && ON_THE_GROUND.includes(about[0]))) return null;
-  const can = role => info?.tasks?.includes(role) && mayDo(job, category, role);
-  const found = tasks.length === 1 ? tasks.find(can) : about.flatMap(one => SERVE[one]).find(can);
-  return found === task ? null : found;
 }
 
 const TWENTY_MINUTES = 1200, SEEK_M = 20000, ABOVE_ALL_M = 3000, ABOVE_GROUND_M = { plane: 3000, helicopter: 300 };

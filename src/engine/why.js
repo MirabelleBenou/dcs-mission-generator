@@ -3,7 +3,7 @@
 import { distance, headingTo } from '../core/geo.js';
 import { angleBetween } from './geometry.js';
 import { heightAbove } from './heights.js';
-import { ARRIVAL_SPREAD_DEG, MEDIUM_RANGE_M } from '../core/limits.js';
+import { ARRIVAL_SPREAD_DEG, BRUSH_M, MEDIUM_RANGE_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
 import { nearestPlace } from './place.js';
 import { isLongArm } from '../core/threats.js';
@@ -58,6 +58,7 @@ export const REASONS = {
   HUNTS_FROM: ['distanceM'],
   GOES_WITH: [],
   ON_STATION: ['before', 'after'],
+  SILENCED_BEFORE: ['distanceM'],
   FORWARD_PAD: ['distanceM'],
 };
 
@@ -70,7 +71,8 @@ export const REFUSALS = [
   'DATE_OUT_OF_PERIOD', 'NOT_FOR_GENRE', 'NOBODY_HUNTS_RADARS', 'OVER_FRIENDS', 'FRIENDS_GONE', 'COLUMN_PASSED', 'SITE_FIRST',
   'COLUMN_ARRIVES_FIRST', 'COLUMN_MEETS_FRIENDS', 'FRIENDS_ON_THE_WAY',
   'GAVE_WAY', 'ROLE_NOT_POSSIBLE', 'AIRCRAFT_TOO_RECENT', 'ESCORT_AS_CAP', 'NOBODY_TO_COVER', 'NOBODY_STRIKES', 'NO_RADAR_TO_HUNT',
-  'NO_FREE_SKY', 'TOO_SHORT_TOGETHER', 'AI_CANNOT_STRIKE', 'FARP_POSSIBLE',
+  'NO_FREE_SKY', 'SKY_BEHIND', 'SKY_FURTHER', 'TOO_SHORT_TOGETHER', 'AI_HOME_LATE', 'AI_CANNOT_STRIKE', 'AI_CANNOT_ATTACK', 'UNARMED',
+  'WEAPONS_TOO_RECENT', 'OTHER_PACE', 'FARP_POSSIBLE',
 ];
 
 /** Why points are left: `summary.unspent.code`. */
@@ -221,8 +223,9 @@ export function whyRoute(flight, objective) {
     ...(wantedBase ? [because('OTHER_BASE', { wanted: nameOf(wantedBase), base: nameOf(base) })] : []),
     because('ROUTE', { lengthM: round(route.lengthM), minutes: round(route.minutes) }),
     // who stays on a racetrack does not go to the objective
+    ...(route.silencedM > BRUSH_M ? [because('SILENCED_BEFORE', { distanceM: round(route.silencedM) })] : []),
     ...(route.underFireM ? [because('ROUTE_UNDER_FIRE', { distanceM: round(route.underFireM) })]
-      : ['cap', 'sead'].includes(flight.part) ? [] : [because('ROUTE_AVOIDS_FIRE')]),
+      : ['cap', 'sead'].includes(flight.part) || route.silencedM ? [] : [because('ROUTE_AVOIDS_FIRE')]),
     ...(hiddenDeg >= HIDDEN_FROM_DEG ? [because('HIDDEN_BY_GROUND', { horizonDeg: round(hiddenDeg) })] : []),
     ...(role === 'sead' ? [because('HUNTS_FIRST')] : []),
     ...(overS === undefined ? [] : [because('OVER_AT', { minutes: minutesOf(overS) })]),

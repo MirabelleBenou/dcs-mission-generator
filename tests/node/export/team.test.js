@@ -34,6 +34,14 @@ test('one line for each flight, in the order in which they arrive, in French', (
   ]);
 });
 
+test('the frequency that they share comes with the hour', () => {
+  const { state } = joint().m,
+    shared = generatorWith(state, (team) => ({ ...team, commonMhz: 265 }));
+  assert.equal(teamIn(shared)[1], 'Fréquence commune : 265,000 MHz AM.');
+  const [{ file }] = exportPackages(shared, { terrain: PLACES, createdAt: '2026-01-01T00:00:00.000Z', seed: 's' }).files;
+  assert.ok(JSON.stringify(file).includes('"commonFrequency":265'));
+});
+
 test('and in English', () => {
   const [hour, mirage, falcon] = teamIn(joint({ ai: ['MIRAGE 1'] }).m.state, { lang: 'en' });
   assert.equal(hour, 'H-hour: 08:20, the main flight is over the objective.');

@@ -2,8 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
+import { hasFrequency } from '../../../src/core/fitness.js';
+import { get } from '../../../src/core/lua.js';
 import { FLIGHT_ROLES } from '../../../src/core/roles.js';
 import { groups, tasksAt } from '../../../src/core/views.js';
+import { indexOf } from '../../../src/core/walk.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
@@ -102,6 +105,40 @@ test('the enemy answers what comes: fighters for who keeps the sky, one for one 
   assert.equal(foes([HINDS, MIRAGES], { objective, difficulty: 'easy' }).fighters, 1);
   assert.equal(foes([HINDS, MIRAGES], { objective, difficulty: 'hard' }).fighters, 3);
   for (let i = 0; i < 6; i++) assert.ok(foes([HINDS, FALCONS], { objective, seed: `F${i}` }).radars > 0);
+});
+
+test('a site that is silenced before the others come is told to them, and is no alert; one that nobody hunts still is', () => {
+  const alerts = ['INITIAL_POINT_UNDER_FIRE', 'WAY_OUT_UNDER_FIRE', 'WAY_UNDER_FIRE'];
+  const seeds = Array.from({ length: 20 }, (_, i) => `J${i}`);
+  const over = (flights) => seeds.map((seed) => play(joint({ seed, sessionMin: 60, players: { flights } }), syria));
+  const hunted = over([MIRAGES, PHANTOMS, HINDS, FALCONS]);
+  const told = hunted.filter(({ after }) => teamIn(after).flights.some((f) => f.why.some((w) => w.code === 'SILENCED_BEFORE')));
+  assert.ok(told.length > 10);
+  const alerted = (missions) => missions.filter(({ result }) => alerts.some((code) => codes(result).includes(code))).length;
+  assert.ok(alerted(hunted) <= hunted.length / 4, `${alerted(hunted)} alerts, for a second site that nobody hunts`);
+  // before the hunters are on station, it is as dangerous as ever
+  const [{ after, result }] = told;
+  const { generator } = after.meta;
+  const late = generator.summary.package.flights.map((f) => (f.role === 'sead' ? { ...f, onStationS: f.untilS } : f));
+  const summary = { ...generator.summary, package: { ...generator.summary.package, flights: late } };
+  const state = { ...after, meta: { ...after.meta, generator: { ...generator, summary } } };
+  const found = (one) => check(one, { terrain: syria, tables }).some((c) => c.code === 'ROUTE_UNDER_FIRE' && c.state === 'toSee');
+  assert.deepEqual([found(after), found(state), alerts.some((code) => codes(result).includes(code))], [false, true, false]);
+});
+
+test('each flight has its own frequency, and all of them one: in the bands of their radios, on the first channels of the players', () => {
+  const { after } = play(joint({}, (flight) => (flight === FALCONS ? byAi(flight) : flight)), syria);
+  const { commonMhz, flights } = teamIn(after);
+  const all = flights.map(({ name }) => groups(after).find((g) => g.name === name));
+  const mhz = [...all.map((g) => g.frequencyMhz), commonMhz].sort((a, b) => a - b);
+  assert.ok(mhz.every((one, i) => i === 0 || one - mhz[i - 1] >= 1), mhz.join());
+  all.forEach((g) => [g.frequencyMhz, commonMhz].forEach((one) => assert.ok(hasFrequency(tables, g.category, g.units[0].type, one))));
+  const tableOf = ({ id }) => indexOf(after.docs.mission.root).groups.get(id).table;
+  const channels = (g) => [1, 2].map((n) => get(tableOf(g), 'units', 1, 'Radio', 1, 'channels', n));
+  assert.deepEqual(all.slice(0, 3).map(channels), all.slice(0, 3).map((g) => [g.frequencyMhz, commonMhz]));
+  // where our tables do not know the radios, everybody stays around what DCS gives such an aircraft
+  const unknown = teamIn(play(joint({ players: { flights: [HINDS, { ...EAGLES, role: 'cap' }] } }), syria).after);
+  assert.ok(unknown.commonMhz >= 118 && unknown.commonMhz <= 148);
 });
 
 test('an escort goes with the attack, not with helicopters: over these, it keeps the sky', () => {

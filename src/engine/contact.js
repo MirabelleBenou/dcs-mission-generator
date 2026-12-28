@@ -6,8 +6,10 @@
 
 import { threatPoints } from '../core/budget.js';
 import { distance, headingTo } from '../core/geo.js';
+import { airfieldsNearest } from './bases.js';
 import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
+import { readyMin } from './hours.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
 import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
@@ -204,10 +206,14 @@ function friendsAdvance(world, random, line, base) {
   return start && { ...line, friends: { ...friends, units: start.units }, advance: { by: 'friends', ...start } };
 }
 
+/** The others of a team have no base yet: each will leave from the nearest that it may have. */
+const othersReadyMin = (world, base, place) => world.players.others.map((f) => (
+  readyMin(f, f.base ?? airfieldsNearest(world, { base, objective: place }, f)[0] ?? base, place, world.order.sessionMin)));
+
 /** Where a force starts, further back than its place on the line, with fields all the way. */
 function startOf(world, random, roll, place, foe, side, base) {
   const { terrain, mission } = world;
-  const minutes = Math.max(comesInMin(world.players, base, place) + ROUND_ABOUT_MIN, world.players.waitsUntilMin);
+  const minutes = Math.max(comesInMin(world.players, base, place) + ROUND_ABOUT_MIN, ...othersReadyMin(world, base, place));
   const [least, most] = ADVANCE.metres;
   // slower than this, it would be there long before the players
   const leastToFightM = ADVANCE.kmh[0] / 3.6 * (minutes - CONTACT_LEAD_MIN) * 60;

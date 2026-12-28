@@ -3,21 +3,33 @@
 import { distance, headingTo, lengthInCircle, offset, pathLength } from '../core/geo.js';
 import { angleBetween, travel } from './geometry.js';
 import { SAFE_MARGIN_M } from '../core/limits.js';
+import { underFire } from '../core/threats.js';
 import { between } from './random.js';
 
-const TRIES = 160;
+const TRIES = 80;
 const PLACES_TO_COMPARE = 12;
 /** One point on a way of transit, this share of it to the side, when the straight line goes through a range. */
 const ASIDE = [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4, 0.6, -0.6];
 const PER_METRE_UNDER_FIRE = 6;
-/** Between the enemy and the objective, across the way that his fighters would come. Two flights do not keep the same sky: `apartM`. */
+/**
+ * Between the enemy and the objective, across the way that his fighters would come; further on that side when there is no free sky;
+ * anywhere around as a last resort. Two flights do not keep the same sky: `apartM`.
+ */
 const CAP = {
-  plane: { awayM: [20000, 40000], spreadDeg: 60, lateAwayM: [15000, 70000], lateSpreadDeg: 180, legM: [30000, 50000], apartM: 25000 },
+  plane: {
+    places: [{ awayM: [20000, 40000], spreadDeg: 60 }, { awayM: [14000, 70000], spreadDeg: 85 }, { awayM: [14000, 70000], spreadDeg: 180 }],
+    legM: [30000, 50000], apartM: 25000,
+  },
   // with missiles against aircraft, one stays close to the others
-  helicopter: { awayM: [5000, 12000], spreadDeg: 180, lateAwayM: [5000, 30000], lateSpreadDeg: 180, legM: [8000, 12000], apartM: 6000 },
+  helicopter: {
+    places: [{ awayM: [5000, 12000], spreadDeg: 180 }, { awayM: [5000, 30000], spreadDeg: 180 }], legM: [8000, 12000], apartM: 6000,
+  },
 };
+/** Further than this from the objective, or behind it, a patrol does not stand between it and the enemy. */
+const COVERS = { withinM: { plane: 42000, helicopter: 15000 }, withinDeg: { plane: 90, helicopter: 180 } };
 /** Beyond the reach of what it hunts, and within that of its missiles. */
-const SEAD = { beyondM: [6000, 14000], leastM: 12000, withoutTargetM: [22000, 32000], spreadDeg: 95, legM: [20000, 28000], offAxisDeg: 45 };
+const SEAD = { beyondM: [6000, 14000], leastM: 12000, withoutTargetM: [22000, 32000], spreadDeg: 95, legM: [20000, 28000], offAxisDeg: 45,
+  widerBy: [1, 1.8] };
 /** An escort flies beside the others: helicopters keep in sight of one another. */
 const BESIDE_M = { plane: 4000, helicopter: 800 };
 
@@ -31,19 +43,24 @@ const BESIDE_M = { plane: 4000, helicopter: 800 };
  */
 
 /**
- * The racetrack of those who keep the sky: on the side of the enemy, out of every range. Where that side has no free sky, any other.
+ * The racetrack of those who keep the sky: on the side of the enemy, out of every range.
  * @param {StationNeed & { objective: object, enemyDeg: number, others: object[] }} need enemyDeg: from the objective, the heading of the
  *   enemy; others: the middles of the racetracks of the same sort
+ * @returns {object|null} the route; `aside`: { distanceM, isBehind } when it is not between the enemy and the objective
  */
 export function planCap(random, need) {
   const { objective, enemyDeg, others, category } = need;
-  const usual = CAP[category];
-  return bestTrack(need, (isLate) => {
-    const [awayM, spreadDeg] = isLate ? [usual.lateAwayM, usual.lateSpreadDeg] : [usual.awayM, usual.spreadDeg];
+  const { places, legM, apartM } = CAP[category];
+  const route = bestTrack(need, places.length, (stage) => {
+    const { awayM, spreadDeg } = places[stage];
     const centre = travel(objective, enemyDeg + between(random, -spreadDeg, spreadDeg), between(random, ...awayM));
-    if (!isLate && others.some((other) => distance(other, centre) < usual.apartM)) return null;
-    return { centre, acrossDeg: headingTo(objective, centre) + 90, legM: between(random, ...usual.legM) };
+    if (!stage && others.some((other) => distance(other, centre) < apartM)) return null;
+    return { centre, acrossDeg: headingTo(objective, centre) + 90, legM: between(random, ...legM) };
   });
+  if (!route) return null;
+  const distanceM = distance(objective, route.centre);
+  const isBehind = angleBetween(headingTo(objective, route.centre), enemyDeg) > COVERS.withinDeg[category];
+  return { ...route, ...((isBehind || distanceM > COVERS.withinM[category]) && { aside: { distanceM, isBehind } }) };
 }
 
 /**
@@ -53,29 +70,36 @@ export function planCap(random, need) {
 export function planSead(random, need) {
   const { base, target, axesDeg, hasTarget } = need;
   const home = headingTo(target, base);
-  return bestTrack(need, (isLate) => {
-    const heading = home + between(random, -SEAD.spreadDeg, SEAD.spreadDeg) * (isLate ? 1.8 : 1);
-    if (!isLate && axesDeg.some((deg) => angleBetween(heading, deg) < SEAD.offAxisDeg)) return null;
+  return bestTrack(need, SEAD.widerBy.length, (stage) => {
+    const heading = home + between(random, -SEAD.spreadDeg, SEAD.spreadDeg) * SEAD.widerBy[stage];
+    if (!stage && axesDeg.some((deg) => angleBetween(heading, deg) < SEAD.offAxisDeg)) return null;
     const metres = hasTarget ? Math.max(SEAD.leastM, target.reachM) + between(random, ...SEAD.beyondM)
       : between(random, ...SEAD.withoutTargetM);
     return { centre: travel(target, heading, metres), acrossDeg: heading + 90, legM: between(random, ...SEAD.legM) };
   });
 }
 
-/** The best of a few racetracks that nothing reaches: the nearest to the base. @returns {object|null} a route, with `key` and `last` */
-function bestTrack(need, drawTrack) {
-  let best = null;
-  let seen = 0;
-  for (let i = 0; i < TRIES && seen < PLACES_TO_COMPARE; i++) {
-    const track = drawTrack(i > TRIES / 2);
-    const ends = track && [0, 180].map((side) => travel(track.centre, track.acrossDeg + side, track.legM / 2));
-    if (!ends || !isFree(need, ends)) continue;
-    seen++;
-    const isInOrder = distance(ends[0], need.base) < distance(ends[1], need.base);
-    const route = routeBy(need, isInOrder ? ends : [ends[1], ends[0]]);
-    if (!best || route.score < best.score) best = { ...route, centre: track.centre };
+/**
+ * The best of a few racetracks that nothing reaches: the nearest to the base. A stage only counts when those before it gave nothing.
+ * @param {(stage: number) => object|null} drawTrack
+ * @returns {object|null} a route, with `key` and `last`
+ */
+function bestTrack(need, stages, drawTrack) {
+  for (let stage = 0; stage < stages; stage++) {
+    let best = null;
+    let seen = 0;
+    for (let i = 0; i < TRIES && seen < PLACES_TO_COMPARE; i++) {
+      const track = drawTrack(stage);
+      const ends = track && [0, 180].map((side) => travel(track.centre, track.acrossDeg + side, track.legM / 2));
+      if (!ends || !isFree(need, ends)) continue;
+      seen++;
+      const isInOrder = distance(ends[0], need.base) < distance(ends[1], need.base);
+      const route = routeBy(need, isInOrder ? ends : [ends[1], ends[0]]);
+      if (!best || route.score < best.score) best = { ...route, centre: track.centre };
+    }
+    if (best) return best;
   }
-  return best;
+  return null;
 }
 
 /** On the map, and out of every range from one end to the other. */
@@ -87,16 +111,24 @@ const isFree = ({ circles, terrain }, [a, b]) => [a, b].every((p) => terrain.gro
  * none of its points bears the name of an attack.
  * @param {StationNeed} need
  * @param {{ route: { points: object[], last: number }, kmh: number }} led those that it goes with; `last`: where they leave the objective
+ * @param {number} before how many escorts they have already: the second one takes the other side, the third one stands further out
  */
-export function planEscort(need, { route: { points, last }, kmh }) {
+export function planEscort(need, { route: { points, last }, kmh }, before = 0) {
   const along = points.slice(1, last + 1);
-  const ways = [1, -1].map((side) => side * BESIDE_M[need.category]).map((right) => routeBy(need, along.map((p, i) => {
+  const metres = BESIDE_M[need.category] * (1 + Math.floor(before / 2) / 2);
+  const ways = [metres, -metres].map((right) => routeBy(need, along.map((p, i) => {
     const [a, b] = i ? [along[i - 1], p] : [p, along[1]];
     return offset(p, headingTo(a, b), 0, right);
-  })));
-  const best = ways.reduce((a, b) => (b.score < a.score ? b : a));
+  }))).sort((a, b) => a.score - b.score);
+  const best = ways[before % 2];
   const isBeside = (i) => i > best.key && i <= best.last;
-  return { ...best, points: best.points.map((p, i) => (isBeside(i) ? { ...p, kmh } : p)) };
+  return { ...best, avoidableM: ownFire(best, need.circles), points: best.points.map((p, i) => (isBeside(i) ? { ...p, kmh } : p)) };
+}
+
+/** What an escort meets on its own, before it joins the others and after it leaves them: between the two, the way is theirs. */
+export function ownFire({ points, key, last }, circles) {
+  const legs = points.slice(1).map((to, i) => ({ from: points[i], to })).filter((_, i) => i < key || i >= last);
+  return underFire(legs, circles, null).underFireM;
 }
 
 /** Back and forth on the first half of the way to a place, for those who have no free sky any closer. */

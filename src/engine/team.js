@@ -1,8 +1,10 @@
 /** Who does what when several flights work together: the part of each, and what does not go together, which is said and stops nobody. */
 
 import { roleOptions, tooRecent } from '../core/roles.js';
+import { assignment } from '../core/loadouts.js';
 import { roleOf } from '../core/tasks.js';
 import { GENRES } from './genres.js';
+import { isUnarmed } from './tasks.js';
 
 /** What `add_flight` calls each role of an order. */
 const CORE_ROLES = { strike: 'strike', support: 'cas', sead: 'sead', cap: 'cap', escort: 'escort' };
@@ -27,6 +29,11 @@ const isTeam = (flights) => flights.length > 0 && (flights.some((f) => f.asked.r
 
 /** A helicopter that goes for radars goes over them: only a plane fires from afar. */
 const strikes = ({ category, teamRole }) => STRIKERS.has(teamRole) || (teamRole === 'sead' && category === 'helicopter');
+/** Of its own pace, what an escort can fly at to stay beside the others. */
+const PACE = { least: 0.6, most: 1.15 };
+/** Can this flight go beside that one all the way? */
+export const canFollow = (escort, led) => escort.category === led.category
+  && led.kmh >= PACE.least * escort.kmh && led.kmh <= PACE.most * escort.kmh;
 const isCover = (role) => role === 'cap' || role === 'escort';
 /** What a flight that was there is for: what the last draw made of it, or the task that it has. */
 const roleInMission = ({ group, lastRole }) => lastRole ?? (group ? AS_ASKED[roleOf(group.task)] : undefined);
@@ -48,20 +55,25 @@ export function readTeam(order, flights, tables) {
     const whyNot = new Map(roleOptions(type, year, tables).map(({ role, why }) => [role, why]));
     const wanted = asked.role ?? roleInMission(flight);
     const problem = wanted && !group ? whyNot.get(wanted) : null;
-    if (problem) say('ROLE_NOT_POSSIBLE', { type, wanted, why: problem.code, ...problem.params });
-    if (!group && tooRecent(type, year, tables)) say('AIRCRAFT_TOO_RECENT', { type, year: tooRecent(type, year, tables) });
-    const role = wanted && !problem ? wanted : null;
-    if (role && flight.category === 'plane') taken.add(role);
     // a type before its time still does what it was made for
     const possible = [...whyNot].filter(([, why]) => !why).map(([one]) => one);
     const made = possible.length ? possible : [...whyNot].filter(([, why]) => why.code === 'NOT_YET').map(([one]) => one);
-    return { flight, role: role ?? (possible.length || !made.includes(wanted) ? null : wanted), can: (one) => made.includes(one) };
-  }).map(({ flight, role, can }) => ({ ...flight, teamRole: role ?? bestRole(order, flight, { taken, can }) }));
+    const role = wanted && (!problem || (!possible.length && made.includes(wanted))) ? wanted : null;
+    if (role && !problem && flight.category === 'plane') taken.add(role);
+    return { flight, role, wanted, problem, can: (one) => made.includes(one) };
+  }).map(({ flight, role, wanted, problem, can }) => {
+    const { type } = flight;
+    const teamRole = role ?? bestRole(order, flight, { taken, can });
+    if (problem && teamRole !== wanted) say('ROLE_NOT_POSSIBLE', { type, wanted, why: problem.code, ...problem.params });
+    sayOfItsTime({ ...flight, teamRole }, { year, tables, say });
+    return { ...flight, teamRole };
+  });
 
-  // nobody follows helicopters at the speed of a fighter: he keeps the sky over them
+  // nobody follows helicopters, or planes of another age, at the speed of a fighter: he keeps the sky over them
   const roles = named.map((f) => {
-    if (f.teamRole !== 'escort' || named.some((other) => strikes(other) && other.category === f.category)) return f;
-    if (named.some(strikes)) say('ESCORT_AS_CAP', { type: f.type });
+    if (f.teamRole !== 'escort' || named.some((other) => strikes(other) && canFollow(f, other))) return f;
+    const isOverRotors = f.category === 'plane' && named.filter(strikes).every((other) => other.category === 'helicopter');
+    if (named.some(strikes)) say(isOverRotors ? 'ESCORT_AS_CAP' : 'OTHER_PACE', { type: f.type });
     return { ...f, teamRole: 'cap' };
   });
   const strikers = roles.filter(strikes);
@@ -75,6 +87,16 @@ export function readTeam(order, flights, tables) {
   }));
   const rankOf = (f, i) => parts.slice(0, i).filter((other) => other.part === f.part).length;
   return { isTeam: true, refused: said, flights: parts.map((f, i) => ({ ...f, rank: rankOf(f, i) })) };
+}
+
+/** What a new flight has that is not of that year, its model or else its weapons, and one that nothing arms. */
+function sayOfItsTime({ type, category, group, teamRole }, { year, tables, say }) {
+  if (isUnarmed(tables, type)) say('UNARMED', { type });
+  if (group) return;
+  const model = tooRecent(type, year, tables);
+  const { loadout } = assignment(tables, { category, type, role: CORE_ROLES[teamRole], year });
+  if (model) say('AIRCRAFT_TOO_RECENT', { type, year: model });
+  else if (loadout?.from > year) say('WEAPONS_TOO_RECENT', { type, year: loadout.from });
 }
 
 const crewOf = ({ players }) => (players ? 'players' : 'ai');
