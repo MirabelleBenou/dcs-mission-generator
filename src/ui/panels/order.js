@@ -157,7 +157,7 @@ function placedText(state) {
     .filter(Boolean).join(' ');
 }
 
-// ---- on a blank mission if there is none, tried before it is written, one step of undo
+// ---- on a blank mission if there is none, one step of undo; the draw has tried itself what it gives
 
 /** @returns {string} why nothing was placed, or '' */
 function place(app, form, tries = {}) {
@@ -168,10 +168,9 @@ function place(app, form, tries = {}) {
   const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
   const batch = { label: 'op.generate', operations: [...withPlaces(drawn.operations, asked, state),
     ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };
-  const tried = store.run('apply_batch', { ...batch, dryRun: true });
-  if (!tried.ok) return refusalText(tried.error);
   if (!app.store) app.openMission(store);
-  store.run('apply_batch', batch, 'op.generate');
+  const done = store.run('apply_batch', batch, 'op.generate');
+  if (!done.ok) return refusalText(done.error);
   showDraw(app);
   return '';
 }

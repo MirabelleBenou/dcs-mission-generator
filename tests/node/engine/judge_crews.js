@@ -34,12 +34,13 @@ export function judgeCrews({ after }, order, result, { terrain, tables }) {
   const say = (rule, name = '', detail = '') => wrong.push(`${rule} ${name} ${detail}`.trim());
   const all = groups(after);
   const told = (code, type) => result.refused.some((r) => r.code === code && (type === undefined || r.params?.type === type));
+  const toldOf = (code, name) => result.refused.some((r) => r.code === code && r.params?.name === name);
   const members = team.flights.map((f) => ({ ...f, group: all.find((g) => g.name === f.name) })).filter((m) => m.group).map((m) => {
     const kmh = WAY[m.group.category].kmh(tables.threatWeights.aircraft[m.type].cruiseKmh);
     return { ...m, kmh, way: wayOf(m.group, m, kmh, terrain) };
   });
   const site = all.find((g) => g.id === success.groupId);
-  const context = { after, order, all, members, team, objective, site, told, tables, say };
+  const context = { after, order, all, members, team, objective, site, told, toldOf, tables, say };
   members.forEach((m) => [checkCargo, checkDeeds, checkSky, checkHunt, checkHome].forEach((look) => look(m, context)));
   checkInside(context);
   result.refused.filter((r) => r.code === 'ROLE_NOT_POSSIBLE').forEach(({ params }) => {
@@ -120,10 +121,11 @@ function checkHunt({ name, type, role, atS, targetId, group }, { all, order, sit
   if (left) say('K2 leaves the radar', name, left.name);
 }
 
-function checkHome({ name, type, crew, untilS, way }, { order, told, say }) {
+function checkHome({ name, type, crew, untilS, way }, { order, told, toldOf, say }) {
   if (crew !== 'ai') return;
   const lateMin = Math.max(way.at.at(-1), untilS) / 60 - order.sessionMin;
-  if (lateMin > LATE_MIN && !told('AI_HOME_LATE', type)) say('K6 the AI is home late, unsaid', name, Math.round(lateMin));
+  const isSaid = told('AI_HOME_LATE', type) || toldOf('OWN_HOUR', name);
+  if (lateMin > LATE_MIN && !isSaid) say('K6 the AI is home late, unsaid', name, Math.round(lateMin));
 }
 
 /** Where a flight is at a second, between two of the places that `wayOf` gives. */

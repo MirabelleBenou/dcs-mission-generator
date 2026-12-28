@@ -8,7 +8,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 
 > ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou). A big thank you for your support!
 
-> **First version.** Its missions open and play in DCS World 2.9.32, but nobody has flown one from the cockpit yet. Keep a copy of your mission before you replace it.
+> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI and the full weather have not been seen in the game yet, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
 
 ## What it does today
 
@@ -17,7 +17,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 - **Equip a flight**: a ready loadout for its role and its year, or station by station with only what DCS takes there and the mass that follows; livery, radio channels, settings of the type, start. What one aircraft has goes to the others in one touch.
 - **Give tasks in sentences**: "Escort …", "Attack …", "Circle …", with the target shown on the map, and set how the AI behaves. Some tasks have not been seen in a real mission yet: the screen says which.
 - **Mark a target** that is already on the map of DCS: a bridge, a building, a runway.
-- **Generate a mission**: a strike on one of thirteen kinds of objective, close support, interdiction of a column, or the silencing of an air defence site; cold war or modern, three levels of difficulty. It adds to the mission, never moves what you placed, and the same order with the same seed gives the same mission.
+- **Generate a mission**: a strike on one of thirteen kinds of objective, close support, interdiction of a column, or the silencing of an air defence site; cold war or modern, three levels of difficulty. Up to six flights work together, players or AI (attack, against radars, air cover, escort), each at its hour on a timeline. It adds to the mission, never moves what you placed, and the same order with the same seed gives the same mission.
 - **Checks** after every step, on what you touched: ground, slope, stands, threat to the players, objects one on the other. They warn; the mission stays yours.
 - **Triggers in sentences**: "When a player comes within 8 km of the objective, make the patrol appear"; and your own `.lua` scripts, if you have some.
 - **Date, hour, weather** (simple, a DCS preset, or dynamic, with the wind that you want on the base), the side of each country, and a **briefing** written from the mission, that you can correct.

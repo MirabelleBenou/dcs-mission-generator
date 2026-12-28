@@ -5,7 +5,7 @@
 
 import { runOperation } from '../core/ops/registry.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
-import { isRouteOurs } from './flights.js';
+import { isRouteOurs, isStartOurs } from './flights.js';
 
 const isDrawn = ({ meta }) => Boolean(meta) && meta.source === 'generated';
 /** A site is one thing, whatever the number of its groups. A mission saved before sites had a name has one per group. */
@@ -64,7 +64,10 @@ export function clearLastDraw(state, order, { terrain, tables }) {
   const run = (from, op, input) => runOperation({ state: from, terrain, tables }, op, input).state;
   const without = removals.reduce((from, { op, input }) => run(from, op, input), state);
   const sides = airbaseSides(state);
-  const bases = new Set(groups(without).map(startsFrom));
+  // a flight that the draw may move holds no airfield: it would keep one that was only lent, wherever the new objective is
+  const moves = (g, written = last.routes.find((r) => r.groupId === g.id)) => isNamed(g) && isDrawn(g)
+    && isRouteOurs(g, written) && isStartOurs(g, written);
+  const bases = new Set(groups(without).filter((g) => !moves(g)).map(startsFrom));
   const lent = last.airbases.filter(({ airbaseId, side }) => sides[airbaseId] === side && !bases.has(airbaseId));
   return {
     state: lent.reduce((from, { airbaseId }) => run(from, 'set_airbase', { airbaseId, side: 'neutrals' }), without),

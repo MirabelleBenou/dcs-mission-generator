@@ -27,8 +27,8 @@ const OPENS_THE_WAY = new Set(['guns', 'short', 'light']);
 const NEAR_OBJECTIVE_M = 6000;
 /** A radar this far from the objective still counts for those who go there. */
 const CONCERNS_M = 40000;
-/** What an antiradar missile has something to home on: missiles that a radar guides or warns, then guns that have a radar of their own. */
-const HUNTED = { missiles: 2, guns: 1 };
+/** What an antiradar missile homes on: what fires by a radar comes first, missiles then guns, and what only watches last. */
+const HUNTED = { missiles: 3, guns: 2, watch: 1 };
 const AIMED_BY_RADAR = /shilka|gepard|SON_9|phalanx/i;
 /** The order in which the routes are drawn: each one keeps away from those before it. */
 const PARTS = ['attack', 'sead', 'cap', 'escort'];
@@ -247,8 +247,8 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
   const { objective } = scene;
   // it may be a place or a group, and may drive: what the AI is told of it depends on that
   const place = { ...objective, slot: 'objective', isObjective: true };
-  const huntedAs = (units) => Math.max(0, ...units.map((u) => (hasRadar(tables, u.type) ? HUNTED.missiles
-    : AIMED_BY_RADAR.test(u.type) ? HUNTED.guns : 0)));
+  const huntedAs = (units) => Math.max(0, ...units.map(({ type }) => (AIMED_BY_RADAR.test(type) ? HUNTED.guns
+    : !hasRadar(tables, type) ? 0 : tables.vehicles.types[type].family === 'radar' ? HUNTED.watch : HUNTED.missiles)));
   const drawn = groups.filter((plan) => plan.slot !== 'friendly' && plan.template);
   const own = objective.group?.units ?? objective.units ?? [];
   const others = mission.threats.filter((t) => t.id !== objective.group?.id);
@@ -263,9 +263,9 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
       reachM: isLongArm(rangeM) ? circleOf({ x, y, radiusM, rangeM }).reachM : 0 })).filter(({ hunted }) => hunted);
   const legs = ways.flatMap((points) => points.slice(1).map((to, i) => [points[i], to]));
   const covers = (site) => distance(site, objective) < site.reachM || legs.some(([a, b]) => lengthInCircle(a, b, site, site.reachM) > 0);
-  // who has a radar and covers somebody comes first; then what reaches furthest
+  // what fires at those who come before what only sees them; then what covers somebody, and what reaches furthest
   const radars = sites.filter((site) => covers(site) || distance(site, objective) < CONCERNS_M)
-    .sort((a, b) => covers(b) - covers(a) || b.hunted - a.hunted || b.reachM - a.reachM);
+    .sort((a, b) => b.hunted - a.hunted || covers(b) - covers(a) || b.reachM - a.reachM);
   // to each his own: what the hunters go for is not for the others
   const hunted = radars.slice(0, scene.others.filter((f) => f.part === 'sead').length).map(({ slot }) => slot);
   return {

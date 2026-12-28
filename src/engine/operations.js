@@ -1,6 +1,7 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
 import { pathLength } from '../core/geo.js';
+import { SESSION } from '../core/limits.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
@@ -35,15 +36,26 @@ const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { alt
  * @param {object} scene
  * @param {object} drawn { removals, before, front, airfield, groups, fighters, radio }: radio, the numbers that choose the frequencies
  * @param {object[]} flights each with its route
- * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number>, refused: object[], notes: object }} the
- *   operations in the order they must run (`$3.groupId` is what the fourth one returns), which of them places each slot, and what the next
- *   draw will need to know
+ * @returns {{ operations: { op: string, input: object }[], owners: (string|null)[], slots: Object<string, number>, refused: object[],
+ *   notes: object }} the operations in the order they must run (`$3.groupId` is what the fourth one returns), the flight that each one is
+ *   for, which of them places each slot, and what the next draw will need to know
  */
 export function writeOperations(world, scene, drawn, flights) {
-  const operations = [];
+  const [operations, owners] = [[], []];
   const slots = {};
-  const push = (op, input) => operations.push({ op, input }) - 1;
-  const context = { world, scene, push, nameFor: createNamer(world.mission.names) };
+  let owner = null;
+  const push = (op, input) => {
+    owners.push(owner);
+    return operations.push({ op, input }) - 1;
+  };
+  /** What is pushed meanwhile is for this flight. */
+  const forFlight = ({ slot }, write) => {
+    owner = slot;
+    const done = write();
+    owner = null;
+    return done;
+  };
+  const context = { world, scene, push, forFlight, nameFor: createNamer(world.mission.names) };
 
   drawn.removals.forEach(({ op, input }) => push(op, input));
   const { date, startS } = world.order;
@@ -60,7 +72,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const isTeam = flights.some((f) => f.hours);
   // in the order in which they were given their stands: those over the objective first
   const written = Object.fromEntries(flights.toSorted((a, b) => (b.part === 'main') - (a.part === 'main'))
-    .map((flight) => [flight.slot, writeFlight(context, flight)]));
+    .map((flight) => [flight.slot, forFlight(flight, () => writeFlight(context, flight))]));
   const routes = flights.map(({ slot }) => written[slot].noted).filter(Boolean);
   // the first group of a site is the one that shoots
   const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
@@ -73,7 +85,8 @@ export function writeOperations(world, scene, drawn, flights) {
   // a column that is there before the players is no longer to be stopped
   const code = scene.objective.march?.isStopped ? 'DESTROY_OBJECTIVE' : GENRES[world.order.genre].success;
   const success = { code, ...objective, ...(friends !== undefined && { friendsId: friends }) };
-  return { operations, slots, refused, notes: { airbases, routes, signals, success, ...(together && { package: together }) } };
+  const notes = { airbases, routes, signals, success, ...(together && { package: together }) };
+  return { operations, owners: owners.map((slot) => (slot === null ? null : written[slot].name)), slots, refused, notes };
 }
 
 /** The forward pad, with its trucks. @returns {string} the pad, for those who start and land there */
@@ -233,23 +246,32 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
  */
 function writeFlight({ world, scene, push, nameFor, padId }, flight) {
   const { base, category, crew, hours } = flight;
-  if (flight.group && !flight.routable) return { name: flight.group.name };
+  // of a route that is not ours, what we wrote last is still what tells it from ours
+  if (flight.group && !flight.routable) return { name: flight.group.name, noted: flight.lastNote };
   const points = pointsOf(world, flight, padId);
   // beside a pad, in a row to the east, as `besidePad` found it clear
   const start = base.airfield ? { start: 'parkingCold', airbaseId: base.airfield.id }
     : base.isOnPad ? { start: 'parkingCold', padId } : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
   const isAi = crew === 'ai';
   const deed = isAi && hours ? deedOf(world, flight) : null;
+  // the hour that somebody gave is his; players take their place at the beginning, whatever the AI had been told before them
+  const startS = flight.opensS || (isAi && hours ? hours.startS : 0);
+  // the base and the hour that somebody chose are his at every draw: the note keeps ours, and never takes his for one of them
+  const { startS: lastS, ...lastPlace } = flight.lastNote?.start ?? {};
+  const isOurPlace = !flight.group || flight.isStartOurs || flight.isMoved;
+  const place = base.airfield ? { airbaseId: base.airfield.id } : placeOf(base);
+  const notedS = flight.opensS ? lastS : startS;
   const noteFor = (groupId) => ({
-    groupId, points: points.map(notedPoint), start: base.airfield ? { airbaseId: base.airfield.id } : placeOf(base),
+    groupId, points: points.map(notedPoint),
+    start: { ...(isOurPlace ? place : lastPlace), ...(notedS !== undefined && { startS: notedS }) },
     ...(hours && { role: flight.teamRole }),
   });
   if (flight.group) {
     const { id: groupId, name } = flight.group;
-    if (flight.isMoved || (isAi && flight.isMovable)) {
-      // from the new start, at the new hour, the last route may ask for what nobody can do
-      push('set_route', { groupId, points: [], touch: false });
-      push('set_start', { groupId, ...start, ...(isAi && hours && { startS: hours.startS }), touch: false });
+    if (flight.isMoved || Math.abs(flight.startsS - startS) > 1) {
+      // from the new start, at the new hour, the last route may ask for what nobody can do: this one asks for no hour yet
+      push('set_route', { groupId, points: points.map(({ etaS, ...point }) => point), touch: false });
+      push('set_start', { groupId, ...(flight.isMoved ? start : { start: startsAs(flight.group) }), startS, touch: false });
     }
     push('set_route', { groupId, points, touch: false });
     if (deed?.task) push('set_task', { groupId, task: deed.task, touch: false });
@@ -260,12 +282,15 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
   const role = isAi ? roleOfAi(world.tables, flight) : flight.role;
   const index = push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,
-    ...start, ...(isAi && { startS: hours.startS }), name, route: points,
+    ...start, ...(isAi && { startS }), name, route: points,
     meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight, scene.objective) },
   });
   if (deed?.task) push('set_task', { groupId: `$${index}.groupId`, task: deed.task, touch: false });
   return { index, ref: `$${index}.groupId`, name, noted: noteFor(`$${index}.groupId`), deed };
 }
+
+/** What `set_start` calls the start that a flight has. */
+const startsAs = ({ route: [{ type }] }) => (type === 'turningPoint' ? 'air' : type);
 
 /** What is known again of a point: where it is, and at what hour or at what pace one comes to it. */
 const notedPoint = ({ pos, altM, speedKmh, etaS, airbaseId, padId }) => (
@@ -278,7 +303,9 @@ function pointsOf(world, flight, padId) {
   const isLow = (name, i) => world.order.genre === 'airDefence' && category === 'helicopter'
     && (['IP', 'OBJ'].includes(name) || ahead[i - 1]?.name === 'OBJ');
   const etaOf = (i) => {
-    if (i === 0) return hours ? Math.round(hours.takeOffS + flyingS(flight, 0, 1)) : overS === undefined ? undefined : hourOfFirst(flight);
+    if (flight.isUnlocked) return undefined;
+    if (i === 0 && hours) return Math.round(hours.onStationS - flyingS(flight, 1, route.key));
+    if (i === 0) return overS === undefined ? undefined : hourOfFirst(flight);
     // the racetrack is flown once more to its end, then home
     return isOnStation(flight) && i + 1 === route.last ? Math.round(hours.untilS + flyingS(flight, route.key, route.last)) : undefined;
   };
@@ -314,9 +341,9 @@ function hourOfFirst({ overS, route: { points }, kmh }) {
  * @param {(target: object) => number|string} idOf the group that a target is
  * @returns {object[]} what the AI cannot do
  */
-function writeTasks({ push }, flights, written, idOf) {
+function writeTasks({ push, forFlight }, flights, written, idOf) {
   const refused = [];
-  flights.filter((f) => written[f.slot].ref !== undefined).forEach((flight) => {
+  flights.filter((f) => written[f.slot].ref !== undefined).forEach((flight) => forFlight(flight, () => {
     const { part, target, route, hours, type } = flight;
     const { ref: groupId, deed } = written[flight.slot];
     const tell = (index, task, params, until) => push('add_task', { groupId, index, task, params, ...(until && { until }), touch: false });
@@ -334,23 +361,23 @@ function writeTasks({ push }, flights, written, idOf) {
     if (job === 'bombPoint') tell(route.key - 1, job, { pos: placeOf(target) });
     if (job === 'attackGroup') tell(route.key - 1, job, { targetId: idOf(target) });
     if (deed?.code) refused.push({ role: 'flight', code: deed.code, params: { type } });
-  });
+  }));
   return refused;
 }
 
 /** One frequency for each flight, and one that they share, on the first channels of the players. @returns {number|null} the shared one */
-function writeRadios({ world: { tables, mission }, push }, flights, written, random) {
+function writeRadios({ world: { tables, mission }, push, forFlight }, flights, written, random) {
   const ours = flights.filter(({ slot }) => written[slot].ref !== undefined);
   const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
   const { commonMhz, bySlot } = tuneTeam(random, ours, { tables, taken });
-  ours.forEach(({ slot, type, crew, group }) => {
+  ours.forEach(({ slot, type, crew, group }) => forFlight({ slot }, () => {
     const { ref: groupId, index } = written[slot];
     const ownMhz = bySlot[slot];
     if (ownMhz !== undefined) push('set_group', { groupId, frequencyMhz: ownMhz, touch: false });
     // of a flight that somebody equipped, the radios are his
     const set = crew === 'players' && !group ? channelsFor(type, { ownMhz, commonMhz }, tables) : null;
     if (set) push('set_radio', { unitIds: `$${index}.unitIds`, ...set, touch: false });
-  });
+  }));
   return commonMhz;
 }
 
@@ -366,6 +393,8 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
       return {
         slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
         startS, takeOffS, onStationS, untilS, ...(isOver && { atS: onStationS }),
+        // no hour at its points: DCS counts them from its start, without the engines
+        ...(flight.isUnlocked && { lateS: SESSION[flight.category].startUpMin * 60 }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not
         ...(target && (part === 'sead' || !target.isObjective) && { targetId: idOf(target) }), why: whyRoute(flight, scene.objective),
       };
