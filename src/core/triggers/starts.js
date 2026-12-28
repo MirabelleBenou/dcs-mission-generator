@@ -16,7 +16,7 @@ import { shareOf } from '../player-checks.js';
 import { freeName, usedNames } from '../edit.js';
 import { groups } from '../views.js';
 import { sentencesOf } from './ours.js';
-import { shortOf, startValues } from './recipes.js';
+import { rolls, shortOf, startValues } from './recipes.js';
 
 const OTHER = { blue: 'red', red: 'blue' };
 const AIRCRAFT = ['plane', 'helicopter'],
@@ -155,9 +155,11 @@ const STARTS = {
     return watched ? { groupId: watched.id, spawnId: called.id } : 'watched';
   },
   convoyLeaves(scene) {
-    const drives = ({ category, route, id }) => category === 'vehicle' && route.length > 1 && !scene.taken.has(id);
-    // what the players have to stop keeps its hours; and it is the enemy that one waits for
-    const last = (group) => 2 * (group === scene.main) + (group.side !== OTHER[scene.side]);
+    const { main } = scene,
+      escorts = ({ id, meta }) => main && id !== main.id && Boolean(meta?.site) && meta.site === main.meta?.site;
+    const drives = (group) => group.category === 'vehicle' && rolls(group) && !scene.taken.has(group.id) && !escorts(group);
+    // the column that the mission is about, not what guards it; then those of the enemy
+    const last = (group) => (group === main ? 0 : group.side === OTHER[scene.side] ? 1 : 2);
     const column = scene.all.filter(drives).sort((a, b) => last(a) - last(b) || byNearest(scene.middle)(a, b))[0];
     return column ? { groupId: column.id, distanceM: clearOf(scene, column, 15000) } : 'column';
   },

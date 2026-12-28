@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
-import { zones } from '../../../src/core/views.js';
+import { groupById, zones } from '../../../src/core/views.js';
 import { scriptProblems, sentenceProblems, sentencesNaming } from '../../../src/core/triggers/check.js';
 import { smallStore, tables } from '../core/helpers.js';
 import { CONVOY, EXAMPLES, HAWK, RESERVE, TARGET, storeWithTriggers } from './helpers.js';
@@ -73,6 +73,37 @@ test('a zone that somebody moved stays there when a word changes, and goes with 
   assert.notEqual(zone().x, before.x);
   does('set_trigger', { sentenceId, values: { around: EXAMPLES.playerNear.around } });
   assert.deepEqual([zone().x, zone().y], [before.x, before.y]);
+});
+
+test('a zone goes with a group that has a way to go, and holds still when the group is gone', async () => {
+  const { store, does } = await smallStore();
+  const zone = () => zones(store.state).at(-1),
+    problems = () => does('list_triggers', {}).sentences[0].problems.map(({ code }) => code);
+  const { sentenceId } = does('add_trigger', { recipe: 'playerNear', values: { ...EXAMPLES.playerNear, spawnId: RESERVE } });
+  const { x, y, units } = groupById(store.state, TARGET);
+  assert.deepEqual([zone().linkedTo, zone().x, zone().y], [null, x, y]);
+  does('add_waypoint', { groupId: TARGET, point: { pos: { x: x + 5000, y } } });
+  assert.deepEqual(problems(), ['ZONE_STAYS_BEHIND']);
+  does('set_trigger', { sentenceId });
+  assert.deepEqual([problems(), zone().linkedTo, zone().x, zone().y], [[], units[0].id, x, y]);
+  // it goes along when the group is moved, and with the next unit when the first one is taken away, without a question
+  does('move_objects', { refs: [group(TARGET)], byBearingDeg: 90, byDistanceM: 1000 });
+  assert.deepEqual([problems(), Math.round(zone().y - y)], [[], 1000]);
+  does('delete_objects', { refs: [{ kind: 'unit', id: units[0].id }] });
+  const [next] = groupById(store.state, TARGET).units;
+  assert.deepEqual([problems(), zone().linkedTo, zone().x, zone().y], [[], next.id, next.x, next.y]);
+  const { broken } = does('delete_objects', { refs: [group(TARGET)], evenIfReferenced: true });
+  assert.ok(!broken.some(({ field }) => field === 'linkUnit'));
+  assert.deepEqual([problems(), zone().linkedTo, zone().x, zone().y], [['REFERENCE_GONE'], null, next.x, next.y]);
+});
+
+test('about a group that comes later and then rolls away, the zone cannot follow: it is said', async () => {
+  const { store, does } = await smallStore();
+  const { x, y } = groupById(store.state, RESERVE);
+  does('add_waypoint', { groupId: RESERVE, point: { pos: { x: x + 5000, y } } });
+  does('add_trigger', { recipe: 'playerNear', values: { around: group(RESERVE), spawnId: CONVOY, side: 'blue' } });
+  assert.equal(zones(store.state).at(-1).linkedTo, null);
+  assert.deepEqual(codesOf(sentenceProblems({ state: store.state, tables })), ['ROLLS_LATER']);
 });
 
 test('a group that no longer waits for the sentence that calls it is said, and waits again', async () => {

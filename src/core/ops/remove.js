@@ -4,7 +4,9 @@ import { findUnit, findZone, locate, putZone, saveGroup, takeOutGroup } from '..
 import { pointsOf, putRoute } from '../route.js';
 import { citationsOfStocks, referencesTo } from '../references.js';
 import { withMeta, withRoot } from '../state.js';
+import { withZonesHeld } from '../links.js';
 import { sentencesNaming } from '../triggers/check.js';
+import { ownZones } from '../triggers/ours.js';
 import { Refusal } from '../refusal.js';
 import { REFUSALS, YES_NO, defineOp, fields, refs } from './define.js';
 import { groupIdOfUnit, resolveRefs } from './refs.js';
@@ -98,7 +100,7 @@ export const deleteObjects = defineOp({
   ],
   returns: {
     deleted: 'the refs that went away',
-    broken: 'the references that led there: those of a stock went away too, the others now lead nowhere',
+    broken: 'the references that led there: those of a stock went away too, a zone that went with it stays, the others now lead nowhere',
   },
   run(ctx, { refs: wanted, evenIfReferenced = false }) {
     const asked = resolveRefs(ctx.state, wanted),
@@ -109,13 +111,18 @@ export const deleteObjects = defineOp({
       .filter(Boolean)
       .map((id) => ({ kind: 'zone', id }));
     const gone = [...found, ...zonesOfTargets],
-      references = referencesTo(ctx.state, gone),
+      own = ownZones(ctx.state, ctx.tables);
+    // the zone of a sentence of ours is no reason to refuse: it goes on with the group, or the sentence says that it is gone
+    const references = referencesTo(ctx.state, gone).filter(
+        ({ by, field }) => field !== 'linkUnit' || by.kind !== 'zone' || !own.has(by.id),
+      ),
       broken = references.filter((r) => r.breaks);
     if (broken.length && !evenIfReferenced) throw new Refusal('STILL_REFERENCED', { references });
     // a target takes its own zone with it, so the targets go first
     const drops = { target: dropTarget, group: dropGroup, unit: (state, id) => dropUnit(ctx, state, id), zone: dropZone };
     let { state } = ctx;
     for (const kind of Object.keys(drops)) for (const ref of found.filter((r) => r.kind === kind)) state = drops[kind](state, ref.id);
+    state = withZonesHeld(ctx.state, state, own);
     const say = (code, { by, field }) => ({ code, params: { by, name: field }, refs: [] }),
       maybe = references.filter((r) => !r.breaks && r.by.kind !== 'target');
     const warnings = [

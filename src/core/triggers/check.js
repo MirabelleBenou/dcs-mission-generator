@@ -7,7 +7,7 @@ import { distance } from '../geo.js';
 import { mentions } from '../mentions.js';
 import { groupById, groups, zones } from '../views.js';
 import { sentencesOf } from './ours.js';
-import { placeOf, refsOfValues, shortOf, zoneOfValues } from './recipes.js';
+import { middleOf, placeOf, refsOfValues, rolls, shortOf, zoneOfValues } from './recipes.js';
 import { SCRIPTS } from './sentences.js';
 import { scriptsOf, warningsOfScript } from './user-scripts.js';
 
@@ -22,6 +22,8 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
 /**
  * What must be said of one of our sentences: `[{ code, params, refs }]`.
  * REFERENCE_GONE, ZONE_APART and FLIGHT_CHANGED: the mission changed since; writing the sentence again puts the last two right.
+ * ZONE_STAYS_BEHIND: what it is about has a way to go, and its zone does not go with it; writing it again puts that right too.
+ * ROLLS_LATER: the same, for a group that comes later; nothing can be done.
  * ALREADY_THERE: it comes true as soon as the mission starts, for somebody who is `distanceM` away; at less than `fitsM` it would wait.
  * NO_ROUTE: the convoy has nowhere to go. THERE_AT_ONCE: the group that it makes appear no longer waits for it. FLIGHT_OF_OTHER_SIDE and
  * OWN_SIDE: a group has changed sides since; the message goes to the enemy of the flight, or an ambush waits for its own side; `side` is
@@ -51,14 +53,17 @@ function exists(state, { kind, id }) {
   return kind === 'target' ? state.meta.targets.some((t) => t.id === id) : zones(state).some((zone) => zone.id === id);
 }
 
-function outOfStep(state, { values, made, recipe }) {
-  const found = [],
+function outOfStep(state, sentence) {
+  const { values, made, recipe } = sentence,
+    found = [],
     units = recipe === 'flightLanded' ? groupById(state, values.flightId).units.map((unit) => unit.id) : null;
   if (units && String(units) !== String(made.unitIds))
     found.push({ code: 'FLIGHT_CHANGED', params: {}, refs: [{ kind: 'group', id: values.flightId }] });
   const zone = made.zoneId && zones(state).find(({ id }) => id === made.zoneId),
-    wanted = zone && zoneOfValues(state, values);
-  if (zone && (distance(zone, wanted) > NEAR_ENOUGH_M || Math.abs(zone.radiusM - wanted.radiusM) > NEAR_ENOUGH_M))
+    wanted = zone && zoneOfValues(state, sentence);
+  if (zone && wanted.carrier && wanted.carrier.id !== zone.linkedTo)
+    found.push({ code: 'ZONE_STAYS_BEHIND', params: {}, refs: [{ kind: 'zone', id: zone.id }] });
+  else if (zone && (distance(zone, wanted) > NEAR_ENOUGH_M || Math.abs(zone.radiusM - wanted.radiusM) > NEAR_ENOUGH_M))
     found.push({ code: 'ZONE_APART', params: { distanceM: distance(zone, wanted) }, refs: [{ kind: 'zone', id: zone.id }] });
   return found;
 }
@@ -100,7 +105,15 @@ function ofZone(state, { values: { flightId, side, distanceM, around, groupId } 
   return [{ code: 'ALREADY_THERE', params: { distanceM: nearestM, fitsM: shortOf(nearestM) }, refs: there.map(refOf) }];
 }
 
-function ofGroups(state, { recipe, values: { target, groupId, spawnId } }) {
+/** Is it about a group that comes later, and then leaves the place where it came? */
+function isLeftLater(state, values) {
+  const middle = middleOf(values),
+    group = middle?.kind === 'group' && middle.id !== values.spawnId && groupById(state, middle.id);
+  return group && group.lateActivation && rolls(group);
+}
+
+function ofGroups(state, { recipe, values }) {
+  const { target, groupId, spawnId } = values;
   const say = (code, id) => ({ code, params: {}, refs: [refOf({ id })] }),
     found = [];
   const losses = recipe === 'reactToLosses' ? groupId : null,
@@ -109,6 +122,7 @@ function ofGroups(state, { recipe, values: { target, groupId, spawnId } }) {
   if (watched && groupById(state, watched).players) found.push(say('PLAYERS_COUNT_AS_DEAD', watched));
   if (spawnId && !groupById(state, spawnId).lateActivation) found.push(say('THERE_AT_ONCE', spawnId));
   if (spawnId && groupById(state, spawnId).players) found.push(say('PLAYERS_APPEAR_LATER', spawnId));
+  if (isLeftLater(state, values)) found.push(say('ROLLS_LATER', middleOf(values).id));
   if (recipe === 'convoyLeaves' && groupById(state, groupId).route.length < 2) found.push(say('NO_ROUTE', groupId));
   return found;
 }

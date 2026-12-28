@@ -86,4 +86,4 @@ function skies(draw) {
 
 const tile = ({ value, chosen, texts: [name, detail, inDcs], onClick }) => el('button', { type: 'button', role: 'radio',
   name: `preset=${value}`, 'aria-checked': String(chosen), title: inDcs, onclick: onClick },
-pictureOf(value), el('b', {}, name), el('small', {}, detail));
+  pictureOf(value), el('b', {}, name), el('small', {}, detail));

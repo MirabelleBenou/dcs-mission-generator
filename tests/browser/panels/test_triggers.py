@@ -352,6 +352,19 @@ def test_a_message_that_goes_to_the_enemy_of_its_flight_goes_back_to_it(tab):
     assert values(mission, 'flightLanded')['side'] == 'blue' and sentences(mission)[0]['problems'] == []
 
 
+def test_the_zone_of_a_column_rolls_with_it_and_it_is_said(online):
+    mission = online().with_terrain().draw('TIR-1', genre='interdiction')
+    mission.tab('triggers')
+    add(mission, 'playerNear')
+    [sentence] = sentences(mission)
+    column = mission.group(sentence['values']['around']['id'])
+    zone = next(zone for zone in mission.ask('list_objects', kind='zone')['items'] if zone['id'] == sentence['zoneId'])
+    assert sentence['problems'] == [] and (zone['x'], zone['y']) == (column['x'], column['y'])
+    assert 'Sa zone avance avec' in mission.page.locator('.mg-said[data-open]').inner_text().replace('\u00a0', ' ')
+    mission.edit()
+    assert mission.page.locator('.mg-zone').count() == 1 and mission.page.locator('.mg-zone-grip').count() == 0
+
+
 def test_the_triggers_of_a_file_are_shown_kept_and_lead_to_the_map(online, small_miz):
     mission = online()
     open_miz(mission, small_miz())

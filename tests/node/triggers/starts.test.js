@@ -103,6 +103,13 @@ test('an objective that the players hold is not what ends the mission', () => {
   assert.equal(groupById(defended, target.id).side, 'blue');
 });
 
+test('the convoy that sets off is the column that the mission is about, not what guards it', () => {
+  for (const seed of ['N1', 'N2', 'N3', 'N4']) {
+    const state = drawn('interdiction', seed);
+    assert.equal(startOf({ state, tables }, 'convoyLeaves', wish).values.groupId, state.meta.objective.group, seed);
+  }
+});
+
 test('a place that is touched on the map becomes a zone, under a name that is free', async () => {
   const { store, does } = await smallStore();
   const spot = { kind: 'spot', name: 'Place', pos: { x: 1000, y: 2000 }, radiusM: 100 };
