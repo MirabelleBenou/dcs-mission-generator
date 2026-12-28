@@ -15,9 +15,9 @@
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
  * @property {(view: string) => void} show   a panel, or 'map'
- * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'terrain'|'view') => void) => void} onChange
- *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool': those of the
- *   session; 'terrain', 'view': the property changed
+ * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'offer'|'terrain'|'view') => void) => void} onChange
+ *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool', 'offer': those
+ *   of the session; 'terrain', 'view': the property changed
  *
  * @typedef {Object} Work
  * @property {string} id         under which it is kept on the device
@@ -63,6 +63,7 @@ export function createApp({ sayRefusal } = {}) {
       app.session.selection.subscribe(() => tell('selection'));
       app.session.many.subscribe(() => tell('selection'));
       app.session.tool.subscribe(() => tell('tool'));
+      app.session.offer.subscribe(() => tell('offer'));
       app.panel = 'mission';
       tell('mission');
     },

@@ -54,7 +54,7 @@ def chosen(editor, group):
 
 def test_it_follows_the_point_that_is_dragged_and_comes_back_with_undo(editor):
     group = flight(editor)
-    editor.look(NORTH_EAST, 12)
+    editor.look((NORTH_EAST[0] - 1000, NORTH_EAST[1]), 12)       # on a phone, the profile and the bar take the bottom of the map
     profile = chosen(editor, group)
     before, line = profile.drawn('edge'), profile.drawn('line')
     x, y = editor.hold('point 1')

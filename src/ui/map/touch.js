@@ -91,6 +91,7 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
 
   return (grip, shift) => {
     const [kind, number] = grip.split(' '), id = Number(number), { session } = app, { state } = session.store, tool = session.tool.get();
+    if (kind === 'offer') return void session.offer.get()?.take();
     if (kind.startsWith('several')) return void app.show('mission');
     if (mode() === 'edit' && tool.name === 'choose' && (tool.options.several || shift)) return void addOrTakeOut(grip);
     // with the flight tool in hand, a flight on its parking hides the base from the finger: it is the base that is meant
