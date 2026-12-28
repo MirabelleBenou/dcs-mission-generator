@@ -46,16 +46,28 @@ export function caught(operations, owners, context) {
   return { refused: distinct(refused), operations: left.map(({ op, input }) => ({ op, input })), moved: (value) => renamed(value, places) };
 }
 
-/** The first operation that the core refuses, and why. */
+/**
+ * The first operation that the core refuses, and why. The side of an airfield that nobody uses is not tried: a front has dozens of them,
+ * the core cannot refuse one that the mission has, and they would take half of the time.
+ */
 function failureOf(operations, context) {
+  const used = new Set(operations.flatMap(({ op, input }) => (op === 'set_airbase' ? [] : airbasesIn(input))));
+  const tried = operations.map((operation, index) => ({ ...operation, index }))
+    .filter(({ op, input }) => op !== 'set_airbase' || used.has(input.airbaseId));
+  const places = new Map(tried.map(({ index }, place) => [index, place]));
   try {
-    runOperation(context, 'apply_batch', { label: 'draw', operations: operations.map(({ op, input }) => ({ op, input })), dryRun: true });
+    const batch = tried.map(({ op, input }) => ({ op, input: renamed(input, places) }));
+    runOperation(context, 'apply_batch', { label: 'draw', operations: batch, dryRun: true });
     return { index: null };
   } catch (error) {
     if (!(error instanceof Refusal) || !Number.isInteger(error.params?.index)) throw error;
-    return { index: error.params.index, code: error.params.code };
+    return { index: tried[error.params.index].index, code: error.params.code };
   }
 }
+
+/** The airfields that an operation names, for a start or for a landing. */
+const airbasesIn = ({ route = [], points = [], ...start }) => [start, ...route, ...points].map(({ airbaseId }) => airbaseId)
+  .filter((id) => id !== undefined);
 
 /** Without one of them, and without those that lean on what it would have returned. */
 function withoutOne(operations, gone) {
