@@ -148,7 +148,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
 | settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `restore_group` |
-| tasks | `add_task`, `move_task`, `remove_task`, `set_ai_option` |
+| tasks | `add_task`, `change_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
@@ -206,11 +206,12 @@ set_weather({
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
 - `data/tables/loadouts.json` is ours: by type, `{ id, roles, from, name: { fr, en }, pylons, fuelShare?, origin }`. `data/tables/pylons.json` holds the stations, the rules between them and the masses of DCS. Both come from `tools/tables/build_loadouts.py`, which refuses a loadout that DCS would not take; the words are in `our_loadouts.py`.
 
-**What a group is told at a point.** Three operations, and one list for a point: `tasksAt(state, groupId, index)` gives `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`, in the order in which DCS reads it. Something that we do not know shows under its DCS name (`dcs`), and keeps its place and its text.
+**What a group is told at a point.** Four operations on the tasks, and one list for a point: `tasksAt(state, groupId, index)` gives `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`, in the order in which DCS reads it. Something that we do not know shows under its DCS name (`dcs`), and keeps its place and its text.
 
 - `add_task({ groupId, index, task, params, position?, until?, when?, name?, enabled? })`. The names are those of `src/core/jobs.js`: `attackGroup`, `attackUnit`, `attackScenery`, `bombPoint`, `bombRunway`, `orbit`, `escort`, `follow`, `land`, `refuel`, `pickUp`, `dropOff`, `waitForTransport`, `fireAtPoint`, `hold`, `engageGroup`, `engageInZone`, `engageTargets`, `cap`, `sweep`, `cas`, `sead`, `antiShip`, `tanker`, `awacs`, `fac`, `designate`, `setFrequency`, `tacan`, `switchWaypoint`, `runScript`. The schema of `params` depends on the task: `taskParams()` of `src/core/ops/jobs.js` gives them all, as plain JSON.
 - `until: { durationS?, atS?, flag? }` says when it stops (`atS`: at that hour, in seconds from the start of the mission, however late the group came); `when: { flag?, chancePct? }` on what it starts.
-- `name` is what the author calls the task, and `enabled: false` leaves it in the list without doing it. To change a task, a screen takes it away and writes it again: it gives both back, as `tasksAt` says them. A task that a point has once (`cap`, `sead`…) keeps them by itself.
+- `name` is what the author calls the task, and `enabled: false` leaves it in the list without doing it. A task that a point has once (`cap`, `sead`…) keeps both when it is given again.
+- `change_task({ groupId, index, taskIndex, toIndex?, params?, until?, when?, name?, enabled? })` changes a task that is there, or takes it to another point (at the end of its list). Give only what changes, and `null` for what is left out from now on: **everything else stays as the file has it**, even what `tasksAt` does not show (the number of passes, what is dropped at each, the name of a forward controller, a condition that we have no word for). Example: `change_task({ groupId, index: 2, taskIndex: 0, params: { altM: 3000, fromDeg: null } })`. A new `targetId` keeps the kind of weapon, and an escort then goes to the end of the route of the new flight. It refuses what `add_task` refuses, but for the role of the flight.
 - `move_task({ groupId, index, taskIndex, toTaskIndex })` changes the order.
 - An escort goes with the other flight as far as `untilIndex` in the route of that one, or to its end.
 - `jobsFor(category, task)` says what a group can be told with this task of DCS. **The DCS editor takes away without a word what is out of place** when it opens a mission: here it is refused (`TASK_NOT_FOR_ROLE`, with the tasks that would do), and `TASK_OUT_OF_PLACE` finds what a change of task left behind.
@@ -521,7 +522,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `jobs.js`, `words.js` | what each task needs, starts from and goes to; its sentence (`job.<name>`, `job.<name>.ask` in the list), and whether a real mission has shown it (`isSeen`) |
 | `pick.js`, `target.js` | something shown with a finger on the map: `pickOnMap(app, { text, onTouch })`; while it lasts, the map chooses and moves nothing |
 
-A task of the core with a new param needs a brick in `task_fields.js`; one that has none keeps its value. Changing a task writes it again in its place: what we cannot write as it was (a task or a condition of DCS that we do not know) is shown, kept, and can only be taken away.
+A task of the core with a new param needs a brick in `task_fields.js`, and in `job-forms.js` the DCS fields that it writes (`WRITES`); one that has no brick keeps its value. The card gives `change_task` only what changes, so what it does not show stays. A task or a condition that we do not know is only shown, with its name of DCS.
 
 | file of `src/ui/` | what it holds |
 |---|---|

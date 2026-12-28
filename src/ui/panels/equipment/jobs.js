@@ -96,12 +96,12 @@ export function suggestions(state, group, may) {
   const partners = groups(state).filter(({ id, side, category }) => id !== group.id && side === group.side && category === group.category)
     .sort((a, b) => b.players - a.players).slice(0, MOST_SUGGESTED);
   const target = aim?.kind === 'target' && targets.find(({ id }) => id === aim.id), sides = airbaseSides(state);
+  const airfieldId = target?.airfieldId ?? null;              // a bridge, a building: a target without an airfield
   return [
     foe && foe.category !== 'static' && ['attackGroup', 'engageGroup', 'designate'].map(job => ({ job, params: { targetId: foe.id } })),
     foe && foe.category === 'static' && { job: 'attackUnit', params: { unitId: foe.units[0].id } },
-    target && target.airfieldId !== undefined && sides[target.airfieldId] !== group.side
-      && { job: 'bombRunway', params: { airbaseId: target.airfieldId } },
-    target && target.airfieldId === undefined && ['attackScenery', 'bombPoint']
+    airfieldId !== null && sides[airfieldId] !== group.side && { job: 'bombRunway', params: { airbaseId: airfieldId } },
+    target && airfieldId === null && ['attackScenery', 'bombPoint']
       .map(job => ({ job, params: { pos: { x: target.x, y: target.y } } })),
     ['plane', 'helicopter'].includes(group.category) && partners.map(({ id }) => ({ job: 'escort', params: { targetId: id } })),
   ].flat().filter(one => one && may(one.job));

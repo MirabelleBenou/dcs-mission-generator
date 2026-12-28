@@ -41,14 +41,14 @@ function settings(app, group, place) {
     act(app, 'remove_task', { groupId: group.id, index, taskIndex }, 'op.removeTask');
   } });
   if (entry.option) return [note(t('task.isOption')), order, remove];
-  // what we cannot write again as it was is only shown: changing one thing would lose the rest
+  // a condition that we have no words for: its neighbours are not shown as if they were all
   if (!task || until?.other || when?.other) return [note(t('task.kept')), order, remove];
   const again = changer(app, group, place);
   return [
-    ...paramFields(app, group, { entry, index, change: params => again({ params: { ...entry.params, ...params } }) }),
+    ...paramFields(app, group, { entry, index, change: params => again({ params }) }),
     group.route.length > 1 && select({ label: t('task.point'), name: 'task.point', value: String(index),
       options: group.route.map((_, i) => ({ value: String(i), label: pointName(group, i) })),
-      onChange: value => again({}, Number(value)) }),
+      onChange: value => again({ toIndex: Number(value) }) }),
     conditions(app, entry, again),
     // only a file has tasks that are switched off: one that is not to be done is otherwise taken away
     !entry.enabled && tick({ label: t('task.enabled'), name: 'task.enabled', value: false, onChange: on => { again({ enabled: on }); } }),
@@ -61,7 +61,7 @@ const MINUTE_S = 60;
 
 /** When it stops, and on what condition it starts. Those that nobody set stay out of sight. */
 function conditions(app, { task, until, when }, again) {
-  const stop = change => again({ until: { ...until, ...change } }), start = change => again({ when: { ...when, ...change } });
+  const stop = until => again({ until }), start = when => again({ when });
   const flag = (name, value, change) => textField({ label: t(`task.${name}`), name: `task.${name}`, value: value ?? '',
     check: typed => change({ flag: typed.trim() || undefined }), onChange: () => {} });
   const { takesTime } = JOBS[task];
@@ -81,22 +81,16 @@ function conditions(app, { task, until, when }, again) {
     body: () => [el('div', { class: 'mg-two' }, ...fields)] });
 }
 
-const without = things => Object.fromEntries(Object.entries(things ?? {}).filter(([, value]) => value !== undefined));
+/** What the core leaves out: null, where the screen has nothing. */
+const orNull = things => Object.fromEntries(Object.entries(things).map(([name, value]) => [name, value ?? null]));
 
-/** Writes the task again with something else, in its place or at another point: one step of undo. */
-function changer(app, group, { entry, index, taskIndex }) {
-  return (changes, to = index) => {
-    const { params, until, when, name, enabled } = { ...entry, ...changes }, [stop, start] = [until, when].map(without);
-    const isThere = to === index;
-    const operations = [
-      { op: 'remove_task', input: { groupId: group.id, index, taskIndex } },
-      { op: 'add_task', input: { groupId: group.id, index: to, task: entry.task, params: without(params),
-        ...(isThere && { position: taskIndex }), ...(name && { name }), ...(!enabled && { enabled }),
-        ...(Object.keys(stop).length && { until: stop }), ...(Object.keys(start).length && { when: start }) } },
-    ];
-    const why = tryTo(app, 'apply_batch', { label: 'op.task', operations }, 'op.task');
-    if (!why && !isThere) {
-      openTask.key = `${group.id} ${to} ${tasksAt(app.store.state, group.id, to).length - 1}`;
+/** Changes one thing of the task: all that the card does not show stays as the file has it. One step of undo. */
+function changer(app, group, { index, taskIndex }) {
+  return ({ params, until, when, ...others }) => {
+    const given = Object.entries({ params, until, when }).filter(([, things]) => things).map(([name, things]) => [name, orNull(things)]);
+    const why = tryTo(app, 'change_task', { groupId: group.id, index, taskIndex, ...others, ...Object.fromEntries(given) }, 'op.task');
+    if (!why && others.toIndex !== undefined) {
+      openTask.key = `${group.id} ${others.toIndex} ${tasksAt(app.store.state, group.id, others.toIndex).length - 1}`;
       app.show(app.panel);
     }
     return why;

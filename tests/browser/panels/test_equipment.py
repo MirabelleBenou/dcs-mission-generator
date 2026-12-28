@@ -124,6 +124,9 @@ def test_one_aircraft_is_armed_alone_and_gives_what_it_has_to_the_flight(new_fli
     raw = mission.ask('get_object', ref={'kind': 'group', 'id': mission.id}, parts=['raw'])['object']['raw']['units']
     same = [[unit.get(key) for key in ('livery_id', 'Radio', 'AddPropAircraft', 'payload')] for unit in raw]
     assert same[0] == same[1] == same[2] and raw[2]['Radio'][0]['channels'][2] == 140
+    mission.fold('group.radio')
+    mission.field('radio.copy').click()                                                      # nothing is left to give: it says so
+    mission.page.locator('#toast.show', has_text=mission.text('equipment.copy.already')).wait_for()
 
 
 def test_the_livery_of_the_country_first_and_that_of_the_squadron_by_its_folder(new_flight):

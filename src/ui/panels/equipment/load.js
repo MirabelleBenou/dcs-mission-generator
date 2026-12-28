@@ -10,7 +10,8 @@ import { refusalText } from '../../refusals.js';
 import { sayWarnings } from '../run.js';
 import { kilos, loadsOf, massOf, readyMade, weaponsText } from './carried.js';
 import { pylonFields } from './pylons.js';
-import { LEAST_FUEL, aircraftOf, alike, scopeRow } from './scope.js';
+import { LEAST_FUEL } from './copy.js';
+import { aircraftOf, alike, scopeRow } from './scope.js';
 
 /** @param {import('../../app.js').App} app @param {import('../../../core/views.js').GroupView} group */
 export function loadSection(app, group) {

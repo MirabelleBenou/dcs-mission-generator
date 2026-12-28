@@ -1664,6 +1664,11 @@
  "equipment.copy.radio": "Copy these channels to the whole flight",
  "equipment.copy.fittings": "Copy these settings to the whole flight",
  "equipment.copy.everything": "Copy its equipment to the whole flight",
+ "equipment.copy.channel": "channel {channel} of {radio} ({mhz} MHz)",
+ "equipment.copy.setting": "setting {name}",
+ "equipment.copy.left": "Copied to the flight, except what the editor cannot write: {list}.",
+ "equipment.copy.nothing": "Nothing is copied. The editor cannot write: {list}.",
+ "equipment.copy.already": "The whole flight has it already.",
 
  "load.different": "{n} different loadouts",
  "load.fuel.short": "{share} fuel",

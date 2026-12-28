@@ -12,6 +12,7 @@ import { TARGET_KINDS, lookFor } from '../contacts.js';
 import { GROUND_FIRE, WEAPON_KINDS, weaponKindsFor, weaponNumber } from '../weapons.js';
 import { engageLike, speaksAsNato } from '../tasks.js';
 import { entriesOf, deedOf } from '../entries.js';
+import { problemWith } from '../schema.js';
 import { typeInfo } from '../tables.js';
 import { airbaseSides } from '../views.js';
 import { hasFrequency } from '../fitness.js';
@@ -389,3 +390,62 @@ export const FORMS = {
   },
   runScript: { params: fields({ lua: { ...TEXT, minLength: 1 } }), make: (who, { lua }) => ({ command: lua }) },
 };
+
+// ---------------------------------------------------------------- a change of some params
+
+/** The fields of DCS that each param stands for. A test tries them all: a param that writes more than this would lose what it changes. */
+const WRITES = {
+  targetId: ['groupId'],
+  unitId: ['unitId'],
+  airbaseId: ['runwayId'],
+  pos: ['x', 'y'],
+  weapon: ['weaponType'],
+  fromDeg: ['directionEnabled', 'direction'],
+  altM: ['altitudeEnabled', 'altitude', 'altitudeEdited'],
+  groupAttack: ['groupAttack'],
+  pattern: ['pattern'],
+  speedKmh: ['speed', 'speedEdited'],
+  engageWithinKm: ['engagementDistMax'],
+  targets: ['targetTypes', 'noTargetTypes', 'value'],
+  offsetM: ['pos'],
+  untilIndex: ['lastWptIndex', 'lastWptIndexFlag', 'lastWptIndexFlagChangedManually'],
+  durationS: ['durationFlag', 'duration'],
+  groupIds: ['groupsForEmbarking', 'distribution', 'distributionFlag'],
+  radiusM: ['zoneRadius'],
+  carrier: ['selectedType'],
+  rounds: ['expendQtyEnabled', 'expendQty'],
+  priority: ['priority'],
+  maxDistanceKm: ['maxDistEnabled', 'maxDist'],
+  laserCode: ['designation', 'laserCode'],
+  mhz: ['frequency'],
+  modulation: ['modulation'],
+  channel: ['channel', 'frequency'],
+  band: ['modeChannel', 'system', 'frequency'],
+  callsign: ['callsign'],
+  toIndex: ['goToWaypointIndex', 'nWaypointIndx'],
+  lua: ['command'],
+};
+/** What goes with the target: the same weapon has another number, and the point where to leave the other flight is one of its route. */
+const FOLLOWS = { targetId: ['weapon', 'untilIndex'], unitId: ['weapon'] };
+
+/**
+ * The fields of DCS to write when some params of a task change, and no other: a file holds more than we read (the number of passes, the
+ * name of a controller). A field without a value goes away. `who` is where the task goes.
+ * @param {Object} now  its params, as `entryView` reads them
+ * @param {Object} changes  null for one that is left out from now on
+ */
+export function changedFields(who, job, now, changes) {
+  const { params: schema, make } = FORMS[job],
+    isKnown = (name) => Object.hasOwn(now, name) && !problemWith(schema.properties[name], now[name]);
+  const following = Object.keys(changes)
+    .flatMap((name) => FOLLOWS[name] ?? [])
+    .filter((name) => schema.properties[name] && !Object.hasOwn(changes, name) && isKnown(name));
+  // `untilIndex` is not kept: it counted in the route of the one before, so the new one is followed to its end
+  const kept = [...schema.required, ...following.filter((name) => name !== 'untilIndex')].map((name) => [name, now[name]]),
+    asked = Object.entries({ ...Object.fromEntries(kept), ...changes }).filter(([, value]) => value !== null),
+    made = make(who, Object.fromEntries(asked));
+  return Object.fromEntries([...Object.keys(changes), ...following].flatMap((name) => WRITES[name]).map((field) => [field, made[field]]));
+}
+
+/** Where a task stands, for the few that write it. */
+export const placeFields = ({ index }, job) => (job === 'switchWaypoint' ? { fromWaypointIndex: index + 1 } : {});

@@ -1664,6 +1664,11 @@
  "equipment.copy.radio": "Copier ces canaux à tout le vol",
  "equipment.copy.fittings": "Copier ces réglages à tout le vol",
  "equipment.copy.everything": "Copier son équipement à tout le vol",
+ "equipment.copy.channel": "canal {channel} de {radio} ({mhz} MHz)",
+ "equipment.copy.setting": "réglage {name}",
+ "equipment.copy.left": "Copié au vol, sauf ce que l’éditeur ne sait pas écrire : {list}.",
+ "equipment.copy.nothing": "Rien n’est copié. L’éditeur ne sait pas écrire : {list}.",
+ "equipment.copy.already": "Tout le vol l’a déjà.",
 
  "load.different": "{n} emports différents",
  "load.fuel.short": "{share} de carburant",

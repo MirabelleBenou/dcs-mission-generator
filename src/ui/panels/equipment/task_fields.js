@@ -39,15 +39,14 @@ const measure = ({ unit, shown, kept }, { value, min = 0, max, ...options }) => 
 /**
  * @param {import('../../app.js').App} app
  * @param {import('../../../core/views.js').GroupView} group
- * @param {{ entry: Object, index: number, change: (params: Object) => string }} parts  `change` writes the task again with these params
+ * @param {{ entry: Object, index: number, change: (params: Object) => string }} parts  `change` takes only those that change, undefined
+ *   for one that is left out
  * @returns {HTMLElement[]}
  */
 export function paramFields(app, group, { entry, index, change }) {
   const { task, params } = entry, { properties } = taskParams()[task], names = Object.keys(properties).filter(name => FIELDS[name]);
   const fields = names.map(name => FIELDS[name]({ app, group, task, index, params, value: params[name], limits: properties[name],
-    label: t(`task.${name}`), name: `task.${name}`,
-    // the end that was chosen is a point of the route of the one that was followed
-    set: value => change({ [name]: value, ...(name === 'targetId' && { untilIndex: undefined }) }) })).filter(Boolean);
+    label: t(`task.${name}`), name: `task.${name}`, set: value => change({ [name]: value }) })).filter(Boolean);
   const [wide, narrow] = [true, false].map(wanted => fields.filter(element => element.matches('.mg-wide') === wanted));
   return [...wide, narrow.length > 0 && el('div', { class: 'mg-two' }, ...narrow)].filter(Boolean);
 }
@@ -127,7 +126,7 @@ const plain = ({ label, name, value, set, limits }, unit) =>
   optionalNumber({ label, name, unit, value, min: limits.minimum, max: limits.maximum,
   onChange: set });
 
-/** By the name of the param. One that has none here keeps its value: it is written again as it was. */
+/** By the name of the param. One that has none here keeps its value. */
 const FIELDS = {
   targetId: groupList,
   unitId: parts => shownOnMap(parts, 'unitId', unitName(parts.app.store.state, parts.value)),
