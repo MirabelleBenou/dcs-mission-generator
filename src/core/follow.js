@@ -1,18 +1,22 @@
 /**
- * When the objective moves, the flights that were going to it go on going to it: the points that were aimed at it move as much, in the same
- * operation, so one step of undo puts everything back. `runOperation` asks it of every operation: none has to think of it. One that drives
- * is met on its way: a flight follows the place where it meets it, not the start of the column.
+ * When the objective moves, the flights that were going to it go on going to it: the points that were aimed at it move as much, and so do
+ * the places that their tasks aim at, in the same operation, so one step of undo puts everything back. `runOperation` asks it of every
+ * operation: none has to think of it. One that drives is met on its way: a flight follows the place where it meets it, not the start of
+ * the column.
  */
-import { assign } from './lua.js';
+import { assign, get, relist, setIn } from './lua.js';
 import { asUntouched, findGroup, saveGroup } from './edit.js';
+import { ENTRIES, deedOf, entriesOf, withParams } from './entries.js';
 import { distance, headingTo } from './geo.js';
 import { isAircraft, placeOf } from './kinds.js';
 import { AIMED_WITHIN_M } from './limits.js';
+import { heldGroups } from './locks.js';
 import { STRIKES, meetingMoved, meetingPlace } from './player-checks.js';
 import { pointsOf, putRoute } from './route.js';
 import { withMeta } from './state.js';
 import { roleOf } from './tasks.js';
 import { groupById, groupOfUnit, groups } from './views.js';
+import { indexOf } from './walk.js';
 import { Refusal } from './refusal.js';
 
 const SAME_PLACE_M = 1;
@@ -36,6 +40,30 @@ function aimedAt(state, flight, place) {
   });
 }
 
+/** The tasks that say a place: where to bomb, to look for targets, to fire, to put troops down. */
+const AT_A_PLACE = ['Bombing', 'AttackMapObject', 'EngageTargetsInZone', 'FireAtPoint', 'Land', 'Disembarking'];
+
+const isAimedAt = (place) => (entry) => {
+  const { id, params } = deedOf(entry);
+  return AT_A_PLACE.includes(id) && distance(placeOf(params), place) < AIMED_WITHIN_M;
+};
+
+/** How many tasks of a group say the place of the objective. */
+const tasksAimedAt = (table, place) => pointsOf(table).flatMap((point) => entriesOf(point).filter(isAimedAt(place))).length;
+
+/** The point with the tasks that were aimed at a place aimed at where it is now. */
+function withAim(point, place, by) {
+  const isAimed = isAimedAt(place),
+    entries = entriesOf(point);
+  if (!entries.some(isAimed)) return point;
+  const moved = entries.map((entry) => {
+    if (!isAimed(entry)) return entry;
+    const { x, y } = placeOf(deedOf(entry).params);
+    return withParams(entry, { x: x + by.x, y: y + by.y });
+  });
+  return setIn(point, ENTRIES, relist(get(point, ...ENTRIES), moved));
+}
+
 /** The notes of the generator with these points moved: the route is still its own, and the next draw may write another. */
 function withNotes(state, groupId, indexes, by) {
   const routes = writtenRoutes(state),
@@ -46,11 +74,12 @@ function withNotes(state, groupId, indexes, by) {
   return withMeta(state, { generator: { ...generator, summary: { ...generator.summary, routes: next } } });
 }
 
-function moveFlight(ctx, state, flight, indexes, by) {
+function moveFlight(ctx, state, flight, { indexes, from, by }) {
   const placement = findGroup(state, flight.id),
     points = pointsOf(placement.table).map((point, i) => {
-      const { x, y } = placeOf(point);
-      return indexes.includes(i) ? assign(point, { x: x + by.x, y: y + by.y }) : point;
+      const { x, y } = placeOf(point),
+        aimed = withAim(point, from, by);
+      return indexes.includes(i) ? assign(aimed, { x: x + by.x, y: y + by.y }) : aimed;
     });
   const { table } = putRoute({ ...ctx, state }, placement, points),
     saved = saveGroup(state, placement, table);
@@ -92,7 +121,8 @@ const changedBy = (state, refs) =>
  * @param {object} before  the state before the operation
  * @param {object} after  the state that it gives
  * @param {{ kind: string, id: number }[]} changed  what it changed
- * @returns {{ state: object, followed: { groupId: number, name: string, indexes: number[], byBearingDeg: number, byDistanceM: number }[] }}
+ * @returns {{ state: object, followed: { groupId: number, name: string, indexes: number[], tasks: number, byBearingDeg: number,
+ *   byDistanceM: number }[] }}  `tasks`: how many of its tasks aim at the new place
  */
 export function followObjective(ctx, before, after, changed) {
   const followed = [],
@@ -100,21 +130,23 @@ export function followObjective(ctx, before, after, changed) {
     [old, now] = [before, after].map(standing);
   if (before === after || was !== is || !old || !now || old === now) return { state: after, followed };
   const moved = changedBy(after, changed),
-    isOfThem = attacks(before, old);
-  const flights = groups(after).filter(
-    (flight) => isAircraft(flight.category) && isOfThem(flight) && !moved.has(flight.id) && !flight.meta?.locked,
-  );
+    isOfThem = attacks(before, old),
+    held = heldGroups(after),
+    { groups: all } = indexOf(after.docs.mission.root);
   let state = after;
-  for (const flight of flights) {
+  // what moved by itself took its points along, but its tasks still say the former place; guns have only tasks to follow
+  for (const flight of groups(after).filter((group) => isOfThem(group) && !held.has(group.id))) {
     const from = meetingPlace(before, flight),
       to = meetingMoved(after, from);
     if (!to || distance(from, to) < SAME_PLACE_M) continue;
-    const indexes = aimedAt(before, flight, from);
-    if (!indexes.length) continue;
+    const goes = isAircraft(flight.category) && !moved.has(flight.id),
+      indexes = goes ? aimedAt(before, flight, from) : [],
+      tasks = tasksAimedAt(all.get(flight.id).table, from);
+    if (!indexes.length && !tasks) continue;
     try {
-      state = moveFlight(ctx, state, flight, indexes, { x: to.x - from.x, y: to.y - from.y });
+      state = moveFlight(ctx, state, flight, { indexes, from, by: { x: to.x - from.x, y: to.y - from.y } });
       const how = { byBearingDeg: headingTo(from, to), byDistanceM: distance(from, to) };
-      followed.push({ groupId: flight.id, name: flight.name, indexes, ...how });
+      followed.push({ groupId: flight.id, name: flight.name, indexes, tasks, ...how });
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
     }
