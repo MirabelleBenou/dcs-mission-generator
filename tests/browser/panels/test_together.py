@@ -133,7 +133,7 @@ def test_a_draw_is_shown_whole_with_the_flights_of_the_ai(online, width, touch, 
         page.wait_for_function("missionGenerator.store.state.meta.generator.order.seed !== 'TIR-1'")
     page.wait_for_timeout(300)                                         # the profile takes its place under the map
     seen = page.evaluate(SEEN)
-    assert len(seen['spots']) > 4                                      # the four flights and what they go for: another draw has any number
+    assert {'FLT-01', 'FLT-02', 'FLT-03', 'FLT-04'} <= set(seen['spots']), sorted(seen['spots'])
     assert {name: lost for name, spots in seen['spots'].items() if (lost := outside(seen['frame'], spots))} == {}
 
 

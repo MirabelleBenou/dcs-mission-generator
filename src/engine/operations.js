@@ -328,8 +328,8 @@ function writeTasks({ push }, flights, written, idOf) {
     }
     const led = flights.find((f) => f.slot === flight.leads);
     if (part === 'escort' && job && written[led.slot].ref !== undefined) {
-      const params = { targetId: written[led.slot].ref, untilIndex: led.route.last };
-      tell(route.key, job, { ...params, ...(job === 'escort' && { engageWithinKm: ESCORT_WITHIN_KM }) });
+      const params = { targetId: written[led.slot].ref, engageWithinKm: ESCORT_WITHIN_KM, untilIndex: led.route.last };
+      tell(route.key, job, params);
     }
     if (job === 'bombPoint') tell(route.key - 1, job, { pos: placeOf(target) });
     if (job === 'attackGroup') tell(route.key - 1, job, { targetId: idOf(target) });
