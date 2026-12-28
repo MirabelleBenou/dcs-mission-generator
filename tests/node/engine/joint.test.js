@@ -26,7 +26,7 @@ const EAGLES = { type: 'F-15C', count: 2, role: 'escort' };
 const byAi = (flight) => ({ ...flight, crew: 'ai' });
 /** The set that this is all about: fighters over the objective, planes that open the way for helicopters, and somebody for the radars. */
 const joint = (changes = {}, crew = (flight) => flight) => orderWith({
-  period: 'modern', sessionMin: 90, ...changes,
+  period: 'modern', sessionMin: 90, extras: { fighters: true }, ...changes,
   players: { flights: [crew(MIRAGES), crew(PHANTOMS), HINDS, crew(FALCONS)], ...changes.players },
 });
 const teamIn = (state) => state.meta.generator.summary.package;
@@ -91,14 +91,16 @@ test('a flight alone, or several of the same kind without a role, are drawn as b
   }
 });
 
-test('the enemy answers what comes: fighters for who keeps the sky, one for one at most; a radar for who hunts one; else neither', () => {
+test('the enemy answers what comes: the fighters that were asked for, one for one at most; a radar for who hunts one; else neither', () => {
   const foes = (flights, changes) => {
     const { after, result } = play(joint({ players: { flights }, ...changes }), syria);
     const fighters = inSlot(after, 'fighters').reduce((sum, g) => sum + g.units.length, 0);
     return { fighters, radars: ['short', 'medium'].flatMap((slot) => inSlot(after, slot)).length, budget: result.summary.budget };
   };
   const objective = { kind: 'depot' };
-  const alone = foes([HINDS], { objective });
+  const unasked = { objective, extras: {} };
+  const alone = foes([HINDS], unasked);
+  assert.equal(foes([HINDS, MIRAGES], unasked).fighters, 0, 'nobody comes who was not asked for');
   const covered = foes([HINDS, MIRAGES], { objective });
   assert.deepEqual([alone.fighters, covered.fighters], [0, 2]);
   assert.equal(covered.budget - alone.budget, 4, 'the air cover brings its fighters, and no tank');

@@ -224,13 +224,14 @@ function checkApart({ members, say }) {
   }));
 }
 
-/** Whoever keeps the sky meets somebody, and only then. */
+/** Whoever keeps the sky meets somebody when the order asks for fighters, and nobody when it does not. */
 function checkFighters({ all, order, team: { atS: H }, members, told, say }) {
   const cover = members.filter((m) => COVER.has(m.role)).reduce((sum, m) => sum + m.count, 0);
   const foes = all.filter((g) => g.meta?.role === 'fighters');
   const count = foes.reduce((sum, g) => sum + g.units.length, 0);
+  if (count && !order.extras.fighters && foes.some((g) => g.meta.source === 'generated')) say('J11 somebody comes unasked', '', count);
   if (!cover) return;
-  if (!count && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE')) say('J11 nobody comes');
+  if (!count && order.extras.fighters && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE')) say('J11 nobody comes');
   if (order.difficulty !== 'hard' && count > cover) say('J11 more than one for one', '', `${count} ${cover}`);
   foes.filter((g) => g.meta.source === 'generated').forEach((g) => {
     // from its station on, it goes back and forth between two places
