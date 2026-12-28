@@ -3,6 +3,8 @@
 import { offset } from '../core/geo.js';
 import { roundDeg, roundM } from './geometry.js';
 import { rangeOf, threatPoints } from '../core/budget.js';
+import { countryHas } from '../core/tables.js';
+import { PARTS } from '../core/templates-own.js';
 
 export const LEVELS = ['easy', 'normal', 'hard'];
 
@@ -47,25 +49,31 @@ export function typeInYear(type, year, eras, tables) {
  *           headingDeg?: number, x?: number, y?: number }} options headingDeg: towards the threat, or along the road
  * @param {object} tables
  * @returns {{ id: string, name: object, role: string, family: string, level: string, layout: string, moving: boolean,
- *             units: { type: string, category: 'vehicle'|'static', part: string, x: number, y: number, headingDeg: number }[],
+ *             units: { type: string, category: 'vehicle'|'static', part: string, x: number, y: number, headingDeg: number,
+ *             look?: import('../core/looks.js').Look }[],
  *             country: string, skill: string, alarm: number, dispersalS: number, threatPoints: number, rangeM: number, radiusM: number }}
  */
-export function resolveTemplate(id, options, tables) {
-  const template = findTemplate(id, tables);
+export const resolveTemplate = (id, options, tables) => workOut(findTemplate(id, tables), options, tables);
+
+/** The same for a template at hand, ours or one of the user: `asTemplate` of src/core/templates-own.js gives it the same form. */
+export function workOut(template, options, tables) {
+  const { id } = template;
   const { level = 'normal', year, side, headingDeg = 0, x = 0, y = 0 } = options;
   const layout = template.layouts.find((l) => l.id === (options.layout || 'A'));
   if (!layout) throw new Error(`unknown layout: ${id} ${options.layout}`);
   const inYear = layout.units.filter((u) => u[0] <= LEVELS.indexOf(level))
-    .map((u) => ({ row: u, type: typeInYear(u[1], year, template.eras, tables) }))
+    .map((u) => ({ row: u, type: template.own ? u[1] : typeInYear(u[1], year, template.eras, tables) }))
     .filter((u) => u.type !== null);
-  const { country, types } = typesForCountry(inYear.map((u) => u.type), options.country, side, year, tables);
+  const wanted = inYear.map((u) => u.type);
+  const { country, types } = template.own ? { country: ownerOf(wanted, options.country, side, tables), types: wanted }
+    : typesForCountry(wanted, options.country, side, year, tables);
   const units = [];
   inYear.forEach(({ row }, i) => {
     if (types[i] === null) return;
     const at = offset({ x, y }, headingDeg, row[2], row[3]);
     units.push({
       type: types[i], category: row[5] === 'static' ? 'static' : 'vehicle', part: row[5],
-      x: roundM(at.x), y: roundM(at.y), headingDeg: roundDeg(headingDeg + row[4]),
+      x: roundM(at.x), y: roundM(at.y), headingDeg: roundDeg(headingDeg + row[4]), ...(row[6] && { look: row[6] }),
     });
   });
   if (layout.moving) sortFrontToBack(units, headingDeg);
@@ -74,7 +82,7 @@ export function resolveTemplate(id, options, tables) {
     id, name: template.name, role: template.role, family: template.family, level, layout: layout.id, moving: layout.moving,
     units, country, skill: tables.templates.skills[level], alarm: settings.alarm, dispersalS: settings.dispersalS,
     threatPoints: threatPoints(units, level, tables), rangeM: rangeOf(units, tables),
-    radiusM: Math.max(...units.map((u) => Math.hypot(u.x - x, u.y - y))),
+    radiusM: Math.max(0, ...units.map((u) => Math.hypot(u.x - x, u.y - y))),
   };
 }
 
@@ -82,10 +90,8 @@ export function resolveTemplate(id, options, tables) {
 export const resolverFor = ({ year, side, country }, tables) => (id, level, layout = 'A') => (
   resolveTemplate(id, { level, layout, year, side, country }, tables));
 
-const PARTS = ['site', 'support', 'guard', 'radar'];
-
 /** A unit as the operations of the core take it. */
-export const pieceOf = ({ type, x, y, headingDeg }) => ({ type, pos: { x, y }, headingDeg });
+export const pieceOf = ({ type, x, y, headingDeg, look }) => ({ type, pos: { x, y }, headingDeg, ...(look && { look }) });
 
 /**
  * The input of `place_template` for a resolved template: one group per part, since a launcher needs its radar in its own group, and one
@@ -98,7 +104,8 @@ export function templateInput(resolved, { side, name, route = [], meta }) {
   const vehicles = units.filter((u) => u.category === 'vehicle');
   const statics = units.filter((u) => u.category === 'static');
   const facing = ({ headingDeg, ...piece }) => (route.length ? piece : { ...piece, headingDeg }); // on a route, DCS sets the headings
-  const parts = moving ? [vehicles] : PARTS.map((part) => vehicles.filter((u) => u.part === part));
+  const all = new Set([...PARTS, ...vehicles.map((u) => u.part)]); // a template of the user may have more
+  const parts = moving ? [vehicles] : [...all].map((part) => vehicles.filter((u) => u.part === part));
   const groups = parts.filter((list) => list.length).map((list, i) => ({
     category: 'vehicle', name: i ? `${name}-${list[0].part}` : name, units: list.map((u) => ({ ...facing(pieceOf(u)), skill })),
     ...(route.length && { route }), orders: { alarm, ...(dispersalS && { dispersalS }) },
@@ -109,6 +116,10 @@ export function templateInput(resolved, { side, name, route = [], meta }) {
   }
   return { templateId: id, level, side, country, threatPoints: points, groups, ...(meta && { meta }) };
 }
+
+/** The country that takes these types as they are: the one that was asked for, or the joint task force of its side. */
+const ownerOf = (types, country, side, tables) => (
+  country && types.every((type) => countryHas(tables, country, 'vehicle', type)) ? country : DEFAULT_COUNTRY[side]);
 
 /** Swaps the types a country does not own; if one has no equivalent, the group goes to the joint task force of its side. */
 function typesForCountry(types, country, side, year, tables) {
@@ -127,8 +138,12 @@ function equivalentIn(type, owned, year, tables) {
 /** The vehicles of a country, or null for a country the tables do not know. */
 function ownedTypes(country, { countries }) {
   const entry = countries && countries.countries[country];
-  return entry ? new Set(entry.vehicles.map((i) => countries.vehicles[i])) : null;
+  if (!entry) return null;
+  if (!known.has(entry)) known.set(entry, new Set(entry.vehicles.map((i) => countries.vehicles[i])));
+  return known.get(entry);
 }
+/** Asked for each template that is worked out, and the tables do not change. */
+const known = new WeakMap();
 
 function sortFrontToBack(units, headingDeg) {
   const c = Math.cos(headingDeg * Math.PI / 180);

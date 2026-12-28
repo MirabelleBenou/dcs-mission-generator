@@ -39,6 +39,8 @@ const fieldText = ({ unit, shown }, value) => `${spoken().number(shown(value))} 
  */
 /** A height, or a small length such as a spacing, that the mission keeps in metres. @returns {Field} */
 export const heightField = () => (feet() ? field('ft', M_PER_FT) : field('m', 1));
+/** A long way, that the mission keeps in metres. @returns {Field} */
+export const wayField = () => (miles() ? field('NM', M_PER_NM) : field('km', 1000));
 /** A speed, that the mission keeps in km/h. @returns {Field} */
 export const speedField = () => (miles() ? field('kt', KMH_PER_KT) : field('km/h', 1));
 

@@ -51,6 +51,17 @@ test('what the draw said stays to the letter as long as nothing has moved', () =
   assert.deepEqual(ofGroup(store, convoy()), then(convoy().meta.why));
 });
 
+test('an objective that drives has not moved because it starts elsewhere; its reasons date from the draw once somebody moves it', () => {
+  for (const genre of ['support', 'interdiction']) {
+    const { result, after } = ['A', 'B', 'C', 'D', 'E', 'F'].map(seed => play(orderWith({ genre, seed, side: 'blue' }), terrain, blank()))
+      .find(({ result: { summary } }) => summary?.start && summary.contact?.stance !== 'advances');
+    const store = createStore(after, { terrain, tables }), { why } = result.summary.objective;
+    assert.deepEqual(ofDraw(store), why.map(({ code, params }) => ({ code, params: params ?? {}, old: false })), genre);
+    move(store, store.state.meta.objective.group, 6000);
+    assert.ok(ofDraw(store).some(({ old }) => old), genre);
+  }
+});
+
 test('when the objective moves, its distances are measured again, and the rest dates from the draw', () => {
   const { store } = drawn(), was = ofDraw(store);
   move(store, store.state.meta.objective.group, 6000);
@@ -85,8 +96,8 @@ test('a group that was locked is measured from the objective of the next draw', 
 
 test('no group of a draw that nobody touched has a reason of another time, and each says its own heading', () => {
   let turned = 0;
-  for (const kind of ['samSite', 'airfield', 'depot', 'artillery']) {
-    const { after } = play(orderWith({ seed: 'S1', difficulty: 'hard', objective: { kind }, extras: EVERYTHING }), terrain, blank());
+  for (const [kind, seed] of ['samSite', 'depot', 'artillery'].flatMap(name => ['whole', 'again', 'third'].map(seed => [name, seed]))) {
+    const { after } = play(orderWith({ seed, difficulty: 'hard', objective: { kind }, extras: EVERYTHING }), terrain, blank());
     for (const group of groups(after).filter(({ meta }) => meta?.why)) {
       const now = reasonsNow({ state: after, terrain }, group, group.meta.why), facing = says(now, 'FACES_PLAYERS');
       assert.ok(now.every(({ old }) => !old), `${kind}: ${group.name}`);

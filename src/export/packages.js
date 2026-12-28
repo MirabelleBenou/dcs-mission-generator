@@ -1,6 +1,8 @@
 /** One flight package per player flight, for HQ, the Flight Configurator and Mission Map: `dcs-flight-package-v2`. */
-import { pictureOf } from './picture.js';
+import { briefingOf, typedTexts } from './briefing.js';
 import { requireProjection } from './layers.js';
+import { pictureOf } from './picture.js';
+import { clockText } from './words.js';
 
 const FORMAT = 'dcs-flight-package-v2';
 const KMH = 3.6;
@@ -13,14 +15,16 @@ const ON_STAND = {
 
 /**
  * @param {import('../core/state.js').State} state
- * @param {{ createdAt?: string } & import('./picture.js').PictureOptions} [options]  `createdAt`: an ISO date, left out when
- *   it is not given
+ * @param {{ lang?: 'fr' | 'en', createdAt?: string } & import('./picture.js').PictureOptions} [options]  `lang`: of the table of the
+ *   flights that work together; `createdAt`: an ISO date, left out when it is not given
  * @returns {{ files: { flight: string, file: object }[], warnings: import('./picture.js').Warning[] }}
  */
-export function exportPackages(state, { createdAt, ...options } = {}) {
+export function exportPackages(state, { lang = 'fr', createdAt, ...options } = {}) {
   requireProjection(state.theatre);
-  const { picture, warnings } = pictureOf(state, options),
+  const { picture, warnings, namesIn } = pictureOf(state, options),
     { theatre, date, flights } = picture;
+  const table = briefingOf(picture, lang, state.meta.briefing).sections.find(({ id }) => id === 'team'),
+    team = picture.team && packedTeam(picture, table);
   const files = flights.map((flight) => ({
     flight: flight.name,
     file: {
@@ -30,9 +34,35 @@ export function exportPackages(state, { createdAt, ...options } = {}) {
       theatre,
       missionDate: date,
       flights: [packedFlight(flight)],
+      ...(team && { team }),
     },
   }));
-  return { files, warnings: [...warnings, ...flights.flatMap(flightWarnings)] };
+  const typed = typedTexts({ title: '', sections: table ? [table] : [] });
+  return { files, warnings: [...warnings, ...flights.flatMap(flightWarnings), ...namesIn(typed)] };
+}
+
+/** Who does what: the same table with each flight, so that its leader knows what the others do. The readers of today pass over it. */
+function packedTeam({ team: { atS, commonMhz, isOld, members }, startS }, { title, lines }) {
+  const hour = (seconds) => (seconds === null ? null : clockText(startS + seconds)),
+    hoursOf = (m) => ({
+      startUp: hour(m.startS),
+      takeOff: hour(m.takeOffS),
+      onStation: hour(m.onStationS),
+      until: hour(m.untilS),
+      overObjective: hour(m.atS),
+    });
+  const flights = members.map((member) => ({
+    groupName: member.name,
+    aircraft: member.models,
+    role: member.role,
+    crew: member.crew,
+    airdrome: member.base?.name ?? null,
+    ...(!member.isOld && hoursOf(member)),
+    frequency: member.frequencyMhz,
+    modulation: member.modulation,
+    text: lines.find(({ key }) => key.endsWith(`.team.${member.id}`)).text,
+  }));
+  return { title, hour: isOld ? null : hour(atS), commonFrequency: commonMhz, flights };
 }
 
 /** What Mission Plan cannot take of a flight. */
@@ -94,7 +124,9 @@ export function packedRoute(flight, points = flight.route) {
   return Object.fromEntries(
     points.map((point, i) => {
       const packed = packedPoint(point);
-      if (i === 0 && start in ON_STAND) Object.assign(packed, ON_STAND[start], { airdromeId: flight.base.id, name: flight.base.name });
+      if (i > 0 || !(start in ON_STAND)) return [i + 1, packed];
+      const { id: airdromeId, name } = flight.base;
+      Object.assign(packed, ON_STAND[start], { airdromeId, ...(name && { name }) });
       return [i + 1, packed];
     }),
   );

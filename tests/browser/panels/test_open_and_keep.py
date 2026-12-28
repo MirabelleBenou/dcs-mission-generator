@@ -47,6 +47,24 @@ def test_a_mission_opened_and_given_back_untouched_is_the_same(online, small_miz
     assert contents(file.path()) == contents(path) and file.suggested_filename.endswith('.miz')
 
 
+def test_ctrl_s_opens_what_gives_the_files_with_what_was_being_typed(online):
+    mission = online()
+    page, windows = mission.page, mission.page.locator('.mg-window')
+    page.keyboard.press('Control+s')
+    assert windows.count() == 0                                  # there is no mission to give
+    mission.start('blank')
+    mission.tab('settings')
+    mission.field('settings.name').fill('Pont de nuit')
+    page.keyboard.press('Control+s')
+    windows.get_by_role('heading', name=mission.text('finish.title')).wait_for()
+    page.keyboard.press('Control+s')
+    assert windows.count() == 1
+    page.keyboard.press('Escape')
+    assert windows.count() == 0
+    mission.tab('mission')
+    assert 'Pont de nuit' in page.locator('.mg-heading').inner_text()
+
+
 def test_what_is_given_reads_back_as_what_was_on_the_screen(online, small_miz, tmp_path):
     mission = online().with_terrain()
     open_miz(mission, small_miz())
@@ -77,6 +95,23 @@ def test_reloading_the_page_brings_the_work_back(online, server, small_miz, star
     page.wait_for_function('window.missionGenerator?.store')
     mission.tab('mission')
     assert page.locator('.mg-heading h2').inner_text() == 'Gardée' and not page.evaluate('missionGenerator.store.canUndo')
+
+
+def test_a_file_of_ours_that_was_changed_before_the_page_was_loaded_again_is_still_a_changed_one(online, server, tmp_path):
+    mission = online(address=server + 'dcs_mission_generator.html').with_terrain().draw('TIR-1')
+    page, path = mission.page, tmp_path / 'ours.miz'
+    give(mission).save_as(path)
+    open_miz(mission, path)
+    page.wait_for_function("missionGenerator.work.fileName === 'ours'")
+    page.wait_for_timeout(1500)                                        # what nobody touched is kept as it came
+    assert contents(give(mission).path()) == contents(path)
+    mission.run('set_briefing', {'title': 'Autre nom'})
+    mission.run('set_date_time', {'startS': 9 * 3600})
+    wait_kept(page, 'Autre nom')
+    page.reload()
+    page.wait_for_function('window.missionGenerator?.store')
+    mission.with_terrain()
+    assert b'9 h, heure locale' in contents(give(mission).path())['l10n/DEFAULT/dictionary'].replace('\u00a0'.encode(), b' ')
 
 
 def test_closing_keeps_the_work_and_the_home_page_offers_it(online, server):

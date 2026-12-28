@@ -91,12 +91,12 @@ def test_the_language_changes_everywhere_at_once(open_page):
 def test_what_is_not_there_yet_is_not_a_button_and_says_when_it_comes(open_page):
     page = open_page()
     page.get_by_role('button', name=TEXTS['fr']['start.generate.title']).click()
-    genres = page.locator('.mg-genre')
-    assert genres.count() == 4 and genres.locator('.mg-planned').count() == 3 and page.locator('button.mg-genre').count() == 0
+    genres = page.locator('.mg-genres')                     # the four of them are there: each can be chosen, none is announced
+    assert genres.get_by_role('radio').count() == 4 and genres.locator('.mg-planned').count() == 0
     page.locator('#tapmode [data-tap=wp]').click()          # editing without a mission starts an empty one
     assert page.locator('.mg-heading h2').inner_text() == TEXTS['fr']['mission.unnamed']
     show(page, 'triggers')
-    assert 'MG-V0.3.0' in page.locator('.mg-panel').inner_text()
+    assert page.locator('.mg-panel .mg-planned').count() == 0 and page.locator('.mg-panel [name="triggers.add"]').is_visible()
     page.mouse.click(900, 400)
     assert page.evaluate('RPMM.state().points') == []       # a tap never adds a point to the route of the Route Planner
 
@@ -144,7 +144,8 @@ def test_a_section_folds_shows_it_and_stays_folded(open_page):
     page = open_page()
     start_blank(page)
     show(page, 'settings')
-    heads = page.locator('.mg-section .ui-fold-head')
+    # those of the panel: what one of them holds folds by itself
+    heads = page.locator('.mg-section:not(.mg-section .mg-section) > .ui-fa-box .ui-fold-head')
     state = lambda: [head.get_attribute('aria-expanded') for head in heads.all()]
     before = state()
     heads.first.click()

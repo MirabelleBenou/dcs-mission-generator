@@ -18,16 +18,26 @@ export function el(tag, attributes = {}, ...children) {
   return element;
 }
 
+/** Writes the children of an element again; the button or the field that had the focus, known by its name, keeps it. */
+export function rewrite(element, children) {
+  const { activeElement } = document, name = element.contains(activeElement) ? activeElement.getAttribute('name') : '';
+  element.replaceChildren(...children.filter(Boolean));
+  if (name) element.querySelector(`[name="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
+}
+
 // Line icons on a 24 × 24 grid, one per notion.
 const ICONS = {
   back: 'M15 5l-7 7 7 7',
   briefing: 'M4 5h16v11H4zM8 20h8M12 16v4',
   building: 'M4 20V9l8-5 8 5v11zM10 20v-6h4v6',
+  cap: 'M8 8h8a4.5 4.5 0 0 1 0 9H8a4.5 4.5 0 0 1 0-9zM13 5l3 3-3 3',
+  check: 'M5 13l5 5 9-11',
   choose: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   close: 'M6 6l12 12M18 6L6 18',
   copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
   dice: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01',
   down: 'M6 9l6 6 6-6',
+  escort: 'M5 13l7-7 7 7M5 19l7-7 7 7',
   file: 'M6 3h8l5 5v13H6zM14 3v5h5',
   finish: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   flight: 'M12 3v18M12 9l9 6M12 9l-9 6M12 18l4 3M12 18l-4 3',
@@ -35,12 +45,16 @@ const ICONS = {
   heading: 'M12 3l5 9-5-2.5L7 12zM12 3v18',
   layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3M12 14v3',
   map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
   minus: 'M6 12h12',
+  north: 'M12 2l4 10-4 10-4-10zM8 12h8',
   overview: 'M3 5h18v14H3zM10 10h4v4h-4zM3 5l4 3M21 5l-4 3M3 19l4-3M21 19l-4-3',
   package: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
   plus: 'M12 6v12M6 12h12',
   redo: 'M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h3',
+  sead: 'M4 11a9 9 0 0 0 9 9zM9 15l4-4M13 7a4 4 0 0 1 4 4M13 3a8 8 0 0 1 8 8',
+  several: 'M4 4h7v7H4zM4 15h7v5H4zM15 4h5v7h-5zM14 17l3 3 5-6',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   ship: 'M4 14h16l-3 6H7zM7 14V9h10v5M12 9V4',
   target: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5',
@@ -49,22 +63,25 @@ const ICONS = {
   triggers: 'M13 3L5 14h6l-1 7 8-11h-6z',
   undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3',
   unit: 'M12 4l6 15-6-4-6 4z',
+  unlock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.6-1.8M12 14v3',
   up: 'M6 15l6-6 6 6',
+  view3d: 'M3 7.5A3 3 0 1 1 6 12a3 3 0 1 1-3 4M13 7v10h2.5a5 5 0 0 0 0-10z',
 };
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** The names of icon(). */
 export const iconNames = () => Object.keys(ICONS);
 
+/** A shape of a drawing, or the drawing. @param {string} tag @param {Object<string, *>} attributes @param {...(Node|false)} children */
+export function shape(tag, attributes, ...children) {
+  const element = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  element.append(...children.filter(Boolean));
+  return element;
+}
+
 /** An icon at the size and in the colour of the text around it. @param {string} name */
 export function icon(name) {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'mg-icon');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(SVG, 'path');
   if (!Object.hasOwn(ICONS, name)) console.error(`no icon ${name}`);      // the tests fail; the user only sees a button without a picture
-  path.setAttribute('d', ICONS[name] ?? '');
-  svg.append(path);
-  return svg;
+  return shape('svg', { viewBox: '0 0 24 24', class: 'mg-icon', 'aria-hidden': 'true' }, shape('path', { d: ICONS[name] ?? '' }));
 }

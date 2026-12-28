@@ -4,6 +4,8 @@
 import { problemWith } from '../schema.js';
 import { asUntouched } from '../edit.js';
 import { followObjective } from '../follow.js';
+import { followPads } from '../landings.js';
+import { requireHeld } from '../locks.js';
 import { requireWritable } from '../foreign.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
@@ -11,17 +13,24 @@ import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addStatic, placeTemplate } from './add.js';
 import { addFlight } from './flight.js';
 import { setPayload, setTask } from './payload.js';
+import { addTask, changeTask, moveTask, removeTask, setAiOption } from './jobs.js';
+import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
+import { setStart } from './start.js';
+import { addFarp } from './farp.js';
 import { setAirbase } from './airbases.js';
-import { changeSide, duplicateObjects } from './copy.js';
+import { duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
 import { arrangeUnits, rotateObjects } from './turn.js';
 import { deleteObjects } from './remove.js';
-import { setGroup } from './groups.js';
+import { lockGroups, setGroup } from './groups.js';
+import { copySettings } from './settings.js';
+import { changeSide, changeSides } from './sides.js';
 import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
-import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator, setWeather } from './frame.js';
 import { setDrawings } from './drawings.js';
+import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator } from './frame.js';
+import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
 import { TRIGGER_OPS } from './triggers.js';
@@ -122,10 +131,12 @@ const registry = new Map(
     listTypes,
     listAirbases,
     listStands,
+    listEquipment,
     checkMission,
     addGroup,
     addFlight,
     addStatic,
+    addFarp,
     placeTemplate,
     duplicateObjects,
     moveObjects,
@@ -133,12 +144,23 @@ const registry = new Map(
     arrangeUnits,
     deleteObjects,
     changeSide,
+    changeSides,
     setGroup,
+    lockGroups,
+    copySettings,
     restoreGroup,
     addUnit,
     setUnit,
     setPayload,
     setTask,
+    addTask,
+    changeTask,
+    moveTask,
+    removeTask,
+    setAiOption,
+    setRadio,
+    setAircraftOptions,
+    setStart,
     setRoute,
     addWaypoint,
     moveWaypoint,
@@ -165,12 +187,17 @@ const registry = new Map(
 
 const NOTHING = { changed: [], warnings: [] };
 
-/** Whatever an operation did to the objective, the flights that were going to it follow. Each operation of a batch has its own. */
+/**
+ * Whatever an operation did to the objective or to a pad, the flights that were going to it follow. Each operation of a batch has its own.
+ */
 function withFollowers(ctx, op, result) {
-  const { state, followed } = followObjective(ctx, ctx.state, result.state, result.changed),
+  const { state: landed, landing } =
+      result.state === ctx.state ? { ...result, landing: [] } : followPads(ctx, result.state, result.changed),
+    { state, followed } = followObjective(ctx, ctx.state, landed, result.changed),
     flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
-  if (!followed.length && !op.returns?.followed) return result;
-  return { ...result, state, changed: [...result.changed, ...flights], followed };
+  if (!followed.length && !landing.length && !op.returns?.followed) return result;
+  const said = followed.length || op.returns?.followed ? { followed } : {};
+  return { ...result, state, changed: [...result.changed, ...landing, ...flights], ...said };
 }
 
 /** Every operation: `{ name, kind, summary, input, refuses, returns }`, as plain JSON. */
@@ -193,5 +220,6 @@ export function runOperation(ctx, name, input) {
   const { touch = true, ...asked } = input,
     result = name === 'apply_batch' ? op.run(ctx, asked) : withFollowers(ctx, op, { ...NOTHING, state: ctx.state, ...op.run(ctx, asked) });
   requireWritable(ctx.state, result.state, asked);
+  if (op.kind === 'write' && name !== 'apply_batch') requireHeld(ctx.state, result.state);
   return touch ? result : { ...result, state: asUntouched(ctx.state, result.state) };
 }

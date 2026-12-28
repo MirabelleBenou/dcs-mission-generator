@@ -14,6 +14,8 @@ const IP_WANTED_M = { helicopter: 10000, plane: 25000 };
 /** The initial point is this close to the axis of arrival; without one yet, anywhere on the side of the base. */
 const SPREAD_DEG = { onAxis: 20, wider: 50, free: 80, ofWidest: 1.6 };
 const OTHER_WAY_DEG = 35;
+const LEAVES_BY_DEG = 170;
+const LEAVES_M = [12000, 26000];
 /** Near the base both ways meet, and nothing can be done about it. */
 const MEET_NEAR_BASE_M = 8000;
 const APART_M = 3000;
@@ -23,7 +25,7 @@ const DETOURS = { most: 4, perWay: 3, stepsOut: [1.15, 1.4, 1.8] };
 /** What each fault is worth, in metres of detour. */
 const COST_M = {
   late: 10000000, sameWay: 400000, crossing: 300000, underFire: 80000, sharedWay: 600000, offAxisPerDeg: 3000, perMetreUnderFire: 3,
-  perMetreAvoidable: 2,
+  perMetreAvoidable: 2, closeToOthers: 60000,
 };
 
 /**
@@ -31,9 +33,11 @@ const COST_M = {
  *
  * @param {() => number} random
  * @param {{ base: object, objective: object, circles: { x: number, y: number, reachM: number }[], category: string,
- *           cruiseKmh: number, longestM: number, terrain: object, arrivalDeg?: number }} need
+ *           kmh: number, longestM: number, terrain: object, arrivalDeg?: number, dislikes?: (headingDeg: number) => number,
+ *           closeTo?: (wayIn: object[], wayOut: object[]) => number }} need
  *   longestM: what the session allows, detours included; it is only passed when the straight line there and back is longer
- *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses
+ *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses, and `dislikes` says what coming
+ *   from a heading costs; closeTo: how often this way passes over others, who are to be kept away from
  * @returns {{ points: { name: string, x: number, y: number }[], ip: { x: number, y: number }, arrivalDeg: number, lengthM: number,
  *   minutes: number, minutesToObjective: number, underFireM: number, avoidableM: number, ipSafe: boolean, exitSafe: boolean,
  *   inTime: boolean }} underFireM: all of it; avoidableM: without the attack itself, when the objective is what is covered
@@ -50,7 +54,7 @@ export function planRoute(random, need) {
 }
 
 /** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
-function drawLine(random, { base, objective, terrain, category, arrivalDeg, longestM }, isUsual) {
+function drawLine(random, { base, objective, terrain, category, arrivalDeg, longestM, closeTo }, isUsual) {
   const leg = distance(base, objective);
   // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
   const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;
@@ -61,7 +65,9 @@ function drawLine(random, { base, objective, terrain, category, arrivalDeg, long
   const turn = (random() < 0.5 ? 1 : -1) * leg * Math.min(widest, BOW[isUsual ? 'usual' : 'most']);
   const ip = travel(objective, axis + between(random, -spread, spread), between(random, nearestIp(category, leg), farthest));
   const there = [beside(base, ip, between(random, 0.35, 0.65), turn * random())];
-  const back = [beside(objective, base, between(random, 0.2, 0.75), turn * random())];
+  // who keeps away from others may leave by any side
+  const back = [closeTo ? travel(objective, axis + between(random, -LEAVES_BY_DEG, LEAVES_BY_DEG), between(random, ...LEAVES_M))
+    : beside(objective, base, between(random, 0.2, 0.75), turn * random())];
   if ([ip, ...there, ...back].some((p) => terrain.ground(p) === 'outside')) return null;
   return category === 'helicopter' && terrain.ground(ip) === 'water' ? null : { there, ip, back };
 }
@@ -78,12 +84,12 @@ const beside = (a, b, share, rightM) => offset(a, headingTo(a, b), distance(a, b
 
 /** Scores a line. The slow questions come last, and null as soon as it cannot beat the best. */
 function measure(need, line, toBeat) {
-  const { base, objective, circles, category, cruiseKmh, longestM, arrivalDeg } = need;
+  const { base, objective, circles, category, kmh, longestM, arrivalDeg } = need;
   const { there, ip, back } = line;
   const wayIn = [base, ...there, ip, objective];
   const wayOut = [objective, ...back, base];
   const lengthM = pathLength(wayIn) + pathLength(wayOut);
-  const minutes = lengthM / 1000 / cruiseKmh * 60;
+  const minutes = lengthM / 1000 / kmh * 60;
   const leg = distance(base, objective);
   const isSafe = (p) => !circles.some((c) => covers(c, p, SAFE_MARGIN_M));
   const flags = { inTime: lengthM <= longestM, ipSafe: isSafe(ip), exitSafe: isSafe(back[0]) };
@@ -92,6 +98,7 @@ function measure(need, line, toBeat) {
   const offAxisDeg = arrivalDeg === undefined ? 0 : Math.max(0, angleBetween(comesFrom, arrivalDeg) - SPREAD_DEG.onAxis);
   let score = lengthM + Math.abs(distance(ip, objective) - wantedIpM) * 0.5 + offAxisDeg * COST_M.offAxisPerDeg
     + (angleBetween(comesFrom, headingTo(objective, back[0])) < OTHER_WAY_DEG ? COST_M.sameWay : 0)
+    + (need.dislikes ? need.dislikes(comesFrom) : 0)
     + (flags.inTime ? 0 : COST_M.late) + (flags.ipSafe ? 0 : COST_M.underFire) + (flags.exitSafe ? 0 : COST_M.underFire);
   if (score >= toBeat) return null;
   const fire = underFire(legsOf(need, line), circles, objective);
@@ -99,8 +106,9 @@ function measure(need, line, toBeat) {
   if (score >= toBeat) return null;
   if (crossFarFromBase(base, wayIn, wayOut)) score += COST_M.crossing;
   score += Math.max(0, sharedWay(wayIn, wayOut) - SHARED_AT_MOST) * COST_M.sharedWay;
+  if (need.closeTo && score < toBeat) score += need.closeTo(wayIn, wayOut) * COST_M.closeToOthers;
   if (score >= toBeat) return null;
-  return { line, score, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / cruiseKmh * 60, ...flags, ...fire };
+  return { line, score, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
 }
 
 /** The legs of a line; the attack is the leg to the objective and the one that leaves it. */
@@ -108,6 +116,17 @@ function legsOf({ base, objective }, { there, ip, back }) {
   const points = [base, ...there, ip, objective, ...back, base];
   const over = there.length + 2;
   return points.slice(1).map((to, i) => ({ from: points[i], to, isAttack: i + 1 === over || i === over }));
+}
+
+/**
+ * What a way that is drawn meets among these circles, as `planRoute` tells it of its own: `key` is its point over what it goes for.
+ * @returns {{ ipSafe: boolean, exitSafe: boolean, underFireM: number, avoidableM: number }}
+ */
+export function safetyOf({ points, key }, circles) {
+  const legs = points.slice(1).map((to, i) => ({ from: points[i], to, isAttack: i + 1 === key || i === key }));
+  const isSafe = (p) => !circles.some((c) => covers(c, p, SAFE_MARGIN_M));
+  const { underFireM, avoidableM } = underFire(legs, circles, points[key]);
+  return { ipSafe: isSafe(points[key - 1]), exitSafe: isSafe(points[key + 1]), underFireM, avoidableM };
 }
 
 function crossFarFromBase(base, wayIn, wayOut) {

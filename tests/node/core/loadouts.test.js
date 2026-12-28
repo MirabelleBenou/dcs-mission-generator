@@ -95,6 +95,10 @@ test('an aircraft that cannot take a role takes its usual one, with the weapons 
   assert.deepEqual(given('F-14A-135-GR', 'strike', 1995), ['strike', 'Ground Attack', 'strike-1992']);
   assert.deepEqual(given('F-100D', 'cap'), ['cap', 'CAP', 'cap-1956']);
   assert.deepEqual(given('KC-135', undefined), ['tanker', 'Refueling', 'none']);
+  // the weapons of a close role that were there, before the missiles of a fighter
+  assert.deepEqual(given('JF-17', 'strike', 2008), ['strike', 'Ground Attack', 'cas-2007']);
+  assert.deepEqual(given('Mirage-F1CE', 'cas', 1977), ['cas', 'CAS', 'strike-1975']);
+  assert.deepEqual(given('MiG-21Bis', 'cas', 1965), ['cas', 'CAS', 'strike-1962']);
   assert.deepEqual(given('Mi-8MT', 'strike', 1985, 'helicopter'), ['strike', 'CAS', 'strike-1984']);
   assert.deepEqual(given('Mi-8MT', undefined, 1985, 'helicopter'), ['transport', 'Transport', 'none']);
   assert.deepEqual(given('CH-47Fbl1', 'strike', 1985, 'helicopter'), ['transport', 'Transport', 'none']);

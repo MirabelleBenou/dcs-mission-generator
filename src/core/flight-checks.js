@@ -8,7 +8,8 @@ import { isAircraft } from './kinds.js';
 import { LANDS } from './route.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
-import { airbaseSides, groups, startsFrom } from './views.js';
+import { airbaseSides, groupOfUnit, groups, startsFrom, tasksAt } from './views.js';
+import { mayDo } from './jobs.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
 const flightsOf = (ours) => ours.filter((group) => isAircraft(group.category));
@@ -62,16 +63,30 @@ export function wrongStand({ terrain, tables, ours }) {
 }
 
 /** A flight on the airfield of another side. One that came with the file is judged too, if its airfield changed hands since. */
-export function airbaseNotFriendly({ state }) {
-  const sides = airbaseSides(state),
+export function airbaseNotFriendly({ state, ours }) {
+  const mine = new Set(ours),
+    sides = airbaseSides(state),
     before = state.archive ? airbaseSides(state.archive) : sides;
   const wrong = (group) => {
     const id = startsFrom(group);
-    return id !== null && (group.meta || sides[id] !== before[id]) && (sides[id] ?? group.side) !== group.side;
+    return id !== null && (mine.has(group) || sides[id] !== before[id]) && (sides[id] ?? group.side) !== group.side;
   };
   return groups(state)
     .filter(wrong)
     .map((group) => ({ params: { airbaseId: startsFrom(group), side: group.side }, refs: [groupRef(group)] }));
+}
+
+/** A flight on a pad of another side: the DCS editor offers each side its own alone. One of the file is judged if its pad changed hands. */
+export function padNotFriendly({ state, ours }) {
+  const mine = new Set(ours),
+    sideOf = (from, padId) => groupOfUnit(from, padId)?.side;
+  return groups(state).flatMap((group) => {
+    const padId = group.route[0]?.padUnitId ?? null,
+      side = padId !== null && isAircraft(group.category) && sideOf(state, padId);
+    if (!side || side === group.side) return [];
+    if (!mine.has(group) && (!state.archive || sideOf(state.archive, padId) === side)) return [];
+    return [{ params: { padId, side: group.side }, refs: [groupRef(group)] }];
+  });
 }
 
 /** A player in something that nobody can fly. A type that our tables do not know may come from a module: it is not judged. */
@@ -112,4 +127,29 @@ export function callsignTwice({ state, ours }) {
       params: { callsign: some[0].unit.callsign },
       refs: [...new Set(some.map(({ group }) => group.id))].map((id) => ({ kind: 'group', id })),
     }));
+}
+
+/** Everything that a flight is told along its route: `[{ index, … }]`, as `tasksAt` says it. */
+const toldTo = (state, { id, route }) =>
+  route.flatMap(({ tasks }, index) => (tasks ? tasksAt(state, id, index).map((told) => ({ index, ...told })) : []));
+
+/** What a flight is told that its task does not allow: the DCS editor takes it away when it opens the mission. */
+export function taskOutOfPlace({ state, ours }) {
+  return flightsOf(ours).flatMap((group) =>
+    toldTo(state, group)
+      .filter(({ task }) => task && !mayDo(task, group.category, group.task))
+      .map(({ index, task }) => ({ params: { index, task, has: group.task }, refs: [groupRef(group)] })),
+  );
+}
+
+/** The tasks of DCS with which a flight attacks nobody by itself, and what gives it somebody. */
+const WAITS = ['Ground Attack', 'Pinpoint Strike', 'Runway Attack', 'Intercept', 'Escort'];
+const GIVES_A_TARGET = /^(?:attack|bomb|engage|escort)/;
+
+/** A flight without a player that has weapons, and nothing to use them on. */
+export function withoutTarget({ state, ours }) {
+  return flightsOf(ours)
+    .filter((group) => !group.players && WAITS.includes(group.task))
+    .filter((group) => !toldTo(state, group).some(({ task, enabled }) => enabled && GIVES_A_TARGET.test(task ?? '')))
+    .map((group) => ({ params: { name: group.name, has: group.task }, refs: [groupRef(group)] }));
 }

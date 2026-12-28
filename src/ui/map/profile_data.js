@@ -12,6 +12,7 @@ import { isAircraft } from '../../core/kinds.js';
 import { roadLegs } from '../../core/route.js';
 import { groups } from '../../core/views.js';
 import { systemsOf } from '../../export/systems.js';
+import { teamOf } from '../../export/team.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 
 const TILE_PX = 256;
@@ -26,11 +27,17 @@ const goesSomewhere = ({ category, route }) => route.length > 1 && (isAircraft(c
 /** How many groups have a route on the map. */
 export const countRoutes = state => groups(state).filter(({ route }) => route.length > 1).length;
 
-/** The group whose route is shown: the chosen one, or else the first flight of players; null without any. */
+/** The flight of players that the hour of a mission is set by, or else the first one that has a route; null without any. */
+export function mainFlight(state) {
+  const all = groups(state), isOurs = group => group.players > 0 && isFlight(group) && goesSomewhere(group), team = teamOf(state, all);
+  const main = team?.members.find(({ atS, group }) => atS === team.atS && isOurs(group));
+  return main?.group ?? all.find(isOurs) ?? null;
+}
+
+/** The group whose route is shown: the chosen one, or else the main flight. */
 export function groupToShow(state, chosen) {
   const group = chosen && groupOfRef(state, chosen);
-  if (group && goesSomewhere(group)) return group;
-  return groups(state).find(one => one.players && isFlight(one) && goesSomewhere(one)) ?? null;
+  return group && goesSomewhere(group) ? group : mainFlight(state);
 }
 
 const wayKey = (from, to) => [from, to].map(({ lat, lon }) => `${lat},${lon}`).join('>');
@@ -88,18 +95,33 @@ export async function readAlong(way, read) {
 }
 
 /**
- * The parts of a route that a threat sees and can fire on, at the altitude of the flight: a straight line from a point to the next.
- * @param {{ legs: (Leg | null)[], flat: { N: number, d: ArrayLike<number>, leg: ArrayLike<number> }, gp: number[] }} read  the ground
- *   under the route: `flat` holds the samples of all its legs, `gp` the ground at each point
- * @param {{ alt: number, altRef: string }[]} points @param {(sample: number, altitudeM: number) => boolean} isSeen
+ * How high the flight is at each sample of the ground under its route. Between two points that are counted from the ground, it goes over
+ * the relief as DCS makes it do: what it keeps is its height above the ground. Between two others, it is a straight line.
+ * @param {{ legs: (Leg | null)[], flat: { N: number, d: ArrayLike<number>, g: ArrayLike<number>, leg: ArrayLike<number> }, gp: number[] }}
+ *   read  the ground under the route: `flat` holds the samples of all its legs, `gp` the ground at each point
+ * @param {{ alt: number, altRef: string }[]} points
+ * @returns {(sample: number) => number} metres above the sea
+ */
+export function heightAlong({ legs, flat, gp }, points) {
+  const heights = points.map(({ alt, altRef }, i) => alt + (altRef === 'AGL' ? gp[i] || 0 : 0));
+  return k => {
+    const i = flat.leg[k], { cum, m } = legs[i], share = m ? (flat.d[k] - cum) / m : 0, [from, to] = [points[i - 1], points[i]];
+    const hugs = from.altRef === 'AGL' && to.altRef === 'AGL' && Number.isFinite(flat.g[k]);
+    return hugs ? flat.g[k] + from.alt + (to.alt - from.alt) * share : heights[i - 1] + (heights[i] - heights[i - 1]) * share;
+  };
+}
+
+/**
+ * The parts of a route that a threat sees and can fire on, at the altitude of the flight.
+ * @param {Object} read @param {{ alt: number, altRef: string }[]} points  as for heightAlong()
+ * @param {(sample: number, altitudeM: number) => boolean} isSeen
  * @returns {{ d0: number, d1: number }[]}  in metres from the start
  */
-export function seenParts({ legs, flat, gp }, points, isSeen) {
-  const parts = [], heights = points.map(({ alt, altRef }, i) => alt + (altRef === 'AGL' ? gp[i] || 0 : 0));
+export function seenParts(read, points, isSeen) {
+  const { flat } = read, parts = [], heightAt = heightAlong(read, points);
   let open = null;
   for (let k = 0; k < flat.N; k++) {
-    const i = flat.leg[k], { cum, m } = legs[i], share = m ? (flat.d[k] - cum) / m : 0;
-    const seen = isSeen(k, heights[i - 1] + (heights[i] - heights[i - 1]) * share);
+    const seen = isSeen(k, heightAt(k));
     if (seen && !open) parts.push(open = { d0: flat.d[k], d1: flat.d[k] });
     else if (seen) open.d1 = flat.d[k];
     else open = null;

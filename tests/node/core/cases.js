@@ -3,7 +3,9 @@
  * so an
  * operation or a refusal that is added without a case fails.
  */
+import { WEATHER_REFUSED } from './weather-cases.js';
 import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
+import { EQUIPMENT_REFUSED, EQUIPMENT_WORKS } from './equipment-cases.js';
 
 const at = (x, y) => ({ x, y });
 const group = (id) => ({ kind: 'group', id });
@@ -76,6 +78,12 @@ export const WORKS = {
   arrange_units: { groupId: 4, layout: 'line', spacingM: 60 },
   delete_objects: { refs: [group(5), unit(33), zone(2)], evenIfReferenced: true },
   change_side: { groupId: 13, country: 'France' },
+  change_sides: {
+    changes: [
+      { groupId: 13, country: 'France' },
+      { groupId: 4, country: 'USA' },
+    ],
+  },
   set_group: {
     groupId: 3,
     name: 'Column',
@@ -84,8 +92,10 @@ export const WORKS = {
     spawnChancePct: 50,
     orders: { roe: 3, immortal: true },
   },
+  lock_groups: { groupIds: [3, 4], locked: true },
+  copy_settings: { fromGroupId: 3, toGroupIds: [4, 5], sections: ['orders', 'skill'] },
   add_unit: { groupId: 3, skill: 'High' },
-  set_unit: { unitId: 111, callsign: 'Uzi23', onboard: '42', livery: 'other', name: 'Lead' },
+  set_unit: { unitId: 111, callsign: 'Uzi21', onboard: '42', livery: 'other', name: 'Lead' },
   set_payload: { groupId: 11, loadout: 'sead-1994', flare: 30 },
   set_task: { groupId: 11, task: 'SEAD' },
   set_route: { groupId: 5, points: [{ pos: at(-22000, 70000) }, { pos: at(-22000, 75000), etaS: 1200 }], followRoads: false },
@@ -122,6 +132,7 @@ export const WORKS = {
       { op: 'add_static', input: depot },
     ],
   },
+  ...EQUIPMENT_WORKS,
   ...TRIGGER_WORKS,
 };
 
@@ -158,7 +169,7 @@ export const REFUSED = [
   ['add_flight', 'BAD_GROUND', { ...inTheAir, start: 'groundCold', pos: LAKE }],
   ['add_flight', 'OUTSIDE_THEATRE', { ...inTheAir, pos: NOWHERE, route: [waypoint] }],
   ['add_flight', 'UNREACHABLE_TIME', { ...hind, route: [{ pos: at(0, 0), etaS: 10 }] }],
-  ['add_flight', 'SPEED_AND_TIME', { ...hind, route: [{ pos: at(0, 0), etaS: 9000, speedKmh: 100 }] }],
+  ['add_flight', 'SPEED_AND_TIME', { ...hind, route: [{ pos: at(0, 0), etaS: 9000, speedKmh: 5 }] }],
   ['add_flight', 'NOT_FOUND', { ...hind, airbaseId: airbaseId + 985 }],
   ['add_flight', 'NOT_FLYABLE', { ...hind, type: 'Mi-26' }],
   ['add_flight', 'NEED_AIRBASE', { ...inTheAir, start: 'runway' }],
@@ -190,6 +201,7 @@ export const REFUSED = [
   ['place_template', 'SPEED_AND_TIME', onRoute({ pos: at(9000, 0), etaS: 6000, speedKmh: 5 })],
   ['place_template', 'HEADING_FROM_ROUTE', { ...site, groups: [{ ...site.groups[0], route: [waypoint] }] }],
   ['place_template', 'NOT_FOR_CATEGORY', { ...site, groups: [{ ...site.groups[1], orders: { roe: 2 } }] }],
+  ['place_template', 'NOT_FOR_CATEGORY', withPiece({ look: { category: 'Fortifications' } })],
   ['place_template', 'UNKNOWN_SHAPE', { ...site, groups: [{ category: 'static', units: [{ type: 'T-55', pos: FREE }] }] }],
   ['place_template', 'GROUP_FULL', { ...site, groups: [{ category: 'vehicle', units: Array(100).fill({ type: 'T-55', pos: FREE }) }] }],
 
@@ -205,6 +217,10 @@ export const REFUSED = [
     [['add_flight', { ...inTheAir, route: [{ pos: FREE, type: 'land', airbaseId: 14, etaS: 1500 }] }]],
   ],
   ['duplicate_objects', 'KEPT_AS_IS', { refs: [group(9)], to: FREE }],
+
+  ['lock_groups', 'NOT_FOUND', { groupIds: [3, 999], locked: true }],
+  ['copy_settings', 'NOT_FOUND', { fromGroupId: 3, toGroupIds: [999], sections: ['orders'] }],
+  ['copy_settings', 'NOTHING_TO_COPY', { fromGroupId: 3, toGroupIds: [6], sections: ['orders'] }],
 
   ['move_objects', 'NOT_FOUND', { refs: [unit(999)], to: FREE }],
   ['move_objects', 'BAD_GROUND', { refs: [group(4)], to: LAKE }],
@@ -262,6 +278,10 @@ export const REFUSED = [
   ['change_side', 'UNKNOWN_COUNTRY', { groupId: 4, country: 'Atlantis' }],
   ['change_side', 'TYPE_NOT_IN_COUNTRY', { groupId: 7, country: 'USSR' }],
   ['change_side', 'COUNTRY_WITHOUT_SIDE', { groupId: 4, country: 'Abkhazia' }],
+  ['change_sides', 'NOT_FOUND', { changes: [{ groupId: 999, country: 'USA' }] }],
+  ['change_sides', 'UNKNOWN_COUNTRY', { changes: [{ groupId: 4, country: 'Atlantis' }] }],
+  ['change_sides', 'TYPE_NOT_IN_COUNTRY', { changes: [{ groupId: 7, country: 'USSR' }] }],
+  ['change_sides', 'COUNTRY_WITHOUT_SIDE', { changes: [{ groupId: 4, country: 'Abkhazia' }] }],
 
   ['set_group', 'NOT_FOUND', { groupId: 999, hiddenOnMap: true }],
   ['set_group', 'NAME_TAKEN', { groupId: 4, name: 'Convoy' }],
@@ -313,6 +333,8 @@ export const REFUSED = [
   ...routeRefusals('set_route', (point) => ({ points: [point] })),
   ['set_route', 'SPEED_AND_TIME', { groupId: 3, points: [{ ...waypoint, etaS: 5000, speedKmh: 5 }] }],
   ['set_route', 'NEED_AIRBASE', { groupId: 13, points: [{ ...waypoint, type: 'land' }] }],
+  ['set_route', 'WRONG_PAD', { groupId: 13, points: [{ ...waypoint, padId: 81 }] }],
+  ['add_waypoint', 'WRONG_PAD', { groupId: 14, point: { ...waypoint, padId: 61 } }],
   ['set_route', 'FEW_POINTS', { groupId: 13, points: [] }],
   ['set_route', 'NOT_A_GROUND_GROUP', { groupId: 13, points: [waypoint], followRoads: true }],
 
@@ -349,6 +371,7 @@ export const REFUSED = [
   ['set_waypoint', 'UNREACHABLE_TIME', { groupId: 3, index: 1, etaS: 5 }],
   ['set_waypoint', 'NOT_FOR_CATEGORY', { groupId: 3, index: 1, altM: 50 }],
   ['set_waypoint', 'NEED_AIRBASE', { groupId: 13, index: 1, type: 'land' }],
+  ['set_waypoint', 'WRONG_PAD', { groupId: 13, index: 1, padId: 81 }],
   ['set_waypoint', 'STATIC_HAS_NO_ROUTE', { groupId: 6, index: 0, name: 'x' }],
   ['set_waypoint', 'SPEED_AND_TIME', { groupId: 3, index: 1, etaS: 5000, speedKmh: 5 }],
   ['set_waypoint', 'FIRST_POINT', { groupId: 3, index: 0, etaS: 50 }],
@@ -426,6 +449,7 @@ export const REFUSED = [
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],
   ['set_weather', 'FOG_AND_DUST', { fog: { visibilityM: 100, thicknessM: 100 }, dust: { visibilityM: 500 } }],
   ['set_weather', 'MISSING_FIELD', { mode: 'preset' }],
+  ...WEATHER_REFUSED,
 
   ['get_object', 'NOT_FOUND', { ref: group(999) }],
   ['get_object', 'AMBIGUOUS_NAME', { ref: { kind: 'zone', name: 'Same' } }],
@@ -441,6 +465,7 @@ export const REFUSED = [
   ['apply_batch', 'OPERATION_FAILED', { label: 'x', operations: [{ op: 'add_unit', input: { groupId: 999 } }] }],
   ['apply_batch', 'NESTED_BATCH', { label: 'x', operations: [{ op: 'apply_batch', input: { label: 'y', operations: [] } }] }],
   ['apply_batch', 'NOT_IN_A_BATCH', { label: 'x', operations: [{ op: 'new_mission', input: { theatre: 'Syria' } }] }],
+  ...EQUIPMENT_REFUSED,
   ...TRIGGER_REFUSED,
 ];
 

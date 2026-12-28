@@ -3,7 +3,9 @@ import { homePage } from '../home.js';
 import { mode } from '../rp.js';
 import { groupOfRef } from '../titles.js';
 import { groupPanel } from './group.js';
+import { isSeveral } from '../several.js';
 import { missionList } from './list.js';
+import { severalPanel } from './several.js';
 import { targetPanel } from './target.js';
 
 /**
@@ -21,6 +23,7 @@ export function missionPanel({ keeper, generator }) {
     if (generator.isOpen) return 'order';
     const chosen = app.session?.selection.get();
     if (!app.store) return 'home';
+    if (isSeveral(app.session)) return 'several';
     if (!chosen || besideCard()) return 'list';
     if (groupOfRef(app.store.state, chosen)) return 'group';
     return chosen.kind === 'target' ? 'target' : 'list';
@@ -29,14 +32,15 @@ export function missionPanel({ keeper, generator }) {
     home: (app, page) => homePage(app, page, keeper),
     order: app => generator.render(app),
     list: app => missionList(app, { search, unfolded, generator, onClose: () => leave(app) }),
+    several: app => severalPanel(app, { search, unfolded }),
     group: app => groupPanel(app, generator),
     target: app => targetPanel(app),
   };
   return {
     id: 'mission',
     icon: 'list',
-    shows: app => `${shown(app)} ${app.work?.id ?? ''} ${{ group: () => groupOfRef(app.store.state, app.session.selection.get()).id,
-      list: () => generator.draws }[shown(app)]?.() ?? ''}`,
+    shows: app => `${shown(app)} ${app.work?.id ?? ''} ${generator.draws} ${shown(app) === 'group'
+      ? groupOfRef(app.store.state, app.session.selection.get()).id : ''}`,
     render: (app, page) => views[shown(app)](app, page),
     foot: app => (generator.isOpen ? generator.foot(app) : null),
   };

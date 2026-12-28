@@ -4,7 +4,7 @@
  */
 import { createStore } from '../core/store.js';
 import { briefing as textsOf, groups } from '../core/views.js';
-import { FOR_EVERYBODY, briefingOf } from './briefing.js';
+import { FOR_EVERYBODY, readableBriefingOf } from './briefing.js';
 import { LEVELS, pictureOf } from './picture.js';
 import { LANGUAGES } from './words.js';
 
@@ -20,7 +20,7 @@ const NOTE = 'dcs.';
 
 /** The font of DCS is not ours: its spaces are the plain ones. */
 const plain = text => text.replace(/[\u00a0\u202f]/g, ' ');
-const write = sections => sections.filter(({ lines }) => lines.length)
+const write = sections => sections
   .map(({ title, lines }) => plain([title.toUpperCase(), ...lines.map(({ text }) => text)].join('\n'))).join('\n\n');
 
 /**
@@ -28,7 +28,7 @@ const write = sections => sections.filter(({ lines }) => lines.length)
  * @returns {{ situation: string, blueTask?: string, redTask?: string }}
  */
 export function dcsTexts(state, { lang = 'fr', ...options } = {}) {
-  const sectionsOf = picture => briefingOf(picture, lang, state.meta.briefing).sections, { picture } = pictureOf(state, options);
+  const sectionsOf = picture => readableBriefingOf(picture, lang, state.meta.briefing).sections, { picture } = pictureOf(state, options);
   const isCommon = ({ id }) => FOR_EVERYBODY.includes(id), task = sections => write(sections.filter(section => !isCommon(section)));
   const texts = { situation: write(sectionsOf(picture).filter(isCommon)), [`${picture.side}Task`]: task(sectionsOf(picture)) };
   const other = SIDES.find(side => side !== picture.side);

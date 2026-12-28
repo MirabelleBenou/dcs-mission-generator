@@ -90,8 +90,17 @@ function facing({ headingDeg }, front) {
 }
 
 /** What hangs on a place, and cannot be measured here. */
-const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND',
-  'ON_THE_ROAD', 'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP'];
+const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND', 'ON_THE_ROAD',
+  'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP',
+  'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT',
+  'OPENS_THE_WAY', 'KEEPS_THE_SKY', 'HUNTS_FROM', 'ON_STATION', 'SILENCED_BEFORE'];
+
+/** Where the players find the objective. One that drives starts elsewhere: it is as far from there now as it was at the draw. */
+function goalOf(state, { objective, start, contact } = {}) {
+  const goal = objectiveOf(state);
+  if (!goal || !start || contact?.stance === 'advances') return goal;
+  return { ...goal, x: goal.x + objective.x - start.x, y: goal.y + objective.y - start.y };
+}
 
 /**
  * @param {{ state: Object, terrain: Object|null }} store
@@ -100,7 +109,7 @@ const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROU
  * @returns {{ code: string, params: Object, old: boolean }[]}  `old`: true at the time of the draw, and nobody can say since
  */
 export function reasonsNow({ state, terrain }, group, reasons) {
-  const { summary } = state.meta.generator ?? {}, goal = objectiveOf(state), here = group ?? goal;
+  const { summary } = state.meta.generator ?? {}, goal = goalOf(state, summary), here = group ?? goal;
   const hasMoved = (group && (group.meta.touched || !isOfLastDraw(state, group))) || !goal || !summary?.objective
     || distance(summary.objective, goal) > MOVED_M;
   if (!hasMoved) {
@@ -128,15 +137,21 @@ function isOfLastDraw(state, group) {
 export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(reason =>
   el('li', {}, reason.old ? t('why.then', { text: whyText(reason) }) : whyText(reason))));
 
-/** What the generator could not do, or wants the players to know. @param {{ role: string, code: string, params?: Object }} refused */
-export function drawnText({ role, code, params = {} }) {
-  const isTooFar = code === 'TOO_FAR_FOR_SESSION';
-  return t(`draw.${code}${isTooFar ? wayOut(params) : ''}`, { ...params, role: t(`draw.role.${role}`),
+/**
+ * What the generator could not do, or wants the players to know.
+ * @param {{ role: string, code: string, params?: Object }} refused
+ * @param {{ params: Object }} [pad]  the forward pad that would do, for a way that is too far
+ */
+export function drawnText({ role, code, params: own = {} }, pad) {
+  const isTooFar = code === 'TOO_FAR_FOR_SESSION', params = { ...own, ...pad?.params };
+  const variant = isTooFar ? wayOut(params, pad) : code === 'FLIGHT_WITHOUT' ? `.${params.what}` : '';
+  return t(`draw.${code}${variant}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
     type: params.type && anyTypeName(params.type),
+    ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),
     ...(isTooFar && params.base && { base: fromPlace(params.base) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }) });
 }
 
-/** What would make a way fit: a longer session, another base, one of the two, or nothing. */
-const wayOut = ({ neededMin, base }) => `.${neededMin ? 'time' : 'never'}${base ? 'OrBase' : ''}`;
+/** What would make a way fit: a longer session, another base, a pad where no base will do, one of two, or nothing. */
+const wayOut = ({ neededMin, base }, pad) => `.${neededMin ? 'time' : 'never'}${base ? 'OrBase' : pad ? 'OrPad' : ''}`;

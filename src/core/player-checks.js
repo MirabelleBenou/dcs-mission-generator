@@ -14,10 +14,12 @@ import {
   MEDIUM_RANGE_M,
   OFF_ROUTE_M,
 } from './limits.js';
+import { roadLegs } from './route.js';
 import { longestWayM, neededMin, wayLengthM } from './session.js';
-import { circleOf, covers, isLongArm, threatOf, underFire } from './threats.js';
+import { SILENT_AFTER_S, circleOf, covers, entersAtS, isLongArm, threatOf, underFire } from './threats.js';
 import { roleOf } from './tasks.js';
-import { groupById, groups, weather } from './views.js';
+import { groupById, groups } from './views.js';
+import { weatherOnBase } from './weather-base.js';
 
 const groupRef = ({ id }) => ({ kind: 'group', id });
 const other = (side) => (side === 'blue' ? 'red' : 'blue');
@@ -96,33 +98,132 @@ export function objectivePlace(state) {
   return found ? { x: found.x, y: found.y } : null;
 }
 
+const along = (a, b, share) => ({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
+
+/** How far along a segment is the point that is closest to a place, from 0 to 1. */
+export function shareOf(a, b, place) {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  return Math.min(1, Math.max(0, ((place.x - a.x) * dx + (place.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+}
+
+/** The way of an objective that drives, with the group; or null. */
+function wayOf(state) {
+  const { objective } = state.meta,
+    group = objective?.group && groupById(state, objective.group);
+  return group?.route.length > 1 ? { group, way: group.route } : null;
+}
+
+/** The point of a line that is closest to a place, with how much of the line is behind it, from 0 to 1. */
+function closestOn(points, place) {
+  let best = { away: Infinity },
+    doneM = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]],
+      share = shareOf(a, b, place),
+      at = along(a, b, share),
+      away = distance(at, place);
+    if (away < best.away) best = { ...at, away, doneM: doneM + distance(a, b) * share };
+    doneM += distance(a, b);
+  }
+  return { x: best.x, y: best.y, away: best.away, share: doneM ? best.doneM / doneM : 0 };
+}
+
+/**
+ * Where a flight finds the objective. One that drives is met on its way: where that way comes closest to a point of the flight, on the leg
+ * `leg`, `share` of it behind; `rolls` is then its site, which is no longer where it started. With a terrain, a column is looked for on its
+ * road, which may bend kilometres away from the straight line between two points.
+ */
+export function meetingPlace(state, { route }, terrain = null) {
+  const { group, way } = wayOf(state) ?? {};
+  if (!way) return objectivePlace(state);
+  const lines = roadLegs(way, terrain).map(({ points }, leg) => points ?? [way[leg], way[leg + 1]]);
+  const meetings = route.slice(1).flatMap((point) => lines.map((points, leg) => ({ ...closestOn(points, point), leg })));
+  const { away, ...place } = meetings.reduce((best, one) => (one.away < best.away ? one : best), {
+    ...objectivePlace(state),
+    away: Infinity,
+  });
+  return { ...place, rolls: siteOf(group) };
+}
+
+/** What the last draw noted of the flights that it set to work together: `{ slot, name, targetId? }`, or nothing. */
+const teamIn = ({ meta }) => {
+  const flights = meta.generator?.summary?.package?.flights;
+  return Array.isArray(flights) ? flights.filter(Boolean) : [];
+};
+const isPartOf = ({ name, meta }, part) => part.name === name || (Boolean(meta?.slot) && part.slot === meta.slot);
+
+/**
+ * What a flight goes for: the group that is its own in a team, as long as it is there; else the objective, where it is met. `silent`: the
+ * sites that others of the team hunt, `{ site, fromS }`, and from when they no longer count for those who come behind.
+ */
+function goalOf(state, flight, terrain) {
+  const parts = teamIn(state),
+    part = parts.find((one) => isPartOf(flight, one)),
+    isObjective = part?.targetId === state.meta.objective?.group,
+    own = Number.isInteger(part?.targetId) && !isObjective && groupById(state, part.targetId),
+    met = meetingPlace(state, flight, terrain),
+    // a column that drives is met on its way by the others: where it starts, it is no danger to this one either
+    place = own ? { x: own.x, y: own.y, rolls: met?.rolls } : met;
+  const silent = !part || part.role === 'sead' ? [] : parts.filter(({ role }) => role === 'sead').flatMap((one) => huntedBy(state, one));
+  return place && silent.length ? { ...place, silent } : place;
+}
+
+/** The site that a flight keeps silent from its racetrack, as long as both are there. */
+function huntedBy(state, { targetId, onStationS, atS }) {
+  const hunted = Number.isInteger(targetId) && groupById(state, targetId);
+  return hunted && atS === undefined && Number.isFinite(onStationS) ? [{ site: siteOf(hunted), fromS: onStationS + SILENT_AFTER_S }] : [];
+}
+
+/** The way of a flight with its hours, the wait on the ground left out: `entersAtS` asks for it. */
+function flownWay([start, first, ...more]) {
+  if (!first) return [];
+  const { x, y } = start;
+  return [{ x, y, etaS: first.etaS - distance(start, first) / 1000 / Math.max(1, first.speedKmh) * 3600 }, first, ...more];
+}
+
+/** The flights of players with those of the AI that work with them: together they bear more, and hunt what the others cannot. */
+function withTheirs(state, own) {
+  const parts = teamIn(state),
+    isInTeam = (group) => parts.some((part) => isPartOf(group, part)),
+    isOurs = ({ side, category, players }) => side === own[0].side && isAircraft(category) && !players;
+  return own.some(isInTeam) ? [...own, ...groups(state).filter((group) => isOurs(group) && isInTeam(group))] : own;
+}
+
+/** Where a meeting place has gone when the objective, or its way, has moved: at the same part of the way. Null when nobody can say. */
+export function meetingMoved(state, { leg, share }) {
+  if (leg === undefined) return objectivePlace(state);
+  const { way = [] } = wayOf(state) ?? {};
+  return way.length > leg + 1 ? along(way[leg], way[leg + 1], share) : null;
+}
+
 const answers = new WeakMap();
 
-/** What a flight meets, worked out once, for as long as neither it, nor the enemies, nor the objective changes. */
+/** What a flight meets, worked out once, for as long as neither it, nor the enemies, nor the place where it finds the objective changes. */
 function answered(question, flight, enemies, objective) {
-  const at = objective && `${objective.x} ${objective.y}`;
+  const at = objective && `${objective.x} ${objective.y} ${objective.rolls} ${JSON.stringify(objective.silent)}`;
   let last = answers.get(flight);
   if (last?.enemies !== enemies || last.at !== at) answers.set(flight, (last = { enemies, at, said: new Map() }));
   if (!last.said.has(question)) last.said.set(question, question(flight, enemies, objective));
   return last.said.get(question);
 }
 
-const metOnWay = ({ route }, enemies) => enemies.filter(({ reach }) => route.some((point) => covers(reach, point, CONCERNS_WITHIN_M)));
+function metByOne({ route }, enemies, objective) {
+  const places = objective ? [...route, objective] : route;
+  return enemies.filter(({ reach }) => places.some((place) => covers(reach, place, CONCERNS_WITHIN_M)));
+}
 
 /** Those that some players would meet: near the objective, over their base or over their way. */
-function metBy(enemies, flights, objective) {
-  const met = new Set(flights.flatMap((flight) => answered(metOnWay, flight, enemies, objective)));
-  return enemies.filter((arms) => met.has(arms) || (objective && covers(arms.reach, objective, CONCERNS_WITHIN_M)));
+function metBy({ state, terrain }, enemies, flights) {
+  const met = new Set(flights.flatMap((flight) => answered(metByOne, flight, enemies, goalOf(state, flight, terrain))));
+  return enemies.filter((arms) => met.has(arms));
 }
 
 const sidesOf = (flights) => ['blue', 'red'].map((side) => ({ side, own: flights.filter((flight) => flight.side === side) }));
 const bySide = (ctx, find) => sidesOf(ctx.flights).flatMap(({ side, own }) => (own.length ? find(own, enemiesOf(ctx, side), side) : []));
 const namesOf = (arms) => arms.map(({ group }) => group.name);
 
-const eachFlight = (ctx, question) => {
-  const objective = objectivePlace(ctx.state);
-  return bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, objective)));
-};
+const eachFlight = (ctx, question) =>
+  bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, goalOf(ctx.state, flight, ctx.terrain))));
 const refsOf = (flight, arms) => [flight, ...arms.map(({ group }) => group)].map(groupRef);
 
 /** Enemies of which nobody knows whether they reach the players: once each. */
@@ -137,11 +238,7 @@ function strangersOnWay(flight, enemies, objective) {
 }
 
 /** What a question finds for each flight of players, and the strangers that it could not judge. */
-function eachFlightWith(ctx, question, strangers) {
-  const objective = objectivePlace(ctx.state),
-    met = bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(strangers, flight, enemies, objective)));
-  return [...eachFlight(ctx, question), ...strange(met)];
-}
+const eachFlightWith = (ctx, question, strangers) => [...eachFlight(ctx, question), ...strange(eachFlight(ctx, strangers))];
 
 /** A flight that starts within the range of something. */
 export const baseUnderFire = (ctx) => eachFlightWith(ctx, fireOnStart, strangersAtStart);
@@ -166,7 +263,10 @@ export const routeUnderFire = (ctx) => eachFlightWith(ctx, fireOnWay, strangersO
 
 function fireOnWay(flight, enemies, objective) {
   const legs = legsOf(flight.route, objective),
-    near = nearLegs(enemies, legs),
+    way = flownWay(flight.route),
+    isSilent = ({ group, reach }) =>
+      objective?.silent?.some(({ site, fromS }) => site === siteOf(group) && entersAtS(way, reach) >= fromS),
+    near = nearLegs(enemies, legs).filter((arms) => siteOf(arms.group) !== objective?.rolls && !isSilent(arms)),
     fire = (arms) => arms.flatMap(({ circles }) => circles),
     distanceM = Math.round(underFire(legs, fire(near), objective).avoidableM);
   if (distanceM <= BRUSH_M) return [];
@@ -181,9 +281,8 @@ const unknownAircraft = ({ units }, { threatWeights: { aircraft } }) =>
   [...new Set(units.map(({ type }) => type))].filter((type) => !Object.hasOwn(aircraft, type));
 
 /** What nobody can judge of what these flights meet: enemies, and the flights themselves when there is something to meet. */
-function unjudged({ state, tables }, own, enemies, met) {
-  const objective = objectivePlace(state),
-    strangers = own.flatMap((flight) => answered(strangersOnWay, flight, enemies, objective)),
+function unjudged({ state, terrain, tables }, own, enemies, met) {
+  const strangers = own.flatMap((flight) => answered(strangersOnWay, flight, enemies, goalOf(state, flight, terrain))),
     flights = met.length ? own.map((flight) => ({ unknown: unknownAircraft(flight, tables), refs: [groupRef(flight)] })) : [];
   return { strangers: strange(strangers), flights: flights.filter(({ unknown }) => unknown.length) };
 }
@@ -194,11 +293,11 @@ export function tooMuchThreat(ctx) {
     { difficulty = 'normal' } = state.meta.generator?.order ?? {},
     level = Object.hasOwn(tables.threatWeights.difficulty, difficulty) ? difficulty : 'normal';
   return bySide(ctx, (own, enemies) => {
-    const met = metBy(enemies, own, objectivePlace(state)).filter(({ points }) => points > 0),
+    const met = metBy(ctx, enemies, own).filter(({ points }) => points > 0),
       { strangers, flights } = unjudged(ctx, own, enemies, met);
     if (flights.length) return [...flights, ...strangers];
     const points = Math.round(met.reduce((sum, arms) => sum + arms.points, 0)),
-      budget = threatBudget(typesOf(own), {}, level, tables);
+      budget = threatBudget(typesOf(withTheirs(state, own)), {}, level, tables);
     return points > budget ? [{ params: { points, budget }, refs: met.map(({ group }) => groupRef(group)) }] : strangers;
   });
 }
@@ -206,12 +305,19 @@ export function tooMuchThreat(ctx) {
 /** Missiles of medium range or more, and no aircraft that can hunt their radar. */
 export function noOneForSam(ctx) {
   return bySide(ctx, (own, enemies) => {
-    if (canSuppress(typesOf(own), {}, ctx.tables)) return [];
-    const sites = metBy(enemies, own, objectivePlace(ctx.state)).filter(({ rangeM }) => rangeM > MEDIUM_RANGE_M),
+    if (canSuppress(typesOf(withTheirs(ctx.state, own)), {}, ctx.tables)) return [];
+    const sites = metBy(ctx, enemies, own).filter(({ rangeM }) => rangeM > MEDIUM_RANGE_M),
       { strangers, flights } = unjudged(ctx, own, enemies, sites);
     if (flights.length || !sites.length) return [...flights, ...strangers];
     return [{ params: { names: namesOf(sites) }, refs: sites.map(({ group }) => groupRef(group)) }];
   });
+}
+
+/** How long a way takes. A flight whose first point has an hour waits for it on the ground: that leg takes its time at the next speed. */
+export function minutesOf([start, first, next, ...more]) {
+  const end = more.at(-1) ?? next ?? first;
+  if (!next || !first.timeLocked) return Math.round((end.etaS - start.etaS) / 60);
+  return Math.round((distance(start, first) / 1000 / Math.max(1, next.speedKmh)) * 60 + (end.etaS - first.etaS) / 60);
 }
 
 /** A way that is longer than the fuel lets, or than the session, or than anybody flies: `minutes` is the session that it would take. */
@@ -240,12 +346,12 @@ export function tooFar({ state, tables, flights }) {
 export const STRIKES = ['strike', 'cas'];
 
 /** A flight that strikes, and whose way passes far from the objective; or the nearest of the players when none of them goes there. */
-export function objectiveOffRoute({ state, flights }) {
-  const objective = objectivePlace(state),
-    { side } = groupById(state, state.meta.objective.group) ?? {};
+export function objectiveOffRoute({ state, terrain, flights }) {
+  const { side } = groupById(state, state.meta.objective.group) ?? {};
   const ways = flights
     .filter((flight) => flight.route.length > 1 && flight.side !== side) // its own side defends it
     .map((flight) => {
+      const objective = goalOf(state, flight, terrain);
       const distanceM = Math.round(Math.min(...flight.route.slice(1).map((point) => distance(point, objective))));
       return { flight, distanceM, strikes: STRIKES.includes(roleOf(flight.task)) };
     });
@@ -261,9 +367,9 @@ export function objectiveOffRoute({ state, flights }) {
   ];
 }
 
-/** Helicopters of players in a wind that they can hardly hold. */
-export function helicopterWind({ state, flights }) {
-  const { speedKmh } = weather(state).winds[0],
+/** Helicopters of players in a wind that they can hardly hold, as it blows on their base. */
+export function helicopterWind({ state, flights, terrain }) {
+  const { speedKmh } = weatherOnBase(state, terrain).winds[0],
     own = flights.filter(({ category }) => category === 'helicopter');
   return own.length && speedKmh > HELICOPTER_WIND_KMH ? [{ params: { speedKmh: Math.round(speedKmh) }, refs: own.map(groupRef) }] : [];
 }

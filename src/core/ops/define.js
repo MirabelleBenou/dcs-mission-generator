@@ -5,6 +5,8 @@
 import { PLAYER_SKILLS } from '../kinds.js';
 import { MARCH_FORMATIONS, WAYPOINT_TYPES } from '../route.js';
 import { GROUP_META } from '../meta.js';
+import { problemWith } from '../schema.js';
+import { Refusal } from '../refusal.js';
 import { SIDES, CATEGORIES } from '../state.js';
 
 /**
@@ -22,6 +24,16 @@ import { SIDES, CATEGORIES } from '../state.js';
 export function defineOp({ kind = 'write', refuses = [], returns = {}, touches = false, input, ...op }) {
   const properties = touches ? { ...input.properties, touch: { type: 'boolean' } } : input.properties;
   return Object.freeze({ kind, refuses, returns, input: { ...input, properties }, ...op });
+}
+
+/**
+ * Runs an operation from inside another one: what it is given is checked as `runOperation` does, for it may come from a file.
+ * @param {{ input: object, run: (ctx: Context, input: object) => Result }} op
+ */
+export function runChecked(op, ctx, input) {
+  const problem = problemWith(op.input, input);
+  if (problem) throw new Refusal(problem.code, problem.params);
+  return op.run(ctx, input);
 }
 
 /** The schema of an object that takes these fields and no other. A name that ends with ? is optional. */
@@ -44,6 +56,8 @@ export const NAME = { type: 'string', minLength: 1 };
 export const YES_NO = { type: 'boolean' };
 export const METRES = { type: 'number', minimum: 0 };
 export const DEGREES = { type: 'number' };
+/** An hour, in seconds from the start of the mission. */
+export const SECONDS = { type: 'number', minimum: 0 };
 export const ID = { type: 'integer', minimum: 1 };
 export const SIDE = { enum: SIDES };
 export const CATEGORY = { enum: CATEGORIES };
@@ -67,10 +81,11 @@ export const WAYPOINT_FIELDS = {
   'altM?': { type: 'number', minimum: -500, maximum: 30000 },
   'altRef?': { enum: ['MSL', 'AGL'] },
   'speedKmh?': { type: 'number', minimum: 1, maximum: 3000 },
-  'etaS?': { type: 'number', minimum: 0 },
+  'etaS?': SECONDS,
   'type?': { enum: WAYPOINT_TYPES },
   'formation?': { enum: MARCH_FORMATIONS },
   'airbaseId?': ID,
+  'padId?': ID,
 };
 export const WAYPOINT = fields({ pos: POINT, ...WAYPOINT_FIELDS });
 
@@ -81,12 +96,14 @@ export function refs(kinds) {
 
 /** What an operation says of the flights that followed the objective. Any that moves it gives it, whether it says so here or not. */
 export const FOLLOWED =
-  'the flights whose points moved with the objective: `[{ groupId, name, indexes, byBearingDeg, byDistanceM }]`, `indexes` in their route';
+  'the flights whose points moved with the objective: `[{ groupId, name, indexes, tasks, byBearingDeg, byDistanceM }]`, `indexes` in ' +
+  'their route; `tasks`: how many of their tasks aim at its new place';
 
 /**
  * Refusals that several operations share. NOT_UTF8 can come from any that writes a text, when the file is in another encoding. Two more can
  * come from any that changes a group: AMBIGUOUS_ID, when the file has two things with one id, and
- * KEPT_AS_IS, when a group of the file has no unit, no point or no place, or no list of tasks where one is needed.
+ * KEPT_AS_IS, when a group of the file has no unit, no point or no place, or no list of tasks where one is needed. LOCKED comes from any
+ * that would move a group whose padlock is on, or take it away (`src/core/locks.js`).
  */
 export const REFUSALS = {
   notFound: { code: 'NOT_FOUND', when: 'nothing has this id or this name; `close` gives the names that look like it' },
@@ -95,6 +112,10 @@ export const REFUSALS = {
   nameTaken: { code: 'NAME_TAKEN', when: 'the name is taken; `free` gives one that is not' },
   unknownType: { code: 'UNKNOWN_TYPE', when: 'DCS has no such type: it would turn an aircraft into an A-10C and drop anything else' },
   notFlyable: { code: 'NOT_FLYABLE', when: 'no player can fly this type' },
+  playerTaken: {
+    code: 'PLAYER_TAKEN',
+    when: 'the mission has its one « Player » already; `unitId` says who. Several players are « Client »',
+  },
   wrongStand: { code: 'WRONG_STAND', when: 'the stand is for another kind of aircraft, or too small' },
   headingFromRoute: { code: 'HEADING_FROM_ROUTE', when: 'a heading and a route: DCS turns the units along the first leg' },
   notInCountry: { code: 'TYPE_NOT_IN_COUNTRY', when: 'this country does not have this type' },
@@ -107,5 +128,8 @@ export const REFUSALS = {
   water: { code: 'BAD_GROUND', when: 'a point is where the group cannot stand, or a leg off the roads crosses water' },
   notForCategory: { code: 'NOT_FOR_CATEGORY', when: 'the field means nothing for this kind of group' },
   noTime: { code: 'UNREACHABLE_TIME', when: 'the hour of a point cannot be kept; `earliestS` gives the first one that can' },
-  speedAndTime: { code: 'SPEED_AND_TIME', when: 'a point has a fixed speed or a fixed hour, not both' },
+  speedAndTime: {
+    code: 'SPEED_AND_TIME',
+    when: 'a point has a fixed speed or a fixed hour; a flight may have both, and waits before it goes, unless this speed is too slow',
+  },
 };

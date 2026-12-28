@@ -1,6 +1,9 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
-import { siteOf } from '../../engine/clean.js';
+import { flightRole } from '../../core/roles.js';
+import { heldSites, siteOf } from '../../engine/clean.js';
+import { loadTables } from '../../core/tables.js';
 import { clock, groupById, groups } from '../../core/views.js';
+import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
 
 const MODERN_FROM = 1992;
@@ -14,22 +17,28 @@ export const newSeed = () => Array.from({ length: 6 },
 
 /** What the form starts from. */
 export function freshOrder() {
-  return { period: 'coldWar', sessionMin: 90, side: 'blue', withFlights: true,
+  return { genre: 'strike', period: 'coldWar', sessionMin: 90, side: 'blue', withFlights: true,
     flights: [{ type: 'Mi-24P', count: 4, airfieldId: null }], expected: 6,
     kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
     fighters: false, patrols: true, friendly: false, seed: newSeed() };
 }
 
-/** With a mission open, its year says the period, and its last draw the rest. */
-export function orderFor(state, order) {
-  const last = state.meta.generator?.order?.form;
-  return { ...order, ...last, period: periodOf(state) };
+/** What the form held at the last draw of a mission, or null. The first missions knew no other genre than the strike. */
+export function lastForm(state) {
+  const form = state.meta.generator?.order?.form;
+  return form ? { genre: 'strike', ...form } : null;
 }
+
+/** With a mission open, its year says the period, and its last draw the rest. */
+export const orderFor = (state, order) => ({ ...order, ...lastForm(state), period: periodOf(state) });
 
 const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar');
 
 /** The day of the mission, unless another period is asked for: the year chooses the equipment. */
 export const dateFor = (state, period) => (periodOf(state) === period ? clock(state).date : USUAL_DATES[period]);
+
+/** The year of the mission to come: it chooses the equipment, and what a flight can be asked for. @param {Object} [state] */
+export const yearFor = (state, period) => Number((state ? dateFor(state, period) : USUAL_DATES[period]).slice(0, 4));
 
 export const isDrawn = ({ meta }) => meta?.source === 'generated';
 
@@ -38,14 +47,26 @@ export const isDrawn = ({ meta }) => meta?.source === 'generated';
  * @returns {(group: import('../../core/views.js').GroupView) => boolean}
  */
 export function redrawnIn(state) {
-  const held = new Set(groups(state).filter(group => isDrawn(group) && (group.meta.touched || group.meta.locked)).map(siteOf));
+  const held = heldSites(state);
   return group => isDrawn(group) && !held.has(siteOf(group));
 }
 
-/** The flights of players that the next draw leaves where they are. */
-export function flightsThere(state, side) {
+/** The flights of players that the user put in the mission himself: the draw is made for them. */
+export const flightsThere = (state, side) => groups(state).filter(group => group.players > 0 && group.side === side && !isDrawn(group));
+
+/** The flights of the last draw that somebody equipped, named or locked: they stay, each in the place of the card that it came from. */
+function flightsKept(state, side) {
   const isRedrawn = redrawnIn(state);
-  return groups(state).filter(group => group.players > 0 && group.side === side && !isRedrawn(group));
+  return groups(state).filter(group => isDrawn(group) && group.meta.role === 'flight' && group.side === side && !isRedrawn(group));
+}
+
+/** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
+function flightsOf(form, state) {
+  const kept = flightsKept(state, form.side), year = yearFor(state, form.period);
+  const ofCard = (flight, i) => kept.find(({ meta, units }) => meta.slot === `flight${i + 1}` && units[0]?.type === flight.type);
+  const cards = form.withFlights ? form.flights.map((flight, i) => ofCard(flight, i) ?? flight) : [];
+  return [...cards, ...kept.filter(group => !cards.includes(group))]
+    .map(one => (kept.includes(one) ? { groupId: one.id } : askedOf(one, year)));
 }
 
 /** What the user made the objective. That of a draw is the business of the generator, which keeps it if its site stays. */
@@ -58,19 +79,41 @@ export function chosenObjective(state) {
   return isOfDraw ? null : objective;
 }
 
+// ---- a forward pad, or a base that was chosen: the helicopters leave from one of them
+
+/** The helicopter flights whose base the user chose, by their place in the list: a pad would then serve nobody. */
+export const basedRotors = flights => flights.map(({ type, airfieldId }, index) => ({ type, airfieldId, index }))
+  .filter(({ type, airfieldId }) => airfieldId && loadTables().aircraft.types[type]?.helicopter);
+
+/** Is a pad asked for? A mission that was drawn before the two excluded each other may hold both: the base goes first. */
+export const wantsPad = ({ farp, flights }) => Boolean(farp) && !basedRotors(flights).length;
+
+/** The order with a pad: the helicopters give their base back to the draw. */
+export function withPad(order) {
+  const based = basedRotors(order.flights).map(({ index }) => index);
+  const flights = order.flights.map((flight, i) => (based.includes(i) ? { ...flight, airfieldId: null } : flight));
+  return { ...order, farp: true, flights };
+}
+
+/** A flight as the generator reads it: what nobody chose is left to it. */
+function askedOf(flight, year) {
+  const { type, count, airfieldId, crew } = flight, role = flightRole(flight, year, loadTables());
+  return { type, count, ...(airfieldId && { airfieldId }), ...(role && { role }), ...(crew === 'ai' && { crew }) };
+}
+
 /** The order of ARCHITECTURE.md, section 8. `form` goes along: the notes of the draw keep it for the next one. */
 export function engineOrder(form, state) {
   const { startS } = clock(state), chosen = chosenObjective(state);
   const there = flightsThere(state, form.side).map(({ id }) => ({ groupId: id }));
-  const more = form.withFlights && !there.length ? form.flights.map(({ type, count, airfieldId }) =>
-    ({ type, count, ...(airfieldId && { airfieldId }) })) : [];
   return {
-    genre: 'strike', period: form.period, date: dateFor(state, form.period), startS, side: form.side, sessionMin: form.sessionMin,
-    difficulty: form.difficulty, seed: form.seed,
-    players: { flights: [...there, ...more], expected: form.expected, kind: form.kind },
+    genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
+    sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
+    players: { flights: there.length ? there : flightsOf(form, state), expected: form.expected, kind: form.kind,
+      ...(wantsPad(form) && { farp: true }) },
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
-    extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly },
+    // in close support, our troops are the matter itself
+    extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly && form.genre !== 'support' },
     form,
   };
 }

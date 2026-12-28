@@ -16,14 +16,19 @@
  * @property {{ get: () => Selection | null, set: (ref: { kind: string, id: number, point?: number | null, alone?: boolean } | null)
  *   => void, subscribe: (fn: (selection: Selection | null) => void) => (() => void) }} selection  it empties itself when the thing goes
  *   away
+ * @property {{ get: () => readonly number[], set: (groupIds: number[]) => void, subscribe: (fn: (groupIds: readonly number[]) => void)
+ *   => (() => void) }} many  several groups in hand, by their ids; never together with a selection: each empties the other. The option
+ *   `several` of the tool 'choose' says that each touch adds a group or takes it out (several.js says what can be done with them)
  * @property {{ get: () => { name: ToolName, options: Object }, set: (name: ToolName, options?: Object) => void,
  *   subscribe: (fn: (tool: { name: ToolName, options: Object }) => void) => (() => void) }} tool  each tool keeps its options: `set` adds
  *   to them
- * @property {(ref: { kind: string, id: number, point?: number | null }) => void} show  the map goes there
+ * @property {(ref: { kind: string, id: number, point?: number | null, way?: boolean }) => void} show  the map goes there; `way`: it shows
+ *   all of the route of a group
  * @property {(fn: (ref: Object) => void) => (() => void)} onShow  for the map alone
  */
 import { groupById, groupOfUnit, zones } from '../core/views.js';
 
+const NONE = Object.freeze([]);
 export const TOOL_NAMES = ['choose', 'unit', 'template', 'building', 'target', 'flight'];
 
 /**
@@ -31,25 +36,37 @@ export const TOOL_NAMES = ['choose', 'unit', 'template', 'building', 'target', '
  * @returns {Session}
  */
 export function createSession({ store, sayRefusal = () => {} }) {
-  const chosen = channel(null), tool = channel({ name: 'choose', options: {} }), shown = channel(null);
+  const chosen = channel(null), many = channel(NONE), tool = channel({ name: 'choose', options: {} }), shown = channel(null);
   const optionsOf = Object.fromEntries(TOOL_NAMES.map(name => [name, {}]));
 
   const handTool = (name, options) => {
     optionsOf[name] = Object.freeze({ ...optionsOf[name], ...options });
     tool.set(Object.freeze({ name, options: optionsOf[name] }));
   };
-  // points are added to the group that was chosen for it, and to no other
+  const leaveOption = name => {
+    if (!optionsOf.choose[name]) return;
+    optionsOf.choose = Object.freeze({ ...optionsOf.choose, [name]: false });
+    if (tool.get().name === 'choose') handTool('choose');
+  };
   const choose = next => {
     const now = chosen.get();
+    if (next) {
+      take(NONE);
+      leaveOption('several');
+    }
     if (same(next, now)) return;
     chosen.set(next);
-    const other = next?.kind !== now?.kind || next?.id !== now?.id;
-    if (!other || !optionsOf.choose.addPoints) return;
-    optionsOf.choose = Object.freeze({ ...optionsOf.choose, addPoints: false });
-    if (tool.get().name === 'choose') handTool('choose');
+    // points are added to the group that was chosen for it, and to no other
+    if (next?.kind !== now?.kind || next?.id !== now?.id) leaveOption('addPoints');
+  };
+  const take = groupIds => {
+    const now = many.get(), next = [...new Set(groupIds)];
+    if (next.length) choose(null);
+    if (next.length !== now.length || next.some((id, i) => id !== now[i])) many.set(next.length ? Object.freeze(next) : NONE);
   };
 
   store.subscribe(({ state }) => {
+    take(many.get().filter(id => groupById(state, id)));
     const now = chosen.get();
     if (!now) return;
     if (!exists(state, now)) choose(null);
@@ -69,6 +86,7 @@ export function createSession({ store, sayRefusal = () => {} }) {
       set: ref => choose(ref && Object.freeze({ kind: ref.kind, id: ref.id, point: ref.point ?? null, alone: Boolean(ref.alone) })),
       subscribe: chosen.subscribe,
     },
+    many: { get: many.get, set: take, subscribe: many.subscribe },
     tool: {
       get: tool.get,
       set(name, options = {}) {

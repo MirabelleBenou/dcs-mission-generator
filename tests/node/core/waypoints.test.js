@@ -217,3 +217,31 @@ test('a group that crosses water already can lose a unit, but not be sent across
   does('delete_objects', { refs: [{ kind: 'unit', id: unitIds[0] }] });
   assert.equal(refuses('add_waypoint', { groupId, point: { pos: { x: -22000, y: 60000 } } }, 'BAD_GROUND').why, 'water');
 });
+
+test('a flight that has its hour and its speed waits before it goes: the wait is in no speed, whatever moves then', async () => {
+  const { store, does, refuses } = await smallStore({ terrain: handMadeTerrain() });
+  const hind = { side: 'red', country: 'USSR', type: 'Mi-24P', count: 2, player: true, start: 'parkingCold', airbaseId: 14 };
+  const { groupId } = does('add_flight', {
+    ...hind,
+    route: [
+      { pos: { x: 20000, y: 60000 }, etaS: 3000, speedKmh: 180 },
+      { pos: { x: 30000, y: 30000 }, speedKmh: 180 },
+    ],
+  });
+  const paces = () => groupById(store.state, groupId).route.map((p) => Math.round(p.speedKmh));
+  const legS = () => hours(store.state, groupId)[2] - hours(store.state, groupId)[1];
+  assert.deepEqual([paces().slice(1), hours(store.state, groupId)[1]], [[180, 180], 3000]);
+  does('set_waypoint', { groupId, index: 1, etaS: 3600 });
+  assert.deepEqual([paces().slice(1), hours(store.state, groupId)[1]], [[180, 180], 3600], 'later, it waits longer');
+  const before = legS();
+  does('move_waypoint', { groupId, index: 1, to: { x: 21000, y: 58000 } });
+  assert.deepEqual([paces().slice(1), hours(store.state, groupId)[1]], [[180, 180], 3600]);
+  assert.ok(legS() < before);
+  // without the hour it leaves at once; sooner than that, it flies faster
+  does('set_waypoint', { groupId, index: 1, speedKmh: 180 });
+  const [, soonest] = hours(store.state, groupId);
+  assert.ok(soonest < 3000);
+  does('set_waypoint', { groupId, index: 1, etaS: Math.round(soonest * 0.8) });
+  assert.ok(Math.abs(paces()[1] - 225) < 2);
+  refuses('set_waypoint', { groupId, index: 1, etaS: 3000, speedKmh: 1 }, 'SPEED_AND_TIME');
+});

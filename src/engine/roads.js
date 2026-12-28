@@ -1,20 +1,19 @@
 /** Patrols and convoys: columns that start on a road and stay on it. */
 
 import { distance, headingTo } from '../core/geo.js';
-import { alongPath, angleBetween, roundM, startOfPath, travel } from './geometry.js';
-import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M, SESSION } from '../core/limits.js';
+import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
+import { angleBetween, roundM, startOfPath } from './geometry.js';
+import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M } from '../core/limits.js';
 import { kindOfSlot } from './names.js';
-import { between } from './random.js';
 
 const TRIES = 150;
 const SNAP_M = 2500;
-const ON_ROAD_M = 30;
 const MAX_DETOUR = 2;
-const CLEAR_START_M = 60;
 const BASE_CLEARANCE_M = 12000;
-const MILESTONE_M = 200;
 /** Past this distance from the objective, the sector towards the base of the players is theirs. */
 const ENEMY_GROUND_M = 6000;
+/** Out of the fight that goes on there. */
+const FRIENDS_CLEARANCE_M = 3000;
 
 const COLUMNS = {
   patrol: { fromM: [3000, 12000], toM: [2500, 12000], lengthM: [6000, 16000], layout: 'B' },
@@ -35,13 +34,13 @@ export function placeColumn(random, world, scene, group) {
   const { objective, bases, approach } = scene;
   const sort = kindOfSlot(group.slot);
   const towardsBase = headingTo(objective, bases[0]);
-  const isTheirs = (p) => distance(objective, p) > ENEMY_GROUND_M
-    && angleBetween(headingTo(objective, p), towardsBase) < ARRIVAL_SPREAD_DEG;
+  const { friends } = objective;
+  const isTheirs = (p) => (friends && distance(friends, p) < FRIENDS_CLEARANCE_M)
+    || (distance(objective, p) > ENEMY_GROUND_M && angleBetween(headingTo(objective, p), towardsBase) < ARRIVAL_SPREAD_DEG);
   const spec = COLUMNS[sort];
   const template = means.resolve(group.templateId, group.level, spec.layout);
-  const column = template.units.map((u) => ({ unit: u, behindM: template.units[0].x - u.x }));
-  const columnM = column[column.length - 1].behindM;
-  const drivesMin = SESSION[world.players.category].startUpMin + approach.minutesToObjective + STILL_DRIVING_MIN;
+  const { lengthM: columnM } = columnOf(template);
+  const drivesMin = world.players.startUpMin + approach.minutesToObjective + STILL_DRIVING_MIN;
   const goal = sort === 'convoy' ? terrain.roads.nearest(objective, SNAP_M) : null;
   for (let i = 0; i < TRIES; i++) {
     const from = roadPoint(random, terrain, objective, spec.fromM);
@@ -54,8 +53,8 @@ export function placeColumn(random, world, scene, group) {
     const drivenM = way.lengthM - columnM;
     const speedKmh = sort === 'patrol' ? PATROL_KMH : convoySpeed(drivenM, drivesMin, i < TRIES / 2);
     if (!speedKmh || drivenM < spec.lengthM[0] / 2) continue;
-    const units = column.map(({ unit, behindM }) => onPath(unit, way.points, columnM - behindM));
-    if (!units.every((u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water')) continue;
+    const units = unitsOnPath(world, template, way.points, columnM);
+    if (!units) continue;
     const [head] = units;
     const legs = sort === 'patrol' ? Math.ceil(world.order.sessionMin / 60 * speedKmh * 1000 / drivenM) : 1;
     return {
@@ -64,14 +63,6 @@ export function placeColumn(random, world, scene, group) {
     };
   }
   return null;
-}
-
-/** The path with points close enough to miss nothing along it; null when it is too long or leaves the roads. */
-function readPath(path, longestM) {
-  if (!path || path.lengthM > longestM || path.offRoadM.some((m) => m > ON_ROAD_M)) return null;
-  const count = Math.ceil(path.lengthM / MILESTONE_M);
-  const milestones = Array.from({ length: count + 1 }, (_, i) => alongPath(path.points, i * path.lengthM / count));
-  return { points: path.points, lengthM: path.lengthM, milestones };
 }
 
 /** The convoy stops where its road passes closest to the objective, not further on. */
@@ -85,15 +76,6 @@ function cutNearest({ points, lengthM, milestones }, objective) {
 function convoySpeed(lengthM, minutes, isEarlyTry) {
   const speedKmh = Math.min(CONVOY_KMH.most, Math.floor(lengthM / 1000 / minutes * 60));
   return speedKmh >= CONVOY_KMH[isEarlyTry ? 'good' : 'least'] ? speedKmh : null;
-}
-
-function roadPoint(random, terrain, around, [minM, maxM]) {
-  return terrain.roads.nearest(travel(around, random() * 360, between(random, minM, maxM)), SNAP_M);
-}
-
-function onPath(unit, points, atM) {
-  const p = alongPath(points, atM);
-  return { ...unit, x: roundM(p.x), y: roundM(p.y), headingDeg: p.headingDeg };
 }
 
 function routeOf(start, end, legs, speedKmh) {

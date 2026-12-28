@@ -301,19 +301,15 @@ BUILDINGS_EN = {
     'house2arm': 'Armed watchtower',
 }
 
-# The statics that the group templates need and that are no target: type, category, shape, rate, role, names, size.
+# The statics that the group templates and the pads need and that are no target: type, category, shape, rate, role, names, size.
 MORE_STATICS = [
+    ['FARP', 'Heliports', 'FARPS', 100, 'helipad', {'fr': 'FARP, quatre plots', 'en': 'FARP, four pads'}, [60, 60]],
+    ['FARP_SINGLE_01', 'Heliports', 'FARP_SINGLE_01', 100, 'helipad', {'fr': 'Plot aménagé', 'en': 'Built helicopter pad'}, [22, 22]],
     ['Invisible FARP', 'Heliports', 'invisiblefarp', 100, 'helipad', {'fr': 'Plot d’hélicoptère', 'en': 'Helicopter pad'}, None],
     ['FARP Tent', 'Fortifications', 'PalatkaB', 50, 'camp', {'fr': 'Tente', 'en': 'Tent'}, [6, 5]],
     ['Container brown', 'Fortifications', 'konteiner_brown', 100, 'depot', {'fr': 'Conteneur', 'en': 'Container'}, [6, 3]],
     ['Container white', 'Fortifications', 'konteiner_white', 100, 'depot', {'fr': 'Conteneur blanc', 'en': 'White container'}, [6, 3]],
 ]
-
-# The lowest and highest base of the clouds of a preset, in metres, where the table of DCS Mission Tools is wrong.
-CLOUD_BASES = {'RainyPreset1': [420, 2940], 'RainyPreset2': [840, 2520], 'RainyPreset3': [840, 2520], 'RainyPreset6': [1260, 2940]}
-
-# The simple weathers. Without a preset, a density of 0 is a clear sky.
-SIMPLE_WEATHER = {'clear': None, 'scattered': 'Preset5', 'overcast': 'Preset21', 'rain': 'RainyPreset1'}
 
 # The airfields that are the bullseye of the blue and of the red side in a new mission.
 BULLSEYES = ['Akrotiri', 'Damascus']

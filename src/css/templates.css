@@ -1,0 +1,71 @@
+/* The window of the templates: the list, and the chosen one from above or in 3D. */
+
+/* as wide as the screen allows, and as high whatever it shows: the plan is what one comes for */
+.mg-window .ui-panel.ui-wide:has(.mg-templates) { width: min(1120px, 100%); }
+.mg-templates { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 20px; min-height: min(64vh, 620px); }
+.mg-templates > * { min-width: 0; }
+.mg-template-filters { display: grid; gap: 8px; }
+.mg-template-filters .mg-field { margin: 0; }
+.mg-template-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mg-template-search .mg-field:only-child { grid-column: 1 / -1; }
+.mg-templates p:empty { display: none; }
+.mg-template-said { max-height: 9em; overflow-y: auto; }
+.mg-template-said p { margin: 8px 0 0; overflow-wrap: anywhere; }
+/* the name of a vehicle can be long: it goes to the next line rather than being cut */
+.mg-window .mg-templates .mg-field .tbm-trigger.tbm-field { line-height: 1.25; white-space: normal; }
+.mg-window .mg-templates .mg-field .tbm-trigger.tbm-field .tbm-lbl { white-space: normal; }
+
+.mg-template-list { display: flex; flex-direction: column; max-height: min(50vh, 560px); margin-top: 10px; overflow-y: auto; }
+.mg-template {
+  display: flex; flex: none; align-items: center; gap: 10px; min-height: 60px; padding: 4px 8px 4px 5px; border: 0;
+  border-bottom: 1px solid var(--mg-line); border-left: 3px solid transparent; background: transparent; color: var(--mg-text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.mg-template > span { min-width: 0; }
+.mg-template :is(b, small) { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.mg-template small { color: var(--mg-text-2); font-size: 12px; }
+.mg-template[aria-checked="true"] { border-left-color: var(--mg-accent); background: var(--mg-chosen); }
+.mg-template[aria-checked="true"] small { color: var(--mg-text); }
+
+/* ---------- the plan ---------- */
+:is(.mg-plan, .mg-plan-small, .mg-plan-3d) {
+  display: block; border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-paper);
+}
+.mg-plan-small { flex: none; width: 60px; height: 52px; }
+.mg-plan { width: 100%; height: auto; max-height: 45vh; margin: 10px 0 6px; }
+.mg-plan text { fill: var(--mg-ink); font-family: var(--f-ui); }
+.mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
+.mg-plan-grid { fill: none; stroke: var(--mg-ink); opacity: .13; }
+.mg-plan-unit circle { fill-opacity: .2; }
+/* in the list, a unit is a dot */
+.mg-plan-small circle { r: 3.5%; fill-opacity: .9; }
+.mg-plan-small :is(.mg-plan-front, .mg-plan-body) { display: none; }
+.mg-plan-front { fill: none; }
+.mg-plan-unit.mg-on circle { fill-opacity: .4; stroke: var(--mg-ink); }
+.mg-plan-own .mg-plan-unit { cursor: grab; }
+.mg-plan-own:active .mg-plan-unit { cursor: grabbing; }
+.mg-plan-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mg-plan-line p { flex: 1 1 200px; min-width: 0; margin: 0; }
+.mg-plan-said { font-size: 13px; }
+
+.mg-plan-3d { position: relative; height: min(45vh, 460px); margin: 10px 0 6px; overflow: hidden; }
+.mg-plan-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.mg-plan-3d canvas:active { cursor: grabbing; }
+
+/* ---------- one of the user ---------- */
+.mg-template-detail > .mg-field { margin: 0 0 10px; }
+.mg-template-unit, .mg-template-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 8px; }
+.mg-template-unit > :first-child { grid-column: 1 / -1; }
+.mg-template-add { grid-template-columns: minmax(0, 1fr) auto; }
+.mg-template-back { display: none; }
+
+@media (min-width: 1000px) {
+  /* two settings on a line: the level goes with the name or with the layout. The first child is the way back, for a phone */
+  .mg-template-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; column-gap: 12px; }
+  .mg-template-detail > :not(.mg-field:nth-child(-n + 3)) { grid-column: 1 / -1; }
+}
+@media (max-width: 719.98px) {
+  .mg-templates { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .mg-template-list { max-height: none; }
+  .mg-template-back { display: inline-flex; margin-bottom: 6px; }
+}

@@ -1,7 +1,9 @@
 """Runs the triggers of a mission in a real Lua 5.1, second by second, as DCS is said to: the texts of `trig` become functions, and those
 of `func` run every second. The world is a small one: time, flags, what is destroyed, who is in a zone. A text that calls anything that is
 not in the catalogue fails. Reads JSON on its standard input, writes JSON on its standard output; `{"missing": true}` when there is no
-such Lua."""
+such Lua. It also reads a table, or says whether a script loads.
+With `tracks`, who is in a zone is worked out from where everybody is: a group follows its points, unless it is told to stop; one that waits
+for a trigger is nowhere; a zone that is linked to a unit goes with it. The smoke is then logged with the place where it falls."""
 import json
 import sys
 
@@ -12,13 +14,58 @@ except ImportError:
     sys.exit(0)
 
 WORLD = r"""
-local names, dead, inside, landed = ...
+local names, dead, inside, landed, tracks = ...
 local log, flags, raised, now = {}, {}, {}, 0
 local env = { mission = mission }
 
 local function has(set, id) return set[tostring(id)] == true end
 local function flag(name) return flags[name] or 0 end
 local function raise(name, value) if value ~= 0 and flag(name) == 0 then raised[name] = now end flags[name] = value end
+
+-- where everybody is
+local groups, owners = {}, {}
+for _, track in ipairs(tracks or {}) do
+  groups[track.group], track.clock = track, 0
+  for _, unit in ipairs(track.units) do owners[unit.id] = { track = track, unit = unit } end
+end
+local function middle(track)
+  local points = track.points
+  local last = points[1]
+  for _, point in ipairs(points) do
+    if point.t >= track.clock then
+      local share = point.t > last.t and (track.clock - last.t) / (point.t - last.t) or 0
+      return last.x + share * (point.x - last.x), last.y + share * (point.y - last.y)
+    end
+    last = point
+  end
+  return last.x, last.y
+end
+local function place(id)
+  local x, y = middle(owners[id].track)
+  return x + owners[id].unit.dx, y + owners[id].unit.dy
+end
+local function zone(id)
+  for _, z in pairs(mission.triggers.zones) do
+    if z.zoneId == id then
+      if not z.linkUnit then return z.x, z.y, z.radius end
+      local x, y = place(z.linkUnit)
+      return x + z.x, y + z.y, z.radius
+    end
+  end
+  error('no zone ' .. tostring(id))
+end
+local function near(id, zoneId)
+  if owners[id].track.late then return false end
+  local x, y = place(id)
+  local zx, zy, radius = zone(zoneId)
+  return (x - zx) ^ 2 + (y - zy) ^ 2 <= radius ^ 2
+end
+local function anyNear(zoneId, isWanted)
+  for id, owner in pairs(owners) do if isWanted(owner.track) and near(id, zoneId) then return true end end
+  return false
+end
+local function drive() for _, track in pairs(groups) do if not track.stopped and not track.late then track.clock = now end end end
+local function tell(g, what, value) if groups[g] then groups[g][what] = value end end
 
 local known = {
   c_time_after = function(s) return now > s end,
@@ -30,15 +77,25 @@ local known = {
   c_unit_dead = function(u) return has(dead, 'unit ' .. u) end,
   c_dead_zone = function(z) return has(dead, 'zone ' .. z) end,
   c_group_life_less = function(g) return has(dead, 'half ' .. g) end,
-  c_part_of_coalition_in_zone = function(side, zone, kind) return has(inside, side .. ' ' .. kind) end,
-  c_part_of_group_in_zone = function(g) return has(inside, 'group ' .. g) end,
-  c_unit_in_zone = function(u) return has(landed, u) end,
+  c_part_of_coalition_in_zone = function(side, z, kind)
+    if not tracks then return has(inside, side .. ' ' .. kind) end
+    return anyNear(z, function(track) return track.side == side and track.kind == kind end)
+  end,
+  c_part_of_group_in_zone = function(g, z)
+    if not tracks then return has(inside, 'group ' .. g) end
+    return anyNear(z, function(track) return track.group == g end)
+  end,
+  c_unit_in_zone = function(u, z) if tracks then return near(u, z) end return has(landed, u) end,
   c_unit_altitude_lower_AGL = function(u) return has(landed, u) end,
   c_unit_speed_lower = function(u) return has(landed, u) end,
   a_set_flag = function(f) raise(f, 1) end,
   a_set_flag_value = function(f, v) raise(f, v) end,
   a_inc_flag = function(f, v) raise(f, flag(f) + v) end,
   a_set_flag_random = function(f, low, high) raise(f, DRAWN) end,
+  a_activate_group = function(g) tell(g, 'late', false) end,
+  a_group_stop = function(g) tell(g, 'stopped', true) end,
+  a_group_resume = function(g) tell(g, 'stopped', false) end,
+  a_explosion_marker = function(z) if tracks then log[#log][3], log[#log][4] = zone(z) end end,
 }
 for name in pairs(names) do
   env[name] = function(...)
@@ -64,6 +121,7 @@ local function run(list)
 end
 local function step(time)
   now = time
+  drive()
   if time == 0 then run(mission.trig.funcStartup) end
   run(mission.trig.func)
 end
@@ -82,7 +140,8 @@ def play(job):
     lua.globals().DRAWN = job.get('drawn', 50)
     sets = {name: table(lua, []) for name in ('dead', 'inside', 'landed')}
     step, raise_flag, log = lua.eval('function(text, ...) return assert(loadstring(text))(...) end')(
-        WORLD, table(lua, job['predicates']), sets['dead'], sets['inside'], sets['landed'])
+        WORLD, table(lua, job['predicates']), sets['dead'], sets['inside'], sets['landed'],
+        lua.table_from(job['tracks'], recursive=True) if 'tracks' in job else None)
     for time in range(job.get('until', 10) + 1):
         for event in job.get('events', []):
             if event['at'] == time:
@@ -97,10 +156,23 @@ def play(job):
     return [[value for _, value in sorted(entry.items())] for entry in log.values()]
 
 
+def read(job):
+    """The table that Lua finds at a path of a document, as an object whose keys are texts."""
+    lua = lupa.LuaRuntime(encoding='utf-8')
+    lua.execute(job['read'])
+    value = lua.globals()
+    for key in job['path']:
+        value = value[key]
+    plain = lambda v: {str(k): plain(inner) for k, inner in v.items()} if lupa.lua_type(v) == 'table' else v
+    return plain(value)
+
+
 def main():
     out = []
     for job in json.load(sys.stdin):
-        if 'script' in job:
+        if 'read' in job:
+            out.append(read(job))
+        elif 'script' in job:
             lua = lupa.LuaRuntime(encoding='latin-1')
             out.append(lua.eval("function(t) return loadstring(t, '=x') ~= nil end")(job['script']))
         else:

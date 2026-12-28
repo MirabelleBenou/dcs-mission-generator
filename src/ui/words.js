@@ -10,6 +10,12 @@ export function anyTypeName(type) {
   return typeName(tables, category ?? 'vehicle', type);
 }
 
+/** What a flight is for, by the name of DCS: « Appui rapproché (CAS) ». @param {string | null} task */
+export function taskName(task) {
+  const key = `flight.task.${(task ?? 'Nothing').replaceAll(' ', '')}`;
+  return hasText(key) ? t(key) : task;
+}
+
 /** 'Bleu', 'Rouge', 'Neutre'. */
 export const sideName = side => t(`side.${side}`);
 
@@ -26,9 +32,9 @@ export const spoken = () => wordsOf(language());
 /** A number as the language writes it. @param {number} value */
 export const number = value => value.toLocaleString(language());
 
-/** '05:40', from seconds since midnight. */
+/** '05:40', from seconds since midnight: the nearest minute, as the briefing says it. */
 export function hourText(seconds) {
-  const minutes = Math.floor(seconds / 60);
+  const minutes = Math.round(seconds / 60);
   return [Math.floor(minutes / 60) % 24, minutes % 60].map(part => String(part).padStart(2, '0')).join(':');
 }
 

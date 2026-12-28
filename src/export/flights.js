@@ -9,9 +9,11 @@
  *   rawCallsign: unknown, radios: Record<string, Record<string, number>>, payload: object | null, properties: object | null,
  *   stand: Stand | null }} FlightUnit
  * @typedef {{ id: number, name: string, side: string, task: string | null, frequencyMhz: number | null, modulation: 'AM' | 'FM',
- *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, base: { id: number, name: string } | null,
- *   landsAt: { id: number, name: string } | null, units: FlightUnit[], route: RoutePoint[] }} Flight  `route` begins where the flight
- *   starts; `known`: DCS lets a player fly this type, and Mission Plan knows it; `model` is its usual name
+ *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, pad: string | null,
+ *   base: { id: number, name: string | null } | null, landsAt: { id: number, name: string | null } | null, units: FlightUnit[],
+ *   landsOnPad: string | null, route: RoutePoint[] }} Flight  `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
+ *   one that it leaves, on it or beside it, and of the one where it ends; a base has no name when nothing here knows it; `known`: DCS lets
+ *   a player fly this type, and Mission Plan knows it; `model` is its usual name
  */
 import { rawGroup } from '../core/views.js';
 import { isAircraft, modelOf } from './things.js';
@@ -26,10 +28,13 @@ const STARTS = {
   groundHot: 'groundHot',
 };
 
+/** Does it start with its wheels down? */
+export const isOnGround = ({ route: [first] }) => first?.type in STARTS;
+
 /**
  * @param {import('../core/state.js').State} state
  * @param {import('../core/views.js').GroupView[]} groups  of the side of the players
- * @param {{ tables: object, nameOfBase: (id: number) => string }} names
+ * @param {{ tables: object, nameOfBase: (id: number) => string | null, padAt: ReturnType<typeof import('./pads.js').padsOf> }} names
  * @returns {{ flights: Flight[], warnings: object[] }}
  */
 export function playerFlights(state, groups, names) {
@@ -38,7 +43,7 @@ export function playerFlights(state, groups, names) {
   return { flights, warnings };
 }
 
-function flightOf(state, group, { tables, nameOfBase }, warnings) {
+function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
   const raw = rawGroup(state, group.id),
     [first] = group.route,
     refs = [{ kind: 'group', id: group.id }];
@@ -58,8 +63,10 @@ function flightOf(state, group, { tables, nameOfBase }, warnings) {
     modulation: raw.modulation === 1 ? 'FM' : 'AM',
     start: STARTS[first?.type] ?? 'air',
     onPad: Boolean(first?.padUnitId),
+    pad: isOnGround(group) ? padAt(group, first) : null,
     base: base(first?.airbaseId ?? null),
     landsAt: base(route.at(-1)?.baseId ?? null),
+    landsOnPad: route.length > 1 ? padAt(group, group.route.at(-1)) : null,
     units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables)),
     route,
   };
@@ -97,10 +104,13 @@ function payloadOf({ pylons, fuel, flare, chaff, gun }) {
   return { pylons: numbered(pylons), fuel: Number(fuel) || 0, flare: flare ?? 0, chaff: chaff ?? 0, gun: gun ?? 100 };
 }
 
+/** What a point of a base is called in both languages when nobody knows the name of that base. */
+const BASE_POINT = 'BASE';
+
 /** The first point has the name of its base when it has none of its own; the others are WP1, WP2… as in Mission Plan. */
 function pointOf(point, i, nameOfBase) {
   const { x, y, altM, altRef, speedKmh, etaS, airbaseId } = point,
     lands = i > 0 && airbaseId !== null ? airbaseId : null,
-    usual = airbaseId === null ? `WP${i}` : nameOfBase(airbaseId);
+    usual = airbaseId === null ? `WP${i}` : (nameOfBase(airbaseId) ?? BASE_POINT);
   return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, baseId: lands };
 }

@@ -240,3 +240,17 @@ test('the checks say what the triggers and the scripts have to say', async () =>
   does('add_file', { name: 'a.lua', text: 'os.exit()' });
   assert.deepEqual(wrong(store.state), ['SCRIPT_TO_SEE']);
 });
+
+test('a flight that has nothing to attack is found, and one that is told what DCS would take away', async () => {
+  const { store, does } = await smallStore();
+  const found = (code) => check(store.state, { terrain: null, tables }).find((one) => one.code === code);
+  const away = { side: 'blue', country: 'USA', type: 'F-16C_50', count: 1, player: false, start: 'air', pos: { x: 0, y: 0 } };
+  const { groupId } = does('add_flight', { ...away, role: 'intercept', route: [{ pos: { x: 0, y: 50000 } }] });
+  assert.deepEqual(found('WITHOUT_TARGET').refs, [{ kind: 'group', id: groupId }]);
+  does('add_task', { groupId, index: 1, task: 'attackGroup', params: { targetId: 14 } });
+  assert.ok(found('WITHOUT_TARGET').ok && found('TASK_OUT_OF_PLACE').ok);
+  // with another task, DCS would take the attack away without a word
+  does('set_task', { groupId, task: 'CAP' });
+  assert.deepEqual(found('TASK_OUT_OF_PLACE').params.found, [{ index: 1, task: 'attackGroup', has: 'CAP' }]);
+  assert.equal(found('TASK_OUT_OF_PLACE').severity, 'warning');
+});

@@ -5,7 +5,9 @@ import { createStore } from '../../../../src/core/store.js';
 import { ON_ROAD } from '../../../../src/core/kinds.js';
 import { loadTables } from '../../../../src/core/tables.js';
 import { groupById } from '../../../../src/core/views.js';
-import { countRoutes, groundTile, groupToShow, readAlong, routeOf, seenParts, threatsOn } from '../../../../src/ui/map/profile_data.js';
+import {
+  countRoutes, groundTile, groupToShow, heightAlong, readAlong, routeOf, seenParts, threatsOn,
+} from '../../../../src/ui/map/profile_data.js';
 import { lendRoute } from '../../../../src/ui/map/profile_lent.js';
 
 const tables = loadTables(), at = (x, y) => ({ x, y });
@@ -96,6 +98,17 @@ test('the parts under fire follow the line of the flight, across its points', ()
   });
   assert.deepEqual([heights[0], heights[5], heights[10], heights[15], heights[20]], [50, 550, 1050, 550, 50]);
   assert.deepEqual(parts, [{ d0: 0, d1: 0 }, { d0: 700, d1: 1300 }]);
+});
+
+test('between two heights above the ground the flight goes over the relief; any other way is straight', () => {
+  const ground = [100, 300, 100, 100, 500, 100, 100, NaN, 100], samples = ground.map((_, k) => k);
+  const flat = { N: 9, d: samples.map(k => k * 100), g: ground, leg: samples.map(k => (k > 5 ? 3 : k > 2 ? 2 : 1)) };
+  const read = { legs: [null, { cum: 0, m: 200 }, { cum: 200, m: 300 }, { cum: 500, m: 300 }], flat, gp: [100, 100, 100, 100] };
+  const points = [['0', 'AGL'], ['100', 'AGL'], ['200', 'MSL'], ['50', 'AGL']].map(([alt, altRef]) => ({ alt: Number(alt), altRef }));
+  const at = heightAlong(read, points);
+  assert.deepEqual(samples.slice(0, 6).map(at), [100, 350, 200, 200, 200, 200], 'a crest of 300 m is crossed at 350, then a straight line');
+  const low = heightAlong(read, points.map(point => ({ ...point, alt: 50, altRef: 'AGL' })));
+  assert.deepEqual(samples.map(low), [150, 350, 150, 150, 550, 150, 150, 150, 150], 'where the ground is not known, the straight line');
 });
 
 test('our terrain takes the form of a tile of the relief, its north-west corner first', () => {

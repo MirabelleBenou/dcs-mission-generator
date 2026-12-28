@@ -20,6 +20,7 @@ export function templateName(id) {
  * type; otherwise its name.
  */
 export function groupTitle(group) {
+  if (group.meta?.slot === 'friends') return t('list.ourTroops');
   const { name, category, meta, units: [first] } = group, own = meta?.template && templateName(meta.template);
   return own || (isNamedByType(group) ? typeName(loadTables(), category, first.type) : name);
 }

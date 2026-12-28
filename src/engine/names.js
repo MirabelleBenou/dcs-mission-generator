@@ -21,7 +21,8 @@ export function missionName(random) {
 
 /** What a site is, in two or three letters: the same in every language, and it gives nothing away in the game. */
 const CODES = {
-  objective: 'OBJ', second: 'OBJ', close: 'GRD', patrol: 'PTL', convoy: 'CVY', friendly: 'FRD', fighters: 'FTR', flight: 'FLT',
+  objective: 'OBJ', second: 'OBJ', decoy: 'OBJ', close: 'GRD', patrol: 'PTL', convoy: 'CVY', friendly: 'FRD', fighters: 'FTR',
+  flight: 'FLT', farp: 'FARP',
 };
 const AIR_DEFENCE = 'AD';
 

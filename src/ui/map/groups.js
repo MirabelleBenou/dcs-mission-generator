@@ -3,6 +3,7 @@ import { map } from '../rp.js';
 import { groupLook, targetLook } from './look.js';
 import { markLayer } from './marks.js';
 import { fold } from './things.js';
+import { isLocked } from '../sets.js';
 import { inside, scale, sight, where } from './where.js';
 
 const FOLD_PX = 38;                // the width of a symbol
@@ -26,12 +27,16 @@ export function leadsOf(things, selected) {
 export function groupLayer() {
   const layer = markLayer('groups', 605, 'mg-mark');
   return {
-    draw({ leads, close, selected, contours, tables, touch, nameOf }) {
+    draw({ leads, close, selected, contours, many, tables, touch, nameOf, editing }) {
+      const lined = new Set(contours.map(({ grip }) => grip)), isTaken = thing => many.has(thing.key);
       layer.draw(new Map(leads.map(({ thing, under }) => {
         const { key, view, objective, rank } = thing, chosen = thing === selected;
         const { html, size } = thing.kind === 'target' ? targetLook(view, { objective }) : groupLook(view, tables, { objective });
         // once a line goes around it, a ring on its symbol would say that one unit is in hand
-        const classes = { 'mg-on': chosen && !contours.length, 'mg-faded': close.has(key), 'mg-folded': under.length > 0 };
+        const all = [thing, ...under], taken = all.filter(isTaken).length;
+        const classes = { 'mg-on': (chosen && !contours.length) || (taken === all.length && !lined.has(key)),
+          'mg-some': taken > 0 && taken < all.length, 'mg-faded': close.has(key), 'mg-folded': under.length > 0,
+          'mg-locked': editing && isLocked(view) };
         const look = Object.keys(classes).filter(name => classes[name]).join(' ');
         return [key, { at: where(view).at, html, size: Math.max(size, touch ? 44 : 34), look, grip: key, title: nameOf(thing, under.length),
           focusable: chosen, front: chosen ? 200000 : Math.round(rank * 10) }];

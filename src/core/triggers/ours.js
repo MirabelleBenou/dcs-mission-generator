@@ -7,6 +7,7 @@
  */
 import { asRead, assign, fromJS, get, list } from '../lua.js';
 import { freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
+import { heldAt, linkedTo } from '../links.js';
 import { groupById } from '../views.js';
 import { indexOf, zoneTables } from '../walk.js';
 import { isCited } from '../references.js';
@@ -15,7 +16,7 @@ import { addZone } from '../ops/zones.js';
 import { meaningOf } from './compile.js';
 import { putRules, rulesOf } from './lists.js';
 import { notesOf, withNotes } from './notes.js';
-import { namedBy, schemaOfValues, zoneOfValues } from './recipes.js';
+import { middleOf, namedBy, schemaOfValues, zoneOfValues } from './recipes.js';
 import { LOAD_AT, SCRIPTS, rulesOfSentence } from './sentences.js';
 import { putText } from './texts.js';
 
@@ -106,11 +107,14 @@ export function nextSentenceId(state, tables) {
  * @param {{ tables: object }} ctx
  * @param {Sentence & { places?: number[] }} draft  `values` complete; `made` may hold what is known already
  * @param {(Sentence & { places: number[] }) | null} old
+ * @param {{ afresh?: boolean }} [how]  `afresh`: its zone goes back around what it names; otherwise it stays where the user put it, as long
+ *   as the sentence names the same place
  * @returns {{ state: object, sentence: Sentence }}
  */
-export function writeSentence(ctx, state, { id, recipe, name, values, made }, old = null) {
+export function writeSentence(ctx, state, { id, recipe, name, values, made }, old = null, { afresh = false } = {}) {
   const [worded, keys] = putTexts(state, values, old?.made.keys ?? {});
-  const [zoned, zoneId] = putCircle(ctx, worded, old?.made.zoneId, name, zoneOfValues(state, values));
+  const stays = old && !afresh && isSamePlace(middleOf(old.values), middleOf(values));
+  const [zoned, zoneId] = putCircle(ctx, worded, { id: old?.made.zoneId, stays }, name, zoneOfValues(state, { recipe, values }));
   const parts = { keys: { ...made?.keys, ...keys }, ...(zoneId && { zoneId }), ...namedBy(state, values, recipe) },
     sentence = { id, recipe, name, values, made: parts };
   const next = putRules(zoned, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
@@ -147,16 +151,23 @@ function zoneTable(state, id) {
   return zoneTables(mission(state)).find((zone) => get(zone, 'zoneId') === id);
 }
 
-/** The state with the zone of a sentence, made or moved, and its id. */
-function putCircle(ctx, state, oldId, name, circle) {
+const isSamePlace = (a, b) => a?.kind === b?.kind && a?.id === b?.id;
+
+/** The state with the zone of a sentence, made or changed, and its id. `stays`: only its radius changes. */
+function putCircle(ctx, state, { id: oldId, stays }, name, circle) {
   if (!circle) return [state, undefined];
-  const { radiusM, ...pos } = circle,
-    old = oldId && zoneTable(state, oldId);
-  if (old) return [putZone(state, old, assign(old, { ...pos, radius: radiusM })), oldId];
-  const free = freeName(name, usedNames(state).zone),
-    added = addZone.run({ ...ctx, state, terrain: null }, { name: free, shape: 'circle', pos, radiusM }); // the place is taken already
-  return [added.state, added.zoneId];
+  const { radiusM, carrier, x, y } = circle,
+    old = oldId && zoneTable(state, oldId),
+    place = carrier ? linkedTo(carrier, { x, y }) : heldAt({ x, y });
+  if (old) return [putZone(state, old, assign(old, { ...(!stays && place), radius: radiusM })), oldId];
+  const free = freeName(name, usedNames(state).zone);
+  const { state: added, zoneId } = addZone.run({ ...ctx, state, terrain: null }, { name: free, shape: 'circle', pos: { x, y }, radiusM });
+  const zone = zoneTable(added, zoneId);
+  return [carrier ? putZone(added, zone, assign(zone, place)) : added, zoneId];
 }
+
+/** The zones that are those of our sentences. @returns {Set<number>} */
+export const ownZones = (state, tables) => new Set(sentencesOf(state, tables).flatMap(({ made }) => made.zoneId ?? []));
 
 /** Makes the group that a sentence calls wait. Each of our sentences that calls it remembers that it did not wait before them. */
 function holdGroup(state, sentence, old) {
@@ -169,6 +180,11 @@ function holdGroup(state, sentence, old) {
   const held = waits ? state : setLate(state, spawnId, true),
     notes = old ? notesOf(state).map((note) => (note?.id === done.id ? done : note)) : [...others, done];
   return { state: withNotes(held, notes), sentence: done };
+}
+
+/** Is it a sentence that makes this group wait? A copy of it is called by nobody. @param {{ tables: object }} ctx */
+export function waitsForSentence({ tables }, state, groupId) {
+  return sentencesOf(state, tables).some(({ values, made }) => made.late && values.spawnId === groupId);
 }
 
 /** Lets a group that waited for a sentence start with the mission again, unless another trigger still calls it. */

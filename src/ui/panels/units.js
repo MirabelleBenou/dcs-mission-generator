@@ -3,12 +3,14 @@ import { AI_SKILLS } from '../../core/ops/define.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../../core/layout.js';
 import { countryHas, loadTables, vehicleTypes } from '../../core/tables.js';
 import { remove } from '../actions.js';
+import { copyAllButton, inSight } from './equipment/scope.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { stepBack } from '../held.js';
 import { t } from '../i18n.js';
 import { button, dial, note, numberField, section, select } from '../kit.js';
-import { refsTogether } from '../sets.js';
+import { isSiteLocked, refsTogether } from '../sets.js';
+import { groupOfRef } from '../titles.js';
 import { typeName } from '../names.js';
 import { heightField } from '../units.js';
 
@@ -57,10 +59,13 @@ function picture(layout) {
   return svg;
 }
 
+const isStuck = (state, ref) => isSiteLocked(state, groupOfRef(state, ref).id);
+
 /** A heading, as a number and as an arrow to turn. The map follows the arrow; letting go is one step of undo. A set turns as one. */
 export function headingField(app, { headingDeg }, ref, label) {
   const refs = refsTogether(app.session, ref), pivot = refs.length > 1 ? 'together' : 'each';
   const input = deg => ({ refs, pivot, headingDeg: deg });
+  if (isStuck(app.store.state, ref)) return note(t('lock.stays'));
   let gesture = null;
   const number = numberField({ label, name: `${ref.kind}.heading`, bare: true, value: Math.round(headingDeg) % 360, min: 0,
     max: 359, unit: '°',
@@ -99,15 +104,14 @@ export function unitsSection(app, group) {
     note(t('units.help'))].filter(Boolean) });
 }
 
-let lastSeen = null;
 
 /** The unit that has just been chosen, on the map perhaps, comes into sight with its settings; later the panel stays where it is. */
 function bringIntoSight(list, unit) {
-  if (unit !== null && unit !== lastSeen) {
+  if (unit !== null && unit !== inSight.unit) {
     requestAnimationFrame(() => ['.mg-unit-open', '[aria-expanded=true]'].forEach(part =>
       list.querySelector(part)?.scrollIntoView({ block: 'nearest' })));
   }
-  lastSeen = unit;
+  inSight.unit = unit;
 }
 
 function chooseUnit({ session }, { id }) {
@@ -170,6 +174,7 @@ function unitSettings(app, group, unit) {
     !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),
     category === 'vehicle' && skillList(unit, skill => set({ skill }, 'op.skill')),
     flies && unit.stand && note(t('units.stand', { stand: unit.stand })),
+    flies && units.length > 1 && copyAllButton(app, group, unit),
     units.length > 1 && button({ label: t('units.remove'), icon: 'trash', onClick: () => remove(app.session, ref) }),
   ].filter(Boolean);
 }

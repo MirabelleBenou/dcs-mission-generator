@@ -123,6 +123,19 @@ def test_a_flight_that_starts_on_the_ground_leaves_from_it(editor):
     assert abs(first(profile.drawn('line')) - first(profile.drawn('edge'))) < 1.5
 
 
+def test_a_height_above_the_ground_goes_over_the_relief(editor):
+    group = editor.ask('add_flight', side='blue', country='USA', type='UH-1H', count=1, player=True, start='air',
+                       pos={'x': FIELD[0], 'y': FIELD[1]}, route=[{'pos': {'x': x, 'y': y}} for x, y in (NORTH_EAST, END)])['groupId']
+    for index in range(3):
+        editor.ask('set_waypoint', groupId=group, index=index, altM=80, altRef='AGL')
+    profile = chosen(editor, group)
+    pairs = lambda text: [tuple(map(float, pair)) for pair in re.findall(r'(-?[\d.]+)[, ](-?[\d.]+)', text)]
+    line, ground = pairs(profile.drawn('line')), pairs(profile.drawn('edge'))
+    above = [min(ground, key=lambda spot: abs(spot[0] - x))[1] - y for x, y in line]
+    assert len(line) > 50 and max(above) - min(above) < 4, 'the same height all the way'
+    assert len({round(y) for _, y in ground}) > 3, 'over a ground that goes up and down'
+
+
 def boxes(editor, *wanted):
     return [editor.page.locator(at).bounding_box() for at in wanted]
 
@@ -222,8 +235,12 @@ TILE = png(STEPS >> 16, STEPS >> 8 & 255, STEPS & 255)
 
 @pytest.fixture
 def with_relief(browser):
-    """with_relief(width, height, finger): the page, on a network that has the relief and nothing else."""
+    """with_relief(width, height, finger): the page, on a network that has the relief and nothing else; `is_there`: or not even that."""
+    has = {'relief': True}
+
     def answer(route):
+        if not has['relief']:
+            return route.fulfill(status=404, headers=ANY_ORIGIN)
         if route.request.url.split('?')[0].endswith('relief.json'):
             return route.fulfill(status=200, headers=ANY_ORIGIN, body=json.dumps(RELIEF), content_type='application/json')
         if '/elevation/' in route.request.url:
@@ -231,7 +248,8 @@ def with_relief(browser):
         return route.fulfill(status=204, headers=ANY_ORIGIN)
     contexts = []
 
-    def run(width=1440, height=900, finger=False):
+    def run(width=1440, height=900, finger=False, is_there=True):
+        has['relief'] = is_there
         context = browser.new_context(viewport={'width': width, 'height': height}, locale='fr', has_touch=finger, is_mobile=finger)
         contexts.append(context)
         context.set_default_timeout(15000)
@@ -250,18 +268,21 @@ def online(with_relief):
     return with_relief()
 
 
+@pytest.mark.parametrize('is_there', [True, False])
 @pytest.mark.parametrize('width, height, finger', [(1440, 900, False), (1024, 768, True), (390, 844, True), (360, 740, True)])
-def test_its_legend_is_whole_at_every_width(with_relief, width, height, finger):
-    editor = with_relief(width, height, finger)
+def test_its_legend_is_whole_at_every_width(with_relief, width, height, finger, is_there):
+    editor = with_relief(width, height, finger, is_there)
     group = flight(editor, alt=GROUND_M + 300)
     editor.ask('add_group', side='red', country='USSR', pos={'x': FIELD[0], 'y': FIELD[1] + 1500}, units=[{'type': 'Osa 9A33 ln'}])
     legend = chosen(editor, group).box.locator('.prof-leg')
     editor.page.locator('#rp-prof .prof-zone').first.wait_for(state='attached')             # it speaks of the threats as well
-    assert legend.evaluate('line => line.scrollWidth <= line.clientWidth') and len(legend.inner_text().split(' · ')) == 4
-    if finger:                                                   # fewer words, and the whole of them for who asks
-        assert legend.inner_text() == TEXTS['profile.legend'] and len(legend.get_attribute('title')) > len(TEXTS['profile.legend'])
+    said, whole, short = legend.inner_text(), legend.get_attribute('title'), TEXTS['profile.legend']
+    assert legend.evaluate('line => line.scrollWidth <= line.clientWidth') and len(said.split(' · ')) == (4 if is_there else 5), said
+    assert (TEXTS['profile.coarse'] in (whole or said)) != is_there
+    if finger:                                                   # fewer words, and all of them for who asks
+        assert said.endswith(short) and len(whole) > len(said)
     else:
-        assert legend.inner_text() != TEXTS['profile.legend'] and legend.get_attribute('title') is None
+        assert not said.endswith(short) and whole is None
 
 
 def test_the_relief_of_dcs_comes_first_and_ours_says_that_it_is_rough(online, desk):

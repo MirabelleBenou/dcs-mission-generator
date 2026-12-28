@@ -19,6 +19,19 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   content: ''; position: absolute; inset: -5px; border: 3px solid var(--mg-paper); border-radius: 50%; outline: 2px solid var(--mg-ink);
   pointer-events: none;
 }
+/* under this symbol, some are in hand and some are not */
+.mg-mark.mg-some::after {
+  content: ''; position: absolute; inset: -4px; border: 3px dashed var(--mg-ink); border-radius: 50%; background: rgba(244, 236, 216, .35);
+  pointer-events: none;
+}
+/* the padlock of what no hand moves */
+.mg-mark.mg-locked::before {
+  content: ''; position: absolute; right: 0; bottom: 0; z-index: 1; width: 17px; height: 17px; border: 1.5px solid var(--mg-ink);
+  border-radius: 50%; background: var(--mg-paper) center / 15px no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E\
+%3Cpath d='M7 11h10v8H7zM9 11V8.5a3 3 0 0 1 6 0V11' fill='none' stroke='%231a1a1a' stroke-width='2.5'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
 .mg-mark.mg-faded { opacity: .35; }
 .mg-unit-mark.mg-on::after { inset: 0; }
 .leaflet-container .mg-mark:focus-visible { outline: 3px solid var(--mg-accent); outline-offset: 3px; }
@@ -34,9 +47,15 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-knob.mg-red, .mg-tag.mg-red > span { border-color: var(--mg-red); color: #8f1d17; }
 .mg-knob.mg-blue, .mg-tag.mg-blue > span { border-color: var(--mg-blue); color: #1a4c86; }
 .mg-handle.mg-on::after { inset: 2px; }
-/* a point that is on its own group: the hand takes the group, and its number stands beside the symbol */
-.mg-aside .mg-knob { transform: translate(21px, 21px) scale(.8); }
-.mg-ahead .mg-knob { transform: rotate(var(--turn, 0deg)) translateY(-34px) rotate(calc(-1 * var(--turn, 0deg))) scale(.8); }
+/* the points that are on their own group: the hand takes the group, and their numbers stand beside the symbol */
+.mg-aside .mg-knob {
+  justify-self: start; width: auto; min-width: 28px; padding: 0 7px; border-radius: 14px; white-space: nowrap;
+  transform: translate(26px, 24px) scale(.8); transform-origin: left;
+}
+.mg-ahead .mg-knob {
+  justify-self: center; transform: rotate(var(--turn, 0deg)) translateY(-34px) rotate(calc(-1 * var(--turn, 0deg))) scale(.8);
+  transform-origin: center;
+}
 /* from the thing to the handle that turns it */
 .mg-stem {
   position: absolute; bottom: 50%; left: 50%; width: 7px; margin-left: -3.5px; border: 2px solid var(--mg-paper);
@@ -46,6 +65,28 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-stem.mg-blue { background: var(--mg-blue); }
 .mg-stem.mg-neutrals { background: var(--mg-neutrals); }
 .mg-mark .mg-stem + svg { position: relative; }
+
+/* ---------- several groups in hand ---------- */
+.mg-stem.mg-ink { background: var(--mg-ink); }
+.mg-puck {
+  display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 6px; border: 3px solid var(--mg-paper); border-radius: 20px;
+  outline: 2px solid var(--mg-ink); background: var(--mg-ink); color: var(--mg-paper); font: 700 16px/1 'B612', 'Oswald', sans-serif;
+}
+.mg-frame {
+  position: absolute; z-index: 900; border: 2px solid var(--mg-ink); outline: 2px solid var(--mg-paper);
+  background: rgba(244, 236, 216, .3); pointer-events: none;
+}
+.mg-frame[hidden] { display: none; }
+.mg-frame b {
+  position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 2px; background: var(--mg-ink); color: var(--mg-paper);
+  font: 700 13px/1.4 'B612', 'Oswald', sans-serif; white-space: nowrap;
+}
+.mg-carried { position: absolute; inset: 0; z-index: 800; pointer-events: none; will-change: transform; }
+.mg-carried > span { position: absolute; transform: translate(-50%, -50%) rotate(var(--back, 0deg)); opacity: .85; }
+.mg-carried svg { display: block; }
+.mg-carrying .leaflet-mg-handles-pane, .mg-carrying .leaflet-mg-contours-pane { visibility: hidden; }
+.mg-carrying .mg-mark.mg-on { opacity: .35; }
+.mg-choosing-several #map { cursor: crosshair; }
 
 /* the keyboard puts things in the middle of the map: a cross says where */
 .mg-placing #map:focus-visible::after {
@@ -154,30 +195,11 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   .mg-tool-options > .mg-button, .mg-narrow-only > .mg-button { flex: 1 1 auto; padding: 0 8px; }
   .mg-tool-options > [name="tool-in-a-row"] { flex: 0 0 auto; padding: 0 14px; }
   [name="tool-in-a-row"] + .mg-tool-text { flex: 1 1 140px; }
+  .mg-tool-options > [name="choose-several"] { flex: 0 0 auto; padding: 0 12px; }
+  [name="choose-several"] + .mg-tool-text { flex: 1 1 140px; }
 }
 /* the panel has it as well */
 @container (max-width: 560px) { .mg-tool-options > [name="choose-duplicate"] { display: none; } }
-
-/* ---------- the templates ---------- */
-.mg-templates { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 18px; }
-.mg-template-list { display: flex; flex-direction: column; max-height: min(52vh, 560px); margin-top: 10px; overflow-y: auto; }
-.mg-template {
-  min-height: 54px; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--mg-line); border-left: 3px solid transparent;
-  background: transparent; color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
-}
-.mg-template :is(b, small) { display: block; font-weight: 500; }
-.mg-template small { color: var(--mg-text-2); font-size: 12px; }
-.mg-template[aria-checked="true"] { border-left-color: var(--mg-accent); background: var(--mg-chosen); }
-.mg-plan {
-  display: block; width: 100%; height: auto; margin: 12px 0; border: 1px solid var(--mg-line); border-radius: 6px;
-  background: var(--mg-paper);
-}
-.mg-plan text { fill: var(--mg-ink); font-family: var(--f-ui); }
-.mg-plan .mg-scale { fill: none; stroke: var(--mg-ink); }
-@media (max-width: 719.98px) {
-  .mg-templates { grid-template-columns: minmax(0, 1fr); }
-  .mg-template-list { max-height: none; }
-}
 
 /* ---------- the ground profile ---------- */
 /* --prof-h is its height: the Route Planner takes it from the map, and our bar stands above it; a convoy has no altitude to draw */

@@ -26,7 +26,8 @@ function withFreeIds(state, table, groupId) {
 
 export const restoreGroup = defineOp({
   name: 'restore_group',
-  summary: 'Puts a group back as it came, from the file or from the generator: its place, its units, its route, its settings.',
+  summary:
+    'Puts a group back as it came, from the file or from the generator: its place, its units, its route, its settings. Its padlock stays.',
   input: fields({ groupId: ID }),
   refuses: [
     REFUSALS.notFound,
@@ -49,7 +50,11 @@ export const restoreGroup = defineOp({
     const named = groupById(next, groupId).name === name ? next : setText(next, [...findGroup(next, groupId).path, 'name'], name);
     const { [groupId]: touched, ...others } = named.meta.groups,
       { [groupId]: origins, ...kept } = named.origins ?? {};
-    const groups = Object.freeze(meta ? { ...others, [groupId]: meta } : others);
+    // the padlock is that of now: it was not there for the group, but for the next draw
+    const { locked: before, ...notes } = meta ?? {},
+      { locked } = state.meta.groups[groupId];
+    const own = { ...notes, ...(locked !== undefined && { locked }) };
+    const groups = Object.freeze(meta || locked ? { ...others, [groupId]: Object.freeze(own) } : others);
     return {
       state: Object.freeze({ ...withMeta(named, { groups }), origins: Object.freeze(kept) }),
       changed: [{ kind: 'group', id: groupId }],

@@ -67,8 +67,8 @@ export function keepWork(app) {
     const { store: { state }, work } = app;
     [written, noted] = [state, work];
     try {
-      const copy = { ...work, title: titleOf(app), theatre: state.theatre, groups: groups(state).length, savedAt: Date.now(),
-        bytes: await draftMiz(state) };
+      const copy = { ...work, touched: app.isTouched(), title: titleOf(app), theatre: state.theatre, groups: groups(state).length,
+        savedAt: Date.now(), bytes: await draftMiz(state) };
       other = await keepUnless('work', work.id, copy, ({ savedAt }) => savedAt !== mine);
       if (other) {
         written = null;

@@ -22,7 +22,7 @@ function page(app) {
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')),
       el('p', {}, t(`told.${app.work.intel}.short`), ' ', t('briefing.help')))),
     warningsList(warnings),
-    el('article', { class: 'mg-briefing' }, ...sections.filter(({ lines }) => lines.length).map(({ title, lines }) =>
+    el('article', { class: 'mg-briefing' }, ...sections.map(({ title, lines }) =>
       el('section', {}, el('h3', {}, title), ...lines.map(line => editable(app, line))))));
 }
 

@@ -7,9 +7,10 @@ import { openMiz } from '../../../src/core/miz.js';
 import { setIn } from '../../../src/core/lua.js';
 import { withMeta, withRoot } from '../../../src/core/state.js';
 import { indexOf } from '../../../src/core/walk.js';
-import { offset } from '../../../src/core/geo.js';
+import { distance, offset } from '../../../src/core/geo.js';
 import { createStore } from '../../../src/core/store.js';
 import { groupById } from '../../../src/core/views.js';
+import { flatland } from '../engine/flatland.js';
 import { syria } from '../engine/syria.js';
 import { handMadeTerrain, missionFiles, mizOf, smallStore, tables } from './helpers.js';
 
@@ -128,6 +129,73 @@ test('a way longer than the fuel, or than the session, is said', () => {
   assert.equal(said('TOO_FAR').state, 'good');
   does('set_route', { groupId, points: [{ pos: at(140000, 0) }, { pos: at(-100000, 0) }] });
   assert.deepEqual(said('TOO_FAR').params.found, [{ why: 'distance', name: 'HIND', lengthM: 300000 }], 'whatever the session');
+});
+
+test('an objective that drives is met on its way: a flight may go to any place of that, and not beside it', () => {
+  const { does, said } = scene();
+  const route = [{ pos: at(50000, 0), speedKmh: 40 }, { pos: at(80000, 0), speedKmh: 40 }];
+  const column = does('add_group', { side: 'red', country: 'USSR', units: [{ type: 'T-55' }], pos: at(20000, 0), route });
+  does('set_objective', { groupId: column.groupId });
+  const { groupId } = does('add_flight', { ...PHANTOMS, role: 'cas', route: [{ pos: at(100000, 0) }, { pos: at(60000, 500) }] });
+  assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'good');
+  does('add_group', { ...SA6, pos: at(61000, 0) });
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'good', 'what covers the place of the meeting is met there');
+  does('set_route', { groupId, points: [{ pos: at(100000, 0) }, { pos: at(60000, 0) }, { pos: at(100000, 9000) }] });
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'good');
+  does('set_route', { groupId, points: [{ pos: at(100000, 0) }, { pos: at(60000, 9000) }] });
+  assert.deepEqual(said('OBJECTIVE_OFF_ROUTE').params.found.map(({ distanceM }) => distanceM), [9000]);
+});
+
+test('a column is met on its road, however far the bends take it from the straight line', () => {
+  const { does, said } = scene(flatland);
+  // the roads of this country are squares: from one corner to the other, the way goes by a third one, 28 km from the straight line
+  const [from, corner, to] = [at(60000, 40000), at(100000, 40000), at(100000, 80000)];
+  const road = flatland.roads.path(from, to).points;
+  const bend = road.find((p) => distance(p, corner) < 1 || distance(p, at(60000, 80000)) < 1);
+  const column = does('add_group', {
+    ...{ side: 'red', country: 'USSR', units: [{ type: 'T-55' }], pos: from },
+    route: [{ pos: to, speedKmh: 40, formation: 'On Road' }],
+  });
+  does('set_objective', { groupId: column.groupId });
+  const flight = does('add_flight', { ...HINDS, pos: at(150000, 60000), route: [{ pos: at(bend.x, bend.y + 500) }] });
+  assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'good');
+  does('set_route', { groupId: flight.groupId, points: [{ pos: at(80000, 60000) }] });
+  assert.equal(said('OBJECTIVE_OFF_ROUTE').state, 'toSee', 'in the middle of the straight line, there is nobody');
+});
+
+test('a battery that drives away is not where it started when the players come', () => {
+  const { does, said } = scene();
+  const route = [{ pos: at(180000, 60000), speedKmh: 40 }];
+  const battery = does('add_group', { ...SA6, pos: at(120000, 0), route });
+  does('add_flight', { ...PHANTOMS, role: 'cas', route: [{ pos: at(120000, 5000) }, { pos: at(180000, 60000) }] });
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'toSee');
+  does('set_objective', { groupId: battery.groupId });
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'good');
+});
+
+test('two flights that meet the same column in two places are each judged from their own', () => {
+  const { does, said } = scene();
+  const route = [{ pos: at(80000, 0), speedKmh: 40 }];
+  const column = does('add_group', { side: 'red', country: 'USSR', units: [{ type: 'T-55' }], pos: at(20000, 0), route });
+  does('set_objective', { groupId: column.groupId });
+  does('add_group', { ...SA6, pos: at(25000, 0) });
+  const goes = (name, ...xs) => does('add_flight', { ...PHANTOMS, name, role: 'cas', route: xs.map((x) => ({ pos: at(x, 0) })) });
+  goes('BY THE BATTERY', 100000, 30000);
+  assert.equal(said('ROUTE_UNDER_FIRE').state, 'good', 'it covers the column there: nobody can keep out of it');
+  goes('FURTHER ON', 100000, 75000, 40000);
+  assert.deepEqual(said('ROUTE_UNDER_FIRE').params.found.map(({ name }) => name), ['FURTHER ON']);
+});
+
+test('a flight that waits on its stand for the hour of its first point has no longer way for that', () => {
+  const { does, said } = scene();
+  const { groupId } = does('add_flight', { ...PARKED, airbaseId: 14 });
+  const { x, y } = terrain.airfields.find(({ id }) => id === 14);
+  const points = [{ pos: at(x + 20000, y), etaS: 3000 }, { pos: at(x + 40000, y), speedKmh: 200 }];
+  does('set_generator', { order: { genre: 'support', sessionMin: 60 }, refused: [], summary: {} });
+  does('set_route', { groupId, points });
+  assert.equal(said('TOO_FAR').state, 'good');
+  does('set_route', { groupId, points: [...points, { pos: at(x + 190000, y), speedKmh: 200 }] });
+  assert.equal(said('TOO_FAR').params.found[0].why, 'time');
 });
 
 test('more than twenty knots on the ground is said for helicopters, and for nobody else', () => {

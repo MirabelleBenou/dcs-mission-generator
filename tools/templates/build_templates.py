@@ -93,6 +93,24 @@ def building_site(row):
     }
 
 
+def levels_of(asks_by_level):
+    return {name: {"alarm": 0 if name == "easy" else 2, "dispersalS": 0, "asks": {"fr": asks[0], "en": asks[1]}}
+            for name, asks in asks_by_level.items()}
+
+
+def escort(row):
+    site_id, name_fr, name_en, family, years, eras, units = row
+    return {
+        "id": site_id, "name": {"fr": name_fr, "en": name_en}, "role": "guns", "family": family, "fixed": False, "faces": "road",
+        "years": years, "periods": ["coldWar", "modern"], "confidence": "low",
+        "real": {"fr": "Composition supposée par nous.", "en": "Composition assumed by us."}, "eras": eras,
+        "levels": levels_of(our.ESCORT_ASKS),
+        "layouts": [{"id": "A", "name": {"fr": "colonne", "en": "column"}, "moving": True, "spacingFrom": ["assumed"],
+                     "units": [[level, kind, -behind, 0, 0, "site"] for level, kind, behind in units]}],
+        "sources": [],
+    }
+
+
 def bofors_battery():
     layouts = [{"id": letter, "name": {"fr": name_fr, "en": name_en}, "moving": False, "spacingFrom": ["assumed"],
                 "units": [list(unit) for unit in units]} for letter, name_fr, name_en, units in our.BOFORS_LAYOUTS]
@@ -101,8 +119,7 @@ def bofors_battery():
         "family": "nato", "fixed": True, "faces": "threat", "years": our.BOFORS_YEARS, "periods": ["coldWar"], "confidence": "low",
         "real": {"fr": "Disposition supposée par nous ; trois à huit canons.", "en": "Layout assumed by us; three to eight guns."},
         "eras": [],
-        "levels": {name: {"alarm": 0 if name == "easy" else 2, "dispersalS": 0, "asks": {"fr": asks[0], "en": asks[1]}}
-                   for name, asks in our.BOFORS_ASKS.items()},
+        "levels": levels_of(our.BOFORS_ASKS),
         "layouts": layouts, "sources": [],
     }
 
@@ -145,7 +162,7 @@ def templates_table(study, field, real_en):
         "replaceBefore": study["remplacements"]["avant"],
         "replaceAfter": study["remplacements"]["apres"],
         "replaceForCountry": study["equivalents_pays"]["types"],
-        "templates": [*(template(g, real_en) for g in study["gabarits"]), bofors_battery()],
+        "templates": [*(template(g, real_en) for g in study["gabarits"]), bofors_battery(), *map(escort, our.ESCORTS)],
         "sites": [building_site(row) for row in our.BUILDING_SITES],
         "airfield": airfield(field),
     }
