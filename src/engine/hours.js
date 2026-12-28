@@ -5,6 +5,7 @@
 
 import { distance } from '../core/geo.js';
 import { SESSION } from '../core/limits.js';
+import { comesInMin } from '../core/session.js';
 
 /** Shorter than this, a session leaves nobody the time to wait: the others come nearer to H. */
 const SHORT_SESSION_MIN = 80;
@@ -31,6 +32,10 @@ export function beforeMin(flight, sessionMin) {
   if (flight.part === 'attack') return ATTACK_BEFORE_MIN[flight.rank % ATTACK_BEFORE_MIN.length];
   return STATION[flight.part] ? stationOf(flight, sessionMin).before : 0;
 }
+
+/** Minutes from the start of the mission until H, for one flight to be in its place by then: it has no route yet. */
+export const readyMin = (flight, from, objective, sessionMin) => beforeMin(flight, sessionMin)
+  + comesInMin({ startUpMin: SESSION[flight.category].startUpMin, kmh: flight.kmh }, from, objective);
 
 /** The soonest that a team can be over its objective, from the start of the mission. */
 export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
