@@ -101,7 +101,8 @@ body[data-theme] aside#panel#panel {
 .mg-card b, .mg-card small { display: block; }
 .mg-card small { margin-top: 2px; }
 button.mg-card { border-style: solid; cursor: pointer; }
-button.mg-card:hover { border-color: var(--mg-accent) !important; }
+/* a finger leaves its hover behind: a card would look chosen */
+@media (hover: hover) { button.mg-card:hover { border-color: var(--mg-accent) !important; } }
 button.mg-card > .mg-icon { color: var(--mg-accent); }
 button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important; background: var(--mg-chosen); }
 .mg-planned { font-style: italic; white-space: nowrap; }

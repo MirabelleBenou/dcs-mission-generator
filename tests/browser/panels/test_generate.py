@@ -432,4 +432,4 @@ def test_each_flight_has_a_role_and_someone_to_fly_it(online, width, touch):
         mission.tab('mission')
     mission.unfold()
     mission.button('list.changeOrder').click()
-    assert '4 × Mirage F1CE (CAP, IA), 4 × Mi-24P' in page.locator('.mg-panel').inner_text()
+    assert '4 × Mirage F1CE (CAP, IA), 4 × Mi-24P' in page.locator('.mg-panel').inner_text().replace('\u00a0', ' ')

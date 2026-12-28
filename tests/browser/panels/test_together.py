@@ -1,5 +1,6 @@
 """Several flights that work together: the sets that fill the cards, the hours of each on the timeline, and the same in the briefing."""
 import json
+import math
 import re
 
 import pytest
@@ -11,6 +12,7 @@ from user import draw_together
 def cards(mission):
     """What the cards ask for: « 4 Mi-24P », « 2 Mirage-F1CE cap »."""
     found = []
+    mission.unfold()                                                  # several flights are a line each
     for i in range(mission.page.locator('.mg-panel [name^="order.type."]').count()):
         count, name, role = (mission.field(f'order.{what}.{i}').input_value() for what in ('count', 'type', 'role'))
         found.append(f'{count} {name} {role}'.strip())
@@ -159,3 +161,94 @@ def test_a_forward_pad_is_ticked_among_the_flights_when_helicopters_fly(online):
     mission.button('order.generate').tap()
     mission.page.wait_for_function('missionGenerator.store')
     assert mission.page.evaluate('missionGenerator.store.state.meta.generator.order.players.farp') is True
+
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
+def test_a_forward_pad_or_a_base_one_puts_the_other_out_and_the_line_says_why(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    pad, base = mission.field('order.farp'), mission.field('order.base.0')
+    pad.set_checked(True)
+    assert mission.page.get_by_text(mission.text('order.farp.on')).is_visible()
+    rayak = base.locator('option', has_text='Rayak').first.get_attribute('value')
+    mission.choose('order.base.0', rayak)
+    assert not pad.is_checked()
+    assert mission.page.get_by_text(mission.text('order.farp.based', list='Vol 1, Rayak')).is_visible()
+    assert mission.page.evaluate(OVERFLOW) == []
+    pad.set_checked(True)
+    assert base.input_value() == '' and pad.is_checked()
+    # the base of a plane is nobody's business but its own
+    mission.field('order.addFlight').click()
+    mission.choose('order.type.1', 'F-4E-45MC')
+    mission.choose('order.base.1', rayak)
+    mission.unfold()
+    assert pad.is_checked() and base.input_value() == ''
+
+
+def only_akrotiri(mission):
+    """A blank mission where our helicopters have one base, in Cyprus: whatever is asked inland is out of their reach."""
+    mission.start('blank')
+    bases = mission.ask('list_airbases', limit=1000)['airbases']
+    ours = next(base['id'] for base in bases if base['name'].startswith('Akrotiri'))
+    mission.run('apply_batch', {'label': 'x', 'operations': [
+        {'op': 'set_airbase', 'input': {'airbaseId': base['id'], 'side': 'blue' if base['id'] == ours else 'red'}} for base in bases]})
+
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
+def test_too_far_for_helicopters_the_first_thing_said_has_the_pad_in_one_touch(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page, press = mission.page, lambda button: button.tap() if touch else button.click()
+    only_akrotiri(mission)
+    if touch:
+        mission.tab('mission')
+    press(page.locator('[name=generate]:visible'))
+    mission.unfold()
+    mission.choose('order.near', 'Palmyra')
+    mission.fill('order.seed', 'TIR-2')
+    press(mission.button('order.generate'))
+    page.wait_for_function('missionGenerator.store.state.meta.generator')
+    if touch:
+        mission.tab('mission')
+    far = page.locator('.mg-far')
+    assert re.search(r'FARP avancée tiendrait à \d+ km', far.inner_text()) and page.evaluate(SMALL_TARGETS) == []
+    mission.unfold()
+    assert 'FARP' not in page.locator('[data-fold="mission.draw"]').inner_text(), 'once is enough'
+    before = page.evaluate('missionGenerator.store.state.meta.generator.summary.objective')
+    asked = page.evaluate('missionGenerator.store.state.meta.generator.order.seed')
+    press(mission.field('draw.placePad'))
+    page.wait_for_function('missionGenerator.store.state.meta.generator.order.players.farp')
+    assert far.count() == 0
+    drawn = page.evaluate('missionGenerator.store.state.meta.generator')
+    after = drawn['summary']['objective']
+    assert drawn['order']['seed'] == asked and math.dist((after['x'], after['y']), (before['x'], before['y'])) < 5000  # the same draw
+    ours = mission.ask('list_objects', kind='group', side='blue', limit=200)['items']
+    [flight] = [mission.group(item['id']) for item in ours if item['category'] == 'helicopter']
+    assert flight['route'][0]['padUnitId']
+    press(mission.in_panel('list.changeOrder'))
+    mission.unfold()
+    assert mission.field('order.farp').is_checked()
+
+
+def test_the_flights_are_a_line_each_on_a_phone_and_the_one_that_is_added_is_open(online):
+    mission = online(390, 844, touch=True).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.compose.full').tap()
+    rows = page.locator('[data-fold^="order.flight."]')
+    assert rows.count() == 4 and page.locator('.mg-panel [name^="order.type."]').count() == 0
+    first, last, panel = rows.first.bounding_box(), rows.last.bounding_box(), page.locator('.mg-panel').bounding_box()
+    assert last['y'] + last['height'] - first['y'] < panel['height'] / 2                       # all of them at a glance
+    mission.field('order.addFlight').tap()
+    opened = lambda: rows.locator('.ui-fold-head').evaluate_all("list => list.map(head => head.getAttribute('aria-expanded') === 'true')")
+    assert opened() == [False] * 4 + [True] and mission.field('order.type.4').count() == 1
+    mission.choose('order.type.4', 'UH-1H')
+    # the ones after a flight that goes take its place, and stay as they were
+    mission.fold('order.flight.0')
+    page.locator('[name="order.removeFlight.0"]').tap()
+    assert opened() == [False] * 3 + [True] and mission.field('order.type.3').input_value() == 'UH-1H'
+    # what was made by hand is replaced by a set in one touch, and comes back in one touch
+    mission.field('order.compose.alone').tap()
+    assert cards(mission) == ['4 Mi-24P']
+    page.locator('#toast').get_by_text(mission.text('order.compose.back')).tap()
+    assert rows.count() == 4 and pressed(mission) == []

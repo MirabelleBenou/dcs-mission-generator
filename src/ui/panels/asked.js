@@ -79,6 +79,22 @@ export function chosenObjective(state) {
   return isOfDraw ? null : objective;
 }
 
+// ---- a forward pad, or a base that was chosen: the helicopters leave from one of them
+
+/** The helicopter flights whose base the user chose, by their place in the list: a pad would then serve nobody. */
+export const basedRotors = flights => flights.map(({ type, airfieldId }, index) => ({ type, airfieldId, index }))
+  .filter(({ type, airfieldId }) => airfieldId && loadTables().aircraft.types[type]?.helicopter);
+
+/** Is a pad asked for? A mission that was drawn before the two excluded each other may hold both: the base goes first. */
+export const wantsPad = ({ farp, flights }) => Boolean(farp) && !basedRotors(flights).length;
+
+/** The order with a pad: the helicopters give their base back to the draw. */
+export function withPad(order) {
+  const based = basedRotors(order.flights).map(({ index }) => index);
+  const flights = order.flights.map((flight, i) => (based.includes(i) ? { ...flight, airfieldId: null } : flight));
+  return { ...order, farp: true, flights };
+}
+
 /** A flight as the generator reads it: what nobody chose is left to it. */
 function askedOf(flight, year) {
   const { type, count, airfieldId, crew } = flight, role = flightRole(flight, year, loadTables());
@@ -93,7 +109,7 @@ export function engineOrder(form, state) {
     genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
     sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
     players: { flights: there.length ? there : flightsOf(form, state), expected: form.expected, kind: form.kind,
-      ...(form.farp && { farp: true }) },
+      ...(wantsPad(form) && { farp: true }) },
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
     // in close support, our troops are the matter itself

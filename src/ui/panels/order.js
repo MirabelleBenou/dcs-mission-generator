@@ -12,7 +12,7 @@ import { refusalText } from '../refusals.js';
 import { showOnMap, theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad } from './asked.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -27,6 +27,7 @@ const BUTTON = 'generate';
  * @property {(app: import('../app.js').App) => HTMLElement[]} foot
  * @property {() => void} open
  * @property {(groupId: number) => void} another   draws one group of the last draw again
+ * @property {() => void} fromPad   draws the last order again, its helicopters leaving from a forward pad
  */
 
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
@@ -96,6 +97,9 @@ export function createGenerator(app, terrain) {
   /** Another draw of the same order: what was placed, opened or touched stays. */
   const again = () => whenReady(() => generate({ ...order, ...lastForm(app.store.state), seed: newSeed() }));
 
+  /** The same draw from a forward pad: what the user reads first when no base is near enough. */
+  const fromPad = () => whenReady(() => generate(withPad({ ...order, ...lastForm(app.store.state) })));
+
   /** One group of the last draw goes somewhere else; the others stay where they are. */
   function another(groupId) {
     const { tries } = app.store.state.meta.generator, last = lastForm(app.store.state), slot = slotOf(app.store.state, groupId);
@@ -110,6 +114,7 @@ export function createGenerator(app, terrain) {
 
   return {
     another,
+    fromPad,
     get isOpen() {
       return isOpen;
     },
