@@ -6,7 +6,7 @@ import { createStore } from '../../../src/core/store.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { caught } from '../../../src/engine/net.js';
-import { teamOf } from '../../../src/export/team.js';
+import { teamOf } from '../../../src/core/team.js';
 import { apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { syria } from './syria.js';
 
