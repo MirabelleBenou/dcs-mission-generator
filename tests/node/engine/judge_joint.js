@@ -90,6 +90,12 @@ function wayOf({ route, units }, { role }, kmh, terrain) {
 
 const isNear = (a, b) => Math.abs(a - b) <= DOUBT_S;
 
+/** The point where a flight is at an hour, or -1: the nearest to it, for one before may be a few seconds away. */
+function stationOf({ at }, hour) {
+  const [best] = at.map((s, i) => ({ i, away: Math.abs(s - hour) })).slice(1).sort((a, b) => a.away - b.away);
+  return best.away <= DOUBT_S ? best.i : -1;
+}
+
 function checkClock(member, { team, after, order, told, say }) {
   const { name, role, crew, atS, targetId, startS, takeOffS, onStationS, untilS, group, way, kmh } = member;
   const { route, category } = group;
@@ -99,7 +105,7 @@ function checkClock(member, { team, after, order, told, say }) {
   if (!isNear(way.at[0], takeOffS)) say('J2 take-off', name, `${Math.round(way.at[0])} told ${takeOffS}`);
   const over = route.findIndex((p) => ['OBJ', 'TGT'].includes(p.name));
   // the racetrack is between the point of the hour and the next one, the last before the way home
-  const station = way.at.findIndex((s, i) => i > 0 && isNear(s, onStationS));
+  const station = stationOf(way, onStationS);
   if (over < 0 && station < 0) { say('J2 nowhere at its hour', name); return; }
   const compared = (i, s) => `${Math.round(way.at[i])} told ${s}`;
   if (over >= 0 && !isNear(way.at[over], atS ?? onStationS)) say('J2 over its place', name, compared(over, onStationS));
@@ -129,7 +135,7 @@ function checkPlace({ name, role, atS, onStationS, group, way, targetId }, { aft
     if (!field.runways.length) say('J13 no runway for a plane', name, field.name);
   }
   if (!HOLDS.has(role) || atS !== undefined) return;
-  const [a, b] = [0, 1].map((k) => route[way.at.findIndex((s, i) => i > 0 && isNear(s, onStationS)) + k]);
+  const [a, b] = [0, 1].map((k) => route[stationOf(way, onStationS) + k]);
   if (!a || !b || a === route[0]) return; // nowhere at its hour: that is said already
   const track = Array.from({ length: 21 }, (_, k) => ({ x: a.x + (b.x - a.x) * k / 20, y: a.y + (b.y - a.y) * k / 20 }));
   const inside = circles.find((c) => track.some((p) => distance(p, c) < c.reachM));
