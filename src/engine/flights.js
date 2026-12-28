@@ -63,9 +63,11 @@ function flightInMission(groupId, mission, tables) {
   const routable = isRouteOurs(group, written);
   // of a flight that we placed, only the route and the start hold it where it is: its weapons, its name and its paint go with it
   const isMovable = routable && group.meta?.source === 'generated' && isStartOurs(group, written);
+  const startsS = Math.round(group.route[0]?.etaS ?? 0);
   return {
     group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: isMovable ? null : at, at,
-    routable, isMovable, ...(written?.role && { lastRole: written.role }),
+    routable, isMovable, startsS, opensS: isHourOurs(group, written, startsS) ? 0 : startsS,
+    ...(written && { lastNote: written, ...(written.role && { lastRole: written.role }) }), isStartOurs: isStartOurs(group, written),
   };
 }
 
@@ -78,8 +80,12 @@ export function isRouteOurs({ route, meta }, written) {
   return written?.points.length === points.length && points.every((p, i) => isSamePoint(p, written.points[i]));
 }
 
+/** The hour at which it starts is ours as long as it is the one that the draw gave; any other is that of who set it. */
+const isHourOurs = ({ meta }, written, startsS) => (written?.start?.startS === undefined ? meta?.source === 'generated' && !meta.touched
+  : Math.abs(startsS - written.start.startS) <= SAME.seconds);
+
 /** On the airfield that the draw gave it, whatever its stands, or beside the same pad. */
-const isStartOurs = ({ route: [start], meta }, written) => !meta.touched || (written?.start?.airbaseId !== undefined
+export const isStartOurs = ({ route: [start], meta }, written) => !meta.touched || (written?.start?.airbaseId !== undefined
   ? start.airbaseId === written.start.airbaseId : Boolean(written?.start) && distance(start, written.start) < SAME.metres);
 
 /** The core puts a landing at the height and in the middle of its airfield: only the airfield says whose it is. */
