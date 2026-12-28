@@ -30,7 +30,7 @@ None of this has been checked by driving on it in DCS.
 
 Python 3.12 or later, with `numpy`, `scipy`, `opencv-python-headless` and, for `extract_roads.py`, `scikit-image`. Each tool says what it wants with `--help`. The same inputs give the same bytes.
 
-The tiles are PNGs of 256 pixels named `<zoom>_<column>_<row>.png`, all the tiles of a zone in one directory. First what is read on them; the roads of the 6,586 tiles around Homs take 5 minutes and 5 GB of memory.
+The tiles are PNGs of 256 pixels named `<zoom>_<column>_<row>.png`, all the tiles of a zone in one directory. First what is read on them; the roads of the 6,586 tiles around Homs take 5 minutes.
 
 ```sh
 cd tools/terrain
@@ -54,6 +54,29 @@ python3 airfields.py --airfields <game/Syria.json> --shelters <abris/Syria.json>
 python3 towns.py     --layers <edition> --out .work/sections
 python3 assemble.py  --sections .work/sections --edition syria-20261226 --out ../../data/terrain
 ```
+
+### A theatre whose tiles cover everything
+
+On Germany (`--theatre GermanyCW` for every tool) the tiles of zoom 14 cover the whole map, 185,000 of them, and are the only source of the water, the railways and the bridges. The edition of the map layers then only gives the names and which roads are main ones. The tiles are worked by squares of 40, in less than 2 GB of memory; `ground.py` needs 3.
+
+```sh
+python3 extract_cover.py     --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --out .work/cover.npz
+python3 extract_buildings.py --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --out .work/buildings.npz
+python3 extract_roads.py     --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --tolerance 2 --out .work/roads.npz
+python3 extract_railways.py  --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --tolerance 5 --out .work/rails.npz
+python3 extract_bridges.py   --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --roads .work/roads.npz --rails .work/rails.npz --out .work/bridges.npz
+```
+
+The sections are made as above, but for these:
+
+```sh
+python3 slope.py    --theatre GermanyCW --elevation .work/elevation.npy --source "DCS relief tiles, zoom 10" --cover .work/cover.npz --out .work/sections
+python3 roads.py    --theatre GermanyCW --layers <edition> --fine .work/roads.npz --everywhere --tolerance 10 --out .work/sections
+python3 railways.py --theatre GermanyCW --tiles .work/rails.npz --out .work/sections
+python3 bridges.py  --theatre GermanyCW --found .work/bridges.npz --out .work/sections
+```
+
+Where there is no tile, the slope is said to be 90°, and nothing is placed there.
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
 
