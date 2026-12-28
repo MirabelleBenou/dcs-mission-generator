@@ -1,7 +1,6 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
 import { pathLength } from '../core/geo.js';
-import { SESSION } from '../core/limits.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
@@ -402,13 +401,14 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
   return {
     atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
     flights: told.map((flight) => {
-      const { slot, type, count, part, teamRole, crew, base, target, hours: { startS, takeOffS, onStationS, untilS, lateS } } = flight;
+      const { slot, type, count, part, teamRole, crew, base, target, opensS, hours } = flight;
+      const { startS, takeOffS, onStationS, untilS, lateS } = hours;
       const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);
       return {
         slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
         startS, takeOffS, onStationS, untilS, ...(isOver && { atS: onStationS }),
-        // no hour at its points: DCS counts them from its start, without the engines
-        ...((lateS || flight.isUnlocked) && { lateS: lateS || SESSION[flight.category].startUpMin * 60 }),
+        // no hour at its points: DCS counts them from its start, without the engines nor what it waits for when the others need it later
+        ...((lateS || flight.isUnlocked) && { lateS: lateS || takeOffS - opensS }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not
         ...(target && (part === 'sead' || !target.isObjective) && { targetId: idOf(target) }), why: whyRoute(flight, scene.objective),
       };
