@@ -4,6 +4,7 @@ import { distance, headingTo, lengthInCircle, offset, pathLength } from '../core
 import { rangeOf } from '../core/budget.js';
 import { hasRadar } from '../core/job-roles.js';
 import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../core/threats.js';
+import { tasksAt } from '../core/views.js';
 import { angleBetween } from './geometry.js';
 import { needOf } from './flights.js';
 import { COME_AFTER, beforeMin, wayWith } from './hours.js';
@@ -133,10 +134,23 @@ const wayOf = (flight, { circles, world }) => {
   return { base: { x, y }, circles, terrain: world.terrain, kmh: flight.kmh, category: flight.category };
 };
 
+/**
+ * What a flight whose route is not ours goes for, when that is still there: what it was told, or what the last draw gave it. Whoever hides
+ * the enemy from the players needs to know it: this route leads there. Without any, it is the objective, when it goes over it.
+ * @returns {object|null}
+ */
+export function ownTarget({ state, mission }, { fixed, group: { id, name, route, side } }, objective) {
+  const told = route.flatMap((_, i) => tasksAt(state, id, i)).map(({ params }) => params?.targetId).find((one) => mission.group(one));
+  const target = mission.group(told ?? mission.last.aims[name]);
+  const isIt = target && [objective.groupId, objective.given?.groupId].includes(target.id);
+  if (!target || target.side === side || isIt) return fixed.isOver || isIt ? objective : null;
+  return { groupId: target.id, slot: target.meta?.slot, x: target.x, y: target.y };
+}
+
 /** A flight whose route is not ours is where its author sends it: the others keep away from it as from the rest. */
 function asItFlies(flight, { world, scene, circles, targets, done, main }) {
   const own = withOwnWay(world, flight, scene.objective, circles);
-  const target = flight.part === 'attack' && own.fixed.isOver ? targets.objective : null;
+  const target = flight.part === 'attack' ? ownTarget(world, own, targets.objective) : null;
   return { flight: { ...own, target, ...(flight.part === 'escort' && { leads: ledBy(flight, { done, main }).slot }) } };
 }
 

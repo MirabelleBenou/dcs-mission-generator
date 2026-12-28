@@ -22,10 +22,11 @@ const strikeIn = (genre) => (GENRES[genre].roles.includes('cas') ? 'support' : '
 
 /**
  * Do these flights work together, each at its own hour? Those that nobody told apart, all helicopters or all planes, go to the objective
- * side by side, as a flight alone does.
+ * side by side, as a flight alone does. The order only names a flight that is there: the mission says who flies it, and what the last draw
+ * had made of it with the others.
  */
-const isTeam = (flights) => flights.length > 0 && (flights.some((f) => f.asked.role || f.asked.crew === 'ai' || isCover(roleInMission(f)))
-  || new Set(flights.map((f) => f.category)).size > 1);
+const isTeam = (flights) => flights.some((f) => f.asked.role || crewIn(f) === 'ai' || isCover(roleInMission(f))
+  || f.lastRole === 'sead' || (f.lastRole && flights.length > 1)) || new Set(flights.map((f) => f.category)).size > 1;
 
 /** A helicopter that goes for radars goes over them: only a plane fires from afar. */
 const strikes = ({ category, teamRole }) => STRIKERS.has(teamRole) || (teamRole === 'sead' && category === 'helicopter');
@@ -83,7 +84,7 @@ export function readTeam(order, flights, tables) {
   else if (!strikers.length && order.genre !== 'airDefence') say('NOBODY_STRIKES');
   const partOf = (f) => (main.has(f) ? 'main' : strikes(f) ? 'attack' : f.teamRole);
   const parts = roles.map((f) => ({
-    ...f, part: partOf(f), role: CORE_ROLES[f.teamRole], crew: f.group ? crewOf(f.group) : f.asked.crew ?? 'players',
+    ...f, part: partOf(f), role: CORE_ROLES[f.teamRole], crew: crewIn(f),
   }));
   const rankOf = (f, i) => parts.slice(0, i).filter((other) => other.part === f.part).length;
   return { isTeam: true, refused: said, flights: parts.map((f, i) => ({ ...f, rank: rankOf(f, i) })) };
@@ -99,7 +100,8 @@ function sayOfItsTime({ type, category, group, teamRole }, { year, tables, say }
   else if (loadout?.from > year) say('WEAPONS_TOO_RECENT', { type, year: loadout.from });
 }
 
-const crewOf = ({ players }) => (players ? 'players' : 'ai');
+/** Who flies it: whoever sits in it, when it is there. */
+const crewIn = ({ group, asked }) => (group ? (group.players ? 'players' : 'ai') : asked.crew ?? 'players');
 
 /** The role that suits a type best among the others: helicopters strike, and planes do what nobody does yet. */
 function bestRole({ genre }, { category }, { taken, can }) {
