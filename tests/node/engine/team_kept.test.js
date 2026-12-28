@@ -6,7 +6,7 @@ import { groups, tasksAt } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { apply, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const HINDS = { type: 'Mi-24P', count: 4 };
 const byAi = (type, role) => ({ type, count: 2, crew: 'ai', ...(role && { role }) });
