@@ -148,7 +148,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
 | settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
-| tasks | `add_task`, `move_task`, `remove_task`, `set_ai_option` |
+| tasks | `add_task`, `change_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
@@ -208,11 +208,12 @@ set_weather({
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
 - `data/tables/loadouts.json` is ours: by type, `{ id, roles, from, name: { fr, en }, pylons, fuelShare?, origin }`. `data/tables/pylons.json` holds the stations, the rules between them and the masses of DCS. Both come from `tools/tables/build_loadouts.py`, which refuses a loadout that DCS would not take; the words are in `our_loadouts.py`.
 
-**What a group is told at a point.** Three operations, and one list for a point: `tasksAt(state, groupId, index)` gives `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`, in the order in which DCS reads it. Something that we do not know shows under its DCS name (`dcs`), and keeps its place and its text.
+**What a group is told at a point.** Four operations on the tasks, and one list for a point: `tasksAt(state, groupId, index)` gives `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`, in the order in which DCS reads it. Something that we do not know shows under its DCS name (`dcs`), and keeps its place and its text.
 
 - `add_task({ groupId, index, task, params, position?, until?, when?, name?, enabled? })`. The names are those of `src/core/jobs.js`: `attackGroup`, `attackUnit`, `attackScenery`, `bombPoint`, `bombRunway`, `orbit`, `escort`, `follow`, `land`, `refuel`, `pickUp`, `dropOff`, `waitForTransport`, `fireAtPoint`, `hold`, `engageGroup`, `engageInZone`, `engageTargets`, `cap`, `sweep`, `cas`, `sead`, `antiShip`, `tanker`, `awacs`, `fac`, `designate`, `setFrequency`, `tacan`, `switchWaypoint`, `runScript`. The schema of `params` depends on the task: `taskParams()` of `src/core/ops/jobs.js` gives them all, as plain JSON.
 - `until: { durationS?, atS?, flag? }` says when it stops (`atS`: at that hour, in seconds from the start of the mission, however late the group came); `when: { flag?, chancePct? }` on what it starts.
-- `name` is what the author calls the task, and `enabled: false` leaves it in the list without doing it. To change a task, a screen takes it away and writes it again: it gives both back, as `tasksAt` says them. A task that a point has once (`cap`, `sead`…) keeps them by itself.
+- `name` is what the author calls the task, and `enabled: false` leaves it in the list without doing it. A task that a point has once (`cap`, `sead`…) keeps both when it is given again.
+- `change_task({ groupId, index, taskIndex, toIndex?, params?, until?, when?, name?, enabled? })` changes a task that is there, or takes it to another point (at the end of its list). Give only what changes, and `null` for what is left out from now on: **everything else stays as the file has it**, even what `tasksAt` does not show (the number of passes, what is dropped at each, the name of a forward controller, a condition that we have no word for). Example: `change_task({ groupId, index: 2, taskIndex: 0, params: { altM: 3000, fromDeg: null } })`. A new `targetId` keeps the kind of weapon, and an escort then goes to the end of the route of the new flight. It refuses what `add_task` refuses, but for the role of the flight.
 - `move_task({ groupId, index, taskIndex, toTaskIndex })` changes the order.
 - An escort goes with the other flight as far as `untilIndex` in the route of that one, or to its end.
 - `jobsFor(category, task)` says what a group can be told with this task of DCS. **The DCS editor takes away without a word what is out of place** when it opens a mission: here it is refused (`TASK_NOT_FOR_ROLE`, with the tasks that would do), and `TASK_OUT_OF_PLACE` finds what a change of task left behind.
@@ -470,7 +471,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `again.js` | two taps in the same place are for the same thing, even when the first one made the bar grow or the map slide |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it |
 | `profile.js` | the ground profile of the Route Planner follows the chosen group; `profile_data.js` (pure) says what it is given: the route, the road under it, what fires on it, our terrain when the relief of DCS does not answer |
-| `profile_lent.js` | how it is given: its functions read our route in the place of its own for as long as each of them runs, so that it never keeps, draws or saves ours |
+| `profile_lent.js` | how it is given: its functions read our route in the place of its own for as long as each of them runs, so that it never keeps, draws or saves ours. The line of a flight that keeps a height above the ground is drawn again here, over the relief |
 | `scenery.js` | what is already on the map of DCS near a point; pure |
 | `several.js`, `carried.js`, `frame.js` | what a drag does to several groups, the picture of them that goes along, the frame that takes them |
 | `tools/` | the six tools |
@@ -499,7 +500,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | file | what it holds |
 |---|---|
 | `mission.js` | which of these is on the screen: the home page, the order, the list, the chosen thing |
-| `list.js`, `checks.js` | what is in the mission, and what is wrong with it |
+| `list.js`, `checks.js`, `far.js` | what is in the mission, and what is wrong with it; what the draw says of a way that is too long, in the list and in a flight |
 | `group.js`, `flight.js`, `route.js`, `units.js`, `orders.js`, `target.js` | the settings of what is chosen |
 | `asked.js`, `order_form.js`, `order.js` | « Generate… »: what is asked of the generator, its form, then the draw: tried before it is written, one step of undo, and it waits for a terrain that is on its way |
 | `order_flights.js`, `presets.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; above them, three sets that fill the cards with what a side flew that year. `roleOptions(type, year, tables)` of `src/core/roles.js` says which roles a type can have that year, and what keeps it from the others. **The generator does not read `role` and `crew` yet** |
@@ -513,19 +514,22 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 
 | file of `equipment/` | what it holds |
 |---|---|
-| `scope.js`, `carried.js` | which aircraft a setting is for, all of them or the one in hand, and what gives its own to the others; what each of them has, read from its file |
-| `load.js`, `pylons.js` | the loadout: one that is ready first, then the stations. A station offers what `requirePylons` takes with what the others have; the mass follows the hand, and `TOO_HEAVY` comes with its two ways out |
-| `livery.js`, `radio.js`, `fittings.js`, `start.js`, `stock.js` | the livery, the frequency and the channels, the settings of the type, the start, what a base offers to players |
+| `scope.js`, `copy.js`, `carried.js`, `weapon_names.js` | which aircraft a setting is for, all of them or the one in hand; what gives its own to the others: all that passes, and in words what does not; what each of them has, read from its file; the short names of its weapons (`short` in `loadouts.json`, else the name of DCS cut) |
+| `load.js`, `pylons.js` | the loadout: one that is ready first, then the stations. A station offers what `requirePylons` takes with what the others have; the mass follows the hand, and `TOO_HEAVY` comes with its two ways out. A flight whose role changed is offered the loadout of the new one, and keeps its own until it is taken |
+| `livery.js`, `callsign.js`, `radio.js`, `fittings.js`, `start.js` | the livery, the callsign and the numbers, the frequency and the channels, the settings of the type, the start and its hour |
+| `stock.js`, `stock_amounts.js` | what a base offers to players, and how many: the types that are counted apart, and one number for all the others |
+| `hours.js` | an hour to type, by the clock of the theatre, where the core counts seconds from the start of the mission |
 | `conduct.js` | the options of the AI, from the start or from a point of the route |
 | `tasks.js`, `task_card.js`, `task_fields.js` | the tasks, point by point, each a sentence; the settings of the one that is open are drawn from `taskParams()` |
-| `jobs.js`, `words.js` | what each task needs, starts from and goes to; its sentence (`job.<name>`, `job.<name>.ask` in the list), and whether a real mission has shown it (`isSeen`) |
+| `jobs.js`, `words.js` | what each task needs, starts from and goes to; the role that serves it (`roleFor`): that of the flight if it does, else the best for the target (`SERVE`: ground, radar, ship, aircraft), for DCS allows more roles than those that make sense; its sentence (`job.<name>`, `job.<name>.ask` in the list), and whether a real mission has shown it (`isSeen`) |
 | `pick.js`, `target.js` | something shown with a finger on the map: `pickOnMap(app, { text, onTouch })`; while it lasts, the map chooses and moves nothing |
 
-A task of the core with a new param needs a brick in `task_fields.js`; one that has none keeps its value. Changing a task writes it again in its place: what we cannot write as it was (a task or a condition of DCS that we do not know) is shown, kept, and can only be taken away.
+A task of the core with a new param needs a brick in `task_fields.js`, and in `job-forms.js` the DCS fields that it writes (`WRITES`); one that has no brick keeps its value. The card gives `change_task` only what changes, so what it does not show stays. A task or a condition that we do not know is only shown, with its name of DCS.
 
 | file of `src/ui/` | what it holds |
 |---|---|
 | `sets.js` | what was put as one thing and stands in several groups, by the `site` of a draw or the `set` of a template: one line, moved and taken away whole unless one of its groups is in hand by itself |
+| `sortable.js`, `pads.js` | a list whose lines are put in another order, by a finger, the mouse or buttons; the pad under a point, and a flight that comes down on it |
 | `held.js` | what is in hand, and how it is taken (above) |
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |

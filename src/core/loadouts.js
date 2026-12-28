@@ -34,6 +34,9 @@ function forRole(tables, type, role) {
   return WEAPONS_OF_ROLE[role].map((name) => known.filter(({ roles }) => roles.includes(name))).find((some) => some.length) ?? [];
 }
 
+/** The same for a screen: none for a role that carries no weapon, or none that we know. */
+export const loadoutsFor = (tables, type, role) => (WEAPONS_OF_ROLE[role] ? forRole(tables, type, role) : []);
+
 const inYear = (loadouts, year) => loadouts.filter(({ from }) => from <= year);
 
 /**

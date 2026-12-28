@@ -13,7 +13,7 @@ import { NAME, YES_NO, defineOp, fields } from './define.js';
 import { addGroup, addStatic, placeTemplate } from './add.js';
 import { addFlight } from './flight.js';
 import { setPayload, setTask } from './payload.js';
-import { addTask, moveTask, removeTask, setAiOption } from './jobs.js';
+import { addTask, changeTask, moveTask, removeTask, setAiOption } from './jobs.js';
 import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
 import { setStart } from './start.js';
 import { addFarp } from './farp.js';
@@ -154,6 +154,7 @@ const registry = new Map(
     setPayload,
     setTask,
     addTask,
+    changeTask,
     moveTask,
     removeTask,
     setAiOption,

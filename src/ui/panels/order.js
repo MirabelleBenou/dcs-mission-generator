@@ -7,7 +7,7 @@ import { groupById, groups } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { button, message, relabel } from '../kit.js';
 import { localName } from '../names.js';
-import { objectiveOf, titleOf } from '../titles.js';
+import { groupOfRef, objectiveOf, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { showOnMap, theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
@@ -83,8 +83,9 @@ export function createGenerator(app, terrain) {
   // ---- drawing
 
   function generate(asked, tries) {
-    const why = place(app, asked, tries);
+    const chooseAgain = keepChosen(app), why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
+    chooseAgain();
     if (!tries) message(placedText(app.store.state), { kind: 'done' });
     order = asked;
     isOpen = false;
@@ -124,6 +125,22 @@ export function createGenerator(app, terrain) {
       button({ label: labelOf(t('order.generate')), icon: 'dice', primary: true, name: BUTTON, disabled: Boolean(whyNot()),
         onClick: () => whenReady(() => generate(order)) }),
     ],
+  };
+}
+
+/**
+ * The chosen group of a draw is taken away by the next one, which gives its number to any other: what stays in hand is the group that has
+ * the same part in the new draw, or nothing.
+ * @returns {() => void}  to call once it is drawn
+ */
+function keepChosen({ store, session }) {
+  const chosen = session?.selection.get(), group = chosen && groupOfRef(store.state, chosen);
+  if (!group || !redrawnIn(store.state)(group)) return () => {};
+  const sameSlot = () => groups(store.state).filter(one => isDrawn(one) && one.meta.slot === group.meta.slot);
+  const place = sameSlot().findIndex(({ id }) => id === group.id);
+  return () => {
+    const next = sameSlot()[place];
+    session.selection.set(next ? { kind: 'group', id: next.id } : null);
   };
 }
 

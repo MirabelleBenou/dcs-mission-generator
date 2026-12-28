@@ -53,6 +53,11 @@ def test_the_weather_simple_or_from_a_preset(blank):
 
 
 def test_a_country_and_an_airfield_change_sides(blank):
+    lists = blank.options('sides.which')
+    assert list(lists)[0] == blank.text('side.blue') and blank.field('sides.which').input_value() in lists[blank.text('side.blue')]
+    neutral = blank.ask('list_airbases', side='neutrals', limit=1)['airbases'][0]
+    blank.choose('bases.which', str(neutral['id']))
+    assert [blank.field(f'bases.{side}').count() for side in ('blue', 'red', 'neutrals')] == [1, 1, 0]       # it is neutral already
     blank.choose('sides.which', 'France')
     blank.step(lambda: click(blank, 'sides.red'), 'op.sides')
     countries = blank.page.locator('.mg-countries')

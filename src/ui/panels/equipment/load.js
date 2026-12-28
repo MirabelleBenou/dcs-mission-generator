@@ -1,5 +1,5 @@
 /** What a flight carries: a loadout that is ready first, then the fuel, the flares and the rounds, and the stations one by one. */
-import { fuelFor, loadoutsOf, stationsOf } from '../../../core/loadouts.js';
+import { defaultLoadout, fuelFor, loadoutsFor, loadoutsOf, stationsOf } from '../../../core/loadouts.js';
 import { loadTables, typeInfo } from '../../../core/tables.js';
 import { roleOf } from '../../../core/tasks.js';
 import { clock } from '../../../core/views.js';
@@ -7,10 +7,11 @@ import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { button, note, numberField, section, slider } from '../../kit.js';
 import { refusalText } from '../../refusals.js';
-import { sayWarnings } from '../run.js';
+import { act, sayWarnings } from '../run.js';
 import { kilos, loadsOf, massOf, readyMade, weaponsText } from './carried.js';
 import { pylonFields } from './pylons.js';
-import { LEAST_FUEL, aircraftOf, alike, scopeRow } from './scope.js';
+import { LEAST_FUEL } from './copy.js';
+import { aircraftOf, alike, scopeRow } from './scope.js';
 
 /** @param {import('../../app.js').App} app @param {import('../../../core/views.js').GroupView} group */
 export function loadSection(app, group) {
@@ -92,8 +93,8 @@ function massScale(type, load) {
 /** Those for the role of the flight and for the year come first; the others are one touch away. */
 function readyFields(app, group, { type, info, load, same, give }) {
   const all = loadoutsOf(loadTables(), type), now = same ? readyMade(type, load) : null;
-  const year = Number(clock(app.store.state).date.slice(0, 4)), role = roleOf(group.task), reason = el('p', { class: 'mg-refusal',
-    role: 'alert', hidden: true });
+  const year = Number(clock(app.store.state).date.slice(0, 4)), suited = loadoutsFor(loadTables(), type, roleOf(group.task));
+  const reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true });
   const take = input => {
     const why = give(input, () => reason);
     reason.textContent = why;
@@ -108,7 +109,7 @@ function readyFields(app, group, { type, info, load, same, give }) {
       mass && `${isTooHeavy(mass) ? '⚠ ' : ''}${kilos(mass.massKg)}`].filter(Boolean).join(' · '), { loadout: one.id },
         one === now, one.id);
   };
-  const fits = one => one === now || (one.from <= year && one.roles.includes(role)), first = all.filter(fits).toReversed();
+  const fits = one => one === now || (one.from <= year && suited.includes(one)), first = all.filter(fits).toReversed();
   const others = all.filter(one => !fits(one)), shown = first.length ? first : others;
   const empty = line(t('flight.unarmed'), t('load.unarmed.text'), { pylons: {} }, same && !Object.keys(load.pylons).length, 'none');
   return [el('div', { class: 'mg-choices', role: 'group', 'aria-label': t('load.ready') }, ...shown.map(ready), !others.length && empty),
@@ -116,6 +117,20 @@ function readyFields(app, group, { type, info, load, same, give }) {
     !all.length && note(t('load.none')),
     first.length > 0 && others.length > 0 && section({ id: 'group.load.others', title: t('load.others'), open: false,
       summary: String(others.length + 1), body: () => [el('div', { class: 'mg-choices' }, ...others.map(ready), empty)] })];
+}
+
+/**
+ * A button that gives the loadout of the role to a flight that still has that of another one, or no weapon; null when it has what it needs.
+ * What somebody chose station by station is left alone.
+ */
+export function loadForRole(app, group) {
+  const tables = loadTables(), [{ type }] = group.units, role = roleOf(group.task), suited = loadoutsFor(tables, type, role);
+  const left = load => !Object.keys(load.pylons).length || (readyMade(type, load) && !suited.includes(readyMade(type, load)));
+  if (!suited.length || group.units.some(unit => unit.type !== type) || !loadsOf(app, group).every(left)) return null;
+  const one = defaultLoadout(tables, type, role, Number(clock(app.store.state).date.slice(0, 4)));
+  return el('div', { class: 'mg-choices' }, el('button', { type: 'button', class: 'mg-choice', name: 'flight.loadForRole',
+    onclick: () => act(app, 'set_payload', { groupId: group.id, loadout: one.id }, 'op.load') },
+  el('span', {}, t('flight.loadForRole')), el('small', {}, one.name[language()])));
 }
 
 // ---- the fuel, and what is counted
