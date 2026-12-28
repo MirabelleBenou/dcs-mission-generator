@@ -27,6 +27,8 @@ const OUR_TEXTS = {
   // here a drawing that goes away can come back
   'dsp.sym': 'display.drawnSymbols', 'dsp.threats.tip': 'display.threats.tip', 'dsp.profile.tip': 'profile.tip',
   'prof.empty': 'profile.empty',
+  // the whole name takes the list of the theatres out of the bar of a phone
+  'th.GermanyCW': 'theatre.GermanyCW',
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
@@ -38,7 +40,7 @@ const SYMBOLS = {
 };
 
 const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [], symbols: [],
-  save: [] };
+  save: [], theatre: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -47,7 +49,8 @@ let runOpen = null;
 /**
  * Prepares the Route Planner. To call while the page is being read, before it starts.
  * @param {{ theatres: string[], texts: { fr: Object, en: Object }, pictogram: string }} options
- *   theatres: the only maps offered, the first one being the default; texts: our dictionaries; pictogram: the image at the left of the name
+ *   theatres: the maps offered while no mission is open, the first one being the default; texts: our dictionaries; pictogram: the image at
+ *   the left of the name
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
@@ -91,7 +94,7 @@ function keepTheatres(ids) {
   allTheatres = [...RPMM.theatres()];
   offerTheatres(ids);
   if (!ids.includes(storedTheatre())) localStorage.setItem(THEATRE_KEY, JSON.stringify({ theatre: ids[0] }));
-  RPMM.state().theatre = ids[0];
+  RPMM.state().theatre = storedTheatre();
 }
 
 /** The list of the Route Planner is its own array: what is in it is what the bar offers. */
@@ -138,7 +141,10 @@ function listen() {
     drawnAs = symbols;
     tell('symbols');
   };
-  mapReady().then(() => { drawnAs = display().symbols; });
+  mapReady().then(() => {
+    drawnAs = display().symbols;
+    document.getElementById('theatre').addEventListener('change', () => tell('theatre'));       // after its own
+  });
   // in its menu, longer than the page, the drawing of the symbols was under the bottom: it comes first
   const innerMenu = dspBuild;
   dspBuild = () => {
@@ -246,12 +252,16 @@ export const setTheatre = id => RPMM.setTheatre(id);
 export const knowsTheatre = id => allTheatres.some(item => item.id === id) && id in TM_PARAMS;
 /** The name of a theatre in the language of the page. */
 export const theatreName = id => I18N[language()][`th.${id}`] ?? id;
-/** The map goes to the theatre of a mission, the only one that the bar then offers. */
-export function showTheatre(id) {
-  if (id === theatre()) return;
-  offerTheatres([id]);
-  renderTheatreOptions();
-  setTheatre(id);
+/** Called when the user takes another theatre in the bar. @param {() => void} fn */
+export const onTheatre = fn => listeners.theatre.push(fn);
+/** The map goes to a theatre, and the bar offers these: that of the mission alone, or all of ours. */
+export function showTheatre(id, offered) {
+  if (offered.toSorted().join() !== theatres().toSorted().join()) {
+    offerTheatres(offered);
+    renderTheatreOptions();
+    syncControls();
+  }
+  if (id !== theatre()) setTheatre(id);
 }
 
 /**

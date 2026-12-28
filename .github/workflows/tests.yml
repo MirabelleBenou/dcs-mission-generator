@@ -41,6 +41,10 @@ jobs:
       - name: Core, terrain and generator tests (Node)
         run: node --test 'tests/node/**/*.test.js'
 
+      # the same tests of the generator on the other map; the first step has done Syria
+      - name: Generator tests on Germany (Node)
+        run: MG_THEATRE=GermanyCW node --test $(grep -l "from './theatre.js'" tests/node/engine/*.test.js)
+
       - name: Fetch Mission Plan at the pinned commit
         run: |
           python -B tools/fetch_mission_plan.py "$RUNNER_TEMP/mp"

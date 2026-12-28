@@ -6,11 +6,11 @@
 import { openTerrain } from '../terrain/terrain.js';
 import { keep, readKept } from './device.js';
 import { el } from './dom.js';
-import { embeddedFile } from './embedded.js';
+import { embeddedFile, isEmbedded } from './embedded.js';
 import { bytesOf, chooseFile } from './files.js';
 import { t } from './i18n.js';
 import { button, message } from './kit.js';
-import { showTheatre, theatreName } from './rp.js';
+import { onTheatre, showTheatre, theatre as shownTheatre, theatreName } from './rp.js';
 import { sha256 } from './sha256.js';
 
 const ADDRESS = 'https://raw.githubusercontent.com/MirabelleBenou/dcs-mission-generator/main/data/terrain/';
@@ -27,10 +27,10 @@ class NoTerrain extends Error {
 }
 
 /**
- * Follows the theatre of the open mission, and loads its terrain into `app.terrain`.
+ * Follows the theatre of the open mission, or the one that the bar shows while there is none, and loads its terrain into `app.terrain`.
  * @param {import('./app.js').App} app
- * @param {{ index: Object<string, { file: string, bytes: number, sha256: string }>, usual: string }} options  `usual`: the theatre of
- *   the home page
+ * @param {{ index: Object<string, { file: string, bytes: number, sha256: string }>, usual: string }} options  `usual`: the theatre to go
+ *   back to from one that has no terrain. An offline page offers the theatres that it carries, and no other
  * @returns {Follower}
  *
  * @typedef {{ phase: 'none'|'loading'|'ready'|'missing'|'unknown', theatre: string, received?: number, total?: number,
@@ -43,6 +43,8 @@ class NoTerrain extends Error {
  */
 export function followTerrain(app, { index, usual }) {
   const element = el('div', { class: 'mg-status', role: 'status' });
+  const all = Object.keys(index), carried = all.filter(theatre => isEmbedded(index[theatre].file));
+  const ours = carried.length ? carried : all;
   const listeners = [];
   let status = { phase: 'none', theatre: null }, turn = 0;
 
@@ -84,15 +86,16 @@ export function followTerrain(app, { index, usual }) {
     take(theatre, async () => fromFile(await bytesOf(file), index[theatre]));
   });
 
-  app.onChange(what => {
-    if (what !== 'mission' && what !== 'state') return;
-    const theatre = app.store?.state.theatre ?? usual;
-    if (theatre === status.theatre) return;
-    showTheatre(theatre);
-    load(theatre);
-  });
+  function follow() {
+    const its = app.store?.state.theatre;
+    const theatre = its ?? [shownTheatre(), usual, ...ours].find(id => ours.includes(id));
+    showTheatre(theatre, its ? [its] : ours);
+    if (theatre !== status.theatre) load(theatre);
+  }
+  app.onChange(what => (what === 'mission' || what === 'state') && follow());
+  onTheatre(follow);
   addEventListener('online', () => status.phase === 'missing' && NETWORK.includes(status.why) && load(status.theatre));
-  load(usual);
+  follow();
   return { element, render, status: () => status, onStatus: fn => listeners.push(fn) };
 }
 

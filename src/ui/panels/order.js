@@ -12,10 +12,11 @@ import { button, message, relabel } from '../kit.js';
 import { localName } from '../names.js';
 import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
-import { theatreName } from '../rp.js';
+import { theatre, theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
 import { drawnText, goalOf } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces, withoutPlaces }
+  from './asked.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -35,7 +36,7 @@ const BUTTON = 'generate';
 
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
 export function createGenerator(app, terrain) {
-  let order = freshOrder(), isOpen = false, wish = null, draws = 0;
+  let order = freshOrder(), isOpen = false, wish = null, draws = 0, orderedOn = terrain.status().theatre;
 
   const refresh = () => app.show('mission');
   const set = changes => {
@@ -62,8 +63,8 @@ export function createGenerator(app, terrain) {
 
   /** Why nothing can be drawn here, or ''. */
   function whyNot() {
-    const { phase, theatre } = terrain.status();
-    if (phase === 'unknown') return t('order.cannot.unknown', { name: theatreName(theatre) });
+    const { phase, theatre: its } = terrain.status();
+    if (phase === 'unknown') return t('order.cannot.unknown', { name: theatreName(its) });
     return phase === 'missing' ? t('order.cannot.missing') : '';
   }
   const labelOf = usual => {
@@ -76,7 +77,8 @@ export function createGenerator(app, terrain) {
     wish = run;
     refresh();
   }
-  terrain.onStatus(({ phase }) => {
+  terrain.onStatus(({ phase, theatre: its }) => {
+    if (its !== orderedOn) [order, orderedOn] = [withoutPlaces(order), its];
     const run = wish;
     if (phase === 'ready' || whyNot()) wish = null;
     if (phase === 'ready') run?.();
@@ -176,7 +178,8 @@ function placedText(state) {
 /** @returns {string} why nothing was placed, or '' */
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
-  const state = app.store?.state ?? blankMission(tables, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
+  const state = app.store?.state
+    ?? blankMission(tables, { theatre: theatre(), date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
   const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
   const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);

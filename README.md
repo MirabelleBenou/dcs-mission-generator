@@ -24,17 +24,17 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 - **Undo and redo** everything. The work is kept on the device.
 - **Give** the `.miz`, a work file for DCS Mission Plan, a flight package per player flight, and map layers.
 
-**Not yet**: Syria is the only map with its ground, its roads and its stands (a mission of another map opens without them).
+**Not yet**: Syria and Cold War Germany are the only maps with their ground, their roads and their stands (a mission of another map opens without them).
 
 French and English, eight themes. Nothing leaves your device: your missions are read and written in the browser.
 
 ## Open it
 
-**Online**: the link above. The terrain of Syria (7 MB) is downloaded once, then kept on the device.
+**Online**: the link above. The terrain of the map that the bar shows, Syria (7 MB) or Cold War Germany (13 MB), is downloaded once, then kept on the device.
 
-**Offline**: download `dcs_mission_generator_offline.html` (17 MB) from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
+**Offline**: download the page of your map, `dcs_mission_generator_offline_syria.html` (18 MB) or `dcs_mission_generator_offline_germanycw.html` (26 MB), from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
 
-Each release gives the SHA-256 of its two files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
+Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
 
 ## Sources and licences
 
@@ -57,7 +57,7 @@ Python 3.11 or later, git, and Node 22 or later for the tests. No package is nee
 python3 -B tools/fetch_mission_plan.py ../mission-plan                          # Mission Plan, at the pinned commit
 python3 -B build_mission_generator.py --mp ../mission-plan                      # writes dist/dcs_mission_generator.html
 python3 -B build_mission_generator.py --mp ../mission-plan --check              # compares dist/ with what the sources build
-python3 -B build_mission_generator.py --mp ../mission-plan --offline ../out     # writes the offline page, outside the repository
+python3 -B build_mission_generator.py --mp ../mission-plan --offline ../out     # writes the offline pages, outside the repository
 ```
 
 Tests: `node --test 'tests/node/**/*.test.js'`, then `MG_MP=../mission-plan python3 -m pytest tests/` with `pytest`, `playwright` and its Chromium, and `lupa`.
@@ -70,7 +70,7 @@ The action `Release` does it; nothing is uploaded by hand.
 
 1. On `main`: in `version_block.py`, the new `SUITE_VERSION` and `DEV_BUILD = 0`; in `CHANGELOG.md`, the line `## MG-V<x.y.z> — YYYY-MM-DD` under `## Unreleased`; build `dist/`, commit, push. Wait until the action `Tests` is green.
 2. From that commit, a branch `release/essai-<name>` with two files more: `.release/manifest.json` (`tag`, `title`, `commit`) and `.release/notes.md`, which ends with `## Version numbers` and that paragraph of the changelog. It checks and builds everything, publishes nothing, and writes `.release/CHECK.md`.
-3. The same two files on a branch `release/MG-V<x.y.z>`: the two pages are built from the commit and published with their SHA-256, and the branch is deleted. A check that fails publishes nothing and writes `.release/FAILED.md`.
+3. The same two files on a branch `release/MG-V<x.y.z>`: the pages are built from the commit and published with their SHA-256, and the branch is deleted. A check that fails publishes nothing and writes `.release/FAILED.md`.
 
 ## Family
 

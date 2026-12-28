@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
+import { loadTables } from '../../../src/core/tables.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 import { bytesOf, drawPoint, nearestByHand, randomFrom, shortestByHand } from './helpers.js';
 
 const index = JSON.parse(new TextDecoder().decode(bytesOf('data/terrain/index.json')));
+const { theatres } = loadTables().theatres;
 const borders = JSON.parse(new TextDecoder().decode(bytesOf('tests/fixtures/terrain/borders.json')));
 
 for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
@@ -19,6 +21,8 @@ for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
 
   test(`${file} opens, says where it comes from, and holds together`, async () => {
     const terrain = await openTerrain(data);
+    const { airports } = theatres[theatre];
+    assert.ok(terrain.airfields.every(({ id, name }) => airports[id] === name), 'a new mission knows its airfields by the same names');
     assert.equal(terrain.theatre, theatre);
     assert.ok(terrain.credits && terrain.sources.length && terrain.edition);
     for (const airfield of terrain.airfields) {
