@@ -41,8 +41,9 @@ export function caught(operations, owners, context) {
       continue;
     }
     const without = withoutOne(left, index), isStill = new Set(without.map((one) => one.at));
-    if (name === null) refused.push(aboutMission(failed));
-    else lose(name, WITHOUT[failed.op] ?? 'task', code);
+    // a sentence that cannot follow stays as it was, and says itself what it lacks
+    if (name !== null) lose(name, WITHOUT[failed.op] ?? 'task', code);
+    else if (failed.op !== 'set_trigger') refused.push(aboutMission(failed));
     // what leaned on it goes with it: a flight that was to attack a group that is not there has no target
     left.filter((one) => !isStill.has(one.at) && owners[one.at] !== null && owners[one.at] !== name)
       .forEach((one) => lose(owners[one.at], 'target', code));
