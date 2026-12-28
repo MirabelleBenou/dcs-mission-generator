@@ -19,6 +19,8 @@ import { createGround } from './ground.js';
 import { BRUSH_M, FAR_FROM_ASKED_M, SESSION } from '../core/limits.js';
 import { longestWayM, neededMin } from '../core/session.js';
 import { laneOf } from './contact.js';
+import { LATE_HOME_MIN } from './hours.js';
+import { caught } from './net.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
@@ -44,8 +46,7 @@ const ROAD_SIDE_M = 40;
 const MEETINGS_TO_TRY = 3;
 /** The fighters that come for a team are there from so long before H, and until as long after. */
 const FIGHTERS_AROUND_S = 10 * 60;
-/** Home so much after the end of the session is still in time; and a session is given to the next five minutes. */
-const LATE_HOME_MIN = 1;
+/** A session is given to the next five minutes. */
 const SESSION_STEP_MIN = 5;
 const SESSIONS_TO_TRY = 8;
 /** Below, a helicopter has nothing that reaches a site without flying over it: see `weight` in threat_weights.json. */
@@ -115,18 +116,29 @@ function compose(order, context, isAdvising) {
     flights);
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
+  // the session that is advised is only looked at: nobody will write that one
+  const kept = isAdvising ? caught(written.operations, written.owners, { state, terrain, tables })
+    : { operations: written.operations, refused: [], moved: (value) => value };
+  if (!kept.operations.some(({ op }) => op === 'set_objective')) return nothing('objective', { code: 'NO_PLACE' }, kept.refused);
   const refused = [
-    ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late), ...bare.players.refused, ...settled.refused,
-    ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights), ...warnings(world, scene, flights),
+    ...kept.refused, ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late), ...bare.players.refused,
+    ...settled.refused, ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights),
+    ...ownHours(flights), ...warnings(world, scene, flights),
   ];
-  const summary = { ...summarize(world, flown, forces, flights), ...written.notes };
+  const notes = kept.moved(written.notes);
+  const slots = placesOf(kept.moved(asRefs(written.slots)));
+  const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter((r) => r.groupId !== undefined) };
   return {
-    operations: [...written.operations, noteDraw({ order, tries, refused, summary }, written)],
+    operations: [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })],
     name: missionName(random('name')),
     refused,
-    summary: { ...summary, slots: written.slots },
+    summary: { ...summary, slots },
   };
 }
+
+/** The operation that places each slot, called as any value that it would return. */
+const asRefs = (slots) => Object.fromEntries(Object.entries(slots).map(([slot, index]) => [slot, `$${index}.groupId`]));
+const placesOf = (refs) => Object.fromEntries(Object.entries(refs).map(([slot, ref]) => [slot, Number(ref.slice(1, ref.indexOf('.')))]));
 
 const nothing = (role, { code, params }, more = []) => ({
   operations: [], name: null, refused: [{ role, code, ...(params && { params }) }, ...more], summary: null,
@@ -317,7 +329,11 @@ function aboutPad(world, flight, objective) {
   return pad ? [{ role: 'flight', code: 'FARP_POSSIBLE', params: { distanceM: Math.round(distance(pad, objective)) } }] : [];
 }
 
-const isHomeLate = ({ hours }, sessionMin) => Boolean(hours) && hours.endS > (sessionMin + LATE_HOME_MIN) * 60;
+/** Whoever has an hour of his own, that the session does not hold, is not waited for. */
+const ownHours = (flights) => flights.filter((f) => f.isUnlocked)
+  .map(({ group, opensS }) => ({ role: 'flight', code: 'OWN_HOUR', params: { name: group.name, minutes: Math.round(opensS / 60) } }));
+
+const isHomeLate = ({ hours, isUnlocked }, sessionMin) => Boolean(hours) && !isUnlocked && hours.endS > (sessionMin + LATE_HOME_MIN) * 60;
 
 /** The AI has all its time, but the mission may be closed before it is home. */
 const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.crew === 'ai' && isHomeLate(f, sessionMin))

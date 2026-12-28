@@ -27,7 +27,7 @@ export function judgeGenre({ before, after }, order, result, { terrain, tables }
   // the summary that stays in the mission: the references of the batch are numbers there
   const noted = after.meta.generator.summary;
   const context = {
-    all, drawn: all.filter((g) => !old.has(g)).filter(isSentThere(after)), byId, noted, order, terrain, tables, say,
+    all, drawn: all.filter((g) => !old.has(g)).filter(isSentThere(after)), byId, noted, order, result, terrain, tables, say,
     told: new Set(result.refused.map((r) => r.code)),
     refused: new Set(result.refused.map((r) => r.role)),
     enemy: order.side === 'blue' ? 'red' : 'blue', after, isAsked: order.objective.groupId !== undefined,
@@ -59,20 +59,23 @@ const legS = (a, b) => distance(a, b) / 1000 / b.speedKmh * 3600;
 /** Those that the draw sent there, whoever flies them. */
 const flightsOf = (drawn) => drawn.filter((g) => g.players || g.meta?.role === 'flight');
 
-/** The hour of a flight over the objective, from the one that its first point is locked at. */
+/** The hour of a flight over the objective, from the one that its first point is locked at; DCS leaves the engines out of any other. */
 function hourOver(g) {
   const over = g.route.findIndex((p) => p.name === 'OBJ');
-  return g.route.slice(2, over + 1).reduce((s, p, i) => s + legS(g.route[i + 1], p), g.route[1].etaS);
+  const from = g.route[1].etaS + (g.route[1].timeLocked ? 0 : WAY[g.category].startMin * 60);
+  return g.route.slice(2, over + 1).reduce((s, p, i) => s + legS(g.route[i + 1], p), from);
 }
 
 /**
  * Ten minutes to start the engines of a helicopter, fifteen for a plane, then the way to the first point, give or take the taxiways; and
  * over the objective before the session ends, or it is said.
  */
-function checkHours({ drawn, order, told, tables, say }) {
+function checkHours({ drawn, order, told, tables, result, say }) {
   flightsOf(drawn).forEach((g) => {
     const { startMin, kmh } = WAY[g.category];
     const [start, first] = g.route;
+    // whoever has an hour of his own, that the session does not hold, has none at his points, and it is said
+    if (!first.timeLocked && result.refused.some((r) => r.code === 'OWN_HOUR' && r.params.name === g.name)) return;
     if (!first.timeLocked) say('G2 no hour', g);
     const pace = kmh(tables.threatWeights.aircraft[g.units[0].type].cruiseKmh);
     const left = first.etaS - startMin * 60 - distance(start, first) / 1000 / pace * 3600;
@@ -195,7 +198,8 @@ function checkSupport({ all, drawn, byId, noted, order, after, terrain, tables, 
   const arrivals = flightsOf(drawn).map(hourOver);
   const first = Math.min(...arrivals);
   const isMissed = !arrivals.length || isAsked || told.has('FRIENDS_GONE');
-  if (!isMissed && (first < firstShots + 240 || first > firstShots + 9 * 60)) {
+  // who has no hour at his points comes when he can, and is told the one that he is expected at
+  if (!isMissed && ((first < firstShots + 240 && !told.has('OWN_HOUR')) || first > firstShots + 9 * 60)) {
     say('S6 the players miss the fight', null, `${Math.round(firstShots / 60)} ${Math.round(first / 60)}`);
   }
   if (!isMissed && first > firstShots + holdsFor(own, against) * 60 + 90) say('S6 they come too late', ours);
@@ -378,7 +382,8 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf,
     const now = known.filter((l) => l.from <= year);
     return (now.length ? now : known).some((l) => l.roles.includes('sead'));
   };
-  const hunters = flights.filter((g) => isHunter(g) && (!noted.package || g.task === 'SEAD'));
+  // a flight that somebody placed does what its task says, and a team what its parts say
+  const hunters = flights.filter((g) => isHunter(g) && ((!noted.package && g.meta?.source === 'generated') || g.task === 'SEAD'));
   flights.forEach((g) => { if (g.task === 'SEAD' && !isHunter(g)) say('D4 no weapon against a radar', g); });
   // rockets and machine guns only: an old Huey or a Hip goes over the site to hit it
   const canDoIt = hunters.length || flights.some((g) => g.category === 'helicopter' && !/^(UH-1H|Mi-8MT|CH-47|OH58D|SA342(L|Min|Mis))/

@@ -61,13 +61,17 @@ export function createWorld(order, cleared, { terrain, tables }) {
   const soonestMin = team.isTeam ? soonestTogetherMin(order.sessionMin) : 0;
   const waitsUntilMin = isRoomLeft(first, order.sessionMin, soonestMin) ? soonestMin : 0;
   const flights = first.map((f) => {
-    const longestM = longestWayM(f, order.sessionMin, waitsUntilMin);
+    // who only starts at the hour that somebody gave him has less time, unless that leaves no place at all
+    const leftMin = order.sessionMin - (f.opensS ?? 0) / 60;
+    const longestM = longestWayM(f, isRoomLeft([f], leftMin, waitsUntilMin) ? leftMin : order.sessionMin, waitsUntilMin);
     return { ...f, longestM, farthestM: farthestM(longestM) };
   });
   // who keeps the sky does not bring more tanks: he brings fighters
   const strikers = team.flights.filter(strikesGround);
   const budget = threatBudget(strikers.length ? strikers : flights, order.players, order.difficulty, tables);
   const category = categoryOf(flights, order.players);
+  const opensMin = Math.max(0, ...flights.map((f) => (f.opensS ?? 0) / 60));
+  const leftMin = isRoomLeft(first, order.sessionMin - opensMin, waitsUntilMin) ? order.sessionMin - opensMin : order.sessionMin;
   const paces = flights.length ? flights : [{ category, cruiseKmh: cruiseKmh([], order.players, tables) }];
   return {
     order, terrain, tables, mission, enemy, budget,
@@ -80,8 +84,8 @@ export function createWorld(order, cleared, { terrain, tables }) {
       others: team.flights.filter((f) => !first.includes(f)), refused: [...refused, ...team.refused],
       aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
       keepSky: countOf(team.flights.filter((f) => !strikesGround(f))), huntsOnly: team.flights.some((f) => f.part === 'sead'),
-      reach: reachOf(paces, order.sessionMin, category, waitsUntilMin),
-      startUpMin: Math.max(...paces.map((f) => SESSION[f.category].startUpMin)),
+      reach: reachOf(paces, leftMin, category, waitsUntilMin),
+      startUpMin: Math.max(...paces.map((f) => SESSION[f.category].startUpMin + (f.opensS ?? 0) / 60)),
       canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },

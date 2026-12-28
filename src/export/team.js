@@ -45,14 +45,16 @@ function memberOf(flight, ours, slots) {
     group = isIt.map((test) => ours.find(test)).find(Boolean);
   if (!group) return null;
   const { role, startS, takeOffS, onStationS, untilS } = flight,
-    atS = Number.isFinite(flight.atS) ? flight.atS : null;
+    atS = Number.isFinite(flight.atS) ? flight.atS : null,
+    // the hours of a route that nobody locked leave out the engines, and ours do not
+    lateS = Number.isFinite(flight.lateS) ? flight.lateS : 0;
   return {
     group,
     role,
     crew: group.players ? 'players' : 'ai',
     ...{ startS, takeOffS, onStationS, untilS, atS },
     targetId: Number.isInteger(flight.targetId) ? flight.targetId : null,
-    isOld: !fliesAt(group, atS ?? onStationS) && (atS !== null || Boolean(group.meta?.touched)),
+    isOld: !fliesAt(group, (atS ?? onStationS) - lateS) && (atS !== null || Boolean(group.meta?.touched)),
   };
 }
 
