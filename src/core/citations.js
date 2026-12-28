@@ -5,7 +5,8 @@
  * @typedef {{ kind: 'group' | 'unit' | 'zone', id: number, field: string, path: import('./lua.js').LuaScalar[] }} Citation
  *   `path` leads to the id from the table that was read
  */
-import { forEach, get, isTable, keys, list } from './lua.js';
+import { ENTRIES, deedOf, entriesOf, withParams } from './entries.js';
+import { forEach, get, isTable, keys, list, relist, setIn } from './lua.js';
 
 /** In the parameters of a task, whatever the task but one. */
 const IN_TASKS = { groupId: 'group', unitId: 'unit', unitIdTrailer: 'unit', zoneId: 'zone' };
@@ -65,6 +66,28 @@ function readGroup(node, path, found) {
   });
 }
 
+/**
+ * The table of a copy whose troops are shared out among its own aircraft: what each one takes is under the id of its unit, which no path
+ * leads to.
+ * @param {Map<number, number>} units  the ids of the units, the old and the new
+ */
+export function withCarriers(table, units) {
+  const way = ['route', 'points'],
+    sharesOf = (entry) => get(deedOf(entry).params, 'distribution');
+  const own = (entry) => {
+    const shares = sharesOf(entry);
+    if (!isTable(shares) || !keys(shares).some((id) => units.has(id))) return entry;
+    return withParams(entry, { distribution: Object.fromEntries(keys(shares).map((id) => [units.get(id) ?? id, get(shares, id)])) });
+  };
+  const points = list(get(table, ...way)),
+    next = points.map((point) => {
+      const entries = entriesOf(point),
+        shared = entries.map(own);
+      return entries.every((entry, i) => entry === shared[i]) ? point : setIn(point, ENTRIES, relist(get(point, ...ENTRIES), shared));
+    });
+  return next.every((point, i) => point === points[i]) ? table : setIn(table, way, relist(get(table, ...way), next));
+}
+
 function citeTask(cite, task, params) {
   if (task === undefined || task === NOT_A_GROUP) return;
   for (const [key, kind] of Object.entries(IN_TASKS)) cite(kind, get(params, key), `${task}.${key}`, [key]);
@@ -118,7 +141,11 @@ function addNumbers(value, found, silent) {
   if (Number.isSafeInteger(value) && value > 0) found.add(value);
   if (typeof value === 'string') for (const [, number] of value.matchAll(RE_ARGUMENT)) found.add(Number(number));
   if (!isTable(value) || get(value, 'id') === 'Option') return;
-  forEach(value, (inner, key) => silent.has(key) || addNumbers(inner, found, silent));
+  forEach(value, (inner, key) => {
+    if (silent.has(key)) return;
+    if (key === 'distribution' && isTable(inner)) for (const id of keys(inner)) if (typeof id === 'number') found.add(id);
+    addNumbers(inner, found, silent);
+  });
 }
 
 /**
