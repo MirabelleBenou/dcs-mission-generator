@@ -104,6 +104,7 @@ const notesOf = ({ meta: { briefing } }) => Object.fromEntries(Object.entries(br
  * @property {'known' | 'exact' | 'none' | null} intel  what the players are told of the enemy; null when the file does not say it
  * @property {'fr' | 'en' | null} lang
  * @property {'blue' | 'red' | null} side  that of the players, when the user had said it
+ * @property {string | null} draw  the last draw of the generator that it holds, as `drawOf` says it
  *
  * @returns {FileBriefing}
  */
@@ -113,5 +114,10 @@ export function fileBriefing(state) {
   const changed = wrote ? TEXTS.filter(name => texts[name] !== (notes[name] ?? '')) : [];
   const isEmpty = !['situation', ...TASKS].some(name => texts[name].trim());
   return { whose: isEmpty ? 'none' : wrote && !changed.length ? 'ours' : 'theirs', changed, intel, lang: oneOf(LANGUAGES, notes.lang),
-    side: oneOf(SIDES, notes.side) };
+    side: oneOf(SIDES, notes.side), draw: drawOf(state) };
+}
+
+/** What tells a draw of the generator from another one, or null when it has put no mission here. */
+export function drawOf({ meta: { generator } }) {
+  return generator?.summary ? JSON.stringify([generator.order, generator.tries]) : null;
 }

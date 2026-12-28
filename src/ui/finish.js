@@ -5,7 +5,7 @@ import { groups } from '../core/views.js';
 import { exportLayers } from '../export/layers.js';
 import { exportPackages } from '../export/packages.js';
 import { withF10 } from '../export/f10.js';
-import { dcsMaps, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
+import { dcsMaps, drawOf, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
 import { SIZE_PX } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
 import { exportWork } from '../export/work.js';
@@ -70,11 +70,12 @@ const isOurs = ({ fileName, file }) => !fileName || file.whose === 'ours';
 
 /**
  * A mission of ours takes the briefing. The file of somebody else never gets one by itself, whatever was changed in it: only when the
- * generator has put a mission there and nobody has written its text.
+ * generator has put a mission there since it was opened, and nobody has written its text. A draw that came in the file without a briefing
+ * was given so on purpose.
  */
-function takesBriefing({ store: { state }, work }) {
-  const isDrawn = Boolean(state.meta.generator?.summary);
-  return isOurs(work) || (work.ownBriefing ?? (work.file.whose === 'none' && isDrawn));
+function takesBriefing({ store: { state }, work, work: { file } }) {
+  const draw = drawOf(state);
+  return isOurs(work) || (work.ownBriefing ?? (file.whose === 'none' && draw !== null && draw !== file.draw));
 }
 
 function briefingChoice(app) {
