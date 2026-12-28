@@ -1,0 +1,25 @@
+/* The page in a Ready Room: the line of the planned session, its windows. */
+
+.mg-event { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.mg-event > div:first-child { flex: 1 1 220px; min-width: 0; }
+.mg-event > .mg-row { margin: 0; }
+.mg-event p { overflow-wrap: anywhere; }
+.mg-event p + p { margin-top: 4px; }
+.mg-event .mg-note { font-size: 13px; }
+
+.mg-window .mg-pilots { margin: 0; padding: 0; list-style: none; }
+.mg-pilots > li { padding: 6px 0; border-bottom: 1px solid var(--mg-line); color: var(--mg-text-2); overflow-wrap: anywhere; }
+.mg-pilots b { color: var(--mg-text); }
+.mg-row-close { margin-top: 0; }
+
+/* handing in: the session, then each file with what it would take the place of */
+.mg-to-session { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; }
+.mg-to-session > p { flex: 1 1 220px; min-width: 0; margin: 0; }
+.mg-window-body p { overflow-wrap: anywhere; }
+.mg-hand-in .mg-tick { padding: 4px 0; overflow-wrap: anywhere; }
+.mg-hand-in .mg-tick > span { min-width: 0; }
+.mg-hand-in .mg-tick .mg-refusal { color: var(--mg-text); }
+.mg-given { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-height: 44px; }
+
+/* a question that names several files gives each its line */
+#ui-confirm-text { white-space: pre-line; overflow-wrap: anywhere; }

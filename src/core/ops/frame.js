@@ -5,6 +5,7 @@ import { addEntry, setText } from '../dictionary.js';
 import { followText } from '../languages.js';
 import { mission, sideOfCountry } from '../edit.js';
 import { briefing, clock, groups } from '../views.js';
+import { EVENT, isEvent } from '../meta.js';
 import { countryInfo } from '../tables.js';
 import { withMeta, withRoot } from '../state.js';
 import { Refusal } from '../refusal.js';
@@ -93,6 +94,20 @@ export const setGenerator = defineOp({
       state: withMeta(state, { generator: { order, tries, slots, refused, summary } }),
       changed: [{ kind: 'mission', id: 'generator' }],
     };
+  },
+});
+
+export const setEvent = defineOp({
+  name: 'set_event',
+  summary: 'Notes the session planned in a Ready Room that the mission is for, or none: nothing for DCS, and never who signed up for it.',
+  input: fields({ event: { ...EVENT, type: ['object', 'null'] } }),
+  refuses: [{ code: 'BAD_VALUE', when: 'an hour that does not exist' }],
+  returns: { event: 'the session now, or null' },
+  run({ state }, { event }) {
+    if (event && !isEvent(event)) throw new Refusal('BAD_VALUE', { field: 'debut', value: event.debut });
+    const now = state.meta.event ?? null;
+    if (JSON.stringify(now) === JSON.stringify(event)) return { event };
+    return { state: withMeta(state, { event }), changed: [{ kind: 'mission', id: 'event' }], event };
   },
 });
 

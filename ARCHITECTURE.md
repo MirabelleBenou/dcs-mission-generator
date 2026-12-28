@@ -21,6 +21,7 @@ src/core/                    Lua, zip, .miz, state, operations, views, checks
 src/terrain/                 reading a terrain file; ground, roads, bridges, buildings, airfields
 src/engine/                  the generator: templates, threat budget, objective, placement
 src/export/                  Mission Plan work file, flight packages, layers, briefing (and its sentences, briefing_fr.json, briefing_en.json)
+src/ready-room/              what is read from a Ready Room and given to it; without a screen, so it runs in Node too
 src/ui/                      the screen; src/ui/rp.js and src/ui/rp_ground.js are the only files that touch the Route Planner
 src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
@@ -28,7 +29,7 @@ src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
 data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline page of a release
 tools/                       makers of data/, release and housekeeping scripts
-tests/node/                  node --test: core, terrain, engine, export
+tests/node/                  node --test: core, terrain, engine, export, ready-room
 tests/browser/               pytest + Playwright: the built page
 ```
 
@@ -152,7 +153,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_drawings`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_event`, `set_drawings`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
@@ -537,6 +538,17 @@ A task of the core with a new param needs a brick in `task_fields.js`; one that 
 
 A refusal, a warning, a check, a reason of the generator is a code: `refusal.<code>`, `warning.<code>`, `check.<code>` with `.wrong`, `why.<code>`, `draw.<code>`, `told.<code>`, and `.<why>` for a more precise one. `tests/node/ui/codes.test.js` fails for a code without its sentence.
 
+**In a Ready Room** — `src/ready-room/`, `src/ui/ready_room/`. The page is in one only when it is served by http(s) under `/outils/mission-generator`. Anywhere else `joinReadyRoom` returns null, and nothing of this section exists: no request, no line, no button. No other part needs it: they read `app.prepared` and `app.wing`, which are null there.
+
+| file of `src/ready-room/` | what it holds |
+|---|---|
+| `address.js` | `?event=…&occ=…`, read once and taken out of the address; an event is written in the words of the Ready Room, `{ event_id, occ_date, titre, debut }`, and `occ_date` is copied, never worked out |
+| `client.js` | the questions, each answered `{ ok: true, value }` or `{ ok: false, why }`; it never throws |
+| `context.js` | `dcs-mission-context-v1`, read field by field: one that is not known is passed over, one of the wrong kind is worth nothing said. `takesMissions` is the only place that knows by which name a Ready Room says that it takes the `.miz` |
+| `arrival.js`, `seats.js`, `hand_in.js`, `wing.js` | what to ask before a work in progress is touched; the flights that come out of who is coming; what a file would take the place of, then the files one by one; callsigns and liveries |
+
+`src/ui/ready_room/room.js` holds the session of the open mission (`state.meta.event`, set by `set_event`), or of the next one, and says it in a line above the panel. What the Ready Room said of it becomes `app.prepared`: an empty mission starts with its name and its map (`src/ui/blank.js`), the form of the generator takes the length and the seats where the user has filled in nothing. The hour of the session is shown, and never becomes that of the mission. **Who signed up is read again each time and written nowhere**: not in the mission, not on the device, not in a file. `src/ui/ready_room/hand_in.js` reads the session and the list again before it gives anything, so that two tabs do not replace each other's work; a level `exact` ticks nothing, and asks with the names of who will read it.
+
 `src/ui/actions.js` (take away, copy, one unit more or less) and `src/ui/countries.js` (the country of a new group) serve the map and the panels.
 
 **To plug in a part**, write a module in `src/ui/` and put it in its list in `src/main.js`, in the place of the entry that only has a `version`:
@@ -544,7 +556,7 @@ A refusal, a warning, a check, a reason of the generator is a code: `refusal.<co
 ```js
 panel  = { id, icon, render(app), shows(app), foot(app) }   // → an element; called again after each operation (src/ui/shell.js)
 tool   = { id, icon, options(app), tap(app, { x, y }, place), take(app), wording(options) }   // src/ui/tools.js
-start  = { id, icon, run(app), inFoot(app) }       // ends with app.openMission(createStore(state, { terrain, tables })); inFoot: what it says once a mission is open
+start  = { id, icon, run(app), inFoot(app) }       // ends with app.openMission(createStore(state, { terrain, tables })), an empty one from blank.js; inFoot: what it says once a mission is open
 output = { id, icon, run(app), missing(app) }      // missing: the key of the text that says why it cannot be given now
 command = { id, icon, run(), shows() }             // a button on the map, under the usual ones; its text is `command.<id>`
 ```

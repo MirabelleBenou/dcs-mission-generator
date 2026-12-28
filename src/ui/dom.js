@@ -42,6 +42,7 @@ const ICONS = {
   finish: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   flight: 'M12 3v18M12 9l9 6M12 9l-9 6M12 18l4 3M12 18l-4 3',
   folder: 'M3 7h6l2 2h10v10H3z',
+  handIn: 'M12 15V4M7 9l5-5 5 5M5 20h14',
   heading: 'M12 3l5 9-5-2.5L7 12zM12 3v18',
   layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',

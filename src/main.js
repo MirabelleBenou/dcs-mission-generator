@@ -19,6 +19,7 @@ import { missionPanel } from './ui/panels/mission.js';
 import { createGenerator } from './ui/panels/order.js';
 import { settingsPanel } from './ui/panels/settings.js';
 import { triggersPanel } from './ui/panels/triggers/panel.js';
+import { joinReadyRoom } from './ui/ready_room/room.js';
 import { sayRefusal } from './ui/refusals.js';
 import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, units } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
@@ -36,14 +37,14 @@ mapReady().then(async () => {
   useUnits(units());
   const app = createApp({ sayRefusal });
   const terrain = followTerrain(app, { index: globalThis.MG_DATA['data/terrain/index.json'], usual: USUAL_THEATRE });
-  const keeper = keepWork(app), generator = createGenerator(app, terrain);
+  const keeper = keepWork(app), generator = createGenerator(app, terrain), room = joinReadyRoom(app, keeper);
   const shell = buildShell(app, {
     build,
-    status: [terrain, keeper],
+    status: [terrain, keeper, room].filter(Boolean),
     panels: [missionPanel({ keeper, generator }), triggersPanel, settingsPanel, briefingPanel],
     starts: [generator.start, blankMap, openFile(keeper)],
     tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
-    outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
+    outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput, room?.output].filter(Boolean),
     commands: [view3d(app)],
   });
   drawMission(app, shell.tapGround);
@@ -61,4 +62,5 @@ mapReady().then(async () => {
   await keeper.start();
   shell.render();
   globalThis.missionGenerator = app;       // for the console and the tests of the page
+  await room?.start();
 });

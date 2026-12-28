@@ -113,6 +113,14 @@ export const WORKS = {
   set_airbase: { airbaseId: 44, side: 'red' },
   set_country_side: { country: 'Finland', side: 'blue' },
   set_generator: { order: { genre: 'strike', seed: 'A' }, refused: [{ role: 'convoy', code: 'NO_ROAD' }], summary: { budget: 12 } },
+  set_event: {
+    event: {
+      event_id: '7c1f0c52-6a0e-4b7e-9f0e-2f1f5f0a9d11',
+      occ_date: '2027-01-06',
+      titre: 'Fulda, deuxième soir',
+      debut: '2027-01-06T20:00:00+00:00',
+    },
+  },
   set_drawings: { layers: [{ id: 'l1', name: 'Drawn', visible: true, items: [{ id: 'i1', type: 'circle', radiusNm: 5 }] }] },
   set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
   set_date_time: { date: '1990-12-31', startS: 0 },
@@ -445,6 +453,18 @@ export const REFUSED = [
   ],
 
   ['set_date_time', 'BAD_VALUE', { date: '1985-13-01' }],
+  [
+    'set_event',
+    'BAD_VALUE',
+    {
+      event: {
+        event_id: '7c1f0c52-6a0e-4b7e-9f0e-2f1f5f0a9d11',
+        occ_date: '2027-01-06',
+        titre: 'Fulda',
+        debut: '2027-01-06T27:00:00+00:00',
+      },
+    },
+  ],
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],
   ['set_weather', 'FOG_AND_DUST', { fog: { visibilityM: 100, thicknessM: 100 }, dust: { visibilityM: 500 } }],
   ['set_weather', 'MISSING_FIELD', { mode: 'preset' }],

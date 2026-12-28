@@ -110,10 +110,12 @@ function outputCard(app, output) {
 // ---- the files
 
 const nameOf = app => fileName(titleOf(app), 'mission');
-const options = app => ({ ...toldWith(app), seed: app.work.id, drawings: app.store.state.meta.drawings,
+/** What the exports are made with. @param {import('./app.js').App} app */
+export const exportOptions = app => ({ ...toldWith(app), seed: app.work.id, drawings: app.store.state.meta.drawings,
   createdAt: new Date().toISOString() });
-const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
-const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));
+/** Why nothing for Mission Plan can be made here, or undefined. @param {import('./app.js').App} app */
+export const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
+const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, exportOptions(app)));
 const giveJson = (name, file) => giveFile(name, `${JSON.stringify(file, null, 1)}\n`, 'application/json');
 const done = name => message(t('finish.given', { name }), { kind: 'done' });
 
@@ -153,7 +155,7 @@ export const packagesOutput = {
   icon: 'package',
   missing: app => withoutProjection(app) ?? (groups(app.store.state).some(({ players }) => players) ? undefined : 'output.packages.none'),
   run(app) {
-    const { files } = exportPackages(app.store.state, options(app));
+    const { files } = exportPackages(app.store.state, exportOptions(app));
     for (const { flight, file } of files) giveJson(`${nameOf(app)} - ${fileName(flight, 'vol')}.json`, file);
     message(t('finish.packages', { n: files.length }), { kind: 'done' });
   },
@@ -166,7 +168,7 @@ export const layersOutput = {
   missing: withoutProjection,
   run(app) {
     const name = `${nameOf(app)} - calques.json`;
-    giveJson(name, exportLayers(app.store.state, options(app)).file);
+    giveJson(name, exportLayers(app.store.state, exportOptions(app)).file);
     done(name);
   },
 };

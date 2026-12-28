@@ -6,6 +6,8 @@
  * @property {Object|null} store     the open mission: what createStore of src/core returns (ARCHITECTURE.md, section 6); null at home
  * @property {Work|null} work       what the page knows of the open mission and the mission does not say itself; null at home
  * @property {Object|null} terrain   the terrain of the theatre: what openTerrain returns (section 7); null until it is there
+ * @property {Prepared|null} prepared  the session planned in a Ready Room that the mission is for; always null anywhere else
+ * @property {import('../ready-room/wing.js').Wing|null} wing   the squadrons of the Ready Room; null anywhere else
  * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
  * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
@@ -13,10 +15,19 @@
  * @property {() => boolean} isTouched   was the open mission changed since its file was opened?
  * @property {() => void} closeMission
  * @property {(terrain: Object|null) => void} setTerrain
+ * @property {(prepared: Prepared|null) => void} setPrepared
+ * @property {(wing: Object|null) => void} setWing
  * @property {(view: string) => void} show   a panel, or 'map'
- * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'terrain'|'view') => void) => void} onChange
+ * @property {(fn: (what: 'mission'|'state'|'selection'|'tool'|'terrain'|'prepared'|'view') => void) => void} onChange
  *   'mission': another one, or none; 'state': an operation, an undo, a redo or the end of a gesture; 'selection', 'tool': those of the
- *   session; 'terrain', 'view': the property changed
+ *   session; 'terrain', 'prepared', 'view': the property changed
+ *
+ * @typedef {Object} Prepared   what a mission takes from its session, where it says nothing yet itself
+ * @property {{ event_id: string, occ_date: string, titre: string, debut: string }} event   what goes along with the mission
+ * @property {string} title
+ * @property {string|null} theatre
+ * @property {number|null} sessionMin
+ * @property {{ flights: { type: string, count: number }[], seated: number, unseated: string[], maybe: number, left: number }} seats
  *
  * @typedef {Object} Work
  * @property {string} id         under which it is kept on the device
@@ -44,6 +55,8 @@ export function createApp({ sayRefusal } = {}) {
     session: null,
     work: null,
     terrain: null,
+    prepared: null,
+    wing: null,
     panel: 'mission',
     onMap: false,
     openMission(store, { id = newId(), fileName = '', file = fileBriefing(store.state), touched = false, intel = file.intel ?? 'known',
@@ -70,6 +83,14 @@ export function createApp({ sayRefusal } = {}) {
       app.terrain = terrain;
       app.store?.setTerrain(terrain);
       tell('terrain');
+    },
+    setPrepared(prepared) {
+      app.prepared = prepared;
+      tell('prepared');
+    },
+    setWing(wing) {
+      app.wing = wing;
+      tell('view');
     },
     setWork(changes) {
       app.work = { ...app.work, ...changes };

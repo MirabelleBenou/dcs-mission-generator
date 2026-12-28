@@ -8,7 +8,7 @@ import { anyTypeName, composition } from '../words.js';
 import { flightsThere, yearFor } from './asked.js';
 import { PRESETS, composed, presetOf } from './presets.js';
 
-const MOST_FLIGHTS = 6;
+export const MOST_FLIGHTS = 6;
 
 export function flightsPart(app, order, set) {
   const { withFlights, flights, side } = order, there = app.store ? flightsThere(app.store.state, side) : [];
@@ -24,6 +24,7 @@ export function flightsPart(app, order, set) {
       set({ withFlights: value === 'true' }),
       options: [{ value: 'true', label: t('order.flights.here') }, { value: 'false', label: t('order.flights.no') }] }),
     ...(withFlights ? [
+      seatsNote(app),
       composeForMe(order, { side, year }, set),
       ...flights.map((flight, index) => flightCard(app, flight, { index, year, alone: flights.length === 1,
         change: changes => change(index, changes), remove: () => set({ flights: flights.toSpliced(index, 1) }) })),
@@ -32,6 +33,15 @@ export function flightsPart(app, order, set) {
         onClick: () => set({ flights: [...flights, { ...flights.at(-1) }] }) }),
     ] : withoutFlights(order, set)),
   ].filter(Boolean) });
+}
+
+/** Where the seats come from, when a planned session says who is coming: a proposal, that the cards correct. */
+function seatsNote({ prepared }) {
+  if (!prepared?.seats.seated) return null;
+  const { seated, maybe, unseated, left } = prepared.seats;
+  return note([t('event.seats', { n: seated }), maybe && t('event.seats.maybe', { n: maybe }),
+    unseated.length && t('event.seats.without', { n: unseated.length, names: unseated.join(', ') }),
+    left && t('event.seats.left', { n: left })].filter(Boolean).join(' '));
 }
 
 const PICTURES = { alone: 'flight', supported: 'cap', full: 'sead' };

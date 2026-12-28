@@ -3,6 +3,7 @@ import { liveriesOf } from '../../../core/liveries.js';
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
 import { note, section, select, textField } from '../../kit.js';
+import { liveriesOfWing } from '../../ready_room/wing.js';
 import { tryTo } from '../run.js';
 import { aircraftOf, alike, scopeRow } from './scope.js';
 
@@ -22,13 +23,15 @@ function liveryBody(app, group) {
   const now = same ? find(units[0])?.id ?? units[0].livery ?? '' : MIXED;
   const paint = livery => (livery === MIXED ? '' : tryTo(app, 'apply_batch', { label: 'op.livery', operations: units.map(({ id }) =>
     ({ op: 'set_unit', input: { unitId: id, livery } })) }, 'op.livery'));
+  const ofWing = liveriesOfWing(app, group, all), isOfWing = livery => ofWing.some(({ id }) => id === livery);
   const line = ({ id, name }) => ({ value: id, label: name }), isHis = ({ countries }) => countries.includes(group.country);
-  const some = (title, wanted) => ({ group: title, options: all.filter(wanted).map(line) });
-  const here = [some(t('livery.of', { country: group.country }), isHis), some(t('livery.others'), one => !isHis(one))];
+  const some = (title, wanted) => ({ group: title, options: all.filter(one => wanted(one) && !isOfWing(one.id)).map(line) });
+  const here = [{ group: t('livery.wing'), options: ofWing.map(line) }, some(t('livery.of', { country: group.country }), isHis),
+    some(t('livery.others'), one => !isHis(one))];
   return [scopeRow(app, group, 'livery'),
     select({ label: t('livery.title'), name: 'livery', search: true, value: now, onChange: paint, options: [
       ...(same ? [] : [{ value: MIXED, label: t('livery.different', { n: new Set(units.map(({ livery }) => livery)).size }) }]),
-      ...(same && now && !find(units[0]) ? [{ value: now, label: t('livery.unknown', { livery: now }) }] : []),
+      ...(same && now && !find(units[0]) && !isOfWing(now) ? [{ value: now, label: t('livery.unknown', { livery: now }) }] : []),
       { value: '', label: t('livery.plain') }, ...here.filter(({ options }) => options.length)] }),
     textField({ label: t('livery.folder'), name: 'livery.folder', value: same && now && !find(units[0]) ? now : '',
       check: folder => (folder.trim() ? paint(folder.trim()) : ''), onChange: () => {} }),

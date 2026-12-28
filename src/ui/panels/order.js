@@ -1,13 +1,13 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 import { draw } from '../../engine/draw.js';
-import { blankMission } from '../../core/blank.js';
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
-import { groupById, groups } from '../../core/views.js';
+import { briefing, groupById, groups } from '../../core/views.js';
+import { emptyMission } from '../blank.js';
 import { t } from '../i18n.js';
 import { button, message, relabel } from '../kit.js';
 import { localName } from '../names.js';
-import { objectiveOf, titleOf } from '../titles.js';
+import { objectiveOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { showOnMap, theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
@@ -34,10 +34,18 @@ export function createGenerator(app, terrain) {
   let order = freshOrder(), isOpen = false, wish = null, draws = 0;
 
   const refresh = () => app.show('mission');
+  const said = new Set();                                   // what the user has filled in: a planned session changes nothing of it
   const set = changes => {
+    Object.keys(changes).forEach(name => said.add(name));
     order = { ...order, ...changes };
     refresh();
   };
+  function takePrepared() {
+    const { sessionMin, seats } = app.prepared ?? {}, usual = freshOrder();
+    if (!said.has('sessionMin')) order = { ...order, sessionMin: sessionMin ?? usual.sessionMin };
+    if (said.has('flights') || said.has('withFlights')) return;
+    order = { ...order, flights: seats?.flights.length ? seats.flights.map(flight => ({ ...flight, airfieldId: null })) : usual.flights };
+  }
   const open = () => {
     isOpen = true;
     if (app.store) order = orderFor(app.store.state, order);
@@ -52,6 +60,7 @@ export function createGenerator(app, terrain) {
   app.onChange(what => {
     if (what === 'selection' && app.session?.selection.get()) isOpen = false;
     if (what === 'mission') [isOpen, wish] = [false, null];
+    if (what === 'prepared') takePrepared();
   });
 
   // ---- the terrain may still be on its way: the draw then waits for it, and the button says how far it is
@@ -139,10 +148,10 @@ function placedText(state) {
 /** @returns {string} why nothing was placed, or '' */
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
-  const state = app.store?.state ?? blankMission(tables, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
+  const state = app.store?.state ?? emptyMission(app, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
   const drawn = draw(engineOrder(form, state), { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
-  const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
+  const store = app.store ?? createStore(state, { terrain, tables }), titled = briefing(state).title.trim() || app.work?.fileName;
   const batch = { label: 'op.generate', operations: [...drawn.operations,
     ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };
   const tried = store.run('apply_batch', { ...batch, dryRun: true });

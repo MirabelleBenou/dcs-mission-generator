@@ -1,10 +1,11 @@
 /** The home page: the ways to start. */
-import { blankMission } from '../core/blank.js';
 import { createStore } from '../core/store.js';
 import { loadTables } from '../core/tables.js';
+import { emptyMission } from './blank.js';
 import { el } from './dom.js';
 import { language, t } from './i18n.js';
 import { button, card, confirmLoss, note, notice } from './kit.js';
+import { sayRefusal } from './refusals.js';
 import { setMode, theatreName } from './rp.js';
 
 /**
@@ -22,8 +23,14 @@ export const blankMap = {
   id: 'blank',
   icon: 'choose',
   run(app) {
-    const tables = loadTables();
-    app.openMission(createStore(blankMission(tables), { terrain: app.terrain, tables }));
+    let state;
+    try {
+      state = emptyMission(app);
+    } catch (error) {
+      if (typeof error.code !== 'string') throw error;
+      return sayRefusal(error);                               // the map of a planned session, that we do not have yet
+    }
+    app.openMission(createStore(state, { terrain: app.terrain, tables: loadTables() }));
     app.show('map');
     setMode('edit');
     document.querySelector('.mg-tool-row button')?.focus({ preventScroll: true });       // the button that was pressed is gone

@@ -73,7 +73,7 @@ export function buildShell(app, page) {
   onMode(name => {
     if (CHANGES.includes(name) && !app.store) {
       start('blank').run(app);
-      setMode(name);
+      setMode(app.store ? name : 'read');               // there may be no empty mission on this map
     } else render();
   });
   onCredits(() => openAbout(app, page.build));

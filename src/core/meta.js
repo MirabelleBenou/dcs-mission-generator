@@ -67,6 +67,25 @@ export const DRAWINGS = {
   },
 };
 
+/**
+ * The session planned in a Ready Room that the mission is for, in the words of its contract. Who signed up for it is never here: the page
+ * reads that again each time.
+ */
+export const EVENT = {
+  type: 'object',
+  properties: {
+    event_id: { type: 'string', pattern: '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' },
+    occ_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+    titre: { type: 'string', pattern: '^[^]{1,120}$' },
+    debut: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$' },
+  },
+  required: ['event_id', 'occ_date', 'titre', 'debut'],
+  additionalProperties: false,
+};
+
+/** Is it a session that can be written down, at an hour that exists? */
+export const isEvent = (value) => !problemWith(EVENT, value) && !Number.isNaN(Date.parse(value.debut));
+
 const META = {
   type: 'object',
   properties: {
@@ -122,8 +141,10 @@ export function readMeta(text, { groupIds, zoneIds }) {
   const groups = Object.fromEntries(Object.entries(value.groups).filter(([id]) => groupIds.has(Number(id))));
   const targets = value.targets.map((t) => ({ ...t, zoneId: zoneIds.has(t.zoneId) ? t.zoneId : null }));
   // a part that a later version of this program wrote is kept: it is not ours to lose
-  const { objective = null, generator = null, briefing = {}, drawings = [], ...others } = value;
+  const { objective = null, generator = null, briefing = {}, drawings = [], event = null, ...others } = value;
   const stands = objective && (groupIds.has(objective.group) || targets.some((t) => t.id === objective.target));
+  // the event goes into addresses: one that is not well formed is worth none, and does not take the rest with it
+  if (isEvent(event)) others.event = event;
   return { ...others, format: FORMAT, groups, targets, objective: stands ? objective : null, generator, briefing, drawings };
 }
 

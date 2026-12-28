@@ -22,7 +22,8 @@ export const MOST_KEPT = 5;
 const OPEN_HERE = 'mg.work';                    // in sessionStorage: the work of this tab, which a reload brings back
 
 /**
- * @typedef {import('./app.js').Work & { title: string, theatre: string, groups: number, savedAt: number, bytes: Uint8Array }} Kept
+ * @typedef {import('./app.js').Work & { title: string, theatre: string, groups: number, savedAt: number, bytes: Uint8Array,
+ *   event?: Object | null }} Kept   `event`: the session of a Ready Room that it is for
  *
  * @typedef {Object} Keeper
  * @property {HTMLElement} element    the line that says that the work is not kept; empty when all is well
@@ -68,7 +69,7 @@ export function keepWork(app) {
     [written, noted] = [state, work];
     try {
       const copy = { ...work, title: titleOf(app), theatre: state.theatre, groups: groups(state).length, savedAt: Date.now(),
-        bytes: await draftMiz(state) };
+        event: state.meta.event ?? null, bytes: await draftMiz(state) };
       other = await keepUnless('work', work.id, copy, ({ savedAt }) => savedAt !== mine);
       if (other) {
         written = null;

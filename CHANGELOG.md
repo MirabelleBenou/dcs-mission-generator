@@ -35,6 +35,7 @@ Between two releases, the page shows its build number at the foot of the panel �
 - When a target of the map moves, the bombs that were meant for it follow.
 - **The whole weather**: the 34 cloud presets of DCS with the height that each allows, wind at three heights, temperature, pressure, turbulence, fog, dust, or a dynamic weather with its highs and lows. The wind is the one that you want on the base: the tool works out what to set, since DCS blows harder higher up; this rule comes from the measures of VEAF and was not checked by us.
 - **Ctrl+S** opens "Finish…", with the files to take.
+- **From a planned mission to this tool, and back**, when a Squadron Ready Room serves the page: opened from a mission of its calendar, it takes the name, the map, the length and a number of seats from who is coming, where you have said nothing yet; a work in progress is kept, and you choose. "Finish…" gains "Hand in to the mission": the Mission Plan work, the flight packages and the layers, one by one, with a question before one replaces another or gives the enemy away. Flights of players are offered the callsigns and the liveries of the squadrons. Anywhere else, nothing changes and nothing is asked of any server.
 
 ## MG-V0.1.1 — 2026-12-27
 

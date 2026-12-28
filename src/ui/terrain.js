@@ -10,7 +10,7 @@ import { embeddedFile } from './embedded.js';
 import { bytesOf, chooseFile } from './files.js';
 import { t } from './i18n.js';
 import { button, message } from './kit.js';
-import { showTheatre, theatreName } from './rp.js';
+import { knowsTheatre, showTheatre, theatreName } from './rp.js';
 import { sha256 } from './sha256.js';
 
 const ADDRESS = 'https://raw.githubusercontent.com/MirabelleBenou/dcs-mission-generator/main/data/terrain/';
@@ -85,10 +85,10 @@ export function followTerrain(app, { index, usual }) {
   });
 
   app.onChange(what => {
-    if (what !== 'mission' && what !== 'state') return;
-    const theatre = app.store?.state.theatre ?? usual;
+    if (!['mission', 'state', 'prepared'].includes(what)) return;
+    const theatre = app.store?.state.theatre ?? app.prepared?.theatre ?? usual;
     if (theatre === status.theatre) return;
-    showTheatre(theatre);
+    if (knowsTheatre(theatre)) showTheatre(theatre);
     load(theatre);
   });
   addEventListener('online', () => status.phase === 'missing' && NETWORK.includes(status.why) && load(status.theatre));

@@ -14,7 +14,8 @@ import { flightsPart } from './order_flights.js';
 import { flightsFor } from './presets.js';
 
 const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers' };
-const SESSIONS = ['60', '90', '120'];
+/** How long a session can last, in minutes. */
+export const SESSIONS = [60, 90, 120];
 const DIFFICULTIES = ['easy', 'normal', 'hard'];
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
@@ -69,7 +70,7 @@ function missionPart(app, order, set) {
     choice('period', period, periods, value => setWithFlights({ period: value })),
     app.store && dateFor(app.store.state, period) !== clock(app.store.state).date
       && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
-    choice('session', String(sessionMin), SESSIONS.map(value => ({ value, label: `${value} min` })),
+    choice('session', String(sessionMin), SESSIONS.map(value => ({ value: String(value), label: `${value} min` })),
       value => set({ sessionMin: Number(value) })),
     GENRES[genre].keepsHours && note(t('order.session.hours')),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })),

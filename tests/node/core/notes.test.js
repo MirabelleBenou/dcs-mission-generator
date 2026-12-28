@@ -49,6 +49,32 @@ test('a line of the briefing that was corrected keeps what it corrects, and can 
   assert.deepEqual(store.state.meta.briefing, {});
 });
 
+test('the session that the mission is for goes with it, and nobody is named; one that is not well formed is worth none', async () => {
+  const { store, does, refuses } = await smallStore(),
+    before = textsOf(store.state);
+  const event = {
+    event_id: '7c1f0c52-6a0e-4b7e-9f0e-2f1f5f0a9d11',
+    occ_date: '2027-01-06',
+    titre: '<img src=x onerror=alert(1)>',
+    debut: '2027-01-06T20:00:00+00:00',
+  };
+  assert.equal('event' in store.state.meta, false, 'a mission without a Ready Room says nothing of it');
+  refuses('set_event', { event: { ...event, inscrits: [{ nom: 'Pilote 1' }] } }, 'UNKNOWN_FIELD');
+  refuses('set_event', { event: { ...event, event_id: '../../api/me' } }, 'BAD_VALUE');
+  refuses('set_event', { event: { ...event, titre: 'x'.repeat(121) } }, 'BAD_VALUE');
+  does('set_event', { event });
+  assert.deepEqual((await reopened(store.state)).meta.event, event);
+  assert.deepEqual(textsOf(store.state), before, 'nothing in the mission of DCS');
+  const { state } = store;
+  does('set_event', { event });
+  assert.equal(store.state, state, 'the same one again changes nothing');
+  does('set_event', { event: null });
+  assert.equal((await reopened(store.state)).meta.event, undefined);
+  const strange = await reopened(withMeta(state, { event: { ...event, occ_date: '?', more: 1 }, objective: { group: 4 } }));
+  assert.equal(strange.meta.event, undefined);
+  assert.deepEqual(strange.meta.objective, { group: 4 }, 'the rest stays');
+});
+
 test('a note of a later version of this program stays in the mission', async () => {
   const { store, does } = await smallStore();
   const later = await reopened(withMeta(store.state, { future: { a: 1 } }));

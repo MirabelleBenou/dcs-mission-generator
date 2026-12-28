@@ -5,6 +5,7 @@ import { t } from '../i18n.js';
 import { note, numberField, section, select } from '../kit.js';
 import { loadTables, typeInfo } from '../../core/tables.js';
 import { typeName } from '../names.js';
+import { callsignRow } from '../ready_room/wing.js';
 import { taskName } from '../words.js';
 
 const MOST = 4;
@@ -25,6 +26,7 @@ export function flightSection(app, group) {
         resize(app, group, wanted) })),
     el('div', { class: 'mg-two' }, flyable && pilots(app, group), role(app, group)),
     units.length > 1 && note(t('flight.oneType')),
+    callsignRow(app, group),
   ].filter(Boolean) });
 }
 
