@@ -159,7 +159,7 @@ export const theObjective = (words, objective) => words.ofThing(objective.thing,
 // ---------------------------------------------------------------- context and situation
 
 /** The other side reads this too: the region is that of an airfield, for the nearest town would say where to look. */
-function contextLines({ theatre, date, startS, objective, airfields }, words) {
+function contextLines({ theatre, date, startS, objective, airfields, isTraining }, words) {
   const near = objective && nearestOf(airfields, objective.place);
   const when = words.say('context.when', {
     theatre: words.text('theatres', theatre) ?? theatre,
@@ -167,7 +167,7 @@ function contextLines({ theatre, date, startS, objective, airfields }, words) {
     date: words.date(date),
     time: words.time(startS),
   });
-  return [['context.when', when]];
+  return [...(isTraining ? [['context.training', words.say('context.training')]] : []), ['context.when', when]];
 }
 
 function situationLines(picture, words) {

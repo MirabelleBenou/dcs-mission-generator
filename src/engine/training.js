@@ -7,7 +7,7 @@ import { distance } from '../core/geo.js';
 import { runOperation } from '../core/ops/registry.js';
 import { withMeta } from '../core/state.js';
 import { briefing, groups } from '../core/views.js';
-import { carried, pick } from './carry.js';
+import { carried, pick, placesIn } from './carry.js';
 import { draw } from './draw.js';
 import { GENRES } from './genres.js';
 import { travel } from './geometry.js';
@@ -15,10 +15,19 @@ import { between, createRandom } from './random.js';
 import { LEVELS } from './templates.js';
 
 const TITLES = { fr: 'Entraînement', en: 'Training' };
-/** Where the training is: near the objective of the mission, or at one like it, this far at least and at most. */
-const AROUND = { same: { askedM: [600, 2000], leastM: 300, mostM: Infinity }, twin: { askedM: [12000, 32000], leastM: 5000, mostM: 40000 } };
+/** Where the training is: near the objective of the mission, or at one like it, this far at least and at most; `goodM`: no need to look on. */
+const AROUND = {
+  // each try may look a little further
+  same: { askedM: [600, 2000], widerByM: 500, leastM: 300, goodM: 10000, mostM: Infinity },
+  twin: { askedM: [12000, 32000], widerByM: 0, leastM: 5000, goodM: 40000, mostM: 40000 },
+};
 const TRIES = 16;
-/** A draw that says one of these is only kept when no other try does better. */
+/** After so many, a twin may be of another kind: there is no second runway around every runway. */
+const SAME_KIND_TRIES = 8;
+/** After so many around the same place, the runway or the bridge that is there is the one. */
+const OTHER_TARGET_TRIES = 4;
+const PLACES_TO_TRY = 60;
+/** A draw that says one of these is only kept when no other try does better, unless the mission said it already. */
 const NOT_GOOD = new Set(['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'NO_STAND', 'BASE_UNDER_THREAT', 'FARP_POSSIBLE']);
 /** The sites of a training are numbered from here: none has the name of one of the mission. */
 const NUMBERS_FROM = [51, 1, 101];
@@ -29,49 +38,70 @@ const OF_THE_FORM = ['genre', 'period', 'sessionMin', 'side', 'withFlights', 'fl
 /**
  * @typedef {object} Stays what is in the training as it was in the mission, where it was: `groups`, their names; how many `zones` and
  *   `triggers` of the file; `scripts`, their names
- * @typedef {object} Left what is not: how many `sentences`, `triggers` that named something of the draw, `drawings`, `files` (pictures,
- *   pages for the knee), groups of the draw that somebody had `touched`; `scripts`, the names of those that named something of the draw
+ * @typedef {object} Left what is not: how many `sentences`, `triggers` that named something of the draw, `goals`, `drawings`, `files`
+ *   (pictures, pages for the knee), groups of the draw that somebody had `touched`; `scripts`, the names of those that named something of the draw
  *
  * @param {import('../core/state.js').State} state the mission, which does not change
- * @param {{ terrain: object, tables: object, seed: string, around?: 'same'|'twin', easier?: boolean }} wanted
- * @returns {{ state: object, refused: object[], stays: Stays, left: Left }|{ problem: { code: string, params?: object } }} NOT_DRAWN: the
- *   generator has made nothing of this mission; otherwise the reason why no training could be drawn
+ * @param {{ terrain: object, tables: object, seed: string, around?: 'same'|'twin', easier?: boolean, lang?: string }} wanted lang: that
+ *   of what the draw writes; without it, the one of the last draw
+ * @returns {{ state: object, refused: object[], stays: Stays, left: Left, draw: object }|{ problem: { code: string, params?: object } }}
+ *   draw: `{ before, after, order, result }`, the draw that made it, for whoever judges it; NOT_DRAWN: the generator has made nothing of
+ *   this mission; otherwise the reason why no training could be drawn
  */
-export function trainingFrom(state, { terrain, tables, seed, around = 'twin', easier = false }) {
+export function trainingFrom(state, { terrain, tables, seed, around = 'twin', easier = false, lang }) {
   const { generator } = state.meta;
   if (!generator?.order || !generator.summary?.objective) return { problem: { code: 'NOT_DRAWN' } };
   const taken = carried(state, { terrain, tables });
-  const order = orderOf(state, taken, { easier });
+  const order = orderOf(state, taken, { easier, lang });
   let [best, problem] = [null, null];
   for (let i = 0; i < TRIES && !best?.isGood; i++) {
-    const tried = tryOnce(state, { ...taken, order }, { terrain, tables, seed: i ? `${seed}-${i + 1}` : seed, around });
+    const tried = tryOnce(state, { ...taken, order }, { terrain, tables, seed: i ? `${seed}-${i + 1}` : seed, around, nth: i });
     if (tried.problem) problem ??= tried.problem;
     else if (!best || tried.isGood) best = tried;
   }
   if (!best) return { problem: problem ?? { code: 'NO_PLACE' } };
-  return { state: best.state, refused: best.refused, stays: taken.stays, left: taken.left };
+  return { state: best.state, refused: best.refused, stays: taken.stays, left: taken.left, draw: best.draw };
+}
+
+/** What a training of this mission would keep and leave, before anything is drawn. @returns {{ stays: Stays, left: Left }} */
+export function trainingKeeps(state, { terrain, tables }) {
+  const { stays, left } = carried(state, { terrain, tables });
+  return { stays, left };
 }
 
 /** One draw. It is no training when a flight stayed where it was, or when the objective is not where it was asked. */
-function tryOnce(state, { state: empty, flights, restore, order }, { terrain, tables, seed, around }) {
+function tryOnce(state, { state: empty, flights, restore, isKnown, order }, { terrain, tables, seed, around, nth }) {
   const { objective: real, name } = placeOf(state);
   const random = createRandom(seed, 'training');
   const given = around === 'same' && givenObjective(state, empty);
-  const near = given ? null : nearby(random, terrain, real, AROUND[around]);
+  const near = given ? null : nearby(random, terrain, real, AROUND[around], nth);
   if (!given && !near) return { problem: { code: 'NO_PLACE' } };
-  const asked = { ...order, seed, objective: given || { ...order.objective, near }, ...(order.form && { form: { ...order.form, seed } }) };
+  const { kind } = order.objective, isLoose = around === 'twin' && nth >= SAME_KIND_TRIES;
+  const objective = given || { ...order.objective, near, ...(isLoose && { kind: 'any' }) };
+  const form = order.form && { ...order.form, seed, ...(isLoose && { objective: 'any' }) };
+  const asked = { ...order, seed, objective, ...(form && { form }) };
   const result = draw(asked, { terrain, state: empty, tables, namesFrom: numbersFrom(state) });
   if (!result.summary) return { problem: result.refused[0] };
   const routed = new Set(result.summary.routes?.map((r) => r.groupId));
   if (!flights.every(({ groupId }) => routed.has(groupId))) return { problem: result.refused.find((r) => r.role === 'flight') };
   const metres = distance(result.summary.objective, real);
-  if (!given && (metres < AROUND[around].leastM || metres > AROUND[around].mostM)) return { problem: { code: 'NO_PLACE' } };
+  const isSame = metres < AROUND[around].leastM;
+  // around the same objective, a bridge or a runway may be the only one: another is taken when there is one
+  const isOnMap = around === 'same' && result.summary.success.targetId !== undefined;
+  if (!given && ((isSame && !isOnMap) || metres > AROUND[around].mostM)) return { problem: { code: 'NO_PLACE' } };
 
   const title = titled(result.name, order.lang, { seed, unlike: name });
   const operations = [...result.operations, { op: 'set_briefing', input: { title } }];
   const { state: drawn } = runOperation({ state: empty, terrain, tables }, 'apply_batch', { label: 'training', operations });
-  const refused = result.refused.filter(({ code }) => code !== 'FAR_FROM_ASKED');
-  return { state: noted(restore(drawn), { refused }), refused, isGood: !refused.some(({ code }) => NOT_GOOD.has(code)) };
+  const isOther = isLoose && kind !== 'any' && result.summary.kind !== kind;
+  // two columns on one road may stop at the same place: of the real one, not even that
+  if (!(isSame && isOnMap) && placesIn(drawn).some(isKnown)) return { problem: { code: 'NO_PLACE' } };
+  const said = result.refused.filter(({ code }) => code !== 'FAR_FROM_ASKED');
+  // told to whoever makes the training, and not written in it: it says what the real objective is not
+  const refused = [...(isOther ? [{ role: 'objective', code: 'OTHER_KIND' }] : []), ...said];
+  const isElsewhere = given || !isSame || nth >= OTHER_TARGET_TRIES, wasSaid = new Set(state.meta.generator.refused?.map(({ code }) => code));
+  const isGood = isElsewhere && metres <= AROUND[around].goodM && !refused.some(({ code }) => NOT_GOOD.has(code) && !wasSaid.has(code));
+  return { state: noted(restore(drawn), { refused: said }), refused, isGood, draw: { before: empty, after: drawn, order: asked, result } };
 }
 
 const placeOf = (state) => ({ objective: state.meta.generator.summary.objective, name: briefing(state).title });
@@ -79,29 +109,31 @@ const placeOf = (state) => ({ objective: state.meta.generator.summary.objective,
 /** What the user made the objective himself is still there, and is still it. */
 function givenObjective(state, empty) {
   const { objective, targets } = state.meta;
-  if (objective?.group !== undefined && groups(empty).some((g) => g.id === objective.group)) return { kind: 'any', groupId: objective.group };
+  const isThere = groups(empty).some((g) => g.id === objective?.group);
+  if (isThere) return { kind: 'any', groupId: objective.group };
   const target = targets.find((t) => t.id === objective?.target);
   return target && target.source !== 'generated' ? { kind: 'any', targetId: target.id } : null;
 }
 
-function nearby(random, terrain, { x, y }, { askedM }) {
-  for (let i = 0; i < 60; i++) {
-    const place = travel({ x, y }, random() * 360, between(random, ...askedM));
-    if (['free', 'forest', 'town'].includes(terrain.ground(place)) || askedM[1] < 5000) return { x: Math.round(place.x), y: Math.round(place.y) };
+/** A place on the ground at that distance from the real one, any way round; null when the sea or the edge of the map is everywhere. */
+function nearby(random, terrain, { x, y }, { askedM: [least, most], widerByM }, nth) {
+  for (let i = 0; i < PLACES_TO_TRY; i++) {
+    const place = travel({ x, y }, random() * 360, between(random, least, most + nth * widerByM));
+    if (!['water', 'outside'].includes(terrain.ground(place))) return { x: Math.round(place.x), y: Math.round(place.y) };
   }
   return null;
 }
 
 /** What was asked for the mission, for the flights that are there, and nothing of where. */
-function orderOf(state, { flights }, { easier }) {
+function orderOf(state, { flights }, { easier, lang }) {
   const { order, summary } = state.meta.generator;
-  const { genre, lang = 'fr', period, date, startS, side, sessionMin, difficulty, objective = {}, players = {}, extras, form } = order;
+  const { genre, period, date, startS, side, sessionMin, difficulty, objective = {}, players = {}, extras, form } = order;
   const { kinds } = GENRES[genre];
   const kind = [objective.kind, summary.kind].find((one) => kinds.includes(one)) ?? 'any';
   const level = easier ? LEVELS[Math.max(0, LEVELS.indexOf(difficulty) - 1)] : difficulty;
   const isTeam = Boolean(summary.package);
   return {
-    genre, lang, period, date, startS, side, sessionMin, difficulty: level, extras: { ...extras },
+    genre, lang: lang ?? order.lang ?? 'fr', period, date, startS, side, sessionMin, difficulty: level, extras: { ...extras },
     objective: { kind, ...(objective.sam && { sam: objective.sam }) },
     players: {
       flights: flights.map(({ groupId, role, crew, airfieldId, isFromPad }) => ({

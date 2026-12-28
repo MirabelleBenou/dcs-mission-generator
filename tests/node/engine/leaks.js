@@ -18,10 +18,11 @@ export async function textsOf(bytes) {
   const texts = await Promise.all(entries.map(async (entry) => (
     { name: entry.name, text: new TextDecoder('latin1').decode(await unpack(entry, MOST)) })));
   // the names of the entries are read too, and the comment of the archive
-  return [...texts, { name: 'archive', text: `${entries.map(({ name }) => name).join('\n')}\n${new TextDecoder().decode(comment ?? new Uint8Array())}` }];
+  const about = [...entries.map(({ name }) => name), new TextDecoder().decode(comment ?? new Uint8Array())];
+  return [...texts, { name: 'archive', text: about.join('\n') }];
 }
 
-/** Every place that a mission holds, but where its spared flights start: units, ways, zones, targets, drawings, what was noted of a draw. */
+/** Every place that a mission holds, but where its spared flights start: units, ways, zones, targets, drawings, the notes of a draw. */
 export function placesIn(state, { spared, stays = [] }) {
   const all = groups(state).filter((g) => !stays.includes(g.name));
   const isFlight = (g) => spared.includes(g.name);
@@ -36,10 +37,13 @@ export function placesIn(state, { spared, stays = [] }) {
   const { base, routes, package: team, ...rest } = summary; // where they start is theirs, and their ways are read above
   [rest, order.objective, state.meta.targets.filter((t) => t.source === 'generated'), state.meta.drawings].forEach(visit);
   const circles = zones(state).filter((z) => !stays.includes(z.name));
-  return [...all.flatMap(ofGroup), ...circles, ...noted].filter((p) => Math.abs(p.x) + Math.abs(p.y) > 1).map(({ x, y }) => ({ x, y }));
+  // the bullseyes that DCS puts on this map are in every mission: one of them is a runway
+  const known = Object.values(loadTables().theatres.theatres[state.theatre].bullseyes);
+  const isKnown = (p) => Math.abs(p.x) + Math.abs(p.y) < 1 || known.some((b) => Math.hypot(b.x - p.x, b.y - p.y) < 2);
+  return [...all.flatMap(ofGroup), ...circles, ...noted].filter((p) => !isKnown(p)).map(({ x, y }) => ({ x, y }));
 }
 
-/** The zone of a sentence is named after it: « An F10 radio command » is in every mission that has one. */
+/** The zone of a sentence is named after it, that of a target by its number: « An F10 radio command » is in many a mission. */
 const USUAL = new Set(Object.values(loadTables().triggerRecipes.recipes).flatMap(({ title }) => Object.values(title)));
 
 /** Every word of a mission that says which one it is. */
@@ -47,19 +51,22 @@ export function wordsIn(state, { spared, stays = [], more = [] }) {
   const { order, summary } = state.meta.generator;
   const drawn = groups(state).filter((g) => !spared.includes(g.name) && !stays.includes(g.name));
   const names = drawn.flatMap((g) => [g.name, g.meta?.site, ...g.units.map((u) => u.name)]);
-  const isUsual = (name) => USUAL.has(name.replace(/-\d+$/, ''));
+  const isUsual = (name) => USUAL.has(name.replace(/-\d+$/, '')) || /^Target \d+$/.test(name);
   const circles = zones(state).map((z) => z.name).filter((name) => !stays.includes(name) && !isUsual(name));
   return [...new Set([...names, ...circles, order.seed, summary.meeting && `${summary.meeting.x}`, ...more])].filter(Boolean);
 }
 
 const isWord = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
 function says(text, word) {
-  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) if (!isWord(text[at - 1]) && !isWord(text[at + word.length])) return true;
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+    if (!isWord(text[at - 1]) && !isWord(text[at + word.length])) return true;
+  }
   return false;
 }
 
 /** The numbers of a text with where they are, the smallest first: a place is looked up among thousands of them. */
-const numbersOf = (text) => [...text.matchAll(RE_NUMBER)].map((m) => ({ value: Number(m[0]), at: m.index })).sort((a, b) => a.value - b.value);
+const numbersOf = (text) => [...text.matchAll(RE_NUMBER)].map((m) => ({ value: Number(m[0]), at: m.index }))
+  .sort((a, b) => a.value - b.value);
 
 function near(numbers, value) {
   let [low, high] = [0, numbers.length];

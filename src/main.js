@@ -23,6 +23,7 @@ import { sayRefusal } from './ui/refusals.js';
 import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, units } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
 import { followTerrain } from './ui/terrain.js';
+import { trainingOutput } from './ui/training.js';
 import { useUnits } from './ui/units.js';
 import { view3d } from './ui/view3d/command.js';
 
@@ -43,7 +44,7 @@ mapReady().then(async () => {
     panels: [missionPanel({ keeper, generator }), triggersPanel, settingsPanel, briefingPanel],
     starts: [generator.start, blankMap, openFile(keeper)],
     tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
-    outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
+    outputs: [mizOutput, trainingOutput, missionPlanOutput, packagesOutput, layersOutput],
     commands: [view3d(app)],
   });
   drawMission(app, shell.tapGround);
