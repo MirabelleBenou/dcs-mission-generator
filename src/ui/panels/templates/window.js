@@ -37,7 +37,7 @@ class Templates {
     this.filters = el('div', { class: 'mg-template-filters' });
     this.list = el('div', { class: 'mg-template-list', role: 'radiogroup', 'aria-label': t('templates.title'),
       onkeydown: event => this.moveInList(event) });
-    this.said = el('p', { class: 'mg-note', role: 'status' });
+    this.said = el('div', { class: 'mg-note mg-template-said', role: 'status' });
     this.mine = el('div', { class: 'mg-row' });
     this.detail = el('div', { class: 'mg-template-detail', onkeydown: event => this.family === 'own' && this.editor.undoByKey(event) });
     this.place = button({ label: t('templates.place'), primary: true, onClick: () => this.take() });
@@ -120,14 +120,21 @@ class Templates {
   openFile() {
     chooseFile('.json', async file => {
       try {
-        const list = readTemplates(new TextDecoder().decode(await bytesOf(file)), this.tables), { added } = takeIn(list);
+        const { templates, broken } = readTemplates(new TextDecoder().decode(await bytesOf(file)), this.tables), added = takeIn(templates);
         if (added.length) this.openOwn(added[0]);
-        this.said.textContent = added.length ? t('templates.added', { n: added.length }) : t('templates.addedNone');
+        const done = added.length ? t('templates.added', { n: added.length }) : templates.length > 0 && t('templates.addedNone');
+        this.say(done, ...broken.map(({ name, reason }) => t('templates.broken', { name, reason: refusalText(reason) })));
+        if (broken.length && narrow.matches) this.said.scrollIntoView({ block: 'center' });
       } catch (error) {
         if (!error.code) throw error;
-        this.said.textContent = refusalText(error);
+        this.say(refusalText(error));
       }
     });
+  }
+
+  /** What became of a file, a line for each thing. */
+  say(...lines) {
+    rewrite(this.said, lines.filter(Boolean).map(line => el('p', {}, line)));
   }
 
   // ---- the list
@@ -153,7 +160,7 @@ class Templates {
   drawMine() {
     const own = this.family === 'own', kept = own ? ownTemplates() : [];
     this.mine.hidden = !own;
-    this.said.textContent = '';
+    this.say();
     rewrite(this.mine, !own ? [] : [
       button({ label: t('templates.new'), icon: 'plus', name: 'templates.new',
         onClick: () => this.openOwn(emptyTemplate(newOwn(t('templates.new.name')))) }),

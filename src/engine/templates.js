@@ -49,7 +49,8 @@ export function typeInYear(type, year, eras, tables) {
  *           headingDeg?: number, x?: number, y?: number }} options headingDeg: towards the threat, or along the road
  * @param {object} tables
  * @returns {{ id: string, name: object, role: string, family: string, level: string, layout: string, moving: boolean,
- *             units: { type: string, category: 'vehicle'|'static', part: string, x: number, y: number, headingDeg: number }[],
+ *             units: { type: string, category: 'vehicle'|'static', part: string, x: number, y: number, headingDeg: number,
+ *             look?: import('../core/looks.js').Look }[],
  *             country: string, skill: string, alarm: number, dispersalS: number, threatPoints: number, rangeM: number, radiusM: number }}
  */
 export const resolveTemplate = (id, options, tables) => workOut(findTemplate(id, tables), options, tables);
@@ -72,7 +73,7 @@ export function workOut(template, options, tables) {
     const at = offset({ x, y }, headingDeg, row[2], row[3]);
     units.push({
       type: types[i], category: row[5] === 'static' ? 'static' : 'vehicle', part: row[5],
-      x: roundM(at.x), y: roundM(at.y), headingDeg: roundDeg(headingDeg + row[4]),
+      x: roundM(at.x), y: roundM(at.y), headingDeg: roundDeg(headingDeg + row[4]), ...(row[6] && { look: row[6] }),
     });
   });
   if (layout.moving) sortFrontToBack(units, headingDeg);
@@ -90,7 +91,7 @@ export const resolverFor = ({ year, side, country }, tables) => (id, level, layo
   resolveTemplate(id, { level, layout, year, side, country }, tables));
 
 /** A unit as the operations of the core take it. */
-export const pieceOf = ({ type, x, y, headingDeg }) => ({ type, pos: { x, y }, headingDeg });
+export const pieceOf = ({ type, x, y, headingDeg, look }) => ({ type, pos: { x, y }, headingDeg, ...(look && { look }) });
 
 /**
  * The input of `place_template` for a resolved template: one group per part, since a launcher needs its radar in its own group, and one

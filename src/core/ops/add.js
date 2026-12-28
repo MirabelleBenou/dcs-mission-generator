@@ -5,14 +5,14 @@ import { hasStock, newStock, staticGroup, vehicleGroup } from '../build.js';
 import { isAircraftStatic, requireStatic, requireVehicle } from '../fitness.js';
 import { pointsOf, putRoute, waypoint } from '../route.js';
 import { headingTo } from '../geo.js';
-import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
+import { LAYOUT_NAMES, MAX_VEHICLES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
+import { LOOK } from '../looks.js';
 import { ON_ROAD } from '../kinds.js';
 import { withRoot } from '../state.js';
 import { defaultLivery } from '../liveries.js';
 import { Refusal } from '../refusal.js';
 import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
 
-const MAX_VEHICLES = 99;
 const UNIT_SPEC = fields({
   type: NAME,
   'count?': { type: 'integer', minimum: 1, maximum: MAX_VEHICLES },
@@ -98,8 +98,8 @@ export function routed(ctx, group, table, route) {
 }
 
 /** Adds one static, with its stock when it is a depot or a helicopter pad. */
-export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg = 0, name, livery, dead, meta }) {
-  const look = requireStatic(ctx, { type }, pos),
+export function addOneStatic(ctx, state, { side, country, type, pos, headingDeg = 0, name, livery, dead, look: given, meta }) {
+  const look = requireStatic(ctx, { type, look: given }, pos),
     ids = nextIds(state),
     used = usedNames(state);
   if (name !== undefined) checkName('group', name, used);
@@ -199,7 +199,7 @@ export const addStatic = defineOp({
   },
 });
 
-const PIECE = fields({ type: NAME, pos: POINT, 'headingDeg?': DEGREES, 'skill?': { enum: AI_SKILLS }, 'name?': NAME });
+const PIECE = fields({ type: NAME, pos: POINT, 'headingDeg?': DEGREES, 'skill?': { enum: AI_SKILLS }, 'name?': NAME, 'look?': LOOK });
 const PIECES = fields({
   category: { enum: ['vehicle', 'static'] },
   units: { type: 'array', minItems: 1, items: PIECE },
@@ -217,6 +217,12 @@ function staticPieces(units, name, rest) {
   const field = Object.keys(rest).find((key) => rest[key] !== undefined) ?? (units.some((unit) => unit.skill !== undefined) && 'skill');
   if (field) throw new Refusal('NOT_FOR_CATEGORY', { field, category: 'static' });
   return units.map((unit, i) => (name ? { name: i ? `${name}-${i + 1}` : name, ...unit } : unit));
+}
+
+/** The vehicles of a piece. Refused: NOT_FOR_CATEGORY, for a look: DCS knows how to draw each of them. */
+function vehiclePieces(units) {
+  if (units.some((unit) => unit.look)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'look', category: 'vehicle' });
+  return units;
 }
 
 export const placeTemplate = defineOp({
@@ -242,8 +248,8 @@ export const placeTemplate = defineOp({
     REFUSALS.noTime,
     REFUSALS.speedAndTime,
     REFUSALS.headingFromRoute,
-    { code: 'NOT_FOR_CATEGORY', when: 'a route, orders or a skill for statics' },
-    { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know' },
+    { code: 'NOT_FOR_CATEGORY', when: 'a route, orders or a skill for statics, a look for vehicles' },
+    { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know, and that does not say its `look`: what `UnitView` gives' },
     { code: 'GROUP_FULL', when: 'more than 99 units' },
   ],
   returns: { groupIds: 'ids of the groups, one for each static', unitIds: 'ids of all the units', threatPoints: 'what the template costs' },
@@ -261,7 +267,8 @@ export const placeTemplate = defineOp({
       unitIds.push(...made.unitIds);
     };
     for (const { category, units, country: own = country, name, ...rest } of groups) {
-      if (category === 'vehicle') put(addVehicles, { country: own, ...(name && { name }), pos: units[0].pos, units, ...rest });
+      if (category === 'vehicle')
+        put(addVehicles, { country: own, ...(name && { name }), pos: units[0].pos, units: vehiclePieces(units), ...rest });
       else for (const piece of staticPieces(units, name, rest)) put(addOneStatic, { country: own, ...piece });
     }
     return { state, groupIds, unitIds, threatPoints, changed: groupIds.map((id) => ({ kind: 'group', id })) };

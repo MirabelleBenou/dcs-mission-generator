@@ -3,6 +3,7 @@ import { assign, get, list, relist, setIn } from '../lua.js';
 import { offset } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
 import { comesBack, isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
+import { staysLike } from '../fitness.js';
 import { requireGround, requireInside } from '../ground.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { indexOf, memo } from '../walk.js';
@@ -115,7 +116,7 @@ export function requireStands(ctx, table, category) {
   const kind = get(table, 'units', 1, 'category'),
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   for (const unit of list(get(table, 'units'))) {
-    const how = { road, aircraft: kind === 'Planes' || kind === 'Helicopters' };
+    const how = { road, ...staysLike(kind) };
     requireGround(ctx.terrain, category, placeOf(unit), how, { unitId: get(unit, 'unitId'), type: get(unit, 'type') });
   }
 }

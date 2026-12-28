@@ -30,7 +30,7 @@ import {
   tooMuchThreat,
 } from './player-checks.js';
 import { FOREIGN_AIRFIELD_M, MAX_GROUND_UNITS } from './limits.js';
-import { isAircraftStatic } from './fitness.js';
+import { isAircraftStatic, staysLike } from './fitness.js';
 import { scriptProblems, sentenceProblems } from './triggers/check.js';
 import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.js';
 import { ON_ROAD, isAircraft } from './kinds.js';
@@ -164,12 +164,9 @@ function countryWithoutSide({ state, ours }) {
 }
 
 function unknownType({ tables, ours }) {
-  const strange = (group, { type }) =>
-    group.category !== 'ship' &&
-    !typeInfo(tables, group.category, type) &&
-    !(group.category === 'static' && (typeInfo(tables, 'plane', type) || typeInfo(tables, 'helicopter', type)));
+  // a static says itself what DCS draws it with
+  const strange = (group, { type, look }) => group.category !== 'ship' && !typeInfo(tables, group.category, type) && !look;
   return ours
-    .filter((group) => group.category !== 'static' || group.meta.source)
     .flatMap((group) =>
       group.units.filter((unit) => strange(group, unit)).map((unit) => ({ params: { type: unit.type }, refs: [groupRef(group)] })),
     );
@@ -183,7 +180,7 @@ function badGround({ terrain, ours }) {
       return group.units
         .filter((unit) => unit.linkedTo === null)
         .flatMap((unit) => {
-          const why = groundProblem(terrain, group.category, unit, { road, aircraft: isAircraftStatic(unit.kind) });
+          const why = groundProblem(terrain, group.category, unit, { road, ...staysLike(unit.kind) });
           return why ? [{ params: { why, type: unit.type }, refs: [{ kind: 'unit', id: unit.id }] }] : [];
         });
     });

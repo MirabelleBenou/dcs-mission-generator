@@ -9,6 +9,8 @@
 .mg-template-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .mg-template-search .mg-field:only-child { grid-column: 1 / -1; }
 .mg-templates p:empty { display: none; }
+.mg-template-said { max-height: 9em; overflow-y: auto; }
+.mg-template-said p { margin: 8px 0 0; overflow-wrap: anywhere; }
 /* the name of a vehicle can be long: it goes to the next line rather than being cut */
 .mg-window .mg-templates .mg-field .tbm-trigger.tbm-field { line-height: 1.25; white-space: normal; }
 .mg-window .mg-templates .mg-field .tbm-trigger.tbm-field .tbm-lbl { white-space: normal; }
