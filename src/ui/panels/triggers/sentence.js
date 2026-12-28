@@ -5,11 +5,11 @@ import { language, t } from '../../i18n.js';
 import { button, note } from '../../kit.js';
 import { written } from '../../refusals.js';
 import { distanceText } from '../../units.js';
-import { firstText } from '../../words.js';
+import { firstText, sideName } from '../../words.js';
 import { blankField, sideField } from './blank.js';
 import { frameSentence, showSentence, showZone } from './on_map.js';
 import { nameOf, partsOf, recipeOf, titleOfRecipe } from './words.js';
-import { change, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
+import { change, holdAgain, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
 
 const blankName = ({ id }, field) => `trigger.${id}.${field}`;
 
@@ -92,6 +92,13 @@ function details(app, sentence) {
 const REPAIRS = {
   ZONE_APART: (app, sentence) => [t('triggers.fix.recentre'), () => writeAgain(app, sentence)],
   FLIGHT_CHANGED: (app, sentence) => [t('triggers.fix.again'), () => writeAgain(app, sentence)],
+  THERE_AT_ONCE: (app, sentence) => [t('triggers.fix.wait'), () => holdAgain(app, sentence)],
+  FLIGHT_OF_OTHER_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
+  OWN_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
+  NAME_TOLD(app, sentence, { params: { field } }) {
+    const text = recipeOf(sentence.recipe).fields[field].start[language()];
+    return [t('triggers.fix.text', { text }), () => change(app, sentence, field, text)];
+  },
   ALREADY_THERE: (app, sentence, { params: { fitsM, distanceM } }) => (fitsM < distanceM
     ? [t('triggers.fix.nearer', { distance: distanceText(fitsM) }), () => change(app, sentence, 'distanceM', fitsM)] : null),
   REFERENCE_GONE(app, sentence, { params: { field } }) {
@@ -100,6 +107,9 @@ const REPAIRS = {
     return name ? [t('triggers.fix.take', { name }), () => change(app, sentence, field, value)] : null;
   },
 };
+
+const otherSide = (app, sentence, side) => [t('triggers.fix.side', { side: sideName(side).toLowerCase() }),
+  () => change(app, sentence, 'side', side)];
 
 function problems(app, sentence) {
   if (!sentence.problems.length) return null;

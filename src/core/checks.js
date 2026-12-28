@@ -106,15 +106,16 @@ const known = new WeakMap();
 /**
  * All the checks, each once, with everything it found. None is good when nobody looked.
  * @param {import('./state.js').State} state
- * @param {{ terrain: object | null, tables: object }} context
+ * @param {{ terrain: object | null, tables: object, untold?: import('./triggers/check.js').Untold | null }} context  `untold`: the names
+ *   that the players must not read
  * @returns {ReadonlyArray<Check>}
  */
-export function check(state, { terrain, tables }) {
+export function check(state, { terrain, tables, untold = null }) {
   const last = known.get(state);
-  if (last && last.terrain === terrain && last.tables === tables) return last.checks;
+  if (last && last.terrain === terrain && last.tables === tables && last.untold === untold) return last.checks;
   const all = groups(state),
     ours = all.filter((group) => group.meta),
-    ctx = { state, terrain, tables, ours, flights: playerFlights(all) };
+    ctx = { state, terrain, tables, untold, ours, flights: playerFlights(all) };
   const isUntouched = !ours.length && all.length > 0;
   const lacks = ({ needs = [], everything = false }) => {
     const missing = needs.find((need) => !NEEDS[need].has(ctx));
@@ -142,7 +143,7 @@ export function check(state, { terrain, tables }) {
     };
   };
   const checks = Object.freeze(Object.entries(CHECKS).map(run));
-  known.set(state, { terrain, tables, checks });
+  known.set(state, { terrain, tables, untold, checks });
   return checks;
 }
 

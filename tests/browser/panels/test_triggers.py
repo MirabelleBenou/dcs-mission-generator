@@ -301,6 +301,57 @@ def test_who_is_there_already_is_said_with_a_distance_that_suits(tab):
     assert sentences(mission)[0]['problems'] == [] and values(mission, 'playerNear')['distanceM'] < 90000
 
 
+def problem_line(mission):
+    return mission.page.locator('.mg-said[data-open] .mg-warnings').inner_text().replace('\u00a0', ' ').replace('\u202f', ' ')
+
+
+def test_the_radio_menu_names_no_threat_that_the_players_do_not_know(tab):
+    mission = tab()
+    add(mission, 'threatSwitchedOff')
+    known = values(mission, 'threatSwitchedOff')['menuText']
+    assert re.match(r'^Couper : \S+$', known.replace('\u00a0', ' ')), known
+    weapon = known.split(' ')[-1]
+    mission.page.evaluate("missionGenerator.setWork({ intel: 'none' }); missionGenerator.show('triggers')")
+    assert f'« {weapon} »' in problem_line(mission)
+    mission.tab('mission')
+    mission.unfold()
+    assert mission.field('check.sentence').count() == 1
+    mission.tab('triggers')
+    step(mission, mission.page.get_by_role('button', name='Écrire « Couper la menace »').click)
+    assert values(mission, 'threatSwitchedOff')['menuText'] == 'Couper la menace'
+    assert mission.page.locator('.mg-said[data-open] .mg-warnings').count() == 0
+    mission.page.locator('.mg-said[data-open] [name$=".remove"]').click()
+    add(mission, 'threatSwitchedOff')
+    assert values(mission, 'threatSwitchedOff')['menuText'] == 'Couper la menace'
+
+
+def test_a_group_that_no_longer_waits_is_said_where_it_is_unticked_and_under_its_sentence(tab):
+    mission = tab()
+    add(mission, 'reinforceAtTime')
+    called = values(mission, 'reinforceAtTime')['spawnId']
+    mission.edit()
+    mission.select('group', called)
+    mission.tab('mission')
+    mission.fold('group.orders')
+    orders = mission.page.locator('[data-fold="group.orders"]')
+    assert 'Une phrase des déclencheurs' not in orders.inner_text()
+    click(mission, 'orders.late')
+    assert 'Une phrase des déclencheurs le fait venir' in orders.inner_text() and not mission.group(called)['lateActivation']
+    mission.tab('triggers')
+    assert 'Son groupe est là dès le départ' in problem_line(mission)
+    step(mission, mission.page.get_by_role('button', name='Le faire attendre la phrase').click)
+    assert mission.group(called)['lateActivation'] and mission.page.locator('.mg-said[data-open] .mg-warnings').count() == 0
+
+
+def test_a_message_that_goes_to_the_enemy_of_its_flight_goes_back_to_it(tab):
+    mission = tab()
+    add(mission, 'flightLanded')
+    mission.run('set_trigger', {'sentenceId': sentences(mission)[0]['id'], 'values': {'side': 'red'}})
+    assert 'le message part à son adversaire' in problem_line(mission)
+    step(mission, mission.page.get_by_role('button', name='Passer la phrase au camp bleu').click)
+    assert values(mission, 'flightLanded')['side'] == 'blue' and sentences(mission)[0]['problems'] == []
+
+
 def test_the_triggers_of_a_file_are_shown_kept_and_lead_to_the_map(online, small_miz):
     mission = online()
     open_miz(mission, small_miz())

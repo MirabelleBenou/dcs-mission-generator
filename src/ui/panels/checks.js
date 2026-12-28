@@ -5,16 +5,17 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { section } from '../kit.js';
 import { groupOfRef, groupTitle } from '../titles.js';
-import { openById } from './triggers/sentence.js';
 import { written } from '../refusals.js';
+import { untoldIn } from '../told.js';
+import { openById } from './triggers/sentence.js';
 import { firstText } from '../words.js';
 
 const ORDER = ['toSee', 'good', 'notLooked'];
 const stateIs = wanted => ({ state }) => state === wanted;
 
 /** What is wrong comes first, what nobody looked at last. @param {import('../app.js').App} app */
-export function checksOf({ store, terrain }) {
-  const all = check(store.state, { terrain, tables: loadTables() });
+export function checksOf(app) {
+  const { store, terrain } = app, all = check(store.state, { terrain, tables: loadTables(), untold: untoldIn(app) });
   return ORDER.flatMap(state => all.filter(stateIs(state)));
 }
 

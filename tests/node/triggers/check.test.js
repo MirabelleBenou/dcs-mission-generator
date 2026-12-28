@@ -4,7 +4,7 @@ import { check } from '../../../src/core/checks.js';
 import { zones } from '../../../src/core/views.js';
 import { scriptProblems, sentenceProblems, sentencesNaming } from '../../../src/core/triggers/check.js';
 import { smallStore, tables } from '../core/helpers.js';
-import { EXAMPLES, HAWK, RESERVE, TARGET, storeWithTriggers } from './helpers.js';
+import { CONVOY, EXAMPLES, HAWK, RESERVE, TARGET, storeWithTriggers } from './helpers.js';
 
 const group = (id) => ({ kind: 'group', id });
 const codesOf = (problems) => problems.map(({ params }) => params.code);
@@ -73,6 +73,55 @@ test('a zone that somebody moved stays there when a word changes, and goes with 
   assert.notEqual(zone().x, before.x);
   does('set_trigger', { sentenceId, values: { around: EXAMPLES.playerNear.around } });
   assert.deepEqual([zone().x, zone().y], [before.x, before.y]);
+});
+
+test('a group that no longer waits for the sentence that calls it is said, and waits again', async () => {
+  const { store, does } = await smallStore();
+  does('add_trigger', { recipe: 'reinforceAtTime', values: { ...EXAMPLES.reinforceAtTime, side: 'blue' } });
+  const problems = () => does('list_triggers', {}).sentences[0].problems;
+  assert.deepEqual(problems(), []);
+  does('set_group', { groupId: CONVOY, lateActivation: false });
+  assert.deepEqual(problems(), [{ code: 'THERE_AT_ONCE', params: {}, refs: [group(CONVOY)] }]);
+  assert.deepEqual(codesOf(sentenceProblems({ state: store.state, tables })), ['THERE_AT_ONCE']);
+  does('set_group', { groupId: CONVOY, lateActivation: true });
+  assert.deepEqual(problems(), []);
+});
+
+test('a sentence that speaks to the enemy of its flight, or is about a friend, says which side it should have', async () => {
+  const { does } = await smallStore();
+  const sides = (recipe, side) => {
+    const { sentenceId, warnings } = does('add_trigger', { recipe, values: { ...EXAMPLES[recipe], side } });
+    does('delete_trigger', { sentenceId });
+    return warnings.filter(({ params }) => params.side).map(({ code, params }) => [code, params.side]);
+  };
+  assert.deepEqual(sides('flightLanded', 'red'), [['FLIGHT_OF_OTHER_SIDE', 'blue']]);
+  assert.deepEqual(sides('flightLanded', 'blue'), []);
+  for (const recipe of ['ambush', 'threatSwitchedOff', 'endMission']) {
+    assert.deepEqual(sides(recipe, 'red'), [['OWN_SIDE', 'blue']], recipe);
+    assert.deepEqual(sides(recipe, 'blue'), [], recipe);
+  }
+  // a friend can be brought in, and somebody can be told that he lost one
+  for (const recipe of ['reinforceAtTime', 'groupDestroyed']) assert.deepEqual(sides(recipe, 'red'), [], recipe);
+});
+
+test('a text that is read from the start does not name what the players must not know; one that comes later may', async () => {
+  const { store, does } = await smallStore();
+  const untold = { side: 'blue', names: ['SA-6'] };
+  const said = (recipe, values) => {
+    const { sentenceId } = does('add_trigger', { recipe, values: { ...EXAMPLES[recipe], side: 'blue', ...values } });
+    const found = does('list_triggers', { untold }).sentences[0].problems.map(({ code, params }) => [code, params.field, params.name]);
+    assert.deepEqual(does('list_triggers', {}).sentences[0].problems, []);
+    const seen = check(store.state, { terrain: null, tables, untold }).find(({ code }) => code === 'TRIGGER_TO_SEE');
+    assert.equal(seen.ok, found.length === 0);
+    does('delete_trigger', { sentenceId });
+    return found;
+  };
+  assert.deepEqual(said('threatSwitchedOff', { menuText: 'Cut the sa-6' }), [['NAME_TOLD', 'menuText', 'SA-6']]);
+  assert.deepEqual(said('radioCommand', { menuText: 'Smoke on SA-6' }), [['NAME_TOLD', 'menuText', 'SA-6']]);
+  assert.deepEqual(said('messageAtStart', { text: 'Beware of the SA-6.' }), [['NAME_TOLD', 'text', 'SA-6']]);
+  assert.deepEqual(said('threatSwitchedOff', { menuText: 'Cut the SA-60' }), []);
+  assert.deepEqual(said('groupDestroyed', { text: 'The SA-6 is silent.' }), []);
+  assert.deepEqual(said('messageAtStart', { text: 'Beware of the SA-6.', side: 'red' }), []);
 });
 
 test('a script that needs what a server keeps closed is said as long as it is there', async () => {

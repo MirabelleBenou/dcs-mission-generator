@@ -5,7 +5,8 @@ import { loadTables } from '../../../core/tables.js';
 import { language } from '../../i18n.js';
 import { message } from '../../kit.js';
 import { refusalText } from '../../refusals.js';
-import { groupTitle, sideOfPlayers } from '../../titles.js';
+import { sideOfPlayers } from '../../titles.js';
+import { toldAs, untoldIn } from '../../told.js';
 import { titleOfRecipe } from './words.js';
 
 /** The sentence that is open, and the blank whose choice is open in it, in the mission `work`: another one has the same numbers. */
@@ -29,6 +30,10 @@ export const change = (app, { id }, field, value) => run(app, ...write(app.store
 /** Writes a sentence again as it stands: its zone goes back around what it names. */
 export const writeAgain = (app, { id }) => say(run(app, 'set_trigger', { sentenceId: id }, 'op.trigger'));
 
+/** A group that somebody made start with the mission waits again for the sentence that calls it. */
+export const holdAgain = (app, { values: { spawnId } }) => say(run(app, 'set_group', { groupId: spawnId, lateActivation: true },
+  'op.trigger'));
+
 /** @returns {boolean} was it written? */
 export function add(app, { recipe, values }, { open = true } = {}) {
   const result = app.store.run(...write(app.store, 'add_trigger', { recipe, name: titleOfRecipe(recipe), values }, 'op.addTrigger'));
@@ -47,7 +52,7 @@ function say(why) {
   return !why;
 }
 
-const wishOf = (app, more) => ({ side: sideOfPlayers(app) ?? 'blue', language: language(), nameOf: groupTitle, ...more });
+const wishOf = (app, more) => ({ side: sideOfPlayers(app) ?? 'blue', language: language(), toldAs: group => toldAs(app, group), ...more });
 const contextOf = ({ store: { state } }) => ({ state, tables: loadTables() });
 
 /** What a new sentence would say here. @param {{ calls?: number }} [more] @returns {import('../../../core/triggers/starts.js').Start} */
@@ -57,4 +62,7 @@ export const start = (app, recipe, more) => startOf(contextOf(app), recipe, wish
 export const proposals = app => proposalsFor(contextOf(app), wishOf(app));
 
 /** Every trigger of the mission: ours, those of the file, the scripts. */
-export const listed = ({ store }) => store.run('list_triggers', {});
+export function listed(app) {
+  const untold = untoldIn(app);
+  return app.store.run('list_triggers', untold ? { untold } : {});
+}

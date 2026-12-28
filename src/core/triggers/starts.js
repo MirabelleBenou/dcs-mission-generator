@@ -2,9 +2,10 @@
  * What a new sentence says before anybody changes it: the objective, the patrol that is the closest to it, the flight of the players, the
  * hour at which they arrive. It must already be true in THIS mission; when what it needs is not there, it says what is lacking.
  *
- * @typedef {{ side: 'blue' | 'red', language: 'fr' | 'en', nameOf?: (group: object) => string, calls?: number, spare?: number[] }} Wish
- *   `side`: that of the players; `nameOf`: how the screen calls a group; `calls`: the group that the sentence must make appear; `spare`:
- *   groups that something else is about to call
+ * @typedef {{ side: 'blue' | 'red', language: 'fr' | 'en', toldAs?: (group: object) => string | null, calls?: number,
+ *   spare?: number[] }} Wish
+ *   `side`: that of the players; `toldAs`: what they know a group as, or null; `calls`: the group that the sentence must make appear;
+ *   `spare`: groups that something else is about to call
  * @typedef {{ kind: 'spot', name: string, pos: { x: number, y: number }, radiusM: number }} Spot  a place that is not in the mission yet
  * @typedef {{ values: object } | { lacks: 'called' | 'objective' | 'flight' | 'column' | 'threat' | 'watched' | 'place' }} Start
  */
@@ -70,13 +71,15 @@ function calledBy(scene, recipe, isNot) {
 }
 
 /**
- * The objective, if a condition of DCS can see it destroyed; for a runway, what stands on its airfield. In a mission that has none, the
- * first enemy on the ground: the user says which one he means.
+ * The objective, if a condition of DCS can see it destroyed; for a runway, what stands on its airfield. In a mission that has none, or
+ * where it is ours to hold, the first enemy on the ground: the user says which one he means.
  */
-function destroyedIn({ main, target, enemies, middle }) {
-  if (main) return refOf(main);
+function destroyedIn({ main, target, enemies, middle, side }) {
+  if (main && main.side !== side) return refOf(main);
   if (target?.zoneId && target.kind !== 'runway') return { kind: 'target', id: target.id };
-  const there = target ? enemies.filter(({ meta }) => meta?.role === 'objective').sort(byNearest(target))[0] : middle;
+  const closest = (place, isOne) => enemies.filter(isOne).sort(byNearest(place))[0];
+  const facing = () => closest(main, ({ category }) => ON_THE_GROUND.includes(category));
+  const there = target ? closest(target, ({ meta }) => meta?.role === 'objective') : main ? facing() : middle;
   return enemies.includes(there) ? refOf(there) : null;
 }
 
@@ -173,9 +176,11 @@ const STARTS = {
     const at = placeIn(scene) ?? (scene.enemies.length ? refOf(scene.middle) : null);
     return at ? { at } : 'place';
   },
-  threatSwitchedOff(scene, { nameOf, language }) {
+  threatSwitchedOff(scene, { toldAs, language }) {
     const worst = threatsIn(scene).sort((a, b) => b.rangeM - a.rangeM)[0]?.group;
-    return worst ? { groupId: worst.id, menuText: `${CUT[language]} ${nameOf(worst)}` } : 'threat';
+    if (!worst) return 'threat';
+    const known = toldAs(worst); // the whole side reads the menu: the threat has a name there only if the briefing gives it
+    return { groupId: worst.id, ...(known && { menuText: `${CUT[language]} ${known}` }) };
   },
   messageAtStart: () => ({}),
   endMission(scene) {
@@ -195,9 +200,9 @@ const at = (seconds) => (seconds ? { afterS: seconds } : {});
  */
 export function startOf(ctx, recipe, wish) {
   const scene = sceneOf(ctx, wish),
-    { language, nameOf = ({ name }) => name, calls } = wish;
+    { language, toldAs = () => null, calls } = wish;
   const called = calls ? scene.all.find(({ id }) => id === calls) : CALLED_FIRST[recipe] && scene.middle && calledBy(scene, recipe);
-  const found = STARTS[recipe](scene, { called, nameOf, language });
+  const found = STARTS[recipe](scene, { called, toldAs, language });
   if (typeof found === 'string') return { lacks: found };
   const { fields } = ctx.tables.triggerRecipes.recipes[recipe];
   return { values: { ...startValues(ctx.tables, recipe, language), ...(fields.side && { side: wish.side }), ...found } };

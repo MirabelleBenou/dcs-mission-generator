@@ -8,7 +8,7 @@ import { nextSentenceId, removeSentence, sentencesOf, writeSentence } from '../t
 import { completeValues, recipeOf } from '../triggers/recipes.js';
 import { LOAD_AT, SCRIPTS } from '../triggers/sentences.js';
 import { addScript, changeScript, removeScript, reorderScripts, scriptsOf, warningsOfScript } from '../triggers/user-scripts.js';
-import { ID, NAME, REFUSALS, TEXT, defineOp, fields } from './define.js';
+import { ID, NAME, REFUSALS, SIDE, TEXT, defineOp, fields } from './define.js';
 
 const VALUES = { type: 'object' }; // each recipe has its own schema, made from its row of the table
 
@@ -101,31 +101,33 @@ export const deleteTrigger = defineOp({
 export const listTriggers = defineOp({
   name: 'list_triggers',
   kind: 'read',
-  summary: 'Lists the sentences, the triggers of the file in plain words, and the scripts of the user in the order they load.',
-  input: fields({}),
+  summary:
+    'Lists the sentences, the triggers of the file in plain words, and the scripts of the user in the order they load. With `untold`, ' +
+    'the names that players of a side must not read, it says which sentence gives one away.',
+  input: fields({ 'untold?': fields({ side: SIDE, names: { type: 'array', items: TEXT } }) }),
   returns: {
     sentences: '`{ id, recipe, name, values, places, zoneId, traps, problems }`; `zoneId`: the zone that is its own, or null',
     fromFile: '`{ index, name, kind, event, conditions, actions, missing }`, kept as they are',
     scripts: '`{ name, loadAt, problems }`',
   },
-  run({ state, tables }) {
+  run({ state, tables }, { untold }) {
     const ours = sentencesOf(state, tables),
       places = new Set(ours.flatMap((sentence) => sentence.places));
     const others = rulesOf(state)
       .map((rule, i) => i + 1)
       .filter((index) => !places.has(index));
     return {
-      sentences: ours.filter(({ recipe }) => recipe !== SCRIPTS).map((sentence) => sentenceView(state, tables, sentence)),
+      sentences: ours.filter(({ recipe }) => recipe !== SCRIPTS).map((sentence) => sentenceView(state, tables, sentence, untold)),
       fromFile: others.map((index) => describeTrigger(state, index, tables)).map((view) => ({ ...view, missing: missingIn(view) })),
       scripts: scriptsOf(state, tables).map((script) => ({ ...script, problems: warningsOfScript(state, script) })),
     };
   },
 });
 
-function sentenceView(state, tables, sentence) {
+function sentenceView(state, tables, sentence, untold) {
   const { id, recipe, name, values, places, made } = sentence;
   const { traps } = recipeOf(tables, recipe);
-  return { id, recipe, name, values, places, zoneId: made.zoneId ?? null, traps, problems: problemsOf(state, sentence) };
+  return { id, recipe, name, values, places, zoneId: made.zoneId ?? null, traps, problems: problemsOf(state, sentence, untold) };
 }
 
 const SCRIPTS_CHANGED = [{ kind: 'mission', id: 'scripts' }];

@@ -34,11 +34,11 @@ def test_the_weather_simple_or_from_a_preset(blank):
     blank.step(lambda: click(blank, 'weather.sky=overcast'), 'op.weather')
     simple, name = sky()['preset'], blank.field('weather.preset').locator('b')
     click(blank, 'weather.mode=preset')
-    assert name.inner_text() == 'Overcast 2'
+    assert name.inner_text() == 'Couvert 2'
     click(blank, 'weather.preset')
-    other = blank.page.get_by_role('radio', name='Broken 1')
+    other = blank.page.get_by_role('radio', name='Fragmentés 1')
     blank.step(other.click, 'op.weather')
-    assert sky()['preset'] not in (None, simple) and name.inner_text() == 'Broken 1'
+    assert sky()['preset'] not in (None, simple) and name.inner_text() == 'Fragmentés 1'
     blank.step(lambda: blank.fill('wind.0.speed', 10), 'op.weather')
     blank.step(lambda: blank.fill('wind.0.from', 270), 'op.weather')
     wind = sky()['groundWind']
