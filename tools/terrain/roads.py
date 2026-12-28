@@ -33,6 +33,7 @@ SAME_ROAD_M = 25            # a main road and the same road read on the tiles ar
 MAIN_SHARE = 0.7
 TIE_REACH_M = 3000          # how far into a zone a main road is followed to find the fine network
 STEP_M = 10
+ZONE_M = 1500               # the edge of the tiles goes by steps of about that much
 
 
 def inside(points, zones):
@@ -207,7 +208,7 @@ def from_layers(args, grid):
     if args.everywhere:
         lines = [simplify(line, args.tolerance) for line in fine_lines if on_map(line).all()]
         nodes, edges = build(lines, follow_main(lines, layer_lines(args.layers, 'routes', args.theatre)))
-        return nodes, edges, zones, [edition_of(args.layers), *sources]
+        return nodes, edges, [simplify(zone, ZONE_M) for zone in zones], [edition_of(args.layers), *sources]
     mains = keep_where(layer_lines(args.layers, 'routes', args.theatre), on_map)
     if args.window:
         fine_lines = keep_where(fine_lines, on_map)
