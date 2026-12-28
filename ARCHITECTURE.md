@@ -320,7 +320,7 @@ The page takes its terrain from the page itself when it carries it (the offline 
 ## 8 · The generator — `src/engine/`
 
 ```js
-draw(order, { terrain, state, tables, tries })   // { operations, name: { fr, en }, refused: [{ role, code, params? }], summary }
+draw(order, { terrain, state, tables, tries, namesFrom })   // { operations, name: { fr, en }, refused: [{ role, code, params? }], summary }
 
 order = {
   genre: 'strike' | 'support' | 'interdiction' | 'airDefence',
@@ -330,6 +330,7 @@ order = {
   players: {
     flights: [{ groupId } | { type, count, airfieldId?, role?, crew?: 'players' | 'ai' }],   // role: FLIGHT_ROLES of src/core/roles.js
     farp?,                                  // true: a forward pad for helicopters, when no airfield is near enough
+    together?, commonMhz?,                  // false: each on its own, whatever they fly; the frequency that they share, when they have one
     expected?, kind?: 'plane' | 'helicopter',
   },
   sessionMin, difficulty: 'easy' | 'normal' | 'hard',
@@ -340,7 +341,7 @@ order = {
 }
 ```
 
-It returns a batch and changes nothing. Same order, same seed, same mission: same batch.
+It returns a batch and changes nothing. Same order, same seed, same mission: same batch. `namesFrom` is the number of the first site (1). A flight given by its `groupId` with an `airfieldId` starts there, and there only.
 
 **The net** (`net.js`): the batch is tried on the mission before it is returned, but for the side of the airfields that nobody uses, which cannot fail and would take half of the time. Whoever runs it has no need to try it again: a draw costs what it did when the screen tried it itself. An operation that the core refuses is asked again without its hours, then left out with what leans on it, and `FLIGHT_WITHOUT` (`name`, `what`: `hours`, `route`, `start`, `task`, `radio` or `flight`, `why`: the code of the refusal) says which flight goes without what. One flight never costs the whole draw.
 
@@ -404,6 +405,14 @@ resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, ta
 ```
 
 `templateInput(resolved, { side, name, route?, meta? })` makes the input of `place_template` from it. `part` is `site`, `support`, `guard`, `radar` or `static`: one DCS group for each, since a launcher needs its radar in its own group; when the layout is `moving`, one group for all. The year replaces what was not in service; a country that lacks a type gets its equivalent, or the group goes to the joint task force of its side: use the `country` that comes back.
+
+**A training** (`training.js`, `carry.js`): `trainingFrom(state, { terrain, tables, seed, around: 'same' | 'twin', easier?, lang? })` gives another mission, `{ state, refused, stays, left, draw }`, or `{ problem }`; the one that it is made from does not change. So that nothing of it can be read, the training is not that mission with things taken out: it is a new one, that receives what `carry.js` names and nothing else.
+- **What goes in**: the date, the weather, the sides, the airfields; the flights of the side of the players, each with its aircraft, its stands, its loadout and its radios, but no route; the groups, zones, targets and scripts that are not ours, and the triggers of the file. `stays` says them, since they may show the real mission: that is for its author to see.
+- **What does not**: everything that was drawn, touched or not; our sentences; the triggers and scripts that name something of the draw, or a trigger that cites it by its number; the goals, the drawings of both maps, the pictures and pages of the file, the texts and corrections of the briefing, the session it was planned for, the seed and the notes of the draw. `left` counts them.
+- **What is drawn again** is an ordinary draw, with the same order but for the place, judged by the same tests: around the same objective (0.3 to 10 km, further when the map has nothing else), or at one like it 5 to 40 km away. A bridge or a runway may be the same one, when there is no other. A try is thrown away when a flight has not stayed on its base, or when anything stands to the metre where something stood. An objective of the user's own is still the objective around the same place. Sites are numbered from 51, so that no name is that of another.
+- It says what it is: `summary.training`, its title, and the first line of the context in the briefing. `OTHER_KIND` is told to whoever makes it and not written in it, since it says what the real objective is not.
+
+`tests/node/engine/leaks.js` opens the file as a stranger would, and looks in every entry for the places, in metres and in grid squares, and for the names of the real mission: whatever a mission learns to hold from now on is a secret there until `carry.js` names it.
 
 **The templates of the user** are `OwnTemplate`s of `src/core/templates-own.js`, pure: made by `copyOf` (one of ours), `templateOfGroups` (groups of the map) or `emptyTemplate`, changed by functions that each give another one, written and read by `templatesFile` and `readTemplates` (`dcs-mission-generator-templates-v1`). **What is made can be placed, kept and read again**: `templateOfGroups` refuses the rest at once, with the reason, and `readTemplates` gives `{ templates, broken }`, so that one that is spoilt is named and does not take the others with it. A static that our tables do not know keeps its `look`, the fields that DCS draws it with in the mission it comes from (`src/core/looks.js`, `UnitView.look`). `asTemplate` puts one in the form of `templates.json`, and `workOut(template, options, tables)`, which is `resolveTemplate` for a template at hand, takes it from there: it is placed by the same operation, and the ground judges it the same. Two things differ: neither the year nor the country changes a vehicle that the user chose, and it may have more groups than ours (`part5`, `part6`…). `meta.template` of its groups is then an id that only this device knows: a group is shown by its name.
 
@@ -556,7 +565,8 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
-| `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
+| `finish.js`, `told.js` | « Finish… »: the files, and what the players are told of the enemy |
+| `training.js` | the training that « Finish… » gives: around the same objective or elsewhere, as hard or one step easier; what stays in it is said first |
 | `refusals.js`, `why.js` (the reasons of a draw, measured again once something has moved), `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
 | `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
 | `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()`, `wayField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |

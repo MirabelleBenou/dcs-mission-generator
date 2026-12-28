@@ -52,7 +52,8 @@ export async function livedIn(state) {
   does('add_file', { name: 'veille.lua', text: `local g = Group.getByName("${RENAMED} 1")\nenv.info("${OWL}")` });
   // what he wrote and drew
   const drawnAt = { x: objective.x + 777.25, y: objective.y + 888.75 };
-  does('set_drawings', { layers: [{ id: 'l1', name: DRAWN, visible: true, items: [{ id: 'i1', type: 'text', text: DRAWN, ...drawnAt }] }] });
+  const items = [{ id: 'i1', type: 'text', text: DRAWN, ...drawnAt }];
+  does('set_drawings', { layers: [{ id: 'l1', name: DRAWN, visible: true, items }] });
   does('set_briefing', { title: `Assaut sur ${TOLD}`, situation: `${TOLD} se tient en ${grid}.`, blueTask: TOLD, redTask: TOLD });
   does('set_briefing_line', { key: 'fr.context.when', text: `La veille, ${LINE}.`, from: 'x' });
 

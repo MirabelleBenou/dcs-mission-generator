@@ -73,6 +73,8 @@ test('nor what somebody wrote, drew or renamed; what he placed himself stays, an
     const { state, stays: kept, left } = train(mission, { around });
     assert.deepEqual(toldIn(await textsOf(await fileOf(state, 'exact')), secrets), [], `${genre} ${around}`);
     assert.deepEqual(kept, { groups: STAYS.groups, zones: 1, scripts: [STAYS.script], triggers: 1 }, genre);
-    assert.deepEqual({ ...left, sentences: 0 }, { sentences: 0, triggers: 3, goals: 1, scripts: ['veille.lua'], touched: 1, drawings: 2, files: 3 });
+    const { sentences, ...others } = left;
+    assert.ok(sentences > 0);
+    assert.deepEqual(others, { triggers: 3, goals: 1, scripts: ['veille.lua'], touched: 1, drawings: 2, files: 3 });
   }
 });

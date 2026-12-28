@@ -88,7 +88,8 @@ export function carried(state, { terrain, tables }) {
     },
     left: {
       sentences: sentencesOf(state, tables).filter(isOurs).length - (summary?.signals?.length ?? 0),
-      triggers: triggersGone, goals: list(get(state.docs.mission.root, 'goals')).length, scripts: told, touched: drawn.filter((g) => g.meta.touched || g.meta.locked).length,
+      triggers: triggersGone, goals: list(get(state.docs.mission.root, 'goals')).length, scripts: told,
+      touched: drawn.filter((g) => g.meta.touched || g.meta.locked).length,
       drawings: drawings(state).length + (state.meta.drawings ?? []).reduce((sum, { items }) => sum + items.length, 0),
       files: state.files.map(({ name }) => name).filter((name) => name !== NOTES_FILE && !made.files.some((f) => f.name === name)
         && !told.some((script) => name === RESOURCE_FOLDER + script)).length,

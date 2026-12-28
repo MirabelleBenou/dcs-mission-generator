@@ -15,7 +15,7 @@ import { between, createRandom } from './random.js';
 import { LEVELS } from './templates.js';
 
 const TITLES = { fr: 'Entraînement', en: 'Training' };
-/** Where the training is: near the objective of the mission, or at one like it, this far at least and at most; `goodM`: no need to look on. */
+/** Where the training is, around the real objective or at one like it: this far at least and at most; `goodM`: no need to look on. */
 const AROUND = {
   // each try may look a little further
   same: { askedM: [600, 2000], widerByM: 500, leastM: 300, goodM: 10000, mostM: Infinity },
@@ -27,6 +27,8 @@ const SAME_KIND_TRIES = 8;
 /** After so many around the same place, the runway or the bridge that is there is the one. */
 const OTHER_TARGET_TRIES = 4;
 const PLACES_TO_TRY = 60;
+/** What is this close to an objective belongs to it: the road that passes it is the same for every draw. */
+const AT_IT_M = 1000;
 /** A draw that says one of these is only kept when no other try does better, unless the mission said it already. */
 const NOT_GOOD = new Set(['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER', 'NO_STAND', 'BASE_UNDER_THREAT', 'FARP_POSSIBLE']);
 /** The sites of a training are numbered from here: none has the name of one of the mission. */
@@ -39,7 +41,7 @@ const OF_THE_FORM = ['genre', 'period', 'sessionMin', 'side', 'withFlights', 'fl
  * @typedef {object} Stays what is in the training as it was in the mission, where it was: `groups`, their names; how many `zones` and
  *   `triggers` of the file; `scripts`, their names
  * @typedef {object} Left what is not: how many `sentences`, `triggers` that named something of the draw, `goals`, `drawings`, `files`
- *   (pictures, pages for the knee), groups of the draw that somebody had `touched`; `scripts`, the names of those that named something of the draw
+ *   (pictures, pages for the knee), groups of the draw that somebody had `touched`; `scripts`, the names of those that spoke of it
  *
  * @param {import('../core/state.js').State} state the mission, which does not change
  * @param {{ terrain: object, tables: object, seed: string, around?: 'same'|'twin', easier?: boolean, lang?: string }} wanted lang: that
@@ -94,12 +96,14 @@ function tryOnce(state, { state: empty, flights, restore, isKnown, order }, { te
   const operations = [...result.operations, { op: 'set_briefing', input: { title } }];
   const { state: drawn } = runOperation({ state: empty, terrain, tables }, 'apply_batch', { label: 'training', operations });
   const isOther = isLoose && kind !== 'any' && result.summary.kind !== kind;
-  // two columns on one road may stop at the same place: of the real one, not even that
-  if (!(isSame && isOnMap) && placesIn(drawn).some(isKnown)) return { problem: { code: 'NO_PLACE' } };
+  // two columns on one road may stop at the same place: of the real one, not even that; an objective of the user's own is where he put it
+  const isTold = (place) => isKnown(place) && !(given && distance(place, real) < AT_IT_M);
+  if (!(isSame && isOnMap) && placesIn(drawn).some(isTold)) return { problem: { code: 'NO_PLACE' } };
   const said = result.refused.filter(({ code }) => code !== 'FAR_FROM_ASKED');
   // told to whoever makes the training, and not written in it: it says what the real objective is not
   const refused = [...(isOther ? [{ role: 'objective', code: 'OTHER_KIND' }] : []), ...said];
-  const isElsewhere = given || !isSame || nth >= OTHER_TARGET_TRIES, wasSaid = new Set(state.meta.generator.refused?.map(({ code }) => code));
+  const isElsewhere = given || !isSame || nth >= OTHER_TARGET_TRIES;
+  const wasSaid = new Set(state.meta.generator.refused?.map(({ code }) => code));
   const isGood = isElsewhere && metres <= AROUND[around].goodM && !refused.some(({ code }) => NOT_GOOD.has(code) && !wasSaid.has(code));
   return { state: noted(restore(drawn), { refused: said }), refused, isGood, draw: { before: empty, after: drawn, order: asked, result } };
 }
