@@ -135,8 +135,12 @@ export function giveBack(area, held) {
   // one that is gone leaves the focus to what stands in its place: from the top of the page, nobody finds his way back
   const control = alike(area, held.control, held.key)[held.place] ?? controlsOf(area)[held.rank];
   if (!control) return;
-  if (control.matches('select')) setTimeout(() => focus(control.parentElement?.querySelector('.tbm-trigger')));
-  else focus(control);
+  focus(control);
+  if (control.matches('select')) {
+    // its button comes a little later, and hides it: unless the hand has gone on meanwhile, that is where it goes
+    setTimeout(() => [control, document.body].includes(document.activeElement)
+      && focus(control.parentElement?.querySelector('.tbm-trigger')));
+  }
   if (held.caret && Number.isInteger(control.selectionStart)) control.setSelectionRange(...held.caret);
   const stay = () => { if (control.isConnected) area.scrollTop += topOf(control) - held.top; };
   stay();
