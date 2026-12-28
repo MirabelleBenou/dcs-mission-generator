@@ -3,7 +3,7 @@
  * focus. What a mark holds is its `data-grip`; what happens then is said by gestures.js.
  *
  * @typedef {{ move: (point: { x: number, y: number }, spot: { x: number, y: number }) => void, end: () => void, cancel: () => void }} Drag
- *   `point` in DCS metres, `spot` in pixels of the map
+ *   `point` in DCS metres, `spot` in pixels of the map, with `finger` when it is one: it hides what is under it
  * @typedef {{ shift: (pixels: { right: number, down: number }) => void, end: () => void }} Nudge  `pixels`: since the first press
  * @typedef {Object} Hands
  * @property {(grip: string, from: { x: number, y: number }) => Drag | null} hold  what moving this grip does; null leaves the map its pan
@@ -56,7 +56,7 @@ export function listenToHands({ hold, frame, tap, nudge }) {
   };
   const spotOf = event => {
     const { left, top } = container.getBoundingClientRect();
-    return { x: event.clientX - left, y: event.clientY - top };
+    return { x: event.clientX - left, y: event.clientY - top, finger: event.pointerType === 'touch' };
   };
   const onMap = event => !event.target.closest('.leaflet-control, button, a, input');
   const follow = () => {

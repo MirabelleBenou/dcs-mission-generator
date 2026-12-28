@@ -24,7 +24,7 @@ export const buildingTool = {
   tap(app, pos) {
     const { side, type } = now(app), country = countryOf(app, loadTables(), { side, category: 'static', types: [type] });
     if (!country) return;
-    put(app, { op: 'add_static', inputs: [{ side, country, type, pos }], label: 'op.addStatic',
-      refOf: ({ groupId }) => ({ kind: 'group', id: groupId }) });
+    put(app, pos, { op: 'add_static', category: 'static', label: 'op.addStatic',
+      inputsAt: ({ x, y }) => [{ side, country, type, pos: { x, y } }], refOf: ({ groupId }) => ({ kind: 'group', id: groupId }) });
   },
 };
