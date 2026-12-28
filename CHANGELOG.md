@@ -29,6 +29,9 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **Templates of your own**: start from one of ours, from a group of the map or from nothing; drag its units, turn them, add or take away, choose the DCS group of each. They are kept on the device, a file carries them to another one, and they are placed like ours. Ours never change.
 - **Several groups at once**: a tool, a frame drawn on the map, or Shift with a mouse; a whole side or a whole kind from the list. Move, turn, duplicate, remove, lock or change side, in one step of undo. The settings of a group can be copied to others, part by part. A padlock on a group, or on a kind, keeps it where it is.
 - A patrol that comes back to its start takes its loop with it when it moves, and its points go back to the road.
+- **A locked group stays where it is, whatever you do**, until you unlock it: its settings stay open. Of several groups, the one that cannot move stays, and the message says why.
+- **A group that changes side** drops what no longer makes sense, and the page says so: nobody attacks a friend or escorts an enemy. The sentences of the triggers that speak of it change side too.
+- When a target of the map moves, the bombs that were meant for it follow.
 - **The whole weather**: the 34 cloud presets of DCS with the height that each allows, wind at three heights, temperature, pressure, turbulence, fog, dust, or a dynamic weather with its highs and lows. The wind is the one that you want on the base: the tool works out what to set, since DCS blows harder higher up; this rule comes from the measures of VEAF and was not checked by us.
 - **Ctrl+S** opens "Finishâ€¦", with the files to take.
 
