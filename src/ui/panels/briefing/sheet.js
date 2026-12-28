@@ -6,6 +6,7 @@ import { loadTables } from '../../../core/tables.js';
 import { surprisesOf } from '../../../core/triggers/surprises.js';
 import { groups, tasksAt } from '../../../core/views.js';
 import { f10Drawings } from '../../../export/f10.js';
+import { wantsMaps } from '../../../export/in_dcs.js';
 import { storyOf } from '../../../export/story.js';
 import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
@@ -60,6 +61,7 @@ function unsureOf(app, sentences) {
       .map(group => t('sheet.neverCalled', { name: groupTitle(group) })),
     story?.holdsMin && t('sheet.holds', { minutes: story.holdsMin }),
     f10Drawings(state, told).drawings.length > 0 && t('sheet.f10'),
+    wantsMaps(state) && t('sheet.map'),
     ...wrong.map(({ code, params }) => t('sheet.check', { title: firstText([`check.${code}`, 'check.other'], { code }),
       text: wrongText({ code, params }) })),
   ];
@@ -81,8 +83,8 @@ function bodyOf(app) {
   const text = sheetText(app), field = el('textarea', { class: 'mg-sheet', readonly: true, rows: Math.min(18, text.split('\n').length + 2),
     'aria-label': t('sheet.title') });
   field.value = text;
-  return [note(t('sheet.text')), el('div', { class: 'mg-field' }, field), el('div', { class: 'mg-row' }, button({ label: t('sheet.copy'), icon: 'copy', primary: true,
-    name: 'sheet.copy', onClick: () => copy(field) }))];
+  const give = button({ label: t('sheet.copy'), icon: 'copy', primary: true, name: 'sheet.copy', onClick: () => copy(field) });
+  return [note(t('sheet.text')), el('div', { class: 'mg-field' }, field), el('div', { class: 'mg-row' }, give)];
 }
 
 /** Some browsers refuse: the text is then selected, one gesture away. */

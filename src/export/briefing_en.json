@@ -348,6 +348,8 @@
     "frequencies.one": "{flight}: {mhz} MHz {modulation}.",
     "frequencies.none": "No frequency is set.",
 
+    "picture.known": "Enemy positions to the nearest kilometre.",
+    "picture.none": "The objective is in the circle.",
     "work.strike": "Strike on {the}",
     "work.protect": "Protection: {the}",
     "work.layer": "Objective and threats",

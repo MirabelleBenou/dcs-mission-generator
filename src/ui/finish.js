@@ -6,7 +6,8 @@ import { groups } from '../core/views.js';
 import { exportLayers } from '../export/layers.js';
 import { exportPackages } from '../export/packages.js';
 import { withF10 } from '../export/f10.js';
-import { withDcsTexts, withLevel } from '../export/in_dcs.js';
+import { dcsMaps, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
+import { SIZE_PX } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
 import { exportWork } from '../export/work.js';
 import { el } from './dom.js';
@@ -14,6 +15,7 @@ import { fileName, giveFile } from './files.js';
 import { triedInDcs } from './home.js';
 import { t } from './i18n.js';
 import { button, card, message, note, openWindow, tick } from './kit.js';
+import { pngOf } from './png.js';
 import { sideOfPlayers, titleOf } from './titles.js';
 import { checksOf } from './panels/checks.js';
 import { sayRefusal } from './refusals.js';
@@ -94,6 +96,20 @@ export function missionToGive(app) {
   return withF10(told.state, { tables: loadTables(), side: sideOfPlayers(app) });
 }
 
+/** The same with the maps of its briefing, that only the browser can turn into pictures: a mission is given without them if it cannot. */
+export async function missionWithMaps(app) {
+  const written = missionToGive(app);
+  if (!written.ok || (written.state === app.store.state && !app.isTouched())) return written;
+  const { blue, red } = dcsMaps(written.state, toldWith(app)), draw = async svg => svg && pngOf(svg, SIZE_PX);
+  let maps = { blue: null, red: null };
+  try {
+    maps = { blue: await draw(blue), red: await draw(red) };
+  } catch {
+    message(t('briefingMap.failed'));
+  }
+  return withMaps(written.state, { tables: loadTables(), maps });
+}
+
 function withBriefing(app) {
   const { store: { state }, work, work: { file } } = app, tables = loadTables(), asIs = { ok: true, state };
   const isSameLevel = work.intel === (file.intel ?? 'known');
@@ -132,7 +148,7 @@ export const mizOutput = {
   async run(app) {
     const name = `${nameOf(app)}.miz`;
     try {
-      const written = missionToGive(app);
+      const written = await missionWithMaps(app);
       if (!written.ok) return sayRefusal(written.error);
       giveFile(name, await saveMiz(written.state));
       done(name);

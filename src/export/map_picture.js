@@ -1,0 +1,277 @@
+/**
+ * A map for the briefing screen of DCS, drawn from the picture of the mission, which only has what the players of a side are told, and from
+ * the drawings that this side sees on its F10 map. Nothing here reads the groups of the mission: what is not told cannot be on it.
+ */
+import { offset } from '../core/geo.js';
+import { membersText } from './briefing.js';
+import { f10Drawings } from './f10.js';
+import { together } from './legs.js';
+import { pictureOf } from './picture.js';
+import { wordsOf } from './words.js';
+
+export const SIZE_PX = 900;
+/** The map is between two bands: the title above, the scale below. */
+const TOP = 50,
+  BOTTOM = SIZE_PX - 44;
+const MARGIN = 0.1;
+const LEAST_M = 24000;
+const WATER_CELL_PX = 3;
+const COLOURS = {
+  ...{ paper: '#f0e8d6', ink: '#1a1a1a', water: '#b9d3e2', road: '#b39b78', town: '#5d5647' },
+  ...{ enemy: '#b3261e', ours: '#1f5fa8' },
+};
+const SCALES_KM = [2, 5, 10, 20, 50, 100, 200];
+const FONT = "font-family=\"'DejaVu Sans Condensed','Roboto Condensed','Arial Narrow',Arial,sans-serif\"";
+/** How wide a letter is, for a letter of one pixel high. */
+const LETTER = 0.56;
+const MOST_LETTERS = 46; // of a title
+const GAP = 3; // between two words of a line
+/** Where the words may go around a place, the best first: to the right and to the left of it, above, below. */
+const AROUND = [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]];
+/** How much farther they may go when there is no room there. */
+const FARTHER = [0, 24, 48];
+const MOST_TOWNS = 14;
+
+const escaped = (text) => String(text).replace(/[&<>"]/g, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]);
+const px = (value) => String(Math.round(value * 10) / 10);
+
+/**
+ * @param {import('../core/state.js').State} state
+ * @param {{ lang?: 'fr' | 'en' } & import('./picture.js').PictureOptions} options
+ * @returns {string | null}  an SVG of SIZE_PX on each side; null when there is neither an objective nor a route to show
+ */
+export function mapPicture(state, { lang = 'fr', ...options }) {
+  const { picture } = pictureOf(state, options),
+    words = wordsOf(lang),
+    frame = frameOf(picture);
+  if (!frame) return null;
+  const seen = f10Drawings(state, { side: picture.side }).drawings.filter(({ to }) => to === picture.side || to === 'all'),
+    page = { frame, words, labels: createLabels() };
+  for (const { place, half } of marksOf(picture)) page.labels.keepFree(frame.at(place), half);
+  // the words that matter most take their place first
+  const objective = objectiveMarks(picture, page),
+    threats = threatMarks(picture, page),
+    routes = routeMarks(picture, page),
+    drawn = drawingMarks(seen, page),
+    places = placeMarks(picture, page);
+  const land = [ground(options.terrain, frame), roads(options.terrain, frame)],
+    marks = [...land, places, threats, drawn, objective, routes, page.labels.marks(), border(picture, page)].flat().join('');
+  const size = `width="${SIZE_PX}" height="${SIZE_PX}" viewBox="0 0 ${SIZE_PX} ${SIZE_PX}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${marks}</svg>`;
+}
+
+/** What no word may cover. */
+const marksOf = ({ objective, threats, friends, bases }) => [
+  ...(objective ? [{ place: objective.place, half: 14 }] : []),
+  ...threats.flatMap(({ places }) => places.map((place) => ({ place, half: 9 }))),
+  ...friends.map(({ place }) => ({ place, half: 8 })),
+  ...bases.map((place) => ({ place, half: 8 })),
+];
+
+/** The square of the map that holds the objective, the routes and the threats around them. */
+function frameOf({ objective, flights, threats }) {
+  const ways = flights.flatMap(({ route }) => route),
+    around = objective ? [0, 90, 180, 270].map((deg) => offset(objective.place, deg, Math.max(objective.radiusM, 1000))) : [],
+    places = [...ways, ...around, ...(objective ? [objective.place] : []), ...threats.flatMap((threat) => threat.places)];
+  if (!ways.length && !objective) return null;
+  const range = (axis) => [Math.min(...places.map((p) => p[axis])), Math.max(...places.map((p) => p[axis]))],
+    [south, north] = range('x'),
+    [west, east] = range('y');
+  const tallPx = BOTTOM - TOP,
+    metres = Math.max(LEAST_M, (north - south) * (1 + 2 * MARGIN) * (SIZE_PX / tallPx), (east - west) * (1 + 2 * MARGIN)),
+    perM = SIZE_PX / metres,
+    middle = { x: (north + south) / 2, y: (west + east) / 2 };
+  const at = ({ x, y }) => [SIZE_PX / 2 + (y - middle.y) * perM, TOP + tallPx / 2 - (x - middle.x) * perM],
+    placeOf = (right, down) => ({ x: middle.x - (down - TOP - tallPx / 2) / perM, y: middle.y + (right - SIZE_PX / 2) / perM });
+  return { metres, perM, middle, at, placeOf };
+}
+
+const isInside = ([x, y], room = 0) => x >= room && y >= TOP + room && x <= SIZE_PX - room && y <= BOTTOM - room;
+const pathOf = (points, closed) => `M${points.map((p) => p.map(px).join(' ')).join('L')}${closed ? 'Z' : ''}`;
+
+// ---------------------------------------------------------------- the ground
+
+function ground(terrain, { placeOf }) {
+  const paper = `<rect width="${SIZE_PX}" height="${SIZE_PX}" fill="${COLOURS.paper}"/>`;
+  if (!terrain?.ground) return [paper];
+  const isWater = (right, down) => right < SIZE_PX && terrain.ground(placeOf(right, down)) === 'water';
+  let bars = '';
+  for (let down = TOP + WATER_CELL_PX / 2; down < BOTTOM; down += WATER_CELL_PX) {
+    for (let right = WATER_CELL_PX / 2; right < SIZE_PX; right += WATER_CELL_PX) {
+      const from = right;
+      while (isWater(right, down)) right += WATER_CELL_PX;
+      if (right > from) bars += `M${px(from - WATER_CELL_PX / 2)} ${px(down)}H${px(right - WATER_CELL_PX / 2)}`;
+    }
+  }
+  return [paper, bars && `<path d="${bars}" stroke="${COLOURS.water}" stroke-width="${px(WATER_CELL_PX + 0.4)}" fill="none"/>`];
+}
+
+/** The main roads, without the bends that no eye would see. */
+function roads(terrain, { at, middle, metres }) {
+  if (!terrain?.roads) return [];
+  const thin = (points) => {
+    const kept = [points[0]],
+      isFar = ([x, y], [x0, y0]) => Math.hypot(x - x0, y - y0) > 2;
+    for (const point of points.slice(1, -1)) if (isFar(point, kept.at(-1))) kept.push(point);
+    return [...kept, points.at(-1)];
+  };
+  const main = terrain.roads.near(middle, metres * Math.SQRT1_2).filter((road) => road.main),
+    lines = main.map(({ points }) => thin(points.map(at))).filter((points) => points.some((p) => isInside(p)));
+  const path = lines.map((points) => pathOf(points)).join('');
+  return path ? [`<path d="${path}" stroke="${COLOURS.road}" stroke-width="1.6" fill="none" stroke-linejoin="round"/>`] : [];
+}
+
+/** The towns that there is room for, the bases of the side, and its troops near the objective. */
+function placeMarks({ landmarks, bases, friends }, { frame, words, labels }) {
+  const marks = [];
+  for (const base of bases) {
+    const p = frame.at(base);
+    if (!isInside(p, 12)) continue;
+    marks.push(`<circle cx="${px(p[0])}" cy="${px(p[1])}" r="7" fill="${COLOURS.paper}" stroke="${COLOURS.ours}" stroke-width="3"/>`);
+    labels.add(p, base.name, { size: 17, colour: COLOURS.ours, room: 11 });
+  }
+  for (const { place, counts, models } of friends) {
+    const p = frame.at(place);
+    if (!isInside(p, 12)) continue;
+    marks.push(`<rect x="${px(p[0] - 8)}" y="${px(p[1] - 6)}" width="16" height="12" fill="${COLOURS.ours}"/>`);
+    labels.add(p, words.typeset(membersText(words, { counts, models })), { size: 15, colour: COLOURS.ours, room: 12 });
+  }
+  let towns = 0;
+  for (const town of landmarks) {
+    const p = frame.at(town);
+    if (towns === MOST_TOWNS || !isInside(p, 20)) continue;
+    const name = (words.lang === 'fr' && town.nameFr) || town.name;
+    if (!labels.add(p, name, { size: 16, colour: COLOURS.town, room: 6, isOptional: true })) continue;
+    marks.push(`<circle cx="${px(p[0])}" cy="${px(p[1])}" r="3" fill="${COLOURS.town}"/>`);
+    towns += 1;
+  }
+  return marks;
+}
+
+// ---------------------------------------------------------------- what the players are told
+
+function threatMarks({ threats, side }, { frame, words, labels }) {
+  const ink = side === 'red' ? COLOURS.ours : COLOURS.enemy;
+  return threats.flatMap(({ system, places }) => places.map((place) => {
+    const [x, y] = frame.at(place).map(px),
+      reach = system.kind === 'radar' ? system.detectM : system.fireM;
+    const name = system.kind === 'radar' ? system.label : `${system.label} · ${words.distance(reach)}`;
+    if (isInside(frame.at(place))) labels.add(frame.at(place), name, { size: 17, colour: ink, room: 12 });
+    const look = `fill="${ink}" fill-opacity="0.07" stroke="${ink}" stroke-width="2"`,
+      ring = `<circle cx="${x}" cy="${y}" r="${px(reach * frame.perM)}" ${look}/>`,
+      mark = `<path d="M${x} ${px(y - 9)}l9 9l-9 9l-9 -9Z" fill="${ink}" stroke="${COLOURS.paper}" stroke-width="1.5"/>`;
+    return system.kind === 'radar' ? mark : ring + mark;
+  }));
+}
+
+function objectiveMarks({ objective, side }, { frame, words, labels }) {
+  if (!objective) return [];
+  const p = frame.at(objective.place),
+    [x, y] = p.map(px),
+    ink = objective.ours === (side === 'blue') ? COLOURS.ours : COLOURS.enemy,
+    within = objective.radiusM * frame.perM;
+  labels.add(p, words.text('lines', 'work.marker'), { size: 21, colour: ink, room: Math.max(20, Math.min(within + 5, 60)), bold: true });
+  const ring = `<circle cx="${x}" cy="${y}" r="${px(within)}" fill="none" stroke="${ink}" stroke-width="3" stroke-dasharray="12 7"/>`;
+  // in a circle of five kilometres, a mark in the middle would tell a place that is not the one
+  if (objective.radiusM > 1000) return [ring];
+  const mark = `<circle cx="${x}" cy="${y}" r="12"/><path d="M${x} ${px(p[1] - 18)}v36M${px(p[0] - 18)} ${y}h36"/>`,
+    drawn = (colour, width) => `<g stroke="${colour}" stroke-width="${width}" fill="none">${mark}</g>`;
+  return [drawn(COLOURS.paper, 7) + drawn(ink, 3.5)];
+}
+
+/** The flights that go the same way are one line, with all their names. */
+function routeMarks({ flights }, { frame, labels }) {
+  return together(flights).flatMap((group) => {
+    const [{ route }] = group,
+      points = route.map(frame.at);
+    if (points.length < 2) return [];
+    labels.add(points[0], group.map(({ name }) => name).join(', '), { size: 18, colour: COLOURS.ink, room: 12, bold: true });
+    route.forEach((point, i) => i > 0 && point.baseId === null && !point.isTarget
+      && labels.add(points[i], point.name, { size: 15, colour: COLOURS.ink, room: 8, isOptional: true }));
+    const path = pathOf(points),
+      dots = points.slice(1).map(([x, y]) => `<circle cx="${px(x)}" cy="${px(y)}" r="4.5"/>`).join('');
+    return [
+      `<path d="${path}" stroke="${COLOURS.paper}" stroke-width="8" fill="none" stroke-linejoin="round"/>`,
+      `<path d="${path}" stroke="${COLOURS.ink}" stroke-width="3.5" fill="none" stroke-linejoin="round"/>`,
+      `<g fill="${COLOURS.ink}" stroke="${COLOURS.paper}" stroke-width="1.5">${dots}</g>`,
+    ];
+  });
+}
+
+const DASHES = { dot: '3 7', dash: '14 8' };
+
+/** What was drawn by hand, as on the F10 map. */
+function drawingMarks(drawings, { frame, labels }) {
+  return drawings.flatMap(({ kind, colour, opacity = 1, fill, style, thicknessPx = 8, points, pos, radiusM, text }) => {
+    if (kind === 'text') {
+      if (isInside(frame.at(pos))) labels.add(frame.at(pos), text.replace(/\s+/g, ' '), { size: 17, colour, room: 0 });
+      return [];
+    }
+    const look = [
+      `stroke="${colour}" stroke-opacity="${opacity}" stroke-width="${px(thicknessPx / 3)}"`,
+      fill ? `fill="${fill.colour}" fill-opacity="${fill.opacity}"` : 'fill="none"',
+      DASHES[style] ? `stroke-dasharray="${DASHES[style]}"` : '',
+    ].join(' ');
+    if (kind !== 'circle') return [`<path d="${pathOf(points.map(frame.at), kind === 'area')}" ${look}/>`];
+    const [x, y] = frame.at(pos).map(px);
+    return [`<circle cx="${x}" cy="${y}" r="${px(radiusM * frame.perM)}" ${look}/>`];
+  });
+}
+
+// ---------------------------------------------------------------- the frame and the words
+
+/** The title, the day, how precise the places are, the scale and the north. */
+function border({ title, date, intel, objective }, { frame, words }) {
+  const km = SCALES_KM.findLast((n) => n * 1000 * frame.perM < SIZE_PX / 4) ?? SCALES_KM[0],
+    long = km * 1000 * frame.perM,
+    band = (y, height) => `<rect y="${y}" width="${SIZE_PX}" height="${height}" fill="${COLOURS.paper}"/>`;
+  const say = (x, y, text, size, more = '') =>
+    `<text x="${x}" y="${y}" font-size="${size}" ${FONT} fill="${COLOURS.ink}" ${more}>${escaped(text)}</text>`;
+  const precision = objective?.ours ? null : { known: 'picture.known', none: 'picture.none' }[intel];
+  return [
+    band(0, TOP),
+    band(BOTTOM, SIZE_PX - BOTTOM),
+    `<path d="M0 ${TOP}H${SIZE_PX}M0 ${BOTTOM}H${SIZE_PX}" stroke="${COLOURS.ink}" stroke-width="1"/>`,
+    say(16, 34, shortened(title || words.text('untitled')), 26, 'font-weight="bold"'),
+    say(SIZE_PX - 16, 33, words.date(date), 18, 'text-anchor="end"'),
+    `<path d="M16 ${SIZE_PX - 20}v8h${px(long)}v-8" stroke="${COLOURS.ink}" stroke-width="3" fill="none"/>`,
+    say(px(26 + long), SIZE_PX - 13, `${km} km`, 18),
+    precision ? say(SIZE_PX - 50, SIZE_PX - 15, words.say(precision), 17, 'text-anchor="end"') : '',
+    `<path d="M${SIZE_PX - 24} ${SIZE_PX - 38}l9 30l-9 -7l-9 7Z" fill="${COLOURS.ink}"/>`,
+    `<rect x="1" y="1" width="${SIZE_PX - 2}" height="${SIZE_PX - 2}" fill="none" stroke="${COLOURS.ink}" stroke-width="2"/>`,
+  ];
+}
+
+/** A title that leaves room for the day. */
+const shortened = (title) => (title.length > MOST_LETTERS ? `${title.slice(0, MOST_LETTERS - 1).trimEnd()}…` : title);
+
+/** Words that never cover each other: each goes to the first free side of its place; an optional one that finds none is left out. */
+function createLabels() {
+  const taken = [],
+    texts = [];
+  const isOnMap = ([left, top, right, bottom]) => left > 4 && right < SIZE_PX - 4 && top > TOP + 2 && bottom < BOTTOM - 2,
+    isApart = ([left, top, right, bottom], other) =>
+      right + GAP <= other[0] || left - GAP >= other[2] || bottom <= other[1] || top >= other[3],
+    isFree = (box) => isOnMap(box) && taken.every((other) => isApart(box, other));
+  return {
+    keepFree: ([x, y], half) => taken.push([x - half, y - half, x + half, y + half]),
+    /** @returns {boolean} was there room? */
+    add([x, y], text, { size, colour, room, bold = false, isOptional = false }) {
+      const wide = text.length * size * LETTER * (bold ? 1.08 : 1);
+      const boxAt = ([right, down], more) => {
+        const [across, along] = [x + right * (room + more + wide / 2), y + down * (room + more + size / 2)];
+        return [across - wide / 2, along - size / 2, across + wide / 2, along + size / 2];
+      };
+      const boxes = FARTHER.flatMap((more) => (room === 0 && !more ? [[0, 0], ...AROUND] : AROUND).map((side) => boxAt(side, more)));
+      const box = boxes.find(isFree) ?? (isOptional ? null : (boxes.find(isOnMap) ?? null));
+      if (!box) return false;
+      taken.push(box);
+      const place = `x="${px((box[0] + box[2]) / 2)}" y="${px(box[3] - size * 0.18)}" text-anchor="middle"`,
+        look = `font-size="${size}" ${FONT} fill="${colour}"${bold ? ' font-weight="bold"' : ''}`,
+        edge = `stroke="${COLOURS.paper}" stroke-width="4" paint-order="stroke" stroke-linejoin="round"`;
+      texts.push(`<text ${place} ${look} ${edge}>${escaped(text)}</text>`);
+      return true;
+    },
+    marks: () => texts,
+  };
+}

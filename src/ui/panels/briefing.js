@@ -1,6 +1,6 @@
 /**
- * The briefing, written from the mission: its lines, that can be corrected where they are, who sees on the F10 map what is drawn here, and
- * the notes of whoever runs the mission.
+ * The briefing, written from the mission: its lines, that can be corrected where they are, who sees on the F10 map what is drawn here, the
+ * map of the briefing screen, and the notes of whoever runs the mission.
  */
 import { typedCounts, writeBriefing } from '../../export/briefing.js';
 import { el } from '../dom.js';
@@ -11,6 +11,7 @@ import { noMission } from './empty.js';
 import { toldWith, warningsList } from '../told.js';
 import { drawingsSection } from './briefing/drawings.js';
 import { linesSection } from './briefing/lines.js';
+import { mapSection } from './briefing/map.js';
 import { sheetSection } from './briefing/sheet.js';
 
 /** @type {import('../shell.js').Panel} */
@@ -29,7 +30,7 @@ function page(app) {
     warningsList(warnings),
     byHand(state, told),
     el('article', { class: 'mg-briefing' }, ...sections.map(section => linesSection(app, section))),
-    drawingsSection(app), sheetSection(app));
+    drawingsSection(app), mapSection(app), sheetSection(app));
 }
 
 /** What he wrote is in one language, and may be for another level than the one that is shown. */

@@ -6,6 +6,7 @@
 import { WEATHER_REFUSED } from './weather-cases.js';
 import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
 import { EQUIPMENT_REFUSED, EQUIPMENT_WORKS } from './equipment-cases.js';
+import { RED_DOT as DOT } from './dots.js';
 
 const at = (x, y) => ({ x, y });
 const group = (id) => ({ kind: 'group', id });
@@ -117,6 +118,7 @@ export const WORKS = {
   show_drawings: { layerId: 'l1', to: 'all' },
   write_drawings: { drawings: [{ kind: 'circle', to: 'blue', name: 'Ring', colour: '#ff0000', pos: FREE, radiusM: 5000 }] },
   set_briefing_line: { key: 'fr.known.situation.when', text: 'La veille.', from: 'Le jour.' },
+  set_briefing_maps: { blue: DOT },
   set_date_time: { date: '1990-12-31', startS: 0 },
   set_weather: {
     mode: 'preset',
@@ -452,6 +454,7 @@ export const REFUSED = [
   ['set_weather', 'BASE_OUTSIDE_PRESET', { mode: 'preset', preset: 'RainyPreset1', cloudBaseM: 9000 }],
   ['set_weather', 'FOG_AND_DUST', { fog: { visibilityM: 100, thicknessM: 100 }, dust: { visibilityM: 500 } }],
   ['show_drawings', 'NOT_FOUND', { layerId: 'none', to: 'all' }],
+  ['set_briefing_maps', 'BAD_VALUE', { red: DOT.slice(1) }],
   ['write_drawings', 'MISSING_FIELD', { drawings: [{ kind: 'text', to: 'all', name: 'Word', colour: '#ff0000', pos: FREE }] }],
   ['set_weather', 'MISSING_FIELD', { mode: 'preset' }],
   ...WEATHER_REFUSED,

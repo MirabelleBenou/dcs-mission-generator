@@ -29,6 +29,7 @@ import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
 import { setDrawings, showDrawings, writeDrawings } from './drawings.js';
+import { setBriefingMaps } from './maps.js';
 import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, setGenerator } from './frame.js';
 import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
@@ -178,6 +179,7 @@ const registry = new Map(
     setCountrySide,
     setBriefing,
     setBriefingLine,
+    setBriefingMaps,
     setGenerator,
     setDrawings,
     showDrawings,
