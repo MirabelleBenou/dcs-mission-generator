@@ -1,6 +1,8 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 import { draw } from '../../engine/draw.js';
-import { showDraw } from '../map/map.js';
+import { farDrawings } from '../../export/drawn_places.js';
+import { firstNames } from '../../export/f10.js';
+import { showDraw, showPlaces } from '../map/map.js';
 import { blankMission } from '../../core/blank.js';
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
@@ -12,7 +14,7 @@ import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
-import { drawnText } from '../why.js';
+import { drawnText, goalOf } from '../why.js';
 import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces } from './asked.js';
 import { orderForm } from './order_form.js';
 
@@ -85,14 +87,26 @@ export function createGenerator(app, terrain) {
   // ---- drawing
 
   function generate(asked, tries) {
-    const chooseAgain = keepChosen(app), why = place(app, asked, tries);
+    const chooseAgain = keepChosen(app), before = app.store && goalNow(), why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
     chooseAgain();
-    if (!tries) message(placedText(app.store.state), { kind: 'done' });
+    const placed = tries ? '' : placedText(app.store.state), left = leftBehind(before);
+    if (placed || left) message([placed, left?.text].filter(Boolean).join(' '), { kind: 'done', action: left?.action });
     order = asked;
     isOpen = false;
     draws++;
     refresh();
+  }
+
+  const goalNow = () => goalOf(app.store.state, app.store.state.meta.generator?.summary ?? undefined);
+
+  /** The drawings that a draw leaves far behind, when it takes the objective elsewhere: they still go in the .miz. */
+  function leftBehind(before) {
+    const { state } = app.store, now = goalNow();
+    if (!now || (before && before.x === now.x && before.y === now.y)) return null;
+    const { names, places } = farDrawings(state, now);
+    return names.length ? { text: t('order.farDrawings', { n: names.length, names: firstNames(names).join(', ') }),
+      action: { label: t('order.farDrawings.show'), run: () => showPlaces(app, places) } } : null;
   }
 
   /** Another draw of the same order: what was placed, opened or touched stays. */

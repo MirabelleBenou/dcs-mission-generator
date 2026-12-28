@@ -3,10 +3,12 @@
  * the drawings that this side sees on its F10 map. Nothing here reads the groups of the mission: what is not told cannot be on it.
  */
 import { offset } from '../core/geo.js';
+import { mainFlightOf } from '../core/team.js';
 import { membersText, withFewFlights } from './briefing.js';
-import { f10Drawings } from './f10.js';
+import { drawnItems } from './f10.js';
 import { together } from './legs.js';
 import { pictureOf } from './picture.js';
+import { placesOnRoute, shortNames } from './way_names.js';
 import { wellFormed, wordsOf } from './words.js';
 
 export const SIZE_PX = 900;
@@ -40,29 +42,35 @@ const escaped = (text) =>
     .replace(/[&<>"]/g, (sign) => ESCAPES[sign]);
 const px = (value) => String(Math.round(value * 10) / 10);
 
+/** @returns {string | null}  the picture of `mapOf` alone */
+export const mapPicture = (state, options) => mapOf(state, options)?.svg ?? null;
+
 /**
  * @param {import('../core/state.js').State} state
  * @param {{ lang?: 'fr' | 'en' } & import('./picture.js').PictureOptions} options
- * @returns {string | null}  an SVG of SIZE_PX on each side; null when there is neither an objective nor a route to show
+ * @returns {{ svg: string, outside: string[] } | null}  an SVG of SIZE_PX on each side, and the names of the drawings of this side that are
+ *   too far away to be on it; null when there is neither an objective nor a route to show
  */
-export function mapPicture(state, { lang = 'fr', ...options }) {
+export function mapOf(state, { lang = 'fr', ...options }) {
   const picture = withFewFlights(pictureOf(state, options).picture, state.meta.briefing),
     words = wordsOf(lang),
     frame = frameOf(picture);
   if (!frame) return null;
-  const seen = f10Drawings(state).drawings.filter(({ to }) => to === picture.side || to === 'all'),
+  const drawn = drawnItems(state).filter(({ to, made }) => made.length && (to === picture.side || to === 'all')),
+    isOutside = ({ made }) => !made.some((drawing) => isInSight(drawing, frame)),
     page = { frame, words, labels: createLabels() };
   for (const { place, half } of marksOf(picture)) page.labels.keepFree(frame.at(place), half);
   // the words that matter most take their place first
   const objective = objectiveMarks(picture, page),
     threats = threatMarks(picture, page),
     routes = routeMarks(picture, page),
-    drawn = drawingMarks(seen, page),
+    drawings = drawingMarks(drawn.flatMap(({ made }) => made), page),
     places = placeMarks(picture, page);
   const land = [ground(options.terrain, frame), roads(options.terrain, frame)],
-    marks = [...land, places, threats, drawn, objective, routes, page.labels.marks(), border(picture, page)].flat().join('');
+    marks = [...land, places, threats, drawings, objective, routes, page.labels.marks(), border(picture, page)].flat().join('');
   const size = `width="${SIZE_PX}" height="${SIZE_PX}" viewBox="0 0 ${SIZE_PX} ${SIZE_PX}"`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${marks}</svg>`;
+  const outside = drawn.filter(isOutside).map(({ name }) => name);
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${marks}</svg>`, outside };
 }
 
 /** What no word may cover. */
@@ -92,6 +100,17 @@ function frameOf({ objective, flights, threats }) {
 }
 
 const isInside = ([x, y], room = 0) => x >= room && y >= TOP + room && x <= SIZE_PX - room && y <= BOTTOM - room;
+
+/** Is some of it on the map? By the box around it: a shape may go all around the map. */
+function isInSight({ points, pos, radiusM = 0 }, { at, perM }) {
+  const spots = (points ?? [pos]).map(at),
+    room = radiusM * perM,
+    range = (axis) => [Math.min(...spots.map((spot) => spot[axis])) - room, Math.max(...spots.map((spot) => spot[axis])) + room],
+    [left, right] = range(0),
+    [top, bottom] = range(1);
+  return right >= 0 && left <= SIZE_PX && bottom >= TOP && top <= BOTTOM;
+}
+
 const pathOf = (points, closed) => `M${points.map((p) => p.map(px).join(' ')).join('L')}${closed ? 'Z' : ''}`;
 
 // ---------------------------------------------------------------- the ground
@@ -188,20 +207,18 @@ function objectiveMarks({ objective, side }, { frame, words, labels }) {
 }
 
 const MOST_NAMES = 2;
-const namesOf = (group) => {
-  const left = group.length - MOST_NAMES;
-  return [group.slice(0, MOST_NAMES).map(({ name }) => name).join(', '), left > 0 && `+${left}`].filter(Boolean).join(' ');
+const listOf = (names) => {
+  const left = names.length - MOST_NAMES;
+  return [names.slice(0, MOST_NAMES).join(', '), left > 0 && `+${left}`].filter(Boolean).join(' ');
 };
 
 /** The flights that go the same way are one line, with their names. */
-function routeMarks({ flights }, { frame, labels }) {
-  return together(flights).flatMap((group) => {
-    const [{ route }] = group,
-      points = route.map(frame.at);
-    if (points.length < 2) return [];
-    labels.add(points[0], namesOf(group), { size: 18, colour: COLOURS.ink, room: 12, bold: true, isNeeded: true });
-    route.forEach((point, i) => i > 0 && point.baseId === null && !point.isTarget
-      && labels.add(points[i], point.name, { size: 15, colour: COLOURS.ink, room: 8 }));
+function routeMarks({ flights, team }, { frame, labels }) {
+  const main = mainFlightOf(team, flights),
+    ways = together(flights).map((group) => ({ group, points: group[0].route.map(frame.at) }));
+  const drawn = ways.filter(({ points }) => points.length > 1).sort((a, b) => b.group.includes(main) - a.group.includes(main));
+  nameWays(drawn, labels);
+  return drawn.map(({ points }) => {
     const path = pathOf(points),
       dots = points.slice(1).map(([x, y]) => `<circle cx="${px(x)}" cy="${px(y)}" r="4.5"/>`).join('');
     return [
@@ -209,7 +226,35 @@ function routeMarks({ flights }, { frame, labels }) {
       `<path d="${path}" stroke="${COLOURS.ink}" stroke-width="3.5" fill="none" stroke-linejoin="round"/>`,
       `<g fill="${COLOURS.ink}" stroke="${COLOURS.paper}" stroke-width="1.5">${dots}</g>`,
     ];
-  });
+  }).flat();
+}
+
+/**
+ * One way alone has its names at its start. Of several, each has its own once, on its way, or its number where there is no room for all the
+ * names; and the first one, that of the main flight, says its points for all of them.
+ */
+function nameWays(ways, labels) {
+  if (!ways.length) return;
+  const look = { size: 18, colour: COLOURS.ink, bold: true },
+    atStart = ({ group, points }) => labels.add(points[0], listOf(group.map(({ name }) => name)), { ...look, room: 12, isNeeded: true });
+  if (ways.length === 1) atStart(ways[0]);
+  else {
+    const spotsOf = ({ points }) => points.map(([x, y]) => ({ x, y })),
+      flights = ways.flatMap(({ group }) => group),
+      numbers = new Map(shortNames(flights.map(({ name }) => name)).map((number, i) => [flights[i], number]));
+    const named = (isShort) => ways.map((way) => {
+      const others = ways.filter((other) => other !== way).map(spotsOf),
+        short = isShort && way.group.every((flight) => numbers.get(flight)),
+        text = listOf(way.group.map((flight) => (short ? numbers.get(flight) : flight.name)));
+      return { text, places: placesOnRoute(spotsOf(way), others, short) };
+    });
+    const [whole, short] = [false, true].map((isShort) => labels.fit(named(isShort), look));
+    const found = short.filter(Boolean).length > whole.filter(Boolean).length ? short : whole;
+    found.forEach((put, i) => (put ? put() : atStart(ways[i])));
+  }
+  const [{ group, points }] = ways;
+  group[0].route.forEach((point, i) => i > 0 && point.baseId === null && !point.isTarget
+    && labels.add(points[i], point.name, { size: 15, colour: COLOURS.ink, room: 8 }));
 }
 
 const DASHES = { dot: '3 7', dash: '14 8' };
@@ -272,26 +317,48 @@ function createLabels() {
   const isOnMap = ([left, top, right, bottom]) => left > 4 && right < SIZE_PX - 4 && top > TOP + 2 && bottom < BOTTOM - 2,
     isApart = ([left, top, right, bottom], other) =>
       right + GAP <= other[0] || left - GAP >= other[2] || bottom <= other[1] || top >= other[3],
-    isFree = (box) => isOnMap(box) && taken.every((other) => isApart(box, other));
+    isFree = (box, held = []) => isOnMap(box) && [...taken, ...held].every((other) => isApart(box, other));
+  const wideOf = (text, { size, bold }) => text.length * size * LETTER * (bold ? 1.08 : 1),
+    around = ([x, y], text, look) => [x - wideOf(text, look) / 2, y - look.size / 2, x + wideOf(text, look) / 2, y + look.size / 2];
+
+  function write(box, text, { size, colour, bold }, isTag) {
+    taken.push(box);
+    const [left, top, right, bottom] = box,
+      place = `x="${px((left + right) / 2)}" y="${px(bottom - size * 0.18)}" text-anchor="middle"`,
+      letters = `font-size="${size}" ${FONT} fill="${colour}"${bold ? ' font-weight="bold"' : ''}`,
+      edge = `stroke="${COLOURS.paper}" stroke-width="4" paint-order="stroke" stroke-linejoin="round"`;
+    // on a line, a name reads on a piece of paper
+    const frame = `x="${px(left)}" y="${px(top - 1)}" width="${px(right - left)}" height="${px(bottom - top + 2)}"`,
+      tag = `<rect ${frame} rx="3" fill="${COLOURS.paper}"/>`;
+    texts.push(`${isTag ? tag : ''}<text ${place} ${letters} ${edge}>${escaped(text)}</text>`);
+  }
+
   return {
     keepFree: ([x, y], half) => taken.push([x - half, y - half, x + half, y + half]),
     /** @returns {boolean} was there room? */
     add([x, y], text, { size, colour, room, bold = false, isNeeded = false, isFar = isNeeded }) {
-      const wide = text.length * size * LETTER * (bold ? 1.08 : 1);
-      const boxAt = ([right, down], more) => {
-        const [across, along] = [x + right * (room + more + wide / 2), y + down * (room + more + size / 2)];
-        return [across - wide / 2, along - size / 2, across + wide / 2, along + size / 2];
-      };
-      const sides = room ? AROUND : [[0, 0], ...AROUND],
-        boxes = (isFar ? FARTHER : [0]).flatMap((more) => sides.map((side) => boxAt(side, more)));
-      const box = boxes.find(isFree) ?? (isNeeded ? boxes.find(isOnMap) : undefined);
-      if (!box) return false;
-      taken.push(box);
-      const place = `x="${px((box[0] + box[2]) / 2)}" y="${px(box[3] - size * 0.18)}" text-anchor="middle"`,
-        look = `font-size="${size}" ${FONT} fill="${colour}"${bold ? ' font-weight="bold"' : ''}`,
-        edge = `stroke="${COLOURS.paper}" stroke-width="4" paint-order="stroke" stroke-linejoin="round"`;
-      texts.push(`<text ${place} ${look} ${edge}>${escaped(text)}</text>`);
-      return true;
+      const look = { size, colour, bold },
+        wide = wideOf(text, look),
+        sides = room ? AROUND : [[0, 0], ...AROUND];
+      const boxes = (isFar ? FARTHER : [0]).flatMap((more) => sides.map(([right, down]) =>
+        around([x + right * (room + more + wide / 2), y + down * (room + more + size / 2)], text, look)));
+      const box = boxes.find((one) => isFree(one)) ?? (isNeeded ? boxes.find(isOnMap) : undefined);
+      if (box) write(box, text, look, false);
+      return Boolean(box);
+    },
+    /**
+     * Tries these names together, each at the first of its places that is free, and writes nothing yet.
+     * @param {{ text: string, places: { x: number, y: number }[] }[]} names
+     * @returns {((() => void) | null)[]}  what writes each; null for one that has no room
+     */
+    fit(names, look) {
+      const held = [];
+      return names.map(({ text, places }) => {
+        const box = places.map(({ x, y }) => around([x, y], text, look)).find((one) => isFree(one, held));
+        if (!box) return null;
+        held.push(box);
+        return () => write(box, text, look, true);
+      });
     },
     marks: () => texts,
   };

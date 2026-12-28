@@ -32,6 +32,18 @@ export function teamOf(state, all) {
   return { side, atS, commonMhz: Number.isFinite(commonMhz) ? commonMhz : null, isOld, members };
 }
 
+/**
+ * The flight that the hour of the others is set by, or else the first one: the one whose way is shown first.
+ * @template {{ id: number }} Flight
+ * @param {{ atS: number, members: { atS: number | null, id?: number, group?: { id: number } }[] } | null} team
+ * @param {Flight[]} flights  those that may be it
+ * @returns {Flight | null}
+ */
+export function mainFlightOf(team, flights) {
+  const mains = (team?.members ?? []).filter(({ atS }) => atS === team.atS).map(({ id, group }) => group?.id ?? id);
+  return mains.map((id) => flights.find((flight) => flight.id === id)).find(Boolean) ?? flights[0] ?? null;
+}
+
 function memberOf(flight, ours, slots) {
   if (!HOURS.every((name, i) => Number.isFinite(flight?.[name]) && (i === 0 || flight[name] >= flight[HOURS[i - 1]]))) return null;
   if (!FLIGHT_ROLES.includes(flight.role)) return null;

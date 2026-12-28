@@ -1,6 +1,7 @@
 /** The map of the briefing screen of DCS: it is shown as the players will have it, and goes in the .miz when the user wants it. */
 import { MAP_KEY, wantsMaps } from '../../../export/in_dcs.js';
-import { mapPicture } from '../../../export/map_picture.js';
+import { firstNames } from '../../../export/f10.js';
+import { mapOf } from '../../../export/map_picture.js';
 import { groups } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
@@ -16,7 +17,7 @@ export function mapSection(app) {
 }
 
 function bodyOf(app, isWanted) {
-  const { state } = app.store, told = toldWith(app), svg = mapPicture(state, told);
+  const { state } = app.store, told = toldWith(app), { svg, outside = [] } = mapOf(state, told) ?? {};
   if (!svg && !isWanted) return [note(t('briefingMap.none'))];
   const isPlayedByBoth = groups(state).some(({ side, players }) => players && side !== told.side);
   return [
@@ -24,6 +25,7 @@ function bodyOf(app, isWanted) {
     tick({ label: t('briefingMap.add'), name: 'briefing.map', value: isWanted,
       onChange: on => act(app, 'set_briefing_line', { key: MAP_KEY, text: on ? 'yes' : null }, 'op.setBriefingMap') }),
     svg ? el('img', { class: 'mg-map-picture', src: addressOf(svg), alt: t('briefingMap.alt') }) : note(t('briefingMap.none')),
+    outside.length > 0 && note(t('briefingMap.outside', { n: outside.length, names: firstNames(outside).join(', ') })),
     isPlayedByBoth && note(t('briefingMap.other')),
     note(t('briefingMap.unseen')),
   ];

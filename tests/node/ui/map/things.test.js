@@ -4,7 +4,8 @@ import { blankMission } from '../../../../src/core/blank.js';
 import { createStore } from '../../../../src/core/store.js';
 import { loadTables } from '../../../../src/core/tables.js';
 import { countryFor } from '../../../../src/ui/countries.js';
-import { placeLabels, placesOnRoute, shortNames } from '../../../../src/ui/map/labels.js';
+import { placeLabels } from '../../../../src/ui/map/labels.js';
+import { placesOnRoute, shortNames } from '../../../../src/export/way_names.js';
 import { symbolKind } from '../../../../src/ui/map/look.js';
 import { fold, thingsOf, threatRange } from '../../../../src/ui/map/things.js';
 

@@ -5,6 +5,7 @@
 import { isAircraft } from '../../core/kinds.js';
 import { drawnNames, map, toLatLng } from '../rp.js';
 import { offset } from '../../core/geo.js';
+import { placesOnRoute, shortNames } from '../../export/way_names.js';
 import { t } from '../i18n.js';
 import { systemName } from '../names.js';
 import { distanceText } from '../units.js';
@@ -18,9 +19,6 @@ const GAP_PX = 24, ABOVE_PX = 38;
 const LINE_PX = 18;               // from the line around what is in hand to the middle of its label
 const MOST_THREATS = 14, MOST_FLIGHTS = 7, MOST_UNITS = 300;
 const LONGEST = 24;
-const ALONG = [1 / 2, 1 / 3, 2 / 3, 1 / 5, 4 / 5]; // where a name may stand on a leg, and where its number may
-const ALONG_CLOSER = [...ALONG, 2 / 5, 3 / 5, 1 / 4, 3 / 4, 1 / 10, 9 / 10];
-const APART_PX = 16;              // closer than that to another route, a name could be that of the other one
 
 const cut = text => (text.length > LONGEST ? `${text.slice(0, LONGEST - 1)}…` : text);
 
@@ -44,40 +42,6 @@ export function placeLabels(labels, taken, size, widthOf = text => text.length *
     placed.set(key, spot);
   }
   return placed;
-}
-
-/**
- * The places for a name on a route, the best first: away from the other routes, on the longest legs, in their middle. Pure.
- * @typedef {{ x: number, y: number }} Point
- * @param {Point[]} route @param {Point[][]} others  in pixels @param {number[]} [along]  the parts of a leg to try
- * @returns {Point[]}
- */
-export function placesOnRoute(route, others, along = ALONG) {
-  const legsOf = points => points.slice(1).map((to, i) => [points[i], to]), theirs = others.flatMap(legsOf);
-  const between = ([a, b], part) => ({ x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part });
-  const legs = legsOf(route).sort((a, b) => lengthOf(b) - lengthOf(a));
-  const places = along.flatMap(part => legs.map(leg => between(leg, part)));
-  const isApart = place => theirs.every(leg => toLeg(place, leg) >= APART_PX);
-  return [...places.filter(isApart), ...places.filter(place => !isApart(place))];
-}
-
-/**
- * A few letters for each of these names, where the whole of it has no room: the number at its end, the same as on the timeline. None when
- * two of them would then read the same. Pure.
- * @param {string[]} names @returns {string[]}  '' without any
- */
-export function shortNames(names) {
-  const numbers = names.map(name => name.match(/\d+$/)?.[0] ?? '');
-  return numbers.map((number, i) => (number !== names[i] && numbers.indexOf(number) === numbers.lastIndexOf(number) ? number : ''));
-}
-
-const lengthOf = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y);
-
-/** From a point to the closest one of a leg. */
-function toLeg({ x, y }, [a, b]) {
-  const [right, down] = [b.x - a.x, b.y - a.y], square = right ** 2 + down ** 2;
-  const part = square ? Math.min(1, Math.max(0, ((x - a.x) * right + (y - a.y) * down) / square)) : 0;
-  return Math.hypot(a.x + right * part - x, a.y + down * part - y);
 }
 
 function boxOf({ x, y, text, align }, widthOf) {
@@ -173,7 +137,7 @@ export function labelLayer() {
     const numbers = isShort ? shortNames(alike.map(({ view }) => view.name)) : [];
     return all.filter(thing => thing !== selected).map(thing => {
       const others = all.filter(other => other !== thing).map(wayOf), number = numbers[alike.indexOf(thing)];
-      const text = number || cut(thing.view.name), places = placesOnRoute(wayOf(thing), others, number ? ALONG_CLOSER : ALONG);
+      const text = number || cut(thing.view.name), places = placesOnRoute(wayOf(thing), others, Boolean(number));
       return { key: `way ${thing.key}`, side: thing.view.players ? 'ink' : thing.side,
         spots: places.map(place => ({ ...place, text, align: 'centre' })) };
     });
