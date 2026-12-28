@@ -29,9 +29,9 @@ export const LOOK = {
 
 /** The look of a static of the mission, or null for what is not one. @param {object} unit  its table @returns {Look | null} */
 export function lookOf(unit) {
-  const said = Object.entries(LOOK.properties).flatMap(([field, schema]) => {
-    const value = get(unit, field);
-    return problemWith(schema, value) ? [] : [[field, value]];
-  });
-  return get(unit, 'category') === undefined ? null : Object.freeze(Object.fromEntries(said));
+  if (get(unit, 'category') === undefined) return null;
+  const said = Object.entries(LOOK.properties)
+    .map(([field, schema]) => [field, get(unit, field), schema])
+    .filter(([, value, schema]) => !problemWith(schema, value));
+  return Object.freeze(Object.fromEntries(said));
 }
