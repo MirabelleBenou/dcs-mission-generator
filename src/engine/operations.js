@@ -78,8 +78,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
     : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
   const refused = isTeam ? writeTasks(context, flights, written, idOf) : [];
-  const commonMhz = isTeam ? writeRadios(context, flights, written) : null;
-  const together = isTeam ? packageOf(context, flights, written, idOf, commonMhz) : null;
+  const together = isTeam ? packageOf(context, flights, written, idOf, writeRadios(context, flights, written)) : null;
   // the briefing finds each flight of a team by its slot
   if (together) flights.forEach(({ slot }) => { if (written[slot].index !== undefined) slots[slot] = written[slot].index; });
   // a column that is there before the players is no longer to be stopped
@@ -375,13 +374,13 @@ function writeTasks({ push, forFlight }, flights, written, idOf) {
 
 /**
  * One frequency for each flight that we place, and one that all of them share, on the first channels of the players.
- * @returns {number|null} the shared one
+ * @returns {ReturnType<typeof tuneTeam>} what was given
  */
 function writeRadios({ world: { tables, mission, order }, push, forFlight }, flights, written) {
   // those that are given up count no more: what replaces them would tell them
   const isGivenUp = new Set(flights.filter((f) => f.isRetuned).map(({ group }) => group.id));
   const taken = mission.groups.filter(({ id }) => !isGivenUp.has(id)).map((g) => g.frequencyMhz).filter(Boolean);
-  const { commonMhz, bySlot } = tuneTeam(flights, { tables, taken, shared: order.players.commonMhz });
+  const given = tuneTeam(flights, { tables, taken, shared: order.players.commonMhz }), { commonMhz, bySlot } = given;
   flights.forEach(({ slot, type, crew, group, isRetuned }) => forFlight({ slot }, () => {
     const { ref: groupId, index } = written[slot];
     const ownMhz = bySlot[slot];
@@ -391,25 +390,27 @@ function writeRadios({ world: { tables, mission, order }, push, forFlight }, fli
     const unitIds = group ? group.units.map(({ id }) => id) : `$${index}.unitIds`;
     if (set) push('set_radio', { unitIds, ...set, touch: false });
   }));
-  return commonMhz;
+  return given;
 }
 
 /**
  * Who does what, for the briefing and the screen: those too whose route is their author's, at the hours that it has. One that has no route
  * at all, and that somebody locked, has nothing to tell.
  */
-function packageOf({ scene }, flights, written, idOf, commonMhz) {
+function packageOf({ world: { mission: { last } }, scene }, flights, written, idOf, { commonMhz, bySlot }) {
   const told = flights.filter((f) => !f.group || f.routable || f.fixed);
   // alone and without anybody over the objective, a flight has no hour to share
   if (told.length < 2 && !told.some((f) => f.part === 'main' && !f.fixed)) return null;
   return {
-    atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }), tuning: BY_RANK,
+    atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
     flights: told.map((flight) => {
       const { slot, type, count, part, teamRole, crew, base, target, hours: { startS, takeOffS, onStationS, untilS, lateS } } = flight;
       const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);
       return {
         slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
         startS, takeOffS, onStationS, untilS, ...(isOver && { atS: onStationS }),
+        // one that was there keeps its frequency: that of an older draw still tells the seed that it came from
+        ...((bySlot[slot] || last.tuned.includes(written[slot].name)) && { tuning: BY_RANK }),
         // no hour at its points: DCS counts them from its start, without the engines
         ...((lateS || flight.isUnlocked) && { lateS: lateS || SESSION[flight.category].startUpMin * 60 }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not

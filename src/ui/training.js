@@ -70,9 +70,11 @@ function keptLines(state, { stays, left }) {
   };
   return [
     line('stays', [...stays.groups, ...stays.targets.map(target => targetTitle(state, target)), counted('zones', stays.zones),
-      counted('triggers', stays.triggers), named('scripts', stays.scripts)]),
+      counted('triggers', stays.triggers), counted('shown', stays.files), named('scripts', stays.scripts)]),
     stays.aim && notice({ title: t('training.aim'), text: t('training.aim.stays', { name: titleOfAim(stays.aim) }) }),
     stays.aiming.length > 0 && notice({ title: t('training.aiming'), text: t('training.aiming.text', { names: stays.aiming.join(', ') }) }),
+    stays.numbered.length > 0
+      && notice({ title: t('training.numbered'), text: t('training.numbered.text', { names: stays.numbered.join(', ') }) }),
     line('left', [left.aim && t('training.aim.left', { name: titleOfAim(left.aim) }), counted('radios', left.radios),
       counted('sentences', left.sentences), counted('told', left.triggers), named('toldScripts', left.scripts),
       counted('goals', left.goals), counted('touched', left.touched), counted('drawings', left.drawings), counted('files', left.files)]),

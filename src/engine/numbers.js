@@ -1,6 +1,7 @@
 /**
- * The numbers of the flights that go from a mission into its training. DCS and our core count on from the last one given: that of a flight
- * says how many groups and vehicles were there before it, and so do the number on its side and its callsign.
+ * The numbers of what goes from a mission into its training. DCS and our core count on from the last one given: that of a flight, or of
+ * what was placed after the draw, says how many groups and vehicles were there before it, and so do the number that an aircraft wears and
+ * its callsign.
  */
 
 import { callsignsOfFlight } from '../core/callsigns.js';
@@ -13,39 +14,48 @@ const usualOnboard = (id) => String(id).padStart(3, '0').slice(-3);
 
 /**
  * The first numbers that nobody who stays has, and that nothing there still says: the task of a group whose target is gone would go for
- * the players. A flight that a trigger or a stock of the file names by its number keeps its own: it would no longer be found.
+ * the players. A number that a trigger, a script or the stock of another says stays: who has it would no longer be found.
  * @param {object} state the mission without its draw, its flights with nothing to do yet
- * @param {{ wasId: number }[]} flights
- * @returns {Map<number, { group: number, units: Map<number, number> }>} by the number that the flight had
+ * @param {number[]} moving the groups that take new numbers, the flights first
+ * @param {string[]} texts those of the scripts that stay: a number in one may be that of a group
+ * @returns {{ group: Map<number, number>, unit: Map<number, number>, held: string[] }} the new number of each that has another; held: the
+ *   names of the groups that keep one all the same, their own or that of a vehicle
  */
-export function newNumbers(state, flights) {
-  const all = groups(state), isOurs = new Set(flights.map(({ wasId }) => wasId));
-  const isNamed = ({ id }) => referencesTo(state, [{ kind: 'group', id }])
-    .some(({ by, breaks }) => breaks && !(by.kind === 'group' && isOurs.has(by.id)));
-  const views = flights.map(({ wasId }) => all.find((g) => g.id === wasId)), held = new Set(views.filter(isNamed));
-  const others = all.filter((g) => !isOurs.has(g.id) || held.has(g));
-  const [groupIds, unitIds] = [new Set(others.map((g) => g.id)), new Set(others.flatMap((g) => g.units.map((u) => u.id)))];
-  const said = mentionedNumbers(state);
-  const next = (taken) => {
-    let id = 1;
-    while (taken.has(id) || said.has(id)) id++;
-    taken.add(id);
-    return id;
+export function newNumbers(state, moving, texts) {
+  const all = groups(state), views = moving.map((id) => all.find((g) => g.id === id));
+  const written = new Set(texts.flatMap((text) => text.match(/\b\d+\b/g) ?? []).map(Number)), mentioned = mentionedNumbers(state);
+  // the tasks of the other groups follow, and its own stock does: only the rest holds a number
+  const outside = (refs) => referencesTo(state, refs).filter(({ by, breaks }) => breaks && by.kind !== 'group').length;
+  const unitRefs = (g) => g.units.map(({ id }) => ({ kind: 'unit', id }));
+  // what names one of its vehicles is said to name the group too
+  const isGroupHeld = (g) => written.has(g.id) || outside([{ kind: 'group', id: g.id }]) > outside(unitRefs(g));
+  const held = { group: views.filter(isGroupHeld).map((g) => g.id),
+    unit: views.flatMap(unitRefs).filter((ref) => written.has(ref.id) || outside([ref])).map(({ id }) => id) };
+  const idsOf = { group: (those) => those.map((g) => g.id), unit: (those) => those.flatMap((g) => g.units.map((u) => u.id)) };
+  const numbered = (kind) => {
+    const there = new Set(idsOf[kind](all)), taken = new Set([...idsOf[kind](all.filter((g) => !views.includes(g))), ...held[kind]]);
+    // what is said of somebody who is there follows him
+    const isFree = (id) => !taken.has(id) && (there.has(id) || !(mentioned.has(id) || written.has(id)));
+    let next = 0;
+    return new Map(idsOf[kind](views).filter((id) => !held[kind].includes(id)).map((id) => {
+      do next++; while (!isFree(next));
+      return [id, next];
+    }));
   };
-  return new Map(views.map((view) => [view.id, held.has(view)
-    ? { group: view.id, units: new Map(view.units.map(({ id }) => [id, id])) }
-    : { group: next(groupIds), units: new Map(view.units.map(({ id }) => [id, next(unitIds)])) }]));
+  const isHeld = (g) => held.group.includes(g.id) || g.units.some(({ id }) => held.unit.includes(id));
+  return { group: numbered('group'), unit: numbered('unit'), held: views.filter(isHeld).map(({ name }) => name) };
 }
 
-/** The table of a flight under its new numbers: what its aircraft name of each other follows, and so does the number on their side. */
-export function renumbered(table, { group, units }) {
-  const ids = { group: new Map([[get(table, 'groupId'), group]]), unit: units };
+/** The table of a group under these numbers: its own, those that its tasks and its links name, and the one that its aircraft wear. */
+export function renumbered(table, ids) {
   const cited = citationsOfGroup(table).filter(({ kind, id }) => ids[kind]?.has(id))
     .reduce((next, { kind, id, path }) => setIn(next, path, ids[kind].get(id)), table);
-  const own = get(cited, 'units');
-  return assign(cited, { groupId: group, units: relist(own, list(own).map((unit) => {
-    const was = get(unit, 'unitId'), id = units.get(was);
-    return assign(unit, { unitId: id, ...(get(unit, 'onboard_num') === usualOnboard(was) && { onboard_num: usualOnboard(id) }) });
+  const was = get(table, 'groupId'), own = get(cited, 'units'), isMoved = (unit) => ids.unit.has(get(unit, 'unitId'));
+  if (!ids.group.has(was) && !list(own).some(isMoved)) return cited;
+  return assign(cited, { groupId: ids.group.get(was) ?? was, units: relist(own, list(own).map((unit) => {
+    if (!isMoved(unit)) return unit;
+    const id = get(unit, 'unitId'), unitId = ids.unit.get(id);
+    return assign(unit, { unitId, ...(get(unit, 'onboard_num') === usualOnboard(id) && { onboard_num: usualOnboard(unitId) }) });
   })) });
 }
 

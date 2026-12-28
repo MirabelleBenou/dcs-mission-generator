@@ -6,6 +6,7 @@
 import { runOperation } from '../core/ops/registry.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
 import { isRouteOurs, isStartOurs } from './flights.js';
+import { BY_RANK } from './frequencies.js';
 
 const isDrawn = ({ meta }) => Boolean(meta) && meta.source === 'generated';
 /** A site is one thing, whatever the number of its groups. A mission saved before sites had a name has one per group. */
@@ -105,14 +106,16 @@ function notesOf(state) {
   const listOf = (name, isGood) => (summary && Array.isArray(summary[name]) ? summary[name].filter((v) => v && isGood(v)) : []);
   const { base, objective, meeting } = summary || {};
   const isPlace = (p) => Boolean(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
+  const flights = (Array.isArray(summary?.package?.flights) ? summary.package.flights : []).filter(Boolean);
   return {
     airbases: listOf('airbases', (a) => Number.isInteger(a.airbaseId) && (a.side === 'blue' || a.side === 'red')),
     routes: listOf('routes', (r) => Number.isInteger(r.groupId) && Array.isArray(r.points) && r.points.every(Boolean)),
     baseId: base && Number.isInteger(base.airfieldId) ? base.airfieldId : null,
     signals: listOf('signals', (s) => Number.isInteger(s.sentenceId) && typeof s.site === 'string'),
     // what each flight went for, by its name
-    aims: Object.fromEntries((Array.isArray(summary?.package?.flights) ? summary.package.flights : [])
-      .filter((f) => f && Number.isInteger(f.targetId)).map((f) => [f.name, f.targetId])),
+    aims: Object.fromEntries(flights.filter((f) => Number.isInteger(f.targetId)).map((f) => [f.name, f.targetId])),
+    // those whose frequency comes from their rank, by their names
+    tuned: flights.filter((f) => f.tuning === BY_RANK).map((f) => f.name),
     objective: isPlace(objective) ? { x: objective.x, y: objective.y } : null,
     meeting: isPlace(meeting) && Number.isFinite(meeting.atS) ? { x: meeting.x, y: meeting.y, atS: meeting.atS } : null,
   };

@@ -16,7 +16,7 @@ const APART_MHZ = 1;
 const USUAL_BANDS = [[118, 148]];
 const OWN_STEP_MHZ = 0.1;
 
-/** What `summary.package.tuning` says of frequencies that follow this rule: those of an older draw tell its seed. */
+/** What `tuning` says, in the notes of a draw, of a flight whose frequency follows this rule: that of an older draw tells its seed. */
 export const BY_RANK = 'rank';
 
 /**

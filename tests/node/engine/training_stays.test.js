@@ -87,8 +87,7 @@ test('what somebody made the objective stays the objective around the same place
   const before = apply(blank(), [{ op: 'add_group', input: { side: 'red', country: 'CJTF Red', pos, name: 'Le dépôt', units } }], syria);
   const { id } = named(before, 'Le dépôt'), mission = real({ objective: { groupId: id }, players: { flights: [HINDS] } }, before);
   const [same, twin] = ['same', 'twin'].map((around) => train(mission, { around }));
-  assert.equal(same.state.meta.objective.group, id);
-  assert.notEqual(twin.state.meta.objective.group, id);
+  assert.equal(same.state.meta.objective.group, named(same.state, 'Le dépôt').id);
   assert.deepEqual([same.stays.groups, same.stays.aim, same.left.aim], [['Le dépôt'], { group: 'Le dépôt' }, null], 'it is said');
   assert.ok(away(named(same.state, 'Le dépôt'), pos) < 1);
   // elsewhere, it would be the answer: it does not go, and that is said
@@ -180,11 +179,12 @@ test('frequencies come from the rank of the flights and not from the seed; those
   const heard = (state) => [teamOf(state).commonMhz, ...flights(state).map((g) => g.frequencyMhz)];
   const [one, two] = ['F1', 'F2'].map((seed) => real({ seed }));
   assert.deepEqual(heard(one), heard(two));
-  const { generator } = one.meta, { tuning, ...team } = generator.summary.package;
-  assert.ok(tuning);
+  const { generator } = one.meta, team = generator.summary.package;
+  assert.ok(team.flights.every(({ tuning }) => tuning), 'the notes say so of each');
+  const old = team.flights.map(({ tuning: _, ...flight }) => flight);
   const jets = inSlot(one, 'flight3')[0];
   const older = withMeta(apply(one, [{ op: 'set_group', input: { groupId: jets.id, frequencyMhz: 251, touch: false } }], syria),
-    { generator: { ...generator, summary: { ...generator.summary, package: { ...team, commonMhz: 249.5 } } } });
+    { generator: { ...generator, summary: { ...generator.summary, package: { ...team, flights: old, commonMhz: 249.5 } } } });
   const { state, left } = train(older);
   assert.equal(left.radios, 4);
   assert.deepEqual(heard(state), heard(two));

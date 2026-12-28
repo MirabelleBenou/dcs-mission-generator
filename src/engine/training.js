@@ -45,10 +45,11 @@ const FOR_THE_SCREEN = new Set(['FAR_FROM_ASKED', 'FARP_POSSIBLE']);
 /**
  * @typedef {{ group?: string, target?: object }} Aim what somebody made the objective himself: the name of a group, or a target
  * @typedef {object} Stays what is in the training as it was in the mission, where it was: `groups`, their names; `aiming`, those of them
- *   that went for a group of the draw; `targets`; how many `zones` and `triggers` of the file; `scripts`, their names; `aim`
+ *   that went for a group of the draw; `numbered`, those that keep a number, since a trigger or a script says it; `targets`; how many
+ *   `zones`, `triggers` of the file and `files`, the pictures and sounds of these; `scripts`, their names; `aim`
  * @typedef {object} Left what is not: `aim`; how many `sentences`, `triggers` that named something of the draw, `goals`, `drawings`,
- *   `files` (pictures, pages for the knee), `radios` that gave the seed of an older draw, groups of the draw that somebody had `touched`;
- *   `scripts`, the names of those that spoke of it
+ *   `files` (pictures, pages for the knee), `radios` that may tell the seed of an older draw, groups of the draw that somebody had
+ *   `touched`; `scripts`, the names of those that spoke of it
  *
  * @param {import('../core/state.js').State} state the mission, which does not change
  * @param {{ terrain: object, tables: object, random: () => number, around?: 'same'|'twin', easier?: boolean, lang?: string }} wanted
@@ -81,10 +82,10 @@ export function trainingKeeps(state, { terrain, tables, around }) {
 }
 
 /** One draw. It is no training when a flight stayed where it was, or when the objective is not where it was asked. */
-function tryOnce(state, { state: empty, flights, restore, isKnown, order, stays }, { terrain, tables, random, around, nth }) {
+function tryOnce(state, { state: empty, flights, restore, isKnown, order, stays, aimId }, { terrain, tables, random, around, nth }) {
   const { objective: real, name } = placeOf(state);
   const seed = seedFrom(random);
-  const given = givenObjective(state, stays);
+  const given = givenObjective(stays, aimId);
   const near = given ? null : nearby(random, terrain, real, AROUND[around], nth);
   if (!given && !near) return { problem: { code: 'NO_PLACE' } };
   const { kind } = order.objective, isLoose = around === 'twin' && nth >= SAME_KIND_TRIES, { kinds } = GENRES[order.genre];
@@ -125,10 +126,10 @@ function tryOnce(state, { state: empty, flights, restore, isKnown, order, stays 
 
 const placeOf = (state) => ({ objective: state.meta.generator.summary.objective, name: briefing(state).title });
 
-/** What the user made the objective himself, when it is still there: it keeps its number, and is still the objective. */
-function givenObjective({ meta: { objective } }, { aim }) {
+/** What the user made the objective himself, when it is still there: it is still the objective. */
+function givenObjective({ aim }, aimId) {
   if (!aim) return null;
-  return { kind: 'any', ...(aim.target ? { targetId: aim.target.id } : { groupId: objective.group }) };
+  return { kind: 'any', ...(aim.target ? { targetId: aim.target.id } : { groupId: aimId }) };
 }
 
 /** A place on the ground at that distance from the real one, any way round; null when the sea or the edge of the map is everywhere. */
