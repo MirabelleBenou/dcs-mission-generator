@@ -15,7 +15,7 @@ from extract_roads import SIDE, metres_per_pixel
 from ground import WATER
 from lines import distances, sample
 from projection import to_pixels
-from skeleton import DECKS, road_colours
+from skeleton import DECKS, read, road_colours
 from theatres import GRIDS
 from tiles import TILE, Tiles
 
@@ -45,15 +45,6 @@ def scene_of(square, water):
             scene[np.abs(colours - deck).max(2) <= BLEND] = DECK
         scene[np.abs(colours - water).max(2) <= BLEND] = RIVER
         out[y:y + TILE, x:x + TILE] = scene
-    return out
-
-
-def read(pixels, points):
-    """The values of an image at some points, 0 outside."""
-    column, row = np.round(points).astype(int).T
-    inside = (column >= 0) & (row >= 0) & (column < pixels.shape[1]) & (row < pixels.shape[0])
-    out = np.zeros(len(points), pixels.dtype)
-    out[inside] = pixels[row[inside], column[inside]]
     return out
 
 

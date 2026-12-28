@@ -62,7 +62,8 @@ On Germany (`--theatre GermanyCW` for every tool) the tiles of zoom 14 cover the
 ```sh
 python3 extract_cover.py     --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --out .work/cover.npz
 python3 extract_buildings.py --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --out .work/buildings.npz
-python3 extract_roads.py     --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --tolerance 2 --out .work/roads.npz
+python3 extract_roads.py     --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --tolerance 2 --out .work/read.npz
+python3 borders.py           --theatre GermanyCW --tiles <F10 tiles> --roads .work/read.npz --out .work/roads.npz
 python3 extract_railways.py  --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --tolerance 5 --out .work/rails.npz
 python3 extract_bridges.py   --theatre GermanyCW --tiles <F10 tiles> --source "DCS F10 map tiles, zoom 14" --roads .work/roads.npz --rails .work/rails.npz --out .work/bridges.npz
 ```
@@ -75,6 +76,8 @@ python3 roads.py    --theatre GermanyCW --layers <edition> --fine .work/roads.np
 python3 railways.py --theatre GermanyCW --tiles .work/rails.npz --out .work/sections
 python3 bridges.py  --theatre GermanyCW --found .work/bridges.npz --out .work/sections
 ```
+
+The borders between countries are thin red lines too, some in the middle of a river: `borders.py` takes them out of the roads.
 
 Where there is no tile, the slope is said to be 90°, and nothing is placed there.
 

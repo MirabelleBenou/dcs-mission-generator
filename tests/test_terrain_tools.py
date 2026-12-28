@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / 'tools' / 'terrain'))
 import airfields  # noqa: E402
 import altitude  # noqa: E402
 import assemble  # noqa: E402
+import borders  # noqa: E402
 import bridges  # noqa: E402
 import buildings  # noqa: E402
 import extract_bridges  # noqa: E402
@@ -46,6 +47,7 @@ ZOOM = 14
 # blue, green, red
 BARE, RED, GREY, GREEN, SHADED, ORANGE = (90, 160, 200), (10, 20, 160), (60, 75, 80), (20, 95, 100), (12, 83, 88), (68, 166, 240)
 BLUE, DECK, BLACK, CROSS = (138, 130, 36), (126, 150, 150), (0, 0, 0), (0, 0, 255)
+ROAD, BORDER = (6, 19, 134), (37, 67, 178)
 
 
 def at(x, y):
@@ -291,6 +293,18 @@ def test_the_sign_of_a_hospital_is_not_a_road(tmp_path, small):
     cv2.circle(sheet.image, centre.tolist(), 25, CROSS, 2)
     sheet.road((2200, 1500), (2400, 1500), colour=CROSS, width=6)
     assert parts_of(sheet.save(tmp_path / 'tiles')) == pytest.approx([4700], rel=0.02)
+
+
+def test_a_border_is_not_a_road(tmp_path, small):
+    sheet = Map()
+    sheet.road((1600, -800), (1600, 3900), colour=ROAD)
+    sheet.road((-800, 1500), (4000, 1500), colour=ROAD)
+    sheet.road((-800, 700), (4000, 2700), colour=BORDER)
+    directory = sheet.save(tmp_path / 'tiles')
+    found, _ = extract_roads.extract('Syria', directory, ZOOM)
+    assert sum(map(lines.length, found)) == pytest.approx(4700 + 4800 + 5200, rel=0.02)
+    kept = borders.without_borders(found, 'Syria', tiles.Tiles(directory, ZOOM))
+    assert sum(map(lines.length, kept)) == pytest.approx(4700 + 4800, rel=0.02)
 
 
 def test_railways_water_and_bridges_are_read(monkeypatch, tmp_path, small):

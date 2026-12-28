@@ -15,6 +15,15 @@ DECKS = [(126, 150, 150), (106, 149, 169), (51, 75, 77)]
 WIDEST_DECK = 13
 
 
+def read(pixels, points):
+    """The values of an image at some points, 0 outside."""
+    column, row = np.round(points).astype(int).T
+    inside = (column >= 0) & (row >= 0) & (column < pixels.shape[1]) & (row < pixels.shape[0])
+    out = np.zeros(len(points), pixels.dtype)
+    out[inside] = pixels[row[inside], column[inside]]
+    return out
+
+
 def road_colours(image):
     """Marks the pixels that are surely a road (red, or red darkened by the relief), and those that are likely one."""
     s = image.astype(np.int16)
