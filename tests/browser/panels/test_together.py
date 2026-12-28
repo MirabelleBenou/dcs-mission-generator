@@ -113,6 +113,7 @@ def outside(frame, spots):
 
 def fly_by_themselves(mission):
     """All the flights of the order but the first one go to the AI."""
+    mission.unfold()                                                  # several flights are a line each
     for i in (1, 2, 3):
         mission.field(f'order.crew.{i}=ai').click()
 
