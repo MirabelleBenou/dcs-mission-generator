@@ -65,13 +65,6 @@ export function refsOf(state, ref) {
 export const refsTogether = (session, ref) => refsOf(session.store.state,
   { ...ref, alone: ref.kind === 'group' && !isTogether(session, ref.id) });
 
-/** « 9 ensembles, 14 groupes »: the lines of the list, then what DCS has. @param {Object} state @param {GroupView[]} [some] */
-export function countOf(state, some = groups(state)) {
-  const sets = new Set(some.map(({ id }) => setOf(state, id))).size;
-  return { sets, groups: some.length, text: sets === some.length ? t('count.groups', { n: sets })
-    : `${t('count.sets', { n: sets })}, ${t('count.groups', { n: some.length })}` };
-}
-
 /** A locked group stays where it is: the next draw keeps it, and no hand moves it, turns it or takes it away. */
 export const isLocked = group => Boolean(group.meta?.locked);
 

@@ -20,7 +20,6 @@ import { titleOf } from './titles.js';
 import { openDrawings, whoSees } from './panels/briefing/drawings.js';
 import { checksOf } from './panels/checks.js';
 import { sayRefusal } from './refusals.js';
-import { countOf } from './sets.js';
 import { toldChoice, toldWith, warningsList } from './told.js';
 
 /**
@@ -66,7 +65,7 @@ function countsText(state) {
   const all = groups(state), ground = all.filter(({ category }) => category === 'vehicle')
     .reduce((sum, { units }) => sum + units.length, 0);
   const seats = all.reduce((sum, { players }) => sum + players, 0);
-  return [t('finish.ground', { n: ground }), countOf(state).text, t('finish.seats', { n: seats })].join(', ') + '.';
+  return [t('finish.ground', { n: ground }), t('count.groups', { n: all.length }), t('finish.seats', { n: seats })].join(', ') + '.';
 }
 
 function checksLine(app) {

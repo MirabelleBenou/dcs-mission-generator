@@ -25,6 +25,8 @@
  * @property {(ref: { kind: string, id: number, point?: number | null, way?: boolean }) => void} show  the map goes there; `way`: it shows
  *   all of the route of a group
  * @property {(fn: (ref: Object) => void) => (() => void)} onShow  for the map alone
+ * @property {((job: string, field: string, onPick: (value: *) => string) => void) | undefined} pickTarget  what a task is about, shown
+ *   with a finger on the map (`pickTarget` of equipment/target.js); undefined where there is none
  */
 import { groupById, groupOfUnit, zones } from '../core/views.js';
 
@@ -32,10 +34,10 @@ const NONE = Object.freeze([]);
 export const TOOL_NAMES = ['choose', 'unit', 'template', 'building', 'target', 'flight'];
 
 /**
- * @param {{ store: Object, sayRefusal?: (error: { code: string, params: Object }) => void }} parts
+ * @param {{ store: Object, sayRefusal?: (error: { code: string, params: Object }) => void, pickTarget?: Session['pickTarget'] }} parts
  * @returns {Session}
  */
-export function createSession({ store, sayRefusal = () => {} }) {
+export function createSession({ store, sayRefusal = () => {}, pickTarget }) {
   const chosen = channel(null), many = channel(NONE), tool = channel({ name: 'choose', options: {} }), shown = channel(null);
   const optionsOf = Object.fromEntries(TOOL_NAMES.map(name => [name, {}]));
 
@@ -75,6 +77,7 @@ export function createSession({ store, sayRefusal = () => {} }) {
 
   return {
     store,
+    pickTarget,
     run(op, input, labelKey) {
       const result = store.run(op, input, labelKey);
       if (!result.ok) sayRefusal(result.error);

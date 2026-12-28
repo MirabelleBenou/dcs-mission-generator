@@ -7,7 +7,8 @@ import { groupRef, heldBy } from './held.js';
 import { t } from './i18n.js';
 import { button, confirmLoss, message, openWindow } from './kit.js';
 import { outOfOrder } from './panels/asked.js';
-import { sayRefusal } from './refusals.js';
+import { askNewTarget, attacksOn } from './retarget.js';
+import { refusalText, sayRefusal } from './refusals.js';
 import { isSiteLocked, isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
 import { askSentences } from './spoken_of.js';
 import { groupOfRef } from './titles.js';
@@ -47,16 +48,26 @@ const askWhole = (set, id) => new Promise(answer => {
 export async function removeAnd(session, refs, label, after = []) {
   const said = await askSentences(session.store, refs);
   if (!said) return;
-  const run = evenIfReferenced => session.store.run('apply_batch',
-    { label, operations: [...said.before, { op: 'delete_objects', input: { refs, evenIfReferenced } }, ...after] }, label);
+  const run = (evenIfReferenced, first = [], options = {}) => session.store.run('apply_batch', { label, ...options,
+    operations: [...said.before, ...first, { op: 'delete_objects', input: { refs, evenIfReferenced } }, ...after] }, label);
   const { state } = session.store, done = result => result.ok && sayOutOfOrder(state, session.store.state);
   const result = run(false);
   if (result.ok) return void done(result);
   const { code, params } = result.error.params;
   if (code !== 'STILL_REFERENCED') return void sayRefusal(result.error);
   if (params.references.every(said.isKnown)) return void done(run(true));
-  const text = citedText(params.references);
-  if (await confirmLoss({ title: t('delete.named.title'), text, verb: t('delete.named.verb') })) done(run(true));
+  const attacks = attacksOn(state, refs), isAttack = ({ as, by, index }) => as === 'task' && attacks.some(({ groupId, index: at }) =>
+    groupId === by.id && at === index);
+  const text = citedText(state, params.references.filter(reference => !said.isKnown(reference) && !isAttack(reference)));
+  if (attacks.length) {
+    return void await askNewTarget(session, { refs, attacks, others: text, run: (first, options) => {
+      const given = run(true, first, options);
+      if (!options?.dryRun) done(given);
+      return given.ok ? '' : refusalText(given.error);
+    } });
+  }
+  const options = { title: t('delete.named.title'), text: t('delete.named.text', { list: text }), verb: t('delete.named.verb') };
+  if (await confirmLoss(options)) done(run(true));
 }
 
 /** A flight that the generator was asked for would come back with the next draw: it is no longer asked for, and that is said. */

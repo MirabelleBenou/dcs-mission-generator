@@ -2,11 +2,13 @@
 import { flightRole } from '../../core/roles.js';
 import { heldSites, siteOf } from '../../engine/clean.js';
 import { loadTables } from '../../core/tables.js';
+import { withMeta } from '../../core/state.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
 
 const MODERN_FROM = 1992;
+export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };
 const SEED_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -26,7 +28,47 @@ export function freshOrder() {
 /** What the form held at the last draw of a mission, or null. The first missions knew no other genre than the strike. */
 export function lastForm(state) {
   const form = state.meta.generator?.order?.form;
-  return form ? { genre: 'strike', ...form, ...(form.flights && { flights: cardsLeft(state, form.flights) }) } : null;
+  if (!form) return null;
+  const flights = form.flights && cardsLeft(state, form.flights).map(card => asItIs(state, card));
+  return { genre: 'strike', ...form, ...(flights && { flights }) };
+}
+
+/** A card whose flight was given another aircraft, or was made larger, asks for what stands there. */
+function asItIs(state, card) {
+  if (card.placed === undefined || isOffMap(state, card)) return card;
+  const { units } = groupById(state, card.placed), [{ type }] = units;
+  return card.type === type && card.count === units.length ? card : { ...card, type, count: units.length };
+}
+
+/** No group has this number. */
+const NOWHERE = 0;
+
+/**
+ * The mission with the cards of its order bound to their flights, when it was drawn before they were noted: by the place that each had,
+ * else by what it is made of. One that has no flight was taken away since, unless the draw had found no place for it. To do when it is
+ * opened: once a flight is gone, nobody can tell any more.
+ */
+export function withOldCards(state) {
+  const { generator } = state.meta, form = generator?.order?.form;
+  if (!form?.withFlights || !Array.isArray(form.flights) || form.flights.some(({ placed }) => placed !== undefined)) return state;
+  const drawn = groups(state).filter(isDrawn);
+  const free = drawn.filter(group => group.meta.role === 'flight' && group.side === form.side);
+  if (!free.length) return state;
+  const take = test => {
+    const at = free.findIndex(test);
+    return at < 0 ? undefined : free.splice(at, 1)[0].id;
+  };
+  const isLike = card => ({ units }) => units[0]?.type === card.type && units.length === card.count;
+  const inPlace = form.flights.map((card, i) => take(({ id, meta }) => [generator.slots?.[`flight${i + 1}`]].flat().includes(id)
+    || meta.slot === `flight${i + 1}`));
+  const refused = (generator.refused ?? []).filter(({ role }) => role === 'flight').map(({ params }) => params?.type);
+  const flights = form.flights.map((card, i) => {
+    const placed = inPlace[i] ?? take(isLike(card));
+    return placed === undefined && refused.includes(card.type) ? card : { ...card, placed: placed ?? NOWHERE };
+  });
+  // a patrol called the fighters then, whatever the box said: it says now that they are there
+  const fighters = form.fighters || drawn.some(group => group.meta.role === 'fighters');
+  return withMeta(state, { generator: { ...generator, order: { ...generator.order, form: { ...form, flights, fighters } } } });
 }
 
 // ---- a flight that is taken off the map goes out of the order

@@ -60,8 +60,7 @@ def test_the_list_counts_what_it_shows(online):
     total = mission.ask('list_objects', kind='group', limit=1)['total']
     assert lines < total
     page.locator('.mg-foot .mg-primary').click()
-    said = f"{mission.text('count.sets.other', n=lines)}, {mission.text('count.groups.other', n=total)}"
-    assert said in page.locator('.mg-window').inner_text()
+    assert mission.text('count.groups.other', n=total) in page.locator('.mg-window').inner_text()
 
 
 def test_what_nobody_could_look_at_is_not_good(online, small_miz):

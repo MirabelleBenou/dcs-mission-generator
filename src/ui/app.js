@@ -30,15 +30,18 @@
  * @property {boolean|null} ownBriefing       does the .miz take our briefing, when the user has said it
  * @property {'blue'|'red'|null} layersFor    who the layers that did not say it were for when the mission was opened
  */
-import { fileBriefing } from '../export/in_dcs.js';
+import { drawOf, fileBriefing } from '../export/in_dcs.js';
 import { onlySideOfPlayers, withLayerSides } from './layer_sides.js';
+import { withOldCards } from './panels/asked.js';
 import { createSession } from './session.js';
 
 /**
- * @param {{ sayRefusal?: (error: { code: string, params: Object }) => void }} [page]  how the page says that an operation was refused
+ * @param {{ sayRefusal?: (error: { code: string, params: Object }) => void,
+ *   pickTarget?: (app: App, job: string, field: string, onPick: (value: *) => string) => void }} [page]  how the page says that an
+ *   operation was refused, and how something is shown on its map
  * @returns {App}
  */
-export function createApp({ sayRefusal } = {}) {
+export function createApp({ sayRefusal, pickTarget } = {}) {
   const listeners = [];
   const tell = what => listeners.forEach(fn => fn(what));
   let came = null, first = null;                            // the open mission as it came, and once its old layers have a side
@@ -55,9 +58,11 @@ export function createApp({ sayRefusal } = {}) {
       app.work = { id, fileName, file, touched, intel, lang, side, ownBriefing };
       app.work.layersFor = layersFor === undefined ? onlySideOfPlayers(app) : layersFor;
       came = store.state;
-      first = withLayerSides(came, app.work.layersFor);
+      first = withOldCards(withLayerSides(came, app.work.layersFor));
+      // the same draw, told with more words: the briefing of the file is still that of this one
+      if (file.draw === drawOf(came)) app.work.file = { ...file, draw: drawOf(first) };
       store.begin(first);
-      app.session = createSession({ store, sayRefusal });
+      app.session = createSession({ store, sayRefusal, pickTarget: pickTarget && ((...what) => pickTarget(app, ...what)) });
       // the frame is slow to draw: it waits for the end of a gesture, and the map follows it
       store.subscribe(() => app.store === store && !store.gesturing && tell('state'));
       app.session.selection.subscribe(() => tell('selection'));

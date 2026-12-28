@@ -274,7 +274,7 @@ def test_the_budget_is_the_same_number_wherever_it_is_said(online):
         assert spent + left['points'] == summary['budget']
         mission.unfold()
         said = mission.page.locator('.mg-section', has_text=mission.text('list.draw')).inner_text()
-        assert mission.text('list.budget', points=spent, budget=summary['budget']) in said
+        assert mission.text('list.budget.other', n=spent, budget=summary['budget']) in said
         number = 'one' if left['points'] < 2 else 'other'
         assert (mission.text(f"unspent.{left['code']}.{number}", n=left['points']) in said) is (left['points'] > 0)
 

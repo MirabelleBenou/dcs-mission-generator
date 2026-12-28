@@ -453,11 +453,24 @@ export const onTheme = fn => uiThemeWatch(fn);
 /**
  * A short message at the bottom of the page.
  * @param {string} text
- * @param {{ kind?: 'info'|'done'|'error', action?: { label: string, run: () => void } }} [options]
+ * @param {{ kind?: 'info'|'done'|'error', action?: { label: string, run: () => void }, other?: { label: string, run: () => void } }}
+ *   [options]  `other`: a second thing to do, beside `action`
  */
-export function showMessage(text, { kind = 'info', action } = {}) {
+export function showMessage(text, { kind = 'info', action, other } = {}) {
   const type = { info: '', done: 'ok', error: 'err' }[kind];
   RPMM.showToast(kind === 'error' ? `⚠ ${text}` : text, { type, action: action && { label: action.label, fn: action.run } });
+  if (other) secondButton(other);
+}
+
+/** The message of the Route Planner has room for one button only. */
+function secondButton({ label, run }) {
+  const toast = document.getElementById('toast'), button = document.createElement('button');
+  Object.assign(button, { type: 'button', className: 'toast-action', textContent: label });
+  button.addEventListener('click', () => {
+    toast.classList.remove('show', 'act');
+    run();
+  });
+  toast.append(' ', button);
 }
 
 /**

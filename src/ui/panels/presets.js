@@ -1,6 +1,6 @@
 /**
  * « Compose for me »: three sets of flights that work together, with what each side flew in the year of the mission. They only fill the
- * cards: everything can be changed afterwards.
+ * cards: everything can be changed afterwards. The pilots are in the helicopters, and the AI flies the planes that go with them.
  */
 import { roleOptions, tooRecent } from '../../core/roles.js';
 
@@ -27,7 +27,8 @@ export const PRESETS = Object.keys(ROLES_OF);
  * @param {'alone' | 'supported' | 'full'} preset
  * @param {{ side: 'blue' | 'red', year: number }} mission
  * @param {Object} tables
- * @returns {{ flights: { type: string, count: number, airfieldId: null, role?: string }[], missing: { role: string, from: number }[] }}
+ * @returns {{ flights: { type: string, count: number, airfieldId: null, role?: string, crew?: 'ai' }[],
+ *   missing: { role: string, from: number }[] }}
  *   `missing`: the roles that this side had no aircraft for that year, and the year when one comes
  */
 export function composed(preset, { side, year }, tables) {
@@ -37,9 +38,19 @@ export function composed(preset, { side, year }, tables) {
   const firstYear = (role, when = year) => (can(role, when) ? when : firstYear(role, when + 1));   // each role has one today
   const helicopters = { type: known.helicopters.find(type => isThere(type)) ?? known.helicopters[0], count: 4, airfieldId: null };
   const roles = ROLES_OF[preset], found = roles.filter(role => can(role));
-  const planes = found.map(role => ({ type: can(role), count: 2, airfieldId: null, role }));
+  const planes = found.map(role => ({ type: can(role), count: 2, airfieldId: null, role, crew: 'ai' }));
   const missing = roles.filter(role => !can(role)).map(role => ({ role, from: firstYear(role) }));
   return { flights: [helicopters, ...planes], missing };
+}
+
+/**
+ * Who flies a card that gets another type: the planes that go with helicopters are for the AI, since the pilots are in these. One that was
+ * already a plane keeps whoever was chosen.
+ */
+export function crewFor(flights, index, type, tables) {
+  const isRotor = name => Boolean(tables.aircraft.types[name]?.helicopter);
+  const isTheirs = isRotor(flights[index].type) && !isRotor(type) && flights.some((flight, i) => i !== index && isRotor(flight.type));
+  return isTheirs ? { crew: 'ai' } : {};
 }
 
 const said = ({ type, count, airfieldId, role, crew }) => [type, count, airfieldId ?? null, role ?? null, crew ?? null].join();

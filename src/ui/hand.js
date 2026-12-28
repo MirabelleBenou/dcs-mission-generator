@@ -11,6 +11,9 @@ export const isInPieces = ({ type }) => IN_PIECES.includes(type);
 
 const isTyped = target => target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])');
 
+/** A click on the words of a box is followed by another one, on the box. */
+const isOnWords = target => Boolean(target.closest?.('label')) && !target.matches('input, button');
+
 /**
  * @returns {{ whenFree: (run: () => void, isElsewhere?: boolean) => void, isDone: () => void }}  `whenFree` runs now, or once the user has
  *   reached what he goes to, or has finished what he types; `isElsewhere`: what he types is on its way out; `isDone`: it was run by
@@ -24,41 +27,54 @@ export function lookAfter() {
   };
   const flush = () => {
     const run = waiting;
+    if (isDown || isTyping()) return;
     isDone();
     run?.();
   };
+  const isTyping = () => typing !== null && typing === document.activeElement;
+  /** Between two fields: the focus is on neither. */
   const leave = () => {
     isLeaving = true;
     setTimeout(() => {
       isLeaving = false;
-      if (!isDown && !isTyping()) flush();
+      flush();
     });
   };
-  const isTyping = () => typing !== null && typing === document.activeElement;
-  const isStill = target => document.activeElement === target && !isDown;
   document.addEventListener('pointerdown', () => { isDown = true; }, true);
-  // after the click that comes with the release: it needs the button that was pressed
   for (const name of ['pointerup', 'pointercancel']) {
-    document.addEventListener(name, () => setTimeout(() => {
-      isDown = false;
-      if (!isTyping()) flush();
-    }), true);
+    document.addEventListener(name, () => {
+      isLeaving = false;
+      // the click comes just after, and needs what was pressed; a hand that slid away gives none
+      setTimeout(() => {
+        isDown = false;
+        flush();
+      });
+    }, true);
   }
+  // the click comes last: the focus is where it goes, and what was pressed does its work on the page that it was pressed on
+  document.addEventListener('click', () => { [isDown, isLeaving] = [false, false]; }, true);
+  document.addEventListener('click', ({ target }) => isOnWords(target) || flush());
   document.addEventListener('input', ({ target }) => { typing = isTyped(target) ? target : null; }, true);
   document.addEventListener('change', ({ target }) => {
     if (!isInPieces(target)) typing = null;
-    if (!isStill(target)) leave();
+    if (isTyped(target) && document.activeElement !== target) leave();
   }, true);
-  document.addEventListener('keydown', ({ key }) => key === 'Tab' && leave(), true);
-  document.addEventListener('blur', () => {
+  document.addEventListener('keydown', ({ key }) => {
+    if (key === 'Tab') leave();
+    if (key === 'Enter') typing = null;                        // an hour is whole, and is heard just after this
+  }, true);
+  document.addEventListener('blur', ({ target }) => {
     typing = null;
-    leave();
+    if (target !== window && isTyped(target)) leave();
   }, true);
   return { isDone, whenFree(run, isElsewhere = false) {
     if (!isLeaving && (isElsewhere || !isTyping())) return run();
     clearTimeout(limit);
     waiting = run;
-    if (isDown) limit = setTimeout(flush, LONGEST_MS);
+    if (isDown) limit = setTimeout(() => {
+      isDown = false;
+      flush();
+    }, LONGEST_MS);
     return undefined;
   } };
 }

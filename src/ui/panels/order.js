@@ -1,8 +1,6 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 import { draw } from '../../engine/draw.js';
-import { farDrawings } from '../../export/drawn_places.js';
-import { firstNames } from '../../export/f10.js';
-import { showDraw, showPlaces } from '../map/map.js';
+import { showDraw } from '../map/map.js';
 import { blankMission } from '../../core/blank.js';
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
@@ -13,9 +11,9 @@ import { localName } from '../names.js';
 import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
-import { countOf } from '../sets.js';
-import { drawnText, goalOf } from '../why.js';
+import { drawnText } from '../why.js';
 import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces } from './asked.js';
+import { watchDraw } from './drawn.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -31,6 +29,7 @@ const BUTTON = 'generate';
  * @property {() => void} open
  * @property {(groupId: number) => void} another   draws one group of the last draw again
  * @property {() => void} fromPad   draws the last order again, its helicopters leaving from a forward pad
+ * @property {(difficulty: 'easy' | 'normal' | 'hard') => void} atLevel   the same draw, with less or more to face
  */
 
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
@@ -87,26 +86,14 @@ export function createGenerator(app, terrain) {
   // ---- drawing
 
   function generate(asked, tries) {
-    const chooseAgain = keepChosen(app), before = app.store && goalNow(), why = place(app, asked, tries);
+    const chooseAgain = keepChosen(app), say = watchDraw(app), why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
     chooseAgain();
-    const placed = tries ? '' : placedText(app.store.state), left = leftBehind(before);
-    if (placed || left) message([placed, left?.text].filter(Boolean).join(' '), { kind: 'done', action: left?.action });
+    say({ isBrief: Boolean(tries) });
     order = asked;
     isOpen = false;
     draws++;
     refresh();
-  }
-
-  const goalNow = () => goalOf(app.store.state, app.store.state.meta.generator?.summary ?? undefined);
-
-  /** The drawings that a draw leaves far behind, when it takes the objective elsewhere: they still go in the .miz. */
-  function leftBehind(before) {
-    const { state } = app.store, now = goalNow();
-    if (!now || (before && before.x === now.x && before.y === now.y)) return null;
-    const { names, places } = farDrawings(state, now);
-    return names.length ? { text: t('order.farDrawings', { n: names.length, names: firstNames(names).join(', ') }),
-      action: { label: t('order.farDrawings.show'), run: () => showPlaces(app, places) } } : null;
   }
 
   /** Another draw of the same order: what was placed, opened or touched stays. */
@@ -114,6 +101,8 @@ export function createGenerator(app, terrain) {
 
   /** The same draw from a forward pad: what the user reads first when no base is near enough. */
   const fromPad = () => whenReady(() => generate(withPad({ ...order, ...lastForm(app.store.state) })));
+
+  const atLevel = difficulty => whenReady(() => generate({ ...order, ...lastForm(app.store.state), difficulty }));
 
   /** One group of the last draw goes somewhere else; the others stay where they are. */
   function another(groupId) {
@@ -130,6 +119,7 @@ export function createGenerator(app, terrain) {
   return {
     another,
     fromPad,
+    atLevel,
     get isOpen() {
       return isOpen;
     },
@@ -162,13 +152,6 @@ function keepChosen({ store, session }) {
     const next = sameSlot()[place];
     session.selection.set(next ? { kind: 'group', id: next.id } : null);
   };
-}
-
-/** « Posé : 6 ensembles, 8 groupes. Gardé : 1 groupe que tu as retouché ou verrouillé. » */
-function placedText(state) {
-  const isFresh = redrawnIn(state), drawn = groups(state).filter(isDrawn), kept = drawn.filter(group => !isFresh(group));
-  return [t('order.placed', { count: countOf(state, drawn.filter(isFresh)).text }), kept.length && t('order.stayed', { n: kept.length })]
-    .filter(Boolean).join(' ');
 }
 
 // ---- on a blank mission if there is none, one step of undo; the draw has tried itself what it gives
