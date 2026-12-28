@@ -220,7 +220,9 @@ export function whyRoute(flight, objective) {
   return [
     ...(wantedBase ? [because('OTHER_BASE', { wanted: nameOf(wantedBase), base: nameOf(base) })] : []),
     because('ROUTE', { lengthM: round(route.lengthM), minutes: round(route.minutes) }),
-    route.underFireM ? because('ROUTE_UNDER_FIRE', { distanceM: round(route.underFireM) }) : because('ROUTE_AVOIDS_FIRE'),
+    // who stays on a racetrack does not go to the objective
+    ...(route.underFireM ? [because('ROUTE_UNDER_FIRE', { distanceM: round(route.underFireM) })]
+      : ['cap', 'sead'].includes(flight.part) ? [] : [because('ROUTE_AVOIDS_FIRE')]),
     ...(hiddenDeg >= HIDDEN_FROM_DEG ? [because('HIDDEN_BY_GROUND', { horizonDeg: round(hiddenDeg) })] : []),
     ...(role === 'sead' ? [because('HUNTS_FIRST')] : []),
     ...(overS === undefined ? [] : [because('OVER_AT', { minutes: minutesOf(overS) })]),

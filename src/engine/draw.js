@@ -142,7 +142,10 @@ function callFighters(random, world, scene, forces, flights) {
   const stay = { fromS: atS - FIGHTERS_AROUND_S, untilS: atS + FIGHTERS_AROUND_S };
   forces.fighters = placeFighters(random, world, scene, forces.comeLater, stay);
   if (forces.fighters) forces.points += fighterPoints(forces.comeLater);
-  else forces.refused.push({ role: 'fighters', code: 'NO_PLACE' });
+  else {
+    forces.refused.push({ role: 'fighters', code: 'NO_PLACE' });
+    forces.forTheSky = 0;
+  }
 }
 
 function sceneOf(world, random) {
