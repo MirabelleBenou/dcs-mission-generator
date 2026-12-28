@@ -5,7 +5,7 @@
 import { el, icon } from './dom.js';
 import { isInPieces } from './hand.js';
 import { t } from './i18n.js';
-import { askBeforeLoss, foldAllIcons, isOpen, keepOpen, showMessage } from './rp.js';
+import { askBeforeLoss, foldAllIcons, hideMessage, isOpen, keepOpen, showMessage } from './rp.js';
 
 let lastId = 0;
 const newId = () => `mg-${++lastId}`;
@@ -352,6 +352,7 @@ export function openWindow({ title, body, actions = [], wide, onClose }) {
     el('div', { class: 'ui-backdrop', onclick: close }),
     el('div', { class: wide ? 'ui-panel ui-wide' : 'ui-panel' }, cross, heading, el('div', { class: 'mg-window-body' }, ...body),
       actions.length > 0 && el('div', { class: 'mg-window-actions' }, ...actions)));
+  hideMessage();
   document.body.append(element);
   (element.querySelector('.mg-primary') || cross).focus({ preventScroll: true });
   return { element, close };

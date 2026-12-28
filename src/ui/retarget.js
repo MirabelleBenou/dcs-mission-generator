@@ -70,8 +70,8 @@ export const askNewTarget = (session, { refs, attacks, others, run }) => new Pro
   const { job, field } = attacks[0];
   const { close } = openWindow({ title: t('retarget.title', who), onClose: () => answer(false), body: [
     el('p', {}, t('retarget.text', who)),
-    near && el('p', {}, t(near.isObjective ? 'retarget.nearest' : 'retarget.nearestToIt',
-      { target: groupTitle(near.group), distance: distanceText(near.distanceM) })),
+    near && el('p', {}, t(near.isObjective && !near.distanceM ? 'retarget.objective' : near.isObjective ? 'retarget.nearest'
+      : 'retarget.nearestToIt', { target: groupTitle(near.group), distance: distanceText(near.distanceM) })),
     others && el('p', {}, t('retarget.others', { list: others }))].filter(Boolean),
   actions: [
     choice(t('retarget.leave', who), () => give([])),

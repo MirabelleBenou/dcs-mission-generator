@@ -2330,5 +2330,6 @@
  "retarget.give": "Donner une autre cible à {flights}",
  "retarget.onMap": "La choisir sur la carte",
  "retarget.leave.one": "Le laisser sans cible",
- "retarget.leave.other": "Les laisser sans cible"
+ "retarget.leave.other": "Les laisser sans cible",
+ "retarget.objective": "La plus proche est l’objectif : {target}."
 }

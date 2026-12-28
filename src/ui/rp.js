@@ -494,12 +494,15 @@ export function showMessage(text, { kind = 'info', action, other } = {}) {
   if (other) secondButton(other);
 }
 
+/** A window that opens is not under the message of what came before it. */
+export const hideMessage = () => document.getElementById('toast')?.classList.remove('show', 'act');
+
 /** The message of the Route Planner has room for one button only. */
 function secondButton({ label, run }) {
   const toast = document.getElementById('toast'), button = document.createElement('button');
   Object.assign(button, { type: 'button', className: 'toast-action', textContent: label });
   button.addEventListener('click', () => {
-    toast.classList.remove('show', 'act');
+    hideMessage();
     run();
   });
   toast.append(' ', button);

@@ -11,7 +11,6 @@ import { goalOf } from '../why.js';
 import { isDrawn, redrawnIn } from './asked.js';
 
 const goalIn = state => goalOf(state, state.meta.generator?.summary ?? undefined);
-const isFlight = ({ category }) => category === 'plane' || category === 'helicopter';
 
 /**
  * To call before a draw: it looks at the mission as it is.
@@ -54,11 +53,11 @@ function basesIn(state) {
   return [...new Set(names)].filter(Boolean).join(', ');
 }
 
-/** « Posé : 24 véhicules, 3 vols. Gardé : 1 groupe que tu as retouché ou verrouillé. » */
+/** Our flights alone, as on the timeline. « Posé : 24 véhicules, 3 vols. Gardé : 1 groupe que tu as retouché ou verrouillé. » */
 function placed(state) {
   const isFresh = redrawnIn(state), drawn = groups(state).filter(isDrawn), fresh = drawn.filter(isFresh);
   const ground = fresh.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
-  const flights = fresh.filter(isFlight).length, kept = drawn.length - fresh.length;
+  const flights = fresh.filter(({ meta }) => meta.role === 'flight').length, kept = drawn.length - fresh.length;
   const count = [ground && t('finish.ground', { n: ground }), flights && t('count.flights', { n: flights })].filter(Boolean).join(', ');
   return [count && t('order.placed', { count }), kept && t('order.stayed', { n: kept })];
 }
