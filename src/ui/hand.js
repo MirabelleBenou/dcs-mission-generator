@@ -11,8 +11,9 @@ export const isInPieces = ({ type }) => IN_PIECES.includes(type);
 
 const isTyped = target => target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])');
 
-/** A click on the words of a box is followed by another one, on the box. */
-const isOnWords = target => Boolean(target.closest?.('label')) && !target.matches('input, button');
+/** A box says that it changed after its click, if it is still in the page; and a click on its words is followed by another one, on it. */
+const isHalfDone = target => target.matches('[type=checkbox], [type=radio]') || (Boolean(target.closest('label'))
+  && !target.matches('input, button'));
 
 /**
  * @returns {{ whenFree: (run: () => void, isElsewhere?: boolean) => void, isDone: () => void }}  `whenFree` runs now, or once the user has
@@ -53,7 +54,7 @@ export function lookAfter() {
   }
   // the click comes last: the focus is where it goes, and what was pressed does its work on the page that it was pressed on
   document.addEventListener('click', () => { [isDown, isLeaving] = [false, false]; }, true);
-  document.addEventListener('click', ({ target }) => isOnWords(target) || flush());
+  document.addEventListener('click', ({ target }) => isHalfDone(target) || flush());
   document.addEventListener('input', ({ target }) => { typing = isTyped(target) ? target : null; }, true);
   document.addEventListener('change', ({ target }) => {
     if (!isInPieces(target)) typing = null;

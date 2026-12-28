@@ -223,16 +223,21 @@ def test_an_hour_after_midnight_is_said_to_be_that_of_the_next_day(front):
     assert told(mission)[0][2]['stopCondition'] == {'time': 3 * 3600} and said.is_visible()
 
 
-def put_guns(mission, name, x):
-    return mission.ask('add_group', side='red', country='USSR', name=name, pos={'x': x, 'y': TO['y']}, units=[{'type': 'ZU-23 Emplacement',
-                                                                                                             'count': 1}])['groupId']
+def put_guns(mission, name, far_m):
+    """Guns at a distance from the tanks, there where the ground is free."""
+    pos = mission.page.evaluate("""([{ x, y }, farM]) => Array.from({ length: 72 }, (_, i) => i * Math.PI / 36)
+      .map(way => ({ x: x + farM * Math.cos(way), y: y + farM * Math.sin(way) }))
+      .find(at => missionGenerator.store.run('apply_batch', { label: 'x', dryRun: true, operations: [{ op: 'add_group', input: {
+        side: 'red', country: 'USSR', pos: at, units: [{ type: 'ZU-23 Emplacement', count: 1 }] } }] }, 'x').ok)""", [TO, far_m])
+    units = [{'type': 'ZU-23 Emplacement', 'count': 1}]
+    return mission.ask('add_group', side='red', country='USSR', name=name, pos=pos, units=units)['groupId']
 
 
 @pytest.mark.parametrize('width, height, finger', [(1440, 900, False), (390, 844, True)])
 def test_what_a_flight_attacks_goes_away_and_the_flight_is_given_another_target(front, width, height, finger):
     mission = front(width=width, height=height, touch=finger)
     page, lone = mission.page, mission.foe
-    near, far = put_guns(mission, 'Bitube', TO['x'] + 800), put_guns(mission, 'Loin', TO['x'] + 3000)
+    near, far = put_guns(mission, 'Bitube', 800), put_guns(mission, 'Loin', 3000)
     mission.ask('add_task', groupId=mission.id, index=2, task='attackGroup', params={'targetId': lone})
     mission.ask('set_objective', groupId=lone)
     target = lambda: [params['groupId'] for _, task, params in told(mission) if task == 'AttackGroup']

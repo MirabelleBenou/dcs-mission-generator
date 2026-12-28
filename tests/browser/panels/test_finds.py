@@ -122,7 +122,7 @@ def test_points_shown_elsewhere_are_information_and_say_that_nothing_is_to_be_do
         if information.count():
             break
         mission.tab('mission')
-    assert 'rien à faire' in information.first.inner_text() and mission.page.locator('.mg-warnings').count() == 0
+    assert 'Rien à faire' in information.first.inner_text() and mission.page.locator('.mg-warnings').count() == 0
 
 
 def test_the_panels_speak_the_units_of_the_display_menu(online):

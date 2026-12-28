@@ -477,7 +477,7 @@ def test_another_draw_says_what_it_changed_and_the_sentences_to_look_at_and_goes
     assert right['x'] - left['x'] - left['width'] >= 24                # nobody touches one for the other
     again.tap() if touch else again.click()
     toast = page.locator('#toast')
-    said = toast.inner_text()
+    said = toast.text_content()
     assert mission.text('order.newObjective', objective='')[:14] in said and mission.text('order.lostSentences.one', list='')[:20] in said
     undo = toast.get_by_role('button', name=mission.text('undo'), exact=True)
     undo.tap() if touch else undo.click()
