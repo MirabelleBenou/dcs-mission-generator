@@ -3,9 +3,10 @@
  * hour at which they arrive. It must already be true in THIS mission; when what it needs is not there, it says what is lacking.
  *
  * @typedef {{ side: 'blue' | 'red', language: 'fr' | 'en', toldAs?: (group: object) => string | null, calls?: number,
- *   spare?: number[] }} Wish
+ *   fromTab?: boolean, spare?: number[] }} Wish
  *   `side`: that of the players; `toldAs`: what they know a group as, or null; `calls`: the group that somebody starts from,
- *   which the sentence must make appear; `spare`: groups that something else is about to call
+ *   which the sentence must make appear; `fromTab`: he started from the tab all the same, and was given this group; `spare`: groups that
+ *   something else is about to call
  * @typedef {{ kind: 'spot', name: string, pos: { x: number, y: number }, radiusM: number }} Spot  a place that is not in the mission yet
  * @typedef {{ values: object } | { lacks: 'called' | 'objective' | 'flight' | 'column' | 'threat' | 'watched' | 'place' | 'hour' }} Start
  *   `hour`: what it waits for comes later than a sentence can wait
@@ -328,9 +329,9 @@ const isTooLate = (fields, values) => Object.entries(fields).some(([name, { type
  */
 export function startOf(ctx, recipe, wish) {
   const scene = sceneOf(ctx, wish),
-    { language, toldAs = () => null, calls } = wish;
+    { language, toldAs = () => null, calls, fromTab = false } = wish;
   const called = calls ? scene.all.find(({ id }) => id === calls) : CALLED_FIRST[recipe] && scene.middle && calledBy(scene, recipe);
-  const found = STARTS[recipe](scene, { called, isAsked: Boolean(calls), toldAs, language });
+  const found = STARTS[recipe](scene, { called, isAsked: Boolean(calls) && !fromTab, toldAs, language });
   if (typeof found === 'string') return { lacks: found };
   const { fields } = ctx.tables.triggerRecipes.recipes[recipe];
   const values = { ...startValues(ctx.tables, recipe, language), ...(fields.side && { side: wish.side }), ...found };

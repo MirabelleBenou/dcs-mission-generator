@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runOperation } from '../../../src/core/ops/registry.js';
-import { zones } from '../../../src/core/views.js';
+import { distance } from '../../../src/core/geo.js';
+import { groupById, groups, zones } from '../../../src/core/views.js';
 import { sentencesAfterDraw } from '../../../src/core/triggers/after_draw.js';
 import { startOf } from '../../../src/core/triggers/starts.js';
 import { flatland } from './flatland.js';
@@ -62,10 +63,67 @@ test('no condition of DCS sees a runway destroyed: the sentence stays as it was 
   assert.ok(!result.refused.some(({ code }) => code === 'DRAW_WITHOUT'));
 });
 
-test('a group that a sentence calls stays where it was: far from the new objective, that is told', () => {
-  const state = play(DEPOT, flatland).after, written = add(state, 'playerNear', start(state, 'playerNear'));
+const calledIn = (state) => groupById(state, listed(state)[0].values.spawnId);
+
+test('a group of the draw that only a sentence took in hand goes with it, and the sentence calls the one that has its part now', () => {
+  for (const recipe of ['playerNear', 'reinforceAtTime', 'reactToLosses']) {
+    const state = play(DEPOT, flatland).after, written = add(state, recipe, start(state, recipe)), old = calledIn(written);
+    assert.ok(old.lateActivation && !old.meta.touched);
+    const { after } = play({ ...DEPOT, seed: 'B' }, flatland, written), now = calledIn(after);
+    assert.deepEqual([now.meta.slot, now.meta.role, now.category], [old.meta.slot, old.meta.role, old.category], recipe);
+    assert.ok(now.lateActivation && !now.meta.touched && distance(now, old) > 1000, recipe);
+    assert.ok(!groupById(after, old.id), 'the first one is gone');
+    assert.deepEqual(groups(after).filter(({ lateActivation }) => lateActivation).map(({ id }) => id), [now.id]);
+    assert.match(fates(written, after)[recipe], /^follows .*spawnId/);
+    // it was no hand of the user: without its sentence, the group is as it was drawn
+    const alone = apply(written, [{ op: 'delete_trigger', input: { sentenceId: listed(written)[0].id } }], flatland);
+    assert.deepEqual(groupById(alone, old.id), groupById(state, old.id));
+  }
+});
+
+test('a group that the user moved, set, renamed or locked stays, before or after the sentence that calls it: that is told', () => {
+  const state = play(DEPOT, flatland).after, values = start(state, 'playerNear'), groupId = values.spawnId;
+  const hands = {
+    moved: { op: 'move_objects', input: { refs: [{ kind: 'group', id: groupId }], byBearingDeg: 0, byDistanceM: 40 } },
+    set: { op: 'set_group', input: { groupId, hiddenOnMap: true } },
+    renamed: { op: 'set_group', input: { groupId, name: 'MINE' } },
+    locked: { op: 'set_group', input: { groupId, locked: true } },
+  };
+  const sentence = { op: 'add_trigger', input: { recipe: 'playerNear', values } };
+  for (const [what, hand] of Object.entries(hands)) for (const operations of [[hand, sentence], [sentence, hand]]) {
+    const written = apply(state, operations, flatland), { after } = play({ ...DEPOT, seed: 'B' }, flatland, written);
+    assert.equal(calledIn(after).id, groupId, what);
+    assert.deepEqual(fates(written, after), { playerNear: 'left spawnId' }, what);
+  }
+});
+
+test('when the next draw has nobody for that part, the sentence says what it lacks', () => {
+  const state = play(DEPOT, flatland).after, written = add(state, 'reinforceAtTime', start(state, 'reinforceAtTime'));
+  assert.equal(calledIn(written).meta.role, 'patrol');
+  const { after } = play({ ...DEPOT, seed: 'B', extras: { ...DEPOT.extras, patrols: false } }, flatland, written);
+  assert.deepEqual([fates(written, after), codes(after)], [{ reinforceAtTime: 'gone spawnId' }, ['REFERENCE_GONE']]);
+});
+
+test('two sentences that call two groups call two others', () => {
+  const state = play(DEPOT, flatland).after, called = groups(state).filter(({ meta }) => meta.role === 'patrol');
+  assert.equal(called.length, 2);
+  const written = called.reduce((now, { id }) => add(now, 'reinforceAtTime', { spawnId: id }), state);
   const { after } = play({ ...DEPOT, seed: 'B' }, flatland, written);
-  assert.deepEqual(fates(written, after), { playerNear: 'left spawnId' });
+  const slotsOf = (now) => listed(now).map(({ values }) => groupById(now, values.spawnId).meta.slot);
+  assert.deepEqual(slotsOf(after), slotsOf(written));
+  assert.ok(listed(after).every(({ values }) => !called.some(({ id }) => id === values.spawnId)));
+});
+
+test('the hour that a sentence took from the routes is that of the new ones, the one that somebody typed is his', () => {
+  const typedS = 4260;
+  for (const recipe of ['endMission', 'reinforceAtTime']) {
+    const state = play(DEPOT, flatland).after, values = start(state, recipe);
+    const again = (afterS) => play({ ...DEPOT, seed: 'B' }, flatland, add(state, recipe, { ...values, afterS })).after;
+    const after = again(values.afterS), [{ values: now }] = listed(after);
+    const wanted = startOf({ state: after, tables }, recipe, { ...wish, calls: now.spawnId, fromTab: true }).values.afterS;
+    assert.ok(now.afterS === wanted && wanted !== values.afterS, `${recipe}: ${values.afterS} s, then ${now.afterS} s for ${wanted} s`);
+    assert.equal(listed(again(typedS))[0].values.afterS, typedS);
+  }
 });
 
 test('the smoke of a draw is its own, and nobody is told of it', () => {
