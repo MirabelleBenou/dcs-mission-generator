@@ -5,10 +5,31 @@
 
 import { runOperation } from '../core/ops/registry.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
+import { isRouteOurs, isStartOurs } from './flights.js';
 
 const isDrawn = ({ meta }) => Boolean(meta) && meta.source === 'generated';
 /** A site is one thing, whatever the number of its groups. A mission saved before sites had a name has one per group. */
 export const siteOf = ({ id, meta }) => meta.site || `#${id}`;
+
+/**
+ * The sites of earlier draws that stay: somebody touched one of their groups, locked it or named it. Two forces at grips are two sites,
+ * and one mission: whoever holds one holds the other.
+ * @param {(group: object) => boolean} [isNamed]
+ * @returns {Set<string>} their names, as `siteOf` gives them
+ */
+export function heldSites(state, isNamed = () => false) {
+  const drawn = groups(state).filter(isDrawn);
+  const held = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
+  const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
+  const atGrips = friendsId === undefined ? [] : drawn.filter(({ id }) => id === groupId || id === friendsId).map(siteOf);
+  if (atGrips.some((site) => held.has(site))) atGrips.forEach((site) => held.add(site));
+  // a flight that stays where it is keeps the pad that it stands on
+  const { routes } = notesOf(state);
+  const isStaying = (g) => held.has(siteOf(g)) && !isRouteOurs(g, routes.find((r) => r.groupId === g.id));
+  const standsOn = drawn.filter((g) => g.route[0]?.padUnitId && isStaying(g)).map((g) => g.route[0].padUnitId);
+  drawn.filter((g) => g.units.some(({ id }) => standsOn.includes(id))).forEach((g) => held.add(siteOf(g)));
+  return held;
+}
 
 /**
  * A group of an earlier draw goes away unless somebody touched it, locked it, or names it in the order; its whole site stays with it.
@@ -16,17 +37,18 @@ export const siteOf = ({ id, meta }) => meta.site || `#${id}`;
  * @param {object} state
  * @param {object} order a read order
  * @param {{ terrain: object, tables: object }} context
- * @returns {{ state: object, removal: object|null, kept: object[], objective: object, last: object, heldSides: object[] }}
- *   state: the mission without what goes away; removal: the refs to delete, null when there are none; kept: the groups of earlier draws
- *   that stay; objective: that of the order, or the last one when its site stays; last: what the last draw noted;
- *   heldSides: of the airfields that it gave to a side, those that stay as they are: somebody changed them, or a flight stays there
+ * @returns {{ state: object, removals: { op: string, input: object }[], kept: object[], objective: object, last: object,
+ *             heldSides: object[], signals: object[] }}
+ *   state: the mission without what goes away; removals: the operations that take it away; kept: the groups of earlier draws that stay;
+ *   objective: that of the order, or the last one when its site stays; last: what the last draw noted; heldSides: of the airfields that it
+ *   gave to a side, those that stay as they are: somebody changed them, or a flight stays there; signals: the smoke of the sites that stay
  */
 export function clearLastDraw(state, order, { terrain, tables }) {
   const all = groups(state);
   const last = notesOf(state);
   const isNamed = ({ id }) => id === order.objective.groupId || order.players.flights.some((f) => f.groupId === id);
   const drawn = all.filter(isDrawn);
-  const keptSites = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
+  const keptSites = heldSites(state, isNamed);
   const kept = drawn.filter((g) => keptSites.has(siteOf(g)));
   const objective = objectiveOf(state, order, kept);
 
@@ -34,24 +56,33 @@ export function clearLastDraw(state, order, { terrain, tables }) {
     ...drawn.filter((g) => !keptSites.has(siteOf(g))).map(({ id }) => ({ kind: 'group', id })),
     ...state.meta.targets.filter((t) => t.source === 'generated' && t.id !== objective.targetId).map(({ id }) => ({ kind: 'target', id })),
   ];
+  const signals = signalsIn(state, last, tables);
+  const removals = [
+    ...signals.filter((s) => !keptSites.has(s.site)).map(({ sentenceId }) => ({ op: 'delete_trigger', input: { sentenceId } })),
+    ...(refs.length ? [{ op: 'delete_objects', input: { refs, evenIfReferenced: true } }] : []),
+  ];
   const run = (from, op, input) => runOperation({ state: from, terrain, tables }, op, input).state;
-  const without = refs.length ? run(state, 'delete_objects', { refs, evenIfReferenced: true }) : state;
+  const without = removals.reduce((from, { op, input }) => run(from, op, input), state);
   const sides = airbaseSides(state);
-  const bases = new Set(groups(without).map(startsFrom));
+  // a flight that the draw may move holds no airfield: it would keep one that was only lent, wherever the new objective is
+  const moves = (g, written = last.routes.find((r) => r.groupId === g.id)) => isNamed(g) && isDrawn(g)
+    && isRouteOurs(g, written) && isStartOurs(g, written);
+  const bases = new Set(groups(without).filter((g) => !moves(g)).map(startsFrom));
   const lent = last.airbases.filter(({ airbaseId, side }) => sides[airbaseId] === side && !bases.has(airbaseId));
   return {
     state: lent.reduce((from, { airbaseId }) => run(from, 'set_airbase', { airbaseId, side: 'neutrals' }), without),
-    removal: refs.length ? refs : null,
-    kept, objective, last,
+    removals, kept, objective, last,
+    signals: signals.filter((s) => keptSites.has(s.site)),
     heldSides: last.airbases.filter((a) => sides[a.airbaseId] !== undefined && !lent.includes(a)),
   };
 }
 
 /** What the mission strikes stays as long as its site does, unless the order now wants another sort of objective, or one elsewhere. */
-function objectiveOf(state, { objective, side }, kept) {
+function objectiveOf(state, { genre, objective, side }, kept) {
   const { objective: held, targets, generator } = state.meta;
   const isNamed = objective.groupId !== undefined || objective.targetId !== undefined;
-  if (!held || isNamed || !isSameWish(objective, generator?.order?.objective)) return objective;
+  if (!held || isNamed || (generator?.order?.genre ?? 'strike') !== genre) return objective;
+  if (!isSameWish(objective, generator?.order?.objective)) return objective;
   const stays = kept.filter((g) => g.meta.slot === 'objective' && g.side !== side);
   if (stays.some((g) => g.id === held.group)) return { ...objective, groupId: held.group, isKept: true };
   const isOurs = targets.some((t) => t.id === held.target && t.source === 'generated');
@@ -61,15 +92,25 @@ function objectiveOf(state, { objective, side }, kept) {
 const isSameWish = (now, then) => !then || then.groupId !== undefined || then.targetId !== undefined
   || (now.kind === (then.kind ?? 'any') && now.near?.x === then.near?.x && now.near?.y === then.near?.y);
 
+/** The smoke that earlier draws put on the radio, as long as the mission still says it. */
+function signalsIn(state, last, tables) {
+  if (!last.signals.length) return [];
+  const { sentences } = runOperation({ state, terrain: null, tables }, 'list_triggers', {});
+  return last.signals.filter(({ sentenceId }) => sentences.some((s) => s.id === sentenceId));
+}
+
 /** The notes of the last draw. They come from the file, so anything may be in them. */
 function notesOf(state) {
   const { summary } = state.meta.generator || {};
   const listOf = (name, isGood) => (summary && Array.isArray(summary[name]) ? summary[name].filter((v) => v && isGood(v)) : []);
-  const { base, objective } = summary || {};
+  const { base, objective, meeting } = summary || {};
+  const isPlace = (p) => Boolean(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
   return {
     airbases: listOf('airbases', (a) => Number.isInteger(a.airbaseId) && (a.side === 'blue' || a.side === 'red')),
     routes: listOf('routes', (r) => Number.isInteger(r.groupId) && Array.isArray(r.points) && r.points.every(Boolean)),
     baseId: base && Number.isInteger(base.airfieldId) ? base.airfieldId : null,
-    objective: objective && Number.isFinite(objective.x) && Number.isFinite(objective.y) ? { x: objective.x, y: objective.y } : null,
+    signals: listOf('signals', (s) => Number.isInteger(s.sentenceId) && typeof s.site === 'string'),
+    objective: isPlace(objective) ? { x: objective.x, y: objective.y } : null,
+    meeting: isPlace(meeting) && Number.isFinite(meeting.atS) ? { x: meeting.x, y: meeting.y, atS: meeting.atS } : null,
   };
 }

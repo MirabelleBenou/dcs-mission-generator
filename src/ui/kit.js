@@ -35,32 +35,40 @@ export const planned = version => el('small', { class: 'mg-planned' }, t('planne
 
 /**
  * A choice with its explanation. Without `onClick` it is not a button: it says which version brings it.
- * @param {{ icon: string, title: string, text: string, onClick?: (event: Event) => void, version?: string, name?: string }} options
- *   `name`: it keeps the focus when the panel is written again
+ * @param {{ icon: string, title: string, text: string | Node, onClick?: (event: Event) => void, version?: string, name?: string,
+ *   pressed?: boolean }} options  `name`: it keeps the focus when the panel is written again; `pressed`: is it the one of its group that
+ *   holds now?
  */
-export function card({ icon: picture, title, text, onClick, version, name }) {
+export function card({ icon: picture, title, text, onClick, version, name, pressed }) {
   const content = [icon(picture), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && version && planned(version))];
   if (!onClick) return el('div', { class: 'mg-card' }, ...content);
-  return el('button', { type: 'button', class: 'mg-card', name, onclick: onClick }, ...content);
+  return el('button', { type: 'button', class: 'mg-card', name, 'aria-pressed': pressed === undefined ? null : String(pressed),
+    onclick: onClick }, ...content);
 }
 
 // ---- folding sections
 
 /**
  * A section that folds: the whole header is the button, and shows one line of summary when folded. Its state is kept on the device.
- * @param {{ id: string, title: string, body: (Node|string)[], summary?: string, open?: boolean }} options  `open`: the first time (true)
+ * @param {{ id: string, title: string, body: (Node|string)[] | (() => (Node|string|null|false)[]), summary?: string,
+ *   open?: boolean }} options  `open`: the first time (true); `body` as a function is called when the section first opens
  */
 export function section({ id, title, body, summary = '', open = true }) {
   const now = isOpen(id, open);
-  const content = el('div', { class: 'mg-section-body', id: newId(), hidden: !now }, ...body);
+  const content = el('div', { class: 'mg-section-body', id: newId(), hidden: !now });
   const head = el('button', { type: 'button', class: 'ui-fold-head', 'aria-expanded': String(now), 'aria-controls': content.id,
     onclick: () => fold(element, head.getAttribute('aria-expanded') === 'false') },
   el('span', { class: 'mg-section-title' }, title), summary && el('span', { class: 'ui-sum' }, summary));
   const element = el('section', { class: 'mg-section', 'data-fold': id }, el('div', { class: 'ui-fa-box' }, head), content);
+  element.fill = () => {
+    if (!content.hasChildNodes()) content.append(...el('div', {}, ...(typeof body === 'function' ? body() : body)).childNodes);
+  };
+  if (now || typeof body !== 'function') element.fill();
   return element;
 }
 
 function fold(element, open) {
+  if (open) element.fill();
   element.querySelector('.ui-fold-head').setAttribute('aria-expanded', String(open));
   element.querySelector('.mg-section-body').hidden = !open;
   keepOpen(element.dataset.fold, open);
@@ -199,6 +207,29 @@ export function tick({ label, value, onChange, name }) {
   return el('label', { class: 'mg-tick' }, control, el('span', {}, label));
 }
 
+/**
+ * A number between two others that slides. `onSlide` hears of each move, `onChange` of the last.
+ * @param {{ label: string, value: number, min: number, max: number, step?: number, says: (value: number) => string, name?: string,
+ *   onSlide?: (value: number) => void, onChange: (value: number) => string|void }} options  `says`: the value as it is read
+ */
+export function slider({ label, value, min, max, step = 1, says, name, onSlide = () => {}, onChange }) {
+  const said = el('output', { class: 'mg-slider-value' });
+  const control = el('input', { type: 'range', class: 'mg-slider', name, min, max, step });
+  const show = () => {
+    said.textContent = says(Number(control.value));
+    control.setAttribute('aria-valuetext', said.textContent);
+  };
+  control.value = value;
+  show();
+  const element = field({ label, control, around: el('div', { class: 'mg-slider-line' }, control, said) });
+  control.addEventListener('input', () => {
+    show();
+    onSlide(Number(control.value));
+  });
+  control.addEventListener('change', () => element.refuse(reasonOf(onChange(Number(control.value)))));
+  return element;
+}
+
 const QUARTER_KEYS = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 45, PageDown: -45 };
 
 /**
@@ -250,17 +281,22 @@ export function moveByKey(event, buttons) {
 }
 
 /**
+ * @typedef {{ value: string, label: string, disabled?: boolean }} Option
+ *
  * A list to choose from. The Route Planner dresses it like every list of the family.
- * @param {{ label: string, value: string, options: ({ value: string, label: string } | { group: string, options: { value: string,
- *   label: string }[] })[], onChange: (value: string) => string|void, search?: boolean, name?: string, hideLabel?: boolean }} options
+ * @param {{ label: string, value: string, options: (Option | { group: string, options: Option[] })[],
+ *   onChange: (value: string) => string|void, search?: boolean, name?: string, hideLabel?: boolean }} options
  *   `onChange` may return the reason of a refusal: the list then goes back to its value
  */
 export function select({ label, value, options, onChange, search, name, hideLabel }) {
-  const line = option => el('option', { value: option.value }, option.label);
+  const line = option => el('option', { value: option.value, disabled: option.disabled }, option.label);
   const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => {
     if (control.value === value) return;
     const why = reasonOf(onChange(control.value));
-    if (!why) return;
+    if (!why) {
+      value = control.value;                                   // so that the first one can be chosen again
+      return;
+    }
     control.value = value;
     control.dispatchEvent(new Event('change', { bubbles: true }));
     element.refuse(why);

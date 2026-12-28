@@ -12,8 +12,11 @@ import {
   callsignTwice,
   landsNowhere,
   notFlyable,
+  padNotFriendly,
   routeWithoutHours,
   standShared,
+  taskOutOfPlace,
+  withoutTarget,
   wrongStand,
 } from './flight-checks.js';
 import {
@@ -28,7 +31,8 @@ import {
   tooMuchThreat,
 } from './player-checks.js';
 import { FOREIGN_AIRFIELD_M, MAX_GROUND_UNITS } from './limits.js';
-import { isAircraftStatic } from './fitness.js';
+import { isAircraftStatic, staysLike } from './fitness.js';
+import { isOnlyLocked } from './locks.js';
 import { scriptProblems, sentenceProblems } from './triggers/check.js';
 import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.js';
 import { ON_ROAD, isAircraft } from './kinds.js';
@@ -62,10 +66,13 @@ const CHECKS = {
   STAND_SHARED: { blocking: true, find: standShared },
   WRONG_STAND: { blocking: true, needs: ['terrain'], find: wrongStand },
   AIRBASE_NOT_FRIENDLY: { blocking: true, everything: true, find: airbaseNotFriendly },
+  PAD_NOT_FRIENDLY: { blocking: true, everything: true, find: padNotFriendly },
   NOT_FLYABLE: { blocking: true, find: notFlyable },
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
   CALLSIGN_TWICE: { find: callsignTwice },
+  TASK_OUT_OF_PLACE: { find: taskOutOfPlace },
+  WITHOUT_TARGET: { find: withoutTarget },
   BASE_UNDER_FIRE: { needs: ['ranges', 'players'], find: baseUnderFire },
   ROUTE_UNDER_FIRE: { needs: ['ranges', 'players', 'route'], find: routeUnderFire },
   TOO_MUCH_THREAT: { needs: ['ranges', 'players'], find: tooMuchThreat },
@@ -102,15 +109,16 @@ const known = new WeakMap();
 /**
  * All the checks, each once, with everything it found. None is good when nobody looked.
  * @param {import('./state.js').State} state
- * @param {{ terrain: object | null, tables: object }} context
+ * @param {{ terrain: object | null, tables: object, untold?: import('./triggers/check.js').Untold | null }} context  `untold`: the names
+ *   that the players must not read
  * @returns {ReadonlyArray<Check>}
  */
-export function check(state, { terrain, tables }) {
+export function check(state, { terrain, tables, untold = null }) {
   const last = known.get(state);
-  if (last && last.terrain === terrain && last.tables === tables) return last.checks;
+  if (last && last.terrain === terrain && last.tables === tables && last.untold === untold) return last.checks;
   const all = groups(state),
-    ours = all.filter((group) => group.meta),
-    ctx = { state, terrain, tables, ours, flights: playerFlights(all) };
+    ours = all.filter((group) => group.meta && !isOnlyLocked(group.meta)),
+    ctx = { state, terrain, tables, untold, ours, flights: playerFlights(all) };
   const isUntouched = !ours.length && all.length > 0;
   const lacks = ({ needs = [], everything = false }) => {
     const missing = needs.find((need) => !NEEDS[need].has(ctx));
@@ -138,7 +146,7 @@ export function check(state, { terrain, tables }) {
     };
   };
   const checks = Object.freeze(Object.entries(CHECKS).map(run));
-  known.set(state, { terrain, tables, checks });
+  known.set(state, { terrain, tables, untold, checks });
   return checks;
 }
 
@@ -160,12 +168,9 @@ function countryWithoutSide({ state, ours }) {
 }
 
 function unknownType({ tables, ours }) {
-  const strange = (group, { type }) =>
-    group.category !== 'ship' &&
-    !typeInfo(tables, group.category, type) &&
-    !(group.category === 'static' && (typeInfo(tables, 'plane', type) || typeInfo(tables, 'helicopter', type)));
+  // a static says itself what DCS draws it with
+  const strange = (group, { type, look }) => group.category !== 'ship' && !typeInfo(tables, group.category, type) && !look;
   return ours
-    .filter((group) => group.category !== 'static' || group.meta.source)
     .flatMap((group) =>
       group.units.filter((unit) => strange(group, unit)).map((unit) => ({ params: { type: unit.type }, refs: [groupRef(group)] })),
     );
@@ -179,7 +184,7 @@ function badGround({ terrain, ours }) {
       return group.units
         .filter((unit) => unit.linkedTo === null)
         .flatMap((unit) => {
-          const why = groundProblem(terrain, group.category, unit, { road, aircraft: isAircraftStatic(unit.kind) });
+          const why = groundProblem(terrain, group.category, unit, { road, ...staysLike(unit.kind) });
           return why ? [{ params: { why, type: unit.type }, refs: [{ kind: 'unit', id: unit.id }] }] : [];
         });
     });

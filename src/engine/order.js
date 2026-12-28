@@ -1,20 +1,23 @@
 /** Reads the order: every field has a value to start from, and what makes no sense is named. */
 
-import { OBJECTIVE_KINDS } from './kinds.js';
+import { FLIGHT_ROLES } from '../core/roles.js';
+import { GENRES } from './genres.js';
 import { LEVELS } from './templates.js';
 
 const ONE_OF = {
   period: ['coldWar', 'modern'],
   side: ['blue', 'red'],
   difficulty: LEVELS,
+  lang: ['fr', 'en'],
 };
 /** Below, nobody would have the time to come back. */
-const SESSION_MIN = { least: 45, most: 360, usual: 120 };
+export const SESSION_MIN = { least: 45, most: 360, usual: 120 };
 const PERIODS = {
   coldWar: { from: 1960, to: 1991, usual: '1985-06-15' },
   modern: { from: 1992, to: Infinity, usual: '2008-05-12' },
 };
 const FLIGHT_SIZE = 4;
+const CREWS = ['players', 'ai'];
 const MOST_PLAYERS = 100;
 
 /**
@@ -25,7 +28,8 @@ const MOST_PLAYERS = 100;
 export function readOrder(order, clock) {
   const wrong = Object.keys(ONE_OF).find((field) => order[field] !== undefined && !ONE_OF[field].includes(order[field]));
   if (wrong) return bad(wrong);
-  if (order.genre !== undefined && order.genre !== 'strike') return { problem: { code: 'GENRE_NOT_YET', params: { genre: order.genre } } };
+  const { genre = 'strike', lang = 'fr' } = order;
+  if (!Object.hasOwn(GENRES, genre)) return { problem: { code: 'GENRE_NOT_YET', params: { genre } } };
   const { period = 'coldWar', side = 'blue', difficulty = 'normal', sessionMin = SESSION_MIN.usual, seed = '', extras = {} } = order;
   const objective = { kind: 'any', ...order.objective };
   const players = { flights: [], ...order.players };
@@ -33,15 +37,17 @@ export function readOrder(order, clock) {
   const { startS = clock.startS } = order;
   if (!isInCalendar(date)) return bad('date');
   if (!(sessionMin >= SESSION_MIN.least && sessionMin <= SESSION_MIN.most)) return bad('sessionMin');
-  if (objective.kind !== 'any' && !OBJECTIVE_KINDS.includes(objective.kind)) return bad('objective.kind');
+  if (objective.kind !== 'any' && !GENRES[genre].kinds.includes(objective.kind)) return bad('objective.kind');
   if (objective.near && !(Number.isFinite(objective.near.x) && Number.isFinite(objective.near.y))) return bad('objective.near');
   if (!['short', 'medium', undefined].includes(objective.sam)) return bad('objective.sam');
   const isFlight = (f) => f.groupId !== undefined || (f.type && Number.isInteger(f.count) && f.count >= 1 && f.count <= FLIGHT_SIZE);
   if (!players.flights.every(isFlight)) return bad('players.flights');
+  if (!players.flights.every((f) => isOneOf(f.role, FLIGHT_ROLES))) return bad('players.flights.role');
+  if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {
-    order: { genre: 'strike', period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
+    order: { genre, lang, period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
       extras: { fighters: false, patrols: false, friendly: false, ...extras } },
   };
 }
@@ -60,5 +66,8 @@ function isInCalendar(date) {
   const day = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
 }
+
+/** Nothing said is an answer too. */
+const isOneOf = (value, list) => value === undefined || value === null || list.includes(value);
 
 const bad = (field) => ({ problem: { code: 'BAD_ORDER', params: { field } } });

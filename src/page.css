@@ -101,8 +101,10 @@ body[data-theme] aside#panel#panel {
 .mg-card b, .mg-card small { display: block; }
 .mg-card small { margin-top: 2px; }
 button.mg-card { border-style: solid; cursor: pointer; }
-button.mg-card:hover { border-color: var(--mg-accent) !important; }
+/* a finger leaves its hover behind: a card would look chosen */
+@media (hover: hover) { button.mg-card:hover { border-color: var(--mg-accent) !important; } }
 button.mg-card > .mg-icon { color: var(--mg-accent); }
+button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important; background: var(--mg-chosen); }
 .mg-planned { font-style: italic; white-space: nowrap; }
 
 .mg-notice {
@@ -233,6 +235,8 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
   .mg-bottom { display: flex; }
   .mg-panel > :not(.mg-signature) { width: 100%; max-width: 720px; margin-inline: auto; }
   .mg-commands { top: 64px; }
+  /* a phone on its side: in a row beside the search, or the editing bar covers them */
+  @media (max-height: 480px) { .mg-commands { top: 12px; left: 64px; flex-direction: row; } }
   .mg-tools { right: 8px; bottom: calc(8px + var(--prof-h, 0px)); left: 8px; }
   html.ui-kb .mg-bottom { display: none; }
 }

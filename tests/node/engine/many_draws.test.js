@@ -1,6 +1,7 @@
 /**
- * The whole of Syria: thirteen objectives, two sides, two periods, three difficulties, with and without flights; from anywhere, from a base
- * drawn at random, near a place drawn at random. MG_DRAWS sets how many draws each of the 312 cases gets (10 makes 3,120).
+ * The whole of Syria: the four genres and all that each may be about, two sides, two periods, three difficulties, with and without flights;
+ * from anywhere, from a base drawn at random, near a place drawn at random. MG_DRAWS sets how many draws each case gets: a strike has 312
+ * (10 makes 3,120), close support and air defence 48, an interdiction 72 (21 makes a thousand or more of each).
  */
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -10,9 +11,10 @@ import { check } from '../../../src/core/checks.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
-import { OBJECTIVE_KINDS } from '../../../src/engine/kinds.js';
+import { GENRES } from '../../../src/engine/genres.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
+import { unchanged } from './judge.js';
 import { DATES, blank, contents, orderWith, play, tables } from './mission_kit.js';
 import { largeBases as bases, syria as terrain } from './syria.js';
 
@@ -22,24 +24,24 @@ const MEAN_MS = 50;
 
 /** What may be missing where the user insists on a place or on a base: the map has no such thing there. */
 const MAY_BE_MISSING = {
-  bridge: 'NO_BRIDGE', building: 'NO_BUILDING', runway: 'NO_AIRFIELD',
+  bridge: 'NO_BRIDGE', building: 'NO_BUILDING', runway: 'NO_AIRFIELD', interdiction: 'NO_ROAD',
 };
 /** What a check finds in a draw, the draw has said itself. */
 const SAID_BY_THE_DRAW = { TOO_FAR: 'TOO_FAR_FOR_SESSION', ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
 const YEARS = { coldWar: [1961, 1991], modern: [1992, 2012] };
 /** Before that year, some of the equipment of the lists did not exist. */
-const ALL_IN_SERVICE_FROM = 1970;
+const ALL_IN_SERVICE_FROM = 1971;
 
-function* cases() {
-  for (const kind of OBJECTIVE_KINDS) for (const side of ['blue', 'red']) for (const period of Object.keys(DATES)) {
+function* cases(genre) {
+  for (const kind of GENRES[genre].kinds) for (const side of ['blue', 'red']) for (const period of Object.keys(DATES)) {
     for (const difficulty of LEVELS) for (const flying of [true, false]) {
-      for (let i = 0; i < PER_CASE; i++) yield { kind, side, period, difficulty, flying, i };
+      for (let i = 0; i < PER_CASE; i++) yield { genre, kind, side, period, difficulty, flying, i };
     }
   }
 }
 
-function orderOf({ kind, side, period, difficulty, flying, i }) {
-  const seed = [kind, side, period, difficulty, flying, i].join('.');
+function orderOf({ genre, kind, side, period, difficulty, flying, i }) {
+  const seed = [...(genre === 'strike' ? [] : [genre]), kind, side, period, difficulty, flying, i].join('.');
   const random = createRandom('case', seed);
   const where = pick(random, ['anywhere', 'base', 'near']);
   const type = random() < 0.5 ? 'Mi-24P' : { coldWar: 'F-4E-45MC', modern: 'F-16C_50' }[period];
@@ -47,7 +49,7 @@ function orderOf({ kind, side, period, difficulty, flying, i }) {
   const expected = { expected: 2 + Math.floor(random() * 14), kind: pick(random, ['plane', 'helicopter']) };
   const year = YEARS[period][0] + Math.floor(random() * (YEARS[period][1] - YEARS[period][0] + 1));
   const order = orderWith({
-    side, period, difficulty, seed, date: `${year}-06-15`, sessionMin: pick(random, [60, 90, 120, 180]), objective: { kind },
+    genre, side, period, difficulty, seed, date: `${year}-06-15`, sessionMin: pick(random, [60, 90, 120, 180]), objective: { kind },
     players: flying ? { flights: [flight] } : { flights: [], ...expected },
     extras: { fighters: random() < 0.5, patrols: random() < 0.7, friendly: random() < 0.5 },
   });
@@ -63,10 +65,11 @@ function roadside(random) {
   }
 }
 
-test('every draw over Syria keeps the rules, and fails only where the map has nothing to offer', () => {
+for (const genre of Object.keys(GENRES)) test(`${genre}: every draw over Syria keeps the rules, or the map has nothing to offer`, () => {
   const failures = {};
   let drawn = 0;
-  for (const one of cases()) {
+  for (const one of cases(genre)) {
+    const missing = MAY_BE_MISSING[genre] || MAY_BE_MISSING[one.kind];
     const { order, where } = orderOf(one);
     const { result, after } = play(order, terrain);
     if (!result.summary) {
@@ -74,7 +77,7 @@ test('every draw over Syria keeps the rules, and fails only where the map has no
       failures[code] = (failures[code] || 0) + 1;
       if (code === 'NOT_IN_SERVICE' && Number(order.date.slice(0, 4)) < ALL_IN_SERVICE_FROM) continue;
       if (where === 'anywhere') assert.equal(code, 'BUDGET_SPENT', JSON.stringify(order));
-      else assert.ok(['BUDGET_SPENT', 'NO_PLACE', MAY_BE_MISSING[one.kind]].includes(code), JSON.stringify([code, order]));
+      else assert.ok(['BUDGET_SPENT', 'NO_PLACE', missing].includes(code), JSON.stringify([code, order]));
       continue;
     }
     drawn++;
@@ -86,11 +89,11 @@ test('every draw over Syria keeps the rules, and fails only where the map has no
     assert.deepEqual(found.filter((code) => !said.includes(SAID_BY_THE_DRAW[code])), [], JSON.stringify(order));
   }
   assert.ok((failures.NO_PLACE || 0) <= drawn / 100, `${failures.NO_PLACE} orders without a place, for ${drawn} missions`);
-  console.log(`# ${drawn} missions; not drawn: ${JSON.stringify(failures)}`);
+  console.log(`# ${genre}: ${drawn} missions; not drawn: ${JSON.stringify(failures)}`);
 });
 
-test('a draw takes less than 50 ms on average', () => {
-  const orders = [...cases()].map((one) => orderOf(one).order);
+for (const genre of Object.keys(GENRES)) test(`${genre}: a draw takes less than 50 ms on average`, () => {
+  const orders = [...cases(genre)].map((one) => orderOf(one).order);
   const state = blank();
   draw(orders[0], { terrain, state, tables });
   const start = process.cpuUsage();
@@ -100,7 +103,7 @@ test('a draw takes less than 50 ms on average', () => {
     return process.cpuUsage(from).user / 1000;
   });
   const mean = process.cpuUsage(start).user / 1000 / orders.length;
-  console.log(`# ${mean.toFixed(1)} ms on average, ${Math.max(...times).toFixed(0)} at worst`);
+  console.log(`# ${genre}: ${mean.toFixed(1)} ms on average, ${Math.max(...times).toFixed(0)} at worst`);
   assert.ok(mean < MEAN_MS, `${mean} ms`);
 });
 
@@ -117,10 +120,11 @@ test('around real missions, nothing that they hold moves', { skip: !PRIVATE && '
   for (const file of readdirSync(PRIVATE).filter((name) => name.endsWith('.miz'))) {
     const before = await openMiz(new Uint8Array(readFileSync(join(PRIVATE, file))));
     if (before.theatre !== 'Syria') continue;
-    for (let i = 0; i < 12; i++) {
-      const { after } = play(orderWith({ side: i % 2 ? 'red' : 'blue', difficulty: LEVELS[i % 3], seed: `P${i}` }), terrain, before);
-      const now = new Map(groups(after).map((g) => [g.id, g]));
-      assert.ok(groups(before).every((g) => now.get(g.id) === g), 'a group of the file changed');
+    for (let i = 0; i < 24; i++) {
+      const genre = Object.keys(GENRES)[i % 4];
+      const order = orderWith({ genre, side: i % 8 < 4 ? 'red' : 'blue', difficulty: LEVELS[i % 3], seed: `P${i}` });
+      const { after } = play(order, terrain, before);
+      assert.equal(unchanged(before, after).size, groups(before).length, 'a group of the file changed');
     }
   }
 });

@@ -47,6 +47,24 @@ def test_a_mission_opened_and_given_back_untouched_is_the_same(online, small_miz
     assert contents(file.path()) == contents(path) and file.suggested_filename.endswith('.miz')
 
 
+def test_ctrl_s_opens_what_gives_the_files_with_what_was_being_typed(online):
+    mission = online()
+    page, windows = mission.page, mission.page.locator('.mg-window')
+    page.keyboard.press('Control+s')
+    assert windows.count() == 0                                  # there is no mission to give
+    mission.start('blank')
+    mission.tab('settings')
+    mission.field('settings.name').fill('Pont de nuit')
+    page.keyboard.press('Control+s')
+    windows.get_by_role('heading', name=mission.text('finish.title')).wait_for()
+    page.keyboard.press('Control+s')
+    assert windows.count() == 1
+    page.keyboard.press('Escape')
+    assert windows.count() == 0
+    mission.tab('mission')
+    assert 'Pont de nuit' in page.locator('.mg-heading').inner_text()
+
+
 def test_what_is_given_reads_back_as_what_was_on_the_screen(online, small_miz, tmp_path):
     mission = online().with_terrain()
     open_miz(mission, small_miz())

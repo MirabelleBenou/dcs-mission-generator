@@ -123,6 +123,19 @@ def test_a_flight_that_starts_on_the_ground_leaves_from_it(editor):
     assert abs(first(profile.drawn('line')) - first(profile.drawn('edge'))) < 1.5
 
 
+def test_a_height_above_the_ground_goes_over_the_relief(editor):
+    group = editor.ask('add_flight', side='blue', country='USA', type='UH-1H', count=1, player=True, start='air',
+                       pos={'x': FIELD[0], 'y': FIELD[1]}, route=[{'pos': {'x': x, 'y': y}} for x, y in (NORTH_EAST, END)])['groupId']
+    for index in range(3):
+        editor.ask('set_waypoint', groupId=group, index=index, altM=80, altRef='AGL')
+    profile = chosen(editor, group)
+    pairs = lambda text: [tuple(map(float, pair)) for pair in re.findall(r'(-?[\d.]+)[, ](-?[\d.]+)', text)]
+    line, ground = pairs(profile.drawn('line')), pairs(profile.drawn('edge'))
+    above = [min(ground, key=lambda spot: abs(spot[0] - x))[1] - y for x, y in line]
+    assert len(line) > 50 and max(above) - min(above) < 4, 'the same height all the way'
+    assert len({round(y) for _, y in ground}) > 3, 'over a ground that goes up and down'
+
+
 def boxes(editor, *wanted):
     return [editor.page.locator(at).bounding_box() for at in wanted]
 

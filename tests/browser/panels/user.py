@@ -48,7 +48,26 @@ class Mission:
         }""", value)
 
     def unfold(self):
-        self.page.evaluate("document.querySelectorAll('.mg-panel .ui-fold-head[aria-expanded=false]').forEach(head => head.click())")
+        """Every section, and those that they hold: some are only written once opened."""
+        self.page.evaluate("""() => {
+          const folded = () => [...document.querySelectorAll('.mg-panel .ui-fold-head[aria-expanded=false]')];
+          for (let heads = folded(); heads.length; heads = folded()) heads.forEach(head => head.click());
+        }""")
+
+    def fold(self, name):
+        """Opens or folds one section by its header."""
+        self.page.locator(f'.mg-panel [data-fold="{name}"] > .ui-fa-box .ui-fold-head').click()
+
+    def summary(self, name):
+        return self.page.locator(f'.mg-panel [data-fold="{name}"] > .ui-fa-box .ui-sum').inner_text()
+
+    def options(self, name):
+        """The texts of a list, by group: `{'': [...], group: [...]}`, with the value of each."""
+        return self.field(name).evaluate("""list => {
+          const groups = {};
+          for (const { parentElement, label, value } of list.options) (groups[parentElement.label ?? ''] ??= {})[label] = value;
+          return groups;
+        }""")
 
     def run(self, op, given):
         result = self.page.evaluate("""([op, input]) => {
@@ -103,9 +122,11 @@ class Mission:
 
     # ---- the generator
 
-    def draw(self, seed='TIR-1', **ticks):
+    def draw(self, seed='TIR-1', genre=None, **ticks):
         """Generates a mission from its order: the same seed gives the same mission."""
         self.start('generate')
+        if genre:
+            self.field(f'order.genre={genre}').click()
         self.order(seed, **ticks)
         self.button('order.generate').click()
         self.page.wait_for_function('missionGenerator.store')
@@ -123,9 +144,44 @@ class Mission:
         return self
 
 
+def drag_line(mission, start, end):
+    """Takes a line of a list by its grip and puts it on another one, with the mouse or a finger."""
+    page, grips = mission.page, mission.page.locator('.mg-grip')
+    grips.nth(start).scroll_into_view_if_needed()
+    middle = lambda i: (lambda box: (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2))(grips.nth(i).bounding_box())
+    (x, y), (_, to) = middle(start), middle(end)
+    if page.evaluate('navigator.maxTouchPoints') == 0:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x, (y + to) / 2)
+        page.mouse.move(x, to - 12)
+        return page.mouse.up()
+    finger = page.context.new_cdp_session(page)
+    for kind, points in (('touchStart', [y]), ('touchMove', [(y + to) / 2]), ('touchMove', [to - 12]), ('touchEnd', [])):
+        finger.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': at} for at in points]})
+
+
 def open_miz(mission, path):
     """Opens a file as a user does, with the button of the bar."""
     with mission.page.expect_file_chooser() as chooser:
         mission.page.locator('#btn-open').click()
     chooser.value.set_files(path)
     mission.page.wait_for_function('missionGenerator.store?.state.archive')
+
+
+# ---- several flights that work together
+
+def draw_together(mission, preset='full', seed='TIR-1', before=None):
+    """A mission of several flights: drawn from one of the sets that are ready, with the note of who does what. `before`: what is changed in
+    the order first."""
+    mission.start('generate')
+    mission.unfold()
+    mission.field(f'order.compose.{preset}').click()
+    if before:
+        before(mission)
+    mission.fill('order.seed', seed)
+    mission.button('order.generate').click()
+    mission.page.wait_for_function('missionGenerator.store')
+    team = mission.page.evaluate('missionGenerator.store.state.meta.generator.summary.package')
+    assert team and len(team['flights']) > 1
+    return mission

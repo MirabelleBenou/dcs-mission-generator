@@ -14,12 +14,15 @@ export const roundM = (value) => Math.round(value * 100) / 100;
 /** A heading to the nearest tenth of a degree, in [0, 360[. */
 export const roundDeg = (deg) => (Math.round(normalDeg(deg) * 10) % 3600) / 10;
 
-/** Point and heading at a distance along a polyline; the ends are not passed. */
-export function alongPath(points, distanceM) {
+/** The length of each leg of a polyline, that of its first point being 0: whoever goes along it many times measures it once. */
+export const legsM = (points) => points.map((p, i) => (i ? distance(points[i - 1], p) : 0));
+
+/** Point and heading at a distance along a polyline; the ends are not passed. `lengths`: those of `legsM`, when they are known. */
+export function alongPath(points, distanceM, lengths = null) {
   let left = distanceM;
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]];
-    const length = distance(a, b);
+    const length = lengths ? lengths[i] : distance(a, b);
     if (length > 0 && (left <= length || i === points.length - 1)) {
       const share = Math.min(1, Math.max(0, left / length));
       return { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share, headingDeg: headingTo(a, b) };

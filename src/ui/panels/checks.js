@@ -6,14 +6,16 @@ import { t } from '../i18n.js';
 import { section } from '../kit.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 import { written } from '../refusals.js';
+import { untoldIn } from '../told.js';
+import { openById } from './triggers/sentence.js';
 import { firstText } from '../words.js';
 
 const ORDER = ['toSee', 'good', 'notLooked'];
 const stateIs = wanted => ({ state }) => state === wanted;
 
 /** What is wrong comes first, what nobody looked at last. @param {import('../app.js').App} app */
-export function checksOf({ store, terrain }) {
-  const all = check(store.state, { terrain, tables: loadTables() });
+export function checksOf(app) {
+  const { store, terrain } = app, all = check(store.state, { terrain, tables: loadTables(), untold: untoldIn(app) });
   return ORDER.flatMap(state => all.filter(stateIs(state)));
 }
 
@@ -49,7 +51,9 @@ function line(app, { code, state, why, params, refs }) {
     others.length > 0 && ` ${t('check.others', { n: others.length })}`);
   return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, about,
     el('span', { class: 'mg-links' }, ...distinctGroups(app.store.state, refs).slice(0, 4).map(group => el('button', { type: 'button',
-      class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group)))));
+      class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group))),
+      first.sentenceId && el('button', { type: 'button', class: 'mg-link', name: 'check.sentence',
+        onclick: () => openById(app, first.sentenceId) }, t('check.sentence'))));
 }
 
 function goTo({ session }, { id }) {

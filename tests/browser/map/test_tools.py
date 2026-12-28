@@ -1,4 +1,6 @@
 """The six tools, with a mouse and with a finger: each tap is one operation, one step of undo, and a refusal says why."""
+import pytest
+
 from editor import FIELD, SEA, TEXTS
 
 AIRFIELD = (42237, 5836)
@@ -124,6 +126,29 @@ def test_a_flight_on_a_parking_then_its_route(editor):
         editor.tap(place)
     flight = editor.group(flight['id'])
     assert len(flight['route']) == 3 and near((flight['route'][2]['x'], flight['route'][2]['y']), (34000, 12000), 80)
+
+
+@pytest.mark.parametrize('zoom', [11, 15])
+def test_with_the_flight_tool_a_base_takes_another_flight_and_the_tool_that_chooses_takes_the_flight(editor, zoom):
+    editor.ask('add_flight', side='blue', country='USA', type='UH-1H', count=1, player=True, start='parkingCold', airbaseId=21)
+    [first] = editor.groups()
+    on_it = (first['x'], first['y'])
+    editor.look(on_it, zoom)
+    editor.tool('flight')
+    editor.button('tool.inARow').click()
+    for count in (2, 3):
+        editor.tap(on_it)
+        assert len(editor.groups()) == count and editor.tool_in_hand() == 'flight'
+        editor.page.wait_for_timeout(700)                         # a tap in the same place, later
+    flights = editor.groups()
+    assert {flight['route'][0]['airbaseId'] for flight in flights} == {21}
+    stands = [unit['stand'] for flight in flights for unit in flight['units']]
+    assert len(set(stands)) == len(stands)
+    editor.page.evaluate('missionGenerator.session.selection.set(null)')
+    editor.tool('choose')
+    editor.look(on_it, 17)                                        # from close, each stands by itself
+    editor.tap(on_it)
+    assert editor.chosen()[:2] == ('group', first['id']) and len(editor.groups()) == 3
 
 
 def test_a_flight_in_the_air_asks_where_it_goes(editor):

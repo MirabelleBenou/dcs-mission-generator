@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
-import { groupById, groups } from '../../../src/core/views.js';
+import { groupById, groups, tasksAt } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { apply, blank, orderWith, play } from '../engine/mission_kit.js';
 import { largeBases, syria } from '../engine/syria.js';
@@ -36,6 +36,53 @@ async function generated() {
   return { ...made, objective };
 }
 
+/** The places that the tasks of a point aim at, and their names. */
+const aims = (state, id, index) =>
+  tasksAt(state, id, index)
+    .filter(({ params }) => params.pos)
+    .map(({ task, params: { pos } }) => [task, Math.round(pos.x), Math.round(pos.y)]);
+
+test('the bombs follow a target of the map, for a flight that goes there, one that passes by, and guns that move with it', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const { targetId } = does('add_target', { kind: 'free', pos: PLACE });
+  does('set_objective', { targetId });
+  const flies = (route) => does('add_flight', { ...STRIKE, player: false, pos: at(200000, -20000), route }).groupId;
+  const there = flies([{ pos: at(140000, 0) }, { pos: PLACE }]),
+    aside = flies([{ pos: at(140000, 0) }, { pos: at(130000, 30000) }]);
+  const { groupId: guns } = does('add_group', { side: 'blue', country: 'USA', pos: at(110000, 0), units: [{ type: 'M-109' }] });
+  const { groupId: enemy } = does('add_group', { ...TANKS, pos: at(100000, 20000) });
+  for (const groupId of [there, aside])
+    for (const task of ['bombPoint', 'attackScenery']) does('add_task', { groupId, index: 1, task, params: { pos: at(100050, 10000) } });
+  does('add_task', { groupId: there, index: 1, task: 'bombPoint', params: { pos: at(120000, 0) } });
+  does('add_task', { groupId: guns, index: 0, task: 'fireAtPoint', params: { pos: PLACE } });
+  does('add_task', { groupId: enemy, index: 0, task: 'fireAtPoint', params: { pos: PLACE } });
+  const before = store.state;
+  const { followed } = does('move_objects', {
+    refs: [
+      { kind: 'target', id: targetId },
+      { kind: 'group', id: guns },
+    ],
+    to: at(106000, 14000),
+  });
+  const bombs = [
+    ['bombPoint', 106050, 14000],
+    ['attackScenery', 106050, 14000],
+  ];
+  assert.deepEqual(aims(store.state, there, 1), [...bombs, ['bombPoint', 120000, 0]], 'the other target stays');
+  assert.deepEqual([aims(store.state, aside, 1), aims(store.state, guns, 0)], [bombs, [['fireAtPoint', 106000, 14000]]]);
+  assert.deepEqual(aims(store.state, enemy, 0), [['fireAtPoint', 100000, 10000]]);
+  assert.deepEqual(
+    new Map(followed.map(({ groupId, indexes, tasks }) => [groupId, [indexes, tasks]])),
+    new Map([
+      [there, [[2], 2]],
+      [aside, [[], 2]],
+      [guns, [[], 1]],
+    ]),
+  );
+  store.undo();
+  assert.equal(store.state, before);
+});
+
 test('a flight that was going to the objective follows it, in the same step, and its hours are worked out again', async () => {
   const { store, does, objective, guard, flight } = await scene();
   const before = store.state,
@@ -44,7 +91,7 @@ test('a flight that was going to the objective follows it, in the same step, and
   const { followed, changed } = does('move_objects', { refs, to: at(70000, 50000) });
   assert.deepEqual(
     followed.map(({ byBearingDeg, byDistanceM, ...who }) => ({ ...who, by: [Math.round(byBearingDeg), Math.round(byDistanceM)] })),
-    [{ groupId: flight, name: old.name, indexes: [2], by: [127, 50000] }],
+    [{ groupId: flight, name: old.name, indexes: [2], tasks: 0, by: [127, 50000] }],
   );
   assert.ok(changed.some(({ kind, id }) => kind === 'group' && id === flight));
   assert.deepEqual(placesOf(store.state, flight), [
@@ -147,6 +194,39 @@ test('whatever moves the objective, the flights follow: its first unit goes away
   assert.deepEqual([results.map(({ followed }) => followed.length), gap()], [[1, 1], before]);
   store.undo();
   assert.deepEqual(gap(), before);
+});
+
+test('a column is met on its way: a flight follows that place, as far as it moves', async () => {
+  const { store, does } = await smallStore({ terrain });
+  const { groupId: column } = does('add_group', { ...TANKS, pos: PLACE, route: [{ pos: at(100000, 50000) }] });
+  does('set_objective', { groupId: column });
+  const meets = (y) =>
+    does('add_flight', { ...STRIKE, pos: at(200000, 0), route: [{ pos: at(140000, 0) }, { pos: at(100100, y) }] }).groupId;
+  const [half, end] = [meets(30000), meets(50000)],
+    points = () => [half, end].map((id) => placesOf(store.state, id)[2]);
+  const drag = (route) => does('move_objects', { refs: [{ kind: 'group', id: column }], to: at(104000, 10000), route }).followed;
+  assert.deepEqual(
+    [drag('shift').map(({ byDistanceM }) => byDistanceM), points()],
+    [
+      [4000, 4000],
+      [
+        [104100, 30000],
+        [104100, 50000],
+      ],
+    ],
+  );
+  store.undo();
+  // its start moves alone: half of that is felt half way, and nothing at the end
+  assert.deepEqual(
+    [drag('keep').map(({ byDistanceM }) => byDistanceM), points()],
+    [
+      [2000],
+      [
+        [102100, 30000],
+        [100100, 50000],
+      ],
+    ],
+  );
 });
 
 test('a patrol of the enemy that flies over a target of the map does not follow it', async () => {

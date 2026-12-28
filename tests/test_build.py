@@ -100,12 +100,16 @@ def test_a_retouch_needs_its_text_exactly_once(route_planner, name):
             builder.retouch(page)
 
 
-def map_module():
-    return (ROOT / builder.MAP_MODULE).read_text(encoding='utf-8')
+MAP = 'src/ui/rp.js'
 
 
-def test_every_name_the_map_module_uses_is_in_the_route_planner(route_planner):
-    builder.verify_names(route_planner, map_module())
+def text_of(module):
+    return (ROOT / module).read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize('module', builder.MAP_MODULES)
+def test_every_name_the_map_modules_use_is_in_the_route_planner(route_planner, module):
+    builder.verify_names(route_planner, module, text_of(module))
 
 
 @pytest.mark.parametrize('old, new, name', [
@@ -114,19 +118,20 @@ def test_every_name_the_map_module_uses_is_in_the_route_planner(route_planner):
 def test_a_name_gone_from_the_route_planner_stops_the_build(route_planner, old, new, name):
     assert route_planner.count(old) == 1
     with pytest.raises(SystemExit, match=r'no longer has what src/ui/rp\.js uses: (.*, )?%s\b' % re.escape(name)):
-        builder.verify_names(route_planner.replace(old, new), map_module())
+        builder.verify_names(route_planner.replace(old, new), MAP, text_of(MAP))
 
 
-def test_a_name_used_without_being_declared_stops_the_build(route_planner):
-    with pytest.raises(SystemExit, match='does not list: persistState$'):
-        builder.verify_names(route_planner, map_module() + '\nconst later = () => persistState();\n')
+@pytest.mark.parametrize('module', builder.MAP_MODULES)
+def test_a_name_used_without_being_declared_stops_the_build(route_planner, module):
+    with pytest.raises(SystemExit, match='%s .* does not list: persistState$' % re.escape(module)):
+        builder.verify_names(route_planner, module, text_of(module) + '\nconst later = () => persistState();\n')
 
 
 def test_no_other_module_names_the_route_planner(route_planner):
-    names, _members, _words = builder.used_names(map_module())
+    names = set().union(*(builder.used_names(module, text_of(module))[0] for module in builder.MAP_MODULES))
     for path in sorted((ROOT / 'src').rglob('*.js')):
         relative = path.relative_to(ROOT).as_posix()
-        if relative != builder.MAP_MODULE:
+        if relative not in builder.MAP_MODULES:
             code = builder.bundle.mask(relative, path.read_text(encoding='utf-8'))
             words = set(re.findall(r'(?<![\w$.])[A-Za-z_$][\w$]*', code))
             own = set(re.findall(r'\b(?:const|let|function|class)\s+([\w$]+)', code))      # a function of ours may bear the same name

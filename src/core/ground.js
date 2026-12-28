@@ -13,15 +13,16 @@ const WATER_STEP_M = 50;
  * @param {object | null} terrain
  * @param {string} category  of the group
  * @param {{ x: number, y: number }} point
- * @param {{ road?: boolean, aircraft?: boolean }} [how]  the unit starts on a road; a static is an aircraft
+ * @param {{ road?: boolean, aircraft?: boolean, ship?: boolean }} [how]  the unit starts on a road; a static is an aircraft, or a ship
  * @returns {'outside' | 'water' | 'forest' | 'town' | 'airfield' | 'slope' | 'land' | null}
  */
-export function groundProblem(terrain, category, point, { road = false, aircraft = false } = {}) {
+export function groundProblem(terrain, category, point, { road = false, aircraft = false, ship = false } = {}) {
   if (!terrain) return null;
   const ground = terrain.ground(point);
   if (ground === 'outside') return ground;
   if (category === 'ship') return ground === 'water' ? null : 'land';
   if (!(category in MAX_SLOPE_DEG) || (road && terrain.roads.nearest(point, ON_ROAD_M))) return null;
+  if (ground === 'water' && ship) return null;
   if (ground !== 'free') return aircraft && ground === 'airfield' ? null : ground;
   return terrain.slopeDeg(point) > MAX_SLOPE_DEG[category] ? 'slope' : null;
 }

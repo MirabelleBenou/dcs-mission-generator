@@ -5,7 +5,7 @@ import { openFinish } from './finish.js';
 import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
-import { mode, onCredits, onMode, setMode, setOpenButton, showOnMap } from './rp.js';
+import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap } from './rp.js';
 import { editingBar } from './tools.js';
 
 /**
@@ -16,6 +16,12 @@ import { editingBar } from './tools.js';
  * @property {import('./home.js').Start[]} starts
  * @property {import('./finish.js').Output[]} outputs
  * @property {{ element: HTMLElement, render: () => void }[]} status  lines above the panel, empty when all is well: each redraws itself
+ * @property {Command[]} commands
+ */
+
+/**
+ * A command on the map, under the usual ones. Its text is `command.<id>`.
+ * @typedef {{ id: string, icon: string, run: () => void, shows: () => boolean }} Command
  */
 
 /**
@@ -59,7 +65,7 @@ export function buildShell(app, page) {
     drawTabs(app, bottomTabs, [first, mapTab, ...others], app.onMap ? 'map' : app.panel, id => t(`tab.${id}.short`), true);
     drawPanel(app, page, content);
     drawFoot(app, page, foot, start('generate'));
-    drawCommands(app, commands);
+    drawCommands(app, commands, page.commands);
     tools.render();
   };
 
@@ -71,6 +77,7 @@ export function buildShell(app, page) {
     } else render();
   });
   onCredits(() => openAbout(app, page.build));
+  onSave(() => app.store && openFinish(app, page));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
     render();
@@ -139,7 +146,7 @@ function drawFoot(app, page, foot, generate) {
   foot.replaceChildren(...buttons);
 }
 
-function drawCommands(app, commands) {
+function drawCommands(app, commands, others) {
   const { store } = app;
   const named = (key, action) => (action ? t(`${key}.named`, { action: hasText(action) ? t(action) : action }) : t(key));
   const command = options => button({ ...options, iconOnly: true });
@@ -147,7 +154,9 @@ function drawCommands(app, commands) {
     command({ label: t(store ? 'map.overview.mission' : 'map.overview'), icon: 'overview',
       onClick: () => (store ? showMission(app) : showOnMap()) }),
     command({ label: named('undo', store?.undoLabel), icon: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
-    command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }));
+    command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }),
+    ...others.filter(({ shows }) => shows())
+      .map(({ id, icon, run }) => command({ label: t(`command.${id}`), icon, name: id, onClick: run })));
 }
 
 /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, except where the browser has its own undo, in drawing mode and under a window. */

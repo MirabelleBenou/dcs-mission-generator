@@ -115,11 +115,36 @@ function targetOf(state, id) {
   return state.meta.targets.find((target) => target.id === id);
 }
 
-/** The zone that a sentence needs, or null: around what it names, or around the group that waits. */
-export function zoneOfValues(state, { around, at, distanceM, groupId }) {
-  const middle = around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null),
+const SHARE_OF_WAY = 0.7,
+  LEAST_M = 500;
+
+/** For somebody who is this far when the mission starts, a distance at which he is not there yet, in round numbers. */
+export function shortOf(metres) {
+  const most = metres * SHARE_OF_WAY,
+    step = most >= 1000 ? 1000 : 100;
+  return Math.max(LEAST_M, Math.floor(most / step) * step);
+}
+
+/** What the zone of a sentence goes around, as a ref, or null: what it names, or the group that waits. */
+export function middleOf({ around, at, distanceM, groupId }) {
+  return around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null);
+}
+
+/** Does a group leave the place where it starts? */
+export const rolls = ({ route }) => route.length > 1;
+
+/**
+ * The zone that a sentence needs, or null. `carrier`: the unit that it goes with, when what it is about has a way to go; the players then
+ * meet it somewhere else than where it starts. A convoy that the sentence itself holds stands still, and a group that is not there yet
+ * carries nothing.
+ */
+export function zoneOfValues(state, { recipe, values }) {
+  const middle = middleOf(values),
     place = middle && placeOf(state, middle);
-  return place && { ...place, radiusM: distanceM ?? MARK_RADIUS_M };
+  if (!place) return null;
+  const group = middle.kind === 'group' && middle.id !== values.spawnId && recipe !== 'convoyLeaves' && groupById(state, middle.id),
+    carrier = group && rolls(group) && !group.lateActivation ? group.units[0] : null;
+  return { ...place, radiusM: values.distanceM ?? MARK_RADIUS_M, carrier };
 }
 
 /**

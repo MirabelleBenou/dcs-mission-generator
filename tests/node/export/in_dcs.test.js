@@ -65,6 +65,33 @@ test('an objective that is only a place of the map is struck by one side and pro
   assert.match(redTask, /Protéger le pont/);
 });
 
+/** A wind of 10 kt from the west at every height, over a plain at 600 m and a higher one in the north. */
+function windy(m) {
+  const wind = { speed: 5.144, dir: 90 };
+  m.weather({ wind: { atGround: wind, at2000: wind, at8000: wind } });
+  return { state: m.state, terrain: { ...PLACES, altitudeM: ({ x }) => (x > 100000 ? 900 : 300) } };
+}
+
+test('the weather is the same for both sides, and says no base; each side finds the wind of its own in its task', async () => {
+  const m = addSecrets(strike());
+  m.flight('red', 'FISHBED 1', 'MiG-21Bis', 1, [{ x: 40000, y: 160000 }]);
+  const { state, terrain } = windy(m);
+  const [blue, red] = [await given(state, { terrain }), await given(state, { terrain, side: 'red' })].map(briefing);
+  assert.equal(blue.situation, red.situation, 'whoever writes it');
+  assert.match(blue.situation, /Vent à 10 m, au niveau de la mer : du 270° pour 10 kt\./);
+  assert.doesNotMatch(blue.situation, /au sol|Taftanaz/);
+  const windOf = task => task.match(/Vent au sol .*/g);
+  assert.deepEqual(windOf(blue.blueTask), ['Vent au sol à Taftanaz : du 270° pour 16 kt.'], 'two flights, one base');
+  assert.deepEqual(windOf(blue.redTask), ['Vent au sol au départ de FISHBED 1 : du 270° pour 14 kt.']);
+});
+
+test('no wind of a base where nobody knows its height, nor in a dynamic weather', async () => {
+  const { state, terrain } = windy(strike());
+  assert.doesNotMatch(briefing(await given(state)).blueTask, /Vent/);
+  const dynamic = strike().weather({ atmosphere_type: 1 });
+  assert.doesNotMatch(briefing(await given(dynamic.state, { terrain })).blueTask, /Vent/);
+});
+
 test('a line that was corrected for one side is not told to the other', async () => {
   const m = twoSides(), { key, text } = writeBriefing(m.state, { terrain: PLACES }).sections.find(({ id }) => id === 'objective').lines[0];
   m.corrected({ [key]: { text: 'Brûler le dépôt.', from: text } });

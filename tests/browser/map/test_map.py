@@ -89,7 +89,7 @@ def test_every_command_of_the_map_has_the_dress_of_the_theme_and_the_size_of_a_f
       const { width, height, bottom, top, left } = e.getBoundingClientRect(), { backgroundColor, color } = getComputedStyle(e);
       return { look: `${backgroundColor} ${color}`, small: Math.min(width, height) < 43.5, top, bottom, left };
     })""")
-    assert len(looks) == 5 and len({(one['look'], one['left']) for one in looks}) == 1 and not any(one['small'] for one in looks), looks
+    assert len(looks) == 6 and len({(one['look'], one['left']) for one in looks}) == 1 and not any(one['small'] for one in looks), looks
     assert all(above['bottom'] <= below['top'] for above, below in zip(looks, looks[1:])), looks
 
 
@@ -105,6 +105,27 @@ def test_the_display_menu_is_obeyed(desk):
     assert mark.inner_html() != symbol and mark.get_attribute('class') == look and 'mg-on' in look      # still in hand
     desk.page.locator('.dsp-panel [data-k=threats]').click()
     assert threat.count() == 0
+
+
+@pytest.mark.parametrize('side,country,colour', [('blue', 'USA', '#1f5fa8'), ('red', 'USSR', '#b3261e')])
+@pytest.mark.parametrize('width,height,finger', [(1440, 900, False), (390, 844, True)])
+def test_a_flight_in_hand_shows_where_it_goes_round(open_page, side, country, colour, width, height, finger):
+    editor = Editor(open_page(width, height, touch=finger), finger).start(terrain=False)      # the land of the tests is too small for it
+    leg = [{'pos': {'x': FIELD[0], 'y': FIELD[1] + east}, 'altM': 6000, 'speedKmh': 700} for east in (40000, 70000)]
+    flight = editor.ask('add_flight', side=side, country=country, type='F-4E-45MC', count=2, role='cap', player=False, start='air',
+                        pos={'x': FIELD[0], 'y': FIELD[1] + 20000}, route=leg)['groupId']
+    editor.ask('add_task', groupId=flight, index=1, task='orbit', params={'pattern': 'raceTrack', 'altM': 6000})
+    editor.look((FIELD[0], FIELD[1] + 50000), 9)
+    ovals = editor.page.locator('path.mg-orbit')
+    assert ovals.count() == 0
+    editor.choose('group', flight)
+    assert ovals.count() == 1 and ovals.get_attribute('stroke') == colour
+    box = ovals.bounding_box()
+    assert box['width'] > box['height'] > 10                          # along the leg, which goes east
+    mode(editor, 'read')
+    assert ovals.count() == 1
+    editor.page.evaluate('missionGenerator.session.selection.set(null)')
+    assert ovals.count() == 0
 
 
 def test_the_arrows_move_what_has_the_focus_and_a_press_is_one_step(desk):

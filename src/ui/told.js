@@ -1,16 +1,37 @@
 /** What the players are told of the enemy: the choice, and what the files leave out because of it. */
+import { loadTables } from '../core/tables.js';
+import { hasTextReadAtOnce } from '../core/triggers/check.js';
+import { namesFor } from '../export/names.js';
 import { LEVELS } from '../export/picture.js';
 import { LANGUAGES } from '../export/words.js';
 import { el } from './dom.js';
 import { hasText, language, t } from './i18n.js';
 import { note, segmented } from './kit.js';
-import { sideOfPlayers } from './titles.js';
+import { groupTitle, sideOfPlayers } from './titles.js';
 import { sideName } from './words.js';
 
 /** What the briefing and the files are written with. A file of ours keeps its language, whatever that of the page.
  * @param {import('./app.js').App} app */
 export const toldWith = app => ({ lang: app.work.lang ?? language(), intel: app.work.intel, side: sideOfPlayers(app),
   terrain: app.terrain });
+
+let last = {};
+
+/** What the players call the groups of the enemy, and what they must not read: gathered once for each state, for it takes a while.
+ * @param {import('./app.js').App} app @returns {ReturnType<typeof namesFor>} */
+function namesIn(app) {
+  const { store: { state }, work: { intel } } = app, side = sideOfPlayers(app), lang = language();
+  if (last.state !== state || last.intel !== intel || last.side !== side || last.lang !== lang) {
+    last = { state, intel, side, lang, names: namesFor(state, { intel, side }, groupTitle) };
+  }
+  return last.names;
+}
+
+/** The name that the players know a group by, or null. @param {import('./app.js').App} app */
+export const toldAs = (app, group) => namesIn(app).toldAs(group);
+
+/** The names that they must not read, or null when nothing that they read could have one. @param {import('./app.js').App} app */
+export const untoldIn = app => (hasTextReadAtOnce({ state: app.store.state, tables: loadTables() }) ? namesIn(app).untold : null);
 
 /** @param {import('./app.js').App} app @param {() => void} onChange */
 export function toldChoice(app, onChange) {

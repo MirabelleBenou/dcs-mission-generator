@@ -2,7 +2,8 @@
 import { tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { section, select, tick } from '../kit.js';
+import { note, section, select, tick } from '../kit.js';
+import { isMissed } from './triggers/of_group.js';
 
 const ROE = { 2: 'free', 3: 'return', 4: 'hold' };
 const ALARM = { 0: 'auto', 1: 'green', 2: 'red' };
@@ -21,6 +22,7 @@ export function ordersSection(app, group) {
     category === 'vehicle' && box(t('orders.disperse'), 'disperse', orders.dispersalS > 0,
       on => set({ orders: { dispersalS: on ? DISPERSAL_S : 0 } })),
     box(t('orders.late'), 'late', lateActivation, on => set({ lateActivation: on })),
+    isMissed(app, group) && note(t('orders.late.called')),
     box(t('orders.hidden'), 'hidden', hidden, on => set({ hiddenOnMap: on })),
     ...['immortal', 'invisible'].map(name => box(t(`orders.${name}`), name, orders[name] === true, on => set({ orders: { [name]: on } }))),
   ].filter(Boolean) });

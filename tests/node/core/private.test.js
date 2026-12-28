@@ -11,7 +11,7 @@ import { inflateRawSync } from 'node:zlib';
 import { check } from '../../../src/core/checks.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { createStore } from '../../../src/core/store.js';
-import { groups } from '../../../src/core/views.js';
+import { groups, weather } from '../../../src/core/views.js';
 import { readZip } from '../../../src/core/zip.js';
 import { changedLines, tables, textsOf } from './helpers.js';
 import { randomOperation, stream } from './random.js';
@@ -97,6 +97,20 @@ test('naming the points of real missions changes their names and nothing else', 
       come.length > 0 && come.every((line) => line === '["name"] = "zz",') && gone.every((line) => line.startsWith('["name"] = ')),
       `mission ${i + 1}`,
     );
+  }
+});
+
+test('the weather of a real mission changes only where somebody touches it', { skip }, async () => {
+  for (const [i, name] of files.entries()) {
+    const store = createStore(await openMiz(load(name)), { tables }),
+      before = textsOf(store.state).mission,
+      { dynamic, ...now } = weather(store.state);
+    const again = { turbulence: now.turbulence, temperatureC: now.temperatureC, ...(!dynamic && { winds: now.winds }) };
+    assert.ok(store.run('set_weather', again).ok, `mission ${i + 1}`);
+    assert.ok(textsOf(store.state).mission === before, `mission ${i + 1}: the same weather again changes the file`);
+    assert.ok(store.run('set_weather', { temperatureC: now.temperatureC + 1 }).ok);
+    const { gone, come } = changedLines(before, textsOf(store.state).mission);
+    assert.deepEqual([gone.length, come.length], [1, 1], `mission ${i + 1}`);
   }
 });
 

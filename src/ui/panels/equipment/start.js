@@ -1,0 +1,117 @@
+/** Where and how a flight starts: airfield, stands, pad, engines, on the ground or in the air. */
+import { distance } from '../../../core/geo.js';
+import { loadTables } from '../../../core/tables.js';
+import { groups } from '../../../core/views.js';
+import { el } from '../../dom.js';
+import { t } from '../../i18n.js';
+import { button, note, numberField, section, segmented, select } from '../../kit.js';
+import { groupTitle } from '../../titles.js';
+import { sideName } from '../../words.js';
+import { tryTo } from '../run.js';
+import { hourField, hourOf } from './hours.js';
+import { pickOnMap } from './pick.js';
+
+const WAYS = ['parking', 'runway', 'ground', 'air'];
+const ENGINES = { parking: ['parkingCold', 'parkingHot'], ground: ['groundCold', 'groundHot'] };
+const PAD = 'Heliports';
+
+const wayOf = type => WAYS.find(way => ENGINES[way]?.includes(type) || way === type) ?? 'air';
+/** The base of a point, as a value of the list: an airfield, or the unit that is a pad. */
+const baseOf = ({ airbaseId, padUnitId }) => (padUnitId !== null ? `pad ${padUnitId}` : airbaseId !== null ? `base ${airbaseId}` : null);
+const baseInput = base => {
+  const [kind, id] = base.split(' ');
+  return kind === 'pad' ? { padId: Number(id) } : { airbaseId: Number(id) };
+};
+
+/** @param {import('../../app.js').App} app @param {import('../../../core/views.js').GroupView} group */
+export function startSection(app, group) {
+  return section({ id: 'group.start', title: t('start.title'), open: false, summary: summaryOf(app, group),
+    body: () => startBody(app, group) });
+}
+
+function summaryOf({ store }, { route: [{ type, airbaseId, padUnitId, etaS }], units }) {
+  const { state } = store;
+  const way = wayOf(type), base = loadTables().theatres.theatres[state.theatre]?.airports[airbaseId];
+  const where = padUnitId !== null ? t('flight.pad') : base, stands = [...new Set(units.map(({ stand }) => stand).filter(Boolean))];
+  return [t(`flight.start.${way === 'air' ? 'air' : type}`), where,
+    way === 'parking' && padUnitId === null && stands.length > 0
+      && t('start.stands.short', { n: stands.length, stands: stands.join(', ') }),
+    etaS > 0 && t('start.at', { hour: hourOf(store, etaS) })]
+    .filter(Boolean).join(', ');
+}
+
+function startBody(app, group) {
+  const { route: [first], units, category } = group, way = wayOf(first.type), bases = basesFor(app, group), now = baseOf(first);
+  const set = input => tryTo(app, 'set_start', { groupId: group.id, ...input }, 'op.start');
+  const hot = first.type.endsWith('Hot'), startOf = next => ENGINES[next]?.[Number(hot)] ?? next;
+  const toWay = next => {
+    if (next === way) return '';
+    const fields = bases.filter(({ pad }) => next === 'parking' || !pad), base = fields.find(({ value }) => value === now) ?? fields[0];
+    if (!['parking', 'runway'].includes(next)) return set({ start: next === 'ground' ? startOf(next) : next });
+    return base ? set({ start: startOf(next), ...baseInput(base.value) }) : t('start.noBase');
+  };
+  const offered = bases.filter(({ pad }) => way === 'parking' || !pad);
+  const some = (title, wanted) => ({ group: title, options: offered.filter(wanted) });
+  const lists = [some(t('start.bases', { side: sideName(group.side) }), ({ pad, side }) => !pad && side === group.side),
+    some(t('start.bases.neutral'), ({ pad, side }) => !pad && side !== group.side), some(t('start.pads'), ({ pad }) => pad)];
+  const strange = now && !offered.some(({ value }) => value === now) ? [{ value: now, label: t('start.base.kept') }] : [];
+  return [
+    segmented({ label: t('start.way'), name: 'start.way', value: way, onChange: toWay,
+      options: WAYS.map(value => ({ value, label: t(`start.way.${value}`) })) }),
+    ENGINES[way] && segmented({ label: t('start.engines'), name: 'start.engines', value: hot ? 'hot' : 'cold',
+      options: ['cold', 'hot'].map(value => ({ value, label: t(`start.engines.${value}`) })),
+      onChange: value => set({ start: ENGINES[way][Number(value === 'hot')] }) }),
+    now && select({ label: t('start.base'), name: 'start.base', search: true, value: now,
+      options: [...strange, ...lists.filter(({ options }) => options.length)],
+      onChange: base => set({ start: first.type, ...baseInput(base) }) }),
+    way === 'parking' && first.padUnitId === null && standFields(app, group, set),
+    way === 'ground' && numberField({ label: t('units.heading'), name: 'start.heading',
+      value: Math.round(units[0].headingDeg) % 360, min: 0,
+      max: 359, unit: '°', bare: true, onChange: headingDeg => set({ start: first.type, headingDeg }) }),
+    !now && button({ label: t('start.place'), icon: 'target', name: 'start.place', onClick: () => pickOnMap(app, {
+      text: t(category === 'helicopter' && way === 'ground' ? 'pick.start.ground' : 'pick.start'),
+      onTouch: ({ point }) => set({ start: way === 'air' ? 'air' : first.type, pos: { x: point.x, y: point.y } }) }) }),
+    note(t(`start.text.${way}`)),
+    ...hourFields(app, group, set),
+  ];
+}
+
+/** Seconds after the start of the mission; a flight that somebody brings later counts its hours from there. */
+function hourFields(app, { route: [{ type, etaS }], players, lateActivation }, set) {
+  if (lateActivation) return [note(t('start.hour.late'))];
+  return [
+    hourField(app, { label: t('start.hour'), name: 'start.hour', value: etaS, fromStart: true,
+      onChange: startS => set({ start: type === 'turningPoint' ? 'air' : type, startS: startS ?? 0 }) }),
+    etaS > 0 && note(players ? `⚠ ${t('start.hour.players', { hour: hourOf(app.store, etaS) })}` : t('start.hour.ai')),
+  ];
+}
+
+/** The airfields that are not the enemy's, and for a helicopter the pads of its side, the closest first. */
+function basesFor({ store }, { side, category, route: [first] }) {
+  const { airbases } = store.run('list_airbases', { limit: 1000 }), far = place => (place.x === undefined ? 0 : distance(place, first));
+  const fields = airbases.filter(base => base.side === side || base.side === 'neutrals')
+    .map(base => ({ value: `base ${base.id}`, label: base.name, side: base.side, far: far(base) + (base.side === side ? 0 : FAR_AWAY_M) }));
+  const pads = category !== 'helicopter' ? [] : groups(store.state)
+    .filter(group => group.category === 'static' && group.side === side)
+    .flatMap(group => group.units.filter(({ kind }) => kind === PAD).map(unit =>
+      ({ value: `pad ${unit.id}`, label: groupTitle(group), side, pad: true, far: far(unit) })));
+  return [...fields, ...pads].sort((a, b) => a.far - b.far);
+}
+
+const FAR_AWAY_M = 1e7;      // an airfield of the side comes before a neutral one, wherever it is
+
+/** The stand of each aircraft: those that it fits on and that nobody has. */
+function standFields(app, group, set) {
+  const { units, route: [{ type, airbaseId }] } = group, answer = app.store.run('list_stands', { airbaseId, type: units[0].type });
+  if (!answer.ok) return note(t('refusal.NO_TERRAIN_DATA'));
+  const byName = new Intl.Collator('en', { numeric: true }).compare;
+  const free = answer.stands.filter(({ takenBy }) => takenBy === null || takenBy === group.id).map(({ name }) => name);
+  const names = [...new Set(free)].sort(byName), all = units.map(({ stand }) => stand);
+  if (units.length > names.length || all.includes(null)) return note(t('start.stands.none'));
+  return el('div', { class: 'mg-two' }, ...units.map((unit, i) => select({ label: t('start.stand', { n: i + 1 }), search: true,
+    name: `start.stand.${i}`, value: unit.stand, onChange: stand => set({ start: type, airbaseId, stands: swapped(all, i, stand) }),
+    options: [...new Set([unit.stand, ...names])].map(value => ({ value, label: value })) })));
+}
+
+/** An aircraft that takes the stand of another one of its flight gives it its own. */
+const swapped = (all, i, stand) => all.map((name, k) => (k === i ? stand : name === stand ? all[i] : name));

@@ -7,8 +7,8 @@ import { notesOf } from '../triggers/notes.js';
 import { nextSentenceId, removeSentence, sentencesOf, writeSentence } from '../triggers/ours.js';
 import { completeValues, recipeOf } from '../triggers/recipes.js';
 import { LOAD_AT, SCRIPTS } from '../triggers/sentences.js';
-import { addScript, removeScript, reorderScripts, scriptsOf, warningsOfScript } from '../triggers/user-scripts.js';
-import { ID, NAME, REFUSALS, TEXT, defineOp, fields } from './define.js';
+import { addScript, changeScript, removeScript, reorderScripts, scriptsOf, warningsOfScript } from '../triggers/user-scripts.js';
+import { ID, NAME, REFUSALS, SIDE, TEXT, defineOp, fields } from './define.js';
 
 const VALUES = { type: 'object' }; // each recipe has its own schema, made from its row of the table
 
@@ -44,9 +44,9 @@ function requireSomethingToDo({ recipe, values }) {
   if (recipe === 'groupDestroyed' && !values.text && !values.points) throw new Refusal('NOTHING_TO_DO', { recipe });
 }
 
-function write(ctx, draft, old) {
+function write(ctx, draft, old, how) {
   requireSomethingToDo(draft);
-  const { state, sentence } = writeSentence(ctx, ctx.state, draft, old),
+  const { state, sentence } = writeSentence(ctx, ctx.state, draft, old, how),
     { id, recipe, values, made } = sentence,
     { traps } = recipeOf(ctx.tables, recipe);
   const touched = [
@@ -72,15 +72,16 @@ export const addTrigger = defineOp({
 
 export const setTrigger = defineOp({
   name: 'set_trigger',
-  summary: 'Changes some blanks of a sentence; null empties one. Without any, writes it again: its zone goes back around what it names.',
+  summary:
+    'Changes some blanks of a sentence; null empties one. Without `values`, writes it again: a zone that was moved goes back to its place.',
   input: fields({ sentenceId: ID, 'name?': NAME, 'values?': VALUES }),
   refuses: [NOT_OURS, ...ofValues],
   returns: TRIGGER_RETURNS,
-  run(ctx, { sentenceId, name, values = {} }) {
+  run(ctx, { sentenceId, name, values }) {
     const old = findSentence(ctx, sentenceId),
       given = Object.entries({ ...old.values, ...values }).filter(([, value]) => value !== null),
       complete = completeValues(ctx, old.recipe, Object.fromEntries(given));
-    return write(ctx, { id: old.id, recipe: old.recipe, name: name ?? old.name, values: complete }, old);
+    return write(ctx, { id: old.id, recipe: old.recipe, name: name ?? old.name, values: complete }, old, { afresh: !values && !name });
   },
 });
 
@@ -100,37 +101,39 @@ export const deleteTrigger = defineOp({
 export const listTriggers = defineOp({
   name: 'list_triggers',
   kind: 'read',
-  summary: 'Lists the sentences, the triggers of the file in plain words, and the scripts of the user in the order they load.',
-  input: fields({}),
+  summary:
+    'Lists the sentences, the triggers of the file in plain words, and the scripts of the user in the order they load. With `untold`, ' +
+    'the names that players of a side must not read, it says which sentence gives one away.',
+  input: fields({ 'untold?': fields({ side: SIDE, names: { type: 'array', items: TEXT } }) }),
   returns: {
-    sentences: '`{ id, recipe, name, values, places, traps, problems }`',
+    sentences: '`{ id, recipe, name, values, places, zoneId, traps, problems }`; `zoneId`: the zone that is its own, or null',
     fromFile: '`{ index, name, kind, event, conditions, actions, missing }`, kept as they are',
     scripts: '`{ name, loadAt, problems }`',
   },
-  run({ state, tables }) {
+  run({ state, tables }, { untold }) {
     const ours = sentencesOf(state, tables),
       places = new Set(ours.flatMap((sentence) => sentence.places));
     const others = rulesOf(state)
       .map((rule, i) => i + 1)
       .filter((index) => !places.has(index));
     return {
-      sentences: ours.filter(({ recipe }) => recipe !== SCRIPTS).map((sentence) => sentenceView(state, tables, sentence)),
+      sentences: ours.filter(({ recipe }) => recipe !== SCRIPTS).map((sentence) => sentenceView(state, tables, sentence, untold)),
       fromFile: others.map((index) => describeTrigger(state, index, tables)).map((view) => ({ ...view, missing: missingIn(view) })),
       scripts: scriptsOf(state, tables).map((script) => ({ ...script, problems: warningsOfScript(state, script) })),
     };
   },
 });
 
-function sentenceView(state, tables, sentence) {
-  const { id, recipe, name, values, places } = sentence;
-  return { id, recipe, name, values, places, traps: recipeOf(tables, recipe).traps, problems: problemsOf(state, sentence) };
+function sentenceView(state, tables, sentence, untold) {
+  const { id, recipe, name, values, places, made } = sentence;
+  const { traps } = recipeOf(tables, recipe);
+  return { id, recipe, name, values, places, zoneId: made.zoneId ?? null, traps, problems: problemsOf(state, sentence, untold) };
 }
 
 const SCRIPTS_CHANGED = [{ kind: 'mission', id: 'scripts' }];
 
 export const addFile = defineOp({
   name: 'add_file',
-  kind: 'file',
   summary: 'Puts a script that the user chose in the mission, loaded at its start or one second after, once the libraries are there.',
   input: fields({ name: NAME, text: TEXT, 'loadAt?': { enum: LOAD_AT } }),
   refuses: [
@@ -146,9 +149,24 @@ export const addFile = defineOp({
   },
 });
 
+export const setFile = defineOp({
+  name: 'set_file',
+  summary: 'Gives another text to a script of the user, or loads it at another time.',
+  input: fields({ name: NAME, 'text?': TEXT, 'loadAt?': { enum: LOAD_AT } }),
+  refuses: [
+    REFUSALS.notFound,
+    { code: 'BAD_LUA', when: 'DCS could not read the new text' },
+    { code: 'LUA_LIMIT', when: 'the new text has more than Lua takes' },
+  ],
+  run(ctx, input) {
+    const state = changeScript(ctx, input),
+      warnings = warningsOfScript(state, input).map((warning) => ({ ...warning, refs: [] }));
+    return { state, changed: SCRIPTS_CHANGED, warnings };
+  },
+});
+
 export const removeFile = defineOp({
   name: 'remove_file',
-  kind: 'file',
   summary: 'Takes a script of the user out of the mission. Those that came with it stay.',
   input: fields({ name: NAME }),
   refuses: [REFUSALS.notFound],
@@ -163,4 +181,4 @@ export const reorderFiles = defineOp({
   run: (ctx, { names }) => ({ state: reorderScripts(ctx, names), changed: SCRIPTS_CHANGED }),
 });
 
-export const TRIGGER_OPS = [addTrigger, setTrigger, deleteTrigger, listTriggers, addFile, removeFile, reorderFiles];
+export const TRIGGER_OPS = [addTrigger, setTrigger, deleteTrigger, listTriggers, addFile, setFile, removeFile, reorderFiles];

@@ -1,0 +1,101 @@
+/**
+ * What the last draw says of the mission, as long as it is still true: who marches on whom, where a column goes, who flies first. Somebody
+ * may have moved a group or changed a route since; the briefing then says what it sees in the mission, and nothing of this.
+ *
+ * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence', place: { x: number, y: number } | null,
+ *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
+ *   holdsMin: number | null, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
+ *   stops: boolean, waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Story  `place`: where the players find the
+ *   objective, when it is on its way; `atS`: the first shots, or the hour of the column at that place, in seconds from the start of the
+ *   mission; `waves`: the flights that do not go over the objective together, the first ones first; `stops`: the column has reached the end
+ *   of its way, at that hour, before the players can stop it: it is to be destroyed there, and nobody is told that it must not reach it
+ */
+import { distance } from '../core/geo.js';
+
+const SAME_PLACE_M = 400;
+const SAME_HOUR_S = 60;
+const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];
+
+/** The hour of a column is an estimate: it is told to five minutes, unless everything is told as it is. */
+const HOUR_STEP_S = 60,
+  COLUMN_STEP_S = 300;
+
+/**
+ * An hour of the story as it is told, on the screen and in the briefing alike.
+ * @param {{ genre: string }} story
+ * @param {number} seconds  from the start of the mission, which starts at `startS`
+ * @param {{ startS: number, intel: string }} mission
+ * @returns {number}  from the start of the mission: it is the hour on the clock that is round
+ */
+export function toldHour({ genre }, seconds, { startS, intel }) {
+  const step = genre === 'interdiction' && intel !== 'exact' ? COLUMN_STEP_S : HOUR_STEP_S;
+  return Math.round((startS + seconds) / step) * step - startS;
+}
+
+const isPlace = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
+const isAt = (a, b) => isPlace(b) && distance(a, b) < SAME_PLACE_M;
+/** Where a group is once its route is done. */
+const lastOf = (group) => group.route.at(-1) ?? group;
+
+/**
+ * @param {import('../core/state.js').State} state
+ * @param {import('../core/views.js').GroupView[]} all
+ * @param {string} side  that of the players
+ * @returns {Story | null}
+ */
+export function storyOf(state, all, side) {
+  const { objective, generator } = state.meta,
+    summary = generator?.summary;
+  if (!GENRES.includes(summary?.genre) || !summary.success || !objective) return null;
+  if (summary.success.groupId !== objective.group || summary.success.targetId !== objective.target) return null;
+  const group = all.find((g) => g.id === objective.group) ?? null;
+  const told = TOLD[summary.genre](summary, group, all, side);
+  return told && { genre: summary.genre, ...NOTHING, ...told, ...hoursOf(summary, all, side) };
+}
+
+const NOTHING = { place: null, friends: null, stance: null, atS: null, holdsMin: null, end: null, signal: null, stops: false };
+
+const TOLD = {
+  strike: () => ({}),
+  airDefence: () => ({}),
+  support(summary, group, all, side) {
+    const { contact, objective, start } = summary,
+      friends = all.find((g) => g.id === summary.success.friendsId && g.side === side && !g.dead);
+    if (!group || !friends || !isPlace(contact) || !isAt(lastOf(group), objective) || !isAt(lastOf(friends), contact)) return null;
+    if (isPlace(start) && !isAt(contact.stance === 'advances' ? friends : group, start)) return null;
+    return {
+      place: { x: objective.x, y: objective.y },
+      friends,
+      stance: contact.stance === 'advances' ? 'advances' : 'holds',
+      atS: Number.isFinite(contact.atS) ? contact.atS : null,
+      holdsMin: Number.isFinite(contact.holdsMin) ? contact.holdsMin : null,
+      signal: signalOf(summary),
+    };
+  },
+  interdiction({ meeting, end, start, success }, group) {
+    if (!group || !isPlace(meeting) || !isAt(lastOf(group), end) || !isAt(group, start)) return null;
+    if (!Number.isFinite(meeting.atS) || !Number.isFinite(end.atS)) return null;
+    if (success?.code === 'DESTROY_OBJECTIVE') return { place: { x: end.x, y: end.y }, atS: end.atS, stops: true };
+    return { place: { x: meeting.x, y: meeting.y }, atS: meeting.atS, end: { x: end.x, y: end.y, atS: end.atS } };
+  },
+};
+
+function signalOf({ signals }) {
+  const [signal] = Array.isArray(signals) ? signals : [];
+  return typeof signal?.menuText === 'string' && ['green', 'red'].includes(signal.colour) ? signal : null;
+}
+
+/** The hours that the draw gave to the flights, when they still have them all. */
+function hoursOf({ flights, startUpMin }, all, side) {
+  const none = { waves: [], startUpMin: null },
+    ours = all.filter((g) => g.side === side && g.players);
+  if (!Array.isArray(flights) || !Number.isFinite(startUpMin) || !ours.length) return none;
+  const hours = ours.map((g) => ({ id: g.id, atS: g.route.find((p) => p.name === 'OBJ')?.etaS })),
+    given = flights.map((f) => f?.overS);
+  if (!hours.every(({ atS }) => given.some((s) => Math.abs(s - atS) < SAME_HOUR_S))) return none;
+  const firstS = Math.min(...hours.map(({ atS }) => atS)),
+    afterOf = ({ atS }) => Math.round((atS - firstS) / 60) * 60,
+    gaps = [...new Set(hours.map(afterOf))].toSorted((a, b) => a - b);
+  const waves = gaps.map((afterS) => ({ ids: hours.filter((h) => afterOf(h) === afterS).map(({ id }) => id), afterS }));
+  return { waves: waves.length > 1 ? waves : [], startUpMin };
+}

@@ -28,11 +28,15 @@ export function loadoutsOf(tables, type) {
   return Object.hasOwn(tables.loadouts.types, type) ? tables.loadouts.types[type] : [];
 }
 
-/** The loadouts of a type for a role; those of a role that is close when it has none. */
-function forRole(tables, type, role) {
-  const known = loadoutsOf(tables, type);
-  return WEAPONS_OF_ROLE[role].map((name) => known.filter(({ roles }) => roles.includes(name))).find((some) => some.length) ?? [];
+/** The loadouts of a type for a role; those of a role that is close when it has none, or none yet in that year. */
+function forRole(tables, type, role, year = Infinity) {
+  const known = loadoutsOf(tables, type),
+    some = WEAPONS_OF_ROLE[role].map((name) => known.filter(({ roles }) => roles.includes(name))).filter((one) => one.length);
+  return some.find((one) => inYear(one, year).length) ?? some[0] ?? [];
 }
+
+/** The same for a screen: none for a role that carries no weapon, or none that we know. */
+export const loadoutsFor = (tables, type, role) => (WEAPONS_OF_ROLE[role] ? forRole(tables, type, role) : []);
 
 const inYear = (loadouts, year) => loadouts.filter(({ from }) => from <= year);
 
@@ -43,7 +47,7 @@ const inYear = (loadouts, year) => loadouts.filter(({ from }) => from <= year);
  */
 export function defaultLoadout(tables, type, role, year) {
   if (!WEAPONS_OF_ROLE[role] || tables.loadouts.unarmed.includes(type)) return UNARMED;
-  const byAge = [...forRole(tables, type, role)].sort((a, b) => a.from - b.from);
+  const byAge = [...forRole(tables, type, role, year)].sort((a, b) => a.from - b.from);
   return inYear(byAge, year).at(-1) ?? byAge[0] ?? null;
 }
 
@@ -57,7 +61,7 @@ export function assignment(tables, { category, type, role, year }) {
   const [usualTask] = typeInfo(tables, category, type).tasks,
     usual = { role: roleOf(usualTask), task: usualTask };
   const wanted = { role, task: role === undefined ? null : taskOf(tables, category, type, role) };
-  const weapons = (it) => (WEAPONS_OF_ROLE[it.role] ? forRole(tables, type, it.role) : []),
+  const weapons = (it) => (WEAPONS_OF_ROLE[it.role] ? forRole(tables, type, it.role, year) : []),
     armedNow = (it) => inYear(weapons(it), year).length > 0,
     neverArmed = tables.loadouts.unarmed.includes(type) || (loadoutsOf(tables, type).length > 0 && !weapons(wanted).length);
   const givesWay = WEAPONS_OF_ROLE[role] && !armedNow(wanted) && (neverArmed || armedNow(usual)),

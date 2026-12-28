@@ -1,8 +1,9 @@
-/** What is drawn at its real size: the targets of the map, and the chosen trigger zone. */
+/** What is drawn at its real size: the targets of the map, the chosen trigger zone, and where the chosen flight goes round. */
 import { offset } from '../../core/geo.js';
 import { zones } from '../../core/views.js';
 import { leaflet, overlay, toLatLng } from '../rp.js';
-import { INK, PAPER } from './look.js';
+import { INK, PAPER, SIDE_COLOURS } from './look.js';
+import { orbitsOf } from './orbits.js';
 import { aimPoints, outlineOf } from './scenery.js';
 import { pixelsPerMetre } from './where.js';
 
@@ -34,11 +35,21 @@ export function outlineLayer() {
     return corners ? lib.polygon(corners.map(toLatLng), look) : lib.circle(toLatLng({ x, y }), { ...look, radius: radiusM });
   };
 
+  const orbit = (points, side) => {
+    const line = { ...shape, fill: false };
+    return [
+      lib.polygon(points.map(toLatLng), { ...line, color: PAPER, weight: 6, opacity: 0.85 }),
+      lib.polygon(points.map(toLatLng), { ...line, color: SIDE_COLOURS[side], className: 'mg-orbit' }),
+    ];
+  };
+
   return {
-    draw({ state, selection }) {
+    draw({ state, selection, selected }) {
       const chosen = selection?.kind === 'zone' && zones(state).find(({ id }) => id === selection.id);
       layer.clearLayers();
-      [...state.meta.targets.flatMap(target), ...(chosen ? [zone(chosen)] : [])].forEach(item => item.addTo(layer));
+      const flight = selected?.kind === 'group' && selected.view;
+      const orbits = flight ? orbitsOf(state, flight).flatMap(points => orbit(points, flight.side)) : [];
+      [...state.meta.targets.flatMap(target), ...orbits, ...(chosen ? [zone(chosen)] : [])].forEach(item => item.addTo(layer));
     },
   };
 }

@@ -138,8 +138,8 @@ export const ROUTE = [
   { ...HOME, etaS: 2400, speedKmh: 230 },
 ];
 
-/** The usual strike: a depot, what is known of its defence, friends, and two flights that go there. */
-export function strike(options) {
+/** A depot, what is known of its defence, and friends. */
+export function defended(options) {
   const m = new Mission(options),
     ours = { source: 'generated', role: 'objective' };
   m.objective({ group: m.building('red', GOAL, 'Tank', { name: 'Zebra', meta: ours }) });
@@ -149,6 +149,12 @@ export function strike(options) {
   m.vehicles('red', near(-420.5, 310.5), ['ZU-23 Emplacement', 'ZU-23 Emplacement'], defence('Hornet nest'));
   m.vehicles('red', near(-9310.5, 8120.5), ['p-19 s-125 sr'], defence('Owl nest'));
   m.vehicles('blue', near(-3010.5, -11040.5), ['M-60', 'M-60', 'M-113'], { name: 'Friends' });
+  return m;
+}
+
+/** The usual strike: a depot with its defence, and two flights that go there. */
+export function strike(options) {
+  const m = defended(options);
   m.flight('blue', 'HIND 1', 'Mi-24P', 2, ROUTE, { base: 38, stands: [0, 1] });
   m.flight('blue', 'HIND 2', 'Mi-24P', 2, ROUTE, { base: 38, stands: [2, 3] });
   return m;
@@ -275,5 +281,23 @@ export function randomMission(n) {
     const more = { task: pick(['CAS', 'CAP', 'SEAD', 'Nothing', undefined]) };
     m.flight(ours, `VOL ${n}-${i}`, pick(['Mi-24P', 'Mi-8MT', 'F-4E-45MC', 'UH-1H']), 1 + upTo(4), points, { ...start, ...more });
   }
+  for (let i = upTo(3); i > 0; i--) {
+    const points = [HOME, near(30000), { x: at.x, y: at.y }, HOME].map((p, k) => ({ ...p, etaS: maybe(0.8) ? 900 * k : 0 })),
+      task = pick(['CAS', 'CAP', 'SEAD', 'AWACS', 'Refueling', 'Transport', 'Escort', 'Reconnaissance', 'AFAC', 'Nothing', undefined]);
+    m.flight(ours, `AILE ${n}-${i}`, pick(['F-4E-45MC', 'MiG-21Bis', 'E-3A']), 1 + upTo(4), points, { player: false, task, base: 38 });
+  }
+  if (maybe(0.1)) m.weather({ fog2: { mode: 2 } });
+  else if (maybe(0.3)) {
+    const moment = (time) => [time, maybe(0.3) ? 0 : 50 + upTo(9000), 50 + upTo(400)];
+    m.weather(fogOf([0, 1800, 3600, 7200].map(moment)));
+  }
   return m;
 }
+
+/** The fog in the form that DCS keeps: at each hour, in seconds from the start, how far one sees and how thick it is. */
+export const fogOf = (moments) => ({
+  fog2: {
+    mode: 4,
+    manual: Object.fromEntries(moments.map(([time, visibility, thickness], i) => [i + 1, { time, visibility, thickness }])),
+  },
+});

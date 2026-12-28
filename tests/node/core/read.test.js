@@ -13,6 +13,7 @@ const READS = {
   list_types: { category: 'vehicle' },
   list_airbases: {},
   list_stands: { airbaseId: 14, type: 'Mi-24P' },
+  list_equipment: { type: 'Mi-24P', what: 'liveries', country: 'USSR' },
   check_mission: {},
 };
 

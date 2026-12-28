@@ -7,6 +7,7 @@ import { assign, fromJS, get, isTable, keys, list, relist, setIn } from './lua.j
 import { distance, headingTo, radians } from './geo.js';
 import { requireGround, requireInside, waterOnLeg } from './ground.js';
 import { mapUnits } from './edit.js';
+import { onPad, requirePad } from './pads.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
 import { Refusal } from './refusal.js';
 
@@ -25,13 +26,17 @@ const POINT_TYPES = {
   turningPoint: { type: 'Turning Point', action: 'Turning Point' },
   flyOver: { type: 'Turning Point', action: 'Fly Over Point' },
   land: { type: 'Land', action: 'Landing' },
-  landRefuelRearm: { type: 'LandingReFuAr', action: 'LandingReFuAr' },
+  landRefuelRearm: { type: 'LandingReFuAr', action: 'LandingReFuAr', timeReFuAr: 10 }, // minutes, those of the DCS editor
 };
 export const WAYPOINT_TYPES = Object.keys(POINT_TYPES);
 /** The points where a flight comes down. */
 export const LANDS = ['land', 'landRefuelRearm'];
 const OWN_HEADING = ['From Ground Area', 'From Ground Area Hot'];
-const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId'];
+/** A route that passes this close to its start comes back to it. */
+const LOOP_M = 300;
+/** A point « On Road » that is further than this from its road is a place across country, and is left there. */
+export const NEAR_ROAD_M = 600;
+const FIELDS_OF_AIRCRAFT = ['type', 'altM', 'altRef', 'airbaseId', 'padId'];
 
 /** The tables of the points of a group. */
 export function pointsOf(table) {
@@ -43,7 +48,18 @@ export function isParked(table) {
   return isTied(pointsOf(table)[0]);
 }
 
-function isTied(point) {
+/**
+ * Does this route come back to its start, wherever it ends? A point near the start that leads away from it is no return: a convoy may
+ * leave its yard in small steps.
+ */
+export function comesBack(table) {
+  const [start, ...rest] = pointsOf(table).map(placeOf),
+    farM = rest.map((place) => distance(start, place));
+  return farM.some((metres, i) => i > 0 && metres < LOOP_M && metres < farM[i - 1]);
+}
+
+/** Is this point tied to an airfield, a pad or a ship? */
+export function isTied(point) {
   return ['airdromeId', 'helipadId', 'linkUnit'].some((key) => get(point, key) !== undefined);
 }
 
@@ -65,46 +81,65 @@ export function newPoint(fields) {
   });
 }
 
-/** A whole new waypoint: what the input does not say takes the usual values of the category. */
-export function waypoint(ctx, category, input) {
-  const { speedKmh, altM, altRef } = USUAL[category],
+/** A whole new waypoint of a group: what the input does not say takes the usual values of its category. */
+export function waypoint(ctx, group, input) {
+  const { category } = group,
+    { speedKmh, altM, altRef } = USUAL[category],
     usual = isAircraft(category) ? { altM, altRef } : {};
   const action = category === 'vehicle' ? { formation: 'Off Road' } : {};
   const speed = input.etaS === undefined ? { speedKmh } : {};
-  return newPoint({ x: input.pos.x, y: input.pos.y, ...pointFields(ctx, category, { ...usual, ...action, ...speed, ...input }) });
+  return newPoint({ x: input.pos.x, y: input.pos.y, ...pointFields(ctx, group, { ...usual, ...action, ...speed, ...input }) });
 }
 
 /**
  * The fields of a point of the Lua table, from those of the API. `old` is the point that they change, if any. Refused: NOT_FOR_CATEGORY,
- * SPEED_AND_TIME, BAD_VALUE for a speed that such a group never has, NEED_AIRBASE, and NOT_FOUND for an airfield that is unknown.
+ * SPEED_AND_TIME, BAD_VALUE for a speed that such a group never has or for an airfield and a pad together, NEED_AIRBASE, WRONG_PAD, and
+ * NOT_FOUND for an airfield or a pad that is unknown.
+ * @param {{ category: string, side: string }} group
  */
-export function pointFields(ctx, category, input, old = null) {
+export function pointFields(ctx, group, input, old = null) {
+  const { category } = group;
   for (const field of Object.keys(input)) {
     const wrong = FIELDS_OF_AIRCRAFT.includes(field) ? !isAircraft(category) : field === 'formation' && category !== 'vehicle';
     if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field, category });
   }
-  const { name, altM, altRef, speedKmh, etaS, type, formation, airbaseId } = input;
-  if (speedKmh !== undefined && etaS !== undefined) throw new Refusal('SPEED_AND_TIME');
+  const { name, altM, altRef, speedKmh, etaS, type, formation, airbaseId, padId } = input;
+  if (speedKmh !== undefined && etaS !== undefined && !isAircraft(category)) throw new Refusal('SPEED_AND_TIME');
   if (speedKmh > USUAL[category].maxKmh) throw new Refusal('BAD_VALUE', { field: 'speedKmh', maximum: USUAL[category].maxKmh });
   return {
     ...(name !== undefined && { name }),
     ...(altM !== undefined && { alt: altM }),
     ...(altRef !== undefined && { alt_type: altRef === 'AGL' ? 'RADIO' : 'BARO' }),
     ...(speedKmh !== undefined && { speed: speedKmh / KMH, speed_locked: true, ETA_locked: false }),
-    ...(etaS !== undefined && { ETA: etaS, ETA_locked: true, speed_locked: false }),
+    // with both, the speed is what it flies, and the rest of the time it waits at the point before: `retime` sees to it
+    ...(etaS !== undefined && { ETA: etaS, ETA_locked: true, speed_locked: speedKmh !== undefined }),
     ...(formation !== undefined && { type: 'Turning Point', action: formation, formation_template: '' }),
-    ...typeAndBase(ctx, type, airbaseId, old),
+    ...typeAndBase(ctx, group, { type, airbaseId, padId }, old),
   };
 }
 
-/** What a point is, and the airfield it is on. One that lands is always on a base: that of `airbaseId`, or the one it has already. */
-function typeAndBase(ctx, type, airbaseId, old) {
-  if (airbaseId === undefined) {
+/** What ties a point to nothing. */
+export const NO_BASE = { airdromeId: undefined, helipadId: undefined, linkUnit: undefined };
+
+/**
+ * What a point is, and the airfield or the pad it is on. One that lands is always on a base: the one that is given, or the one it has
+ * already.
+ */
+function typeAndBase(ctx, group, { type, airbaseId, padId }, old) {
+  if (airbaseId === undefined && padId === undefined) {
     if (LANDS.includes(type) && !isTied(old)) throw new Refusal('NEED_AIRBASE', { type });
-    return type === undefined ? {} : POINT_TYPES[type];
+    return type === undefined ? {} : pointType(type, old);
   }
-  const field = requireAirbase(ctx, airbaseId);
-  return { ...POINT_TYPES[type ?? 'land'], airdromeId: airbaseId, ...(field && { x: field.x, y: field.y, alt: 0, alt_type: 'BARO' }) };
+  if (airbaseId !== undefined && padId !== undefined) throw new Refusal('BAD_VALUE', { field: 'airbaseId', with: 'padId' });
+  const place = padId === undefined ? requireAirbase(ctx, airbaseId) : placeOf(requirePad(ctx.state, padId, group)),
+    tie = padId === undefined ? { airdromeId: airbaseId } : onPad(padId);
+  return { ...pointType(type ?? 'land', old), ...NO_BASE, ...tie, ...(place && { x: place.x, y: place.y, alt: 0, alt_type: 'BARO' }) };
+}
+
+/** The fields of a type of point. One that already took fuel there takes as long as before; any other takes none. */
+function pointType(type, old) {
+  const fields = POINT_TYPES[type];
+  return { timeReFuAr: undefined, ...fields, ...(fields.timeReFuAr && { timeReFuAr: get(old, 'timeReFuAr') ?? fields.timeReFuAr }) };
 }
 
 /** The airfield as the terrain knows it, or null without one: then the list of the theatre says whether it exists. */
@@ -142,7 +177,8 @@ function pathBetween(terrain, a, b) {
  * @param {object | null} terrain
  * @returns {{ from: number, to: number, kind: 'road' | 'unknown' | 'offRoad', lengthM: number, points: { x: number, y: number }[] | null
  *   }[]}
- *   `unknown`: DCS will look for a road that we do not know. For a `road`, `points` is the path, and `lengthM` counts the way to it
+ *   `unknown`: DCS will look for a road that we do not know. For a `road`, `points` is the path, `offRoadM` the way across country from
+ *   each end to it, and `lengthM` counts them
  */
 export function roadLegs(points, terrain) {
   return points.slice(1).map((to, i) => {
@@ -151,7 +187,8 @@ export function roadLegs(points, terrain) {
     if (from.formation !== ON_ROAD || to.formation !== ON_ROAD) return straight;
     const path = pathBetween(terrain, { x: from.x, y: from.y }, { x: to.x, y: to.y });
     if (!path) return { ...straight, kind: 'unknown' };
-    return { ...straight, kind: 'road', lengthM: path.lengthM + path.offRoadM[0] + path.offRoadM[1], points: path.points };
+    const { lengthM, offRoadM, points: way } = path;
+    return { ...straight, kind: 'road', lengthM: lengthM + offRoadM[0] + offRoadM[1], points: way, offRoadM };
   });
 }
 
@@ -179,13 +216,27 @@ function oldLeg(before, points, i) {
 /** Is this still the start that DCS wrote? Its hour is always fixed. */
 const isStart = (before, first) => Boolean(before) && sameSpot(before, first) && get(first, 'ETA_locked') === true;
 
+/** How much faster than its hour asks for a flight is, before one says that it waits: roundings, and the turns that DCS counts. */
+const WAITS_FROM = 1.05;
+/** Does the flight wait before this leg, on its stand or on a racetrack? Its hour is fixed, and it flies faster than that. */
+function waitsBefore(from, to) {
+  const took = get(to, 'ETA') - get(from, 'ETA');
+  return get(to, 'ETA_locked') === true && took > 0 && get(to, 'speed') * took > distance(placeOf(from), placeOf(to)) * WAITS_FROM;
+}
+/** Was this point, with its speed, one that its flight waited for? It moved, or its hour did: not both. */
+const waitedFor = (before, point) => before.some((old, k) => k > 0 && sameLook(old, point, ['speed'])
+  && (sameSpot(old, point) || sameLook(old, point, ['ETA'])) && waitsBefore(before[k - 1], old));
+
 /**
  * The points with the hours and speeds that follow from them. A leg that goes the same way keeps the time that DCS gave it, for DCS knows
- * the road better than we do; with another speed, it takes as much more or less.
+ * the road better than we do; with another speed, it takes as much more or less. An aircraft that has its hour and its speed keeps both: it
+ * waits before it goes, for as long as it is too early.
  */
 function retime(before, points, legs, category) {
   const { speedKmh, maxKmh } = USUAL[category],
     [first] = points;
+  const isAsked = (point) => get(point, 'speed_locked') === true && get(point, 'ETA_locked') === true
+    && !before.some((old) => sameLook(old, point, ['ETA', 'speed', 'speed_locked']));
   let hour = get(first, 'ETA') ?? 0;
   return points.map((point, i) => {
     if (!i) return isStart(before[0], first) ? first : assign(first, { ETA: hour, ETA_locked: true, speed_locked: true });
@@ -198,17 +249,21 @@ function retime(before, points, legs, category) {
       hour = hourBefore;
       return assign(point, { ETA: hour });
     }
-    const lengthM = took > 0 && get(old.to, 'speed') > 0 ? took * get(old.to, 'speed') : legs[i - 1].lengthM;
+    const isKnown = took > 0 && get(old.to, 'speed') > 0 && !(isAircraft(category) && waitsBefore(old.from, old.to)),
+      lengthM = isKnown ? took * get(old.to, 'speed') : legs[i - 1].lengthM;
     if (!fixed) {
       const speed = get(point, 'speed') > 0 ? get(point, 'speed') : speedKmh / KMH;
       hour = start + lengthM / speed;
       return assign(point, { ETA: hour, ETA_locked: false, speed, speed_locked: true });
     }
     hour = get(point, 'ETA');
-    const speed = lengthM / (hour - start);
-    if (!(hour > start) || speed * KMH > maxKmh)
+    const needed = lengthM / (hour - start);
+    if (!(hour > start) || needed * KMH > maxKmh)
       throw new Refusal('UNREACHABLE_TIME', { index: i, earliestS: Math.ceil(start + (lengthM / maxKmh) * KMH) });
-    return assign(point, { speed, speed_locked: false });
+    const own = get(point, 'speed');
+    if (isAsked(point) && own < needed * (1 - 1e-6)) throw new Refusal('SPEED_AND_TIME');
+    const isBoth = isAircraft(category) && (isAsked(point) || waitedFor(before, point));
+    return assign(point, { speed: isBoth ? Math.max(needed, own) : needed, speed_locked: false });
   });
 }
 
@@ -255,19 +310,39 @@ export function putRoute(ctx, { table, category }, points) {
 }
 
 /**
- * The table of a group moved as a whole, its route with it. The points that are tied to a base stay there.
+ * The points of a round that was moved, each of those that follow the roads back on the road that it takes, when that is near. The start
+ * stays where the group was put, and so do the points that come back on it: the round still closes.
+ */
+export function backOnRoads(terrain, points) {
+  const start = placeOf(points[0]),
+    legs = legsOf(points, terrain);
+  return points.map((point, i) => {
+    const [before, after] = [legs[i - 1], legs[i]].map((leg) => (leg?.kind === 'road' ? leg : null));
+    const farM = before ? before.offRoadM[1] : after ? after.offRoadM[0] : Infinity;
+    if (farM >= NEAR_ROAD_M || distance(placeOf(point), start) < LOOP_M) return point;
+    const { x, y } = before ? before.points.at(-1) : after.points[0];
+    return assign(point, { x, y });
+  });
+}
+
+/**
+ * The table of a group moved as a whole, its route with it. The points that are tied to a base stay there. `toRoads`: see backOnRoads().
  * @returns {{ table: object, legs: object[] }}
  */
-export function shiftGroup(ctx, { table, category }, by) {
+export function shiftGroup(ctx, { table, category }, by, { toRoads = false } = {}) {
   const moved = (t) => assign(t, { x: get(t, 'x') + by.x, y: get(t, 'y') + by.y });
   const points = pointsOf(table),
-    next = points.map((point) => (isTied(point) ? point : moved(point)));
+    shifted = points.map((point) => (isTied(point) ? point : moved(point))),
+    next = toRoads ? backOnRoads(ctx.terrain, shifted) : shifted;
   const units = get(table, 'units'),
     placed = setIn(moved(table), ['units'], relist(units, list(units).map(moved)));
   if (points.some(isTied)) return putRoute(ctx, { table: placed, category }, next);
   requireRoute(ctx, category, [], next);
-  const shifted = setIn(placed, ['route', 'points'], relist(get(table, 'route', 'points'), next));
-  return { table: withoutSpans(shifted, category), legs: legsOf(next, ctx.terrain) };
+  // across country the legs are as long as they were; on the roads the way is another one, and so are the hours
+  const legs = legsOf(next, ctx.terrain),
+    timed = legs.some(({ kind }) => kind === 'road') ? retime(points, next, legs, category) : next;
+  const led = setIn(placed, ['route', 'points'], relist(get(table, 'route', 'points'), timed));
+  return { table: withoutSpans(led, category), legs };
 }
 
 /** The path between two points as DCS last computed it: an empty list makes it compute again when the mission is opened. */

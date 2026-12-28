@@ -65,9 +65,13 @@ function checksLine(app) {
 /** Is there nothing in the file that somebody else wrote? Then the briefing goes in without a question. */
 const isOurs = ({ fileName, file }) => !fileName || file.whose === 'ours';
 
-/** A mission of ours takes the briefing; one with a text of somebody else, even in part, keeps it unless the user says otherwise. */
+/**
+ * A mission of ours takes the briefing. The file of somebody else never gets one by itself, whatever was changed in it: only when the
+ * generator has put a mission there and nobody has written its text.
+ */
 function takesBriefing({ store: { state }, work }) {
-  return isOurs(work) || (work.ownBriefing ?? (work.file.whose === 'none' && Object.keys(state.meta.groups).length > 0));
+  const isDrawn = Boolean(state.meta.generator?.summary);
+  return isOurs(work) || (work.ownBriefing ?? (work.file.whose === 'none' && isDrawn));
 }
 
 function briefingChoice(app) {

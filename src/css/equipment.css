@@ -1,0 +1,111 @@
+/* What a flight carries, wears, hears and is told: the sections of src/ui/panels/equipment/. */
+
+/* a long name takes two lines rather than lose its end: the mass of a weapon is there */
+#mg .mg-field .tbm-trigger.tbm-field { padding-top: 5px; padding-bottom: 5px; line-height: 1.3; white-space: normal; }
+#mg .mg-field .tbm-trigger.tbm-field .tbm-lbl { display: block; letter-spacing: 0; overflow-wrap: anywhere; white-space: normal; }
+
+.mg-three { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 0 12px; align-items: end; }
+/* a section inside another: a line lighter, and no edge of its own */
+.mg-section-body .mg-section { margin-top: 12px; border-top: 1px solid var(--mg-line); }
+.mg-section-body .mg-section + .mg-section { margin-top: 0; border-top: 0; }
+#mg .mg-section-body .mg-section .ui-fold-head { min-height: 44px; padding-left: 0; font-size: 14px; }
+.mg-section-body .mg-section-body { padding: 0 0 14px; }
+
+.mg-scope .mg-button { width: 100%; margin-top: 8px; }
+.mg-scope .mg-segmented button { flex: 1 1 44px; padding: 0 4px; }
+.mg-scope .mg-segmented button:first-child { flex-basis: 90px; }
+
+/* ---------- the mass at take-off ---------- */
+.mg-mass { position: sticky; top: 0; z-index: 2; margin: 12px 0 4px; padding: 8px 0; background: var(--mg-surface); }
+.mg-mass > div {
+  height: 8px; overflow: hidden; border-radius: 4px; background: var(--mg-field); box-shadow: inset 0 0 0 1px var(--mg-line);
+}
+.mg-mass i { display: block; height: 100%; background: var(--mg-accent); }
+.mg-mass p { margin: 6px 0 0; font-size: 13px; }
+.mg-mass b { font-weight: 500; }
+.mg-too-heavy i { background: var(--mg-warn); }
+.mg-too-heavy p::before { content: '⚠ '; color: var(--mg-warn); }
+
+/* ---------- a choice of loadouts ---------- */
+.mg-choices { display: grid; gap: 6px; margin-top: 8px; }
+#mg .mg-choice {
+  width: 100%; min-height: 52px; padding: 7px 12px; border: 1px solid var(--mg-line); border-radius: 4px; background: transparent;
+  color: var(--mg-text); font: inherit; line-height: 1.3; text-align: left; cursor: pointer;
+}
+.mg-choice :is(span, small) { display: block; }
+.mg-choice small { margin-top: 2px; color: var(--mg-text-2); font-size: 12px; }
+#mg .mg-choice[aria-pressed="true"] {
+  border-color: var(--mg-accent) !important; background: var(--mg-chosen); box-shadow: inset 3px 0 0 var(--mg-accent);
+}
+
+.mg-slider-line { display: flex; align-items: center; gap: 12px; }
+#mg .mg-field .mg-slider {
+  flex: 1; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent;
+  accent-color: var(--mg-accent);
+  cursor: pointer;
+}
+.mg-slider-value { flex: none; min-width: 120px; font: 400 13px/1.3 var(--f-mono); text-align: right; }
+
+/* the name beside the list: twelve stations fit on a screen */
+.mg-pylon > .mg-field { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; margin-top: 6px; }
+.mg-pylon > .mg-field > label { margin: 0; }
+.mg-pylon > .mg-field > .mg-refusal { grid-column: 2; }
+.mg-pylon > :is(.mg-note, .mg-button) { margin-left: 64px; }
+.mg-pylon .mg-note { margin-top: 4px; }
+.mg-pylon > .mg-button { margin-top: 6px; }
+
+/* ---------- the channels of a radio ---------- */
+.mg-channel { display: grid; grid-template-columns: 26px 92px 48px minmax(0, 1fr); gap: 0 6px; align-items: center; }
+.mg-channel-head { color: var(--mg-text-2); font-size: 12px; }
+.mg-channels .mg-field { margin-top: 4px; }
+.mg-channel .mg-button { padding: 0; }
+.mg-channel .mg-field input { padding: 0 6px; }
+
+/* ---------- the tasks ---------- */
+.mg-task-point { margin: 16px 0 6px; color: var(--mg-text-2); font: 500 13px/1.4 var(--f-ui); }
+.mg-tasks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mg-task { border: 1px solid var(--mg-line); border-radius: 4px; }
+.mg-task:has([aria-expanded="true"]) { border-color: var(--mg-accent); }
+.mg-task-line { display: flex; align-items: center; }
+.mg-task-line > .mg-grip { flex: 0 0 36px; height: 48px; }
+.mg-task-line > .mg-grip + .mg-task-head { padding-left: 2px !important; }
+.mg-task-body .mg-row > .mg-button { flex: 1; }
+#mg .mg-task-head {
+  width: 100%; min-height: 48px; padding: 7px 12px; border: 0 !important; background: transparent; color: var(--mg-text); font: inherit;
+  line-height: 1.3; text-align: left; overflow-wrap: anywhere; cursor: pointer; scroll-margin-top: 150px;
+}
+.mg-task-head :is(span, small) { display: block; }
+.mg-task-head small { margin-top: 2px; color: var(--mg-text-2); font-size: 12px; }
+.mg-task-body { padding: 0 12px 12px; }
+.mg-task-body > .mg-button { margin-top: 12px; }
+.mg-target { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.mg-target > p { margin: 12px 0 0; min-height: 44px; }
+.mg-beside { margin-top: 12px; }
+.mg-beside .mg-field { margin-top: 0; }
+.mg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mg-chips .mg-button { padding: 0 10px; font-size: 13px; }
+
+/* ---------- the stock of a base ---------- */
+.mg-stock { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: end; }
+.mg-leg .mg-tick { grid-column: 1 / -1; margin: 0 0 4px 6px; font-size: 13px; }
+
+/* ---------- something to show on the map ---------- */
+.mg-pick {
+  position: absolute; top: 12px; right: 64px; left: 64px; z-index: 1200; display: flex; align-items: center; justify-content: center;
+  gap: 14px;
+  width: fit-content; max-width: 620px; margin: 0 auto; padding: 8px 8px 8px 16px; border: 1px solid var(--mg-accent); border-radius: 8px;
+  background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); color: var(--mg-text); font: 500 14px/1.4 var(--f-ui);
+  cursor: default;
+}
+.mg-pick * { box-sizing: border-box; }
+.mg-pick p { margin: 0; }
+/* nothing else can be done meanwhile: the map has all the room */
+.mg-picking .mg-tools { display: none; }
+.mg-picking .leaflet-container, .mg-picking .leaflet-container * { cursor: crosshair; }
+.mg-picking .mg-pick .mg-button { cursor: pointer; }
+
+@media (max-width: 719.98px) {
+  .mg-pick { top: 8px; right: 8px; left: 8px; width: auto; max-width: none; justify-content: space-between; }
+  .mg-field .mg-slider-value { min-width: 104px; }
+  #mg .mg-channel input { font-size: 16px; }
+}

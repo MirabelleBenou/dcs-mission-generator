@@ -1,0 +1,122 @@
+/** Where and how a flight starts: from a stand, a runway or a pad, on the ground or in the air. */
+import { get, list } from './lua.js';
+import { offset } from './geo.js';
+import { requireGround, requireInside } from './ground.js';
+import { KMH, placeOf } from './kinds.js';
+import { onPad, requirePad } from './pads.js';
+import { USUAL, pointFields } from './route.js';
+import { chooseStands, findAirfield, onStand } from './stands.js';
+import { typeInfo } from './tables.js';
+import { indexOf } from './walk.js';
+import { Refusal } from './refusal.js';
+
+const AIR_GAP_M = 50; // between two aircraft that start in the air
+const GROUND_GAP_M = 10; // between the tips of two that start on the ground
+export const STARTS = {
+  parkingCold: { type: 'TakeOffParking', action: 'From Parking Area' },
+  parkingHot: { type: 'TakeOffParkingHot', action: 'From Parking Area Hot' },
+  runway: { type: 'TakeOff', action: 'From Runway' },
+  groundCold: { type: 'TakeOffGround', action: 'From Ground Area' },
+  groundHot: { type: 'TakeOffGroundHot', action: 'From Ground Area Hot' },
+  air: { type: 'Turning Point', action: 'Turning Point' },
+};
+const FROM_BASE = ['parkingCold', 'parkingHot', 'runway'],
+  FROM_PAD = ['parkingCold', 'parkingHot'],
+  FROM_GROUND = ['groundCold', 'groundHot'];
+const ON_THE_GROUND = { alt: 0, alt_type: 'BARO', speed: 0 };
+
+/** How many helicopters a pad holds. Any other thing of the kind holds one. */
+const ROOM = { FARP: 4 };
+const roomOf = (type) => ROOM[type] ?? 1;
+
+export const START_REFUSALS = [
+  { code: 'NEED_AIRBASE', when: 'a start from a stand or a runway, or a point that lands, without `airbaseId`' },
+  { code: 'NEED_POSITION', when: 'a start on the ground or in the air, without `pos`' },
+  { code: 'NO_TERRAIN_DATA', when: 'without a terrain, nobody knows where the stands are' },
+  { code: 'NO_STAND', when: 'not enough free stands that fit' },
+  { code: 'STAND_TAKEN', when: 'an aircraft is on this stand' },
+  { code: 'AIRBASE_NOT_FRIENDLY', when: 'the airfield belongs to the other side' },
+  { code: 'FEW_POINTS', when: 'a start in the air without a second point to fly to' },
+  { code: 'HEADING_FROM_ROUTE', when: 'a heading and a route: only a flight that starts on the ground keeps its own heading' },
+  { code: 'WRONG_PAD', when: 'a pad of another side, or a plane, or something that is not a pad; `why` says which' },
+  { code: 'NO_ROOM_ON_PAD', when: 'the pad has not enough room; `room` says how much it has left' },
+];
+
+/**
+ * Refuses a start that lacks what it needs, or that is given what it would not follow. `legs`: how many points come after the start.
+ * @param {{ start: string, airbaseId?: number, padId?: number, stands?: string[], pos?: object, count: number, legs: number,
+ *   headingDeg?: number }} asked
+ */
+export function requireStart({ start, airbaseId, padId, stands, pos, count, legs, headingDeg }) {
+  const parksOnPad = padId !== undefined;
+  if (parksOnPad && !FROM_PAD.includes(start)) throw new Refusal('BAD_VALUE', { field: 'padId', start });
+  if (parksOnPad && airbaseId !== undefined) throw new Refusal('BAD_VALUE', { field: 'airbaseId', with: 'padId' });
+  if (FROM_BASE.includes(start) && airbaseId === undefined && !parksOnPad) throw new Refusal('NEED_AIRBASE', { start });
+  if (!FROM_BASE.includes(start) && !pos) throw new Refusal('NEED_POSITION', { start });
+  if (stands && (stands.length !== count || parksOnPad))
+    throw new Refusal('BAD_VALUE', { field: 'stands', minItems: count, maxItems: count });
+  if (start === 'air' && !legs) throw new Refusal('FEW_POINTS', { minimum: 1 });
+  if (headingDeg !== undefined && legs && !FROM_GROUND.includes(start)) throw new Refusal('HEADING_FROM_ROUTE', { start });
+}
+
+/**
+ * What a start later than the mission means: DCS puts the flight there at that hour, not before. A player who takes his seat before is told
+ * to wait.
+ */
+export function lateWarnings(startS, players, ref) {
+  return startS > 0 && players ? [{ code: 'PLAYERS_WAIT', params: { startS }, refs: [ref] }] : [];
+}
+
+/** The height and the speed at the start: `level`, those of the first leg, for a flight that starts in the air. */
+export function levelAtStart(ctx, { category, start, level = {} }) {
+  if (start !== 'air') return ON_THE_GROUND;
+  const { altM, altRef, speedKmh } = { ...USUAL[category], ...level },
+    { alt, alt_type } = pointFields(ctx, { category }, { altM, altRef });
+  return { alt, alt_type, speed: speedKmh / KMH };
+}
+
+/** The fields of the first point that tie it to its base, beside its type and its action. */
+export function tieOf({ start, airbaseId, padId }) {
+  if (padId !== undefined) return onPad(padId);
+  return FROM_BASE.includes(start) ? { airdromeId: airbaseId } : {};
+}
+
+/**
+ * The places on a pad: DCS numbers them from 1, puts every helicopter in its middle and spreads them itself. Those that another flight has
+ * are left out. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD.
+ */
+function placesOnPad({ state }, { padId, count, groupId, ...flight }) {
+  const { root } = state.docs.mission,
+    unit = requirePad(state, padId, flight);
+  const taken = indexOf(root)
+    .all.filter(({ id, table }) => id !== groupId && get(table, 'route', 'points', 1, 'helipadId') === padId)
+    .flatMap(({ table }) => list(get(table, 'units')).map((one) => String(get(one, 'parking'))));
+  const free = Array.from({ length: roomOf(get(unit, 'type')) }, (_, i) => String(i + 1)).filter((place) => !taken.includes(place));
+  if (free.length < count) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room: free.length });
+  return free.slice(0, count).map((place) => ({ ...placeOf(unit), ...ON_THE_GROUND, parking: place, parking_id: place }));
+}
+
+/**
+ * Where each aircraft of a flight starts: `{ x, y }`, with the fields of its stand if it has one. `groupId` is that of a flight that is in
+ * the mission already: the stands it is on are free for it.
+ */
+export function placesOf(ctx, flight) {
+  const { category, type, count, start, airbaseId, padId, stands, pos, headingDeg, groupId } = flight;
+  if (padId !== undefined) return placesOnPad(ctx, flight);
+  if (start === 'runway') return Array(count).fill(placeOfField(ctx, airbaseId));
+  if (FROM_BASE.includes(start))
+    return chooseStands(ctx, airbaseId, category, type, count, { names: stands, movingId: groupId }).map(onStand);
+  const air = start === 'air',
+    beside = air ? AIR_GAP_M : (typeInfo(ctx.tables, category, type)?.sizeM?.[1] ?? 0) + GROUND_GAP_M;
+  const places = Array.from({ length: count }, (_, i) => offset(pos, headingDeg, air ? -i * AIR_GAP_M : 0, i * beside));
+  for (const place of places) {
+    if (air) requireInside(ctx.terrain, place);
+    else requireGround(ctx.terrain, 'static', place, { aircraft: true }, { type });
+  }
+  return places;
+}
+
+function placeOfField({ terrain }, airbaseId) {
+  const { x, y } = findAirfield(terrain, airbaseId);
+  return { x, y };
+}

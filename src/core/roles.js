@@ -1,0 +1,43 @@
+/**
+ * What a flight does in a mission of several, and whether its type can do it in that year. The generator reads the role from the order;
+ * without one, it gives the one that suits the type best.
+ *
+ * @typedef {'strike' | 'support' | 'sead' | 'cap' | 'escort'} FlightRole
+ * @typedef {{ role: FlightRole, why: { code: 'NO_TASK' | 'NO_WEAPON' | 'NOT_YET', params: { year?: number } } | null }} RoleOption  `why`:
+ *   what keeps the type from it, or null when it can: DCS has no such task for it, nothing to arm it with, or not before that year
+ */
+import { loadoutsOf } from './loadouts.js';
+import { taskOf } from './tasks.js';
+
+/** The role of the core that each one goes by, and the loadouts that will do. */
+const KNOWN_AS = {
+  strike: { role: 'strike', armedFor: ['strike', 'cas'] },
+  support: { role: 'cas', armedFor: ['cas', 'strike'] },
+  sead: { role: 'sead', armedFor: ['sead'] },
+  cap: { role: 'cap', armedFor: ['cap'] },
+  escort: { role: 'escort', armedFor: ['cap'] },
+};
+export const FLIGHT_ROLES = Object.keys(KNOWN_AS);
+
+/** @param {string} type @param {number} year @param {Object} tables @returns {RoleOption[]} every role, those it cannot have too */
+export const roleOptions = (type, year, tables) => FLIGHT_ROLES.map(role => ({ role, why: whyNot(KNOWN_AS[role], type, year, tables) }));
+
+function whyNot({ role, armedFor }, type, year, tables) {
+  const known = loadoutsOf(tables, type), fit = known.filter(({ roles }) => roles.some(name => armedFor.includes(name)));
+  if (!taskOf(tables, tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane', type, role)) return { code: 'NO_TASK', params: {} };
+  if (tables.loadouts.unarmed.includes(type)) return { code: 'NO_WEAPON', params: {} };
+  if (!known.length) return null;                             // its loadouts are not in our tables: the user knows better
+  if (!fit.length) return { code: 'NO_WEAPON', params: {} };
+  const first = Math.min(...fit.map(({ from }) => from));
+  return first > year ? { code: 'NOT_YET', params: { year: first } } : null;
+}
+
+/** The role that was chosen for a flight, as long as its type can have it in that year; null leaves it to the generator. */
+export const flightRole = ({ type, role }, year, tables) => (role && roleOptions(type, year, tables).some(option => option.role === role
+  && !option.why) ? role : null);
+
+/** The first year of this very model, when it comes after the year of the mission; or null. */
+export function tooRecent(type, year, { serviceYears }) {
+  const [, model] = serviceYears.aircraft[type] ?? [];
+  return model > year ? model : null;
+}

@@ -1,6 +1,6 @@
 /** Who stands high. A terrain without heights answers 0 everywhere: a radar is then as well in one place as in another. */
 
-import { headingTo } from '../core/geo.js';
+import { distance, headingTo } from '../core/geo.js';
 import { travel } from './geometry.js';
 
 const AROUND_M = 3000;
@@ -18,4 +18,32 @@ export function heightAbove(terrain, point) {
 /** How high the ground stands in the way towards a place, in degrees above the horizontal; 0 when the view is clear. */
 export function maskTowards(terrain, point, towards) {
   return Math.max(0, terrain.horizonDeg?.(point, headingTo(point, towards), { heightM: MAST_M, reachM: LOOK_M }) ?? 0);
+}
+
+const EYE_M = 3;
+const SIGHT_STEP_M = 100;
+/** What stands beside either of them hides nobody: so many looks are left out at each end. */
+const ENDS = 2;
+/** Nobody sees through these. */
+const COVER = ['forest', 'town'];
+/** The heights are known to about ten metres: a rise smaller than that is not a wall. */
+const DOUBT_M = 10;
+
+/** Do two places on the ground see each other, as far as the heights, the woods and the houses that we know can tell? */
+export function sees(terrain, a, b) {
+  // asked for every pair of vehicles: no list is made of the places in between
+  const metres = distance(a, b);
+  const looks = terrain.ground ? Math.max(1, Math.ceil(metres / (SIGHT_STEP_M / 2))) : 0;
+  for (let k = ENDS; k <= looks - ENDS; k++) {
+    if (COVER.includes(terrain.ground({ x: a.x + (b.x - a.x) * k / looks, y: a.y + (b.y - a.y) * k / looks }))) return false;
+  }
+  const [from, to] = [terrain.altitudeM?.(a) ?? null, terrain.altitudeM?.(b) ?? null];
+  if (from === null || to === null) return true;
+  const count = Math.ceil(metres / SIGHT_STEP_M);
+  for (let i = 1; i < count; i++) {
+    const share = i / count;
+    const ground = terrain.altitudeM({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share }) ?? from;
+    if (ground > from + (to - from) * share + EYE_M + DOUBT_M) return false;
+  }
+  return true;
 }

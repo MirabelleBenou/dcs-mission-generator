@@ -1,0 +1,350 @@
+"""Several flights that work together: the sets that fill the cards, the hours of each on the timeline, and the same in the briefing."""
+import json
+import math
+import re
+
+import pytest
+
+from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
+from user import draw_together
+
+
+def cards(mission):
+    """What the cards ask for: « 4 Mi-24P », « 2 Mirage-F1CE cap »."""
+    found = []
+    mission.unfold()                                                  # several flights are a line each
+    for i in range(mission.page.locator('.mg-panel [name^="order.type."]').count()):
+        count, name, role = (mission.field(f'order.{what}.{i}').input_value() for what in ('count', 'type', 'role'))
+        found.append(f'{count} {name} {role}'.strip())
+    return found
+
+
+def pressed(mission):
+    names = mission.page.locator('.mg-presets [aria-pressed=true]').evaluate_all('list => list.map(({ name }) => name)')
+    return [name.removeprefix('order.compose.') for name in names]
+
+
+def test_helicopters_alone_are_what_a_draw_gives_when_nothing_was_touched(online):
+    mission = online().with_terrain()
+    mission.start('generate')
+    mission.button('order.generate').click()
+    mission.page.wait_for_function('missionGenerator.store')
+    assert mission.page.evaluate('missionGenerator.store.state.meta.generator.order.players.flights') == [{'type': 'Mi-24P', 'count': 4}]
+    mission.unfold()
+    assert mission.page.locator('.mg-timeline').count() == 0          # a flight alone has nobody to wait for
+
+
+@pytest.mark.parametrize('width, touch, language', [(390, True, 'fr'), (1024, True, 'en'), (1440, False, 'fr')])
+def test_a_set_fills_the_cards_and_they_can_still_be_changed(online, width, touch, language):
+    mission = online(width, 844, touch=touch, language=language).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.unfold()
+    assert pressed(mission) == ['alone'] and cards(mission) == ['4 Mi-24P']
+    full = mission.field('order.compose.full')
+    full.tap() if touch else full.click()
+    western = ['4 Mi-24P', '2 F-4E-45MC strike', '2 Mirage-F1CE cap', '2 F-4E-45MC sead']
+    assert pressed(mission) == ['full'] and cards(mission) == western
+    assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    mission.field('order.side=red').click()                           # what the East flew that year, which had nothing for SEAD
+    assert pressed(mission) == ['full'] and cards(mission) == ['4 Mi-24P', '2 Su-25 strike', '2 MiG-21Bis cap']
+    assert mission.text('order.compose.missing.red', role='SEAD', year=1990) in full.inner_text()
+    mission.field('order.period=modern').click()
+    assert cards(mission) == ['4 Mi-24P', '2 Su-25 strike', '2 MiG-29S cap', '2 Su-25T sead']
+    mission.fill('order.count.1', 4)
+    assert pressed(mission) == []
+    mission.field('order.side=blue').click()                          # the cards that somebody changed are his
+    assert cards(mission) == ['4 Mi-24P', '4 Su-25 strike', '2 MiG-29S cap', '2 Su-25T sead']
+
+
+def lines(mission):
+    return mission.page.locator('.mg-time-line')
+
+
+@pytest.mark.parametrize('width, way', [(390, 'finger'), (1024, 'finger'), (1024, 'mouse'), (1440, 'keyboard')])
+def test_the_timeline_fits_the_screen_and_a_bar_chooses_its_flight(online, width, way):
+    mission = online(width, 844, touch=way == 'finger').with_terrain()
+    page = mission.page
+    draw_together(mission)
+    if width < 1024:
+        mission.tab('mission')
+    team = page.evaluate('missionGenerator.store.state.meta.generator.summary.package')
+    arriving = [flight['name'] for flight in sorted(team['flights'], key=lambda flight: flight['onStationS'])]
+    assert lines(mission).locator('b').all_inner_texts() == arriving and len(arriving) == 4
+    assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    # each bar is inside its line, and H is in the middle of all of them
+    for bar in page.locator('.mg-time-bar').all():
+        box = bar.bounding_box()
+        for part in bar.locator('i').all():
+            inside = part.bounding_box()
+            assert box['x'] - 1 <= inside['x'] and inside['x'] + inside['width'] <= box['x'] + box['width'] + 1
+    second = lines(mission).nth(1)
+    name = second.locator('b').inner_text()
+    if way == 'keyboard':
+        lines(mission).nth(0).focus()
+        page.keyboard.press('Tab')
+        page.keyboard.press('Enter')
+    else:
+        second.tap() if way == 'finger' else second.click()
+    chosen = mission.chosen()
+    assert chosen['kind'] == 'group' and mission.group(chosen['id'])['name'] == name
+    assert page.evaluate(OVERFLOW) == []
+
+
+# where the groups and the points of their routes are on the screen, and what is left of the map above what stands at its bottom
+SEEN = """() => {
+  const { store } = missionGenerator, map = RPMM.map(), frame = map.getContainer().getBoundingClientRect();
+  const groups = store.run('list_objects', { kind: 'group', limit: 1000 }, 'x').items
+    .map(({ id }) => store.run('get_object', { ref: { kind: 'group', id }, parts: ['route'] }, 'x').object);
+  const standing = [...document.querySelectorAll('.mg-tools, .mg-card-map')].filter(({ offsetHeight }) => offsetHeight);
+  const spot = ({ x, y }) => {
+    const { lat, lon } = RPMM.dcsToLl('Syria', x, y), at = map.latLngToContainerPoint([lat, lon]);
+    return [frame.left + at.x, frame.top + at.y];
+  };
+  return { frame: [frame.left, frame.top, frame.right, Math.min(frame.bottom, ...standing.map(e => e.getBoundingClientRect().top))],
+    spots: Object.fromEntries(groups.map(({ name, x, y, route }) => [name, [{ x, y }, ...route].map(spot)])) };
+}"""
+
+
+def outside(frame, spots):
+    left, top, right, bottom = frame
+    return [spot for spot in spots if not (left < spot[0] < right and top < spot[1] < bottom)]
+
+
+def fly_by_themselves(mission):
+    """All the flights of the order but the first one go to the AI."""
+    mission.unfold()                                                  # several flights are a line each
+    for i in (1, 2, 3):
+        mission.field(f'order.crew.{i}=ai').click()
+
+
+@pytest.mark.parametrize('width, touch, way', [(1440, False, 'read'), (1440, False, 'profile'), (1024, True, 'edit'), (390, True, 'read')])
+def test_a_draw_is_shown_whole_with_the_flights_of_the_ai(online, width, touch, way):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+    if way == 'profile':
+        page.locator('#btn-display').click()
+        page.locator('#dsp-panel [data-k=profile]').click()
+        page.keyboard.press('Escape')
+    draw_together(mission, before=fly_by_themselves)
+    if way == 'edit':
+        mission.edit()
+        mission.button('order.again').click()
+        page.wait_for_function("missionGenerator.store.state.meta.generator.order.seed !== 'TIR-1'")
+    page.wait_for_timeout(300)                                         # the profile takes its place under the map
+    seen = page.evaluate(SEEN)
+    assert {'FLT-01', 'FLT-02', 'FLT-03', 'FLT-04'} <= set(seen['spots']), sorted(seen['spots'])
+    assert {name: lost for name, spots in seen['spots'].items() if (lost := outside(seen['frame'], spots))} == {}
+
+
+@pytest.mark.parametrize('width, touch', [(1440, False), (390, True)])
+def test_a_bar_shows_the_whole_way_of_its_flight_and_the_oval_where_it_waits(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+    draw_together(mission)
+    ovals = 0
+    for i in range(4):
+        mission.select_nothing()
+        if touch:
+            mission.tab('mission')
+        name = lines(mission).nth(i).locator('b').inner_text()
+        lines(mission).nth(i).click()
+        page.wait_for_function('name => document.querySelector(".mg-card-map b")?.textContent.includes(name)', arg=name)
+        seen = page.evaluate(SEEN)
+        assert outside(seen['frame'], seen['spots'][name]) == [], name
+        for oval in page.locator('#map .mg-orbit').all():
+            box = oval.bounding_box()
+            corners = [(box['x'], box['y']), (box['x'] + box['width'], box['y'] + box['height'])]
+            assert outside(seen['frame'], corners) == [], name
+            ovals += 1
+    assert ovals >= 2                                                  # that of the CAP, and that of the SEAD
+
+
+def tags(mission):
+    return mission.page.locator('#map .mg-tag > span').all_inner_texts()
+
+
+def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_name(online):
+    mission = online().with_terrain()
+    page = mission.page
+    draw_together(mission)
+    flights = {lines(mission).nth(i).locator('b').inner_text() for i in range(4)}
+    main = page.evaluate("""() => {
+      const { atS, flights } = missionGenerator.store.state.meta.generator.summary.package;
+      return flights.find(flight => flight.atS === atS).name;
+    }""")
+    for chosen in (None, *sorted(flights)):
+        if chosen:
+            mission.page.locator('.mg-time-line', has_text=chosen).click()
+            page.wait_for_timeout(100)
+        said, talks = tags(mission), chosen or main
+        assert said.count('WP1') <= 1, chosen
+        assert all(said.count(name) == 1 for name in flights - {talks}), (chosen, said)
+    page.locator('#btn-display').click()
+    page.locator('#dsp-panel [data-routes=active]').click()
+    page.keyboard.press('Escape')
+    assert not flights - {talks} & set(tags(mission))                  # the routes of the others are not drawn: neither are their names
+
+
+def test_the_timeline_reads_in_each_theme_without_its_colours(online):
+    mission = online(390, 844, touch=True).with_terrain()
+    page = mission.page
+    draw_together(mission)
+    mission.tab('mission')
+    first = lines(mission).nth(0)
+    # the role is a sign and a word, the hours are words: nothing is only a colour
+    assert first.locator('svg').count() == 1 and mission.text('order.role.cap.short') in first.inner_text()
+    assert re.search(r'\d\d:\d\d – \d\d:\d\d', first.inner_text())
+    found = {theme: wrong for theme in THEMES if not set_theme(page, theme) and (wrong := page.evaluate(CONTRAST))}
+    assert found == {}
+
+
+def test_the_briefing_gives_the_hours_of_the_timeline(online):
+    mission = online().with_terrain()
+    page = mission.page
+    draw_together(mission)
+    said = lines(mission).evaluate_all('list => list.map(e => e.getAttribute("aria-label"))')
+    mission.tab('briefing')
+    table = page.locator('.mg-briefing section', has=page.get_by_role('heading', name='Qui fait quoi')).locator('.mg-line')
+    told = [text.replace('\u00a0', ' ') for text in table.all_inner_texts()]
+    # the hour, the frequency that all of them share, then one line for each flight
+    assert told[0].startswith('Heure H : ') and told[1].startswith('Fréquence commune : ') and len(told) == len(said) + 2
+    # « 05:45 » on the screen, « 5 h 45 » in the briefing
+    minutes = lambda text: {int(h) * 60 + int(m or 0) for h, m in re.findall(r'(\d{1,2})(?::|\sh\s?)(\d\d)?', text)}
+    for line, label in zip(told[2:], said):
+        assert line.split(' : ')[0] == label.split(',')[0]
+        assert 2 <= len(minutes(line)) and minutes(line) <= minutes(label), json.dumps([line, label], ensure_ascii=False)
+
+
+def test_a_flight_that_was_equipped_follows_the_next_draw_and_the_others_with_it(online):
+    mission = online().with_terrain()
+    page = mission.page
+    draw_together(mission)
+    package = 'missionGenerator.store.state.meta.generator.summary.package.flights'
+    before = {flight['slot']: flight for flight in page.evaluate(package)}
+    attack = page.evaluate('missionGenerator.store.state.meta.generator.slots.flight2')
+    ways = mission.group(attack)['route']
+    mission.run('set_payload', {'groupId': attack, 'fuelShare': 0.5})
+    mission.button('order.again').click()
+    page.wait_for_function('missionGenerator.store.state.meta.generator.order.seed !== "TIR-1"')
+    after = {flight['slot']: flight for flight in page.evaluate(package)}
+    assert after.keys() == before.keys() and [f['role'] for f in after.values()] == [f['role'] for f in before.values()]
+    now = mission.group(attack)
+    assert now['name'] == after['flight2']['name'] and now['route'][-2]['x'] != ways[-2]['x']
+    assert min(point['speedKmh'] for point in now['route'][1:]) > 400     # the time that it waits is in no speed
+
+
+def test_our_troops_are_a_line_of_their_own(online):
+    mission = online().with_terrain().draw(genre='support')
+    row = mission.page.locator('.mg-panel .mg-item', has_text=mission.text('list.ourTroops'))
+    assert row.count() == 1
+    row.click()
+    ours = mission.group(mission.chosen()['id'])
+    assert ours['side'] == 'blue' and ours['meta']['slot'] == 'friends'
+    objective = mission.group(mission.page.evaluate('missionGenerator.store.state.meta.objective.group'))
+    assert objective['meta']['site'] != ours['meta']['site']
+    ours_before = [ours['x'], ours['y']]
+    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': objective['id']}], 'byBearingDeg': 90, 'byDistanceM': 100})
+    assert [mission.group(ours['id'])[axis] for axis in 'xy'] == ours_before
+
+
+def test_a_forward_pad_is_ticked_among_the_flights_when_helicopters_fly(online):
+    mission = online(390, 844, touch=True).with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    mission.field('order.farp').set_checked(True)
+    assert mission.page.evaluate(OVERFLOW) == [] and mission.page.evaluate(SMALL_TARGETS) == []
+    mission.button('order.generate').tap()
+    mission.page.wait_for_function('missionGenerator.store')
+    assert mission.page.evaluate('missionGenerator.store.state.meta.generator.order.players.farp') is True
+
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
+def test_a_forward_pad_or_a_base_one_puts_the_other_out_and_the_line_says_why(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    pad, base = mission.field('order.farp'), mission.field('order.base.0')
+    pad.set_checked(True)
+    assert mission.page.get_by_text(mission.text('order.farp.on')).is_visible()
+    rayak = base.locator('option', has_text='Rayak').first.get_attribute('value')
+    mission.choose('order.base.0', rayak)
+    assert not pad.is_checked()
+    assert mission.page.get_by_text(mission.text('order.farp.based', list='Vol 1, Rayak')).is_visible()
+    assert mission.page.evaluate(OVERFLOW) == []
+    pad.set_checked(True)
+    assert base.input_value() == '' and pad.is_checked()
+    # the base of a plane is nobody's business but its own
+    mission.field('order.addFlight').click()
+    mission.choose('order.type.1', 'F-4E-45MC')
+    mission.choose('order.base.1', rayak)
+    mission.unfold()
+    assert pad.is_checked() and base.input_value() == ''
+
+
+def only_akrotiri(mission):
+    """A blank mission where our helicopters have one base, in Cyprus: whatever is asked inland is out of their reach."""
+    mission.start('blank')
+    bases = mission.ask('list_airbases', limit=1000)['airbases']
+    ours = next(base['id'] for base in bases if base['name'].startswith('Akrotiri'))
+    mission.run('apply_batch', {'label': 'x', 'operations': [
+        {'op': 'set_airbase', 'input': {'airbaseId': base['id'], 'side': 'blue' if base['id'] == ours else 'red'}} for base in bases]})
+
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
+def test_too_far_for_helicopters_the_first_thing_said_has_the_pad_in_one_touch(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page, press = mission.page, lambda button: button.tap() if touch else button.click()
+    only_akrotiri(mission)
+    if touch:
+        mission.tab('mission')
+    press(page.locator('[name=generate]:visible'))
+    mission.unfold()
+    mission.choose('order.near', 'Palmyra')
+    mission.fill('order.seed', 'TIR-2')
+    press(mission.button('order.generate'))
+    page.wait_for_function('missionGenerator.store.state.meta.generator')
+    if touch:
+        mission.tab('mission')
+    far = page.locator('.mg-far')
+    assert re.search(r'FARP avancée tiendrait à \d+ km', far.inner_text()) and page.evaluate(SMALL_TARGETS) == []
+    mission.unfold()
+    assert 'FARP' not in page.locator('[data-fold="mission.draw"]').inner_text(), 'once is enough'
+    before = page.evaluate('missionGenerator.store.state.meta.generator.summary.objective')
+    asked = page.evaluate('missionGenerator.store.state.meta.generator.order.seed')
+    press(mission.field('draw.placePad'))
+    page.wait_for_function('missionGenerator.store.state.meta.generator.order.players.farp')
+    assert far.count() == 0
+    drawn = page.evaluate('missionGenerator.store.state.meta.generator')
+    after = drawn['summary']['objective']
+    assert drawn['order']['seed'] == asked and math.dist((after['x'], after['y']), (before['x'], before['y'])) < 5000  # the same draw
+    ours = mission.ask('list_objects', kind='group', side='blue', limit=200)['items']
+    [flight] = [mission.group(item['id']) for item in ours if item['category'] == 'helicopter']
+    assert flight['route'][0]['padUnitId']
+    press(mission.in_panel('list.changeOrder'))
+    mission.unfold()
+    assert mission.field('order.farp').is_checked()
+
+
+def test_the_flights_are_a_line_each_on_a_phone_and_the_one_that_is_added_is_open(online):
+    mission = online(390, 844, touch=True).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.compose.full').tap()
+    rows = page.locator('[data-fold^="order.flight."]')
+    assert rows.count() == 4 and page.locator('.mg-panel [name^="order.type."]').count() == 0
+    first, last, panel = rows.first.bounding_box(), rows.last.bounding_box(), page.locator('.mg-panel').bounding_box()
+    assert last['y'] + last['height'] - first['y'] < panel['height'] / 2                       # all of them at a glance
+    mission.field('order.addFlight').tap()
+    opened = lambda: rows.locator('.ui-fold-head').evaluate_all("list => list.map(head => head.getAttribute('aria-expanded') === 'true')")
+    assert opened() == [False] * 4 + [True] and mission.field('order.type.4').count() == 1
+    mission.choose('order.type.4', 'UH-1H')
+    # the ones after a flight that goes take its place, and stay as they were
+    mission.fold('order.flight.0')
+    page.locator('[name="order.removeFlight.0"]').tap()
+    assert opened() == [False] * 3 + [True] and mission.field('order.type.3').input_value() == 'UH-1H'
+    # what was made by hand is replaced by a set in one touch, and comes back in one touch
+    mission.field('order.compose.alone').tap()
+    assert cards(mission) == ['4 Mi-24P']
+    page.locator('#toast').get_by_text(mission.text('order.compose.back')).tap()
+    assert rows.count() == 4 and pressed(mission) == []

@@ -3,12 +3,11 @@
  * actions that make it do it: a patrol without them flies along its route and fires at nobody. It marks them `auto`, and changes them with
  * the task; those that somebody added are not marked, and stay.
  */
-import { assign, forEach, fromJS, get, isTable, list, relist, setIn } from './lua.js';
+import { assign, forEach, fromJS, get, list, setIn } from './lua.js';
+import { command, deedOf, entriesOf, option, withEntries } from './entries.js';
+import { CONTACTS, lookFor } from './contacts.js';
 import { indexOf } from './walk.js';
 import { countryInfo, typeInfo } from './tables.js';
-import { Refusal } from './refusal.js';
-
-const TASKS = ['task', 'params', 'tasks'];
 
 /** What a flight is for: the tasks of DCS that say so, the best first. The first five carry weapons. */
 const TASKS_OF_ROLE = {
@@ -42,16 +41,14 @@ export function roleOf(task) {
 
 // ---------------------------------------------------------------- the actions
 
-/** The options of DCS by their number, and the values that the editor gives them. */
-const option = (name, value, more) => ({ id: 'WrappedAction', params: { action: { id: 'Option', params: { name, value, ...more } } } });
-const command = (id, params) => ({ id: 'WrappedAction', params: { action: { id, params } } });
 const engage = (key, targetTypes) => ({ id: 'EngageTargets', key, params: { targetTypes, priority: 0 } });
 
+// the options of DCS by their number, with the values that its editor gives them (options.js says what they mean)
 const EVADE = option(1, 2),
   DEFEND_AND_GO_ON = option(1, 1),
   MAY_ABORT = option(1, 4),
   RADAR_TO_ATTACK = option(3, 1),
-  FINGER_FOUR = option(5, 131074),
+  IN_TRAIL = option(5, 131074),
   JAM_WHEN_LOCKED = option(13, 2),
   KEEP_STORES = option(15, true),
   NO_GROUND_ATTACK = option(17, true),
@@ -59,20 +56,9 @@ const EVADE = option(1, 2),
   QUIET_AT_WAYPOINTS = option(19, true),
   WING_MAY_SWAP_SIDES = option(35, true);
 
-const AIR_DEFENCE = 'AAA,SR SAM,MR SAM,LR SAM'.split(',');
-/** What a pilot may call out on the radio when he sees it. */
-const CONTACTS = [
-  ...'Fighters,Multirole fighters,Bombers,Helicopters,UAVs'.split(','),
-  ...'Infantry,Fortifications,Tanks,IFV,APC,Artillery,Unarmed vehicles'.split(','),
-  ...AIR_DEFENCE,
-  ...'Aircraft Carriers,Cruisers,Destroyers,Frigates,Corvettes,Light armed ships,Unarmed ships,Submarines'.split(','),
-  ...'Cruise missiles,Antiship Missiles,AA Missiles,AG Missiles,SA Missiles'.split(','),
-];
 const CALLS_NOTHING = option(21, 'none;', { targetTypes: [], noTargetTypes: CONTACTS });
-const CALLS_AIR_DEFENCE = option(21, 'Air Defence;', {
-  targetTypes: ['Air Defence'],
-  noTargetTypes: CONTACTS.filter((name) => !AIR_DEFENCE.includes(name)),
-});
+const { value: AIR_DEFENCE, ...airDefence } = lookFor(['airDefence']),
+  CALLS_AIR_DEFENCE = option(21, AIR_DEFENCE, airDefence);
 
 const AGAINST = {
   CAP: engage('CAP', ['Air']),
@@ -82,13 +68,13 @@ const AGAINST = {
   'Antiship Strike': engage('AntiShip', ['Ships']),
 };
 const LIKE_A_FIGHTER = [NO_GROUND_ATTACK, FIRE_AT_ANY_RANGE, QUIET_AT_WAYPOINTS, CALLS_NOTHING],
-  LIKE_A_BOMBER = [DEFEND_AND_GO_ON, RADAR_TO_ATTACK, FINGER_FOUR, KEEP_STORES, CALLS_NOTHING];
+  LIKE_A_BOMBER = [DEFEND_AND_GO_ON, RADAR_TO_ATTACK, IN_TRAIL, KEEP_STORES, CALLS_NOTHING];
 const OF_A_PLANE = {
   CAP: LIKE_A_FIGHTER,
   'Fighter Sweep': LIKE_A_FIGHTER,
   Intercept: LIKE_A_FIGHTER,
   Escort: LIKE_A_FIGHTER,
-  CAS: [EVADE, RADAR_TO_ATTACK, FINGER_FOUR, KEEP_STORES, CALLS_NOTHING, QUIET_AT_WAYPOINTS],
+  CAS: [EVADE, RADAR_TO_ATTACK, IN_TRAIL, KEEP_STORES, CALLS_NOTHING, QUIET_AT_WAYPOINTS],
   'Ground Attack': LIKE_A_BOMBER,
   'Pinpoint Strike': LIKE_A_BOMBER,
   'Runway Attack': LIKE_A_BOMBER,
@@ -108,12 +94,22 @@ const BEACON = command('ActivateBeacon', {
   frequency: 962000000,
 });
 
+/** Does DCS tell a flight with this task to leave the ground alone? */
+export const sparesGround = (category, task) => category === 'plane' && Boolean(OF_A_PLANE[task]?.includes(NO_GROUND_ATTACK));
+
+/** What a flight with this task of DCS engages by itself, as the parameters of the action. */
+export const engageLike = (task) => AGAINST[task].params;
+
+/** Does this country call its flights by a name? DCS gives a forward controller to those alone. */
+export function speaksAsNato(tables, country) {
+  return Array.isArray(tables.countries.callsigns[countryInfo(tables, country)?.callsigns]?.air);
+}
+
 /** What only some flights are told: a radar aircraft, a tanker, a forward controller (of the countries that speak as NATO does). */
 function service(tables, { info, country, task }) {
   if (task === 'AWACS') return [{ id: 'AWACS', params: {} }];
   if (task === 'Refueling') return [{ id: 'Tanker', params: {} }, ...(info.beacon && info.callsigns === 'tanker' ? [BEACON] : [])];
-  if (task === 'AFAC' && Array.isArray(tables.countries.callsigns[countryInfo(tables, country)?.callsigns]?.air))
-    return [{ id: 'FAC', params: {} }];
+  if (task === 'AFAC' && speaksAsNato(tables, country)) return [{ id: 'FAC', params: {} }];
   return [];
 }
 
@@ -146,8 +142,7 @@ function linksOf(group) {
   if (!links.has(group)) {
     const found = [];
     for (const point of list(get(group, 'route', 'points')))
-      for (const task of list(get(point, 'task', 'params', 'tasks')))
-        if (get(task, 'params', 'action', 'id') === 'EPLRS') found.push(get(task, 'params', 'action', 'params', 'groupId'));
+      for (const { id, params } of entriesOf(point).map(deedOf)) if (id === 'EPLRS') found.push(get(params, 'groupId'));
     links.set(group, found);
   }
   return links.get(group);
@@ -175,26 +170,32 @@ export function groundActions(types) {
 /** The table of a ground group whose units have changed: it warns if it has a radar for it, and no more if it has none. */
 export function withGroundActions(table, groupId) {
   const wanted = groundActions(list(get(table, 'units')).map((unit) => get(unit, 'type'))),
-    point = get(table, 'route', 'points', 1),
-    auto = list(get(point, ...TASKS)).filter((entry) => get(entry, 'auto') === true),
-    others = auto.filter((entry) => get(entry, 'id') !== WARN);
-  if (wanted.length === auto.length - others.length) return table;
-  const actions = [...wanted, ...others].map((entry, i) => assign(fromJS(entry), { number: i + 1 }));
-  return setIn(table, ['route', 'points', 1], withActions(point, actions, groupId));
+    start = ['route', 'points', 1],
+    entries = entriesOf(get(table, ...start)),
+    warns = (entry) => get(entry, 'auto') === true && get(entry, 'id') === WARN;
+  if (wanted.length === entries.filter(warns).length) return table;
+  const next = [...wanted.map(fromJS), ...entries.filter((entry) => !warns(entry))];
+  return setIn(table, start, withEntries(get(table, ...start), next, groupId));
 }
 
 // ---------------------------------------------------------------- another task
 
-/** The tasks of a point: ours first, then those that somebody added, which keep their text but for their number. */
+/** Do two entries tell the same thing, whatever they say about it: one option, one kind of beacon, one kind of prey? */
+function sameDeed(a, b) {
+  const [one, other] = [deedOf(a), deedOf(b)];
+  return one.id === other.id && one.key === other.key && (one.id !== 'Option' || get(one.params, 'name') === get(other.params, 'name'));
+}
+
+/**
+ * The entries of a point: ours first, then those that somebody added, which keep their text but for their number. What somebody said about
+ * a thing holds: ours on the same one does not come.
+ */
 function withActions(point, actions, groupId) {
-  const task = get(point, 'task');
-  if (isTable(task) && get(task, 'id') !== 'ComboTask') throw new Refusal('KEPT_AS_IS', { kind: 'group', id: groupId, why: 'task' });
-  const now = get(point, ...TASKS),
-    added = list(now).filter((entry) => get(entry, 'auto') !== true);
-  if (!actions.length && added.length === list(now).length) return point;
-  const all = [...actions.map(fromJS), ...added.map((entry, i) => assign(entry, { number: actions.length + i + 1 }))];
-  const listed = isTable(now) ? point : setIn(point, ['task'], { id: 'ComboTask', params: { tasks: {} } });
-  return setIn(listed, TASKS, relist(get(listed, ...TASKS), all));
+  const entries = entriesOf(point),
+    added = entries.filter((entry) => get(entry, 'auto') !== true),
+    ours = actions.map(fromJS).filter((action) => !added.some((entry) => sameDeed(action, entry)));
+  if (!ours.length && added.length === entries.length) return point;
+  return withEntries(point, [...ours, ...added], groupId);
 }
 
 /**

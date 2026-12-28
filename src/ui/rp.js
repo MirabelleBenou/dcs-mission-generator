@@ -1,7 +1,7 @@
 /**
- * The map. This is the only file that touches the Route Planner of DCS Mission Plan, which the page is built on: its names are listed
- * below, the build stops if one of them is gone, and no other file uses them. What is exported speaks our own words and units
- * (ARCHITECTURE.md, section 3).
+ * The map. This file and rp_ground.js are the only ones that touch the Route Planner of DCS Mission Plan, which the page is built on: its
+ * names are listed below, the build stops if one of them is gone, and no other file uses them. What is exported speaks our own words and
+ * units (ARCHITECTURE.md, section 3).
  *
  * The Route Planner runs before this script and starts when the document is ready. Its functions call each other by their global names,
  * so giving one of these names a new function is how the page hears of a change.
@@ -10,7 +10,7 @@
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
+   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
    profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead, profMeta, profNavSig,
    profRender, profSetH, profSync, profTile */
 
@@ -37,7 +37,8 @@ const SYMBOLS = {
   transport: 'APMFC---', helicopter: 'APMH----', attackHelicopter: 'APMHA---', farp: 'CPSPR---',
 };
 
-const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [], symbols: [] };
+const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [], symbols: [],
+  save: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -118,6 +119,8 @@ function listen() {
     return null;
   };
   addRef = () => null;
+  // Ctrl+S, unless a window or a menu is open
+  workSave = () => tell('save');
   const innerMode = setTapMode;
   setTapMode = (wanted, keep) => {
     const before = mode();
@@ -257,24 +260,36 @@ export function overlay(name, zIndex) {
   return L.layerGroup([], { pane }).addTo(map());
 }
 
+/** On a small screen something must still be seen: what stands at the bottom counts for no more than this part of the height. */
+const MOST_COVERED = 0.6;
+
 /** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
 export function showOnMap(points = [], maxZoom = 13) {
   if (points.length) {
-    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, underBarPx()] });
+    const covered = Math.min(coveredPx(), map().getSize().y * MOST_COVERED);
+    map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, covered] });
     return;
   }
   const { c: centre, z: zoom } = RPMM.theatres().find(item => item.id === theatre());
   map().setView(centre, zoom, { animate: false });
 }
 
-/** How much of the map our editing bar hides, from the bottom. */
-export function underBarPx() {
-  const bar = document.querySelector('.mg-tools:not([hidden])');
-  return bar ? Math.max(0, map().getContainer().getBoundingClientRect().bottom - bar.getBoundingClientRect().top) : 0;
-}
-
 /** The bars that it puts at the bottom of the map: that of the ruler and that of the pencil. */
 export const mapBars = () => document.querySelectorAll('.rl-bar, #dr-bar');
+
+/** How much of the map is hidden, from the bottom, by what stands there: our editing bar, the card, its own bars. */
+export function coveredPx() {
+  const standing = [...document.querySelectorAll('.mg-tools, .mg-card-map'), ...mapBars()].filter(({ offsetHeight }) => offsetHeight);
+  const { bottom } = map().getContainer().getBoundingClientRect();
+  return Math.max(0, ...standing.map(element => bottom - element.getBoundingClientRect().top));
+}
+
+/** Are all these points in sight, with some room around them? @param {{ x: number, y: number }[]} points */
+export const isInSight = points => {
+  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - coveredPx() - top;
+  return points.map(point => map().latLngToContainerPoint(toLatLng(point)))
+    .every(({ x, y }) => x > inX && x < width - inX && y > top && y < bottom);
+};
 
 // ---- positions
 
@@ -306,6 +321,8 @@ export const onMode = fn => listeners.mode.push(fn);
  * @param {(point: { x: number, y: number }, place: string) => void} fn
  */
 export const onTap = fn => listeners.tap.push(fn);
+/** Ctrl+S, which the browser does not hear of. @param {() => void} fn */
+export const onSave = fn => listeners.save.push(fn);
 /** The small « i » of the map was touched. @param {() => void} fn */
 export const onCredits = fn => listeners.credits.push(fn);
 /** The credits of the background that is on the map, as text. */

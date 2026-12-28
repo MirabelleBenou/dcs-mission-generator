@@ -83,7 +83,7 @@ export function randomOperation(state, random) {
       to: point(),
       count: 1 + whole(2),
     }),
-    move_objects: () => ({ refs: refs(), to: point(), route: pick(['shift', 'keep']) }),
+    move_objects: () => ({ refs: refs(), to: point(), route: pick(['shift', 'keep', 'loop']) }),
     rotate_objects: () => ({ refs: refs(), byDeg: whole(400) - 200, pivot: pick(['each', 'together']) }),
     arrange_units: () => ({ groupId, layout: pick(LAYOUT_NAMES), spacingM: 5 + whole(80) }),
     delete_objects: () => ({ refs: refs(), evenIfReferenced: yes() }),

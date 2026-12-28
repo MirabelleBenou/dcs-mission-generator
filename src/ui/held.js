@@ -4,6 +4,7 @@
  *
  * @typedef {'site' | 'group' | 'unit'} Level
  * @typedef {{ kind: string, id: number, point?: number | null, alone?: boolean }} Ref  what `session.selection.set` takes
+ * @typedef {{ level: Level, group: import('../core/views.js').GroupView, unitId: number | null, inSite: boolean }} Held
  */
 import { isTogether, setOf, setTitle } from './sets.js';
 import { groupOfRef, groupTitle } from './titles.js';
@@ -18,8 +19,7 @@ export const wholeRef = (state, id) => ({ kind: 'group', id: setOf(state, id).ma
 
 /**
  * @param {import('./session.js').Session} session
- * @returns {{ level: Level, group: import('../core/views.js').GroupView, unitId: number | null, inSite: boolean } | null}  null without a
- *   group: nothing is chosen, or a target
+ * @returns {Held | null}  null without a group: nothing is chosen, or a target
  */
 export function heldBy({ store: { state }, selection }) {
   const chosen = selection.get(), group = chosen && groupOfRef(state, chosen);

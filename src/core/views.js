@@ -5,8 +5,8 @@
  *
  * @typedef {{ id: number, name: string, type: string, kind: string | null, x: number, y: number, headingDeg: number, skill: string | null,
  *   player: boolean, livery: string | null, onboard: string | null, callsign: string | null, stand: string | null, linkedTo: number | null,
- *   standId: string | null }} UnitView  `stand` is the name painted on the ground, that several may have; `standId` its number, that no
- *   other has; `kind` the DCS category of a static
+ *   standId: string | null, look: import('./looks.js').Look | null }} UnitView  `stand` is the name painted on the ground, that several
+ *   may have; `standId` its number, that no other has; `kind` the DCS category of a static, and `look` all that DCS draws it with
  * @typedef {{ x: number, y: number, name: string, type: string, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
  *   timeLocked: boolean, speedLocked: boolean, formation: string | null, airbaseId: number | null, padUnitId: number | null,
  *   tasks: number }} PointView
@@ -19,10 +19,14 @@
 import { get, isTable, keys, list, toJS } from './lua.js';
 import { SIDES } from './state.js';
 import { indexOf, zoneTables } from './walk.js';
-import { degrees, normalDeg } from './geo.js';
+import { degrees } from './geo.js';
 import { translated } from './dictionary.js';
 import { KMH, ON_ROAD, isAircraft, isPlayer } from './kinds.js';
+import { lookOf } from './looks.js';
 import { ordersOf } from './orders.js';
+import { entriesOf } from './entries.js';
+import { entryView } from './jobs.js';
+import { weatherOf } from './weather.js';
 
 const POINT_TYPES = {
   'From Parking Area': 'parkingCold',
@@ -34,7 +38,6 @@ const POINT_TYPES = {
   Landing: 'land',
   LandingReFuAr: 'landRefuelRearm',
 };
-const HPA_PER_MMHG = 1013.25 / 760;
 
 const groupViews = new WeakMap(),
   lists = new WeakMap();
@@ -109,7 +112,7 @@ function groupView(state, { id, table, side, country, countryId, category }) {
     players: units.filter((unit) => unit.player).length,
     task: text(get(table, 'task')),
     frequencyMhz: number(get(table, 'frequency'), null),
-    orders: ordersOf(points[0]),
+    orders: ordersOf(points[0], category),
     meta,
   });
   groupViews.set(table, { view, dictionary });
@@ -133,6 +136,7 @@ function unitView(state, unit, firstPoint) {
     callsign: text(get(unit, 'callsign')) ?? text(get(unit, 'callsign', 'name')),
     stand: text(get(unit, 'parking_id')) ?? text(get(unit, 'parking')),
     standId: text(get(unit, 'parking')),
+    look: lookOf(unit),
     linkedTo: number(get(firstPoint, 'linkUnit'), null),
   });
 }
@@ -157,24 +161,38 @@ function pointView(state, point, category) {
     formation: category === 'vehicle' ? (text(get(point, 'action')) ?? '') : null,
     airbaseId: number(get(point, 'airdromeId'), null),
     padUnitId: number(get(point, 'helipadId'), null),
-    tasks: list(get(point, 'task', 'params', 'tasks')).length,
+    tasks: entriesOf(point).length,
   });
 }
 
-/** The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. */
+/**
+ * What a group is told at a point of its route, in the order of the point; `PointView.tasks` says how many. No such point: an empty list.
+ * @returns {ReturnType<typeof entryView>[]}
+ */
+export function tasksAt(state, groupId, index) {
+  const placement = indexOf(state.docs.mission.root).groups.get(groupId);
+  return entriesOf(list(get(placement?.table, 'route', 'points'))[index]).map((entry) => entryView(entry, placement.category));
+}
+
+/**
+ * The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. The file says where one that goes
+ * with a unit is from there; here it is where it stands as the mission starts.
+ */
 export function zones(state) {
   return zoneTables(state.docs.mission.root).map((zone) => {
-    const corners = list(get(zone, 'verticies')).map((c) => ({ x: number(get(c, 'x')), y: number(get(c, 'y')) }));
+    const linkedTo = number(get(zone, 'linkUnit'), null),
+      carrier = linkedTo === null ? null : groupOfUnit(state, linkedTo)?.units.find(({ id }) => id === linkedTo);
+    const place = (table) => ({ x: number(get(table, 'x')) + (carrier?.x ?? 0), y: number(get(table, 'y')) + (carrier?.y ?? 0) });
+    const corners = list(get(zone, 'verticies')).map(place);
     return {
       id: get(zone, 'zoneId'),
       name: translated(state, get(zone, 'name')),
       shape: get(zone, 'type') === 2 ? 'quad' : 'circle',
-      x: number(get(zone, 'x')),
-      y: number(get(zone, 'y')),
+      ...place(zone),
       radiusM: number(get(zone, 'radius')),
       corners: corners.length ? corners : null,
       hidden: get(zone, 'hidden') === true,
-      linkedTo: number(get(zone, 'linkUnit'), null),
+      linkedTo,
     };
   });
 }
@@ -218,32 +236,9 @@ export function briefing(state) {
   };
 }
 
-/** The weather. Winds say where they come from; the file says where they go. */
+/** The weather. @returns {import('./weather.js').Weather} */
 export function weather(state) {
-  const table = get(state.docs.mission.root, 'weather'),
-    wind = (altM, key) => ({
-      altM,
-      fromDeg: normalDeg(number(get(table, 'wind', key, 'dir')) + 180),
-      speedKmh: number(get(table, 'wind', key, 'speed')) * KMH,
-    });
-  return {
-    dynamic: number(get(table, 'atmosphere_type')) !== 0,
-    preset: text(get(table, 'clouds', 'preset')),
-    cloudBaseM: number(get(table, 'clouds', 'base')),
-    cloudDensity: number(get(table, 'clouds', 'density')),
-    precipitation: number(get(table, 'clouds', 'iprecptns')),
-    temperatureC: number(get(table, 'season', 'temperature')),
-    qnhHpa: Math.round(number(get(table, 'qnh'), 760) * HPA_PER_MMHG * 10) / 10,
-    winds: [wind(0, 'atGround'), wind(2000, 'at2000'), wind(8000, 'at8000')],
-    fog: fogOf(table),
-    dust: get(table, 'enable_dust') === true ? { visibilityM: number(get(table, 'dust_density')) } : null,
-  };
-}
-
-/** The fog at the start: in the recent form if the mission has it, else in the old one. */
-function fogOf(table) {
-  const start = get(table, 'fog2', 'manual', 1) ?? (get(table, 'enable_fog') === true ? get(table, 'fog') : undefined);
-  return isTable(start) ? { visibilityM: number(get(start, 'visibility')), thicknessM: number(get(start, 'thickness')) } : null;
+  return weatherOf(get(state.docs.mission.root, 'weather'));
 }
 
 /** The ids of the countries of each side. */

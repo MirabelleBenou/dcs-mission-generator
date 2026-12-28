@@ -7,7 +7,7 @@
  * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[] }[] }} Briefing
  */
 import { distance, headingTo } from '../core/geo.js';
-import { executionLines, flightLines, frequencyLines, timingLines } from './briefing_flights.js';
+import { executionLines, flightLines, frequencyLines, teamLines, timingLines } from './briefing_flights.js';
 import { weatherLines } from './briefing_weather.js';
 import { pictureOf } from './picture.js';
 import { wordsOf } from './words.js';
@@ -20,6 +20,10 @@ const MOST_PLACES = 5;
 const MOST_FRIENDS = 3;
 const MOST_SEEN = 12;
 const SEEN_WITHIN_M = 30000;
+/** A longer task is not read before a flight: more flights than this are then counted, not told. */
+const MOST_LETTERS = 6000;
+const MOST_FLIGHTS = 12;
+const OF_A_FLIGHT = /\.(?:execution|flights|timings|frequencies)\.(\d+)(?:\.|$)/;
 /** What both sides may read: it says where and when, never what for. */
 export const FOR_EVERYBODY = ['context', 'weather'];
 /** What does not depend on what the players are told of the enemy: a correction there holds at every level. */
@@ -31,6 +35,7 @@ const SECTIONS = {
   situation: situationLines,
   enemy: enemyLines,
   objective: objectiveLines,
+  team: teamLines,
   execution: executionLines,
   flights: flightLines,
   weather: weatherLines,
@@ -45,11 +50,11 @@ const SECTIONS = {
  */
 export function writeBriefing(state, { lang = 'fr', ...options } = {}) {
   const { picture, warnings, namesIn: hiddenNamesIn } = pictureOf(state, options),
-    briefing = briefingOf(picture, lang, state.meta.briefing);
+    briefing = readableBriefingOf(picture, lang, state.meta.briefing);
   return { ...briefing, warnings: [...warnings, ...hiddenNamesIn(typedTexts(briefing))] };
 }
 
-/** The same, from a picture. */
+/** The same, from a picture, however long it is. */
 export function briefingOf(picture, lang, corrections) {
   const words = wordsOf(lang);
   const sections = Object.entries(SECTIONS).map(([id, linesOf]) => {
@@ -58,8 +63,40 @@ export function briefingOf(picture, lang, corrections) {
     const lines = linesOf(picture, words).map(([key, text]) => lineOf(`${prefix}.${key}`, words.typeset(text), corrections));
     return { id, title: words.text('sections', id), lines };
   });
-  return { lang, intel: picture.intel, title: picture.title || words.text('untitled'), sections };
+  // a flight alone has no table of who does what: its title would stand over nothing
+  const told = sections.filter(({ lines }) => lines.length);
+  return { lang, intel: picture.intel, title: picture.title || words.text('untitled'), sections: told };
 }
+
+/**
+ * The briefing as somebody reads it: when it says too much for one side, a dozen flights are told and the others are counted. Those that
+ * somebody corrected a line of come first, then those that the draw set an hour for.
+ */
+export function readableBriefingOf(picture, lang, corrections) {
+  const whole = briefingOf(picture, lang, corrections),
+    flightsLeft = picture.flights.length - MOST_FLIGHTS;
+  if (flightsLeft <= 0 || lengthOf(whole) <= MOST_LETTERS) return whole;
+  const { flights, winds, team, story } = picture,
+    waves = story?.waves ?? [];
+  const corrected = new Set(Object.keys(corrections ?? {}).map((key) => Number(OF_A_FLIGHT.exec(key)?.[1]))),
+    timed = new Set([...(team?.members ?? []).map(({ id }) => id), ...waves.flatMap(({ ids }) => ids)]),
+    rank = ({ id }) => (corrected.has(id) ? 0 : timed.has(id) ? 1 : 2);
+  const told = new Set(flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS)),
+    isTold = (id) => [...told].some((flight) => flight.id === id);
+  const few = {
+    ...picture,
+    ...{ flights: flights.filter((flight) => told.has(flight)), flightsLeft },
+    winds: winds.map((wind) => ({ ...wind, flights: wind.flights.filter(({ id }) => isTold(id)) })).filter((wind) => wind.flights.length),
+    story: story && { ...story, waves: waves.filter(({ ids }) => ids.some(isTold)) },
+  };
+  return briefingOf(few, lang, corrections);
+}
+
+/** What the task of a side has to hold. */
+const lengthOf = ({ sections }) =>
+  sections
+    .filter(({ id }) => !FOR_EVERYBODY.includes(id))
+    .reduce((sum, { title, lines }) => lines.reduce((length, { text }) => length + text.length + 1, sum + title.length + 2), 0);
 
 function lineOf(key, written, corrections) {
   const kept = corrections && Object.hasOwn(corrections, key) ? corrections[key] : null;
@@ -136,15 +173,40 @@ function contextLines({ theatre, date, startS, objective, airfields }, words) {
 function situationLines(picture, words) {
   const { objective, friends } = picture;
   if (!objective) return [['situation.objective', words.say('situation.free')]];
-  return [['situation.objective', heldText(picture, words)], ...friendLines(picture, words, friends)];
+  const troops = troopLines(picture, words);
+  return [
+    ['situation.objective', heldText(picture, words)],
+    ...troops,
+    ...(troops.length && !friends.length ? [] : friendLines(picture, words, friends)),
+  ];
 }
 
 function heldText(picture, words) {
-  const { objective } = picture,
+  const { objective, story, startS } = picture,
     where = whereOf(picture, words);
+  if (story?.genre === 'support') {
+    const key = story.atS ? story.stance : 'fights',
+      time = words.time(startS + (story.atS ?? 0));
+    return words.say(`situation.support.${key}`, { where, time });
+  }
+  if (story?.genre === 'interdiction') {
+    if (story.atS === null) return words.say('situation.column.somewhere', { where });
+    return words.say(story.stops ? 'situation.column.stops' : 'situation.column', { where, time: words.time(startS + story.atS) });
+  }
   if (objective.ours) return words.say('situation.ours', { where, the: theObjective(words, objective) });
   const form = objective.moves && words.text('things', objective.thing, 'moving') ? 'moving' : 'held';
   return words.ofThing(objective.thing, form, { where, ...namesIn(words, objective) });
+}
+
+/** Those that the players help. */
+function troopLines(picture, words) {
+  const { troops, holdsMin, stance } = picture.story ?? {};
+  if (!troops) return [];
+  const values = { bearing: bearingOf(picture, words, troops.place), at: atOf(words, troops.place), counts: membersText(words, troops) };
+  return [
+    ['situation.troops', words.say(`situation.troops.${stance}`, values)],
+    ...(holdsMin ? [['situation.holds', words.say('situation.holds', { minutes: holdsMin })]] : []),
+  ];
 }
 
 function friendLines(picture, words, friends) {
@@ -215,11 +277,12 @@ function seenLines(picture, words) {
 // ---------------------------------------------------------------- objective
 
 /** What to do, and where: the first line of the section, and the first objective of the work file. */
-export function orderText({ objective, intel }, words) {
+export function orderText({ objective, intel, story }, words) {
   const { place, radiusM } = objective,
     names = namesIn(words, objective);
   if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });
-  const order = words.ofThing(objective.thing, 'order', names);
+  const own = { support: 'objective.support', interdiction: story?.stops ? 'objective.destroy' : 'objective.stop' }[story?.genre];
+  const order = own ? words.say(own, { the: theObjective(words, objective) }) : words.ofThing(objective.thing, 'order', names);
   if (intel !== 'none') return words.say('objective.order', { order, at: atOf(words, place) });
   if (!place.mgrs) return words.say('objective.order', { order, at: '' });
   return words.say('objective.within', { order, radius: words.distance(radiusM), mgrs: place.mgrs });
@@ -228,7 +291,7 @@ export function orderText({ objective, intel }, words) {
 function objectiveLines(picture, words) {
   const { objective, intel } = picture;
   if (!objective) return [['objective.order', words.say('objective.free')]];
-  const lines = [['objective.order', orderText(picture, words)]],
+  const lines = [['objective.order', orderText(picture, words)], ...successLines(picture, words)],
     many = Object.values(objective.counts).reduce((a, b) => a + b, 0) > 1;
   if (intel === 'known' && !objective.ours && objective.place.mgrs)
     lines.push(['objective.precision', words.say('objective.toTheKilometre')]);
@@ -238,6 +301,23 @@ function objectiveLines(picture, words) {
     const key = objective.moves ? 'objective.moving' : 'objective.standing';
     lines.push(['objective.counts', words.say(key, { counts: membersText(words, objective) })]);
   }
+  return lines;
+}
+
+/** What the mission is won with, and the smoke that shows who is who. */
+function successLines({ objective: { thing }, story, startS }, words) {
+  if (!story) return [];
+  const { genre, stance, end, signal, stops } = story,
+    lines = [];
+  if (genre === 'interdiction' && end) {
+    const values = { mgrs: end.place.mgrs, time: words.time(startS + end.atS) };
+    lines.push(['objective.success', words.say(end.place.mgrs ? 'success.before' : 'success.beforeHour', values)]);
+  } else {
+    const struck = thing === 'runway' ? 'airfield' : 'destroyed',
+      key = { strike: struck, support: stance, interdiction: stops ? 'destroyed' : 'column' }[genre];
+    lines.push(['objective.success', words.say(`success.${key ?? (thing === 'earlyWarning' ? 'radar' : 'silent')}`)]);
+  }
+  if (signal) lines.push(['objective.signal', words.say(`objective.signal.${signal.colour}`, { menuText: signal.menuText })]);
   return lines;
 }
 

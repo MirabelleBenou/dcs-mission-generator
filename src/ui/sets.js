@@ -72,6 +72,12 @@ export function countOf(state, some = groups(state)) {
     : `${t('count.sets', { n: sets })}, ${t('count.groups', { n: some.length })}` };
 }
 
+/** A locked group stays where it is: the next draw keeps it, and no hand moves it, turns it or takes it away. */
+export const isLocked = group => Boolean(group.meta?.locked);
+
+/** Is one of the groups of its site locked? The site then stays whole where it is. */
+export const isSiteLocked = (state, groupId) => setOf(state, groupId).members.some(isLocked);
+
 // ---- what a set is made of
 
 const PARTS_OF_SAM = [

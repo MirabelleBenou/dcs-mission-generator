@@ -98,10 +98,7 @@ test('a static is seen by its unit, a bridge by its zone, a runway by nothing', 
   const meta = { ...store.state.meta, targets: [target(1, 'bridge', 2), target(2, 'runway', 1), target(3, 'building', null)] };
   store.replace({ ...store.state, meta }, 'targets');
   const { warnings } = does('add_trigger', at({ kind: 'target', id: 1 }));
-  assert.deepEqual(
-    warnings.map(({ code }) => code),
-    ['MAP_OBJECT_UNPROVEN'],
-  );
+  assert.deepEqual(warnings, [], 'DCS saw seven objects of the map destroyed out of seven');
   const seen = does('list_triggers', {}).sentences.map(({ places }) => describeTrigger(store.state, places[0]).conditions[0]);
   assert.deepEqual(
     seen.map(({ code, values }) => [code, Object.values(values)[0].value]),
@@ -117,7 +114,8 @@ test('a static is seen by its unit, a bridge by its zone, a runway by nothing', 
 test('what DCS does with a sentence, and one would not guess, is said when it is written', async () => {
   const { does } = await smallStore();
   const codes = (recipe, values) => does('add_trigger', { recipe, values }).warnings.map(({ code }) => code);
-  assert.deepEqual(codes('groupDestroyed', { target: group(RESERVE), text: 'x' }), ['APPEARS_LATER']);
+  assert.deepEqual(codes('groupDestroyed', { target: group(RESERVE), text: 'x' }), [], 'false until it appears, DCS said so');
+  assert.deepEqual(codes('reactToLosses', { groupId: RESERVE, spawnId: CONVOY }), ['APPEARS_LATER']);
   assert.deepEqual(codes('groupDestroyed', { target: group(VIPER), text: 'x' }), ['PLAYERS_COUNT_AS_DEAD']);
   assert.deepEqual(codes('playerNear', { around: group(HAWK), distanceM: 200000, side: 'blue', spawnId: CONVOY }), ['ALREADY_THERE']);
   assert.deepEqual(codes('convoyLeaves', { groupId: TARGET }), ['NO_ROUTE']);
