@@ -46,6 +46,7 @@ import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } f
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
+import { teamOf } from '../core/team.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { isOnGround, playerFlights } from './flights.js';
@@ -55,7 +56,6 @@ import { namesInTexts, tellRoutes } from './secrets.js';
 import { storyOf, toldHour } from './story.js';
 import { countsOf, isAircraft, modelOf, moves, thingOf } from './things.js';
 import { systemsOf } from './systems.js';
-import { teamOf } from './team.js';
 import { hourOver, wingOf } from './wing.js';
 
 export const LEVELS = ['known', 'exact', 'none'];

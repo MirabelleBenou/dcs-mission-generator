@@ -12,11 +12,13 @@
 import { distance } from '../geo.js';
 import { rangeOf } from '../budget.js';
 import { MEDIUM_RANGE_M, START_UP_MIN } from '../limits.js';
-import { shareOf } from '../player-checks.js';
+import { flownWay, meetingPlace, shareOf } from '../player-checks.js';
+import { teamOf } from '../team.js';
 import { freeName, usedNames } from '../edit.js';
 import { groups } from '../views.js';
+import { comesInS, hourToBeMet, isMet, meetsAtS } from './hours.js';
 import { sentencesOf } from './ours.js';
-import { rolls, shortOf, startValues } from './recipes.js';
+import { placeOf, rolls, shortOf, startValues } from './recipes.js';
 
 const OTHER = { blue: 'red', red: 'blue' };
 const AIRCRAFT = ['plane', 'helicopter'],
@@ -37,7 +39,16 @@ const FIVE_MINUTES_S = 300;
 const byNearest = (place) => (a, b) => distance(a, place) - distance(b, place);
 const refOf = ({ id }) => ({ kind: 'group', id });
 
-/** What the mission is about, as the sentences need it: who plays, who is against them, what is at stake. */
+/** The flights that the draw set to work together for this side, as long as they still fly at its hours. */
+function teamFor(state, all, side) {
+  const team = teamOf(state, all);
+  return team && !team.isOld && team.side === side ? team : null;
+}
+
+/**
+ * What the mission is about, as the sentences need it: who plays, who is against them, what is at stake. `lead`: in a team, the players
+ * that the others open the way for.
+ */
 function sceneOf({ state, tables }, { side, spare = [] }) {
   const all = groups(state).filter(({ units, dead }) => units.length && !dead),
     { objective, targets } = state.meta;
@@ -47,7 +58,10 @@ function sceneOf({ state, tables }, { side, spare = [] }) {
     players = all.filter((group) => group.side === side && group.players);
   const taken = new Set([...spare, ...sentencesOf(state, tables).flatMap(({ values }) => [values.spawnId, values.groupId])]);
   const middle = main ?? target ?? enemies.find(({ category }) => category === 'vehicle') ?? enemies[0] ?? players[0] ?? all[0] ?? null;
-  return { all, side, main, target, enemies, players, taken, middle, ranges: (group) => rangeOf(group.units, tables) };
+  const team = teamFor(state, all, side),
+    lead = team?.members.find(({ atS, crew, isOld }) => atS === team.atS && crew === 'players' && !isOld)?.group ?? null;
+  const metAt = (flight) => meetingPlace(state, flight) ?? middle;
+  return { all, side, main, target, enemies, players, taken, middle, team, lead, metAt, ranges: (group) => rangeOf(group.units, tables) };
 }
 
 /** What a group is there for: what the generator said, else what it looks like. */
@@ -92,14 +106,54 @@ function clearOf({ all, side }, middle, usualM) {
   return Math.min(usualM, shortOf(nearestM));
 }
 
-/** When the first players are over the objective, in seconds from the start, to the next five minutes; undefined when nobody goes there. */
-function arrivalS({ players, middle }) {
-  const hourOf = ({ route: [start, ...points] }) => {
-    const over = points.sort(byNearest(middle))[0]?.etaS;
-    return over > 0 ? over + (start.type === 'parkingCold' && !start.etaS ? START_UP_MIN * 60 : 0) : 0;
+/** When the first players are over the objective, in seconds from the start; undefined when nobody goes there. */
+function arrivalS({ players, team, metAt }) {
+  if (team) return team.atS;
+  const hourOf = (flight) => {
+    const [start, ...points] = flight.route,
+      over = points.sort(byNearest(metAt(flight)))[0]?.etaS;
+    // the hours of a flight that somebody put may leave no time to start the engines; those of a draw do
+    const leavesS = start.type === 'parkingCold' && over > 0 ? flownWay(flight.route)[0].etaS : Infinity;
+    return over > 0 ? over + Math.max(0, START_UP_MIN * 60 - leavesS) : 0;
   };
   const hours = players.map(hourOf).filter(Boolean);
-  return hours.length ? Math.ceil(Math.min(...hours) / FIVE_MINUTES_S) * FIVE_MINUTES_S : undefined;
+  return hours.length ? Math.min(...hours) : undefined;
+}
+
+/**
+ * When a group has to appear for the players to have to do with it: as they are over the objective. What flies comes from far behind, so it
+ * appears sooner; for a team, at an hour when somebody is there to meet it.
+ */
+function hourFor(scene, called) {
+  const { team, middle } = scene,
+    flies = AIRCRAFT.includes(called.category);
+  const metS = team && flies && called.side !== scene.side ? hourToBeMet(team, called, middle) : undefined;
+  if (metS) return { afterS: metS };
+  const overS = arrivalS(scene);
+  if (!overS) return {};
+  if (!flies) return { afterS: team ? overS : Math.ceil(overS / FIVE_MINUTES_S) * FIVE_MINUTES_S };
+  return { afterS: Math.max(1, Math.floor((overS - comesInS(called, middle)) / FIVE_MINUTES_S)) * FIVE_MINUTES_S };
+}
+
+/** After this, everybody of a team has landed, even a little late. */
+function homeS({ members }) {
+  const landedS = Math.max(...members.map(({ group }) => group.route.at(-1).etaS));
+  return Math.ceil((landedS + FIVE_MINUTES_S) / FIVE_MINUTES_S) * FIVE_MINUTES_S;
+}
+
+/** The way of what a sentence is about: that of the group, or its one point. */
+const wayOfThing = (thing) => (thing.route?.length ? thing.route : [thing]);
+
+/**
+ * « A player » is any aircraft of the side. When others of the team come within the distance before those that it is meant for, it names
+ * these, or planes that open the way would spend the surprise.
+ */
+function meantFor({ team, lead, middle }, thing, metres) {
+  if (!lead) return {};
+  const way = wayOfThing(thing ?? middle),
+    leadS = meetsAtS(lead, way, metres);
+  const isFirst = team.members.every(({ group }) => group === lead || meetsAtS(group, way, metres) >= leadS);
+  return leadS < Infinity && !isFirst ? { flightId: lead.id } : {};
 }
 
 /** How far a place is from a leg of a route. */
@@ -108,9 +162,13 @@ function fromLeg(place, a, b) {
   return distance(place, { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share });
 }
 
+/** Those whom a surprise is for: in a team, the ones that the others open the way for. */
+const guestsOf = ({ lead, players }) => (lead ? [lead] : players);
+
 /** How far a group is from where the players fly. */
-function fromTheirWay({ players, middle }, group) {
-  const legs = players.flatMap(({ route }) => route.slice(1).map((point, i) => fromLeg(group, route[i], point)));
+function fromTheirWay(scene, group) {
+  const { middle } = scene,
+    legs = guestsOf(scene).flatMap(({ route }) => route.slice(1).map((point, i) => fromLeg(group, route[i], point)));
   return legs.length ? Math.min(...legs) : distance(group, middle);
 }
 
@@ -127,21 +185,24 @@ const STARTS = {
   playerNear(scene, { called }) {
     const around = placeIn(scene) ?? (scene.middle && refOf(scene.middle));
     if (!called) return 'called';
-    if (around.id === called.id && around.kind === 'group') return { around, distanceM: clearOf(scene, called, 8000), spawnId: called.id };
-    return { around, spawnId: called.id, distanceM: clearOf(scene, scene.main ?? scene.target ?? scene.middle, 8000) };
+    const isItself = around.id === called.id && around.kind === 'group',
+      thing = isItself ? called : (scene.main ?? scene.target ?? scene.middle),
+      distanceM = clearOf(scene, thing, 8000);
+    return { around, spawnId: called.id, distanceM, ...meantFor(scene, thing, distanceM) };
   },
   ambush(scene) {
+    const wakesM = ({ group, rangeM }) => clearOf(scene, group, Math.max(LEAST_AMBUSH_M, Math.round((rangeM * SHARE_OF_RANGE) / KM) * KM));
+    const isPassed = (one) => guestsOf(scene).some((flight) => meetsAtS(flight, wayOfThing(one.group), wakesM(one)) < Infinity);
     const near = threatsIn(scene)
       .filter(({ rangeM }) => rangeM < MEDIUM_RANGE_M)
-      .sort(
-        (a, b) => (a.group === scene.main) - (b.group === scene.main) || fromTheirWay(scene, a.group) - fromTheirWay(scene, b.group),
-      )[0];
-    if (!near) return 'threat';
-    const wakesM = Math.max(LEAST_AMBUSH_M, Math.round((near.rangeM * SHARE_OF_RANGE) / KM) * KM);
-    return { groupId: near.group.id, distanceM: clearOf(scene, near.group, wakesM) };
+      .sort((a, b) => (a.group === scene.main) - (b.group === scene.main) || fromTheirWay(scene, a.group) - fromTheirWay(scene, b.group));
+    const one = near.find(isPassed) ?? near[0]; // nobody falls in an ambush that is not on his way
+    if (!one) return 'threat';
+    const distanceM = wakesM(one);
+    return { groupId: one.group.id, distanceM, ...meantFor(scene, one.group, distanceM) };
   },
-  reinforceAtTime: (scene, { called }) => (called ? { spawnId: called.id, ...at(arrivalS(scene)) } : 'called'),
-  reinforceMaybe: (scene, { called }) => (called ? { spawnId: called.id, ...at(arrivalS(scene)) } : 'called'),
+  reinforceAtTime: (scene, { called }) => (called ? { spawnId: called.id, ...hourFor(scene, called) } : 'called'),
+  reinforceMaybe: (scene, { called }) => (called ? { spawnId: called.id, ...hourFor(scene, called) } : 'called'),
   reactToLosses(scene, { called }) {
     if (!called) return 'called';
     const watched = [scene.main, ...scene.enemies.toSorted(byNearest(scene.middle))].find(
@@ -161,7 +222,10 @@ const STARTS = {
     // the column that the mission is about, not what guards it; then those of the enemy
     const last = (group) => (group === main ? 0 : group.side === OTHER[scene.side] ? 1 : 2);
     const column = scene.all.filter(drives).sort((a, b) => last(a) - last(b) || byNearest(scene.middle)(a, b))[0];
-    return column ? { groupId: column.id, distanceM: clearOf(scene, column, 15000) } : 'column';
+    if (!column) return 'column';
+    const distanceM = clearOf(scene, column, 15000),
+      stands = column.route[0]; // the sentence holds it where it starts
+    return { groupId: column.id, distanceM, ...meantFor(scene, { route: [stands] }, distanceM) };
   },
   flightLanded(scene) {
     const flight =
@@ -187,12 +251,12 @@ const STARTS = {
   messageAtStart: () => ({}),
   endMission(scene) {
     const target = destroyedIn(scene);
-    return target ? { target } : 'objective';
+    // in a team the objective falls while most of them are still in the air
+    return target ? { target, ...(scene.team && { afterS: homeS(scene.team) }) } : 'objective';
   },
 };
 
 const CUT = { fr: 'Couper :', en: 'Switch off:' };
-const at = (seconds) => (seconds ? { afterS: seconds } : {});
 
 /**
  * @param {{ state: object, tables: object }} ctx
@@ -208,6 +272,30 @@ export function startOf(ctx, recipe, wish) {
   if (typeof found === 'string') return { lacks: found };
   const { fields } = ctx.tables.triggerRecipes.recipes[recipe];
   return { values: { ...startValues(ctx.tables, recipe, language), ...(fields.side && { side: wish.side }), ...found } };
+}
+
+/**
+ * As far as the routes say, does what a sentence tells come about for somebody? One whom it watches comes within its distance; the fighters
+ * that it brings against a team find somebody to meet them.
+ * @param {{ state: object, tables: object }} ctx
+ * @param {object} values  complete
+ * @param {Wish} wish
+ */
+export function happens(ctx, { flightId, distanceM, around, groupId, spawnId, afterS, delayS = 0 }, wish) {
+  const scene = sceneOf(ctx, wish),
+    { all, team, middle } = scene,
+    groupOf = (id) => all.find((group) => group.id === id);
+  let onS = afterS ?? (team ? team.atS + delayS : 0); // losses come at about H
+  if (distanceM) {
+    const ref = around ?? refOf({ id: groupId }),
+      thing = (ref.kind === 'group' && groupOf(ref.id)) || placeOf(ctx.state, ref);
+    const watched = flightId ? [groupOf(flightId)] : guestsOf(scene).filter(rolls);
+    if (watched.length) onS = Math.min(...watched.map((flight) => meetsAtS(flight, wayOfThing(thing), distanceM)));
+    if (onS === Infinity) return false;
+  }
+  const called = groupOf(spawnId);
+  if (!team || !called || called.side === scene.side || !AIRCRAFT.includes(called.category)) return true;
+  return isMet(team, onS + comesInS(called, middle));
 }
 
 /**

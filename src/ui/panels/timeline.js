@@ -2,8 +2,8 @@
  * The hours of the flights that the draw set to work together: one bar each, around the hour when the main one is over the objective. It
  * reads at a glance on a phone, and a touch on a bar chooses the flight and shows its whole way.
  */
-import { teamOf } from '../../export/team.js';
 import { loadTables } from '../../core/tables.js';
+import { teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { isRouteOurs } from '../../engine/flights.js';
 import { el, icon } from '../dom.js';
@@ -20,7 +20,7 @@ const ROLE_ICONS = { strike: 'target', support: 'unit', sead: 'sead', cap: 'cap'
 
 /**
  * The scale of the bars, H in the middle.
- * @param {import('../../export/team.js').Team} team
+ * @param {import('../../core/team.js').Team} team
  * @returns {{ at: (seconds: number) => number, ticks: number[] }}  `at`: the place of an hour, in percents of the width; `ticks`: the
  *   minutes before and after H that are written, H left out
  */

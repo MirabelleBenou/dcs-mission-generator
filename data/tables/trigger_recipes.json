@@ -3,6 +3,7 @@
 "traps":{
 "EMPTY_SEATS_COUNT_AS_DEAD":{"fr":"Un groupe de joueurs sans personne à bord compte pour détruit : à réserver aux groupes de l’IA.","en":"A player group with nobody aboard counts as destroyed: keep this for AI groups."},
 "WATCHES_THE_SIDE":{"fr":"La phrase regarde les aéronefs du camp, IA comprise, pas un vol : elle marche aussi pour des vols ajoutés plus tard.","en":"The sentence watches the aircraft of the side, AI included, not one flight: it also works for flights added later."},
+"WATCHES_ONE_FLIGHT":{"fr":"La phrase ne regarde que ce vol. Un vol de joueurs que personne ne prend n’arrive jamais.","en":"The sentence watches this flight alone. A player flight that nobody takes never comes."},
 "CLOCK_STARTS_WITH_MISSION":{"fr":"Le temps part du lancement de la mission : un serveur vide le consomme aussi.","en":"Time starts with the mission: an empty server uses it up too."},
 "DRAWN_ONCE":{"fr":"Le sort est tiré une fois, au départ.","en":"Chance is drawn once, at the start."},
 "COUNTS_THE_LIVING":{"fr":"DCS compte ce qui est encore en vie dans le groupe, pas ce qui peut encore tirer.","en":"DCS counts what is still alive in the group, not what can still shoot."},
@@ -26,8 +27,9 @@
 "around":{"type":"place"},
 "spawnId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
 "side":{"type":"side"}}},
-"ambush":{"title":{"fr":"Une embuscade","en":"An ambush"},"fr":"{groupId} garde le silence et se réveille quand un joueur arrive à moins de {distanceM}.","en":"{groupId} stays silent and wakes when a player comes within {distanceM}.","traps":["WAKES_BUT_MAY_NOT_FIRE","WATCHES_THE_SIDE"],"fields":{
+"ambush":{"title":{"fr":"Une embuscade","en":"An ambush"},"fr":"{groupId} garde le silence et se réveille quand {flightId} arrive à moins de {distanceM}.","en":"{groupId} stays silent and wakes when {flightId} comes within {distanceM}.","traps":["WAKES_BUT_MAY_NOT_FIRE","WATCHES_THE_SIDE"],"fields":{
 "groupId":{"type":"group","categories":["vehicle","ship"]},
+"flightId":{"type":"group","categories":["plane","helicopter"],"optional":true,"none":{"fr":"un joueur","en":"a player"}},
 "distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":5000},
 "side":{"type":"side"}}},
 "reinforceAtTime":{"title":{"fr":"Des renforts à l’heure dite","en":"Reinforcements on time"},"fr":"À {afterS} de mission, faire apparaître {spawnId} et afficher {text}.","en":"After {afterS} of mission, make {spawnId} appear and show {text}.","traps":["CLOCK_STARTS_WITH_MISSION"],"fields":{
@@ -44,8 +46,9 @@
 "groupId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
 "spawnId":{"type":"group","categories":["vehicle","plane","helicopter","ship"]},
 "delayS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"default":300}}},
-"convoyLeaves":{"title":{"fr":"Un convoi se met en route","en":"A convoy sets off"},"fr":"{groupId} attend et part quand un joueur arrive à moins de {distanceM}, ou à {afterS} au plus tard.","en":"{groupId} waits and leaves when a player comes within {distanceM}, or after {afterS} at the latest.","traps":["CONVOY_DOES_NOT_FIGHT_BACK","WATCHES_THE_SIDE"],"fields":{
+"convoyLeaves":{"title":{"fr":"Un convoi se met en route","en":"A convoy sets off"},"fr":"{groupId} attend et part quand {flightId} arrive à moins de {distanceM}, ou à {afterS} au plus tard.","en":"{groupId} waits and leaves when {flightId} comes within {distanceM}, or after {afterS} at the latest.","traps":["CONVOY_DOES_NOT_FIGHT_BACK","WATCHES_THE_SIDE"],"fields":{
 "groupId":{"type":"group","categories":["vehicle"]},
+"flightId":{"type":"group","categories":["plane","helicopter"],"optional":true,"none":{"fr":"un joueur","en":"a player"}},
 "distanceM":{"type":"metres","shownIn":"km","min":50,"max":200000,"default":15000},
 "afterS":{"type":"seconds","shownIn":"min","min":3,"max":86400,"default":1800},
 "side":{"type":"side"}}},
