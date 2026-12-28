@@ -14,6 +14,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 ## Unreleased
 
 - **What you type is kept**: when you go from one field to the next, by a finger, the mouse or the Tab key, the next one stays in hand, where it was on the screen; a button that you touch after a field needs one touch, and a text that was refused stays with its reason. An hour typed on the keyboard is heard once it is whole.
+- **The border between Lebanon and Syria is no longer a road**: the map draws both almost alike, and nearly one convoy in ten was sent along it, over the mountains. A new terrain file of Syria, downloaded once. With the same seed, about one draw in fifteen is not the same as before.
 - **A flight that you take away goes out of the order too**: the next draw no longer brings it back, a message says so, and undoing gives both back. The last flight of pilots stays in the order, and that is said.
 - So does a flight taken away from a mission that an older version made, and changing the aircraft or the number of a flight no longer adds one at the next draw.
 - **An hour typed on the keyboard is heard once it is whole**. One that is before the start of the mission is refused, instead of counting as that of the next day; when it is the next day, the field says so.
@@ -26,7 +27,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - When a flight behind a padlock leaves no timeline, a sentence says which one, with the button that opens the padlock. A flight whose base you changed goes back to that of the draw in one touch. A target that a task has lost is said with the tasks, no longer with the triggers.
 - **Where flights work together, these sentences keep their hours**: enemy fighters that come later meet your cover, your escort or planes that you fly, or are not offered; an ambush waits for the helicopters, not for the planes that open their way.
 - **"One of our helicopters"**: "When a player comes near", an ambush and a convoy can watch the helicopters of your side alone, those of the AI too, and no longer any aircraft. Nobody has seen it play in DCS yet, and the screen says so.
-- The end of the mission waits until everybody has landed, for a flight alone too: it no longer comes ten minutes after the start, with everybody still in the air.
+- The end of the mission waits until everybody has landed, for a flight alone too, be it flown by the AI, and for players whom you add after the draw: it no longer comes ten minutes after the start, with everybody still in the air. When a flight comes back more than 24 hours after the start, it is not offered: no sentence waits that long.
 - Reinforcements come as the players are over the objective: until now the time to start the engines counted twice, and fighters, which come from far behind, arrived once everybody had left.
 - **Your drawings on the F10 map**: lines, zones, circles and texts drawn here go in the `.miz`. Those of the file do not move. Written as the DCS editor does, not seen in the game yet.
 - **Who sees your drawings**, layer by layer: blue, red, everybody or nobody. One choice for the F10 map, the map of the briefing, Mission Plan and the layers. A new layer is for the side that plays; when both do, the page asks. "Finishâ€¦" says how many go, to whom, and how many stay. A drawing that DCS cannot take is left out and named; it no longer holds the file back.
@@ -39,6 +40,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - The timeline and "Who does what" are there for patrols alone too, and for a flight whose route you drew or locked, at the hours of that route. The draw says when it comes apart from the others, or goes somewhere else.
 - Said as well: a flight that stays in the air longer than its fuel lets.
 - **What you change on a flight holds**: "engines running" and "on the runway" stay from draw to draw, on its new base too. A flight armed against radars that starts too late for the others says so. When the session is too short for the others to wait for a flight, the draw says that, and not that the flight itself has no time. A flight of the AI that waits to be called keeps its hours.
+- **The searches know the other names of things**: "convoi" finds the columns, "DCA" the anti-aircraft guns, "Hind" the Mi-24, "Osa" the SA-8, "bidon" the fuel tanks, "Palmyre" Palmyra. A Russian name is found as a French or an English ear writes it (Chtourm, Shturm), without accents nor hyphens, and with one wrong letter in a long word. It holds for the templates, units, weapons, aircraft, tasks, bases, the groups of your file and the search of the map. When nothing answers, three examples say what can be searched.
 
 ## MG-V0.2.0 â€” 2026-12-28
 

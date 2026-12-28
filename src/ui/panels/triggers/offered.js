@@ -6,8 +6,20 @@ import { readOnly } from './new.js';
 import { titleOfRecipe } from './words.js';
 import { add, proposals } from './write.js';
 
-/** @param {import('../../app.js').App} app @returns {HTMLElement | null} */
+/**
+ * What is only offered never takes the tab down with it: the sentences that are written have to be read, whatever the mission holds.
+ * @param {import('../../app.js').App} app @returns {HTMLElement | null}
+ */
 export function offeredSection(app) {
+  try {
+    return offeredIn(app);
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+function offeredIn(app) {
   const offered = proposals(app);
   if (!offered.length) return null;
   return section({ id: 'triggers.offered', title: t('triggers.offered'), summary: String(offered.length), body: [

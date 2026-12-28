@@ -147,6 +147,8 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
   text-align: left; text-overflow: ellipsis; text-transform: none; white-space: nowrap; cursor: pointer;
 }
 .mg-field .tbm-trigger.tbm-field .tbm-lbl { margin: 0; padding: 0; }
+/* what can be searched there, when nothing answers: a sentence, whole */
+.sr-row.none .sr-nm { padding: 10px 0; white-space: normal; }
 .mg-field .tbm-trigger.tbm-field .tbm-lbl::after { display: none; }
 .mg-field .tbm-trigger.tbm-field::after {
   content: ''; position: absolute; top: 50%; right: 12px; width: 8px; height: 8px; margin-top: -7px; border: solid var(--mg-accent);

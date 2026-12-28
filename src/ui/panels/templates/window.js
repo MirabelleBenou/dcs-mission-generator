@@ -5,13 +5,14 @@ import { LEVELS, inUse, resolveTemplate, workOut } from '../../../engine/templat
 import { el, rewrite } from '../../dom.js';
 import { bytesOf, chooseFile } from '../../files.js';
 import { t } from '../../i18n.js';
+import { nothingFound } from '../../lists.js';
 import { button, moveByKey, note, openWindow, segmented, select } from '../../kit.js';
 import { localName } from '../../names.js';
 import { refusalText } from '../../refusals.js';
 import { templateName } from '../../titles.js';
 import { composition } from '../../words.js';
 import { Editor, giveTemplates, planUnits } from './editor.js';
-import { FAMILIES, PERIODS, filtered, rolesOf, templatesOf } from './filters.js';
+import { FAMILIES, PERIODS, filtered, rolesOf, templatesOf, wordsOfTemplates } from './filters.js';
 import { planOf } from './plan.js';
 import { Preview } from './preview.js';
 import { keepOwn, newOwn, ownTemplates, takeIn } from './shelf.js';
@@ -175,9 +176,16 @@ class Templates {
     if (!items.some(({ id }) => id === this.chosen.template)) Object.assign(this.chosen, { template: items[0]?.id ?? null, layout: 'A' });
     this.drawMine();
     this.list.replaceChildren(...items.map(item => this.row(item)));
-    if (!items.length) this.list.append(note(t(this.family === 'own' && !this.wanted.text ? 'templates.own.none' : 'templates.none')));
+    if (!items.length) this.list.append(note(this.whyNone()));
     if (focused) this.list.querySelector('[aria-checked=true]')?.focus();
     this.drawDetail();
+  }
+
+  /** The search, when it is what leaves nothing; or the period and the role. */
+  whyNone() {
+    const { wanted, tables } = this, others = filtered(this.templates(), { ...wanted, text: '' }, tables);
+    if (others.length) return nothingFound(wordsOfTemplates(others, tables));
+    return t(this.family === 'own' && !this.templates().length ? 'templates.own.none' : 'templates.none');
   }
 
   row(template) {
