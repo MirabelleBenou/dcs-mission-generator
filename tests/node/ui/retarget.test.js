@@ -19,7 +19,8 @@ function front() {
     start: 'air', pos: { x: 0, y: 0 }, route: [{ pos: { x: 20000, y: 0 } }] }).groupId;
   const tanks = (y, side, country) =>
     run('add_group', { side, country, pos: { x: 20000, y }, units: [{ type: 'T-55', count: 2 }] }).groupId;
-  const one = flight('F-4E-45MC', 'cas'), two = flight('F-15C', 'escort'), [site, far, near] = [0, 3000, 1000].map((y) => tanks(y, 'red', 'USSR'));
+  const one = flight('F-4E-45MC', 'cas'), two = flight('F-15C', 'escort');
+  const [site, far, near] = [0, 3000, 1000].map((y) => tanks(y, 'red', 'USSR'));
   tanks(300, 'blue', 'CJTF Blue');
   const unitId = groupById(store.state, site).units[0].id;
   run('add_task', { groupId: one, index: 1, task: 'attackGroup', params: { targetId: site } });
