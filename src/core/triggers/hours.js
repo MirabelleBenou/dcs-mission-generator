@@ -1,13 +1,12 @@
 /** When things happen, as far as the routes say: who comes within a distance first, and who is still there when somebody comes later. */
 import { distance } from '../geo.js';
 import { isAircraft } from '../kinds.js';
+import { isForTheSky } from '../tasks.js';
 import { entersAtS } from '../threats.js';
 
 const MINUTE_S = 60;
 /** Fighters that come later are worth it when somebody is there to meet them, for as long at least. */
 const LEAST_TOGETHER_S = 5 * MINUTE_S;
-/** Those who are there to meet fighters, whoever flies them. */
-const FOR_THE_SKY = ['cap', 'escort'];
 
 /** Where somebody is on his way at an hour. A thing that stands still has a way of one point. */
 function placeAt(way, hourS) {
@@ -40,11 +39,13 @@ export function comesInS({ category, route }, place) {
   return Math.max(0, points.toSorted((a, b) => distance(a, place) - distance(b, place))[0].etaS - start.etaS);
 }
 
-/** Is somebody of the team there to meet fighters that come at this hour? Those who keep the sky, and every flight of players. */
+/** Can this group meet fighters? Those who are there for the sky, whoever flies them, and any plane of players; no helicopter. */
+export const meetsFighters = ({ category, players, task }) => category === 'plane' && (players > 0 || isForTheSky(task));
+
+/** Is somebody of the team there to meet fighters that come at this hour? */
 export const isMet = ({ members }, hourS) =>
   members.some(
-    ({ role, crew, isOld, onStationS, untilS }) =>
-      !isOld && (FOR_THE_SKY.includes(role) || crew === 'players') && onStationS <= hourS && hourS + LEAST_TOGETHER_S <= untilS,
+    ({ group, isOld, onStationS, untilS }) => !isOld && meetsFighters(group) && onStationS <= hourS && hourS + LEAST_TOGETHER_S <= untilS,
   );
 
 /**

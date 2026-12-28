@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { SESSION } from '../../../src/core/limits.js';
 import { teamOf } from '../../../src/core/team.js';
 import { groupById, groups } from '../../../src/core/views.js';
 import { proposalsFor } from '../../../src/core/triggers/proposals.js';
@@ -108,11 +109,11 @@ test('a surprise is for the players that the planes open the way for, not for th
         const met = firstWithin(lead, placeOf, values.distanceM, { from: 2, until: UNTIL_S }),
           { at } = played(state, recipe, values, DONE[recipe], { until: UNTIL_S });
         assert.ok(met !== NEVER && Math.abs(at - met) <= 1, `${genre} ${seed} ${recipe}: at ${at} s, the players come at ${met} s`);
-        const anybody = Object.fromEntries(Object.entries(values).filter(([field]) => field !== 'flightId'));
+        const anybody = Object.fromEntries(Object.entries(values).filter(([field]) => !['flightId', 'aircraft'].includes(field)));
         spoiled += played(state, recipe, anybody, DONE[recipe], { until: UNTIL_S }).at < met - 60;
       }
     }
-  assert.ok(spoiled > 6, 'without the name of the flight, the planes would spend it');
+  assert.ok(spoiled > 6, 'watching the whole side, it would go off for the planes');
 });
 
 test('alone, players are « a player », and it stays true for a flight that is added later', () => {
@@ -120,19 +121,76 @@ test('alone, players are « a player », and it stays true for a flight that is 
   for (const recipe of ['ambush', 'playerNear']) assert.equal(startIn(state, recipe).flightId, undefined);
 });
 
-test('a sentence that watches one flight says so, and no longer that it watches the side', () => {
+test('helicopters behind planes are « one of our helicopters »; when that does not tell them apart, their flight is named', () => {
+  const watches = ({ flightId, aircraft }) => ({ flightId, aircraft });
   const state = together('strike', 'T0');
-  const { traps } = run(state, 'add_trigger', { recipe: 'ambush', values: startIn(state, 'ambush') });
-  assert.ok(traps.includes('WATCHES_ONE_FLIGHT') && !traps.includes('WATCHES_THE_SIDE'));
+  assert.deepEqual(watches(startIn(state, 'ambush')), { flightId: undefined, aircraft: 'helicopter' });
+  const { traps, values, sentenceId, state: said } = run(state, 'add_trigger', { recipe: 'ambush', values: startIn(state, 'ambush') });
+  assert.ok(traps.includes('WATCHES_HELICOPTERS') && !traps.includes('WATCHES_THE_SIDE'));
+  // a flight says more than a kind of aircraft
+  const lead = leadIn(state).id,
+    named = run(said, 'set_trigger', { sentenceId, values: { flightId: lead } });
+  assert.deepEqual(watches({ ...named.values }), { flightId: lead, aircraft: undefined });
+  assert.ok(values.aircraft && named.traps.includes('WATCHES_ONE_FLIGHT'));
+  // Phantoms of the players behind an escort: planes, all of them
+  const flights = [{ type: 'F-4E-45MC', count: 2, role: 'strike' }, byAi({ type: 'F-15C', count: 2, role: 'escort' })];
+  const planes = ['strike', 'support', 'interdiction', 'airDefence'].flatMap((genre) =>
+    ['T0', 'T1', 'T2'].map((seed) => together(genre, seed, byAi, { players: { flights } })),
+  );
+  const kinds = planes.map((one) => watches(startIn(one, 'playerNear')));
+  assert.ok(kinds.every(({ aircraft }) => !aircraft) && kinds.some(({ flightId }) => flightId));
 });
 
-test('the mission does not end before everybody of the team has landed', () => {
-  for (const genre of ['strike', 'airDefence']) {
-    const state = together(genre, 'T1'),
-      landed = Math.max(...teamIn(state).members.map(({ group }) => group.route.at(-1).etaS));
-    const { afterS } = offered(state).find(({ recipe }) => recipe === 'endMission').values;
-    assert.ok(afterS >= landed + FIVE_MINUTES_S && afterS < landed + 2 * FIVE_MINUTES_S, `${genre}: ${afterS} s, landed at ${landed} s`);
+test('« one of our helicopters » goes off for a helicopter, of the AI too, and never for a plane', { skip: noLua }, () => {
+  const state = together('strike', 'T0'),
+    objective = objectiveIn(state);
+  const values = { ...startIn(state, 'playerNear'), flightId: undefined, aircraft: 'helicopter', distanceM: 3000 };
+  const given = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
+  const passes = (kind) => [
+    {
+      group: 9001,
+      side: 'blue',
+      kind,
+      late: false,
+      units: [{ id: 9001, dx: 0, dy: 0 }],
+      points: [-20000, 20000].map((dx, i) => ({ x: objective.x + dx, y: objective.y, t: 600 * i })),
+    },
+  ];
+  const at = (kind) => played(state, 'playerNear', given, 'a_activate_group', { until: 700, tracks: passes(kind) }).at;
+  assert.equal(at('AIRPLANE'), NEVER);
+  assert.ok(Math.abs(at('HELICOPTER') - 255) <= 1);
+});
+
+test('fighters are not sent to helicopters that nobody covers; planes of players can meet them', () => {
+  const planeCalled = (state) =>
+    offered(state).some(({ values: { spawnId } }) => spawnId && groupById(state, spawnId).category === 'plane');
+  const [, PHANTOMS, FALCONS] = OTHERS;
+  let [covered, flown] = [0, 0];
+  for (const seed of ['T0', 'T1', 'T2', 'T3']) {
+    assert.ok(
+      !planeCalled(together('support', seed, byAi, { players: { flights: [byAi(PHANTOMS), HINDS] } })),
+      `${seed}: Phantoms of the AI`,
+    );
+    assert.ok(!planeCalled(together('support', seed, byAi, { players: { flights: [HINDS] } })), `${seed}: Hinds alone`);
+    covered += planeCalled(together('support', seed));
+    flown += planeCalled(together('support', seed, byAi, { players: { flights: [FALCONS, HINDS] } }));
   }
+  assert.ok(covered > 0 && flown > 0, 'with Mirages in the sky, or Falcons of the players, they come');
+});
+
+test('the mission does not end before everybody has landed, the time spent over the objective counted', () => {
+  for (const genre of ['strike', 'airDefence'])
+    for (const changes of [{}, { players: { flights: [HINDS] } }]) {
+      const state = together(genre, 'T1', byAi, changes),
+        players = groups(state).filter((group) => group.players);
+      const landedS = (group) => group.route.at(-1).etaS + (group.players ? SESSION.helicopter.overMin * 60 : 0);
+      const team = teamIn(state)?.members.map(({ group }) => group) ?? players,
+        lastS = Math.max(...team.map(landedS));
+      const { afterS } = offered(state).find(({ recipe }) => recipe === 'endMission').values;
+      // alone, a flight may have hours that leave no time to start the engines: ten minutes more
+      const most = lastS + 2 * FIVE_MINUTES_S + (team.length > 1 ? 0 : 2 * FIVE_MINUTES_S);
+      assert.ok(afterS >= lastS + FIVE_MINUTES_S && afterS < most, `${genre}: ${afterS} s, landed at ${lastS} s`);
+    }
 });
 
 test('a flight alone: reinforcements come as it is over the objective, the time to start the engines counted once', () => {
