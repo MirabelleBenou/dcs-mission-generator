@@ -137,10 +137,11 @@ def test_the_flights_have_their_datacards_and_their_stands(suite, files):
         [name, 6, ['Mi-24P', 'Mi-24P']] for name in FLIGHTS]
     configurator = tool(suite, 'fc')
     configurator.wait_for_function('() => S.flights.length === 2')
+    # the first channel of the players has the frequency of their flight, 251 MHz for a Mi-24P
     assert configurator.evaluate("""() => S.flights.map(f => [f.name, fpBaseOf(f).name, f.start,
       f.units.map(u => [fpStandOf(f, u).id, u.loadout.fuel, u.radios['1']['1']])])""") == [
-        ['HIND 1', 'Taftanaz', 'parking', [['17', '1701', '127.500'], ['18', '1701', '127.500']]],
-        ['HIND 2', 'Taftanaz', 'parking', [['19', '1701', '127.500'], ['20', '1701', '127.500']]]]
+        ['HIND 1', 'Taftanaz', 'parking', [['17', '1701', '251.000'], ['18', '1701', '251.000']]],
+        ['HIND 2', 'Taftanaz', 'parking', [['19', '1701', '251.000'], ['20', '1701', '251.000']]]]
 
 
 def test_a_mission_without_a_player_flight_opens_too(suite, files):

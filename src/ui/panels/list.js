@@ -1,6 +1,6 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
-import { minutesOf } from '../../core/player-checks.js';
+import { timesOf } from '../../core/session.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { storyOf, toldHour } from '../../export/story.js';
@@ -171,7 +171,7 @@ function wayThere(state, all, objective) {
   const first = main ?? all.find(({ players }) => players > 0);
   if (!objective || !first) return null;
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
-  return { distanceM: distance(first, objective), minutes: there > 0 ? minutesOf(first.route.slice(0, there + 1)) : null,
+  return { distanceM: distance(first, objective), minutes: there > 0 ? timesOf(first.route.slice(0, there + 1)).flownMin : null,
     base: loadTables().theatres.theatres[state.theatre]?.airports[first.route[0]?.airbaseId] };
 }
 

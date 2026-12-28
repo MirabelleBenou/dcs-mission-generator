@@ -36,10 +36,38 @@ export const neededMin = (pace, lengthM) => (lengthM > SESSION[pace.category].mo
  * changes nothing to what it can do.
  * @param {{ x: number, y: number, airbaseId?: number|null }[]} route
  */
-export function wayLengthM(route) {
+export const wayLengthM = (route) => Math.round(pathLength(fromMiddle(route)));
+
+function fromMiddle(route) {
   const [start, end] = [route[0], route.at(-1)];
-  const isHome = Number.isInteger(start.airbaseId) && start.airbaseId === end.airbaseId;
-  return Math.round(pathLength(isHome ? [end, ...route.slice(1)] : route));
+  return Number.isInteger(start.airbaseId) && start.airbaseId === end.airbaseId ? [end, ...route.slice(1)] : route;
+}
+
+/** How much longer than its leg an aircraft may take before one says that it waits: roundings, and the turns that DCS counts. */
+const WAITS_FROM = 1.05;
+const AIR_START = 'turningPoint';
+
+/**
+ * How long a route takes, in minutes: the one reckoning of it, so that a screen says the same before and after somebody has touched the
+ * flight. `flownMin`: every leg at its own speed; what is waited is apart. `groundMin`: from the hour of the start to the wheels up, the
+ * engines included; `airMin`: on a racetrack. Nobody waits before a leg that has no fixed hour, and the speed of one that has only an hour
+ * is what DCS makes of it: then the next speed says better how fast he flies.
+ * @param {import('./views.js').PointView[]} route
+ * @returns {{ flownMin: number, groundMin: number, airMin: number }}
+ */
+export function timesOf(route) {
+  const speedAt = (i) => {
+    const { speedKmh, timeLocked, speedLocked } = route[i];
+    return Math.max(1, speedKmh, timeLocked && !speedLocked ? route[i + 1]?.speedKmh ?? 0 : 0);
+  };
+  const points = fromMiddle(route), waits = { groundMin: 0, airMin: 0 };
+  let flownS = 0;
+  points.slice(1).forEach((to, i) => {
+    const secondsPerM = 3.6 / speedAt(i + 1), took = to.etaS - route[i].etaS, flies = distance(route[i], to) * secondsPerM;
+    flownS += distance(points[i], to) * secondsPerM;
+    if (to.timeLocked && took > flies * WAITS_FROM) waits[i || route[0].type === AIR_START ? 'airMin' : 'groundMin'] += (took - flies) / 60;
+  });
+  return { flownMin: Math.round(flownS / 60), groundMin: Math.round(waits.groundMin), airMin: Math.round(waits.airMin) };
 }
 
 /**
