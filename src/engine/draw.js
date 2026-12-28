@@ -56,8 +56,9 @@ const ATTACK_HELICOPTER = 2;
  * Draws a mission: the operations that place it, and why. Same input, same output.
  *
  * @param {object} order see ARCHITECTURE.md, section 8
- * @param {{ terrain: object, state: object, tables: object, tries?: Object<string, number> }} context
+ * @param {{ terrain: object, state: object, tables: object, tries?: Object<string, number>, namesFrom?: number }} context
  *   tries: how many times each slot was asked again; raising one draws that group again and leaves the others where they are
+ *   namesFrom: the number of the first site, 1 when it is not said
  * @returns {{ operations: { op: string, input: object }[], name: { fr: string, en: string }|null,
  *             refused: { role: string, code: string, params?: object }[], summary: object }}
  */
@@ -118,8 +119,9 @@ function compose(order, context, isAdvising) {
   const main = flights.filter((f) => f.part === 'main');
   const first = main.find((f) => !f.fixed || f.fixed.isOver);
   const flown = first ? { ...scene, approach: first.route } : scene;
-  const written = writeOperations(world, flown, { ...forces, front, removals: cleared.removals, before: state, radio: random('radio') },
-    flights);
+  const written = writeOperations(world, flown, {
+    ...forces, front, removals: cleared.removals, before: state, radio: random('radio'), namesFrom: context.namesFrom,
+  }, flights);
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
   const refused = [

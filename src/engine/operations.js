@@ -33,7 +33,8 @@ const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { alt
 /**
  * @param {import('./world.js').World} world
  * @param {object} scene
- * @param {object} drawn { removals, before, front, airfield, groups, fighters, radio }: radio, the numbers that choose the frequencies
+ * @param {object} drawn { removals, before, front, airfield, groups, fighters, radio, namesFrom }: radio, the numbers that choose the
+ *   frequencies; namesFrom, the first number of the sites
  * @param {object[]} flights each with its route
  * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number>, refused: object[], notes: object }} the
  *   operations in the order they must run (`$3.groupId` is what the fourth one returns), which of them places each slot, and what the next
@@ -43,7 +44,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const operations = [];
   const slots = {};
   const push = (op, input) => operations.push({ op, input }) - 1;
-  const context = { world, scene, push, nameFor: createNamer(world.mission.names) };
+  const context = { world, scene, push, nameFor: createNamer(world.mission.names, drawn.namesFrom) };
 
   drawn.removals.forEach(({ op, input }) => push(op, input));
   const { date, startS } = world.order;
@@ -342,9 +343,9 @@ function writeTasks({ push }, flights, written, idOf) {
  * One frequency for each flight that we place, and one that all of them share, on the first channels of the players.
  * @returns {number|null} the shared one
  */
-function writeRadios({ world: { tables, mission }, push }, flights, written, random) {
+function writeRadios({ world: { tables, mission, order }, push }, flights, written, random) {
   const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
-  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken });
+  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken, shared: order.players.commonMhz });
   flights.forEach(({ slot, type, crew, group }) => {
     const { ref: groupId, index } = written[slot];
     const ownMhz = bySlot[slot];

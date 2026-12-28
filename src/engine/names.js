@@ -33,13 +33,14 @@ export const kindOfSlot = (slot) => slot.replace(/\d+$/, '');
  * Gives each site a name that no other has. All its groups are named after it (`OBJ-01`, `OBJ-01-guard`, `OBJ-01-2`), so the name is only
  * free when nothing in the mission starts with it.
  * @param {string[]} taken the names of the mission and those of its sites
+ * @param {number} [from] the first number
  * @returns {(slot: string) => string}
  */
-export function createNamer(taken) {
+export function createNamer(taken, from = 1) {
   const reserved = new Set(taken.flatMap((name) => /^[A-Z]+-\d+(?=-|$)/.exec(name) || []));
   return (slot) => {
     const code = CODES[kindOfSlot(slot)] || AIR_DEFENCE;
-    let n = 1;
+    let n = from;
     const name = () => `${code}-${String(n).padStart(2, '0')}`;
     while (reserved.has(name())) n++;
     reserved.add(name());

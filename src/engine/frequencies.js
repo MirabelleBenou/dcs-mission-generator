@@ -14,10 +14,11 @@ const OWN_STEP_MHZ = 0.1;
 /**
  * @param {() => number} random
  * @param {{ slot: string, type: string, category: string, group?: object }[]} flights one that was there keeps its own
- * @param {{ tables: object, taken: number[] }} context taken: those that the mission uses already
+ * @param {{ tables: object, taken: number[], shared?: number }} context taken: those that the mission uses already; shared: the one that
+ *   they have in common already
  * @returns {{ commonMhz: number|null, bySlot: Record<string, number> }} commonMhz: null when no frequency is in the radios of all of them
  */
-export function tuneTeam(random, flights, { tables, taken }) {
+export function tuneTeam(random, flights, { tables, taken, shared }) {
   const used = [...taken];
   const bandsOf = ({ category, type }) => {
     const known = typeInfo(tables, category, type)?.bandsMhz ?? [];
@@ -37,7 +38,7 @@ export function tuneTeam(random, flights, { tables, taken }) {
     }
     return null;
   };
-  const commonMhz = flights.length > 1 ? pick(flights) : null;
+  const commonMhz = shared ?? (flights.length > 1 ? pick(flights) : null);
   const own = flights.filter((f) => !f.group).map((f) => [f.slot, pick([f])]).filter(([, mhz]) => mhz !== null);
   return { commonMhz, bySlot: Object.fromEntries(own) };
 }

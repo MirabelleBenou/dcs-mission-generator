@@ -45,7 +45,7 @@ const roleInMission = ({ group, lastRole }) => lastRole ?? (group ? AS_ASKED[rol
  *   `teamRole`, that of the order, `role`, that of the core, and `crew`
  */
 export function readTeam(order, flights, tables) {
-  if (!isTeam(flights)) return { isTeam: false, flights: flights.map((f) => ({ ...f, part: 'main', crew: 'players' })), refused: [] };
+  if (order.players.together === false || !isTeam(flights)) return { isTeam: false, flights: flights.map((f) => ({ ...f, part: 'main', crew: 'players' })), refused: [] };
   const year = Number(order.date.slice(0, 4));
   const said = [];
   const say = (code, params) => said.push({ role: 'flight', code, ...(params && { params }) });
