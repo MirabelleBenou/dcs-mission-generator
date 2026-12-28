@@ -10,7 +10,7 @@ import { weaponName } from './weapon_names.js';
 
 /** DCS sorts its weapons by hand; their names say enough to find one in a list of a hundred. The first family that fits takes it. */
 const FAMILIES = [
-  ['airToAir', /\bAAM\b|AIM-|Sidewinder|Magic|MICA|Mistral|FIM-92|Igla|\bAA-\d+|\bPL-\d/i],
+  ['airToAir', /\bAAM\b|AIM-|Sidewinder|Magic|MICA|Mistral|FIM-92|Igla|\bAA-\d+|\bPL-\d|\b(?:Super |[RS])530/i],
   ['missiles', /AGM|ATGM|\bASM\b|\bARM\b|AShM|\bA[ST]-\d+|SACLOS|MCLOS|HOT ?3|TOW|Kh-|missile/i],
   ['rockets', /Rkt|rocket|\bS-(?:5|8|13|24|25)|HVAR|Hydra|ZUNI|\bRS-\d+/i],
   ['tanks', /tank|\bgal\b|\bPTB/i],
