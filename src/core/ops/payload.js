@@ -143,6 +143,7 @@ export const setPayload = defineOp({
 
 export const setTask = defineOp({
   name: 'set_task',
+  touches: true,
   summary: 'Gives a flight another task: the actions that DCS adds by itself change with it, those that somebody added stay.',
   input: fields({ groupId: ID, task: NAME }),
   refuses: [

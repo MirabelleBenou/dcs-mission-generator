@@ -42,7 +42,7 @@ export function exportPackages(state, { lang = 'fr', createdAt, ...options } = {
 }
 
 /** Who does what: the same table with each flight, so that its leader knows what the others do. The readers of today pass over it. */
-function packedTeam({ team: { atS, isOld, members }, startS }, { title, lines }) {
+function packedTeam({ team: { atS, commonMhz, isOld, members }, startS }, { title, lines }) {
   const hour = (seconds) => (seconds === null ? null : clockText(startS + seconds)),
     hoursOf = (m) => ({
       startUp: hour(m.startS),
@@ -64,7 +64,7 @@ function packedTeam({ team: { atS, isOld, members }, startS }, { title, lines })
     modulation: member.modulation,
     text: lineOf(member).text,
   }));
-  return flights.length ? { title, hour: isOld ? null : hour(atS), flights } : null;
+  return flights.length ? { title, hour: isOld ? null : hour(atS), commonFrequency: commonMhz, flights } : null;
 }
 
 /** What Mission Plan cannot take of a flight. */

@@ -1,6 +1,6 @@
 /** What the players should keep out of: one way to say whether a site counts and how far it reaches, for the generator and the checks. */
 
-import { distance, lengthInCircle } from './geo.js';
+import { distance, entryInCircle, lengthInCircle } from './geo.js';
 import { rangeOf, threatPoints } from './budget.js';
 import { BRUSH_M, SHORT_ARM_M } from './limits.js';
 
@@ -16,6 +16,23 @@ export const circleOf = ({ x, y, rangeM, radiusM = 0 }) => ({ x, y, reachM: rang
 
 /** Is this point in the circle, or less than a margin from it? */
 export const covers = (circle, point, marginM = 0) => distance(circle, point) < circle.reachM + marginM;
+
+/** From this long after the hunters are on station, a site that they hunt no longer counts for those who come behind them. */
+export const SILENT_AFTER_S = 60;
+
+/**
+ * The hour at which somebody first comes within a circle, at an even pace between the points of his way; Infinity when he never does.
+ * @param {{ x: number, y: number, etaS: number }[]} way
+ * @param {{ x: number, y: number, reachM: number }} circle
+ */
+export function entersAtS(way, circle) {
+  for (let i = 1; i < way.length; i++) {
+    const [a, b] = [way[i - 1], way[i]],
+      metres = entryInCircle(a, b, circle, circle.reachM);
+    if (metres !== null) return a.etaS + (metres ? (b.etaS - a.etaS) * metres / distance(a, b) : 0);
+  }
+  return Infinity;
+}
 
 /** From where a group is to its outermost unit. */
 export const radiusOf = (group) => Math.max(0, ...group.units.map((u) => distance(u, group)));

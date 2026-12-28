@@ -118,6 +118,17 @@ function legsOf({ base, objective }, { there, ip, back }) {
   return points.slice(1).map((to, i) => ({ from: points[i], to, isAttack: i + 1 === over || i === over }));
 }
 
+/**
+ * What a way that is drawn meets among these circles, as `planRoute` tells it of its own: `key` is its point over what it goes for.
+ * @returns {{ ipSafe: boolean, exitSafe: boolean, underFireM: number, avoidableM: number }}
+ */
+export function safetyOf({ points, key }, circles) {
+  const legs = points.slice(1).map((to, i) => ({ from: points[i], to, isAttack: i + 1 === key || i === key }));
+  const isSafe = (p) => !circles.some((c) => covers(c, p, SAFE_MARGIN_M));
+  const { underFireM, avoidableM } = underFire(legs, circles, points[key]);
+  return { ipSafe: isSafe(points[key - 1]), exitSafe: isSafe(points[key + 1]), underFireM, avoidableM };
+}
+
 function crossFarFromBase(base, wayIn, wayOut) {
   for (let i = 1; i < wayIn.length; i++) {
     for (let j = 1; j < wayOut.length; j++) {

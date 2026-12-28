@@ -40,7 +40,6 @@ const ROOM = 1.3;
  * @property {number} kmh the pace of the slowest: see `paceKmh`
  * @property {{ minM: number, maxM: number, mostM: number, longestM: number }} reach see `reachOf`
  * @property {number} startUpMin until the last of them is in the air
- * @property {number} waitsUntilMin the minute before which a team cannot be over its objective; 0 without a team
  * @property {boolean} canSuppress somebody can hunt a radar
  */
 
@@ -83,7 +82,6 @@ export function createWorld(order, cleared, { terrain, tables }) {
       keepSky: countOf(team.flights.filter((f) => !strikesGround(f))), huntsOnly: team.flights.some((f) => f.part === 'sead'),
       reach: reachOf(paces, order.sessionMin, category, waitsUntilMin),
       startUpMin: Math.max(...paces.map((f) => SESSION[f.category].startUpMin)),
-      waitsUntilMin: soonestMin,
       canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },

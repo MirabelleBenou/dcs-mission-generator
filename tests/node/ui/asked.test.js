@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { GENRES } from '../../../src/engine/genres.js';
 import { draw } from '../../../src/engine/draw.js';
 import { engineOrder, freshOrder, orderFor } from '../../../src/ui/panels/asked.js';
-import { flightRole, roleOptions, tooRecent } from '../../../src/core/roles.js';
+import { FLIGHT_ROLES, flightRole, roleOptions, tooRecent } from '../../../src/core/roles.js';
 import { PRESETS, composed, flightsFor, presetOf } from '../../../src/ui/panels/presets.js';
 import { apply, blank, tables } from '../engine/mission_kit.js';
 import { flatland } from '../engine/flatland.js';
@@ -62,6 +62,8 @@ test('a role is refused with its reason', () => {
   assert.deepEqual(why('Mirage-F1CE', 1985), { sead: 'NO_WEAPON' });
   assert.deepEqual(why('UH-1H', 1985), { sead: 'NO_WEAPON', cap: 'NO_TASK', escort: 'NO_TASK' });
   assert.deepEqual(why('F-16C_50', 1983), { strike: 1984, support: 1984, sead: 1984, cap: 1984, escort: 1984 });
+  // what carries no weapon at all has none of these roles, whatever its tasks in DCS
+  assert.deepEqual(Object.keys(why('C-130J-30', 2008)), FLIGHT_ROLES);
   assert.deepEqual([tooRecent('F-16C_50', 1985, tables), tooRecent('F-4E-45MC', 1985, tables)], [1991, null]);
 });
 

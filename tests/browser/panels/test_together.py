@@ -133,7 +133,7 @@ def test_a_draw_is_shown_whole_with_the_flights_of_the_ai(online, width, touch, 
         page.wait_for_function("missionGenerator.store.state.meta.generator.order.seed !== 'TIR-1'")
     page.wait_for_timeout(300)                                         # the profile takes its place under the map
     seen = page.evaluate(SEEN)
-    assert len(seen['spots']) > 10
+    assert len(seen['spots']) > 4                                      # the four flights and what they go for: another draw has any number
     assert {name: lost for name, spots in seen['spots'].items() if (lost := outside(seen['frame'], spots))} == {}
 
 
@@ -207,10 +207,11 @@ def test_the_briefing_gives_the_hours_of_the_timeline(online):
     mission.tab('briefing')
     table = page.locator('.mg-briefing section', has=page.get_by_role('heading', name='Qui fait quoi')).locator('.mg-line')
     told = [text.replace('\u00a0', ' ') for text in table.all_inner_texts()]
-    assert told[0].startswith('Heure H : ') and len(told) == len(said) + 1
+    # the hour, the frequency that all of them share, then one line for each flight
+    assert told[0].startswith('Heure H : ') and told[1].startswith('Fréquence commune : ') and len(told) == len(said) + 2
     # « 05:45 » on the screen, « 5 h 45 » in the briefing
     minutes = lambda text: {int(h) * 60 + int(m or 0) for h, m in re.findall(r'(\d{1,2})(?::|\sh\s?)(\d\d)?', text)}
-    for line, label in zip(told[1:], said):
+    for line, label in zip(told[2:], said):
         assert line.split(' : ')[0] == label.split(',')[0]
         assert 2 <= len(minutes(line)) and minutes(line) <= minutes(label), json.dumps([line, label], ensure_ascii=False)
 

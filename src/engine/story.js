@@ -5,9 +5,8 @@ import { contactOf, isFight, signalOf, timeAdvance } from './contact.js';
 import { driveOf } from './drive.js';
 import { GENRES } from './genres.js';
 import { metOnTheWay } from './given.js';
-import { beforeMin, settleHours } from './hours.js';
+import { readyMin, settleHours } from './hours.js';
 import { CONTACT_LEAD_MIN, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
-import { comesInMin } from '../core/session.js';
 import { startMarch } from './march.js';
 
 /** The others come once the hunters have done their work, and before the smoke is gone. */
@@ -64,9 +63,7 @@ export function meetFurther({ terrain }, scene, flights) {
 
 /** When the last flight is there, by the way that it would take today; a team waits for each of its own to be in his place. */
 export function expectedS(world, scene) {
-  const startUpMin = ({ category }) => SESSION[category].startUpMin;
-  const inPlaceMin = scene.others.map((f) => (
-    comesInMin({ startUpMin: startUpMin(f), kmh: f.kmh }, f.base, scene.objective) + beforeMin(f, world.order.sessionMin)));
+  const inPlaceMin = scene.others.map((f) => readyMin(f, f.base, scene.objective, world.order.sessionMin));
   return Math.round(Math.max(world.players.startUpMin + ROUND_ABOUT_MIN + minutesToMeet(world, scene), ...inPlaceMin) * 60);
 }
 

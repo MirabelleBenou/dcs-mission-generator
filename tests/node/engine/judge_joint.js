@@ -63,7 +63,7 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
 }
 
 /** Its hours, from the one that its first waypoint is locked at: { x, y, heightM, s } at every kilometre, and the hour at each point. */
-function wayOf({ route, units }, { role }, kmh, terrain) {
+export function wayOf({ route, units }, { role }, kmh, terrain) {
   const [start, first] = route;
   const fieldM = terrain.altitudeM?.(start) ?? 0;
   /** A plane climbs from its airfield, and comes down to it; a helicopter follows the ground. */
@@ -161,13 +161,18 @@ function checkTasks({ name, role, crew, atS, group }, { after, told, say }) {
   const wanted = atS === undefined && role === 'sead' ? ['engageGroup'] : role === 'cap' ? covers : role === 'escort' ? ['escort']
     : ['attackGroup', 'bombPoint'];
   const isEnough = role === 'cap' ? wanted.every((t) => tasks.includes(t)) : wanted.some((t) => tasks.includes(t));
-  if (!isEnough && !told.has('AI_CANNOT_STRIKE') && !told.has('NO_RADAR_TO_HUNT')) say('J12 the AI has nothing to do', name, tasks.join());
+  const excuses = ['AI_CANNOT_STRIKE', 'AI_CANNOT_ATTACK', 'UNARMED', 'NO_RADAR_TO_HUNT'];
+  if (!isEnough && !excuses.some((code) => told.has(code))) say('J12 the AI has nothing to do', name, tasks.join());
 }
 
 /** The hunters, then the attack, then the helicopters; and somebody in the sky all the while. */
 function checkOrder({ team: { atS: H }, members, say }) {
-  const main = members.filter((m) => m.atS === H);
-  if (!main.length) { say('J4 nobody at H'); return; }
+  if (!members.some((m) => m.atS === H)) { say('J4 nobody at H'); return; }
+  // the flights of the AI over the objective come a minute after one another: never the same way at the same second
+  const kind = members.find((m) => m.atS === H).group.category;
+  const main = members.filter((m) => m.atS >= H && m.group.category === kind);
+  const hours = main.filter((m) => m.crew === 'ai').map((m) => m.atS);
+  if (new Set(hours).size < hours.length || Math.max(...hours, H) > H + main.length * MIN) say('J4 over the objective', '', hours.join());
   const hasRotors = main.some((m) => m.group.category === 'helicopter');
   members.filter((m) => !main.includes(m)).forEach(({ name, role, onStationS, untilS, group }) => {
     const [from, until] = [(H - onStationS) / MIN, (untilS - H) / MIN];

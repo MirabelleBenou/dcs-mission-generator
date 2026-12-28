@@ -1,14 +1,16 @@
 /** What the others of a team go for, where each has its place and by which way: around the main flights, never on their axis. */
 
-import { distance, headingTo, pathLength } from '../core/geo.js';
+import { distance, headingTo, lengthInCircle, offset, pathLength } from '../core/geo.js';
 import { rangeOf } from '../core/budget.js';
-import { circleOf, isLongArm } from '../core/threats.js';
+import { hasRadar } from '../core/job-roles.js';
+import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../core/threats.js';
 import { angleBetween } from './geometry.js';
 import { needOf } from './flights.js';
-import { beforeMin } from './hours.js';
+import { COME_AFTER, beforeMin, wayWith } from './hours.js';
 import { longestWayM } from '../core/session.js';
-import { planCap, planEscort, planHalfway, planSead } from './stations.js';
-import { planRoute } from './route.js';
+import { canFollow } from './team.js';
+import { ownFire, planCap, planEscort, planHalfway, planSead } from './stations.js';
+import { planRoute, safetyOf } from './route.js';
 
 /** Between the axis of the helicopters and that of the planes; a route comes within 20 degrees of the axis that it is given. */
 const APART_DEG = { asked: 62, others: 25, friends: 60, least: 40 };
@@ -25,6 +27,9 @@ const OPENS_THE_WAY = new Set(['guns', 'short', 'light']);
 const NEAR_OBJECTIVE_M = 6000;
 /** A radar this far from the objective still counts for those who go there. */
 const CONCERNS_M = 40000;
+/** What an antiradar missile has something to home on: missiles that a radar guides or warns, then guns that have a radar of their own. */
+const HUNTED = { missiles: 2, guns: 1 };
+const AIMED_BY_RADAR = /shilka|gepard|SON_9|phalanx/i;
 /** The order in which the routes are drawn: each one keeps away from those before it. */
 const PARTS = ['attack', 'sead', 'cap', 'escort'];
 
@@ -37,14 +42,81 @@ const PARTS = ['attack', 'sead', 'cap', 'escort'];
  */
 export function routeOthers(random, world, scene, { main, forces, circles }) {
   const axisDeg = main[0]?.route.arrivalDeg ?? scene.approach.arrivalDeg;
-  const context = { world, scene, circles, axisDeg, main, done: [], targets: targetsOf(world, scene, forces) };
+  const targets = targetsOf(world, scene, forces, main.map((f) => f.route.points));
+  const context = { world, scene, circles, axisDeg, main, done: [], targets };
   const refused = [];
   PARTS.forEach((part) => scene.others.filter((f) => f.part === part).forEach((flight) => {
     const planned = ROUTES[part](random(`route.${flight.slot}`), flight, context);
     context.done.push(planned.flight);
-    if (planned.code) refused.push({ role: 'flight', code: planned.code, params: { type: flight.type } });
+    if (planned.code) refused.push({ role: 'flight', code: planned.code, params: { type: flight.type, ...planned.params } });
   }));
   return { flights: scene.others.map(({ slot }) => context.done.find((f) => f.slot === slot)), refused };
+}
+
+/**
+ * A site that the hunters hold in check before the others come within its range is no danger on their way any more: it counts in nothing
+ * that is said of it, but for its length, `silencedM`.
+ * @param {object[]} flights with their `hours`
+ * @param {{ x: number, y: number, reachM: number }[]} circles
+ */
+export function pastTheHunters(flights, circles) {
+  const hunters = flights.filter((f) => f.part === 'sead' && f.target?.reachM);
+  return flights.map((flight) => {
+    if (!COME_AFTER.has(flight.part)) return flight;
+    const { route, hours } = flight;
+    const way = wayWith(flight, hours.onStationS);
+    const isSilent = (circle) => hunters.some(({ target, hours: { onStationS } }) => target.x === circle.x && target.y === circle.y
+      && entersAtS(way, circle) >= onStationS + SILENT_AFTER_S);
+    const left = circles.filter((circle) => !isSilent(circle));
+    if (left.length === circles.length) return flight;
+    // an escort goes for nothing: all that it meets is on its way
+    const seen = flight.part === 'escort' ? underWay(route, left) : safetyOf(route, left);
+    return { ...flight, route: { ...route, ...seen, silencedM: route.underFireM - seen.underFireM } };
+  });
+}
+
+function underWay(route, circles) {
+  const { points } = route;
+  const { underFireM } = underFire(points.slice(1).map((to, i) => ({ from: points[i], to })), circles, null);
+  return { underFireM, avoidableM: ownFire(route, circles) };
+}
+
+/** Two flights that would be one inside the other: so much later, and so far to the side, one after the other. */
+const NEXT = { afterS: 60, asideM: 1000 };
+
+/**
+ * Those who go over the objective together leave from the same place on the same way, or join on its last leg. Players keep their distances
+ * themselves; each flight of the AI comes a minute after the one before it, a kilometre aside, and only finds it again over the objective.
+ * @param {object[]} flights over the objective, with their routes
+ * @param {{ circles: object[], terrain: object }} place
+ * @returns {object[]} the flights, with `afterS` for those that come later
+ */
+export function oneAfterTheOther(flights, place) {
+  let rank = flights.some((f) => f.crew === 'players') ? 1 : 0;
+  return flights.map((flight) => {
+    if (flight.crew === 'players') return flight;
+    const mine = rank++;
+    return mine ? { ...flight, route: aside(flight, mine, place), afterS: mine * NEXT.afterS } : flight;
+  });
+}
+
+/** The same way to the side, on the one where less reaches it; the same way when the map ends there, or the coast begins. */
+function aside({ route, category, kmh }, rank, { circles, terrain }) {
+  const { points } = route;
+  const key = points.findIndex((p) => p.name === 'OBJ');
+  const metres = Math.ceil(rank / 2) * NEXT.asideM * (rank % 2 ? 1 : -1);
+  const isMoved = (i) => i > 0 && i < points.length - 1 && i !== key;
+  const isGood = (moved) => moved.every((p) => terrain.ground(p) !== 'outside')
+    && (category === 'plane' || terrain.ground(moved[key - 1]) !== 'water');
+  const costOf = ({ ipSafe, exitSafe, avoidableM }) => (ipSafe ? 0 : 1) + (exitSafe ? 0 : 1) + avoidableM / CONCERNS_M;
+  return [metres, -metres]
+    .map((right) => points.map((p, i) => (isMoved(i) ? { ...p, ...offset(p, headingTo(points[i - 1], points[i + 1]), 0, right) } : p)))
+    .filter(isGood).map((moved) => {
+      const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60;
+      return { ...route, points: moved, ip: { x: moved[key - 1].x, y: moved[key - 1].y }, arrivalDeg: headingTo(moved[key], moved[key - 1]),
+        lengthM: pathLength(moved), minutes: minutesFor(moved), minutesToObjective: minutesFor(moved.slice(0, key + 1)),
+        ...safetyOf({ points: moved, key }, circles) };
+    }).sort((a, b) => costOf(a) - costOf(b))[0] ?? route;
 }
 
 /** The key of a route over a place is that place; what leaves it is the next point. */
@@ -101,14 +173,18 @@ const ROUTES = {
     const { scene, done } = context;
     const enemyDeg = headingTo(scene.base, scene.objective);
     const others = done.filter((f) => f.part === 'cap').map((f) => f.route.centre);
-    return stationed(flight, planCap(random, { ...wayOf(flight, context), objective: scene.objective, enemyDeg, others }), context);
+    const route = planCap(random, { ...wayOf(flight, context), objective: scene.objective, enemyDeg, others });
+    if (!route?.aside) return stationed(flight, route, context);
+    const { distanceM, isBehind } = route.aside;
+    return { ...stationed(flight, route, context, isBehind ? 'SKY_BEHIND' : 'SKY_FURTHER'), params: { distanceM: Math.round(distanceM) } };
   },
 
   /** With those of its own kind, the attack first: `readTeam` leaves no escort without them. */
   escort(random, flight, context) {
-    const led = [...context.done.filter((f) => f.part === 'attack'), ...context.main].filter((f) => f.category === flight.category);
+    const led = [...context.done.filter((f) => f.part === 'attack'), ...context.main].filter((f) => canFollow(flight, f));
     const one = led[flight.rank % led.length];
-    return { flight: { ...flight, leads: one.slot, route: planEscort(wayOf(flight, context), one) } };
+    const before = context.done.filter((f) => f.leads === one.slot).length;
+    return { flight: { ...flight, leads: one.slot, route: planEscort(wayOf(flight, context), one, before) } };
   },
 };
 
@@ -147,9 +223,9 @@ function placesOn(points, startS, metresPerS) {
 }
 
 /** Where a main flight is, from its take-off to its landing. */
-function trackOf({ route: { points, key }, kmh }) {
+function trackOf({ route: { points, key }, kmh, afterS = 0 }) {
   const metresPerS = kmh / 3.6;
-  return placesOn(points, -pathLength(points.slice(0, key + 1)) / metresPerS, metresPerS);
+  return placesOn(points, afterS - pathLength(points.slice(0, key + 1)) / metresPerS, metresPerS);
 }
 
 /** How many times a plane that dives passes over these places, or a few minutes before or after somebody is there. */
@@ -166,31 +242,36 @@ function passesClose({ wayIn, wayOut, kmh, overS }, places) {
   }, 0);
 }
 
-/** What there is to strike and to hunt: the groups that were drawn, and those that were there. */
-function targetsOf({ mission, tables }, scene, { groups, airfield }) {
+/** What there is to strike and to hunt, by the ways that are drawn: the groups of this draw, and those that were there. */
+function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
   const { objective } = scene;
-  const place = { x: objective.x, y: objective.y, slot: 'objective', isObjective: true };
-  const radarM = (units) => Math.max(0, ...units.map((u) => tables.threatWeights.units[u.type]?.radarM ?? 0));
+  // it may be a place or a group, and may drive: what the AI is told of it depends on that
+  const place = { ...objective, slot: 'objective', isObjective: true };
+  const huntedAs = (units) => Math.max(0, ...units.map((u) => (hasRadar(tables, u.type) ? HUNTED.missiles
+    : AIMED_BY_RADAR.test(u.type) ? HUNTED.guns : 0)));
   const drawn = groups.filter((plan) => plan.slot !== 'friendly' && plan.template);
   const own = objective.group?.units ?? objective.units ?? [];
   const others = mission.threats.filter((t) => t.id !== objective.group?.id);
   const fromAxis = (plan) => angleBetween(headingTo(objective, plan), scene.approach.arrivalDeg);
   const sites = [
-    ...(radarM(own) ? [{ ...place, radiusM: objective.radiusM, rangeM: rangeOf(own, tables) }] : []),
-    ...(airfield && radarM(airfield.defence) ? [{ x: place.x, y: place.y, isAirfield: true, radiusM: 0, rangeM: airfield.rangeM }] : []),
-    ...drawn.filter((plan) => radarM(plan.units)).map((plan) => ({ ...plan, rangeM: plan.template.rangeM })),
-    ...others.filter((t) => radarM(mission.group(t.id).units)).map((t) => ({ ...t, groupId: t.id })),
-  ].map(({ x, y, slot, groupId, isObjective, isAirfield, radiusM, rangeM }) => (
-    { x, y, slot, groupId, isObjective, isAirfield, rangeM, reachM: isLongArm(rangeM) ? circleOf({ x, y, radiusM, rangeM }).reachM : 0 }));
-  const covers = (site) => distance(site, objective) < site.reachM;
+    { ...place, units: own, rangeM: rangeOf(own, tables) },
+    ...(airfield ? [{ x: place.x, y: place.y, units: airfield.defence, isAirfield: true, radiusM: 0, rangeM: airfield.rangeM }] : []),
+    ...drawn.map((plan) => ({ ...plan, rangeM: plan.template.rangeM })),
+    ...others.map((t) => ({ ...t, units: mission.group(t.id).units, groupId: t.id })),
+  ].map(({ x, y, slot, groupId, isObjective, isAirfield, radiusM, rangeM, units }) => (
+    { x, y, slot, groupId, isObjective, isAirfield, units, rangeM, hunted: huntedAs(units),
+      reachM: isLongArm(rangeM) ? circleOf({ x, y, radiusM, rangeM }).reachM : 0 })).filter(({ hunted }) => hunted);
+  const legs = ways.flatMap((points) => points.slice(1).map((to, i) => [points[i], to]));
+  const covers = (site) => distance(site, objective) < site.reachM || legs.some(([a, b]) => lengthInCircle(a, b, site, site.reachM) > 0);
+  // who has a radar and covers somebody comes first; then what reaches furthest
   const radars = sites.filter((site) => covers(site) || distance(site, objective) < CONCERNS_M)
-    .sort((a, b) => covers(b) - covers(a) || b.reachM - a.reachM);
+    .sort((a, b) => covers(b) - covers(a) || b.hunted - a.hunted || b.reachM - a.reachM);
   // to each his own: what the hunters go for is not for the others
   const hunted = radars.slice(0, scene.others.filter((f) => f.part === 'sead').length).map(({ slot }) => slot);
   return {
     objective: place, radars,
     opening: drawn.filter(({ slot }) => OPENS_THE_WAY.has(slot) && !hunted.includes(slot))
       .filter((plan) => distance(plan, objective) < NEAR_OBJECTIVE_M).sort((a, b) => fromAxis(a) - fromAxis(b))
-      .map(({ x, y, slot }) => ({ x, y, slot, isObjective: false })),
+      .map(({ x, y, slot, units }) => ({ x, y, slot, units, isObjective: false })),
   };
 }

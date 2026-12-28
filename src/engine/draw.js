@@ -23,11 +23,11 @@ import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
 import { noteDraw, writeOperations } from './operations.js';
-import { isInPeriod, readOrder } from './order.js';
+import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
-import { overPlace, routeOthers } from './together.js';
+import { oneAfterTheOther, overPlace, pastTheHunters, routeOthers } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
@@ -47,6 +47,7 @@ const FIGHTERS_AROUND_S = 10 * 60;
 /** Home so much after the end of the session is still in time; and a session is given to the next five minutes. */
 const LATE_HOME_MIN = 1;
 const SESSION_STEP_MIN = 5;
+const SESSIONS_TO_TRY = 8;
 /** Below, a helicopter has nothing that reaches a site without flying over it: see `weight` in threat_weights.json. */
 const ATTACK_HELICOPTER = 2;
 
@@ -59,7 +60,11 @@ const ATTACK_HELICOPTER = 2;
  * @returns {{ operations: { op: string, input: object }[], name: { fr: string, en: string }|null,
  *             refused: { role: string, code: string, params?: object }[], summary: object }}
  */
-export function draw(order, { terrain, state, tables, tries = {} }) {
+export const draw = (order, context) => compose(order, context, true);
+
+/** @param {boolean} isAdvising is the session that it takes looked for, when this one is too short? */
+function compose(order, context, isAdvising) {
+  const { terrain, state, tables, tries = {} } = context;
   const read = readOrder(order, clock(state));
   if (read.problem) return nothing('order', read.problem);
   if (!terrain) return nothing('order', { code: 'NO_TERRAIN' });
@@ -99,17 +104,20 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
   const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
-  const flights = timeFlights(world, scene, routed.flights);
+  const timed = timeFlights(world, scene, routed.flights);
+  const flights = world.players.isTeam ? pastTheHunters(timed, everyCircle(world, scene, forces)) : timed;
   if (forces.comeLater) callFighters(random('fighters'), world, scene, forces, flights);
 
   // the reasons speak of the axis that is flown
   const main = flights.filter((f) => f.part === 'main');
   const flown = main.length ? { ...scene, approach: main[0].route } : scene;
-  const written = writeOperations(world, flown, { ...forces, front, removals: cleared.removals, before: state }, flights);
+  const written = writeOperations(world, flown, { ...forces, front, removals: cleared.removals, before: state, radio: random('radio') },
+    flights);
   const far = tooFar(empty, scene, main);
+  const late = far.length ? far : tooShort(world, flights);
   const refused = [
-    ...far, ...(far.length ? [] : tooShort(world, flights)), ...bare.players.refused, ...settled.refused, ...forces.refused,
-    ...routed.refused, ...written.refused, ...warnings(world, scene, flights),
+    ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late), ...bare.players.refused, ...settled.refused,
+    ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights), ...warnings(world, scene, flights),
   ];
   const summary = { ...summarize(world, flown, forces, flights), ...written.notes };
   return {
@@ -124,13 +132,17 @@ const nothing = (role, { code, params }, more = []) => ({
   operations: [], name: null, refused: [{ role, code, ...(params && { params }) }, ...more], summary: null,
 });
 
+/** Every range that a way should keep out of, once the enemy is placed. */
+const everyCircle = (world, goal, forces) => [...knownCircles(world.mission, goal.objective), ...circlesOf(sitesOf(goal, forces))];
+
 /** The flights over the objective first; the others of a team go around them. In the order of the order. */
 function routeAll(random, world, goal, forces) {
-  const circles = [...knownCircles(world.mission, goal.objective), ...circlesOf(sitesOf(goal, forces))];
+  const circles = everyCircle(world, goal, forces);
   const all = [...goal.flights, ...goal.others];
   const main = routeFlights(random, world, { ...goal, flights: all.filter((f) => f.part === 'main') }, circles);
   if (!world.players.isTeam) return { flights: main, refused: [] };
-  const over = main.map((f) => ({ ...f, target: { ...goal.objective, isObjective: true }, route: overPlace(f.route) }));
+  const target = { ...goal.objective, isObjective: true };
+  const over = oneAfterTheOther(main, { circles, terrain: world.terrain }).map((f) => ({ ...f, target, route: overPlace(f.route) }));
   const around = { ...goal, others: all.filter((f) => f.part !== 'main') };
   const { flights, refused } = routeOthers(random, world, around, { main: over, forces, circles });
   return { flights: [...over, ...flights].sort((a, b) => a.slot.localeCompare(b.slot)), refused };
@@ -267,6 +279,19 @@ function sitesOf({ objective }, { airfield, groups }) {
 const circlesOf = (sites) => sites.filter((s) => s.template && isLongArm(s.template.rangeM))
   .map(({ x, y, radiusM, template }) => circleOf({ x, y, radiusM, rangeM: template.rangeM }));
 
+const isTooShort = ({ code }) => code === 'TOO_FAR_FOR_SESSION' || code === 'TOO_SHORT_TOGETHER';
+
+/** A longer session has room for an objective further away: the one that is advised is drawn first, until everybody is home in time. */
+function withSession(said, order, context) {
+  let { neededMin } = said.params;
+  for (let i = 0; i < SESSIONS_TO_TRY && neededMin && neededMin <= SESSION_MIN.most; i++) {
+    const still = compose({ ...order, sessionMin: neededMin }, context, false).refused.find(isTooShort);
+    if (!still) return { ...said, params: { ...said.params, neededMin } };
+    neededMin = Math.max(neededMin + SESSION_STEP_MIN, still.params.neededMin ?? 0);
+  }
+  return said;
+}
+
 /**
  * A way that the session does not hold, which only happens when the user asked for both ends of it: said before anything else, once, for
  * the flight that lacks the most time, with the session that it takes and the nearest base that would do.
@@ -292,11 +317,17 @@ function aboutPad(world, flight, objective) {
   return pad ? [{ role: 'flight', code: 'FARP_POSSIBLE', params: { distanceM: Math.round(distance(pad, objective)) } }] : [];
 }
 
+const isHomeLate = ({ hours }, sessionMin) => Boolean(hours) && hours.endS > (sessionMin + LATE_HOME_MIN) * 60;
+
+/** The AI has all its time, but the mission may be closed before it is home. */
+const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.crew === 'ai' && isHomeLate(f, sessionMin))
+  .map(({ type, hours }) => ({ role: 'flight', code: 'AI_HOME_LATE', params: { type, minutes: Math.ceil(hours.endS / 60 - sessionMin) } }));
+
 /** A flight of players that has to wait for the others, or that they wait for, and that is not home when the session ends. */
 function tooShort({ order: { sessionMin } }, flights) {
-  const ours = flights.filter((f) => f.hours && f.crew === 'players');
-  const last = ours.reduce((worst, f) => (!worst || f.hours.endS > worst.hours.endS ? f : worst), null);
-  if (!last || last.hours.endS <= (sessionMin + LATE_HOME_MIN) * 60) return [];
+  const ours = flights.filter((f) => f.crew === 'players' && isHomeLate(f, sessionMin));
+  if (!ours.length) return [];
+  const last = ours.reduce((worst, f) => (f.hours.endS > worst.hours.endS ? f : worst));
   const needed = Math.ceil(last.hours.endS / 60 / SESSION_STEP_MIN) * SESSION_STEP_MIN;
   return [{ role: 'flight', code: 'TOO_SHORT_TOGETHER', params: { type: last.type, sessionMin, neededMin: needed } }];
 }

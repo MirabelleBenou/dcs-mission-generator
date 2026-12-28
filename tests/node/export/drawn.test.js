@@ -5,7 +5,7 @@ import { createStore } from '../../../src/core/store.js';
 import { proposalsFor } from '../../../src/core/triggers/proposals.js';
 import { groups } from '../../../src/core/views.js';
 import { GENRES } from '../../../src/engine/genres.js';
-import { LEVELS } from '../../../src/export/picture.js';
+import { LEVELS, pictureOf } from '../../../src/export/picture.js';
 import { LANGUAGES } from '../../../src/export/words.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
@@ -52,6 +52,24 @@ function drawn(genre, n) {
 
 /** Where the enemy goes is as secret as where it is. */
 const placesOnTheWay = (enemy) => enemy.flatMap(({ name, id, route }) => route.slice(1).map(({ x, y }) => ({ name, id, x, y, units: [] })));
+
+test('« none »: what a flight attacks beside the objective is told as the objective is, by a circle and nothing nearer', () => {
+  let seen = 0;
+  for (let n = 0; n < 12; n++) {
+    const flights = [{ type: 'Mi-24P', count: 4 }, { type: 'F-4E-45MC', count: 2, role: 'strike' }];
+    const { after } = play(orderWith({ seed: `aim ${n}`, players: { flights } }), terrain),
+      attack = after.meta.generator.summary.package.flights.find(({ targetId }) => targetId !== undefined);
+    if (!attack) continue;
+    const target = groups(after).find((g) => g.id === attack.targetId),
+      away = ({ x, y }) => Math.hypot(x - target.x, y - target.y);
+    assert.ok(groups(after).find((g) => g.name === attack.name).route.some((p) => away(p) < 300), 'the mission itself has it');
+    const { picture } = pictureOf(after, { terrain, intel: 'none' }),
+      { route } = picture.flights.find((f) => f.name === attack.name);
+    assert.ok(Math.min(...route.map(away)) > 300, `draw ${n}: ${Math.round(Math.min(...route.map(away)))} m`);
+    seen += 1;
+  }
+  assert.ok(seen > 5, `${seen} flights with a target of their own`);
+});
 
 for (const [genre, draws] of Object.entries(DRAWS)) test(`${genre}: sound briefings, and files that keep the secrets`, () => {
   let read = 0;
