@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GENRES } from '../../../src/engine/genres.js';
 import { draw } from '../../../src/engine/draw.js';
-import { engineOrder, freshOrder, orderFor } from '../../../src/ui/panels/asked.js';
+import { engineOrder, freshOrder, lastForm, orderFor, outOfOrder, withPlaces } from '../../../src/ui/panels/asked.js';
 import { FLIGHT_ROLES, flightRole, roleOptions, tooRecent } from '../../../src/core/roles.js';
 import { PRESETS, composed, flightsFor, presetOf } from '../../../src/ui/panels/presets.js';
+import { groups } from '../../../src/core/views.js';
 import { apply, blank, tables } from '../engine/mission_kit.js';
 import { flatland } from '../engine/flatland.js';
 
@@ -127,4 +128,50 @@ test('the generator takes each set', () => {
       const { summary, refused } = drawn({ ...form, period, side: mission.side });
       assert.ok(summary, `${preset} ${JSON.stringify(mission)}: ${JSON.stringify(refused)}`);
     }
+});
+
+// ---- a flight that is taken off the map
+
+const byAi = (type, role) => ({ type, count: 2, role, crew: 'ai' });
+const TOGETHER = [HIND, byAi('F-4E-45MC', 'strike'), byAi('Mirage-F1CE', 'cap'), byAi('F-4E-45MC', 'sead')];
+/** The mission after a draw, noted as the page does. */
+function play(form, state = blank()) {
+  const asked = engineOrder(form, state), { operations } = draw(asked, { terrain: flatland, state, tables });
+  return apply(state, withPlaces(operations, asked, state), flatland);
+}
+const again = (state, seed) => play({ ...lastForm(state), seed }, state);
+const flightsIn = (state) => groups(state).filter(({ meta }) => meta?.role === 'flight');
+const typesIn = (state) => flightsIn(state).map(({ units: [{ type }] }) => type).sort();
+const without = (state, ...some) => apply(state, [{ op: 'delete_objects', input: { evenIfReferenced: true,
+  refs: some.map(({ id }) => ({ kind: 'group', id })) } }], flatland);
+const flying = (state, type) => flightsIn(state).filter(({ units }) => units[0].type === type);
+
+test('a flight that is taken off the map goes out of the order, and the next draw leaves it out', () => {
+  const first = play(flights(...TOGETHER)), [mirages] = flying(first, 'Mirage-F1CE'), after = without(first, mirages);
+  assert.deepEqual(outOfOrder(first, after), { again: null });
+  assert.deepEqual(lastForm(after).flights.map(({ type }) => type), ['Mi-24P', 'F-4E-45MC', 'F-4E-45MC']);
+  assert.deepEqual(typesIn(again(after, 'NEXT')), ['F-4E-45MC', 'F-4E-45MC', 'Mi-24P']);
+  assert.equal(lastForm(first).flights.length, 4, 'and undoing one undoes the other');
+  const [tanks] = groups(first).filter(({ category, side }) => category === 'vehicle' && side === 'red');
+  assert.equal(outOfOrder(first, without(first, tanks)), null, 'the order did not ask for that');
+});
+
+test('a flight that was equipped stays that of its own card, whatever goes away before it', () => {
+  const first = play(flights(...TOGETHER)), bySlot = (a, b) => a.meta.slot.localeCompare(b.meta.slot);
+  const [strike, sead] = flying(first, 'F-4E-45MC').sort(bySlot);
+  const named = apply(first, [{ op: 'set_group', input: { groupId: sead.id, name: 'Weasel' } }], flatland);
+  const next = again(without(named, strike), 'NEXT');
+  assert.deepEqual(typesIn(next), ['F-4E-45MC', 'Mi-24P', 'Mirage-F1CE']);
+  assert.equal(flying(next, 'F-4E-45MC')[0].name, 'Weasel');
+});
+
+test('an order keeps somebody to fly: the last flight of pilots comes back, and it says so', () => {
+  const first = play(flights(...TOGETHER)), [hinds] = flying(first, 'Mi-24P'), after = without(first, hinds);
+  assert.equal(outOfOrder(first, after).again.type, 'Mi-24P');
+  assert.equal(flying(again(after, 'NEXT'), 'Mi-24P').length, 1);
+  // the others can still go, and nothing more is said of the pilots
+  const [mirages] = flying(after, 'Mirage-F1CE');
+  assert.deepEqual(outOfOrder(after, without(after, mirages)), { again: null });
+  const alone = play(flights(HIND));
+  assert.equal(outOfOrder(alone, without(alone, ...flightsIn(alone))).again.type, 'Mi-24P');
 });
