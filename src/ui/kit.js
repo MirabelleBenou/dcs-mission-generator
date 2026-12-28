@@ -3,6 +3,7 @@
  * `onChange` and keeps the state. Texts are given already translated (`t(key)`); all of them enter the page as text.
  */
 import { el, icon } from './dom.js';
+import { isInPieces } from './hand.js';
 import { t } from './i18n.js';
 import { askBeforeLoss, foldAllIcons, isOpen, keepOpen, showMessage } from './rp.js';
 
@@ -113,6 +114,26 @@ export function field({ label, control, around = control, help, hideLabel }) {
 }
 
 /**
+ * Hears of what is typed once it is whole. An hour and a day are typed in pieces, and the browser tells each of them as a change: « 07:15 »
+ * is 07:00 for a while. They are heard when the field is left, or at the Enter key; `run` is told when a piece is still missing.
+ * @param {HTMLInputElement | HTMLTextAreaElement} control  with its first value
+ * @param {(isWhole: boolean) => void} run
+ */
+export function whenTyped(control, run) {
+  if (!isInPieces(control)) return control.addEventListener('change', () => run(true));
+  let heard = control.value, wasWhole = true;
+  const hear = () => {
+    const isWhole = !control.validity.badInput;
+    if (control.value === heard && isWhole === wasWhole) return;
+    [heard, wasWhole] = [control.value, isWhole];
+    run(isWhole);
+  };
+  control.addEventListener('blur', hear);
+  control.addEventListener('keydown', ({ key }) => key === 'Enter' && hear());
+  return undefined;
+}
+
+/**
  * A line, or several, of text. A refused text stays in the field.
  * @param {{ label: string, value?: string, onChange: (value: string) => void, check?: (value: string) => string, type?: string,
  *   placeholder?: string, lines?: number, name?: string, help?: string }} options  `check` returns the reason of a refusal, or ''
@@ -122,8 +143,8 @@ export function textField({ label, value = '', onChange, check = () => '', type 
     : el('input', { type, placeholder, name, autocomplete: 'off' });
   control.value = value;
   const element = field({ label, control, help });
-  control.addEventListener('change', () => {
-    const why = check(control.value);
+  whenTyped(control, isWhole => {
+    const why = isWhole ? check(control.value) : t('settings.incomplete');
     element.refuse(why);
     if (!why) onChange(control.value);
   });

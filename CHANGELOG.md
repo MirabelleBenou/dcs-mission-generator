@@ -13,6 +13,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **What you type is kept**: when you go from one field to the next, by a finger, the mouse or the Tab key, the next one stays in hand, where it was on the screen; a button that you touch after a field needs one touch, and a text that was refused stays with its reason. An hour typed on the keyboard is heard once it is whole.
 - **A flight that you take away goes out of the order too**: the next draw no longer brings it back, a message says so, and undoing gives both back. The last flight of pilots stays in the order, and that is said.
 - When a flight behind a padlock leaves no timeline, a sentence says which one, with the button that opens the padlock. A flight whose base you changed goes back to that of the draw in one touch. A target that a task has lost is said with the tasks, no longer with the triggers.
 - **Where flights work together, these sentences keep their hours**: enemy fighters that come later meet your cover, your escort or planes that you fly, or are not offered; an ambush waits for the helicopters, not for the planes that open their way.
