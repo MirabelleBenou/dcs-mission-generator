@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { loadTables } from '../../../src/core/tables.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
@@ -15,8 +15,9 @@ import { EMPTY, WORDS } from '../../../src/ui/search_words.js';
 const tables = loadTables(), { vehicles, statics, aircraft, pylons } = tables;
 const texts = Object.fromEntries(['fr', 'en'].map(code => [code, JSON.parse(readFileSync(new URL(`../../../src/i18n/${code}.json`,
   import.meta.url), 'utf8'))]));
-const folder = new URL('../../../data/terrain/', import.meta.url), file = readdirSync(folder).find(name => name.endsWith('.mgt'));
-const terrain = await openTerrain(new Uint8Array(readFileSync(new URL(file, folder))));
+const folder = new URL('../../../data/terrain/', import.meta.url), index = JSON.parse(readFileSync(new URL('index.json', folder), 'utf8'));
+const bytesOf = file => new Uint8Array(readFileSync(new URL(file, folder)));
+const terrains = await Promise.all(Object.values(index).map(({ file }) => openTerrain(bytesOf(file))));
 
 /** What the lists of the page hold, in a language: `{ list: [{ key, text }] }`. `key`: the type of DCS, or the name of the thing. */
 function listsIn(language) {
@@ -34,7 +35,7 @@ function listsIn(language) {
     weapons: pylons.weapons.map(([clsid, name]) => ({ key: name, family: familyOf(clsid), text: optionText({ value: clsid, label: name,
       group: t(`load.family.${familyOf(clsid)}`) }) })),
     tasks: Object.values(FAMILIES).flat().map(job => ({ key: job, text: t(`job.${job}.ask`) })),
-    places: named([...terrain.towns, ...terrain.airfields].map(({ name }) => name)),
+    places: named(terrains.flatMap(({ towns, airfields }) => [...towns, ...airfields]).map(({ name }) => name)),
   };
 }
 
