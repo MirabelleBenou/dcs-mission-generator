@@ -144,7 +144,7 @@ function checkClock(member, { team, after, order, told, say }) {
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
   const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN : 0);
   const isLate = homeS > order.sessionMin * MIN + 2 * DOUBT_S;
-  const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION');
+  const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION') || (told.has('OWN_HOUR') && member.lateS > 0);
   if (crew === 'players' && isLate && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
   if (crew === 'players' && kmh < 50) say('J2 no pace', name);
 }

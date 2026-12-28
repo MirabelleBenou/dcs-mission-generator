@@ -1,6 +1,5 @@
 /** The lines of the briefing about the flights of the players: the way, the aircraft, the hours, the frequencies. */
 import { distance, headingTo } from '../core/geo.js';
-import { START_UP_MIN } from '../core/limits.js';
 import { baseWindLines } from './briefing_weather.js';
 import { legsOf, together } from './legs.js';
 
@@ -8,6 +7,8 @@ const NEAR_BASE_M = 300000;
 const LOW_M = 50;
 const MOST_WING = 12;
 const ENGINES_OFF = ['parking', 'ground'];
+/** Less than this before the first leg is no time to start anything. */
+const LEAST_START_UP_MIN = 5;
 const NEEDS_BASE = ['parking', 'parkingHot', 'runway'];
 
 const namesOf = (words, flights) => words.list(flights.map((f) => f.name));
@@ -228,16 +229,15 @@ export function timingLines({ flights, startS, story, team }, words) {
   }
   const cold = flights.filter((f) => ENGINES_OFF.includes(f.start) && enginesAt(f) === undefined);
   if (lines.length === 1 || !cold.length) return lines;
-  const minutes = story?.startUpMin ?? leftForEngines(cold);
+  const least = Math.min(...cold.map(waitMin)),
+    minutes = story?.startUpMin ?? (least >= LEAST_START_UP_MIN ? least : null);
   return [...lines, ['timings.engines', minutes ? words.say('timings.enginesIn', { minutes }) : words.say('timings.engines')]];
 }
 
-/** The minutes that the first hour of each leaves on the ground, for the one that has the least; null when that is not enough to start. */
-function leftForEngines(flights) {
-  const least = Math.min(...flights.map(({ route: [start, first] }) => (
-    first?.speedKmh > 0 ? (first.etaS - start.etaS) / 60 - distance(start, first) / 1000 / first.speedKmh * 60 : 0)));
-  // the hours are written to the second
-  return least + 0.1 >= START_UP_MIN ? Math.floor(least + 0.1) : null;
+/** How long a flight has on the ground, from the hour of its first point and the way there. */
+function waitMin({ route: [start, first] }) {
+  if (!first?.etaS || !(first.speedKmh > 0)) return 0;
+  return Math.floor((first.etaS - start.etaS - (distance(start, first) / 1000 / first.speedKmh) * 3600) / 60);
 }
 
 /** The hours of the points that matter: the one before the objective, the objective, the end. A route without hours has none to tell. */
