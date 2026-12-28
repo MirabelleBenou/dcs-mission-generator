@@ -59,22 +59,32 @@ const startUpS = ({ category }) => SESSION[category].startUpMin * 60;
  */
 export function settleHours(flights, { sessionMin, notBeforeS }) {
   const ledOf = ({ leads }) => flights.find((f) => f.slot === leads);
-  const beforeS = (flight) => {
+  /** When a flight is in its place, once H is known; the route of its author has its own hour, and its escort goes by that. */
+  const comesS = (flight, atS) => {
+    if (flight.fixed) return flight.fixed.onStationS;
     const led = ledOf(flight);
-    return led ? beforeS(led) + flyingS(led, 1, led.route.key) : beforeMin(flight, sessionMin) * 60 - (flight.afterS ?? 0);
+    return led ? comesS(led, atS) - flyingS(led, 1, led.route.key) : usualHourS(flight, atS);
   };
+  const usualHourS = (flight, atS) => atS - beforeMin(flight, sessionMin) * 60 + (flight.afterS ?? 0);
   const readyS = (f) => startUpS(f) + flyingS(f, 0, f.route.key);
-  const atS = Math.ceil(Math.max(notBeforeS, ...flights.map((f) => readyS(f) + beforeS(f))) / 60) * 60;
+  const goesByH = (f) => !f.fixed && !ledOf(f)?.fixed;
+  const soonestS = Math.max(notBeforeS, ...flights.filter(goesByH).map((f) => readyS(f) - comesS(f, 0)));
+  const atS = Math.max(Math.ceil(soonestS / 60) * 60, hourOfTheirsS(flights, goesByH));
   const inPlaceS = (flight) => {
-    const usualS = atS - beforeS(flight);
+    const usualS = goesByH(flight) ? comesS(flight, atS) : Math.max(readyS(flight), comesS(flight, atS));
     if (flight.part !== 'sead' || !flight.target?.reachM) return usualS;
     // a site of long range is silenced before the first of the others comes within it, as far as the hour lets the hunters be there
     const firstS = Math.min(...flights.filter((f) => COME_AFTER.has(f.part))
-      .map((f) => entersAtS(wayWith(f, atS - beforeS(f)), flight.target)));
+      .map((f) => entersAtS(wayWith(f, comesS(f, atS)), flight.target)));
     return Math.max(readyS(flight), atS - MOST_BEFORE_S, Math.min(usualS, firstS - SILENT_AFTER_S - MARGIN_S));
   };
   return flights.map((flight) => {
-    const { part, route: { key, last, points }, category, crew } = flight;
+    const { part, route: { key, last, points }, category, crew, fixed } = flight;
+    if (fixed) {
+      const { isOver, awayM: _, ...own } = fixed;
+      return { ...flight, ...(isOver && isOverObjective(flight) && { overS: own.onStationS }),
+        hours: { objectiveS: atS, ...own, apartS: own.onStationS - usualHourS(flight, atS) } };
+    }
     const onStationS = Math.round(inPlaceS(flight));
     const homeS = flyingS(flight, last, points.length - 1);
     const station = STATION[part] && stationOf(flight, sessionMin);
@@ -93,8 +103,21 @@ export function settleHours(flights, { sessionMin, notBeforeS }) {
   });
 }
 
+/**
+ * When nobody else goes over the objective, the others are set by the flight that its author sends there, as soon as they can be; when
+ * every hour is an author's, H is that of the main flight, wherever it goes.
+ */
+function hourOfTheirsS(flights, goesByH) {
+  const main = flights.filter((f) => f.part === 'main');
+  if (main.some((f) => !f.fixed)) return 0;
+  const there = main.filter((f) => f.fixed.isOver);
+  const others = flights.some(goesByH) ? [] : [main, flights.filter((f) => f.fixed)].find((some) => some.length);
+  const set = there.length ? there : others;
+  return set.length ? Math.min(...set.map((f) => f.fixed.onStationS)) : 0;
+}
+
 /** The way of a flight with the hour of each of its points, from the one at which it is in its place. */
 export const wayWith = (flight, onStationS) => flight.route.points.map(({ x, y }, i) => (
   { x, y, etaS: onStationS + (i < flight.route.key ? -flyingS(flight, i, flight.route.key) : flyingS(flight, flight.route.key, i)) }));
 
-const isOverObjective = ({ part, target }) => part === 'main' || (part === 'attack' && target.isObjective);
+const isOverObjective = ({ part, target }) => part === 'main' || (part === 'attack' && Boolean(target?.isObjective));

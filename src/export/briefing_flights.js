@@ -18,7 +18,8 @@ const pointsText = (words, points) => words.list(points.map((p) => p.name));
 export function teamLines({ team, startS }, words) {
   if (!team) return [];
   const { atS, commonMhz, isOld, members } = team,
-    hour = isOld ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]],
+    hasMain = members.some((member) => member.atS === atS),
+    hour = isOld || !hasMain ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]],
     common = commonMhz ? [['team.common', words.say('team.common', { mhz: words.number(commonMhz, 3), modulation: 'AM' })]] : [];
   return [...hour, ...common, ...members.map((member) => [`team.${member.id}`, memberText(words, member, startS)])];
 }

@@ -126,7 +126,7 @@ export function safetyOf({ points, key }, circles) {
   const legs = points.slice(1).map((to, i) => ({ from: points[i], to, isAttack: i + 1 === key || i === key }));
   const isSafe = (p) => !circles.some((c) => covers(c, p, SAFE_MARGIN_M));
   const { underFireM, avoidableM } = underFire(legs, circles, points[key]);
-  return { ipSafe: isSafe(points[key - 1]), exitSafe: isSafe(points[key + 1]), underFireM, avoidableM };
+  return { ipSafe: isSafe(points[key - 1]), exitSafe: isSafe(points[key + 1] ?? points[key]), underFireM, avoidableM };
 }
 
 function crossFarFromBase(base, wayIn, wayOut) {

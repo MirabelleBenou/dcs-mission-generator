@@ -54,7 +54,9 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   const say = (rule, group, detail = '') => wrong.push(`${rule} ${group ? `${group.name} ` : ''}${detail}`.trim());
   const old = unchanged(before, after, result.operations);
   const all = groups(after);
-  const drawn = all.filter((g) => !old.has(g));
+  // the flight that keeps the route of its author is no part of the draw
+  const kept = new Set(result.refused.filter(({ code }) => code === 'ROUTE_KEPT').map(({ params }) => params.groupId));
+  const drawn = all.filter((g) => !old.has(g) && !(kept.has(g.id) && result.summary.package));
   const enemy = order.side === 'blue' ? 'red' : 'blue';
   const ofEnemy = drawn.filter((g) => g.side === enemy);
   const { objective, base } = result.summary;

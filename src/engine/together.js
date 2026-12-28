@@ -7,6 +7,7 @@ import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../co
 import { angleBetween } from './geometry.js';
 import { needOf } from './flights.js';
 import { COME_AFTER, beforeMin, wayWith } from './hours.js';
+import { isKept, withOwnWay } from './kept.js';
 import { longestWayM } from '../core/session.js';
 import { canFollow } from './team.js';
 import { ownFire, planCap, planEscort, planHalfway, planSead } from './stations.js';
@@ -46,7 +47,8 @@ export function routeOthers(random, world, scene, { main, forces, circles }) {
   const context = { world, scene, circles, axisDeg, main, done: [], targets };
   const refused = [];
   PARTS.forEach((part) => scene.others.filter((f) => f.part === part).forEach((flight) => {
-    const planned = ROUTES[part](random(`route.${flight.slot}`), flight, context);
+    const planned = isKept(flight) && flight.group.route.length > 1 ? asItFlies(flight, context)
+      : ROUTES[part](random(`route.${flight.slot}`), flight, context);
     context.done.push(planned.flight);
     if (planned.code) refused.push({ role: 'flight', code: planned.code, params: { type: flight.type, ...planned.params } });
   }));
@@ -92,9 +94,10 @@ const NEXT = { afterS: 60, asideM: 1000 };
  * @returns {object[]} the flights, with `afterS` for those that come later
  */
 export function oneAfterTheOther(flights, place) {
-  let rank = flights.some((f) => f.crew === 'players') ? 1 : 0;
+  const isSet = (f) => f.crew === 'players' || Boolean(f.fixed);
+  let rank = flights.some(isSet) ? 1 : 0;
   return flights.map((flight) => {
-    if (flight.crew === 'players') return flight;
+    if (isSet(flight)) return flight;
     const mine = rank++;
     return mine ? { ...flight, route: aside(flight, mine, place), afterS: mine * NEXT.afterS } : flight;
   });
@@ -129,6 +132,19 @@ const wayOf = (flight, { circles, world }) => {
   const { x, y } = flight.base.airfield || flight.base;
   return { base: { x, y }, circles, terrain: world.terrain, kmh: flight.kmh, category: flight.category };
 };
+
+/** A flight whose route is not ours is where its author sends it: the others keep away from it as from the rest. */
+function asItFlies(flight, { world, scene, circles, targets, done, main }) {
+  const own = withOwnWay(world, flight, scene.objective, circles);
+  const target = flight.part === 'attack' && own.fixed.isOver ? targets.objective : null;
+  return { flight: { ...own, target, ...(flight.part === 'escort' && { leads: ledBy(flight, { done, main }).slot }) } };
+}
+
+/** Whom an escort goes with, the attack first: `readTeam` leaves no escort without somebody of its pace. */
+function ledBy(flight, { done, main }) {
+  const led = [...done.filter((f) => f.part === 'attack'), ...main].filter((f) => canFollow(flight, f));
+  return led[flight.rank % led.length];
+}
 
 const ROUTES = {
   attack(random, flight, context) {
@@ -179,10 +195,8 @@ const ROUTES = {
     return { ...stationed(flight, route, context, isBehind ? 'SKY_BEHIND' : 'SKY_FURTHER'), params: { distanceM: Math.round(distanceM) } };
   },
 
-  /** With those of its own kind, the attack first: `readTeam` leaves no escort without them. */
   escort(random, flight, context) {
-    const led = [...context.done.filter((f) => f.part === 'attack'), ...context.main].filter((f) => canFollow(flight, f));
-    const one = led[flight.rank % led.length];
+    const one = ledBy(flight, context);
     const before = context.done.filter((f) => f.leads === one.slot).length;
     return { flight: { ...flight, leads: one.slot, route: planEscort(wayOf(flight, context), one, before) } };
   },

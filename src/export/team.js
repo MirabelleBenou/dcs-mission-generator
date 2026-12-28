@@ -27,8 +27,9 @@ export function teamOf(state, all) {
     members = flights.map((flight) => memberOf(flight, ours, slots ?? {})).filter(Boolean);
   if (members.length < 2) return null; // alone, a flight says it all in its own lines
   members.sort((a, b) => a.onStationS - b.onStationS || a.group.id - b.group.id);
-  const main = members.filter((member) => member.atS === atS);
-  const isOld = !main.length || main.every((member) => member.isOld);
+  const main = members.filter((member) => member.atS === atS),
+    // patrols alone have nobody over the objective: their hours are all that there is
+    isOld = flights.some((flight) => flight?.atS === atS) ? main.every((member) => member.isOld) : members.every((member) => member.isOld);
   return { side, atS, commonMhz: Number.isFinite(commonMhz) ? commonMhz : null, isOld, members };
 }
 
@@ -45,14 +46,16 @@ function memberOf(flight, ours, slots) {
     group = isIt.map((test) => ours.find(test)).find(Boolean);
   if (!group) return null;
   const { role, startS, takeOffS, onStationS, untilS } = flight,
-    atS = Number.isFinite(flight.atS) ? flight.atS : null;
+    atS = Number.isFinite(flight.atS) ? flight.atS : null,
+    // the hours of a route that somebody drew leave out the engines, and ours do not
+    lateS = Number.isFinite(flight.lateS) ? flight.lateS : 0;
   return {
     group,
     role,
     crew: group.players ? 'players' : 'ai',
     ...{ startS, takeOffS, onStationS, untilS, atS },
     targetId: Number.isInteger(flight.targetId) ? flight.targetId : null,
-    isOld: !fliesAt(group, atS ?? onStationS) && (atS !== null || Boolean(group.meta?.touched)),
+    isOld: !fliesAt(group, (atS ?? onStationS) - lateS) && (atS !== null || Boolean(group.meta?.touched)),
   };
 }
 

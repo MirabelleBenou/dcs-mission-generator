@@ -149,7 +149,8 @@ export function drawnText({ role, code, params: own = {} }, pad) {
     ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),
     ...(isTooFar && params.base && { base: fromPlace(params.base) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
-    ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }) });
+    ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
+    ...(params.rangeM !== undefined && { range: distanceText(params.rangeM) }) });
 }
 
 /** What would make a way fit: a longer session, another base, a pad where no base will do, one of two, or nothing. */

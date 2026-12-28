@@ -327,8 +327,8 @@ function writeTasks({ push }, flights, written, idOf) {
       tell(route.key, 'orbit', { pattern: 'raceTrack', altM, speedKmh: flight.kmh }, { atS: hours.untilS });
     }
     const led = flights.find((f) => f.slot === flight.leads);
-    if (part === 'escort' && job && written[led.slot].ref !== undefined) {
-      const params = { targetId: written[led.slot].ref, engageWithinKm: ESCORT_WITHIN_KM, untilIndex: led.route.last };
+    if (part === 'escort' && job) {
+      const params = { targetId: written[led.slot].ref ?? led.group.id, engageWithinKm: ESCORT_WITHIN_KM, untilIndex: led.route.last };
       tell(route.key, job, params);
     }
     if (job === 'bombPoint') tell(route.key - 1, job, { pos: placeOf(target) });
@@ -338,12 +338,14 @@ function writeTasks({ push }, flights, written, idOf) {
   return refused;
 }
 
-/** One frequency for each flight, and one that they share, on the first channels of the players. @returns {number|null} the shared one */
+/**
+ * One frequency for each flight that we place, and one that all of them share, on the first channels of the players.
+ * @returns {number|null} the shared one
+ */
 function writeRadios({ world: { tables, mission }, push }, flights, written, random) {
-  const ours = flights.filter(({ slot }) => written[slot].ref !== undefined);
   const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
-  const { commonMhz, bySlot } = tuneTeam(random, ours, { tables, taken });
-  ours.forEach(({ slot, type, crew, group }) => {
+  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken });
+  flights.forEach(({ slot, type, crew, group }) => {
     const { ref: groupId, index } = written[slot];
     const ownMhz = bySlot[slot];
     if (ownMhz !== undefined) push('set_group', { groupId, frequencyMhz: ownMhz, touch: false });
@@ -354,23 +356,25 @@ function writeRadios({ world: { tables, mission }, push }, flights, written, ran
   return commonMhz;
 }
 
-/** Who does what, for the briefing and the screen; null when the hour of a team is that of a route that is not ours. */
+/**
+ * Who does what, for the briefing and the screen: those too whose route is their author's, at the hours that it has. One that has no route
+ * at all, and that somebody locked, has nothing to tell.
+ */
 function packageOf({ scene }, flights, written, idOf, commonMhz) {
-  const main = flights.filter((f) => f.part === 'main' && isOurs(f));
-  if (!main.length) return null;
+  const told = flights.filter((f) => !f.group || f.routable || f.fixed);
+  // alone and without anybody over the objective, a flight has no hour to share
+  if (told.length < 2 && !told.some((f) => f.part === 'main' && !f.fixed)) return null;
   return {
-    atS: main[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
-    flights: flights.filter(isOurs).map((flight) => {
-      const { slot, type, count, part, teamRole, crew, base, target, hours: { startS, takeOffS, onStationS, untilS } } = flight;
-      const isOver = part === 'main' || part === 'attack';
+    atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
+    flights: told.map((flight) => {
+      const { slot, type, count, part, teamRole, crew, base, target, hours: { startS, takeOffS, onStationS, untilS, lateS } } = flight;
+      const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);
       return {
         slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
-        startS, takeOffS, onStationS, untilS, ...(isOver && { atS: onStationS }),
+        startS, takeOffS, onStationS, untilS, ...(isOver && { atS: onStationS }), ...(lateS && { lateS }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not
         ...(target && (part === 'sead' || !target.isObjective) && { targetId: idOf(target) }), why: whyRoute(flight, scene.objective),
       };
     }),
   };
 }
-
-const isOurs = ({ group, routable }) => !group || routable;

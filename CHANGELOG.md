@@ -20,6 +20,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 - Flights that work together each have their frequency, and one in common: it is in "Who does what", and on the first two channels of the players' radio.
 - **Put right in the flights that work together**: another draw is no longer refused when the AI flies a flight that you changed, or a transport; hunters go for a real radar, never for missiles that home on heat; the patrol stays on the enemy's side, or it is said where it is; the AI attacks a column and no longer the empty road; two flights of the AI never fly one inside the other; the session that is advised is long enough; an aircraft on "attack" has bombs, not only missiles against aircraft.
 - Said when it is so: an AI flight that is home after the end, a type without weapons, weapons that did not exist yet, an escort that cannot keep the pace.
+- The timeline and "Who does what" are there for patrols alone too, and for a flight whose route you drew or locked, at the hours of that route. The draw says when it comes apart from the others, or goes somewhere else.
+- Said as well: a flight that stays in the air longer than its fuel lets.
 - With nothing told of the enemy, the point where a flight attacks a site is as vague as the objective.
 - **A forward pad for helicopters**, with its trucks, when all your airfields are too far: the draw says so first, and one touch places it. A pad and a base of your choice exclude each other, and the order says which holds.
 - **Another draw keeps what you gave to a flight**: with only its loadout, its paint or its name changed, it follows the new objective; a route that you drew, or a padlock, holds it where it is.

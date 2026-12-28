@@ -16,9 +16,10 @@ import { drawFront, withFront } from './front.js';
 import { GENRES } from './genres.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
-import { BRUSH_M, FAR_FROM_ASKED_M, SESSION } from '../core/limits.js';
+import { BRUSH_M, FAR_FROM_ASKED_M, FUEL_ON_THE_WAY, SESSION } from '../core/limits.js';
 import { longestWayM, neededMin } from '../core/session.js';
 import { laneOf } from './contact.js';
+import { isKept, withOwnWay } from './kept.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
@@ -82,8 +83,13 @@ function compose(order, context, isAdvising) {
 
   const front = drawFront(bare, placed);
   const world = { ...bare, mission: withFront(bare.mission, front) };
-  const withApproach = (goal) => ({ ...goal, approach: chooseApproach(random('approach'), world, goal, [
-    ...knownCircles(world.mission, goal.objective), ...circlesOf([goal.objective])]) });
+  const withApproach = (goal) => {
+    const circles = [...knownCircles(world.mission, goal.objective), ...circlesOf([goal.objective])];
+    // the enemy waits for a team on the way that its first flight takes, be it that of its author
+    const [first] = world.players.isTeam ? goal.flights.filter((f) => f.part === 'main') : [];
+    const own = first && isKept(first) ? withOwnWay(world, first, goal.objective, circles) : null;
+    return { ...goal, approach: own?.fixed?.isOver ? own.route : chooseApproach(random('approach'), world, goal, circles) };
+  };
   const ground = createGround(terrain, world.mission, tables);
   let planned = settleStory({ ...world, ground }, withApproach(placed));
   if (!planned) return nothing('objective', { code: 'NO_ROAD' }, bare.players.refused);
@@ -110,14 +116,16 @@ function compose(order, context, isAdvising) {
 
   // the reasons speak of the axis that is flown
   const main = flights.filter((f) => f.part === 'main');
-  const flown = main.length ? { ...scene, approach: main[0].route } : scene;
+  const first = main.find((f) => !f.fixed || f.fixed.isOver);
+  const flown = first ? { ...scene, approach: first.route } : scene;
   const written = writeOperations(world, flown, { ...forces, front, removals: cleared.removals, before: state, radio: random('radio') },
     flights);
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
   const refused = [
     ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late), ...bare.players.refused, ...settled.refused,
-    ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights), ...warnings(world, scene, flights),
+    ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights),
+    ...keptApart(flights), ...keptElsewhere(flights), ...beyondFuel(world, flights), ...warnings(world, scene, flights),
   ];
   const summary = { ...summarize(world, flown, forces, flights), ...written.notes };
   return {
@@ -141,8 +149,10 @@ function routeAll(random, world, goal, forces) {
   const all = [...goal.flights, ...goal.others];
   const main = routeFlights(random, world, { ...goal, flights: all.filter((f) => f.part === 'main') }, circles);
   if (!world.players.isTeam) return { flights: main, refused: [] };
+  const ways = main.map((f) => (isKept(f) ? withOwnWay(world, f, goal.objective, circles) : f));
   const target = { ...goal.objective, isObjective: true };
-  const over = oneAfterTheOther(main, { circles, terrain: world.terrain }).map((f) => ({ ...f, target, route: overPlace(f.route) }));
+  const over = oneAfterTheOther(ways, { circles, terrain: world.terrain }).map((f) => (
+    f.fixed ? { ...f, target: f.fixed.isOver ? target : null } : { ...f, target, route: overPlace(f.route) }));
   const around = { ...goal, others: all.filter((f) => f.part !== 'main') };
   const { flights, refused } = routeOthers(random, world, around, { main: over, forces, circles });
   return { flights: [...over, ...flights].sort((a, b) => a.slot.localeCompare(b.slot)), refused };
@@ -317,11 +327,37 @@ function aboutPad(world, flight, objective) {
   return pad ? [{ role: 'flight', code: 'FARP_POSSIBLE', params: { distanceM: Math.round(distance(pad, objective)) } }] : [];
 }
 
-const isHomeLate = ({ hours }, sessionMin) => Boolean(hours) && hours.endS > (sessionMin + LATE_HOME_MIN) * 60;
+/** At the end of the route of somebody else, no session is too short: he drew it. */
+const isHomeLate = ({ hours, fixed }, sessionMin) => Boolean(hours) && !fixed && hours.endS > (sessionMin + LATE_HOME_MIN) * 60;
 
 /** The AI has all its time, but the mission may be closed before it is home. */
 const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.crew === 'ai' && isHomeLate(f, sessionMin))
   .map(({ type, hours }) => ({ role: 'flight', code: 'AI_HOME_LATE', params: { type, minutes: Math.ceil(hours.endS / 60 - sessionMin) } }));
+
+/**
+ * More than a type flies on what it carries, the time on its racetrack counted; or more way than leaves something for that time, when no
+ * hour is told. One sentence for each type.
+ */
+function beyondFuel({ tables }, flights) {
+  const long = flights.map((flight) => {
+    const { type, category, hours, kmh } = flight;
+    const rangeM = (aircraftFacts(type, tables, category).rangeKm ?? Infinity) * 1000;
+    const wayM = flownM(flight);
+    const lengthM = Math.round(Math.max(wayM, hours ? (hours.endS - hours.takeOffS) / 3600 * kmh * 1000 : 0));
+    return { type, lengthM, rangeM, isTooLong: lengthM > rangeM || wayM > rangeM * FUEL_ON_THE_WAY };
+  }).filter(({ isTooLong }) => isTooLong).sort((a, b) => b.lengthM - a.lengthM);
+  return long.filter(({ type }, i) => long.findIndex((one) => one.type === type) === i)
+    .map(({ type, lengthM, rangeM }) => ({ role: 'flight', code: 'BEYOND_FUEL', params: { type, lengthM, rangeM } }));
+}
+
+const APART_MIN = 3;
+/** Who has the route of his author is not where the others count on him, by so much: nobody else can move his hours. */
+const keptApart = (flights) => flights.filter((f) => f.fixed?.isOver && Math.abs(f.hours?.apartS ?? 0) >= APART_MIN * 60)
+  .map(({ type, hours }) => ({ role: 'flight', code: 'KEPT_APART', params: { type, minutes: Math.round(Math.abs(hours.apartS) / 60) } }));
+
+/** Whoever is to strike, and whose author sends him elsewhere: the draw has its own objective. */
+const keptElsewhere = (flights) => flights.filter((f) => f.fixed && !f.fixed.isOver && (f.part === 'main' || f.part === 'attack'))
+  .map(({ type, fixed }) => ({ role: 'flight', code: 'KEPT_ELSEWHERE', params: { type, distanceM: Math.round(fixed.awayM) } }));
 
 /** A flight of players that has to wait for the others, or that they wait for, and that is not home when the session ends. */
 function tooShort({ order: { sessionMin } }, flights) {
