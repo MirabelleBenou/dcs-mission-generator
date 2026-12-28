@@ -6,7 +6,7 @@ import { taskOf } from '../core/tasks.js';
 
 /**
  * @typedef {object} Deed
- * @property {'attackGroup'|'bombPoint'|'engageGroup'|'escort'|'follow'|'cap'|null} job  as the core names it; `cap` comes with the task of
+ * @property {'attackGroup'|'bombPoint'|'engageGroup'|'escort'|'cap'|null} job  as the core names it; `cap` comes with the task of
  *   DCS and is not to be written; null when there is nothing to tell
  * @property {string|null} task  the one of DCS that the flight must take first; null when its own will do
  * @property {string|null} code  what is said when nothing would do
@@ -45,8 +45,7 @@ function wantedOf(tables, { part, category, target }) {
   const kind = isGuided ? 'radar' : 'ground';
   const isPlane = category === 'plane';
   if (part === 'cap') return isPlane ? [{ job: 'cap' }] : [];
-  // a type that has no such task still flies beside the others, and fights what comes as a patrol does
-  if (part === 'escort') return [{ job: 'escort' }, { job: 'follow' }];
+  if (part === 'escort') return [{ job: 'escort' }];
   if (part === 'sead') return target ? [{ job: 'engageGroup', kind: 'radar' }] : [];
   if (isPlace(target)) return isPlane ? [{ job: 'bombPoint' }] : [NONE];
   return [{ job: 'attackGroup', kind }, ...(isPlane && !drives(target) ? [{ job: 'bombPoint' }] : [])];
