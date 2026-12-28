@@ -307,6 +307,11 @@
     "weather.aloftCalm": "{ground} At {altitude}: none.",
     "weather.air": "Temperature: {celsius} °C. QNH: {hpa} hPa ({other} inHg).",
     "weather.fog": "Fog: visibility {visibility}, {thickness} thick.",
+    "weather.fog.comes": "At about {time}, fog: visibility {visibility}, {thickness} thick.",
+    "weather.fog.thickens": "At about {time}, the fog thickens: visibility {visibility}, {thickness} thick.",
+    "weather.fog.lifts": "At about {time}, the fog lifts: visibility {visibility}, {thickness} thick.",
+    "weather.fog.gone": "At about {time}, the fog is gone.",
+    "weather.fog.auto": "Fog is possible: DCS makes it from the weather, at no known hour.",
     "weather.dust": "Dust: visibility {visibility}.",
 
     "timings.start": "Start of the mission: {time}, local time.",
