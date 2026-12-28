@@ -52,6 +52,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - When a target of the map moves, the bombs that were meant for it follow.
 - **The whole weather**: the 34 cloud presets of DCS with the height that each allows, each drawn with its layers, its shade and its rain, and named in your language, wind at three heights, temperature, pressure, turbulence, fog, dust, or a dynamic weather with its highs and lows. The wind is the one that you want on the base: the tool works out what to set, since DCS blows harder higher up; this rule comes from the measures of VEAF and was not checked by us.
 - **Ctrl+S** opens "Finishâ€¦", with the files to take.
+- A mission of ours that was opened, changed, and found again after the page was loaded once more is given back with its changes in the briefing too: it was taken for an untouched file.
 - A mission that you open never gets our briefing by itself, even when it has none: you tick the box if you want it. It is only ticked for you when a mission was drawn in a file without a briefing.
 - A briefing that would run over 6,000 characters for a side tells twelve flights, those whose lines you corrected first, and counts the others. The Mission Plan file still has the way of each.
 - The briefing names the FARP that a flight leaves, stands beside or comes back to, and never gives an airfield by its number: "an airfield" when nobody knows its name.
