@@ -130,6 +130,10 @@ export function middleOf({ around, at, distanceM, groupId }) {
   return around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null);
 }
 
+/** What one must know of a sentence as it is filled in: with a flight of its own, it no longer watches the whole side. */
+export const trapsOf = (tables, { recipe, values }) =>
+  recipeOf(tables, recipe).traps.map((trap) => (trap === 'WATCHES_THE_SIDE' && values.flightId ? 'WATCHES_ONE_FLIGHT' : trap));
+
 /** Does a group leave the place where it starts? */
 export const rolls = ({ route }) => route.length > 1;
 

@@ -4,7 +4,7 @@ import { minutesOf } from '../../core/player-checks.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { storyOf, toldHour } from '../../export/story.js';
-import { teamOf } from '../../export/team.js';
+import { teamOf } from '../../core/team.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, notice, section } from '../kit.js';
