@@ -6,10 +6,11 @@ import argparse
 
 import cv2
 import numpy as np
+from scipy.spatial import cKDTree
 
 from extract_cover import FLAT, NEAR
 from extract_roads import SIDE, prune, write_lines
-from graph import build
+from graph import build, groups
 from ground import TOWN
 from lines import cut, length, sample
 from projection import to_pixels
@@ -19,6 +20,8 @@ from tiles import TILE, Tiles
 GREEN_FIELDS = ['GermanyCW']           # over the ochre of Syria, the red of a road is as light as that of a border
 STEP_PX = 2
 SHORTEST = 9                # points in a row: 100 m
+LONG_M = 1500               # a border goes on and on: less than that, with its neighbours within REACH_M, is a road in an odd light
+REACH_M = 1000
 AROUND = np.ones((3, 3), np.uint8)
 ROUND_TOWN = np.ones((9, 9), np.uint8)
 
@@ -66,15 +69,26 @@ def without_borders(lines, theatre, tiles):
     pixels = np.split(np.stack(to_pixels(theatre, *np.concatenate(lines).T, tiles.frame.zoom), 1), counts)
     found = on_border(tiles, pixels, theatre)
     kernel = np.ones(SHORTEST, np.uint8)
-    out = [line for i, line in enumerate(lines) if i not in found]
+    out, taken = [line for i, line in enumerate(lines) if i not in found], []
     for i, flags in found.items():
         row = np.pad(flags.astype(np.uint8), SHORTEST, mode='edge')
         row = cv2.morphologyEx(cv2.morphologyEx(row, cv2.MORPH_CLOSE, kernel), cv2.MORPH_OPEN, kernel).ravel()[SHORTEST:-SHORTEST]
         edge = np.flatnonzero(np.diff(row.astype(np.int8))) + 1
         marks = sample(pixels[i], STEP_PX)[1]
         pieces = cut(lines[i], marks[edge] * length(lines[i]) / marks[-1])
-        out += [piece for piece, first in zip(pieces, [0, *edge]) if not row[first]]
-    return out
+        for piece, first in zip(pieces, [0, *edge]):
+            (taken if row[first] else out).append(piece)
+    return out + short_ones(taken)
+
+
+def short_ones(pieces):
+    """The pieces that make no long line with those around them."""
+    if not pieces:
+        return []
+    ends = np.array([end for piece in pieces for end in (piece[0], piece[-1])])
+    group = groups(len(pieces), cKDTree(ends).query_pairs(REACH_M, output_type='ndarray') // 2)
+    long = np.bincount(group, [length(piece) for piece in pieces])
+    return [piece for piece, g in zip(pieces, group) if long[g] < LONG_M]
 
 
 def main():

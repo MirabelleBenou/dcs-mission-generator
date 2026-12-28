@@ -305,6 +305,8 @@ def test_a_border_is_not_a_road(tmp_path, small):
     assert sum(map(lines.length, found)) == pytest.approx(4700 + 4800 + 5200, rel=0.02)
     kept = borders.without_borders(found, 'Syria', tiles.Tiles(directory, ZOOM))
     assert sum(map(lines.length, kept)) == pytest.approx(4700 + 4800, rel=0.02)
+    pieces = [np.array([[0, y], [0, y + 400]], float) for y in (0, 900, 1800, 2700, 9000)]
+    assert [piece[0, 1] for piece in borders.short_ones(pieces)] == [9000]
 
 
 def test_railways_water_and_bridges_are_read(monkeypatch, tmp_path, small):
