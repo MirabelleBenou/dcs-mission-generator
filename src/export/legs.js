@@ -34,7 +34,7 @@ export function together(flights, and = () => null) {
   const groups = new Map();
   for (const flight of flights) {
     const way = flight.route.slice(1).map((p) => [p.name, Math.round(p.x), Math.round(p.y), and(p)]),
-      key = JSON.stringify([flight.start, flight.onPad, flight.base?.id ?? null, way]);
+      key = JSON.stringify([flight.start, flight.onPad, flight.pad, flight.base?.id ?? null, way]);
     groups.set(key, [...(groups.get(key) ?? []), flight]);
   }
   return [...groups.values()];

@@ -56,7 +56,7 @@ function packedTeam({ team: { atS, isOld, members }, startS }, { title, lines })
     aircraft: member.models,
     role: member.role,
     crew: member.crew,
-    airdrome: member.base,
+    airdrome: member.base?.name ?? null,
     ...(!member.isOld && hoursOf(member)),
     frequency: member.frequencyMhz,
     modulation: member.modulation,
@@ -124,7 +124,9 @@ export function packedRoute(flight, points = flight.route) {
   return Object.fromEntries(
     points.map((point, i) => {
       const packed = packedPoint(point);
-      if (i === 0 && start in ON_STAND) Object.assign(packed, ON_STAND[start], { airdromeId: flight.base.id, name: flight.base.name });
+      if (i > 0 || !(start in ON_STAND)) return [i + 1, packed];
+      const { id: airdromeId, name } = flight.base;
+      Object.assign(packed, ON_STAND[start], { airdromeId, ...(name && { name }) });
       return [i + 1, packed];
     }),
   );

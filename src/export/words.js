@@ -105,10 +105,11 @@ export function wordsOf(lang) {
     heading: (deg) => String(((Math.round(deg) + 359) % 360) + 1).padStart(3, '0'),
     /** « au nord », « north ». */
     towards: (deg) => text('towards')[Math.round(deg / EIGHTH) % 8],
-    of: (name) => (french ? ofName(name) : `of ${name}`),
-    from: (name) => (french ? ofName(name) : `from ${name}`),
-    at: (name) => (french ? atName(name) : `at ${name}`),
-    to: (name) => (french ? atName(name) : `to ${name}`),
+    // null is a base that has no name for us
+    of: (name) => (name === null ? text('aBase', 'of') : french ? ofName(name) : `of ${name}`),
+    from: (name) => (name === null ? text('aBase', 'from') : french ? ofName(name) : `from ${name}`),
+    at: (name) => (name === null ? text('aBase', 'at') : french ? atName(name) : `at ${name}`),
+    to: (name) => (name === null ? text('aBase', 'to') : french ? atName(name) : `to ${name}`),
   };
 }
 
