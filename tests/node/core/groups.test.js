@@ -394,3 +394,19 @@ test('a template that is copied whole is one still; a part of it is a group like
   const [alone] = does('duplicate_objects', { refs: [group(guard)], to: { x: 9500, y: 0 } }).created;
   assert.equal(metaOf(alone.id).template, undefined);
 });
+
+test('a static ship is put and moved on the water, as on the land; a building is not', async () => {
+  const { store, does, refuses } = await smallStore({ terrain: handMadeTerrain() });
+  const pier = { x: -12000, y: 52500 },
+    site = (category) => ({
+      templateId: 'elsewhere',
+      level: 'normal',
+      side: 'red',
+      country: 'USSR',
+      groups: [{ category: 'static', units: [{ type: 'Not in our tables', pos: pier, look: { category } }] }],
+    });
+  refuses('place_template', site('Fortifications'), 'BAD_GROUND');
+  const [ship] = does('place_template', site('Ships')).groupIds;
+  does('move_objects', { refs: [group(ship)], to: { x: pier.x + 100, y: pier.y } });
+  assert.equal(groupById(store.state, ship).units[0].x, pier.x + 100);
+});

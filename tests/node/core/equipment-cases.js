@@ -10,6 +10,9 @@ const farp = { side: 'red', country: 'USSR', pos: FREE, kind: 'singlePad' };
 const orbit = { groupId: 13, index: 1, task: 'orbit', params: { pattern: 'circle' } };
 const attack = { groupId: 13, index: 1, task: 'attackGroup', params: { targetId: 4 } };
 const ORDER = { groupId: 13, index: 1 };
+const TOLD = { groupId: 13, index: 0, taskIndex: 0 };
+const bomb = { ...ORDER, task: 'bombPoint', params: { pos: FREE } };
+const landing = { groupId: 14, index: 0, task: 'land', params: { pos: FREE }, position: 0 };
 const bomber = [['set_task', { groupId: 13, task: 'Ground Attack' }]];
 const channel = (n, mhz) => ({ unitIds: [111], radio: 1, channels: [{ channel: n, mhz }] });
 
@@ -21,6 +24,7 @@ export const EQUIPMENT_WORKS = {
     params: { targetId: 4, weapon: 'guidedBombs', fromDeg: 90, altM: 5000 },
     position: 0,
   },
+  change_task: { groupId: 13, index: 0, taskIndex: 0, toIndex: 1, params: { altM: 5000 }, until: { durationS: 600 }, name: 'High' },
   remove_task: { groupId: 12, index: 1, taskIndex: 0 },
   move_task: { groupId: 13, index: 0, taskIndex: 0, toTaskIndex: 1 },
   set_ai_option: { groupId: 13, option: 'reactionToThreat', value: 'abort', index: 1 },
@@ -52,6 +56,56 @@ export const EQUIPMENT_REFUSED = [
   ['add_task', 'BAD_FREQUENCY', { groupId: 13, index: 0, task: 'setFrequency', params: { mhz: 5, modulation: 'AM' } }],
   ['add_task', 'NOT_FOR_COUNTRY', { groupId: 15, index: 0, task: 'fac' }, [['add_flight', { ...hind, role: 'afac' }]]],
   ['add_task', 'UNKNOWN_TYPE', { groupId: 5, index: 0, task: 'waitForTransport', params: { carrier: 'T-55' } }],
+
+  ['change_task', 'NOT_FOUND', { ...TOLD, params: { targetId: 999 } }],
+  ['change_task', 'NOT_FOR_CATEGORY', { groupId: 6, index: 0, taskIndex: 0 }],
+  ['change_task', 'BAD_VALUE', { ...TOLD, taskIndex: 2 }],
+  ['change_task', 'BAD_VALUE', { ...TOLD, toIndex: 2 }],
+  ['change_task', 'BAD_VALUE', { groupId: 12, index: 0, taskIndex: 1, params: {} }],
+  ['change_task', 'BAD_VALUE', { ...TOLD, params: { altM: 'high' } }],
+  ['change_task', 'UNKNOWN_FIELD', { ...TOLD, params: { colour: null } }],
+  ['change_task', 'OUTSIDE_THEATRE', { ...ORDER, taskIndex: 0, params: { pos: NOWHERE } }, [...bomber, ['add_task', bomb]]],
+  ['change_task', 'BAD_GROUND', { groupId: 14, index: 0, taskIndex: 0, params: { pos: LAKE } }, [['add_task', landing]]],
+  ['change_task', 'MISSING_TARGET', { ...TOLD, params: { targetId: null } }],
+  ['change_task', 'WRONG_TARGET', { ...TOLD, params: { targetId: 7 } }],
+  ['change_task', 'NEVER_REACHED', { ...TOLD, toIndex: 1 }, [['add_task', orbit]]],
+  ['change_task', 'FEW_POINTS', { groupId: 12, index: 1, taskIndex: 0, params: { pattern: 'raceTrack' } }],
+  [
+    'change_task',
+    'NEED_HEIGHT',
+    { groupId: 12, index: 1, taskIndex: 0, params: { altM: null } },
+    [['set_waypoint', { groupId: 12, index: 1, altRef: 'AGL', altM: 500 }]],
+  ],
+  [
+    'change_task',
+    'NO_BEACON',
+    { groupId: 12, index: 0, taskIndex: 9, params: { channel: 6 } },
+    [
+      ['add_task', { groupId: 12, index: 0, task: 'tacan', params: { channel: 5, band: 'X' } }],
+      ['set_unit', { unitId: 121, type: 'S-3B' }],
+    ],
+  ],
+  [
+    'change_task',
+    'BAD_FREQUENCY',
+    { ...TOLD, params: { mhz: 5 } },
+    [['add_task', { groupId: 13, index: 0, task: 'setFrequency', params: { mhz: 251, modulation: 'AM' }, position: 0 }]],
+  ],
+  [
+    'change_task',
+    'NOT_FOR_COUNTRY',
+    { groupId: 15, index: 0, taskIndex: 0, params: { laserCode: 1511 } },
+    [
+      ['add_flight', { ...hind, country: 'CJTF Red', role: 'afac' }],
+      ['change_side', { groupId: 15, country: 'USSR' }],
+    ],
+  ],
+  [
+    'change_task',
+    'UNKNOWN_TYPE',
+    { groupId: 5, index: 0, taskIndex: 0, params: { carrier: 'T-55' } },
+    [['add_task', { groupId: 5, index: 0, task: 'waitForTransport' }]],
+  ],
 
   ['remove_task', 'NOT_FOUND', { groupId: 999, index: 0 }],
   ['remove_task', 'NOT_FOR_CATEGORY', { groupId: 6, index: 0 }],

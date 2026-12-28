@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { emptyTemplate } from '../../../../src/core/templates-own.js';
-import { forgetOwn, keepOwn, newOwn, ownTemplates, takeIn, templateById } from '../../../../src/ui/panels/templates/shelf.js';
+import { areKept, forgetOwn, keepOwn, newOwn, ownTemplates, takeIn, templateById } from '../../../../src/ui/panels/templates/shelf.js';
 
 const KEY = 'templates_v1';
 let isFull = false;
@@ -25,8 +25,8 @@ const make = (name, type = 'T-55') => ({ ...emptyTemplate(newOwn(name)),
 
 test('a template is kept, changed in its place, and forgotten', () => {
   const first = make('A'), second = make('B');
-  assert.ok(keepOwn(first) && keepOwn(second));
-  assert.ok(keepOwn({ ...first, name: 'C' }));
+  for (const own of [first, second, { ...first, name: 'C' }]) keepOwn(own);
+  assert.ok(areKept());
   assert.deepEqual(ownTemplates().map(({ name }) => name), ['B', 'C']);
   assert.equal(templateById(first.id).name, 'C');
   forgetOwn(first.id);
@@ -44,11 +44,11 @@ test('two templates never have the same name nor the same id', () => {
 test('a file adds what is not there yet, and takes the place of nothing', () => {
   const mine = make('A');
   keepOwn(mine);
-  const { added } = takeIn([mine, { ...mine, units: make('A', 'T-72B').units }]);
+  const added = takeIn([mine, { ...mine, units: make('A', 'T-72B').units }]);
   assert.equal(added.length, 1);
   assert.notEqual(added[0].id, mine.id);
   assert.deepEqual(ownTemplates().map(({ units }) => units[0].type), ['T-72B', 'T-55']);
-  assert.equal(takeIn(added).added.length, 0);
+  assert.deepEqual(takeIn(added), []);
 });
 
 test('what this version cannot read stays on the device, out of sight', () => {
@@ -63,9 +63,11 @@ test('what this version cannot read stays on the device, out of sight', () => {
 test('a device that keeps nothing says so, and the template lasts as long as the page', () => {
   isFull = true;
   const own = make('A');
-  assert.equal(keepOwn(own), false);
+  keepOwn(own);
+  assert.equal(areKept(), false);
   assert.equal(ownTemplates()[0].id, own.id);
   isFull = false;
-  assert.equal(keepOwn(own), true);
+  keepOwn(own);
+  assert.equal(areKept(), true);
   assert.equal(JSON.parse(localStorage.getItem(KEY)).length, 1);
 });

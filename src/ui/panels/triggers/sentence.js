@@ -1,15 +1,17 @@
 /** A sentence of ours in the list: it reads as a sentence, and each of its underlined words opens its choice just below. */
 import { loadTables } from '../../../core/tables.js';
+import { groupOfUnit, zones } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { button, note } from '../../kit.js';
 import { written } from '../../refusals.js';
+import { groupTitle } from '../../titles.js';
 import { distanceText } from '../../units.js';
-import { firstText } from '../../words.js';
+import { firstText, sideName } from '../../words.js';
 import { blankField, sideField } from './blank.js';
 import { frameSentence, showSentence, showZone } from './on_map.js';
 import { nameOf, partsOf, recipeOf, titleOfRecipe } from './words.js';
-import { change, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
+import { change, holdAgain, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
 
 const blankName = ({ id }, field) => `trigger.${id}.${field}`;
 
@@ -80,10 +82,16 @@ function details(app, sentence) {
     fields.side && !sentence.values.flightId && sideField({ sentence, set: side => change(app, sentence, 'side', side) }),
     ...traps.map(trap => note(all[trap][language()])),
     unseen && note(t('triggers.unseen')),
-    sentence.zoneId && note(t('triggers.zoneMoves')),
+    sentence.zoneId && note(aboutZone(app.store, sentence)),
     el('div', { class: 'mg-row' }, button({ label: t('triggers.show'), icon: 'map', name: `trigger.${sentence.id}.show`,
       onClick: () => showSentence(app, sentence) })),
   ].filter(Boolean);
+}
+
+/** Its zone is the user's to move, unless it goes with a group: then it is said, and that nobody has seen it in DCS yet. */
+function aboutZone({ state }, { zoneId }) {
+  const { linkedTo } = zones(state).find(({ id }) => id === zoneId);
+  return linkedTo === null ? t('triggers.zoneMoves') : t('triggers.zoneRolls', { name: groupTitle(groupOfUnit(state, linkedTo)) });
 }
 
 // ---- what no longer holds, with the gesture that puts it right
@@ -91,7 +99,15 @@ function details(app, sentence) {
 /** By code: the words on the button, and what it does; null when there is nothing to offer. */
 const REPAIRS = {
   ZONE_APART: (app, sentence) => [t('triggers.fix.recentre'), () => writeAgain(app, sentence)],
+  ZONE_STAYS_BEHIND: (app, sentence) => [t('triggers.fix.follow'), () => writeAgain(app, sentence)],
   FLIGHT_CHANGED: (app, sentence) => [t('triggers.fix.again'), () => writeAgain(app, sentence)],
+  THERE_AT_ONCE: (app, sentence) => [t('triggers.fix.wait'), () => holdAgain(app, sentence)],
+  FLIGHT_OF_OTHER_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
+  OWN_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
+  NAME_TOLD(app, sentence, { params: { field } }) {
+    const text = recipeOf(sentence.recipe).fields[field].start[language()];
+    return [t('triggers.fix.text', { text }), () => change(app, sentence, field, text)];
+  },
   ALREADY_THERE: (app, sentence, { params: { fitsM, distanceM } }) => (fitsM < distanceM
     ? [t('triggers.fix.nearer', { distance: distanceText(fitsM) }), () => change(app, sentence, 'distanceM', fitsM)] : null),
   REFERENCE_GONE(app, sentence, { params: { field } }) {
@@ -100,6 +116,9 @@ const REPAIRS = {
     return name ? [t('triggers.fix.take', { name }), () => change(app, sentence, field, value)] : null;
   },
 };
+
+const otherSide = (app, sentence, side) => [t('triggers.fix.side', { side: sideName(side).toLowerCase() }),
+  () => change(app, sentence, 'side', side)];
 
 function problems(app, sentence) {
   if (!sentence.problems.length) return null;

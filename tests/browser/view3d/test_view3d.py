@@ -73,6 +73,33 @@ def test_the_whole_comes_first_then_the_group_then_the_unit_and_escape_goes_back
     assert view.chosen() is None and view.view.is_visible()
 
 
+def test_on_a_phone_what_is_in_hand_is_above_the_card_and_the_scale(page_with):
+    view = page_with(390, 844, touch=True)
+    view.select('group', view.truck)
+    view.open()
+    truck = {**view.chosen(), 'point': None}
+    whole, scale = view.view.bounding_box(), view.view.locator('.mg-3d-ruler').bounding_box()['y']
+    middle = whole['y'] + whole['height'] / 2
+    seen = (whole['y'] + scale) / 2 - middle
+    view.view.locator('.mg-3d-card header button').click()
+    view.still().click(dy=seen)
+    assert view.chosen() == truck, 'it was not in the middle of what they leave'
+    # what the hand put lower, where they come back, comes up once it is chosen
+    view.view.locator('.mg-3d-card header button').click()
+    x = whole['width'] / 2
+    view.page.mouse.move(x, middle + seen)
+    view.page.mouse.down(button='right')
+    view.page.mouse.move(x, scale - 40, steps=4)
+    view.page.mouse.up(button='right')
+    name = view.still().view.locator('.mg-3d-label', has_text='Truck').bounding_box()
+    under_name = name['y'] + name['height'] + 30
+    assert under_name > scale
+    view.click(dy=under_name - middle)
+    assert view.chosen() == truck
+    view.click(dy=scale - 24 - middle)
+    assert view.chosen()['kind'] == 'unit'
+
+
 def test_the_name_of_a_group_gives_it_back_when_one_of_its_units_is_in_hand(page_with):
     view = page_with()
     view.select('unit', view.units(view.tanks)[1]['id'])

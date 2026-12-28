@@ -5,7 +5,8 @@ import { loadTables } from '../../../core/tables.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, note, select } from '../../kit.js';
-import { kilos, massOf, weaponName } from './carried.js';
+import { kilos, massOf } from './carried.js';
+import { weaponName } from './weapon_names.js';
 
 /** DCS sorts its weapons by hand; their names say enough to find one in a list of a hundred. The first family that fits takes it. */
 const FAMILIES = [

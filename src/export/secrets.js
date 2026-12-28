@@ -1,5 +1,6 @@
 /** What the players typed or drew themselves can give the enemy away: the waypoints of their flights, and the names in a text. */
 import { distance, offset } from '../core/geo.js';
+import { mentions } from '../core/mentions.js';
 import { diceOf } from './dice.js';
 
 /** A waypoint this close to the objective stands for it. */
@@ -60,12 +61,3 @@ export function namesInTexts(texts, groups) {
 }
 
 const namesOf = (groups) => groups.flatMap((g) => [g.name, ...g.units.map((u) => u.name)].map((name) => name.trim())).filter(Boolean);
-
-/** Is the whole name in the text, as words of their own? */
-function mentions(text, name) {
-  const [where, what] = [text.toLowerCase(), name.toLowerCase()],
-    isWord = (c) => c !== undefined && /[\p{L}\p{N}]/u.test(c);
-  for (let at = where.indexOf(what); at >= 0; at = where.indexOf(what, at + 1))
-    if (!isWord(where[at - 1]) && !isWord(where[at + what.length])) return true;
-  return false;
-}

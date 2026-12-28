@@ -39,7 +39,8 @@ const measure = ({ unit, shown, kept }, { value, min = 0, max, ...options }) => 
 /**
  * @param {import('../../app.js').App} app
  * @param {import('../../../core/views.js').GroupView} group
- * @param {{ entry: Object, index: number, change: (params: Object) => string }} parts  `change` writes the task again with these params
+ * @param {{ entry: Object, index: number, change: (params: Object) => string }} parts  `change` takes only those that change, undefined
+ *   for one that is left out
  * @returns {HTMLElement[]}
  */
 export function paramFields(app, group, { entry, index, change }) {
@@ -96,6 +97,16 @@ const chips = ({ label, value = [], set }) => wide(el('div', { class: 'mg-field'
     } });
   }))));
 
+/** The point of the route of the others where an escort leaves them; most go to the end. */
+function asFarAs({ app, params, value, set, label, name }) {
+  const others = groupById(app.store.state, params.targetId), last = (others?.route.length ?? 0) - 1;
+  if (last < 2) return null;
+  const end = value === undefined || value >= last;
+  return wide(select({ label, name, value: end ? '' : String(value), onChange: next => set(next ? Number(next) : undefined),
+    options: [{ value: '', label: t('task.untilIndex.end') },
+      ...others.route.slice(1, -1).map((_, i) => ({ value: String(i + 1), label: pointName(others, i + 1) }))] }));
+}
+
 /** Behind, above and to the right of the one that is followed. */
 function beside({ label, value = [-500, 0, 200], set }) {
   const [behind, above, right] = value, unit = heightField(), put = place => changed =>
@@ -115,7 +126,7 @@ const plain = ({ label, name, value, set, limits }, unit) =>
   optionalNumber({ label, name, unit, value, min: limits.minimum, max: limits.maximum,
   onChange: set });
 
-/** By the name of the param. One that has none here keeps its value: it is written again as it was. */
+/** By the name of the param. One that has none here keeps its value. */
 const FIELDS = {
   targetId: groupList,
   unitId: parts => shownOnMap(parts, 'unitId', unitName(parts.app.store.state, parts.value)),
@@ -147,6 +158,7 @@ const FIELDS = {
   engageWithinKm: parts => kilometres(parts),
   maxDistanceKm: parts => kilometres(parts),
   targets: chips,
+  untilIndex: asFarAs,
   offsetM: beside,
   durationS: minutes,
   radiusM: parts => (parts.task === 'engageInZone'

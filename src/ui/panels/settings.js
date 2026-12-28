@@ -29,7 +29,7 @@ function settings(app) {
     el('div', { class: 'mg-pad' }, textField({ label: t('settings.name'), name: 'settings.name', value: briefing(state).title,
       placeholder: app.work.fileName, onChange: title => { act(app, 'set_briefing', { title: title.trim() }, 'op.title'); } }),
     segmented({ label: t('order.side'), name: 'settings.side', value: sideOfPlayers(app) ?? '', onChange: side => app.setWork({ side }),
-      options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) })),
+      options: ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })) }), note(t('settings.side.text'))),
     dateSection(app, clock(state)), weatherSection(app), scriptsSection(app),
     sidesSection(app, countriesOfSides(state)), basesSection(app));
 }
@@ -61,8 +61,8 @@ function sidesSection(app, sides) {
   return section({ id: 'settings.sides', title: t('sides.title'), open: false,
     summary: t('sides.count', { blue: sides.blue.length, red: sides.red.length }),
     body: [...['blue', 'red'].map(side => onSide(side, names(side))), note(t('sides.text')),
-      ...mover({ name: 'sides', label: t('sides.country'), options: Object.keys(countries).sort()
-        .map(name => ({ value: name, label: name })),
+      ...mover({ name: 'sides', label: t('sides.country'), choices: Object.entries(countries).sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, { id }]) => ({ value: name, label: name, side: ['blue', 'red'].find(side => sides[side].includes(id)) ?? NEUTRAL })),
         move: (country, side) => tryTo(app, 'set_country_side', { country, side }, 'op.sides') })] });
 }
 
@@ -74,7 +74,8 @@ function basesSection(app) {
   return section({ id: 'settings.bases', title: t('bases.title'), open: false,
     summary: t('sides.count', { blue: names('blue').length, red: names('red').length }),
     body: [onSide('blue', names('blue')), onSide('red', names('red')), note(t('bases.text')),
-      ...mover({ name: 'bases', label: t('bases.base'), options: bases.map(({ id, name }) => ({ value: String(id), label: name })),
+      ...mover({ name: 'bases', label: t('bases.base'),
+        choices: bases.map(({ id, name, side }) => ({ value: String(id), label: name, side })),
         move: (id, side) => tryTo(app, 'set_airbase', { airbaseId: Number(id), side }, 'op.sides'),
         more: id => [el('p', { class: 'mg-label' }, t('stock.title')), ...stockFields(app, { airbaseId: Number(id) })] })] });
 }
@@ -85,16 +86,26 @@ const onSide = (side, names) => el('p', { class: 'mg-countries' }, sideMark(side
 /** What the user picked last in each list: the drawing after a move shows it again. */
 const picked = {};
 
-/** A list, and the three sides that its choice can go to. `move` says why not; `more` is what else can be set of the choice. */
-function mover({ name, label, options, move, more = () => [] }) {
-  if (!options.some(({ value }) => value === picked[name])) picked[name] = options[0].value;
-  const list = select({ label, name: `${name}.which`, search: true, value: picked[name], options,
-    onChange: value => {
-      picked[name] = value;
-      details.replaceChildren(...more(value));
-    } });
-  const details = el('div', {}, ...more(picked[name]));
+const NEUTRAL = 'neutrals', SIDES = ['blue', 'red', NEUTRAL];
+
+/**
+ * A list by side, those that take part first, and the two other sides that its choice can go to. `move` says why not; `more` is what else
+ * can be set of the choice.
+ */
+function mover({ name, label, choices, move, more = () => [] }) {
+  const groups = SIDES.map(side => ({ group: sideName(side), options: choices.filter(one => one.side === side) }))
+    .filter(({ options }) => options.length);
+  if (!choices.some(({ value }) => value === picked[name])) picked[name] = groups[0].options[0].value;
   const to = side => button({ label: t('sides.to', { side: sideName(side).toLowerCase() }), name: `${name}.${side}`,
     onClick: () => list.refuse(move(picked[name], side)) });
-  return [list, el('div', { class: 'mg-row' }, to('blue'), to('red'), to('neutrals')), details];
+  const about = value => {
+    const { side: now } = choices.find(one => one.value === value);
+    return [el('div', { class: 'mg-row' }, ...SIDES.filter(side => side !== now).map(to)), ...more(value)];
+  };
+  const details = el('div', {}, ...about(picked[name])), list = select({ label, name: `${name}.which`, search: true, value: picked[name],
+    options: groups, onChange: value => {
+      picked[name] = value;
+      details.replaceChildren(...about(value));
+    } });
+  return [list, details];
 }

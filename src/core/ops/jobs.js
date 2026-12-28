@@ -1,20 +1,25 @@
 /** What a group is told at a point of its route: things to do, one after the other, and how to behave from there on. */
-import { fromJS, get, list, relist, setIn } from '../lua.js';
+import { assign, fromJS, get, list, relist, setIn } from '../lua.js';
 import { findGroup, saveGroup } from '../edit.js';
-import { command, entriesOf, withEntries } from '../entries.js';
+import { command, entriesOf, withConditions, withEntries, withParams } from '../entries.js';
 import { COMMANDS, JOBS, JOB_NAMES, dcsNameOf, entryView, isEndless, jobOf, mayDo } from '../jobs.js';
 import { OPTION_NAMES, optionsOf, withOption } from '../options.js';
 import { pointsOf } from '../route.js';
 import { problemWith } from '../schema.js';
 import { typeInfo } from '../tables.js';
 import { Refusal } from '../refusal.js';
-import { FORMS } from './job-forms.js';
+import { FORMS, changedFields, placeFields } from './job-forms.js';
 import { ID, NAME, REFUSALS, TITLE, YES_NO, defineOp, fields } from './define.js';
 
 const PLACE = { type: 'integer', minimum: 0 };
 /** `atS`: at this hour, in seconds from the start of the mission, however late the group came. */
 const UNTIL = fields({ 'durationS?': { type: 'integer', minimum: 1 }, 'atS?': { type: 'integer', minimum: 1 }, 'flag?': NAME }),
   WHEN = fields({ 'flag?': NAME, 'chancePct?': { type: 'integer', minimum: 1, maximum: 100 } });
+/** The same for a change: null takes one away. */
+const orNull = ({ properties, ...schema }) => ({
+  ...schema,
+  properties: Object.fromEntries(Object.entries(properties).map(([name, one]) => [name, { ...one, type: [one.type, 'null'] }])),
+});
 const NO_POINT = { code: 'BAD_VALUE', when: 'no point has this index, or the point has no such task' };
 const TASKS = 'what the point tells the group now: `[{ task, params, option, value, dcs, name, auto, enabled, until, when }]`';
 
@@ -22,11 +27,11 @@ const TASKS = 'what the point tells the group now: `[{ task, params, option, val
 export const taskParams = () => Object.fromEntries(JOB_NAMES.map((job) => [job, FORMS[job].params]));
 
 /** The point of a group, with the way to it. Refused: NOT_FOUND, NOT_FOR_CATEGORY for a static, BAD_VALUE. */
-function pointOf(state, groupId, index) {
+function pointOf(state, groupId, index, field = 'index') {
   const placement = findGroup(state, groupId),
     points = pointsOf(placement.table);
   if (placement.category === 'static') throw new Refusal('NOT_FOR_CATEGORY', { field: 'task', category: 'static' });
-  if (index >= points.length) throw new Refusal('BAD_VALUE', { field: 'index', minimum: 0, maximum: points.length - 1 });
+  if (index >= points.length) throw new Refusal('BAD_VALUE', { field, minimum: 0, maximum: points.length - 1 });
   return { placement, point: points[index], points };
 }
 
@@ -53,13 +58,21 @@ function requireMayDo(tables, { category, table }, job) {
 }
 
 /** Refuses parameters that are missing or wrong. MISSING_TARGET when it is what the task is about. */
-function requireParams(job, params) {
-  const problem = problemWith(FORMS[job].params, params, 'params');
+function requireParams(job, params, schema = FORMS[job].params) {
+  const problem = problemWith(schema, params, 'params');
   if (!problem) return;
   const { field } = problem.params,
     target = ['targetId', 'unitId', 'airbaseId', 'pos', 'groupIds'].find((name) => field === `params.${name}`);
   if (problem.code === 'MISSING_FIELD' && target) throw new Refusal('MISSING_TARGET', { task: job, field: target });
   throw new Refusal(problem.code, problem.params);
+}
+
+/** The same for some of them: null leaves one out, and those that are not said are not looked at. */
+function requireChanges(job, changes) {
+  const schema = FORMS[job].params,
+    isGone = (name) => changes[name] === null && Object.hasOwn(schema.properties, name),
+    set = Object.fromEntries(Object.entries(changes).filter(([name]) => !isGone(name)));
+  requireParams(job, set, { ...schema, required: schema.required.filter(isGone) });
 }
 
 /** Around what is to be done: when to stop, and on what condition it starts. */
@@ -80,6 +93,21 @@ function requireReached(before, after, category) {
   const stuckAt = (entries) => entries.findIndex((entry) => isEndless(entry, category)),
     [was, is] = [before, after].map((entries) => (stuckAt(entries) < 0 ? 0 : entries.length - 1 - stuckAt(entries)));
   if (is > was) throw new Refusal('NEVER_REACHED', { after: jobOf(after[stuckAt(after)], category), taskIndex: stuckAt(after) });
+}
+
+/** The place of a task that a point has once, or -1. */
+const placeOfOnce = (entries, job, category) => (JOBS[job]?.once ? entries.findIndex((one) => jobOf(one, category) === job) : -1);
+
+/** Puts an entry in the list of a point: over that of `there`, else at `position` or at the end. Refused: NEVER_REACHED. */
+function putEntry(state, { placement, point, points }, index, entry, there, position) {
+  const { category, id } = placement,
+    entries = entriesOf(point),
+    taskIndex = there >= 0 ? there : (position ?? entries.length),
+    next = there >= 0 ? entries.with(there, entry) : entries.toSpliced(taskIndex, 0, entry);
+  requireReached(entries, next, category);
+  const stuck = points.slice(0, index).findIndex((earlier) => entriesOf(earlier).some((one) => isEndless(one, category)));
+  if (stuck >= 0) throw new Refusal('NEVER_REACHED', { index: stuck });
+  return { ...savePoint(state, placement, index, withEntries(point, next, id)), taskIndex };
 }
 
 export const addTask = defineOp({
@@ -120,7 +148,8 @@ export const addTask = defineOp({
   returns: { taskIndex: 'the place of the task in the list of the point, from 0', tasks: TASKS },
   run(ctx, { groupId, index, task, params = {}, position, until, when, name, enabled }) {
     const { state, tables } = ctx,
-      { placement, point, points } = pointOf(state, groupId, index),
+      at = pointOf(state, groupId, index),
+      { placement, point } = at,
       { category } = placement,
       entries = entriesOf(point);
     requireMayDo(tables, placement, task);
@@ -132,16 +161,60 @@ export const addTask = defineOp({
       { id, key } = { id: dcsNameOf(task, category), key: JOBS[task].key };
     const isCommand = orderly && id !== 'GoToWaypoint',
       deed = isCommand ? command(id, made) : { id, ...(key && { key }), params: made };
-    const there = JOBS[task].once ? entries.findIndex((one) => jobOf(one, category) === task) : -1,
-      entry = fromJS(
-        labelled({ number: 0, auto: false, enabled: true, ...controlled(deed, until, when) }, entries[there], { name, enabled }),
-      ),
-      taskIndex = there >= 0 ? there : (position ?? entries.length),
-      next = there >= 0 ? entries.with(there, entry) : entries.toSpliced(taskIndex, 0, entry);
-    requireReached(entries, next, category);
-    const stuck = points.slice(0, index).findIndex((earlier) => entriesOf(earlier).some((one) => isEndless(one, category)));
-    if (stuck >= 0) throw new Refusal('NEVER_REACHED', { index: stuck });
-    return { ...savePoint(state, placement, index, withEntries(point, next, groupId)), taskIndex };
+    const there = placeOfOnce(entries, task, category),
+      entry = labelled({ number: 0, auto: false, enabled: true, ...controlled(deed, until, when) }, entries[there], { name, enabled });
+    return putEntry(state, at, index, fromJS(entry), there, position);
+  },
+});
+
+/** The entry with what changes, and the rest as it is. */
+function changedEntry(who, isMoved, entry, { params, until, when, name, enabled }) {
+  const { task, params: now, auto } = entryView(entry, who.placement.category);
+  if (params && !task) throw new Refusal('BAD_VALUE', { field: 'params', task: null });
+  if (until && (!task || COMMANDS.includes(task))) throw new Refusal('BAD_VALUE', { field: 'until', task });
+  let next = entry;
+  if (params) requireChanges(task, params);
+  if (task && (params || isMoved))
+    next = withParams(next, { ...changedFields(who, task, now, params ?? {}), ...(isMoved && placeFields(who, task)) });
+  if (until || when) next = withConditions(next, { until, when });
+  if (name !== undefined) next = assign(next, { name: name || undefined });
+  if (enabled !== undefined) next = assign(next, { enabled });
+  // what DCS had put by itself is now that of the user: it no longer goes away
+  return auto && (isMoved || next !== entry) ? assign(next, { auto: false }) : next;
+}
+
+export const changeTask = defineOp({
+  name: 'change_task',
+  touches: true,
+  summary: 'Changes a task of a point, or takes it to another point: what is not given stays as the file has it, even what we do not know.',
+  input: fields({
+    groupId: ID,
+    index: PLACE,
+    taskIndex: PLACE,
+    'toIndex?': PLACE,
+    'params?': { type: 'object' },
+    'until?': orNull(UNTIL),
+    'when?': orNull(WHEN),
+    'name?': TITLE,
+    'enabled?': YES_NO,
+  }),
+  refuses: addTask.refuses.filter(({ code }) => code !== 'TASK_NOT_FOR_ROLE'),
+  returns: { taskIndex: 'the place of the task now', tasks: `${TASKS}; that of \`toIndex\` if there is one` },
+  run(ctx, { groupId, index, taskIndex, toIndex = index, ...changes }) {
+    const { placement, point } = pointOf(ctx.state, groupId, index),
+      { category } = placement,
+      entries = entriesOf(point),
+      who = { ctx, placement, point: pointOf(ctx.state, groupId, toIndex, 'toIndex').point, index: toIndex };
+    if (taskIndex >= entries.length) throw new Refusal('BAD_VALUE', { field: 'taskIndex', minimum: 0, maximum: entries.length - 1 });
+    const entry = changedEntry(who, toIndex !== index, entries[taskIndex], changes);
+    if (toIndex === index) {
+      const next = entries.with(taskIndex, entry);
+      requireReached(entries, next, category);
+      return { ...savePoint(ctx.state, placement, index, withEntries(point, next, groupId)), taskIndex };
+    }
+    const { state } = savePoint(ctx.state, placement, index, withEntries(point, entries.toSpliced(taskIndex, 1), groupId)),
+      to = pointOf(state, groupId, toIndex);
+    return putEntry(state, to, toIndex, entry, placeOfOnce(entriesOf(to.point), jobOf(entry, category), category));
   },
 });
 

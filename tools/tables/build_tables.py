@@ -12,6 +12,7 @@ The same input always gives the same bytes; --check fails if the tables in the r
 import argparse
 import ast
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -101,6 +102,21 @@ def group_bands(radios, usual):
     return [list(band) for band in bands] if any(low <= usual <= high for low, high in bands) else []
 
 
+def channels_in_band(radios, bands):
+    """The channels of the DCS editor. A few are where their own radio cannot tune (MiG-21Bis, 150 MHz): our operations would refuse
+    them, so such a one goes to the nearest whole MHz of the bands that no channel of the radio has."""
+    table = {}
+    for radio, channels in radios.items():
+        own = bands.get(int(radio), [])
+        table[radio], taken = dict(channels), set(channels.values())
+        for channel, mhz in channels.items():
+            if own and not any(low <= mhz <= high for low, high in own):
+                free = {n for low, high in own for n in range(math.ceil(low), math.floor(high) + 1)} - taken
+                table[radio][channel] = min(free, key=lambda n: (abs(n - mhz), n))
+                taken.add(table[radio][channel])
+    return table
+
+
 def said_by_pydcs(folder):
     """By type: the tasks that DCS lets it have, the usual one first, and whether it has a data link and a beacon for refuelling."""
     named = r'^class (\w+)\(MainTask\):.*?^    name = "([^"]+)"'
@@ -153,15 +169,15 @@ def aircraft(tools, plan, pydcs):
                     'frequencyMhz': usual,
                     'bandsMhz': group_bands(bands.get(name, {}), usual),
                     'properties': mine.get('property_defaults', {}),
-                    'radios': mine.get('panel_radio', {}),
+                    'radios': channels_in_band(mine.get('panel_radio', {}), bands.get(name, {})),
                 }
             )
         table[name] = entry
     return {
         'note': 'sizeM: length, width, height. tasks: those that DCS lets the type have, the usual one first. dataLink, beacon: it '
         'has one. The types that a player can fly have a name, a task, a frequency, the bands of their radios, and the settings and '
-        'channels of the DCS editor. From data/ of DCS Mission Plan, where the sources are named (pydcs, DCS), and from pydcs '
-        '(LGPL-3.0-or-later).',
+        'channels of the DCS editor, those out of the bands of their radio brought back into them. From data/ of DCS Mission Plan, '
+        'where the sources are named (pydcs, DCS), and from pydcs (LGPL-3.0-or-later).',
         'types': table,
     }
 

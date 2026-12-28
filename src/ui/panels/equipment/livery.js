@@ -14,7 +14,9 @@ export function liverySection(app, group) {
 }
 
 const find = ({ type, livery }) => liveriesOf(loadTables(), type).find(({ id }) => id.toLowerCase() === (livery ?? '').toLowerCase());
-const liveryName = unit => (unit.livery ? find(unit)?.name ?? unit.livery : t('livery.plain'));
+/** DCS calls it « default livery », or gives it no name but that of its folder. */
+const shownAs = name => (/^default( livery)?$/i.test(name) ? t('livery.default') : name);
+const liveryName = unit => (unit.livery ? shownAs(find(unit)?.name ?? unit.livery) : t('livery.plain'));
 
 function liveryBody(app, group) {
   const units = aircraftOf(app, group), [{ type }] = units, all = liveriesOf(loadTables(), type),
@@ -22,7 +24,7 @@ function liveryBody(app, group) {
   const now = same ? find(units[0])?.id ?? units[0].livery ?? '' : MIXED;
   const paint = livery => (livery === MIXED ? '' : tryTo(app, 'apply_batch', { label: 'op.livery', operations: units.map(({ id }) =>
     ({ op: 'set_unit', input: { unitId: id, livery } })) }, 'op.livery'));
-  const line = ({ id, name }) => ({ value: id, label: name }), isHis = ({ countries }) => countries.includes(group.country);
+  const line = ({ id, name }) => ({ value: id, label: shownAs(name) }), isHis = ({ countries }) => countries.includes(group.country);
   const some = (title, wanted) => ({ group: title, options: all.filter(wanted).map(line) });
   const here = [some(t('livery.of', { country: group.country }), isHis), some(t('livery.others'), one => !isHis(one))];
   return [scopeRow(app, group, 'livery'),

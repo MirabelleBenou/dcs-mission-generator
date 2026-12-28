@@ -1,9 +1,10 @@
-/** The clouds: a preset of DCS, picked by its picture, and how high they are. */
+/** The clouds: a preset of DCS, picked by the drawing of its sky, and how high they are. */
 import { loadTables } from '../../../core/tables.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { moveByKey, note, numberField, openWindow } from '../../kit.js';
 import { number } from '../../words.js';
+import { skyPicture } from './sky.js';
 
 const COVERS = ['few', 'scattered', 'broken', 'overcast'];
 const NONE = '';
@@ -15,12 +16,20 @@ export function cloudsText({ preset, cloudBaseM, cloudDensity }) {
   return t('weather.cloudsAt', { clouds: known ? coverOf(known) : preset ?? t('weather.oldClouds'), base: number(Math.round(cloudBaseM)) });
 }
 
+const RE_LABEL = /^(.+) (\d+)$/;
+
+/** The name of a preset in the language of the page, with the number that DCS gives it. */
+function nameOf({ label }) {
+  const [, kind, n] = RE_LABEL.exec(label);
+  return t(`weather.preset.${kind.replaceAll(' ', '')}`, { n });
+}
+
 const coverOf = ({ cover, rain }) => t(rain ? 'weather.coverRain' : 'weather.cover', { cover: t(`weather.cover.${cover}`) });
 
 /** @param {import('../../../core/weather.js').Weather} now @param {(input: Object) => string} set */
 export function cloudFields(now, set) {
   const { presets } = loadTables().weather, known = presets[now.preset];
-  const name = now.preset ? known?.label ?? now.preset : t(now.cloudDensity ? 'weather.oldClouds' : 'weather.noClouds');
+  const name = now.preset ? known ? nameOf(known) : now.preset : t(now.cloudDensity ? 'weather.oldClouds' : 'weather.noClouds');
   const pick = preset => set(preset === NONE ? { mode: 'simple', sky: 'clear' } : { mode: 'preset', preset });
   const opener = el('button', { type: 'button', class: 'mg-sky', name: 'weather.preset', 'aria-haspopup': 'dialog',
     onclick: () => openGallery(now, pick) }, pictureOf(now.preset),
@@ -37,9 +46,8 @@ const baseField = ({ cloudBaseM, preset }, { baseM: [low, high] }, set) =>
     value: Math.round(cloudBaseM), min: low, max: high, unit: 'm', onChange: value => set({ mode: 'preset', preset, cloudBaseM: value }) });
 
 function pictureOf(preset) {
-  const picture = loadTables().cloudPictures.pictures[preset];
-  return picture ? el('img', { src: `data:image/jpeg;base64,${picture}`, alt: '', width: 200, height: 103 })
-    : el('span', { class: 'mg-no-sky' });
+  const known = loadTables().weather.presets[preset];
+  return known || !preset ? skyPicture(preset || 'clear', known ?? null) : el('span', { class: 'mg-no-sky' });
 }
 
 /** The window of the skies. The arrows go from one to the next, Enter takes it. */
@@ -59,16 +67,23 @@ function openGallery({ preset, cloudDensity }, pick) {
   tiles[chosen].focus();
 }
 
-/** No clouds, then the presets of DCS from the least cloudy, those with rain last. `draw(preset, name, detail)` makes the tile of each. */
+/**
+ * No clouds, then the presets of DCS from the least cloudy, those with rain last. `draw(preset, name, detail, nameInDcs)` makes the tile
+ * of each.
+ */
 function skies(draw) {
   const presets = Object.entries(loadTables().weather.presets);
-  const drawn = ([value, { label, baseM: [low, high] }]) =>
-    draw(value, label, t('weather.baseRange', { low: number(low), high: number(high) }));
+  const drawn = ([value, preset]) => {
+    const { label, baseM: [low, high] } = preset;
+    return draw(value, nameOf(preset), t('weather.baseRange', { low: number(low), high: number(high) }),
+      t('weather.inDcs', { name: label }));
+  };
   const groups = [false, true].flatMap(rain => COVERS.map(cover => ({ title: coverOf({ cover, rain }),
     items: presets.filter(([, preset]) => preset.cover === cover && preset.rain === rain).map(drawn) })));
   return [{ title: t('weather.clearSky'), items: [draw(NONE, t('weather.noClouds'), t('weather.noClouds.text'))] },
     ...groups.filter(({ items }) => items.length)];
 }
 
-const tile = ({ value, chosen, texts: [name, detail], onClick }) => el('button', { type: 'button', role: 'radio', name: `preset=${value}`,
-  'aria-checked': String(chosen), onclick: onClick }, pictureOf(value), el('b', {}, name), el('small', {}, detail));
+const tile = ({ value, chosen, texts: [name, detail, inDcs], onClick }) => el('button', { type: 'button', role: 'radio',
+  name: `preset=${value}`, 'aria-checked': String(chosen), title: inDcs, onclick: onClick },
+  pictureOf(value), el('b', {}, name), el('small', {}, detail));

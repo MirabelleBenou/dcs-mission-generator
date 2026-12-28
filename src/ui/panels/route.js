@@ -5,6 +5,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section, tick } from '../kit.js';
 import { setMode, toMgrs } from '../rp.js';
+import { landOn, padUnder } from '../pads.js';
 import { distanceText, heightField, speedField } from '../units.js';
 
 const MOST_ALTITUDE_M = 30000;
@@ -92,7 +93,16 @@ function pointRow(app, group, { point, index, leg, flies, ground }) {
     speed,
     index > 0 ? button({ label: t('route.remove', { name }), icon: 'close', iconOnly: true, quiet: true,
       onClick: () => act(app, 'delete_waypoint', { groupId: group.id, index }, 'op.deletePoint') }) : el('span', {}),
+    flies && index > 0 && landingTick(app, group, point, index),
     reason);
+}
+
+/** On a pad of its side, a helicopter may come down and take what it needs; it leaves again when other points follow. */
+function landingTick(app, group, point, index) {
+  const pad = padUnder(app.store.state, group, point);
+  return pad && tick({ label: t('route.landOnPad', { pad: pad.name }), name: `point.${index}.land`, value: point.padUnitId !== null,
+    onChange: on => (on ? landOn(app.session, group.id, index, pad.id)
+      : act(app, 'set_waypoint', { groupId: group.id, index, type: 'turningPoint' }, 'op.landing')) || app.show(app.panel) });
 }
 
 function numberCell({ label, name, value, min, max, disabled, onChange, say }) {

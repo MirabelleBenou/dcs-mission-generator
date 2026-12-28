@@ -1,9 +1,10 @@
 /** What the aircraft of a flight have, as their file says it, and in the words of the user. */
 import { radiosOf, settingsOf } from '../../../core/equipment.js';
-import { loadoutsOf, takeOffMass, weaponInfo } from '../../../core/loadouts.js';
+import { loadoutsOf, takeOffMass } from '../../../core/loadouts.js';
 import { loadTables } from '../../../core/tables.js';
 import { language, t } from '../../i18n.js';
 import { number } from '../../words.js';
+import { shortNames } from './weapon_names.js';
 
 /** A Lua table with numbers for keys comes as a list when they follow each other from 1, and as an object when not. */
 const numbered = table => (Array.isArray(table) ? table.map((value, i) => [i + 1, value])
@@ -29,20 +30,12 @@ const isSame = (a, b) => Object.keys(a).length === Object.keys(b).length && Obje
 /** The loadout of our tables that an aircraft has, or undefined. */
 export const readyMade = (type, { pylons }) => loadoutsOf(loadTables(), type).find(ready => isSame(ready.pylons, pylons));
 
-/** What a weapon is called by DCS; one that no table knows says so. */
-export function weaponName(clsid) {
-  const name = weaponInfo(loadTables(), clsid)?.name;
-  return !name || name.startsWith('{') ? t('flight.unknownWeapon') : name.replaceAll(/\s+/g, ' ').trim();
-}
-
-/** « 4 × 9M114 Chtourm, 2 × panier de S-8 », the weapons one by one when it is no loadout of ours, « Sans arme ». */
+/** « 4 × 9M114 Chtourm, 2 × panier de S-8 », with the same words when it is no loadout of ours, « Sans arme ». */
 export function weaponsText(type, load) {
   const carried = Object.values(load.pylons), ours = readyMade(type, load);
   if (!carried.length) return t('flight.unarmed');
   if (ours) return ours.name[language()];
-  const count = new Map();
-  for (const name of carried.map(weaponName)) count.set(name, (count.get(name) ?? 0) + 1);
-  return [...count].map(([name, n]) => `${n} × ${name}`).join(', ');
+  return shortNames(carried);
 }
 
 export const kilos = kg => `${number(Math.round(kg))} kg`;

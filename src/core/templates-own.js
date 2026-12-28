@@ -5,14 +5,15 @@
  *
  * @typedef {'site'|'support'|'guard'|'radar'|'static'} Part  the DCS group that a unit goes to, or `part5`, `part6`… when there are more;
  *   a building is always a `static`
- * @typedef {{ type: string, part: Part, ahead: number, right: number, headingDeg: number }} OwnUnit  metres from the middle, and degrees
- *   from the front
+ * @typedef {{ type: string, part: Part, ahead: number, right: number, headingDeg: number, look?: import('./looks.js').Look }} OwnUnit
+ *   metres from the middle, and degrees from the front; `look`: for a static that our tables do not know, how DCS draws it
  * @typedef {{ id: string, name: string, from: string|null, role: string|null, level: 'easy'|'normal'|'hard', alarm: number,
  *   dispersalS: number, moving: boolean, units: OwnUnit[] }} OwnTemplate  `from`: the id of the template of ours that it was made from;
  *   `level`: that of its crews; `moving`: one group in a file, as on a road
  */
 import { distance, normalDeg, offset } from './geo.js';
-import { MIN_SPACING_M } from './layout.js';
+import { MAX_VEHICLES, MIN_SPACING_M } from './layout.js';
+import { LOOK } from './looks.js';
 import { Refusal } from './refusal.js';
 import { problemWith } from './schema.js';
 import { typeInfo } from './tables.js';
@@ -22,13 +23,14 @@ export const PARTS = ['site', 'support', 'guard', 'radar'];
 const FURTHEST_M = 5000, MOST_UNITS = 400, MOST_IN_FILE = 500;
 const NEW_APART_M = 15;                        // a unit that comes leaves room around it
 const PLACES_TRIED = 2000;
+const LONGEST_DISPERSAL_S = 3600;
 
 const METRES = { type: 'number', minimum: -FURTHEST_M, maximum: FURTHEST_M };
 const UNIT = {
   type: 'object',
   properties: { type: { type: 'string', minLength: 1 },
     part: { type: 'string', pattern: '^(site|support|guard|radar|static|part[0-9]{1,3})$' }, ahead: METRES, right: METRES,
-    headingDeg: { type: 'number' } },
+    headingDeg: { type: 'number' }, look: LOOK },
   required: ['type', 'part', 'ahead', 'right', 'headingDeg'],
   additionalProperties: false,
 };
@@ -36,7 +38,7 @@ const TEMPLATE = {
   type: 'object',
   properties: { id: { type: 'string', pattern: '^own-' }, name: { type: 'string', pattern: '\\S' }, from: { type: ['string', 'null'] },
     role: { type: ['string', 'null'] }, level: { enum: ['easy', 'normal', 'hard'] }, alarm: { enum: [0, 1, 2] },
-    dispersalS: { type: 'integer', minimum: 0, maximum: 3600 }, moving: { type: 'boolean' },
+    dispersalS: { type: 'integer', minimum: 0, maximum: LONGEST_DISPERSAL_S }, moving: { type: 'boolean' },
     units: { type: 'array', minItems: 1, maxItems: MOST_UNITS, items: UNIT } },
   required: ['id', 'name', 'from', 'role', 'level', 'alarm', 'dispersalS', 'moving', 'units'],
   additionalProperties: false,
@@ -65,10 +67,12 @@ export function copyOf({ id: from, role, level, alarm, dispersalS, moving, units
 }
 
 /**
- * A template from groups of the map that make one thing. Their vehicles, their places and the crews are taken; not their routes.
+ * A template from groups of the map that make one thing. Their vehicles, their places and the crews are taken; not their routes. What is
+ * made can be placed, kept and read again. Refused otherwise: TOO_WIDE, and as in `requireUsable`.
  * @param {import('./views.js').GroupView[]} groups  the main one first; ground groups and statics
  */
-export function templateOfGroups(groups, { id, name }, { templates: { skills } }) {
+export function templateOfGroups(groups, { id, name }, tables) {
+  const { skills } = tables.templates;
   const [main] = groups, first = main.units[0], left = PARTS.slice(1);
   const partOf = group => {
     if (group.category === 'static') return 'static';
@@ -80,9 +84,10 @@ export function templateOfGroups(groups, { id, name }, { templates: { skills } }
   };
   const units = groups.flatMap(group => {
     const part = partOf(group);
-    return group.units.map(({ type, x, y, headingDeg }) => {
+    return group.units.map(({ type, x, y, headingDeg, look }) => {
       const { x: ahead, y: right } = offset({ x: 0, y: 0 }, -first.headingDeg, x - first.x, y - first.y);
-      return { type, part, ahead: round(ahead), right: round(right), headingDeg: round(normalDeg(headingDeg - first.headingDeg)) };
+      return { type, part, ahead: round(ahead), right: round(right), headingDeg: round(normalDeg(headingDeg - first.headingDeg)),
+        ...(look && !isKnown({ type, part }, tables) && { look }) };
     });
   });
   const vehicles = groups.find(({ category }) => category === 'vehicle');
@@ -91,14 +96,17 @@ export function templateOfGroups(groups, { id, name }, { templates: { skills } }
   if (units.some(({ ahead, right }) => Math.max(Math.abs(ahead), Math.abs(right)) > FURTHEST_M)) {
     throw new Refusal('TOO_WIDE', { distanceM: 2 * FURTHEST_M });
   }
-  return { ...emptyTemplate({ id, name }), level, alarm, dispersalS, units };
+  if (units.length > MOST_UNITS) throw new Refusal('GROUP_FULL', { maximum: MOST_UNITS });
+  const dispersal = Math.min(LONGEST_DISPERSAL_S, Math.max(0, Math.round(dispersalS)));
+  return requireUsable({ ...emptyTemplate({ id, name }), level, alarm, dispersalS: dispersal, units }, tables);
 }
 
 const round = value => Math.round(value * 10) / 10;
 
 // ---- changes
 
-const isPad = ({ type, part }, tables) => part === 'static' && typeInfo(tables, 'static', type)?.category === 'Heliports';
+const isPad = ({ type, part, look }, tables) => part === 'static'
+  && (typeInfo(tables, 'static', type) ?? look)?.category === 'Heliports';
 
 /** Is this place free of the others? What stands on a pad is on it. */
 function isFree(units, unit, place, apartM, tables) {
@@ -120,8 +128,19 @@ export function moveUnit(own, index, { ahead, right }, tables) {
 
 export const turnUnit = (own, index, headingDeg) => withUnit(own, index, { headingDeg: normalDeg(headingDeg) });
 export const removeUnit = (own, index) => withUnits(own, own.units.filter((_, i) => i !== index));
-/** The DCS group that a vehicle goes to. */
-export const setPart = (own, index, part) => withUnit(own, index, { part });
+/** The DCS group that a vehicle goes to. Refused: GROUP_FULL. */
+export const setPart = (own, index, part) => requireRoom(withUnit(own, index, { part }));
+
+/** Refused: GROUP_FULL, for more vehicles in a group than DCS takes. */
+function requireRoom(own) {
+  const sizes = {};
+  for (const { part } of own.units.filter(unit => unit.part !== 'static')) {
+    const group = own.moving ? PARTS[0] : part;
+    sizes[group] = (sizes[group] ?? 0) + 1;
+    if (sizes[group] > MAX_VEHICLES) throw new Refusal('GROUP_FULL', { maximum: MAX_VEHICLES });
+  }
+  return own;
+}
 
 /** One more, at the free place that is closest to another unit, or to the middle. It is the last of the list. */
 export function addUnit(own, { type, part }, tables, near = 0) {
@@ -131,7 +150,7 @@ export function addUnit(own, { type, part }, tables, near = 0) {
     // a spiral, whose places are all as far from each other
     const { x, y } = offset({ x: ahead, y: right }, i * 137.5, NEW_APART_M * 0.6 * Math.sqrt(i));
     const place = { ahead: Math.round(x), right: Math.round(y) };
-    if (isFree(own.units, unit, place, NEW_APART_M, tables)) return withUnits(own, [...own.units, { ...unit, ...place }]);
+    if (isFree(own.units, unit, place, NEW_APART_M, tables)) return requireRoom(withUnits(own, [...own.units, { ...unit, ...place }]));
   }
   throw new Refusal('TOO_TIGHT', { minimum: MIN_SPACING_M });
 }
@@ -144,7 +163,8 @@ export function addUnit(own, { type, part }, tables, near = 0) {
  */
 export function asTemplate({ id, name, role, level: made, alarm, dispersalS, moving, units }) {
   const levels = Object.fromEntries(['easy', 'normal', 'hard'].map(level => [level, { alarm: level === 'easy' ? 0 : alarm, dispersalS }]));
-  const rows = units.map(({ type, ahead, right, headingDeg, part }) => [0, type, ahead, right, headingDeg, part]);
+  const rows = units.map(({ type, ahead, right, headingDeg, part, look }) => (
+    [0, type, ahead, right, headingDeg, part, ...(look && part === 'static' ? [look] : [])]));
   return { id, name, role, family: 'own', own: true, level: made, eras: [], levels, layouts: [{ id: 'A', moving, units: rows }] };
 }
 
@@ -155,9 +175,10 @@ export const problemOf = template => problemWith(TEMPLATE, template);
 export const templatesFile = templates => `${JSON.stringify({ format: FORMAT, templates }, null, 1)}\n`;
 
 /**
- * The templates of a file.
+ * The templates of a file. One that cannot be placed is left out, and does not take the others with it.
  * @param {string} text
- * @returns {OwnTemplate[]}  refused whole when one of them cannot be placed: NOT_TEMPLATES, BAD_TEMPLATE, UNKNOWN_TYPE
+ * @returns {{ templates: OwnTemplate[], broken: { name: string, reason: Refusal }[] }}  `broken`: those that are left out; one without a
+ *   name has its place in the file. Refused: NOT_TEMPLATES
  */
 export function readTemplates(text, tables) {
   let file;
@@ -167,16 +188,27 @@ export function readTemplates(text, tables) {
     throw new Refusal('NOT_TEMPLATES');
   }
   if (problemWith(FILE, file)) throw new Refusal('NOT_TEMPLATES');
-  for (const template of file.templates) {
-    const problem = problemOf(template);
-    if (problem) throw new Refusal('BAD_TEMPLATE', { name: String(template?.name ?? '?'), field: problem.params.field });
-    if (template.role && !tables.templates.templates.some(({ role }) => role === template.role)) {
-      throw new Refusal('BAD_TEMPLATE', { name: template.name, field: 'role' });
+  const templates = [], broken = [];
+  file.templates.forEach((template, i) => {
+    try {
+      templates.push(requireUsable(template, tables));
+    } catch (reason) {
+      if (!(reason instanceof Refusal)) throw reason;
+      broken.push({ name: problemWith(TEMPLATE.properties.name, template?.name) ? `#${i + 1}` : template.name, reason });
     }
-    const strange = template.units.find(unit => !isKnown(unit, tables));
-    if (strange) throw new Refusal('UNKNOWN_TYPE', { type: strange.type });
-  }
-  return file.templates;
+  });
+  return { templates, broken };
+}
+
+/** Refuses what could not be kept or placed: BAD_TEMPLATE, UNKNOWN_TYPE, UNKNOWN_SHAPE, GROUP_FULL. @returns {OwnTemplate}  the same */
+function requireUsable(template, tables) {
+  const problem = problemOf(template);
+  if (problem) throw new Refusal('BAD_TEMPLATE', { field: problem.params.field });
+  const { role, units } = template;
+  if (role && !tables.templates.templates.some(one => one.role === role)) throw new Refusal('BAD_TEMPLATE', { field: 'role' });
+  const strange = units.find(unit => !isKnown(unit, tables) && !(unit.part === 'static' && unit.look));
+  if (strange) throw new Refusal(strange.part === 'static' ? 'UNKNOWN_SHAPE' : 'UNKNOWN_TYPE', { type: strange.type });
+  return requireRoom(template);
 }
 
 const isKnown = ({ type, part }, tables) => (part === 'static' ? ['static', 'plane', 'helicopter'] : ['vehicle'])

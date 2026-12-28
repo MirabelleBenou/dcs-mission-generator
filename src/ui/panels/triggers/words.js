@@ -48,6 +48,10 @@ const READ = {
   choice: (state, value, { choices }) => choices[value][language()],
 };
 
+/** A number stays on the line of its unit. */
+const MEASURES = ['metres', 'seconds', 'percent'];
+const held = (text, { type }) => (MEASURES.includes(type) ? text.replaceAll(' ', '\u00a0') : text);
+
 /** What stands in a blank that is left empty: anybody of the side for a flight, nothing for a text. */
 const emptyText = ({ none }) => none?.[language()] ?? t('triggers.nothing');
 
@@ -63,7 +67,8 @@ export function partsOf(state, { recipe, values }) {
     if (!field) return { text: part };
     if (value === undefined) return { field, text: emptyText(blank) };
     const text = READ[blank.type](state, value, blank);
-    return text === null ? { field, text: t('triggers.goneThing'), missing: true } : { field, text, isText: blank.type === 'text' };
+    if (text === null) return { field, text: t('triggers.goneThing'), missing: true };
+    return { field, text: held(text, blank), isText: blank.type === 'text' };
   });
   return smoothed(parts);
 }

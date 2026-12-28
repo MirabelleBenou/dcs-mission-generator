@@ -10,6 +10,10 @@ import { titleOfRecipe } from './words.js';
 const names = ({ values }, id) => Object.entries(values).some(([field, value]) => (field.endsWith('Id') ? value === id
   : value?.kind === 'group' && value.id === id));
 
+/** Does a sentence make this group appear, when it is there from the start? */
+export const isMissed = (app, { id, lateActivation }) => !lateActivation
+  && listed(app).sentences.some(({ values }) => values.spawnId === id);
+
 /** @param {import('../../app.js').App} app @param {import('../../../core/views.js').GroupView} group */
 export function triggersOfGroup(app, group) {
   const about = listed(app).sentences.filter(sentence => names(sentence, group.id)), isCalled = about.some(({ values }) =>
