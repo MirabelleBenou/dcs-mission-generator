@@ -12,6 +12,7 @@ import { USUAL_SPACING_M, placesOf } from '../layout.js';
 import { chooseStands, onStand, standOf } from '../stands.js';
 import { groupById, groups } from '../views.js';
 import { newPayload } from '../loadouts.js';
+import { followed } from '../radios.js';
 import { roleOf, withGroundActions, withTask } from '../tasks.js';
 import { typeInfo } from '../tables.js';
 import { defaultLivery, liveryWarnings } from '../liveries.js';
@@ -44,7 +45,8 @@ function fieldsOfType(ctx, { table, category, country }, unit, { type, skill }) 
   if (!isAlone(table) && new Set(typesOf(table)).size === 1) throw new Refusal('MIXED_FLIGHT', { type });
   const stand = isParked(table) ? standOf(ctx.terrain, get(pointsOf(table)[0], 'airdromeId'), placeOf(unit)) : null;
   requireAircraft(ctx, { category, type, country, skill, stand });
-  const { Radio, AddPropAircraft } = aircraftUnit(ctx.tables, { type, category, country, skill, headingDeg: 0, x: 0, y: 0 });
+  const flightMhz = get(table, 'frequency'),
+    { Radio, AddPropAircraft } = aircraftUnit(ctx.tables, { type, category, country, skill, headingDeg: 0, x: 0, y: 0, flightMhz });
   return { datalinks: undefined, Radio, AddPropAircraft };
 }
 
@@ -66,7 +68,8 @@ function likeItsType(ctx, placement, table, at, { from, to }) {
   const flying = withTask(ctx, { ...placement, table: armed }, task, { again: true });
   if (!tuned) return { table: flying, warnings };
   const said = { code: 'FREQUENCY_CHANGED', params: { frequencyMhz: now.frequencyMhz, type: to }, refs: [ref] };
-  return { table: assign(flying, { frequency: now.frequencyMhz }), warnings: [...warnings, said] };
+  const retuned = setIn(flying, at, followed(tables, get(flying, ...at), { from: mhz, to: now.frequencyMhz }));
+  return { table: assign(retuned, { frequency: now.frequencyMhz }), warnings: [...warnings, said] };
 }
 
 /** The table of a group with the changes of a unit, and what the group changes with it. */
@@ -164,7 +167,7 @@ function fieldsOf(ctx, placement, unit, { type, isNew, skill, onboard, callsign,
       livery_id: usualLivery(ctx, placement, unit, type),
       ...fieldsOfType(ctx, placement, unit, { type, skill: skill ?? get(unit, 'skill') }),
     }),
-    ...(skill !== undefined && { skill, ...(!isNew && isAircraft(category) && seated(ctx, category, unit, skill)) }),
+    ...(skill !== undefined && { skill, ...(!isNew && isAircraft(category) && seated(ctx, placement, unit, skill)) }),
     ...(onboard !== undefined && { onboard_num: onboard.padStart(3, '0') }),
     ...(livery !== undefined && { livery_id: livery || undefined }),
     ...(playerCanDrive !== undefined && { playerCanDrive }),
@@ -172,9 +175,10 @@ function fieldsOf(ctx, placement, unit, { type, isNew, skill, onboard, callsign,
 }
 
 /** What changes in an aircraft when a player takes it, or leaves it: its radios. Those that somebody set stay with the player. */
-function seated({ tables }, category, unit, skill) {
+function seated({ tables }, { category, table }, unit, skill) {
   if (isPlayer(skill) === isPlayer(get(unit, 'skill'))) return {};
-  return { Radio: isPlayer(skill) ? (get(unit, 'Radio') ?? usualRadio(tables, category, get(unit, 'type'), skill)) : undefined };
+  const usual = () => usualRadio(tables, category, get(unit, 'type'), skill, get(table, 'frequency'));
+  return { Radio: isPlayer(skill) ? (get(unit, 'Radio') ?? usual()) : undefined };
 }
 
 /** The livery of the new type of an aircraft; the vehicles and the buildings go without. */
@@ -230,7 +234,7 @@ function newAircraft(ctx, { table, category }, view, { type, skill, pos, id, nam
     name,
     ...place,
     skill: skill ?? get(last, 'skill'),
-    ...(skill !== undefined && seated(ctx, category, last, skill)),
+    ...(skill !== undefined && seated(ctx, { category, table }, last, skill)),
     onboard_num: String(id).padStart(3, '0').slice(-3),
     callsign: nextCallsign(ctx.state, units),
     datalinks: undefined,
