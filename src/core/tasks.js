@@ -27,6 +27,9 @@ const TASKS_OF_ROLE = {
 const HELICOPTER_STRIKE = ['CAS', 'Ground Attack', 'Antiship Strike'];
 export const ROLES = Object.keys(TASKS_OF_ROLE);
 
+/** Is it there for what flies? @param {string | null} task */
+export const isForTheSky = (task) => TASKS_OF_ROLE.cap.includes(task);
+
 /** The task of DCS for a role, among those that the type can have, or null. */
 export function taskOf(tables, category, type, role) {
   const can = typeInfo(tables, category, type).tasks,

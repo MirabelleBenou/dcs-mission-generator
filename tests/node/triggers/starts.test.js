@@ -42,13 +42,13 @@ const FELT = /^a_(activate_group|out_text|end_mission|explosion|group_)/; // wha
 /** An ambush keeps silent and a convoy waits, from the first seconds. */
 const holds = (at, name) => at < 10 && ['a_group_off', 'a_group_stop'].includes(name);
 
-/** Everybody comes, everything is lost, every command is chosen, ten seconds after the start; then more than an hour goes by. */
+/** Everybody comes, everything is lost, every command is chosen, ten seconds after the start; then everybody has the time to go home. */
 function busy(state) {
   const all = groups(state),
     ids = all.flatMap(({ id, units }) => [`group ${id}`, `half ${id}`, ...units.map((unit) => `unit ${unit.id}`)]);
   const inside = ['blue HELICOPTER', 'blue AIRPLANE', ...all.map(({ id }) => `group ${id}`)];
   const event = { inside, dead: [...ids, ...zones(state).map(({ id }) => `zone ${id}`)], flags: { MG_1: 1 } };
-  return { until: 4000, drawn: 1, events: [{ at: 10, ...event, landed: all.flatMap(({ units }) => units.map(({ id }) => id)) }] };
+  return { until: 7200, drawn: 1, events: [{ at: 10, ...event, landed: all.flatMap(({ units }) => units.map(({ id }) => id)) }] };
 }
 
 test('in a real Lua, what is offered does nothing before its time, and something then', { skip: noLua }, () => {

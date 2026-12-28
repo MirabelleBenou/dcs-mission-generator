@@ -12,7 +12,11 @@ test('the assistant has twelve sentences, whole in both languages', () => {
   assert.equal(Object.keys(recipes).length, 12);
   assert.deepEqual(Object.keys(EXAMPLES), Object.keys(recipes));
   for (const [name, recipe] of Object.entries(recipes)) {
-    const asked = Object.keys(recipe.fields).filter((field) => field !== 'side');
+    const asked = Object.keys(recipe.fields).filter((field) => field !== 'side' && !recipe.fields[field].in);
+    assert.ok(
+      Object.values(recipe.fields).every(({ in: blank }) => !blank || asked.includes(blank)),
+      `${name}: chosen in a blank`,
+    );
     for (const language of ['fr', 'en']) {
       const blanks = [...recipe[language].matchAll(/\{(\w+)\}/g)].map(([, blank]) => blank);
       assert.deepEqual(blanks.sort(), asked.sort(), `${name} ${language}`);

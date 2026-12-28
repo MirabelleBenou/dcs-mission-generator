@@ -24,8 +24,10 @@ function run({ store }, op, input, label) {
 const write = ({ state }, op, input, label) => ['apply_batch', { label, operations: writingOf(state, op, input) }, label];
 
 /** Puts something else in a blank; null empties it, and a `Spot` becomes a zone. @returns {string} the reason of a refusal, or '' */
-export const change = (app, { id }, field, value) => run(app, ...write(app.store, 'set_trigger', { sentenceId: id,
-  values: { [field]: value } }, 'op.trigger'));
+export const change = (app, sentence, field, value) => changeAll(app, sentence, { [field]: value });
+
+/** The same for several blanks at once. @returns {string} */
+export const changeAll = (app, { id }, values) => run(app, ...write(app.store, 'set_trigger', { sentenceId: id, values }, 'op.trigger'));
 
 /** Writes a sentence again as it stands: its zone goes back around what it names. */
 export const writeAgain = (app, { id }) => say(run(app, 'set_trigger', { sentenceId: id }, 'op.trigger'));

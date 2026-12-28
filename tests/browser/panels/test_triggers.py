@@ -113,6 +113,27 @@ def test_a_blank_opens_its_choice_where_it_is(tab, size):
     assert 'un joueur' in phrase(mission, 'playerNear')
 
 
+@pytest.mark.parametrize('size', [(390, 844), (1440, 900)])
+def test_who_comes_near_may_be_one_of_our_helicopters(tab, size):
+    mission = tab(*size, touch=size[0] == 390)
+    add(mission, 'ambush')
+    card = lambda: mission.page.locator('.mg-said[data-open]').inner_text().replace('\u00a0', ' ')
+    seen = mission.text('triggers.unseen').replace('\u00a0', ' ')
+    assert 'quand un joueur arrive' in phrase(mission, 'ambush') and seen not in card()
+    blank(mission, 'flightId').click()
+    helicopter = mission.options('trigger.flightId')['']['un hélicoptère de notre camp']
+    step(mission, lambda: mission.choose('trigger.flightId', helicopter))
+    assert values(mission, 'ambush')['aircraft'] == 'helicopter' and 'flightId' not in values(mission, 'ambush')
+    assert 'quand un hélicoptère de notre camp arrive à moins de' in phrase(mission, 'ambush')
+    assert 'ceux de l’IA aussi' in card() and seen in card()
+    blank(mission, 'flightId').click()
+    assert mission.field('trigger.flightId').input_value() == helicopter
+    flight = next(iter(mission.options('trigger.flightId')[mission.text('side.blue')].values()))
+    mission.choose('trigger.flightId', flight)
+    assert 'aircraft' not in values(mission, 'ambush') and f"group {values(mission, 'ambush')['flightId']}" == flight
+    assert 'La phrase ne regarde que ce vol' in card()
+
+
 def test_numbers_texts_and_colours(tab):
     mission = tab()
     add(mission, 'reinforceMaybe')
