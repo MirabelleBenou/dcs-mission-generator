@@ -13,6 +13,7 @@ import { drawingsSection } from './briefing/drawings.js';
 import { linesSection } from './briefing/lines.js';
 import { mapSection } from './briefing/map.js';
 import { sheetSection } from './briefing/sheet.js';
+import { noTimeline } from './timeline.js';
 
 /** @type {import('../shell.js').Panel} */
 export const briefingPanel = {
@@ -29,6 +30,7 @@ function page(app) {
       el('p', {}, t(`told.${app.work.intel}.short`), ' ', t('briefing.help')))),
     warningsList(warnings),
     byHand(state, told),
+    noTimeline(app),
     el('article', { class: 'mg-briefing' }, ...sections.map(section => linesSection(app, section))),
     drawingsSection(app), mapSection(app), sheetSection(app));
 }
