@@ -4,7 +4,7 @@
  */
 
 import { distance } from '../core/geo.js';
-import { SESSION } from '../core/limits.js';
+import { LOOP, SESSION } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
 import { SILENT_AFTER_S, entersAtS } from '../core/threats.js';
 
@@ -84,10 +84,29 @@ export function waitForOwnHours(flights, settle, homeS, sessionMin) {
  *   and `overS` for those that go over the objective
  */
 export function settleHours(flights, need) {
+  const main = flights.filter((f) => f.part === 'main' && !f.fixed);
+  // the others are there for those who go over the objective: when somebody chose the hour of all of these, he chose that of everybody
+  if (main.length && main.every((f) => f.opensS)) return hoursBy(flights, need, () => true);
   return waitForOwnHours(flights, (isCounted) => {
     const settled = hoursBy(flights, need, isCounted);
     return { flights: settled, atS: settled[0]?.hours.objectiveS ?? 0 };
   }, ({ hours }) => hours.endS, need.sessionMin);
+}
+
+/**
+ * How far a main flight may really go, there and back: it is only known once everybody has his way and H is set. Before, it was reckoned
+ * from the longest wait there may be, and may have left no room for a way back that is another one. The way in fills the wait, the way
+ * back the rest of the session.
+ * @returns {object[]} the flights, those that were short of room with the `longestM` that they have
+ */
+export function withRealRoom(flights, sessionMin) {
+  return flights.map((flight) => {
+    const { part, category, fixed, hours, kmh, longestM, opensS = 0, route: { points } } = flight;
+    if (part !== 'main' || fixed || !hours || longestM >= 2 * LOOP * distance(points[0], points[flight.route.key])) return flight;
+    const atMin = hours.onStationS / 60;
+    const eachMin = Math.min(atMin - (opensS + startUpS(flight)) / 60, sessionMin - SESSION[category].overMin - atMin);
+    return { ...flight, longestM: Math.max(longestM, Math.min(SESSION[category].mostM, 2 * eachMin * kmh * 1000 / 60)) };
+  });
 }
 
 /** H is set by the flights that count; one that does not may be behind its hour, `isBehind`. */

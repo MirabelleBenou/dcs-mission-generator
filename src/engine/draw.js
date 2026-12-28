@@ -20,7 +20,7 @@ import { BRUSH_M, FAR_FROM_ASKED_M, FUEL_ON_THE_WAY, SESSION } from '../core/lim
 import { longestWayM, neededMin } from '../core/session.js';
 import { laneOf } from './contact.js';
 import { isKept, withOwnWay } from './kept.js';
-import { LATE_HOME_MIN } from './hours.js';
+import { LATE_HOME_MIN, withRealRoom } from './hours.js';
 import { caught } from './net.js';
 import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
@@ -108,6 +108,7 @@ function compose(order, context, isAdvising) {
     if (!further) break;
     [met, routed] = [further, routeTo(further)];
   }
+  if (world.players.isTeam) routed = roomier(world, met, routed, routeTo) ?? routed;
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
   const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
@@ -168,6 +169,22 @@ function routeAll(random, world, goal, forces) {
   const around = { ...goal, others: all.filter((f) => f.part !== 'main') };
   const { flights, refused } = routeOthers(random, world, around, { main: over, forces, circles });
   return { flights: [...over, ...flights].sort((a, b) => a.slot.localeCompare(b.slot)), refused };
+}
+
+/**
+ * The ways again, once H is known, when those who go over the objective were short of room for a way back of their own: null when they were
+ * not, or when H would come later for it, or somebody home.
+ */
+function roomier(world, goal, { flights }, routeTo) {
+  const { sessionMin } = world.order, timed = timeFlights(world, goal, flights), given = withRealRoom(timed, sessionMin);
+  const roomOf = ({ slot }) => given.find((f) => f.slot === slot).longestM;
+  if (given.every((f, i) => f.longestM === flights[i].longestM)) return null;
+  const next = routeTo({ ...goal, flights: goal.flights.map((f) => ({ ...f, longestM: roomOf(f) })) });
+  const isLater = timeFlights(world, goal, next.flights).some(({ slot, part, hours }) => {
+    const was = timed.find((f) => f.slot === slot).hours;
+    return hours.objectiveS > was.objectiveS || (part === 'main' && hours.endS > Math.max(was.endS, sessionMin * 60));
+  });
+  return isLater ? null : next;
 }
 
 /** The fighters that come for a team: around H, and nobody waits for them all the mission long. */
