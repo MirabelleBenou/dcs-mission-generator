@@ -5,10 +5,31 @@
 
 import { runOperation } from '../core/ops/registry.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
+import { isRouteOurs } from './flights.js';
 
 const isDrawn = ({ meta }) => Boolean(meta) && meta.source === 'generated';
 /** A site is one thing, whatever the number of its groups. A mission saved before sites had a name has one per group. */
 export const siteOf = ({ id, meta }) => meta.site || `#${id}`;
+
+/**
+ * The sites of earlier draws that stay: somebody touched one of their groups, locked it or named it. Two forces at grips are two sites,
+ * and one mission: whoever holds one holds the other.
+ * @param {(group: object) => boolean} [isNamed]
+ * @returns {Set<string>} their names, as `siteOf` gives them
+ */
+export function heldSites(state, isNamed = () => false) {
+  const drawn = groups(state).filter(isDrawn);
+  const held = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
+  const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
+  const atGrips = friendsId === undefined ? [] : drawn.filter(({ id }) => id === groupId || id === friendsId).map(siteOf);
+  if (atGrips.some((site) => held.has(site))) atGrips.forEach((site) => held.add(site));
+  // a flight that stays where it is keeps the pad that it stands on
+  const { routes } = notesOf(state);
+  const isStaying = (g) => held.has(siteOf(g)) && !isRouteOurs(g, routes.find((r) => r.groupId === g.id));
+  const standsOn = drawn.filter((g) => g.route[0]?.padUnitId && isStaying(g)).map((g) => g.route[0].padUnitId);
+  drawn.filter((g) => g.units.some(({ id }) => standsOn.includes(id))).forEach((g) => held.add(siteOf(g)));
+  return held;
+}
 
 /**
  * A group of an earlier draw goes away unless somebody touched it, locked it, or names it in the order; its whole site stays with it.
@@ -27,7 +48,7 @@ export function clearLastDraw(state, order, { terrain, tables }) {
   const last = notesOf(state);
   const isNamed = ({ id }) => id === order.objective.groupId || order.players.flights.some((f) => f.groupId === id);
   const drawn = all.filter(isDrawn);
-  const keptSites = new Set(drawn.filter((g) => g.meta.touched || g.meta.locked || isNamed(g)).map(siteOf));
+  const keptSites = heldSites(state, isNamed);
   const kept = drawn.filter((g) => keptSites.has(siteOf(g)));
   const objective = objectiveOf(state, order, kept);
 

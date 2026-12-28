@@ -40,7 +40,7 @@ export function groupPanel(app, generator) {
   const { state } = app.store, group = groupOfRef(state, app.session.selection.get()), { category } = group;
   const isFlight = category === 'plane' || category === 'helicopter';
   const far = isFlight && stillTooFar(state, () => checksOf(app));
-  return el('div', {}, backRow(app, group), about(group), far && farNotice(far),
+  return el('div', {}, backRow(app, group), about(group, state), far && farNotice(far),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(reasonsNow(app.store, group, group.meta.why))] }),
     ...(isFlight ? [flightSection, startSection, loadSection, liverySection, radioSection, fittingsSection] : [])
@@ -73,10 +73,15 @@ function backRow(app, group) {
 export const backButton = app => button({ label: t('group.back'), icon: 'back', iconOnly: true, quiet: true,
   onClick: () => app.session.selection.set(null) });
 
-function about(group) {
+/** The level that a group was made with; a draw makes some of them lighter than the mission is, to stay within its budget. */
+function levelText({ source, level }, drawn) {
+  return source === 'generated' && drawn && level !== drawn ? t('group.lighter') : t(`level.${level}`).toLowerCase();
+}
+
+function about(group, { meta: { generator } }) {
   const source = { generated: 'group.source.generated', placed: 'group.source.placed' }[group.meta?.source] ?? 'group.source.file';
   const template = group.meta?.template && templateName(group.meta.template);
-  const level = group.meta?.level && t(`level.${group.meta.level}`).toLowerCase();
+  const level = group.meta?.level && levelText(group.meta, generator?.order?.difficulty);
   return el('p', { class: 'mg-about' }, sideLabel(group.side), el('span', {}, t(source)),
     template && el('span', {}, level ? t('group.template', { template, level }) : template),
       el('span', { class: 'mg-data' }, toMgrs(group)));

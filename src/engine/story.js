@@ -5,7 +5,9 @@ import { contactOf, isFight, signalOf, timeAdvance } from './contact.js';
 import { driveOf } from './drive.js';
 import { GENRES } from './genres.js';
 import { metOnTheWay } from './given.js';
+import { beforeMin, settleHours } from './hours.js';
 import { CONTACT_LEAD_MIN, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
+import { comesInMin } from '../core/session.js';
 import { startMarch } from './march.js';
 
 /** The others come once the hunters have done their work, and before the smoke is gone. */
@@ -43,7 +45,8 @@ export function waitForFlights(world, scene, flights) {
   return settleStory(world, scene, firstOver(flights)) ?? scene;
 }
 
-const firstOver = (flights) => Math.min(...flights.map((f) => f.overS));
+/** The hour of the players over the objective: that of the first ones, or H when they work together. */
+export const firstOver = (flights) => Math.min(...flights.map((f) => f.hours?.objectiveS ?? f.overS));
 const isLate = ({ story: { meeting } }, flights) => Boolean(meeting) && flights.length > 0 && firstOver(flights) >= meeting.atS + LATE_S;
 
 /**
@@ -59,14 +62,19 @@ export function meetFurther({ terrain }, scene, flights) {
   return { ...scene, objective: met, story: { ...story, ...met.march } };
 }
 
-/** When the last flight is there, by the way that it would take today. */
-export const expectedS = (world, scene) => Math.round((world.players.startUpMin + ROUND_ABOUT_MIN + minutesToMeet(world, scene)) * 60);
+/** When the last flight is there, by the way that it would take today; a team waits for each of its own to be in his place. */
+export function expectedS(world, scene) {
+  const startUpMin = ({ category }) => SESSION[category].startUpMin;
+  const inPlaceMin = scene.others.map((f) => (
+    comesInMin({ startUpMin: startUpMin(f), kmh: f.kmh }, f.base, scene.objective) + beforeMin(f, world.order.sessionMin)));
+  return Math.round(Math.max(world.players.startUpMin + ROUND_ABOUT_MIN + minutesToMeet(world, scene), ...inPlaceMin) * 60);
+}
 
 /** The time to the objective of the last one there: a flight that found no room on the base of the others comes from further. */
 function minutesToMeet({ players }, { approach, base, objective, flights }) {
-  const straight = (from, cruiseKmh) => distance(from, objective) / cruiseKmh;
-  const longest = Math.max(...flights.map((f) => straight(f.base, f.cruiseKmh)), straight(base, players.cruiseKmh));
-  return approach.minutesToObjective * longest / straight(base, players.cruiseKmh);
+  const straight = (from, kmh) => distance(from, objective) / kmh;
+  const longest = Math.max(...flights.map((f) => straight(f.base, f.kmh)), straight(base, players.kmh));
+  return approach.minutesToObjective * longest / straight(base, players.kmh);
 }
 
 /** The place of the first vehicle. */
@@ -109,11 +117,13 @@ const SETTLE = {
 };
 
 /**
- * Gives each flight its hour over the objective, for the genres that keep hours: together, or the radar hunters first.
- * @returns {object[]} the flights, with `overS` when they have one
+ * Gives each flight its hour over the objective, for the genres that keep hours: together, or the radar hunters first. A team keeps hours
+ * whatever the genre, each flight its own.
+ * @returns {object[]} the flights, with `overS` when they have one, and the `hours` of a team
  */
 export function timeFlights(world, { story }, flights) {
-  const { genre } = world.order;
+  const { genre, sessionMin } = world.order;
+  if (world.players.isTeam) return settleHours(flights, { sessionMin, notBeforeS: story.meeting ? story.meeting.atS : 0 });
   if (!GENRES[genre].keepsHours) return flights;
   const naturalS = ({ category, route }) => Math.round((SESSION[category].startUpMin + route.minutesToObjective) * 60);
   const hunters = flights.filter((f) => f.role === 'sead');

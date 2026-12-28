@@ -128,5 +128,8 @@ export const REFUSALS = {
   water: { code: 'BAD_GROUND', when: 'a point is where the group cannot stand, or a leg off the roads crosses water' },
   notForCategory: { code: 'NOT_FOR_CATEGORY', when: 'the field means nothing for this kind of group' },
   noTime: { code: 'UNREACHABLE_TIME', when: 'the hour of a point cannot be kept; `earliestS` gives the first one that can' },
-  speedAndTime: { code: 'SPEED_AND_TIME', when: 'a point has a fixed speed or a fixed hour, not both' },
+  speedAndTime: {
+    code: 'SPEED_AND_TIME',
+    when: 'a point has a fixed speed or a fixed hour; a flight may have both, and waits before it goes, unless this speed is too slow',
+  },
 };

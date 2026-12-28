@@ -1,6 +1,6 @@
 /** What a patrol, a convoy and a march have in common: vehicles one behind the other on a road. */
 
-import { alongPath, roundM, travel } from './geometry.js';
+import { alongPath, legsM, roundM, travel } from './geometry.js';
 import { between } from './random.js';
 
 const SNAP_M = 2500;
@@ -32,7 +32,8 @@ export function readPath(path, longestM) {
 
 function milestonesOf({ points, lengthM }) {
   const count = Math.ceil(lengthM / MILESTONE_M);
-  return Array.from({ length: count + 1 }, (_, i) => alongPath(points, i * lengthM / count));
+  const lengths = legsM(points);
+  return Array.from({ length: count + 1 }, (_, i) => alongPath(points, i * lengthM / count, lengths));
 }
 
 /** The road nearest to a point drawn in a ring, or in a sector of it. */

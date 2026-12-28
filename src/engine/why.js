@@ -53,6 +53,12 @@ export const REASONS = {
   HIDDEN_BY_GROUND: ['horizonDeg'],
   OVER_AT: ['minutes'],
   HUNTS_FIRST: [],
+  OPENS_THE_WAY: ['minutes'],
+  KEEPS_THE_SKY: ['distanceM', 'headingDeg'],
+  HUNTS_FROM: ['distanceM'],
+  GOES_WITH: [],
+  ON_STATION: ['before', 'after'],
+  FORWARD_PAD: ['distanceM'],
 };
 
 /** Why something was not placed, or what the players should know before they fly. */
@@ -63,7 +69,8 @@ export const REFUSALS = [
   'INITIAL_POINT_UNDER_FIRE', 'WAY_OUT_UNDER_FIRE', 'WAY_UNDER_FIRE', 'ROUTE_KEPT', 'OBJECTIVE_NEUTRAL', 'FAR_FROM_ASKED',
   'DATE_OUT_OF_PERIOD', 'NOT_FOR_GENRE', 'NOBODY_HUNTS_RADARS', 'OVER_FRIENDS', 'FRIENDS_GONE', 'COLUMN_PASSED', 'SITE_FIRST',
   'COLUMN_ARRIVES_FIRST', 'COLUMN_MEETS_FRIENDS', 'FRIENDS_ON_THE_WAY',
-  'GAVE_WAY',
+  'GAVE_WAY', 'ROLE_NOT_POSSIBLE', 'AIRCRAFT_TOO_RECENT', 'ESCORT_AS_CAP', 'NOBODY_TO_COVER', 'NOBODY_STRIKES', 'NO_RADAR_TO_HUNT',
+  'NO_FREE_SKY', 'TOO_SHORT_TOGETHER', 'AI_CANNOT_STRIKE', 'FARP_POSSIBLE',
 ];
 
 /** Why points are left: `summary.unspent.code`. */
@@ -99,7 +106,7 @@ export function whyObjective(world, scene) {
   const base = bases[0];
   const metres = distance(base, objective);
   const { isKept, sam } = world.order.objective;
-  const minutes = round(metres / 1000 / world.players.cruiseKmh * 60);
+  const minutes = round(metres / 1000 / world.players.kmh * 60);
   const why = [
     ...(objective.given ? [because(isKept ? 'KEPT_FROM_LAST_DRAW' : 'CHOSEN_BY_YOU')] : []),
     ...(sam === 'medium' && objective.template && objective.template.rangeM > MEDIUM_RANGE_M ? [because('MEDIUM_RANGE_ASKED')] : []),
@@ -201,15 +208,38 @@ export const whyFriends = (world, scene, plan) => [
   because('FRIENDLY_LINE', { distanceM: round(distance(scene.objective, plan)) }), ...nearPlace(world.terrain, plan),
 ];
 
+/** Why helicopters start from the fields. */
+export const whyPad = (world, { base, objective }) => [
+  because('FORWARD_PAD', { distanceM: round(distance(objective, base)) }), ...nearPlace(world.terrain, base),
+];
+
 export const whyFighters = (scene, flight) => [because('ACROSS_YOUR_AXIS', { distanceM: round(distance(scene.objective, flight.centre)) })];
 
-export function whyRoute({ route, base, wantedBase, overS, role, hiddenDeg }) {
+export function whyRoute(flight, objective) {
+  const { route, base, wantedBase, overS, role, hiddenDeg } = flight;
   return [
     ...(wantedBase ? [because('OTHER_BASE', { wanted: nameOf(wantedBase), base: nameOf(base) })] : []),
     because('ROUTE', { lengthM: round(route.lengthM), minutes: round(route.minutes) }),
-    route.underFireM ? because('ROUTE_UNDER_FIRE', { distanceM: round(route.underFireM) }) : because('ROUTE_AVOIDS_FIRE'),
+    // who stays on a racetrack does not go to the objective
+    ...(route.underFireM ? [because('ROUTE_UNDER_FIRE', { distanceM: round(route.underFireM) })]
+      : ['cap', 'sead'].includes(flight.part) ? [] : [because('ROUTE_AVOIDS_FIRE')]),
     ...(hiddenDeg >= HIDDEN_FROM_DEG ? [because('HIDDEN_BY_GROUND', { horizonDeg: round(hiddenDeg) })] : []),
     ...(role === 'sead' ? [because('HUNTS_FIRST')] : []),
     ...(overS === undefined ? [] : [because('OVER_AT', { minutes: minutesOf(overS) })]),
+    ...whyInTeam(flight, objective),
   ];
+}
+
+/** What a flight does for the others, and when, counted from the hour of the main ones. */
+function whyInTeam({ part, target, hours, route }, objective) {
+  if (!hours || part === 'main') return [];
+  const [before, after] = [minutesOf(hours.objectiveS - hours.onStationS), minutesOf(hours.untilS - hours.objectiveS)];
+  if (part === 'attack') return [because('OPENS_THE_WAY', { minutes: before })];
+  if (part === 'escort') return [because('GOES_WITH')];
+  const [a, b] = [route.points[route.key], route.points[route.last]];
+  const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const { distanceM, headingDeg } = fromObjective(objective, middle).params;
+  const place = part === 'cap' ? [because('KEEPS_THE_SKY', { distanceM, headingDeg })]
+    : target ? [because('HUNTS_FROM', { distanceM: round(distance(target, middle)) })] : [];
+  return [...place, because('ON_STATION', { before, after })];
 }

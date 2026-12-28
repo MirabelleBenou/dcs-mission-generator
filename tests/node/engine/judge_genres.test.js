@@ -7,6 +7,7 @@ import { apply, inSlot, named, orderWith, play, tables } from './mission_kit.js'
 
 const HINDS = { type: 'Mi-24P', count: 4 };
 const PHANTOMS = { type: 'F-4E-45MC', count: 4 };
+const LIGHTNINGS = { type: 'MiG-21Bis', count: 2 };
 const ANYWHERE = { ...flatland, ground: () => 'free' };
 
 /** A good mission of a genre, what changes it, and what the judge says of it then. */
@@ -41,7 +42,7 @@ test('what is won, and with what', () => {
 
 test('close support: too far, behind a hill, too weak, too late, or without its smoke', () => {
   const { verdict, moved, find, rerouted, after } = goodOne('support', { seed: 'S1' });
-  const [foe, ours] = [find('OBJ-01'), find('OBJ-01-FRD')];
+  const [foe, ours] = [find('OBJ-01'), find('FRD-01')];
   const [comes, waits] = foe.route.length > 1 ? [foe, ours] : [ours, foe];
   says(verdict({ state: moved(waits, 9000) }), 'S2 not face to face');
   const inHole = (p) => (Math.hypot(p.x - comes.route[1].x, p.y - comes.route[1].y) > 900 ? 0 : -60);
@@ -63,7 +64,7 @@ const withGroup = (state, side, type, { x, y }) => apply(state, [{ op: 'add_grou
 test('close support: woods between the two, a force that drives over somebody, or that reaches nobody', () => {
   const { verdict, find, after } = goodOne('support', { seed: 'S1' });
   assert.deepEqual(verdict({}), []);
-  const [foe, ours] = [find('OBJ-01'), find('OBJ-01-FRD')];
+  const [foe, ours] = [find('OBJ-01'), find('FRD-01')];
   const comes = foe.route.length > 1 ? foe : ours;
   const waits = comes === foe ? ours : foe;
   const to = comes.route.at(-1);
@@ -100,15 +101,16 @@ test('interdiction: a column that is missed, already through, or without the end
 });
 
 test('air defence: nobody to cover the site, everybody at once, helicopters that are seen', () => {
-  const { verdict, after, flight, rerouted } = goodOne('airDefence', { players: { flights: [HINDS, PHANTOMS, PHANTOMS] } });
+  const { verdict, after, flight, rerouted } = goodOne('airDefence', { players: { flights: [HINDS, HINDS] } });
   assert.deepEqual(verdict({}), []);
   const without = (slots) => apply(after, [{ op: 'delete_objects', input: { evenIfReferenced: true,
     refs: slots.flatMap((slot) => inSlot(after, slot)).map(({ id }) => ({ kind: 'group', id })) } }], ANYWHERE);
   says(verdict({ state: without(['short', 'short2', 'short3', 'medium', 'second1', 'second2']) }), 'D3 nobody covers it');
   says(verdict({ state: rerouted(flight(1), (p) => ({ ...p, altM: 300 })) }), 'D6 seen from afar');
-  const [over, first] = [1, 2].map((n) => flight(n).route.find((p) => p.name === 'OBJ').etaS);
+  const jets = goodOne('airDefence', { players: { flights: [LIGHTNINGS, PHANTOMS] } });
+  const [over, first] = [1, 2].map((n) => jets.flight(n).route.find((p) => p.name === 'OBJ').etaS);
   const together = (p) => (p.etaS === undefined ? p : { ...p, etaS: p.etaS + over - first });
-  says(verdict({ state: rerouted(flight(2), together) }), 'D5 before the hunters');
+  says(jets.verdict({ state: jets.rerouted(jets.flight(2), together) }), 'D5 before the hunters');
   const free = ({ etaS, ...p }) => (etaS === undefined ? p : { ...p, speedKmh: 200 });
   says(verdict({ state: rerouted(flight(1), free) }), 'G2 no hour');
 });

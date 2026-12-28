@@ -5,6 +5,7 @@ import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
 import { bestLevel, escortFor, leastEscort, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
 import { COLUMN_EXTRA_M, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
+import { comesInMin } from '../core/session.js';
 import { drawPoint, inReach, isAllowed, ringTouches } from './search.js';
 import { ARMED_CLEARANCE_M, armedPlaces, isClearOfTroops, isFreeRoad, nearestM, sharedShare } from './troops.js';
 
@@ -27,8 +28,6 @@ const PACES_KMH = [40, 36, 44, 32, 28, 48, 24, 20];
 const GAP_M = 120;
 const SAME_WAY_M = 400;
 const WINDING_AT_MOST = 2.5;
-/** A way in the air, for the straight line. */
-const DETOUR = 1.2;
 /** The place not to reach comes this long after the meeting, at least and at most. */
 const GOES_ON_MIN = { least: SESSION.helicopter.overMin, most: 25 };
 const MEETING_RADIUS_M = 250;
@@ -145,8 +144,7 @@ function drive({ meetM, lengthM }, arrivalS, speedKmh) {
 const comesCloser = ({ points }, { headM, endM }, base) => distance(alongPath(points, endM), base)
   < distance(alongPath(points, Math.max(0, headM)), base) - CLOSER_M;
 
-const arrivalAbout = ({ players }, place, base) => (
-  players.startUpMin + ROUND_ABOUT_MIN + distance(place, base) * DETOUR / 1000 / players.cruiseKmh * 60) * 60;
+const arrivalAbout = ({ players }, place, base) => (comesInMin(players, base, place) + ROUND_ABOUT_MIN) * 60;
 
 const isMeetable = (world, meeting, base, near) => isAllowed(world, meeting, base) && (Boolean(near) || inReach(world, meeting, base));
 

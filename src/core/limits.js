@@ -46,6 +46,9 @@ export const SESSION = {
   plane: { startUpMin: 15, overMin: 10, cruiseShare: 0.85, mostM: 700000 },
 };
 
+/** A way back that is not the way in makes this much more than the straight line, there and back; a site to go round takes the rest. */
+export const LOOP = 1.15;
+
 /** The players come from somewhere in this angle, on each side of the axis of arrival. */
 export const ARRIVAL_SPREAD_DEG = 60;
 /** What the user asked near a place, and that stands further, is said. */

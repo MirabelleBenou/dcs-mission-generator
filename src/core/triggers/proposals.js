@@ -28,7 +28,8 @@ export function proposalsFor(ctx, wish) {
   const wanted = [LAST, ...(BY_GENRE[generator.order?.genre] ?? BY_GENRE.strike)],
     there = new Set(sentencesOf(ctx.state, ctx.tables).map(({ recipe }) => recipe)),
     room = MOST - wanted.filter((recipe) => there.has(recipe)).length;
-  const spare = [],
+  // who a flight is sent against is there when it comes, awake
+  const spare = [generator.summary?.package?.flights ?? []].flat().flatMap((flight) => flight?.targetId ?? []),
     found = [];
   for (const recipe of wanted) {
     if (found.length >= room) break;

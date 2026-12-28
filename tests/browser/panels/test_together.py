@@ -116,3 +116,46 @@ def test_the_briefing_gives_the_hours_of_the_timeline(online):
     for line, label in zip(told[1:], said):
         assert line.split(' : ')[0] == label.split(',')[0]
         assert 2 <= len(minutes(line)) and minutes(line) <= minutes(label), json.dumps([line, label], ensure_ascii=False)
+
+
+def test_a_flight_that_was_equipped_follows_the_next_draw_and_the_others_with_it(online):
+    mission = online().with_terrain()
+    page = mission.page
+    draw_together(mission)
+    package = 'missionGenerator.store.state.meta.generator.summary.package.flights'
+    before = {flight['slot']: flight for flight in page.evaluate(package)}
+    attack = page.evaluate('missionGenerator.store.state.meta.generator.slots.flight2')
+    ways = mission.group(attack)['route']
+    mission.run('set_payload', {'groupId': attack, 'fuelShare': 0.5})
+    mission.button('order.again').click()
+    page.wait_for_function('missionGenerator.store.state.meta.generator.order.seed !== "TIR-1"')
+    after = {flight['slot']: flight for flight in page.evaluate(package)}
+    assert after.keys() == before.keys() and [f['role'] for f in after.values()] == [f['role'] for f in before.values()]
+    now = mission.group(attack)
+    assert now['name'] == after['flight2']['name'] and now['route'][-2]['x'] != ways[-2]['x']
+    assert min(point['speedKmh'] for point in now['route'][1:]) > 400     # the time that it waits is in no speed
+
+
+def test_our_troops_are_a_line_of_their_own(online):
+    mission = online().with_terrain().draw(genre='support')
+    row = mission.page.locator('.mg-panel .mg-item', has_text=mission.text('list.ourTroops'))
+    assert row.count() == 1
+    row.click()
+    ours = mission.group(mission.chosen()['id'])
+    assert ours['side'] == 'blue' and ours['meta']['slot'] == 'friends'
+    objective = mission.group(mission.page.evaluate('missionGenerator.store.state.meta.objective.group'))
+    assert objective['meta']['site'] != ours['meta']['site']
+    ours_before = [ours['x'], ours['y']]
+    mission.run('move_objects', {'refs': [{'kind': 'group', 'id': objective['id']}], 'byBearingDeg': 90, 'byDistanceM': 100})
+    assert [mission.group(ours['id'])[axis] for axis in 'xy'] == ours_before
+
+
+def test_a_forward_pad_is_ticked_among_the_flights_when_helicopters_fly(online):
+    mission = online(390, 844, touch=True).with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    mission.field('order.farp').set_checked(True)
+    assert mission.page.evaluate(OVERFLOW) == [] and mission.page.evaluate(SMALL_TARGETS) == []
+    mission.button('order.generate').tap()
+    mission.page.wait_for_function('missionGenerator.store')
+    assert mission.page.evaluate('missionGenerator.store.state.meta.generator.order.players.farp') is True

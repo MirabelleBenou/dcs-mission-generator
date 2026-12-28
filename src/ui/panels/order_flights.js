@@ -3,7 +3,7 @@ import { flightRole, roleOptions, tooRecent } from '../../core/roles.js';
 import { loadTables } from '../../core/tables.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { button, card, note, numberField, section, segmented, select } from '../kit.js';
+import { button, card, note, numberField, section, segmented, select, tick } from '../kit.js';
 import { anyTypeName, composition } from '../words.js';
 import { flightsThere, yearFor } from './asked.js';
 import { PRESETS, composed, presetOf } from './presets.js';
@@ -28,6 +28,8 @@ export function flightsPart(app, order, set) {
       ...flights.map((flight, index) => flightCard(app, flight, { index, year, alone: flights.length === 1,
         change: changes => change(index, changes), remove: () => set({ flights: flights.toSpliced(index, 1) }) })),
       flights.every(({ crew }) => crew === 'ai') && note(t('order.crew.nobody')),
+      flights.some(({ type }) => loadTables().aircraft.types[type]?.helicopter) && tick({ label: t('order.farp'), name: 'order.farp',
+        value: Boolean(order.farp), onChange: on => set({ farp: on }) }),
       flights.length < MOST_FLIGHTS && button({ label: t('order.addFlight'), icon: 'plus', name: 'order.addFlight',
         onClick: () => set({ flights: [...flights, { ...flights.at(-1) }] }) }),
     ] : withoutFlights(order, set)),

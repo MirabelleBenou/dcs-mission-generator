@@ -145,6 +145,28 @@ export function meetingPlace(state, { route }, terrain = null) {
   return { ...place, rolls: siteOf(group) };
 }
 
+/** What the last draw noted of the flights that it set to work together: `{ slot, name, targetId? }`, or nothing. */
+const teamIn = ({ meta }) => {
+  const flights = meta.generator?.summary?.package?.flights;
+  return Array.isArray(flights) ? flights.filter(Boolean) : [];
+};
+const isPartOf = ({ name, meta }, part) => part.name === name || (Boolean(meta?.slot) && part.slot === meta.slot);
+
+/** What a flight goes for: the group that is its own in a team, as long as it is there; else the objective, where it is met. */
+function goalOf(state, flight, terrain) {
+  const { targetId } = teamIn(state).find((part) => isPartOf(flight, part)) ?? {},
+    own = Number.isInteger(targetId) && groupById(state, targetId);
+  return own ? { x: own.x, y: own.y } : meetingPlace(state, flight, terrain);
+}
+
+/** The flights of players with those of the AI that work with them: together they bear more, and hunt what the others cannot. */
+function withTheirs(state, own) {
+  const parts = teamIn(state),
+    isInTeam = (group) => parts.some((part) => isPartOf(group, part)),
+    isOurs = ({ side, category, players }) => side === own[0].side && isAircraft(category) && !players;
+  return own.some(isInTeam) ? [...own, ...groups(state).filter((group) => isOurs(group) && isInTeam(group))] : own;
+}
+
 /** Where a meeting place has gone when the objective, or its way, has moved: at the same part of the way. Null when nobody can say. */
 export function meetingMoved(state, { leg, share }) {
   if (leg === undefined) return objectivePlace(state);
@@ -170,7 +192,7 @@ function metByOne({ route }, enemies, objective) {
 
 /** Those that some players would meet: near the objective, over their base or over their way. */
 function metBy({ state, terrain }, enemies, flights) {
-  const met = new Set(flights.flatMap((flight) => answered(metByOne, flight, enemies, meetingPlace(state, flight, terrain))));
+  const met = new Set(flights.flatMap((flight) => answered(metByOne, flight, enemies, goalOf(state, flight, terrain))));
   return enemies.filter((arms) => met.has(arms));
 }
 
@@ -179,7 +201,7 @@ const bySide = (ctx, find) => sidesOf(ctx.flights).flatMap(({ side, own }) => (o
 const namesOf = (arms) => arms.map(({ group }) => group.name);
 
 const eachFlight = (ctx, question) =>
-  bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, meetingPlace(ctx.state, flight, ctx.terrain))));
+  bySide(ctx, (own, enemies) => own.flatMap((flight) => answered(question, flight, enemies, goalOf(ctx.state, flight, ctx.terrain))));
 const refsOf = (flight, arms) => [flight, ...arms.map(({ group }) => group)].map(groupRef);
 
 /** Enemies of which nobody knows whether they reach the players: once each. */
@@ -235,7 +257,7 @@ const unknownAircraft = ({ units }, { threatWeights: { aircraft } }) =>
 
 /** What nobody can judge of what these flights meet: enemies, and the flights themselves when there is something to meet. */
 function unjudged({ state, terrain, tables }, own, enemies, met) {
-  const strangers = own.flatMap((flight) => answered(strangersOnWay, flight, enemies, meetingPlace(state, flight, terrain))),
+  const strangers = own.flatMap((flight) => answered(strangersOnWay, flight, enemies, goalOf(state, flight, terrain))),
     flights = met.length ? own.map((flight) => ({ unknown: unknownAircraft(flight, tables), refs: [groupRef(flight)] })) : [];
   return { strangers: strange(strangers), flights: flights.filter(({ unknown }) => unknown.length) };
 }
@@ -250,7 +272,7 @@ export function tooMuchThreat(ctx) {
       { strangers, flights } = unjudged(ctx, own, enemies, met);
     if (flights.length) return [...flights, ...strangers];
     const points = Math.round(met.reduce((sum, arms) => sum + arms.points, 0)),
-      budget = threatBudget(typesOf(own), {}, level, tables);
+      budget = threatBudget(typesOf(withTheirs(state, own)), {}, level, tables);
     return points > budget ? [{ params: { points, budget }, refs: met.map(({ group }) => groupRef(group)) }] : strangers;
   });
 }
@@ -258,7 +280,7 @@ export function tooMuchThreat(ctx) {
 /** Missiles of medium range or more, and no aircraft that can hunt their radar. */
 export function noOneForSam(ctx) {
   return bySide(ctx, (own, enemies) => {
-    if (canSuppress(typesOf(own), {}, ctx.tables)) return [];
+    if (canSuppress(typesOf(withTheirs(ctx.state, own)), {}, ctx.tables)) return [];
     const sites = metBy(ctx, enemies, own).filter(({ rangeM }) => rangeM > MEDIUM_RANGE_M),
       { strangers, flights } = unjudged(ctx, own, enemies, sites);
     if (flights.length || !sites.length) return [...flights, ...strangers];
@@ -304,7 +326,7 @@ export function objectiveOffRoute({ state, terrain, flights }) {
   const ways = flights
     .filter((flight) => flight.route.length > 1 && flight.side !== side) // its own side defends it
     .map((flight) => {
-      const objective = meetingPlace(state, flight, terrain);
+      const objective = goalOf(state, flight, terrain);
       const distanceM = Math.round(Math.min(...flight.route.slice(1).map((point) => distance(point, objective))));
       return { flight, distanceM, strikes: STRIKES.includes(roleOf(flight.task)) };
     });

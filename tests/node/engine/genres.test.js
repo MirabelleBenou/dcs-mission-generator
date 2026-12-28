@@ -38,7 +38,7 @@ test('each genre has its own objectives: a bridge is no close support, and a gen
 test('close support: the enemy comes to ours or ours go to it, and the smoke marks the one that does not move', () => {
   const stances = seeds(12).map((seed) => {
     const { result: { summary: { contact, success } }, after } = play(genreOf('support', { seed }), flatland);
-    const [foe, ours] = [named(after, 'OBJ-01'), named(after, 'OBJ-01-FRD')];
+    const [foe, ours] = [named(after, 'OBJ-01'), named(after, 'FRD-01')];
     const [comes, waits] = contact.stance === 'holds' ? [foe, ours] : [ours, foe];
     assert.ok(comes.route.length > 1 && waits.route.length < 2, contact.stance);
     const [{ values }] = smokeIn(after);
@@ -153,7 +153,7 @@ test('close support: each force that is placed has a vehicle that can hit the ot
   ['1968-06-15', '1985-06-15'].flatMap((date) => ['easy', 'hard'].flatMap((difficulty) => ['blue', 'red']
     .map((side) => ({ date, difficulty, side })))).forEach((changes) => {
     const { after } = play(genreOf('support', { ...changes, objective: { kind: 'mechanised' } }), flatland);
-    ['OBJ-01', 'OBJ-01-FRD'].forEach((name) => assert.ok(named(after, name).units.some(far), JSON.stringify([name, changes])));
+    ['OBJ-01', 'FRD-01'].forEach((name) => assert.ok(named(after, name).units.some(far), JSON.stringify([name, changes])));
   });
 });
 
@@ -171,9 +171,10 @@ test('interdiction: a second column in a hard mission alone, and its name does n
 
 test('air defence: who hunts radars goes first; without him or a helicopter it is said, and so before his weapons exist', () => {
   const order = (flights, date = '1985-06-15') => genreOf('airDefence', { date, players: { flights } });
-  const { after } = play(order([HINDS, PHANTOMS]), flatland);
+  const { after, result: { summary } } = play(order([HINDS, PHANTOMS]), flatland);
   assert.deepEqual(['flight1', 'flight2'].map((slot) => inSlot(after, slot)[0].task), ['CAS', 'SEAD']);
-  assert.ok(overOf(after, 'flight1') - overOf(after, 'flight2') >= 300);
+  const phantoms = summary.package.flights.find((f) => f.slot === 'flight2');
+  assert.equal(Math.round(overOf(after, 'flight1') - phantoms.onStationS), 720, 'planes and helicopters work together, each in his part');
   const jets = play(order([LIGHTNINGS, PHANTOMS]), flatland).after;
   assert.equal(Math.round(overOf(jets, 'flight1') - overOf(jets, 'flight2')), 360, 'as fast as he is, the other waits');
   const isSaid = (flights, date) => play(order(flights, date), flatland).result.refused.some((r) => r.code === 'NOBODY_HUNTS_RADARS');
@@ -227,12 +228,15 @@ test('a strike gives no hour: the players leave when they are ready', () => {
   assert.equal(result.summary.success.code, 'DESTROY_OBJECTIVE');
 });
 
-test('a contact is one site: locked, it stays with its smoke, its hour and its place; let go, the smoke goes with it', () => {
+test('ours are a site of their own; locked, they keep the enemy, the smoke, the hour and the place; let go, all of it goes', () => {
   const order = genreOf('support', { extras: EVERYTHING });
   const { after, result } = play(order, flatland);
-  const locked = apply(after, [lock(named(after, 'OBJ-01-FRD'))], flatland);
+  const locked = apply(after, [lock(named(after, 'FRD-01'))], flatland);
+  const [ours, theirs] = ['FRD-01', 'OBJ-01'].map((name) => named(after, name).meta);
+  assert.deepEqual([ours.site, ours.slot, ours.role, theirs.site], ['FRD-01', 'friends', 'friendly', 'OBJ-01']);
   const kept = play({ ...order, seed: 'other' }, flatland, locked);
-  const site = (state) => contents(state).filter((g) => g.meta?.site === 'OBJ-01').map(({ name, units }) => ({ name, units }));
+  const isOfContact = (g) => ['OBJ-01', 'FRD-01'].includes(g.meta?.site);
+  const site = (state) => contents(state).filter(isOfContact).map(({ name, units }) => ({ name, units }));
   assert.deepEqual(site(kept.after), site(after));
   const inMetres = ({ contact }) => ({ ...contact, x: Math.round(contact.x), y: Math.round(contact.y) });
   assert.deepEqual(inMetres(kept.result.summary), inMetres(result.summary));

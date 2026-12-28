@@ -1,5 +1,6 @@
 /** Reads the order: every field has a value to start from, and what makes no sense is named. */
 
+import { FLIGHT_ROLES } from '../core/roles.js';
 import { GENRES } from './genres.js';
 import { LEVELS } from './templates.js';
 
@@ -16,6 +17,7 @@ const PERIODS = {
   modern: { from: 1992, to: Infinity, usual: '2008-05-12' },
 };
 const FLIGHT_SIZE = 4;
+const CREWS = ['players', 'ai'];
 const MOST_PLAYERS = 100;
 
 /**
@@ -40,6 +42,8 @@ export function readOrder(order, clock) {
   if (!['short', 'medium', undefined].includes(objective.sam)) return bad('objective.sam');
   const isFlight = (f) => f.groupId !== undefined || (f.type && Number.isInteger(f.count) && f.count >= 1 && f.count <= FLIGHT_SIZE);
   if (!players.flights.every(isFlight)) return bad('players.flights');
+  if (!players.flights.every((f) => isOneOf(f.role, FLIGHT_ROLES))) return bad('players.flights.role');
+  if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {
@@ -62,5 +66,8 @@ function isInCalendar(date) {
   const day = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
 }
+
+/** Nothing said is an answer too. */
+const isOneOf = (value, list) => value === undefined || value === null || list.includes(value);
 
 const bad = (field) => ({ problem: { code: 'BAD_ORDER', params: { field } } });

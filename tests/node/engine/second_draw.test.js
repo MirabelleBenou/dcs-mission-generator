@@ -1,10 +1,13 @@
 /** A draw on a mission that already holds one: it starts from the mission without the last draw, and a site goes or stays as a whole. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { get } from '../../../src/core/lua.js';
 import { airbaseSides, groups } from '../../../src/core/views.js';
+import { indexOf } from '../../../src/core/walk.js';
 import { draw } from '../../../src/engine/draw.js';
 import { flatland, grassland } from './flatland.js';
 import { EVERYTHING, apply, blank, contents, inSlot, named, orderWith, play, tables } from './mission_kit.js';
+import { syria } from './syria.js';
 
 const PHANTOMS = { flights: [{ type: 'F-4E-45MC', count: 4 }] };
 const SITE_ORDER = orderWith({ objective: { kind: 'samSite' }, players: PHANTOMS });
@@ -167,4 +170,38 @@ test('notes of a last draw that make no sense are not followed', () => {
   const summary = { airbases, routes: 'none', base: 3, objective: null };
   const broken = { ...after, meta: { ...after.meta, generator: { order: {}, summary } } };
   assert.ok(draw(DEPOT_ORDER, { terrain: flatland, state: broken, tables }).summary);
+});
+
+test('a flight that was only equipped goes to the next objective with what it was given; its own route, or a padlock, holds it', () => {
+  const asked = (flight, seed) => orderWith({ genre: 'airDefence', seed, players: { flights: [flight] } });
+  const first = play(asked({ type: 'Mi-24P', count: 4 }, 'E1'), syria).after;
+  const { id, units } = inSlot(first, 'flight1')[0];
+  const flightOf = (state) => groups(state).find((g) => g.id === id);
+  const again = (state, seed = 'E2') => play(asked({ groupId: id }, seed), syria, state);
+  const equipped = apply(first, [
+    { op: 'set_payload', input: { groupId: id, fuelShare: 0.4 } }, { op: 'set_group', input: { groupId: id, name: 'Hammer' } },
+  ], syria);
+  const { after, result } = again(equipped);
+  const [was, now] = [flightOf(equipped), flightOf(after)];
+  assert.ok(!result.refused.some((r) => r.code === 'ROUTE_KEPT'));
+  assert.equal(now.name, 'Hammer');
+  const fuelOf = (state) => get(indexOf(state.docs.mission.root).groups.get(id).table, 'units', 1, 'payload', 'fuel');
+  assert.ok(fuelOf(equipped) < fuelOf(first));
+  assert.equal(fuelOf(after), fuelOf(equipped));
+  const { objective } = result.summary;
+  const over = (g) => g.route.find((p) => p.name === 'OBJ');
+  assert.ok(Math.hypot(over(now).x - objective.x, over(now).y - objective.y) < 50, 'over the new objective');
+  assert.notEqual(Math.round(over(was).x), Math.round(over(now).x));
+  assert.equal(now.route[0].airbaseId, result.summary.base.airfieldId, 'from the base of the new draw');
+  assert.deepEqual(flightOf(again(after, 'E3').after).name, 'Hammer', 'and once more');
+
+  const waypoint = { op: 'set_waypoint', input: { groupId: id, index: 1, altM: 300 } };
+  const isKept = (state) => {
+    const { after: kept, result: { refused } } = again(state);
+    assert.ok(refused.some((r) => r.code === 'ROUTE_KEPT'));
+    assert.deepEqual(flightOf(kept).route.map(({ x, y }) => [x, y]), flightOf(state).route.map(({ x, y }) => [x, y]));
+  };
+  isKept(apply(equipped, [waypoint], syria));
+  isKept(apply(first, [{ op: 'set_group', input: { groupId: id, locked: true } }], syria));
+  assert.equal(units.length, now.units.length);
 });

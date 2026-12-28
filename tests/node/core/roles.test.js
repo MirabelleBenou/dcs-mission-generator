@@ -40,13 +40,15 @@ test('cap: parked until its hour, on station from H-15, a racetrack until H+20 w
     count: 2,
     role: 'cap',
     startS: H - 45 * MIN,
-    route: [{ pos: station[0], altM: 6000, etaS: H - 15 * MIN }, { pos: station[1], ...FLIES }, HOME],
+    route: [{ pos: station[0], ...FLIES, etaS: H - 15 * MIN }, { pos: station[1], ...FLIES, etaS: H + 25 * MIN }, HOME],
   });
   const orbit = { pattern: 'raceTrack', altM: 6000, speedKmh: 750 };
   does('add_task', { groupId, index: 1, task: 'orbit', params: orbit, until: { atS: H + 20 * MIN } });
   assert.deepEqual([role, warnings], ['cap', []]);
   assert.equal(get(table(store.state, groupId), 'start_time'), H - 45 * MIN);
-  assert.equal(hours(store.state, groupId)[1], H - 15 * MIN);
+  assert.deepEqual(hours(store.state, groupId).slice(1, 3), [H - 15 * MIN, H + 25 * MIN]);
+  const paces = groupById(store.state, groupId).route.slice(1).map(({ speedKmh }) => Math.round(speedKmh));
+  assert.deepEqual(paces, [750, 750, 540], 'what it waits for is in no speed');
   const [held] = entries(store.state, groupId, 1);
   assert.deepEqual([held.id, held.params.stopCondition, held.params.task.id], ['ControlledTask', { time: H + 20 * MIN }, 'Orbit']);
   assert.equal(held.params.task.params.pattern, 'Race-Track');
