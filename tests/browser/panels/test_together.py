@@ -468,7 +468,7 @@ def test_another_draw_says_what_it_changed_and_the_sentences_to_look_at_and_goes
     if touch:
         mission.tab('mission')
     threat = next(item['id'] for item in mission.ask('list_objects', kind='group', side='red', limit=200)['items']
-                  if mission.group(item['id'])['category'] == 'vehicle')
+                  if (group := mission.group(item['id']))['category'] == 'vehicle' and group['meta']['slot'] != 'objective')
     mission.run('add_trigger', {'recipe': 'threatSwitchedOff', 'values': {'menuText': 'Couper', 'groupId': threat, 'side': 'blue'}})
     page.evaluate('void (window.before = missionGenerator.store.state)')
     page.evaluate('void (Math.random = () => 0.3)')                   # the same next seed every time
@@ -478,7 +478,7 @@ def test_another_draw_says_what_it_changed_and_the_sentences_to_look_at_and_goes
     again.tap() if touch else again.click()
     toast = page.locator('#toast')
     said = toast.text_content()
-    assert mission.text('order.newObjective', objective='')[:14] in said and mission.text('order.lostSentences.one', list='')[:20] in said
+    assert mission.text('order.newObjective', objective='')[:14] in said and mission.text('order.sentencesAgain.one', list='')[:40] in said
     undo = toast.get_by_role('button', name=mission.text('undo'), exact=True)
     undo.tap() if touch else undo.click()
     assert page.evaluate('missionGenerator.store.state === before')

@@ -4,9 +4,9 @@
  *
  * @typedef {{ group: import('./views.js').GroupView, role: import('./roles.js').FlightRole, crew: 'players' | 'ai',
  *   startS: number, takeOffS: number, onStationS: number, untilS: number, atS: number | null, targetId: number | null,
- *   isOld: boolean }} Member  in seconds from the start of the mission: the engines, the take-off, over its place, away from it; `atS`:
- *   over the objective, for those that go there; `targetId`: the group that it goes for, when it does not go over the objective; `isOld`:
- *   it no longer flies at these hours
+ *   lateS: number, isOld: boolean }} Member  in seconds from the start of the mission: the engines, the take-off, over its place, away from
+ *   it; `atS`: over the objective, for those that go there; `targetId`: the group that it goes for, when it does not go over the objective;
+ *   `lateS`: what the hours of its route lack to be these; `isOld`: it no longer flies at these hours
  * @typedef {{ side: string, atS: number, commonMhz: number | null, isOld: boolean, members: Member[] }} Team  `atS`: the hour that all the
  *   others are set by, that of the main flight over the objective; `commonMhz`: the frequency that they share; the members come in the
  *   order in which they arrive
@@ -60,16 +60,24 @@ function memberOf(flight, ours, slots) {
   const { role, startS, takeOffS, onStationS, untilS } = flight,
     atS = Number.isFinite(flight.atS) ? flight.atS : null,
     // the hours of a route that nobody locked leave out the engines, and ours do not
-    lateS = Number.isFinite(flight.lateS) ? flight.lateS : 0;
+    enginesS = Number.isFinite(flight.lateS) ? flight.lateS : 0,
+    hour = atS ?? onStationS,
+    reached = pointAt(group, hour - enginesS);
   return {
     group,
     role,
     crew: group.players ? 'players' : 'ai',
     ...{ startS, takeOffS, onStationS, untilS, atS },
     targetId: Number.isInteger(flight.targetId) ? flight.targetId : null,
-    isOld: !fliesAt(group, (atS ?? onStationS) - lateS) && (atS !== null || Boolean(group.meta?.touched)),
+    // to the second: a point that somebody moved a little would else be told a minute away from the hour of its flight
+    lateS: reached ? hour - reached.etaS : enginesS,
+    isOld: !reached && (atS !== null || Boolean(group.meta?.touched)),
   };
 }
 
-/** The route of a flight has a point at each hour that was given to it. */
-const fliesAt = ({ route }, hour) => route.some(({ etaS }) => Math.abs(etaS - hour) <= SAME_HOUR_S);
+/** The point that a flight reaches at an hour that was given to it, if its route still has one. */
+function pointAt({ route }, hour) {
+  const away = ({ etaS }) => Math.abs(etaS - hour),
+    [nearest] = [...route].sort((a, b) => away(a) - away(b));
+  return nearest && away(nearest) <= SAME_HOUR_S ? nearest : null;
+}

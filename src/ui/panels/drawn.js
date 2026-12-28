@@ -3,6 +3,7 @@ import { farDrawings } from '../../export/drawn_places.js';
 import { firstNames } from '../../export/f10.js';
 import { groups } from '../../core/views.js';
 import { loadTables } from '../../core/tables.js';
+import { sentencesAfterDraw } from '../../core/triggers/after_draw.js';
 import { t } from '../i18n.js';
 import { message } from '../kit.js';
 import { showPlaces } from '../map/map.js';
@@ -19,16 +20,14 @@ const goalIn = state => goalOf(state, state.meta.generator?.summary ?? undefined
  *   only what it left behind is said
  */
 export function watchDraw(app) {
-  const before = app.store?.state ?? null, read = new Map(app.store ? sentencesIn(app.store).map(({ id, text }) => [id, text]) : []);
+  const before = app.store?.state ?? null, read = app.store && wordsOf(app.store);
   return options => say(app, { before, read }, options);
 }
 
 function say(app, { before, read }, { isBrief } = {}) {
   const { store } = app, { state } = store, last = before?.meta.generator ? before : null, left = leftBehind(app, before);
-  const lost = sentencesIn(store).filter(({ id, text }) => read.has(id) && read.get(id) !== text);
   const said = [...(isBrief ? [] : [...(last ? changesOf(last, state) : []), ...placed(state)]),
-    lost.length && t('order.lostSentences', { n: lost.length, list: lost.map(({ id }) => read.get(id)).join(' ; ') }), left?.text]
-    .filter(Boolean).join(' ');
+    ...(before ? sentencesNow(before, state, read) : []), left?.text].filter(Boolean).join(' ');
   if (!said) return;
   const back = last && !isBrief && { label: t('undo'), run: () => backTo(store, before) };
   message(said, { kind: 'done', action: back || left?.action, other: back ? left?.action : undefined });
@@ -62,11 +61,16 @@ function placed(state) {
   return [count && t('order.placed', { count }), kept && t('order.stayed', { n: kept })];
 }
 
-/**
- * The sentences of the triggers, as they read. One that reads otherwise after a draw spoke of something that the draw took away: the group
- * is gone, or its number is that of another one.
- */
-const sentencesIn = store => store.run('list_triggers', {}).sentences.map(one => ({ id: one.id, text: textOf(store.state, one) }));
+/** What became of the sentences of the triggers: those that go with the new objective, and those that somebody has to look at again. */
+function sentencesNow(before, state, read) {
+  const touched = sentencesAfterDraw(before, state, loadTables()), again = touched.filter(({ fate }) => fate !== 'follows');
+  const n = touched.length - again.length;
+  return [n && t('order.sentencesFollow', { n }),
+    again.length && t('order.sentencesAgain', { n: again.length, list: again.map(({ id }) => read.get(id)).join(' ; ') })];
+}
+
+/** Each sentence of the mission in its words: after the draw, what it names may be gone. */
+const wordsOf = store => new Map(store.run('list_triggers', {}).sentences.map(one => [one.id, textOf(store.state, one)]));
 
 /** The drawings that a draw leaves far behind, when it takes the objective elsewhere: they still go in the .miz. */
 function leftBehind(app, before) {

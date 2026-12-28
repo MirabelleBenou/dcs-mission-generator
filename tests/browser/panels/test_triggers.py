@@ -318,6 +318,34 @@ def test_a_group_is_made_to_appear_from_its_own_settings(tab):
     assert mission.page.locator('.mg-said[data-open][data-recipe=reinforceAtTime]').is_visible()
 
 
+def test_from_a_group_a_player_comes_near_this_group_and_not_the_objective(tab):
+    mission = tab()
+    objects = mission.ask('list_objects', kind='group', side='red', limit=200)['items']
+    patrol = next(item['id'] for item in objects if item['name'].startswith('PTL'))
+    mission.edit()
+    mission.select('group', patrol)
+    mission.tab('mission')
+    mission.fold('group.triggers')
+    click(mission, 'group.triggers.call')
+    mission.page.locator('.mg-window [name="new.playerNear"]').click()
+    around = values(mission, 'playerNear')['around']
+    assert around['kind'] == 'zone' or around == {'kind': 'group', 'id': patrol}
+
+
+def test_a_sentence_that_lost_all_that_it_named_is_put_right_in_one_touch(tab):
+    mission = tab()
+    add(mission, 'reactToLosses')
+    lost = values(mission, 'reactToLosses')
+    refs = [{'kind': 'group', 'id': lost[field]} for field in ('groupId', 'spawnId')]
+    mission.ask('delete_objects', refs=refs, evenIfReferenced=True)
+    mission.tab('mission')
+    mission.tab('triggers')
+    take = mission.page.get_by_role('button', name=re.compile('^Prendre '))
+    assert [problem['code'] for problem in sentences(mission)[0]['problems']] == ['REFERENCE_GONE'] * 2 and take.count() == 1
+    step(mission, take.click)
+    assert 'REFERENCE_GONE' not in [problem['code'] for problem in sentences(mission)[0]['problems']]
+
+
 def test_who_is_there_already_is_said_with_a_distance_that_suits(tab):
     mission = tab()
     add(mission, 'playerNear')
