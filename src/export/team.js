@@ -5,8 +5,8 @@
  * @typedef {{ group: import('../core/views.js').GroupView, role: import('../core/roles.js').FlightRole, crew: 'players' | 'ai',
  *   startS: number, takeOffS: number, onStationS: number, untilS: number, atS: number | null, targetId: number | null,
  *   isOld: boolean }} Member  in seconds from the start of the mission: the engines, the take-off, over its place, away from it; `atS`:
- *   over the objective, for those that go there; `targetId`: the group that it goes for, when it is not the objective; `isOld`: it no
- *   longer flies at these hours
+ *   over the objective, for those that go there; `targetId`: the group that it goes for, when it does not go over the objective; `isOld`:
+ *   it no longer flies at these hours
  * @typedef {{ side: string, atS: number, commonMhz: number | null, isOld: boolean, members: Member[] }} Team  `atS`: the hour that all the
  *   others are set by, that of the main flight over the objective; `commonMhz`: the frequency that they share; the members come in the
  *   order in which they arrive

@@ -159,7 +159,8 @@ const isPartOf = ({ name, meta }, part) => part.name === name || (Boolean(meta?.
 function goalOf(state, flight, terrain) {
   const parts = teamIn(state),
     part = parts.find((one) => isPartOf(flight, one)),
-    own = Number.isInteger(part?.targetId) && groupById(state, part.targetId),
+    isObjective = part?.targetId === state.meta.objective?.group,
+    own = Number.isInteger(part?.targetId) && !isObjective && groupById(state, part.targetId),
     met = meetingPlace(state, flight, terrain),
     // a column that drives is met on its way by the others: where it starts, it is no danger to this one either
     place = own ? { x: own.x, y: own.y, rolls: met?.rolls } : met;
@@ -169,7 +170,7 @@ function goalOf(state, flight, terrain) {
 
 /** The site that a flight keeps silent from its racetrack, as long as both are there. */
 function huntedBy(state, { targetId, onStationS, atS }) {
-  const hunted = groupById(state, targetId ?? state.meta.objective?.group);
+  const hunted = Number.isInteger(targetId) && groupById(state, targetId);
   return hunted && atS === undefined && Number.isFinite(onStationS) ? [{ site: siteOf(hunted), fromS: onStationS + SILENT_AFTER_S }] : [];
 }
 

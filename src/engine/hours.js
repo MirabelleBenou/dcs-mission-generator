@@ -51,7 +51,8 @@ export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(fr
 const startUpS = ({ category }) => SESSION[category].startUpMin * 60;
 
 /**
- * @param {object[]} flights with their routes: `key` is the point where each has its hour, `last` the one where it leaves its place
+ * @param {object[]} flights with their routes: `key` is the point where each has its hour, `last` the one where it leaves its place;
+ *   `afterS` when it comes so long after the one that it follows
  * @param {{ sessionMin: number, notBeforeS: number }} need
  * @returns {object[]} the flights, each with `hours`: { objectiveS, startS, takeOffS, onStationS, untilS, endS }, where `objectiveS` is H,
  *   and `overS` for those that go over the objective
@@ -60,7 +61,7 @@ export function settleHours(flights, { sessionMin, notBeforeS }) {
   const ledOf = ({ leads }) => flights.find((f) => f.slot === leads);
   const beforeS = (flight) => {
     const led = ledOf(flight);
-    return led ? beforeMin(led, sessionMin) * 60 + flyingS(led, 1, led.route.key) : beforeMin(flight, sessionMin) * 60;
+    return led ? beforeS(led) + flyingS(led, 1, led.route.key) : beforeMin(flight, sessionMin) * 60 - (flight.afterS ?? 0);
   };
   const readyS = (f) => startUpS(f) + flyingS(f, 0, f.route.key);
   const atS = Math.ceil(Math.max(notBeforeS, ...flights.map((f) => readyS(f) + beforeS(f))) / 60) * 60;

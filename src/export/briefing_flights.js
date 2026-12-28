@@ -50,7 +50,7 @@ function targetText(words, { role, target, aim, atS, isOld }) {
     return words.say('team.target', { target: words.ofThing(target.thing, 'the', { system: target.system }), at });
   }
   if (aim === 'objective' && atS !== null && !isOld) return ''; // its hour has just said it
-  const what = aim === 'objective' ? 'team.objective' : role === 'sead' ? 'team.radars' : aim ? 'team.defences' : null;
+  const what = aim === 'objective' ? 'team.objective' : !aim ? null : role === 'sead' ? 'team.radars' : 'team.defences';
   return what ? words.say('team.target', { target: words.say(what), at: '' }) : '';
 }
 

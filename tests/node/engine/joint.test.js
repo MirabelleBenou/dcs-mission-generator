@@ -136,9 +136,9 @@ test('each flight has its own frequency, and all of them one: in the bands of th
   const tableOf = ({ id }) => indexOf(after.docs.mission.root).groups.get(id).table;
   const channels = (g) => [1, 2].map((n) => get(tableOf(g), 'units', 1, 'Radio', 1, 'channels', n));
   assert.deepEqual(all.slice(0, 3).map(channels), all.slice(0, 3).map((g) => [g.frequencyMhz, commonMhz]));
-  // where our tables do not know the radios, DCS has the last word
-  const unknown = play(joint({ players: { flights: [HINDS, { ...EAGLES, role: 'cap' }] } }), syria).after;
-  assert.equal(teamIn(unknown).commonMhz, undefined);
+  // where our tables do not know the radios, everybody stays around what DCS gives such an aircraft
+  const unknown = teamIn(play(joint({ players: { flights: [HINDS, { ...EAGLES, role: 'cap' }] } }), syria).after);
+  assert.ok(unknown.commonMhz >= 118 && unknown.commonMhz <= 148);
 });
 
 test('an escort goes with the attack, not with helicopters: over these, it keeps the sky', () => {

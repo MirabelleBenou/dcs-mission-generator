@@ -93,7 +93,8 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     if (isSaidSo && !isOnAxis) say('M9 not on the axis', g, Math.round(away));
   });
   const site = all.find((g) => g.id === after.meta.objective?.group)?.meta?.site;
-  const flown = { after, site, order, result, objective, terrain, rangeOf, weights, foes: all.filter((g) => g.side === enemy) };
+  const flown = { after, site, order, result, objective, terrain, rangeOf, weights, loadouts: tables.loadouts,
+    foes: all.filter((g) => g.side === enemy) };
   if (!order.objective.sam && !order.objective.groupId) checkMissiles(ofEnemy, order, flown, say);
   const placed = drawn.filter(onGround).reduce((sum, g) => sum + g.units.length, 0);
   if (placed > MOST_GROUND_UNITS) say('too many units', null, placed);
@@ -203,9 +204,10 @@ const firstFlight = (drawn) => drawn.filter((g) => g.players).sort((a, b) => ((a
 const arrivalOf = (drawn) => (firstFlight(drawn) || { route: [] }).route.find((p) => p.name === 'IP');
 
 /** Without somebody to hunt its radar, no battery of medium range; in an easy mission, nothing past an SA-8. */
-function checkMissiles(foes, order, { rangeOf, weights }, say) {
+function checkMissiles(foes, order, { rangeOf, weights, loadouts }, say) {
   const { flights, kind } = order.players;
-  const hunts = flights.some((f) => f.type && (weights.aircraft[f.type] || {}).sead) || (!flights.length && kind === 'plane');
+  const isArmed = (f) => weights.aircraft[f.type]?.sead || (loadouts.types[f.type] ?? []).some((l) => l.roles.includes('sead'));
+  const hunts = flights.some((f) => f.type && isArmed(f)) || (!flights.length && kind === 'plane');
   if (flights.some((f) => f.groupId)) return;
   foes.filter((g) => g.category === 'vehicle').forEach((g) => {
     const reach = rangeOf(g);

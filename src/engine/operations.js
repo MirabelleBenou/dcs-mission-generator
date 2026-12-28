@@ -2,7 +2,6 @@
 
 import { pathLength } from '../core/geo.js';
 import { startValues } from '../core/triggers/recipes.js';
-import { taskOf } from '../core/tasks.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
 import { channelsFor, tuneTeam } from './frequencies.js';
@@ -10,6 +9,7 @@ import { GENRES } from './genres.js';
 import { roundDeg, roundM } from './geometry.js';
 import { flyingS } from './hours.js';
 import { createNamer, kindOfSlot } from './names.js';
+import { deedOf, roleOfAi } from './tasks.js';
 import { pieceOf, templateInput } from './templates.js';
 import {
   whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyPad, whyRoute,
@@ -239,6 +239,7 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
   const start = base.airfield ? { start: 'parkingCold', airbaseId: base.airfield.id }
     : base.isOnPad ? { start: 'parkingCold', padId } : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
   const isAi = crew === 'ai';
+  const deed = isAi && hours ? deedOf(world, flight) : null;
   const noteFor = (groupId) => ({
     groupId, points: points.map(notedPoint), start: base.airfield ? { airbaseId: base.airfield.id } : placeOf(base),
     ...(hours && { role: flight.teamRole }),
@@ -246,10 +247,13 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
   if (flight.group) {
     const { id: groupId, name } = flight.group;
     if (flight.isMoved || (isAi && flight.isMovable)) {
+      // from the new start, at the new hour, the last route may ask for what nobody can do
+      push('set_route', { groupId, points: [], touch: false });
       push('set_start', { groupId, ...start, ...(isAi && hours && { startS: hours.startS }), touch: false });
     }
     push('set_route', { groupId, points, touch: false });
-    return { ref: groupId, name, noted: noteFor(groupId) };
+    if (deed?.task) push('set_task', { groupId, task: deed.task, touch: false });
+    return { ref: groupId, name, noted: noteFor(groupId), deed };
   }
   const { side } = world.order;
   const name = nameFor('flight');
@@ -259,7 +263,8 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
     ...start, ...(isAi && { startS: hours.startS }), name, route: points,
     meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight, scene.objective) },
   });
-  return { index, ref: `$${index}.groupId`, name, noted: noteFor(`$${index}.groupId`) };
+  if (deed?.task) push('set_task', { groupId: `$${index}.groupId`, task: deed.task, touch: false });
+  return { index, ref: `$${index}.groupId`, name, noted: noteFor(`$${index}.groupId`), deed };
 }
 
 /** What is known again of a point: where it is, and at what hour or at what pace one comes to it. */
@@ -303,51 +308,32 @@ function hourOfFirst({ overS, route: { points }, kmh }) {
   return Math.round(overS - pathLength(points.slice(1, over + 1)) / 1000 / kmh * 3600);
 }
 
-/** What the AI only knows by its place: a bridge, a building, a runway, and what has no vehicle. */
-function isPlace({ isObjective, group, units = [], template }) {
-  if (!isObjective) return false;
-  return group ? group.category === 'static' : !template || units.every((u) => u.category === 'static');
-}
-
-/**
- * The AI goes for a group with the task of close support, and for a place with that of a strike: DCS gives nothing else to each. A plane
- * that attacks takes the one that its target asks for, when its type has it.
- */
-function roleOfAi(tables, { type, category, part, role, target }) {
-  if (category !== 'plane' || !['main', 'attack'].includes(part) || role === 'sead') return role;
-  const wanted = isPlace(target) ? 'strike' : 'cas';
-  return taskOf(tables, category, type, wanted) ? wanted : role;
-}
-
 /**
  * What the flights of a team do once they are there. Players know it from their briefing, and see their racetrack; the AI needs to be told.
  * @param {{ [slot: string]: { ref?: number|string } }} written the group of each flight whose route is ours
  * @param {(target: object) => number|string} idOf the group that a target is
  * @returns {object[]} what the AI cannot do
  */
-function writeTasks({ world, push }, flights, written, idOf) {
+function writeTasks({ push }, flights, written, idOf) {
   const refused = [];
   flights.filter((f) => written[f.slot].ref !== undefined).forEach((flight) => {
-    const { part, crew, target, route, hours, type } = flight;
-    const { ref: groupId } = written[flight.slot];
+    const { part, target, route, hours, type } = flight;
+    const { ref: groupId, deed } = written[flight.slot];
     const tell = (index, task, params, until) => push('add_task', { groupId, index, task, params, ...(until && { until }), touch: false });
-    const isAi = crew === 'ai';
-    if (isAi && part === 'sead' && target) tell(route.key, 'engageGroup', { targetId: idOf(target), weapon: 'antiRadarMissiles' });
+    const job = deed?.job;
+    if (job === 'engageGroup') tell(route.key, job, { targetId: idOf(target), weapon: 'antiRadarMissiles' });
     if (isOnStation(flight)) {
       const { altM } = altitudeOf(flight);
       tell(route.key, 'orbit', { pattern: 'raceTrack', altM, speedKmh: flight.kmh }, { atS: hours.untilS });
     }
-    if (!isAi) return;
     const led = flights.find((f) => f.slot === flight.leads);
-    if (part === 'escort' && written[led.slot].ref !== undefined) {
-      const params = { targetId: written[led.slot].ref, engageWithinKm: ESCORT_WITHIN_KM, untilIndex: led.route.last };
-      tell(route.key, 'escort', params);
+    if (part === 'escort' && job && written[led.slot].ref !== undefined) {
+      const params = { targetId: written[led.slot].ref, untilIndex: led.route.last };
+      tell(route.key, job, { ...params, ...(job === 'escort' && { engageWithinKm: ESCORT_WITHIN_KM }) });
     }
-    if (part !== 'main' && part !== 'attack') return;
-    const isStrike = flight.category === 'plane' && roleOfAi(world.tables, flight) === 'strike';
-    if (isStrike) tell(route.key - 1, 'bombPoint', { pos: placeOf(target) });
-    else if (!isPlace(target)) tell(route.key - 1, 'attackGroup', { targetId: idOf(target) });
-    else refused.push({ role: 'flight', code: 'AI_CANNOT_STRIKE', params: { type } });
+    if (job === 'bombPoint') tell(route.key - 1, job, { pos: placeOf(target) });
+    if (job === 'attackGroup') tell(route.key - 1, job, { targetId: idOf(target) });
+    if (deed?.code) refused.push({ role: 'flight', code: deed.code, params: { type } });
   });
   return refused;
 }
@@ -380,7 +366,8 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
       return {
         slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
         startS, takeOffS, onStationS, untilS, ...(isOver && { atS: onStationS }),
-        ...(target && !target.isObjective && { targetId: idOf(target) }), why: whyRoute(flight, scene.objective),
+        // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not
+        ...(target && (part === 'sead' || !target.isObjective) && { targetId: idOf(target) }), why: whyRoute(flight, scene.objective),
       };
     }),
   };

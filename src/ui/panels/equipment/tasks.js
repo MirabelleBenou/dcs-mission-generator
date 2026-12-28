@@ -1,4 +1,5 @@
 /** What a group is told along its route: a list of sentences, point by point, and one list to add another. */
+import { roleFor, targetKind } from '../../../core/job-roles.js';
 import { loadTables } from '../../../core/tables.js';
 import { groupById, tasksAt } from '../../../core/views.js';
 import { el } from '../../dom.js';
@@ -7,7 +8,7 @@ import { note, section, select } from '../../kit.js';
 import { sortable } from '../../sortable.js';
 import { taskName } from '../../words.js';
 import { act, tryTo } from '../run.js';
-import { ASKED, FAMILIES, givingOf, roleFor, suggestions, targetKind } from './jobs.js';
+import { ASKED, FAMILIES, givingOf, suggestions } from './jobs.js';
 import { pickTarget } from './target.js';
 import { openTask, taskCard } from './task_card.js';
 import { isSeen, pointName, sentenceOf } from './words.js';

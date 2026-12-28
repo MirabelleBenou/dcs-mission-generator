@@ -7,22 +7,28 @@ import { typeInfo } from '../core/tables.js';
 const POOLS = [{ from: 262, to: 398, step: 0.5 }, { from: 125, to: 148, step: 0.25 }];
 /** Two that are closer than this are heard one over the other. */
 const APART_MHZ = 1;
+/** Around what DCS gives to an aircraft whose radios our tables do not know. */
+const USUAL_BANDS = [[118, 148]];
+const OWN_STEP_MHZ = 0.1;
 
 /**
  * @param {() => number} random
  * @param {{ slot: string, type: string, category: string, group?: object }[]} flights one that was there keeps its own
  * @param {{ tables: object, taken: number[] }} context taken: those that the mission uses already
- * @returns {{ commonMhz: number|null, bySlot: Record<string, number> }} an aircraft whose radios our tables do not know keeps what DCS
- *   gives it
+ * @returns {{ commonMhz: number|null, bySlot: Record<string, number> }} commonMhz: null when no frequency is in the radios of all of them
  */
 export function tuneTeam(random, flights, { tables, taken }) {
   const used = [...taken];
-  const bandsOf = ({ category, type }) => typeInfo(tables, category, type)?.bandsMhz ?? [];
-  const known = flights.filter((f) => bandsOf(f).length);
+  const bandsOf = ({ category, type }) => {
+    const known = typeInfo(tables, category, type)?.bandsMhz ?? [];
+    return known.length ? known : USUAL_BANDS;
+  };
   const hears = (mhz) => (f) => bandsOf(f).some(([low, high]) => mhz >= low && mhz <= high);
   const pick = (those) => {
-    for (const { from, to, step } of POOLS) {
-      const free = Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step)
+    // the first radios had a few megahertz of their own
+    const own = those.length > 1 ? [] : bandsOf(those[0]).map(([from, to]) => ({ from, to, step: OWN_STEP_MHZ }));
+    for (const { from, to, step } of [...POOLS, ...own]) {
+      const free = Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => Math.round((from + i * step) * 1000) / 1000)
         .filter((mhz) => used.every((other) => Math.abs(other - mhz) >= APART_MHZ) && those.every(hears(mhz)));
       if (!free.length) continue;
       const mhz = free[Math.floor(random() * free.length)];
@@ -31,8 +37,8 @@ export function tuneTeam(random, flights, { tables, taken }) {
     }
     return null;
   };
-  const commonMhz = known.length > 1 ? pick(known) : null;
-  const own = known.filter((f) => !f.group).map((f) => [f.slot, pick([f])]).filter(([, mhz]) => mhz !== null);
+  const commonMhz = flights.length > 1 ? pick(flights) : null;
+  const own = flights.filter((f) => !f.group).map((f) => [f.slot, pick([f])]).filter(([, mhz]) => mhz !== null);
   return { commonMhz, bySlot: Object.fromEntries(own) };
 }
 

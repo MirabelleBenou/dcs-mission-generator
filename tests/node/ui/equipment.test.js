@@ -6,6 +6,7 @@ import { assign, fromJS, get, list, parseLua, serialize, setIn } from '../../../
 import { saveGroup } from '../../../src/core/edit.js';
 import { radiosOf } from '../../../src/core/equipment.js';
 import { createStore } from '../../../src/core/store.js';
+import { roleFor, targetKind } from '../../../src/core/job-roles.js';
 import { mayDo } from '../../../src/core/jobs.js';
 import { entriesOf, deedOf } from '../../../src/core/entries.js';
 import { groupById } from '../../../src/core/views.js';
@@ -13,7 +14,7 @@ import { indexOf } from '../../../src/core/walk.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { fittingsIn, radiosIn } from '../../../src/ui/panels/equipment/carried.js';
 import { whatPasses } from '../../../src/ui/panels/equipment/copy.js';
-import { ASKED, FAMILIES, givingOf, roleFor, suggestions, targetKind } from '../../../src/ui/panels/equipment/jobs.js';
+import { ASKED, FAMILIES, givingOf, suggestions } from '../../../src/ui/panels/equipment/jobs.js';
 import { cutName, shortNames } from '../../../src/ui/panels/equipment/weapon_names.js';
 import { handMadeTerrain, smallStore, tables } from '../core/helpers.js';
 

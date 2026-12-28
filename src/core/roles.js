@@ -25,6 +25,7 @@ export const roleOptions = (type, year, tables) => FLIGHT_ROLES.map(role => ({ r
 function whyNot({ role, armedFor }, type, year, tables) {
   const known = loadoutsOf(tables, type), fit = known.filter(({ roles }) => roles.some(name => armedFor.includes(name)));
   if (!taskOf(tables, tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane', type, role)) return { code: 'NO_TASK', params: {} };
+  if (tables.loadouts.unarmed.includes(type)) return { code: 'NO_WEAPON', params: {} };
   if (!known.length) return null;                             // its loadouts are not in our tables: the user knows better
   if (!fit.length) return { code: 'NO_WEAPON', params: {} };
   const first = Math.min(...fit.map(({ from }) => from));
