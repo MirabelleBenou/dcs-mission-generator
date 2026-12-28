@@ -124,6 +124,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
   if (!found) warnings.push({ code: 'SIDE_ASSUMED', params: { side }, refs: [] });
   warnOtherFlights(enemy, warnings);
   const objective = site && objectiveOf(context, site),
+    team = teamToldOf(context, all, side, { placed, site }),
     secrets = {
       groups: intel === 'exact' ? [] : enemy,
       objective: site && !objective.ours ? { x: site.x, y: site.y, place: objective.place } : null,
@@ -144,7 +145,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     winds: windsOf(context, side, flights),
     objective,
     story: story && toldOf(context, story),
-    team: teamToldOf(context, all, side, { placed, site }),
+    team,
     wing: wingToldOf(context, all, side, { placed, site }),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
@@ -152,7 +153,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     friends: friendsOf(context, all, side, objective)
       .filter(({ id }) => id !== story?.friends?.id)
       .map(({ seen }) => seen),
-    flights: tellRoutes(flights, intel, site, secrets, warnings),
+    flights: tellRoutes(flights, intel, site, secrets, warnings).map((flight) => atItsHours(flight, team)),
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),
@@ -204,6 +205,16 @@ function teamToldOf(context, all, side, { placed, site }) {
     };
   });
   return { atS: team.atS, commonMhz: team.commonMhz, isOld: team.isOld, members };
+}
+
+/**
+ * A flight whose route leaves out its engines is told at the hours of its team, at each of its points: whatever is written from the picture
+ * reads the same ones.
+ */
+function atItsHours(flight, team) {
+  const { lateS, isOld } = team?.members.find(({ id }) => id === flight.id) ?? {};
+  if (!lateS || isOld) return flight;
+  return { ...flight, route: flight.route.map((point) => ({ ...point, etaS: point.etaS + lateS })) };
 }
 
 /**

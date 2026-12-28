@@ -55,7 +55,7 @@ function say(why) {
 }
 
 const wishOf = (app, more) => ({ side: sideOfPlayers(app) ?? 'blue', language: language(), toldAs: group => toldAs(app, group), ...more });
-const contextOf = ({ store: { state } }) => ({ state, tables: loadTables() });
+const contextOf = ({ store: { state }, terrain }) => ({ state, tables: loadTables(), terrain });
 
 /** What a new sentence would say here. @param {{ calls?: number }} [more] @returns {import('../../../core/triggers/starts.js').Start} */
 export const start = (app, recipe, more) => startOf(contextOf(app), recipe, wishOf(app, more));

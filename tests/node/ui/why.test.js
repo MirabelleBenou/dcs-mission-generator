@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { before, test } from 'node:test';
 import { createStore } from '../../../src/core/store.js';
 import { loadTables } from '../../../src/core/tables.js';
+import { timesOf } from '../../../src/core/session.js';
 import { groups } from '../../../src/core/views.js';
 import { distance } from '../../../src/core/geo.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
@@ -127,4 +128,43 @@ test('a number says one or several, and a type that nobody knows says its name',
   assert.equal(checksSummary([good, good, toSee]), '2 bons, 1 à voir');
   assert.match(whyNotLooked('unknownType', { types: ['T-55'] }), /T-55\.$/);
   assert.equal(whyNotLooked('noPlayers'), 'Aucun vol de joueurs.');
+});
+
+test('the way of a flight takes as long before and after somebody has touched it, and what is waited is said apart', () => {
+  const flights = [{ type: 'Mi-24P', count: 4, role: 'strike' }, { type: 'F-4E-45MC', count: 2, role: 'strike', crew: 'ai' },
+    { type: 'Mirage-F1CE', count: 2, role: 'cap', crew: 'ai' }];
+  const waited = new Set();
+  for (const [seed, players] of [['A', { flights }], ['B', { flights }], ['C', undefined], ['D', undefined]]) {
+    const { after } = play(orderWith({ seed, sessionMin: 90, ...(players && { players }) }), terrain, blank());
+    const store = createStore(after, { terrain, tables }), all = groups(after).filter(({ meta }) => says(meta?.why, 'ROUTE'));
+    assert.ok(all.length, seed);
+    for (const { id, name, frequencyMhz, meta } of all) {
+      const ways = () => says(ofGroup(store, groups(store.state).find(group => group.id === id)), 'ROUTE'), before = ways();
+      const { lengthM, minutes } = says(meta.why, 'ROUTE').params;
+      assert.ok(Math.abs(before.params.minutes - minutes) <= 1, `${seed} ${name}: ${before.params.minutes} min, drawn as ${minutes}`);
+      assert.ok(Math.abs(before.params.lengthM - lengthM) <= 200, `${seed} ${name}: ${before.params.lengthM} m, drawn as ${lengthM}`);
+      assert.ok(store.run('set_group', { groupId: id, frequencyMhz: frequencyMhz + .5 }).ok);
+      assert.deepEqual(ways(), before, `${seed} ${name}`);
+      if (before.params.groundMin) waited.add('ground');
+      if (before.params.airMin) waited.add('air');
+    }
+  }
+  assert.deepEqual([...waited].sort(), ['air', 'ground']);
+});
+
+test('106 km at 180 km/h take 35 minutes, whatever is waited before; the sentence tells one from the other', () => {
+  const at = (km, etaS, more) => ({ x: km * 1000, y: 0, speedKmh: 180, etaS, speedLocked: true, ...more });
+  const start = at(0, 0, { type: 'parkingCold', timeLocked: true }), end = at(106.2, 3184), said = params => whyText({ code: 'ROUTE',
+    params: { lengthM: 106200, minutes: params.flownMin, ...params } }).replaceAll('\u00a0', ' ');
+  const straight = timesOf([start, at(28, 560), { ...end, etaS: 2124 }]);
+  assert.deepEqual(straight, { flownMin: 35, groundMin: 0, airMin: 0 });
+  assert.equal(said(straight), 'Route de 106 km, 35 min de vol');
+  const late = timesOf([start, at(28, 1620, { timeLocked: true, speedLocked: false }), end]);
+  assert.deepEqual(late, { flownMin: 35, groundMin: 18, airMin: 0 });
+  assert.equal(said(late), 'Route de 106 km, 35 min de vol, après 18 min au sol');
+  // the DCS editor makes the speed out of the hour: nobody flies at 62 km/h to be on time
+  assert.deepEqual(timesOf([start, at(28, 1620, { timeLocked: true, speedLocked: false, speedKmh: 62 }), end]), late);
+  const held = timesOf([start, at(28, 560), at(38, 760 + 1200, { timeLocked: true }), at(106.2, 3324)]);
+  assert.deepEqual(held, { flownMin: 35, groundMin: 0, airMin: 20 });
+  assert.equal(said(held), 'Route de 106 km, 35 min de vol, plus 20 min d’attente en l’air');
 });
