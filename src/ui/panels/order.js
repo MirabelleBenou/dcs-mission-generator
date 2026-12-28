@@ -13,7 +13,7 @@ import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
 import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces } from './asked.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -163,10 +163,10 @@ function placedText(state) {
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
   const state = app.store?.state ?? blankMission(tables, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
-  const drawn = draw(engineOrder(form, state), { terrain, state, tables, tries });
+  const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
   const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
-  const batch = { label: 'op.generate', operations: [...drawn.operations,
+  const batch = { label: 'op.generate', operations: [...withPlaces(drawn.operations, asked, state),
     ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };
   const tried = store.run('apply_batch', { ...batch, dryRun: true });
   if (!tried.ok) return refusalText(tried.error);

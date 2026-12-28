@@ -4,8 +4,8 @@
  */
 import { offset } from '../../core/geo.js';
 import { f10Drawings } from '../../export/f10.js';
+import { sidedLayers } from '../layer_sides.js';
 import { drawnLayers, onLayers, showLayers, shownLayers } from '../rp.js';
-import { sideOfPlayers } from '../titles.js';
 
 const NONE = [];
 
@@ -20,8 +20,9 @@ export function followDrawings(app) {
     before = JSON.stringify(drawnLayers());
   };
   onLayers(() => {
-    const layers = drawnLayers(), now = JSON.stringify(layers);
+    const drawn = drawnLayers(), now = JSON.stringify(drawn);
     if (!app.store || now === before) return;
+    const layers = sidedLayers(app, drawn);             // the Route Planner knows nothing of sides
     [shown, before] = [layers, now];
     app.session.run('set_drawings', { layers }, 'op.draw');
   });
@@ -35,8 +36,10 @@ export function followDrawings(app) {
  * @param {import('../app.js').App} app
  */
 export function placesDrawn(app) {
-  const { state } = app.store, seen = { ...state, meta: { ...state.meta, drawings: shownLayers() } };
-  // what the user drew himself counts before there is a side to see it
-  return f10Drawings(seen, { side: sideOfPlayers(app) ?? 'blue' }).drawings.flatMap(({ points, pos, radiusM = 0 }) =>
+  const { state } = app.store;
+  // what the user drew himself counts before he has said who it is for
+  const toWhom = ({ to, source }) => to ?? (source.kind === 'drawn' ? 'all' : null);
+  const drawings = sidedLayers(app, shownLayers()).map(layer => ({ ...layer, to: toWhom(layer) }));
+  return f10Drawings({ ...state, meta: { ...state.meta, drawings } }).drawings.flatMap(({ points, pos, radiusM = 0 }) =>
     points ?? [0, 90, 180, 270].map(deg => offset(pos, deg, radiusM)));
 }

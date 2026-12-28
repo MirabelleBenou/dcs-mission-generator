@@ -3,7 +3,7 @@
  * worked out again from the places and the paces, with nothing borrowed from the generator; what it told is then compared with them.
  */
 import { groups, tasksAt } from '../../../src/core/views.js';
-import { teamOf } from '../../../src/export/team.js';
+import { teamOf } from '../../../src/core/team.js';
 import { WAY } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

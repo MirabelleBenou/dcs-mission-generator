@@ -5,7 +5,7 @@
 import { sentencesOf } from './ours.js';
 import { problemsOf } from './check.js';
 import { completeValues } from './recipes.js';
-import { startOf } from './starts.js';
+import { happens, startOf } from './starts.js';
 
 const MOST = 3;
 /** By genre, from the one that suits it best. The end of the mission closes each list. */
@@ -41,11 +41,15 @@ export function proposalsFor(ctx, wish) {
   return found.sort((a, b) => (a.recipe === LAST) - (b.recipe === LAST));
 }
 
-/** The sentence with what it starts from, when there is nothing to say against it. Its group waits only once it is written. */
+/**
+ * The sentence with what it starts from, when there is nothing to say against it and it comes about for somebody. Its group waits only once
+ * it is written.
+ */
 function ready(ctx, recipe, wish) {
   const { values } = startOf(ctx, recipe, wish);
   if (!values) return null;
   const complete = completeValues(ctx, recipe, values);
   const problems = problemsOf(ctx.state, { recipe, values: complete, made: { keys: {} } });
-  return problems.some(({ code }) => code !== 'THERE_AT_ONCE') ? null : { recipe, values };
+  if (problems.some(({ code }) => code !== 'THERE_AT_ONCE') || !happens(ctx, complete, wish)) return null;
+  return { recipe, values };
 }

@@ -100,8 +100,9 @@ test('twelve flights at most are drawn, and those of one way are named together'
 });
 
 test('of the drawings, it has those that the side sees on its F10 map', () => {
-  const drawings = ['ours', 'theirs', 'all', 'mine'].map((id) => layer(id, `Zone ${id}`)),
-    state = withMeta(strike().state, { drawings, drawingsFor: { ours: 'blue', theirs: 'red', all: 'all', mine: 'nobody' } });
+  const viewers = { ours: 'blue', theirs: 'red', all: 'all', mine: 'nobody', unsaid: null },
+    drawings = Object.entries(viewers).map(([id, to]) => ({ ...layer(id, `Zone ${id}`), to })),
+    state = withMeta(strike().state, { drawings });
   const seen = (side) => textsOn(mapPicture(state, { side })).filter((text) => text.startsWith('Zone'));
   assert.deepEqual([seen('blue').sort(), seen('red').sort()], [['Zone all', 'Zone ours'], ['Zone all', 'Zone theirs']]);
 });
@@ -113,6 +114,9 @@ test('what somebody typed cannot break the picture, and a long title is cut', ()
   const texts = textsOn(mapPicture(strike({ title: 'La très longue histoire '.repeat(6) }).state, {})),
     cut = texts.find((text) => text.startsWith('La très'));
   assert.ok(cut.length < 50 && cut.endsWith('…'), cut);
+  // a picture that has half of a character, or a sign that XML has no place for, does not open at all
+  for (const odd of [`${'T'.repeat(44)}\u{1f681} and more`, 'A\u000bB\u0001', '\ud83d'])
+    assert.doesNotMatch(mapPicture(strike({ title: odd }).state, {}), /\p{Surrogate}|[\u0000-\u001f]/u);
 });
 
 test('each side that plays has its own map, and only when it is wanted', () => {

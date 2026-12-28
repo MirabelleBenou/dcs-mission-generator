@@ -6,10 +6,12 @@ import { el } from './dom.js';
 import { groupRef, heldBy } from './held.js';
 import { t } from './i18n.js';
 import { button, confirmLoss, message, openWindow } from './kit.js';
+import { outOfOrder } from './panels/asked.js';
 import { sayRefusal } from './refusals.js';
 import { isSiteLocked, isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
 import { askSentences } from './spoken_of.js';
 import { groupOfRef } from './titles.js';
+import { anyTypeName } from './words.js';
 
 const BESIDE_M = [500, 1000, 2000];
 
@@ -47,13 +49,22 @@ export async function removeAnd(session, refs, label, after = []) {
   if (!said) return;
   const run = evenIfReferenced => session.store.run('apply_batch',
     { label, operations: [...said.before, { op: 'delete_objects', input: { refs, evenIfReferenced } }, ...after] }, label);
+  const { state } = session.store, done = result => result.ok && sayOutOfOrder(state, session.store.state);
   const result = run(false);
-  if (result.ok) return;
+  if (result.ok) return void done(result);
   const { code, params } = result.error.params;
   if (code !== 'STILL_REFERENCED') return void sayRefusal(result.error);
-  if (params.references.every(said.isKnown)) return void run(true);
+  if (params.references.every(said.isKnown)) return void done(run(true));
   const text = citedText(params.references);
-  if (await confirmLoss({ title: t('delete.named.title'), text, verb: t('delete.named.verb') })) run(true);
+  if (await confirmLoss({ title: t('delete.named.title'), text, verb: t('delete.named.verb') })) done(run(true));
+}
+
+/** A flight that the generator was asked for would come back with the next draw: it is no longer asked for, and that is said. */
+function sayOutOfOrder(before, after) {
+  const said = outOfOrder(before, after);
+  if (!said) return;
+  const { again } = said, flight = again && `${again.count} × ${anyTypeName(again.type)}`;
+  message(!again ? t('delete.outOfOrder') : t(again.crew === 'ai' ? 'delete.lastFlight' : 'delete.lastPilots', { flight }));
 }
 
 /** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */

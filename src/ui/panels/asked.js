@@ -26,7 +26,52 @@ export function freshOrder() {
 /** What the form held at the last draw of a mission, or null. The first missions knew no other genre than the strike. */
 export function lastForm(state) {
   const form = state.meta.generator?.order?.form;
-  return form ? { genre: 'strike', ...form } : null;
+  return form ? { genre: 'strike', ...form, ...(form.flights && { flights: cardsLeft(state, form.flights) }) } : null;
+}
+
+// ---- a flight that is taken off the map goes out of the order
+
+const isPiloted = ({ crew }) => crew !== 'ai';
+
+/** Was this card placed, and its flight taken away since? A mission drawn before the cards were noted says nothing of it. */
+function isOffMap(state, { placed }) {
+  const group = placed === undefined ? null : groupById(state, placed);
+  return placed !== undefined && !(isDrawn(group ?? {}) && group.meta.role === 'flight');
+}
+
+/** The cards whose flight still stands, or never did. An order keeps somebody to fly: the first of its pilots, else its first flight. */
+function cardsLeft(state, cards) {
+  const left = cards.filter(card => !isOffMap(state, card));
+  if (left.some(isPiloted) || (left.length && !cards.some(isPiloted))) return left;
+  const last = cards.find(isPiloted) ?? cards[0];
+  return cards.filter(card => card === last || left.includes(card));
+}
+
+/**
+ * What a change of the mission did to the order, for the flights that it took off the map.
+ * @returns {{ again: Object | null } | null}  null when the order asked for none of them; `again`: the card that it keeps all the same,
+ *   when it was the last one
+ */
+export function outOfOrder(before, after) {
+  const form = after.meta.generator?.order?.form;
+  if (!form?.withFlights || flightsThere(after, form.side).length) return null;
+  const gone = form.flights.filter(card => isOffMap(after, card) && !isOffMap(before, card));
+  if (!gone.length) return null;
+  const againIn = state => cardsLeft(state, form.flights).find(card => isOffMap(state, card)) ?? null, again = againIn(after);
+  return { again: again === againIn(before) ? null : again };
+}
+
+/** The operations of a draw, whose notes say which group each card became. @param {Object} asked  as `engineOrder` gives it */
+export function withPlaces(operations, asked, state) {
+  const { players: { flights }, form } = asked;
+  if (!form.withFlights || flightsThere(state, form.side).length) return operations;
+  const added = i => operations.findIndex(({ op, input }) => op === 'add_flight' && input.meta?.slot === `flight${i + 1}`);
+  const noted = (card, i) => {
+    const place = flights[i].groupId ?? added(i);
+    return place === -1 ? card : { ...card, placed: flights[i].groupId ?? `$${place}.groupId` };
+  };
+  const order = { ...asked, form: { ...form, flights: form.flights.map(noted) } };
+  return operations.map(one => (one.op === 'set_generator' ? { ...one, input: { ...one.input, order } } : one));
 }
 
 /** With a mission open, its year says the period, and its last draw the rest. */
@@ -63,7 +108,10 @@ function flightsKept(state, side) {
 /** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
 function flightsOf(form, state) {
   const kept = flightsKept(state, form.side), year = yearFor(state, form.period);
-  const ofCard = (flight, i) => kept.find(({ meta, units }) => meta.slot === `flight${i + 1}` && units[0]?.type === flight.type);
+  const isNoted = ({ id }) => form.flights.some(({ placed }) => placed === id);
+  // by the group that the card became; an older mission only says its place in the list
+  const ofCard = ({ type, placed }, i) => kept.find(group => group.units[0]?.type === type
+    && (placed === undefined ? !isNoted(group) && group.meta.slot === `flight${i + 1}` : group.id === placed));
   const cards = form.withFlights ? form.flights.map((flight, i) => ofCard(flight, i) ?? flight) : [];
   return [...cards, ...kept.filter(group => !cards.includes(group))]
     .map(one => (kept.includes(one) ? { groupId: one.id } : askedOf(one, year)));
@@ -114,6 +162,7 @@ export function engineOrder(form, state) {
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
     // in close support, our troops are the matter itself
     extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly && form.genre !== 'support' },
-    form,
+    // what each card becomes is noted once it is drawn: `withPlaces`
+    form: { ...form, flights: form.flights.map(({ placed, ...card }) => card) },
   };
 }

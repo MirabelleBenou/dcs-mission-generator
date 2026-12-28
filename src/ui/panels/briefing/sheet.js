@@ -60,7 +60,7 @@ function unsureOf(app, sentences) {
     ...all.filter(({ id, lateActivation }) => lateActivation && !called.has(id))
       .map(group => t('sheet.neverCalled', { name: groupTitle(group) })),
     story?.holdsMin && t('sheet.holds', { minutes: story.holdsMin }),
-    f10Drawings(state, told).drawings.length > 0 && t('sheet.f10'),
+    f10Drawings(state).drawings.length > 0 && t('sheet.f10'),
     wantsMaps(state) && t('sheet.map'),
     ...wrong.map(({ code, params }) => t('sheet.check', { title: firstText([`check.${code}`, 'check.other'], { code }),
       text: wrongText({ code, params }) })),

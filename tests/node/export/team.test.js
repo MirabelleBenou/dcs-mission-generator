@@ -8,7 +8,7 @@ import { writeBriefing } from '../../../src/export/briefing.js';
 import { withDcsTexts } from '../../../src/export/in_dcs.js';
 import { exportPackages } from '../../../src/export/packages.js';
 import { LEVELS } from '../../../src/export/picture.js';
-import { teamOf } from '../../../src/export/team.js';
+import { teamOf } from '../../../src/core/team.js';
 import { exportWork } from '../../../src/export/work.js';
 import { LANGUAGES } from '../../../src/export/words.js';
 import { assertKeeps, assertSound, contentsOf, outputsOf } from './checks.js';

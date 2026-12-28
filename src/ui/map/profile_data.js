@@ -12,7 +12,7 @@ import { isAircraft } from '../../core/kinds.js';
 import { roadLegs } from '../../core/route.js';
 import { groups } from '../../core/views.js';
 import { systemsOf } from '../../export/systems.js';
-import { teamOf } from '../../export/team.js';
+import { teamOf } from '../../core/team.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 
 const TILE_PX = 256;

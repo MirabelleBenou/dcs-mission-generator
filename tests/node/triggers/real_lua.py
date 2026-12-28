@@ -64,7 +64,12 @@ local function anyNear(zoneId, isWanted)
   for id, owner in pairs(owners) do if isWanted(owner.track) and near(id, zoneId) then return true end end
   return false
 end
-local function drive() for _, track in pairs(groups) do if not track.stopped and not track.late then track.clock = now end end end
+-- a group that a trigger brings in sets off from its first point then
+local function drive()
+  for _, track in pairs(groups) do
+    if not track.stopped and not track.late then track.clock = now - (track.behind or 0) end
+  end
+end
 local function tell(g, what, value) if groups[g] then groups[g][what] = value end end
 
 local known = {
@@ -92,7 +97,10 @@ local known = {
   a_set_flag_value = function(f, v) raise(f, v) end,
   a_inc_flag = function(f, v) raise(f, flag(f) + v) end,
   a_set_flag_random = function(f, low, high) raise(f, DRAWN) end,
-  a_activate_group = function(g) tell(g, 'late', false) end,
+  a_activate_group = function(g)
+    if groups[g] and groups[g].late then tell(g, 'behind', now - groups[g].points[1].t) end
+    tell(g, 'late', false)
+  end,
   a_group_stop = function(g) tell(g, 'stopped', true) end,
   a_group_resume = function(g) tell(g, 'stopped', false) end,
   a_explosion_marker = function(z) if tracks then log[#log][3], log[#log][4] = zone(z) end end,

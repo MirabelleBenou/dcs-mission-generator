@@ -3,17 +3,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { get, list, toJS } from '../../../src/core/lua.js';
 import { withMeta } from '../../../src/core/state.js';
-import { f10Drawings, f10Warnings, viewersOf, withF10 } from '../../../src/export/f10.js';
+import { f10Drawings, f10Warnings, layersFor, withF10 } from '../../../src/export/f10.js';
 import { toLatLon } from '../../../src/export/projection.js';
 import { GOAL, addSecrets, strike, tables } from './missions.js';
 
 const RADIANS = Math.PI / 180;
 const M_PER_NM = 1852;
 const PLACE = toLatLon('Syria', GOAL);
-const drawn = (items, more) => ({ id: 'mine', name: 'Plan', visible: true, source: { kind: 'drawn', file: '' }, items, ...more });
+const MINE = { id: 'mine', name: 'Plan', visible: true, source: { kind: 'drawn', file: '' }, to: 'blue' };
+const drawn = (items, more) => ({ ...MINE, items, ...more });
 const withLayers = (layers, state = strike().state) => withMeta(state, { drawings: layers });
 const USUAL = { id: 'a', name: '', color: '#123456', ...PLACE };
-const only = (item) => f10Drawings(withLayers([drawn([{ ...USUAL, ...item }])]), { side: 'blue' }).drawings;
+const only = (item) => f10Drawings(withLayers([drawn([{ ...USUAL, ...item }])])).drawings;
 
 /** Length and true heading from one place of the map to another, on the globe. */
 function onGlobe(from, to) {
@@ -75,40 +76,95 @@ test('a curve is closed and goes through its points; a text keeps its lines; wha
   const [text] = only({ type: 'text', text: ' Hold\r\nhere ', fg: '#ffffff', bg: '#000000', filled: true, size: 40 });
   assert.deepEqual([text.text, text.name, text.sizePx, text.fill], ['Hold\nhere', 'Hold here', 24, { colour: '#000000', opacity: 1 }]);
   const symbols = [{ type: 'symbol' }, { type: 'point' }, { type: 'point', name: 'Gate' }].map((item) => ({ ...PLACE, ...item }));
-  const { drawings, left } = f10Drawings(withLayers([drawn(symbols)]), { side: 'blue' });
-  assert.deepEqual([drawings.map((d) => d.text), left], [['Gate'], 2]);
+  const { drawings, left } = f10Drawings(withLayers([drawn(symbols)]));
+  assert.deepEqual([drawings.map((d) => d.text), left.map(({ why }) => why)], [['Gate'], ['UNNAMED', 'UNNAMED']]);
 });
 
-test('what is drawn here is for the side of the players; a layer of a file, or a hidden one, for nobody until it is said', () => {
-  const item = { type: 'circle', radiusNm: 1, ...PLACE, color: '#000000' };
-  const [mine, file, hidden] = [
-    drawn([item]),
-    drawn([item], { id: 'file', source: { kind: 'combatflite', file: 'a.cf' } }),
-    drawn([item], { id: 'hidden', visible: false }),
-  ];
-  const state = withLayers([mine, file, hidden]),
-    seenBy = (from, side) => f10Drawings(from, { side }).drawings.map(({ to }) => to);
-  assert.deepEqual([seenBy(state, 'red'), seenBy(state, undefined)], [['red'], []]);
-  const said = withMeta(state, { drawingsFor: { mine: 'nobody', file: 'all' } });
-  assert.deepEqual([seenBy(said, 'red'), viewersOf(said, hidden, 'red')], [['all'], 'nobody']);
-  assert.deepEqual(f10Drawings({ ...state, theatre: 'Iraq' }, { side: 'blue' }), { drawings: [], left: 0 }, 'a map without a projection');
+test('a layer is for whom it says, whatever the side that plays; one that says nothing, or nonsense, is for nobody', () => {
+  const item = { type: 'circle', radiusNm: 1, ...PLACE, color: '#000000' },
+    layers = ['blue', 'red', 'all', 'nobody', null, undefined, 'neutrals'].map((to, i) => drawn([item], { id: String(i), to })),
+    state = withLayers(layers),
+    { drawings, counts, left } = f10Drawings(state);
+  assert.deepEqual([drawings.map(({ to }) => to), counts, left], [['blue', 'red', 'all'], { blue: 1, red: 1, all: 1, nobody: 4 }, []]);
+  const inFile = (side) => layersFor(state, side).map(({ id, ...layer }) => [id, 'to' in layer]);
+  assert.deepEqual([inFile('blue'), inFile('red')], [[['0', false], ['2', false]], [['1', false], ['2', false]]]);
+  assert.deepEqual(f10Drawings({ ...state, theatre: 'Iraq' }).drawings, [], 'a map without a projection');
+});
+
+const LINE = { type: 'zone', kind: 'lines', color: '#ff0000' };
+const spots = (n) => pairs(Array.from({ length: n }, (_, i) => ({ x: GOAL.x + (i % 97) * 10, y: GOAL.y + i })));
+const NOTE = { type: 'text', fg: '#112233', bg: '#ffffff', size: 40, ...PLACE };
+
+test('a drawing that cannot be written is left out and said, and the others go', () => {
+  const wrong = {
+    POINTS: [
+      { ...LINE, name: 'Long', points: spots(5001) },
+      { ...LINE, name: 'Bend', kind: 'curve', points: spots(700) },
+      { ...LINE, name: 'Band', kind: 'corridor', widthNm: 1, points: spots(2600) },
+    ],
+    DAMAGED: [
+      { type: 'zone' },
+      { ...LINE, points: [[35, 36], [35]] },
+      { ...LINE, points: spots(3), color: 'red' },
+      { type: 'circle', ...PLACE },
+      { ...NOTE, text: 5 },
+      { type: 'constructor' },
+      { type: 'toString', ...PLACE },
+      { type: 'circle', radiusNm: 1, color: '#ff0000', lineWidth: 'wide', ...PLACE },
+    ],
+  };
+  const good = { type: 'point', name: 'Gate', ...PLACE },
+    state = withLayers([drawn([...wrong.POINTS, good, ...wrong.DAMAGED])]),
+    { drawings, left, counts } = f10Drawings(state);
+  assert.deepEqual([drawings.length, counts.blue], [1, 1]);
+  assert.deepEqual(left.map(({ why }) => why), [...wrong.POINTS.map(() => 'POINTS'), ...wrong.DAMAGED.map(() => 'DAMAGED')]);
+  assert.ok(withF10(state, { tables }).ok);
+  const said = f10Warnings(state, { side: 'blue' }).map(({ code, params }) => [code, params.count, params.names]);
+  assert.deepEqual(said, [['DRAWING_POINTS', 3, ['Long', 'Bend', 'Band']], ['DRAWING_DAMAGED', 8, ['Plan', '5', '…']]]);
+});
+
+test('more drawings than a mission takes: the first ones go, and the others are counted', () => {
+  const ring = (_, i) => ({ type: 'circle', name: `C${i}`, radiusNm: 1, showName: true, color: '#00ff00', ...PLACE }),
+    state = withLayers([drawn(Array.from({ length: 1001 }, ring))]),
+    { drawings, left } = f10Drawings(state);
+  assert.deepEqual([drawings.length, left], [2000, [{ name: 'C1000', why: 'MANY' }]]);
+  assert.ok(withF10(state, { tables }).ok);
+});
+
+test('a character is never cut in two, and the ends of a line of other programs are ends of a line', () => {
+  const copter = '\u{1f681}',
+    [text] = only({ ...NOTE, text: `${'x'.repeat(59)}${copter} north` }),
+    [line] = only({ ...LINE, points: spots(3), name: 'y'.repeat(59) + copter + 'z' });
+  assert.deepEqual([text.name, line.name], ['x'.repeat(59) + copter, 'y'.repeat(59) + copter]);
+  const [typed] = only({ ...NOTE, text: `One\u000bTwo\u2028Three\u0007 ${copter.slice(0, 1)}!` });
+  assert.equal(typed.text, 'One\nTwo\nThree !');
+});
+
+test('in a mission of another encoding, names lose their accents, and only the texts that have some stay here', () => {
+  const ring = { type: 'circle', name: 'Dépôt', radiusNm: 1, color: '#ff0000', ...PLACE },
+    state = withLayers([drawn([ring, { ...NOTE, text: 'Dépôt' }])]),
+    docs = { ...state.docs, mission: { ...state.docs.mission, foreign: true } },
+    foreign = { ...state, docs };
+  const { drawings, left } = f10Drawings(foreign);
+  assert.deepEqual([drawings.map(({ name }) => name), left], [['Depot'], [{ name: 'Dépôt', why: 'LETTERS' }]]);
+  assert.ok(withF10(foreign, { tables }).ok);
 });
 
 test('they are written for the file alone, and nothing of the enemy that the page hides goes with them', () => {
   const { state } = addSecrets(strike()),
     page = withLayers([drawn([{ type: 'text', text: 'Hold', fg: '#000000', bg: '#ffffff', size: 40, ...PLACE }])], state);
-  const { ok, state: given } = withF10(page, { tables, side: 'blue' });
+  const { ok, state: given } = withF10(page, { tables });
   assert.ok(ok && page.docs === state.docs, 'the open mission is as it was');
   const objects = list(get(given.docs.mission.root, 'drawings', 'layers')).flatMap((layer) => list(get(layer, 'objects')).map(toJS));
   assert.deepEqual(objects.map(({ text, layerName }) => [text, layerName]), [['Hold', 'Blue']]);
-  assert.equal(withF10(state, { tables, side: 'blue' }).state, state, 'nothing drawn: nothing written');
-  assert.equal(withF10(given, { tables, side: 'blue' }).state, given, 'a second time changes nothing');
+  assert.equal(withF10(state, { tables }).state, state, 'nothing drawn: nothing written');
+  assert.equal(withF10(given, { tables }).state, given, 'a second time changes nothing');
 });
 
 test('a text that names an enemy group is said to whoever makes the mission, for the side that reads it', () => {
   const said = (to, options) => {
     const texts = [{ type: 'point', name: 'Beware of FOX WALK', ...PLACE }],
-      state = withMeta(withLayers([drawn(texts)], addSecrets(strike()).state), { drawingsFor: { mine: to } });
+      state = withLayers([drawn(texts, { to })], addSecrets(strike()).state);
     return f10Warnings(state, { side: 'blue', ...options }).map(({ code, params }) => [code, params.name]);
   };
   assert.deepEqual([said('blue'), said('all')], [[['NAME_IN_DRAWING', 'Fox walk']], [['NAME_IN_DRAWING', 'Fox walk']]]);

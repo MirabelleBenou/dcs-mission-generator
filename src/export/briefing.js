@@ -2,17 +2,18 @@
  * The briefing, written from the mission in French or in English, one line at a time. Whoever makes the mission can correct a line; the
  * correction is kept in `meta.briefing` and takes the place of ours, until the mission changes what the line said.
  *
- * @typedef {{ key: string, text: string, written: string, corrected: boolean, stale: boolean, added?: boolean, removed?: boolean,
- *   gone?: boolean }} Line  `written` is our text; `stale`: it is no longer the one that was corrected; `added`: we had written nothing;
- *   `removed`, `gone`: nobody reads it, for it was taken away, or the mission has nothing left to say there
- * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[], newKey: string }[]
- *   }} Briefing  `newKey`: that of the next line that somebody adds to the section
+ * @typedef {{ key: string, text: string, written: string, corrected: boolean, stale: boolean, added?: boolean, removed?: string[],
+ *   gone?: boolean, level?: string }} Line  `written` is our text; `stale`: it is no longer the one that was corrected; `added`: we had
+ *   written nothing; `removed`, `gone`: nobody reads it, for it was taken away (the keys that say so), or the mission has nothing left to
+ *   say there; `level`: it was typed when the players were told that much of the enemy, and they are told less now
+ * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[], newKey: string,
+ *   isForAll: boolean }[] }} Briefing  `newKey`: that of the next line that somebody adds to the section; `isForAll`: both sides read it
  */
 import { distance, headingTo } from '../core/geo.js';
 import { executionLines, flightLines, frequencyLines, teamLines, timingLines } from './briefing_flights.js';
 import { weatherLines } from './briefing_weather.js';
 import { LEVELS, pictureOf } from './picture.js';
-import { wordsOf } from './words.js';
+import { LANGUAGES, wordsOf } from './words.js';
 
 const AT_PLACE_M = 1500;
 const AROUND_PLACE_M = 10000;
@@ -53,8 +54,29 @@ const SECTIONS = {
  */
 export function writeBriefing(state, { lang = 'fr', everyLine = false, ...options } = {}) {
   const { picture, warnings, namesIn: hiddenNamesIn } = pictureOf(state, options),
-    briefing = readableBriefingOf(picture, lang, state.meta.briefing, everyLine);
-  return { ...briefing, warnings: [...warnings, ...hiddenNamesIn(typedTexts(briefing))] };
+    briefing = readableBriefingOf(picture, lang, state.meta.briefing, everyLine),
+    texts = typedTexts(briefing);
+  const marked = ({ lines, ...section }) => ({ ...section, lines: lines.map((line) => withLevel(state, picture, line)) });
+  return {
+    ...briefing,
+    sections: briefing.sections.map(marked),
+    warnings: [...warnings, ...hiddenNamesIn(texts), ...levelWarnings(state, picture, texts)],
+  };
+}
+
+/** From the least that the players may be told to the most. */
+const FROM_LEAST = ['none', 'known', 'exact'];
+
+/** A line that was typed when the players were told more of the enemy may say what they are not told any more. */
+function withLevel({ meta: { briefingLevels = {} } }, { intel }, line) {
+  const level = Object.hasOwn(briefingLevels, line.key) ? briefingLevels[line.key] : null;
+  return line.corrected && FROM_LEAST.indexOf(level) > FROM_LEAST.indexOf(intel) ? { ...line, level } : line;
+}
+
+/** @param {{ key: string, corrected?: boolean }[]} texts  as `typedTexts` gives them */
+export function levelWarnings(state, picture, texts) {
+  const count = texts.filter((text) => withLevel(state, picture, text).level).length;
+  return count ? [{ code: 'LINES_OF_HIGHER_LEVEL', params: { count }, refs: [] }] : [];
 }
 
 /** The same, from a picture, however long it is. */
@@ -64,7 +86,8 @@ export function briefingOf(picture, lang, corrections = {}, everyLine = false) {
     const own = SAME_AT_EVERY_LEVEL.includes(id) ? [picture.side] : [picture.side, picture.intel],
       prefix = [lang, ...(FOR_EVERYBODY.includes(id) ? [] : own)].join('.');
     const lines = linesOf(picture, words).map(([key, text]) => lineOf(`${prefix}.${key}`, words.typeset(text), corrections));
-    return { id, title: words.text('sections', id), ...withTyped(lines, `${prefix}.${id}.`, corrections) };
+    const isForAll = FOR_EVERYBODY.includes(id);
+    return { id, title: words.text('sections', id), isForAll, ...withTyped(lines, `${prefix}.${id}.`, corrections) };
   });
   const told = sections.map((section) => ({ ...section, lines: section.lines.filter((line) => everyLine || isTold(line)) }));
   // a flight alone has no table of who does what: its title would stand over nothing
@@ -80,8 +103,8 @@ export function readableBriefingOf(picture, lang, corrections = {}, everyLine = 
 }
 
 /**
- * The picture with twelve flights of the players at most, and `flightsLeft`, how many others there are. Those that somebody corrected a
- * line of come first, then those that the draw set an hour for, then in the order of the mission.
+ * The picture with twelve flights of the players, and `flightsLeft`, how many others there are. Those that somebody corrected a line of
+ * come first, all of them even beyond twelve; then those that the draw set an hour for, then in the order of the mission.
  */
 export function withFewFlights(picture, corrections = {}) {
   const { flights, winds, team, story } = picture,
@@ -91,12 +114,13 @@ export function withFewFlights(picture, corrections = {}) {
     corrected = new Set(written.map((key) => Number(OF_A_FLIGHT.exec(key)?.[1]))),
     timed = new Set([...(team?.members ?? []).map(({ id }) => id), ...waves.flatMap(({ ids }) => ids)]);
   const rank = ({ id }) => (corrected.has(id) ? 0 : timed.has(id) ? 1 : 2),
-    first = flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS),
+    most = Math.max(MOST_FLIGHTS, flights.filter(({ id }) => corrected.has(id)).length),
+    first = flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, most),
     kept = new Set(first.map(({ id }) => id)),
     ofKept = (list) => list.filter(({ id }) => kept.has(id));
   return {
     ...picture,
-    ...{ flights: ofKept(flights), flightsLeft: flights.length - MOST_FLIGHTS },
+    ...{ flights: ofKept(flights), flightsLeft: flights.length - most },
     winds: winds.map((wind) => ({ ...wind, flights: ofKept(wind.flights) })).filter((wind) => wind.flights.length),
     story: story && { ...story, waves: waves.filter(({ ids }) => ids.some((id) => kept.has(id))) },
   };
@@ -118,12 +142,16 @@ const typed = (corrections, key) => {
   return typeof kept?.text === 'string' ? kept : undefined;
 };
 
-/** A line without a text is one that was taken away. */
+/** Where it is said that a line was taken away: a correction without a text, in any language, takes it away in all of them. */
+const removalsOf = (corrections, key) =>
+  LANGUAGES.map((lang) => `${lang}${key.slice(key.indexOf('.'))}`).filter((one) => typed(corrections, one)?.text === '');
+
 function lineOf(key, written, corrections) {
-  const kept = typed(corrections, key);
+  const removed = removalsOf(corrections, key),
+    kept = typed(corrections, key);
+  if (removed.length) return { key, text: kept?.text || written, written, corrected: true, stale: false, removed };
   if (!kept) return { key, text: written, written, corrected: false, stale: false };
-  const line = { key, text: kept.text, written, corrected: true, stale: kept.from !== written };
-  return kept.text ? line : { ...line, text: written, removed: true };
+  return { key, text: kept.text, written, corrected: true, stale: kept.from !== written };
 }
 
 const ADDED = 'added.';
@@ -155,14 +183,14 @@ export function typedTexts({ title, sections }) {
 }
 
 /**
- * How many lines somebody corrected, added or took away, by language: none of them is translated; and how many of this language are for
- * another level of intelligence.
+ * How many lines somebody corrected or added, by language: none of them is translated; and how many of this language are for another level
+ * of intelligence.
  * @param {import('../core/state.js').State} state
  * @param {{ lang: 'fr' | 'en', intel: string, side?: string }} told
  * @returns {{ fr: number, en: number, elsewhere: number }}
  */
 export function typedCounts({ meta: { briefing } }, { lang, intel, side }) {
-  const keys = Object.keys(briefing),
+  const keys = Object.keys(briefing).filter((key) => typed(briefing, key)?.text),
     count = (prefix) => keys.filter((key) => key.startsWith(prefix)).length,
     others = LEVELS.filter((level) => level !== intel);
   return { fr: count('fr.'), en: count('en.'), elsewhere: others.reduce((sum, level) => sum + count(`${lang}.${side}.${level}.`), 0) };
@@ -335,8 +363,8 @@ function seenLines(picture, words) {
 
 // ---------------------------------------------------------------- objective
 
-/** What to do, and where: the first line of the section, and the first objective of the work file. */
-export function orderText({ objective, intel, story }, words) {
+/** What to do, and where. */
+function orderText({ objective, intel, story }, words) {
   const { place, radiusM } = objective,
     names = namesIn(words, objective);
   if (objective.ours) return words.say('objective.protect', { the: theObjective(words, objective), at: atOf(words, place) });

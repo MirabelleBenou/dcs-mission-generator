@@ -94,9 +94,22 @@ test('a shape without its place is refused, and so is who sees a layer that is n
   assert.equal(store.run('show_drawings', { layerId: 'none', to: 'blue' }).error.code, 'NOT_FOUND');
   store.run('set_drawings', { layers: [{ id: 'one', items: [] }] });
   assert.ok(store.run('show_drawings', { layerId: 'one', to: 'all' }).ok);
-  assert.deepEqual(store.state.meta.drawingsFor, { one: 'all' });
-  assert.ok(store.run('show_drawings', { layerId: 'one', to: null }).ok);
-  assert.deepEqual(store.state.meta.drawingsFor, {});
+  const { drawings } = store.state.meta;
+  assert.deepEqual(drawings, [{ id: 'one', items: [], to: 'all' }]);
+  assert.ok(store.run('show_drawings', { layerId: 'one', to: 'all' }).ok);
+  assert.equal(store.state.meta.drawings, drawings, 'the same changes nothing');
+  store.undo();
+  assert.equal(store.state.meta.drawings[0].to, undefined);
+});
+
+test('what was noted of ours and that somebody spoiled is forgotten, not a reason to refuse', async () => {
+  const spoiled = [{ a: null }, {}, { name: 'x' }, { layerName: 'Blue', points: [null] }, { layerName: 'Blue', mapX: 1e999 }];
+  for (const wrong of spoiled) {
+    const { store } = await smallStore(),
+      theirs = createStore({ ...store.state, meta: { ...store.state.meta, f10: [wrong] } }, { tables });
+    draw(theirs, [LINE]);
+    assert.equal(objects(theirs.state, 'Blue').length, 1);
+  }
 });
 
 const folder = process.env.MG_PRIVATE_MISSIONS,

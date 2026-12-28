@@ -72,6 +72,7 @@ const CHECKS = {
   LANDS_NOWHERE: { find: landsNowhere },
   CALLSIGN_TWICE: { find: callsignTwice },
   TASK_OUT_OF_PLACE: { find: taskOutOfPlace },
+  TARGET_GONE: { everything: true, find: targetGone },
   WITHOUT_TARGET: { find: withoutTarget },
   BASE_UNDER_FIRE: { needs: ['ranges', 'players'], find: baseUnderFire },
   ROUTE_UNDER_FIRE: { needs: ['ranges', 'players', 'route'], find: routeUnderFire },
@@ -268,20 +269,35 @@ const isOnPad = (aircraft, pad) => isAircraftStatic(aircraft.kind) && pad.kind =
 
 const brokenBefore = new WeakMap();
 
-/** What a trigger, a task or a stock names and that is gone since the mission was opened. */
-function namedButGone({ state }) {
+/** What a group names in its tasks or its links and that is gone: the flight has to be told something else, and no trigger is to blame. */
+function targetGone(ctx) {
+  return goneSince(ctx)
+    .filter(({ by }) => by.kind === 'group')
+    .map(({ kind, id, as, what, index, by }) => ({
+      params: { kind, id, name: by.name, ...(index !== null && { what, index, why: 'atPoint' }), ...(as === 'link' && { why: 'link' }) },
+      refs: [{ kind: 'group', id: by.id }],
+    }));
+}
+
+/** What a trigger or a stock names and that is gone. */
+function namedButGone(ctx) {
+  return goneSince(ctx)
+    .filter(({ by }) => by.kind !== 'group')
+    .map(({ kind, id, field, by: { name, ...by } }) => ({
+      params: { kind, id, field, by, name, ...(name && { why: 'named' }) },
+      refs: [],
+    }));
+}
+
+/** The names of what went away since the mission was opened: those that its author had left behind are his. */
+function goneSince({ state }) {
   const { archive } = state,
     keyOf = ({ kind, id, field, by }) => `${kind} ${id} ${field} ${by.kind} ${by.id}`;
   if (archive && !brokenBefore.has(archive)) {
     brokenBefore.set(archive, new Set(brokenCitations({ ...state, docs: archive.docs }).map(keyOf)));
   }
   const before = archive ? brokenBefore.get(archive) : new Set();
-  return brokenCitations(state)
-    .filter((citation) => !before.has(keyOf(citation)))
-    .map(({ kind, id, field, by: { name, ...by } }) => ({
-      params: { kind, id, field, by, name, ...(name && { why: 'named' }) },
-      refs: by.kind === 'group' ? [by] : [],
-    }));
+  return brokenCitations(state).filter((citation) => !before.has(keyOf(citation)));
 }
 
 /** Types that were not in service yet in the year of the mission, and those whose year nobody knows. A building has no year. */
