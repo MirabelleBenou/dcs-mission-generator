@@ -5,11 +5,20 @@ Outside, main roads are joined where they cross, and where one stops within JOIN
 a main road of the map layers.
 
     python3 roads.py --layers <edition> --fine <roads_fine.npz>… --out <sections>
+
+Where the tiles cover the whole map, --everywhere: the layers only say which roads are main ones.
+
+    python3 roads.py --layers <edition> --fine <roads_fine.npz> --everywhere [--tolerance 10] --out <sections>
+
+When the road file of the game itself has been read, it replaces all of this: every road is known everywhere.
+
+    python3 roads.py --game <reseau.zip> --main <kind of road>… --out <sections>
 """
 import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
+from game_roads import read_game_roads
 from graph import build, components
 from layers import edition_of
 from layers import lines as layer_lines
@@ -24,6 +33,7 @@ SAME_ROAD_M = 25            # a main road and the same road read on the tiles ar
 MAIN_SHARE = 0.7
 TIE_REACH_M = 3000          # how far into a zone a main road is followed to find the fine network
 STEP_M = 10
+ZONE_M = 1500               # the edge of the tiles goes by steps of about that much
 
 
 def inside(points, zones):
@@ -189,27 +199,54 @@ def read_fine(paths):
     return zones, lines, sources
 
 
-def main():
-    p = section_parser(__doc__)
-    p.add_argument('--layers', required=True, help='an edition of the map layers')
-    p.add_argument('--fine', required=True, nargs='+', help='the networks read on the tiles, one a zone, from extract_roads.py')
-    a = p.parse_args()
-    grid = grid_of(a)
-    zones, fine_lines, sources = read_fine(a.fine)
-
+def from_layers(args, grid):
+    """The network of the map layers and of the tiles: nodes, edges, fine zones, sources."""
     def on_map(points):
         return grid.contains(points[:, 0], points[:, 1])
 
-    mains = keep_where(layer_lines(a.layers, 'routes', a.theatre), on_map)
-    if a.window:
+    zones, fine_lines, sources = read_fine(args.fine)
+    if args.everywhere:
+        lines = [simplify(line, args.tolerance) for line in fine_lines if on_map(line).all()]
+        nodes, edges = build(lines, follow_main(lines, layer_lines(args.layers, 'routes', args.theatre)))
+        return nodes, edges, [simplify(zone, ZONE_M) for zone in zones], [edition_of(args.layers), *sources]
+    mains = keep_where(layer_lines(args.layers, 'routes', args.theatre), on_map)
+    if args.window:
         fine_lines = keep_where(fine_lines, on_map)
-    nodes, edges = network(mains, zones, fine_lines)
+    return (*network(mains, zones, fine_lines), zones, [edition_of(args.layers), *sources])
+
+
+def from_game(args, grid):
+    """The network of the game's own file: the same, with one fine zone, the whole map."""
+    lines, kinds, source = read_game_roads(args.game)
+    unknown = set(args.main) - set(kinds)
+    if unknown:
+        raise SystemExit(f'no road of this kind: {", ".join(sorted(unknown))}; there are {", ".join(sorted(set(kinds)))}')
+    kept = [i for i, line in enumerate(lines) if grid.contains(line[:, 0], line[:, 1]).all()]
+    nodes, edges = build([simplify(lines[i], args.tolerance) for i in kept], [kinds[i] in args.main for i in kept])
+    corners = [[grid.south, grid.west], [grid.north, grid.west], [grid.north, grid.east], [grid.south, grid.east]]
+    return nodes, edges, [np.array(corners)], [source]
+
+
+def main():
+    p = section_parser(__doc__)
+    p.add_argument('--layers', help='an edition of the map layers')
+    p.add_argument('--fine', nargs='+', help='the networks read on the tiles, one a zone, from extract_roads.py')
+    p.add_argument('--game', help='the network read in the road file of the game, mg-reseau-v1')
+    p.add_argument('--main', nargs='*', default=[], help='with --game: the kinds of road that are main ones')
+    p.add_argument('--everywhere', action='store_true', help='with --fine: it is the network of the whole map')
+    p.add_argument('--tolerance', type=float, default=TOLERANCE_M,
+                   help='with --everywhere or --game: how far, in metres, a road may be from what was read')
+    a = p.parse_args()
+    if bool(a.game) == bool(a.layers and a.fine):
+        p.error('give either --game, or --layers and --fine')
+    grid = grid_of(a)
+    nodes, edges, zones, sources = from_game(a, grid) if a.game else from_layers(a, grid)
     parts = np.sort(components(len(nodes), edges)[1])[::-1] / 1000
     main_km = sum(length(e[2]) for e in edges if e[3]) / 1000
     print(f'{parts.sum():.0f} km, {main_km:.0f} of main roads; {len(parts)} parts, the largest {parts[:5].round()} km')
     data, meta = encode(nodes, edges, grid)
     meta['fineZones'] = [zone.round().astype(int).tolist() for zone in zones]
-    write_section(a.out, 'roads', data, meta, [edition_of(a.layers), *sources])
+    write_section(a.out, 'roads', data, meta, sources)
 
 
 if __name__ == '__main__':

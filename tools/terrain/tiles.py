@@ -13,7 +13,7 @@ TILE = 256
 
 @dataclass(frozen=True)
 class Frame:
-    """The rectangle of tiles that holds a whole directory; pixels are counted from its north-west corner."""
+    """A rectangle of tiles; pixels are counted from its north-west corner."""
     zoom: int
     left: int
     top: int
@@ -35,17 +35,78 @@ class Frame:
         return np.vstack([from_pixels(theatre, columns, top, self.zoom), from_pixels(theatre, columns[::-1], bottom, self.zoom)])
 
 
+@dataclass(frozen=True)
+class Square:
+    """Some tiles worked together: `frame` holds one tile more than its own on each side, so that nothing is cut at the edge."""
+    tiles: 'Tiles'
+    frame: Frame
+    own: Frame
+
+    @property
+    def offset(self):
+        """Where its frame starts in that of the whole, in pixels: column, row."""
+        return np.array([self.frame.left - self.tiles.frame.left, self.frame.top - self.tiles.frame.top]) * TILE
+
+    def images(self):
+        """Yields (first row, first column, image as stored) for each tile of the frame."""
+        return self.tiles.images(self.frame)
+
+    def owns(self, pixels):
+        """Which pixels, columns and rows of the frame, are its own."""
+        low = np.array([self.own.left - self.frame.left, self.own.top - self.frame.top]) * TILE
+        return ((pixels >= low) & (pixels < low + np.array(self.own.shape[::-1]))).all(1)
+
+
+class Tiles:
+    """All the tiles of a zoom in a directory."""
+
+    def __init__(self, directory, zoom):
+        names = [re.fullmatch(rf'{zoom}_(\d+)_(\d+)\.png', n) for n in os.listdir(directory)]
+        self.names = {(int(m[1]), int(m[2])): m[0] for m in names if m}
+        self.directory = directory
+        columns, rows = np.array(sorted(self.names)).T
+        self.frame = Frame(zoom, int(columns.min()), int(rows.min()), int(np.ptp(columns)) + 1, int(np.ptp(rows)) + 1)
+
+    def images(self, frame):
+        """Yields (first row, first column, image as stored) for each tile that is there."""
+        for column in range(frame.left, frame.left + frame.across):
+            for row in range(frame.top, frame.top + frame.down):
+                name = self.names.get((column, row))
+                image = cv2.imread(os.path.join(self.directory, name), cv2.IMREAD_UNCHANGED) if name else None
+                if image is not None:
+                    yield (row - frame.top) * TILE, (column - frame.left) * TILE, image
+
+    def squares(self, side):
+        """Cuts the whole in squares of `side` tiles, those that hold none left out. When one is enough, it has no margin."""
+        whole = self.frame
+        margin = int(max(whole.across, whole.down) > side)
+        for left in range(whole.left, whole.left + whole.across, side):
+            for top in range(whole.top, whole.top + whole.down, side):
+                own = Frame(whole.zoom, left, top, min(side, whole.left + whole.across - left), min(side, whole.top + whole.down - top))
+                if any((c, r) in self.names for c in range(left, left + own.across) for r in range(top, top + own.down)):
+                    yield Square(self, Frame(own.zoom, left - margin, top - margin, own.across + 2 * margin, own.down + 2 * margin), own)
+
+    def outline(self, theatre):
+        """The edge of the part of the map that has tiles, in DCS metres. Its largest piece, when there are several."""
+        there = np.zeros((self.frame.down + 2, self.frame.across + 2), np.uint8)
+        for column, row in self.names:
+            there[row - self.frame.top + 1, column - self.frame.left + 1] = 1
+        if there.sum() == self.frame.down * self.frame.across:
+            return self.frame.outline(theatre)
+        # four pixels a tile, so that the line that goes through the middle of the pixels falls next to the corners of the tiles
+        found, _ = cv2.findContours(np.kron(there, np.ones((4, 4), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        ring = max(found, key=cv2.contourArea)[:, 0]
+        corners = np.round(ring / 4).astype(int) - 1 + [self.frame.left, self.frame.top]
+        kept = np.any(corners != np.roll(corners, 1, 0), 1)
+        return from_pixels(theatre, *(corners[kept].T * TILE), self.frame.zoom)
+
+
+def drawn(image):
+    """Which pixels of a tile are on the map: beyond its edge they are transparent."""
+    return image[:, :, 3] > 0 if image.shape[2] == 4 else np.ones(image.shape[:2], bool)
+
+
 def open_tiles(directory, zoom):
     """The frame of the tiles of a zoom, and what yields each of them: (first row, first column, image as stored)."""
-    names = [re.fullmatch(rf'{zoom}_(\d+)_(\d+)\.png', n) for n in os.listdir(directory)]
-    places = sorted((int(m[1]), int(m[2]), m[0]) for m in names if m)
-    left, top = min(p[0] for p in places), min(p[1] for p in places)
-    frame = Frame(zoom, left, top, max(p[0] for p in places) - left + 1, max(p[1] for p in places) - top + 1)
-
-    def images():
-        for column, row, name in places:
-            image = cv2.imread(os.path.join(directory, name), cv2.IMREAD_UNCHANGED)
-            if image is not None:
-                yield (row - top) * TILE, (column - left) * TILE, image
-
-    return frame, images()
+    tiles = Tiles(directory, zoom)
+    return tiles.frame, tiles.images(tiles.frame)

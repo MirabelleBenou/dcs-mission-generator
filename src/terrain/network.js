@@ -7,35 +7,43 @@ import { ColumnReader } from './columns.js';
  * @param {{ meta: object, data: Uint8Array }} section
  */
 export function readNetwork({ meta, data }) {
-  const { nodes, edges, innerPoints } = meta;
+  const { nodes, edges, innerPoints, unitM } = meta;
   const columns = new ColumnReader(data);
-  const nodeX = scaled(columns.running(nodes), meta.unitM, meta.originX);
-  const nodeY = scaled(columns.running(nodes), meta.unitM, meta.originY);
+  const nodeX = scaled(columns.running(nodes), unitM, meta.originX);
+  const nodeY = scaled(columns.running(nodes), unitM, meta.originY);
   const from = columns.running(edges);
-  const to = columns.values(edges).map((step, e) => from[e] + step);
+  const to = columns.values(edges);
+  for (let e = 0; e < edges; e++) to[e] += from[e];
   const main = Uint8Array.from(columns.values(edges));
   const inner = columns.values(edges);
   const stepX = columns.values(innerPoints);
   const stepY = columns.values(innerPoints);
 
   const points = innerPoints + 2 * edges;
-  const network = {
-    nodes, edges, nodeX, nodeY, from, to, main,
-    x: new Float64Array(points), y: new Float64Array(points), start: new Int32Array(edges + 1), edgeOf: new Int32Array(points),
-    length: new Float64Array(edges),
-  };
+  const x = new Float64Array(points);
+  const y = new Float64Array(points);
+  const edgeOf = new Int32Array(points);
+  const start = new Int32Array(edges + 1);
+  const length = new Float64Array(edges);
   for (let e = 0, step = 0, at = 0; e < edges; e++) {
-    let x = nodeX[from[e]];
-    let y = nodeY[from[e]];
-    put(network, at++, e, x, y);
-    for (let k = 0; k < inner[e]; k++, step++) {
-      x += stepX[step] * meta.unitM;
-      y += stepY[step] * meta.unitM;
-      put(network, at++, e, x, y);
+    x[at] = nodeX[from[e]];
+    y[at] = nodeY[from[e]];
+    edgeOf[at++] = e;
+    for (const last = at + inner[e]; at < last; at++, step++) {
+      x[at] = x[at - 1] + stepX[step] * unitM;
+      y[at] = y[at - 1] + stepY[step] * unitM;
+      edgeOf[at] = e;
     }
-    put(network, at++, e, nodeX[to[e]], nodeY[to[e]]);
-    network.start[e + 1] = at;
-    for (let k = network.start[e] + 1; k < at; k++) network.length[e] += gap(network, k);
+    x[at] = nodeX[to[e]];
+    y[at] = nodeY[to[e]];
+    edgeOf[at++] = e;
+    start[e + 1] = at;
+  }
+  const network = { nodes, edges, nodeX, nodeY, from, to, main, x, y, start, edgeOf, length };
+  for (let e = 0; e < edges; e++) {
+    let metres = 0;
+    for (let k = start[e] + 1; k < start[e + 1]; k++) metres += gap(network, k);
+    length[e] = metres;
   }
   linkNodes(network);
   numberParts(network);
@@ -43,18 +51,16 @@ export function readNetwork({ meta, data }) {
 }
 
 /** The length of the segment that ends at point `k`. */
-export function gap(network, k) {
-  return Math.hypot(network.x[k] - network.x[k - 1], network.y[k] - network.y[k - 1]);
+export function gap({ x, y }, k) {
+  const north = x[k] - x[k - 1];
+  const east = y[k] - y[k - 1];
+  return Math.sqrt(north * north + east * east);
 }
 
 function scaled(units, unitM, origin) {
-  return Float64Array.from(units, (u) => origin + u * unitM);
-}
-
-function put(network, at, edge, x, y) {
-  network.x[at] = x;
-  network.y[at] = y;
-  network.edgeOf[at] = edge;
+  const metres = new Float64Array(units.length);
+  for (let i = 0; i < units.length; i++) metres[i] = origin + units[i] * unitM;
+  return metres;
 }
 
 function linkNodes(network) {

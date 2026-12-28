@@ -1,11 +1,12 @@
-"""The railways of the map layers.
+"""The railways of the map layers, or those read on the map tiles.
 
     python3 railways.py --layers <edition> --out <sections>
+    python3 railways.py --tiles <rails.npz> --out <sections>
 """
 from layers import edition_of
 from layers import lines as layer_lines
 from lines import simplify
-from roads import keep_where
+from roads import keep_where, read_fine
 from theatres import grid_of, section_parser, write_json_section
 
 TOLERANCE_M = 5
@@ -13,12 +14,18 @@ TOLERANCE_M = 5
 
 def main():
     p = section_parser(__doc__)
-    p.add_argument('--layers', required=True, help='an edition of the map layers')
+    where = p.add_mutually_exclusive_group(required=True)
+    where.add_argument('--layers', help='an edition of the map layers')
+    where.add_argument('--tiles', help='the railways read on the map tiles, from extract_railways.py')
     a = p.parse_args()
     grid = grid_of(a)
-    kept = keep_where(layer_lines(a.layers, 'rail', a.theatre), lambda q: grid.contains(q[:, 0], q[:, 1]))
+    if a.layers:
+        found, sources = layer_lines(a.layers, 'rail', a.theatre), [edition_of(a.layers)]
+    else:
+        _, found, sources = read_fine([a.tiles])
+    kept = keep_where(found, lambda q: grid.contains(q[:, 0], q[:, 1]))
     lines = [simplify(line, TOLERANCE_M).round().astype(int).tolist() for line in kept]
-    write_json_section(a.out, 'railways', lines, [edition_of(a.layers)])
+    write_json_section(a.out, 'railways', lines, sources)
 
 
 if __name__ == '__main__':
