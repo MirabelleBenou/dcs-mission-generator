@@ -302,6 +302,9 @@ def test_railways_water_and_bridges_are_read(monkeypatch, tmp_path, small):
     for x in (600, 625):
         sheet.road((x, -900), (x, 4100), colour=BLACK)                              # a double track
     sheet.road((2600, 2000), (2600, 2300), colour=BLACK, width=6)                   # a name
+    for y in (2460, 2740):
+        sheet.patch(BLUE, (3000, y), (3150, y), (3150, y + 150), (3000, y + 150))
+    sheet.road((-900, 2675), (4100, 2675))                                          # a road between two ponds
     directory = sheet.save(tmp_path / 'tiles')
     options = ['--tiles', directory, '--source', 'made up']
     run(monkeypatch, extract_roads, *options, '--out', tmp_path / 'roads.npz')
