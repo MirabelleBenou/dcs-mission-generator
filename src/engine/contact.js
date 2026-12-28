@@ -191,7 +191,7 @@ function friendsAdvance(world, random, line, base) {
 /** Where a force starts, further back than its place on the line, with fields all the way. */
 function startOf(world, random, roll, place, foe, side, base) {
   const { terrain, mission } = world;
-  const minutes = comesInMin(world.players, base, place) + ROUND_ABOUT_MIN;
+  const minutes = Math.max(comesInMin(world.players, base, place) + ROUND_ABOUT_MIN, world.players.waitsUntilMin);
   const [least, most] = ADVANCE.metres;
   // slower than this, it would be there long before the players
   const leastToFightM = ADVANCE.kmh[0] / 3.6 * (minutes - CONTACT_LEAD_MIN) * 60;

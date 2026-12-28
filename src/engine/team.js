@@ -25,6 +25,8 @@ const strikeIn = (genre) => (GENRES[genre].roles.includes('cas') ? 'support' : '
 const isTeam = (flights) => flights.length > 0 && (flights.some((f) => f.asked.role || f.asked.crew === 'ai' || isCover(roleInMission(f)))
   || new Set(flights.map((f) => f.category)).size > 1);
 
+/** A helicopter that goes for radars goes over them: only a plane fires from afar. */
+const strikes = ({ category, teamRole }) => STRIKERS.has(teamRole) || (teamRole === 'sead' && category === 'helicopter');
 const isCover = (role) => role === 'cap' || role === 'escort';
 /** What a flight that was there is for, from the task that it has. */
 const roleInMission = ({ group }) => (group ? AS_ASKED[roleOf(group.task)] : undefined);
@@ -46,26 +48,28 @@ export function readTeam(order, flights, tables) {
     const whyNot = new Map(roleOptions(type, year, tables).map(({ role, why }) => [role, why]));
     const wanted = asked.role ?? roleInMission(flight);
     const problem = wanted && !group ? whyNot.get(wanted) : null;
-    if (problem) say('ROLE_NOT_POSSIBLE', { type, wanted, why: problem.code, year: problem.params.year ?? null });
+    if (problem) say('ROLE_NOT_POSSIBLE', { type, wanted, why: problem.code, ...problem.params });
     if (!group && tooRecent(type, year, tables)) say('AIRCRAFT_TOO_RECENT', { type, year: tooRecent(type, year, tables) });
     const role = wanted && !problem ? wanted : null;
     if (role && flight.category === 'plane') taken.add(role);
-    return { flight, role, can: (one) => !whyNot.get(one) };
+    // a type before its time still does what it was made for
+    const possible = [...whyNot].filter(([, why]) => !why).map(([one]) => one);
+    const made = possible.length ? possible : [...whyNot].filter(([, why]) => why.code === 'NOT_YET').map(([one]) => one);
+    return { flight, role: role ?? (possible.length || !made.includes(wanted) ? null : wanted), can: (one) => made.includes(one) };
   }).map(({ flight, role, can }) => ({ ...flight, teamRole: role ?? bestRole(order, flight, { taken, can }) }));
 
-  const planesStrike = named.some((f) => f.category === 'plane' && STRIKERS.has(f.teamRole));
   // nobody follows helicopters at the speed of a fighter: he keeps the sky over them
   const roles = named.map((f) => {
-    if (f.teamRole !== 'escort' || planesStrike) return f;
-    say('ESCORT_AS_CAP', { type: f.type });
+    if (f.teamRole !== 'escort' || named.some((other) => strikes(other) && other.category === f.category)) return f;
+    if (named.some(strikes)) say('ESCORT_AS_CAP', { type: f.type });
     return { ...f, teamRole: 'cap' };
   });
-  const strikers = roles.filter((f) => STRIKERS.has(f.teamRole));
+  const strikers = roles.filter(strikes);
   const rotors = strikers.filter((f) => f.category === 'helicopter');
   const main = new Set([rotors, strikers, roles.filter((f) => f.teamRole === 'sead')].find((some) => some.length) ?? []);
   if (!main.size) say('NOBODY_TO_COVER');
   else if (!strikers.length && order.genre !== 'airDefence') say('NOBODY_STRIKES');
-  const partOf = (f) => (main.has(f) ? 'main' : STRIKERS.has(f.teamRole) ? 'attack' : f.teamRole);
+  const partOf = (f) => (main.has(f) ? 'main' : strikes(f) ? 'attack' : f.teamRole);
   const parts = roles.map((f) => ({
     ...f, part: partOf(f), role: CORE_ROLES[f.teamRole], crew: f.group ? crewOf(f.group) : f.asked.crew ?? 'players',
   }));

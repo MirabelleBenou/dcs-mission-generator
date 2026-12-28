@@ -10,14 +10,16 @@ const PLACES_TO_COMPARE = 12;
 /** One point on a way of transit, this share of it to the side, when the straight line goes through a range. */
 const ASIDE = [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4, 0.6, -0.6];
 const PER_METRE_UNDER_FIRE = 6;
-/** Between the enemy and the objective, across the way that his fighters would come. */
-const CAP = { awayM: [20000, 40000], spreadDeg: 60, lateAwayM: [15000, 70000], lateSpreadDeg: 180, legM: [30000, 50000] };
+/** Between the enemy and the objective, across the way that his fighters would come. Two flights do not keep the same sky: `apartM`. */
+const CAP = {
+  plane: { awayM: [20000, 40000], spreadDeg: 60, lateAwayM: [15000, 70000], lateSpreadDeg: 180, legM: [30000, 50000], apartM: 25000 },
+  // with missiles against aircraft, one stays close to the others
+  helicopter: { awayM: [5000, 12000], spreadDeg: 180, lateAwayM: [5000, 30000], lateSpreadDeg: 180, legM: [8000, 12000], apartM: 6000 },
+};
 /** Beyond the reach of what it hunts, and within that of its missiles. */
 const SEAD = { beyondM: [6000, 14000], leastM: 12000, withoutTargetM: [22000, 32000], spreadDeg: 95, legM: [20000, 28000], offAxisDeg: 45 };
-/** Two flights that keep the sky do not keep the same. */
-const CAPS_APART_M = 25000;
-/** An escort flies beside the others. */
-const BESIDE_M = 4000;
+/** An escort flies beside the others: helicopters keep in sight of one another. */
+const BESIDE_M = { plane: 4000, helicopter: 800 };
 
 /**
  * @typedef {object} StationNeed
@@ -25,6 +27,7 @@ const BESIDE_M = 4000;
  * @property {{ x: number, y: number, reachM: number }[]} circles every range that a flight keeps out of
  * @property {object} terrain
  * @property {number} kmh
+ * @property {'plane'|'helicopter'} category
  */
 
 /**
@@ -33,12 +36,13 @@ const BESIDE_M = 4000;
  *   enemy; others: the middles of the racetracks of the same sort
  */
 export function planCap(random, need) {
-  const { objective, enemyDeg, others } = need;
+  const { objective, enemyDeg, others, category } = need;
+  const usual = CAP[category];
   return bestTrack(need, (isLate) => {
-    const [awayM, spreadDeg] = isLate ? [CAP.lateAwayM, CAP.lateSpreadDeg] : [CAP.awayM, CAP.spreadDeg];
+    const [awayM, spreadDeg] = isLate ? [usual.lateAwayM, usual.lateSpreadDeg] : [usual.awayM, usual.spreadDeg];
     const centre = travel(objective, enemyDeg + between(random, -spreadDeg, spreadDeg), between(random, ...awayM));
-    if (!isLate && others.some((other) => distance(other, centre) < CAPS_APART_M)) return null;
-    return { centre, acrossDeg: headingTo(objective, centre) + 90, legM: between(random, ...CAP.legM) };
+    if (!isLate && others.some((other) => distance(other, centre) < usual.apartM)) return null;
+    return { centre, acrossDeg: headingTo(objective, centre) + 90, legM: between(random, ...usual.legM) };
   });
 }
 
@@ -85,7 +89,7 @@ const isFree = ({ circles, terrain }, [a, b]) => [a, b].every((p) => terrain.gro
  */
 export function planEscort(need, { route: { points, last }, kmh }) {
   const along = points.slice(1, last + 1);
-  const ways = [BESIDE_M, -BESIDE_M].map((right) => routeBy(need, along.map((p, i) => {
+  const ways = [1, -1].map((side) => side * BESIDE_M[need.category]).map((right) => routeBy(need, along.map((p, i) => {
     const [a, b] = i ? [along[i - 1], p] : [p, along[1]];
     return offset(p, headingTo(a, b), 0, right);
   })));
@@ -95,8 +99,11 @@ export function planEscort(need, { route: { points, last }, kmh }) {
 }
 
 /** Back and forth on the first half of the way to a place, for those who have no free sky any closer. */
-export const planHalfway = (need, place) => routeBy(need, [0.3, 0.5].map((share) => (
-  { x: need.base.x + (place.x - need.base.x) * share, y: need.base.y + (place.y - need.base.y) * share })));
+export function planHalfway(need, place) {
+  const [a, centre, b] = [0.3, 0.4, 0.5].map((share) => (
+    { x: need.base.x + (place.x - need.base.x) * share, y: need.base.y + (place.y - need.base.y) * share }));
+  return { ...routeBy(need, [a, b]), centre };
+}
 
 /** From the base to these places and back, round what can be gone round. `key`, `last`: the first and the last of them in the route. */
 function routeBy(need, stops) {

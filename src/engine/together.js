@@ -17,9 +17,9 @@ const TURN_DEG = 12;
  * Near the helicopters: this close, and less than so many seconds before or after them. Around the target itself, the hour of the attack
  * keeps them apart, but for these few seconds; further than the dive, the height does.
  */
-const NEAR = { metres: 2000, seconds: 300, stepM: 1000, exceptBaseM: 8000, targetM: 5000, onTargetSeconds: 150, divesWithinM: 25000,
-  withinM: 36000 };
-const [AXES_TO_TRY, TARGETS_TO_TRY] = [2, 2];
+const NEAR = { metres: 2100, seconds: 310, stepM: 1000, exceptBaseM: 8000, targetM: 5000, onTargetSeconds: 160, divesWithinM: 26000,
+  withinM: 38000 };
+const [AXES_TO_TRY, TARGETS_TO_TRY] = [8, 2];
 /** What opens the way: it can reach the helicopters, and stands near the objective. */
 const OPENS_THE_WAY = new Set(['guns', 'short', 'light']);
 const NEAR_OBJECTIVE_M = 6000;
@@ -55,7 +55,7 @@ export const overPlace = (route) => {
 
 const wayOf = (flight, { circles, world }) => {
   const { x, y } = flight.base.airfield || flight.base;
-  return { base: { x, y }, circles, terrain: world.terrain, kmh: flight.kmh };
+  return { base: { x, y }, circles, terrain: world.terrain, kmh: flight.kmh, category: flight.category };
 };
 
 const ROUTES = {
@@ -68,12 +68,15 @@ const ROUTES = {
     const tracks = main.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor)
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
     const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS: -beforeMin(flight, sessionMin) * 60 }, tracks);
-    let best = null;
-    for (const target of [...free, targets.objective]) {
+    const wanted = [...free, targets.objective].map((target) => {
       const place = { x: target.x, y: target.y, ...(scene.objective.friends && { friends: scene.objective.friends }) };
       const need = { ...needOf(world, place, circles, { base, category, kmh, longestM: longestWayM(flight, sessionMin) }), closeTo };
-      for (const arrivalDeg of axesFor(place, flight, context).slice(0, AXES_TO_TRY)) {
-        const route = overPlace(planRoute(random, { ...need, arrivalDeg }));
+      return { target, need, axes: axesFor(place, flight, context) };
+    });
+    let best = null;
+    for (let i = 0; i < AXES_TO_TRY; i++) {
+      for (const { target, need, axes } of wanted.filter((one) => i < one.axes.length)) {
+        const route = overPlace(planRoute(random, { ...need, arrivalDeg: axes[i] }));
         const isApart = angleBetween(route.arrivalDeg, context.axisDeg) >= APART_DEG.least;
         const { points, key } = route;
         const score = closeTo(points.slice(0, key + 1), points.slice(key)) + (isApart ? 0 : 1);
@@ -101,9 +104,9 @@ const ROUTES = {
     return stationed(flight, planCap(random, { ...wayOf(flight, context), objective: scene.objective, enemyDeg, others }), context);
   },
 
-  /** With the attack, or with the main flights when they are planes: `readTeam` leaves no escort without them. */
+  /** With those of its own kind, the attack first: `readTeam` leaves no escort without them. */
   escort(random, flight, context) {
-    const led = [...context.done.filter((f) => f.part === 'attack'), ...context.main.filter((f) => f.category === 'plane')];
+    const led = [...context.done.filter((f) => f.part === 'attack'), ...context.main].filter((f) => f.category === flight.category);
     const one = led[flight.rank % led.length];
     return { flight: { ...flight, leads: one.slot, route: planEscort(wayOf(flight, context), one) } };
   },

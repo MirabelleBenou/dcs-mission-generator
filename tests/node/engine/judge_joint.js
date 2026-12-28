@@ -12,8 +12,9 @@ const MIN = 60;
 const DOUBT_S = 60;
 /** How close a plane is to the helicopters, and to its own target, where the hour of the attack keeps them apart. */
 const [NEAR_M, NEAR_S, NEAR_BASE_M, NEAR_TARGET_M, ATTACK_S] = [2000, 5 * MIN, 10000, 5000, 2.5 * MIN];
-/** A plane that attacks comes down on its target: from there on, its height does not count. And how fast one climbs after take-off. */
-const [DIVES_WITHIN_M, CLIMBS] = [25000, 0.25];
+/** A plane that attacks comes down on its target: from there on, its height does not count. How fast one climbs after take-off, and what
+ * height keeps a plane that only passes away from helicopters. */
+const [DIVES_WITHIN_M, CLIMBS, ABOVE_M] = [25000, 0.25, 1500];
 const COVER = new Set(['cap', 'escort']);
 const HOLDS = new Set(['cap', 'sead']);
 const FIGHTERS_AROUND_MIN = 10;
@@ -38,7 +39,11 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
     return { ...f, group, kmh, way: group && wayOf(group, f, kmh, terrain) };
   });
   if (members.some((m) => !m.group)) { say('J1 a flight that is not there'); return wrong; }
-  const enemies = all.filter((g) => g.side !== order.side && ['vehicle', 'static'].includes(g.category));
+  // the column to stop is met where the objective is, with all that comes with it
+  const { objective } = after.meta.generator.summary;
+  const site = all.find((g) => g.id === after.meta.objective?.group)?.meta?.site;
+  const metAt = (g) => (g.meta?.slot === 'objective' && g.meta.site === site && g.route.length > 1 ? { ...g, x: objective.x, y: objective.y } : g);
+  const enemies = all.filter((g) => g.side !== order.side && ['vehicle', 'static'].includes(g.category)).map(metAt);
   const rangeOf = (g) => Math.max(0, ...g.units.map((u) => tables.threatWeights.units[u.type]?.rangeM ?? 0));
   const circles = enemies.filter((g) => rangeOf(g) > 3000).map((g) => ({ x: g.x, y: g.y, reachM: rangeOf(g) }));
   const context = { after, order, team, members, all, circles, told, tables, terrain, say };
@@ -120,13 +125,15 @@ function checkPlace({ name, role, atS, onStationS, group, way, targetId }, { aft
   }
   if (!HOLDS.has(role) || atS !== undefined) return;
   const [a, b] = [0, 1].map((k) => route[way.at.findIndex((s, i) => i > 0 && isNear(s, onStationS)) + k]);
+  if (!a || !b || a === route[0]) return; // nowhere at its hour: that is said already
   const track = Array.from({ length: 21 }, (_, k) => ({ x: a.x + (b.x - a.x) * k / 20, y: a.y + (b.y - a.y) * k / 20 }));
   const inside = circles.find((c) => track.some((p) => distance(p, c) < c.reachM));
   if (inside && !told.has('NO_FREE_SKY')) say(`J6 ${role} in range`, name, Math.round(distance(a, inside)));
   const { objective } = after.meta.generator.summary;
   const middle = track[10];
   if (role === 'cap' && !told.has('NO_FREE_SKY') && distance(middle, objective) > 75000) say('J6 too far to cover', name);
-  if (role === 'cap' && (distance(a, b) < 29000 || distance(a, b) > 51000) && !told.has('NO_FREE_SKY')) say('J6 length', name);
+  const [least, most] = group.category === 'plane' ? [29000, 51000] : [7000, 13000];
+  if (role === 'cap' && (distance(a, b) < least || distance(a, b) > most) && !told.has('NO_FREE_SKY')) say('J6 length', name);
   if (role !== 'sead') return;
   const hunted = all.find((g) => g.id === (targetId ?? after.meta.objective?.group));
   const hasRadar = hunted?.units.some((u) => tables.threatWeights.units[u.type]?.radarM);
@@ -138,7 +145,9 @@ function checkPlace({ name, role, atS, onStationS, group, way, targetId }, { aft
 function checkTasks({ name, role, crew, atS, group }, { after, told, say }) {
   if (crew !== 'ai') return;
   const tasks = group.route.flatMap((_, i) => tasksAt(after, group.id, i).map((t) => t.task));
-  const wanted = atS === undefined && role === 'sead' ? ['engageGroup'] : role === 'cap' ? ['cap', 'orbit'] : role === 'escort' ? ['escort']
+  // helicopters have no task of air cover in DCS: they go as an escort, and keep their racetrack
+  const covers = group.task === 'CAP' ? ['cap', 'orbit'] : ['orbit'];
+  const wanted = atS === undefined && role === 'sead' ? ['engageGroup'] : role === 'cap' ? covers : role === 'escort' ? ['escort']
     : ['attackGroup', 'bombPoint'];
   const isEnough = role === 'cap' ? wanted.every((t) => tasks.includes(t)) : wanted.some((t) => tasks.includes(t));
   if (!isEnough && !told.has('AI_CANNOT_STRIKE') && !told.has('NO_RADAR_TO_HUNT')) say('J12 the AI has nothing to do', name, tasks.join());
@@ -154,20 +163,21 @@ function checkOrder({ team: { atS: H }, members, say }) {
     if (role === 'sead' && (from < 7.9 || until < 4.9 || until > 10.1)) say('J4 sead', name, `${from.toFixed(1)} ${until.toFixed(1)}`);
     if (role === 'cap' && (from < 7.9 || until < 4.9 || until > 20.1)) say('J4 cap', name, `${from.toFixed(1)} ${until.toFixed(1)}`);
     if (['strike', 'support'].includes(role) && hasRotors && (from < 3.9 || from > 6.1)) say('J4 attack', name, from.toFixed(1));
-    if (role === 'escort' && group.category === 'helicopter') say('J4 a helicopter escorts', name);
+    const isWithHisOwn = members.some((m) => m.role !== 'cap' && m.role !== 'escort' && m.group.category === group.category);
+    if (role === 'escort' && !isWithHisOwn) say('J4 escorts nobody of its pace', name);
   });
 }
 
 /** No plane passes within 2 km of a helicopter, nor of where one was or will be five minutes from there. */
 function checkApart({ members, say }) {
-  const of = (category) => members.filter((m) => m.group.category === category);
-  of('helicopter').forEach((rotor) => of('plane').forEach((plane) => {
+  const rotors = members.filter((m) => m.group.category === 'helicopter' && m.atS !== undefined);
+  rotors.forEach((rotor) => members.filter((m) => m.group.category === 'plane').forEach((plane) => {
     const awayFrom = (m, p) => distance(m.group.route[0], p) > NEAR_BASE_M;
     const target = plane.group.route.find((p) => ['OBJ', 'TGT'].includes(p.name));
     const isDiving = (p) => target && distance(p, target) < DIVES_WITHIN_M;
     const apartS = (p) => (target && distance(p, target) < NEAR_TARGET_M ? ATTACK_S : NEAR_S);
     const close = plane.way.places.filter((p) => awayFrom(plane, p) && awayFrom(rotor, p)).find((p) => rotor.way.places.some((q) => (
-      Math.abs(p.s - q.s) < apartS(p) && Math.hypot(distance(p, q), isDiving(p) ? 0 : p.heightM - q.heightM) < NEAR_M)));
+      Math.abs(p.s - q.s) < apartS(p) && distance(p, q) < NEAR_M && (isDiving(p) || p.heightM - q.heightM < ABOVE_M))));
     if (close) say('J5 passes close to the helicopters', plane.name, `${rotor.name} ${Math.round(close.s / MIN)}`);
   }));
 }

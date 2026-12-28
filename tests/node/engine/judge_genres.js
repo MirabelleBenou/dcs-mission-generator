@@ -55,7 +55,8 @@ function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, 
 }
 
 const legS = (a, b) => distance(a, b) / 1000 / b.speedKmh * 3600;
-const flightsOf = (drawn) => drawn.filter((g) => g.players);
+/** Those that the draw sent there, whoever flies them. */
+const flightsOf = (drawn) => drawn.filter((g) => g.players || g.meta?.role === 'flight');
 
 /** The hour of a flight over the objective, from the one that its first point is locked at. */
 function hourOver(g) {
@@ -76,7 +77,8 @@ function checkHours({ drawn, order, told, tables, say }) {
     const left = first.etaS - startMin * 60 - distance(start, first) / 1000 / pace * 3600;
     if (left < -60) say('G2 too early to be there', g, Math.round(left));
     const overMin = Math.round(hourOver(g) / 60);
-    if (overMin > order.sessionMin - 10 && !told.has('TOO_FAR_FOR_SESSION')) say('G2 over the objective too late', g, overMin);
+    const isSaid = told.has('TOO_FAR_FOR_SESSION') || told.has('TOO_SHORT_TOGETHER');
+    if (overMin > order.sessionMin - 10 && !isSaid) say('G2 over the objective too late', g, overMin);
   });
 }
 
@@ -366,7 +368,8 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf,
   const fill = drawn.filter((g) => g.side === enemy && isFill(g)).reduce((sum, g) => sum + pointsOf(g), 0);
   const isRefused = ['fighters', 'patrol'].some((role) => refused.has(role)) && told.has('SITE_FIRST');
   if (isRefused && fill >= 2) say('D7 the fill came before what was asked', null, fill);
-  const flights = flightsOf(drawn);
+  // in a team, those who hunt are sent for that, and stay away from the objective
+  const flights = noted.package ? all.filter((g) => noted.package.flights.some((f) => f.name === g.name)) : flightsOf(drawn);
   const year = Number(order.date.slice(0, 4));
   // a type drawn before its time takes its oldest weapons
   const isHunter = (g) => {
@@ -374,20 +377,21 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf,
     const now = known.filter((l) => l.from <= year);
     return (now.length ? now : known).some((l) => l.roles.includes('sead'));
   };
-  const hunters = flights.filter(isHunter);
+  const hunters = flights.filter((g) => isHunter(g) && (!noted.package || g.task === 'SEAD'));
   flights.forEach((g) => { if (g.task === 'SEAD' && !isHunter(g)) say('D4 no weapon against a radar', g); });
   // rockets and machine guns only: an old Huey or a Hip goes over the site to hit it
   const canDoIt = hunters.length || flights.some((g) => g.category === 'helicopter' && !/^(UH-1H|Mi-8MT|CH-47|OH58D|SA342(L|Min|Mis))/
     .test(g.units[0].type));
   if (flights.length && !canDoIt && !told.has('NOBODY_HUNTS_RADARS')) say('D4 nobody can, and not told');
   if (canDoIt && told.has('NOBODY_HUNTS_RADARS')) say('D4 told for nothing');
-  if (hunters.length) {
+  // the hours of a team are in `judge_joint.js`
+  if (hunters.length && !noted.package) {
     const last = Math.max(...hunters.map(hourOver));
     flights.filter((g) => !hunters.includes(g)).forEach((g) => {
       if (hourOver(g) < last + 5 * 60 - 5) say('D5 before the hunters are done', g, Math.round((hourOver(g) - last) / 60));
     });
   }
-  flights.filter((g) => g.category === 'helicopter' && !told.has('ROUTE_KEPT')).forEach((g) => {
+  flightsOf(drawn).filter((g) => g.category === 'helicopter' && !told.has('ROUTE_KEPT')).forEach((g) => {
     const over = g.route.findIndex((p) => p.name === 'OBJ');
     const isHigh = g.route.slice(over - 1, over + 2).some((p) => p.altM > 50 || p.altRef !== 'AGL');
     if (isHigh) say('D6 seen from afar', g);

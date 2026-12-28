@@ -171,9 +171,10 @@ test('interdiction: a second column in a hard mission alone, and its name does n
 
 test('air defence: who hunts radars goes first; without him or a helicopter it is said, and so before his weapons exist', () => {
   const order = (flights, date = '1985-06-15') => genreOf('airDefence', { date, players: { flights } });
-  const { after } = play(order([HINDS, PHANTOMS]), flatland);
+  const { after, result: { summary } } = play(order([HINDS, PHANTOMS]), flatland);
   assert.deepEqual(['flight1', 'flight2'].map((slot) => inSlot(after, slot)[0].task), ['CAS', 'SEAD']);
-  assert.ok(overOf(after, 'flight1') - overOf(after, 'flight2') >= 300);
+  const phantoms = summary.package.flights.find((f) => f.slot === 'flight2');
+  assert.equal(overOf(after, 'flight1') - phantoms.onStationS, 720, 'planes and helicopters work together, each in his part');
   const jets = play(order([LIGHTNINGS, PHANTOMS]), flatland).after;
   assert.equal(Math.round(overOf(jets, 'flight1') - overOf(jets, 'flight2')), 360, 'as fast as he is, the other waits');
   const isSaid = (flights, date) => play(order(flights, date), flatland).result.refused.some((r) => r.code === 'NOBODY_HUNTS_RADARS');

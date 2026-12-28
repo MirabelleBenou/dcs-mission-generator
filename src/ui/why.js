@@ -92,7 +92,8 @@ function facing({ headingDeg }, front) {
 /** What hangs on a place, and cannot be measured here. */
 const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND', 'ON_THE_ROAD',
   'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP',
-  'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT'];
+  'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT',
+  'OPENS_THE_WAY', 'KEEPS_THE_SKY', 'HUNTS_FROM', 'ON_STATION'];
 
 /** Where the players find the objective. One that drives starts elsewhere: it is as far from there now as it was at the draw. */
 function goalOf(state, { objective, start, contact } = {}) {
@@ -141,6 +142,7 @@ export function drawnText({ role, code, params = {} }) {
   const isTooFar = code === 'TOO_FAR_FOR_SESSION';
   return t(`draw.${code}${isTooFar ? wayOut(params) : ''}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
     type: params.type && anyTypeName(params.type),
+    ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),
     ...(isTooFar && params.base && { base: fromPlace(params.base) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }) });

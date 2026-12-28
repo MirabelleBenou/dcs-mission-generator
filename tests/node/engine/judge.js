@@ -101,18 +101,20 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
   const going = drawn.filter(goesThere);
   ofEnemy.filter((g) => g.meta.role === 'patrol' && g.meta.slot !== 'decoy').forEach((g) => checkColumn(g, going, flown, say));
   // those that come for a team have hours of their own: see `judge_joint.js`
-  if (!teamIn(after)) ofEnemy.filter((g) => g.meta.role === 'fighters').forEach((g) => checkFighters(g, order, say));
+  if (!teamIn(after) && !isOnlyCover(after)) ofEnemy.filter((g) => g.meta.role === 'fighters').forEach((g) => checkFighters(g, order, say));
   going.filter((g) => g.players).forEach((g) => checkFlight(g, flown, say));
   const names = all.map((g) => g.name);
   names.filter((n, i) => names.indexOf(n) !== i).forEach((n) => say('name twice', null, n));
   return wrong;
 }
 
+/** Nobody goes over the objective: the draw says it. */
+const isOnlyCover = (state) => state.meta.generator?.refused?.some((r) => r.code === 'NOBODY_TO_COVER');
 const teamIn = (state) => state.meta.generator?.summary?.package;
 
 /** In a team, only the main flights go over the objective at the hour of the mission; without one, every flight does. */
 export function isSentThere(state) {
-  const team = teamIn(state);
+  const team = teamIn(state) ?? (isOnlyCover(state) ? { flights: [] } : undefined);
   const main = team && team.flights.filter((f) => f.atS === team.atS).map((f) => f.name);
   return (g) => !main || !['plane', 'helicopter'].includes(g.category) || g.meta?.role === 'fighters' || main.includes(g.name);
 }

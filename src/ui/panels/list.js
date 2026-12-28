@@ -132,7 +132,8 @@ const toldBy = (state, all) => (state.meta.generator ? storyOf(state, all, state
 /** What the mission is won with, and the hour that matters. */
 function outcome(state, { genre, stance, atS, end, stops, waves, startUpMin }) {
   const { startS } = clock(state), { summary } = state.meta.generator, hour = seconds => hourText(startS + seconds);
-  const flown = startUpMin ? (summary.flights ?? []).map(({ overS }) => overS) : [], over = flown.length ? hour(Math.min(...flown)) : '';
+  const flown = startUpMin ? (summary.flights ?? []).flatMap(({ overS }) => overS ?? []) : [];
+  const over = flown.length ? hour(summary.package?.atS ?? Math.min(...flown)) : '';
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: hour(end.atS) } : {})];

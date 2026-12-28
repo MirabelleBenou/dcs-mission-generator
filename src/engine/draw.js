@@ -347,7 +347,6 @@ function summarize(world, scene, forces, flights) {
       ...(overS !== undefined && { overS }),
     })),
     ...(meeting && { meeting }), ...(contact && { contact }), ...(end && { end }), ...(start && { start }),
-    ...((GENRES[world.order.genre].keepsHours || world.players.isTeam)
-      && { startUpMin: leastStartUp(flights.length ? flights : [world.players]) }),
+    ...(GENRES[world.order.genre].keepsHours && { startUpMin: leastStartUp(flights.length ? flights : [world.players]) }),
   };
 }
