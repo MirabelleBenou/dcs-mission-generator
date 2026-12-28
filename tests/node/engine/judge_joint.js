@@ -63,7 +63,7 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
 }
 
 /** Its hours, from the one that its first waypoint is locked at: { x, y, heightM, s } at every kilometre, and the hour at each point. */
-export function wayOf({ route, units }, { role }, kmh, terrain) {
+export function wayOf({ route, units }, { role, lateS = 0 }, kmh, terrain) {
   const [start, first] = route;
   const fieldM = terrain.altitudeM?.(start) ?? 0;
   /** A plane climbs from its airfield, and comes down to it; a helicopter follows the ground. */
@@ -74,7 +74,9 @@ export function wayOf({ route, units }, { role }, kmh, terrain) {
   };
   // an escort flies at the pace of the others between its first point and its last but one
   const metresPerS = (i) => (role === 'escort' && i > 1 && i < route.length - 1 ? route[i].speedKmh : kmh) / 3.6;
-  const at = [first.etaS - distance(start, first) / metresPerS(1), first.etaS];
+  // a route without hours is counted from its start, and the engines are not in it
+  const fromS = first.etaS + lateS;
+  const at = [fromS - distance(start, first) / metresPerS(1), fromS];
   for (let i = 2; i < route.length; i++) {
     const s = at[i - 1] + distance(route[i - 1], route[i]) / metresPerS(i);
     at.push(route[i].timeLocked ? route[i].etaS : s);
@@ -102,7 +104,9 @@ function checkClock(member, { team, after, order, told, say }) {
   const { startMin, overMin } = WAY[category];
   if (startS < 0 || startS > takeOffS || takeOffS > onStationS || onStationS > untilS) say('J2 hours out of order', name);
   if (takeOffS - startS < startMin * MIN - 1) say('J2 no time to start', name, takeOffS - startS);
-  if (!isNear(way.at[0], takeOffS)) say('J2 take-off', name, `${Math.round(way.at[0])} told ${takeOffS}`);
+  // the AI leaves as soon as it has started: with an hour that somebody gave, that may be long before it has to
+  const leavesAtOnce = crew === 'ai' && isNear(route[0].etaS + startMin * MIN, takeOffS) && way.at[0] >= takeOffS;
+  if (!isNear(way.at[0], takeOffS) && !leavesAtOnce) say('J2 take-off', name, `${Math.round(way.at[0])} told ${takeOffS}`);
   const over = route.findIndex((p) => ['OBJ', 'TGT'].includes(p.name));
   // the racetrack is between the point of the hour and the next one, the last before the way home
   const station = stationOf(way, onStationS);
@@ -117,7 +121,7 @@ function checkClock(member, { team, after, order, told, say }) {
   if (HOLDS.has(role) && atS === undefined) {
     const orbit = tasksAt(after, group.id, station).find((t) => t.task === 'orbit');
     if (!orbit || orbit.until?.atS !== untilS) say('J2 no racetrack until its hour', name);
-    if (way.at[station + 1] < untilS) say('J2 leaves before its hour', name);
+    if (way.at[station + 1] < untilS && !member.lateS) say('J2 leaves before its hour', name);
   }
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
   const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN : 0);
@@ -174,7 +178,8 @@ function checkOrder({ team: { atS: H }, members, say }) {
   const hours = main.filter((m) => m.crew === 'ai').map((m) => m.atS);
   if (new Set(hours).size < hours.length || Math.max(...hours, H) > H + main.length * MIN) say('J4 over the objective', '', hours.join());
   const hasRotors = main.some((m) => m.group.category === 'helicopter');
-  members.filter((m) => !main.includes(m)).forEach(({ name, role, onStationS, untilS, group }) => {
+  // nobody waits for a flight whose own hour the session does not hold
+  members.filter((m) => !main.includes(m) && !m.lateS).forEach(({ name, role, onStationS, untilS, group }) => {
     const [from, until] = [(H - onStationS) / MIN, (untilS - H) / MIN];
     if (role === 'sead' && (from < 7.9 || until < 4.9 || until > 10.1)) say('J4 sead', name, `${from.toFixed(1)} ${until.toFixed(1)}`);
     if (role === 'cap' && (from < 7.9 || until < 4.9 || until > 20.1)) say('J4 cap', name, `${from.toFixed(1)} ${until.toFixed(1)}`);

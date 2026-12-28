@@ -20,7 +20,15 @@ import { largeBases as bases, syria as terrain } from './syria.js';
 
 const PER_CASE = Number(process.env.MG_DRAWS || 1);
 const PRIVATE = process.env.MG_PRIVATE_MISSIONS;
-const MEAN_MS = 50;
+/** A draw answers a finger on a tablet: past this, one waits. */
+const FELT_MS = 250;
+/**
+ * What a draw of each genre costs, in units of a fixed piece of work that is timed beside it: the machine may be fast or slow, busy or not.
+ * Twice that is too much, so that a draw that takes three times longer is seen.
+ */
+const USUAL_COST = { strike: 0.6, support: 1.3, interdiction: 0.65, airDefence: 0.6 };
+const TOO_MUCH = 2;
+const REFERENCE_EVERY = 12;
 
 /** What may be missing where the user insists on a place or on a base: the map has no such thing there. */
 const MAY_BE_MISSING = {
@@ -92,19 +100,38 @@ for (const genre of Object.keys(GENRES)) test(`${genre}: every draw over Syria k
   console.log(`# ${genre}: ${drawn} missions; not drawn: ${JSON.stringify(failures)}`);
 });
 
-for (const genre of Object.keys(GENRES)) test(`${genre}: a draw takes less than 50 ms on average`, () => {
+/** Numbers, objects, lists and texts, as a draw has them, and nothing of ours: it only changes with the machine. */
+function reference() {
+  let [seed, total] = [1, 0];
+  const next = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let round = 0; round < 6; round++) {
+    const points = Array.from({ length: 1500 }, (_, id) => ({ id, x: next() * 1e5, y: next() * 1e5 })).sort((a, b) => a.x - b.x);
+    for (const p of points.slice(0, 60)) total += points.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e4).length;
+    total += JSON.stringify(points.map((p) => ({ ...p, name: `P-${p.id}` }))).length;
+  }
+  return total;
+}
+
+for (const genre of Object.keys(GENRES)) test(`${genre}: a draw takes no longer than it did, and nobody waits for one`, () => {
   const orders = [...cases(genre)].map((one) => orderOf(one).order);
   const state = blank();
-  draw(orders[0], { terrain, state, tables });
-  const start = process.cpuUsage();
-  const times = orders.map((order) => {
+  const msOf = (work) => {
     const from = process.cpuUsage();
-    draw(order, { terrain, state, tables });
+    work();
     return process.cpuUsage(from).user / 1000;
+  };
+  for (let i = 0; i < 5; i++) reference();
+  draw(orders[0], { terrain, state, tables });
+  const references = [], times = orders.map((order, i) => {
+    if (i % REFERENCE_EVERY === 0) references.push(msOf(reference));
+    return msOf(() => draw(order, { terrain, state, tables }));
   });
-  const mean = process.cpuUsage(start).user / 1000 / orders.length;
-  console.log(`# ${genre}: ${mean.toFixed(1)} ms on average, ${Math.max(...times).toFixed(0)} at worst`);
-  assert.ok(mean < MEAN_MS, `${mean} ms`);
+  const meanOf = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  const [mean, unit] = [times, references].map(meanOf), cost = mean / unit;
+  const said = `${mean.toFixed(1)} ms on average, ${Math.max(...times).toFixed(0)} at worst; ${cost.toFixed(2)} times the reference`;
+  console.log(`# ${genre}: ${said} (${unit.toFixed(1)} ms)`);
+  assert.ok(mean < FELT_MS, said);
+  assert.ok(cost < TOO_MUCH * USUAL_COST[genre], `${said}, for ${USUAL_COST[genre]} usually`);
 });
 
 test('a mission drawn in Syria goes through the .miz and back', async () => {
