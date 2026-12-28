@@ -126,11 +126,11 @@ function scaleOf(aircraft) {
  *
  * @param {() => number} random
  * @param {{ kind: string, defends: import('./genres.js').Defends, template?: string, left: number, units: number, aircraft: number,
- *           canSuppress: boolean, isHunted?: boolean, extras: object, covering: number[], filled: Set<string>, baseM: number, budget: number,
- *           spent: number }} need template: that of the objective; budget: all of it, `spent` on the objective, `left` after it;
- *   isHunted: somebody of the players hunts radars and does nothing else; units: those already there; covering: the ranges that already
- *   reach the objective; filled: the slots that need nothing, since a site of an earlier draw stays in them; baseM: from the objective to
- *   the nearest base
+ *           canSuppress: boolean, isHunted?: boolean, extras: object, covering: number[], filled: Set<string>, baseM: number,
+ *           budget: number, spent: number }} need template: that of the objective; budget: all of it, `spent` on the objective, `left`
+ *   after it; isHunted: somebody of the players hunts radars and does nothing else; units: those already there; covering: the ranges that
+ *   already reach the objective; filled: the slots that need nothing, since a site of an earlier draw stays in them; baseM: from the
+ *   objective to the nearest base
  * @param {Means} means
  * @returns {{ groups: (Choice & { slot: string, guard?: Choice[] })[], fighters: number, refused: object[], unspentCode: string }}
  */
@@ -154,7 +154,8 @@ export function chooseForce(random, need, means) {
     const mayBeMedium = rank > 0 && defends.medium !== false && purse.left() >= MEDIUM_FROM_POINTS;
     if (mayBeMedium && random() < 0.5) purse.cover('medium', rank - 1);
     if (!purse.has('medium')) purse.cover('short', rank);
-    if (!purse.has('medium') && !purse.has('short')) refused.push({ role: 'short', ...(purse.isInService('short') ? noneLeft : notInService(means)) });
+    const why = purse.isInService('short') ? noneLeft : { code: 'NOT_IN_SERVICE', params: { year: means.year } };
+    if (!purse.has('medium') && !purse.has('short')) refused.push({ role: 'short', ...why });
   }
   const isCovered = rank === 2 && defends.covered;
   if (isCovered) purse.cover('guns', 0, purse.left() - purse.leastOf('short'));
@@ -193,8 +194,6 @@ export function chooseForce(random, need, means) {
   for (let i = 1; i <= scale.seconds; i++) purse.addSecond(`second${i}`, need.kind, rank);
   return { groups: purse.groups, fighters, refused, unspentCode: purse.isFull() ? 'ENOUGH_UNITS' : 'ENOUGH_COVER' };
 }
-
-const notInService = ({ year }) => ({ code: 'NOT_IN_SERVICE', params: { year } });
 
 /**
  * What the players ticked, as far as its share of the budget goes: one of each, then more fighters.
@@ -250,7 +249,8 @@ function openPurse(need, means) {
   const isTooFar = (slot, id) => means.difficulty === 'easy' && slot === 'short' && means.resolve(id, 'easy').rangeM > EASY_RANGE_M;
   // the system that covers a site is another one as long as there is one: the same would fall to the same weapon
   const isTwin = (id) => Boolean(need.defends?.covered) && id === need.template;
-  const listOf = (slot) => available(lists[kindOfSlot(slot)], means).filter((id) => (slot !== 'medium' || leavesWay(id)) && !isTooFar(slot, id))
+  const isFit = (slot, id) => (slot !== 'medium' || leavesWay(id)) && !isTooFar(slot, id);
+  const listOf = (slot) => available(lists[kindOfSlot(slot)], means).filter((id) => isFit(slot, id))
     .sort((a, b) => isTwin(a) - isTwin(b));
   const add = (slot, highest, most = left) => {
     if (need.filled.has(slot) || groups.some((g) => g.slot === slot)) return true;

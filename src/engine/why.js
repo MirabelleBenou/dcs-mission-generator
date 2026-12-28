@@ -58,6 +58,7 @@ export const REASONS = {
   HUNTS_FROM: ['distanceM'],
   GOES_WITH: [],
   ON_STATION: ['before', 'after'],
+  FORWARD_PAD: ['distanceM'],
 };
 
 /** Why something was not placed, or what the players should know before they fly. */
@@ -69,7 +70,7 @@ export const REFUSALS = [
   'DATE_OUT_OF_PERIOD', 'NOT_FOR_GENRE', 'NOBODY_HUNTS_RADARS', 'OVER_FRIENDS', 'FRIENDS_GONE', 'COLUMN_PASSED', 'SITE_FIRST',
   'COLUMN_ARRIVES_FIRST', 'COLUMN_MEETS_FRIENDS', 'FRIENDS_ON_THE_WAY',
   'GAVE_WAY', 'ROLE_NOT_POSSIBLE', 'AIRCRAFT_TOO_RECENT', 'ESCORT_AS_CAP', 'NOBODY_TO_COVER', 'NOBODY_STRIKES', 'NO_RADAR_TO_HUNT',
-  'NO_FREE_SKY', 'TOO_SHORT_TOGETHER', 'AI_CANNOT_STRIKE',
+  'NO_FREE_SKY', 'TOO_SHORT_TOGETHER', 'AI_CANNOT_STRIKE', 'FARP_POSSIBLE',
 ];
 
 /** Why points are left: `summary.unspent.code`. */
@@ -205,6 +206,11 @@ export const whyOnAirfield = (airfield) => [because('ON_AIRFIELD', { airfield: a
 
 export const whyFriends = (world, scene, plan) => [
   because('FRIENDLY_LINE', { distanceM: round(distance(scene.objective, plan)) }), ...nearPlace(world.terrain, plan),
+];
+
+/** Why helicopters start from the fields. */
+export const whyPad = (world, { base, objective }) => [
+  because('FORWARD_PAD', { distanceM: round(distance(objective, base)) }), ...nearPlace(world.terrain, base),
 ];
 
 export const whyFighters = (scene, flight) => [because('ACROSS_YOUR_AXIS', { distanceM: round(distance(scene.objective, flight.centre)) })];

@@ -235,7 +235,8 @@ test('ours are a site of their own; locked, they keep the enemy, the smoke, the 
   const [ours, theirs] = ['FRD-01', 'OBJ-01'].map((name) => named(after, name).meta);
   assert.deepEqual([ours.site, ours.slot, ours.role, theirs.site], ['FRD-01', 'friends', 'friendly', 'OBJ-01']);
   const kept = play({ ...order, seed: 'other' }, flatland, locked);
-  const site = (state) => contents(state).filter((g) => ['OBJ-01', 'FRD-01'].includes(g.meta?.site)).map(({ name, units }) => ({ name, units }));
+  const isOfContact = (g) => ['OBJ-01', 'FRD-01'].includes(g.meta?.site);
+  const site = (state) => contents(state).filter(isOfContact).map(({ name, units }) => ({ name, units }));
   assert.deepEqual(site(kept.after), site(after));
   const inMetres = ({ contact }) => ({ ...contact, x: Math.round(contact.x), y: Math.round(contact.y) });
   assert.deepEqual(inMetres(kept.result.summary), inMetres(result.summary));

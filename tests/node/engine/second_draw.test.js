@@ -172,7 +172,7 @@ test('notes of a last draw that make no sense are not followed', () => {
   assert.ok(draw(DEPOT_ORDER, { terrain: flatland, state: broken, tables }).summary);
 });
 
-test('a flight that somebody only equipped goes to the next objective with what it was given; its own route, or a padlock, keeps it', () => {
+test('a flight that was only equipped goes to the next objective with what it was given; its own route, or a padlock, holds it', () => {
   const asked = (flight, seed) => orderWith({ genre: 'airDefence', seed, players: { flights: [flight] } });
   const first = play(asked({ type: 'Mi-24P', count: 4 }, 'E1'), syria).after;
   const { id, units } = inSlot(first, 'flight1')[0];

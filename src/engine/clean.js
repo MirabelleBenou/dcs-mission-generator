@@ -5,6 +5,7 @@
 
 import { runOperation } from '../core/ops/registry.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
+import { isRouteOurs } from './flights.js';
 
 const isDrawn = ({ meta }) => Boolean(meta) && meta.source === 'generated';
 /** A site is one thing, whatever the number of its groups. A mission saved before sites had a name has one per group. */
@@ -22,6 +23,11 @@ export function heldSites(state, isNamed = () => false) {
   const { groupId, friendsId } = state.meta.generator?.summary?.success ?? {};
   const atGrips = friendsId === undefined ? [] : drawn.filter(({ id }) => id === groupId || id === friendsId).map(siteOf);
   if (atGrips.some((site) => held.has(site))) atGrips.forEach((site) => held.add(site));
+  // a flight that stays where it is keeps the pad that it stands on
+  const { routes } = notesOf(state);
+  const isStaying = (g) => held.has(siteOf(g)) && !isRouteOurs(g, routes.find((r) => r.groupId === g.id));
+  const standsOn = drawn.filter((g) => g.route[0]?.padUnitId && isStaying(g)).map((g) => g.route[0].padUnitId);
+  drawn.filter((g) => g.units.some(({ id }) => standsOn.includes(id))).forEach((g) => held.add(siteOf(g)));
   return held;
 }
 

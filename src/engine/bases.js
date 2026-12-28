@@ -5,6 +5,7 @@ import { standsFor } from '../core/stands.js';
 import { BASE_MARGIN_M, LOOP } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
+import { forwardPad } from './farp.js';
 import { besidePad } from './pads.js';
 
 /** At the very most, the way there and the way back still part, a few kilometres on each side of the straight line. */
@@ -57,15 +58,15 @@ const isAttacked = (airfield, objective) => Boolean(objective && objective.airfi
  * The bases to try, likeliest first. When flights have theirs, that of the one that goes the least far; otherwise the friendly airfields
  * that have room for all of them, or for the first one when there is none: the others then go to the next airfields. For a place that is
  * already chosen, the nearest that will do, helicopter fields and pads included when nobody flies a plane; then the others, by `tier`, for
- * the places where nothing can be done from those.
+ * the places where nothing can be done from those; and a new pad instead of these, when the order wants one.
  * @param {object} [given] an objective that is already chosen
  * @returns {{ x: number, y: number, airfield: object|null, tier?: number }[]}
  */
 export function candidateBases(world, random, given) {
-  const { flights } = world.players;
+  const { order, players: { flights } } = world;
   const [placed] = flights.filter((f) => f.base).toSorted((a, b) => a.farthestM - b.farthestM);
   if (placed) return [placed.base];
-  const target = given || world.order.objective.near;
+  const target = given || order.objective.near;
   const ranked = target ? nearestFirst(world, target, given) : anyOf(world, random);
   const most = target ? BASES_NEAR_A_PLACE : BASES_TO_TRY;
   const usableBy = (guests) => {
@@ -78,8 +79,13 @@ export function candidateBases(world, random, given) {
     return usable;
   };
   const forAll = usableBy(flights);
-  return forAll.length || flights.length < 2 ? forAll : usableBy(flights.slice(0, 1));
+  const bases = forAll.length || flights.length < 2 ? forAll : usableBy(flights.slice(0, 1));
+  const pad = target && order.players.farp && isForRotors(flights) && bases.every(({ tier }) => tier >= TIER.tooFar)
+    ? forwardPad(world, target, bases[0] ?? ranked[0]?.place) : null;
+  return pad ? [pad] : bases;
 }
+
+const isForRotors = (flights) => flights.length > 0 && flights.every((f) => f.category === 'helicopter');
 
 /** As a base for all these flights, or null: an airfield with the stands, or open ground beside a pad. */
 export function roomAt(world, place, flights) {
@@ -103,10 +109,11 @@ function anyOf(world, random) {
  */
 function nearestFirst(world, target, given) {
   const { mission, order, players: { reach, flights, category } } = world;
-  const isForRotors = flights.length > 0 && flights.every((f) => f.category === 'helicopter');
+  const areRotors = isForRotors(flights);
   const leastM = Math.min(reach.minM, NEAREST_BASE_M[category]);
-  const airfields = mission.airfields.filter((a) => (a.runways.length || isForRotors) && isOpenTo(order.side, a) && !isAttacked(a, given));
-  const pads = isForRotors ? mission.pads.filter((p) => p.side === order.side) : [];
+  const airfields = mission.airfields.filter((a) => (a.runways.length || areRotors) && isOpenTo(order.side, a)
+    && !isAttacked(a, given));
+  const pads = areRotors ? mission.pads.filter((p) => p.side === order.side) : [];
   return [...airfields, ...pads].filter((a) => isSafe(world, a)).map((place) => {
     const metres = distance(place, target);
     const isLast = order.objective.isKept && place.id !== undefined && place.id === mission.last.baseId && metres <= reach.mostM;
@@ -136,8 +143,8 @@ export function neighboursOf({ mission, order }, base, objective, flight) {
 }
 
 /**
- * Where a flight of another part than the main one may leave from: the airfields on our side of the front, out of fire, the nearest that its
- * sort of aircraft may have first.
+ * Where a flight of another part than the main one may leave from: the airfields on our side of the front, out of fire, first the nearest
+ * that its sort of aircraft may have.
  */
 export function airfieldsNearest(world, { base, objective }, { category }) {
   const { mission, order } = world;

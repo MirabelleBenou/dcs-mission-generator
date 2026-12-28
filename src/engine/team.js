@@ -1,4 +1,4 @@
-/** Who does what when several flights work together: the part of each one, and what does not go together, which is said and stops nobody. */
+/** Who does what when several flights work together: the part of each, and what does not go together, which is said and stops nobody. */
 
 import { roleOptions, tooRecent } from '../core/roles.js';
 import { roleOf } from '../core/tasks.js';

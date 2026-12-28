@@ -56,7 +56,8 @@ export function planSead(random, need) {
   return bestTrack(need, (isLate) => {
     const heading = home + between(random, -SEAD.spreadDeg, SEAD.spreadDeg) * (isLate ? 1.8 : 1);
     if (!isLate && axesDeg.some((deg) => angleBetween(heading, deg) < SEAD.offAxisDeg)) return null;
-    const metres = hasTarget ? Math.max(SEAD.leastM, target.reachM) + between(random, ...SEAD.beyondM) : between(random, ...SEAD.withoutTargetM);
+    const metres = hasTarget ? Math.max(SEAD.leastM, target.reachM) + between(random, ...SEAD.beyondM)
+      : between(random, ...SEAD.withoutTargetM);
     return { centre: travel(target, heading, metres), acrossDeg: heading + 90, legM: between(random, ...SEAD.legM) };
   });
 }

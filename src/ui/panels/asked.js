@@ -92,7 +92,8 @@ export function engineOrder(form, state) {
   return {
     genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
     sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
-    players: { flights: there.length ? there : flightsOf(form, state), expected: form.expected, kind: form.kind },
+    players: { flights: there.length ? there : flightsOf(form, state), expected: form.expected, kind: form.kind,
+      ...(form.farp && { farp: true }) },
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
     // in close support, our troops are the matter itself

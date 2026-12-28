@@ -217,7 +217,7 @@ const isStart = (before, first) => Boolean(before) && sameSpot(before, first) &&
 
 /** How much faster than its hour asks for a flight is, before one says that it waits: roundings, and the turns that DCS counts. */
 const WAITS_FROM = 1.05;
-/** Is this the end of a leg before which the flight waits, on its stand or on a racetrack? Its hour is fixed, and it flies faster than that. */
+/** Does the flight wait before this leg, on its stand or on a racetrack? Its hour is fixed, and it flies faster than that. */
 function waitsBefore(from, to) {
   const took = get(to, 'ETA') - get(from, 'ETA');
   return get(to, 'ETA_locked') === true && took > 0 && get(to, 'speed') * took > distance(placeOf(from), placeOf(to)) * WAITS_FROM;

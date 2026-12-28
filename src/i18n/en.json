@@ -1226,6 +1226,7 @@
  "order.crew.players": "Players",
  "order.crew.ai": "AI",
  "order.crew.nobody": "No flight has a player: nobody will be able to take a seat in the mission.",
+ "order.farp": "Forward pad if our airfields are too far",
  "order.tooRecent": "{type}: this model dates from {model}, the mission is in {year}.",
  "order.noFlights.text": "The flight leads create their flights in Mission Plan. The threat and the distances follow what is below.",
  "order.expected": "Expected players",
@@ -1298,6 +1299,7 @@
  "draw.role.decoy": "Decoy column",
  "draw.role.friendly": "Friendly force",
  "draw.role.friends": "Our troops",
+ "draw.role.farp": "Forward pad",
  "draw.role.flight": "Flight",
  "draw.role.second": "Second objective",
  "draw.BAD_ORDER": "The order cannot be read ({field}).",
@@ -1350,6 +1352,7 @@
  "draw.NO_FREE_SKY": "{type}: no sky out of range near the objective. It waits on its way there.",
  "draw.TOO_SHORT_TOGETHER": "The flights wait for one another: for all of them to be home, it takes a session of {neededMin} min, not {sessionMin}.",
  "draw.AI_CANNOT_STRIKE": "{type}: in this flight, the AI can only attack vehicles. Give it to players, or change the objective.",
+ "draw.FARP_POSSIBLE": "No airfield is near enough for helicopters. A forward pad would stand {distance} from the objective: tick it among the flights of the order.",
 
  "why.then": "{text} (at the draw)",
  "why.NEAR_PLACE": "{distance} {towards} {ofPlace}",
@@ -1402,6 +1405,7 @@
  "why.HUNTS_FROM": "Fires from afar: {distance} from the radars that it silences",
  "why.GOES_WITH": "Goes with the attack, from its first point to its way out",
  "why.ON_STATION": "On station from H−{before} to H+{after} min",
+ "why.FORWARD_PAD": "A forward pad, {distance} from the objective, with its trucks",
 
  "weather.mode.simple": "Simple",
  "weather.mode.preset": "DCS preset",

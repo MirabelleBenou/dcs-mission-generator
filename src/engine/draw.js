@@ -7,6 +7,7 @@ import { baseInSession, candidateBases } from './bases.js';
 import { placeDefence, placeSecond } from './defence.js';
 import { clearLastDraw } from './clean.js';
 import { furnishAirfield } from './airfield.js';
+import { forwardPad } from './farp.js';
 import { placeFighters } from './fighters.js';
 import { chooseApproach, flownM, isOverFriends, routeFlights, settleFlights } from './flights.js';
 import { chooseForce, fighterPoints, fightersFor, leastEscort } from './force.js';
@@ -164,7 +165,8 @@ function placeForces(world, scene, random, tries) {
   const met = filled.has('fighters') ? 0 : fightersFor(players.keepSky, order.difficulty);
   const force = chooseForce(random('force'), {
     kind: scene.kind, defends: GENRES[order.genre].defends, template: objective.template?.id,
-    budget, spent, left: Math.max(0, budget - spent), aircraft: players.aircraft, canSuppress: players.canSuppress, isHunted: players.huntsOnly,
+    budget, spent, left: Math.max(0, budget - spent), aircraft: players.aircraft,
+    canSuppress: players.canSuppress, isHunted: players.huntsOnly,
     units: mission.keptUnits + parts.reduce((sum, part) => sum + (part.units ? part.units.length : 0), 0),
     extras: { ...order.extras, ...(met && { fighters: false }) }, covering: rangesOver(mission, objective, airfield), filled,
     baseM: Math.min(...scene.bases.map((b) => distance(b, objective))),
@@ -276,7 +278,15 @@ function tooFar(world, { objective }, flights) {
   // the route of the user is his: another base would not make it shorter
   const base = flight.group && !flight.routable ? null : baseInSession(world, flight, objective);
   const params = { lengthM, sessionMin, neededMin: Number.isFinite(minutes) ? minutes : null, base: base && base.name };
-  return [{ role: 'flight', code: 'TOO_FAR_FOR_SESSION', params }];
+  return [{ role: 'flight', code: 'TOO_FAR_FOR_SESSION', params }, ...(base || flight.group ? [] : aboutPad(world, flight, objective))];
+}
+
+/** When no airfield will do for helicopters, a forward pad may: it is proposed, and placed when the order says so. */
+function aboutPad(world, flight, objective) {
+  if (world.players.flights.some((f) => f.category !== 'helicopter' || f.base)) return [];
+  if (world.order.players.farp) return [{ role: 'farp', code: 'NO_PLACE' }];
+  const pad = forwardPad(world, objective, flight.base);
+  return pad ? [{ role: 'flight', code: 'FARP_POSSIBLE', params: { distanceM: Math.round(distance(pad, objective)) } }] : [];
 }
 
 /** A flight of players that has to wait for the others, or that they wait for, and that is not home when the session ends. */

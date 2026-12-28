@@ -129,7 +129,7 @@ function facing(world, random, site, friends, base, needsLine = true) {
   const { terrain, order, enemy, mission } = world;
   const heading = headingTo(site, base) + between(random, -TOWARDS_BASE_DEG, TOWARDS_BASE_DEG);
   const point = travel(site, heading, between(random, ...APART_M));
-  if ((needsLine && !lineBetween(terrain, site, point)) || !sees(terrain, site, point)) return null;
+  if (!sees(terrain, site, point) || (needsLine && !lineBetween(terrain, site, point))) return null;
   const isTheirs = (p) => mission.groups.some((g) => g.side === enemy && g.category === 'vehicle' && distance(g, p) < NEAREST_M);
   const found = siteAt(world, friends, point, { side: order.side, face: site, accept: (p) => !isTheirs(p) });
   // its ground may be a little further
@@ -142,7 +142,18 @@ function areInSight(terrain, ours, theirs) {
   return nearest >= NEAREST_M && nearest <= FARTHEST_M && seesEnough(terrain, ours, theirs);
 }
 
-const seesEnough = (terrain, ours, theirs) => shareOfPairs(ours, theirs, (a, b) => sees(terrain, a, b)) >= SEEN_SHARE;
+/** Every look costs: they stop as soon as the answer is known. */
+function seesEnough(terrain, ours, theirs) {
+  const pairs = ours.length * theirs.length;
+  let [seen, hidden] = [0, 0];
+  for (const a of ours) for (const b of theirs) {
+    if (sees(terrain, a, b)) seen++;
+    else hidden++;
+    if (seen >= SEEN_SHARE * pairs) return true;
+    if (pairs - hidden < SEEN_SHARE * pairs) return false;
+  }
+  return false;
+}
 
 /** Of all the pairs that two forces make, the share of which something is true. */
 const shareOfPairs = (ours, theirs, isTrue) => ours.reduce((sum, a) => sum + theirs.filter((b) => isTrue(a, b)).length, 0)
@@ -155,9 +166,14 @@ export const isFight = (ours, theirs) => shareOfPairs(ours, theirs, (a, b) => di
 function metresToFight(units, to, foes) {
   const [from] = units;
   const lengthM = distance(from, to);
-  for (let metres = 0; metres < lengthM; metres += FIGHT_STEP_M) {
+  const enough = Math.ceil(FIGHT_SHARE * units.length * foes.length);
+  for (let metres = 0; metres < lengthM;) {
     const by = { x: (to.x - from.x) * metres / lengthM, y: (to.y - from.y) * metres / lengthM };
-    if (isFight(units.map((u) => ({ x: u.x + by.x, y: u.y + by.y })), foes)) return metres;
+    const there = units.map((u) => ({ x: u.x + by.x, y: u.y + by.y }));
+    if (isFight(there, foes)) return metres;
+    // the pair that will make it a fight is still so far away: nobody drives further than that before it is on
+    const apart = there.flatMap((a) => foes.map((b) => distance(a, b))).sort((a, b) => a - b)[enough - 1];
+    metres += Math.max(1, Math.floor((apart - FARTHEST_M) / FIGHT_STEP_M)) * FIGHT_STEP_M;
   }
   return lengthM;
 }

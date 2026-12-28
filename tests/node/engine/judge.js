@@ -189,9 +189,10 @@ function checkSites(drawn, all, say) {
   drawn.filter((g) => g.meta.source === 'generated').forEach((g) => {
     const { site, slot } = g.meta;
     if (!site || !slot) say('no site', g);
-    // the user gives the names that he wants
-    else if (!g.meta.touched && g.name !== site && !g.name.startsWith(`${site}-`)) say('not named after its site', g, site);
-    else if (ofOthers.has(site)) say('site taken twice', g, site);
+    // the user gives the names that he wants, and the operation that adds a pad names its trucks by their type
+    else if (!g.meta.touched && slot !== 'farp' && g.name !== site && !g.name.startsWith(`${site}-`)) {
+      say('not named after its site', g, site);
+    } else if (ofOthers.has(site)) say('site taken twice', g, site);
   });
 }
 

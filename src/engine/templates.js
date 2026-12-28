@@ -137,8 +137,12 @@ function equivalentIn(type, owned, year, tables) {
 /** The vehicles of a country, or null for a country the tables do not know. */
 function ownedTypes(country, { countries }) {
   const entry = countries && countries.countries[country];
-  return entry ? new Set(entry.vehicles.map((i) => countries.vehicles[i])) : null;
+  if (!entry) return null;
+  if (!known.has(entry)) known.set(entry, new Set(entry.vehicles.map((i) => countries.vehicles[i])));
+  return known.get(entry);
 }
+/** Asked for each template that is worked out, and the tables do not change. */
+const known = new WeakMap();
 
 function sortFrontToBack(units, headingDeg) {
   const c = Math.cos(headingDeg * Math.PI / 180);

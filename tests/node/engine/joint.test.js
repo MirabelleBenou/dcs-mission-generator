@@ -1,6 +1,7 @@
 /** Several flights together, each in its part: who opens the way, who keeps the sky, and everybody at his hour. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { check } from '../../../src/core/checks.js';
 import { FLIGHT_ROLES } from '../../../src/core/roles.js';
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
@@ -12,6 +13,7 @@ import { judgeJoint } from './judge_joint.js';
 import { DATES, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { syria } from './syria.js';
 
+const SAID_BY_THE_DRAW = { ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const MIRAGES = { type: 'Mirage-F1CE', count: 2, role: 'cap' };
 const PHANTOMS = { type: 'F-4E-45MC', count: 2, role: 'strike' };
@@ -21,7 +23,8 @@ const EAGLES = { type: 'F-15C', count: 2, role: 'escort' };
 const byAi = (flight) => ({ ...flight, crew: 'ai' });
 /** The set that this is all about: fighters over the objective, planes that open the way for helicopters, and somebody for the radars. */
 const joint = (changes = {}, crew = (flight) => flight) => orderWith({
-  period: 'modern', sessionMin: 90, ...changes, players: { flights: [crew(MIRAGES), crew(PHANTOMS), HINDS, crew(FALCONS)], ...changes.players },
+  period: 'modern', sessionMin: 90, ...changes,
+  players: { flights: [crew(MIRAGES), crew(PHANTOMS), HINDS, crew(FALCONS)], ...changes.players },
 });
 const teamIn = (state) => state.meta.generator.summary.package;
 const codes = ({ refused }) => refused.map((r) => r.code);
@@ -38,6 +41,9 @@ test('Mirages in the sky, Phantoms that open the way of four Hinds, Falcons for 
     assert.equal(main.atS, atS);
     assert.ok(cap.onStationS < attack.onStationS && sead.onStationS < attack.onStationS && attack.onStationS < atS);
     assert.ok(!codes(result).includes('TOO_SHORT_TOGETHER'), `${sessionMin} min are enough`);
+    // what a check of the mission finds in a team, the draw has said itself
+    const found = check(after, { terrain: syria, tables }).filter((c) => c.state === 'toSee').map((c) => c.code);
+    assert.deepEqual(found.filter((code) => !codes(result).includes(SAID_BY_THE_DRAW[code])), []);
   }
 });
 
@@ -82,7 +88,7 @@ test('a flight alone, or several of the same kind without a role, are drawn as b
   }
 });
 
-test('the enemy answers what comes: fighters for who keeps the sky, one for one at most; a radar for who hunts one; neither otherwise', () => {
+test('the enemy answers what comes: fighters for who keeps the sky, one for one at most; a radar for who hunts one; else neither', () => {
   const foes = (flights, changes) => {
     const { after, result } = play(joint({ players: { flights }, ...changes }), syria);
     const fighters = inSlot(after, 'fighters').reduce((sum, g) => sum + g.units.length, 0);
@@ -144,9 +150,26 @@ test('the same order gives the same team again, on the mission that it was drawn
   assert.equal(groups(second.after).length, groups(first.after).length);
 });
 
+test('one of the team was given other weapons or another name: it keeps them, and its part in the next draw, whoever flies it', () => {
+  for (const crew of [(flight) => flight, byAi]) {
+    const { after } = play(joint({}, crew), syria);
+    const [cap] = inSlot(after, 'flight1');
+    const named = apply(after, [{ op: 'set_group', input: { groupId: cap.id, name: 'Sabre' } }], syria);
+    const flights = [{ groupId: cap.id }, crew(PHANTOMS), HINDS, crew(FALCONS)];
+    const { after: next, result } = play(joint({ seed: 'other', players: { flights } }), syria, named);
+    assert.ok(!codes(result).includes('ROUTE_KEPT'));
+    const { name, role, crew: flownBy, startS } = flightIn(next, 'flight1');
+    assert.deepEqual([name, role, flownBy], ['Sabre', 'cap', crew(MIRAGES).crew ?? 'players']);
+    const { id, route } = groups(next).find((g) => g.id === cap.id);
+    assert.equal(tasksAt(next, id, 1).filter((t) => t.task === 'orbit').length, 1);
+    if (flownBy === 'ai') assert.equal(Math.round(route[0].etaS), startS);
+    assert.equal(teamIn(next).flights.length, 4);
+  }
+});
+
 test('any set of one to six flights, any genre: everybody has his place, or it is said', () => {
-  const types = ['Mi-24P', 'UH-1H', 'Ka-50', 'AH-64D_BLK_II', 'F-4E-45MC', 'F-16C_50', 'Mirage-F1CE', 'A-10C_2', 'Su-25T', 'MiG-21Bis', 'F-15C',
-    'AJS37', 'M-2000C', 'FA-18C_hornet'];
+  const types = ['Mi-24P', 'UH-1H', 'Ka-50', 'AH-64D_BLK_II', 'F-4E-45MC', 'F-16C_50', 'Mirage-F1CE', 'A-10C_2', 'Su-25T', 'MiG-21Bis',
+    'F-15C', 'AJS37', 'M-2000C', 'FA-18C_hornet'];
   const [without, said] = [{}, {}];
   const count = 60 * DRAWS;
   for (let i = 0; i < count; i++) {
@@ -179,7 +202,8 @@ test('the judge of the teams sees who is late, who comes too close, who flies un
     const { generator } = after.meta;
     const { package: team } = generator.summary;
     const flights = team.flights.map((f) => (f.slot === slot ? { ...f, ...change(f) } : f));
-    return { ...after, meta: { ...after.meta, generator: { ...generator, summary: { ...generator.summary, package: { ...team, flights } } } } };
+    const summary = { ...generator.summary, package: { ...team, flights } };
+    return { ...after, meta: { ...after.meta, generator: { ...generator, summary } } };
   };
   says(told('flight1', (f) => ({ onStationS: f.onStationS + 180 })), 'J2');
   says(told('flight3', (f) => ({ takeOffS: f.takeOffS - 300, startS: f.startS - 300 })), 'J2 take-off');

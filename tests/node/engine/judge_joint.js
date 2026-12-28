@@ -42,7 +42,8 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
   // the column to stop is met where the objective is, with all that comes with it
   const { objective } = after.meta.generator.summary;
   const site = all.find((g) => g.id === after.meta.objective?.group)?.meta?.site;
-  const metAt = (g) => (g.meta?.slot === 'objective' && g.meta.site === site && g.route.length > 1 ? { ...g, x: objective.x, y: objective.y } : g);
+  const isMet = (g) => g.meta?.slot === 'objective' && g.meta.site === site && g.route.length > 1;
+  const metAt = (g) => (isMet(g) ? { ...g, x: objective.x, y: objective.y } : g);
   const enemies = all.filter((g) => g.side !== order.side && ['vehicle', 'static'].includes(g.category)).map(metAt);
   const rangeOf = (g) => Math.max(0, ...g.units.map((u) => tables.threatWeights.units[u.type]?.rangeM ?? 0));
   const circles = enemies.filter((g) => rangeOf(g) > 3000).map((g) => ({ x: g.x, y: g.y, reachM: rangeOf(g) }));
@@ -89,7 +90,8 @@ function wayOf({ route, units }, { role }, kmh, terrain) {
 
 const isNear = (a, b) => Math.abs(a - b) <= DOUBT_S;
 
-function checkClock({ name, role, crew, atS, startS, takeOffS, onStationS, untilS, group, way, kmh }, { team, after, order, told, say }) {
+function checkClock(member, { team, after, order, told, say }) {
+  const { name, role, crew, atS, targetId, startS, takeOffS, onStationS, untilS, group, way, kmh } = member;
   const { route, category } = group;
   const { startMin, overMin } = WAY[category];
   if (startS < 0 || startS > takeOffS || takeOffS > onStationS || onStationS > untilS) say('J2 hours out of order', name);
@@ -99,20 +101,23 @@ function checkClock({ name, role, crew, atS, startS, takeOffS, onStationS, until
   // the racetrack is between the point of the hour and the next one, the last before the way home
   const station = way.at.findIndex((s, i) => i > 0 && isNear(s, onStationS));
   if (over < 0 && station < 0) { say('J2 nowhere at its hour', name); return; }
-  if (over >= 0 && !isNear(way.at[over], atS ?? onStationS)) say('J2 over its place', name, `${Math.round(way.at[over])} told ${onStationS}`);
-  if (over >= 0 && !isNear(way.at[over + 1], untilS)) say('J2 away', name, `${Math.round(way.at[over + 1])} told ${untilS}`);
-  if (atS !== undefined && route[over]?.name !== 'OBJ') say('J2 not over the objective', name);
+  const compared = (i, s) => `${Math.round(way.at[i])} told ${s}`;
+  if (over >= 0 && !isNear(way.at[over], atS ?? onStationS)) say('J2 over its place', name, compared(over, onStationS));
+  if (over >= 0 && !isNear(way.at[over + 1], untilS)) say('J2 away', name, compared(over + 1, untilS));
+  if (atS !== undefined && route[over]?.name !== (targetId === undefined ? 'OBJ' : 'TGT')) say('J2 not over what it goes for', name);
   if (atS === undefined && route.some((p) => p.name === 'OBJ')) say('J2 over the objective and not told', name);
-  if (role !== 'strike' && role !== 'support' && atS === undefined && route.some((p) => ['IP', 'OBJ'].includes(p.name))) say('J9 attacks', name);
+  const attacks = route.some((p) => ['IP', 'OBJ'].includes(p.name));
+  if (role !== 'strike' && role !== 'support' && atS === undefined && attacks) say('J9 attacks', name);
   if (HOLDS.has(role) && atS === undefined) {
     const orbit = tasksAt(after, group.id, station).find((t) => t.task === 'orbit');
     if (!orbit || orbit.until?.atS !== untilS) say('J2 no racetrack until its hour', name);
     if (way.at[station + 1] < untilS) say('J2 leaves before its hour', name);
   }
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
-  const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN - 0 : 0);
+  const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN : 0);
+  const isLate = homeS > order.sessionMin * MIN + 2 * DOUBT_S;
   const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION');
-  if (crew === 'players' && homeS > order.sessionMin * MIN + 2 * DOUBT_S && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
+  if (crew === 'players' && isLate && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
   if (crew === 'players' && kmh < 50) say('J2 no pace', name);
 }
 

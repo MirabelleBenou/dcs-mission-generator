@@ -5,6 +5,7 @@ import { assignment } from '../core/loadouts.js';
 import { roleOf } from '../core/tasks.js';
 import { aircraftFacts } from '../core/budget.js';
 import { airfieldsNearest, asBase, neighboursOf, roomAt } from './bases.js';
+import { PAD_PLACES, groundOf } from './farp.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
 import { rowFrom } from './pads.js';
@@ -69,7 +70,7 @@ function flightInMission(groupId, mission, tables) {
 }
 
 /** We may draw the route of a flight that has none, or still has the one that the last draw wrote. Any other belongs to its author. */
-function isRouteOurs({ route, meta }, written) {
+export function isRouteOurs({ route, meta }, written) {
   if (meta && meta.locked) return false;
   const [, ...points] = route;
   if (!points.length) return true;
@@ -82,8 +83,9 @@ const isStartOurs = ({ route: [start], meta }, written) => !meta.touched || (wri
   ? start.airbaseId === written.start.airbaseId : Boolean(written?.start) && distance(start, written.start) < SAME.metres);
 
 /** The core puts a landing at the height and in the middle of its airfield: only the airfield says whose it is. */
-const isSamePoint = (p, ours) => (p.type === 'land' ? p.airbaseId === ours.airbaseId : distance(p, ours) < SAME.metres
+const isSamePoint = (p, ours) => (p.type === 'land' ? isSameBase(p, ours) : distance(p, ours) < SAME.metres
   && Math.abs(p.altM - ours.altM) < SAME.metres && comesTheSame(p, ours));
+const isSameBase = (p, ours) => (ours.padId === undefined ? p.airbaseId === ours.airbaseId : p.padUnitId === ours.padId);
 /** At a speed, or at an hour. */
 const comesTheSame = (p, ours) => (ours.etaS === undefined ? Math.abs(p.speedKmh - ours.speedKmh) < SAME.kmh
   : p.timeLocked && Math.abs(p.etaS - ours.etaS) < SAME.seconds);
@@ -97,7 +99,14 @@ const comesTheSame = (p, ours) => (ours.etaS === undefined ? Math.abs(p.speedKmh
 export function settleFlights(world, scene) {
   const refused = [];
   const settled = [];
+  const newPad = scene.base.pad?.isNew ? scene.base.pad : null;
+  if (newPad) world.ground.occupy(groundOf(newPad));
   const settle = (flight, wanted, further) => {
+    // the first ones have the pads, the others stand beside them
+    if (newPad && wanted?.pad === newPad && flight.count <= PAD_PLACES && !settled.some((f) => f.base.isOnPad)) {
+      settled.push({ ...flight, base: { ...wanted, isOnPad: true }, ...(flight.group && { isMoved: true }) });
+      return;
+    }
     const isThere = wanted && flight.at?.airfield && flight.at.airfield === wanted.airfield;
     if (flight.group && (!flight.isMovable || isThere)) {
       settled.push({ ...flight, base: isThere ? flight.at : wanted });

@@ -171,13 +171,15 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }) {
   const { objective } = scene;
   const place = { x: objective.x, y: objective.y, slot: 'objective', isObjective: true };
   const radarM = (units) => Math.max(0, ...units.map((u) => tables.threatWeights.units[u.type]?.radarM ?? 0));
-  const [drawn, own] = [groups.filter((plan) => plan.slot !== 'friendly' && plan.template), objective.group?.units ?? objective.units ?? []];
+  const drawn = groups.filter((plan) => plan.slot !== 'friendly' && plan.template);
+  const own = objective.group?.units ?? objective.units ?? [];
+  const others = mission.threats.filter((t) => t.id !== objective.group?.id);
   const fromAxis = (plan) => angleBetween(headingTo(objective, plan), scene.approach.arrivalDeg);
   const sites = [
     ...(radarM(own) ? [{ ...place, radiusM: objective.radiusM, rangeM: rangeOf(own, tables) }] : []),
-    ...(airfield && radarM(airfield.defence) ? [{ ...place, isObjective: false, isAirfield: true, radiusM: 0, rangeM: airfield.rangeM }] : []),
+    ...(airfield && radarM(airfield.defence) ? [{ x: place.x, y: place.y, isAirfield: true, radiusM: 0, rangeM: airfield.rangeM }] : []),
     ...drawn.filter((plan) => radarM(plan.units)).map((plan) => ({ ...plan, rangeM: plan.template.rangeM })),
-    ...mission.threats.filter((t) => t.id !== objective.group?.id && radarM(mission.group(t.id).units)).map((t) => ({ ...t, groupId: t.id })),
+    ...others.filter((t) => radarM(mission.group(t.id).units)).map((t) => ({ ...t, groupId: t.id })),
   ].map(({ x, y, slot, groupId, isObjective, isAirfield, radiusM, rangeM }) => (
     { x, y, slot, groupId, isObjective, isAirfield, rangeM, reachM: isLongArm(rangeM) ? circleOf({ x, y, radiusM, rangeM }).reachM : 0 }));
   const covers = (site) => distance(site, objective) < site.reachM;
