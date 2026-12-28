@@ -313,13 +313,6 @@ export function noOneForSam(ctx) {
   });
 }
 
-/** How long a way takes. A flight whose first point has an hour waits for it on the ground: that leg takes its time at the next speed. */
-export function minutesOf([start, first, next, ...more]) {
-  const end = more.at(-1) ?? next ?? first;
-  if (!next || !first.timeLocked) return Math.round((end.etaS - start.etaS) / 60);
-  return Math.round((distance(start, first) / 1000 / Math.max(1, next.speedKmh)) * 60 + (end.etaS - first.etaS) / 60);
-}
-
 /** A way that is longer than the fuel lets, or than the session, or than anybody flies: `minutes` is the session that it would take. */
 export function tooFar({ state, tables, flights }) {
   const { sessionMin } = state.meta.generator?.order ?? {};

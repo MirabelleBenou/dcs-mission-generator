@@ -1,9 +1,10 @@
 /** The settings of a group. */
 import { assign, get } from '../lua.js';
-import { checkName, findGroup, originOf, saveGroup, touch, usedNames } from '../edit.js';
+import { checkName, findGroup, mapUnits, originOf, saveGroup, touch, usedNames } from '../edit.js';
 import { setText } from '../dictionary.js';
 import { requireFrequency } from '../fitness.js';
 import { withOrders } from '../orders.js';
+import { followed } from '../radios.js';
 import { referencesTo } from '../references.js';
 import { isOnlyLocked } from '../locks.js';
 import { groupById } from '../views.js';
@@ -36,10 +37,19 @@ export function rename(state, path, kind, ref, old, name) {
   };
 }
 
+/** The flight with the channels that follow its frequency, which was another. */
+const retuned = ({ tables }, table, from) =>
+  mapUnits(table, (unit) => {
+    const next = followed(tables, unit, { from: from ?? null, to: get(table, 'frequency') });
+    return next === unit ? null : { Radio: get(next, 'Radio') };
+  });
+
 export const setGroup = defineOp({
   name: 'set_group',
   touches: true,
-  summary: 'Changes the settings of a group; what is not given stays.',
+  summary:
+    'Changes the settings of a group; what is not given stays. The channel that DCS ties to the frequency of a flight follows it, unless ' +
+    'somebody set it to another.',
   input: fields({
     groupId: ID,
     'name?': NAME,
@@ -70,8 +80,8 @@ export const setGroup = defineOp({
     if (wrong) throw new Refusal('NOT_FOR_CATEGORY', { field: wrong, category });
     if (wanted.frequencyMhz !== undefined) requireFrequency(ctx.tables, category, get(table, 'units', 1, 'type'), wanted.frequencyMhz);
     const changes = Object.entries(wanted).map(([field, value]) => [GROUP_KEYS[field].key, GROUP_KEYS[field].value?.(value) ?? value]);
-    const ordered = withOrders(placement, orders),
-      saved = saveGroup(ctx.state, placement, assign(ordered, Object.fromEntries(changes)));
+    const ordered = assign(withOrders(placement, orders), Object.fromEntries(changes)),
+      saved = saveGroup(ctx.state, placement, wanted.frequencyMhz === undefined ? ordered : retuned(ctx, ordered, get(table, 'frequency')));
     const { state: named, warnings } = rename(saved, path, 'group', ref, groupById(ctx.state, groupId).name, name);
     const renamed = named === saved ? named : touch(named, originOf(ctx.state, placement));
     const state = locked === undefined ? renamed : withGroupMeta(renamed, groupId, { locked });

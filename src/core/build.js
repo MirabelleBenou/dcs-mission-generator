@@ -3,9 +3,10 @@ import { get } from './lua.js';
 import { headingFields, newPoint } from './route.js';
 import { pointWithOrders } from './orders.js';
 import { radians } from './geo.js';
-import { isPlayer } from './kinds.js';
+import { isAircraft, isPlayer } from './kinds.js';
 import { typeInfo } from './tables.js';
 import { newPayload } from './loadouts.js';
+import { usualChannels } from './radios.js';
 import { groundActions } from './tasks.js';
 import { Refusal } from './refusal.js';
 
@@ -104,17 +105,28 @@ export function newStock(coalition) {
   };
 }
 
-/** The radios of an aircraft of its type, set as usual. The DCS editor writes them for a player alone, and takes them from the others. */
-export function usualRadio(tables, category, type, skill) {
-  const channels = Object.entries((isPlayer(skill) && typeInfo(tables, category, type)?.radios) || {});
+const usualMhz = (tables, category, type) => typeInfo(tables, category, type)?.frequencyMhz ?? 251;
+
+/**
+ * The radios of an aircraft of its type, set as usual. The DCS editor writes them for a player alone, and takes them from the others.
+ * @param {number} [flightMhz]  that of its flight; that of a new one without it
+ */
+export function usualRadio(tables, category, type, skill, flightMhz = usualMhz(tables, category, type)) {
+  const channels = isPlayer(skill) && isAircraft(category) ? Object.entries(usualChannels(tables, type, flightMhz)) : [];
   if (!channels.length) return undefined;
   return Object.fromEntries(channels.map(([radio, list0]) => [radio, { channels: list0, modulations: {}, channelsNames: {} }]));
 }
 
-/** An aircraft on the ground or in the air; `place` holds its stand, its height and its speed. Without a loadout it has no weapon. */
-export function aircraftUnit(tables, { id, name, type, category, x, y, headingDeg, skill, onboard, callsign, livery, place, loadout }) {
+/**
+ * An aircraft on the ground or in the air; `place` holds its stand, its height and its speed, `flightMhz` is the frequency of a flight that
+ * is there already. Without a loadout it has no weapon.
+ */
+export function aircraftUnit(
+  tables,
+  { id, name, type, category, x, y, headingDeg, skill, onboard, callsign, livery, place, loadout, flightMhz },
+) {
   const info = typeInfo(tables, category, type),
-    Radio = usualRadio(tables, category, type, skill);
+    Radio = usualRadio(tables, category, type, skill, flightMhz);
   return {
     unitId: id,
     name,
@@ -137,7 +149,6 @@ export function aircraftUnit(tables, { id, name, type, category, x, y, headingDe
 
 /** A flight; `start` is the table of its first point, which holds the actions of its task. */
 export function flightGroup(tables, { id, name, category, type, task, units, start, lateActivation = false }) {
-  const { frequencyMhz = 251 } = typeInfo(tables, category, type);
   return {
     ...DAY_START,
     start_time: get(start, 'ETA'),
@@ -149,7 +160,7 @@ export function flightGroup(tables, { id, name, category, type, task, units, sta
     taskSelected: true,
     communication: true,
     radioSet: false,
-    frequency: frequencyMhz,
+    frequency: usualMhz(tables, category, type),
     modulation: 0,
     uncontrolled: false,
     uncontrollable: false,
