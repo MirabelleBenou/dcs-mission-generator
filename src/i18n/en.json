@@ -117,6 +117,8 @@
  "triggers.lacks.threat": "It needs an enemy air defence.",
  "triggers.lacks.watched": "It needs an enemy group to watch.",
  "triggers.lacks.place": "It needs an objective or an enemy group.",
+ "triggers.lacks.hour": "A flight passes or lands more than 24 h after the start: a sentence does not wait that long.",
+ "triggers.lacks.other": "This sentence finds nothing to start from in this mission.",
  "triggers.offered": "Suggested for this mission",
  "triggers.offered.text": "Tick those you want: nothing is written before.",
  "triggers.file": "In your file, kept as they are",
