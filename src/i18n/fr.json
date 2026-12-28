@@ -117,6 +117,8 @@
  "triggers.lacks.threat": "Il manque une défense aérienne adverse.",
  "triggers.lacks.watched": "Il manque un groupe adverse à surveiller.",
  "triggers.lacks.place": "Il manque un objectif ou un groupe adverse.",
+ "triggers.lacks.hour": "Un vol passe ou rentre plus de 24 h après le début : une phrase n’attend pas si longtemps.",
+ "triggers.lacks.other": "Cette phrase ne trouve pas son départ dans cette mission.",
  "triggers.offered": "Proposés pour cette mission",
  "triggers.offered.text": "Coche ceux que tu veux : rien n’est écrit avant.",
  "triggers.file": "Dans ton fichier, gardés tels quels",

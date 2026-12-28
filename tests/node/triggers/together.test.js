@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SESSION } from '../../../src/core/limits.js';
+import { runOperation } from '../../../src/core/ops/registry.js';
 import { teamOf } from '../../../src/core/team.js';
 import { groupById, groups } from '../../../src/core/views.js';
 import { proposalsFor } from '../../../src/core/triggers/proposals.js';
@@ -208,4 +209,36 @@ test('a flight alone: reinforcements come as it is over the objective, the time 
       they = hourOf(fightersIn(state)) + onStation.etaS - start.etaS;
     assert.ok(they <= over && they > over - 3 * FIVE_MINUTES_S, `${seed}: they come at ${they} s, over at ${over} s`);
   }
+});
+
+/** How a mission is changed by hand after its draw. */
+const change = (state, op, input) => runOperation({ state, terrain: null, tables }, op, input).state;
+
+test('a flight that leaves on the next day: the end of the mission is not offered, and the others still are', () => {
+  for (const seed of ['T0', 'T1', 'T2']) {
+    const state = play(orderWith({ seed, extras: EVERYTHING }), flatland).after,
+      [flight] = groups(state).filter(({ players }) => players);
+    const later = change(state, 'set_start', { groupId: flight.id, start: flight.route[0].type, startS: 23 * 3600 + 1200 });
+    const recipes = offered(later).map(({ recipe }) => recipe);
+    assert.ok(recipes.length > 0 && !recipes.includes('endMission'), `${seed}: ${recipes}`);
+    assert.deepEqual(startOf({ state: later, tables }, 'endMission', wish), { lacks: 'hour' });
+  }
+});
+
+test('the end of the mission waits for a flight of the AI that is alone, and for players whom somebody adds to a team', () => {
+  const endIn = (state) => startIn(state, 'endMission').afterS;
+  const lastS = ({ route }) => route.at(-1).etaS;
+  const alone = play(orderWith({ genre: 'strike', seed: 'T1', players: { flights: [byAi(HINDS)] } }), syria).after,
+    [ai] = groups(alone).filter(({ side, category }) => side === 'blue' && category === 'helicopter');
+  assert.ok(!ai.players && endIn(alone) >= lastS(ai) + FIVE_MINUTES_S, `${endIn(alone)} s, landed at ${lastS(ai)} s`);
+
+  const state = together('strike', 'T1'),
+    [home] = leadIn(state).route;
+  const to = (km) => ({ pos: { x: home.x + km * 1000, y: home.y }, altM: 300, altRef: 'AGL', speedKmh: 180 });
+  const route = [30, 60, 30, 90, 3, 60].map(to);
+  const flight = { side: 'blue', country: 'USA', type: 'UH-1H', count: 1, player: true, name: 'ADDED', role: 'transport' };
+  const added = change(state, 'add_flight', { ...flight, start: 'air', pos: { x: home.x, y: home.y }, route }),
+    theirs = groups(added).find(({ name }) => name === 'ADDED');
+  assert.ok(lastS(theirs) > endIn(state), 'they come back after the others');
+  assert.ok(endIn(added) >= lastS(theirs) + FIVE_MINUTES_S, `${endIn(added)} s, landed at ${lastS(theirs)} s`);
 });

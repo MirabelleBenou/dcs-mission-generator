@@ -7,7 +7,8 @@
  *   `side`: that of the players; `toldAs`: what they know a group as, or null; `calls`: the group that the sentence must make appear;
  *   `spare`: groups that something else is about to call
  * @typedef {{ kind: 'spot', name: string, pos: { x: number, y: number }, radiusM: number }} Spot  a place that is not in the mission yet
- * @typedef {{ values: object } | { lacks: 'called' | 'objective' | 'flight' | 'column' | 'threat' | 'watched' | 'place' }} Start
+ * @typedef {{ values: object } | { lacks: 'called' | 'objective' | 'flight' | 'column' | 'threat' | 'watched' | 'place' | 'hour' }} Start
+ *   `hour`: what it waits for comes later than a sentence can wait
  */
 import { distance } from '../geo.js';
 import { rangeOf } from '../budget.js';
@@ -153,14 +154,19 @@ function hourFor(scene, called) {
 }
 
 /**
- * After this, everybody has landed, even a little late: the team, or the players. The hours of a route say nothing of the time that those
- * who go for the objective spend over it. Undefined when nobody has a way home.
+ * After this, everybody has landed, even a little late: the team and the players, or the flights of the AI when they are alone. The hours
+ * of a route say nothing of the time that those who go for the objective spend over it. Undefined when nobody has a way home.
  */
-function homeS({ team, players }) {
-  const over = ({ category }) => SESSION[category].overMin * 60;
-  const landed = team
-    ? team.members.map(({ group, atS }) => group.route.at(-1).etaS + (atS !== null && atS >= team.atS ? over(group) : 0))
-    : players.filter(rolls).map((flight) => flight.route.at(-1).etaS + startUpS(flight) + over(flight));
+function homeS({ all, side, team, players }) {
+  const over = ({ category }) => SESSION[category].overMin * 60,
+    members = team?.members ?? [],
+    flights = team || players.length ? players : all.filter((group) => group.side === side && AIRCRAFT.includes(group.category));
+  // a player whom somebody added after the draw is in no team, and is waited for too
+  const others = flights.filter((flight) => rolls(flight) && !members.some(({ group }) => group.id === flight.id));
+  const landed = [
+    ...members.map(({ group, atS }) => group.route.at(-1).etaS + (atS !== null && atS >= team.atS ? over(group) : 0)),
+    ...others.map((flight) => flight.route.at(-1).etaS + startUpS(flight) + over(flight)),
+  ];
   const lastS = Math.max(0, ...landed);
   return lastS ? Math.ceil((lastS + FIVE_MINUTES_S) / FIVE_MINUTES_S) * FIVE_MINUTES_S : undefined;
 }
@@ -286,6 +292,9 @@ const STARTS = {
 
 const CUT = { fr: 'Couper :', en: 'Switch off:' };
 
+/** A flight may leave on the next day; a sentence waits for a day at most. */
+const isTooLate = (fields, values) => Object.entries(fields).some(([name, { type, max }]) => type === 'seconds' && values[name] > max);
+
 /**
  * @param {{ state: object, tables: object }} ctx
  * @param {string} recipe
@@ -299,7 +308,8 @@ export function startOf(ctx, recipe, wish) {
   const found = STARTS[recipe](scene, { called, toldAs, language });
   if (typeof found === 'string') return { lacks: found };
   const { fields } = ctx.tables.triggerRecipes.recipes[recipe];
-  return { values: { ...startValues(ctx.tables, recipe, language), ...(fields.side && { side: wish.side }), ...found } };
+  const values = { ...startValues(ctx.tables, recipe, language), ...(fields.side && { side: wish.side }), ...found };
+  return isTooLate(fields, values) ? { lacks: 'hour' } : { values };
 }
 
 /**
