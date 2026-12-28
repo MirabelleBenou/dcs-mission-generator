@@ -5,6 +5,7 @@ import { openTerrain } from '../../../src/terrain/terrain.js';
 import { bytesOf, drawPoint, nearestByHand, randomFrom, shortestByHand } from './helpers.js';
 
 const index = JSON.parse(new TextDecoder().decode(bytesOf('data/terrain/index.json')));
+const borders = JSON.parse(new TextDecoder().decode(bytesOf('tests/fixtures/terrain/borders.json')));
 
 for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
   const data = bytesOf(`data/terrain/${file}`);
@@ -29,6 +30,23 @@ for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
     for (const places of [terrain.airfields, terrain.bridges]) {
       assert.equal(new Set(places.map((p) => p.id)).size, places.length);
     }
+  });
+
+  test(`${file} does not take a border between countries for a road`, { skip: !borders[theatre] && 'no border is known' }, async () => {
+    const { roads } = await openTerrain(data);
+    let [walked, onRoad] = [0, 0];
+    for (const line of borders[theatre]) for (let i = 1; i < line.length; i++) {
+      const [[x, y], [toX, toY]] = [line[i - 1], line[i]];
+      const lengthM = Math.hypot(toX - x, toY - y), headingDeg = Math.atan2(toY - y, toX - x) * 180 / Math.PI;
+      for (let m = 0; m < lengthM; m += 50) {
+        const near = roads.nearest({ x: x + (toX - x) * m / lengthM, y: y + (toY - y) * m / lengthM }, 15);
+        const askew = near && Math.abs(((near.headingDeg - headingDeg) % 180 + 270) % 180 - 90);
+        walked++;
+        onRoad += Number(near !== null && askew < 20);
+      }
+    }
+    // a few roads do run along one, a hundred metres here and there
+    assert.ok(walked > 1000 && onRoad < walked / 50, `${onRoad} of ${walked} places on a border are on a road that goes the same way`);
   });
 
   test(`${file} gives the shortest ways, in the thick of the network too`, async () => {
