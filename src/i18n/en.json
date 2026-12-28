@@ -1448,6 +1448,7 @@
  "draw.OBJECTIVE_FLIES": "The chosen objective flies: choose a group on the ground.",
  "draw.OBJECTIVE_NEUTRAL": "The chosen objective is on no side.",
  "draw.FAR_FROM_ASKED": "Nothing of the sort closer to the place you asked: the objective is {distance} from it.",
+ "draw.ENEMY_BASES_TOO_FAR": "The airfields given to the enemy are too far from the base that the flights leave: the objective is closer to ours than to theirs.",
  "draw.DATE_OUT_OF_PERIOD": "{year} is not in the chosen period: the equipment follows the year.",
  "draw.BUDGET_SPENT": "{role}: too dear for what is left of the threat budget, so not placed.",
  "draw.SITE_FIRST.one": "{role}: not placed, the site to silence takes {n} point of {budget}.",

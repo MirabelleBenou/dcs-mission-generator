@@ -110,6 +110,9 @@ function notesOf(state) {
     routes: listOf('routes', (r) => Number.isInteger(r.groupId) && Array.isArray(r.points) && r.points.every(Boolean)),
     baseId: base && Number.isInteger(base.airfieldId) ? base.airfieldId : null,
     signals: listOf('signals', (s) => Number.isInteger(s.sentenceId) && typeof s.site === 'string'),
+    // what each flight went for, by its name
+    aims: Object.fromEntries((Array.isArray(summary?.package?.flights) ? summary.package.flights : [])
+      .filter((f) => f && Number.isInteger(f.targetId)).map((f) => [f.name, f.targetId])),
     objective: isPlace(objective) ? { x: objective.x, y: objective.y } : null,
     meeting: isPlace(meeting) && Number.isFinite(meeting.atS) ? { x: meeting.x, y: meeting.y, atS: meeting.atS } : null,
   };
