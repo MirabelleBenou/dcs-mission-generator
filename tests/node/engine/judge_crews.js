@@ -41,7 +41,9 @@ export function judgeCrews({ after }, order, result, { terrain, tables }) {
   });
   const site = all.find((g) => g.id === success.groupId);
   const context = { after, order, all, members, team, objective, site, told, toldOf, tables, say };
-  members.forEach((m) => [checkCargo, checkDeeds, checkSky, checkHunt, checkHome].forEach((look) => look(m, context)));
+  const isKept = (m) => result.refused.some((r) => r.code === 'ROUTE_KEPT' && r.params.groupId === m.group.id);
+  const looks = [checkCargo, checkDeeds, checkSky, checkHunt, checkHome, checkFuel];
+  members.filter((m) => !isKept(m)).forEach((m) => looks.forEach((look) => look(m, context)));
   checkInside(context);
   result.refused.filter((r) => r.code === 'ROLE_NOT_POSSIBLE').forEach(({ params }) => {
     const kept = members.filter((m) => m.type === params.type && m.role === params.wanted).length;
@@ -126,6 +128,13 @@ function checkHome({ name, type, crew, untilS, way }, { order, told, toldOf, say
   const lateMin = Math.max(way.at.at(-1), untilS) / 60 - order.sessionMin;
   const isSaid = told('AI_HOME_LATE', type) || toldOf('OWN_HOUR', name);
   if (lateMin > LATE_MIN && !isSaid) say('K6 the AI is home late, unsaid', name, Math.round(lateMin));
+}
+
+/** Everything flown between the wheels up and the wheels down, against what the type carries. */
+function checkFuel({ name, type, kmh, takeOffS, way }, { told, tables, say }) {
+  const flownKm = (way.at.at(-1) - takeOffS) / 3600 * kmh, { rangeKm } = tables.threatWeights.aircraft[type];
+  if (flownKm > rangeKm * 1.05 && !told('BEYOND_FUEL', type)) say('K10 beyond its fuel, unsaid', name, `${Math.round(flownKm)} ${rangeKm}`);
+  if (flownKm < rangeKm * 0.7 && told('BEYOND_FUEL', type)) say('K10 told for nothing', name, `${Math.round(flownKm)} ${rangeKm}`);
 }
 
 /** Where a flight is at a second, between two of the places that `wayOf` gives. */
