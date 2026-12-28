@@ -31,10 +31,10 @@ export const showDrawings = defineOp({
   refuses: [{ code: 'NOT_FOUND', when: 'no layer of the page has this id' }],
   run({ state }, { layerId, to }) {
     const { drawings } = state.meta,
-      old = drawings.find(({ id }) => id === layerId);
-    if (!old) throw new Refusal('NOT_FOUND', { kind: 'layer', id: layerId });
-    if (old.to === to) return {};
-    const said = drawings.map((layer) => (layer === old ? { ...layer, to } : layer));
+      isIt = ({ id }) => id === layerId; // a file that somebody changed may have two of them: they go together
+    if (!drawings.some(isIt)) throw new Refusal('NOT_FOUND', { kind: 'layer', id: layerId });
+    if (drawings.filter(isIt).every((layer) => layer.to === to)) return {};
+    const said = drawings.map((layer) => (isIt(layer) ? { ...layer, to } : layer));
     return { state: withMeta(state, { drawings: said }), changed: [{ kind: 'mission', id: 'drawings' }] };
   },
 });

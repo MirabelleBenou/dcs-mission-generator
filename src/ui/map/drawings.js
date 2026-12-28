@@ -3,7 +3,7 @@
  * Route Planner draws, and says so after each change; the mission is what counts.
  */
 import { sidedLayers } from '../layer_sides.js';
-import { drawnLayers, onLayers, showLayers } from '../rp.js';
+import { copiedLayer, drawnLayers, onLayers, showLayers } from '../rp.js';
 
 const NONE = [];
 
@@ -20,7 +20,7 @@ export function followDrawings(app) {
   onLayers(() => {
     const drawn = drawnLayers(), now = JSON.stringify(drawn);
     if (!app.store || now === before) return;
-    const layers = sidedLayers(app, drawn);             // the Route Planner knows nothing of sides
+    const layers = sidedLayers(app, drawn, copiedLayer());             // the Route Planner knows nothing of sides
     [shown, before] = [layers, now];
     app.session.run('set_drawings', { layers }, 'op.draw');
   });

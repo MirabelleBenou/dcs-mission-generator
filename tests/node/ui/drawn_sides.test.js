@@ -85,6 +85,26 @@ test('a layer is born for the only side that plays; with two sides, or none that
   assert.deepEqual(kept.map(({ to }) => to), ['blue', 'red', 'all', 'nobody'], 'the Route Planner forgets it: we do not');
 });
 
+test('a copy is for whom its layer was for', () => {
+  const app = page(mission(0, [...said, layer('none', 'X', { to: null })])), { drawings } = app.store.state.meta;
+  const copyOf = id => sidedLayers(app, [...drawings, layer('copy', 'X')], id).at(-1).to;
+  assert.deepEqual([...Object.keys(WORDS), 'none', 'unknown', null].map(copyOf), ['blue', 'red', 'all', 'nobody', null, 'blue', 'blue']);
+});
+
+test('a file that somebody changed by hand never opens a layer, and never stops the next stroke', () => {
+  const sidesWith = (...sides) => {
+    const app = page(mission(0, sides.map(to => layer('twin', 'A', { to })))), { drawings } = app.store.state.meta;
+    const drawn = drawings.map(({ to, ...one }) => one);
+    assert.ok(app.store.run('set_drawings', { layers: sidedLayers(app, [...drawn, layer('new', 'B')]) }).ok, String(sides));
+    return app.store.state.meta.drawings.map(({ to }) => to);
+  };
+  for (const [one, other, both] of [['nobody', 'all', 'nobody'], ['blue', 'all', 'blue'], ['blue', 'red', 'nobody'], [null, 'red', null]]) {
+    assert.deepEqual(sidesWith(one, other), [both, both, 'blue']);
+    assert.deepEqual(sidesWith(other, one), [both, both, 'blue']);
+  }
+  for (const wrong of ['neutrals', 5, '', {}]) assert.deepEqual(sidesWith(wrong), ['nobody', 'blue']);
+});
+
 test('neither the setting of the side nor a flight that comes later sends a layer to the other side', () => {
   const app = page(mission(0, [layer('a', WORDS.blue)])), before = wordsIn(app);
   assert.deepEqual([before['F10 Blue'], before.blue], [[WORDS.blue], [WORDS.blue]]);

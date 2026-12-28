@@ -117,7 +117,8 @@ def test_a_layer_is_for_whom_it_says(mission):
 
 def draw_ring(page):
     """A circle, with the tools of the map."""
-    page.locator('#tapmode [data-tap=draw]').click()
+    if not page.locator('[data-tool=circle]').is_visible():
+        page.locator('#tapmode [data-tap=draw]').click()
     page.locator('[data-tool=circle]').click()
     page.mouse.click(1000, 450)
     page.wait_for_function('missionGenerator.store.state.meta.drawings.length')
@@ -163,6 +164,21 @@ def test_a_layer_drawn_for_the_only_side_that_plays_is_for_it_and_the_end_says_w
     assert mission.text('f10.count.blue', n=2) in said and mission.text('told.NAME_IN_DRAWING', name=enemy) in said
     assert mission.texts['told.DRAWING_UNNAMED.one'].replace('{n}', '1') in said
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+
+
+def test_a_copy_of_a_layer_that_came_with_a_file_stays_for_whom_the_layer_was(online):
+    mission = online().with_terrain().draw('TIR-1')
+    page = mission.page
+    source = {'kind': 'combatflite', 'file': 'autre.cf'}
+    layer = {'id': 'theirs', 'name': 'Autre', 'visible': True, 'source': source, 'items': [CIRCLE], 'to': 'red'}
+    mission.ask('set_drawings', layers=[layer])
+    page.locator('#tapmode [data-tap=draw]').click()
+    page.locator('[data-dr=chip]').click()
+    page.locator('[data-dr=copylayer]').click()
+    page.wait_for_function('missionGenerator.store.state.meta.drawings.length === 2')
+    draw_ring(page)
+    page.wait_for_function('missionGenerator.store.state.meta.drawings[1].items.length === 2')
+    assert page.evaluate('missionGenerator.store.state.meta.drawings.map(({ to }) => to)') == ['red', 'red']
 
 
 def map_of(path):
