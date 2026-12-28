@@ -17,9 +17,10 @@ const pointsText = (words, points) => words.list(points.map((p) => p.name));
 /** One line for each flight that works with the others, in the order in which they arrive. */
 export function teamLines({ team, startS }, words) {
   if (!team) return [];
-  const { atS, isOld, members } = team,
-    hour = isOld ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]];
-  return [...hour, ...members.map((member) => [`team.${member.id}`, memberText(words, member, startS)])];
+  const { atS, commonMhz, isOld, members } = team,
+    hour = isOld ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]],
+    common = commonMhz ? [['team.common', words.say('team.common', { mhz: words.number(commonMhz, 3), modulation: 'AM' })]] : [];
+  return [...hour, ...common, ...members.map((member) => [`team.${member.id}`, memberText(words, member, startS)])];
 }
 
 /** « FLT-02 : 2 F-16C, SEAD, de Hama. Décollage à 7 h 41, sur zone de 7 h 58 à 8 h 20. Cible : le site SA-6. 305,000 MHz AM. » */

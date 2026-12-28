@@ -373,6 +373,7 @@ It returns a batch and changes nothing. Same order, same seed, same mission: sam
 ```js
 package = {
   atS,                                      // H: the main flight over the objective
+  commonMhz?,                               // a frequency that the radios of all of them have; that of each flight is in its group
   flights: [{
     slot, name, type, count, role, crew, base,
     startS, takeOffS, onStationS, untilS,   // the engines, the take-off, over its place, away from it

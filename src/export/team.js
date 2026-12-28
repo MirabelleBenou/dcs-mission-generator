@@ -7,8 +7,9 @@
  *   isOld: boolean }} Member  in seconds from the start of the mission: the engines, the take-off, over its place, away from it; `atS`:
  *   over the objective, for those that go there; `targetId`: the group that it goes for, when it is not the objective; `isOld`: it no
  *   longer flies at these hours
- * @typedef {{ side: string, atS: number, isOld: boolean, members: Member[] }} Team  `atS`: the hour that all the others are set by, that of
- *   the main flight over the objective; the members come in the order in which they arrive
+ * @typedef {{ side: string, atS: number, commonMhz: number | null, isOld: boolean, members: Member[] }} Team  `atS`: the hour that all the
+ *   others are set by, that of the main flight over the objective; `commonMhz`: the frequency that they share; the members come in the
+ *   order in which they arrive
  */
 import { FLIGHT_ROLES } from '../core/roles.js';
 import { isAircraft } from './things.js';
@@ -19,7 +20,7 @@ const HOURS = ['startS', 'takeOffS', 'onStationS', 'untilS'];
 /** @param {import('../core/state.js').State} state @param {import('../core/views.js').GroupView[]} all @returns {Team | null} */
 export function teamOf(state, all) {
   const { order, slots, summary } = state.meta.generator ?? {},
-    { atS, flights } = summary?.package ?? {},
+    { atS, flights, commonMhz } = summary?.package ?? {},
     side = order?.side ?? 'blue';
   if (!Number.isFinite(atS) || !Array.isArray(flights)) return null;
   const ours = all.filter((group) => group.side === side && isAircraft(group)),
@@ -27,7 +28,8 @@ export function teamOf(state, all) {
   if (members.length < 2) return null; // alone, a flight says it all in its own lines
   members.sort((a, b) => a.onStationS - b.onStationS || a.group.id - b.group.id);
   const main = members.filter((member) => member.atS === atS);
-  return { side, atS, isOld: !main.length || main.every(({ isOld }) => isOld), members };
+  const isOld = !main.length || main.every((member) => member.isOld);
+  return { side, atS, commonMhz: Number.isFinite(commonMhz) ? commonMhz : null, isOld, members };
 }
 
 function memberOf(flight, ours, slots) {

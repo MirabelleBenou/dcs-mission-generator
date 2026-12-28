@@ -106,7 +106,8 @@ export function draw(order, { terrain, state, tables, tries = {} }) {
   // the reasons speak of the axis that is flown
   const main = flights.filter((f) => f.part === 'main');
   const flown = main.length ? { ...scene, approach: main[0].route } : scene;
-  const written = writeOperations(world, flown, { ...forces, front, removals: cleared.removals, before: state }, flights);
+  const written = writeOperations(world, flown, { ...forces, front, removals: cleared.removals, before: state, radio: random('radio') },
+    flights);
   const far = tooFar(empty, scene, main);
   const refused = [
     ...far, ...(far.length ? [] : tooShort(world, flights)), ...bare.players.refused, ...settled.refused, ...forces.refused,

@@ -5,6 +5,7 @@ import { startValues } from '../core/triggers/recipes.js';
 import { taskOf } from '../core/tasks.js';
 import { airbaseSides, clock } from '../core/views.js';
 import { fighterPoints } from './force.js';
+import { channelsFor, tuneTeam } from './frequencies.js';
 import { GENRES } from './genres.js';
 import { roundDeg, roundM } from './geometry.js';
 import { flyingS } from './hours.js';
@@ -32,7 +33,7 @@ const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { alt
 /**
  * @param {import('./world.js').World} world
  * @param {object} scene
- * @param {object} drawn { removals, before, front, airfield, groups, fighters }
+ * @param {object} drawn { removals, before, front, airfield, groups, fighters, radio }: radio, the numbers that choose the frequencies
  * @param {object[]} flights each with its route
  * @returns {{ operations: { op: string, input: object }[], slots: Object<string, number>, refused: object[], notes: object }} the
  *   operations in the order they must run (`$3.groupId` is what the fourth one returns), which of them places each slot, and what the next
@@ -65,7 +66,8 @@ export function writeOperations(world, scene, drawn, flights) {
   const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
     : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
   const refused = isTeam ? writeTasks(context, flights, written, idOf) : [];
-  const together = isTeam ? packageOf(context, flights, written, idOf) : null;
+  const commonMhz = isTeam ? writeRadios(context, flights, written, drawn.radio) : null;
+  const together = isTeam ? packageOf(context, flights, written, idOf, commonMhz) : null;
   // the briefing finds each flight of a team by its slot
   if (together) flights.forEach(({ slot }) => { if (written[slot].index !== undefined) slots[slot] = written[slot].index; });
   // a column that is there before the players is no longer to be stopped
@@ -350,12 +352,28 @@ function writeTasks({ world, push }, flights, written, idOf) {
   return refused;
 }
 
+/** One frequency for each flight, and one that they share, on the first channels of the players. @returns {number|null} the shared one */
+function writeRadios({ world: { tables, mission }, push }, flights, written, random) {
+  const ours = flights.filter(({ slot }) => written[slot].ref !== undefined);
+  const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
+  const { commonMhz, bySlot } = tuneTeam(random, ours, { tables, taken });
+  ours.forEach(({ slot, type, crew, group }) => {
+    const { ref: groupId, index } = written[slot];
+    const ownMhz = bySlot[slot];
+    if (ownMhz !== undefined) push('set_group', { groupId, frequencyMhz: ownMhz, touch: false });
+    // of a flight that somebody equipped, the radios are his
+    const set = crew === 'players' && !group ? channelsFor(type, { ownMhz, commonMhz }, tables) : null;
+    if (set) push('set_radio', { unitIds: `$${index}.unitIds`, ...set, touch: false });
+  });
+  return commonMhz;
+}
+
 /** Who does what, for the briefing and the screen; null when the hour of a team is that of a route that is not ours. */
-function packageOf({ scene }, flights, written, idOf) {
+function packageOf({ scene }, flights, written, idOf, commonMhz) {
   const main = flights.filter((f) => f.part === 'main' && isOurs(f));
   if (!main.length) return null;
   return {
-    atS: main[0].hours.objectiveS,
+    atS: main[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
     flights: flights.filter(isOurs).map((flight) => {
       const { slot, type, count, part, teamRole, crew, base, target, hours: { startS, takeOffS, onStationS, untilS } } = flight;
       const isOver = part === 'main' || part === 'attack';

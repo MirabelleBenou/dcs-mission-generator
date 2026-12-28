@@ -182,7 +182,7 @@ function teamToldOf(context, all, side, { placed, site }) {
       target: targetOf(targetId),
     };
   });
-  return { atS: team.atS, isOld: team.isOld, members };
+  return { atS: team.atS, commonMhz: team.commonMhz, isOld: team.isOld, members };
 }
 
 /**
