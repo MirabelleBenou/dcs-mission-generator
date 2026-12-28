@@ -206,6 +206,9 @@ def test_the_zone_of_the_open_sentence_is_on_the_map_and_slides(tab):
     assert page.locator(f'[data-grip="zone {zone_id}"]').count() == 0                       # to read is not to move
     mission.edit()
     assert page.locator('.mg-said[data-open]').is_visible()                                 # the sentence stays beside its zone
+    # a group has the number of the zone, and is locked: the zone is none of its business
+    assert zone_id in [item['id'] for item in mission.ask('list_objects', kind='group', limit=100)['items']]
+    mission.ask('lock_groups', groupIds=[zone_id], locked=True)
     x, y = grip(mission, f'zone {zone_id}')
 
     def slide():

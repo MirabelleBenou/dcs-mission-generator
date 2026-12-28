@@ -32,7 +32,7 @@ export const WAYPOINT_TYPES = Object.keys(POINT_TYPES);
 /** The points where a flight comes down. */
 export const LANDS = ['land', 'landRefuelRearm'];
 const OWN_HEADING = ['From Ground Area', 'From Ground Area Hot'];
-/** A route that ends this close to its start comes back to it. */
+/** A route that passes this close to its start comes back to it. */
 const LOOP_M = 300;
 /** A point « On Road » that is further than this from its road is a place across country, and is left there. */
 export const NEAR_ROAD_M = 600;
@@ -49,12 +49,13 @@ export function isParked(table) {
 }
 
 /**
- * Does the route of this group come back to its start? That of a patrol does, and is then one thing with the group. Never that of an
- * aircraft: its points are aimed at something.
+ * Does this route come back to its start, wherever it ends? A point near the start that leads away from it is no return: a convoy may
+ * leave its yard in small steps.
  */
-export function comesBack({ table, category }) {
-  const points = pointsOf(table);
-  return !isAircraft(category) && points.length > 2 && distance(placeOf(points[0]), placeOf(points.at(-1))) < LOOP_M;
+export function comesBack(table) {
+  const [start, ...rest] = pointsOf(table).map(placeOf),
+    farM = rest.map((place) => distance(start, place));
+  return farM.some((metres, i) => i > 0 && metres < LOOP_M && metres < farM[i - 1]);
 }
 
 /** Is this point tied to an airfield, a pad or a ship? */

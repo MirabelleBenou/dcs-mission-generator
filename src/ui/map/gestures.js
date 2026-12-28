@@ -99,7 +99,7 @@ export function createGestures(app, hint) {
 /** Does this grip move something that is locked, or whose site is? */
 function isGripLocked({ store: { state }, selection }, grip) {
   const [kind, number] = grip.split(' '), id = Number(number), chosen = selection.get();
-  if (kind === 'target') return false;
+  if (kind === 'target' || kind === 'zone') return false;                 // their numbers are their own
   const group = kind === 'unit' ? groupOfUnit(state, id) : ['heading', 'point'].includes(kind) ? groupOfRef(state, chosen)
     : groupOfRef(state, { kind: 'group', id });
   return Boolean(group) && isSiteLocked(state, group.id);
