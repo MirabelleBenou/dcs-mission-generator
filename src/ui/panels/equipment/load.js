@@ -128,8 +128,9 @@ export function loadForRole(app, group) {
   const left = load => !Object.keys(load.pylons).length || (readyMade(type, load) && !suited.includes(readyMade(type, load)));
   if (!suited.length || group.units.some(unit => unit.type !== type) || !loadsOf(app, group).every(left)) return null;
   const one = defaultLoadout(tables, type, role, Number(clock(app.store.state).date.slice(0, 4)));
-  return button({ label: t('flight.loadForRole', { load: one.name[language()] }), icon: 'copy', name: 'flight.loadForRole',
-    onClick: () => act(app, 'set_payload', { groupId: group.id, loadout: one.id }, 'op.load') });
+  return el('div', { class: 'mg-choices' }, el('button', { type: 'button', class: 'mg-choice', name: 'flight.loadForRole',
+    onclick: () => act(app, 'set_payload', { groupId: group.id, loadout: one.id }, 'op.load') },
+  el('span', {}, t('flight.loadForRole')), el('small', {}, one.name[language()])));
 }
 
 // ---- the fuel, and what is counted

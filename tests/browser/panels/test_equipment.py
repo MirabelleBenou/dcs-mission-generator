@@ -100,6 +100,13 @@ def test_the_mass_follows_the_hand_and_what_is_too_heavy_has_two_ways_out(new_fl
     assert mission.page.locator('.mg-too-heavy').count() == 1 and mission.text('load.heavy.short') in mission.summary('group.load')
 
 
+def test_the_loadout_of_a_role_goes_to_the_next_line_on_a_phone(new_flight):
+    mission = new_flight(390, 844, touch=True, type='F-4E-45MC', role='cap')
+    mission.choose('flight.task', 'CAS')
+    offer = mission.field('flight.loadForRole')
+    assert 'AGM-65' in offer.inner_text() and offer.evaluate('button => button.scrollWidth <= button.clientWidth')
+
+
 def test_another_role_offers_its_loadout_and_does_not_impose_it(new_flight):
     mission = new_flight(type='Mirage-F1CE', role='strike')
     bombs, offer = weapons(mission), mission.field('flight.loadForRole')

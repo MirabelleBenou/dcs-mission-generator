@@ -1136,7 +1136,7 @@
  "flight.load": "Emport",
  "flight.unarmed": "Sans arme",
  "flight.unknownWeapon": "arme inconnue ici",
- "flight.loadForRole": "Emport de ce rôle : {load}",
+ "flight.loadForRole": "Prendre l’emport de ce rôle",
 
  "orders.title": "Attributs",
  "orders.usual": "par défaut",

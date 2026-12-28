@@ -1136,7 +1136,7 @@
  "flight.load": "Loadout",
  "flight.unarmed": "Unarmed",
  "flight.unknownWeapon": "weapon not known here",
- "flight.loadForRole": "Loadout of this role: {load}",
+ "flight.loadForRole": "Take the loadout of this role",
 
  "orders.title": "Attributes",
  "orders.usual": "usual",
