@@ -7,6 +7,7 @@ import { storyOf, toldHour } from '../../export/story.js';
 import { teamOf } from '../../core/team.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
+import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, note, notice, section } from '../kit.js';
 import { warningText } from '../refusals.js';
 import { isInSight, mode, setMode, showOnMap } from '../rp.js';
@@ -298,12 +299,11 @@ function drawing({ html }) {
 function filePart(app, theirs, search, row) {
   const lists = el('div', {});
   const draw = () => {
-    const words = search.text.trim().toLowerCase();
-    const found = words ? theirs.filter(group => `${group.name} ${composition(group)}`.toLowerCase().includes(words)) : theirs;
+    const found = foundGroups(search.text, theirs);
     const of = (side, kind) => found.filter(group => group.side === side && KINDS[group.category] === kind);
     lists.replaceChildren(...SIDES.flatMap(side => ['vehicle', 'static', 'air', 'ship']
-      .map(kind => kindPart(app, of(side, kind), { side, kind, open: Boolean(words) }, row))).filter(Boolean),
-    found.length ? '' : note(t('list.nothingFound')));
+      .map(kind => kindPart(app, of(side, kind), { side, kind, open: Boolean(search.text.trim()) }, row))).filter(Boolean),
+    found.length ? '' : note(nothingFound(wordsOfGroups(theirs))));
   };
   const field = el('input', { type: 'search', name: 'search', placeholder: t('list.search'), 'aria-label': t('list.search'),
     autocomplete: 'off',

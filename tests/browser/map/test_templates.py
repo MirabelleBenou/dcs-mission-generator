@@ -260,7 +260,12 @@ def test_the_list_narrows_as_one_types_and_the_field_keeps_the_hand(desk):
     everything = window.locator('.mg-template')
     search.fill('zzz')
     assert everything.count() == 0 and window.get_by_role('button', name=TEXTS['templates.place']).is_disabled()
-    window.get_by_text(TEXTS['templates.none']).wait_for()
+    said = window.locator('.mg-template-list').inner_text()
+    examples = re.findall(r'«\s(.+?)\s»', said)
+    assert said.startswith(TEXTS['search.nothingAtAll']) and len(examples) == 3
+    for word in [*examples, 'convoi']:
+        search.fill(word)
+        assert everything.count() > 0, word
     search.fill('')
     counts = {}
     for period in ('year', 'coldWar', 'modern'):
