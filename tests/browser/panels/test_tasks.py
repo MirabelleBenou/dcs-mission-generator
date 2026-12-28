@@ -248,11 +248,11 @@ def test_what_a_flight_attacks_goes_away_and_the_flight_is_given_another_target(
     def take_away():
         mission.select('group', lone)
         mission.tab('mission')
-        press(mission.button('group.delete'))
+        press(mission.in_panel('group.delete'))
         window.wait_for()
     give = lambda key, **params: window.get_by_role('button', name=mission.text(key, **params), exact=True)
     take_away()
-    said = window.inner_text()
+    said = window.text_content()
     assert 'AttackGroup' not in said and mission.text('retarget.title.one', flights='Meneur') in said and '800' in said
     press(give('kit.close'))
     assert is_there(lone) and target() == [lone]
