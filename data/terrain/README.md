@@ -16,7 +16,7 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | `airfields` | airfields, runways, parking stands | read in the mission editor |
 | `towns` | the named places | map layers |
 
-Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs.
+Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs. In that zone the border of Lebanon is taken for a road, over 190 km: it is drawn as one.
 
 ## Sources and licences
 
