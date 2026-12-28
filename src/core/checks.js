@@ -12,6 +12,7 @@ import {
   callsignTwice,
   landsNowhere,
   notFlyable,
+  padNotFriendly,
   routeWithoutHours,
   standShared,
   taskOutOfPlace,
@@ -31,6 +32,7 @@ import {
 } from './player-checks.js';
 import { FOREIGN_AIRFIELD_M, MAX_GROUND_UNITS } from './limits.js';
 import { isAircraftStatic } from './fitness.js';
+import { isOnlyLocked } from './locks.js';
 import { scriptProblems, sentenceProblems } from './triggers/check.js';
 import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.js';
 import { ON_ROAD, isAircraft } from './kinds.js';
@@ -64,6 +66,7 @@ const CHECKS = {
   STAND_SHARED: { blocking: true, find: standShared },
   WRONG_STAND: { blocking: true, needs: ['terrain'], find: wrongStand },
   AIRBASE_NOT_FRIENDLY: { blocking: true, everything: true, find: airbaseNotFriendly },
+  PAD_NOT_FRIENDLY: { blocking: true, everything: true, find: padNotFriendly },
   NOT_FLYABLE: { blocking: true, find: notFlyable },
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
@@ -113,7 +116,7 @@ export function check(state, { terrain, tables }) {
   const last = known.get(state);
   if (last && last.terrain === terrain && last.tables === tables) return last.checks;
   const all = groups(state),
-    ours = all.filter((group) => group.meta),
+    ours = all.filter((group) => group.meta && !isOnlyLocked(group.meta)),
     ctx = { state, terrain, tables, ours, flights: playerFlights(all) };
   const isUntouched = !ours.length && all.length > 0;
   const lacks = ({ needs = [], everything = false }) => {

@@ -5,6 +5,7 @@ import { problemWith } from '../schema.js';
 import { asUntouched } from '../edit.js';
 import { followObjective } from '../follow.js';
 import { followPads } from '../landings.js';
+import { requireHeld } from '../locks.js';
 import { requireWritable } from '../foreign.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
@@ -17,12 +18,13 @@ import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
 import { setStart } from './start.js';
 import { addFarp } from './farp.js';
 import { setAirbase } from './airbases.js';
-import { changeSide, duplicateObjects } from './copy.js';
+import { duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
 import { arrangeUnits, rotateObjects } from './turn.js';
 import { deleteObjects } from './remove.js';
 import { lockGroups, setGroup } from './groups.js';
 import { copySettings } from './settings.js';
+import { changeSide, changeSides } from './sides.js';
 import { addUnit, setUnit } from './units.js';
 import { addWaypoint, deleteWaypoint, moveWaypoint, setRoadMode, setRoute, setWaypoint } from './waypoints.js';
 import { addTarget, addZone, setObjective, setTarget, setZone } from './zones.js';
@@ -142,6 +144,7 @@ const registry = new Map(
     arrangeUnits,
     deleteObjects,
     changeSide,
+    changeSides,
     setGroup,
     lockGroups,
     copySettings,
@@ -216,5 +219,6 @@ export function runOperation(ctx, name, input) {
   const { touch = true, ...asked } = input,
     result = name === 'apply_batch' ? op.run(ctx, asked) : withFollowers(ctx, op, { ...NOTHING, state: ctx.state, ...op.run(ctx, asked) });
   requireWritable(ctx.state, result.state, asked);
+  if (op.kind === 'write' && name !== 'apply_batch') requireHeld(ctx.state, result.state);
   return touch ? result : { ...result, state: asUntouched(ctx.state, result.state) };
 }

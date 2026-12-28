@@ -4,11 +4,12 @@ import { offset } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
 import { comesBack, isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { requireGround, requireInside } from '../ground.js';
+import { requireHeld, siteKey } from '../locks.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { indexOf, memo } from '../walk.js';
 import { ON_ROAD, isAircraft, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
-import { DEGREES, FOLLOWED, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
+import { DEGREES, FOLLOWED, METRES, POINT, REFUSALS, YES_NO, defineOp, fields, refs } from './define.js';
 import { resolveRefs } from './refs.js';
 
 export const MOVABLE = ['group', 'unit', 'zone', 'target'];
@@ -53,23 +54,30 @@ export function withRoom(by, nearbyM, put) {
   throw refusal;
 }
 
-/** What the operations that take `nearbyM` say of the groups that did not go where they were sent. */
-export const ROOM = {
-  aside: 'the groups that stand aside, for want of room: `[{ groupId, byDistanceM }]`',
-  left: 'the groups that found no room at all, and stay as they were: `[{ groupId, why }]`; the groups of a site stay together',
+/** What an operation on several things says of those that did not do as the others. */
+export const LEFT = {
+  left:
+    'what could not, and stays as it was: `[{ kind, id, code, params }]`, `code` and `params` being those of the refusal; the groups of ' +
+    'a site stay together',
 };
+/** The same, for those that take `nearbyM`. */
+export const ROOM = { aside: 'the groups that stand aside, for want of room: `[{ groupId, byDistanceM }]`', ...LEFT };
+/** The field that asks for all of them or none. */
+export const ALL_OR_NOTHING = { 'allOrNothing?': YES_NO };
 
 /**
- * Does something to each of these things, one after the other. With `nearbyM`, a group that finds no room is left as it was, and its site
- * with it: a launcher does not go without its radar. Refused when no group finds any.
+ * Does something to each of these things, one after the other. What is refused to one does not stop the others: it is left as it was, and
+ * its site with it, for a launcher does not go without its radar. Refused, with the first reason, when none can, or as soon as one cannot
+ * if it is all or nothing.
  * @param {object} state
  * @param {{ kind: string, id: number }[]} found
- * @param {number} nearbyM
+ * @param {{ allOrNothing?: boolean, alone?: boolean }} how  `alone`: each for itself, whatever its site
  * @param {(state: object, ref: { kind: string, id: number }) => { state: object }} step
- * @returns {{ state: object, done: { ref: { kind: string, id: number }, step: object }[], left: { groupId: number, why: string }[] }}
+ * @returns {{ state: object, done: { ref: { kind: string, id: number }, step: object }[],
+ *   left: { kind: string, id: number, code: string, params: object }[] }}
  */
-export function eachWithRoom(state, found, nearbyM, step) {
-  const siteOf = ({ kind, id }) => (kind === 'group' ? `group ${state.meta.groups[id]?.set ?? id}` : `${kind} ${id}`),
+export function eachOf(state, found, { allOrNothing = false, alone = false }, step) {
+  const siteOf = ({ kind, id }) => (kind === 'group' && !alone ? siteKey(state.meta.groups, id) : `${kind} ${id}`),
     sites = Map.groupBy(found, siteOf),
     done = [],
     left = [];
@@ -78,13 +86,18 @@ export function eachWithRoom(state, found, nearbyM, step) {
   for (const refs of sites.values()) {
     const steps = [];
     try {
-      for (const ref of refs) steps.push({ ref, step: step(steps.at(-1)?.step.state ?? now, ref) });
+      for (const ref of refs) {
+        const before = steps.at(-1)?.step.state ?? now,
+          after = step(before, ref);
+        requireHeld(before, after.state);
+        steps.push({ ref, step: after });
+      }
       now = steps.at(-1).step.state;
       done.push(...steps);
     } catch (error) {
-      if (!nearbyM || !(error instanceof Refusal) || !NO_ROOM.includes(error.code)) throw error;
+      if (allOrNothing || !(error instanceof Refusal)) throw error;
       refusal ??= error;
-      left.push(...refs.map(({ id }) => ({ groupId: id, why: error.params.why ?? 'outside' })));
+      left.push(...refs.map(({ kind, id }) => ({ kind, id, code: error.code, params: error.params })));
     }
   }
   if (!done.length) throw refusal;
@@ -218,7 +231,7 @@ export const moveObjects = defineOp({
   summary:
     'Moves groups, units, zones and targets together. The route of a group goes along; with `keep`, only its start does; ' +
     `${LOOP}. The flights that were going to the objective follow it. With \`nearbyM\`, a group ` +
-    'that cannot stand where it falls goes to the closest place that takes it.',
+    'that cannot stand where it falls goes to the closest place that takes it. Of several, what cannot go stays, and is said.',
   input: fields({
     refs: refs(MOVABLE),
     'to?': POINT,
@@ -226,6 +239,7 @@ export const moveObjects = defineOp({
     'byDistanceM?': METRES,
     'route?': { enum: ['shift', 'keep', 'loop'] },
     'nearbyM?': METRES,
+    ...ALL_OR_NOTHING,
   }),
   refuses: [
     REFUSALS.notFound,
@@ -238,7 +252,7 @@ export const moveObjects = defineOp({
     { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
   ],
   returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route', followed: FOLLOWED, ...ROOM },
-  run(ctx, { refs: wanted, route = 'shift', nearbyM = 0, ...where }) {
+  run(ctx, { refs: wanted, route = 'shift', nearbyM = 0, allOrNothing, ...where }) {
     const found = resolveRefs(ctx.state, wanted),
       by = shiftOf(ctx.state, found[0], where);
     const roadLegs = {},
@@ -246,7 +260,7 @@ export const moveObjects = defineOp({
     const moves = { group: (state, ref, shift) => moveGroup(ctx, state, ref, shift, route) };
     for (const [kind, move] of Object.entries({ unit: moveUnit, zone: moveZone, target: moveTarget }))
       moves[kind] = (state, ref, shift) => move(ctx, state, ref, shift);
-    const { state, done, left } = eachWithRoom(ctx.state, found, nearbyM, (now, ref) => {
+    const { state, done, left } = eachOf(ctx.state, found, { allOrNothing }, (now, ref) => {
       const { put, asideM } = withRoom(by, ref.kind === 'group' ? nearbyM : 0, (shift) => moves[ref.kind](now, ref, shift));
       return { ...put, asideM };
     });

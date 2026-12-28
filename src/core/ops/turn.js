@@ -9,7 +9,7 @@ import { withGroupMeta, withMeta } from '../state.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, FOLLOWED, ID, METRES, POINT, REFUSALS, defineOp, fields, refs } from './define.js';
-import { LOOP, MOVABLE, ROOM, anchorOf, eachWithRoom, goesRound, requireStands, unitIn, withRoom } from './place.js';
+import { ALL_OR_NOTHING, LOOP, MOVABLE, ROOM, anchorOf, eachOf, goesRound, requireStands, unitIn, withRoom } from './place.js';
 import { resolveRefs } from './refs.js';
 
 const OWN_HEADING = ['groundCold', 'groundHot'];
@@ -103,6 +103,7 @@ export const rotateObjects = defineOp({
     'pivot?': { enum: ['each', 'together'] },
     'route?': { enum: ['turn', 'loop'] },
     'nearbyM?': METRES,
+    ...ALL_OR_NOTHING,
   }),
   refuses: [
     REFUSALS.notFound,
@@ -114,7 +115,7 @@ export const rotateObjects = defineOp({
     { code: 'KEPT_AS_IS', when: 'a zone that follows a unit' },
   ],
   returns: { rotated: 'the refs that turned', followed: FOLLOWED, ...ROOM },
-  run(ctx, { refs: wanted, headingDeg, byDeg, faceTo, pivot = 'each', route, nearbyM = 0 }) {
+  run(ctx, { refs: wanted, headingDeg, byDeg, faceTo, pivot = 'each', route, nearbyM = 0, allOrNothing }) {
     if ([headingDeg, byDeg, faceTo].filter((given) => given !== undefined).length !== 1) {
       throw new Refusal('NEED_ONE_TARGET', { allowed: ['headingDeg', 'byDeg', 'faceTo'] });
     }
@@ -125,9 +126,7 @@ export const rotateObjects = defineOp({
     const aside = [];
     const turns = {
       group: (state, ref, ...how) => {
-        const { put, asideM } = withRoom({ x: 0, y: 0 }, nearbyM, (shift) =>
-          turnGroup(ctx, state, ref, ...how, { route, shift }),
-        );
+        const { put, asideM } = withRoom({ x: 0, y: 0 }, nearbyM, (shift) => turnGroup(ctx, state, ref, ...how, { route, shift }));
         return { state: put, asideM };
       },
       unit: (state, ...how) => ({ state: turnUnit(ctx, state, ...how) }),
@@ -136,7 +135,7 @@ export const rotateObjects = defineOp({
     };
     const together = pivot === 'together',
       anchorsOf = new Map(found.map((ref, i) => [ref, anchors[i]]));
-    const { state, done, left } = eachWithRoom(ctx.state, found, nearbyM, (now, ref) => {
+    const { state, done, left } = eachOf(ctx.state, found, { allOrNothing }, (now, ref) => {
       const from = together ? middle : anchorsOf.get(ref);
       return turns[ref.kind](now, ref, from, together ? angleOf(found[0], middle) : angleOf(ref, from));
     });
