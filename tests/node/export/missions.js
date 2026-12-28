@@ -281,5 +281,18 @@ export function randomMission(n) {
     const more = { task: pick(['CAS', 'CAP', 'SEAD', 'Nothing', undefined]) };
     m.flight(ours, `VOL ${n}-${i}`, pick(['Mi-24P', 'Mi-8MT', 'F-4E-45MC', 'UH-1H']), 1 + upTo(4), points, { ...start, ...more });
   }
+  if (maybe(0.1)) m.weather({ fog2: { mode: 2 } });
+  else if (maybe(0.3)) {
+    const moment = (time) => [time, maybe(0.3) ? 0 : 50 + upTo(9000), 50 + upTo(400)];
+    m.weather(fogOf([0, 1800, 3600, 7200].map(moment)));
+  }
   return m;
 }
+
+/** The fog in the form that DCS keeps: at each hour, in seconds from the start, how far one sees and how thick it is. */
+export const fogOf = (moments) => ({
+  fog2: {
+    mode: 4,
+    manual: Object.fromEntries(moments.map(([time, visibility, thickness], i) => [i + 1, { time, visibility, thickness }])),
+  },
+});

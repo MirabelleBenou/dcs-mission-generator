@@ -182,6 +182,11 @@ function holdGroup(state, sentence, old) {
   return { state: withNotes(held, notes), sentence: done };
 }
 
+/** Is it a sentence that makes this group wait? A copy of it is called by nobody. @param {{ tables: object }} ctx */
+export function waitsForSentence({ tables }, state, groupId) {
+  return sentencesOf(state, tables).some(({ values, made }) => made.late && values.spawnId === groupId);
+}
+
 /** Lets a group that waited for a sentence start with the mission again, unless another trigger still calls it. */
 function release(state, { values: { spawnId }, made }) {
   return made.late && groupById(state, spawnId) && !isCalled(state, spawnId) ? setLate(state, spawnId, false) : state;
