@@ -30,11 +30,12 @@ None of this has been checked by driving on it in DCS.
 
 Python 3.12 or later, with `numpy`, `scipy`, `opencv-python-headless` and, for `extract_roads.py`, `scikit-image`. Each tool says what it wants with `--help`. The same inputs give the same bytes.
 
-The tiles are PNGs of 256 pixels named `<zoom>_<column>_<row>.png`, all the tiles of a zone in one directory. First what is read on them; the roads of the 6,586 tiles around Homs take 5 minutes and 5 GB of memory.
+The tiles are PNGs of 256 pixels named `<zoom>_<column>_<row>.png`, all the tiles of a zone in one directory. First what is read on them; the roads of the 6,586 tiles around Homs take 5 minutes and 5 GB of memory. The F10 map draws the borders between countries almost as roads: `borders.py` takes them out, with the borders of the map file, which DCS Airfield Charts exports as `autres_Undef.geojson.gz` (`layers/export_couches.py`).
 
 ```sh
 cd tools/terrain
-python3 extract_roads.py     --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/roads_fine.npz
+python3 extract_roads.py     --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/read.npz
+python3 borders.py           --tiles <F10 tiles> --zoom 14 --borders <autres_Undef.geojson.gz> --roads .work/read.npz --out .work/roads_fine.npz
 python3 extract_buildings.py --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/buildings.npz
 python3 extract_cover.py     --tiles <F10 tiles> --zoom 14 --source "DCS F10 map tiles, zoom 14" --out .work/cover.npz
 python3 elevation.py --tiles <relief tiles> --zoom 10 --out .work/elevation.npy
@@ -52,7 +53,7 @@ python3 bridges.py   --layers <edition> --surveyed <bridges.json> --out .work/se
 python3 buildings.py --buildings .work/buildings.npz --out .work/sections
 python3 airfields.py --airfields <game/Syria.json> --shelters <abris/Syria.json> --out .work/sections
 python3 towns.py     --layers <edition> --out .work/sections
-python3 assemble.py  --sections .work/sections --edition syria-20261226 --out ../../data/terrain
+python3 assemble.py  --sections .work/sections --edition syria-20261228 --out ../../data/terrain
 ```
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.

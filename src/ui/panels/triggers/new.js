@@ -25,7 +25,7 @@ export const readOnly = (state, sentence) => partsOf(state, sentence).map(({ fie
  */
 export function openNew(app, { calls } = {}) {
   const { state } = app.store, isOffered = recipe => !calls || CALLING.includes(recipe);
-  const lineOf = recipe => line(state, recipe, start(app, recipe, calls && { calls }), values => {
+  const lineOf = recipe => line(state, recipe, startOrNot(app, recipe, calls && { calls }), values => {
     close();
     put(app, { recipe, values });
   });
@@ -33,6 +33,16 @@ export function openNew(app, { calls } = {}) {
   const title = calls ? t('triggers.calls.title', { name: nameOf(state, { kind: 'group', id: calls }) }) : t('triggers.new');
   const { close } = openWindow({ wide: true, title, body: [note(t('triggers.new.text')),
     ...parts.filter(([, recipes]) => recipes.length).flatMap(([intent, recipes]) => [el('h3', {}, intent), ...recipes.map(lineOf)])] });
+}
+
+/** One that cannot be worked out here leaves the others to choose from. */
+function startOrNot(app, recipe, more) {
+  try {
+    return start(app, recipe, more);
+  } catch (error) {
+    console.error(error);
+    return { lacks: 'other' };
+  }
 }
 
 /** A sentence as it would read here; without what it needs, what is lacking. */

@@ -18,7 +18,8 @@ const FAMILIES = [
   ['guns', /gun|cannon|GSh|UPK|MMG|HMG|\bMG\b|SUU-23|\bM60|\bM240|M3P/i],
   ['pods', /pod|LITENING|LANTIRN|FLIR|ALQ|ECM|designat|datalink/i],
 ];
-const familyOf = clsid => FAMILIES.find(([, words]) => words.test(weaponName(clsid)))?.[0] ?? 'others';
+/** One of FAMILIES, or `others`. @param {string} clsid */
+export const familyOf = clsid => FAMILIES.find(([, words]) => words.test(weaponName(clsid)))?.[0] ?? 'others';
 
 /** What refuses a set of weapons, or null. */
 function wrongWith(type, pylons) {

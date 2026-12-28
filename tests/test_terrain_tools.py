@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / 'tools' / 'terrain'))
 import airfields  # noqa: E402
 import altitude  # noqa: E402
 import assemble  # noqa: E402
+import borders  # noqa: E402
 import bridges  # noqa: E402
 import buildings  # noqa: E402
 import extract_buildings  # noqa: E402
@@ -42,6 +43,7 @@ SOUTH, WEST = GRID.south, GRID.west
 ZOOM = 14
 # blue, green, red
 BARE, RED, GREY, GREEN, SHADED, ORANGE = (90, 160, 200), (10, 20, 160), (60, 75, 80), (20, 95, 100), (12, 83, 88), (68, 166, 240)
+ROAD, BORDER, SHADE = (6, 20, 150), (14, 39, 190), (30, 60, 80)
 
 
 def at(x, y):
@@ -246,6 +248,25 @@ def test_a_road_is_followed_under_the_trees(tmp_path, small):
     assert parts_of(sheet.save(tmp_path / 'hidden')) == pytest.approx([2800, 2100, 2100], rel=0.02)
     sheet.road((1600, 1300), (1600, 1800), colour=SHADED)
     assert parts_of(sheet.save(tmp_path / 'shaded'))[0] > 4600
+
+
+def test_a_border_is_not_a_road_but_a_road_may_follow_one(monkeypatch, tmp_path, small):
+    sheet = Map()
+    border = [(1000, -800), (1000, 2600), (3900, 2600)]
+    sheet.road(*border, colour=BORDER)
+    sheet.road((-800, 1600), (3900, 1600), colour=ROAD)                                                 # crosses it
+    sheet.road((-800, 200), (900, 200), (1000, 300), (1000, 1300), (1100, 1400), (3900, 1400), colour=ROAD)     # follows it for 1 km
+    sheet.road((1000, 1900), (1200, 2100), colour=SHADE)                                                # the shade of a slope, against it
+    line = np.array([at(x, y) for x, y in ((-800, 200), (900, 200), (1000, 300), (1000, 1300), (1100, 1400), (3900, 1400))], float)
+    others = [np.array([at(*a), at(*b)], float) for a, b in (((-800, 1600), (3900, 1600)), ((1000, 1900), (1200, 2100)))]
+    read = [line, *others, np.array([at(*p) for p in border], float)]
+    np.savez(tmp_path / 'read.npz', points=np.concatenate(read), counts=[len(r) for r in read], zone=[[0, 0]], source='made up')
+    write_layer(tmp_path / 'autres_Undef.geojson.gz', 'LineString', [to_degrees([at(*p) for p in border])])
+    run(monkeypatch, borders, '--borders', tmp_path / 'autres_Undef.geojson.gz', '--tiles', sheet.save(tmp_path / 'tiles'),
+        '--roads', tmp_path / 'read.npz', '--out', tmp_path / 'roads.npz')
+    with np.load(tmp_path / 'roads.npz') as f:
+        kept = np.split(f['points'], np.cumsum(f['counts'])[:-1])
+    assert sum(map(lines.length, kept)) == pytest.approx(lines.length(line) + 4700, rel=0.02)
 
 
 def test_a_building_is_read_with_its_size_and_heading(tmp_path, small):
