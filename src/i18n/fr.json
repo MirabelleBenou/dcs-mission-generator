@@ -1385,7 +1385,7 @@
  "order.waiting": "Terrain : {percent} %",
  "order.cannot": "Impossible de générer ici.",
  "order.cannot.missing": "Le générateur a besoin du terrain : réessaie, ou ouvre son fichier, avec les boutons du haut du panneau.",
- "order.cannot.unknown": "Le terrain de ce théâtre ({name}) n’existe pas encore dans l’outil : il génère en Syrie et en Allemagne.",
+ "order.cannot.unknown": "Le terrain de ce théâtre ({name}) n’existe pas encore dans l’outil : il génère en Syrie et en Allemagne.",
  "order.mediumRange": "Un site de moyenne portée (SA-6, Hawk)",
  "order.mediumRange.help": "Sans cette case, le site reste de courte portée, sauf si un vol de la mission chasse les radars.",
  "order.placed": "Posé : {count}.",
