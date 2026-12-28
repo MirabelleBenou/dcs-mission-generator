@@ -32,7 +32,9 @@ export const unitTool = {
     const { side, type, count, layout } = now(app), { state } = app.store;
     const country = countryOf(app, loadTables(), { side, category: 'vehicle', types: [type] });
     if (!country) return;
-    const input = { side, country, pos, units: [{ type, count }], layout, headingDeg: facing(state, side, pos) };
-    put(app, { op: 'add_group', inputs: [input], label: 'op.addGroup', refOf: ({ groupId }) => ({ kind: 'group', id: groupId }) });
+    const headingDeg = facing(state, side, pos), inputsAt = ({ x, y }) => [{ side, country, pos: { x, y }, units: [{ type, count }], layout,
+      headingDeg }];
+    put(app, pos, { op: 'add_group', category: 'vehicle', label: 'op.addGroup', inputsAt,
+      refOf: ({ groupId }) => ({ kind: 'group', id: groupId }) });
   },
 };

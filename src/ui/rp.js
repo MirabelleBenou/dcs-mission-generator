@@ -301,10 +301,13 @@ export function overlay(name, zIndex) {
 /** On a small screen something must still be seen: what stands at the bottom counts for no more than this part of the height. */
 const MOST_COVERED = 0.6;
 
-/** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
-export function showOnMap(points = [], maxZoom = 13) {
+/**
+ * Shows all these points, or the whole theatre without any.
+ * @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] @param {number} [morePx]  covered as well, above what stands there
+ */
+export function showOnMap(points = [], maxZoom = 13, morePx = 0) {
   if (points.length) {
-    const covered = Math.min(coveredPx(), map().getSize().y * MOST_COVERED);
+    const covered = Math.min(coveredPx() + morePx, map().getSize().y * MOST_COVERED);
     map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, covered] });
     return;
   }
@@ -322,9 +325,12 @@ export function coveredPx() {
   return Math.max(0, ...standing.map(element => bottom - element.getBoundingClientRect().top));
 }
 
-/** Are all these points in sight, with some room around them? @param {{ x: number, y: number }[]} points */
-export const isInSight = points => {
-  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - coveredPx() - top;
+/**
+ * Are all these points in sight, with some room around them?
+ * @param {{ x: number, y: number }[]} points @param {number} [morePx]  as for `showOnMap`
+ */
+export const isInSight = (points, morePx = 0) => {
+  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - coveredPx() - morePx - top;
   return points.map(point => map().latLngToContainerPoint(toLatLng(point)))
     .every(({ x, y }) => x > inX && x < width - inX && y > top && y < bottom);
 };

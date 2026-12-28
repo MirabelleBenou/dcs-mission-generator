@@ -5,11 +5,11 @@ import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
 import { button, message, segmented, select } from '../kit.js';
-import { sayRefusal } from '../refusals.js';
 import { localName } from '../names.js';
+import { refuseAndOffer } from './offer.js';
 
 const OTHER = { blue: 'red', red: 'blue' };
-const GROUND = ['BAD_GROUND', 'OPERATION_FAILED'];
+const GROUND = ['BAD_GROUND'];
 
 /**
  * Where a new group looks: to the objective when it is of the other side, or to the first flight of players of the other side; north when
@@ -23,22 +23,31 @@ export function facing(state, side, point) {
 
 /**
  * Puts something on the map, chooses it whole, and says so. The tool that chooses comes back, unless the user puts several in a row. When
- * the ground does not take it, the next input is tried: turned another way.
+ * the ground does not take it, the next input is tried: turned another way. When it takes none of them, the closest place that does is
+ * offered.
  * @param {import('../app.js').App} app
- * @param {{ op: string, inputs: Object[], label: string, refOf: (result: Object) => { kind: string, id: number } }} order
+ * @param {{ x: number, y: number } | null} pos  null for what has no place of its own: it goes to a base
+ * @param {{ op: string, category: string, label: string, inputsAt: (spot: import('./room.js').Spot) => Iterable<Object>,
+ *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number } }} order  see room.js
  * @returns {boolean}
  */
-export function put({ session, store }, { op, inputs, label, refOf }) {
-  let result = null;
-  for (const input of inputs) {
-    result = store.run(op, input, label);
-    if (result.ok || !GROUND.includes(result.error.code)) break;
-  }
-  if (!result.ok) sayRefusal(result.error);
-  else {
+export function put({ session, store }, pos, { op, inputsAt, refOf, ...order }) {
+  const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
     message(t(store.terrain ? 'tool.placed' : 'tool.placed.unseen'), { kind: 'done' });
+  };
+  let result = null;
+  for (const input of inputsAt(pos)) {
+    result = store.run(op, input, order.label);
+    if (result.ok || !GROUND.includes(result.error.code)) break;
+  }
+  if (result.ok) done(result);
+  else {
+    const operationsAt = function* (spot) {
+      for (const input of inputsAt(spot)) yield [{ op, input }];
+    };
+    refuseAndOffer(session, result.error, pos, { ...order, operationsAt, done: ([first]) => done(first) });
   }
   return result.ok;
 }

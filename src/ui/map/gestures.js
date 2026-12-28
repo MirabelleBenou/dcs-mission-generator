@@ -7,6 +7,7 @@ import { message } from '../kit.js';
 import { refusalText } from '../refusals.js';
 import { isSiteLocked, refsOf } from '../sets.js';
 import { groupOfRef } from '../titles.js';
+import { wayText } from '../units.js';
 import { spoken } from '../words.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
@@ -17,7 +18,7 @@ const DEG_PER_PIXEL = 0.5;       // for the arrows of the keyboard: one press, t
 
 /**
  * @param {import('../app.js').App} app
- * @param {(spot: { x: number, y: number } | null, text?: string) => void} hint  says next to the finger why nothing moves
+ * @param {import('./hint.js').Hint} hint  says next to the hand how far it goes, or why nothing moves
  * @returns {{ hold: (grip: string, from: Object) => Object, nudge: (grip: string) => Object, stay: (why: string) => Object }}
  *   see hands.js; null for what does not move; `stay` only says why
  */
@@ -41,7 +42,7 @@ export function createGestures(app, hint) {
     return objectMove(state, inHand ? { kind, id } : takenBy(session, groupOfUnit(state, id).id));
   };
 
-  const run = ({ op, label, ref }) => {
+  const run = ({ op, label, ref, at, turns }) => {
     let gesture = null, refused = null, followed = [];
     return {
       to(input, spot) {
@@ -50,7 +51,8 @@ export function createGestures(app, hint) {
         const result = input && gesture.update(op, input);
         refused = !input ? stopped(t('map.no.scenery')) : result.ok ? null : reasonOf(result.error);
         if (result?.ok) followed = result.followed ?? [];
-        hint(refused && spot, refused?.near);
+        if (refused) hint(spot, refused.near, true);
+        else hint(spot, turns ? null : wayText(at, input.to ?? input.pos));
       },
       end() {
         gesture?.commit();
@@ -66,7 +68,7 @@ export function createGestures(app, hint) {
   };
 
   const stay = why => ({
-    move: (point, spot) => hint(spot, why),
+    move: (point, spot) => hint(spot, why, true),
     end() {
       hint(null);
       message(why);

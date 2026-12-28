@@ -67,3 +67,17 @@ test('what the panels ask to see reaches the map', () => {
   session.show({ kind: 'group', id: 4 });
   assert.deepEqual(seen, [{ kind: 'group', id: 3 }]);
 });
+
+test('the place that is offered goes away as soon as anything else changes', () => {
+  const { session } = start(), heard = listen(session.offer), offer = { from: { x: 0, y: 0 }, to: { x: 500, y: 0 }, take: () => {} };
+  const { groupId } = session.run('add_group', tank(), 'op.add');
+  const changes = [() => session.tool.set('unit'), () => session.selection.set({ kind: 'group', id: groupId }),
+    () => session.many.set([groupId]), () => session.store.undo(), () => session.offer.set(null)];
+  for (const change of changes) {
+    session.offer.set(offer);
+    assert.equal(session.offer.get(), offer);
+    change();
+    assert.equal(session.offer.get(), null);
+  }
+  assert.equal(heard.length, 2 * changes.length);                         // each once
+});

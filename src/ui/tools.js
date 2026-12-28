@@ -79,7 +79,10 @@ export function editingBar(app, tools) {
     document.documentElement.style.setProperty('--mg-tools-height', `${height}px`);
   }).observe(element);
   onMode(render);
-  const tap = (point, place = '') => app.session && inHand().tap(app, point, place);
+  const tap = (point, place = '') => {
+    app.session?.offer.set(null);
+    if (app.session) inHand().tap(app, point, place);
+  };
   onTap(tap);
   return { element, render, tap };
 }

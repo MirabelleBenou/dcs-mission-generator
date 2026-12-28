@@ -1,15 +1,25 @@
-/** A few words next to the finger, while something is dragged where it cannot go. */
+/** A few words next to the hand, while something is dragged: how far it went, or why it cannot go there. */
 import { el } from '../dom.js';
 import { map } from '../rp.js';
 
-/** @returns {(spot: { x: number, y: number } | null, text?: string) => void}  a place in pixels of the map and the words, or null */
+const BESIDE_PX = 18, ABOVE_PX = 22, OVER_FINGER_PX = 56, EDGE_PX = 8;
+
+/**
+ * @typedef {(spot: { x: number, y: number, finger?: boolean } | null, text?: string | null, refused?: boolean) => void} Hint
+ *   `spot`: in pixels of the map, and whether a finger is there: the words stand above it, a mouse has them beside its arrow
+ * @returns {Hint}  to call with null once the hand is gone
+ */
 export function createHint() {
-  const element = el('div', { class: 'mg-hint', hidden: true, 'aria-hidden': 'true' });
-  map().getContainer().append(element);
-  return (spot, text) => {
-    element.hidden = !spot;
-    if (!spot) return;
+  const element = el('div', { class: 'mg-hint', hidden: true, 'aria-hidden': 'true' }), container = map().getContainer();
+  container.append(element);
+  return (spot, text, refused = false) => {
+    element.hidden = !spot || !text;
+    if (element.hidden) return;
     element.textContent = text;
-    element.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+    element.classList.toggle('mg-no', refused);
+    const { offsetWidth: width, offsetHeight: height } = element, gap = spot.finger ? OVER_FINGER_PX : ABOVE_PX;
+    const left = spot.x + (spot.finger ? -width / 2 : BESIDE_PX), above = spot.y - gap - height;
+    const inside = Math.max(EDGE_PX, Math.min(left, container.clientWidth - width - EDGE_PX));
+    element.style.transform = `translate(${Math.round(inside)}px, ${Math.round(above < EDGE_PX ? spot.y + gap : above)}px)`;
   };
 }

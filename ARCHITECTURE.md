@@ -458,7 +458,7 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts, outputs and commands on the map: **the only file where a part is plugged in** |
 | `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'terrain', 'view'; nothing during a gesture |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'offer', 'terrain', 'view'; nothing during a gesture |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, slider, choice, list, window, confirmation, message. The `body` of a section may be a function: it is called when the section first opens |
 | `src/ui/i18n.js` | `t('key', { n })` |
@@ -474,6 +474,8 @@ session.many                         // { get(), set(ids), subscribe(fn) }: the 
 session.tool                         // { get(), set(name, options), subscribe(fn) }; get() gives { name, options }; each tool keeps its options
                                      // 'choose' has { addPoints }: true while each tap adds a point to the route of the chosen group, and { several }:
                                      // true while each tap adds a group to those in hand, or takes it out
+session.offer                        // { get(), set({ from, to, take } | null), subscribe(fn) }: the place that the map offers instead of one that
+                                     // was refused; `take()` puts the thing there. It empties itself as soon as anything else changes
 session.show(ref)                    // the map goes there; with { way: true }, it shows the whole route of a group, and the oval where it waits
 ```
 
@@ -498,6 +500,10 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `contour.js` | the line around what is in hand; it can be touched, and is the whole |
 | `handles.js` | the points of the route in hand, and what turns it; a point that lies on its own group gives way to it, unless the points are in hand |
 | `gestures.js` | what a drag does: one operation of the core, run again at each step |
+| `hint.js` | the words next to the hand: how far it went and where to (`wayText` of `src/ui/units.js`), or why it cannot go there |
+| `place.js` | `put(app, pos, order)`, for each tool that puts something: tries the place turned one way and another, then offers the closest one |
+| `room.js` | where something that was refused could go, within 3 km: rings around the place, and before them the roads for a column. The operation itself decides, in a dry run; pure |
+| `offer.js` | that place on the map, with its distance: a touch on it, or on the button of the message, puts the thing there |
 | `lift.js` | moves the map just enough for what was chosen to stand above the editing bar |
 | `again.js` | two taps in the same place are for the same thing, even when the first one made the bar grow or the map slide |
 | `drawings.js` | what is drawn by hand: it belongs to the mission (`set_drawings`), the Route Planner only shows it; the overview of the mission counts what is seen here and goes on the F10 map |
@@ -573,7 +579,7 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 | `refusals.js`, `why.js` (the reasons of a draw, measured again once something has moved), `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
 | `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
 | `search.js`, `search_words.js`, `lists.js` | one rule for every search: the lists that the Route Planner draws and its search of the map (`searchBy` of `rp.js` gives them ours), the templates, the groups of the file. The start of a word, without accents, capitals nor hyphens; other names of the same thing, by language; what sounds alike; then, only when nothing answers, the middle of a word or one wrong letter from six letters on. A new name goes in `search_words.js`: `tests/node/ui/search.test.js` refuses one that finds nothing, and counts, family by family, what comes and should not |
-| `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()`, `wayField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
+| `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `wayText(from, to)` (« 2,0 km au 090° »), `heightText(metres)`, `speedText(kmh)`; `heightField()`, `wayField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
 
 A refusal, a warning, a check, a reason of the generator is a code: `refusal.<code>`, `warning.<code>`, `check.<code>` with `.wrong`, `why.<code>`, `draw.<code>`, `told.<code>`, and `.<why>` for a more precise one. `tests/node/ui/codes.test.js` fails for a code without its sentence.
 

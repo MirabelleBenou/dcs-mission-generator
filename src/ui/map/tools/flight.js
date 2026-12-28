@@ -45,15 +45,16 @@ function nearestBase(terrain, point) {
   return near?.far < BASE_M ? near.field : null;
 }
 
-const putOnParking = (app, { id }) => putFlight(app, { start: 'parkingCold', airbaseId: id });
-const putInTheAir = (app, pos, next) => putFlight(app, { start: 'air', pos, route: [{ pos: next }] });
+const putOnParking = (app, { id }) => putFlight(app, null, () => ({ start: 'parkingCold', airbaseId: id }));
+const putInTheAir = (app, pos, next) => putFlight(app, pos, ({ x, y }) => ({ start: 'air', pos: { x, y }, route: [{ pos: next }] }));
 
-function putFlight(app, start) {
-  const { side, type, count } = now(app), tables = loadTables();
-  const country = countryOf(app, tables, { side, category: categoryOf(tables, type), types: [type] });
+function putFlight(app, pos, startAt) {
+  const { side, type, count } = now(app), tables = loadTables(), category = categoryOf(tables, type);
+  const country = countryOf(app, tables, { side, category, types: [type] });
   if (!country) return;
   setOption(app, 'from', null);
-  const done = put(app, { op: 'add_flight', inputs: [{ side, country, type, count, player: true, ...start }], label: 'op.addFlight',
+  const done = put(app, pos, { op: 'add_flight', category, label: 'op.addFlight',
+    inputsAt: spot => [{ side, country, type, count, player: true, ...startAt(spot) }],
     refOf: ({ groupId }) => ({ kind: 'group', id: groupId }) });
   if (done) message(t('tool.flight.route'), { kind: 'done' });
 }

@@ -4,14 +4,19 @@ import { loadTables } from '../../core/tables.js';
 import { t } from '../i18n.js';
 import { middleOf, movable, moveAll, turnAll } from '../several.js';
 import { map, toLatLng } from '../rp.js';
+import { wayText } from '../units.js';
 import { carry } from './carried.js';
 import { movedOnScreen } from './where.js';
 
 const STEP_DEG = 5, DEG_PER_PIXEL = 0.5;
 const stepped = deg => Math.round(deg / STEP_DEG) * STEP_DEG;
 
-/** @param {import('../session.js').Session} session @param {(why: string) => Object} stay  says why nothing moves: see gestures.js */
-export function createSeveralGestures(session, stay) {
+/**
+ * @param {import('../session.js').Session} session
+ * @param {(why: string) => Object} stay  says why nothing moves: see gestures.js
+ * @param {import('./hint.js').Hint} hint
+ */
+export function createSeveralGestures(session, stay, hint) {
   const start = () => {
     const { groups } = movable(session);
     if (!groups.length) return null;
@@ -24,16 +29,21 @@ export function createSeveralGestures(session, stay) {
     const what = start(), first = map().latLngToContainerPoint(toLatLng(from));
     if (!what) return stay(t('several.allStay'));
     let by = null;
+    const putDown = () => {
+      hint(null);
+      what.putDown();
+    };
     return {
       move(point, spot) {
         by = { x: point.x - from.x, y: point.y - from.y };
         what.picture().shift({ right: spot.x - first.x, down: spot.y - first.y });
+        hint(spot, wayText(from, point));
       },
       end() {
-        what.putDown();
+        putDown();
         if (by) moveAll(session, by);
       },
-      cancel: what.putDown,
+      cancel: putDown,
     };
   };
 
