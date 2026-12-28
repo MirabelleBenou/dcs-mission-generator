@@ -232,12 +232,14 @@ function assembled(bare, { flights: known, tables }) {
   [...FRAME, ...(hasTriggers ? TRIGGERS : [])].forEach((name) => take(name));
   ['blue', 'red', 'neutrals'].forEach((side) => take('coalition', side, 'country'));
   take('triggers', 'zones');
-  const { groups: placements } = indexOf(root), numbers = newNumbers(bare, known.map(({ wasId: groupId }) => ({ groupId })));
-  const flights = known.map((flight) => ({ ...flight, groupId: numbers.get(flight.wasId).group }));
-  flights.forEach((flight) => {
+  const { groups: placements } = indexOf(root), bareOf = new Map(known.map((flight) => {
     const { path, table } = placements.get(flight.wasId);
-    next = setIn(next, path, renumbered(stripped(bare, flight, table), numbers.get(flight.wasId)));
-  });
+    return [flight.wasId, { path, table: stripped(bare, flight, table) }];
+  }));
+  bareOf.forEach(({ path, table }) => { next = setIn(next, path, table); });
+  const numbers = newNumbers(withNotes(withRoot(bare, 'mission', next), scriptNotes(bare)), known);
+  const flights = known.map((flight) => ({ ...flight, groupId: numbers.get(flight.wasId).group }));
+  bareOf.forEach(({ path, table }, id) => { next = setIn(next, path, renumbered(table, numbers.get(id))); });
   // nobody chose the callsigns of a flight that is as the draw left it: they count from the first again
   const usual = flights.filter((flight) => flight.isUsual).map((flight) => ({ ...flight, ...placements.get(flight.wasId) }));
   usual.forEach(({ path }) => { next = setIn(next, path, withoutCallsigns(get(next, ...path))); });
@@ -313,9 +315,11 @@ function withNotesOf(state, bare, flights) {
     else if (known[flight.wasId]) notes[flight.groupId] = Object.freeze(pick(known[flight.wasId], OF_THE_NOTES));
   });
   const placed = targets.map((t) => ({ ...t, zoneId: circles.has(t.zoneId) ? t.zoneId : null }));
-  const scripts = notesOf(bare).filter(({ recipe }) => recipe === SCRIPTS);
-  return withNotes(withMeta(state, { groups: Object.freeze(notes), targets: Object.freeze(placed) }), scripts);
+  return withNotes(withMeta(state, { groups: Object.freeze(notes), targets: Object.freeze(placed) }), scriptNotes(bare));
 }
+
+/** Of our sentences, only the one that loads the scripts of the user stays. */
+const scriptNotes = (state) => notesOf(state).filter(({ recipe }) => recipe === SCRIPTS);
 
 const drawnNotes = (state, { groupId, startS }, i) => Object.freeze({
   source: 'generated', role: 'flight', slot: `flight${i + 1}`, site: groups(state).find((g) => g.id === groupId).name,

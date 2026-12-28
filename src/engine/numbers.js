@@ -4,7 +4,7 @@
  */
 
 import { callsignsOfFlight } from '../core/callsigns.js';
-import { citationsOfGroup, referencesTo } from '../core/references.js';
+import { citationsOfGroup, mentionedNumbers, referencesTo } from '../core/references.js';
 import { assign, get, list, relist, setIn } from '../core/lua.js';
 import { groups } from '../core/views.js';
 
@@ -12,22 +12,23 @@ import { groups } from '../core/views.js';
 const usualOnboard = (id) => String(id).padStart(3, '0').slice(-3);
 
 /**
- * The first numbers that nobody who stays has. A flight that a trigger or a stock of the file names by its number keeps its own: it would
- * no longer be found.
- * @param {object} state the mission without its draw
- * @param {{ groupId: number }[]} flights
+ * The first numbers that nobody who stays has, and that nothing there still says: the task of a group whose target is gone would go for
+ * the players. A flight that a trigger or a stock of the file names by its number keeps its own: it would no longer be found.
+ * @param {object} state the mission without its draw, its flights with nothing to do yet
+ * @param {{ wasId: number }[]} flights
  * @returns {Map<number, { group: number, units: Map<number, number> }>} by the number that the flight had
  */
 export function newNumbers(state, flights) {
-  const all = groups(state), isOurs = new Set(flights.map(({ groupId }) => groupId));
+  const all = groups(state), isOurs = new Set(flights.map(({ wasId }) => wasId));
   const isNamed = ({ id }) => referencesTo(state, [{ kind: 'group', id }])
     .some(({ by, breaks }) => breaks && !(by.kind === 'group' && isOurs.has(by.id)));
-  const views = flights.map(({ groupId }) => all.find((g) => g.id === groupId)), held = new Set(views.filter(isNamed));
+  const views = flights.map(({ wasId }) => all.find((g) => g.id === wasId)), held = new Set(views.filter(isNamed));
   const others = all.filter((g) => !isOurs.has(g.id) || held.has(g));
   const [groupIds, unitIds] = [new Set(others.map((g) => g.id)), new Set(others.flatMap((g) => g.units.map((u) => u.id)))];
+  const said = mentionedNumbers(state);
   const next = (taken) => {
     let id = 1;
-    while (taken.has(id)) id++;
+    while (taken.has(id) || said.has(id)) id++;
     taken.add(id);
     return id;
   };

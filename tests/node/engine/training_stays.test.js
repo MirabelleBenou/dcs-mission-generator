@@ -147,7 +147,8 @@ test('the numbers, the callsigns and the frequencies of the flights are those of
   assert.ok(new Set(counted).size > 1, 'these missions do not have as many groups');
   const [first, ...others] = missions.map((mission) => numbersOf(train(mission).state));
   others.forEach((numbers) => assert.deepEqual(numbers, first));
-  assert.deepEqual(first.map(([id]) => id), [1, 2, 3, 4]);
+  // from the first number that nothing says: the data link of a type says 1
+  assert.deepEqual(first.map(([id]) => id), [2, 3, 4, 5]);
 });
 
 test('a number that somebody painted, a callsign that he chose and a flight that a trigger names by its number stay', () => {
@@ -228,13 +229,16 @@ test('in a file of before the version 19 of the format, where names are keys, ev
 });
 
 test('a flight of the user that went for the enemy of the draw is an arrow to it: it is named', () => {
-  const mission = real({ players: { flights: [HINDS] } }), { x, y } = objectiveOf(mission), [aim] = inSlot(mission, 'objective');
+  const mission = real({ genre: 'interdiction', players: { flights: [HINDS] } }), { x, y } = objectiveOf(mission);
+  const [aim] = inSlot(mission, 'objective').toSorted((a, b) => a.id - b.id);
   const his = { side: 'blue', country: 'CJTF Blue', type: 'F-16C_50', count: 2, player: false, role: 'cas', name: 'Faucon 1' };
   const way = { start: 'air', pos: { x: x - 60000, y }, route: [{ pos: { x: x - 9000, y } }] };
   const sent = apply(mission, [{ op: 'add_flight', input: { ...his, ...way } },
     { op: 'add_task', input: { groupId: '$0.groupId', index: 1, task: 'attackGroup', params: { targetId: aim.id } } }], syria);
-  const { stays } = train(sent);
+  const { state, stays } = train(sent);
   assert.deepEqual([stays.groups, stays.aiming], [['Faucon 1'], ['Faucon 1']]);
+  assert.equal(aim.id, 1);
+  assert.ok(!groups(state).some((g) => g.id === aim.id), 'its task finds nobody: neither the players nor their new enemy');
 });
 
 test('without the terrain, a training says so', () => {
