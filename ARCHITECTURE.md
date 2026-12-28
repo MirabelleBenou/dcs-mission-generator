@@ -560,7 +560,7 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
 | `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
-| `finish.js`, `told.js` | « Finish… »: the four files, and what the players are told of the enemy |
+| `finish.js`, `told.js` | « Finish… »: the four files, named by `datedName` of `files.js` (the mission or the file it comes from, then the day and the hour of the device), and what the players are told of the enemy |
 | `refusals.js`, `why.js` (the reasons of a draw, measured again once something has moved), `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
 | `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
 | `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `heightText(metres)`, `speedText(kmh)`; `heightField()`, `wayField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |

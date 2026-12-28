@@ -11,7 +11,7 @@ import { SIZE_PX } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
 import { exportWork } from '../export/work.js';
 import { el } from './dom.js';
-import { fileName, giveFile } from './files.js';
+import { datedName, fileName, giveFile, joined } from './files.js';
 import { triedInDcs } from './home.js';
 import { t } from './i18n.js';
 import { button, card, message, note, openWindow, tick } from './kit.js';
@@ -155,7 +155,7 @@ function outputCard(app, output) {
 
 // ---- the files
 
-const nameOf = app => fileName(titleOf(app), 'mission');
+const nameOf = app => datedName({ title: titleOf(app), opened: app.work.fileName }, new Date());
 const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString() });
 const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
 const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));
@@ -187,7 +187,7 @@ export const missionPlanOutput = {
   icon: 'briefing',
   missing: withoutProjection,
   run(app) {
-    const name = `${nameOf(app)} - Mission Plan.json`;
+    const name = `${nameOf(app)}_Mission_Plan.json`;
     giveJson(name, exportWorkOf(app).file);
     done(name);
   },
@@ -199,8 +199,8 @@ export const packagesOutput = {
   icon: 'package',
   missing: app => withoutProjection(app) ?? (groups(app.store.state).some(({ players }) => players) ? undefined : 'output.packages.none'),
   run(app) {
-    const { files } = exportPackages(app.store.state, options(app));
-    for (const { flight, file } of files) giveJson(`${nameOf(app)} - ${fileName(flight, 'vol')}.json`, file);
+    const { files } = exportPackages(app.store.state, options(app)), name = nameOf(app);
+    for (const { flight, file } of files) giveJson(`${name}_${joined(fileName(flight, 'vol'))}.json`, file);
     message(t('finish.packages', { n: files.length }), { kind: 'done' });
   },
 };
@@ -211,7 +211,7 @@ export const layersOutput = {
   icon: 'layers',
   missing: withoutProjection,
   run(app) {
-    const name = `${nameOf(app)} - calques.json`;
+    const name = `${nameOf(app)}_calques.json`;
     giveJson(name, exportLayers(app.store.state, options(app)).file);
     done(name);
   },

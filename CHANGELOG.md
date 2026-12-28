@@ -31,6 +31,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - Said as well: a flight that stays in the air longer than its fuel lets.
 - **What you change on a flight holds**: "engines running" and "on the runway" stay from draw to draw, on its new base too. A flight armed against radars that starts too late for the others says so. When the session is too short for the others to wait for a flight, the draw says that, and not that the flight itself has no time. A flight of the AI that waits to be called keeps its hours.
 - **One hour for one flight**: when its route or its start is yours, "Timings" and Mission Plan say the same hour over the objective as "Who does what" and the timeline. They left out the time to start the engines. A patrol has its hours in Mission Plan too, and the briefing no longer says that hours leave the engines out when they do not.
+- **Every file has its day and its hour** behind the name of the mission: `Tonnerre_lointain_2026-12-28_0745.miz`, and the same for Mission Plan, the packages and the layers. A `.miz` that you opened keeps its name, with one day and one hour behind it.
 
 ## MG-V0.2.0 â€” 2026-12-28
 
