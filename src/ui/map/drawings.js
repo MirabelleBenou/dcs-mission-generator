@@ -2,6 +2,7 @@
  * What is drawn by hand on the map belongs to the open mission: it is kept with it, goes away with it, and is undone like the rest. The
  * Route Planner draws, and says so after each change; the mission is what counts.
  */
+import { sidedLayers } from '../layer_sides.js';
 import { drawnLayers, onLayers, showLayers } from '../rp.js';
 
 const NONE = [];
@@ -17,8 +18,9 @@ export function followDrawings(app) {
     before = JSON.stringify(drawnLayers());
   };
   onLayers(() => {
-    const layers = drawnLayers(), now = JSON.stringify(layers);
+    const drawn = drawnLayers(), now = JSON.stringify(drawn);
     if (!app.store || now === before) return;
+    const layers = sidedLayers(app, drawn);             // the Route Planner knows nothing of sides
     [shown, before] = [layers, now];
     app.session.run('set_drawings', { layers }, 'op.draw');
   });

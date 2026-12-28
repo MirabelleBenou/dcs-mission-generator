@@ -175,10 +175,13 @@ export function numberField({ label, value, onChange, min = 0, max = Infinity, s
 export function segmented({ label, value, options, onChange, name, hideLabel }) {
   const buttons = options.map(option => el('button', { type: 'button', role: 'radio', name: name && `${name}=${option.value}`,
     onclick: () => choose(option.value) }, option.label));
-  const mark = () => options.forEach((option, i) => {
-    buttons[i].setAttribute('aria-checked', String(option.value === value));
-    buttons[i].tabIndex = option.value === value ? 0 : -1;
-  });
+  const mark = () => {
+    const reached = Math.max(0, options.findIndex(option => option.value === value));     // the first one when nothing is chosen yet
+    options.forEach((option, i) => {
+      buttons[i].setAttribute('aria-checked', String(option.value === value));
+      buttons[i].tabIndex = i === reached ? 0 : -1;
+    });
+  };
   const reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true });
   const choose = next => {
     const before = value;

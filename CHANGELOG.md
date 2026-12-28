@@ -51,12 +51,14 @@ Between two releases, the page shows its build number at the foot of the panel �
 - When a target of the map moves, the bombs that were meant for it follow.
 - **The whole weather**: the 34 cloud presets of DCS with the height that each allows, each drawn with its layers, its shade and its rain, and named in your language, wind at three heights, temperature, pressure, turbulence, fog, dust, or a dynamic weather with its highs and lows. The wind is the one that you want on the base: the tool works out what to set, since DCS blows harder higher up; this rule comes from the measures of VEAF and was not checked by us.
 - **Ctrl+S** opens "Finish…", with the files to take.
-- **Your drawings on the F10 map**: lines, zones, circles and texts drawn here go in the `.miz`, for one side, for all or for nobody, layer by layer. Those of the file do not move. Written as the DCS editor does, not seen in the game yet.
-- **A briefing of your own**: add a line, take one away and put it back. What you wrote does not move when the mission changes: the page says when it no longer agrees, and that it is not translated.
+- **Your drawings on the F10 map**: lines, zones, circles and texts drawn here go in the `.miz`. Those of the file do not move. Written as the DCS editor does, not seen in the game yet.
+- **Who sees your drawings**, layer by layer: blue, red, everybody or nobody. One choice for the F10 map, the map of the briefing, Mission Plan and the layers. A new layer is for the side that plays; when both do, the page asks. "Finish…" says how many go, to whom, and how many stay. A drawing that DCS cannot take is left out and named; it no longer holds the file back.
+- **A briefing of your own**: add a line, take one away, in both languages, and put it back. The page says who reads a line, and which ones were written when the players knew more of the enemy. What you wrote does not move when the mission changes: the page says when it no longer agrees, and that it is not translated.
 - **Notes for whoever runs the mission**: what it does by itself, the radio commands, what is not certain. To copy: they are in no file, since they tell what the players must not read.
 - **A map in the briefing of DCS**, if you tick it: the objective, the threats and their range, the ways, the bases, as precise as what the players are told. It joins the pictures that the mission has; not seen in the game yet.
 - A mission that you open never gets our briefing by itself, even when it has none: you tick the box if you want it. It is only ticked for you when a mission was drawn in a file without a briefing.
-- A briefing that would run over 6,000 characters for a side tells twelve flights, those whose lines you corrected first, and counts the others. The Mission Plan file still has the way of each.
+- A mission of ours that you changed, and whose page was loaded again since, is given with its briefing up to date.
+- A briefing that would run over 6,000 characters for a side tells twelve flights, all those whose lines you corrected first, and counts the others. The Mission Plan file still has the way of each.
 - The briefing names the FARP that a flight leaves, stands beside or comes back to, and never gives an airfield by its number: "an airfield" when nobody knows its name.
 
 ## MG-V0.1.1 — 2026-12-27

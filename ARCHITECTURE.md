@@ -122,8 +122,9 @@ meta = {
   objective: { group: groupId } | { target: id } | null,
   generator: { order, tries, slots, refused, summary } | null,   // the last draw: what was asked, the groups of each slot, what it said
   briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then. `dcs.…`: what the .miz was given (section 12)
-  drawings: [layer],                     // what is drawn by hand on the map of the page, as the layers of Mission Plan
-  drawingsFor: { [layerId]: 'blue' | 'red' | 'all' | 'nobody' },   // who sees a layer on the F10 map, once the user has said it
+  briefingLevels: { [key]: level },      // what the players were told of the enemy when a line was typed: `known`, `exact` or `none`
+  drawings: [layer],                     // what is drawn by hand on the map of the page, as the layers of Mission Plan, each with
+                                         // `to`: 'blue' | 'red' | 'all' | 'nobody', or null until the user says it
   f10: [form]                            // what `write_drawings` put on the F10 map the last time, to find it again by its value
 }
 ```
@@ -627,14 +628,15 @@ options = {
   lang: 'fr' | 'en',                      // of the briefing, of the work file and of the table in each package
   terrain,                                // Terrain or null: only its towns and airfields, to say where things are
   seed, createdAt,                        // the ids and the date of the files: nothing here reads the clock or throws dice
-  drawings                                // layers drawn on the map, in dcs-layers-v1: they follow ours (work and layers)
 }
-line = { key, text, written, corrected, stale, added?, removed?, gone? }
+line = { key, text, written, corrected, stale, added?, removed?: [key], gone?, level? }
 ```
 
 **In the `.miz`**, `withDcsTexts(state, options)` of `in_dcs.js` gives the mission with its briefing written where DCS shows it. The players of both sides read the situation: it only has the context (theatre, region, date, hour) and the weather. Everything else is in the task of the side; when both sides have players, each has its own. The open mission does not change.
 
-**What is drawn on the F10 map** is written when the `.miz` is given (`withF10` of `f10.js`), like the briefing: the open mission does not change. A layer drawn by hand is for the side of the players, one that came from a file or that is hidden for nobody, until the user says otherwise (`show_drawings`). `src/core/f10.js` only writes forms that were seen in real missions: lines, closed shapes, circles, texts. Ovals and boxes are closed shapes; a symbol without a name is left out, and `left` counts them. `write_drawings` takes ours away by their value, so the drawings of the file stay to the byte, and one of ours that somebody changed in the DCS editor is his.
+**Who a drawing is for** is written in its layer (`to`), and is never worked out when a file is made: two sides may have players, and what is drawn for one must not reach the other. `src/ui/layer_sides.js` writes it when the layer is born: the side of the players when there is only one, else null, which is nobody until the user says it (`show_drawings`). The Route Planner drops the field, so the page puts it back after each stroke. A mission from before 0.3 has its layers written once, when it is opened, and `work.layersFor` remembers with which side; while nobody has changed anything, `app.stateToWrite()` is still the mission as it came. One word holds for all that is given: `layersFor(state, side)` for the work file and the layers, `to` for the F10 map and the maps of the briefing. The packages have no drawing. What is for nobody is only in `meta`, in the `.miz`.
+
+**What is drawn on the F10 map** is written when the `.miz` is given (`withF10` of `f10.js`), like the briefing: the open mission does not change. `src/core/f10.js` only writes forms that were seen in real missions: lines, closed shapes, circles, texts. Ovals and boxes are closed shapes. What cannot be written is left out and never holds the file back: `f10Drawings` gives it in `left`, with why (no name for a symbol, too many points, too many drawings, letters that the encoding of the mission has not, damaged), and `f10Warnings` says it. `write_drawings` takes ours away by their value, so the drawings of the file stay to the byte, and one of ours that somebody changed in the DCS editor is his.
 
 **The map of the briefing** (`map_picture.js`) is an SVG drawn from the picture, never from the mission nor from the screen, with the drawings that the side sees. `dcsMaps` gives one to each side that plays, when `dcs.map` is noted in `meta.briefing`. The browser turns it into a PNG (`src/ui/png.js`), and `set_briefing_maps` puts it after the pictures of the file: `pictureFileNameB` or `R` lists a key, `mapResource` gives the file of that key, and our file is found again by its name. Words that have no room are left out, the least useful first; twelve flights at most are drawn.
 
@@ -646,9 +648,9 @@ line = { key, text, written, corrected, stale, added?, removed?, gone? }
 
 **The briefing** has ten sections: `context`, `situation`, `enemy`, `objective`, `team`, `execution`, `flights`, `weather`, `timings`, `frequencies`; one that has nothing to say is not there. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language; for one side too, but in `context` and `weather`, that both sides read; and for one level in `situation`, `enemy`, `objective`, `team` and `execution`. Corrected lines go to the work file as they are.
 
-**Lines added and taken away** are corrections too. `newKey` of a section is the key of the next one that is added (`….added.<n>`), after ours. A line whose correction has no text is `removed`. A corrected line that the mission has no more to say of (its flight left, another draw) is `gone`: it is told to nobody. Only `everyLine: true` gives these two, for the tab where they are put back, kept or forgotten. `typedCounts` says how many lines were typed in each language, and for another level: we never translate them.
+**Lines added and taken away** are corrections too. `newKey` of a section is the key of the next one that is added (`….added.<n>`), after ours. A line whose correction has no text, in either language, is `removed` in both: `removed` lists the keys that say so. This takes a text away, not a threat, which stays on the map of the briefing and in the boxes of Mission Plan; but the order of the objective is in no phase of the work file either. A corrected line that the mission has no more to say of (its flight left, another draw) is `gone`: it is told to nobody. Only `everyLine: true` gives these two, for the tab where they are put back, kept or forgotten. `typedCounts` says how many lines were typed in each language, and for another level: we never translate them. A line of `flights`, `timings`, `frequencies`, `context` or `weather` holds at every level: one that was typed at a higher one has its `level`, and `LINES_OF_HIGHER_LEVEL` counts them. `isForAll` marks the sections that both sides read.
 
-A task of more than 6,000 characters is not read before a flight: `readableBriefingOf` then tells twelve flights and counts the others (`flights.more`), for the screen, the `.miz` and the lists of the work file. Those with a corrected line come first, then those that the draw set an hour for, then in the order of the mission. The phases of the work file and the packages keep every flight, from `briefingOf`.
+A task of more than 6,000 characters is not read before a flight: `readableBriefingOf` then tells twelve flights, or all those that have a corrected line if they are more, and counts the others (`flights.more`), for the screen, the `.miz` and the lists of the work file. Those with a corrected line come first, then those that the draw set an hour for, then in the order of the mission. The phases of the work file and the packages keep every flight, from `briefingOf`.
 
 **Where a flight starts and lands** is a name. A pad, or a pad less than 500 m away for a helicopter that starts beside it, has that of its unit (`pads.js`), with « FARP » before it when it does not say so. An airfield that neither the tables nor the terrain can name is « un aérodrome »: `base.name` is null, and its number is in no text, only in the `airdromeId` of the packages.
 
@@ -664,7 +666,9 @@ What the last draw noted (`meta.generator.summary`) gives the briefing its genre
 |---|---|
 | `ROUTE_CHANGED` | `flight`, `points`: these waypoints are not where the mission has them |
 | `HIDDEN_NOT_TOLD` | `count` air defences are left out because they are hidden on the F10 map |
-| `NAME_IN_DRAWING` | a text that this side sees on its F10 map has the `name` of an enemy group |
+| `NAME_IN_DRAWING` | a text drawn for a side has the `name` of an enemy group that it is not told of |
+| `DRAWING_UNNAMED`, `DRAWING_POINTS`, `DRAWING_MANY`, `DRAWING_LETTERS`, `DRAWING_DAMAGED` | `count` drawings, with the first `names`, do not go to DCS |
+| `LINES_OF_HIGHER_LEVEL` | `count` lines of the briefing were typed when the players were told more of the enemy |
 | `NAME_IN_TEXT` | the title or the corrected line `key` has the `name` of an enemy group |
 | `SIDE_ASSUMED`, `OTHER_SIDE_FLIGHTS` | nothing says which `side` the files are for; `count` player flights are on the other one |
 | `AI_IN_FLIGHT` | `left` units of the `flight` are flown by the AI and are not in the files |

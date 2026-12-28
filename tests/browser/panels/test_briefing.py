@@ -52,6 +52,27 @@ def test_a_line_is_added_taken_away_and_put_back(mission):
     assert part.locator('.mg-line').first.inner_text() == before[0]
 
 
+def test_a_line_says_who_reads_it_and_when_it_was_written_for_players_who_knew_more(mission):
+    page = mission.page
+    page.evaluate("missionGenerator.setWork({ intel: 'exact' })")
+    for name, readers in (('Météo', mission.text('briefing.readBy.all')), ('Vols', mission.text('briefing.readBy.side', side='bleu'))):
+        part = section(mission, name)
+        mission.press(part.get_by_role('button', name=mission.text('briefing.add')))
+        assert readers in part.inner_text()
+        part.locator('textarea').fill('Le radar est au pied du pont.')
+        mission.press(part.get_by_role('button', name=mission.text('briefing.addIt'), exact=True))
+        assert f"{mission.text('briefing.added')} {readers}" in part.inner_text()
+    warned = mission.text('briefing.higher', level=mission.text('told.exact'))
+    assert page.get_by_text(warned).count() == 0
+    page.evaluate("missionGenerator.setWork({ intel: 'known' })")
+    assert page.get_by_text(warned).count() == 2
+    assert mission.texts['told.LINES_OF_HIGHER_LEVEL.other'].replace('{n}', '2') in page.locator('.mg-panel').inner_text()
+    assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    part = section(mission, 'Vols')
+    mission.step_in('briefing', lambda: mission.press(part.get_by_role('button', name=mission.text('briefing.fine'))), 'op.correct')
+    assert page.get_by_text(warned).count() == 1
+
+
 def test_what_the_mission_no_longer_says_is_kept_for_whoever_wrote_it(online):
     mission = online().with_terrain().draw('TIR-1')
     mission.tab('briefing')
@@ -80,18 +101,68 @@ def f10_of(path):
     return [layer for layer in ('Red', 'Blue', 'Common') if f'["layerName"] = "{layer}"' in drawings]
 
 
-def test_a_layer_is_for_the_side_of_the_players_until_somebody_says_otherwise(mission):
+def test_a_layer_is_for_whom_it_says(mission):
     page = mission.page
     mission.fold('briefing.f10')
     assert page.get_by_text(mission.text('f10.none')).is_visible()
-    layer = {'id': 'mine', 'name': 'Plan', 'visible': True, 'source': {'kind': 'drawn', 'file': ''}, 'items': [CIRCLE]}
+    layer = {'id': 'mine', 'name': 'Plan', 'visible': True, 'source': {'kind': 'drawn', 'file': ''}, 'items': [CIRCLE], 'to': 'blue'}
     mission.ask('set_drawings', layers=[layer])
     assert mission.field('f10.mine=blue').get_attribute('aria-checked') == 'true'
-    assert mission.summary('briefing.f10') == mission.texts['f10.summary.other'].replace('{n}', '2')           # the circle and its name
+    assert mission.summary('briefing.f10') == mission.text('f10.count.blue', n=1)
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     mission.step_in('briefing', lambda: mission.press(mission.field('f10.mine=all')), 'op.showDrawings')
     assert mission.field('f10.mine=all').get_attribute('aria-checked') == 'true'
     assert f10_of(given(mission)) == ['Common']
+
+
+def draw_ring(page):
+    """A circle, with the tools of the map."""
+    page.locator('#tapmode [data-tap=draw]').click()
+    page.locator('[data-tool=circle]').click()
+    page.mouse.click(1000, 450)
+    page.wait_for_function('missionGenerator.store.state.meta.drawings.length')
+
+
+def test_with_players_on_both_sides_a_new_layer_waits_for_a_choice_and_the_end_says_it(online):
+    mission = online().with_terrain().draw('TIR-1')
+    page = mission.page
+    where = page.evaluate("missionGenerator.store.state.meta.generator.summary.objective")
+    pos = {'x': where['x'] + 40000, 'y': where['y'] + 40000}
+    route = [{'pos': {'x': pos['x'] + 9000, 'y': pos['y']}}]
+    mission.ask('add_flight', side='red', country='USSR', type='Mi-24P', count=1, player=True, start='air', pos=pos, route=route)
+    draw_ring(page)
+    [layer] = page.evaluate('missionGenerator.store.state.meta.drawings')
+    assert layer['to'] is None
+    page.locator('.mg-foot .mg-primary').click()
+    window = page.locator('.mg-window')
+    assert mission.text('finish.drawings', who=mission.texts['f10.count.nobody.one'].replace('{n}', '1')) in window.inner_text()
+    window.locator('[name="finish.drawings"]').click()
+    assert window.count() == 0 and mission.summary('briefing.f10') == mission.text('f10.summary.choose')
+    note = page.get_by_text(mission.text('f10.choose'))
+    assert note.is_visible() and page.locator('.mg-panel [aria-checked=true][name^="f10."]').count() == 0
+    assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    mission.step(mission.field(f'f10.{layer["id"]}=red').click, 'op.showDrawings')
+    assert note.count() == 0 and mission.summary('briefing.f10') == mission.text('f10.count.red', n=1)
+    page.evaluate("missionGenerator.setWork({ side: 'blue' })")
+    assert f10_of(give(mission).path()) == ['Red']
+
+
+def test_a_layer_drawn_for_the_only_side_that_plays_is_for_it_and_the_end_says_what_it_gives_away(online):
+    mission = online().with_terrain().draw('TIR-1')
+    page = mission.page
+    draw_ring(page)
+    [layer] = page.evaluate('missionGenerator.store.state.meta.drawings')
+    assert layer['to'] == 'blue'
+    # a drawing that names what the players do not know, and one that DCS cannot take
+    enemy = page.evaluate("missionGenerator.store.run('list_objects', { side: 'red', kind: 'group' }).items[0].name")
+    text = {'id': 't', 'type': 'point', 'name': f'Vers {enemy}', 'lat': 35.2, 'lon': 36.6, 'color': '#c02020'}
+    layer['items'] += [text, {'id': 'u', 'type': 'point', 'name': '', 'lat': 35.2, 'lon': 36.6, 'color': '#c02020'}]
+    mission.ask('set_drawings', layers=[layer])
+    page.locator('.mg-foot .mg-primary').click()
+    said = page.locator('.mg-window .mg-drawn').inner_text()
+    assert mission.text('f10.count.blue', n=2) in said and mission.text('told.NAME_IN_DRAWING', name=enemy) in said
+    assert mission.texts['told.DRAWING_UNNAMED.one'].replace('{n}', '1') in said
+    assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
 
 
 def map_of(path):

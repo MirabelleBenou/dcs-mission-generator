@@ -5,6 +5,7 @@ import { createStore } from '../../../src/core/store.js';
 import { briefing } from '../../../src/core/views.js';
 import { typedCounts, writeBriefing } from '../../../src/export/briefing.js';
 import { withDcsTexts } from '../../../src/export/in_dcs.js';
+import { mapPicture } from '../../../src/export/map_picture.js';
 import { exportPackages } from '../../../src/export/packages.js';
 import { exportWork } from '../../../src/export/work.js';
 import { assertSound } from './checks.js';
@@ -30,9 +31,80 @@ test('a line that is taken away is in no file, stays on the screen, and comes ba
     files = JSON.stringify([exportWork(store.state).file, exportPackages(store.state).files, docs]);
   assert.ok(!files.includes(line.text) && !files.includes(line.text.replaceAll('\u00a0', ' ')));
   const [shown] = everyLine(store.state, 'execution').lines;
-  assert.deepEqual([shown.key, shown.text, shown.removed], [line.key, line.text, true]);
+  assert.deepEqual([shown.key, shown.text, shown.removed], [line.key, line.text, [line.key]]);
   type(line.key, null);
   assert.deepEqual(texts(store.state, 'execution')[0], line.text);
+});
+
+/** Every text that goes out for the players, in both languages. */
+const filesOf = (state) =>
+  ['fr', 'en'].map((lang) => {
+    const files = {
+      dcs: briefing(withDcsTexts(state, { tables, lang }).state),
+      work: exportWork(state, { lang }).file,
+      packages: exportPackages(state, { lang }).files,
+    };
+    return JSON.stringify(files).replace(/[\u00a0\u202f]/g, ' ');
+  });
+const keyOf = (state, id, pattern, options) => sectionOf(writeBriefing(state, options), id).lines.find(({ text }) => pattern.test(text));
+
+test('a line that is taken away in one language is taken away in both, and comes back from either', () => {
+  const { store, type } = typing(),
+    first = store.state,
+    french = keyOf(first, 'enemy', /^Site\sSA-8/),
+    english = keyOf(first, 'enemy', /^SA-8\ssite/, { lang: 'en' });
+  type(english.key, 'A SAM moves at night.', english.written);
+  type(french.key, '', french.written);
+  const [fr, en] = filesOf(store.state);
+  assert.ok(!fr.includes('Site SA-8 à') && !en.includes('SA-8 site 3') && !en.includes('A SAM moves'), 'neither ours nor his');
+  const { removed, text } = everyLine(store.state, 'enemy', { lang: 'en' }).lines.find(({ key }) => key === english.key);
+  assert.deepEqual([removed, text], [[french.key], 'A SAM moves at night.']);
+  removed.forEach((key) => type(key, null));
+  assert.ok(texts(store.state, 'enemy', { lang: 'en' }).includes('A SAM moves at night.'));
+  // a text goes away, not a threat: the page says so
+  type(french.key, '', french.written);
+  const { threats } = JSON.parse(exportWork(store.state).file.keys.briefing_state_v2).mission;
+  assert.ok(threats.sam.includes('SA-8') && mapPicture(store.state, {}).includes('SA-8'));
+  assert.deepEqual(typedCounts(store.state, { lang: 'fr', intel: 'known', side: 'blue' }), { fr: 0, en: 1, elsewhere: 0 });
+});
+
+test('the order of the objective, once taken away, is not in other words in the phases; corrected, it is there as it was written', () => {
+  const { store, type } = typing(),
+    order = keyOf(store.state, 'objective', /^Détruire/),
+    phases = () => JSON.parse(exportWork(store.state).file.keys.briefing_state_v2).phases;
+  assert.deepEqual(phases().map(({ title, objective }) => [title, objective])[0], ['Frappe sur le dépôt de carburant', order.text]);
+  type(order.key, 'Frapper avant midi.', order.written);
+  assert.ok(phases().every(({ objective }) => objective === 'Frapper avant midi.'));
+  type(order.key, '', order.written);
+  assert.ok(phases().every(({ title, objective }) => objective === '' && !/dépôt/.test(title)));
+  for (const files of filesOf(store.state)) assert.doesNotMatch(files, /Détruire le dépôt|Destroy the fuel/);
+  // so does what is said in the place of the threats, when they are not told
+  const untold = keyOf(store.state, 'enemy', /renseignée/, { intel: 'none' });
+  type(untold.key, '', untold.written);
+  assert.doesNotMatch(JSON.stringify(exportWork(store.state, { intel: 'none' }).file), /renseignée/);
+});
+
+test('a line that was written when the players knew more is said, on the screen and with the files, until it is written again', () => {
+  const { store } = typing(),
+    say = (key, text, level) => assert.ok(store.run('set_briefing_line', { key, text, level }).ok),
+    of = (options) => everyLine(store.state, 'flights', options).lines.at(-1).level,
+    counted = (options) =>
+      [writeBriefing(store.state, options), exportWork(store.state, options)].map(
+        ({ warnings }) => warnings.find(({ code }) => code === 'LINES_OF_HIGHER_LEVEL')?.params.count,
+      );
+  const { newKey } = everyLine(store.state, 'flights');
+  say(newKey, 'Le SA-8 est au pied du pont.', 'exact');
+  assert.deepEqual([of({ intel: 'exact' }), of({ intel: 'known' }), of({ intel: 'none' })], [undefined, 'exact', 'exact']);
+  assert.deepEqual([counted({ intel: 'exact' }), counted({ intel: 'none' })], [[undefined, undefined], [1, 1]]);
+  say(newKey, 'Le SA-8 est au pied du pont.', 'none');
+  assert.deepEqual(counted({ intel: 'none' }), [undefined, undefined]);
+  say(newKey, null, 'none');
+  assert.deepEqual(store.state.meta.briefingLevels, {});
+});
+
+test('the sections that both sides read say it', () => {
+  const { sections } = writeBriefing(strike().state);
+  assert.deepEqual(sections.filter(({ isForAll }) => isForAll).map(({ id }) => id), ['context', 'weather']);
 });
 
 test('a section that has no line left has no title either', () => {

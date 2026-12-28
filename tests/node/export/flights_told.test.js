@@ -97,6 +97,12 @@ test('a flight that somebody wrote about is one of the twelve, and the file of M
   const read = writeBriefing(withMeta(state, { briefing }));
   assert.equal(flightsIn(read).size, 12);
   assert.ok(linesOf(read, 'flights').includes('HIND 40 : en réserve.'));
+  // fourteen of them are not cut to twelve: what somebody wrote is never lost without a word
+  const many = Object.fromEntries(ids.slice(0, 14).map((id, i) => [`fr.blue.flights.${id}`, { text: `Note ${i}.`, from: '' }])),
+    told = writeBriefing(withMeta(state, { briefing: many }), { everyLine: true });
+  assert.equal(linesOf(told, 'flights').filter((line) => line.startsWith('Note')).length, 14);
+  assert.ok(told.sections.every(({ lines }) => lines.every(({ gone }) => !gone)));
+  assert.ok(linesOf(told, 'flights').includes('Et 26 autres vols de joueurs.'));
   const { phases, mission } = workOf(state);
   assert.deepEqual([phases.length, phases.every(({ execution }) => execution.length > 1)], [FLIGHTS, true]);
   assert.ok(mission.objectives.join('').length < 6000);
