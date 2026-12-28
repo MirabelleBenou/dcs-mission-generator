@@ -66,7 +66,7 @@ function failureOf(operations, context) {
 }
 
 /** The airfields that an operation names, for a start or for a landing. */
-const airbasesIn = ({ airbaseId, route = [], points = [] }) => [airbaseId, ...route.map((p) => p.airbaseId), ...points.map((p) => p.airbaseId)]
+const airbasesIn = ({ route = [], points = [], ...start }) => [start, ...route, ...points].map(({ airbaseId }) => airbaseId)
   .filter((id) => id !== undefined);
 
 /** Without one of them, and without those that lean on what it would have returned. */
