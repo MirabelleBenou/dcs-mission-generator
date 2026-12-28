@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { createStore } from '../../../src/core/store.js';
 import { loadTables } from '../../../src/core/tables.js';
-import { briefing } from '../../../src/core/views.js';
+import { briefing, groups } from '../../../src/core/views.js';
 import { createApp } from '../../../src/ui/app.js';
 import { missionToGive } from '../../../src/ui/finish.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
@@ -70,6 +70,22 @@ test('a single text that was changed elsewhere, and nothing is written unless th
     app.setWork({ ownBriefing: true });
     assert.match(briefing(await give(app)).situation, /La mission commence à 9 h/);
   }
+});
+
+test('a file without a briefing gets none by itself, whatever was changed, unless a mission was drawn in it', async () => {
+  const { state } = strike(), without = briefing(state);
+  const app = pageWith(state, FILE);
+  assert.equal(app.work.file.whose, 'none');
+  assert.ok(app.store.run('set_group', { groupId: groups(state).find(group => group.players).id, name: 'Renamed' }).ok);
+  assert.deepEqual(briefing(await give(app)), without);
+  app.setWork({ ownBriefing: true });
+  assert.match(briefing(await give(app)).situation, /La mission commence à/);
+
+  const drawn = pageWith(state, FILE);
+  assert.ok(drawn.store.run('set_generator', { order: { genre: 'strike', side: 'blue' }, refused: [], summary: { budget: 12 } }).ok);
+  assert.match(briefing(await give(drawn)).situation, /La mission commence à/);
+  drawn.setWork({ ownBriefing: false });
+  assert.deepEqual(briefing(await give(drawn)), without);
 });
 
 test('a file that does not say its level keeps its briefing', async () => {

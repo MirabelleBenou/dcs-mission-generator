@@ -1,6 +1,6 @@
 /** The work file of DCS Mission Plan, `dcs-mission-plan-work-v1`: the briefing filled in, the flights, their routes, the map layer. */
 import { loadTables } from '../core/tables.js';
-import { briefingOf, orderText, theObjective, typedTexts, untoldText } from './briefing.js';
+import { briefingOf, orderText, readableBriefingOf, theObjective, typedTexts, untoldText } from './briefing.js';
 import { metarOf } from './briefing_weather.js';
 import { idOf } from './dice.js';
 import { latLonOf, layersKey, requireProjection } from './layers.js';
@@ -34,7 +34,7 @@ export function exportWork(state, { lang = 'fr', seed = '', createdAt, drawings 
   const { routes, flights, warnings: limits } = flightKeys(picture, seed);
   const keys = {
     mp_theatre_v1: { theatre },
-    briefing_state_v2: briefingKey(picture, briefing, words, seed),
+    briefing_state_v2: briefingKey(picture, briefing, words, { seed, corrections: state.meta.briefing }),
     route_layers_v1: layersKey(picture, words, seed, drawings),
     ...(flights.length && {
       flight_set_v1: { format: 'dcs-flight-set-v1', theatre, flights },
@@ -152,20 +152,21 @@ const textOf = ({ sections }, id, keep = () => true) =>
 
 /**
  * The short form of the Briefing Generator, which has two lists of sentences: the situation and the mission. The long form also shows what
- * each flight does, from `phases`. What is not said here takes its usual value there.
+ * each flight does, from `phases`: there, each has its lines, however many they are. What is not said here takes its usual value there.
  */
-function briefingKey(picture, briefing, words, seed) {
+function briefingKey(picture, briefing, words, { seed, corrections }) {
   const { title } = briefing,
-    { date, startS } = picture;
+    { date, startS } = picture,
+    read = readableBriefingOf(picture, words.lang, corrections);
   return {
     meta: { operation: '', mission: title, date, time: clockText(startS).slice(0, 5), format: 'simple' },
     sitac: {
       date: date.split('-').reverse().join('-'),
-      points: [...['context', 'situation', 'enemy', 'weather'].flatMap((id) => textOf(briefing, id)), ...typedElsewhere(briefing)],
+      points: [...['context', 'situation', 'enemy', 'weather'].flatMap((id) => textOf(read, id)), ...typedElsewhere(read)],
       metar: metarOf({ ...picture, weather: picture.onBase }),
     },
     mission: {
-      objectives: ['objective', 'team', 'execution', 'timings'].flatMap((id) => textOf(briefing, id)),
+      objectives: ['objective', 'team', 'execution', 'timings'].flatMap((id) => textOf(read, id)),
       farp: fieldsOf(picture),
       threats: threatCells(picture, words),
       targets: targetsOf(picture, words),
@@ -191,10 +192,15 @@ const isWind = ({ key }) => key.includes('.flights.wind.');
 const typedElsewhere = (briefing) =>
   ['flights', 'frequencies'].flatMap((id) => textOf(briefing, id, (line) => line.corrected || isWind(line)));
 
-/** The bases that the flights leave from or land on. */
+/** The bases and the pads that the flights leave from or land on. */
 function fieldsOf({ flights }) {
-  const names = new Set(flights.flatMap((f) => [f.base, f.landsAt]).filter(Boolean).map((base) => base.name));
-  return [...names].map((name) => ({ icao: '', name, isFarp: false, rwy: '', atc: true }));
+  const named = (names) => [...new Set(names.filter(Boolean))],
+    bases = named(flights.flatMap((f) => [f.base?.name, f.landsAt?.name])),
+    pads = named(flights.flatMap((f) => [f.pad, f.landsOnPad]));
+  return [
+    ...bases.map((name) => ({ icao: '', name, isFarp: false, rwy: '', atc: true })),
+    ...pads.map((name) => ({ icao: '', name, isFarp: true, rwy: '', atc: false })),
+  ];
 }
 
 /** The four boxes of the threats. Armour is that of the objective, and of everything else when everything is told. */
@@ -237,7 +243,7 @@ function targetsOf({ objective, intel }, words) {
 
 function phaseOf(picture, briefing, words, flight) {
   const { objective } = picture,
-    { name, task, units, base, route } = flight,
+    { name, task, units, base, pad, route } = flight,
     legs = legsOf(route),
     leader = (groups) => groups.find((group) => group.includes(flight))[0].id;
   const strikes = Boolean(objective && legs?.target),
@@ -259,7 +265,7 @@ function phaseOf(picture, briefing, words, flight) {
     aircraft: units[0].type,
     subgroup: name,
     count: String(units.length),
-    departure: base?.name ?? '',
+    departure: base?.name ?? pad ?? '',
   };
 }
 

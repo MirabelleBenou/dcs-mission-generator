@@ -122,7 +122,9 @@ meta = {
   objective: { group: groupId } | { target: id } | null,
   generator: { order, tries, slots, refused, summary } | null,   // the last draw: what was asked, the groups of each slot, what it said
   briefing: { [key]: { text, from } }    // the lines of the briefing that somebody corrected; `from` is what the line said then. `dcs.…`: what the .miz was given (section 12)
-  drawings: [layer]                      // what is drawn by hand on the map of the page, as the layers of Mission Plan
+  drawings: [layer],                     // what is drawn by hand on the map of the page, as the layers of Mission Plan
+  drawingsFor: { [layerId]: 'blue' | 'red' | 'all' | 'nobody' },   // who sees a layer on the F10 map, once the user has said it
+  f10: [form]                            // what `write_drawings` put on the F10 map the last time, to find it again by its value
 }
 ```
 
@@ -152,7 +154,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
 | triggers | `list_triggers`, `add_trigger`, `set_trigger`, `delete_trigger`, `add_file`, `set_file`, `remove_file`, `reorder_files` (§11) |
-| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_drawings`, `apply_batch` |
+| frame | `new_mission`, `set_date_time`, `set_weather`, `set_country_side`, `set_briefing`, `set_briefing_line`, `set_generator`, `set_drawings`, `show_drawings`, `write_drawings`, `set_briefing_maps`, `apply_batch` |
 
 `orders` is what a group is told at the first point of its route, the same in `add_group`, `place_template`, `set_group` and `GroupView.orders`: `{ roe, alarm, dispersalS, immortal, invisible }`. In `set_group`, an order that is not given stays as it is, and the other tasks of the point keep their place and their text; a new order comes after them. An aircraft can be made immortal or invisible; `roe` and `alarm` are for ground groups and ships, `dispersalS` for ground groups. An aircraft of the file may show a `roe`: its numbers are not those of the ground. The table is in `src/core/orders.js`.
 
@@ -519,7 +521,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `order_flights.js`, `presets.js` | the card of each flight: its type, number, role, who flies it (`players` or `ai`), its base; above them, three sets that fill the cards with what a side flew that year. `roleOptions(type, year, tables)` of `src/core/roles.js` says which roles a type can have that year, and what keeps it from the others. A flight that was equipped since the last draw goes back in the place of its card (`flightsOf` in `asked.js`) |
 | `timeline.js` | the hours of the flights that work together, one bar each around H, in the order in which they arrive; a bar chooses its flight |
 | `equipment/` | what a group has and is told: one folded section each, whose summary is enough most of the time (below) |
-| `settings.js`, `briefing.js` | two other tabs |
+| `settings.js`, `briefing.js` | two other tabs; `briefing/`: the lines, who sees the drawings on the F10 map, the map, the notes of whoever runs the mission |
 | `triggers/` | the tab of the triggers: `panel.js`; `sentence.js`, a sentence of ours whose blanks are its buttons; `blank.js` and `spot.js`, the choice that opens under it, and the finger on the map; `new.js`, the twelve as they would read here; `offered.js`, what suits a draw; `file.js`, those of the file; `of_group.js`, the section of a group; `words.js` and `write.js`, how a sentence reads and how it is written |
 | `scripts/` | the scripts of the user, a section of the settings |
 | `templates/` | the window of the templates: `filters.js` and `footprint.js` (pure), `plan.js` from above and to scale, `preview.js` in 3D, `shelf.js` those that the device keeps, `editor.js` and `hands.js` to change one |
@@ -623,16 +625,28 @@ options = {
   seed, createdAt,                        // the ids and the date of the files: nothing here reads the clock or throws dice
   drawings                                // layers drawn on the map, in dcs-layers-v1: they follow ours (work and layers)
 }
-line = { key, text, written, corrected, stale }
+line = { key, text, written, corrected, stale, added?, removed?, gone? }
 ```
 
 **In the `.miz`**, `withDcsTexts(state, options)` of `in_dcs.js` gives the mission with its briefing written where DCS shows it. The players of both sides read the situation: it only has the context (theatre, region, date, hour) and the weather. Everything else is in the task of the side; when both sides have players, each has its own. The open mission does not change.
 
-**Whose briefing a file has.** `withDcsTexts` also notes in `meta.briefing` what it wrote (`dcs.situation`, `dcs.blueTask`, `dcs.redTask`, `dcs.title`) and what with (`dcs.intel`, `dcs.lang`, `dcs.side`). `fileBriefing(state)` compares them with a file that was just opened: `ours` only if the four are the same to the letter and the level is said; `changed` names those that are not. The page keeps the answer with the work (`work.file`), and `missionToGive(app)` of `finish.js` decides: a mission made here, or a file of ours, takes the briefing without a question, at the level and in the language of the file; a file of ours that nobody touched keeps it to the letter; any other file keeps its own unless the user ticks the box. `withLevel` only notes the level that was chosen.
+**What is drawn on the F10 map** is written when the `.miz` is given (`withF10` of `f10.js`), like the briefing: the open mission does not change. A layer drawn by hand is for the side of the players, one that came from a file or that is hidden for nobody, until the user says otherwise (`show_drawings`). `src/core/f10.js` only writes forms that were seen in real missions: lines, closed shapes, circles, texts. Ovals and boxes are closed shapes; a symbol without a name is left out, and `left` counts them. `write_drawings` takes ours away by their value, so the drawings of the file stay to the byte, and one of ours that somebody changed in the DCS editor is his.
+
+**The map of the briefing** (`map_picture.js`) is an SVG drawn from the picture, never from the mission nor from the screen, with the drawings that the side sees. `dcsMaps` gives one to each side that plays, when `dcs.map` is noted in `meta.briefing`. The browser turns it into a PNG (`src/ui/png.js`), and `set_briefing_maps` puts it after the pictures of the file: `pictureFileNameB` or `R` lists a key, `mapResource` gives the file of that key, and our file is found again by its name. Words that have no room are left out, the least useful first; twelve flights at most are drawn.
+
+**The notes of whoever runs the mission** (`src/ui/panels/briefing/sheet.js`) tell what the briefing hides. They are only shown and copied: no file has them.
+
+**Whose briefing a file has.** `withDcsTexts` also notes in `meta.briefing` what it wrote (`dcs.situation`, `dcs.blueTask`, `dcs.redTask`, `dcs.title`) and what with (`dcs.intel`, `dcs.lang`, `dcs.side`). `fileBriefing(state)` compares them with a file that was just opened: `ours` only if the four are the same to the letter and the level is said; `changed` names those that are not. The page keeps the answer with the work (`work.file`), and `missionToGive(app)` of `finish.js` decides: a mission made here, or a file of ours, takes the briefing without a question, at the level and in the language of the file; a file of ours that nobody touched keeps it to the letter; any other file is left as it is, with its briefing or without one, until the user ticks the box. The box is only ticked beforehand when the generator has put a mission in a file that has no briefing. `withLevel` only notes the level that was chosen.
 
 **The secrets.** The four are written from a picture of the mission (`picture.js`) that only has what the players are told; none of them reads the state. `known`: the objective, and the air defences that stand there from the start, each in the middle of its MGRS square of one kilometre; patrols, moving groups, late activations, groups hidden on the F10 map and other troops are left out, and so is every group that a trigger brings in or wakes, of the file or of ours (`surprisesOf(state)` of `src/core/triggers/surprises.js`), with what was placed with it: an ambush is there from the start, and nothing in its group says that it sleeps. `none`: the objective, somewhere in a circle of 5 km whose centre is off. `exact`: everything. Below `exact`, a waypoint that stands for the objective or for a threat goes where they are said to be, so a package is not the route of the mission: `ROUTE_CHANGED` says which points. A new output starts from the picture too.
 
 **The briefing** has ten sections: `context`, `situation`, `enemy`, `objective`, `team`, `execution`, `flights`, `weather`, `timings`, `frequencies`; one that has nothing to say is not there. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language; for one side too, but in `context` and `weather`, that both sides read; and for one level in `situation`, `enemy`, `objective`, `team` and `execution`. Corrected lines go to the work file as they are.
+
+**Lines added and taken away** are corrections too. `newKey` of a section is the key of the next one that is added (`….added.<n>`), after ours. A line whose correction has no text is `removed`. A corrected line that the mission has no more to say of (its flight left, another draw) is `gone`: it is told to nobody. Only `everyLine: true` gives these two, for the tab where they are put back, kept or forgotten. `typedCounts` says how many lines were typed in each language, and for another level: we never translate them.
+
+A task of more than 6,000 characters is not read before a flight: `readableBriefingOf` then tells twelve flights and counts the others (`flights.more`), for the screen, the `.miz` and the lists of the work file. Those with a corrected line come first, then those that the draw set an hour for, then in the order of the mission. The phases of the work file and the packages keep every flight, from `briefingOf`.
+
+**Where a flight starts and lands** is a name. A pad, or a pad less than 500 m away for a helicopter that starts beside it, has that of its unit (`pads.js`), with « FARP » before it when it does not say so. An airfield that neither the tables nor the terrain can name is « un aérodrome »: `base.name` is null, and its number is in no text, only in the `airdromeId` of the packages.
 
 **The flights of the AI** on our side are in `execution`, one sentence each (`src/export/wing.js`): what it attacks, covers, escorts or helps, read from its tasks, else from its DCS task; its hour when its route passes within 3 km of the target, or from when to when it goes round; its base and its frequency. A target that this level hides is « another target ». Parked aircraft (`uncontrolled`), the models for players (`dynSpawnTemplate`), those that come later, and those of the enemy are not told.
 
@@ -646,6 +660,7 @@ What the last draw noted (`meta.generator.summary`) gives the briefing its genre
 |---|---|
 | `ROUTE_CHANGED` | `flight`, `points`: these waypoints are not where the mission has them |
 | `HIDDEN_NOT_TOLD` | `count` air defences are left out because they are hidden on the F10 map |
+| `NAME_IN_DRAWING` | a text that this side sees on its F10 map has the `name` of an enemy group |
 | `NAME_IN_TEXT` | the title or the corrected line `key` has the `name` of an enemy group |
 | `SIDE_ASSUMED`, `OTHER_SIDE_FLIGHTS` | nothing says which `side` the files are for; `count` player flights are on the other one |
 | `AI_IN_FLIGHT` | `left` units of the `flight` are flown by the AI and are not in the files |

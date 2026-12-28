@@ -4,7 +4,7 @@
  */
 import { createStore } from '../core/store.js';
 import { briefing as textsOf, groups } from '../core/views.js';
-import { FOR_EVERYBODY, briefingOf } from './briefing.js';
+import { FOR_EVERYBODY, readableBriefingOf } from './briefing.js';
 import { mapPicture } from './map_picture.js';
 import { LEVELS, pictureOf } from './picture.js';
 import { LANGUAGES } from './words.js';
@@ -38,8 +38,9 @@ function eachSide(state, options) {
 /** @returns {{ situation: string, blueTask?: string, redTask?: string }} */
 export function dcsTexts(state, { lang = 'fr', ...options } = {}) {
   const isCommon = ({ id }) => FOR_EVERYBODY.includes(id);
+  const sectionsOf = picture => readableBriefingOf(picture, lang, state.meta.briefing).sections;
   const told = eachSide(state, options).map(one => pictureOf(state, one).picture)
-    .map(picture => ({ side: picture.side, sections: briefingOf(picture, lang, state.meta.briefing).sections }));
+    .map(picture => ({ side: picture.side, sections: sectionsOf(picture) }));
   const tasks = told.map(({ side, sections }) => [`${side}Task`, write(sections.filter(section => !isCommon(section)))]);
   return { situation: write(told[0].sections.filter(isCommon)), ...Object.fromEntries(tasks) };
 }

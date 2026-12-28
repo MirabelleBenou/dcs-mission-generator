@@ -22,6 +22,10 @@ const MOST_PLACES = 5;
 const MOST_FRIENDS = 3;
 const MOST_SEEN = 12;
 const SEEN_WITHIN_M = 30000;
+/** A longer task is not read before a flight: more flights than this are then counted, not told. */
+const MOST_LETTERS = 6000;
+const MOST_FLIGHTS = 12;
+const OF_A_FLIGHT = /\.(?:execution|flights|timings|frequencies)\.(\d+)(?:\.|$)/;
 /** What both sides may read: it says where and when, never what for. */
 export const FOR_EVERYBODY = ['context', 'weather'];
 /** What does not depend on what the players are told of the enemy: a correction there holds at every level. */
@@ -49,11 +53,11 @@ const SECTIONS = {
  */
 export function writeBriefing(state, { lang = 'fr', everyLine = false, ...options } = {}) {
   const { picture, warnings, namesIn: hiddenNamesIn } = pictureOf(state, options),
-    briefing = briefingOf(picture, lang, state.meta.briefing, everyLine);
+    briefing = readableBriefingOf(picture, lang, state.meta.briefing, everyLine);
   return { ...briefing, warnings: [...warnings, ...hiddenNamesIn(typedTexts(briefing))] };
 }
 
-/** The same, from a picture. */
+/** The same, from a picture, however long it is. */
 export function briefingOf(picture, lang, corrections = {}, everyLine = false) {
   const words = wordsOf(lang);
   const sections = Object.entries(SECTIONS).map(([id, linesOf]) => {
@@ -62,12 +66,51 @@ export function briefingOf(picture, lang, corrections = {}, everyLine = false) {
     const lines = linesOf(picture, words).map(([key, text]) => lineOf(`${prefix}.${key}`, words.typeset(text), corrections));
     return { id, title: words.text('sections', id), ...withTyped(lines, `${prefix}.${id}.`, corrections) };
   });
-  const isShown = everyLine ? () => true : ({ removed, gone }) => !removed && !gone,
-    told = sections.map((section) => ({ ...section, lines: section.lines.filter(isShown) }));
+  const told = sections.map((section) => ({ ...section, lines: section.lines.filter((line) => everyLine || isTold(line)) }));
   // a flight alone has no table of who does what: its title would stand over nothing
   const kept = told.filter(({ lines }) => lines.length);
   return { lang, intel: picture.intel, title: picture.title || words.text('untitled'), sections: kept };
 }
+
+/** The briefing as somebody reads it: when it says too much for one side, a dozen flights are told and the others are counted. */
+export function readableBriefingOf(picture, lang, corrections = {}, everyLine = false) {
+  const whole = briefingOf(picture, lang, corrections, everyLine);
+  if (lengthOf(whole) <= MOST_LETTERS) return whole;
+  return briefingOf(withFewFlights(picture, corrections), lang, corrections, everyLine);
+}
+
+/**
+ * The picture with twelve flights of the players at most, and `flightsLeft`, how many others there are. Those that somebody corrected a
+ * line of come first, then those that the draw set an hour for, then in the order of the mission.
+ */
+export function withFewFlights(picture, corrections = {}) {
+  const { flights, winds, team, story } = picture,
+    waves = story?.waves ?? [];
+  if (flights.length <= MOST_FLIGHTS) return picture;
+  const written = Object.keys(corrections).filter((key) => typed(corrections, key)?.text),
+    corrected = new Set(written.map((key) => Number(OF_A_FLIGHT.exec(key)?.[1]))),
+    timed = new Set([...(team?.members ?? []).map(({ id }) => id), ...waves.flatMap(({ ids }) => ids)]);
+  const rank = ({ id }) => (corrected.has(id) ? 0 : timed.has(id) ? 1 : 2),
+    first = flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS),
+    kept = new Set(first.map(({ id }) => id)),
+    ofKept = (list) => list.filter(({ id }) => kept.has(id));
+  return {
+    ...picture,
+    ...{ flights: ofKept(flights), flightsLeft: flights.length - MOST_FLIGHTS },
+    winds: winds.map((wind) => ({ ...wind, flights: ofKept(wind.flights) })).filter((wind) => wind.flights.length),
+    story: story && { ...story, waves: waves.filter(({ ids }) => ids.some((id) => kept.has(id))) },
+  };
+}
+
+/** Not one that was taken away, nor one of which the mission has no more to say. */
+const isTold = ({ removed, gone }) => !removed && !gone;
+
+/** What the task of a side has to hold. */
+const lengthOf = ({ sections }) =>
+  sections
+    .filter(({ id }) => !FOR_EVERYBODY.includes(id))
+    .map(({ title, lines }) => [title, ...lines.filter(isTold).map(({ text }) => text)].join('\n'))
+    .join('\n\n').length;
 
 /** The text of a line that somebody typed, or undefined. What comes from a file may be anything. */
 const typed = (corrections, key) => {
@@ -107,7 +150,7 @@ function withTyped(lines, prefix, corrections) {
 
 /** What somebody typed: the title and the corrections. Our own sentences only say what the picture holds. */
 export function typedTexts({ title, sections }) {
-  const isRead = ({ corrected, removed, gone }) => corrected && !removed && !gone;
+  const isRead = (line) => line.corrected && isTold(line);
   return [{ key: 'title', text: title }, ...sections.flatMap(({ lines }) => lines.filter(isRead))];
 }
 

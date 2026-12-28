@@ -22,11 +22,12 @@
  *   waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Told  what `storyOf` found, as far as this level tells it;
  *   `troops`: those to help, where they fight
  * @typedef {{ atS: number, isOld: boolean, members: { id: number, name: string, models: { model: string, count: number }[], role: string,
- *   crew: 'players' | 'ai', base: string | null, startS: number, takeOffS: number, onStationS: number, untilS: number, atS: number | null,
- *   isOld: boolean, aim: 'objective' | 'other' | null, target: { thing: string, system: string | null, place: Place } | null,
+ *   crew: 'players' | 'ai', base: { name: string | null } | null, startS: number, takeOffS: number, onStationS: number, untilS: number,
+ *   atS: number | null, isOld: boolean, aim: 'objective' | 'other' | null,
+ *   target: { thing: string, system: string | null, place: Place } | null,
  *   frequencyMhz: number | null, modulation: 'AM' | 'FM' }[] }} TeamTold  who does what among the flights of the side, those of the AI
  *   too; `target`: what it goes for when it is not the objective, as far as this level tells it
- * @typedef {{ id: number, name: string, models: { model: string, count: number }[], base: string | null, isLate: boolean,
+ * @typedef {{ id: number, name: string, models: { model: string, count: number }[], base: { name: string | null } | null, isLate: boolean,
  *   doing: import('./wing.js').Doing, atS: number | null, fromS: number | null, untilS: number | null, aim: 'objective' | 'other',
  *   target: { thing: string, system: string | null, place: Place } | null, escorted: string | null, frequencyMhz: number | null,
  *   modulation: 'AM' | 'FM' }} WingTold  a flight of the side that the AI flies; `escorted`: the name of the flight that it goes with
@@ -47,7 +48,8 @@ import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
-import { playerFlights } from './flights.js';
+import { isOnGround, playerFlights } from './flights.js';
+import { padsOf } from './pads.js';
 import { hasProjection, mgrsOf, squareOf } from './projection.js';
 import { namesInTexts, tellRoutes } from './secrets.js';
 import { storyOf, toldHour } from './story.js';
@@ -93,7 +95,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     found = wanted ?? sideOfPlayers(state, all),
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
-  const context = { state, tables, intel, theatre: state.theatre, terrain, surprises: surprisesIn(state, all) },
+  const padAt = padsOf(all, side),
+    context = { state, tables, intel, theatre: state.theatre, terrain, padAt, surprises: surprisesIn(state, all) },
     isOurs = isObjectiveOurs(state, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
     story = isOurs ? null : storyOf(state, all, side), // it is told from the side that attacks
     site = siteOf(context, all, side, { ours: isOurs, story }),
@@ -106,6 +109,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     {
       tables,
       nameOfBase: (id) => nameOfBase(context, id),
+      padAt,
     },
   );
   if (!found) warnings.push({ code: 'SIDE_ASSUMED', params: { side }, refs: [] });
@@ -171,12 +175,11 @@ function teamToldOf(context, all, side, { placed, site }) {
   };
   const isObjective = (id) => id === null || Boolean(site?.groups.some((g) => g.id === id));
   const members = team.members.map(({ group, targetId, ...member }) => {
-    const { id, name, units, route, frequencyMhz } = group,
-      base = route[0]?.airbaseId ?? null;
+    const { id, name, units, frequencyMhz } = group;
     return {
       ...{ id, name, frequencyMhz, modulation: rawGroup(state, id).modulation === 1 ? 'FM' : 'AM' },
       models: modelsOf([{ units }], tables),
-      base: base === null ? null : nameOfBase(context, base),
+      base: baseOf(context, group),
       ...member,
       aim: targetId === null && member.atS === null ? null : isObjective(targetId) ? 'objective' : 'other',
       target: targetOf(targetId),
@@ -200,12 +203,11 @@ function wingToldOf(context, all, side, { placed, site }) {
       (groupId === undefined && place !== null && distance(place, site) < SITE_M));
   const told = ({ group, doing, goal, ...hours }) => {
     const { id, name, route, units, frequencyMhz, lateActivation } = group,
-      base = route[0]?.airbaseId ?? null,
       overS = doing === 'hunt' && site && !site.ours ? hourOver(route, site) : null,
       target = goal && placed.find((g) => g.id === goal.groupId);
     return {
       ...{ id, name, frequencyMhz, modulation: rawGroup(state, id).modulation === 1 ? 'FM' : 'AM', isLate: lateActivation },
-      ...{ models: modelsOf([{ units }], tables), base: base === null ? null : nameOfBase(context, base), ...hours },
+      ...{ models: modelsOf([{ units }], tables), base: baseOf(context, group), ...hours },
       ...(overS === null ? { doing } : { doing: 'attack', atS: overS }),
       aim: overS !== null || (goal && isObjective(goal)) ? 'objective' : 'other',
       target: target ? { thing: thingOf(target, tables), system: labelOf(target), place: placeOf(context, target) } : null,
@@ -233,9 +235,19 @@ function windsOf({ state, terrain }, side, flights) {
   return [...found.values()];
 }
 
-function nameOfBase({ tables, terrain, theatre }, id) {
-  return tables.theatres.theatres[theatre]?.airports[id] ?? terrain?.airfields.find((a) => a.id === id)?.name ?? String(id);
+/** Where a flight starts: a base, that may have no name, or a pad that has one. Null in the air and in the open. */
+function baseOf(context, group) {
+  const [first] = group.route,
+    pad = isOnGround(group) ? context.padAt(group, first) : null;
+  if (pad) return { name: pad };
+  return (first?.airbaseId ?? null) === null ? null : { name: nameOfBase(context, first.airbaseId) };
 }
+
+/** Null for a base that neither our tables nor the terrain know: its number would tell nobody anything. */
+function nameOfBase({ tables, terrain, theatre }, id) {
+  return tables.theatres.theatres[theatre]?.airports[id] ?? terrain?.airfields.find((a) => a.id === id)?.name ?? null;
+}
+
 
 /** Both sides read which region it is: an airfield that is struck, or that the objective stands on, would name the objective. */
 function knownAirfields(terrain, site) {

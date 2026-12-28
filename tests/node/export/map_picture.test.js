@@ -5,6 +5,7 @@ import { withMeta } from '../../../src/core/state.js';
 import { groups } from '../../../src/core/views.js';
 import { MAP_KEY, dcsMaps } from '../../../src/export/in_dcs.js';
 import { SIZE_PX, mapPicture } from '../../../src/export/map_picture.js';
+import { pictureOf } from '../../../src/export/picture.js';
 import { toLatLon } from '../../../src/export/projection.js';
 import { EVERYTHING, orderWith, play } from '../engine/mission_kit.js';
 import { syria } from '../engine/syria.js';
@@ -69,6 +70,9 @@ test('in the missions of the generator, no word covers another, none leaves the 
         words = wordsOn(svg).filter(({ isMiddle }) => isMiddle);
       assert.doesNotMatch(svg, /undefined|NaN|null|Infinity/);
       for (const { name } of enemy) assert.ok(intel === 'exact' || !svg.includes(name), name);
+      const { threats } = pictureOf(state, { intel, terrain: syria }).picture;
+      for (const { label } of threats.map(({ system }) => system).filter(({ kind }) => kind !== 'radar'))
+        assert.ok(words.some(({ text }) => text.startsWith(label)), `${genre}: ${label}`); // a radar may find no room among so many
       for (const { text, box } of words) {
         assert.ok(box[0] > 0 && box[1] > 50 && box[2] < SIZE_PX && box[3] < SIZE_PX - 44, `${genre}: ${text} leaves the map`);
         const covers = words.find(({ box: b }) => b !== box && b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1]);
@@ -82,6 +86,18 @@ const layer = (id, name) => {
   const item = { id, type: 'circle', name, showName: true, ...toLatLon('Syria', GOAL), radiusNm: 3, color: '#7030a0' };
   return { id, name, visible: true, source: { kind: 'drawn', file: '' }, items: [item] };
 };
+
+test('twelve flights at most are drawn, and those of one way are named together', () => {
+  const m = defended(),
+    wayOf = (i) => ROUTE.map((p, at) => ({ ...p, x: p.x + (at % 5 ? 400 * i : 0) }));
+  for (let i = 0; i < 20; i++) m.flight('blue', `HIND ${i + 1}`, 'Mi-24P', 2, wayOf(i), { base: 38 });
+  const ways = (svg) => svg.match(/stroke="#1a1a1a" stroke-width="3.5" fill="none"/g).length;
+  assert.equal(ways(mapPicture(m.state, {})), 12);
+  const together = defended();
+  for (let i = 0; i < 5; i++) together.flight('blue', `HIND ${i + 1}`, 'Mi-24P', 2, ROUTE, { base: 38 });
+  const svg = mapPicture(together.state, {});
+  assert.ok(ways(svg) === 1 && textsOn(svg).includes('HIND 1, HIND 2 +3'), textsOn(svg).join());
+});
 
 test('of the drawings, it has those that the side sees on its F10 map', () => {
   const drawings = ['ours', 'theirs', 'all', 'mine'].map((id) => layer(id, `Zone ${id}`)),
