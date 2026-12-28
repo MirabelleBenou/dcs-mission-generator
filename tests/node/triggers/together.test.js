@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { teamOf } from '../../../src/core/team.js';
 import { groupById, groups } from '../../../src/core/views.js';
 import { proposalsFor } from '../../../src/core/triggers/proposals.js';
-import { startOf } from '../../../src/core/triggers/starts.js';
+import { happens, startOf } from '../../../src/core/triggers/starts.js';
 import { tables } from '../core/helpers.js';
 import { flatland } from '../engine/flatland.js';
 import { EVERYTHING, orderWith, play } from '../engine/mission_kit.js';
@@ -85,6 +85,13 @@ test('when nobody is there to meet them, later fighters are not offered', () => 
     role === 'cap' ? { startS: 0, takeOffS: 60, onStationS: 300, untilS: 900 } : crew === 'players' && { untilS: atS + 240 },
   );
   assert.ok(!calls(gone));
+});
+
+test('fighters that answer to losses are offered as long as somebody is still there to meet them', () => {
+  const state = together('support', 'T0'),
+    answers = (delayS) => happens({ state, tables }, { ...startIn(state, 'reactToLosses'), spawnId: fightersIn(state).id, delayS }, wish);
+  // the Mirages stay twenty minutes after H, and fighters are a dozen minutes away
+  assert.deepEqual([answers(60), answers(1200)], [true, false]);
 });
 
 test('a surprise is for the players that the planes open the way for, not for the planes', { skip: noLua }, () => {

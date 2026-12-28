@@ -281,19 +281,21 @@ export function startOf(ctx, recipe, wish) {
  * @param {object} values  complete
  * @param {Wish} wish
  */
-export function happens(ctx, { flightId, distanceM, around, groupId, spawnId, afterS }, wish) {
+export function happens(ctx, { flightId, distanceM, around, groupId, spawnId, afterS, delayS = 0 }, wish) {
   const scene = sceneOf(ctx, wish),
     { all, team, middle } = scene,
     groupOf = (id) => all.find((group) => group.id === id);
+  let onS = afterS ?? (team ? team.atS + delayS : 0); // losses come at about H
   if (distanceM) {
     const ref = around ?? refOf({ id: groupId }),
       thing = (ref.kind === 'group' && groupOf(ref.id)) || placeOf(ctx.state, ref);
     const watched = flightId ? [groupOf(flightId)] : guestsOf(scene).filter(rolls);
-    if (watched.length && !watched.some((flight) => meetsAtS(flight, wayOfThing(thing), distanceM) < Infinity)) return false;
+    if (watched.length) onS = Math.min(...watched.map((flight) => meetsAtS(flight, wayOfThing(thing), distanceM)));
+    if (onS === Infinity) return false;
   }
-  const called = afterS && groupOf(spawnId);
+  const called = groupOf(spawnId);
   if (!team || !called || called.side === scene.side || !AIRCRAFT.includes(called.category)) return true;
-  return isMet(team, afterS + comesInS(called, middle));
+  return isMet(team, onS + comesInS(called, middle));
 }
 
 /**
