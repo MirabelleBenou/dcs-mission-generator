@@ -29,6 +29,7 @@ import { noteDraw, writeOperations } from './operations.js';
 import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
+import { followHours } from './sentences.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
 import { oneAfterTheOther, overPlace, pastTheHunters, routeOthers } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
@@ -136,8 +137,9 @@ function compose(order, context, isAdvising) {
   const notes = kept.noted(written.notes);
   const slots = placesOf(kept.moved(asRefs(written.slots)));
   const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter((r) => r.groupId !== undefined) };
+  const batch = [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })];
   return {
-    operations: [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })],
+    operations: isAdvising ? [...batch, ...followHours(batch, { state, terrain, tables }, read.order)] : batch,
     name: missionName(random('name')),
     refused,
     summary: { ...summary, slots },

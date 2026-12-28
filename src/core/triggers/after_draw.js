@@ -33,7 +33,7 @@ export function sentencesAfterDraw(before, after, tables) {
     const wasGone = goneIn(before, old),
       gone = goneIn(after, sentence).filter((field) => !wasGone.includes(field));
     if (gone.length) return [{ id, recipe, name, fate: 'gone', fields: gone }];
-    const called = groupById(after, values.spawnId);
+    const called = values.spawnId === old.values.spawnId && groupById(after, values.spawnId);
     if (called && from && to && nearestM(called, to) > AROUND_M && nearestM(called, from) <= AROUND_M)
       return [{ id, recipe, name, fate: 'left', fields: ['spawnId'] }];
     const changed = refsOfValues(values).filter(({ field, ...ref }) => !isSame(old.values, field, ref));
