@@ -8,10 +8,10 @@ import { chooseFile } from '../../files.js';
 import { t } from '../../i18n.js';
 import { button, note, section, segmented, textField } from '../../kit.js';
 import { refusalText, warningText } from '../../refusals.js';
+import { grip, sortable } from '../../sortable.js';
 import { listed } from '../triggers/write.js';
 import { act, tryTo } from '../run.js';
 import { addScripts } from './add.js';
-import { sortable } from './sortable.js';
 
 const TIMES = ['start', 'afterLibraries'];
 
@@ -55,8 +55,7 @@ function scriptRow(app, files, i, move) {
     disabled: !near(way), onClick: () => move(i, i + way) });
   return el('li', { class: 'mg-script' },
     el('div', { class: 'mg-script-line' },
-      el('span', { class: 'mg-script-grip', 'aria-hidden': 'true', title: t('scripts.drag') }, '⠿'),
-      el('b', {}, name), step(-1, 'up', 'scripts.earlier'), step(1, 'down', 'scripts.later'),
+      grip(t('scripts.drag')), el('b', {}, name), step(-1, 'up', 'scripts.earlier'), step(1, 'down', 'scripts.later'),
       button({ label: t('scripts.remove', { name }), icon: 'trash', iconOnly: true, quiet: true, name: `script.${name}.remove`,
         onClick: () => act(app, 'remove_file', { name }, 'op.removeScript') })),
     segmented({ label: t('scripts.when', { name }), hideLabel: true, name: `script.${name}`, value: loadAt,

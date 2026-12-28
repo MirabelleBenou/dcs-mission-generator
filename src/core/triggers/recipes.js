@@ -130,11 +130,21 @@ export function middleOf({ around, at, distanceM, groupId }) {
   return around ?? at ?? (distanceM ? { kind: 'group', id: groupId } : null);
 }
 
-/** The zone that a sentence needs, or null. */
-export function zoneOfValues(state, values) {
+/** Does a group leave the place where it starts? */
+export const rolls = ({ route }) => route.length > 1;
+
+/**
+ * The zone that a sentence needs, or null. `carrier`: the unit that it goes with, when what it is about has a way to go; the players then
+ * meet it somewhere else than where it starts. A convoy that the sentence itself holds stands still, and a group that is not there yet
+ * carries nothing.
+ */
+export function zoneOfValues(state, { recipe, values }) {
   const middle = middleOf(values),
     place = middle && placeOf(state, middle);
-  return place && { ...place, radiusM: values.distanceM ?? MARK_RADIUS_M };
+  if (!place) return null;
+  const group = middle.kind === 'group' && middle.id !== values.spawnId && recipe !== 'convoyLeaves' && groupById(state, middle.id),
+    carrier = group && rolls(group) && !group.lateActivation ? group.units[0] : null;
+  return { ...place, radiusM: values.distanceM ?? MARK_RADIUS_M, carrier };
 }
 
 /**

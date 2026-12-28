@@ -15,6 +15,22 @@ const PLATEAU_M = 600;
 const plateau = () => ({ ...handMadeTerrain(), altitudeM: () => PLATEAU_M });
 const tableOf = ({ docs }) => get(docs.mission.root, 'weather');
 
+test('each cloud preset has its layers, from the lowest, as closed as its name says; no table holds a picture', () => {
+  const order = ['few', 'scattered', 'broken', 'overcast'];
+  const presets = Object.entries(tables.weather.presets);
+  assert.equal(presets.length, 34);
+  for (const [name, { cover, layers }] of presets) {
+    const bases = layers.map(([, baseM]) => baseM);
+    assert.ok(layers.length && bases.every((baseM, i) => baseM > (bases[i - 1] ?? 0) && baseM < 13000), name);
+    assert.ok(Math.max(...layers.map(([own]) => order.indexOf(own))) >= order.indexOf(cover), name);
+  }
+  // a JPEG, a PNG or a WebP in base64: the pictures of the game stay in the game
+  assert.deepEqual(
+    Object.keys(tables).filter((name) => /"(data:image|\/9j\/|iVBORw0KGgo|UklGR)/.test(JSON.stringify(tables[name]))),
+    [],
+  );
+});
+
 /** The weather as a real Lua reads it from the text of the mission. */
 const readByLua = (state) => inRealLua([{ read: textsOf(state).mission, path: ['mission', 'weather'] }])[0];
 

@@ -81,6 +81,35 @@ test('a strike: the end is about the objective, the patrol is what appears, and 
   assert.ok(afterS % 300 === 0 && afterS > over);
 });
 
+test('the command that switches a threat off has the name that the players know, or none', () => {
+  const state = drawn('strike', 'N1');
+  const text = (toldAs) => startOf({ state, tables }, 'threatSwitchedOff', { ...wish, toldAs }).values.menuText;
+  assert.equal(
+    text(() => 'SA-6'),
+    'Couper : SA-6',
+  );
+  assert.equal(
+    text(() => null),
+    'Couper la menace',
+  );
+  assert.equal(text(undefined), 'Couper la menace');
+});
+
+test('an objective that the players hold is not what ends the mission', () => {
+  const state = drawn('strike', 'N1'),
+    [own] = groups(state).filter(({ side, category }) => side === 'red' && category === 'vehicle');
+  const defended = { ...state, meta: { ...state.meta, objective: { group: own.id } } };
+  const { target } = startOf({ state: defended, tables }, 'endMission', { side: 'red', language: 'fr' }).values;
+  assert.equal(groupById(defended, target.id).side, 'blue');
+});
+
+test('the convoy that sets off is the column that the mission is about, not what guards it', () => {
+  for (const seed of ['N1', 'N2', 'N3', 'N4']) {
+    const state = drawn('interdiction', seed);
+    assert.equal(startOf({ state, tables }, 'convoyLeaves', wish).values.groupId, state.meta.objective.group, seed);
+  }
+});
+
 test('a place that is touched on the map becomes a zone, under a name that is free', async () => {
   const { store, does } = await smallStore();
   const spot = { kind: 'spot', name: 'Place', pos: { x: 1000, y: 2000 }, radiusM: 100 };

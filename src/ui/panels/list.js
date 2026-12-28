@@ -3,7 +3,7 @@ import { distance } from '../../core/geo.js';
 import { minutesOf } from '../../core/player-checks.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
-import { storyOf } from '../../export/story.js';
+import { storyOf, toldHour } from '../../export/story.js';
 import { teamOf } from '../../export/team.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
@@ -18,6 +18,7 @@ import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
 import { composition, hourText, number } from '../words.js';
 import { checksOf, checksSection } from './checks.js';
+import { farNotice, stillTooFar } from './far.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { timelineSection } from './timeline.js';
 
@@ -37,15 +38,15 @@ export const fromFile = group => !group.meta?.source;
 export function missionList(app, { search, unfolded, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
   const theirs = all.filter(fromFile), met = whereMet(state, all, story), way = wayThere(state, all, met);
-  const checks = checksOf(app), far = stillTooFar(state, checks);
+  const checks = checksOf(app), far = stillTooFar(state, () => checks);
   return el('div', {},
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
     timelineSection(app),
-    far && el('div', { class: 'mg-notice mg-far', role: 'note' }, drawnText(far)),
+    far && farNotice(far),
     checksSection(app, checks),
-    state.meta.generator && drawSection(app.store, { story, way, far }, generator),
+    state.meta.generator && drawSection(app, { story, way, far }, generator),
     ...allGroups(app, { search, unfolded, met }));
 }
 
@@ -122,35 +123,33 @@ function strangeThings(store) {
   return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(warning => el('li', {}, warningText(warning))));
 }
 
-/** What the draw says of a way that no session holds, and how to make it fit: before all the rest, for as long as the checks agree. */
-const stillTooFar = ({ meta: { generator } }, checks) => checks.some(({ code, state }) => code === 'TOO_FAR' && state === 'toSee')
-  && generator?.refused?.find(({ code }) => code === 'TOO_FAR_FOR_SESSION');
-
 /** What the last draw says of the mission, as long as nobody moved what it is about; or null. */
 const toldBy = (state, all) => (state.meta.generator ? storyOf(state, all, state.meta.generator.order?.side ?? 'blue') : null);
 
-/** What the mission is won with, and the hour that matters. */
-function outcome(state, { genre, stance, atS, end, stops, waves, startUpMin }) {
-  const { startS } = clock(state), { summary } = state.meta.generator, hour = seconds => hourText(startS + seconds);
+/** What the mission is won with, and the hour that matters, the same as in the briefing. */
+function outcome({ store: { state }, work: { intel } }, story) {
+  const { genre, stance, atS, end, stops, waves, startUpMin } = story, { startS } = clock(state), { summary } = state.meta.generator;
+  const hour = seconds => hourText(startS + seconds), told = seconds => hour(toldHour(story, seconds, { startS, intel }));
   const flown = startUpMin ? (summary.flights ?? []).map(({ overS }) => overS) : [], over = flown.length ? hour(Math.min(...flown)) : '';
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
-  const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: hour(end.atS) } : {})];
-  if (genre === 'support' && atS) said.push(t(over ? 'hours.support' : 'hours.support.alone', { hour: hour(atS), over }));
-  if (genre === 'interdiction') said.push(t(stops ? 'hours.interdiction.stops' : 'hours.interdiction', { hour: hour(atS) }));
+  const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: told(end.atS) } : {})];
+  if (genre === 'support' && atS) said.push(t(over ? 'hours.support' : 'hours.support.alone', { hour: told(atS), over }));
+  if (genre === 'interdiction') said.push(t(stops ? 'hours.interdiction.stops' : 'hours.interdiction', { hour: told(atS) }));
   if (genre === 'airDefence' && over) said.push(t('hours.airDefence', { over }));
   if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
   return notice({ title: t('success.title'), text: said.join(' ') });
 }
 
 /** What the last draw says of itself, but for what was said above: what it is won with, its budget, why there, what found no place. */
-function drawSection(store, { story, way, far }, generator) {
-  const { state } = store, { order, refused: all = [], summary } = state.meta.generator, refused = all.filter(item => item !== far);
+function drawSection(app, { story, way, far }, generator) {
+  const { store, store: { state } } = app, { order, refused: all = [], summary } = state.meta.generator;
+  const refused = all.filter(item => item !== far);
   const why = reasonsNow(store, null, summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0 || Boolean(story?.startUpMin),
     summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
       : t('order.seed.short', { seed: order.seed }), body: [
-      story && outcome(state, story),
+      story && outcome(app, story),
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
       summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { n: summary.unspent.points })),

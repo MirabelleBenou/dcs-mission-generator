@@ -96,7 +96,8 @@ export function drawMission(app, tapGround) {
   map().on('moveend resize', redraw);
   map().on('click', () => mode() === 'read' && app.session?.selection.set(null));
 
-  const touchThing = createTouch(app, () => scene, foldedList), drawFrame = createFrame(corners => groupsInFrame(scene, corners));
+  const touchThing = createTouch(app, () => scene, foldedList, tapGround);
+  const drawFrame = createFrame(corners => groupsInFrame(scene, corners));
   const choosing = () => mode() === 'edit' && app.session?.tool.get().name === 'choose';
   const isTaken = grip => scene?.many.has(grip.startsWith('unit ') ? scene.groupOfUnit(grip) : grip);
   listenToHands({

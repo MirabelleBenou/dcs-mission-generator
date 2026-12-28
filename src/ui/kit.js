@@ -293,7 +293,10 @@ export function select({ label, value, options, onChange, search, name, hideLabe
   const control = el('select', { 'data-search': search, name, 'aria-label': label, onchange: () => {
     if (control.value === value) return;
     const why = reasonOf(onChange(control.value));
-    if (!why) return;
+    if (!why) {
+      value = control.value;                                   // so that the first one can be chosen again
+      return;
+    }
     control.value = value;
     control.dispatchEvent(new Event('change', { bubbles: true }));
     element.refuse(why);

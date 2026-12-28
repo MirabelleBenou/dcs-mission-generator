@@ -185,6 +185,50 @@ def test_a_file_that_holds_no_template_says_so(desk, tmp_path):
     assert window.locator('.mg-template').count() == 0
 
 
+def test_a_building_that_we_do_not_know_makes_a_template_that_is_placed_and_comes_back_from_a_file(desk, tmp_path):
+    look = {'category': 'Fortifications', 'shape_name': 'a_shape', 'rate': 100}
+    x, y = FIELD
+    desk.ask('place_template', templateId='elsewhere', level='normal', side='red', country='USSR',
+             groups=[{'category': 'static', 'units': [{'type': 'Odd house', 'pos': {'x': x + 300, 'y': y}, 'look': look}]}])
+    [building] = desk.groups()
+    desk.choose('group', building['id'])
+    desk.page.locator('.mg-panel [name="group.toTemplate"]').click()
+    window = desk.page.locator('.mg-window')
+    assert [kind for kind, _, _ in place(desk, window)] == ['Odd house'] * 2
+    window = window_of(desk)
+    with desk.page.expect_download() as download:
+        press(window, 'export')
+    content = json.loads(download.value.path().read_text(encoding='utf-8'))
+    # one that is spoilt, and one with a vehicle that nobody knows, leave the good ones alone
+    [house] = content['templates']
+    truck = {'type': 'Ural-375', 'part': 'site', 'ahead': 0, 'right': 0, 'headingDeg': 0}
+    content['templates'] = [{**house, 'name': 'Spoilt', 'units': []}, {**house, 'name': 'Truck', 'units': [truck]},
+                            {**house, 'name': 'From a mod', 'units': [{**truck, 'type': 'Mod-1'}]}]
+    (tmp_path / 'three.json').write_text(json.dumps(content), encoding='utf-8')
+    with desk.page.expect_file_chooser() as chooser:
+        press(window, 'openFile')
+    chooser.value.set_files(tmp_path / 'three.json')
+    window.get_by_text(TEXTS['templates.added.one'].replace('{n}', '1')).wait_for()
+    said = window.locator('.mg-template-said').inner_text()
+    assert 'Spoilt' in said and 'From a mod' in said and 'Mod-1' in said and 'Truck' not in said
+    assert window.locator('.mg-template').count() == 2
+
+
+def test_a_device_that_keeps_nothing_says_so_for_a_template_from_a_file_too(desk, tmp_path):
+    window = copy_of(desk, 'SA-8')
+    with desk.page.expect_download() as download:
+        press(window, 'export')
+    file = json.loads(download.value.path().read_text(encoding='utf-8'))
+    file['templates'][0]['name'] = 'Other'
+    (tmp_path / 'other.json').write_text(json.dumps(file), encoding='utf-8')
+    assert window.get_by_text(TEXTS['templates.notKept.title']).count() == 0
+    desk.page.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('full'); }; }")
+    with desk.page.expect_file_chooser() as chooser:
+        press(window, 'openFile')
+    chooser.value.set_files(tmp_path / 'other.json')
+    window.get_by_text(TEXTS['templates.notKept.title']).wait_for()
+
+
 def test_a_whole_site_of_the_map_makes_a_template(desk):
     window = window_of(desk)
     window.get_by_role('radio', name='SA-6').click()

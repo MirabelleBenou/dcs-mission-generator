@@ -152,7 +152,25 @@ export class View {
 
   goToChosen() {
     const { camera, mates } = this;
-    if (camera && mates.length) this.go(() => camera.seeUnits(mates));
+    if (camera && mates.length) this.go(() => camera.seeUnits(mates, this.wordsOver()));
+  }
+
+  /** On a phone, what the words cover of the height of the picture, in pixels; on its side, the card is beside what one looks at. */
+  wordsOver() {
+    const { element, commands, notes, card } = this, ruler = this.ruler.element, low = element.classList.contains('mg-3d-low');
+    if (!low && !element.classList.contains('mg-3d-narrow')) return { top: 0, bottom: 0 };
+    const all = element.getBoundingClientRect(), boxes = parts => parts.map(part => part.getBoundingClientRect()).filter(isThere);
+    return { top: Math.max(0, ...boxes([low ? commands : notes]).map(({ bottom }) => bottom - all.top)),
+      bottom: Math.max(0, ...boxes([ruler, low ? notes : card]).map(({ top }) => all.bottom - top)) };
+  }
+
+  /** What was just taken in hand comes up from under the card, as far as the top leaves room. */
+  uncover() {
+    const { camera, held, chosen, mates, element } = this, { top, bottom } = this.wordsOver();
+    if (!bottom || !chosen || camera.mode !== 'table') return;
+    const heights = (held?.level === 'unit' ? [chosen] : mates).map(({ x, y, z }) => camera.toScreen([x, y * camera.stretch, z])[1]);
+    const under = Math.max(...heights) + FINGER_PX - (element.clientHeight - bottom), room = Math.min(...heights) - 2 * FINGER_PX - top;
+    if (Math.min(under, room) > 0) this.go(() => { camera.orbit.lift += Math.min(under, room); }, 300);
   }
 
   // ---- what is done in it
@@ -177,7 +195,8 @@ export class View {
       this.chosen = unit;                                      // from there one looks, even when its whole group is in hand
       this.choose(touched(session, { groupId: unit.group.id, unitId: unit.id, again: now !== null && now === this.tapped, apart: true }));
       this.tapped = session.selection.get();
-      return this.followChoice();
+      this.followChoice();
+      return this.uncover();
     }
     if (camera.mode !== 'table') return;
     const way = camera.ray(at), { eye, stretch } = camera.frame, onTable = place.buildings.filter(building => building.onTable);
@@ -268,12 +287,14 @@ export class View {
 
   resize() {
     const { clientWidth: width, clientHeight: height } = this.element;
-    this.element.classList.toggle('mg-3d-narrow', width < NARROW_PX);
-    const low = height < LOW_PX && width >= NARROW_PX;
-    this.element.classList.toggle('mg-3d-low', low);
+    const narrow = width < NARROW_PX, { classList } = this.element, before = classList.value;
+    classList.toggle('mg-3d-narrow', narrow);
+    const low = height < LOW_PX && !narrow;
+    classList.toggle('mg-3d-low', low);
     if (!width || !height || !this.camera) return;
     this.camera.resize(width, height, low ? Math.min(CARD_PX, width * 0.6) / 2 : 0);          // beside the card, not under it
     this.redraw();
+    if (classList.value !== before && this.camera.mode === 'table') this.goToChosen();                // the words are elsewhere
   }
 
   /** Is a whole in hand, and not one unit? From a unit or a helicopter, one looks at a unit all the same. */
@@ -359,7 +380,7 @@ export class View {
   covered() {
     const { left, top } = this.element.getBoundingClientRect();
     return [this.sight, this.notes, this.commands, this.card, this.ruler.element].map(element => element.getBoundingClientRect())
-      .filter(({ width }) => width > 0).map(box => ({ left: box.left - left, top: box.top - top, wide: box.width, tall: box.height }));
+      .filter(isThere).map(box => ({ left: box.left - left, top: box.top - top, wide: box.width, tall: box.height }));
   }
 
   paintBoard() {
@@ -375,6 +396,8 @@ export class View {
     this.redraw();
   }
 }
+
+const isThere = ({ width }) => width > 0;
 
 /** The smallest circle, or nearly, that holds these units with the one of each: x, z, radius. */
 function circleAround(units, radiusOf) {

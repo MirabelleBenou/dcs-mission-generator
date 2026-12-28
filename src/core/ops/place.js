@@ -3,11 +3,12 @@ import { assign, get, list, relist, setIn } from '../lua.js';
 import { offset } from '../geo.js';
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
 import { comesBack, isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
+import { staysLike } from '../fitness.js';
 import { requireGround, requireInside } from '../ground.js';
 import { requireHeld, siteKey } from '../locks.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { indexOf, memo } from '../walk.js';
-import { ON_ROAD, placeOf } from '../kinds.js';
+import { ON_ROAD, isAircraft, placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, FOLLOWED, METRES, POINT, REFUSALS, YES_NO, defineOp, fields, refs } from './define.js';
 import { resolveRefs } from './refs.js';
@@ -128,7 +129,7 @@ export function requireStands(ctx, table, category) {
   const kind = get(table, 'units', 1, 'category'),
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   for (const unit of list(get(table, 'units'))) {
-    const how = { road, aircraft: kind === 'Planes' || kind === 'Helicopters' };
+    const how = { road, ...staysLike(kind) };
     requireGround(ctx.terrain, category, placeOf(unit), how, { unitId: get(unit, 'unitId'), type: get(unit, 'type') });
   }
 }
@@ -143,8 +144,17 @@ function moveStatic(ctx, { table, category }, by) {
 
 /** What becomes of the route of a group that is moved or turned: see `route` in the operations. */
 export const LOOP =
-  'with `loop`, only that of a ground group or of a ship that comes back to its start, as a patrol does, goes along, and its points go ' +
-  'back on the roads that they follow';
+  'with `loop`, only that of a patrol of the draw, or of a ground group or a ship that comes back to its start, goes along, and its ' +
+  'points go back on the roads that they follow';
+
+/** The name of a patrol among the groups of a draw. Its `role` would not do: a convoy has the same one. */
+const PATROL_SLOT = /^patrol\d*$/;
+
+/** Is the route of this group one thing with it? Never that of an aircraft, whose points are aimed at something. */
+export function goesRound(state, { table, category }) {
+  const { slot = '' } = state.meta.groups[get(table, 'groupId')] ?? {};
+  return !isAircraft(category) && (PATROL_SLOT.test(slot) || comesBack(table));
+}
 
 /** Moves a group: its route goes along (`shift`), or only its start does (`keep`), or as its route says (`loop`). */
 export function moveGroup(ctx, state, ref, by, route) {
@@ -155,7 +165,7 @@ export function moveGroup(ctx, state, ref, by, route) {
   const [start, ...rest] = pointsOf(table),
     shift = (t) => assign(t, added(placeOf(t), by));
   const result =
-    rest.length && (route === 'keep' || (route === 'loop' && !comesBack(placement)))
+    rest.length && (route === 'keep' || (route === 'loop' && !goesRound(state, placement)))
       ? putRoute(ctx, { table: mapUnits(table, (unit) => added(placeOf(unit), by)), category }, [shift(start), ...rest])
       : shiftGroup(ctx, placement, by, { toRoads: route === 'loop' });
   requireStands(ctx, result.table, category);

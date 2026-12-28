@@ -63,6 +63,25 @@ def test_each_genre_is_drawn_as_it_comes_and_says_what_it_is_won_with_and_when(o
         assert smoke['values']['menuText'] == {'fr': 'Demander le fumigène', 'en': 'Ask for smoke'}[language]
 
 
+@pytest.mark.parametrize('genre', ['interdiction', 'support'])
+def test_the_hours_of_the_draw_are_those_of_the_briefing(online, genre):
+    mission = online().with_terrain().draw('HEURE-3', genre=genre)
+    said = mission.page.locator('[data-fold="mission.draw"] .mg-notice').inner_text()
+    hours = [f'{int(h)} h {m}'.removesuffix(' 00') for h, m in re.findall(r'vers (\d\d):(\d\d)', said)]
+    mission.tab('briefing')
+    told = mission.page.locator('.mg-briefing').inner_text().replace('\u00a0', ' ')
+    assert hours and all(f'vers {hour}' in told for hour in hours), f'{said} / {told}'
+
+
+def test_the_side_of_the_players_is_for_the_briefing_and_says_so(online):
+    mission = online().with_terrain().draw('CAMP-1')
+    before = groups(mission)
+    mission.tab('settings')
+    assert mission.page.get_by_text(mission.text('settings.side.text')).is_visible()
+    mission.field('settings.side=red').click()
+    assert mission.page.get_by_text(mission.text('settings.side.text')).is_visible() and groups(mission) == before
+
+
 def test_another_genre_has_its_own_objectives_and_the_arrows_choose_it(online):
     mission = online().with_terrain()
     mission.start('generate')
@@ -148,6 +167,31 @@ def test_what_a_draw_says_first_is_in_sight_after_each_draw(online, width, heigh
         assert base == 'Al Qusayr' and 'partir d’Al Qusayr' in far.inner_text(), base
         mission.unfold()
         press(mission.in_panel('list.changeOrder'))              # low in the panel: that is where it was left
+
+
+def test_another_draw_says_what_is_too_far_beside_the_flight_that_is_chosen(online):
+    mission = online().with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.field('order.session=60').click()
+    mission.unfold()
+    tiyas = mission.field('order.base.0').locator('option', has_text='Tiyas').first.get_attribute('value')
+    mission.choose('order.base.0', tiyas)
+    mission.choose('order.near', 'Homs')
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store?.state.meta.generator')
+    mission.edit()
+    mission.select('group', next(group['id'] for group in groups(mission) if group['category'] == 'helicopter'))
+    mission.unfold()
+    for draw in range(3):
+        page.locator('.mg-panel').evaluate('panel => { panel.scrollTop = 900; }')
+        mission.button('order.again').click()
+        page.wait_for_function("document.querySelector('.mg-panel').scrollTop === 0")
+        # the numbers of the groups are given again: what is in hand is still the flight, and not what has its number now
+        assert mission.group(mission.chosen()['id'])['category'] == 'helicopter' and page.locator('.mg-far').is_visible(), draw
+    ground = next(group['id'] for group in groups(mission) if group['category'] == 'vehicle')
+    mission.select('group', ground)
+    assert page.locator('.mg-far').count() == 0
 
 
 def test_the_same_seed_gives_the_same_mission_and_another_draw_another(online):

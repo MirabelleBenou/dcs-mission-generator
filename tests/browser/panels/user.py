@@ -144,6 +144,23 @@ class Mission:
         return self
 
 
+def drag_line(mission, start, end):
+    """Takes a line of a list by its grip and puts it on another one, with the mouse or a finger."""
+    page, grips = mission.page, mission.page.locator('.mg-grip')
+    grips.nth(start).scroll_into_view_if_needed()
+    middle = lambda i: (lambda box: (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2))(grips.nth(i).bounding_box())
+    (x, y), (_, to) = middle(start), middle(end)
+    if page.evaluate('navigator.maxTouchPoints') == 0:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x, (y + to) / 2)
+        page.mouse.move(x, to - 12)
+        return page.mouse.up()
+    finger = page.context.new_cdp_session(page)
+    for kind, points in (('touchStart', [y]), ('touchMove', [(y + to) / 2]), ('touchMove', [to - 12]), ('touchEnd', [])):
+        finger.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': at} for at in points]})
+
+
 def open_miz(mission, path):
     """Opens a file as a user does, with the button of the bar."""
     with mission.page.expect_file_chooser() as chooser:

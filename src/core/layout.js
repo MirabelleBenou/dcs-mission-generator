@@ -1,6 +1,8 @@
 /** The layouts of a group at its start. Not to be confused with the formation it marches in, which each point of the route carries. */
 import { offset } from './geo.js';
 
+/** What DCS takes in one ground group. */
+export const MAX_VEHICLES = 99;
 const DIAGONAL = Math.SQRT1_2;
 
 /** The side of unit `i` of a wedge or a line: left and right in turn, and how far it is from the middle. */

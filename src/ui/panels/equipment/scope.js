@@ -1,13 +1,10 @@
 /** Which aircraft of a flight a setting is for: all of them, or the one in hand; and what one has, given to the others. */
-import { typeInfo, loadTables } from '../../../core/tables.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, segmented } from '../../kit.js';
-import { act } from '../run.js';
-import { fittingsIn, loadsOf, radiosIn } from './carried.js';
+import { copyToOthers } from './copy.js';
 
 const ALL = 'all';
-export const LEAST_FUEL = .05;               // an aircraft without fuel falls: the core refuses less
 
 /** The unit whose own section came last into sight: see units.js. */
 export const inSight = { unit: null };
@@ -43,32 +40,4 @@ export function scopeRow(app, group, what) {
 
 /** Everything that an aircraft has been given, for the others of its flight: one step of undo. */
 export const copyAllButton = (app, group, unit) => button({ label: t('equipment.copy.everything'), icon: 'copy', name: 'equipment.copy',
-  onClick: () => copyToOthers(app, group, unit, Object.keys(COPIES)) });
-
-function copyToOthers(app, group, unit, what) {
-  const others = group.units.filter(({ id }) => id !== unit.id), operations = what.flatMap(name => COPIES[name](app, group, unit, others));
-  if (operations.length) act(app, 'apply_batch', { label: 'op.copyEquipment', operations }, 'op.copyEquipment');
-}
-
-const idsOf = units => units.map(({ id }) => id);
-
-/** The operations that give to the others what one has. */
-const COPIES = {
-  load(app, group, { id, type }, others) {
-    const { pylons, fuelKg, flare, chaff, gunPct } = loadsOf(app, group).find(({ unitId }) => unitId === id);
-    const full = typeInfo(loadTables(), group.category, type)?.fuelKg, fuelShare = Math.min(1, Math.max(LEAST_FUEL, fuelKg / full));
-    // what the user allowed for one is allowed for the others
-    return full ? [{ op: 'set_payload', input: { unitIds: idsOf(others), pylons, fuelShare, flare, chaff, gun: gunPct,
-      evenIfTooHeavy: true } }] : [];
-  },
-  livery: (app, group, { livery }, others) => others.map(({ id }) => ({ op: 'set_unit', input: { unitId: id, livery: livery ?? '' } })),
-  radio(app, group, unit, others) {
-    const unitIds = idsOf(others.filter(({ player }) => player));
-    return unit.player && unitIds.length ? radiosIn(app, group, unit).map(({ radio, channels }) =>
-      ({ op: 'set_radio', input: { unitIds, radio, channels } })) : [];
-  },
-  fittings(app, group, unit, others) {
-    const options = fittingsIn(app, group, unit);
-    return Object.keys(options).length ? [{ op: 'set_aircraft_options', input: { unitIds: idsOf(others), options } }] : [];
-  },
-};
+  onClick: () => copyToOthers(app, group, unit, ['load', 'livery', 'radio', 'fittings']) });

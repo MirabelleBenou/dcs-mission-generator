@@ -209,6 +209,7 @@ export const REFUSED = [
   ['place_template', 'SPEED_AND_TIME', onRoute({ pos: at(9000, 0), etaS: 6000, speedKmh: 5 })],
   ['place_template', 'HEADING_FROM_ROUTE', { ...site, groups: [{ ...site.groups[0], route: [waypoint] }] }],
   ['place_template', 'NOT_FOR_CATEGORY', { ...site, groups: [{ ...site.groups[1], orders: { roe: 2 } }] }],
+  ['place_template', 'NOT_FOR_CATEGORY', withPiece({ look: { category: 'Fortifications' } })],
   ['place_template', 'UNKNOWN_SHAPE', { ...site, groups: [{ category: 'static', units: [{ type: 'T-55', pos: FREE }] }] }],
   ['place_template', 'GROUP_FULL', { ...site, groups: [{ category: 'vehicle', units: Array(100).fill({ type: 'T-55', pos: FREE }) }] }],
 

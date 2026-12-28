@@ -10,7 +10,7 @@
  *   when the relief of DCS does not answer
  */
 import { language } from '../i18n.js';
-import { readAlong, seenParts } from './profile_data.js';
+import { heightAlong, readAlong, seenParts } from './profile_data.js';
 
 const COARSE = { ours: true, minZoom: 5, maxNativeZoom: 9, bounds: [[-85, -180], [85, 180]], elev: '{z}/{x}/{y}' };
 const COARSE_FOR_MS = 60000;                   // then the relief of DCS is asked for again
@@ -138,8 +138,21 @@ export function lendRoute(its, now = () => performance.now()) {
     its.draw(keepsCursor);
     if (!kept.el) return;
     shortenLegend(keepsCursor);
+    drawLine();
     spreadNames(kept.el);
     kept.el.classList.toggle('mg-prof-rolls', shown.rolls);
+  }
+
+  /** The way of the flight over the relief: the Route Planner draws a straight line from a point to the next. */
+  function drawLine() {
+    const line = kept.el.querySelector('.prof-line'), { view, data } = kept;
+    if (!line || !data.flat || !shown.points.some(({ altRef }, i) => i && altRef === 'AGL' && shown.points[i - 1].altRef === 'AGL')) return;
+    const { d, leg, N } = data.flat, heightAt = heightAlong(data, shown.points), places = [];
+    for (let k = 0; k < N; k++) {
+      const x = view.X(d[k]), turns = k === 0 || k === N - 1 || leg[k] !== leg[k + 1];
+      if (turns || x - places.at(-1)[0] >= 1) places.push([x, view.Y(heightAt(k))]);
+    }
+    line.setAttribute('points', places.map(place => place.map(one => one.toFixed(2)).join()).join(' '));
   }
 
   /** A legend that is cut says the same in fewer words; the whole one is then what it says to the mouse. */

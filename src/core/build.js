@@ -37,13 +37,17 @@ export function vehicleGroup({ id, name, units, action = 'Off Road', orders, lat
   };
 }
 
-/** What DCS must know of a static to draw it, or UNKNOWN_SHAPE: without its shape the mission does not load. */
-export function staticLook(tables, type) {
+/**
+ * What DCS must know of a static to draw it, or UNKNOWN_SHAPE: without its shape the mission does not load.
+ * @param {import('./looks.js').Look} [look]  what the mission that it comes from says of it, for a type that our tables do not know
+ */
+export function staticLook(tables, type, look) {
   const known = typeInfo(tables, 'static', type);
   if (known)
     return { category: known.category, ...(known.shape && { shape_name: known.shape }), rate: known.rate, ...padFields(known.category) };
   if (typeInfo(tables, 'plane', type)) return { category: 'Planes', rate: 100 };
   if (typeInfo(tables, 'helicopter', type)) return { category: 'Helicopters', rate: 100 };
+  if (look) return { ...look, ...padFields(look.category) };
   throw new Refusal('UNKNOWN_SHAPE', { type });
 }
 

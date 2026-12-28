@@ -74,11 +74,13 @@ export function requireVehicle({ tables, terrain }, { type, country, skill }, pl
 }
 
 /** A static, where it stands. Refused too: UNKNOWN_SHAPE. @returns {object} what DCS must know to draw it */
-export function requireStatic({ tables, terrain }, { type }, place) {
-  const look = staticLook(tables, type);
-  if (place) requireGround(terrain, 'static', place, { aircraft: isAircraftStatic(look.category) }, { type });
-  return look;
+export function requireStatic({ tables, terrain }, { type, look }, place) {
+  const drawn = staticLook(tables, type, look);
+  if (place) requireGround(terrain, 'static', place, staysLike(drawn.category), { type });
+  return drawn;
 }
 
 /** Is this static an aircraft, by its DCS category? It can stand on an airfield. */
 export const isAircraftStatic = (kind) => kind === 'Planes' || kind === 'Helicopters';
+/** What the ground must know of a static, by its DCS category. */
+export const staysLike = (kind) => ({ aircraft: isAircraftStatic(kind), ship: kind === 'Ships' });

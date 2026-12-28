@@ -26,11 +26,15 @@
  *   isOld: boolean, aim: 'objective' | 'other' | null, target: { thing: string, system: string | null, place: Place } | null,
  *   frequencyMhz: number | null, modulation: 'AM' | 'FM' }[] }} TeamTold  who does what among the flights of the side, those of the AI
  *   too; `target`: what it goes for when it is not the objective, as far as this level tells it
+ * @typedef {{ id: number, name: string, models: { model: string, count: number }[], base: string | null, isLate: boolean,
+ *   doing: import('./wing.js').Doing, atS: number | null, fromS: number | null, untilS: number | null, aim: 'objective' | 'other',
+ *   target: { thing: string, system: string | null, place: Place } | null, escorted: string | null, frequencyMhz: number | null,
+ *   modulation: 'AM' | 'FM' }} WingTold  a flight of the side that the AI flies; `escorted`: the name of the flight that it goes with
  * @typedef {{ theatre: string, intel: Intel, title: string, date: string, startS: number, side: string, weather: object,
  *   onBase: object, winds: { base: { id: number, name: string } | null, flights: { id: number, name: string }[], fromDeg: number,
  *   speedKmh: number }[],
- *   objective: Objective | null, story: Told | null, team: TeamTold | null, threats: Threat[], seen: Seen[], fighters: string[],
- *   friends: Seen[],
+ *   objective: Objective | null, story: Told | null, team: TeamTold | null, wing: WingTold[], threats: Threat[], seen: Seen[],
+ *   fighters: string[], friends: Seen[],
  *   flights: import('./flights.js').Flight[], landmarks: { name: string, nameFr?: string, x: number, y: number }[],
  *   bases: { name: string, x: number, y: number }[], airfields: { name: string, x: number, y: number }[] }} Picture  `bases`: those of the
  *   side; `airfields`: those that have a runway, but for the one where the objective is; `seen`: the other groups of the enemy, for
@@ -46,10 +50,11 @@ import { diceOf } from './dice.js';
 import { playerFlights } from './flights.js';
 import { hasProjection, mgrsOf, squareOf } from './projection.js';
 import { namesInTexts, tellRoutes } from './secrets.js';
-import { storyOf } from './story.js';
+import { storyOf, toldHour } from './story.js';
 import { countsOf, isAircraft, modelOf, moves, thingOf } from './things.js';
 import { systemsOf } from './systems.js';
 import { teamOf } from './team.js';
+import { hourOver, wingOf } from './wing.js';
 
 export const LEVELS = ['known', 'exact', 'none'];
 const OTHER_SIDE = { blue: 'red', red: 'blue' };
@@ -59,8 +64,6 @@ const OFF_CENTRE_M = [1500, 3500];
 /** The groups of the objective stand around the one that is designated. */
 const SITE_M = 3000;
 const FRIENDS_M = 20000;
-/** An hour of the enemy is known to five minutes. */
-const HOUR_STEP_S = { known: 300, exact: 60 };
 /** From the middle of an airfield, what stands this close is on it. */
 const ON_AIRFIELD_M = 5000;
 /** The roles of what the generator places against the players. */
@@ -80,8 +83,8 @@ export const isTown = ({ name }) => !NOT_A_TOWN.test(name);
 /**
  * @param {import('../core/state.js').State} state
  * @param {PictureOptions} [options]
- * @returns {{ picture: Picture, warnings: Warning[], namesIn: (texts: { key: string, text: string }[]) => Warning[] }}  `namesIn` finds,
- *   in what somebody typed, the names that this level hides
+ * @returns {{ picture: Picture, warnings: Warning[], namesIn: (texts: { key: string, text: string }[]) => Warning[], known: Set<number> }}
+ *   `namesIn` finds, in what somebody typed, the names that this level hides; `known`: the groups of the enemy that this level tells
  */
 export function pictureOf(state, { intel = 'known', side: wanted, attackers, terrain = null } = {}) {
   if (!LEVELS.includes(intel)) throw new RangeError(`no level of intelligence is called ${intel}`);
@@ -127,6 +130,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     objective,
     story: story && toldOf(context, story),
     team: teamToldOf(context, all, side, { placed, site }),
+    wing: wingToldOf(context, all, side, { placed, site }),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
     fighters: intel === 'known' ? modelsOf(told.filter(isAircraft), tables).map(({ model }) => model) : [],
@@ -138,7 +142,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),
   };
-  return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups) };
+  const known = [...told, ...(intel === 'none' ? [site?.main].filter(Boolean) : (site?.groups ?? []))];
+  return { picture, warnings, namesIn: (texts) => namesInTexts(texts, secrets.groups), known: new Set(known.map(({ id }) => id)) };
 }
 
 /**
@@ -178,6 +183,39 @@ function teamToldOf(context, all, side, { placed, site }) {
     };
   });
   return { atS: team.atS, isOld: team.isOld, members };
+}
+
+/**
+ * The flights of the side that the AI flies, the first ones to be busy first. Those that come later are a surprise for our side too. What
+ * this level does not tell of a target is « another target ».
+ */
+function wingToldOf(context, all, side, { placed, site }) {
+  const { state, intel, tables } = context,
+    ours = all.filter((g) => g.side === side && (intel === 'exact' || isOpen(context, g)));
+  const isObjective = ({ groupId, airfieldId, place }) =>
+    Boolean(site) &&
+    !site.ours &&
+    (site.groups.some((g) => g.id === groupId) ||
+      (airfieldId !== undefined && airfieldId === site.target?.airfieldId) ||
+      (groupId === undefined && place !== null && distance(place, site) < SITE_M));
+  const told = ({ group, doing, goal, ...hours }) => {
+    const { id, name, route, units, frequencyMhz, lateActivation } = group,
+      base = route[0]?.airbaseId ?? null,
+      overS = doing === 'hunt' && site && !site.ours ? hourOver(route, site) : null,
+      target = goal && placed.find((g) => g.id === goal.groupId);
+    return {
+      ...{ id, name, frequencyMhz, modulation: rawGroup(state, id).modulation === 1 ? 'FM' : 'AM', isLate: lateActivation },
+      ...{ models: modelsOf([{ units }], tables), base: base === null ? null : nameOfBase(context, base), ...hours },
+      ...(overS === null ? { doing } : { doing: 'attack', atS: overS }),
+      aim: overS !== null || (goal && isObjective(goal)) ? 'objective' : 'other',
+      target: target ? { thing: thingOf(target, tables), system: labelOf(target), place: placeOf(context, target) } : null,
+      escorted: ours.find((g) => g.id === goal?.groupId)?.name ?? null,
+    };
+  };
+  const firstS = ({ atS, fromS }) => atS ?? fromS ?? Infinity;
+  return wingOf(state, ours)
+    .map(told)
+    .sort((a, b) => Math.sign(firstS(a) - firstS(b)) || a.id - b.id);
 }
 
 const labelOf = ({ units }) => systemsOf(units.map((u) => u.type))[0]?.label ?? null;
@@ -287,16 +325,16 @@ function objectiveOf(context, { x, y, main, target, groups: parts, ours }) {
 
 /** The hour and the end of a column are not said without intelligence; those of our own troops always are. */
 function toldOf(context, { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin }) {
-  const { intel, tables, theatre } = context,
-    round = (seconds, step) => Math.round(seconds / step) * step,
+  const { state, intel, tables, theatre } = context,
+    hour = (seconds) => toldHour({ genre }, seconds, { startS: clock(state).startS, intel }),
     isTold = genre !== 'interdiction' || intel !== 'none';
   return {
     genre,
     stance,
-    atS: atS === null || !isTold ? null : round(atS, HOUR_STEP_S[genre === 'interdiction' ? intel : 'exact']),
+    atS: atS === null || !isTold ? null : hour(atS),
     holdsMin,
     troops: friends && { ...seenAs({ tables }, friends, named(theatre, friends.route.at(-1) ?? friends, 3)), moves: stance === 'advances' },
-    end: end && isTold ? { place: placeOf(context, end), atS: round(end.atS, HOUR_STEP_S[intel]) } : null,
+    end: end && isTold ? { place: placeOf(context, end), atS: hour(end.atS) } : null,
     signal: signal && { colour: signal.colour, menuText: signal.menuText },
     stops,
     waves,

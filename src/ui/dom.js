@@ -73,15 +73,16 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** The names of icon(). */
 export const iconNames = () => Object.keys(ICONS);
 
+/** A shape of a drawing, or the drawing. @param {string} tag @param {Object<string, *>} attributes @param {...(Node|false)} children */
+export function shape(tag, attributes, ...children) {
+  const element = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  element.append(...children.filter(Boolean));
+  return element;
+}
+
 /** An icon at the size and in the colour of the text around it. @param {string} name */
 export function icon(name) {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'mg-icon');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(SVG, 'path');
   if (!Object.hasOwn(ICONS, name)) console.error(`no icon ${name}`);      // the tests fail; the user only sees a button without a picture
-  path.setAttribute('d', ICONS[name] ?? '');
-  svg.append(path);
-  return svg;
+  return shape('svg', { viewBox: '0 0 24 24', class: 'mg-icon', 'aria-hidden': 'true' }, shape('path', { d: ICONS[name] ?? '' }));
 }

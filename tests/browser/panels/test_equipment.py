@@ -100,6 +100,32 @@ def test_the_mass_follows_the_hand_and_what_is_too_heavy_has_two_ways_out(new_fl
     assert mission.page.locator('.mg-too-heavy').count() == 1 and mission.text('load.heavy.short') in mission.summary('group.load')
 
 
+def test_the_loadout_of_a_role_goes_to_the_next_line_on_a_phone(new_flight):
+    mission = new_flight(390, 844, touch=True, type='F-4E-45MC', role='cap')
+    mission.choose('flight.task', 'CAS')
+    offer = mission.field('flight.loadForRole')
+    assert 'AGM-65' in offer.inner_text() and offer.evaluate('button => button.scrollWidth <= button.clientWidth')
+
+
+def test_another_role_offers_its_loadout_and_does_not_impose_it(new_flight):
+    mission = new_flight(type='Mirage-F1CE', role='strike')
+    bombs, offer = weapons(mission), mission.field('flight.loadForRole')
+    assert offer.count() == 0
+    mission.step(lambda: mission.choose('flight.task', 'Escort'), 'op.role')
+    assert weapons(mission) == bombs and 'S530F' in offer.inner_text()
+    mission.step(lambda: offer.click(), 'op.load')
+    assert weapons(mission) != bombs and 'S530F' in mission.summary('group.load') and offer.count() == 0
+    # one station changed by hand: the words stay short, and nothing more is offered
+    mission.fold('group.load')
+    mission.unfold()
+    station = next(iter(weapons(mission)[0]))
+    mission.step(lambda: mission.choose(f'pylon.{station}', ''), 'op.load')
+    mission.choose('flight.task', 'CAS')
+    assert offer.count() == 0
+    said = mission.summary('group.load')
+    assert 'S530F' in said and 'Magic 1' in said and ' - ' not in said and '(' not in said
+
+
 def test_one_aircraft_is_armed_alone_and_gives_what_it_has_to_the_flight(new_flight):
     mission = new_flight(count=3)
     ids = [unit['id'] for unit in mission.group(mission.id)['units']]
@@ -124,6 +150,9 @@ def test_one_aircraft_is_armed_alone_and_gives_what_it_has_to_the_flight(new_fli
     raw = mission.ask('get_object', ref={'kind': 'group', 'id': mission.id}, parts=['raw'])['object']['raw']['units']
     same = [[unit.get(key) for key in ('livery_id', 'Radio', 'AddPropAircraft', 'payload')] for unit in raw]
     assert same[0] == same[1] == same[2] and raw[2]['Radio'][0]['channels'][2] == 140
+    mission.fold('group.radio')
+    mission.field('radio.copy').click()                                                      # nothing is left to give: it says so
+    mission.page.locator('#toast.show', has_text=mission.text('equipment.copy.already')).wait_for()
 
 
 def test_the_livery_of_the_country_first_and_that_of_the_squadron_by_its_folder(new_flight):
@@ -183,6 +212,75 @@ def test_the_start_its_engines_its_stands_and_its_base(new_flight):
     assert start()['type'] == 'turningPoint' and mission.field('start.base').count() == 0
     mission.step(lambda: mission.field('start.way=parking').click(), 'op.start')
     assert start()['airbaseId'] is not None
+
+
+def test_the_hour_of_the_start_and_players_who_wait(new_flight):
+    mission = new_flight(player=False)
+    start = lambda: mission.group(mission.id)['route'][0]
+    mission.ask('set_date_time', startS=20400)                                             # 05:40
+    mission.fold('group.start')
+    mission.step(lambda: mission.fill('start.hour', '06:00'), 'op.start')
+    assert (start()['etaS'], start()['type']) == (1200, 'parkingCold') and '06:00' in mission.summary('group.start')
+    assert mission.text('start.hour.ai') in mission.page.locator('.mg-panel').inner_text()
+    mission.choose('flight.pilots', 'Client')
+    assert mission.text('start.hour.players', hour='06:00') in mission.page.locator('.mg-panel').inner_text()
+    mission.step(lambda: mission.fill('start.hour', '05:40'), 'op.start')
+    assert start()['etaS'] == 0 and mission.text('start.hour.players', hour='05:40') not in mission.page.locator('.mg-panel').inner_text()
+    mission.fill('start.hour', '05:50')
+    assert 'attendre les joueurs' in mission.page.locator('#toast').inner_text().lower()
+
+
+def test_the_callsign_of_the_flight_and_the_numbers_of_its_aircraft(new_flight):
+    mission = new_flight(count=3)
+    units = lambda: [(unit['callsign'], unit['onboard']) for unit in mission.group(mission.id)['units']]
+    numbers = [onboard for _, onboard in units()]
+    assert mission.summary('group.callsign') == f"Enfield 1 · n° {', '.join(numbers)}"
+    mission.fold('group.callsign')
+    mission.step(lambda: mission.choose('callsign.name', 'Uzi'), 'op.callsign')
+    mission.step(lambda: mission.fill('callsign.number', 4), 'op.callsign')
+    assert [callsign for callsign, _ in units()] == ['Uzi41', 'Uzi42', 'Uzi43']
+    mission.step(lambda: mission.fill('callsign.onboard.1', '77'), 'op.onboard')
+    assert units()[1] == ('Uzi42', '077')
+    mission.fill('callsign.onboard.2', '077')
+    assert '077' in mission.page.locator('#toast').inner_text() and units()[2][1] == '077'     # said, and not refused: DCS lets it
+    mission.fill('callsign.onboard.2', '7b')
+    assert mission.text('callsign.figures') in mission.page.locator('.mg-refusal:visible').inner_text()
+
+
+def test_where_a_callsign_is_a_number_each_aircraft_has_its_own(new_flight):
+    mission = new_flight(side='red', country='Russia')
+    mission.fold('group.callsign')
+    assert mission.field('callsign.name').count() == 0
+    mission.step(lambda: mission.fill('callsign.own.1', '305'), 'op.callsign')
+    assert mission.group(mission.id)['units'][1]['callsign'] == '305' and '305' in mission.summary('group.callsign')
+
+
+@pytest.mark.parametrize('width, height, finger', [(1440, 900, False), (390, 844, True)])
+def test_a_route_that_ends_on_a_pad_may_come_down_there(new_flight, width, height, finger):
+    mission = new_flight(width, height, touch=finger)
+    page = mission.page
+    pad = mission.ask('add_farp', side='blue', country='CJTF Blue', kind='singlePad', pos=ROUTE[1]['pos'])['groupId']
+    last = lambda: mission.group(mission.id)['route'][-1]
+    mission.ask('delete_waypoint', groupId=mission.id, index=2)
+    mission.select('group', mission.id)
+    mission.field('route.add').click()
+    page.evaluate('id => missionGenerator.session.show({ kind: "group", id })', pad)
+    box = page.locator(f'[data-grip="group {pad}"]').first.bounding_box()
+    middle = (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    page.touchscreen.tap(*middle) if finger else page.mouse.click(*middle)
+    assert last()['type'] == 'turningPoint'                                                 # proposed, not done
+    page.locator('#toast').get_by_text(mission.text('pad.land')).click()
+    pads = [unit['id'] for unit in mission.group(pad)['units'] if unit['kind'] == 'Heliports']
+    assert (last()['type'], last()['padUnitId']) == ('landRefuelRearm', pads[0])
+    # and the same in the panel, at any time
+    mission.tab('mission')
+    index = len(mission.group(mission.id)['route']) - 1
+    land = mission.field(f'point.{index}.land')
+    assert land.is_checked()
+    land.click()
+    assert last()['type'] == 'turningPoint' and last()['padUnitId'] is None
+    land.click()
+    assert last()['type'] == 'landRefuelRearm'
 
 
 def test_a_start_on_the_ground_is_shown_on_the_map(new_flight):
@@ -257,6 +355,33 @@ def test_what_a_base_offers_to_those_who_come_during_the_game(new_flight):
     mission.step(lambda: mission.field('stock.dynamicSpawn').click(), 'op.stock')
     assert stock()['dynamicSpawn'] is not before
     assert mission.field('stock.dynamicSpawn').is_checked() is stock()['dynamicSpawn']
+
+
+def test_how_many_there_are_in_the_stock_of_a_base(new_flight):
+    mission = new_flight()
+    amounts = lambda: mission.ask('set_airbase', airbaseId=mission.base)['stock']['amounts']
+    mission.tab('settings')
+    mission.fold('settings.bases')
+    mission.choose('bases.which', str(mission.base))
+    assert mission.summary('stock.amounts') == mission.text('stock.noLimit')
+    mission.fold('stock.amounts')
+    mission.step(lambda: mission.choose('stock.aircraft.add', 'Mi-24P'), 'op.stock')
+    assert amounts()['aircraft'] == {'Mi-24P': 4}                                          # and none of the others
+    mission.step(lambda: mission.fill('stock.aircraft.Mi-24P', 6), 'op.stock')
+    mission.choose('stock.aircraft.add', 'Mi-8MT')
+    mission.step(lambda: mission.fill('stock.aircraft.others', 2), 'op.stock')
+    counted = amounts()['aircraft']
+    assert (counted['Mi-24P'], counted['Mi-8MT'], counted['F-16C_50'], len(counted) > 100) == (6, 4, 2, True)
+    assert mission.page.locator('.mg-stock').count() == 2
+    mission.step(lambda: mission.field('stock.aircraft.Mi-8MT.remove').click(), 'op.stock')
+    assert amounts()['aircraft']['Mi-8MT'] == 2 and mission.page.locator('.mg-stock').count() == 1
+    mission.step(lambda: mission.fill('stock.fuel.jet', 40), 'op.stock')
+    assert (amounts()['fuelT']['jet'], amounts()['fuelT']['diesel']) == (40, 100)
+    # no list says which weapons there are: they are not proposed
+    assert mission.field('stock.weapons').count() == 0
+    assert mission.text('stock.weapons.unknown') in mission.page.locator('.mg-panel').inner_text()
+    mission.step(lambda: mission.field('stock.unlimited').click(), 'op.stock')
+    assert amounts() == {'aircraft': None, 'weapons': None, 'fuelT': None}
 
 
 def test_looking_changes_nothing(online):

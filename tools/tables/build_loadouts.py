@@ -133,7 +133,7 @@ def name_of(items):
     return {'fr': say(0), 'en': say(1)}
 
 
-def loadout(table, aircraft, kind, line):
+def loadout(table, aircraft, kind, line, short):
     head, _, body = line.partition('|')
     *roles, year = [word for word in head.split() if not word.startswith('mission')]
     origin = 'mission' if {'mission', 'mission:' + kind} & set(head.split()) else 'ours'
@@ -148,6 +148,9 @@ def loadout(table, aircraft, kind, line):
             if station not in info['stations'] or station in chosen:
                 raise ValueError('station %s: %s' % (station, 'twice' if station in chosen else 'not one of %s' % list(info['stations'])))
             chosen[station] = find_weapon(table, kind, station, asked)
+            clsid, own = table['weapons'][chosen[station]][0], [asked.count, asked.names['fr'], asked.names['en']]
+            if short.setdefault(clsid, own) != own:
+                raise ValueError('%s: two short names, %s and %s' % (clsid, short[clsid], own))
     clashes = sorted(set(problems(table, info, chosen)))
     if clashes:
         raise ValueError('; '.join(clashes))
@@ -178,7 +181,7 @@ def fuel_share(table, info, fuel, chosen):
 
 
 def loadouts(table, aircraft):
-    types, wrong, kinds = {}, [], []
+    types, short, wrong, kinds = {}, {}, [], []
     idle = [alias for alias in our.WEAPONS if alias != 'tank' and not re.search(r'[\dx ]%s(?=[;@\n])' % re.escape(alias), our.LOADOUTS)]
     if idle:
         wrong.append('WEAPONS that no loadout takes: %s' % idle)
@@ -191,7 +194,7 @@ def loadouts(table, aircraft):
             continue
         for kind in (k for k in kinds if k in table['types']):
             try:
-                types.setdefault(kind, []).append(loadout(table, aircraft, kind, line))
+                types.setdefault(kind, []).append(loadout(table, aircraft, kind, line, short))
             except ValueError as error:
                 wrong.append('%s, %s: %s' % (kind, line.partition('|')[0].strip(), error))
     for kind, made in types.items():
@@ -202,8 +205,10 @@ def loadouts(table, aircraft):
     return {
         'note': 'What a flight takes for a role, from a year on: ours, checked against pylons.json. pylons: the CLSID by station. '
         'fuelShare: the share of the internal fuel, when a full tank would be too heavy. origin: ours, or mission when the same weapons '
-        'were read in a mission saved by the DCS editor. unarmed: the types that carry no weapon.',
+        'were read in a mission saved by the DCS editor. unarmed: the types that carry no weapon. short: by CLSID, how many and of what, '
+        'in French and in English, as in the names of the loadouts (empty: what is only there to help).',
         'unarmed': [name.strip() for name in our.UNARMED.split(',')],
+        'short': dict(sorted(short.items())),
         'types': dict(sorted(types.items())),
     }
 

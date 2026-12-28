@@ -5,8 +5,8 @@
  *
  * @typedef {{ id: number, name: string, type: string, kind: string | null, x: number, y: number, headingDeg: number, skill: string | null,
  *   player: boolean, livery: string | null, onboard: string | null, callsign: string | null, stand: string | null, linkedTo: number | null,
- *   standId: string | null }} UnitView  `stand` is the name painted on the ground, that several may have; `standId` its number, that no
- *   other has; `kind` the DCS category of a static
+ *   standId: string | null, look: import('./looks.js').Look | null }} UnitView  `stand` is the name painted on the ground, that several
+ *   may have; `standId` its number, that no other has; `kind` the DCS category of a static, and `look` all that DCS draws it with
  * @typedef {{ x: number, y: number, name: string, type: string, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
  *   timeLocked: boolean, speedLocked: boolean, formation: string | null, airbaseId: number | null, padUnitId: number | null,
  *   tasks: number }} PointView
@@ -22,6 +22,7 @@ import { indexOf, zoneTables } from './walk.js';
 import { degrees } from './geo.js';
 import { translated } from './dictionary.js';
 import { KMH, ON_ROAD, isAircraft, isPlayer } from './kinds.js';
+import { lookOf } from './looks.js';
 import { ordersOf } from './orders.js';
 import { entriesOf } from './entries.js';
 import { entryView } from './jobs.js';
@@ -135,6 +136,7 @@ function unitView(state, unit, firstPoint) {
     callsign: text(get(unit, 'callsign')) ?? text(get(unit, 'callsign', 'name')),
     stand: text(get(unit, 'parking_id')) ?? text(get(unit, 'parking')),
     standId: text(get(unit, 'parking')),
+    look: lookOf(unit),
     linkedTo: number(get(firstPoint, 'linkUnit'), null),
   });
 }
@@ -172,20 +174,25 @@ export function tasksAt(state, groupId, index) {
   return entriesOf(list(get(placement?.table, 'route', 'points'))[index]).map((entry) => entryView(entry, placement.category));
 }
 
-/** The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. */
+/**
+ * The trigger zones: `{ id, name, shape: 'circle' | 'quad', x, y, radiusM, corners, hidden, linkedTo }`. The file says where one that goes
+ * with a unit is from there; here it is where it stands as the mission starts.
+ */
 export function zones(state) {
   return zoneTables(state.docs.mission.root).map((zone) => {
-    const corners = list(get(zone, 'verticies')).map((c) => ({ x: number(get(c, 'x')), y: number(get(c, 'y')) }));
+    const linkedTo = number(get(zone, 'linkUnit'), null),
+      carrier = linkedTo === null ? null : groupOfUnit(state, linkedTo)?.units.find(({ id }) => id === linkedTo);
+    const place = (table) => ({ x: number(get(table, 'x')) + (carrier?.x ?? 0), y: number(get(table, 'y')) + (carrier?.y ?? 0) });
+    const corners = list(get(zone, 'verticies')).map(place);
     return {
       id: get(zone, 'zoneId'),
       name: translated(state, get(zone, 'name')),
       shape: get(zone, 'type') === 2 ? 'quad' : 'circle',
-      x: number(get(zone, 'x')),
-      y: number(get(zone, 'y')),
+      ...place(zone),
       radiusM: number(get(zone, 'radius')),
       corners: corners.length ? corners : null,
       hidden: get(zone, 'hidden') === true,
-      linkedTo: number(get(zone, 'linkUnit'), null),
+      linkedTo,
     };
   });
 }

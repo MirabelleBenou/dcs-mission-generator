@@ -16,6 +16,22 @@ const SAME_PLACE_M = 400;
 const SAME_HOUR_S = 60;
 const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];
 
+/** The hour of a column is an estimate: it is told to five minutes, unless everything is told as it is. */
+const HOUR_STEP_S = 60,
+  COLUMN_STEP_S = 300;
+
+/**
+ * An hour of the story as it is told, on the screen and in the briefing alike.
+ * @param {{ genre: string }} story
+ * @param {number} seconds  from the start of the mission, which starts at `startS`
+ * @param {{ startS: number, intel: string }} mission
+ * @returns {number}  from the start of the mission: it is the hour on the clock that is round
+ */
+export function toldHour({ genre }, seconds, { startS, intel }) {
+  const step = genre === 'interdiction' && intel !== 'exact' ? COLUMN_STEP_S : HOUR_STEP_S;
+  return Math.round((startS + seconds) / step) * step - startS;
+}
+
 const isPlace = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 const isAt = (a, b) => isPlace(b) && distance(a, b) < SAME_PLACE_M;
 /** Where a group is once its route is done. */

@@ -5,13 +5,15 @@ import { changeCount, duplicate, remove } from '../../actions.js';
 import { el } from '../../dom.js';
 import { groupRef, heldBy, heldName, pointRef, stepBack } from '../../held.js';
 import { t } from '../../i18n.js';
-import { button } from '../../kit.js';
+import { button, message } from '../../kit.js';
 import { typeName } from '../../names.js';
+import { landOn, padUnder } from '../../pads.js';
 import { isLocked, isSiteLocked, setOf } from '../../sets.js';
 import { chooseSeveral, duplicateAll, isSeveral, lock, movable, removeAll } from '../../several.js';
 import { groupOfRef, targetTitle } from '../../titles.js';
-import { canTurn } from '../handles.js';
+import { COVERED_PX, canTurn } from '../handles.js';
 import { tapText } from '../place.js';
+import { pixelsPerMetre } from '../where.js';
 
 const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
 
@@ -148,7 +150,18 @@ function extendRoute(session, id, pos) {
   const { state, terrain } = session.store, { category, route } = groupById(state, id);
   const add = { op: 'add_waypoint', input: { groupId: id, point: { pos } } };
   const follows = category === 'vehicle' && route.length === 1 && terrain?.roads.path(route[0], pos);
+  if (category === 'helicopter') return offerPad(session, id, pos, session.run(add.op, add.input, 'op.addPoint'));
   if (!follows) return session.run(add.op, add.input, 'op.addPoint');
   const follow = { op: 'set_road_mode', input: { groupId: id, follow: true } };
   return session.run('apply_batch', { label: 'op.addPoint', operations: [add, follow] }, 'op.addPoint');
+}
+
+/** A point that falls on a pad of its side may be where the flight comes down: said, never done without asking. */
+function offerPad(session, id, pos, result) {
+  const group = groupById(session.store.state, id), pad = result.ok && padUnder(session.store.state, group, pos,
+    COVERED_PX / pixelsPerMetre(pos));
+  if (pad) {
+    message(t('pad.offer', { pad: pad.name }), { action: { label: t('pad.land'), run: () => landOn(session, id, result.index, pad.id) } });
+  }
+  return result;
 }

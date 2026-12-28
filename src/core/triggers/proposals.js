@@ -40,10 +40,11 @@ export function proposalsFor(ctx, wish) {
   return found.sort((a, b) => (a.recipe === LAST) - (b.recipe === LAST));
 }
 
-/** The sentence with what it starts from, when there is nothing to say against it. */
+/** The sentence with what it starts from, when there is nothing to say against it. Its group waits only once it is written. */
 function ready(ctx, recipe, wish) {
   const { values } = startOf(ctx, recipe, wish);
   if (!values) return null;
   const complete = completeValues(ctx, recipe, values);
-  return problemsOf(ctx.state, { recipe, values: complete, made: { keys: {} } }).length ? null : { recipe, values };
+  const problems = problemsOf(ctx.state, { recipe, values: complete, made: { keys: {} } });
+  return problems.some(({ code }) => code !== 'THERE_AT_ONCE') ? null : { recipe, values };
 }

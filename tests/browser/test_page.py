@@ -144,7 +144,8 @@ def test_a_section_folds_shows_it_and_stays_folded(open_page):
     page = open_page()
     start_blank(page)
     show(page, 'settings')
-    heads = page.locator('.mg-section .ui-fold-head')
+    # those of the panel: what one of them holds folds by itself
+    heads = page.locator('.mg-section:not(.mg-section .mg-section) > .ui-fa-box .ui-fold-head')
     state = lambda: [head.get_attribute('aria-expanded') for head in heads.all()]
     before = state()
     heads.first.click()
