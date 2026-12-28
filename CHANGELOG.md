@@ -13,6 +13,9 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **Cold War Germany**: the whole map, with every road, railway, bridge, wood, village and building that the F10 map draws, 247 airfields and their stands. Choose it in the list of the bar, before you start; a mission that is open keeps its own map. Its terrain (13 MB) is downloaded once. Nothing drawn there has been flown yet.
+- **One offline page a map**: `dcs_mission_generator_offline_syria.html` (18 MB) and `dcs_mission_generator_offline_germanycw.html` (26 MB), in the place of `dcs_mission_generator_offline.html`.
+- The briefing no longer finds its way by a cathedral or a television tower, and knows the towns whose name ends with a bracket.
 - **The border between Lebanon and Syria is no longer a road**: the map draws both almost alike, and nearly one convoy in ten was sent along it, over the mountains. A new terrain file of Syria, downloaded once. With the same seed, about one draw in fifteen is not the same as before.
 - **A flight that you take away goes out of the order too**: the next draw no longer brings it back, a message says so, and undoing gives both back. The last flight of pilots stays in the order, and that is said.
 - When a flight behind a padlock leaves no timeline, a sentence says which one, with the button that opens the padlock. A flight whose base you changed goes back to that of the draw in one touch. A target that a task has lost is said with the tasks, no longer with the triggers.
