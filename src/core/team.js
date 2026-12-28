@@ -27,8 +27,9 @@ export function teamOf(state, all) {
     members = flights.map((flight) => memberOf(flight, ours, slots ?? {})).filter(Boolean);
   if (members.length < 2) return null; // alone, a flight says it all in its own lines
   members.sort((a, b) => a.onStationS - b.onStationS || a.group.id - b.group.id);
-  const main = members.filter((member) => member.atS === atS);
-  const isOld = !main.length || main.every((member) => member.isOld);
+  const main = members.filter((member) => member.atS === atS),
+    // patrols alone have nobody over the objective: their hours are all that there is
+    isOld = flights.some((flight) => flight?.atS === atS) ? main.every((member) => member.isOld) : members.every((member) => member.isOld);
   return { side, atS, commonMhz: Number.isFinite(commonMhz) ? commonMhz : null, isOld, members };
 }
 

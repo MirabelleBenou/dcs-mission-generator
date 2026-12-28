@@ -64,8 +64,8 @@ test('the hour that somebody gave to a flight is his: the others wait for it, or
 });
 
 test('a flight of players that was placed with an hour of its own: four genres, 60 and 90 minutes, and always a mission', () => {
-  let said = 0;
-  const cases = Object.keys(GENRES).flatMap((genre) => [60, 90].flatMap((sessionMin) => [0, 20, 40].flatMap((minutes) => (
+  const said = [];
+  const cases = Object.keys(GENRES).flatMap((genre) => [60, 90].flatMap((sessionMin) => [0, 10, 20, 40].flatMap((minutes) => (
     [['Mi-24P', 'Taftanaz'], ['F-4E-45MC', 'Aleppo']].map(([type, base]) => ({ genre, sessionMin, minutes, type, base }))))));
   for (const { genre, sessionMin, minutes, type, base } of cases) {
     const start = { op: 'add_flight', input: { side: 'blue', country: 'CJTF Blue', type, count: 2, player: true, start: 'parkingCold',
@@ -75,11 +75,12 @@ test('a flight of players that was placed with an hour of its own: four genres, 
     const { after, result } = play(with4({ genre, sessionMin, seed: 'H1', players: { flights: [{ groupId: id }] } }), syria, mine);
     assert.ok(result.summary, JSON.stringify(result.refused));
     assert.equal(opens(after, id), minutes * MIN);
-    if (codes(result).includes('OWN_HOUR')) said += 1;
+    const own = result.refused.find((r) => r.code === 'OWN_HOUR');
+    if (own) said.push([sessionMin, minutes, Boolean(own.params.fits)].join());
     const over = byId(after, id).route.find((p) => p.name === 'OBJ');
     assert.ok(over.etaS > minutes * MIN);
   }
-  assert.ok(said > 0, 'forty minutes of an hour leave no time: it is said');
+  assert.ok(said.includes('60,40,false') && !said.includes('60,40,true'), 'forty minutes of an hour leave no time: it is said');
 });
 
 test('what the user changed holds at every draw after, not at the next one alone: base, route, hour', () => {
@@ -156,11 +157,92 @@ test('the net: an operation made impossible costs what it brings to its flight, 
   assert.deepEqual(said(onNobody), [['FLIGHT_WITHOUT', 'FLT-02', 'task']]);
   // a type that nobody has: the flight is left out with all that was for it, and the others keep their tasks
   const nobody = spoil(isFlight, (input) => ({ ...input, type: 'Concorde' }));
-  assert.equal(said(nobody).at(-1)[2], 'flight');
+  assert.deepEqual(said(nobody).filter(([, name]) => name === 'FLT-01'), [['FLIGHT_WITHOUT', 'FLT-01', 'flight']], 'it is said once');
   const left = run(nobody);
   assert.equal(groups(left).filter((g) => g.side === 'blue').length, 3);
   assert.ok(groups(left).length > 5);
   // what the core takes goes through as it is
   const fine = caught(operations, operations.map(owner), context);
   assert.deepEqual([fine.operations, fine.refused], [operations, []]);
+});
+
+test('the net: whoever was to attack a group that is not there is told so, and what is nobody\'s has its own words', () => {
+  const order = with4({ seed: 'F1' }), context = { state: blank(), terrain: syria, tables }, { operations } = draw(order, context);
+  const nameAt = Object.fromEntries(operations.flatMap(({ op, input }, i) => (op === 'add_flight' && input.side === 'blue'
+    ? [[`$${i}.groupId`, input.name]] : [])));
+  const owners = operations.map(({ input }, i) => nameAt[`$${i}.groupId`] ?? nameAt[input.groupId] ?? null);
+  const without = (at, change) => {
+    const { op, input } = operations[at], spoiled = operations.with(at, { op, input: { ...input, ...change } });
+    return caught(spoiled, owners, context).refused.map(({ code, params }) => [code, params?.what, params?.name]);
+  };
+  const attack = operations.find(({ op, input }) => op === 'add_task' && input.task === 'attackGroup');
+  const aimed = Number(/^\$(\d+)/.exec(attack.input.params.targetId)[1]);
+  const said = without(aimed, { side: 'nobody' });
+  assert.ok(said.some((one) => one.join() === `FLIGHT_WITHOUT,target,${nameAt[attack.input.groupId]}`), JSON.stringify(said));
+  const used = new Set(operations.filter(({ op }) => op === 'add_flight').map(({ input }) => input.airbaseId));
+  const airbase = operations.findIndex(({ op, input }) => op === 'set_airbase' && used.has(input.airbaseId));
+  assert.deepEqual(without(airbase, { side: 'nobody' })[0], ['DRAW_WITHOUT', 'airbase', undefined]);
+});
+
+test('the net: a flight that lost its hours is noted without them, and the next draw still knows its route for ours', () => {
+  const order = with4({ seed: 'F2' }), context = { state: blank(), terrain: syria, tables }, { operations } = draw(order, context);
+  const { routes, package: team } = operations.at(-1).input.summary, at = operations.findIndex(({ input }) => input.name === 'FLT-04');
+  const { route } = operations[at].input, tooSoon = route.map((p, i) => (i ? p : { ...p, etaS: 5 }));
+  const owners = operations.map((_, i) => (i === at ? 'FLT-04' : null));
+  const spoiled = operations.with(at, { op: 'add_flight', input: { ...operations[at].input, route: tooSoon } });
+  const { noted, refused } = caught(spoiled, owners, context);
+  assert.deepEqual(refused.map(({ params }) => params.what), ['hours']);
+  const notes = noted({ routes, package: team }), its = notes.routes.find((r) => r.groupId === `$${at}.groupId`);
+  assert.ok(its.points.every((p) => p.etaS === undefined && p.speedKmh > 0));
+  const told = notes.package.flights.find((f) => f.name === 'FLT-04');
+  assert.equal(told.lateS, told.takeOffS - told.startS, 'its hours count the engines that the file leaves out');
+});
+
+test('hunters who start too late for the others are never late without a word', () => {
+  let late = 0;
+  const fits = [];
+  for (let i = 0; i < 10 * DRAWS; i++) for (const minutes of [10, 15, 20]) {
+    const order = with4({ sessionMin: 60, seed: `S${i}` }), first = play(order, syria).after, [{ id }] = inSlot(first, 'flight4');
+    const his = startsAt(first, id, minutes * MIN);
+    if (!his) continue;
+    const { after, result } = play(again(order, 'flight4', id, `S${i}z`), syria, his), { atS, flights } = teamIn(after);
+    if (flights.find((f) => f.slot === 'flight4').onStationS <= atS - 8 * MIN + 1) continue;
+    late++;
+    const own = result.refused.find((r) => r.code === 'OWN_HOUR');
+    assert.ok(own, `S${i} at +${minutes}`);
+    if (own.params.fits) fits.push(minutes);
+    assert.ok(!codes(result).includes('FLIGHT_WITHOUT'));
+  }
+  assert.ok(late > 5, `${late} of them were late`);
+  assert.ok(fits.length > 0 && fits.length < late, `alone, some would be home in time, and that is told apart: ${fits.join()}`);
+});
+
+test('engines running and the runway, chosen by the user, hold at every draw, on another base too', () => {
+  for (const [slot, start] of [['flight1', 'parkingHot'], ['flight2', 'runway'], ['flight3', 'parkingHot'], ['flight4', 'runway']]) {
+    const order = with4({ seed: 'M1', sessionMin: 120 }), first = play(order, syria).after, [{ id, route }] = inSlot(first, slot);
+    let state = changed(first, [{ op: 'set_start', input: { groupId: id, start, airbaseId: route[0].airbaseId } }]);
+    assert.ok(state, `${slot}: the core takes ${start}`);
+    const bases = new Set();
+    for (const seed of ['M2', 'M3', 'M4', 'M5']) {
+      const { after, result } = play(again(order, slot, id, seed), syria, state);
+      assert.equal(byId(after, id).route[0].type, start, `${slot}, ${seed}`);
+      assert.ok(!codes(result).includes('FLIGHT_WITHOUT'));
+      bases.add(byId(after, id).route[0].airbaseId);
+      state = after;
+    }
+  }
+});
+
+test('a flight of the AI that waits to be called has no hour to start at: nothing is said, and it is not taken for the user\'s', () => {
+  const order = with4({ seed: 'C1' });
+  let state = play(order, syria).after;
+  const [{ id }] = inSlot(state, 'flight2');
+  state = changed(state, [{ op: 'set_group', input: { groupId: id, lateActivation: true } }]);
+  for (const seed of ['C2', 'C3', 'C4']) {
+    const { after, result } = play(again(order, 'flight2', id, seed), syria, state);
+    assert.deepEqual(codes(result).filter((code) => ['FLIGHT_WITHOUT', 'OWN_HOUR', 'ROUTE_KEPT'].includes(code)), []);
+    const flight = byId(after, id);
+    assert.ok(flight.lateActivation && flight.route[1].timeLocked);
+    state = after;
+  }
 });

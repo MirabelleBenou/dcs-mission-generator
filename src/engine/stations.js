@@ -122,7 +122,9 @@ export function planEscort(need, { route: { points, last }, kmh }, before = 0) {
   }))).sort((a, b) => a.score - b.score);
   const best = ways[before % 2];
   const isBeside = (i) => i > best.key && i <= best.last;
-  return { ...best, avoidableM: ownFire(best, need.circles), points: best.points.map((p, i) => (isBeside(i) ? { ...p, kmh } : p)) };
+  const paceAt = (i) => along[i - best.key].kmh ?? kmh;
+  const paced = best.points.map((p, i) => (isBeside(i) ? { ...p, kmh: paceAt(i) } : p));
+  return { ...best, avoidableM: ownFire(best, need.circles), points: paced };
 }
 
 /** What an escort meets on its own, before it joins the others and after it leaves them: between the two, the way is theirs. */

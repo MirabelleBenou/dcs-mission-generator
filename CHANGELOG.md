@@ -26,6 +26,9 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **A map in the briefing of DCS**, if you tick it: the objective, the threats and their range, the ways, the bases, as precise as what the players are told. It joins the pictures that the mission has; not seen in the game yet.
 - A work that an older version kept on the device is given with its briefing and its drawings up to date.
 - A briefing that would run over 6,000 characters for a side tells twelve flights, all those whose lines you corrected first, and counts the others. The Mission Plan file still has the way of each.
+- The timeline and "Who does what" are there for patrols alone too, and for a flight whose route you drew or locked, at the hours of that route. The draw says when it comes apart from the others, or goes somewhere else.
+- Said as well: a flight that stays in the air longer than its fuel lets.
+- **What you change on a flight holds**: "engines running" and "on the runway" stay from draw to draw, on its new base too. A flight armed against radars that starts too late for the others says so. When the session is too short for the others to wait for a flight, the draw says that, and not that the flight itself has no time. A flight of the AI that waits to be called keeps its hours.
 
 ## MG-V0.2.0 â€” 2026-12-28
 

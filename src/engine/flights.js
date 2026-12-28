@@ -66,7 +66,7 @@ function flightInMission(groupId, mission, tables) {
   const startsS = Math.round(group.route[0]?.etaS ?? 0);
   return {
     group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: isMovable ? null : at, at,
-    routable, isMovable, startsS, opensS: isHourOurs(group, written, startsS) ? 0 : startsS,
+    routable, isMovable, startsS, opensS: group.lateActivation || isHourOurs(group, written, startsS) ? 0 : startsS,
     ...(written && { lastNote: written, ...(written.role && { lastRole: written.role }) }), isStartOurs: isStartOurs(group, written),
   };
 }
