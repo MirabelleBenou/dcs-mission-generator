@@ -99,18 +99,20 @@ export function missionToGive(app) {
   return withF10(told.state, { tables: loadTables(), side: sideOfPlayers(app) });
 }
 
-/** The same with the maps of its briefing, that only the browser can turn into pictures: a mission is given without them if it cannot. */
+/**
+ * The same with the maps of its briefing, that only the browser can turn into pictures. A mission is given without them if it cannot, and
+ * `lacksMaps` says so.
+ */
 export async function missionWithMaps(app) {
   const written = missionToGive(app);
   if (!written.ok || (written.state === app.store.state && !app.isTouched())) return written;
   const { blue, red } = dcsMaps(written.state, toldWith(app)), draw = async svg => svg && pngOf(svg, SIZE_PX);
-  let maps = { blue: null, red: null };
+  const tables = loadTables();
   try {
-    maps = { blue: await draw(blue), red: await draw(red) };
+    return withMaps(written.state, { tables, maps: { blue: await draw(blue), red: await draw(red) } });
   } catch {
-    message(t('briefingMap.failed'));
+    return { ...withMaps(written.state, { tables, maps: { blue: null, red: null } }), lacksMaps: true };
   }
-  return withMaps(written.state, { tables: loadTables(), maps });
 }
 
 function withBriefing(app) {
@@ -154,7 +156,8 @@ export const mizOutput = {
       const written = await missionWithMaps(app);
       if (!written.ok) return sayRefusal(written.error);
       giveFile(name, await saveMiz(written.state));
-      done(name);
+      if (written.lacksMaps) message(t('briefingMap.failed'));
+      else done(name);
     } catch (error) {
       if (typeof error.code !== 'string') throw error;
       sayRefusal(error);

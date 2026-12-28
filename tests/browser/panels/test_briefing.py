@@ -134,6 +134,14 @@ def test_a_file_that_has_our_map_loses_it_when_it_is_no_longer_wanted(online, tm
     assert map_of(given(mission)) is None
 
 
+def test_a_browser_that_cannot_draw_the_map_still_gives_the_mission_and_says_so(online):
+    mission = online().with_terrain().draw('TIR-1')
+    mission.ask('set_briefing_line', key='dcs.map', text='yes')
+    mission.page.evaluate("void (HTMLImageElement.prototype.decode = () => Promise.reject(new DOMException('no', 'EncodingError')))")
+    assert map_of(given(mission)) is None
+    assert mission.page.locator('#toast').text_content() == mission.text('briefingMap.failed')
+
+
 def test_the_notes_are_copied_and_say_the_radio_commands(online):
     mission = online().with_terrain().draw('APPUI-1', genre='support')
     page = mission.page
