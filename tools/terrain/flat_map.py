@@ -57,15 +57,15 @@ def is_enlarged(image):
 
 
 def road_colours(image):
-    """Marks the pixels that are surely a road, and those that are likely one: half of a blend with the ground."""
+    """Marks the pure pixels of the roads, which are surely one, and those that are likely one: half of a blend with the ground."""
     red, green, blue = channels(image)
-    sure = (red >= 120) & (100 * green < 64 * red) & (100 * blue < 34 * red)
-    if is_enlarged(image):      # its roads are paler; at zoom 14 a power line over a village has that colour
-        sure |= (red >= 126) & (green <= 96) & (blue >= 20) & (blue <= 34)
-    likely = (red >= 118) & (green <= 114) & (blue >= 22) & (100 * blue < 48 * red) & (100 * green < 92 * red)
     brown = (green - blue >= NOT_RED) & drawn(image)
     core = (green <= 96) & (red >= 148) & (blue <= 34)
-    return (sure * np.uint8(SURE) | (sure | likely) * np.uint8(LIKELY) | core * np.uint8(CORE)) * brown
+    pale = (red >= 120) & (100 * green < 64 * red) & (100 * blue < 34 * red)
+    # the edge of a house or a power line, over a village, may have a pale colour; in an enlarged tile the roads are never pure
+    sure = core | pale | (red >= 126) & (green <= 96) & (blue >= 20) & (blue <= 34) if is_enlarged(image) else core
+    likely = pale | sure | (red >= 118) & (green <= 114) & (blue >= 22) & (100 * blue < 48 * red) & (100 * green < 92 * red)
+    return (sure * np.uint8(SURE) | likely * np.uint8(LIKELY) | core * np.uint8(CORE)) * brown
 
 
 def covered(image, classes):

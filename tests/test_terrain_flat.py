@@ -18,7 +18,7 @@ import theatres  # noqa: E402
 import tiles  # noqa: E402
 
 MEADOW, WOODS, VILLAGE, SEA = (109, 157, 106), (93, 137, 91), (0, 131, 198), (197, 186, 126)      # blue, green, red
-BROWN, TRACK, HOUSE, WIRE, CONTOUR = (0, 77, 168), (8, 12, 9), (37, 37, 37), (87, 120, 86), (86, 131, 98)
+BROWN, TRACK, HOUSE, WIRE, CONTOUR, BORDER = (0, 77, 168), (8, 12, 9), (37, 37, 37), (87, 120, 86), (86, 131, 98), (40, 72, 142)
 
 
 @pytest.fixture
@@ -39,7 +39,8 @@ class FlatMap(Map):
 
 
 def flat_sheet():
-    """A village and a wood by a river, a main road that a bridge takes over it, a small road, a railway, a power line."""
+    """A village and a wood by a river, a main road that a bridge takes over it, a small road, a railway,
+    a power line, a border and the sea."""
     sheet = FlatMap()
     sheet.patch(VILLAGE, (200, 1800), (1200, 1800), (1200, 2900), (200, 2900))
     sheet.patch(WOODS, (2200, 1800), (3000, 1800), (3000, 2900), (2200, 2900))
@@ -47,11 +48,14 @@ def flat_sheet():
         sheet.line(CONTOUR, 1, (2200, y), (3000, y + 40))
     sheet.line(SEA, 9, (-900, 1000), (4100, 1000))
     sheet.line(SEA, 2, (2700, -900), (2700, 900))                                   # a stream, 16 m wide
-    sheet.line(BROWN, 4, (1600, -900), (1600, 4100))                                # the main road
-    sheet.line(HOUSE, 4, (1600, 950), (1600, 1050))                                 # its bridge
-    sheet.line(BROWN, 1, (1600, 2350), (600, 2350), (600, 4100))                    # a small one, through the village
+    sheet.line(BROWN, 5, (-900, 4000), (4100, 4000))                                # the coast
+    for x in (1600, 1608):                                                          # two pixels, where OpenCV would draw three
+        sheet.line(BROWN, 1, (x, -900), (x, 3900))                                  # the main road
+        sheet.line(HOUSE, 1, (x, 950), (x, 1050))                                   # its bridge
+    sheet.line(BROWN, 1, (1600, 2350), (600, 2350), (600, 3900))                    # a small one, through the village
     sheet.line(TRACK, 1, (1900, -900), (1900, 4100))
     sheet.line(WIRE, 1, (-900, 3100), (4100, 1300))
+    sheet.line(BORDER, 2, (-900, 3300), (4100, 3300))                               # as zoom 13 draws one between two countries
     for x in range(300, 1100, 100):
         sheet.patch(HOUSE, (x, 2000), (x + 40, 2000), (x + 40, 2070), (x, 2070))
     sheet.patch(HOUSE, (2450, 510), (2456, 510), (2456, 516), (2450, 516))          # a house alone in the fields
@@ -85,6 +89,7 @@ def test_on_a_flat_map_the_roads_the_railways_and_the_bridges_are_read(monkeypat
     nodes, edges = graph.build(lines, main.tolist())
     assert len(graph.components(len(nodes), edges)[1]) == 1, 'the bridge joins the two sides of the river'
     wide = np.concatenate([line for line, is_main in zip(lines, main) if is_main])
+    assert np.concatenate(lines)[:, 1].max() < WEST + 3930, 'the coast is no road'
     assert main.sum() == 2 and abs(wide[:, 0] - SOUTH - 1600).max() < 15, 'the main road is the wide one, as long as it goes'
     with np.load(tmp_path / 'rails.npz') as f:
         assert abs(f['points'][:, 0] - SOUTH - 1900).max() < 12
