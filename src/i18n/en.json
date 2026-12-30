@@ -2351,6 +2351,8 @@
  "retarget.text.other": "Without another target, these groups will attack nothing.",
  "retarget.nearest": "The closest to the objective: {target}, {distance} away.",
  "retarget.nearestToIt": "The closest to there: {target}, {distance} away.",
+ "retarget.given": "New target: {target}.",
+ "retarget.radar": "A group with a radar, for a SEAD flight: {target}, {distance} away.",
  "retarget.others": "Also named by: {list}.",
  "retarget.give": "Give {flights} another target",
  "retarget.onMap": "Choose it on the map",

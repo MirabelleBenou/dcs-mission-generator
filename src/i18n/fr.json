@@ -2351,6 +2351,8 @@
  "retarget.text.other": "Sans autre cible, ces groupes n’attaqueront rien.",
  "retarget.nearest": "La plus proche de l’objectif : {target}, à {distance}.",
  "retarget.nearestToIt": "La plus proche de là : {target}, à {distance}.",
+ "retarget.given": "Nouvelle cible : {target}.",
+ "retarget.radar": "Un groupe à radar, pour un vol SEAD : {target}, à {distance}.",
  "retarget.others": "Cité aussi par : {list}.",
  "retarget.give": "Donner une autre cible à {flights}",
  "retarget.onMap": "La choisir sur la carte",

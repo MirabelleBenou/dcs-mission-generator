@@ -6,7 +6,7 @@ import { giveBack, inHand, lookAfter, refuseAgain, refusedIn } from './hand.js';
 import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
-import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap } from './rp.js';
+import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap, yieldMap } from './rp.js';
 import { editingBar } from './tools.js';
 
 /**
@@ -63,6 +63,7 @@ export function buildShell(app, page) {
   const render = () => {
     hand.isDone();
     document.body.dataset.mgView = app.onMap ? 'map' : 'panel';
+    yieldMap(!app.onMap);
     drawTabs(app, sideTabs, page.panels, app.panel, id => t(`tab.${id}`));
     drawTabs(app, bottomTabs, [first, mapTab, ...others], app.onMap ? 'map' : app.panel, id => t(`tab.${id}.short`), true);
     drawPanel(app, page, content);

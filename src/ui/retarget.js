@@ -1,9 +1,11 @@
 /** What goes away was the target of a flight, or of guns: they are given another one in the same gesture, or are left without. */
 import { distance } from '../core/geo.js';
+import { hasRadar } from '../core/job-roles.js';
+import { loadTables } from '../core/tables.js';
 import { groupById, groups, tasksAt } from '../core/views.js';
 import { el } from './dom.js';
 import { t } from './i18n.js';
-import { button, openWindow } from './kit.js';
+import { button, message, openWindow } from './kit.js';
 import { groupTitle, objectiveOf } from './titles.js';
 import { distanceText } from './units.js';
 import { listText } from './words.js';
@@ -36,19 +38,27 @@ function goneWith(state, refs) {
 export const aimedAt = (attacks, { id, units }, unitId = units[0].id) => attacks.map(({ groupId, index, taskIndex, field }) =>
   ({ op: 'change_task', input: { groupId, index, taskIndex, params: { [field]: field === 'targetId' ? id : unitId } } }));
 
+/** A group with a radar: what a flight sent against the air defences is there for. */
+export const isRadarSite = ({ category, units }) => category === 'vehicle' && units.some(({ type }) => hasRadar(loadTables(), type));
+
+const hunts = (state, attacks) => attacks.some(({ groupId }) => groupById(state, groupId).task === 'SEAD');
+
 /**
  * The enemies that could be attacked instead, the closest to the objective first; to what goes away, when that is the objective.
+ * For a SEAD flight, those with a radar come before the others.
  * @returns {{ group: Object, distanceM: number, isObjective: boolean }[]}
  */
 export function othersNear(state, refs, attacks) {
   const { targetId, unitId } = goneWith(state, refs), { side } = groupById(state, attacks[0].groupId), objective = objectiveOf(state);
   const isGone = ({ id, units }) => targetId.has(id) || units.every(unit => unitId.has(unit.id));
   const isLost = objective?.ref.kind === 'group' && targetId.has(objective.ref.id), all = groups(state);
+  const isSead = hunts(state, attacks);
   const from = objective && !isLost ? objective : all.find(({ id, units }) => targetId.has(id) || units.some(unit => unitId.has(unit.id)));
   return all.filter(group => group.side !== side && group.side !== 'neutrals' && ['vehicle', 'ship'].includes(group.category)
     && !isGone(group))
     .map(group => ({ group, distanceM: distance(group, from), isObjective: from === objective }))
-    .toSorted((a, b) => a.distanceM - b.distanceM).slice(0, TRIED);
+    .toSorted((a, b) => (isSead && isRadarSite(b.group) - isRadarSite(a.group)) || a.distanceM - b.distanceM)
+    .slice(0, TRIED);
 }
 
 /**
@@ -70,15 +80,33 @@ export const askNewTarget = (session, { refs, attacks, others, run }) => new Pro
   const { job, field } = attacks[0];
   const { close } = openWindow({ title: t('retarget.title', who), onClose: () => answer(false), body: [
     el('p', {}, t('retarget.text', who)),
-    near && el('p', {}, t(near.isObjective && !near.distanceM ? 'retarget.objective' : near.isObjective ? 'retarget.nearest'
-      : 'retarget.nearestToIt', { target: groupTitle(near.group), distance: distanceText(near.distanceM) })),
+    near && el('p', {}, t(whyNear(near, hunts(state, attacks)), { target: groupTitle(near.group),
+      distance: distanceText(near.distanceM) })),
     others && el('p', {}, t('retarget.others', { list: others }))].filter(Boolean),
   actions: [
     choice(t('retarget.leave', who), () => give([])),
     session.pickTarget && choice(t('retarget.onMap'), () => session.pickTarget(job, field, value => run(attacks.map(attack =>
       ({ op: 'change_task', input: { ...placeOf(attack), params: { [attack.field]: value } } }))))),
-    near && choice(t('retarget.give', who), () => give(aimedAt(attacks, near.group)), true),
+    near && choice(t('retarget.give', who), () => {
+      give(aimedAt(attacks, near.group));
+      sayGiven(session.store, state, groupTitle(near.group));
+    }, true),
   ].filter(Boolean) });
 });
+
+/** The text that says why this one is proposed. */
+function whyNear({ group, distanceM, isObjective }, isSead) {
+  if (isSead && isRadarSite(group)) return 'retarget.radar';
+  if (!isObjective) return 'retarget.nearestToIt';
+  return distanceM ? 'retarget.nearest' : 'retarget.objective';
+}
+
+/** The new target in a word, with the way back to before anything went away. */
+function sayGiven(store, before, target) {
+  if (store.state === before) return;
+  message(t('retarget.given', { target }), { kind: 'done', action: { label: t('undo'), run: () => {
+    while (store.canUndo && store.state !== before) store.undo();
+  } } });
+}
 
 const placeOf = ({ groupId, index, taskIndex }) => ({ groupId, index, taskIndex });
