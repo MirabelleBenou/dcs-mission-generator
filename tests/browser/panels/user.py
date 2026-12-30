@@ -185,6 +185,13 @@ def open_miz(mission, path):
 
 # ---- several flights that work together
 
+def players_everywhere(mission):
+    """Players take the flights that « Compose for me » gives to the AI."""
+    mission.unfold()                                                  # several flights are a line each
+    for i in (1, 2, 3):
+        mission.field(f'order.crew.{i}=players').click()
+
+
 def draw_together(mission, preset='full', seed='TIR-1', before=None):
     """A mission of several flights: drawn from one of the sets that are ready, with the note of who does what. `before`: what is changed in
     the order first."""

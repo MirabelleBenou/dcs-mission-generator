@@ -1,11 +1,11 @@
 """The frequency that the players share, on the screen: one touch puts back what somebody took out of a channel."""
-from user import draw_together
+from user import draw_together, players_everywhere
 
 
 def test_the_briefing_no_longer_tells_a_frequency_that_a_flight_has_lost_until_the_check_gives_it_back(online):
     mission = online().with_terrain()
     page = mission.page
-    draw_together(mission)                                            # players fly them all
+    draw_together(mission, before=players_everywhere)
     team = page.evaluate('missionGenerator.store.state.meta.generator.summary.package')
     mhz, lost = team['commonMhz'], team['flights'][1]['name']
     said = f'{mhz:.3f}'.replace('.', ',') + ' MHz'

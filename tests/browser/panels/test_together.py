@@ -6,7 +6,7 @@ import re
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
-from user import draw_together
+from user import draw_together, players_everywhere
 
 
 def cards(mission):
@@ -258,7 +258,7 @@ def test_the_timeline_reads_in_each_theme_without_its_colours(online):
 def test_the_briefing_gives_the_hours_of_the_timeline(online):
     mission = online().with_terrain()
     page = mission.page
-    draw_together(mission)
+    draw_together(mission, before=players_everywhere)
     said = lines(mission).evaluate_all('list => list.map(e => e.getAttribute("aria-label"))')
     mission.tab('briefing')
     table = page.locator('.mg-briefing section', has=page.get_by_role('heading', name='Qui fait quoi')).locator('.mg-line')
