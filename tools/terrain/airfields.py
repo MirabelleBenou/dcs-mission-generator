@@ -16,7 +16,10 @@ def runway(names, geometry):
 
 
 def stand(s, sheltered):
-    """One parking stand; `id` is the number a mission file uses, `name` the one the player reads. The game does not always say the height."""
+    """One parking stand; `id` is the number a mission file uses, `name` the one the player reads.
+
+    The game does not always say the height.
+    """
     height = s['height'] if s['height'] is None else round(s['height'], 1)
     return {'id': s['crossroad_index'], 'name': s['name'], 'x': round(s['x'], 1), 'y': round(s['z'], 1),
             'plane': s['plane'], 'helicopter': s['heli'], 'sheltered': s['crossroad_index'] in sheltered,
