@@ -1,4 +1,4 @@
-/* The panels, the home page, "Finish…": what is not a brick of page.css. */
+/* The panels, the home page, "Save…": what is not a brick of page.css. */
 
 .mg-status:empty { display: none; }
 .mg-status { flex: none; padding: 10px 18px; border-bottom: 1px solid var(--mg-line); background: var(--mg-chosen); font-size: 13px; }
@@ -285,7 +285,7 @@ p.mg-label { margin-top: 14px; }
 .mg-map-picture { display: block; width: 100%; max-width: 600px; height: auto; margin: 8px 0; border-radius: var(--mg-radius); }
 .mg-unread { margin: 0; padding: 6px 0; color: var(--mg-text-2); overflow-wrap: anywhere; }
 
-/* ---------- home, "Finish…" ---------- */
+/* ---------- home, "Save…" ---------- */
 .mg-kept { padding-bottom: 10px; }
 .mg-kept-line { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px 18px; }
 .mg-kept-line .mg-card { flex: 1; min-width: 0; }

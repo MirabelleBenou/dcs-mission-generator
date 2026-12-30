@@ -110,20 +110,33 @@ export function field({ label, control, around = control, help, hideLabel }) {
  * Gives a control its `refuse(reason, isAgain)`: what was typed stays, marked, with the reason, and the caret goes back in it. The mark
  * goes away with the next letter. `isAgain`: it is only shown again, and the hand may be elsewhere.
  * @param {HTMLElement} control
+ * @param {HTMLElement} [reason]  that of the control beside, when both share a line
  * @returns {HTMLElement}  the line of the reason, to put right under the control
  */
-export function refusable(control) {
+export function refusable(control, reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true })) {
   control.id ||= newId();
-  const reason = el('p', { class: 'mg-refusal', id: `${control.id}-why`, role: 'alert', hidden: true });
-  control.refuse = (why, isAgain = false) => {
-    reason.textContent = why;
-    reason.hidden = !why;
+  reason.id ||= `${control.id}-why`;
+  let refused = null;
+  const show = why => {
+    if (why || control.getAttribute('aria-invalid') === 'true') {
+      reason.textContent = why;
+      reason.hidden = !why;
+    }
     control.setAttribute('aria-invalid', String(Boolean(why)));
     if (why) control.setAttribute('aria-describedby', reason.id);
     else control.removeAttribute('aria-describedby');
+  };
+  control.refuse = (why, isAgain = false) => {
+    refused = why && { text: control.value, why };
+    show(why);
     if (why && !isAgain) keepInHand(control);
   };
-  control.addEventListener('input', () => control.refuse(''));
+  // the same text typed once more is no change for the browser, which tells nobody
+  const isSame = () => refused && control.value === refused.text && control.getAttribute('aria-invalid') !== 'true';
+  const leave = () => { if (isSame()) control.refuse(refused.why); };
+  control.addEventListener('input', () => show(''));
+  control.addEventListener('blur', leave);
+  control.addEventListener('keydown', ({ key }) => key === 'Enter' && leave());
   return reason;
 }
 

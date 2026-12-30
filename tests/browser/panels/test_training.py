@@ -1,4 +1,4 @@
-"""« Un entraînement », in « Terminer… »: the same flights against another enemy, as a file; the mission that is open does not move."""
+"""« Un entraînement », in « Sauvegarder… »: the same flights against another enemy, as a file; the mission that is open does not move."""
 import re
 import zipfile
 

@@ -18,8 +18,14 @@ def test_the_notices_are_one_touch_away_from_the_panel_and_from_the_map(online, 
     said = window.inner_text()
     assert ATTRIBUTION in re.sub(r'\s+', ' ', said)
     assert window.get_by_role('link', name='https://github.com/MirabelleBenou/dcs-mission-plan', exact=True).is_visible()
-    assert page.evaluate('missionGenerator.terrain.credits') in said
-    assert all(source in said for source in page.evaluate('missionGenerator.terrain.sources'))
+    # the terrain says its sources in English; the page says them in its own language, and none is left out
+    credits, sources = (page.evaluate(f'missionGenerator.terrain.{name}') for name in ('credits', 'sources'))
+    shown = window.locator('section', has=page.get_by_role('heading', name=mission.text('about.terrain'), exact=True))
+    assert mission.text('source.credits') in said and shown.locator('li').count() == len(sources)
+    if mission.text('source.credits') == credits:
+        assert all(source in said for source in sources)
+    else:
+        assert shown.locator('[lang=en]').count() == sum(source.startswith('syria-') for source in sources)
     for words in (page.evaluate('MG_BUILD.version'), 'https://github.com/MirabelleBenou/dcs-mission-generator', 'AGPL', 'pydcs',
                   'LGPL-3.0-or-later', '© Eagle Dynamics', 'Copyright (C) 2026 MirabelleBenou', mission.text('about.dcs.text')):
         assert words in said, words

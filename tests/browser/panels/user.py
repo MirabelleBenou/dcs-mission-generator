@@ -2,6 +2,7 @@
 import json
 import re
 
+from checks import unfold_the_bar
 from common import ROOT
 
 TEXTS = {code: json.loads((ROOT / 'src' / 'i18n' / f'{code}.json').read_text(encoding='utf-8')) for code in ('fr', 'en')}
@@ -23,6 +24,7 @@ class Mission:
         return re.sub(r'\{(\w+)\}', lambda m: str(values[m[1]]), self.texts[key])
 
     def button(self, key, **values):
+        unfold_the_bar(self.page, self.text(key, **values))
         return self.page.get_by_role('button', name=self.text(key, **values), exact=True)
 
     def in_panel(self, key, **values):

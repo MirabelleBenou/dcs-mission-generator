@@ -2,6 +2,7 @@
 import base64
 import json
 
+from checks import unfold_the_bar
 from common import ROOT
 import bundle
 
@@ -103,6 +104,7 @@ class Editor:
             self.page.locator('.mg-tool-options').get_by_role('radio', name=TEXTS['side.blue']).click()
 
     def button(self, key):
+        unfold_the_bar(self.page, TEXTS[key])
         return self.page.locator('.mg-tools').get_by_role('button', name=TEXTS[key], exact=True)
 
     def mark(self, grip):

@@ -1959,7 +1959,7 @@
  "source.tiles": "DCS F10 map tiles, zoom {zoom}",
  "source.tilesOfTwo": "DCS F10 map tiles, zooms {one} and {two}",
  "source.relief": "DCS relief tiles, zoom {zoom}",
- "source.shelters": "Parking stands under a shelter: from the footprint of the shelters of the scenery, in the DCS mission editor",
+ "source.shelters": "Parking stands inside the footprint of a hardened, covered, open, double or multi-bay shelter object of the scenery of the DCS mission editor (footprints learned from the stands)",
  "about.map": "Map background shown",
  "about.madeWith": "Made with",
  "about.pydcs": "map projections, unit types, loadouts",

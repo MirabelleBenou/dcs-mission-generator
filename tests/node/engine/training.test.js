@@ -28,7 +28,7 @@ const flightNames = (state) => groups(state).filter((g) => g.meta?.role === 'fli
 const realOrder = (changes = {}) => orderWith({ period: 'modern', sessionMin: 90, seed: 'REAL-7', lang: 'fr',
   players: { flights: FOUR }, ...changes });
 const real = (changes = {}) => play(realOrder(changes), syria).after;
-/** As « Terminer » gives it: with its briefing in it. */
+/** As « Sauvegarder… » gives it: with its briefing in it. */
 const fileOf = async (state, intel = 'known') => {
   const written = withDcsTexts(state, { tables, terrain: syria, lang: 'fr', intel });
   assert.ok(written.ok, JSON.stringify(written.error));

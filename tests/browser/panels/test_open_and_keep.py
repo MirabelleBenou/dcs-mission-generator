@@ -14,10 +14,10 @@ def contents(path):
 
 
 def give(mission, output='miz'):
-    """The file of an output of « Terminer… »."""
+    """The file of an output of « Sauvegarder… »."""
     mission.page.locator('.mg-foot .mg-primary').click()
     with mission.page.expect_download() as download:
-        mission.page.locator('.mg-window').get_by_role('button', name=mission.texts[f'output.{output}.title']).click()
+        mission.page.locator('.mg-window').get_by_role('button', name=mission.texts[f"output.{output}.{'save' if output == 'miz' else 'title'}"]).click()
     mission.page.keyboard.press('Escape')
     return download.value
 
