@@ -212,9 +212,12 @@ def test_the_arrows_on_the_screen_slide_the_ground_as_long_as_they_are_held(page
     assert 80 < step < 140 and abs(view.foot()[1] - y) < 6
     arrow = view.view.locator('[name="view3d.right"]').bounding_box()
     view.press_at(arrow['x'] + 20, arrow['y'] + 20)
-    view.page.wait_for_timeout(700)
+    for _ in range(100):                                          # a busy machine draws few pictures: held long enough, it goes on
+        view.page.wait_for_timeout(100)
+        if view.foot()[0] < x - 1.5 * step:
+            break
     view.release()
-    assert view.foot()[0] < x + step - 1.5 * step
+    assert view.foot()[0] < x - 1.5 * step, 'one step only'
     stopped = view.foot()
     view.page.wait_for_timeout(300)
     assert view.foot() == stopped
