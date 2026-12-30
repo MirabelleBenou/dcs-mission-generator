@@ -12,9 +12,12 @@ import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, missingIn, newSeed, orderFor, redrawnIn, withPad,
+  withPlaces } from './asked.js';
 import { watchDraw } from './drawn.js';
 import { orderForm } from './order_form.js';
+import { askFor, goTo } from './order_yours.js';
+import { noteUsual, withUsual } from './usual.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
 const BUTTON = 'generate';
@@ -38,12 +41,14 @@ export function createGenerator(app, terrain) {
 
   const refresh = () => app.show('mission');
   const set = changes => {
+    const before = order;
     order = { ...order, ...changes };
+    noteUsual(before, order);
     refresh();
   };
   const open = () => {
     isOpen = true;
-    if (app.store) order = orderFor(app.store.state, order);
+    order = app.store ? withUsual(app.store.state, orderFor(app.store.state, order)) : withUsual(null, order);
     app.session?.selection.set(null);
     refresh();
   };
@@ -116,6 +121,14 @@ export function createGenerator(app, terrain) {
     });
   }
 
+  /** « Generate », or the first thing that it still needs: a touch goes there. */
+  function generateButton() {
+    const [lack] = missingIn(app.store?.state, order);
+    if (lack && !whyNot()) return button({ label: askFor(lack), primary: true, name: BUTTON, onClick: () => goTo(lack, refresh) });
+    return button({ label: labelOf(t('order.generate')), icon: 'dice', primary: true, name: BUTTON, disabled: Boolean(whyNot()),
+      onClick: () => whenReady(() => generate(order)) });
+  }
+
   return {
     another,
     fromPad,
@@ -132,8 +145,7 @@ export function createGenerator(app, terrain) {
     render: () => orderForm(app, order, set, whyNot()),
     foot: () => [
       button({ label: t('order.back'), onClick: close }),
-      button({ label: labelOf(t('order.generate')), icon: 'dice', primary: true, name: BUTTON, disabled: Boolean(whyNot()),
-        onClick: () => whenReady(() => generate(order)) }),
+      generateButton(),
     ],
   };
 }

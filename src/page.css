@@ -105,8 +105,11 @@ body[data-theme] aside#panel#panel {
 .mg-card small { margin-top: 2px; }
 button.mg-card { border-style: solid; cursor: pointer; }
 /* a finger leaves its hover behind: a card would look chosen */
-@media (hover: hover) { button.mg-card:hover { border-color: var(--mg-accent) !important; } }
+@media (hover: hover) { button.mg-card:enabled:hover { border-color: var(--mg-accent) !important; } }
 button.mg-card > .mg-icon { color: var(--mg-accent); }
+/* what it would do can be read all the same */
+button.mg-card:disabled { border-style: dashed; cursor: default; }
+button.mg-card:disabled > .mg-icon { color: var(--mg-text-2); }
 button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important; background: var(--mg-chosen); }
 .mg-planned { font-style: italic; white-space: nowrap; }
 

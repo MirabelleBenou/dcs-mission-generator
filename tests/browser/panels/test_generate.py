@@ -5,6 +5,7 @@ import re
 import pytest
 
 from checks import OVERFLOW
+from user import HIND
 
 
 def groups(mission):
@@ -311,6 +312,7 @@ def test_the_whole_way_with_the_keyboard(online):
     page, press = mission.page, mission.page.keyboard.press
     page.get_by_role('button', name=mission.texts['start.generate.title']).focus()
     press('Enter')
+    mission.fly(**HIND)
     mission.field('order.period=coldWar').focus()
     press('ArrowRight')
     assert mission.field('order.period=modern').get_attribute('aria-checked') == 'true'
@@ -432,4 +434,5 @@ def test_each_flight_has_a_role_and_someone_to_fly_it(online, width, touch):
         mission.tab('mission')
     mission.unfold()
     mission.button('list.changeOrder').click()
-    assert '4 × Mirage F1CE (CAP, IA), 4 × Mi-24P' in page.locator('.mg-panel').inner_text().replace('\u00a0', ' ')
+    said = page.locator('.mg-panel').inner_text().replace('\u00a0', ' ')
+    assert '4 × Mirage F1CE (CAP, IA)' in said and '4 × Mi-24P (pilotes)' in said
