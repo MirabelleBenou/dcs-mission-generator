@@ -199,14 +199,14 @@ def test_a_file_that_is_no_mission_is_refused_in_one_sentence(online, small_miz,
 def test_a_mission_of_another_theatre_opens_without_a_terrain_and_says_it(online, small_miz):
     mission = online().with_terrain()
     page = mission.page
-    open_miz(mission, small_miz('Ailleurs', theatre='Caucasus'))
+    open_miz(mission, small_miz('Ailleurs', theatre='Kola'))
     line = page.locator('.mg-status', has_text=mission.text('terrain.unknown.text'))
     line.wait_for()
-    assert page.evaluate('[RPMM.state().theatre, missionGenerator.terrain]') == ['Caucasus', None]
+    assert page.evaluate('[RPMM.state().theatre, missionGenerator.terrain]') == ['Kola', None]
     assert mission.run('set_group', {'groupId': 4, 'name': 'Chars'})
     mission.tab('settings')
-    mission.fill('settings.name', 'Au Caucase')
-    assert contents(give(mission).path())['theatre'] == b'Caucasus'
+    mission.fill('settings.name', 'À Kola')
+    assert contents(give(mission).path())['theatre'] == b'Kola'
     mission.tab('mission')
     mission.button('mission.close').click()
     page.wait_for_function("missionGenerator.terrain && RPMM.state().theatre === 'Syria'")

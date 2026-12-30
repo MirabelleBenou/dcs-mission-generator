@@ -7,6 +7,7 @@ from common import ROOT
 import build_mission_generator as builder
 import bundle
 
+AIRFIELDS = {'Caucasus': 21, 'GermanyCW': 247, 'Syria': 224}
 INDEX = json.loads((ROOT / 'data' / 'terrain' / 'index.json').read_text(encoding='utf-8'))
 
 
@@ -18,7 +19,7 @@ def test_it_has_its_terrain_without_a_network_and_without_the_device(open_page, 
     page.on('request', lambda request: asked.append(request.url))
     page.goto(offline_page.as_uri())
     page.wait_for_function('window.missionGenerator?.terrain')
-    assert page.evaluate('[missionGenerator.terrain.theatre, missionGenerator.terrain.airfields.length > 50]') == [theatre, True]
+    assert page.evaluate('[missionGenerator.terrain.theatre, missionGenerator.terrain.airfields.length]') == [theatre, AIRFIELDS[theatre]]
     assert page.locator('#theatre option').evaluate_all('all => all.map(one => one.value)') == [theatre]
     assert asked == [offline_page.as_uri()]
     page.wait_for_timeout(300)

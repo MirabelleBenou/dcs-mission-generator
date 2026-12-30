@@ -66,7 +66,7 @@ def test_the_list_counts_what_it_shows(online):
 
 def test_what_nobody_could_look_at_is_not_good(online, small_miz):
     mission = online()
-    open_miz(mission, small_miz('Ailleurs', theatre='Caucasus'))
+    open_miz(mission, small_miz('Ailleurs', theatre='Kola'))
     page = mission.page
     head = page.locator('.mg-section', has_text=mission.text('mission.checks')).first
     checks = mission.ask('check_mission')

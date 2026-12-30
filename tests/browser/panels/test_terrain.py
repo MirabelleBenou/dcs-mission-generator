@@ -132,6 +132,6 @@ def test_without_a_terrain_the_order_says_from_the_start_that_nothing_can_be_dra
     mission.start('generate')
     assert mission.text('order.cannot.missing') in cannot.inner_text() and mission.button('order.generate').is_disabled()
     mission.button('order.back').click()
-    open_miz(mission, small_miz('Ailleurs', theatre='Caucasus'))
+    open_miz(mission, small_miz('Ailleurs', theatre='Kola'))
     mission.button('foot.generate').click()
-    assert mission.text('order.cannot.unknown', name='Caucase') in cannot.inner_text() and mission.button('order.generate').is_disabled()
+    assert mission.text('order.cannot.unknown', name='Kola') in cannot.inner_text() and mission.button('order.generate').is_disabled()
