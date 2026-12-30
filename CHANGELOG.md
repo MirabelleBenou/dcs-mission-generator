@@ -13,6 +13,13 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.4.0 — 2026-12-30
+
+- **The hours follow the route.** Move, add or remove a waypoint, change a speed, a base or a start: a flight of a team keeps its hour over the objective and leaves sooner or later, a flight alone keeps its departure. One that cannot be there in time shows its true hour in amber in the timeline, with how late it is and a button to set the others by it. The timeline, « Who does what », the briefing and Mission Plan say the same hour.
+- **Another base from the map.** Drag a flight from its parking onto another airfield, or tap « Base… » and then an airfield or a FARP: each one shows how many free stands it has for this aircraft. The start, the return or both; when a base cannot take the flight, the closest one that can is one tap away. The base stays yours at the next draw.
+- **For every squadron, and for who makes the mission**: the order begins with the mission (kind, side, period, length), then the main flight, then the supporting flights. "Generate" works at once: the aircraft of the main flight is up to the draw, which takes one that suits the kind of mission, the side and the year, shows it on its card and keeps it at the next draws; choose another whenever you like, plane or helicopter, for players or the AI. "Compose for me" gives the AI the roles that the main flight does not have, in aircraft that change with the side, the year and the number of the draw. The device remembers the kind of mission, the side, the period and the length, and puts the last five aircraft used at the top of the lists, that of the "Flight" tool too. An aircraft that attacks nothing is said, with a button that adds an attack flight. Missions made before keep their flights.
+- **An hour that you set yourself stays yours**, from draw to draw: the hours of the generator make way for it, and an hour that cannot be held is refused with the first one that can.
+
 ## MG-V0.3.0 — 2026-12-30
 
 - On a phone or a tablet held upright, leaving the drawing for another tab shows that tab; back to the map, you are drawing again. The flights that the AI flies are listed with the flights.

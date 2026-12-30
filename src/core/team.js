@@ -4,9 +4,11 @@
  *
  * @typedef {{ group: import('./views.js').GroupView, role: import('./roles.js').FlightRole, crew: 'players' | 'ai',
  *   startS: number, takeOffS: number, onStationS: number, untilS: number, atS: number | null, targetId: number | null,
- *   lateS: number, isOld: boolean }} Member  in seconds from the start of the mission: the engines, the take-off, over its place, away from
- *   it; `atS`: over the objective, for those that go there; `targetId`: the group that it goes for, when it does not go over the objective;
- *   `lateS`: what the hours of its route lack to be these; `isOld`: it no longer flies at these hours
+ *   lateS: number, isOld: boolean, isMain: boolean, wantedS: number, gapS: number, key: number | null, noted: number }} Member  in seconds
+ *   from the start of the mission: the engines, the take-off, over its place, away from it; `atS`: over the objective, for those that go
+ *   there; `targetId`: the group that it goes for, when it does not go over the objective; `lateS`: what the hours of its route lack to
+ *   be these; `isOld`: it no longer flies at these hours; `isMain`: the hour of the others is set by it; `wantedS`: when it was to be in
+ *   its place, `gapS`: how much later it is there; `key`: the point of its route where that is; `noted`: its place in the notes
  * @typedef {{ side: string, atS: number, commonMhz: number | null, isOld: boolean, members: Member[] }} Team  `atS`: the hour that all the
  *   others are set by, that of the main flight over the objective; `commonMhz`: the frequency that they share; the members come in the
  *   order in which they arrive
@@ -24,28 +26,32 @@ export function teamOf(state, all) {
     side = order?.side ?? 'blue';
   if (!Number.isFinite(atS) || !Array.isArray(flights)) return null;
   const ours = all.filter((group) => group.side === side && isAircraft(group.category)),
-    members = flights.map((flight) => memberOf(flight, ours, slots ?? {})).filter(Boolean);
+    members = flights.map((flight, noted) => memberOf(flight, ours, { slots: slots ?? {}, noted, atS })).filter(Boolean);
   if (members.length < 2) return null; // alone, a flight says it all in its own lines
   members.sort((a, b) => a.onStationS - b.onStationS || a.group.id - b.group.id);
-  const main = members.filter((member) => member.atS === atS),
+  const main = members.filter(({ isMain }) => isMain),
     // patrols alone have nobody over the objective: their hours are all that there is
-    isOld = flights.some((flight) => flight?.atS === atS) ? main.every((member) => member.isOld) : members.every((member) => member.isOld);
+    hasMain = flights.some((flight) => Number.isFinite(flight?.atS) && wantedOf(flight) === atS),
+    isOld = (hasMain ? main : members).every((member) => member.isOld);
   return { side, atS, commonMhz: Number.isFinite(commonMhz) ? commonMhz : null, isOld, members };
 }
 
 /**
  * The flight that the hour of the others is set by, or else the first one: the one whose way is shown first.
  * @template {{ id: number }} Flight
- * @param {{ atS: number, members: { atS: number | null, id?: number, group?: { id: number } }[] } | null} team
+ * @param {{ members: { isMain: boolean, id?: number, group?: { id: number } }[] } | null} team
  * @param {Flight[]} flights  those that may be it
  * @returns {Flight | null}
  */
 export function mainFlightOf(team, flights) {
-  const mains = (team?.members ?? []).filter(({ atS }) => atS === team.atS).map(({ id, group }) => group?.id ?? id);
+  const mains = (team?.members ?? []).filter(({ isMain }) => isMain).map(({ id, group }) => group?.id ?? id);
   return mains.map((id) => flights.find((flight) => flight.id === id)).find(Boolean) ?? flights[0] ?? null;
 }
 
-function memberOf(flight, ours, slots) {
+/** When a flight was to be in its place, whenever it is there now. */
+const wantedOf = ({ wantedS, atS, onStationS }) => [wantedS, atS, onStationS].find(Number.isFinite);
+
+function memberOf(flight, ours, { slots, noted, atS: teamS }) {
   if (!HOURS.every((name, i) => Number.isFinite(flight?.[name]) && (i === 0 || flight[name] >= flight[HOURS[i - 1]]))) return null;
   if (!FLIGHT_ROLES.includes(flight.role)) return null;
   const ids = [slots[flight.slot]].flat(),
@@ -62,7 +68,9 @@ function memberOf(flight, ours, slots) {
     // the hours of a route that nobody locked leave out the engines, and ours do not
     enginesS = Number.isFinite(flight.lateS) ? flight.lateS : 0,
     hour = atS ?? onStationS,
-    reached = pointAt(group, hour - enginesS);
+    reached = flight.key === null ? null : pointAt(group, hour - enginesS, flight.key),
+    isOld = !reached && (atS !== null || flight.key === null || Boolean(group.meta?.touched)),
+    wantedS = wantedOf(flight);
   return {
     group,
     role,
@@ -71,13 +79,17 @@ function memberOf(flight, ours, slots) {
     targetId: Number.isInteger(flight.targetId) ? flight.targetId : null,
     // to the second: a point that somebody moved a little would else be told a minute away from the hour of its flight
     lateS: reached ? hour - reached.etaS : enginesS,
-    isOld: !reached && (atS !== null || Boolean(group.meta?.touched)),
+    isOld,
+    ...{ isMain: atS !== null && wantedS === teamS, wantedS, gapS: isOld ? 0 : hour - wantedS },
+    ...{ key: reached ? group.route.indexOf(reached) : null, noted },
   };
 }
 
-/** The point that a flight reaches at an hour that was given to it, if its route still has one. */
-function pointAt({ route }, hour) {
-  const away = ({ etaS }) => Math.abs(etaS - hour),
+/** The point that a flight reaches at an hour that was given to it, if its route still has one: the one that was noted, if it does. */
+function pointAt({ route }, hour, key) {
+  const away = ({ etaS }) => Math.abs(etaS - hour);
+  if (key > 0 && route[key] && away(route[key]) <= SAME_HOUR_S) return route[key];
+  const
     [nearest] = [...route].sort((a, b) => away(a) - away(b));
   return nearest && away(nearest) <= SAME_HOUR_S ? nearest : null;
 }

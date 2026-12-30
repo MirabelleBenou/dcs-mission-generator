@@ -133,7 +133,9 @@ export const addWaypoint = defineOp({
       { placement, points } = found,
       at = afterIndex ?? points.length - 1;
     requireIndex(at, points);
-    const result = saveRoute(ctx, found, points.toSpliced(at + 1, 0, newPointAfter(ctx, placement, points[at], point)), {
+    // an aircraft on its stand has no speed yet, and the height of its airfield: the point goes on as the one after it
+    const like = at === 0 && points[1] && isAircraft(placement.category) && isParked(placement.table) ? points[1] : points[at];
+    const result = saveRoute(ctx, found, points.toSpliced(at + 1, 0, newPointAfter(ctx, placement, like, point)), {
       index: at + 1,
     });
     return at + 1 < points.length ? { ...result, warnings: [...result.warnings, ...numberWarnings(placement.table)] } : result;

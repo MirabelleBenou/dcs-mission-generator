@@ -37,13 +37,13 @@ export const planned = version => el('small', { class: 'mg-planned' }, t('planne
 /**
  * A choice with its explanation. Without `onClick` it is not a button: it says which version brings it.
  * @param {{ icon: string, title: string, text: string | Node, onClick?: (event: Event) => void, version?: string, name?: string,
- *   pressed?: boolean }} options  `name`: it keeps the focus when the panel is written again; `pressed`: is it the one of its group that
- *   holds now?
+ *   pressed?: boolean, disabled?: boolean }} options  `name`: it keeps the focus when the panel is written again; `pressed`: is it the one
+ *   of its group that holds now?
  */
-export function card({ icon: picture, title, text, onClick, version, name, pressed }) {
+export function card({ icon: picture, title, text, onClick, version, name, pressed, disabled }) {
   const content = [icon(picture), el('span', {}, el('b', {}, title), el('small', {}, text), !onClick && version && planned(version))];
   if (!onClick) return el('div', { class: 'mg-card' }, ...content);
-  return el('button', { type: 'button', class: 'mg-card', name, 'aria-pressed': pressed === undefined ? null : String(pressed),
+  return el('button', { type: 'button', class: 'mg-card', name, disabled, 'aria-pressed': pressed === undefined ? null : String(pressed),
     onclick: onClick }, ...content);
 }
 
@@ -365,5 +365,6 @@ export function openWindow({ title, body, actions = [], wide, onClose }) {
  */
 export const confirmLoss = options => askBeforeLoss(options);
 
-/** A short message at the bottom of the page: showMessage() of rp.js. @param {string} text @param {Object} [options] */
+/** A short message at the bottom of the page: showMessage() of rp.js. @param {string} text @param {Object} [options]
+ * @returns {() => void}  takes it away */
 export const message = (text, options) => showMessage(text, options);

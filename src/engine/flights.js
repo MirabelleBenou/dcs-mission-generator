@@ -74,10 +74,10 @@ function flightInMission(groupId, mission, tables) {
 /** We may draw the route of a flight that has none, or still has the one that the last draw wrote. Any other belongs to its author. */
 export function isRouteOurs({ route, meta }, written) {
   if (meta && meta.locked) return false;
-  const [, ...points] = route;
+  const [start, ...points] = route;
   if (!points.length) return true;
   if (meta && meta.source === 'generated' && !meta.touched) return true;
-  return written?.points.length === points.length && points.every((p, i) => isSamePoint(p, written.points[i]));
+  return written?.points.length === points.length && points.every((p, i) => isSamePoint(p, written.points[i], start));
 }
 
 /** The hour at which it starts is ours as long as it is the one that the draw gave; any other is that of who set it. */
@@ -89,12 +89,17 @@ export const isStartOurs = ({ route: [start], meta }, written) => !meta.touched 
   ? start.airbaseId === written.start.airbaseId : Boolean(written?.start) && distance(start, written.start) < SAME.metres);
 
 /** The core puts a landing at the height and in the middle of its airfield: only the airfield says whose it is. */
-const isSamePoint = (p, ours) => (p.type === 'land' ? isSameBase(p, ours) : distance(p, ours) < SAME.metres
+const isSamePoint = (p, ours, start) => (p.type === 'land' ? (isSameBase(p, ours) || isSameBase(p, homeOf(start))) && !isHourTheirs(p, ours)
+  : distance(p, ours) < SAME.metres
   && Math.abs(p.altM - ours.altM) < SAME.metres && comesTheSame(p, ours));
+/** A draw brings a flight home: one that somebody moved, and that comes back to its new base, still has the route of the draw. */
+const homeOf = ({ airbaseId, padUnitId }) => ({ airbaseId: airbaseId ?? NaN, ...(padUnitId !== null && { padId: padUnitId }) });
 const isSameBase = (p, ours) => (ours.padId === undefined ? p.airbaseId === ours.airbaseId : p.padUnitId === ours.padId);
+/** An hour is fixed there, and it is not the one that we noted. */
+const isHourTheirs = (p, ours) => p.timeLocked && !(Math.abs(p.etaS - ours.etaS) < SAME.seconds);
 /** At a speed, or at an hour. */
-const comesTheSame = (p, ours) => (ours.etaS === undefined ? Math.abs(p.speedKmh - ours.speedKmh) < SAME.kmh
-  : p.timeLocked && Math.abs(p.etaS - ours.etaS) < SAME.seconds);
+const comesTheSame = (p, ours) => (ours.etaS === undefined ? Math.abs(p.speedKmh - ours.speedKmh) < SAME.kmh : p.timeLocked)
+  && !isHourTheirs(p, ours);
 
 /**
  * Gives each flight a base with room for it beside the others. The ones without any are refused. Those who go over the objective leave from

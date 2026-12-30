@@ -5,7 +5,7 @@
 
 import { distance } from '../core/geo.js';
 import { SESSION } from '../core/limits.js';
-import { comesInMin } from '../core/session.js';
+import { HOT_START_MIN, comesInMin } from '../core/session.js';
 import { SILENT_AFTER_S, entersAtS } from '../core/threats.js';
 
 /** Shorter than this, a session leaves nobody the time to wait: the others come nearer to H. */
@@ -48,10 +48,8 @@ export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLA
 /** Seconds from one place of a route to another, at the pace of the flight, or at that of those that it goes with. */
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
-/** The AI goes as soon as it is there: with its engines running, or on the runway, it is in the air so soon. Not seen in DCS. */
-const HOT_MIN = { parkingHot: 5, groundHot: 2, runway: 1 };
 const startUpS = ({ category, crew, group }) => (
-  (crew === 'ai' && HOT_MIN[group?.route[0]?.type]) || SESSION[category].startUpMin) * 60;
+  (crew === 'ai' && HOT_START_MIN[group?.route[0]?.type]) || SESSION[category].startUpMin) * 60;
 /** Home so much after the end of the session is still in time. */
 export const LATE_HOME_MIN = 1;
 

@@ -81,17 +81,27 @@ export function tieOf({ start, airbaseId, padId }) {
   return FROM_BASE.includes(start) ? { airdromeId: airbaseId } : {};
 }
 
+/** The places of a pad that no other flight has. */
+function freeOnPad(state, padId, groupId) {
+  const { root } = state.docs.mission,
+    { all, units } = indexOf(root),
+    pad = list(get(units.get(padId).table, 'units')).find((unit) => get(unit, 'unitId') === padId);
+  const taken = all
+    .filter(({ id, table: group }) => id !== groupId && get(group, 'route', 'points', 1, 'helipadId') === padId)
+    .flatMap(({ table: group }) => list(get(group, 'units')).map((one) => String(get(one, 'parking'))));
+  return Array.from({ length: roomOf(get(pad, 'type')) }, (_, i) => String(i + 1)).filter((place) => !taken.includes(place));
+}
+
+/** How many helicopters a pad of the mission has room for, beside those of the other flights. */
+export const roomOnPad = (state, padId, groupId) => freeOnPad(state, padId, groupId).length;
+
 /**
  * The places on a pad: DCS numbers them from 1, puts every helicopter in its middle and spreads them itself. Those that another flight has
  * are left out. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD.
  */
 function placesOnPad({ state }, { padId, count, groupId, ...flight }) {
-  const { root } = state.docs.mission,
-    unit = requirePad(state, padId, flight);
-  const taken = indexOf(root)
-    .all.filter(({ id, table }) => id !== groupId && get(table, 'route', 'points', 1, 'helipadId') === padId)
-    .flatMap(({ table }) => list(get(table, 'units')).map((one) => String(get(one, 'parking'))));
-  const free = Array.from({ length: roomOf(get(unit, 'type')) }, (_, i) => String(i + 1)).filter((place) => !taken.includes(place));
+  const unit = requirePad(state, padId, flight),
+    free = freeOnPad(state, padId, groupId);
   if (free.length < count) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room: free.length });
   return free.slice(0, count).map((place) => ({ ...placeOf(unit), ...ON_THE_GROUND, parking: place, parking_id: place }));
 }

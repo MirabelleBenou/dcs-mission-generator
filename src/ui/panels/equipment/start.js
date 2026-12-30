@@ -2,6 +2,7 @@
 import { distance } from '../../../core/geo.js';
 import { loadTables } from '../../../core/tables.js';
 import { groups } from '../../../core/views.js';
+import { baseOperations, comesHome } from '../../bases.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, note, numberField, section, segmented, select } from '../../kit.js';
@@ -45,13 +46,20 @@ function summaryOf({ store }, { route: [{ type, airbaseId, padUnitId, etaS }], u
  * A button that gives back to a flight the base that the draw had given it, when somebody chose another one; null when nobody did. The next
  * draw then moves it again with the others.
  */
-export function baseOfDraw(app, { id, meta, route: [first] }) {
+export function baseOfDraw(app, group) {
+  const { id, meta, route: [first] } = group;
   const { generator } = app.store.state.meta, drawn = generator?.summary?.routes?.find(({ groupId }) => groupId === id)?.start?.airbaseId;
   if (meta?.source !== 'generated' || meta.locked || drawn === undefined || first.airbaseId === drawn) return null;
-  const start = wayOf(first.type) === 'parking' ? first.type : 'parkingCold';
+  const back = () => act(app, 'apply_batch', { label: 'op.start', operations: toBase(group, `base ${drawn}`) }, 'op.start');
   return el('div', { class: 'mg-choices' }, el('button', { type: 'button', class: 'mg-choice', name: 'start.baseOfDraw',
-    onclick: () => act(app, 'set_start', { groupId: id, start, airbaseId: drawn }, 'op.start') },
+    onclick: back },
   el('span', {}, t('start.baseOfDraw')), el('small', {}, airbaseName(app.store.state, drawn))));
+}
+
+/** Another base for where it starts, and for where it comes back when that was the same one: the map does no other. */
+function toBase(group, value) {
+  const [kind, id] = value.split(' ');
+  return baseOperations(group, comesHome(group) ? 'both' : 'start', { isPad: kind === 'pad', id: Number(id) });
 }
 
 function startBody(app, group) {
@@ -77,7 +85,7 @@ function startBody(app, group) {
       onChange: value => set({ start: ENGINES[way][Number(value === 'hot')] }) }),
     now && select({ label: t('start.base'), name: 'start.base', search: true, value: now,
       options: [...strange, ...lists.filter(({ options }) => options.length)],
-      onChange: base => set({ start: first.type, ...baseInput(base) }) }),
+      onChange: base => tryTo(app, 'apply_batch', { label: 'op.start', operations: toBase(group, base) }, 'op.start') }),
     way === 'parking' && first.padUnitId === null && standFields(app, group, set),
     way === 'ground' && numberField({ label: t('units.heading'), name: 'start.heading',
       value: Math.round(units[0].headingDeg) % 360, min: 0,

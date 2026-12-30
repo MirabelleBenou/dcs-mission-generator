@@ -3,6 +3,7 @@ import { loadTables } from '../../../core/tables.js';
 import { ON_ROAD } from '../../../core/kinds.js';
 import { groupById, groups } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
+import { endsOf, isOnBase } from '../../bases.js';
 import { el } from '../../dom.js';
 import { groupRef, heldBy, heldName, pointRef, stepBack } from '../../held.js';
 import { t } from '../../i18n.js';
@@ -12,6 +13,7 @@ import { landOn, padUnder } from '../../pads.js';
 import { isLocked, isSiteLocked, setOf } from '../../sets.js';
 import { chooseSeveral, duplicateAll, isSeveral, lock, movable, removeAll } from '../../several.js';
 import { groupOfRef, targetTitle } from '../../titles.js';
+import { pickBase } from '../bases.js';
 import { COVERED_PX, canTurn } from '../handles.js';
 import { refuseAndOffer } from '../offer.js';
 import { tapText } from '../place.js';
@@ -83,6 +85,7 @@ function groupOptions(app, chosen, group) {
     locked && button({ label: t('lock.off'), icon: 'lock', name: 'choose-lock', pressed: true,
       onClick: () => lock(session, [group.id], false) }),
     !addPoints && counted && more > 1 && counter(session, group.units.length, more),
+    !addPoints && !locked && baseButton(app, group, point),
     point > 0 && button({ label: t('choose.removePoint'), name: 'choose-point', onClick: () => removePoint(session, chosen) }),
     hasRoute && button({ label: t(addPoints ? 'choose.points.done' : 'choose.points'), icon: addPoints ? '' : 'plus', name: 'choose-points',
       pressed: Boolean(addPoints), onClick: () => togglePoints(session) }),
@@ -112,7 +115,10 @@ function wholeButton(session, { level, group, inSite }) {
 function textFor({ point }, { level, group }, addPoints) {
   const { units, route } = group;
   if (addPoints) return t('choose.addPoints');
-  if (point !== null) return t(isOnBase(route[point]) ? 'choose.point.onBase' : 'choose.point', { n: point });
+  if (point !== null) {
+    const onBase = point === route.length - 1 ? 'choose.point.home' : 'choose.point.onBase';
+    return t(isOnBase(route[point]) ? onBase : 'choose.point', { n: point });
+  }
   const parked = isOnBase(route[0]), onRoute = route.length > 1 && !parked;          // its stand, or its first leg, gives its heading
   if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : onRoute ? 'choose.unit.onRoute' : 'choose.unit.alone');
   if (level === 'group' && parked) return t('choose.parked');
@@ -121,8 +127,13 @@ function textFor({ point }, { level, group }, addPoints) {
   return [drag, turn].filter(Boolean).join(' ') || t('choose.drag');
 }
 
-/** A flight on its stand stays there, and so does the point where it lands: DCS ties them to the base. */
-const isOnBase = point => Boolean(point) && (point.airbaseId !== null || point.padUnitId !== null);
+/** « Base… »: where the flight starts and comes back, or, with its last point in hand, where it comes down. */
+function baseButton(app, group, point) {
+  const isEnd = point > 0 && point === group.route.length - 1;
+  if (!endsOf(group).length || (point > 0 && !isEnd)) return null;
+  return button({ label: t(isEnd ? 'choose.base.end' : 'choose.base'), name: 'choose-base',
+    onClick: () => pickBase(app, group, isEnd ? 'end' : undefined) });
+}
 
 const counter = (session, count, most) => el('span', { class: 'mg-counter', role: 'group', 'aria-label': t('choose.count') },
   button({ label: t('choose.count.less'), icon: 'minus', iconOnly: true, name: 'choose-less', disabled: count < 2,

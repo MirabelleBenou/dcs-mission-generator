@@ -412,7 +412,7 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
       const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);
       return {
         slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
-        startS, takeOffS, onStationS, untilS, ...(isOver && { atS: onStationS }),
+        startS, takeOffS, onStationS, untilS, key: flight.route.key, ...(isOver && { atS: onStationS }),
         // no hour at its points: DCS counts them from its start, without the engines nor what it waits for when the others need it later
         ...((lateS || flight.isUnlocked) && { lateS: lateS || takeOffS - opensS }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not

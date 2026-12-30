@@ -7,6 +7,8 @@ from common import ROOT
 TEXTS = {code: json.loads((ROOT / 'src' / 'i18n' / f'{code}.json').read_text(encoding='utf-8')) for code in ('fr', 'en')}
 INDEX = json.loads((ROOT / 'data' / 'terrain' / 'index.json').read_text(encoding='utf-8'))
 TERRAIN = ROOT / 'data' / 'terrain' / INDEX['Syria']['file']
+#: The main flight of most of these tests. The page leaves it to the draw: it is said in `Mission.start`, and nowhere else.
+HIND = {'type': 'Mi-24P', 'count': 4, 'side': 'blue', 'period': 'coldWar'}
 ANY_ORIGIN = {'Access-Control-Allow-Origin': '*'}
 EMPTY_TILE = re.compile(r'^https?://(?!127\.0\.0\.1)')
 
@@ -30,8 +32,21 @@ class Mission:
     def tab(self, name):
         self.page.locator(f'[data-tab={name}]:visible').click()
 
-    def start(self, name):
+    def start(self, name, flown=HIND):
+        """A button of the home page. The main flight of a new order is up to the draw: `flown` says it, or nothing with None."""
         self.page.get_by_role('button', name=self.texts[f'start.{name}.title']).click()
+        if name == 'generate' and flown:
+            self.fly(**flown)
+
+    def fly(self, type, count, side, period):
+        """Says it in an order where nobody chose yet. The date of an open mission says the period."""
+        if not self.field('order.type.0').count() or self.field('order.type.0').input_value():
+            return
+        self.field(f'order.side={side}').click()
+        if self.page.evaluate('!missionGenerator.store'):
+            self.field(f'order.period={period}').click()
+        self.choose('order.type.0', type)
+        self.fill('order.count.0', count)
 
     def field(self, name):
         return self.page.locator(f'.mg-panel [name="{name}"]')
@@ -186,9 +201,10 @@ def open_miz(mission, path):
 # ---- several flights that work together
 
 def players_everywhere(mission):
-    """Players take the flights that « Compose for me » gives to the AI."""
+    """Players take the flights that « Compose for me » gives to the AI, in aircraft whose radios have a band in common."""
     mission.unfold()                                                  # several flights are a line each
-    for i in (1, 2, 3):
+    for i, aircraft in ((1, 'F-4E-45MC'), (2, 'Mirage-F1CE'), (3, 'F-4E-45MC')):
+        mission.choose(f'order.type.{i}', aircraft)
         mission.field(f'order.crew.{i}=players').click()
 
 
@@ -197,10 +213,10 @@ def draw_together(mission, preset='full', seed='TIR-1', before=None):
     the order first."""
     mission.start('generate')
     mission.unfold()
+    mission.fill('order.seed', seed)                                  # first: it casts the aircraft of the set
     mission.field(f'order.compose.{preset}').click()
     if before:
         before(mission)
-    mission.fill('order.seed', seed)
     mission.button('order.generate').click()
     mission.page.wait_for_function('missionGenerator.store')
     team = mission.page.evaluate('missionGenerator.store.state.meta.generator.summary.package')

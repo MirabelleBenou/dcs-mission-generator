@@ -96,6 +96,14 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 2px; background: var(--mg-ink); color: var(--mg-paper);
   font: 700 13px/1.4 'B612', 'Oswald', sans-serif; white-space: nowrap;
 }
+/* the bases, while a flight looks for another one: how many places each has for it */
+.mg-base { pointer-events: none !important; }
+.mg-room {
+  display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border: 3px solid; border-radius: 15px;
+  background: var(--mg-paper); color: #17551f; font: 700 13px/1 'B612', sans-serif; box-shadow: 0 0 0 3px rgba(244, 236, 216, .7);
+}
+.mg-room.mg-now { background: #d8ebcf; }
+.mg-room.mg-no { border-width: 2px; border-style: dashed; color: #8f1d17; opacity: .85; }
 .mg-carried { position: absolute; inset: 0; z-index: 800; pointer-events: none; will-change: transform; }
 .mg-carried > span { position: absolute; transform: translate(-50%, -50%) rotate(var(--back, 0deg)); opacity: .85; }
 .mg-carried svg { display: block; }

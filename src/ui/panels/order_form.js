@@ -1,6 +1,5 @@
-/** The form of « Generate… »: the order given to the generator. Everything has a value to start from. */
+/** The form of « Generate… »: the order given to the generator. The mission comes first; everything has a value to start from. */
 import { GENRES } from '../../engine/genres.js';
-import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
@@ -8,14 +7,13 @@ import { t } from '../i18n.js';
 import { button, note, notice, section, segmented, select, textField, tick } from '../kit.js';
 import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
-import { spoken } from '../words.js';
-import { DIFFICULTIES, USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn, yearFor } from './asked.js';
-import { withFoes } from './cover.js';
+import { sideName, spoken } from '../words.js';
+import { DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn } from './asked.js';
+import { withCast } from './cover.js';
 import { flightsPart, foesNote } from './order_flights.js';
-import { flightsFor } from './presets.js';
+import { mainPart } from './order_main.js';
 
 const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers' };
-const SESSIONS = ['60', '90', '120'];
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],
@@ -28,12 +26,12 @@ const FAMILIES = {
  * @param {string} why  why nothing can be drawn, or ''
  */
 export function orderForm(app, order, set, why) {
-  const parts = [missionPart, flightsPart, objectivePart, enemyPart, seedPart];
+  const parts = [missionPart, mainPart, flightsPart, objectivePart, enemyPart, seedPart];
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('start.generate.title')),
       el('p', {}, t('order.text')))),
     why && notice({ title: t('order.cannot'), text: why }), app.store && keptPart(app.store.state),
-    ...parts.map(part => part(app, order, set)));
+    ...parts.map(part => part(app, order, set)).filter(Boolean));
 }
 
 /** What the next draw leaves where it is: whole sites, since the user touched one of their groups. */
@@ -44,7 +42,7 @@ function keptPart(state) {
   return names.length > 0 && note(t('order.kept', { list: names.join(', ') }));
 }
 
-/** The four genres first: what the next questions are about. Another genre has other objectives. */
+/** The four genres first: what the next questions are about. Another genre has other objectives, and other flights. */
 function genreChoice({ genre, objective }, set) {
   const label = value => el('span', { class: 'mg-genre' }, icon(PICTURES[value]),
     el('span', {}, el('b', {}, t(`genre.${value}`)), el('small', {}, t(`genre.${value}.text`))));
@@ -54,26 +52,21 @@ function genreChoice({ genre, objective }, set) {
   return el('div', { class: 'mg-genres' }, choice, note(t(`genre.${genre}.draw`)));
 }
 
-function missionPart(app, order, set) {
-  const { genre, period, sessionMin, side } = order;
-  const choice = (name, value, values, change) =>
-    segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options: values, onChange: change });
-  const periods = ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }));
-  // the flights that were composed for the user are those of the side and of the year
-  const missionOf = asked => ({ side: asked.side, year: yearFor(app.store?.state, asked.period) });
-  const setWithFlights = changes => set(withFoes(app.store?.state, order, { ...changes,
-    flights: flightsFor(order, missionOf(order), missionOf({ ...order, ...changes }), loadTables()) }));
-  return section({ id: 'order.mission', title: t('order.mission'),
-    summary: `${t(`genre.${genre}`)}, ${t(`period.${period}`).toLowerCase()}`, body: [
+function missionPart(app, order, change) {
+  const { genre, side, period, sessionMin } = order, { state } = app.store ?? {};
+  // the flights are cast for what these say
+  const set = changes => change(withCast(state, order, changes));
+  const choice = (name, value, options) =>
+    segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options, onChange: chosen => set({ [name]: chosen }) });
+  const summary = [t(`genre.${genre}`), sideName(side).toLowerCase(), t(`period.${period}`).toLowerCase(), `${sessionMin} min`];
+  return section({ id: 'order.mission', title: t('order.mission'), summary: summary.join(', '), body: [
     genreChoice(order, set),
-    choice('period', period, periods, value => setWithFlights({ period: value })),
-    app.store && dateFor(app.store.state, period) !== clock(app.store.state).date
-      && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
-    choice('session', String(sessionMin), SESSIONS.map(value => ({ value, label: `${value} min` })),
-      value => set({ sessionMin: Number(value) })),
+    choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
+    choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
+    state && dateFor(state, period) !== clock(state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
+    segmented({ label: t('order.session'), name: 'order.session', value: String(sessionMin), onChange: value =>
+      change({ sessionMin: Number(value) }), options: SESSIONS.map(value => ({ value: String(value), label: `${value} min` })) }),
     GENRES[genre].keepsHours && note(t('order.session.hours')),
-    choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) })),
-      value => setWithFlights({ side: value })),
   ].filter(Boolean) });
 }
 
@@ -121,7 +114,8 @@ function enemyPart(app, order, set) {
     genre === 'support' ? note(t('order.friendly.support')) : box('friendly', friendly)].filter(Boolean) });
 }
 
-function seedPart(app, { seed }, set) {
+function seedPart(app, order, change) {
+  const { seed } = order, set = changes => change(withCast(app.store?.state, order, changes));
   return section({ id: 'order.seed', title: t('order.draw'), open: false, summary: t('order.seed.short', { seed }), body: [
     el('div', { class: 'mg-adder' }, textField({ label: t('order.seed'), name: 'order.seed', value: seed, onChange: value =>
       set({ seed: value.trim() }),

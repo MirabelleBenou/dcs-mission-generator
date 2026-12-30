@@ -90,22 +90,28 @@
 .mg-leg .mg-tick { grid-column: 1 / -1; margin: 0 0 4px 6px; font-size: 13px; }
 
 /* ---------- something to show on the map ---------- */
+/* under the modes of the map, and beside its buttons: it hides none of them */
 .mg-pick {
-  position: absolute; top: 12px; right: 64px; left: 64px; z-index: 1200; display: flex; align-items: center; justify-content: center;
-  gap: 14px;
+  position: absolute; top: 70px; right: 16px; left: 68px; z-index: 1200; display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: center; gap: 8px 14px;
   width: fit-content; max-width: 620px; margin: 0 auto; padding: 8px 8px 8px 16px; border: 1px solid var(--mg-accent); border-radius: 8px;
   background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); color: var(--mg-text); font: 500 14px/1.4 var(--f-ui);
   cursor: default;
 }
 .mg-pick * { box-sizing: border-box; }
-.mg-pick p { margin: 0; }
+.mg-pick p { flex: 0 1 auto; margin: 0; }
+.mg-pick .mg-button { max-width: 100%; }
+#mg .mg-pick .mg-segmented button, .mg-pick .mg-segmented button { flex: 1 0 auto; padding: 0 12px; white-space: nowrap; }
+.mg-pick-rather:empty { display: none; }
 /* nothing else can be done meanwhile: the map has all the room */
 .mg-picking .mg-tools { display: none; }
 .mg-picking .leaflet-container, .mg-picking .leaflet-container * { cursor: crosshair; }
 .mg-picking .mg-pick .mg-button { cursor: pointer; }
 
 @media (max-width: 719.98px) {
-  .mg-pick { top: 8px; right: 8px; left: 8px; width: auto; max-width: none; justify-content: space-between; }
+  .mg-pick {
+    top: 66px; right: 8px; left: 8px; width: auto; max-width: none; justify-content: space-between;
+  }
   .mg-field .mg-slider-value { min-width: 104px; }
   #mg .mg-channel input { font-size: 16px; }
 }
