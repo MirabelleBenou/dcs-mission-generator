@@ -3,12 +3,14 @@
  * reads at a glance on a phone, and a touch on a bar chooses the flight and shows its whole way.
  */
 import { loadTables } from '../../core/tables.js';
+import { withLetter } from '../../core/letters.js';
 import { teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { isRouteOurs } from '../../engine/flights.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
+import { letterOf, lettersIn } from '../letters.js';
 import { lock } from '../several.js';
 import { composition, hourText } from '../words.js';
 import { act } from './run.js';
@@ -136,12 +138,13 @@ function line(app, member, { scale: { at }, hour }) {
   const isChosen = app.session.selection.get()?.id === group.id && app.session.selection.get().kind === 'group';
   return el('button', { type: 'button', class: gap ? 'mg-time-line mg-apart' : 'mg-time-line', name: `timeline.${group.id}`,
     'aria-current': isChosen ? 'true' : null,
-    'aria-label': `${group.name}, ${[...about, gap].filter(Boolean).join(', ')}. ${hours}`, title: hours, onclick: () => {
+    'aria-label': `${withLetter(lettersIn(app).get(group.id), group.name)}, ${[...about, gap].filter(Boolean).join(', ')}. ${hours}`,
+    title: hours, onclick: () => {
       app.session.selection.set(ref);
       app.session.show({ ...ref, way: true });
     } },
-  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), el('b', {}, group.name), el('small', {}, about.join(' · ')),
-    el('em', {}, there, gap && el('strong', {}, gap))),
+  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), letterOf(app, group), el('b', {}, group.name),
+    el('small', {}, about.join(' · ')), el('em', {}, there, gap && el('strong', {}, gap))),
   el('span', { class: 'mg-time-bar' }, placed('mg-engines', at(startS), at(takeOffS)), placed('mg-way', at(takeOffS), at(onStationS)),
     placed('mg-there', at(onStationS), at(untilS))));
 }

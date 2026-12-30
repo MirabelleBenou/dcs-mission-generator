@@ -23,7 +23,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 - **Date, hour, weather** (simple, a DCS preset, or dynamic, with the wind that you want on the base), the side of each country, and a **briefing** written from the mission: correct a line, add one, take one away.
 - **Draw on the map** what the players find on the F10 map of DCS: lines, zones, texts, for the side that you choose.
 - **Undo and redo** everything. The work is kept on the device.
-- **Give** the `.miz`, a work file for DCS Mission Plan, a flight package per player flight, and map layers.
+- **Give** the `.miz`, a work file for DCS Mission Plan, a flight package with every player flight (or one for each), and map layers.
 
 **Not yet**: Syria and Cold War Germany are the only maps with their ground, their roads and their stands (a mission of another map opens without them).
 
@@ -45,6 +45,7 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
 - **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
+- **[VEAF Mission Creation Tools](https://github.com/VEAF/VEAF-Mission-Creation-Tools)** (the VEAF, Virtual European Air Force): the law of the wind of DCS, that they measured in the game and published. The page works out the wind on a base and at each altitude from it.
 - "About", at the foot of the panel or behind the small "i" of the map, says all this in the page; the credits of the map background are on the map.
 - Squadron Ready Room insignia: original artwork of the project; lettering from Oswald (SIL Open Font License 1.1), converted to outlines. The licence of the font is in [`assets/brand/OFL-Oswald.txt`](assets/brand/OFL-Oswald.txt).
 

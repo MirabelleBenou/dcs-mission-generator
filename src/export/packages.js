@@ -1,11 +1,14 @@
-/** One flight package per player flight, for HQ, the Flight Configurator and Mission Map: `dcs-flight-package-v2`. */
+/** The flights of the players, for HQ, the Flight Configurator and Mission Map: `dcs-flight-package-v2`, all in one or one for each. */
 import { briefingOf, typedTexts } from './briefing.js';
 import { requireProjection } from './layers.js';
+import { targetIn } from './legs.js';
 import { pictureOf } from './picture.js';
 import { clockText } from './words.js';
 
 const FORMAT = 'dcs-flight-package-v2';
 const KMH = 3.6;
+/** The label of the hour over the target: the one that Mission Plan keeps, and shows as « TOT ». */
+const TARGET = 'TGT';
 /** What a package says of a start that it has no word for. */
 const STARTS = { runway: 'parkingHot', groundHot: 'ground' };
 const ON_STAND = {
@@ -14,31 +17,45 @@ const ON_STAND = {
 };
 
 /**
+ * One package with all the flights, in the order of their letters.
  * @param {import('../core/state.js').State} state
  * @param {{ lang?: 'fr' | 'en', createdAt?: string } & import('./picture.js').PictureOptions} [options]  `lang`: of the table of the
  *   flights that work together; `createdAt`: an ISO date, left out when it is not given
+ * @returns {{ file: object | null, warnings: import('./picture.js').Warning[] }}  no file without a flight
+ */
+export function exportPackage(state, options) {
+  const { flights, packageOf, warnings } = packing(state, options);
+  return { file: flights.length ? packageOf(flights) : null, warnings };
+}
+
+/**
+ * The same, one package for each flight.
+ * @param {import('../core/state.js').State} state
+ * @param {Parameters<typeof exportPackage>[1]} [options]
  * @returns {{ files: { flight: string, file: object }[], warnings: import('./picture.js').Warning[] }}
  */
-export function exportPackages(state, { lang = 'fr', createdAt, ...options } = {}) {
+export function exportPackages(state, options) {
+  const { flights, packageOf, warnings } = packing(state, options);
+  return { files: flights.map((flight) => ({ flight: flight.name, file: packageOf([flight]) })), warnings };
+}
+
+function packing(state, { lang = 'fr', createdAt, ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings, namesIn } = pictureOf(state, options),
-    { theatre, date, flights } = picture;
+    { theatre, date, flights, startS } = picture;
   const table = briefingOf(picture, lang, state.meta.briefing).sections.find(({ id }) => id === 'team'),
     team = picture.team && table && packedTeam(picture, table);
-  const files = flights.map((flight) => ({
-    flight: flight.name,
-    file: {
-      format: FORMAT,
-      ...(createdAt && { createdAt }),
-      createdBy: 'Mission Generator',
-      theatre,
-      missionDate: date,
-      flights: [packedFlight(flight)],
-      ...(team && { team }),
-    },
-  }));
+  const packageOf = (some) => ({
+    format: FORMAT,
+    ...(createdAt && { createdAt }),
+    createdBy: 'Mission Generator',
+    theatre,
+    missionDate: date,
+    flights: some.map((flight) => packedFlight(flight, startS)),
+    ...(team && { team }),
+  });
   const typed = typedTexts({ title: '', sections: table ? [table] : [] });
-  return { files, warnings: [...warnings, ...flights.flatMap(flightWarnings), ...namesIn(typed)] };
+  return { flights, packageOf, warnings: [...warnings, ...flights.flatMap(flightWarnings), ...namesIn(typed)] };
 }
 
 /** Who does what: the same table with each flight, so that its leader knows what the others do. The readers of today pass over it. */
@@ -68,10 +85,12 @@ function packedTeam({ team: { atS, commonMhz, isOld, members }, startS }, { titl
 }
 
 /** What Mission Plan cannot take of a flight. */
-export function flightWarnings({ id, name, start, units }) {
+export function flightWarnings({ id, name, start, units, ownChannels }) {
   const refs = [{ kind: 'group', id }],
     unknown = [...new Set(units.filter((u) => !u.known).map((u) => u.type))];
+  const lost = (code, radio, channels) => (channels.length ? [{ code, params: { flight: name, radio, channels }, refs }] : []);
   return [
+    ...ownChannels.flatMap(({ radio, fm, named }) => [...lost('CHANNEL_FM_LEFT', radio, fm), ...lost('CHANNEL_NAME_LEFT', radio, named)]),
     ...unknown.map((type) => ({ code: 'TYPE_NOT_IN_MISSION_PLAN', params: { flight: name, type }, refs })),
     ...(start === 'runway' ? [{ code: 'RUNWAY_START', params: { flight: name }, refs }] : []),
   ];
@@ -83,14 +102,15 @@ export function startOf({ start, base }) {
   return !base && said in ON_STAND ? 'ground' : said;
 }
 
-function packedFlight(flight) {
-  const { name, side, frequencyMhz, units } = flight,
-    start = startOf(flight);
+function packedFlight(flight, startS) {
+  const { name, side, frequencyMhz, units, route } = flight,
+    start = startOf(flight),
+    times = packedTimes(route, startS);
   return {
     groupName: name,
     coalition: side,
-    groupFrequency: frequencyMhz,
-    route: { points: packedRoute(flight) },
+    groupFrequency: frequencyMhz, // a number: HQ takes nothing else when it creates the group
+    route: { points: packedRoute(flight), ...(times && { times }) },
     departure: departureOf(flight, start),
     units: units.map(packedUnit),
   };
@@ -120,18 +140,40 @@ function packedUnit({ name, type, rawCallsign, livery, radios, payload, properti
   };
 }
 
-/** The points of a route as the Route Planner packs them, from 1; the first one stands on its base, the last one lands. */
-export function packedRoute(flight, points = flight.route) {
-  const start = startOf(flight);
-  return Object.fromEntries(
-    points.map((point, i) => {
-      const packed = packedPoint(point);
-      if (i > 0 || !(start in ON_STAND)) return [i + 1, packed];
-      const { id: airdromeId, name } = flight.base;
-      Object.assign(packed, ON_STAND[start], { airdromeId, ...(name && { name }) });
-      return [i + 1, packed];
-    }),
-  );
+/** The points of a route as the Route Planner packs them, from 1, each of them a plain one; the last one lands. */
+export const plainRoute = (points) => Object.fromEntries(points.map((point, i) => [i + 1, packedPoint(point)]));
+
+/** The same for a mission: a flight on its base takes off at its first point. The copy that a work file keeps has only plain points. */
+function packedRoute(flight) {
+  const points = plainRoute(flight.route),
+    start = startOf(flight);
+  if (!(start in ON_STAND)) return points;
+  const { id: airdromeId, name } = flight.base;
+  return { ...points, 1: { ...points[1], ...ON_STAND[start], airdromeId, ...(name && { name }) } };
+}
+
+/**
+ * The hours of a route that somebody set, by the place of their point: those that the mission holds, and that of the target, which has its
+ * label. Without any, that of the first point on the way: Mission Plan works out the others from the speeds, and needs one. Never that of
+ * the start: whoever waits on the ground is there from the start of the mission, and that is not when he leaves.
+ * @param {import('./flights.js').RoutePoint[]} points
+ * @returns {Map<number, { etaS: number, label?: string }>}
+ */
+export function setHours(points) {
+  const target = targetIn(points),
+    isSet = ({ etaS, isTimed }, i) => i > 0 && etaS > 0 && (isTimed || i === target);
+  const first = points.findIndex(({ etaS }, i) => i > 0 && etaS > 0),
+    hours = points.flatMap((point, i) => (isSet(point, i) ? [[i, { etaS: point.etaS, ...(i === target && { label: TARGET }) }]] : []));
+  return new Map(hours.length || first < 0 ? hours : [[first, { etaS: points[first].etaS }]]);
+}
+
+/** `route.times`: only what was set, the readers work out the rest; null when nothing was. */
+export function packedTimes(points, startS) {
+  const times = [...setHours(points)].map(([i, { etaS, label }]) => [
+    i + 1,
+    { t: clockText(startS + etaS), fixed: 'locked', ...(label && { label }) },
+  ]);
+  return times.length ? Object.fromEntries(times) : null;
 }
 
 function packedPoint({ name, x, y, altM, altRef, speedKmh, baseId }) {

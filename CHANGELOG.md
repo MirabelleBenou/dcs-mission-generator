@@ -13,6 +13,14 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **One letter for each flight**, that no other has: before its name on the map ("A · FLT-01"), at the start of its route, in the lists, on its sheet, on the timeline and on the map of the briefing. Each route has its own pattern of dashes, in the colour of its side; the chosen flight is a full line. The files for Mission Plan hold the flights in the same order.
+- **One package for all the flights** of the players; one file for each flight is still there, under "Other files".
+- **The hour over the target is in the package** (`route.times`), with those that you locked in the mission; the version of the page is in the work file.
+- **AM or FM is offered only where DCS offers it**: A-10C II, F/A-18C, MiG-29 Fulcrum and JF-17. Elsewhere the radio or the band fixes it, and the page writes it. A mission that holds another modulation is not corrected: the checks say so.
+- **What Mission Plan cannot take is said before you save**: a channel in FM, or one that has a name. The `.miz` keeps both.
+- "Finish…" says that the DCS editor wipes our notes when it saves a mission: the locks, the draw, the corrections of the briefing.
+- In the work file, the first point of a flight is a plain waypoint, as Mission Plan wants it.
+- The names of the files follow the language of the page, and "About" credits the VEAF, who measured the wind of DCS.
 - **Cold War Germany**: the whole map, with every road, railway, bridge, wood, village and building that the F10 map draws, 247 airfields and their stands. Choose it in the list of the bar, before you start; a mission that is open keeps its own map. Its terrain (13 MB) is downloaded once. Nothing drawn there has been flown yet.
 - **The page answers while it reads a terrain**: it no longer stands still for a second or more, above all on a phone, and says that it reads.
 - **One offline page a map**: `dcs_mission_generator_offline_syria.html` (18 MB) and `dcs_mission_generator_offline_germanycw.html` (26 MB), in the place of `dcs_mission_generator_offline.html`.

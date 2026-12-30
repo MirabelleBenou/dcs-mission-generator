@@ -1,6 +1,6 @@
 /** The page: puts the parts together. A new panel, tool, start or output is a module of src/ui and one line here. */
 import { createApp } from './ui/app.js';
-import { layersOutput, missionPlanOutput, mizOutput, packagesOutput } from './ui/finish.js';
+import { layersOutput, missionPlanOutput, mizOutput, packageOutput, packagesOutput } from './ui/finish.js';
 import { blankMap } from './ui/home.js';
 import { embeddedTexts, useLanguage } from './ui/i18n.js';
 import { keepWork } from './ui/keep.js';
@@ -48,7 +48,7 @@ mapReady().then(async () => {
     panels: [missionPanel({ keeper, generator }), triggersPanel, settingsPanel, briefingPanel],
     starts: [generator.start, blankMap, openFile(keeper)],
     tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
-    outputs: [mizOutput, trainingOutput, missionPlanOutput, packagesOutput, layersOutput],
+    outputs: [mizOutput, trainingOutput, missionPlanOutput, packageOutput, layersOutput, packagesOutput],
     commands: [view3d(app)],
   });
   followDrawings(app);                // first: a mission that opens is shown whole, with its drawings

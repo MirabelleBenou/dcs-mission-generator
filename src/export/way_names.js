@@ -5,7 +5,7 @@
  * @typedef {{ x: number, y: number }} Point  in pixels, or in any other unit where APART means something
  */
 
-/** The parts of a leg where a name may stand, then those where a number, which is shorter, may as well. */
+/** The parts of a leg where a name may stand, then those where a letter, which is shorter, may as well. */
 const ALONG = [1 / 2, 1 / 3, 2 / 3, 1 / 5, 4 / 5];
 const ALONG_CLOSER = [...ALONG, 2 / 5, 3 / 5, 1 / 4, 3 / 4, 1 / 10, 9 / 10];
 /** Closer than that to another way, a name could be that of the other one. */
@@ -15,7 +15,7 @@ const APART = 16;
  * The places for a name on a way, the best first: away from the other ways, on the longest legs, in their middle.
  * @param {Point[]} route
  * @param {Point[][]} others
- * @param {boolean} [isShort]  is it only a number?
+ * @param {boolean} [isShort]  is it only a letter?
  * @returns {Point[]}
  */
 export function placesOnRoute(route, others, isShort = false) {
@@ -28,15 +28,21 @@ export function placesOnRoute(route, others, isShort = false) {
   return [...places.filter(isApart), ...places.filter((place) => !isApart(place))];
 }
 
-/**
- * A few letters for each of these names, where the whole of it has no room: the number at its end, the same as on the timeline. None when
- * two of them would then read the same.
- * @param {string[]} names
- * @returns {string[]}  '' without any
- */
-export function shortNames(names) {
-  const numbers = names.map((name) => name.match(/\d+$/)?.[0] ?? '');
-  return numbers.map((number, i) => (number !== names[i] && numbers.indexOf(number) === numbers.lastIndexOf(number) ? number : ''));
+/** How far from its start a way says its letter, in pixels: each flight of a base finds a place of its own. */
+const FROM_START = [26, 44, 62, 80, 98];
+
+/** The places for the letter of a way: along it, the closest to its start first; none on a way that is too short. @param {Point[]} route */
+export function placesAtStart(route) {
+  return FROM_START.flatMap((away) => {
+    let left = away;
+    for (const leg of route.slice(1).map((to, i) => [route[i], to])) {
+      const long = lengthOf(leg),
+        [a, b] = leg;
+      if (left <= long) return [{ x: a.x + ((b.x - a.x) * left) / long, y: a.y + ((b.y - a.y) * left) / long }];
+      left -= long;
+    }
+    return [];
+  });
 }
 
 const lengthOf = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y);

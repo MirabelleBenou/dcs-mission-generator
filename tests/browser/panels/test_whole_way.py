@@ -57,9 +57,17 @@ def test_generated(mission):
     mission.run('set_briefing', {'title': 'Tonnerre lointain'})
     files = finish(mission, 'Tonnerre_lointain')
     assert '["Mi-24P"]' in files['miz'] or '"Mi-24P"' in files['miz']
-    assert files['missionPlan'] and files['layers']
+    assert files['missionPlan'] and files['layers'] and files['missionPlan']['version'].startswith('MG-V')
     flights = [flight['name'] for flight in mission.ask('list_objects', kind='group')['items'] if flight['name'].startswith('FLT-')]
-    assert re.fullmatch('Tonnerre_lointain' + DATED + f'_{flights[0]}.json', give(mission, 'packages').suggested_filename)
+    package = give(mission, 'package')
+    assert re.fullmatch('Tonnerre_lointain' + DATED + '_paquet.json', package.suggested_filename)
+    packed = [flight['groupName'] for flight in json.loads(package.path().read_text(encoding='utf-8'))['flights']]
+    assert packed and packed == flights[:len(packed)]
+    mission.page.locator('.mg-foot .mg-primary').click()
+    mission.page.locator('.mg-window [data-fold="finish.more"] .ui-fold-head').click()
+    with mission.page.expect_download() as download:
+        mission.page.locator('.mg-window').get_by_role('button', name=mission.texts['output.packages.title']).click()
+    assert re.fullmatch('Tonnerre_lointain' + DATED + f'_{flights[0]}.json', download.value.suggested_filename)
 
 
 def test_from_an_empty_map(mission):

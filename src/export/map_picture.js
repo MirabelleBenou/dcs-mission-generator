@@ -3,12 +3,13 @@
  * the drawings that this side sees on its F10 map. Nothing here reads the groups of the mission: what is not told cannot be on it.
  */
 import { offset } from '../core/geo.js';
+import { markAt, withLetter } from '../core/letters.js';
 import { mainFlightOf } from '../core/team.js';
 import { membersText, withFewFlights } from './briefing.js';
 import { drawnItems } from './f10.js';
 import { together } from './legs.js';
 import { pictureOf } from './picture.js';
-import { placesOnRoute, shortNames } from './way_names.js';
+import { placesAtStart, placesOnRoute } from './way_names.js';
 import { wellFormed, wordsOf } from './words.js';
 
 export const SIZE_PX = 900;
@@ -52,13 +53,16 @@ export const mapPicture = (state, options) => mapOf(state, options)?.svg ?? null
  *   too far away to be on it; null when there is neither an objective nor a route to show
  */
 export function mapOf(state, { lang = 'fr', ...options }) {
-  const picture = withFewFlights(pictureOf(state, options).picture, state.meta.briefing),
+  const { picture: whole } = pictureOf(state, options),
+    picture = withFewFlights(whole, state.meta.briefing),
+    // counted on what the players are told: a letter that lacks would say that there is a flight that they know nothing of
+    letters = new Map(whole.flights.map(({ id }, place) => [id, markAt(place)])),
     words = wordsOf(lang),
     frame = frameOf(picture);
   if (!frame) return null;
   const drawn = drawnItems(state).filter(({ to, made }) => made.length && (to === picture.side || to === 'all')),
     isOutside = ({ made }) => !made.some((drawing) => isInSight(drawing, frame)),
-    page = { frame, words, labels: createLabels() };
+    page = { frame, words, letters, labels: createLabels() };
   for (const { place, half } of marksOf(picture)) page.labels.keepFree(frame.at(place), half);
   // the words that matter most take their place first
   const objective = objectiveMarks(picture, page),
@@ -212,45 +216,51 @@ const listOf = (names) => {
   return [names.slice(0, MOST_NAMES).join(', '), left > 0 && `+${left}`].filter(Boolean).join(' ');
 };
 
-/** The flights that go the same way are one line, with their names. */
-function routeMarks({ flights, team }, { frame, labels }) {
+/** The patterns are made for a line of 2.5 pixels. */
+const dashOf = ({ dash }) => dash.split(' ').map((long) => px(long * 1.4)).join(' ');
+
+/** The flights that go the same way are one line, with their names, and the pattern of the first one. */
+function routeMarks({ flights, team }, { frame, labels, letters }) {
   const main = mainFlightOf(team, flights),
     ways = together(flights).map((group) => ({ group, points: group[0].route.map(frame.at) }));
   const drawn = ways.filter(({ points }) => points.length > 1).sort((a, b) => b.group.includes(main) - a.group.includes(main));
-  nameWays(drawn, labels);
-  return drawn.map(({ points }) => {
-    const path = pathOf(points),
+  nameWays(drawn, labels, letters);
+  return drawn.map(({ group, points }) => {
+    const pattern = `stroke-dasharray="${dashOf(letters.get(group[0].id))}"`,
+      path = pathOf(points),
       dots = points.slice(1).map(([x, y]) => `<circle cx="${px(x)}" cy="${px(y)}" r="4.5"/>`).join('');
     return [
       `<path d="${path}" stroke="${COLOURS.paper}" stroke-width="8" fill="none" stroke-linejoin="round"/>`,
-      `<path d="${path}" stroke="${COLOURS.ink}" stroke-width="3.5" fill="none" stroke-linejoin="round"/>`,
+      `<path d="${path}" stroke="${COLOURS.ink}" stroke-width="3.5" fill="none" stroke-linejoin="round" ${pattern}/>`,
       `<g fill="${COLOURS.ink}" stroke="${COLOURS.paper}" stroke-width="1.5">${dots}</g>`,
     ];
   }).flat();
 }
 
 /**
- * One way alone has its names at its start. Of several, each has its own once, on its way, or its number where there is no room for all the
- * names; and the first one, that of the main flight, says its points for all of them.
+ * One way alone has its names at its start. Of several, each has its own once, on its way, or its letter where there is no room for all the
+ * names, and its letter at its start; and the first one, that of the main flight, says its points for all of them.
  */
-function nameWays(ways, labels) {
+function nameWays(ways, labels, letters) {
   if (!ways.length) return;
   const look = { size: 18, colour: COLOURS.ink, bold: true },
-    atStart = ({ group, points }) => labels.add(points[0], listOf(group.map(({ name }) => name)), { ...look, room: 12, isNeeded: true });
+    lettersIn = ({ group }) => group.map(({ id }) => letters.get(id).letter).join(', '),
+    namesIn = ({ group }) => listOf(group.map(({ id, name }) => withLetter(letters.get(id), name))),
+    atStart = (way) => labels.add(way.points[0], namesIn(way), { ...look, room: 12, isNeeded: true });
   if (ways.length === 1) atStart(ways[0]);
   else {
-    const spotsOf = ({ points }) => points.map(([x, y]) => ({ x, y })),
-      flights = ways.flatMap(({ group }) => group),
-      numbers = new Map(shortNames(flights.map(({ name }) => name)).map((number, i) => [flights[i], number]));
+    const spotsOf = ({ points }) => points.map(([x, y]) => ({ x, y }));
     const named = (isShort) => ways.map((way) => {
-      const others = ways.filter((other) => other !== way).map(spotsOf),
-        short = isShort && way.group.every((flight) => numbers.get(flight)),
-        text = listOf(way.group.map((flight) => (short ? numbers.get(flight) : flight.name)));
-      return { text, places: placesOnRoute(spotsOf(way), others, short) };
+      const others = ways.filter((other) => other !== way).map(spotsOf);
+      const along = placesOnRoute(spotsOf(way), others, isShort);
+      return isShort ? { text: lettersIn(way), places: [...placesAtStart(spotsOf(way)), ...along] } : { text: namesIn(way), places: along };
     });
     const [whole, short] = [false, true].map((isShort) => labels.fit(named(isShort), look));
     const found = short.filter(Boolean).length > whole.filter(Boolean).length ? short : whole;
     found.forEach((put, i) => (put ? put() : atStart(ways[i])));
+    const atStarts = ways.map((way) => ({ text: lettersIn(way), places: placesAtStart(spotsOf(way)) })),
+      starts = found === short ? [] : labels.fit(atStarts, look);
+    starts.forEach((put, i) => found[i] && put?.()); // whoever has no room on his way has his name at his start
   }
   const [{ group, points }] = ways;
   group[0].route.forEach((point, i) => i > 0 && point.baseId === null && !point.isTarget

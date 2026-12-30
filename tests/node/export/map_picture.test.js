@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { withMeta } from '../../../src/core/state.js';
+import { markAt } from '../../../src/core/letters.js';
 import { mainFlightOf } from '../../../src/core/team.js';
 import { groups } from '../../../src/core/views.js';
 import { MAP_KEY, dcsMaps } from '../../../src/export/in_dcs.js';
@@ -34,7 +35,8 @@ test('it has the objective, the threats with their range, the ways, the bases an
   const m = strike({ title: 'NORD' }),
     svg = mapPicture(m.state, { terrain: { ...PLACES, airfields: [] } }),
     texts = textsOn(svg);
-  for (const text of ['NORD', '14 mai 1986', 'OBJECTIF', 'SA-8 · 10 km', 'ZU-23 · 2,5 km', 'HIND 1, HIND 2', 'WP1', 'IP', 'WP4', 'Homs'])
+  for (const text of ['NORD', '14 mai 1986', 'OBJECTIF', 'SA-8 · 10 km', 'ZU-23 · 2,5 km', 'A · HIND 1, B · HIND 2', 'WP1', 'IP',
+    'WP4', 'Homs'])
     assert.ok(texts.includes(text), `${text}: ${texts}`);
   assert.ok(texts.includes('Positions adverses au kilomètre près.'));
   assert.ok(!texts.includes('SAA 7th Division'), 'a barracks is not a town');
@@ -53,7 +55,7 @@ test('« known » is the same map with and without the secrets, and « none » s
   assert.equal(map(addSecrets(strike()), 'none'), map(strike(), 'none'));
   assert.notEqual(map(addSecrets(strike()), 'exact'), map(strike(), 'exact'));
   const none = map(strike(), 'none');
-  assert.ok(textsOn(none).includes('L’objectif est dans le cercle.') && !textsOn(none).some((text) => / · /.test(text)));
+  assert.ok(textsOn(none).includes('L’objectif est dans le cercle.') && !textsOn(none).some((text) => / · \d/.test(text)));
   // the circle would be the same around any objective of this square of the map
   const [, x, y] = /<circle cx="([\d.]+)" cy="([\d.]+)" r="[\d.]+" fill="none"[^>]*stroke-dasharray/.exec(none);
   const start = /<path d="M([\d.]+) ([\d.]+)L/.exec(none).slice(1).map(Number),
@@ -97,10 +99,10 @@ test('twelve flights at most are drawn, and those of one way are named together'
   const together = defended();
   for (let i = 0; i < 5; i++) together.flight('blue', `HIND ${i + 1}`, 'Mi-24P', 2, ROUTE, { base: 38 });
   const svg = mapPicture(together.state, {});
-  assert.ok(ways(svg) === 1 && textsOn(svg).includes('HIND 1, HIND 2 +3'), textsOn(svg).join());
+  assert.ok(ways(svg) === 1 && textsOn(svg).includes('A · HIND 1, B · HIND 2 +3'), textsOn(svg).join());
 });
 
-test('of flights that work together, each has its name once, or its number, and a single one says its points', () => {
+test('of flights that work together, each has its name once, or its letter, and a single one says its points', () => {
   const flights = [
     { type: 'Mi-24P', count: 4 },
     { type: 'F-4E-45MC', count: 2, role: 'strike' },
@@ -113,8 +115,10 @@ test('of flights that work together, each has its name once, or its number, and 
       texts = textsOn(mapPicture(after, { terrain: syria })),
       times = (text) => texts.filter((one) => one === text).length;
     assert.equal(told.length, 4);
-    const short = told.map(({ name }) => name.match(/\d+$/)[0]);
-    assert.ok(told.every(({ name }, i) => times(name) + times(short[i]) === 1), `${seed}: ${texts}`);
+    const letters = told.map((_, i) => markAt(i).letter);
+    // its letter is at its start too, where there is room
+    assert.ok(told.every(({ name }, i) => times(`${letters[i]} · ${name}`) <= 1 && !times(name)), `${seed}: ${texts}`);
+    assert.ok(told.every(({ name }, i) => times(`${letters[i]} · ${name}`) + times(letters[i]) >= 1), `${seed}: ${texts}`);
     const { route } = mainFlightOf(team, told),
       points = texts.filter((text) => /^(WP\d|IP|TGT)$/.test(text));
     assert.ok(points.length > 1 && new Set(points).size === points.length, `${seed}: ${points}`);
@@ -160,6 +164,6 @@ test('each side that plays has its own map, and only when it is wanted', () => {
   assert.ok(alone.blue && alone.red === null);
   m.flight('red', 'HIND 3', 'Mi-24P', 2, ROUTE);
   const { blue, red } = dcsMaps(wanted(m.state), { lang: 'en' });
-  assert.ok(textsOn(blue).includes('HIND 1, HIND 2') && !textsOn(blue).includes('HIND 3'));
-  assert.ok(textsOn(red).includes('HIND 3') && !textsOn(red).some((text) => text.includes('HIND 1')));
+  assert.ok(textsOn(blue).includes('A · HIND 1, B · HIND 2') && !textsOn(blue).some((text) => text.includes('HIND 3')));
+  assert.ok(textsOn(red).includes('A · HIND 3') && !textsOn(red).some((text) => text.includes('HIND 1')));
 });

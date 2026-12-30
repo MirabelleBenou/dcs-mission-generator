@@ -5,7 +5,7 @@
  */
 import { get, isTable, list, setIn } from './lua.js';
 import { isPlayer } from './kinds.js';
-import { radiosOf } from './equipment.js';
+import { modulationsAt, radiosOf } from './equipment.js';
 import { indexOf } from './walk.js';
 
 /** Frequencies go by the kilohertz. */
@@ -52,7 +52,8 @@ export function followed(tables, unit, { from, to }) {
 /**
  * @typedef {{ channel: number, shown: number, mhz: number, modulation?: 'AM' | 'FM', name?: string, tied: boolean }} Channel
  *   `channel`: its number in the file; `shown`: what the cockpit calls it; `tied`: it follows the frequency of the flight
- * @typedef {{ radio: number, name: string | null, bandsMhz: number[][], first: number, channels: Channel[] }} Radio
+ * @typedef {{ radio: number, name: string | null, bandsMhz: number[][], modulations: (string | null)[], first: number,
+ *   channels: Channel[] }} Radio
  * @typedef {{ flightMhz: number | null, aircraft: { id: number, type: string, player: boolean, radios: Radio[] | null }[],
  *   shared: number[] | null }} FlightRadios
  */
@@ -121,3 +122,10 @@ export function hasChannelFor(state, tables, groupId, mhz) {
   const { shared } = radiosOfFlight(state, tables, groupId);
   return shared && shared.some((other) => isSameMhz(other, mhz));
 }
+
+/** The channels that are set to a modulation which their band has not in DCS: a file can hold one, and nothing here corrects it. */
+export const misheard = (radio) =>
+  radio.channels.flatMap((one) => {
+    const heard = modulationsAt(radio, one.mhz);
+    return one.modulation && heard.length && !heard.includes(one.modulation) ? [{ ...one, wanted: heard[0] }] : [];
+  });

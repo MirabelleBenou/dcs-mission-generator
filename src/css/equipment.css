@@ -59,6 +59,7 @@
 .mg-channel-head { color: var(--mg-text-2); font-size: 12px; }
 .mg-channels .mg-field { margin-top: 4px; }
 .mg-channel .mg-button { padding: 0; }
+.mg-heard { color: var(--mg-text-2); text-align: center; }
 .mg-channel .mg-field input { padding: 0 6px; }
 
 /* ---------- the tasks ---------- */

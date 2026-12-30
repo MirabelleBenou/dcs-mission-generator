@@ -3,7 +3,8 @@
  * the AI flies stays here.
  *
  * @typedef {{ name: string, x: number, y: number, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
- *   baseId: number | null, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there; `isKey`: see tellRoutes()
+ *   baseId: number | null, isTimed: boolean, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there; `isTimed`: the
+ *   mission holds its hour; `isKey`: see tellRoutes()
  * @typedef {{ number: number, name: string, x: number, y: number }} Stand
  * @typedef {{ name: string, type: string, model: string, known: boolean, onboard: string, livery: string, callsign: string,
  *   rawCallsign: unknown, radios: Record<string, Record<string, number>>, payload: object | null, properties: object | null,
@@ -11,11 +12,13 @@
  * @typedef {{ id: number, name: string, side: string, task: string | null, frequencyMhz: number | null, modulation: 'AM' | 'FM',
  *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, pad: string | null,
  *   base: { id: number, name: string | null } | null, landsAt: { id: number, name: string | null } | null, units: FlightUnit[],
- *   landsOnPad: string | null, route: RoutePoint[], attacks: boolean }} Flight  `attacks`: false for one that has no weapon, or that is
- *   there for something else; `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
+ *   landsOnPad: string | null, route: RoutePoint[], attacks: boolean,
+ *   ownChannels: { radio: string, fm: number[], named: number[] }[] }} Flight  `ownChannels`: see channelsOf(); `attacks`: false for one
+ *   that has no weapon, or that is there for something else; `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
  *   one that it leaves, on it or beside it, and of the one where it ends; a base has no name when nothing here knows it; `known`: DCS lets
  *   a player fly this type, and Mission Plan knows it; `model` is its usual name
  */
+import { radiosOfFlight } from '../core/radios.js';
 import { rawGroup } from '../core/views.js';
 import { roleOf } from '../core/tasks.js';
 import { isAircraft, modelOf } from './things.js';
@@ -44,7 +47,8 @@ export const isOnGround = ({ route: [first] }) => first?.type in STARTS;
  */
 export function playerFlights(state, groups, names) {
   const warnings = [],
-    flights = groups.filter((g) => isAircraft(g) && g.players > 0).map((group) => flightOf(state, group, names, warnings));
+    seated = groups.filter((g) => isAircraft(g) && g.players > 0).sort((a, b) => a.id - b.id), // the order of their letters
+    flights = seated.map((group) => flightOf(state, group, names, warnings));
   return { flights, warnings };
 }
 
@@ -74,8 +78,27 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
     landsAt: base(route.at(-1)?.baseId ?? null),
     landsOnPad: route.length > 1 ? padAt(group, group.route.at(-1)) : null,
     units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables)),
+    ownChannels: channelsOf(state, tables, group.id),
     route,
   };
+}
+
+/**
+ * The channels that the mission sets to FM, or gives a name: the files of Mission Plan have no key for either. By radio, whoever of the
+ * flight has them, by the number that the cockpit shows.
+ */
+function channelsOf(state, tables, id) {
+  const radios = radiosOfFlight(state, tables, id).aircraft.flatMap((unit) => unit.radios ?? []),
+    numbers = (radio, keep) => [
+      ...new Set(radios.filter((one) => one.radio === radio).flatMap(({ channels }) => channels.filter(keep).map(({ shown }) => shown))),
+    ].sort((a, b) => a - b);
+  return [...new Map(radios.map(({ radio, name }) => [radio, name ?? String(radio)]))]
+    .map(([radio, name]) => ({
+      radio: name,
+      fm: numbers(radio, (one) => one.modulation === 'FM'),
+      named: numbers(radio, (one) => one.name),
+    }))
+    .filter(({ fm, named }) => fm.length || named.length);
 }
 
 function unitOf(unit, raw, tables) {
@@ -115,8 +138,8 @@ const BASE_POINT = 'BASE';
 
 /** The first point has the name of its base when it has none of its own; the others are WP1, WP2… as in Mission Plan. */
 function pointOf(point, i, nameOfBase) {
-  const { x, y, altM, altRef, speedKmh, etaS, airbaseId } = point,
+  const { x, y, altM, altRef, speedKmh, etaS, timeLocked, airbaseId } = point,
     lands = i > 0 && airbaseId !== null ? airbaseId : null,
     usual = airbaseId === null ? `WP${i}` : (nameOfBase(airbaseId) ?? BASE_POINT);
-  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, baseId: lands };
+  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, isTimed: timeLocked, baseId: lands };
 }
