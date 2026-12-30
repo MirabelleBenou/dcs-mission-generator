@@ -199,6 +199,20 @@ test('from another base, the route stays that of the draw, its hour too, and bot
   assert.equal(memberIn(next, ATTACK).gapS, 0, 'they are all set together again');
 });
 
+test('a flight that comes back to its new base still has the route of the draw, and the next one brings it home', () => {
+  const store = open(), { id: groupId, route } = flightIn(drawn, ATTACK), index = route.length - 1;
+  const { airbases } = store.run('list_airbases', { limit: 100 });
+  const { id: airbaseId } = airbases.filter(({ id, side }) => id !== route[0].airbaseId && side !== 'red')
+    .find(({ id }) => store.run('set_start', { groupId, start: 'parkingCold', airbaseId: id }, 'user').ok);
+  does(store, ATTACK, 'set_waypoint', { index, type: 'land', airbaseId });
+  const flights = order.players.flights.map((flight, i) => ({ ...flight, groupId: flightIn(store.state, `flight${i + 1}`).id }));
+  const { operations, refused } = draw({ ...order, seed: 'W3', players: { flights } },
+    { terrain: syria, state: store.state, tables, tries: {} });
+  assert.ok(!refused.some(({ code }) => code === 'ROUTE_KEPT'), 'its way is drawn again');
+  const next = flightIn(apply(store.state, operations, syria), ATTACK);
+  assert.deepEqual([next.route[0].airbaseId, next.route.at(-1).airbaseId], [airbaseId, airbaseId]);
+});
+
 test('whoever puts by batch counts his hours himself', () => {
   const store = open(), { route } = flightIn(drawn, ATTACK);
   does(store, ATTACK, 'move_waypoint', (flight) => ({ ...byKm(1, 30, 20)(flight), touch: false }));

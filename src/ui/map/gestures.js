@@ -1,14 +1,18 @@
 /** What a drag does on the map: one operation of the core, run again at each step from where the gesture began, and one step of undo. */
 import { headingTo, normalDeg } from '../../core/geo.js';
+import { isAircraft } from '../../core/kinds.js';
 import { groupOfUnit } from '../../core/views.js';
+import { comesHome, isOnBase } from '../bases.js';
 import { groupRef, heldBy, pointRef, takenBy, wholeRef } from '../held.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
+import { lateNews } from '../late.js';
 import { refusalText } from '../refusals.js';
 import { isSiteLocked, refsOf } from '../sets.js';
 import { groupOfRef } from '../titles.js';
 import { wayText } from '../units.js';
 import { spoken } from '../words.js';
+import { baseDrag } from './bases.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 import { zoneMove } from './zone.js';
@@ -42,6 +46,16 @@ export function createGestures(app, hint) {
     return objectMove(state, inHand ? { kind, id } : takenBy(session, groupOfUnit(state, id).id));
   };
 
+  /** A flight on its base, or the end of its route on one, goes from base to base: the drag that does so, or null. */
+  const toBase = grip => {
+    const [kind, number] = grip.split(' '), id = Number(number), isPoint = kind === 'point';
+    if (!isPoint && !['group', 'whole', 'site', 'unit'].includes(kind)) return null;
+    const flight = isPoint ? heldBy(session).group : kind === 'unit' ? groupOfUnit(state, id) : groupOfRef(state, { kind: 'group', id });
+    if (!flight || !isAircraft(flight.category) || refsOf(state, wholeRef(state, flight.id)).length > 1) return null;
+    if (isPoint) return id === flight.route.length - 1 && isOnBase(flight.route[id]) ? baseDrag(app, hint, flight, 'end') : null;
+    return isOnBase(flight.route[0]) ? baseDrag(app, hint, flight, comesHome(flight) ? 'both' : 'start') : null;
+  };
+
   const run = ({ op, label, ref, at, turns }) => {
     let gesture = null, refused = null, followed = [];
     return {
@@ -57,7 +71,9 @@ export function createGestures(app, hint) {
       end() {
         gesture?.commit();
         hint(null);
+        const late = gesture && op === 'move_waypoint' && lateNews(session, heldBy(session).group, state);
         if (refused) message(refused.after, { kind: 'error' });
+        else if (late) message(late.text, { action: late.action });
         else if (followed.length) message(followedText(followed), { kind: 'done' });
       },
       cancel() {
@@ -80,6 +96,8 @@ export function createGestures(app, hint) {
     stay,
     hold(grip, from) {
       if (locked(grip)) return stay(locked(grip));
+      const base = toBase(grip);
+      if (base) return base;
       const what = moves(grip);
       if (!what) return null;
       const { at, turns, inputAt } = what, drag = run(what);
