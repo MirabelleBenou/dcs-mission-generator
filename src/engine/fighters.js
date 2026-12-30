@@ -13,7 +13,7 @@ const LEG_M = 2 * HALF_LEG_M;
 const BASE_CLEARANCE_M = 30000;
 const TRIES = 60;
 /** A front line bends, and leaves less sky on its other side. */
-const TRIES_AT_LINE = 240;
+const [TRIES_AT_LINE, WIDER_AT_LINE_DEG] = [240, 100];
 const ALTITUDE_M = 5000;
 const SPEED_KMH = 600;
 const METRES_PER_MIN = SPEED_KMH * 1000 / 60;
@@ -44,7 +44,8 @@ export function placeFighters(random, world, scene, count, stay = null) {
   const isTheirs = enemyGround(world, objective);
   const isGood = (p) => isTheirs(p) && terrain.ground(p) !== 'outside' && !bases.some((b) => distance(b, p) < BASE_CLEARANCE_M);
   for (let i = 0; i < (world.line ? TRIES_AT_LINE : TRIES); i++) {
-    const centre = travel(objective, axis + 180 + between(random, -SPREAD_DEG, SPREAD_DEG), between(random, ...BEHIND_M));
+    const spreadDeg = i < TRIES ? SPREAD_DEG : WIDER_AT_LINE_DEG;
+    const centre = travel(objective, axis + 180 + between(random, -spreadDeg, spreadDeg), between(random, ...BEHIND_M));
     const ends = [90, -90].map((side) => round(travel(centre, axis + side, HALF_LEG_M)));
     if (![centre, ...ends].every(isGood)) continue;
     const from = axis + 180 + between(random, -SPREAD_DEG, SPREAD_DEG);

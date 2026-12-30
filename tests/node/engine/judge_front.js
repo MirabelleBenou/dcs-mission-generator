@@ -1,0 +1,75 @@
+/**
+ * Reads a mission after a draw on a map that a front line parts in two, and says who is on the wrong side of it. Like the other judges, it
+ * borrows nothing from the generator.
+ */
+import { airbaseSides, groups } from '../../../src/core/views.js';
+
+/** The middle of a group is where the draw places it, and its first vehicle may be so far from there. */
+const FORMATION_M = 400;
+const LEAST_M = 2000;
+/** The middle of a runway is not that of its airfield. */
+const MOST_M = 82000;
+const CONTACT_M = 2300;
+const OTHER = { blue: 'red', red: 'blue' };
+
+/**
+ * How deep a place is in the ground of a side, less than nothing in that of the other: the line and a way round by the east make a field of
+ * the East, and a ray to the north says who is in it.
+ */
+export function depthOf({ front, bullseyes }) {
+  const isInField = (p) => front.reduce((isIn, [bx, by], i) => {
+    const [ax, ay] = front.at(i - 1);
+    return (ay > p.y) !== (by > p.y) && p.x < ax + (p.y - ay) / (by - ay) * (bx - ax) ? !isIn : isIn;
+  }, false);
+  const isRedField = isInField(bullseyes.red);
+  const metres = (p) => Math.min(...front.slice(1).map(([bx, by], i) => {
+    const [ax, ay] = front[i], long = Math.hypot(bx - ax, by - ay);
+    const along = Math.min(long, Math.max(0, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / long));
+    return Math.hypot(ax + (bx - ax) * along / long - p.x, ay + (by - ay) * along / long - p.y);
+  }));
+  return (p, side) => ((isInField(p) === isRedField) === (side === 'red') ? 1 : -1) * metres(p);
+}
+
+/** @returns {string[]} one line per broken rule, as `judge` does; none on a map without a line */
+export function judgeFront({ before, after }, order, result, { terrain, tables }) {
+  const theatre = tables.theatres.theatres[after.theatre];
+  if (!theatre.front) return [];
+  const wrong = [];
+  const say = (rule, name, metres) => wrong.push(`${rule} ${name} ${Math.round(metres)}`);
+  const depth = depthOf(theatre), enemy = OTHER[order.side], told = result.refused.map(({ code }) => code);
+  const { summary } = result, { near, groupId, targetId } = order.objective;
+  const isAsked = Boolean(near) || groupId !== undefined || targetId !== undefined;
+  const lent = new Map((before.meta.generator?.summary?.airbases ?? []).map((a) => [a.airbaseId, a.side]));
+  const [was, now] = [before, after].map(airbaseSides);
+  const isGiven = (id) => ['blue', 'red'].includes(was[id]) && lent.get(id) !== was[id];
+  const struck = after.meta.targets.find((t) => t.id === after.meta.objective?.target && t.kind === 'runway')?.airfieldId;
+  const objectiveM = depth(summary.objective, enemy), baseM = depth(summary.base, order.side);
+
+  if (objectiveM < 0 && !told.includes('OBJECTIVE_ON_OUR_SIDE')) say('F1 on our side and not told', 'objective', objectiveM);
+  if (!isAsked && !isGiven(struck)) {
+    const [least, most] = order.genre === 'support' ? [0, CONTACT_M] : [LEAST_M - 1, baseM < 0 ? Math.max(MOST_M, -baseM) : MOST_M];
+    if (objectiveM < least || objectiveM > most) say('F1 not where the enemy is', 'objective', objectiveM);
+  }
+  if (baseM < 0 && !told.includes('BASE_ACROSS_THE_LINE')) say('F2 across the line and not told', summary.base.name, baseM);
+
+  const old = new Set(groups(before));
+  const drawn = groups(after).filter((g) => !old.has(g) && g.meta?.source === 'generated' && !g.meta.touched && !g.meta.locked);
+  const deepest = (g, side) => Math.min(...[g, ...g.route].map((p) => depth(p, side)));
+  const isFlight = (g) => ['plane', 'helicopter'].includes(g.category);
+  // an objective on our side is the wish of the user, and what guards it comes with it
+  if (objectiveM >= 0) {
+    drawn.filter((g) => g.side === enemy && deepest(g, enemy) < -FORMATION_M).forEach((g) => say('F3 on our side', g.name, deepest(g, enemy)));
+  }
+  // in front of what somebody asked for, the troops to help are where it is
+  drawn.filter((g) => g.side === order.side && !isFlight(g) && !(isAsked && g.meta.slot === 'friends'))
+    .filter((g) => deepest(g, order.side) < -FORMATION_M).forEach((g) => say('F4 ours across the line', g.name, deepest(g, order.side)));
+
+  const homes = new Set(groups(after).filter(isFlight).flatMap((g) => g.route.map((p) => p.airbaseId)));
+  const isHeld = (a, side) => groups(after).some((g) => g.category === 'vehicle' && g.side === OTHER[side]
+    && Math.hypot(g.x - a.x, g.y - a.y) < 4000);
+  terrain.airfields.filter(({ id }) => id in now && !homes.has(id) && id !== struck && !isGiven(id) && !lent.has(id)).forEach((a) => {
+    const side = depth(a, 'blue') >= 0 ? 'blue' : 'red';
+    if (now[a.id] !== side && !isHeld(a, side)) say(`F5 ${now[a.id]}`, a.name, depth(a, side));
+  });
+  return wrong;
+}

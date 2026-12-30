@@ -23,35 +23,52 @@ const INLAND_M = 40000;
 
 /**
  * @param {{ front?: [number, number][], bullseyes: object }} theatre
+ * @param {object} terrain
  * @returns {{ depthM: (p: object, side: string) => number, nearestTo: (p: object) => { x: number, y: number }, places: object[],
  *             placesFrom: (base: object) => object[] }|null}
  */
-export function lineOf({ front, bullseyes }) {
+export function lineOf({ front, bullseyes }, terrain) {
   if (!front) return null;
-  const legs = front.slice(1).map(([bx, by], i) => ({ ax: front[i][0], ay: front[i][1], dx: bx - front[i][0], dy: by - front[i][1] }));
-  const red = bullseyes.red;
-  const isRed = (p) => legs.filter((leg) => isCrossed(leg, p, red)).length % 2 === 0;
-  const nearestTo = ({ x, y }) => {
-    let [best, least] = [null, Infinity];
-    for (const { ax, ay, dx, dy } of legs) {
-      const share = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-      const [px, py] = [ax + dx * share, ay + dy * share];
-      const square = (px - x) ** 2 + (py - y) ** 2;
-      if (square < least) [best, least] = [{ x: px, y: py }, square];
+  const { red } = bullseyes;
+  const legs = front.slice(1).map(([bx, by], i) => {
+    const [ax, ay] = front[i], dx = bx - ax, dy = by - ay;
+    return { ax, ay, dx, dy, square: dx * dx + dy * dy, isRedLeft: dx * (red.y - ay) - dy * (red.x - ax) > 0 };
+  });
+  /**
+   * The nearest place of the line, and whether the straight way from here to the red bullseye crosses it an odd number of times; a corner
+   * belongs to one of its two legs, and is crossed once. A search asks for it thousands of times: one loop does both.
+   */
+  const lookFrom = ({ x, y }) => {
+    const wx = red.x - x, wy = red.y - y;
+    let nearestX = 0, nearestY = 0, least = Infinity, isAcross = false;
+    for (const { ax, ay, dx, dy, square, isRedLeft } of legs) {
+      const px = x - ax, py = y - ay;
+      const share = Math.min(1, Math.max(0, (px * dx + py * dy) / square));
+      const offX = px - dx * share, offY = py - dy * share, away = offX * offX + offY * offY;
+      if (away < least) {
+        nearestX = x - offX;
+        nearestY = y - offY;
+        least = away;
+      }
+      const turn = wy * px - wx * py;
+      if (turn > 0 !== turn - wy * dx + wx * dy > 0 && dx * py - dy * px > 0 !== isRedLeft) isAcross = !isAcross;
     }
-    return best;
+    return { x: nearestX, y: nearestY, metres: Math.sqrt(least), isRed: !isAcross };
   };
-  /** All along it. */
+  const isLand = (p) => !['water', 'outside'].includes(terrain.ground(p));
   const places = legs.flatMap(({ ax, ay, dx, dy }) => {
     const count = Math.max(1, Math.round(Math.hypot(dx, dy) / SAMPLE_M));
     return Array.from({ length: count }, (_, k) => ({ x: ax + dx * k / count, y: ay + dy * k / count }));
-  });
+  }).filter(isLand);
   const byBase = new WeakMap();
-  const metresTo = (p) => distance(p, nearestTo(p));
   return {
     /** How far a place is behind the line, on the ground of a side; less than nothing on the ground of the other. */
-    depthM: (p, side) => (isRed(p) === (side === 'red') ? metresTo(p) : -metresTo(p)),
-    nearestTo,
+    depthM(p, side) {
+      const { metres, isRed } = lookFrom(p);
+      return isRed === (side === 'red') ? metres : -metres;
+    },
+    nearestTo: lookFrom,
+    /** All along it, but at sea and off the map. */
     places,
     /** The same places, the nearest to a base first, with `awayM`. A search asks it thousands of times for the same base. */
     placesFrom(base) {
@@ -61,20 +78,13 @@ export function lineOf({ front, bullseyes }) {
   };
 }
 
-/** Does the straight way from p to q cross this leg? A corner of the line belongs to one of its two legs, and is crossed once. */
-function isCrossed({ ax, ay, dx, dy }, p, q) {
-  const sideOfWay = (x, y) => (q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x) > 0;
-  const sideOfLeg = ({ x, y }) => dx * (y - ay) - dy * (x - ax) > 0;
-  return sideOfWay(ax, ay) !== sideOfWay(ax + dx, ay + dy) && sideOfLeg(p) !== sideOfLeg(q);
-}
-
-/** Is the objective that the draw may choose free of the line? A place that was asked on our own side of it is the wish of the user. */
-const isAskedHere = ({ line, enemy, order: { objective: { near } } }) => Boolean(near) && line.depthM(near, enemy) < 0;
+/** Did the user ask for a place on our own side of the line? That is his wish. */
+const isAskedOnOurs = ({ line, enemy, order: { objective: { near } } }) => Boolean(near) && line.depthM(near, enemy) < 0;
 
 /** May an objective stand here, as far as the line is concerned? */
 export function isBeyondLine(world, point, base) {
   const { line, enemy, order } = world;
-  if (isAskedHere(world)) return true;
+  if (isAskedOnOurs(world)) return true;
   const { near } = order.objective, depthM = line.depthM(point, enemy);
   if (near) return depthM >= Math.min(BEYOND_M.least, line.depthM(near, enemy));
   if (order.genre === 'support') return depthM >= CONTACT_M[0] && depthM <= CONTACT_M[1];
@@ -84,12 +94,13 @@ export function isBeyondLine(world, point, base) {
 /** For a base on the ground of the enemy, that somebody chose: as far behind the line as it is. */
 const mostBeyondM = ({ line, enemy }, base) => Math.max(BEYOND_M.most, line.depthM(base, enemy));
 
-/** How far a base of ours is from the line, 0 beyond it. */
+/** How far a base of ours is from the line, 0 beyond it; and from where it runs on land. */
 const behindM = ({ line, order }, base) => Math.max(0, line.depthM(base, order.side));
+const fromLandM = ({ line, order }, base) => (line.depthM(base, order.side) > 0 ? line.placesFrom(base)[0]?.awayM ?? Infinity : 0);
 
 /** Does the session reach from this base what this genre strikes? */
 export const isNearLine = (world, base) => !world.line
-  || behindM(world, base) + NEEDS_M[world.order.genre] <= world.players.reach.maxM * SHARE_OF_REACH;
+  || fromLandM(world, base) + NEEDS_M[world.order.genre] <= world.players.reach.maxM * SHARE_OF_REACH;
 
 /** How much further than the session one has to look from a base that somebody chose, to find ground of the enemy. */
 export const furtherToLineM = (world, base) => (world.line ? behindM(world, base) + INLAND_M : 0);

@@ -8,6 +8,8 @@ import { enemyGround } from './line.js';
 import { kindOfSlot } from './names.js';
 
 const TRIES = 150;
+/** With a front line, no road that crosses it will do. */
+const TRIES_AT_LINE = 400;
 const SNAP_M = 2500;
 const MAX_DETOUR = 2;
 const BASE_CLEARANCE_M = 12000;
@@ -44,7 +46,8 @@ export function placeColumn(random, world, scene, group) {
   const { lengthM: columnM } = columnOf(template);
   const drivesMin = world.players.startUpMin + approach.minutesToObjective + STILL_DRIVING_MIN;
   const goal = sort === 'convoy' ? terrain.roads.nearest(objective, SNAP_M) : null;
-  for (let i = 0; i < TRIES; i++) {
+  const tries = world.line ? TRIES_AT_LINE : TRIES;
+  for (let i = 0; i < tries; i++) {
     const from = roadPoint(random, terrain, objective, spec.fromM);
     const to = from && (i % 3 < 2 && goal ? goal : roadPoint(random, terrain, objective, spec.toM));
     if (!to || isTheirs(from) || distance(from, to) < spec.lengthM[0] || distance(from, to) > spec.lengthM[1]) continue;
@@ -53,7 +56,7 @@ export function placeColumn(random, world, scene, group) {
     const way = path && (sort === 'convoy' ? cutNearest(path, objective) : path);
     if (!way || way.milestones.some((p) => isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
     const drivenM = way.lengthM - columnM;
-    const speedKmh = sort === 'patrol' ? PATROL_KMH : convoySpeed(drivenM, drivesMin, i < TRIES / 2);
+    const speedKmh = sort === 'patrol' ? PATROL_KMH : convoySpeed(drivenM, drivesMin, i < tries / 2);
     if (!speedKmh || drivenM < spec.lengthM[0] / 2) continue;
     const units = unitsOnPath(world, template, way.points, columnM);
     if (!units) continue;

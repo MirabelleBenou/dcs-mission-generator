@@ -54,7 +54,7 @@ const ROOM = 1.3;
  */
 export function createWorld(order, cleared, { terrain, tables }) {
   const enemy = order.side === 'blue' ? 'red' : 'blue';
-  const line = lineOf(tables.theatres.theatres[cleared.state.theatre]);
+  const line = lineOf(tables.theatres.theatres[cleared.state.theatre], terrain);
   const mission = withLine(readMission(cleared, terrain, tables, enemy), line);
   const owner = { year: Number(order.date.slice(0, 4)), side: enemy, country: mission.countryOf(enemy) };
   const { flights: read, refused } = readFlights(order, mission, tables);

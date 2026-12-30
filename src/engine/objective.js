@@ -9,7 +9,7 @@ import { GENRES } from './genres.js';
 import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
-import { BEYOND_M, reachesBeyond } from './line.js';
+import { BEYOND_M, isFoughtOnLine, reachesBeyond } from './line.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
@@ -19,8 +19,9 @@ import {
 import { findTemplate } from './templates.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 
-const POINT_TRIES = 4000;
-const SITE_TRIES = 500;
+const TRIES = { points: 4000, sites: 500 };
+/** Two forces at home on each side of a line, that see each other: there are few such places. */
+const TRIES_ON_LINE = { points: 12000, sites: 1500 };
 const SITES_TO_COMPARE = { usual: 8, forAView: 30 };
 const ROAD_WITHIN_M = 1500;
 /** A plant stands beside a road, as long as there is such a place. */
@@ -114,14 +115,15 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   const accept = (p) => isAllowed(world, p, base) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
   const wanted = WANT_A_VIEW.has(kind) && terrain.altitudeM ? SITES_TO_COMPARE.forAView : SITES_TO_COMPARE.usual;
+  const tries = world.order.genre === 'support' && isFoughtOnLine(world) ? TRIES_ON_LINE : TRIES;
   let best = null;
   let seen = 0;
   let tried = 0;
-  for (let i = 0; i < POINT_TRIES && tried < SITE_TRIES && seen < wanted; i++) {
-    const point = drawPoint(random, Math.max(i / POINT_TRIES, tried / SITE_TRIES), world, base);
-    if (!isPossible(world, point, base) || (world.line && !isOnEnemySide(world, point, base))) continue;
-    if (terrain.ground(point) !== 'free' || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
-    if (++tried > SITE_TRIES / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
+  for (let i = 0; i < tries.points && tried < tries.sites && seen < wanted; i++) {
+    const point = drawPoint(random, Math.max(i / tries.points, tried / tries.sites), world, base);
+    if (!isPossible(world, point, base) || terrain.ground(point) !== 'free') continue;
+    if ((world.line && !isOnEnemySide(world, point, base)) || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
+    if (++tried > tries.sites / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
     const placed = siteAt(world, template, point, rules);
     const site = placed && complete(placed, template);
     if (!site) continue;
