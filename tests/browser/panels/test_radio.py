@@ -6,7 +6,7 @@ def test_the_channel_follows_the_flight_the_check_puts_it_back_and_its_way_takes
     page = mission.page
     mission.start('generate')
     mission.order('TIR-1')
-    mission.field('order.compose.supported').click()              # who flies with others waits for them on the ground
+    mission.field('order.support.0.cap').click()                  # who flies with others waits for them on the ground
     mission.button('order.generate').click()
     page.wait_for_function('missionGenerator.store')
     flight = next(one for one in mission.ask('list_objects', kind='group', limit=200)['items'] if one['category'] == 'helicopter')['id']

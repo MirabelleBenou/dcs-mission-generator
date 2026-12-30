@@ -37,5 +37,8 @@ def test_the_flights_that_the_draw_gave_the_ai_are_with_the_flights_after_those_
     lines = part('list.flights').locator('.mg-item small').all_inner_texts()
     assert len(lines) == len(drawn)
     ai_mark = mission.text('order.crew.ai') + ' · '
-    assert [line.startswith(ai_mark) for line in lines] == [False] * (len(drawn) - len(ai)) + [True] * len(ai)
+    # what serves a flight is under it, and says so first
+    served = next(group['name'] for group in drawn if group['players'])
+    assert [line.split(' · ')[0] for line in lines[1:3]] == [mission.text(f'serves.{role}', name=served) for role in ('cap', 'sead')]
+    assert [ai_mark in line for line in lines] == [False] * (len(drawn) - len(ai)) + [True] * len(ai)
     assert not part('list.role.placed').count()

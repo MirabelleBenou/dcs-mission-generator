@@ -90,7 +90,7 @@ def test_without_a_draw_the_card_says_what_it_waits_for(online):
 
 
 @pytest.mark.parametrize('width,height,touch', [(390, 844, True), (1440, 900, False)])
-def test_the_order_has_it_among_the_kinds_of_mission_with_a_main_flight_and_those_in_support(online, width, height, touch):
+def test_the_order_has_it_among_the_kinds_of_mission_with_the_flights_of_players_and_those_of_the_ai(online, width, height, touch):
     mission = online(width, height, touch=touch).with_terrain()
     page, texts = mission.page, mission.texts
     mission.start('generate')
@@ -104,7 +104,7 @@ def test_the_order_has_it_among_the_kinds_of_mission_with_a_main_flight_and_thos
     panel = page.locator('.mg-panel')
     names = page.evaluate(f'{STATE}.meta.generator.summary.package.flights.map(flight => flight.name)')
     said = panel.inner_text()
-    assert texts['order.main'] in said and texts['order.support'] in said and all(name in said for name in names)
+    assert texts['order.players'] in said and texts['training.byAi'] in said and all(name in said for name in names)
     assert mission.field('order.side=blue').count() == 0, 'nothing else is asked'
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     mission.field('training.level=easier').click()

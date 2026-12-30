@@ -25,7 +25,7 @@ const generatorWith = (state, change) => {
 
 test('one line for each flight, in the order in which they arrive, in French', () => {
   assert.deepEqual(teamIn(joint({ ai: ['MIRAGE 1'] }).m.state), [
-    'Heure H : 8 h 20, le vol principal est sur l’objectif.',
+    'Heure H : 8 h 20, HIND 1 sur l’objectif.',
     'MIRAGE 1 : 2 Mirage F1CE (IA), couverture (CAP), départ de Palmyra. Décollage à 7 h 43, sur zone de 8 h 05 à 8 h 40. 127,500 MHz AM.',
     'FALCON 1 : 2 F-16C, SEAD, départ de Palmyra. Décollage à 7 h 46, sur zone de 8 h 08 à 8 h 30. ' +
       'Cible : le site SA-8, en 37S CV 47 59. 305,000 MHz AM.',
@@ -55,7 +55,7 @@ test('the frequency that they share comes with the hour', () => {
 
 test('and in English', () => {
   const [hour, mirage, falcon] = teamIn(joint({ ai: ['MIRAGE 1'] }).m.state, { lang: 'en' });
-  assert.equal(hour, 'H-hour: 08:20, the main flight is over the objective.');
+  assert.equal(hour, 'H-hour: 08:20, HIND 1 over the objective.');
   assert.equal(
     mirage,
     'MIRAGE 1: 2 Mirage F1CE (AI), air cover (CAP), from Palmyra. Take-off at 07:43, on station from 08:05 to 08:40. 127.500 MHz AM.',

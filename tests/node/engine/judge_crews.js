@@ -102,7 +102,7 @@ function checkSky({ name, type, role, atS, onStationS, group, way, forId }, { ob
   const home = members.find((m) => m.atS === team.atS)?.group.route[0];
   if (!home) return;
   // one that is there for a flight is between the enemy and what that one goes for
-  const served = members.find((m) => m.groupId === forId);
+  const served = forId === undefined ? undefined : members.find((m) => m.group.id === forId);
   const over = served?.group.route.find((p) => ['OBJ', 'TGT'].includes(p.name));
   const objective = over ?? all.find(({ id }) => id === served?.targetId) ?? its;
   const deg = between(heading(objective, middle), heading(home, objective)), metres = distance(objective, middle);
