@@ -130,8 +130,9 @@ export function settleFlights(world, scene) {
     }
     const isGuest = (f) => !f.group || f.isMoved;
     const guestsOf = (place) => [...settled.filter((f) => isGuest(f) && f.base.airfield === place), flight];
-    const roomIn = (place) => roomAt(world, place, place.runways ? guestsOf(place) : [flight]);
     const first = wanted && (wanted.airfield || wanted.pad);
+    const isHis = (place) => Boolean(flight.base) && place === first;
+    const roomIn = (place) => roomAt(world, place, place.runways ? guestsOf(place) : [flight], isHis(place) ? [] : [flight]);
     const place = [...(first ? [first] : []), ...further].find(roomIn);
     if (!place) {
       refused.push({ role: 'flight', code: 'NO_STAND', params: { type: flight.type, count: flight.count } });

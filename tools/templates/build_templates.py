@@ -217,6 +217,7 @@ def weights_table(budget, systems, aircraft):
         "note": "Weights and points are assumed, to be set after the first missions flown. Ranges are those of DCS Mission Plan.",
         "difficulty": {our.LEVEL_NAMES[k]: number(v) for k, v in budget["coefficients"].items()},
         "skill": {our.LEVEL_NAMES[k]: number(v) for k, v in budget["coefficient_ia"].items()},
+        "runwayM": {"usual": our.RUNWAY_USUAL_M, "types": dict(sorted(our.RUNWAY_M.items()))},
         "aircraft": {kind: plane(kind, budget["poids_appareils"][kind]) for kind in sorted(budget["poids_appareils"])},
         "units": unit_weights(budget["points_par_type"], systems),
     }

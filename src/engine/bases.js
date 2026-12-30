@@ -1,6 +1,7 @@
 /** Where the players fly from, and how far they can go. */
 
 import { distance } from '../core/geo.js';
+import { hasRunwayFor } from '../core/runways.js';
 import { standsFor } from '../core/stands.js';
 import { BASE_MARGIN_M, LOOP } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
@@ -119,9 +120,14 @@ function basesAtLine(world, random) {
 
 const isForRotors = (flights) => flights.length > 0 && flights.every((f) => f.category === 'helicopter');
 
-/** As a base for all these flights, or null: an airfield with the stands, or open ground beside a pad. */
-export function roomAt(world, place, flights) {
-  if (place.runways) return hasRoom(world, place, flights) ? asBase(place) : null;
+/**
+ * As a base for all these flights, or null: an airfield with the stands and a runway that is long enough, or open ground beside a pad.
+ * @param {object[]} [landing] those of them that need this runway: a base that the user chose for a flight is his
+ */
+export function roomAt(world, place, flights, landing = flights.length ? flights : [{ category: world.players.category }]) {
+  if (place.runways) {
+    return landing.every((f) => hasRunwayFor(place, f, world.tables)) && hasRoom(world, place, flights) ? asBase(place) : null;
+  }
   return besidePad(world.ground, place, flights.reduce((sum, f) => sum + f.count, 0));
 }
 
@@ -186,10 +192,11 @@ export function neighboursOf({ mission, order }, base, objective, flight) {
  * Where a flight of another part than the main one may leave from: the airfields on our side of the front, out of fire, first the nearest
  * that its sort of aircraft may have.
  */
-export function airfieldsNearest(world, { base, objective }, { category }) {
+export function airfieldsNearest(world, { base, objective }, flight) {
+  const { category } = flight;
   const { mission, order } = world;
   const isOnOurSide = (a) => a.side === order.side || distance(a, base) < distance(a, objective);
-  const fits = mission.airfields.filter((a) => (a.runways.length || category === 'helicopter') && isOpenTo(order.side, a)
+  const fits = mission.airfields.filter((a) => hasRunwayFor(a, flight, world.tables) && isOpenTo(order.side, a)
     && isOnOurSide(a) && !isAttacked(a, objective) && isSafe(world, a));
   return fits.map((place) => {
     const metres = distance(place, objective);

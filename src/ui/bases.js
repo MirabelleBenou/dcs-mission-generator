@@ -1,10 +1,14 @@
 /** The bases that a flight can leave from, or come down on: how much room each has for it, and the operations that give it another one. */
 import { distance } from '../core/geo.js';
 import { isAircraft } from '../core/kinds.js';
+import { shortRunwayM } from '../core/runways.js';
 import { roomOnPad } from '../core/starts.js';
+import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
 import { t } from './i18n.js';
 import { groupTitle } from './titles.js';
+import { distanceText } from './units.js';
+import { anyTypeName } from './words.js';
 
 const PAD = 'Heliports';
 const PARKS = ['parkingCold', 'parkingHot'];
@@ -13,8 +17,9 @@ const PARKS = ['parkingCold', 'parkingHot'];
  * Which end of a route is meant: where it starts, where it comes down, or both, for a flight that comes back to its base.
  * @typedef {'both' | 'start' | 'end'} End
  * @typedef {{ key: string, isPad: boolean, id: number, name: string, side: string, x: number, y: number, free: number | null,
- *   why: 'side' | 'full' | null, isNow: boolean }} Base  `free`: the places that it has for this flight, null where nobody counts them;
- *   `why` it is refused; `isNow`: the flight has it already
+ *   why: 'side' | 'full' | null, isNow: boolean, short?: { lengthM: number, type: string } }} Base  `free`: the places that it has for
+ *   this flight, null where nobody counts them; `why` it is refused; `isNow`: the flight has it already; `short`: its runway is, for this
+ *   type, which refuses nothing
  */
 
 /** Is this point on an airfield or a pad? */
@@ -43,9 +48,13 @@ export function basesFor(store, flight, end) {
   const now = end === 'end' ? route.at(-1) : route[0];
   const judged = base => ({ ...base, isNow: base.id === (base.isPad ? now.padUnitId : now.airbaseId),
     why: ![side, 'neutrals'].includes(base.side) ? 'side' : base.free !== null && base.free < n ? 'full' : null });
+  const shortFor = airbaseId => {
+    const lengthM = shortRunwayM(store.terrain?.airfields.find(airfield => airfield.id === airbaseId), { type, category }, loadTables());
+    return lengthM === null ? {} : { short: { lengthM, type } };
+  };
   const fields = store.run('list_airbases', { limit: 1000 }).airbases.filter(({ x }) => x !== undefined)
     .map(({ id, name, x, y, side: theirs }) => judged({ key: `base ${id}`, isPad: false, id, name, side: theirs, x, y,
-      free: [side, 'neutrals'].includes(theirs) ? roomAt(id) : null }));
+      free: [side, 'neutrals'].includes(theirs) ? roomAt(id) : null, ...shortFor(id) }));
   const pads = category !== 'helicopter' ? [] : groups(store.state).filter(group => group.category === 'static' && group.side === side)
     .flatMap(group => group.units.filter(({ kind }) => kind === PAD).map(({ id, x, y }) => judged({ key: `pad ${id}`, isPad: true, id,
       name: groupTitle(group), side, x, y, free: end === 'end' ? null : roomOnPad(store.state, id, groupId) })));
@@ -55,21 +64,22 @@ export function basesFor(store, flight, end) {
 /** So many bases are tried before one says that none fits. */
 const TRIED = 12;
 /**
- * The closest base to one that was refused, with room for the flight: never that one again, nor the one that it has.
+ * The closest base to one that was refused, with room for the flight and a runway that is long enough: never that one again, nor the one
+ * that it has.
  * @param {Base[]} bases @param {Base} refused
  * @param {(base: Base) => boolean} [canTake]  room is not all: an hour that somebody fixed may keep a flight from coming from so far
  * @returns {Base | null}
  */
 export const closestFit = (bases, refused, canTake = () => true) => bases
-  .filter(({ key, why, isNow }) => !why && !isNow && key !== refused.key)
+  .filter(({ key, why, isNow, short }) => !why && !isNow && !short && key !== refused.key)
   .sort((a, b) => distance(a, refused) - distance(b, refused)).slice(0, TRIED).find(canTake) ?? null;
 
 /** « Hama : 12 places libres », « Hama : 1 place libre, il en faut 4 », « Hama est à l’autre camp ». @param {Base} base */
-export function baseText({ name, free, why }, count) {
+export function baseText({ name, free, why, short }, count) {
   if (why === 'side') return t('base.enemy', { base: name });
-  if (free === null) return name;
   if (free === 0) return t('base.full', { base: name });
-  return t(why ? 'base.short' : 'base.free', { base: name, n: free, count });
+  const text = free === null ? name : t(why ? 'base.short' : 'base.free', { base: name, n: free, count });
+  return short && !why ? t('base.runway', { base: text, length: distanceText(short.lengthM), type: anyTypeName(short.type) }) : text;
 }
 
 /**

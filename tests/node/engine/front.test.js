@@ -2,11 +2,13 @@
  * The line that parts the two sides. On a map that has one, the draws are judged by `judge_front.js`; on one that has none, they are what
  * they were before there was any line: the prints of tests/fixtures/engine/draws_without_a_line.json were taken then. A change of the
  * generator that is meant to change the draws takes them again: MG_TAKE_PRINTS=1 node --test tests/node/engine/front.test.js
+ * `changedByRunways` are those that the length of the runways changed, with the print of before and the airfield that was too short.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { longestRunwayM } from '../../../src/core/runways.js';
 import { airbaseSides } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
@@ -47,9 +49,22 @@ test('on a map without a front line, every draw is the one that it was before th
   { skip: Boolean(tables.theatres.theatres[THEATRE].front) && `${THEATRE} has a front line` }, () => {
     const prints = Object.fromEntries(Object.keys(GENRES).map((genre) => [
       genre, Array.from({ length: DRAWS_OF_A_GENRE }, (_, i) => printOf(genre, i))]));
-    if (process.env.MG_TAKE_PRINTS) writeFileSync(PRINTS, `${JSON.stringify({ [THEATRE]: prints }, null, 1)}\n`);
-    assert.deepEqual(prints, JSON.parse(readFileSync(PRINTS, 'utf8'))[THEATRE]);
+    const taken = JSON.parse(readFileSync(PRINTS, 'utf8'));
+    if (process.env.MG_TAKE_PRINTS) writeFileSync(PRINTS, `${JSON.stringify({ ...taken, [THEATRE]: prints }, null, 1)}\n`);
+    assert.deepEqual(prints, process.env.MG_TAKE_PRINTS ? prints : taken[THEATRE]);
   });
+
+const ofSyria = { skip: THEATRE !== 'Syria' && 'the prints are those of Syria' };
+
+test('the length of the runways only changed the draws that had one too short for a plane', ofSyria, () => {
+  const { Syria, changedByRunways } = JSON.parse(readFileSync(PRINTS, 'utf8')), changed = Object.entries(changedByRunways);
+  assert.equal(changed.length, 12);
+  for (const [draws, { was, airfield }] of changed) {
+    const [genre, i] = draws.split(' '), lengthM = longestRunwayM(terrain.airfields.find(({ name }) => name === airfield));
+    assert.notEqual(Syria[genre][i], was, draws);
+    assert.ok(lengthM > 0 && lengthM < tables.threatWeights.runwayM.usual, `${draws}: ${airfield}, ${lengthM} m`);
+  }
+});
 
 const { front, bullseyes } = tables.theatres.theatres[THEATRE];
 const without = { skip: !front && `${THEATRE} has no front line` };

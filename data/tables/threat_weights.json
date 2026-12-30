@@ -3,6 +3,7 @@
 "note":"Weights and points are assumed, to be set after the first missions flown. Ranges are those of DCS Mission Plan.",
 "difficulty":{"easy":1,"normal":1.5,"hard":2},
 "skill":{"easy":1,"normal":1.2,"hard":1.4},
+"runwayM":{"usual":1500,"types":{"A-10A":1200,"A-10C":1200,"A-10C_2":1200,"A-20G":600,"A-50":2200,"AV8BNA":450,"An-26B":1000,"An-30M":1000,"B-17G":1000,"B-1B":2200,"B-52H":2200,"Bf-109K-4":600,"C-101CC":600,"C-101EB":600,"C-130":1000,"C-130J-30":1000,"C-17A":2200,"C-47":600,"Christen Eagle II":600,"E-2C":600,"E-3A":2200,"F4U-1D":600,"F4U-1D_CW":600,"FW-190A8":600,"FW-190D9":600,"Falcon_Gyrocopter":600,"H-6J":2200,"Hawk":600,"I-16":600,"IL-76MD":2200,"IL-78M":2200,"Ju-88A4":600,"KC-135":2200,"KC130":1000,"KC135MPRS":2200,"KJ-2000":2200,"L-39C":600,"L-39ZA":600,"La-7":600,"MB-339A":600,"MB-339A/PAN":600,"MB-339APAN":600,"MosquitoFBMkVI":600,"P-47D-30":600,"P-47D-30bl1":600,"P-47D-40":600,"P-51D":600,"P-51D-30-NA":600,"SpitfireLFMkIX":600,"SpitfireLFMkIXCW":600,"Su-25":1200,"Su-25T":1200,"Su-25TM":1200,"TF-51D":600,"Tu-142":2200,"Tu-160":2200,"Tu-22M3":2200,"Tu-95MS":2200,"Yak-52":600}},
 "aircraft":{
 "A-10A":{"weight":3,"category":"plane","cruiseKmh":520,"rangeKm":1200},
 "A-10C":{"weight":3,"category":"plane","cruiseKmh":520,"rangeKm":1200},

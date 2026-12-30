@@ -8,6 +8,7 @@ import { followers, isSameMhz, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
 import { isAircraft } from './kinds.js';
 import { LANDS } from './route.js';
+import { shortRunwayM } from './runways.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
 import { teamOf } from './team.js';
@@ -63,6 +64,17 @@ export function wrongStand({ terrain, tables, ours }) {
       info = typeInfo(tables, group.category, unit.type);
     if (!stand || !info || fits(stand, group.category, info.sizeM)) return [];
     return [{ params: { stand: stand.name, airbaseId, type: unit.type }, refs: [groupRef(group)] }];
+  });
+}
+
+/** A plane that leaves from a runway too short for it, or comes down on one: whoever chose it keeps it. One line for each airfield. */
+export function runwayShort({ terrain, tables, ours }) {
+  return flightsOf(ours).flatMap((group) => {
+    const [{ type }] = group.units, ids = [...new Set(group.route.map(({ airbaseId }) => airbaseId))];
+    return terrain.airfields.filter(({ id }) => ids.includes(id)).flatMap((airfield) => {
+      const lengthM = shortRunwayM(airfield, { type, category: group.category }, tables);
+      return lengthM === null ? [] : [{ params: { base: airfield.name, lengthM, type }, refs: [groupRef(group)] }];
+    });
   });
 }
 
