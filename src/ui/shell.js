@@ -6,7 +6,7 @@ import { giveBack, inHand, lookAfter, refuseAgain, refusedIn } from './hand.js';
 import { t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
-import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap, yieldMap } from './rp.js';
+import { mode, onCredits, onMode, onSave, setMode, setOpenButton, setBarUndo, showOnMap, yieldMap } from './rp.js';
 import { editingBar } from './tools.js';
 import { redo, stepName, undo } from './undo.js';
 
@@ -59,6 +59,8 @@ export function buildShell(app, page) {
   document.body.append(bottomTabs);
   // the messages go above it
   new ResizeObserver(() => document.documentElement.style.setProperty('--mg-foot-height', `${foot.offsetHeight}px`)).observe(foot);
+  const panel = document.getElementById('panel');       // beside the map, they stay over it
+  new ResizeObserver(() => document.documentElement.style.setProperty('--mg-panel-width', `${panel.offsetWidth}px`)).observe(panel);
 
   const start = id => page.starts.find(item => item.id === id);
   const render = () => {
@@ -73,6 +75,7 @@ export function buildShell(app, page) {
     tools.render();
   };
 
+  setBarUndo(() => app.store && { label: t('undo'), disabled: !app.store.canUndo, run: () => undo(app) });
   setOpenButton(start('open').run ? () => start('open').run(app) : null);
   onMode(name => {
     if (CHANGES.includes(name) && !app.store) {

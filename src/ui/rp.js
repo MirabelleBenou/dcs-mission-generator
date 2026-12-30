@@ -12,7 +12,8 @@
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drCopyLayer, drRenderSheet, drSel, drSheetHtml, drUpdateDesc,
    drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
    thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
-   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull */
+   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull,
+   UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow */
 
 import { lendRoute } from './map/profile_lent.js';
 
@@ -53,7 +54,9 @@ let runOpen = null;
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
+  sayWhyOneMap(theatres.length);
   for (const code of ['fr', 'en']) {
+    I18N[code]['mg.theatre.locked'] = texts[code]['theatre.locked'];
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
       I18N[code][theirs] = texts[code][ours];
@@ -125,6 +128,38 @@ function keepTheatres(ids) {
   offerTheatres(ids);
   if (!ids.includes(storedTheatre())) localStorage.setItem(THEATRE_KEY, JSON.stringify({ theatre: ids[0] }));
   RPMM.state().theatre = storedTheatre();
+}
+
+/** With a mission open, the list has its map only: a line under it, that cannot be taken, says why. */
+function sayWhyOneMap(offered) {
+  const inner = renderTheatreOptions;
+  renderTheatreOptions = () => {
+    inner();
+    if (RPMM.theatres().length > 1 || offered < 2) return;
+    document.getElementById('theatre').add(Object.assign(new Option(I18N[language()]['mg.theatre.locked'], ''), { disabled: true }));
+  };
+}
+
+/**
+ * On a phone, the map only has « Undo » while one edits or draws: the menu « … » of the bar has it from every tab. The same query as in
+ * page.css.
+ * @param {() => { label: string, disabled: boolean, run: () => void } | null} undo  null when there is nothing it could be about
+ */
+export function setBarUndo(undo) {
+  const inner = uiBarMoreFill;
+  uiBarMoreFill = list => {
+    inner(list);
+    const wanted = matchMedia('(max-width: 719.98px), (max-height: 480px)').matches && undo();
+    if (!wanted) return;
+    const drawing = document.querySelector('.mg-commands [name="undo"] svg')?.cloneNode(true) ?? null;
+    const row = uiBarMoreRow(drawing, wanted.label, false, wanted.disabled, () => {
+      uiBarMoreClose();
+      wanted.run();
+    }, '');
+    row.dataset.mgUndo = '';
+    list.prepend(row);
+    UIMORE.rows.unshift(row);
+  };
 }
 
 /** The list of the Route Planner is its own array: what is in it is what the bar offers. */

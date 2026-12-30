@@ -3,6 +3,7 @@ import { blankMission } from '../core/blank.js';
 import { createStore } from '../core/store.js';
 import { loadTables } from '../core/tables.js';
 import { el } from './dom.js';
+import { openFirstMission } from './first_mission.js';
 import { language, t } from './i18n.js';
 import { button, card, confirmLoss, note, notice } from './kit.js';
 import { setMode, theatre, theatreName } from './rp.js';
@@ -43,6 +44,7 @@ export const homePage = (app, { build, starts }, keeper) => el('div', { class: '
     el('div', {}, el('h2', { tabindex: -1 }, t('home.title')), el('p', {}, t('home.text')))),
   el('div', { class: 'mg-cards' }, ...starts.map(start => card({ icon: start.icon, version: start.version, name: `start-${start.id}`,
     title: t(`start.${start.id}.title`), text: t(`start.${start.id}.text`), onClick: start.run && (() => start.run(app)) }))),
+  el('p', { class: 'mg-first-link' }, button({ label: t('first.title'), name: 'home.first', quiet: true, onClick: openFirstMission })),
   keptWorks(app, keeper),
   triedInDcs(build));
 

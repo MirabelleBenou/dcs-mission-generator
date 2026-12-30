@@ -31,6 +31,7 @@ const WRITTEN = {
 
 /** A reason that is said in several ways: which one goes with its values. */
 const VARIANTS = {
+  ALREADY_ON_MAP: ({ widthM }) => (widthM ? '' : '.length'),
   WEAPON_RANGE: ({ coversObjective }) => (coversObjective ? '' : '.short'),
   ON_THE_ROAD: ({ network }) => (network === 'main' ? '.main' : ''),
   ROUTE: ({ groundMin, airMin }) => (groundMin && airMin ? '.both' : groundMin ? '.ground' : airMin ? '.air' : ''),
@@ -39,9 +40,14 @@ const VARIANTS = {
 /** @param {{ code: string, params?: Object }} reason */
 export function whyText({ code, params = {} }) {
   const values = Object.assign({ ...params }, ...Object.entries(params).map(([name, value]) => WRITTEN[name]?.(value) ?? {}));
+  if (code === 'ALREADY_ON_MAP') Object.assign(values, sizeOf(params));
   const variant = VARIANTS[code]?.(params) ?? '';
   return t(`why.${code}${variant}`, values);
 }
+
+/** The size of a thing of the map as the briefing gives it: to the metre, to ten of them from a kilometre on. */
+const sizeOf = ({ lengthM = 0, widthM = 0 }) => ({ length: heightText(lengthM < 1000 ? lengthM : Math.round(lengthM / 10) * 10),
+  width: heightText(widthM) });
 
 // ---- as things stand now
 

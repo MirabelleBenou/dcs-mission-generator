@@ -80,7 +80,8 @@ function barsSection(app, team, id) {
   const bars = el('div', { class: 'mg-bars' }, ...barsOf(app, team));
   followHand(app, bars);
   const summary = t('timeline.hour', { hour: hourOf(app.store.state)(team.atS) });
-  return section({ id, title: t('timeline.title'), summary, body: [bars] });
+  // more than three would push the list of the mission off a phone: folded the first time, then as it was left
+  return section({ id, title: t('timeline.title'), summary, body: [bars], open: id !== 'mission.timeline' || team.members.length <= 3 });
 }
 
 const hourOf = state => seconds => hourText(clock(state).startS + seconds);
