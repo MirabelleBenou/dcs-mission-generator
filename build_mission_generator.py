@@ -41,6 +41,7 @@ ARCHIVES_FONTS = [('Courier Prime', 400, 'COURIER_PRIME_400'), ('Courier Prime',
 # The front views of the aircraft, where their stations are, and what their author asks: they are not under the licence of this repository.
 VIEWS = Path('data') / 'views'
 VIEWS_LICENCE = HERE / 'assets' / 'views' / 'LICENSE.md'
+VIEWS_DRAWINGS = HERE / 'assets' / 'views' / 'drawings.json'     # the drawings, packed once by tools/pack_views.py
 DEV_MARK = 'data-dev-build'      # only in a build between two releases: the release action refuses a page that carries it
 MAP_MODULES = ('src/ui/rp.js', 'src/ui/rp_ground.js')      # the only modules that may use a name of the Route Planner
 
@@ -110,15 +111,37 @@ def build_constants():
     return 'globalThis.MG_BUILD = Object.freeze(%s);\n' % json.dumps(facts, indent=1)
 
 
+def unpack(packed):
+    """The bytes of a drawing of VIEWS_DRAWINGS, None if it is damaged."""
+    try:
+        return zlib.decompress(base64.b64decode(packed, validate=True))
+    except (zlib.error, ValueError, TypeError):
+        return None
+
+
+def packed_drawings(folder, names):
+    """The drawings of VIEWS_DRAWINGS, which must be those of the clone to the byte: nothing is packed here, so that every machine builds
+    the same page."""
+    try:
+        drawings = json.loads(VIEWS_DRAWINGS.read_text(encoding='utf-8'))
+        wrong = sorted(set(names) ^ set(drawings))
+        wrong += [name for name in names if name in drawings and unpack(drawings[name]) != (folder / name).read_bytes()]
+    except (OSError, ValueError, TypeError) as e:
+        die('the front views cannot be compared with assets/views/drawings.json (%r): run tools/pack_views.py' % e)
+    if wrong:
+        die('assets/views/drawings.json is not the front views of the clone (%s): run tools/pack_views.py' % ', '.join(wrong))
+    return {name: drawings[name] for name in names}
+
+
 def views_data(clone):
     """The front views, as they are in Mission Plan: globalThis.MG_VIEWS, read by src/ui/panels/equipment/views.js. Each drawing is packed
-    alone (zlib, base64), since the page shows one at a time; `types` says which one a type has, and where its stations are on it."""
+    alone (zlib, base64, see packed_drawings), since the page shows one at a time; `types` says which one a type has, and where its stations
+    are on it."""
     folder = clone / VIEWS
     try:
         licence = (folder / 'LICENSE.md').read_bytes()
         types = json.loads((folder / 'stations.json').read_text(encoding='utf-8'))
         names = sorted({Path(view['svg']).name for view in types.values()})
-        drawings = {name: base64.b64encode(zlib.compress((folder / name).read_bytes(), 9)).decode('ascii') for name in names}
         kept = {type_: {'drawing': Path(view['svg']).name, 'size': view['viewBox'],
                         'stations': {station: [at['x'], at['y']] for station, at in view['stations'].items()}}
                 for type_, view in types.items()}
@@ -126,6 +149,7 @@ def views_data(clone):
         die('the front views of the clone are unreadable (%r)' % e)
     if licence != VIEWS_LICENCE.read_bytes():
         die('data/views/LICENSE.md of the clone is no longer assets/views/LICENSE.md: read what the author of the drawings asks')
+    drawings = packed_drawings(folder, names)
     facts = {'licence': licence.decode('utf-8').strip(), 'types': kept, 'drawings': drawings}
     return 'globalThis.MG_VIEWS = JSON.parse(%s);\n' % json.dumps(json.dumps(facts, separators=(',', ':'))).replace('</', '<\\/')
 
