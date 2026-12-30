@@ -1,14 +1,14 @@
 /** The hours of the flights when somebody gave one, what he changed from one draw to the next, and the net under a draw. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groups } from '../../../src/core/views.js';
+import { airbaseSides, groups } from '../../../src/core/views.js';
 import { createStore } from '../../../src/core/store.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { caught } from '../../../src/engine/net.js';
 import { distance } from '../../../src/core/geo.js';
 import { teamOf } from '../../../src/core/team.js';
-import { apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
+import { THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
@@ -136,7 +136,10 @@ test('an airfield that was only lent goes back with the draw, and nobody leaves 
     const ids = SLOTS.map((slot) => inSlot(first, slot)[0].id);
     const renamed = apply(first, ids.map((groupId, k) => ({ op: 'set_group', input: { groupId, name: `Mine ${k}` } })), syria);
     const goal = first.meta.generator.summary.objective, awayM = (a) => Math.abs(distance(a, goal) - 300000);
-    const [far] = largeBases.toSorted((a, b) => awayM(a) - awayM(b));
+    // with a front line, one of the enemy's that is not too far from ours
+    const sides = airbaseSides(first), isNearOurs = (a) => largeBases.some((b) => sides[b.id] === 'blue' && distance(a, b) < 150000);
+    const hasLine = Boolean(tables.theatres.theatres[THEATRE].front);
+    const [far] = largeBases.filter((a) => !hasLine || (sides[a.id] === 'red' && isNearOurs(a))).toSorted((a, b) => awayM(a) - awayM(b));
     const players = { flights: ids.map((groupId) => ({ groupId })) };
     const next = { ...order, seed: `N${i}z`, objective: { kind: 'any', near: { x: far.x, y: far.y } }, players };
     const { after, result } = play(next, syria, renamed);

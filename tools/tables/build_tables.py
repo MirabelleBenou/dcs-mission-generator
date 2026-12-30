@@ -227,7 +227,8 @@ def theatres(plan):
         }
     return {
         'note': 'What a new mission needs to know of a map: its airfields by DCS id, the first view and the two bullseyes (an airfield '
-        'of each side). front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red bullseye is red.',
+        'of each side). front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red '
+        'bullseye is red.',
         'theatres': table,
     }
 

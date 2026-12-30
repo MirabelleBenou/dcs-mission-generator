@@ -85,3 +85,13 @@ Where there is no tile, the slope is said to be 90°, and nothing is placed ther
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
 
 `tests/test_terrain_tools.py` runs all of them on a made-up square of 3.2 km.
+
+## The front line of Germany
+
+`front` of `GermanyCW` in `data/tables/theatres.json` (written by `tools/tables/our_words.py`) is no part of the terrain file: 158 points in DCS metres that part the two sides for the generator. It is good to about a kilometre, and three or four at worst: it says who is at home, and is not a survey. From the first point to the last:
+
+- **At sea** (the first 9): halfway between the coasts of Denmark and of East Germany, Bornholm in the west. The map draws no limit there; the points were chosen by hand.
+- **From the Baltic to the south of Hof**: the border that the F10 tiles of zoom 14 draw in light red, the one that `light_borders.py` takes out of the roads. Its pixels were gathered at 95 m, the points picked on them by hand where it is seen, and between two of them where a road, a river or a town hides it; around Geisa, Tann and Frankenheim, on the cleared strip of its fences. Lines were then made simple to 600 m. Half of the points are less than 250 m from the red of the tiles.
+- **From there to the south-east** (the last 17): the border of Bavaria, then of Austria, with Czechoslovakia, from degrees rounded to the hundredth. Most of it is off the tiles, where nothing can be placed.
+
+Czechoslovakia is in the east; West Berlin is not told apart, and its airfields are red. Every airfield whose name says `FRG` or `GDR` is on its side of the line, but `H FRG 14` and `H FRG 15`, which the map has near Berlin.

@@ -34,7 +34,9 @@ export function placeFriends(random, world, scene) {
     && roads.every((road) => distanceToPath(p, road) >= ARMED_CLEARANCE_M + template.radiusM);
   const rules = { side: order.side, face: objective, roadWithinM: ROAD_WITHIN_M, accept };
   const isClose = !world.line || world.line.depthM(objective, enemy) < AREA.maxM;
-  const site = (isClose && findSite(random, world, template, area, rules)) || (world.line && findSite(random, world, template,
-    { centre: placeOnWay(world, objective, base), ...AT_LINE }, { ...rules, accept: (p) => accept(p) && distance(p, objective) > AREA.minM }));
+  const findIn = (where, wanted) => findSite(random, world, template, where, wanted);
+  const atLine = () => findIn({ centre: placeOnWay(world, objective, base), ...AT_LINE },
+    { ...rules, accept: (p) => accept(p) && distance(p, objective) > AREA.minM });
+  const site = (isClose && findIn(area, rules)) || (world.line && atLine());
   return site ? { ...site, template } : null;
 }

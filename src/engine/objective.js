@@ -22,7 +22,7 @@ import { circleOf, covers, isLongArm } from '../core/threats.js';
 const TRIES = { points: 4000, sites: 500 };
 /** Two forces at home on each side of a line, that see each other: there are few such places. */
 const TRIES_ON_LINE = { points: 12000, sites: 1500 };
-const SITES_TO_COMPARE = { usual: 8, forAView: 30 };
+const SITES_TO_COMPARE = { usual: 8, forAView: 30, onLine: 3 };
 const ROAD_WITHIN_M = 1500;
 /** A plant stands beside a road, as long as there is such a place. */
 const ROAD_TO_BUILDINGS_M = 400;
@@ -69,7 +69,8 @@ export function chooseScene(world, random, bases) {
   };
   const scene = tryAll(world, mayReach);
   // a base that no session joins with the place that was asked, or with the side of the enemy: the mission is made, and that is said
-  const isAsked = near || world.players.flights.some((f) => f.base);
+  // and where a line parts them, there may be nothing of the sort close enough to it for any base
+  const isAsked = near || world.line || world.players.flights.some((f) => f.base);
   const further = scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true) : scene;
   if (!further.code || near || world.line || !hasSide(world.mission, world.enemy)) return further;
   // the airfields that somebody gave the enemy are too far from a base that somebody chose: the mission is on this side of them
@@ -114,8 +115,9 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   const reachesBase = (p) => isLongArm(template.rangeM) && covers(circleOf({ ...template, ...p }), base, BASE_MARGIN_M);
   const accept = (p) => isAllowed(world, p, base) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
-  const wanted = WANT_A_VIEW.has(kind) && terrain.altitudeM ? SITES_TO_COMPARE.forAView : SITES_TO_COMPARE.usual;
-  const tries = world.order.genre === 'support' && isFoughtOnLine(world) ? TRIES_ON_LINE : TRIES;
+  const isOnLine = world.order.genre === 'support' && isFoughtOnLine(world);
+  const wanted = SITES_TO_COMPARE[isOnLine ? 'onLine' : WANT_A_VIEW.has(kind) && terrain.altitudeM ? 'forAView' : 'usual'];
+  const tries = isOnLine ? TRIES_ON_LINE : TRIES;
   let best = null;
   let seen = 0;
   let tried = 0;

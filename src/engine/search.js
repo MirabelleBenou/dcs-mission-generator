@@ -19,7 +19,8 @@ export const hasSide = ({ airfields }, side) => airfields.some((a) => a.side ===
 export const inReach = (world, p, base) => {
   const d = distance(p, base);
   const { minM, maxM } = world.players.reach;
-  return d >= minM * 0.7 && d <= maxM + (world.isTooFar ? Math.max(FURTHER_M, furtherToLineM(world, base)) : 0) && isPossible(world, p, base);
+  const furtherM = world.isTooFar ? Math.max(FURTHER_M, furtherToLineM(world, base)) : 0;
+  return d >= minM * 0.7 && d <= maxM + furtherM && isPossible(world, p, base);
 };
 
 /** A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. */

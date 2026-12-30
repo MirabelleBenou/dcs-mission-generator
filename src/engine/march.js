@@ -99,7 +99,8 @@ function findWay(world, random, base) {
     const before = readPath(terrain.roads.path(from, meeting), fromM.path[1]);
     const after = before && readPath(terrain.roads.path(meeting, to), AFTER_M.path[1]);
     if (!after || before.lengthM < fromM.path[0] || after.lengthM < AFTER_M.path[0] || turnsBack(before, after)) continue;
-    if ([...before.milestones, ...after.milestones].some((p) => !isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    const isBarredAt = (p) => !isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M });
+    if ([...before.milestones, ...after.milestones].some(isBarredAt)) continue;
     // the base may be the nearest to the place that was asked: a road that ends further on may still go by it
     if (after.milestones.some((p) => distance(p, base) < BASE_CLEARANCE_M)) continue;
     const points = [...before.points, ...after.points.slice(1)];

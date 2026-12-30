@@ -99,8 +99,12 @@ const isSafe = ({ mission }, a) => !mission.threats.some((t) => t.rangeM > 0 && 
 /** Any airfield will do; first those where the map is known best. A better tier goes before all the others. */
 function anyOf(world, random) {
   const { mission, order, terrain } = world;
-  return mission.airfields.filter((a) => a.runways.length && isOpenTo(order.side, a) && isSafe(world, a))
-    .map((place) => ({ place, tier: tierOf(place) + (isNearLine(world, place) ? 0 : TIER.tooFar), score: random() - (isCovered(terrain, place) ? 1 : 0) }))
+  return mission.airfields.filter((a) => a.runways.length && isOpenTo(order.side, a) && isSafe(world, a)).map((place) => {
+    const score = random() - (isCovered(terrain, place) ? 1 : 0);
+    // with a front line, those that have it within reach; for a session that is too short for any, the nearest to it
+    return isNearLine(world, place) ? { place, tier: tierOf(place), score }
+      : { place, tier: tierOf(place) + TIER.tooFar, score: world.line.landM(place) };
+  })
     .sort((a, b) => a.tier - b.tier || a.score - b.score);
 }
 

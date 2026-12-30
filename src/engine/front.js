@@ -16,7 +16,7 @@ const areFree = ({ heldSides }) => {
 const isHeldAgainst = ({ groups }, airfield, side) => groups.some((g) => g.side === OTHER[side] && g.category === 'vehicle'
   && distance(g, airfield) < FOREIGN_AIRFIELD_M);
 
-/** The mission as every stage reads it, on a map with a line: the airfields that nobody gave are `isByLine`, with the side of their ground. */
+/** The mission as every stage reads it. On a map with a line, the airfields that nobody gave have the side of their ground: `isByLine`. */
 export function withLine(mission, line) {
   if (!line) return mission;
   const isFree = areFree(mission);

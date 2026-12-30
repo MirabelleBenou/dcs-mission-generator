@@ -42,7 +42,8 @@ export function forwardPad(world, target, home) {
   const maxM = Math.min(Math.max(farthest, lineM), reach.maxM * SHARE_OF_REACH);
   const foes = mission.groups.filter((g) => g.side === enemy && g.category === 'vehicle' && !g.dead);
   const isOurs = ourGround(world);
-  const accept = (p) => isOurs(p) && !foes.some((g) => distance(g, p) < ENEMY_M) && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M));
+  const accept = (p) => isOurs(p) && !foes.some((g) => distance(g, p) < ENEMY_M)
+    && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M));
   const area = {
     centre: target, minM: Math.min(nearest, maxM * 0.8), maxM, ...(home && { headingDeg: headingTo(target, home), spreadDeg: SPREAD_DEG }),
   };

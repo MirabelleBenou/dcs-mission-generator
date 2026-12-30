@@ -4,9 +4,7 @@
  */
 
 import { distance } from '../core/geo.js';
-import { FRONT_M } from '../core/limits.js';
 import { travel } from './geometry.js';
-import { pick } from './random.js';
 
 /** Between the line and the objective; further only for a base that is itself deep in the ground of the enemy. */
 export const BEYOND_M = { least: 2000, most: 80000 };
@@ -29,7 +27,14 @@ const INLAND_M = 40000;
  */
 export function lineOf({ front, bullseyes }, terrain) {
   if (!front) return null;
-  const { red } = bullseyes;
+  if (!known.has(terrain)) known.set(terrain, readLine(front, bullseyes.red, terrain));
+  return known.get(terrain);
+}
+
+/** A terrain is opened once, and so is its line. */
+const known = new WeakMap();
+
+function readLine(front, red, terrain) {
   const legs = front.slice(1).map(([bx, by], i) => {
     const [ax, ay] = front[i], dx = bx - ax, dy = by - ay;
     return { ax, ay, dx, dy, square: dx * dx + dy * dy, isRedLeft: dx * (red.y - ay) - dy * (red.x - ax) > 0 };
@@ -60,7 +65,15 @@ export function lineOf({ front, bullseyes }, terrain) {
     const count = Math.max(1, Math.round(Math.hypot(dx, dy) / SAMPLE_M));
     return Array.from({ length: count }, (_, k) => ({ x: ax + dx * k / count, y: ay + dy * k / count }));
   }).filter(isLand);
-  const byBase = new WeakMap();
+  // the line of another country than this terrain
+  if (!places.length) return null;
+  const byBase = new Map();
+  /** The same places, the nearest to a base first, with `awayM`: sorted once for each base, and asked thousands of times. */
+  const placesFrom = (base) => {
+    const key = `${base.x}|${base.y}`;
+    if (!byBase.has(key)) byBase.set(key, places.map((p) => ({ ...p, awayM: distance(p, base) })).sort((a, b) => a.awayM - b.awayM));
+    return byBase.get(key);
+  };
   return {
     /** How far a place is behind the line, on the ground of a side; less than nothing on the ground of the other. */
     depthM(p, side) {
@@ -70,11 +83,9 @@ export function lineOf({ front, bullseyes }, terrain) {
     nearestTo: lookFrom,
     /** All along it, but at sea and off the map. */
     places,
-    /** The same places, the nearest to a base first, with `awayM`. A search asks it thousands of times for the same base. */
-    placesFrom(base) {
-      if (!byBase.has(base)) byBase.set(base, places.map((p) => ({ ...p, awayM: distance(p, base) })).sort((a, b) => a.awayM - b.awayM));
-      return byBase.get(base);
-    },
+    /** From a base to the nearest of these places. */
+    landM: (base) => placesFrom(base)[0].awayM,
+    placesFrom,
   };
 }
 
@@ -96,7 +107,7 @@ const mostBeyondM = ({ line, enemy }, base) => Math.max(BEYOND_M.most, line.dept
 
 /** How far a base of ours is from the line, 0 beyond it; and from where it runs on land. */
 const behindM = ({ line, order }, base) => Math.max(0, line.depthM(base, order.side));
-const fromLandM = ({ line, order }, base) => (line.depthM(base, order.side) > 0 ? line.placesFrom(base)[0]?.awayM ?? Infinity : 0);
+const fromLandM = ({ line, order }, base) => (line.depthM(base, order.side) > 0 ? line.landM(base) : 0);
 
 /** Does the session reach from this base what this genre strikes? */
 export const isNearLine = (world, base) => !world.line
@@ -115,8 +126,21 @@ export function drawPointAtLine(random, progress, { line, order, players: { reac
   const places = line.placesFrom(base);
   const [leastM, mostM] = isTooFar ? [0, Math.max(reach.maxM, places[0].awayM) + NEAREST_STRETCH_M * (1 + 4 * progress)]
     : [reach.minM * 0.7, reach.maxM];
-  const stretch = places.filter(({ awayM }) => awayM >= leastM && awayM <= mostM);
-  return stretch.length ? travel(pick(random, stretch), random() * 360, random() * (isFight ? CONTACT_M[1] : INLAND_M)) : null;
+  const [from, to] = [leastM, mostM].map((metres) => countCloser(places, metres));
+  if (to === from) return null;
+  const place = places[from + Math.floor(random() * (to - from))];
+  return travel(place, random() * 360, random() * (isFight ? CONTACT_M[1] : INLAND_M));
+}
+
+/** How many of these places, the nearest first, are closer than this. */
+function countCloser(places, metres) {
+  let [least, most] = [0, places.length];
+  while (least < most) {
+    const middle = (least + most) >> 1;
+    if (places[middle].awayM < metres) least = middle + 1;
+    else most = middle;
+  }
+  return least;
 }
 
 /**
@@ -147,17 +171,21 @@ export function placeOnWay({ line }, from, to) {
   return line.places.reduce((best, p) => (detourM(p) < detourM(best) ? p : best));
 }
 
+/** More names than this say nothing. */
+const NAMES = 6;
+
 /** What the user wanted, and that the line would have put elsewhere: the objective, a base, the airfields that he gave to a side. */
 export function acrossLine({ line, order, enemy, mission }, { bases, objective }) {
   if (!line) return [];
   const isAcross = (p, side) => line.depthM(p, side) < 0;
   const homes = [...new Set(bases.filter((b) => isAcross(b, order.side)).map((b) => (b.airfield ?? b.pad)?.name).filter(Boolean))];
   const others = mission.airfields.filter((a) => a.side && !a.isByLine && isAcross(a, a.side) && !homes.includes(a.name)
-    && a.id !== objective.airfield?.id && Math.min(distance(a, objective), distance(a, bases[0])) < FRONT_M);
+    && a.id !== objective.airfield?.id).sort((a, b) => distance(a, objective) - distance(b, objective)).map(({ name }) => name);
+  const names = [...others.slice(0, NAMES), ...(others.length > NAMES ? ['…'] : [])].join(', ');
   const objectiveM = Math.round(-line.depthM(objective, enemy));
   return [
     ...(objectiveM > 0 ? [{ role: 'objective', code: 'OBJECTIVE_ON_OUR_SIDE', params: { distanceM: objectiveM } }] : []),
     ...homes.map((base) => ({ role: 'flight', code: 'BASE_ACROSS_THE_LINE', params: { base } })),
-    ...(others.length ? [{ role: 'objective', code: 'AIRFIELDS_ACROSS_THE_LINE', params: { names: others.map((a) => a.name).join(', ') } }] : []),
+    ...(others.length ? [{ role: 'objective', code: 'AIRFIELDS_ACROSS_THE_LINE', params: { names } }] : []),
   ];
 }

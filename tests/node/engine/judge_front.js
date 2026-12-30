@@ -7,7 +7,7 @@ import { airbaseSides, groups } from '../../../src/core/views.js';
 /** The middle of a group is where the draw places it, and its first vehicle may be so far from there. */
 const FORMATION_M = 400;
 const LEAST_M = 2000;
-/** The middle of a runway is not that of its airfield. */
+/** The middle of a runway is not that of its airfield. A base that somebody chose deep in the ground of the enemy knows no such limit. */
 const MOST_M = 82000;
 const CONTACT_M = 2300;
 const OTHER = { blue: 'red', red: 'blue' };
@@ -33,7 +33,8 @@ export function depthOf({ front, bullseyes }) {
 /** @returns {string[]} one line per broken rule, as `judge` does; none on a map without a line */
 export function judgeFront({ before, after }, order, result, { terrain, tables }) {
   const theatre = tables.theatres.theatres[after.theatre];
-  if (!theatre.front) return [];
+  // an invented country has no line, whatever its name
+  if (!theatre.front?.some(([x, y]) => terrain.ground({ x, y }) === 'free')) return [];
   const wrong = [];
   const say = (rule, name, metres) => wrong.push(`${rule} ${name} ${Math.round(metres)}`);
   const depth = depthOf(theatre), enemy = OTHER[order.side], told = result.refused.map(({ code }) => code);
@@ -47,7 +48,7 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
 
   if (objectiveM < 0 && !told.includes('OBJECTIVE_ON_OUR_SIDE')) say('F1 on our side and not told', 'objective', objectiveM);
   if (!isAsked && !isGiven(struck)) {
-    const [least, most] = order.genre === 'support' ? [0, CONTACT_M] : [LEAST_M - 1, baseM < 0 ? Math.max(MOST_M, -baseM) : MOST_M];
+    const [least, most] = order.genre === 'support' ? [0, CONTACT_M] : [LEAST_M - 1, baseM < 0 ? Infinity : MOST_M];
     if (objectiveM < least || objectiveM > most) say('F1 not where the enemy is', 'objective', objectiveM);
   }
   if (baseM < 0 && !told.includes('BASE_ACROSS_THE_LINE')) say('F2 across the line and not told', summary.base.name, baseM);
@@ -58,7 +59,8 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
   const isFlight = (g) => ['plane', 'helicopter'].includes(g.category);
   // an objective on our side is the wish of the user, and what guards it comes with it
   if (objectiveM >= 0) {
-    drawn.filter((g) => g.side === enemy && deepest(g, enemy) < -FORMATION_M).forEach((g) => say('F3 on our side', g.name, deepest(g, enemy)));
+    drawn.filter((g) => g.side === enemy && deepest(g, enemy) < -FORMATION_M)
+      .forEach((g) => say('F3 on our side', g.name, deepest(g, enemy)));
   }
   // in front of what somebody asked for, the troops to help are where it is
   drawn.filter((g) => g.side === order.side && !isFlight(g) && !(isAsked && g.meta.slot === 'friends'))
