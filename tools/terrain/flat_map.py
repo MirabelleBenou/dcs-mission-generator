@@ -108,24 +108,34 @@ def deck_mask(square, rails=False):
     return found & ~cv2.morphologyEx(found, cv2.MORPH_OPEN, np.ones((WIDEST_LINE, WIDEST_LINE), np.uint8)) & 1
 
 
-def buildings(square):
-    """The buildings: what is dark, is no railway, and is not beside the water, as a deck is."""
+def houses_and_decks(square):
+    """What is dark and is no railway: the buildings, and apart from them what is beside the water, the decks of the bridges."""
     every, rails = dark_mask(square)
     every &= ~cv2.dilate(rails, np.ones((3, 3), np.uint8))
     water = np.zeros(square.frame.shape, np.uint8)
     for y, x, image in square.images():
         water[y:y + TILE, x:x + TILE] = wet(image)
     count, label = cv2.connectedComponents(every, connectivity=8)
-    kept = np.ones(count, np.uint8)
-    kept[label[cv2.dilate(water, np.ones((3, 3), np.uint8)) > 0]] = 0
-    kept[0] = 0
-    return kept[label]
+    wetted = np.zeros(count, np.uint8)
+    wetted[label[cv2.dilate(water, np.ones((3, 3), np.uint8)) > 0]] = 1
+    wetted[0] = 0
+    decks = wetted[label]
+    return every & ~decks & 1, decks
 
 
-def road_mask(marks):
-    """The sure pixels and the likely ones that touch them through others, without the coast."""
+def buildings(square):
+    return houses_and_decks(square)[0]
+
+
+def decks(square):
+    return houses_and_decks(square)[1]
+
+
+def road_mask(marks, decks):
+    """The sure pixels and the likely ones that touch them through others, with the bridges and without the coast."""
     every = (marks & LIKELY > 0).astype(np.uint8)
     every &= ~cv2.dilate(coast(marks), np.ones((5, 5), np.uint8))
+    every |= decks
     count, label = cv2.connectedComponents(every, connectivity=8)
     kept = np.zeros(count, bool)
     kept[np.unique(label[(marks & SURE > 0) & (every > 0)])] = True

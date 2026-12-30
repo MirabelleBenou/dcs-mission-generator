@@ -25,6 +25,7 @@ from tiles import TILE, Tiles
 SAME_NODE = 2.5
 GAP = 26                    # between two dead ends that face each other
 FACING = 0.86               # cosine of the angle allowed
+CLOSE, AHEAD = 12, 0.2      # on a flat map: pixels, cosine
 TOUCH = 7                   # between a dead end and the side of another road
 DARK_REACH = 95
 DARK_SURE, DARK_LIKELY = 7, 4
@@ -59,8 +60,11 @@ def dead_ends(edges):
     return out
 
 
-def close_gaps(edges):
-    """Joins the dead ends that face each other, the nearest first. Gives the edges, and the dead ends left over."""
+def close_gaps(edges, flat=False):
+    """Joins the dead ends that face each other, the nearest first. Gives the edges, and the dead ends left over.
+
+    On a flat map nothing hides a road, and two ends that are close need only be one ahead of the other: its tiles do not meet exactly.
+    """
     ends = dead_ends(edges)
     places = np.array([e[1] for e in ends])
     pairs = []
@@ -70,7 +74,7 @@ def close_gaps(edges):
         if ends[i][3] == ends[j][3] and gap < 4:
             continue
         facing = min(ends[i][2] @ way, -(ends[j][2] @ way)) / (gap or 1)
-        if gap < 5 or facing > FACING:
+        if gap < 5 or facing > FACING or flat and gap <= CLOSE and facing > AHEAD:
             pairs.append((gap, i, j))
     taken, added = set(), []
     for _, i, j in sorted(pairs):
@@ -282,7 +286,7 @@ def road_edges(square, wide):
     """The roads of a square, in pixels of its frame. On a flat map, the middle of the main ones is added to `wide`."""
     flat = square.tiles.flat
     marks, light = read_roads(square.frame, square.images(), flat_map.road_colours if flat else road_colours)
-    thin = skeleton(flat_map.road_mask(marks) if flat else road_mask(marks))
+    thin = skeleton(flat_map.road_mask(marks, flat_map.decks(square)) if flat else road_mask(marks))
     if flat:
         there = np.argwhere(flat_map.wide(marks, thin))[:, ::-1]
         wide.append(there[square.owns(there)] + square.offset)
@@ -291,7 +295,7 @@ def road_edges(square, wide):
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges)[0], flat_map.deck_mask(square) if flat else deck_mask(square), flat)
+    edges = across_decks(close_gaps(edges, flat)[0], flat_map.deck_mask(square) if flat else deck_mask(square), flat)
     if flat:                    # there a road is drawn over the trees
         return touching(edges, dead_ends(edges))
     return dark_paths(touching(edges, dead_ends(edges)), light)
