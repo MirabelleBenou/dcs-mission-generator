@@ -1,7 +1,7 @@
 {
  "Syria": {
   "strike": [
-   "63675c516323",
+   "e19065a80169",
    "f4b7c89d394a",
    "f5742732c475",
    "d9a1574b257d",
@@ -14,11 +14,11 @@
    "8650adef03d8",
    "8159f1b10f28",
    "ef14463cd346",
-   "a0b2810b8445",
+   "79b807a30e6f",
    "be569882faa7",
    "b498a3faf703",
    "8c7edd1431b4",
-   "2b02fdc44681",
+   "cf1462caa2f1",
    "e7b4f31ea6ee",
    "9be6ea69b7b5",
    "7d5e099db552",
@@ -27,7 +27,7 @@
    "1ba728b8e0a8",
    "d50c45c6d76a",
    "b3dffc35238e",
-   "d91343bdf23c",
+   "18d2654d0dea",
    "5844873a82fa",
    "c2782a3fcee6",
    "65dcdc54a21d",
@@ -44,16 +44,16 @@
    "1511c1b8862f",
    "1c59d1cd9603",
    "613d115ad2f5",
-   "e632c9931561",
-   "31ac276caf3b",
+   "4af7babda8fb",
+   "8bbcf8710b92",
    "c65957509411",
    "117d9745010b",
    "e112cb4df06e",
    "687570bec072",
-   "7dde8abcbde1",
+   "f4f31833df7b",
    "d4a3f9c6ee07",
    "bd388db504a8",
-   "73415ee3a2da",
+   "7b1c68ca72d6",
    "b838e7b3b608",
    "cc9ab3bde0a8",
    "abff41711462",
@@ -97,13 +97,13 @@
    "906561c820e3",
    "3728ef7bb8cf",
    "d74437e9557e",
-   "72007c141570",
+   "f79fca88d022",
    "4a7386ba5902",
    "bdbbe9382252",
    "104702e0f662",
    "e6c474c4cc5c",
    "699ee8e740d8",
-   "bb6367f087c3",
+   "f9d279950233",
    "598b1ce43226",
    "0f2becbbc318",
    "51a619e3b13c",
@@ -112,10 +112,10 @@
    "b528c98e81d7",
    "8bd90bc3d082",
    "25b4f9ddad11",
-   "e43697f4a485"
+   "0604d2540563"
   ],
   "airDefence": [
-   "7ea41742dc21",
+   "389ad350eb84",
    "10fc6f715c2e",
    "18251e510bd7",
    "d46371e84dd4",
@@ -152,5 +152,55 @@
    "cc101326216e",
    "7233f9df978b"
   ]
+ },
+ "changedByRunways": {
+  "strike 0": {
+   "was": "63675c516323",
+   "airfield": "Wujah Al Hajar"
+  },
+  "strike 13": {
+   "was": "a0b2810b8445",
+   "airfield": "Wujah Al Hajar"
+  },
+  "strike 17": {
+   "was": "2b02fdc44681",
+   "airfield": "Minakh"
+  },
+  "strike 26": {
+   "was": "d91343bdf23c",
+   "airfield": "Minakh"
+  },
+  "support 5": {
+   "was": "e632c9931561",
+   "airfield": "Minakh"
+  },
+  "support 6": {
+   "was": "31ac276caf3b",
+   "airfield": "Wujah Al Hajar"
+  },
+  "support 11": {
+   "was": "7dde8abcbde1",
+   "airfield": "Minakh"
+  },
+  "support 14": {
+   "was": "73415ee3a2da",
+   "airfield": "Minakh"
+  },
+  "interdiction 20": {
+   "was": "72007c141570",
+   "airfield": "Pinarbashi"
+  },
+  "interdiction 26": {
+   "was": "bb6367f087c3",
+   "airfield": "Pinarbashi"
+  },
+  "interdiction 35": {
+   "was": "e43697f4a485",
+   "airfield": "Kiryat Shmona"
+  },
+  "airDefence 0": {
+   "was": "7ea41742dc21",
+   "airfield": "Wujah Al Hajar"
+  }
  }
 }

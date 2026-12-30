@@ -145,3 +145,28 @@ RANGE_KM = {
     "P-47D-30": 1300, "P-47D-30bl1": 1300, "P-47D-40": 1300, "P-51D": 1700, "P-51D-30-NA": 1700, "TF-51D": 1700,
     "SpitfireLFMkIX": 650, "SpitfireLFMkIXCW": 650, "Yak-52": 500, "Christen Eagle II": 500,
 }
+
+# The runway that each needs, in metres, to leave and to come down: 1,500 for a jet, and these for the others.
+RUNWAY_USUAL_M = 1500
+RUNWAY_NAMES = {
+    450: (
+        "AV8BNA",
+    ),
+    600: (
+        "A-20G", "Bf-109K-4", "C-101CC", "C-101EB", "C-47", "Christen Eagle II", "E-2C", "F4U-1D", "F4U-1D_CW",
+        "FW-190A8", "FW-190D9", "Falcon_Gyrocopter", "Hawk", "I-16", "Ju-88A4", "L-39C", "L-39ZA", "La-7", "MB-339A",
+        "MB-339A/PAN", "MB-339APAN", "MosquitoFBMkVI", "P-47D-30", "P-47D-30bl1", "P-47D-40", "P-51D", "P-51D-30-NA",
+        "SpitfireLFMkIX", "SpitfireLFMkIXCW", "TF-51D", "Yak-52",
+    ),
+    1000: (
+        "An-26B", "An-30M", "B-17G", "C-130", "C-130J-30", "KC130",
+    ),
+    1200: (
+        "A-10A", "A-10C", "A-10C_2", "Su-25", "Su-25T", "Su-25TM",
+    ),
+    2200: (
+        "A-50", "B-1B", "B-52H", "C-17A", "E-3A", "H-6J", "IL-76MD", "IL-78M", "KC-135", "KC135MPRS", "KJ-2000",
+        "Tu-142", "Tu-160", "Tu-22M3", "Tu-95MS",
+    ),
+}
+RUNWAY_M = {kind: metres for metres, kinds in RUNWAY_NAMES.items() for kind in kinds}

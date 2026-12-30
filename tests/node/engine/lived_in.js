@@ -11,8 +11,8 @@ import { groups } from '../../../src/core/views.js';
 import { storedEntry } from '../../../src/core/zip.js';
 import { mgrsOf } from '../../../src/export/projection.js';
 import { withFileRules } from '../triggers/helpers.js';
-import { tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { THEATRE, tables } from './mission_kit.js';
+import { far, terrain } from './theatre.js';
 
 const bytesOf = (text) => new TextEncoder().encode(text);
 /** Words that are nowhere else, one for each thing that somebody can write. */
@@ -20,7 +20,7 @@ const SECRETS = ['CHOUETTE', 'HIBOU', 'FOUINE', 'BLAIREAU', 'HERISSON', 'LOUTRE'
 const [OWL, DRAWN, TOLD, LINE, PAGE, POINT, EVENT, GOAL, RENAMED, F10] = SECRETS;
 const EVENT_ID = '0a1b2c3d-1111-4222-8333-00000000beef';
 /** Far from everything that is drawn: somebody put it there, and it stays. */
-const HIS_PLACE = { x: 41234.5, y: 398765.25 };
+const HIS_PLACE = { x: far.x + 0.5, y: far.y + 0.25 };
 /** What he placed himself, that says nothing of the draw. */
 export const STAYS = { groups: ['Poste de garde'], zone: 'Zone de retour', script: 'salut.lua', trigger: 'Bienvenue' };
 
@@ -32,9 +32,9 @@ export const STAYS = { groups: ['Poste de garde'], zone: 'Zone de retour', scrip
 export async function livedIn(state) {
   const { summary: { objective }, order } = state.meta.generator, enemy = order.side === 'blue' ? 'red' : 'blue';
   const site = groups(state).find((g) => g.meta?.source === 'generated' && g.side === enemy && g.category === 'vehicle');
-  const [first] = groups(state).filter((g) => g.players > 0), grid = mgrsOf('Syria', objective, 5);
+  const [first] = groups(state).filter((g) => g.players > 0), grid = mgrsOf(THEATRE, objective, 5);
   // the triggers of the file take the place of the sentences of the draw, as when somebody deletes those in the editor of DCS
-  const store = createStore(withFileRules(state, rulesAbout(site)), { terrain: syria, tables });
+  const store = createStore(withFileRules(state, rulesAbout(site)), { terrain, tables });
   const does = (op, input) => {
     const done = store.run(op, input);
     assert.ok(done.ok, `${op}: ${JSON.stringify(done.error)}`);

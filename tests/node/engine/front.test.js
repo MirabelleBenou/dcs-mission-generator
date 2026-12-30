@@ -2,11 +2,13 @@
  * The line that parts the two sides. On a map that has one, the draws are judged by `judge_front.js`; on one that has none, they are what
  * they were before there was any line: the prints of tests/fixtures/engine/draws_without_a_line.json were taken then. A change of the
  * generator that is meant to change the draws takes them again: MG_TAKE_PRINTS=1 node --test tests/node/engine/front.test.js
+ * `changedByRunways` are those that the length of the runways changed, with the print of before and the airfield that was too short.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { longestRunwayM } from '../../../src/core/runways.js';
 import { airbaseSides } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
@@ -14,7 +16,7 @@ import { lineOf } from '../../../src/engine/line.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { depthOf, judgeFront } from './judge_front.js';
-import { DATES, EVERYTHING, THEATRE, apply, blank, orderWith, play, tables } from './mission_kit.js';
+import { DATES, EVERYTHING, THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain } from './theatre.js';
 
 const PRINTS = 'tests/fixtures/engine/draws_without_a_line.json';
@@ -47,9 +49,22 @@ test('on a map without a front line, every draw is the one that it was before th
   { skip: Boolean(tables.theatres.theatres[THEATRE].front) && `${THEATRE} has a front line` }, () => {
     const prints = Object.fromEntries(Object.keys(GENRES).map((genre) => [
       genre, Array.from({ length: DRAWS_OF_A_GENRE }, (_, i) => printOf(genre, i))]));
-    if (process.env.MG_TAKE_PRINTS) writeFileSync(PRINTS, `${JSON.stringify({ [THEATRE]: prints }, null, 1)}\n`);
-    assert.deepEqual(prints, JSON.parse(readFileSync(PRINTS, 'utf8'))[THEATRE]);
+    const taken = JSON.parse(readFileSync(PRINTS, 'utf8'));
+    if (process.env.MG_TAKE_PRINTS) writeFileSync(PRINTS, `${JSON.stringify({ ...taken, [THEATRE]: prints }, null, 1)}\n`);
+    assert.deepEqual(prints, process.env.MG_TAKE_PRINTS ? prints : taken[THEATRE]);
   });
+
+const ofSyria = { skip: THEATRE !== 'Syria' && 'the prints are those of Syria' };
+
+test('the length of the runways only changed the draws that had one too short for a plane', ofSyria, () => {
+  const { Syria, changedByRunways } = JSON.parse(readFileSync(PRINTS, 'utf8')), changed = Object.entries(changedByRunways);
+  assert.equal(changed.length, 12);
+  for (const [draws, { was, airfield }] of changed) {
+    const [genre, i] = draws.split(' '), lengthM = longestRunwayM(terrain.airfields.find(({ name }) => name === airfield));
+    assert.notEqual(Syria[genre][i], was, draws);
+    assert.ok(lengthM > 0 && lengthM < tables.threatWeights.runwayM.usual, `${draws}: ${airfield}, ${lengthM} m`);
+  }
+});
 
 const { front, bullseyes } = tables.theatres.theatres[THEATRE];
 const without = { skip: !front && `${THEATRE} has no front line` };
@@ -100,6 +115,35 @@ test('what the user wants goes before the line, and the page says so', without, 
   const { result, after } = play(orderWith({ side, seed: 'given' }), terrain, given);
   assert.equal(airbaseSides(after)[home.id], 'red');
   assert.deepEqual(result.refused.find(({ code }) => code === 'AIRFIELDS_ACROSS_THE_LINE').params, { names: home.name });
+});
+
+test('troops to help far behind the line are there because somebody asked for it, and the page says how far', without, () => {
+  for (const side of ['blue', 'red']) {
+    const isThere = (town) => depth(town, OTHER[side]) > 25000 && depth(town, OTHER[side]) < 45000;
+    const { x, y } = terrain.towns.find(isThere), objective = { near: { x, y } };
+    const order = orderWith({ genre: 'support', side, seed: 'deep', objective });
+    const { result, after } = play(order, terrain), friends = inSlot(after, 'friends');
+    const said = result.refused.find(({ code }) => code === 'FRIENDS_ACROSS_THE_LINE');
+    const deepest = (g) => Math.max(...[g, ...g.route].map((p) => depth(p, OTHER[side])));
+    assert.ok(friends.some((g) => Math.abs(deepest(g) - said.params.distanceM) < 1000), JSON.stringify(said));
+    const silent = { ...result, refused: result.refused.filter((r) => r !== said) };
+    const wrong = judgeFront({ before: blank(), after }, order, silent, { terrain, tables });
+    assert.ok(wrong.length && wrong.every((line) => line.startsWith('F4')), wrong.join());
+  }
+});
+
+test('in an hour, helicopters of a team reach the line from a base that the draw chooses, and not always from the same', without, () => {
+  const jets = { type: 'F-4E-45MC', count: 2, crew: 'ai', role: 'sead' };
+  for (const side of ['blue', 'red']) {
+    const bases = new Set();
+    for (const genre of Object.keys(GENRES)) for (let i = 0; i < 5; i++) {
+      const flights = [{ type: 'Mi-24P', count: 4 }, ...(i % 2 ? [{ type: 'UH-1H', count: 2 }] : []), jets];
+      const { result } = play(orderWith({ genre, side, seed: `hour${i}`, sessionMin: 60, players: { flights } }), terrain);
+      assert.ok(result.summary && !codesOf(result).some((code) => /TOO_FAR|TOO_SHORT|NO_STAND/.test(code)), `${genre} ${side} ${i}`);
+      bases.add(result.summary.base.name);
+    }
+    assert.ok(bases.size > 1, [...bases].join());
+  }
 });
 
 test('the judge sees who is on the wrong side of the line', without, () => {

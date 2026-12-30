@@ -14,23 +14,23 @@ import { writeBriefing } from '../../../src/export/briefing.js';
 import { textsOf, placesIn, toldIn, wordsIn } from './leaks.js';
 import { STAYS, livedIn } from './lived_in.js';
 import { EVERYTHING, inSlot, judged, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain } from './theatre.js';
 
 const ON_AIRFIELD_M = 3000;
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const HINDS = { type: 'Mi-24P', count: 4 };
 const FOUR = [HINDS, { type: 'Mirage-F1CE', count: 2, role: 'cap', crew: 'ai' }, { type: 'F-4E-45MC', count: 2, role: 'strike' },
   { type: 'F-16C_50', count: 2, role: 'sead' }];
-const context = { terrain: syria, tables };
+const context = { terrain, tables };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const objectiveOf = (state) => state.meta.generator.summary.objective;
 const flightNames = (state) => groups(state).filter((g) => g.meta?.role === 'flight').map((g) => g.name);
 const realOrder = (changes = {}) => orderWith({ period: 'modern', sessionMin: 90, seed: 'REAL-7', lang: 'fr',
   players: { flights: FOUR }, ...changes });
-const real = (changes = {}) => play(realOrder(changes), syria).after;
+const real = (changes = {}) => play(realOrder(changes), terrain).after;
 /** As « Terminer » gives it: with its briefing in it. */
 const fileOf = async (state, intel = 'known') => {
-  const written = withDcsTexts(state, { tables, terrain: syria, lang: 'fr', intel });
+  const written = withDcsTexts(state, { tables, terrain, lang: 'fr', intel });
   assert.ok(written.ok, JSON.stringify(written.error));
   return saveMiz(written.state);
 };

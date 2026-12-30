@@ -97,8 +97,12 @@ for (const genre of Object.keys(GENRES)) test(`${genre}: every draw over Syria k
     const said = result.refused.map(({ code }) => code);
     // whoever orders an aircraft before its time is told so, and gets it
     const isOrdered = ({ type }) => order.players.flights.some((flight) => flight.type === type);
-    const found = check(after, { terrain, tables })
-      .filter((c) => c.state === 'toSee' && !(c.code === 'TOO_RECENT' && c.params.found.every(isOrdered))).map((c) => c.code);
+    // and so is whoever chose a short runway: the draw never takes another one
+    const isHisBase = ({ base }) => order.players.flights.some(({ airfieldId }) => (
+      terrain.airfields.find(({ id }) => id === airfieldId)?.name === base));
+    const isHisWish = ({ code, params }) => (code === 'TOO_RECENT' && params.found.every(isOrdered))
+      || (code === 'RUNWAY_SHORT' && params.found.every(isHisBase));
+    const found = check(after, { terrain, tables }).filter((c) => c.state === 'toSee' && !isHisWish(c)).map((c) => c.code);
     assert.deepEqual(found.filter((code) => !said.includes(SAID_BY_THE_DRAW[code])), [], JSON.stringify(order));
   }
   assert.ok((failures.NO_PLACE || 0) <= drawn / PLACELESS_IN, `${failures.NO_PLACE} orders without a place, for ${drawn} missions`);
