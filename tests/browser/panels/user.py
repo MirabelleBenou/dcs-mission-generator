@@ -7,6 +7,8 @@ from common import ROOT
 TEXTS = {code: json.loads((ROOT / 'src' / 'i18n' / f'{code}.json').read_text(encoding='utf-8')) for code in ('fr', 'en')}
 INDEX = json.loads((ROOT / 'data' / 'terrain' / 'index.json').read_text(encoding='utf-8'))
 TERRAIN = ROOT / 'data' / 'terrain' / INDEX['Syria']['file']
+#: What most of these tests fly. The page supposes nothing: it is said in `Mission.start`, and nowhere else.
+HIND = {'type': 'Mi-24P', 'count': 4, 'side': 'blue', 'period': 'coldWar'}
 ANY_ORIGIN = {'Access-Control-Allow-Origin': '*'}
 EMPTY_TILE = re.compile(r'^https?://(?!127\.0\.0\.1)')
 
@@ -30,8 +32,21 @@ class Mission:
     def tab(self, name):
         self.page.locator(f'[data-tab={name}]:visible').click()
 
-    def start(self, name):
+    def start(self, name, flown=HIND):
+        """A button of the home page. The page asks what one flies the first time: `flown` says it, or nothing with None."""
         self.page.get_by_role('button', name=self.texts[f'start.{name}.title']).click()
+        if name == 'generate' and flown:
+            self.fly(**flown)
+
+    def fly(self, type, count, side, period):
+        """Says it on the first card, where nothing is chosen yet."""
+        if self.field('order.type.0').count() and not self.field('order.type.0').input_value():
+            self.choose('order.type.0', type)
+            self.fill('order.count.0', count)
+        for name, value in (('side', side), ('period', period)):
+            if self.field(f'order.{name}={value}').count() and not self.page.locator(
+                    f'.mg-panel [name^="order.{name}="][aria-checked=true]').count():
+                self.field(f'order.{name}={value}').click()
 
     def field(self, name):
         return self.page.locator(f'.mg-panel [name="{name}"]')

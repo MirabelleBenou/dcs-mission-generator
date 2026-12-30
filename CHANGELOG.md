@@ -13,6 +13,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **For every squadron**: the order begins with "Your flight": your aircraft, plane or helicopter, your side and the period. Nothing is chosen for you the first time, the button says what is missing, and your last choice comes back, for the "Flight" tool of the map too. "Compose for me" starts from it: it gives the AI the roles that you do not have, in aircraft that change with the side, the year and the number of the draw. Missions made before keep their flights.
 - On a phone or a tablet held upright, leaving the drawing for another tab shows that tab; back to the map, you are drawing again. The flights that the AI flies are listed with the flights.
 - **What you type is kept**: when you go from one field to the next, by a finger, the mouse or the Tab key, the next one stays in hand (on a phone, the field that you touch is brought to the middle of the screen); a button that you touch after a field needs one touch, and a text that was refused stays with its reason.
 - **The border between Lebanon and Syria is no longer a road**: the map draws both almost alike, and nearly one convoy in ten was sent along it, over the mountains. A new terrain file of Syria, downloaded once. With the same seed, about one draw in fifteen is not the same as before.

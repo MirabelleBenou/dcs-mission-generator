@@ -6,7 +6,7 @@ import re
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
-from user import draw_together, players_everywhere
+from user import HIND, draw_together, players_everywhere
 
 
 def cards(mission):
@@ -24,7 +24,7 @@ def pressed(mission):
     return [name.removeprefix('order.compose.') for name in names]
 
 
-def test_helicopters_alone_are_what_a_draw_gives_when_nothing_was_touched(online):
+def test_the_flight_that_was_said_is_alone_when_nothing_else_was_touched(online):
     mission = online().with_terrain()
     mission.start('generate')
     mission.button('order.generate').click()
@@ -43,18 +43,21 @@ def test_a_set_fills_the_cards_and_they_can_still_be_changed(online, width, touc
     assert pressed(mission) == ['alone'] and cards(mission) == ['4 Mi-24P']
     full = mission.field('order.compose.full')
     full.tap() if touch else full.click()
-    western = ['4 Mi-24P', '2 F-4E-45MC strike', '2 Mirage-F1CE cap', '2 F-4E-45MC sead']
-    assert pressed(mission) == ['full'] and cards(mission) == western
+    roles = lambda: [card.split()[-1] for card in cards(mission)[1:]]
+    models = lambda: [card.split()[1] for card in cards(mission)[1:]]
+    assert pressed(mission) == ['full'] and roles() == ['strike', 'cap', 'sead'] and cards(mission)[0] == '4 Mi-24P'
+    western = models()
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     mission.field('order.side=red').click()                           # what the East flew that year, which had nothing for SEAD
-    assert pressed(mission) == ['full'] and cards(mission) == ['4 Mi-24P', '2 Su-25 strike', '2 MiG-21Bis cap']
+    assert pressed(mission) == ['full'] and roles() == ['strike', 'cap'] and not set(models()) & set(western)
     assert mission.text('order.compose.missing.red', role='SEAD', year=1990) in full.inner_text()
     mission.field('order.period=modern').click()
-    assert cards(mission) == ['4 Mi-24P', '2 Su-25 strike', '2 MiG-29S cap', '2 Su-25T sead']
+    assert roles() == ['strike', 'cap', 'sead'] and models()[2] == 'Su-25T'
+    before = cards(mission)
     mission.fill('order.count.1', 4)
     assert pressed(mission) == []
     mission.field('order.side=blue').click()                          # the cards that somebody changed are his
-    assert cards(mission) == ['4 Mi-24P', '4 Su-25 strike', '2 MiG-29S cap', '2 Su-25T sead']
+    assert cards(mission) == [before[0], before[1].replace('2 ', '4 ', 1), *before[2:]]
 
 
 def lines(mission):
@@ -326,7 +329,7 @@ def test_a_forward_pad_or_a_base_one_puts_the_other_out_and_the_line_says_why(on
     rayak = base.locator('option', has_text='Rayak').first.get_attribute('value')
     mission.choose('order.base.0', rayak)
     assert not pad.is_checked()
-    assert mission.page.get_by_text(mission.text('order.farp.based', list='Vol 1, Rayak')).is_visible()
+    assert mission.page.get_by_text(mission.text('order.farp.based', list='Ton vol, Rayak')).is_visible()
     assert mission.page.evaluate(OVERFLOW) == []
     pad.set_checked(True)
     assert base.input_value() == '' and pad.is_checked()
@@ -355,6 +358,7 @@ def test_too_far_for_helicopters_the_first_thing_said_has_the_pad_in_one_touch(o
     if touch:
         mission.tab('mission')
     press(page.locator('[name=generate]:visible'))
+    mission.fly(**HIND)
     mission.unfold()
     mission.choose('order.near', 'Palmyra')
     mission.fill('order.seed', 'TIR-2')
@@ -388,22 +392,22 @@ def test_the_flights_are_a_line_each_on_a_phone_and_the_one_that_is_added_is_ope
     mission.start('generate')
     mission.field('order.compose.full').tap()
     rows = page.locator('[data-fold^="order.flight."]')
-    assert rows.count() == 4 and page.locator('.mg-panel [name^="order.type."]').count() == 0
+    assert rows.count() == 3 and page.locator('.mg-panel [name^="order.type."]').count() == 1      # and « Ton vol » above
     first, last, panel = rows.first.bounding_box(), rows.last.bounding_box(), page.locator('.mg-panel').bounding_box()
     assert last['y'] + last['height'] - first['y'] < panel['height'] / 2                       # all of them at a glance
     mission.field('order.addFlight').tap()
     opened = lambda: rows.locator('.ui-fold-head').evaluate_all("list => list.map(head => head.getAttribute('aria-expanded') === 'true')")
-    assert opened() == [False] * 4 + [True] and mission.field('order.type.4').count() == 1
+    assert opened() == [False] * 3 + [True] and mission.field('order.type.4').count() == 1
     mission.choose('order.type.4', 'UH-1H')
     # the ones after a flight that goes take its place, and stay as they were
-    mission.fold('order.flight.0')
-    page.locator('[name="order.removeFlight.0"]').tap()
-    assert opened() == [False] * 3 + [True] and mission.field('order.type.3').input_value() == 'UH-1H'
+    mission.fold('order.flight.1')
+    page.locator('[name="order.removeFlight.1"]').tap()
+    assert opened() == [False] * 2 + [True] and mission.field('order.type.3').input_value() == 'UH-1H'
     # what was made by hand is replaced by a set in one touch, and comes back in one touch
     mission.field('order.compose.alone').tap()
     assert cards(mission) == ['4 Mi-24P']
     page.locator('#toast').get_by_text(mission.text('order.compose.back')).tap()
-    assert rows.count() == 4 and pressed(mission) == []
+    assert rows.count() == 3 and pressed(mission) == []
 
 
 @pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
@@ -418,7 +422,7 @@ def test_who_keeps_the_sky_ticks_the_enemy_fighters_and_the_box_is_obeyed(online
     mission.field('order.compose.supported').click()
     assert box.is_checked() and said('order.foes').is_visible()
     # the planes that go with the helicopters are for the AI, and the line says who flies
-    told = page.locator('.mg-panel [data-fold^="order.flight."] .ui-sum').all_inner_texts()
+    told = [mission.summary('order.yours'), *page.locator('.mg-panel [data-fold^="order.flight."] .ui-sum').all_inner_texts()]
     assert [mission.text(f'order.crew.{who}.short') in line for who, line in zip(('players', 'ai', 'ai'), told, strict=True)] == [True] * 3
     box.uncheck()
     assert said('order.foes.none').count() == 2                        # beside the flights, and under the box

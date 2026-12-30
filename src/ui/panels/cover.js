@@ -1,8 +1,12 @@
-/** The flights that keep the sky, and the fighters that they are there to meet: a role ticks the box, and the draw obeys the box. */
+/**
+ * What follows when an order changes: the flights that come with the first one, and the fighters that those who keep the sky are there to
+ * meet. A role ticks the box, and the draw obeys the box.
+ */
 import { flightRole, roleOptions } from '../../core/roles.js';
 import { loadTables } from '../../core/tables.js';
 import { roleOf } from '../../core/tasks.js';
 import { flightsThere, yearFor } from './asked.js';
+import { flightsFor } from './presets.js';
 
 const COVER = ['cap', 'escort'];
 
@@ -17,7 +21,8 @@ function coverOf(flight, year) {
 /** Those of the flights to come, or of those that are already in the mission. @returns {('cap' | 'escort')[]} */
 export function coversIn(state, { side, period, withFlights, flights }) {
   const there = state ? flightsThere(state, side) : [], year = yearFor(state, period);
-  const roles = there.length ? there.map(({ task }) => roleOf(task)) : withFlights ? flights.map(flight => coverOf(flight, year)) : [];
+  const cards = withFlights ? flights.filter(({ type }) => type) : [];
+  const roles = there.length ? there.map(({ task }) => roleOf(task)) : cards.map(flight => coverOf(flight, year));
   return roles.filter(role => COVER.includes(role));
 }
 
@@ -30,4 +35,18 @@ export function withFoes(state, order, changes) {
   const [before, after] = [order, { ...order, ...changes }].map(one => coversIn(state, one).length);
   if (after > before && !order.fighters) return { ...changes, fighters: true, isCalled: true };
   return !after && order.isCalled ? { ...changes, fighters: false, isCalled: false } : changes;
+}
+
+/** What the aircraft of a set are cast for. @returns {import('./presets.js').Setting} */
+export const settingOf = (state, { side, period, seed }) => ({ side, year: yearFor(state, period), seed });
+
+/**
+ * The changes of an order whose side, period, number or first flight changes: those who come with it are cast again. Another number leaves
+ * them once they were drawn, since one draw after the other is made of the same flights.
+ */
+export function withCast(state, order, changes) {
+  const next = { ...order, ...changes }, isDrawn = order.flights.slice(1).some(({ placed }) => placed !== undefined);
+  if ('seed' in changes && isDrawn) return changes;
+  const [before, after] = [order, next].map(one => ({ flights: one.flights, preset: one.preset, setting: settingOf(state, one) }));
+  return withFoes(state, order, { ...changes, flights: flightsFor(before, after, loadTables()) });
 }
