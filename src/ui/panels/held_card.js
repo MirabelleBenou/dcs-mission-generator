@@ -1,4 +1,4 @@
-/** A flight of the last draw that somebody changed or locked: the next one leaves it as it is, and nothing that its card asks changes it. */
+/** The card of a flight that somebody changed or locked: the next draw leaves it as it is, and nothing asked there changes it. */
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note } from '../kit.js';

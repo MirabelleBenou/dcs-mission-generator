@@ -165,7 +165,8 @@ export class View {
   followState(goes = this.chosen !== null) {
     const { place, app, units } = this;
     if (!place || !app.store) return;
-    const { state, gesturing } = app.store;
+    const { state, gesturing } = app.store, isPutDown = this.wasHeld && !gesturing;
+    this.wasHeld = gesturing;
     if (this.next?.place && !gesturing) return void this.changeTable();               // it was waiting for the hand
     const now = unitsOnTable(state, loadTables(), place.centre, place.ground, this.known);
     const same = now.length === units.length && now.every((one, i) => one === units[i]);
@@ -173,7 +174,8 @@ export class View {
     if (!this.trees || (!gesturing && (!same || this.treesLate))) this.clear(now);
     this.treesLate = gesturing && (!same || this.treesLate);
     this.writeSteps();
-    if (same && this.units === units && this.shownOn === place) return;
+    // the view waits for the hand before it goes after what was dragged to the edge
+    if (same && this.units === units && this.shownOn === place && !isPutDown) return;
     this.shownOn = place;
     this.units = now;
     this.named = namedGroups(now);
@@ -211,7 +213,9 @@ export class View {
     if (far(this.centre, spot) > NEAR_M) return void this.load(spot);
     const chosen = session.selection.get();
     await this.bring(spot);
-    if (chosen === session.selection.get() && this.mates.some(one => !this.isInPicture(one))) this.goToChosen();
+    // left where it is, an eye that is far from the middle would call the former table back, and what is chosen would be off it
+    const isAside = this.mates.some(one => !this.isInPicture(one)) || this.camera.strayed();
+    if (chosen === session.selection.get() && isAside) this.goToChosen();
   }
 
   /** Is this point of the view in the picture, clear of its edges and of what is written over it? */

@@ -298,7 +298,8 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   const index = push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,
     ...start, ...(isAi && { startS }), name, route: points,
-    meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight, scene.objective, world.order.startS) },
+    meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name,
+      why: whyRoute(flight, scene.objective, world.order.startS) },
   });
   if (deed?.task) push('set_task', { groupId: `$${index}.groupId`, task: deed.task, touch: false });
   return { index, ref: `$${index}.groupId`, name, noted: noteFor(`$${index}.groupId`), deed };

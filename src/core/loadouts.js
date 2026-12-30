@@ -127,7 +127,8 @@ function wrongIn(tables, type, pylons, there) {
   for (const [station, set, other, otherSet] of known.excludes ?? [])
     if (holds(station, set) && holds(other, otherSet) && !isOld(station, other)) return conflict(station, other, false, otherSet);
   for (const [station, set, other, otherSet] of known.needs ?? [])
-    if (holds(station, set) && !holds(other, otherSet) && !isLeft(station) && !isOld(station, other)) return conflict(station, other, true, otherSet);
+    if (holds(station, set) && !holds(other, otherSet) && !isLeft(station) && !isOld(station, other))
+      return conflict(station, other, true, otherSet);
   return null;
 }
 

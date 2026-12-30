@@ -100,7 +100,8 @@ export function planSead(random, need) {
     const track = leaning(random, { acrossDeg: heading + 90, legM: between(random, ...SEAD.legM) });
     // its nearest end stays out of there too, and the whole of it no further than it has to be: the others wait for them
     const nearerM = track.legM / 2 * Math.sin(angleBetween(track.acrossDeg, heading + 90) * Math.PI / 180);
-    return { ...track, centre: travel(travel(target, heading, reachM + Math.max(beyondM, leastM + nearerM)), track.acrossDeg, track.slideM) };
+    const abreast = travel(target, heading, reachM + Math.max(beyondM, leastM + nearerM));
+    return { ...track, centre: travel(abreast, track.acrossDeg, track.slideM) };
   });
 }
 

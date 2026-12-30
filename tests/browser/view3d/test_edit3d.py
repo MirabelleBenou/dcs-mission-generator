@@ -88,12 +88,8 @@ def test_it_stops_at_the_shore_says_why_and_offers_the_closest_place(page_with):
 
 def test_at_the_end_of_the_ground_that_is_shown_it_says_so_and_the_view_follows(page_with):
     view = page_with()
-    view.run('add_group', side='blue', country='USA', name='Further', pos={'x': FIELD[0], 'y': FIELD[1] + FURTHER_M},
-             units=[{'type': 'M-1 Abrams'}])
     view.select('group', view.truck)
     view.open().press('all').press('north')
-    further = view.view.locator('.mg-3d-label', has_text='Further')
-    assert further.count() == 0
     (before,), (x, y) = view.places(view.truck), view.foot()
     view.press_at(x, y)
     edge = view.view.locator('.mg-hint', has_text=view.text('view3d.edge'))
@@ -107,8 +103,10 @@ def test_at_the_end_of_the_ground_that_is_shown_it_says_so_and_the_view_follows(
     view.release()
     (after,) = view.places(view.truck)
     assert 1200 < after[1] - before[1] < 1700, 'as far as the ground goes, whatever the hand did beyond'
-    further.wait_for()
     assert not edge.is_visible()
+    # it is now in the middle of the ground, where it was when it was taken
+    view.still().press('all').press('north')
+    assert far(view.still().foot(), (x, y)) < 60
 
 
 def test_the_handle_turns_it_and_so_do_the_arrows_on_the_handle(page_with):

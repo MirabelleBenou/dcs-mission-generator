@@ -171,7 +171,8 @@ test('a cover that somebody holds no longer covers a flight that goes elsewhere:
   let left = 0;
   for (const i of FAR) {
     const { after, result, first, flown } = drawnAgain(i, ({ group }) => locked(group));
-    const said = result.refused.find(({ code }) => code === 'SUPPORT_KEPT'), cover = teamIn(after).find(({ group }) => group.id === first.group.id);
+    const said = result.refused.find(({ code }) => code === 'SUPPORT_KEPT');
+    const cover = teamIn(after).find(({ group }) => group.id === first.group.id);
     assert.equal(cover.served === null, Boolean(said), String(i));
     const { lines } = writeBriefing(after, { lang: 'fr' }).sections.find(({ id }) => id === 'team');
     assert.equal(lines.some(({ text }) => text.startsWith(cover.group.name) && text.includes('couverture de')), !said);
@@ -202,8 +203,9 @@ test('a cover that is there after its flight is told so, and a station far from 
 test('nobody finds the objective from the racetracks: they lean, and two of them do not cross on it', () => {
   const { flights } = engineOrder(orderOf({ side: 'blue' }, [[card('F-4E-45MC'), 'cap', 'sead'], [card('A-10A'), 'cap']]), blank()).players;
   const off = Array.from({ length: 24 }, (_, i) => {
-    const { after } = play({ ...engineOrder(orderOf({ side: 'blue', seed: `T${i}` }, [[card('F-4E-45MC')]]), blank()), players: { flights } }, terrain);
-    const { objective } = after.meta.generator.summary, tracks = teamIn(after).filter(({ role }) => role === 'cap').map(({ group, key }) => {
+    const order = engineOrder(orderOf({ side: 'blue', seed: `T${i}` }, [[card('F-4E-45MC')]]), blank());
+    const { after } = play({ ...order, players: { flights } }, terrain), { objective } = after.meta.generator.summary;
+    const tracks = teamIn(after).filter(({ role }) => role === 'cap').map(({ group, key }) => {
       const [a, b] = [group.route[key], group.route[key + 1]], metres = apartM(a, b), middle = middleOf(a, b);
       return { ...middle, ahead: ((objective.x - middle.x) * (b.x - a.x) + (objective.y - middle.y) * (b.y - a.y)) / metres,
         metres: apartM(objective, middle) };

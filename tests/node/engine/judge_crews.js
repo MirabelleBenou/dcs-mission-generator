@@ -124,7 +124,8 @@ function checkHunt({ name, type, role, atS, targetId, group, forId }, { all, ord
   const served = members.find((m) => m.group.id === forId), isElsewhere = Boolean(served) && served.atS === undefined
     && (served.group.meta.touched || served.group.meta.locked);
   const main = isElsewhere ? [served] : members.filter((m) => m.atS !== undefined && m.targetId === undefined);
-  const isWithin = (g, metres) => (!isElsewhere && distance(g, objective) < metres) || main.some((m) => m.way.places.some((p) => distance(p, g) < metres));
+  const isWithin = (g, metres) => (!isElsewhere && distance(g, objective) < metres)
+    || main.some((m) => m.way.places.some((p) => distance(p, g) < metres));
   const left = all.find((g) => g.side !== order.side && g.category === 'vehicle' && g !== group && !drives(g) && radarOf(g) === 2
     && isWithin(g, Math.max(...g.units.map((u) => units[u.type]?.rangeM ?? 0)) - 300));
   if (left) say('K2 leaves the radar', name, left.name);
