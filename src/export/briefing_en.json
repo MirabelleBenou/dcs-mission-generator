@@ -268,6 +268,7 @@
     "execution.straight": "{flights}: {start}, heading {heading}°, straight to the objective.",
     "execution.direct": "{flights}: {start}, heading {heading}°, with no point on the way.",
     "execution.attack": "From {point}, {distance} {towards} of the objective: attack on heading {heading}°.",
+    "execution.arrival": "From {point}, {distance} {towards} of the objective: arrival on heading {heading}°.",
     "execution.low": "Close to the ground between {from} and {to}, at {height}.",
     "execution.first.one": "{flights} goes first, to silence the radars.",
     "execution.first.many": "{flights} go first, to silence the radars.",

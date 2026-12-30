@@ -58,6 +58,27 @@ function hoursOver(state, id) {
   };
 }
 
+test('a point set down close to the objective takes nothing from the hour of the flight over it', () => {
+  let told = 0;
+  for (let i = 0; i < 8; i++) {
+    const { after } = play(with4({ seed: `N${i}`, genre: GENRES[i % 4] }), syria), [{ id }] = inSlot(after, 'flight1');
+    const member = () => teamOf(store.state, groups(store.state)).members.find(({ group }) => group.id === id);
+    const store = createStore(after, { terrain: syria, tables }), { key, group: { route } } = member();
+    const [from, over] = [route[key - 1], route[key]];
+    const share = 700 / Math.hypot(over.x - from.x, over.y - from.y);
+    const pos = { x: over.x + (from.x - over.x) * share, y: over.y + (from.y - over.y) * share };
+    // it waits for its hour at the point before: some minutes lie between the two
+    const operations = [{ op: 'add_waypoint', input: { groupId: id, afterIndex: key - 1, point: { pos } } },
+      { op: 'set_waypoint', input: { groupId: id, index: key, etaS: Math.round(over.etaS - 200) } },
+      { op: 'set_waypoint', input: { groupId: id, index: key + 1, etaS: Math.round(over.etaS) } }];
+    if (!operations.every(({ op, input }) => store.run(op, input, 'user').ok) || member().isOld) continue;
+    const said = hoursOver(store.state, id), hour = (clock(store.state).startS + member().atS) / 60;
+    for (const [who, minutes] of Object.entries(said)) assert.ok(Math.abs(minutes - hour) <= 0.51, `N${i}, ${who}: ${minutes} for ${hour}`);
+    told++;
+  }
+  assert.ok(told >= 5, `${told}`);
+});
+
 const WITH_LATE = 'a route that somebody made his own before any draw';
 const GESTURES = {
   [WITH_LATE]: () => [90, ({ id }) => [{ op: 'delete_waypoint', input: { groupId: id, index: 1 } }], false],

@@ -511,12 +511,16 @@ export const onTheme = fn => uiThemeWatch(fn);
  * @param {string} text
  * @param {{ kind?: 'info'|'done'|'error', action?: { label: string, run: () => void }, other?: { label: string, run: () => void } }}
  *   [options]  `other`: a second thing to do, beside `action`
+ * @returns {() => void}  takes this message away, if it is still the one that is there
  */
 export function showMessage(text, { kind = 'info', action, other } = {}) {
   const type = { info: '', done: 'ok', error: 'err' }[kind];
   RPMM.showToast(kind === 'error' ? `⚠ ${text}` : text, { type, action: action && { label: action.label, fn: action.run } });
   if (other) secondButton(other);
+  const mine = ++messages;
+  return () => mine === messages && hideMessage();
 }
+let messages = 0;
 
 /** A window that opens is not under the message of what came before it. */
 export const hideMessage = () => document.getElementById('toast')?.classList.remove('show', 'act');

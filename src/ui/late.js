@@ -6,6 +6,22 @@ import { t } from './i18n.js';
 const MINUTE = 60;
 const gapOf = (state, id) => teamOf(state, groups(state))?.members.find(({ group }) => group.id === id)?.gapS ?? 0;
 
+let stopLast = () => {};
+/**
+ * Takes away the message that said a flight late once it no longer is: the others were set by it, in the panel or by the message itself, or
+ * its way was put back.
+ * @param {import('./session.js').Session} session @param {{ id: number }} flight @param {() => void} takeAway
+ */
+export function whileLate({ store }, { id }, takeAway) {
+  stopLast();
+  const stop = store.subscribe(() => {
+    if (gapOf(store.state, id) >= MINUTE) return;
+    stop();
+    takeAway();
+  });
+  stopLast = stop;
+}
+
 /**
  * What to say of a flight after a gesture, or null when it is no later than it was.
  * @param {import('./session.js').Session} session

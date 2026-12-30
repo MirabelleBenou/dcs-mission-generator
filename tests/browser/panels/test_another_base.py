@@ -15,8 +15,8 @@ FIELDS = """([id, type]) => {
 }"""
 
 
-def scene(online, width=1440, touch=False, **options):
-    mission = online(width, 844, touch=touch, **options).with_terrain()
+def scene(online, width=1440, touch=False, height=844, **options):
+    mission = online(width, height, touch=touch, **options).with_terrain()
     draw_together(mission)
     name, id = main_flight(mission)
     mission.edit()
@@ -110,6 +110,89 @@ def test_a_base_is_touched_on_the_map_and_one_that_is_full_proposes_another(onli
     start, landing = ends(mission, id)
     assert start not in (now[0]['airbaseId'], enemy['id']) and landing == now[-1]['airbaseId']
     assert bar.count() == 0 and page.locator('.mg-base').count() == 0 and page.locator('.leaflet-container').is_visible()
+
+
+# what sticks out of the map, or of the bar, and the modes of the map that the bar hides
+ASTRAY = """() => {
+  const bar = document.querySelector('.mg-pick'), box = bar.getBoundingClientRect(), found = [];
+  const map = document.querySelector('.leaflet-container').getBoundingClientRect();
+  for (const one of [bar, ...bar.querySelectorAll('p, button')]) {
+    const { left, right, top, bottom, width } = one.getBoundingClientRect(), edge = one === bar ? map : box;
+    if (!width) continue;
+    if (left < edge.left - 1 || right > Math.min(edge.right, innerWidth) + 1 || top < edge.top - 1 || bottom > edge.bottom + 1
+      || one.scrollWidth > one.clientWidth + 1) found.push(one.textContent);
+    if (one.matches('[role=radio]') && one.getBoundingClientRect().height > 50) found.push('on several lines: ' + one.textContent);
+  }
+  for (const mode of document.querySelectorAll('#tapmode button')) {
+    const { left, right, top, bottom, width } = mode.getBoundingClientRect();
+    if (width && left < box.right && right > box.left && top < box.bottom && bottom > box.top) found.push('hidden: ' + mode.textContent);
+  }
+  return found;
+}"""
+
+
+@pytest.mark.parametrize('width, height, touch', [(1024, 768, True), (1440, 900, False), (390, 844, True)])
+def test_the_bar_of_a_refused_base_stays_whole_and_another_tab_closes_it(online, width, height, touch):
+    mission, editor, name, id, now, fields = scene(online, width, touch, height)
+    page = mission.page
+    press = lambda locator: locator.tap() if touch else locator.click()
+    small = next((field for field in fields if field['side'] != 'red' and 0 < field['free'] < 4), None)
+    assert small, 'no airfield is too small for this flight'
+    press(mission.button('choose.base'))
+    bar = page.locator('.mg-pick')
+    assert page.evaluate(ASTRAY) == []
+    view(mission, (small['x'], small['y']), (small['x'] + 4000, small['y'] + 4000))
+    editor.tap((small['x'], small['y']))
+    key = 'base.short.one' if small['free'] == 1 else 'base.short.other'
+    assert mission.text(key, base=small['name'], n=small['free'], count=4) in bar.inner_text()
+    rather = page.locator('[name="pick.rather"]')
+    assert rather.is_visible() and small['name'] not in rather.inner_text()
+    assert page.evaluate(ASTRAY) == [] and page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    mission.tab('briefing')
+    assert bar.count() == 0 and page.locator('.mg-base').count() == 0
+    assert not page.evaluate('document.body.classList.contains("mg-picking")')
+    mission.tab('mission' if width >= 1024 else 'map')
+    mission.select('group', id)
+    press(mission.button('choose.base'))
+    press(bar.get_by_role('button', name=mission.text('pick.cancel')))
+    assert bar.count() == 0 and ends(mission, id) == (now[0]['airbaseId'], now[-1]['airbaseId'])
+
+
+def test_a_base_far_away_is_given_and_what_is_said_of_the_delay_goes_once_the_others_follow(online):
+    mission, editor, name, id, now, fields = scene(online)
+    page = mission.page
+    far = next(field for field in reversed(fields) if field['side'] != 'red' and field['free'] >= 4)
+    view(mission, (now[0]['x'], now[0]['y']), (far['x'], far['y']))
+    mission.button('choose.base').click()
+    view(mission, (now[0]['x'], now[0]['y']), (far['x'], far['y']))
+    editor.tap((far['x'], far['y']))
+    assert ends(mission, id) == (far['id'], far['id'])
+    late = page.locator('#toast.show', has_text=mission.text('base.done.both', name=name, base=far['name']))
+    late.wait_for()
+    assert 'min plus tard' in late.text_content() and page.locator('.mg-time-line.mg-apart b').inner_text() == name
+    before = page.evaluate(TEAM)[name]
+    mission.field(f'timeline.follow.{id}').click()
+    page.wait_for_function('() => !document.querySelector(".mg-apart")')
+    assert page.locator('#toast.show', has_text=mission.text('base.done.both', name=name, base=far['name'])).count() == 0
+    assert page.evaluate(TEAM)[name] == before                          # the one that the others are set by stays where it is
+    page.keyboard.press('Control+z')
+    assert page.locator('.mg-apart b').inner_text() == name
+
+
+def test_the_next_draw_says_that_the_flight_still_leaves_from_the_base_that_was_chosen(online):
+    mission, editor, name, id, now, fields = scene(online)
+    page, other = mission.page, fit(fields)
+    mission.button('choose.base').click()
+    view(mission, (now[0]['x'], now[0]['y']), (other['x'], other['y']))
+    editor.tap((other['x'], other['y']))
+    for _ in range(2):
+        seed = page.evaluate('missionGenerator.store.state.meta.generator.order.seed')
+        mission.select_nothing()
+        mission.tab('mission')
+        mission.button('order.again').click()
+        page.wait_for_function('was => missionGenerator.store.state.meta.generator.order.seed !== was', arg=seed)
+        assert ends(mission, id)[0] == other['id']
+        page.locator('#toast.show', has_text=mission.text('order.keptBase', name=name, base=other['name'])).wait_for()
 
 
 def test_the_point_where_it_lands_goes_to_another_base_alone(online):

@@ -23,17 +23,26 @@ const ASIDE_M = [300, 600];
  * @param {{ groups: object[], objective: object | null, threats: object[], aims: object[], untold: object[] }} secrets  `objective`,
  *   `threats` and `aims`: `x`, `y` and the `place` that is told; `untold`: units; `groups`: those whose names are not told
  * @param {import('./picture.js').Warning[]} warnings  gets one for each route that is not that of the mission
+ * @param {{ members: { id: number, isOld: boolean, atS: number | null, key: number | null }[] } | null} team  of the points that stand
+ *   for the objective, `isKey` marks the one where the flight is at its hour: whoever tells the hour of the objective reads that one
  */
-export function tellRoutes(flights, intel, site, secrets, warnings) {
+export function tellRoutes(flights, intel, site, secrets, warnings, team) {
   const names = namesOf(secrets.groups);
   return flights.map((flight) => {
+    const { key = null } = team?.members.find(({ id, isOld, atS }) => id === flight.id && !isOld && atS !== null) ?? {};
     const told = flight.route.map((point, i) => {
       if (i === 0 || point.baseId !== null) return point;
       const isTarget = Boolean(site) && distance(point, site) <= ON_TARGET_M[intel],
-        name = names.some((n) => mentions(point.name, n)) ? `WP${i}` : point.name;
-      return { ...point, ...(intel !== 'exact' && placeToTell(point, isTarget, secrets)), name, isTarget };
+        name = names.some((n) => mentions(point.name, n)) ? `WP${i}` : point.name,
+        hour = isTarget && i === key ? { isKey: true } : {};
+      return { ...point, ...(intel !== 'exact' && placeToTell(point, isTarget, secrets)), name, isTarget, ...hour };
     });
-    const route = told.filter((p, i) => !(p.isTarget && told[i - 1]?.isTarget && isSame(p, told[i - 1])));
+    // several points in a row that are told at one place are one: the one that has the hour, else the first
+    const route = told.reduce((kept, p) => {
+      const last = kept.at(-1),
+        isAgain = Boolean(last?.isTarget && p.isTarget) && isSame(p, last);
+      return isAgain ? (p.isKey ? kept.with(-1, p) : kept) : [...kept, p];
+    }, []);
     const changed = flight.route.flatMap((p, i) => (isSame(p, told[i]) && p.name === told[i].name && route.includes(told[i]) ? [] : [i]));
     if (changed.length)
       warnings.push({ code: 'ROUTE_CHANGED', params: { flight: flight.name, points: changed }, refs: [{ kind: 'group', id: flight.id }] });

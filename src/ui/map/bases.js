@@ -8,7 +8,7 @@ import { baseOperations, baseText, basesFor, closestFit, endsOf } from '../bases
 import { pointRef } from '../held.js';
 import { t } from '../i18n.js';
 import { message, segmented } from '../kit.js';
-import { lateNews } from '../late.js';
+import { lateNews, whileLate } from '../late.js';
 import { refusalText, warningText } from '../refusals.js';
 import { map, showOnMap } from '../rp.js';
 import { pickOnMap } from '../panels/equipment/pick.js';
@@ -48,7 +48,8 @@ function sayDone(session, { state, before, end, base, was }, result) {
   const back = end === 'both' && was && { label: t('base.keepReturn', { base: was.name }),
     run: () => give(session, groupById(session.store.state, before.id), 'end', was) };
   const late = lateNews(session, before, state), said = [text, late?.text ?? (warning && `⚠ ${warningText(warning)}`)].filter(Boolean);
-  message(said.join(' '), { kind: 'done', ...((late || back) && { action: back || late.action }) });
+  const takeAway = message(said.join(' '), { kind: 'done', ...((late || back) && { action: back || late.action }) });
+  if (late) whileLate(session, before, takeAway);
 }
 
 /** Gives the flight a base. @returns {{ ok: boolean, error?: Object }} */
@@ -57,9 +58,17 @@ function give(session, flight, end, base) {
   return session.store.run('apply_batch', { label, operations: baseOperations(flight, end, base) }, label);
 }
 
+/** The closest base that the flight can really have instead of one that is refused, or null: each is tried, and left as it was. */
+const otherThan = (session, { flight, end, bases, base }) => closestFit(bases, base, one => {
+  const gesture = session.gesture(LABELS[end]);
+  const { ok } = gesture.update('apply_batch', { label: LABELS[end], operations: baseOperations(flight, end, one) });
+  gesture.cancel();
+  return ok;
+});
+
 /** Why a base is refused, with the closest one that is not, one touch away. */
 function sayRefused(session, { flight, end, bases, base, why }) {
-  const other = closestFit(bases, base);
+  const other = otherThan(session, { flight, end, bases, base });
   const take = () => {
     const { state } = session.store, now = groupById(state, flight.id), result = give(session, now, end, other);
     if (result.ok) sayDone(session, { state, before: now, end, base: other, was: null }, result);
@@ -157,7 +166,7 @@ export function pickBase(app, flight, wanted = endsOf(flight)[0]) {
     return '';
   };
   const refused = (base, why) => {
-    const other = closestFit(bases, base);
+    const other = otherThan(session, { flight: groupById(store.state, flight.id), end, bases, base });
     return { text: why, ...(other && { action: { label: t('base.rather', { base: baseText(other, count) }), run: () => take(other) } }) };
   };
   const picking = pickOnMap(app, { text: text(), extra: choice || null, onEnd: hide, onTouch: ({ point, isFinger }) => {

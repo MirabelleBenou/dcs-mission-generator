@@ -1446,6 +1446,7 @@
  "order.placed": "Placed: {count}.",
  "order.stayed.one": "Kept: {n} group that you changed or locked.",
  "order.stayed.other": "Kept: {n} groups that you changed or locked.",
+ "order.keptBase": "{name} still leaves from {base}, the base that you chose.",
  "order.farDrawings.one": "{n} drawing stays more than 20 km away from the objective and goes in the .miz: {names}.",
  "order.farDrawings.other": "{n} drawings stay more than 20 km away from the objective and go in the .miz: {names}.",
  "order.farDrawings.show": "See the drawings",

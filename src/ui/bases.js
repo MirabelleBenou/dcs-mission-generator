@@ -52,9 +52,17 @@ export function basesFor(store, flight, end) {
   return [...fields, ...pads];
 }
 
-/** The closest base to a place that has room for the flight, but for the one that it has. @param {Base[]} bases */
-export const closestFit = (bases, place) => bases.filter(({ why, isNow }) => !why && !isNow)
-  .reduce((best, base) => (!best || distance(base, place) < distance(best, place) ? base : best), null);
+/** So many bases are tried before one says that none fits. */
+const TRIED = 12;
+/**
+ * The closest base to one that was refused, with room for the flight: never that one again, nor the one that it has.
+ * @param {Base[]} bases @param {Base} refused
+ * @param {(base: Base) => boolean} [canTake]  room is not all: an hour that somebody fixed may keep a flight from coming from so far
+ * @returns {Base | null}
+ */
+export const closestFit = (bases, refused, canTake = () => true) => bases
+  .filter(({ key, why, isNow }) => !why && !isNow && key !== refused.key)
+  .sort((a, b) => distance(a, refused) - distance(b, refused)).slice(0, TRIED).find(canTake) ?? null;
 
 /** « Hama : 12 places libres », « Hama : 1 place libre, il en faut 4 », « Hama est à l’autre camp ». @param {Base} base */
 export function baseText({ name, free, why }, count) {
