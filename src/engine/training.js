@@ -76,10 +76,13 @@ export function trainingFrom(state, { terrain, tables, random, around = 'twin', 
   return { state: best.state, refused: best.refused, stays: taken.stays, left: taken.left, draw: best.draw };
 }
 
-/** What a training of this mission would keep and leave, before anything is drawn. @returns {{ stays: Stays, left: Left }} */
+/**
+ * What a training of this mission would keep and leave, before anything is drawn.
+ * @returns {{ stays: Stays, left: Left, flights: number[] }} flights: the numbers that they have in the mission
+ */
 export function trainingKeeps(state, { terrain, tables, around }) {
-  const { stays, left } = carried(state, { terrain, tables, around });
-  return { stays, left };
+  const { stays, left, flights } = carried(state, { terrain, tables, around });
+  return { stays, left, flights: flights.map(({ wasId }) => wasId) };
 }
 
 /** One draw. It is no training when a flight stayed where it was, or when the objective is not where it was asked. */

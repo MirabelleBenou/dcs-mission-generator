@@ -12,8 +12,9 @@ import { DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed,
 import { withCast } from './cover.js';
 import { flightsPart, foesNote } from './order_flights.js';
 import { mainPart } from './order_main.js';
+import { canTrain, trainingParts } from './order_training.js';
 
-const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers' };
+const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers', training: 'dice' };
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],
@@ -24,14 +25,17 @@ const FAMILIES = {
  * @param {Object} order  what the form holds
  * @param {(changes: Object) => void} set
  * @param {string} why  why nothing can be drawn, or ''
+ * @param {{ asked: Object|null, ask: (changes: Object|null) => void }} training  a training is made from the mission that is open: it asks
+ *   for nothing else, and `asked` is null as long as the order is for a mission
  */
-export function orderForm(app, order, set, why) {
+export function orderForm(app, order, set, why, training) {
   const parts = [missionPart, mainPart, flightsPart, objectivePart, enemyPart, seedPart];
+  const body = training.asked ? [trainingPart(app, order, set, training)]
+    : [app.store && keptPart(app.store.state), ...parts.map(part => part(app, order, set, training))];
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('start.generate.title')),
       el('p', {}, t('order.text')))),
-    why && notice({ title: t('order.cannot'), text: why }), app.store && keptPart(app.store.state),
-    ...parts.map(part => part(app, order, set)).filter(Boolean));
+    why && notice({ title: t('order.cannot'), text: why }), ...body.filter(Boolean));
 }
 
 /** What the next draw leaves where it is: whole sites, since the user touched one of their groups. */
@@ -43,16 +47,25 @@ function keptPart(state) {
 }
 
 /** The four genres first: what the next questions are about. Another genre has other objectives, and other flights. */
-function genreChoice({ genre, objective }, set) {
+function genreChoice(app, { genre, objective }, set, { asked, ask }) {
   const label = value => el('span', { class: 'mg-genre' }, icon(PICTURES[value]),
     el('span', {}, el('b', {}, t(`genre.${value}`)), el('small', {}, t(`genre.${value}.text`))));
-  const choice = segmented({ label: t('order.genre'), name: 'order.genre', value: genre, onChange: value =>
-    set({ genre: value, objective: GENRES[value].kinds.includes(objective) ? objective : 'any' }),
-    options: Object.keys(PICTURES).map(value => ({ value, label: label(value) })) });
-  return el('div', { class: 'mg-genres' }, choice, note(t(`genre.${genre}.draw`)));
+  const choose = value => {
+    ask(value === 'training' ? {} : null);
+    if (value !== 'training') set({ genre: value, objective: GENRES[value].kinds.includes(objective) ? objective : 'any' });
+  };
+  const values = Object.keys(PICTURES).filter(value => value !== 'training' || canTrain(app));
+  const choice = segmented({ label: t('order.genre'), name: 'order.genre', value: asked ? 'training' : genre, onChange: choose,
+    options: values.map(value => ({ value, label: label(value) })) });
+  return el('div', { class: 'mg-genres' }, choice, !asked && note(t(`genre.${genre}.draw`)));
 }
 
-function missionPart(app, order, change) {
+/** The kind of mission is still there, to come back to another one. */
+const trainingPart = (app, order, change, training) => section({ id: 'order.mission', title: t('order.mission'),
+  summary: t('genre.training'), body: [genreChoice(app, order, changes => change(withCast(app.store.state, order, changes)), training),
+    ...trainingParts(app, training.asked, training.ask)] });
+
+function missionPart(app, order, change, training) {
   const { genre, side, period, sessionMin } = order, { state } = app.store ?? {};
   // the flights are cast for what these say
   const set = changes => change(withCast(state, order, changes));
@@ -60,7 +73,7 @@ function missionPart(app, order, change) {
     segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options, onChange: chosen => set({ [name]: chosen }) });
   const summary = [t(`genre.${genre}`), sideName(side).toLowerCase(), t(`period.${period}`).toLowerCase(), `${sessionMin} min`];
   return section({ id: 'order.mission', title: t('order.mission'), summary: summary.join(', '), body: [
-    genreChoice(order, set),
+    genreChoice(app, order, set, training),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
     choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
     state && dateFor(state, period) !== clock(state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),

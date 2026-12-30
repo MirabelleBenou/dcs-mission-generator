@@ -86,3 +86,42 @@ def test_without_a_draw_the_card_says_what_it_waits_for(online):
     mission.page.locator('.mg-foot .mg-primary').click()
     card = mission.page.locator('.mg-window .mg-card', has_text=mission.texts['output.training.title'])
     assert mission.texts['output.training.none'] in card.inner_text() and card.evaluate('card => card.tagName') == 'DIV'
+
+
+@pytest.mark.parametrize('width,height,touch', [(390, 844, True), (1440, 900, False)])
+def test_the_order_has_it_among_the_kinds_of_mission_with_a_main_flight_and_those_in_support(online, width, height, touch):
+    mission = online(width, height, touch=touch).with_terrain()
+    page, texts = mission.page, mission.texts
+    mission.start('generate')
+    assert mission.field('order.genre=training').count() == 0, 'there is nothing to train for yet'
+    mission.button('order.back').click()
+    draw_together(mission)
+    page.evaluate(f'void (window.before = {STATE})')
+    mission.unfold()
+    mission.in_panel('list.changeOrder').click()
+    mission.field('order.genre=training').click()
+    panel = page.locator('.mg-panel')
+    names = page.evaluate(f'{STATE}.meta.generator.summary.package.flights.map(flight => flight.name)')
+    said = panel.inner_text()
+    assert texts['order.main'] in said and texts['order.support'] in said and all(name in said for name in names)
+    assert mission.field('order.side=blue').count() == 0, 'nothing else is asked'
+    assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    mission.field('training.level=easier').click()
+    with page.expect_download() as download:
+        page.locator('[name=generate]').click()
+    name = download.value.suggested_filename
+    assert re.match(r'Entraînement.*_\d{4}-\d\d-\d\d_\d{4}\.miz$', name)
+    panel.get_by_text(name).wait_for()
+    assert page.evaluate(f'{STATE} === before'), 'the mission that is open is the real one'
+    mission.field('order.genre=strike').click()
+    assert mission.field('order.genre=strike').get_attribute('aria-checked') == 'true'
+    assert mission.field('order.side=blue').count() == 1 and mission.button('order.generate').count() == 1
+
+
+def test_a_frequency_that_somebody_chose_is_said_to_stay(online):
+    mission = online().with_terrain().draw('TIR-3')
+    flight = mission.page.evaluate("""() => missionGenerator.store.run('list_objects', { kind: 'group', limit: 200 }).items
+      .find(group => group.players > 0)""")
+    mission.run('set_group', {'groupId': flight['id'], 'frequencyMhz': 271.3})
+    window = open_training(mission)
+    assert flight['name'] in window.locator('.mg-notice', has_text=mission.texts['training.chosen']).inner_text()

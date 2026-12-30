@@ -242,7 +242,17 @@ def test_what_stays_through_the_next_draw_is_said_by_site(online):
     mission.button('order.back').click()
     mission.button('order.again').click()
     assert whole <= {item['name'] for item in groups(mission)}
-    mission.page.locator('#toast', has_text=mission.text('order.stayed.other', n=len(whole))).wait_for()
+    mission.page.locator('#toast', has_text=mission.text('order.stayed.one', names=site[piece['id']])).wait_for()
+
+
+def test_a_flight_whose_route_was_changed_is_named_after_another_draw(online):
+    mission = online().with_terrain().draw('TIR-1')
+    flight = next(item for item in groups(mission) if mission.group(item['id'])['meta'].get('role') == 'flight')
+    to = {axis: mission.group(flight['id'])['route'][1][axis] + 3000 for axis in 'xy'}
+    mission.run('move_waypoint', {'groupId': flight['id'], 'index': 1, 'to': to})
+    mission.unfold()
+    mission.button('order.again').click()
+    mission.page.locator('#toast', has_text=mission.text('order.stayedRoute.one', names=flight['name'])).wait_for()
 
 
 def test_a_flight_put_by_hand_is_led_to_the_objective_of_each_draw(online):

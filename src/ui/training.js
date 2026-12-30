@@ -7,7 +7,7 @@ import { LEVELS } from '../engine/templates.js';
 import { trainingFrom, trainingKeeps } from '../engine/training.js';
 import { withDcsTexts } from '../export/in_dcs.js';
 import { el } from './dom.js';
-import { fileName, giveFile } from './files.js';
+import { datedName, giveFile } from './files.js';
 import { t } from './i18n.js';
 import { button, message, note, notice, openWindow, relabel, segmented } from './kit.js';
 import { sayRefusal } from './refusals.js';
@@ -34,19 +34,7 @@ function openTraining(app) {
     Object.assign(wanted, changes);
     render();
   };
-  const context = { terrain: app.terrain, tables: loadTables() };
-  const keeps = { twin: trainingKeeps(app.store.state, { ...context, around: 'twin' }),
-    same: trainingKeeps(app.store.state, { ...context, around: 'same' }) };
-  const { difficulty } = app.store.state.meta.generator.order;
-  const render = () => body.replaceChildren(...[
-    el('p', {}, t('training.text')),
-    segmented({ label: t('training.around'), name: 'training.around', value: wanted.around, onChange: around => change({ around }),
-      options: ['twin', 'same'].map(value => ({ value, label: t(`training.around.${value}`) })) }),
-    note(t(`training.around.${wanted.around}.text`)),
-    difficulty !== LEVELS[0] && segmented({ label: t('training.level'), name: 'training.level',
-      value: wanted.easier ? 'easier' : 'same', onChange: level => change({ easier: level === 'easier' }),
-      options: ['same', 'easier'].map(value => ({ value, label: t(`training.level.${value}`) })) }),
-    ...keptLines(app.store.state, keeps[wanted.around]), note(t('training.many')), said].filter(Boolean));
+  const render = () => body.replaceChildren(...trainingFields(app, wanted, change), said);
   const give = button({ label: t('training.draw'), icon: 'dice', primary: true, name: 'training.draw', onClick: async () => {
     give.disabled = true;
     const made = await giveTraining(app, wanted).finally(() => { give.disabled = false; });
@@ -57,6 +45,29 @@ function openTraining(app) {
   render();
   const { close } = openWindow({ title: t('training.title'), body: [body],
     actions: [button({ label: t('kit.close'), onClick: () => close() }), give] });
+}
+
+/** What the trainings of a mission keep and leave, worked out once for each state of it. */
+let known = {};
+export function keepsOf({ store: { state }, terrain }) {
+  if (known.state !== state || known.terrain !== terrain) {
+    const [twin, same] = ['twin', 'same'].map(around => trainingKeeps(state, { terrain, tables: loadTables(), around }));
+    known = { state, terrain, twin, same };
+  }
+  return known;
+}
+
+/** What is asked of a training, and what it says before it is drawn: for the window of « Finish… » and for the order. */
+export function trainingFields(app, { around, easier }, change) {
+  const { state } = app.store, { difficulty } = state.meta.generator.order;
+  return [el('p', {}, t('training.text')),
+    segmented({ label: t('training.around'), name: 'training.around', value: around, onChange: value => change({ around: value }),
+      options: ['twin', 'same'].map(value => ({ value, label: t(`training.around.${value}`) })) }),
+    note(t(`training.around.${around}.text`)),
+    difficulty !== LEVELS[0] && segmented({ label: t('training.level'), name: 'training.level',
+      value: easier ? 'easier' : 'same', onChange: level => change({ easier: level === 'easier' }),
+      options: ['same', 'easier'].map(value => ({ value, label: t(`training.level.${value}`) })) }),
+    ...keptLines(state, keepsOf(app)[around]), note(t('training.many'))].filter(Boolean);
 }
 
 /** What stays and could tell something, then what is left out. */
@@ -71,6 +82,7 @@ function keptLines(state, { stays, left }) {
   return [
     line('stays', [...stays.groups, ...stays.targets.map(target => targetTitle(state, target)), counted('zones', stays.zones),
       counted('triggers', stays.triggers), counted('shown', stays.files), named('scripts', stays.scripts)]),
+    stays.radios.length > 0 && notice({ title: t('training.chosen'), text: t('training.chosen.text', { names: stays.radios.join(', ') }) }),
     stays.aim && notice({ title: t('training.aim'), text: t('training.aim.stays', { name: titleOfAim(stays.aim) }) }),
     stays.aiming.length > 0 && notice({ title: t('training.aiming'), text: t('training.aiming.text', { names: stays.aiming.join(', ') }) }),
     stays.numbered.length > 0
@@ -87,9 +99,9 @@ function keptLines(state, { stays, left }) {
  * @param {{ around: 'same'|'twin', easier: boolean }} wanted
  * @returns {Promise<{ told: string, refused: { code: string }[] } | null>} what to say of it; null when the reason why not was said
  */
-async function giveTraining(app, wanted) {
+export async function giveTraining(app, wanted) {
   try {
-    const { state, refused } = trainingToGive(app, wanted), name = `${fileName(briefing(state).title, 'training')}.miz`;
+    const { state, refused } = trainingToGive(app, wanted), name = `${datedName({ title: briefing(state).title }, new Date())}.miz`;
     giveFile(name, await saveMiz(state));
     const metres = distance(state.meta.generator.summary.objective, app.store.state.meta.generator.summary.objective);
     return { told: t('training.given', { name, distance: distanceText(metres) }), refused };

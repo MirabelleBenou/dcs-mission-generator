@@ -28,7 +28,8 @@ const isStepOf = (mhz) => (steps) => stepsIn(steps).some((one) => Math.abs(one -
 
 /**
  * @param {{ slot: string, type: string, category: string, crew: string, group?: object, isRetuned?: boolean,
- *   isChosen?: boolean }[]} flights one that was there keeps its own, unless it is to have another; `isChosen`: that one is its author's all the same
+ *   isChosen?: boolean }[]} flights one that was there keeps its own, unless it is to have another; `isChosen`: its own is that of its
+ *   author, and stays all the same
  * @param {{ tables: object, taken: number[], sharedMhz?: number|null, randomOf?: (rank: number) => () => number }} context taken: those
  *   that the mission uses already; sharedMhz: the one that the players who were there share, and that the others join
  * @returns {{ commonMhz: number|null, bySlot: Record<string, number> }} commonMhz: null for one flight of players alone, since the AI

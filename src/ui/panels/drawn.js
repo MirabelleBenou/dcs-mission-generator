@@ -9,7 +9,7 @@ import { message } from '../kit.js';
 import { showPlaces } from '../map/map.js';
 import { textOf } from './triggers/words.js';
 import { goalOf } from '../why.js';
-import { isStartOurs } from '../../engine/flights.js';
+import { isRouteOurs, isStartOurs } from '../../engine/flights.js';
 import { groupTitle } from '../titles.js';
 import { isDrawn, redrawnIn } from './asked.js';
 
@@ -28,7 +28,8 @@ export function watchDraw(app) {
 
 function say(app, { before, read }, { isBrief } = {}) {
   const { store } = app, { state } = store, last = before?.meta.generator ? before : null, left = leftBehind(app, before);
-  const said = [...(isBrief ? [] : [...(last ? changesOf(last, state) : []), ...placed(state), ...(last ? heldBases(last, state) : [])]),
+  const sinceLast = !isBrief && last ? [...stayed(last, state), ...heldBases(last, state)] : [];
+  const said = [...(isBrief ? [] : [...(last ? changesOf(last, state) : []), ...placed(state)]), ...sinceLast,
     ...(before ? sentencesNow(before, state, read) : []), left?.text].filter(Boolean).join(' ');
   if (!said) return;
   const back = last && !isBrief && { label: t('undo'), run: () => backTo(store, before) };
@@ -54,13 +55,29 @@ function basesIn(state) {
   return [...new Set(names)].filter(Boolean).join(', ');
 }
 
-/** Our flights alone, as on the timeline. « Posé : 24 véhicules, 3 vols. Gardé : 1 groupe que tu as retouché ou verrouillé. » */
+/** Our flights alone, as on the timeline. « Posé : 24 véhicules, 3 vols. » */
 function placed(state) {
   const isFresh = redrawnIn(state), drawn = groups(state).filter(isDrawn), fresh = drawn.filter(isFresh);
   const ground = fresh.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
-  const flights = fresh.filter(({ meta }) => meta.role === 'flight').length, kept = drawn.length - fresh.length;
+  const flights = fresh.filter(({ meta }) => meta.role === 'flight').length;
   const count = [ground && t('finish.ground', { n: ground }), flights && t('count.flights', { n: flights })].filter(Boolean).join(', ');
-  return [count && t('order.placed', { count }), kept && t('order.stayed', { n: kept })];
+  return [count && t('order.placed', { count })];
+}
+
+/**
+ * « FLT-02 garde la route que tu as retouchée. Gardé : OBJ-01, que tu as retouché ou verrouillé. » A site is one thing, whatever is in it.
+ */
+function stayed(before, state) {
+  const isFresh = redrawnIn(state), kept = groups(state).filter(group => isDrawn(group) && !isFresh(group));
+  const routes = before.meta.generator.summary?.routes ?? [];
+  // a padlock holds a route that is still ours
+  const isOnItsWay = ({ id, route, meta: { locked, ...meta } }) => meta.role === 'flight'
+    && !isRouteOurs({ route, meta }, routes.find(({ groupId }) => groupId === id));
+  const named = (key, some) => {
+    const names = [...new Set(some.map(({ name, meta }) => (meta.role === 'flight' ? name : meta.site ?? name)))];
+    return names.length > 0 && t(key, { n: names.length, names: firstNames(names).join(', ') });
+  };
+  return [named('order.stayedRoute', kept.filter(isOnItsWay)), named('order.stayed', kept.filter(group => !isOnItsWay(group)))];
 }
 
 /** « FLT-01 part toujours de Hama, la base que tu as choisie. » A flight goes to the new objective from the base that somebody gave it. */

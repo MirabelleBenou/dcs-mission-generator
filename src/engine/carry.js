@@ -112,7 +112,8 @@ export function carried(state, { terrain, tables, around }) {
     },
     left: {
       sentences: sentencesOf(state, tables).filter(isOurs).length - (summary?.signals?.length ?? 0),
-      aim: isAimLeft ? aim.said : null, radios: flights.filter((f) => f.isRetuned && !f.isChosen).length, triggers: triggersGone, scripts: told,
+      aim: isAimLeft ? aim.said : null, radios: flights.filter((f) => f.isRetuned && !f.isChosen).length,
+      triggers: triggersGone, scripts: told,
       goals: list(get(state.docs.mission.root, 'goals')).length,
       touched: drawn.filter((g) => g.meta.touched || g.meta.locked).length,
       // those of the page that were written on the map of DCS are counted once

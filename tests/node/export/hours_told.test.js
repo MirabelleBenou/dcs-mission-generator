@@ -79,6 +79,24 @@ test('a point set down close to the objective takes nothing from the hour of the
   assert.ok(told >= 5, `${told}`);
 });
 
+test('the point that has the hour is the objective wherever it is moved, and not the one that is the closest', () => {
+  let told = 0;
+  for (let i = 0; i < 8; i++) {
+    const { after } = play(with4({ seed: `F${i}`, genre: GENRES[i % 4] }), syria), [{ id }] = inSlot(after, 'flight1');
+    const member = () => teamOf(store.state, groups(store.state)).members.find(({ group }) => group.id === id);
+    const store = createStore(after, { terrain: syria, tables }), { key, group: { route: { [key]: over } } } = member();
+    const beside = [600, -600].map((dx) => ({ op: 'add_waypoint', input: { groupId: id, afterIndex: key - 1,
+      point: { pos: { x: over.x + dx, y: over.y + 300 } } } }));
+    const away = { op: 'move_waypoint', input: { groupId: id, index: key + 2, to: { x: over.x, y: over.y + 14000 } } };
+    if (![...beside, away].every(({ op, input }) => store.run(op, input, 'user').ok) || member().isOld) continue;
+    assert.equal(member().key, key + 2);
+    const said = hoursOver(store.state, id), hour = (clock(store.state).startS + member().atS) / 60;
+    for (const [who, minutes] of Object.entries(said)) assert.ok(Math.abs(minutes - hour) <= 0.51, `F${i}, ${who}: ${minutes} for ${hour}`);
+    told++;
+  }
+  assert.ok(told >= 5, `${told}`);
+});
+
 const WITH_LATE = 'a route that somebody made his own before any draw';
 const GESTURES = {
   [WITH_LATE]: () => [90, ({ id }) => [{ op: 'delete_waypoint', input: { groupId: id, index: 1 } }], false],

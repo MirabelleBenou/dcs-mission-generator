@@ -199,6 +199,8 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 #mg .mg-genres .mg-segmented button[aria-checked="true"] {
   border-color: var(--mg-accent) !important; box-shadow: inset 0 0 0 1px var(--mg-accent);
 }
+/* the training, when there is one to make, is the fifth */
+.mg-genres .mg-segmented button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .mg-genre { display: flex; gap: 10px; align-items: flex-start; }
 .mg-genre .mg-icon { flex: none; }
 .mg-genres [aria-checked="true"] .mg-icon { color: var(--mg-accent); }
