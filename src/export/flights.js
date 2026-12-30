@@ -3,7 +3,8 @@
  * the AI flies stays here.
  *
  * @typedef {{ name: string, x: number, y: number, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
- *   baseId: number | null, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there; `isKey`: see tellRoutes()
+ *   baseId: number | null, isTimed: boolean, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there; `isTimed`: the
+ *   mission holds its hour; `isKey`: see tellRoutes()
  * @typedef {{ number: number, name: string, x: number, y: number }} Stand
  * @typedef {{ name: string, type: string, model: string, known: boolean, onboard: string, livery: string, callsign: string,
  *   rawCallsign: unknown, radios: Record<string, Record<string, number>>, payload: object | null, properties: object | null,
@@ -115,8 +116,8 @@ const BASE_POINT = 'BASE';
 
 /** The first point has the name of its base when it has none of its own; the others are WP1, WP2… as in Mission Plan. */
 function pointOf(point, i, nameOfBase) {
-  const { x, y, altM, altRef, speedKmh, etaS, airbaseId } = point,
+  const { x, y, altM, altRef, speedKmh, etaS, timeLocked, airbaseId } = point,
     lands = i > 0 && airbaseId !== null ? airbaseId : null,
     usual = airbaseId === null ? `WP${i}` : (nameOfBase(airbaseId) ?? BASE_POINT);
-  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, baseId: lands };
+  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, isTimed: timeLocked, baseId: lands };
 }

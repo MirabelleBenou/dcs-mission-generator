@@ -4,9 +4,9 @@ import { briefingOf, levelWarnings, readableBriefingOf, theObjective, typedTexts
 import { metarOf } from './briefing_weather.js';
 import { idOf } from './dice.js';
 import { latLonOf, layersKey, requireProjection } from './layers.js';
-import { flightWarnings, packedRoute, startOf } from './packages.js';
+import { flightWarnings, packedTimes, plainRoute, setHours, startOf } from './packages.js';
 import { pictureOf } from './picture.js';
-import { legsOf, passesAtM, targetIn, together } from './legs.js';
+import { legsOf, passesAtM, together } from './legs.js';
 import { togetherInTime } from './briefing_flights.js';
 import { clockText, wordsOf } from './words.js';
 
@@ -21,11 +21,11 @@ const FAR_M = 6000;
  * The file has only what we know: Mission Plan makes the datacards from the flights, and clears what is not there. The settings of whoever
  * opens it (units, headings) stay as they are.
  * @param {import('../core/state.js').State} state
- * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string } & import('./picture.js').PictureOptions} [options]  `seed` makes the
- *   ids, `createdAt` is an ISO date, left out when it is not given
+ * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string, version?: string } & import('./picture.js').PictureOptions} [options]
+ *   `seed` makes the ids, `createdAt` is an ISO date, left out when it is not given, `version` that of this page
  * @returns {{ file: object, warnings: import('./picture.js').Warning[] }}
  */
-export function exportWork(state, { lang = 'fr', seed = '', createdAt, ...options } = {}) {
+export function exportWork(state, { lang = 'fr', seed = '', createdAt, version = 'MG', ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings, namesIn } = pictureOf(state, options),
     words = wordsOf(lang),
@@ -44,7 +44,7 @@ export function exportWork(state, { lang = 'fr', seed = '', createdAt, ...option
   const file = {
     format: FORMAT,
     ...(createdAt && { createdAt }),
-    version: 'Mission Generator',
+    version,
     theatre,
     keys: Object.fromEntries(Object.entries(keys).map(([key, value]) => [key, JSON.stringify(value)])),
   };
@@ -83,13 +83,13 @@ function keptPoints({ id, name, route }, warnings) {
   return [...route.slice(0, MAX_POINTS - 1), route.at(-1)];
 }
 
-/**
- * A route of the Route Planner. One fixed hour is enough: it works out the others from the speeds. That of the target, else that of the
- * first point on the way: whoever waits on the ground is there from the start of the mission, and that is not when he leaves.
- */
+/** A route of the Route Planner, with the hours that were set: it works out the others from the speeds. */
 function routeOf({ theatre, date, startS }, { name }, points, rid, seed) {
-  const target = targetIn(points),
-    timed = target > 0 && points[target].etaS ? target : Math.max(0, points.findIndex((p, i) => i > 0 && p.etaS > 0));
+  const hours = setHours(points);
+  const hourOf = (i) => {
+    const { etaS, label } = hours.get(i) ?? {};
+    return etaS === undefined ? {} : { t: clockText(startS + etaS), tLock: true, ...(label && { tl: label }) };
+  };
   return {
     rid,
     name,
@@ -100,8 +100,7 @@ function routeOf({ theatre, date, startS }, { name }, points, rid, seed) {
       altRef: point.altRef,
       pid: idOf(seed, `${rid} ${i}`),
       ...(i > 0 && point.speedKmh > 0 && { gs: Math.round(point.speedKmh) }),
-      ...(i === timed && { t: clockText(startS + point.etaS), tLock: true }),
-      ...(i === target && { tl: 'TGT' }),
+      ...hourOf(i),
     })),
     flight: null,
     theatre,
@@ -109,15 +108,16 @@ function routeOf({ theatre, date, startS }, { name }, points, rid, seed) {
   };
 }
 
-function flightOf({ theatre, date }, flight, points, rid, fcId) {
+function flightOf({ theatre, date, startS }, flight, points, rid, fcId) {
   const { name, side, base, units } = flight,
     start = startOf(flight),
+    times = packedTimes(points, startS),
     parked = base && start !== 'air' && start !== 'ground';
   return {
     fcId,
     name,
     coalition: side,
-    route: { points: packedRoute(flight, points), missionDate: date },
+    route: { points: plainRoute(points), missionDate: date, ...(times && { times }) },
     ...(rid && { routeLink: { rid, name } }),
     base: parked ? base.id : null,
     baseTh: parked ? theatre : '',

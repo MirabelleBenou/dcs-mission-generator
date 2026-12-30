@@ -34,8 +34,10 @@ export function tellRoutes(flights, intel, site, secrets, warnings, team) {
       if (i === 0 || point.baseId !== null) return point;
       const isTarget = Boolean(site) && distance(point, site) <= ON_TARGET_M[intel],
         name = names.some((n) => mentions(point.name, n)) ? `WP${i}` : point.name,
-        hour = isTarget && i === key ? { isKey: true } : {};
-      return { ...point, ...(intel !== 'exact' && placeToTell(point, isTarget, secrets)), name, isTarget, ...hour };
+        hour = isTarget && i === key ? { isKey: true } : {},
+        place = intel === 'exact' ? xy(point) : placeToTell(point, isTarget, secrets);
+      // with the speed of its leg, the hour of a point that is told elsewhere would tell how far the true one is
+      return { ...point, ...place, name, isTarget, isTimed: point.isTimed && isSame(point, place), ...hour };
     });
     // several points in a row that are told at one place are one: the one that has the hour, else the first
     const route = told.reduce((kept, p) => {
