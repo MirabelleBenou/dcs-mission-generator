@@ -453,7 +453,7 @@ What our tables know is judged; what they do not know is never good. `unknownTyp
 | `OBJECTIVE_OFF_ROUTE` | a flight on a strike with no point within 2 km of the objective, or of the road of a column; or, when no flight of players goes there, the nearest one. Those of its own side are not asked, and a flight of a team goes for its own target | `name`, `distanceM`, `why`: `nobody` for the second |
 | `HELICOPTER_WIND` | helicopters of players, and more than 20 kt on the ground | `speedKmh` |
 
-**What puts it right.** An item of `found` may have `fix`, `{ op, input }`: the operation that does it. The line of the check then has a button, whose text is `check.<code>.fix`. `CHANNEL_APART` has one (`name`, `frequencyMhz`, `mhz`, `channel` as the cockpit calls it), and `NO_COMMON_FREQUENCY` (`name`, `mhz`) one for each flight.
+**What puts it right.** An item of `found` may have `fix`, `{ op, input }`: the operation that does it. The line of the check then has a button, whose text is `check.<code>.fix`. `CHANNEL_APART` has one (`name`, `frequencyMhz`, `mhz`, `channel` as the cockpit calls it), and `NO_COMMON_FREQUENCY` (`name`, `mhz`) one for each flight. `MODULATION_APART` has one too (`name`, `radio`, `channels`, `modulation`, `wanted`): it looks at every flight of players, those of the file as well, since only a file can hold it.
 
 Those of the flights are in `src/core/flight-checks.js`. A stand is known by its place: several of an airfield may have one name painted on the ground (`UnitView.stand`), and their numbers (`standId`) change from one version of a map to the next. `TRIGGER_TO_SEE` and `SCRIPT_TO_SEE` give what `sentenceProblems` and `scriptProblems` find: `params.code` says what.
 

@@ -15,7 +15,10 @@ const read = (name) => fs.readFileSync(new URL(`../../fixtures/formats/${name}`,
 const model = (name) => JSON.parse(read(`${name}.json`));
 /** The words that the page writes as code. */
 const NAMED = new Set([...read('README.md').matchAll(/`([\w.]+)`/g)].flatMap(([, words]) => words.split('.')));
-const opened = ({ keys, ...file }) => ({ ...file, keys: Object.fromEntries(Object.entries(keys).map(([k, text]) => [k, JSON.parse(text)])) });
+const opened = ({ keys, ...file }) => {
+  const parsed = Object.entries(keys).map(([key, text]) => [key, JSON.parse(text)]);
+  return { ...file, keys: Object.fromEntries(parsed) };
+};
 
 /** Tables whose keys are numbers, names or the business of DCS: a model cannot have them all. */
 const FREE = /\.(points|times|radios|channels|pylons|AddPropAircraft|addPropIn|callsign|csRaw|settings|task|payloadIn)$/;
@@ -38,7 +41,8 @@ const missions = () => [strike(), ...Array.from({ length: 25 }, (_, n) => random
 const LEVELS = ['known', 'exact', 'none'];
 
 function assertKnown(file, known, what) {
-  const isKnown = (path) => known.has(path) || OURS.includes(path) || path.endsWith('*') || NAMED.has(path.split('.').at(-1).replace('[]', ''));
+  const isNamed = (path) => path.endsWith('*') || NAMED.has(path.split('.').at(-1)),
+    isKnown = (path) => known.has(path) || OURS.includes(path) || isNamed(path);
   assert.deepEqual([...pathsOf(file)].filter((path) => !isKnown(path)), [], what);
 }
 

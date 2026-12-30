@@ -12,11 +12,13 @@
  * @typedef {{ id: number, name: string, side: string, task: string | null, frequencyMhz: number | null, modulation: 'AM' | 'FM',
  *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, pad: string | null,
  *   base: { id: number, name: string | null } | null, landsAt: { id: number, name: string | null } | null, units: FlightUnit[],
- *   landsOnPad: string | null, route: RoutePoint[], attacks: boolean }} Flight  `attacks`: false for one that has no weapon, or that is
- *   there for something else; `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
+ *   landsOnPad: string | null, route: RoutePoint[], attacks: boolean,
+ *   ownChannels: { radio: string, fm: number[], named: number[] }[] }} Flight  `ownChannels`: see channelsOf(); `attacks`: false for one
+ *   that has no weapon, or that is there for something else; `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
  *   one that it leaves, on it or beside it, and of the one where it ends; a base has no name when nothing here knows it; `known`: DCS lets
  *   a player fly this type, and Mission Plan knows it; `model` is its usual name
  */
+import { radiosOfFlight } from '../core/radios.js';
 import { rawGroup } from '../core/views.js';
 import { roleOf } from '../core/tasks.js';
 import { isAircraft, modelOf } from './things.js';
@@ -75,8 +77,27 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
     landsAt: base(route.at(-1)?.baseId ?? null),
     landsOnPad: route.length > 1 ? padAt(group, group.route.at(-1)) : null,
     units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables)),
+    ownChannels: channelsOf(state, tables, group.id),
     route,
   };
+}
+
+/**
+ * The channels that the mission sets to FM, or gives a name: the files of Mission Plan have no key for either. By radio, whoever of the
+ * flight has them, by the number that the cockpit shows.
+ */
+function channelsOf(state, tables, id) {
+  const radios = radiosOfFlight(state, tables, id).aircraft.flatMap((unit) => unit.radios ?? []),
+    numbers = (radio, keep) => [
+      ...new Set(radios.filter((one) => one.radio === radio).flatMap(({ channels }) => channels.filter(keep).map(({ shown }) => shown))),
+    ].sort((a, b) => a - b);
+  return [...new Map(radios.map(({ radio, name }) => [radio, name ?? String(radio)]))]
+    .map(([radio, name]) => ({
+      radio: name,
+      fm: numbers(radio, (one) => one.modulation === 'FM'),
+      named: numbers(radio, (one) => one.name),
+    }))
+    .filter(({ fm, named }) => fm.length || named.length);
 }
 
 function unitOf(unit, raw, tables) {

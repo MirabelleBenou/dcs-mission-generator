@@ -1,6 +1,7 @@
 /** The frequency of a flight, and the channels that its players find in their radios. */
 import { t } from '../../i18n.js';
 import { el } from '../../dom.js';
+import { modulationsAt } from '../../../core/equipment.js';
 import { button, field, note, numberField, section } from '../../kit.js';
 import { number } from '../../words.js';
 import { tryTo } from '../run.js';
@@ -28,18 +29,26 @@ function radioBody(app, group) {
 }
 
 /** One radio: what it holds in a line, its channels when it is opened. */
-function channelsOf(app, unitIds, { radio, name, bandsMhz, first, channels }) {
+function channelsOf(app, unitIds, set) {
+  const { radio, name, bandsMhz, first, channels } = set;
   return section({ id: `group.radio.${radio}`, title: name ?? t('radio.number', { radio }), open: false,
     summary: `${channels.slice(0, 3).map(({ mhz }) => number(mhz)).join(', ')}${channels.length > 3 ? '…' : ''}`,
     body: () => [
       bandsMhz.length > 0 && note(t('radio.bands', { bands: bandsMhz.map(([low, high]) => `${number(low)}–${number(high)}`).join(', ') })),
       el('div', { class: 'mg-channels' }, el('div', { class: 'mg-channel mg-channel-head', 'aria-hidden': 'true' }, el('span', {}),
         el('span', {}, 'MHz'), el('span', {}), el('span', {}, t('radio.channelName'))),
-      ...channels.map(one => channelRow(app, unitIds, { radio, one, shown: one.channel - 1 + first })))] });
+      ...channels.map(one => channelRow(app, unitIds, { set, one, shown: one.channel - 1 + first })))] });
 }
 
-function channelRow(app, unitIds, { radio, one, shown }) {
-  const { channel, mhz, modulation, name = '' } = one, id = `radio.${radio}.${channel}`;
+/** AM or FM: a button where DCS lets the player choose, else the word alone, that of the file or that of the band. */
+function heardIn(set, { mhz, modulation }, id, onChoice) {
+  const [usual, other] = modulationsAt(set, mhz), now = modulation ?? usual;
+  return other ? button({ label: now, name: `${id}.modulation`, onClick: () => onChoice(now === 'AM' ? 'FM' : 'AM') })
+    : el('span', { class: 'mg-heard' }, now ?? '–');
+}
+
+function channelRow(app, unitIds, { set: { radio, ...bands }, one, shown }) {
+  const { channel, mhz, name = '' } = one, id = `radio.${radio}.${channel}`;
   const set = changes => tryTo(app, 'set_radio', { unitIds, radio, channels: [{ channel, mhz, ...changes }] }, 'op.radio');
   const cell = (key, value, label, attributes, change) => {
     const control = el('input', { type: 'text', name: `${id}.${key}`, autocomplete: 'off', 'aria-label': label, ...attributes });
@@ -52,8 +61,7 @@ function channelRow(app, unitIds, { radio, one, shown }) {
       const next = Number(typed.replace(/\s/g, '').replace(',', '.'));
       return next > 0 && Number.isFinite(next) ? set({ mhz: next }) : t('kit.atLeast', { min: number(.1) });
     }),
-    button({ label: modulation ?? '–', name: `${id}.modulation`, onClick: () =>
-      row.refuse(set({ modulation: modulation === 'AM' ? 'FM' : 'AM' })) }),
+    heardIn(bands, one, id, modulation => row.refuse(set({ modulation }))),
     cell('name', name, t('radio.nameOf', { channel: shown }), {}, typed => set({ name: typed })));
   const row = field({ label: t('radio.channel', { channel: shown }), control: cells.querySelector('input'), around: cells,
     hideLabel: true });
