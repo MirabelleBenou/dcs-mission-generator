@@ -295,7 +295,7 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 @media (max-width: 719.98px) {
   .mg-field :is(input, textarea) { font-size: 16px; }
 }
-/* on a phone, the map keeps its room: there is something to undo while one edits */
+/* on a phone, the map keeps its room: undo and redo come back while one edits or draws */
 @media (max-width: 719.98px), (max-height: 480px) {
-  body:not([data-mg-mode="edit"]) .mg-commands > :is([name="undo"], [name="redo"]) { display: none; }
+  body:not([data-mg-mode="edit"], [data-mg-mode="draw"]) .mg-commands > :is([name="undo"], [name="redo"]) { display: none; }
 }
