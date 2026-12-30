@@ -12,6 +12,7 @@ import { mentions } from '../core/mentions.js';
 import { runOperation } from '../core/ops/registry.js';
 import { referencesTo } from '../core/references.js';
 import { textOfScript } from '../core/scripts.js';
+import { isShip } from '../core/starts.js';
 import { withMeta, withRoot } from '../core/state.js';
 import { putRules, rulesOf } from '../core/triggers/lists.js';
 import { NOTES_FILE, notesOf, withNotes } from '../core/triggers/notes.js';
@@ -21,6 +22,7 @@ import { RESOURCE_FOLDER, fileOfKey } from '../core/triggers/texts.js';
 import { scriptsOf, textOfUserScript } from '../core/triggers/user-scripts.js';
 import { airbaseSides, clock, drawings, groups, startsFrom, tasksAt, zones } from '../core/views.js';
 import { indexOf } from '../core/walk.js';
+import { deckId } from './decks.js';
 import { newNumbers, renumbered, withUsualCallsigns, withoutCallsigns } from './numbers.js';
 import { partIn, quietRadio, tuningIn, usualMhz, usualRadios } from './tuning.js';
 
@@ -170,13 +172,15 @@ function placesOf(places) {
 const speaksOf = (text, names) => Boolean(text) && names.some((name) => mentions(text, name));
 
 /** Where a flight is, what it did for the others, and whether it can stay there. */
-function flightOf(group, { state: { meta: { generator } }, pads, tuning }) {
+function flightOf(group, { state, pads, tuning }) {
+  const { generator } = state.meta;
   const { id, meta, players, category, route: [start] } = group, part = partIn(generator, group);
   const isAtPad = pads.some((pad) => start?.padUnitId === pad.units[0].id || (!start?.airbaseId && distance(pad, group) < AT_PAD_M));
   const { isOld, isChosen } = isDrawn(group) ? tuning.of(group) : { isOld: false, isChosen: false };
   return { wasId: id, category, isOld, isChosen, frequencyMhz: group.frequencyMhz, slot: (isDrawn(group) && meta.slot) || '',
     role: part?.role ?? null, servesId: part?.forId, crew: players ? 'players' : 'ai',
-    airfieldId: start?.airbaseId ?? undefined, isFromPad: isAtPad, isDrawn: isDrawn(group),
+    airfieldId: start?.airbaseId ?? (isShip(state, start?.padUnitId) ? deckId(start.padUnitId) : undefined),
+    isFromPad: isAtPad, isDrawn: isDrawn(group),
     isUsual: isDrawn(group) && !meta.touched, startS: ownHourOf(group, generator.summary) };
 }
 

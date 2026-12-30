@@ -10,7 +10,7 @@ import { LOOK } from '../looks.js';
 import { ON_ROAD } from '../kinds.js';
 import { withRoot } from '../state.js';
 import { defaultLivery } from '../liveries.js';
-import { hasDeck, requireApart, requireShip } from '../hulls.js';
+import { hasDeck, requireApart, requireShip, shipInfo } from '../hulls.js';
 import { BEACONS, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, shipGroup, usualBeacons } from '../ships.js';
 import { groups, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
@@ -121,7 +121,11 @@ export function addSeaGroup(ctx, state, input) {
   const specs = units.flatMap((spec) => Array(spec.count ?? 1).fill(spec));
   if (specs.length > MAX_VEHICLES) throw new Refusal('GROUP_FULL', { maximum: MAX_VEHICLES });
   const ids = nextIds(state, specs.length),
-    names = newNames(state, name, usualName(ctx.tables, specs[0].type), specs.map((spec) => (spec.count > 1 ? undefined : spec.name))),
+    { unit: used } = usedNames(state),
+    // a carrier goes by its own name: it is a base, and flights are told of it
+    ownName = ({ type }) => (shipInfo(ctx.tables, type)?.planes ? freeName(usualName(ctx.tables, type), used) : undefined),
+    named = specs.map((spec) => (spec.count > 1 ? undefined : (spec.name ?? ownName(spec)))),
+    names = newNames(state, name, usualName(ctx.tables, specs[0].type), named),
     headingDeg = route.length ? headingTo(pos, route[0].pos) : (input.headingDeg ?? 0),
     places = placesOf(layout, specs.length, pos, headingDeg, spacingM);
   const built = specs.map(({ type, skill, pos: own, headingDeg: turned }, i) => {
