@@ -10,6 +10,7 @@ import { airfieldsNearest } from './bases.js';
 import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
 import { readyMin } from './hours.js';
+import { homeGround, isFoughtOnLine } from './line.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
 import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
@@ -32,6 +33,8 @@ const STRONGER = { easy: 1.25, normal: 1.4, hard: 1.55 };
 const FRIENDS_LEVEL = 'normal';
 /** How far the force that moves still has to go, how fast it does so across the fields, and from where. */
 const ADVANCE = { metres: [3000, 9000], usualKmh: 12, kmh: [4, 24], spreadDeg: 60, tries: 24 };
+/** With a front line, from a base that is too far for the session: the fight begins without the players, and it is said. */
+const LONGEST_WAIT_MIN = 45;
 /** Its way there: free ground on each side, no steep slope, and nobody close to its flanks. */
 const LANE = { everyM: 100, halfWidthM: 100, steepestDeg: 20, clearM: 100 };
 /** The two forces see each other when this share of their vehicles do, pair by pair. */
@@ -131,11 +134,14 @@ function friendsAgainst({ means, order, mission }, foes, level) {
 /** A place for the friends in front of the enemy, on the side of the base, with a road or some water between them unless told otherwise. */
 function facing(world, random, site, friends, base, needsLine = true) {
   const { terrain, order, enemy, mission } = world;
-  const heading = headingTo(site, base) + between(random, -TOWARDS_BASE_DEG, TOWARDS_BASE_DEG);
+  const isOurs = homeGround(world, order.side);
+  // on a front line, ours are across it, wherever the base is
+  const towards = isFoughtOnLine(world) ? world.line.nearestTo(site) : base;
+  const heading = headingTo(site, towards) + between(random, -TOWARDS_BASE_DEG, TOWARDS_BASE_DEG);
   const point = travel(site, heading, between(random, ...APART_M));
-  if (!sees(terrain, site, point) || (needsLine && !lineBetween(terrain, site, point))) return null;
+  if (!isOurs(point) || !sees(terrain, site, point) || (needsLine && !lineBetween(terrain, site, point))) return null;
   const isTheirs = (p) => mission.groups.some((g) => g.side === enemy && g.category === 'vehicle' && distance(g, p) < NEAREST_M);
-  const found = siteAt(world, friends, point, { side: order.side, face: site, accept: (p) => !isTheirs(p) });
+  const found = siteAt(world, friends, point, { side: order.side, face: site, accept: (p) => !isTheirs(p) && isOurs(p) });
   // its ground may be a little further
   const line = found && lineBetween(terrain, site, found);
   return found && (line || !needsLine) && sees(terrain, site, found) ? { ...found, line } : null;
@@ -215,17 +221,19 @@ const othersReadyMin = (world, base, place) => world.players.others.map((f) => (
 /** Where a force starts, further back than its place on the line, with fields all the way. */
 function startOf(world, random, roll, place, foe, side, base) {
   const { terrain, mission } = world;
+  const isHome = homeGround(world, side);
   const minutes = Math.max(comesInMin(world.players, base, place) + ROUND_ABOUT_MIN, ...othersReadyMin(world, base, place));
   const [least, most] = ADVANCE.metres;
   // slower than this, it would be there long before the players
-  const leastToFightM = ADVANCE.kmh[0] / 3.6 * (minutes - CONTACT_LEAD_MIN) * 60;
+  const waitedMin = world.line && world.isTooFar ? Math.min(minutes, LONGEST_WAIT_MIN) : minutes;
+  const leastToFightM = ADVANCE.kmh[0] / 3.6 * (waitedMin - CONTACT_LEAD_MIN) * 60;
   const wantedM = Math.min(most, Math.max(least, minutes / 60 * ADVANCE.usualKmh * 1000));
   const others = mission.groups.filter((g) => g.side !== side && ['blue', 'red'].includes(g.side) && g.category === 'vehicle');
   for (let i = 0; i < ADVANCE.tries; i++) {
     const lengthM = Math.max(least, wantedM * (1 - i / ADVANCE.tries / 2));
     const from = travel(place, headingTo(foe, place) + between(random, -ADVANCE.spreadDeg, ADVANCE.spreadDeg), lengthM);
     if (distance(from, base) < FOREIGN_AIRFIELD_M || others.some((g) => distance(g, from) < FARTHEST_M)) continue;
-    if (!isOpenLane(world, from, place, roll.radiusM + LANE.clearM)) continue;
+    if (!isHome(from) || !isOpenLane(world, from, place, roll.radiusM + LANE.clearM)) continue;
     const start = siteAt(world, roll, from, { side, face: place });
     if (!start || !fits(terrain, start.units, place, foe.units)) continue;
     const fightM = metresToFight(start.units, place, foe.units);

@@ -223,10 +223,12 @@ def theatres(plan):
             'airports': {str(a[0]): a[1] for a in sorted(known[name], key=lambda a: a[0])},
             'view': ours['view'],
             'bullseyes': {'blue': {'x': blue[2], 'y': blue[3]}, 'red': {'x': red[2], 'y': red[3]}},
+            **({'front': [list(p) for p in ours['front']]} if 'front' in ours else {}),
         }
     return {
         'note': 'What a new mission needs to know of a map: its airfields by DCS id, the first view and the two bullseyes (an airfield '
-        'of each side).',
+        'of each side). front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red '
+        'bullseye is red.',
         'theatres': table,
     }
 

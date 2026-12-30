@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { longestWayM, neededMin } from '../../../src/core/session.js';
-import { groups } from '../../../src/core/views.js';
+import { airbaseSides, groups } from '../../../src/core/views.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { flatland } from './flatland.js';
-import { apply, blank, orderWith, play, tables } from './mission_kit.js';
+import { THEATRE, apply, blank, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain as syria } from './theatre.js';
 
 const PER_CASE = Number(process.env.MG_DRAWS || 6);
@@ -26,7 +26,8 @@ const MOST_KM = {
 };
 const wayKm = ({ route }) => [route.at(-1), ...route.slice(1)].reduce((sum, p, i, all) => sum + (i ? metres(p, all[i - 1]) : 0), 0) / 1000;
 const flightsOf = (state) => groups(state).filter((g) => g.players);
-const isSaid = ({ refused }) => refused.some(({ code }) => code === 'TOO_FAR_FOR_SESSION');
+/** For a team, the draw says it of the last one home. */
+const isSaid = ({ refused }) => refused.some(({ code }) => ['TOO_FAR_FOR_SESSION', 'TOO_SHORT_TOGETHER'].includes(code));
 const isChecked = (state, terrain) => check(state, { terrain, tables }).find(({ code }) => code === 'TOO_FAR').state === 'toSee';
 
 test('an hour leaves 105 km to a helicopter, an hour and a half 195, and no session more than 220', () => {
@@ -63,7 +64,9 @@ test('no way is longer than the session allows, unless both its ends were asked:
       if (isSaid(result)) {
         // at the edge of the map, no airfield is near enough to the objective, but the one that is attacked; or nothing to the one asked
         const { objective } = result.summary;
-        const nearestKm = Math.min(...syria.airfields.filter((a) => a.runways.length).map((a) => metres(a, objective) / 1000)
+        // where a front line parts the sides, the airfields beyond it are nobody's to leave from
+        const sides = airbaseSides(after), isOpen = (a) => !tables.theatres.theatres[after.theatre].front || sides[a.id] === side;
+        const nearestKm = Math.min(...syria.airfields.filter((a) => a.runways.length && isOpen(a)).map((a) => metres(a, objective) / 1000)
           .filter((km) => km > 5));
         const isAlone = place ? nearestKm > MOST_KM[flights[0].type][sessionMin] * 0.4 : asks === 'base';
         assert.ok(isAlone, `${Math.round(nearestKm)} km: ${JSON.stringify(order)}`);
@@ -81,7 +84,9 @@ test('no way is longer than the session allows, unless both its ends were asked:
     console.log(`# ${sessionMin} min, ${kind}, asks for ${asks}: ${longest.length} ways, median ${median} km, longest ${most} km`);
   }
   console.log(`# ${JSON.stringify(kept)}`);
-  assert.ok(kept.refused <= kept.drawn / 20 && kept.said <= kept.drawn / 10, JSON.stringify(kept));
+  // a base that was asked may be far behind the line
+  const hasLine = Boolean(tables.theatres.theatres[THEATRE].front);
+  assert.ok(kept.refused <= kept.drawn / 20 && kept.said <= kept.drawn / (hasLine ? 6 : 10), JSON.stringify(kept));
 });
 
 test('a base and a place that are too far apart: the mission is made, and what it would take is said first, as the check says it', () => {

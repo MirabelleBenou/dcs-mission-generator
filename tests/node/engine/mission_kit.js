@@ -7,6 +7,7 @@ import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { judge } from './judge.js';
 import { judgeCrews } from './judge_crews.js';
+import { judgeFront } from './judge_front.js';
 import { judgeGenre } from './judge_genres.js';
 import { judgeJoint } from './judge_joint.js';
 
@@ -44,7 +45,7 @@ export function play(order, terrain, before = blank(), tries = {}) {
   const result = draw(order, { terrain, state: before, tables, tries });
   if (!result.summary) return { result, before, after: before };
   const after = apply(before, result.operations, terrain);
-  const judges = [judge, judgeGenre, judgeJoint, judgeCrews];
+  const judges = [judge, judgeGenre, judgeJoint, judgeCrews, judgeFront];
   const wrong = judges.flatMap((reads) => reads({ before, after }, order, result, { terrain, tables }));
   assert.deepEqual(wrong, [], JSON.stringify(order));
   return { result, before, after };

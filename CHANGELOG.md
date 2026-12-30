@@ -17,6 +17,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **The page answers while it reads a terrain**: it no longer stands still for a second or more, above all on a phone, and says that it reads.
 - **One offline page a map**: `dcs_mission_generator_offline_syria.html` (18 MB) and `dcs_mission_generator_offline_germanycw.html` (26 MB), in the place of `dcs_mission_generator_offline.html`.
 - The briefing no longer finds its way by a cathedral or a television tower, and knows the towns whose name ends with a bracket.
+- **A front line in Germany**: the inner border of 1985. The objective and everything of the enemy are on his side of it, 2 to 80 km away when the session allows, a close support is fought on it, our troops and our bases are on ours, and every airfield goes to the side of its ground. A place that you ask for, or an airfield that you gave to a side, comes first, and the page says so. Nothing changes over Syria.
 
 ## MG-V0.4.0 â€” 2026-12-30
 

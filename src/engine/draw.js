@@ -19,6 +19,7 @@ import { createGround } from './ground.js';
 import { BRUSH_M, FAR_FROM_ASKED_M, FUEL_ON_THE_WAY, SESSION } from '../core/limits.js';
 import { longestWayM, neededMin } from '../core/session.js';
 import { laneOf } from './contact.js';
+import { acrossLine } from './line.js';
 import { isKept, withOwnWay } from './kept.js';
 import { LATE_HOME_MIN, withRealRoom } from './hours.js';
 import { caught } from './net.js';
@@ -409,7 +410,8 @@ const nearestToRoad = (mission, side, road, tables) => Math.min(Infinity,
   ...placesNear(road, armedPlaces(mission, side, tables), ARMED_CLEARANCE_M).map(({ metres }) => metres));
 
 /** What the players should know: said once per cause, whatever the number of flights. */
-function warnings({ mission, order, means, tables }, { bases, objective, isAnywhere, story: { contact, meeting } }, flights) {
+function warnings(world, { bases, objective, isAnywhere, story: { contact, meeting } }, flights) {
+  const { mission, order, means, tables } = world;
   const { near } = order.objective;
   const farM = near && !objective.given ? Math.round(distance(near, objective)) : 0;
   const isUnderThreat = mission.threats.some((t) => isLongArm(t.rangeM) && bases.some((b) => covers(circleOf(t), b)));
@@ -426,6 +428,7 @@ function warnings({ mission, order, means, tables }, { bases, objective, isAnywh
     ...said(objective.isNeutral, 'objective', 'OBJECTIVE_NEUTRAL'),
     ...said(farM > FAR_FROM_ASKED_M, 'objective', 'FAR_FROM_ASKED', { distanceM: farM }),
     ...said(isAnywhere, 'objective', 'ENEMY_BASES_TOO_FAR'),
+    ...acrossLine(world, { bases, objective }),
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),

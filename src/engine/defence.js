@@ -2,6 +2,7 @@
 
 import { distance, headingTo, normalDeg } from '../core/geo.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
+import { enemyGround } from './line.js';
 import { kindOfSlot } from './names.js';
 import { findSite } from './place.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
@@ -34,7 +35,8 @@ export function placeDefence(random, world, scene, group) {
   const sort = kindOfSlot(group.slot);
   const resolve = (layout) => world.means.resolve(group.templateId, group.level, layout);
   const isBehind = behindTheLine(scene.objective);
-  const spares = ({ rangeM, radiusM }) => (p) => isBehind(p)
+  const isTheirs = enemyGround(world, scene.objective);
+  const spares = ({ rangeM, radiusM }) => (p) => isBehind(p) && isTheirs(p)
     && (!isLongArm(rangeM) || !bases.some((b) => covers(circleOf({ ...p, rangeM, radiusM }), b, BASE_MARGIN_M)));
   const rules = {
     side: world.enemy, face: approach.ip, roadWithinM: ROAD_WITHIN_M[sort], nearOwn: Boolean(objective.airfield),
@@ -88,7 +90,8 @@ export function placeSecond(random, world, scene, second) {
     headingDeg: normalDeg(approach.arrivalDeg + 180), spreadDeg: SECOND_SPREAD_DEG,
   };
   const isBehind = behindTheLine(objective);
-  const accept = (p) => isBehind(p) && !bases.some((b) => distance(b, p) < rangeM + template.radiusM + BASE_MARGIN_M);
+  const isTheirs = enemyGround(world, objective);
+  const accept = (p) => isBehind(p) && isTheirs(p) && !bases.some((b) => distance(b, p) < rangeM + template.radiusM + BASE_MARGIN_M);
   const rules = { side: world.enemy, face: approach.ip, roadWithinM: SECOND_ROAD_M, accept };
   const site = findSite(random, world, template, area, rules);
   if (!site) return null;

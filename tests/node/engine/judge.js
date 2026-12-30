@@ -20,6 +20,7 @@ export const WAY = {
 };
 /** With less room than this, there is no time for a way back that is another one. */
 const LOOP = 1.07;
+const LOOP_BEYOND_LINE = 1.3;
 /** Of the pace of a type, the least that a leg is written with. */
 const LEAST_PACE = 0.6;
 const START_UP_MIN = 10;
@@ -96,7 +97,7 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     if (isSaidSo && !isOnAxis) say('M9 not on the axis', g, Math.round(away));
   });
   const site = all.find((g) => g.id === after.meta.objective?.group)?.meta?.site;
-  const flown = { after, site, order, result, objective, terrain, rangeOf, weights, loadouts: tables.loadouts,
+  const flown = { tables, before, after, site, order, result, objective, terrain, rangeOf, weights, loadouts: tables.loadouts,
     foes: all.filter((g) => g.side === enemy) };
   if (!order.objective.sam && !order.objective.groupId) checkMissiles(ofEnemy, order, flown, say);
   const placed = drawn.filter(onGround).reduce((sum, g) => sum + g.units.length, 0);
@@ -339,7 +340,7 @@ function checkPace(g, weights, say) {
   if (least < LEAST_PACE * WAY[g.category].kmh(cruiseKmh)) say('M8 slower than it flies', g, Math.round(least));
 }
 
-function checkFlight(g, { after, site, order, result, objective, terrain, rangeOf, weights, foes }, say) {
+function checkFlight(g, { tables, before, after, site, order, result, objective, terrain, rangeOf, weights, foes }, say) {
   const told = new Set(result.refused.map((r) => r.code));
   if (told.has('ROUTE_KEPT')) return;
   if (g.route.length < 6) { say('M8 no route', g, g.route.length); return; }
@@ -353,7 +354,12 @@ function checkFlight(g, { after, site, order, result, objective, terrain, rangeO
   const { startMin, overMin, kmh, mostM } = WAY[g.category];
   const allowedM = Math.min(mostM, (order.sessionMin - startMin - overMin) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
   if (lengthM > allowedM + 1 && !told.has('TOO_FAR_FOR_SESSION')) say('M3 too far for the session', g, Math.round(lengthM / 1000));
-  const hasRoom = allowedM > 2 * LOOP * distance(home, objective);
+  // beyond a front line, the first ground of the enemy may be as far as a team can go that waits for its last flight
+  const loop = tables.theatres.theatres[after.theatre].front ? LOOP_BEYOND_LINE : LOOP;
+  // whoever had an hour of his own before the draw has what is left of the session
+  const lateS = groups(before).find((f) => f.id === g.id)?.route[0].etaS ?? 0;
+  const lateM = lateS / 3600 * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000;
+  const hasRoom = !told.has('TOO_FAR_FOR_SESSION') && allowedM - lateM > 2 * loop * distance(home, objective);
   if (hasRoom && between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   // what moves and is the objective is met there, and not where it starts
   const isMet = (f) => f.meta?.slot === 'objective' && f.meta.site === site && f.route.length > 1;

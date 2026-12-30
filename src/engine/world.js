@@ -3,7 +3,9 @@
 import { NEAREST_BASE_M, farthestM, reachOf } from './bases.js';
 import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/budget.js';
 import { readFlights } from './flights.js';
+import { withLine } from './front.js';
 import { FAMILY_OF } from './kinds.js';
+import { lineOf } from './line.js';
 import { SESSION } from '../core/limits.js';
 import { longestWayM, paceKmh } from '../core/session.js';
 import { soonestTogetherMin } from './hours.js';
@@ -21,6 +23,7 @@ const ROOM = 1.3;
  * @property {object} tables
  * @property {object} state the mission without the last draw: the only one a stage may ask
  * @property {object} mission the same, read once: groups, airfields and their sides, threats, names
+ * @property {ReturnType<typeof import('./line.js').lineOf>} line what parts the two sides, on a map that has it, or null
  * @property {'blue'|'red'} enemy the side that the players fight
  * @property {import('./force.js').Means} means what the enemy may field
  * @property {Players} players
@@ -51,7 +54,8 @@ const ROOM = 1.3;
  */
 export function createWorld(order, cleared, { terrain, tables }) {
   const enemy = order.side === 'blue' ? 'red' : 'blue';
-  const mission = readMission(cleared, terrain, tables, enemy);
+  const line = lineOf(tables.theatres.theatres[cleared.state.theatre], terrain);
+  const mission = withLine(readMission(cleared, terrain, tables, enemy), line);
   const owner = { year: Number(order.date.slice(0, 4)), side: enemy, country: mission.countryOf(enemy) };
   const { flights: read, refused } = readFlights(order, mission, tables);
   const team = readTeam(order, read, tables);
@@ -74,7 +78,7 @@ export function createWorld(order, cleared, { terrain, tables }) {
   const leftMin = isRoomLeft(first, order.sessionMin - opensMin, waitsUntilMin) ? order.sessionMin - opensMin : order.sessionMin;
   const paces = flights.length ? flights : [{ category, cruiseKmh: cruiseKmh([], order.players, tables) }];
   return {
-    order, terrain, tables, mission, enemy, budget,
+    order, terrain, tables, mission, line, enemy, budget,
     state: cleared.state,
     means: {
       ...owner, family: FAMILY_OF[enemy], period: order.period, difficulty: order.difficulty, tables, resolve: resolverFor(owner, tables),

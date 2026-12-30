@@ -9,6 +9,7 @@ import { GENRES } from './genres.js';
 import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
+import { BEYOND_M, isFoughtOnLine, reachesBeyond } from './line.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
@@ -18,9 +19,10 @@ import {
 import { findTemplate } from './templates.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 
-const POINT_TRIES = 4000;
-const SITE_TRIES = 500;
-const SITES_TO_COMPARE = { usual: 8, forAView: 30 };
+const TRIES = { points: 4000, sites: 500 };
+/** Two forces at home on each side of a line, that see each other: there are few such places. */
+const TRIES_ON_LINE = { points: 12000, sites: 1500 };
+const SITES_TO_COMPARE = { usual: 8, forAView: 30, onLine: 3 };
 const ROAD_WITHIN_M = 1500;
 /** A plant stands beside a road, as long as there is such a place. */
 const ROAD_TO_BUILDINGS_M = 400;
@@ -54,7 +56,8 @@ export function chooseScene(world, random, bases) {
   if (!bases.length) return { code: 'NO_BASE' };
   // the best bases first, with every kind
   const tiers = [...new Set(bases.map(({ tier }) => tier))].map((tier) => bases.filter((base) => base.tier === tier));
-  const mayReach = (base) => !near || isInSession(world, travel(near, headingTo(near, base), SEARCH_RINGS_M.at(-1)), base);
+  const isNearInSession = (base) => isInSession(world, travel(near, headingTo(near, base), SEARCH_RINGS_M.at(-1)), base);
+  const mayReach = (base) => (near ? isNearInSession(base) : reachesBeyond(world, base));
   const tryAll = (asked, isWorth) => {
     let failure = null;
     for (const tier of tiers) {
@@ -66,9 +69,10 @@ export function chooseScene(world, random, bases) {
   };
   const scene = tryAll(world, mayReach);
   // a base that no session joins with the place that was asked, or with the side of the enemy: the mission is made, and that is said
-  const isAsked = near || world.players.flights.some((f) => f.base);
+  // and where a line parts them, there may be nothing of the sort close enough to it for any base
+  const isAsked = near || world.line || world.players.flights.some((f) => f.base);
   const further = scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true) : scene;
-  if (!further.code || near || !hasSide(world.mission, world.enemy)) return further;
+  if (!further.code || near || world.line || !hasSide(world.mission, world.enemy)) return further;
   // the airfields that somebody gave the enemy are too far from a base that somebody chose: the mission is on this side of them
   const nearer = tryAll({ ...world, isAnywhere: true }, () => true);
   return nearer.code ? further : { ...nearer, isAnywhere: true };
@@ -111,15 +115,17 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   const reachesBase = (p) => isLongArm(template.rangeM) && covers(circleOf({ ...template, ...p }), base, BASE_MARGIN_M);
   const accept = (p) => isAllowed(world, p, base) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
-  const wanted = WANT_A_VIEW.has(kind) && terrain.altitudeM ? SITES_TO_COMPARE.forAView : SITES_TO_COMPARE.usual;
+  const isOnLine = world.order.genre === 'support' && isFoughtOnLine(world);
+  const wanted = SITES_TO_COMPARE[isOnLine ? 'onLine' : WANT_A_VIEW.has(kind) && terrain.altitudeM ? 'forAView' : 'usual'];
+  const tries = isOnLine ? TRIES_ON_LINE : TRIES;
   let best = null;
   let seen = 0;
   let tried = 0;
-  for (let i = 0; i < POINT_TRIES && tried < SITE_TRIES && seen < wanted; i++) {
-    const point = drawPoint(random, Math.max(i / POINT_TRIES, tried / SITE_TRIES), world, base);
-    if (!isPossible(world, point, base)) continue;
-    if (terrain.ground(point) !== 'free' || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
-    if (++tried > SITE_TRIES / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
+  for (let i = 0; i < tries.points && tried < tries.sites && seen < wanted; i++) {
+    const point = drawPoint(random, Math.max(i / tries.points, tried / tries.sites), world, base);
+    if (!isPossible(world, point, base) || terrain.ground(point) !== 'free') continue;
+    if ((world.line && !isOnEnemySide(world, point, base)) || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
+    if (++tried > tries.sites / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
     const placed = siteAt(world, template, point, rules);
     const site = placed && complete(placed, template);
     if (!site) continue;
@@ -185,12 +191,19 @@ function searchBuilding(world, random, kind, base) {
 function searchRunway(world, random, kind, base) {
   const { mission, means, enemy } = world;
   const homes = [base, ...world.players.flights.map((f) => f.base)].map((b) => b && b.airfield && b.airfield.id);
-  const theirs = mission.airfields.filter((a) => a.runways.length && !homes.includes(a.id)
-    && a.side === (hasSide(mission, enemy) && !world.isAnywhere ? enemy : null));
+  const isTheirs = (a) => a.side === (hasSide(mission, enemy) && !world.isAnywhere ? enemy : null);
+  const all = mission.airfields.filter((a) => a.runways.length && !homes.includes(a.id) && (isTheirs(a) || isWanted(world, a)));
+  // those that the line leaves far behind only when the session reaches no other
+  const close = world.line ? all.filter((a) => world.line.depthM(a, enemy) <= BEYOND_M.most) : all;
+  const theirs = close.some((a) => isPossible(world, a, base)) ? close : all;
   const airfield = pickOnMap(world, random, base, theirs, true);
   if (!airfield) return { code: 'NO_AIRFIELD' };
   return runwayObjective(world, airfield, runwayOf(airfield));
 }
+
+/** On our side of a line, an airfield that nobody gave us is the enemy's when the user asks for the runway that is there. */
+const isWanted = ({ line, order: { objective: { near } }, enemy }, airfield) => Boolean(line && near && airfield.isByLine)
+  && line.depthM(near, enemy) < 0;
 
 /** An airfield to strike: the runway is the target, and its defence takes what it can of the budget. */
 export function runwayObjective({ means, budgetAt }, airfield, runway) {
