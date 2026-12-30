@@ -1,10 +1,16 @@
-![DCS Mission Generator](assets/brand/banniere-mission-generator.png)
+![DCS Mission Generator — part of the Squadron Ready Room family](assets/brand/banniere-mission-generator.png)
 
 # DCS Mission Generator
 
-A mission editor for DCS World, in the browser, on a computer, a tablet or a phone. Open a `.miz` or start from an empty map, place and move what you want, have the generator build a strike around an objective if you like, and take the `.miz` back: what you did not touch comes out as it was.
+![A generated mission on the Cold War Germany map: the flights of the players with their AI support listed on the left, their routes and the air defence rings around the objective on the right](docs/screenshots/mission.jpg)
 
-**[Use it online](https://mirabellebenou.github.io/dcs-mission-generator/)** · **[Download the offline page](https://github.com/MirabelleBenou/dcs-mission-generator/releases)**
+> Your DCS World mission, in the browser. **Open a `.miz` or start from an empty map, place what you want or have a strike built, on a PC, a tablet or a phone.**
+
+![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue) ![Platform](https://img.shields.io/badge/platform-Web-green) ![Offline](https://img.shields.io/badge/offline-except%20map%20backgrounds-yellowgreen) ![Tablet & mobile](https://img.shields.io/badge/tablet%20%26%20mobile-ready-orange) ![Editing](https://img.shields.io/badge/editing-non--destructive-brown)
+
+> The parameters of the map projections, what each pylon can carry and part of the aircraft and building data come from **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later) — many thanks to its authors.
+
+🌐 **[Use it online »](https://mirabellebenou.github.io/dcs-mission-generator/)** · 💾 **[Download the offline file »](https://github.com/MirabelleBenou/dcs-mission-generator/releases)**
 
 > ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou). A big thank you for your support!
 
@@ -12,36 +18,103 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 >
 > 🧭 **Thanks to Flappie!** The **navigation chart** on the Caucasus is his accurate DCS map — see it on **[his website](http://dcsmaps.com/caucasus/openlayers)** or get the **[GeoTIFF on DCS User Files](https://digitalcombatsimulator.com/en/files/3305623/)**.
 
-> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI, the full weather, the drawings and the map of the briefing have not been seen in the game yet, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
+The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-## What it does today
+> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI, the full weather, the drawings and the map of the briefing have not been seen in the game yet, nothing on Cold War Germany has been flown, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
 
-- **Open a `.miz`**, edit it, save it. Your triggers, your scripts and what the tool cannot edit are kept, and listed.
-- **Place** ground groups (type, number, formation, side), 38 ready-made templates (SAM sites, columns, depots…), buildings, and player flights on a parking stand or in the air. Drag, turn, duplicate, remove, one at a time or several at once; routes follow the roads. Make templates of your own, and look at a place in 3D.
-- **Equip a flight**: a ready loadout for its role and its year, or your own in a window that shows the aircraft from the front: touch a pylon, choose among what DCS takes there, and the mass follows; livery, radio channels, settings of the type, start. What one aircraft has goes to the others in one touch.
-- **Give tasks in sentences**: "Escort …", "Attack …", "Circle …", with the target shown on the map, and set how the AI behaves. Some tasks have not been seen in a real mission yet: the screen says which.
-- **Mark a target** that is already on the map of DCS: a bridge, a building, a runway.
-- **Generate a mission**: say which mission you want, on which side and when; the button works at once, and everything can be changed. One card for each flight of players, all of the same rank: any plane or helicopter that a player can fly in DCS, or one that the draw takes, with its role. For each of them, tick what the AI does: air cover, a hunt for the radars on its way, an escort. A ground attack with its cover is one aircraft to choose and one box to tick. A strike on one of thirteen kinds of objective, close support, interdiction of a column, or the silencing of an air defence site; cold war or modern, three levels of difficulty. They all work together, each at its hour, on a timeline that shows the support under the flight that it serves. It adds to the mission, never moves what you placed, and the same order with the same seed gives the same mission.
-- **Checks** after every step, on what you touched: ground, slope, stands, threat to the players, objects one on the other. They warn; the mission stays yours.
-- **Triggers in sentences**: "When a player comes within 8 km of the objective, make the patrol appear"; and your own `.lua` scripts, if you have some.
-- **Date, hour, weather** (simple, a DCS preset, or dynamic, with the wind that you want on the base), the side of each country, and a **briefing** written from the mission: correct a line, add one, take one away.
-- **Draw on the map** what the players find on the F10 map of DCS: lines, zones, texts, for the side that you choose.
-- **Undo and redo** everything. The work is kept on the device.
-- **Give** the `.miz`, a work file for DCS Mission Plan, a flight package with every player flight (or one for each), and map layers.
+Developed with the help of Claude AI (I'm not a dev!)
+
+---
+
+## ✈️ What it does
+
+- **Open a `.miz`**, edit it, save it: triggers, scripts and what the tool cannot edit are kept, and listed.
+- **Place** ground groups, 38 templates (SAM sites, columns, depots…), buildings and player flights, on a stand or in the air.
+- **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
+- **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
+- **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
+- **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
+- **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
+- **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
+- **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
+- **Tasks in sentences** ("Escort …", "Attack …") shown on the map; the screen says which have not been seen in a real mission.
+- **Triggers in sentences**, your own `.lua` scripts, and marks on map targets such as a bridge, a building or a runway.
+- **Date, hour, weather** (simple, DCS preset or dynamic, with the wind on the base) and the side of each country.
+- **Briefing** written from the mission: correct a line, add one, take one away.
+- **Draw** lines, zones and texts for the F10 map of DCS, for the side you choose.
+- **Checks** on what you touched: ground, slope, stands, threat to the players. They warn; the mission stays yours.
+- **A front line in Germany**, the inner border of 1985: the generator keeps the enemy on their side of it.
+- **Training mission**: the same flights, day and weather, against another enemy, in a file of its own.
+- **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
+- French and English, eight themes.
 
 **Not yet**: Syria and Cold War Germany are the only maps with their ground, their roads and their stands (a mission of another map opens without them).
 
-French and English, eight themes. Nothing leaves your device: your missions are read and written in the browser.
+## 📸 Screenshots
 
-## Open it
+<img src="docs/screenshots/order.jpg" alt="The order of a mission: one card for each flight of players, with its aircraft, number and role, and the boxes for its AI support" width="49%"> <img src="docs/screenshots/loadout.jpg" alt="The loadout window of a flight of F-4E: front view of the aircraft with its pylons, the list of what hangs under each one and the mass at take-off" width="49%">
 
-**Online**: the link above. The terrain of the map that the bar shows, Syria (7 MB) or Cold War Germany (13 MB), is downloaded once, then kept on the device.
+The order, one card for each flight, and the loadout window. The front views of the aircraft are drawings by **Goldwolf**.
 
-**Offline**: download the page of your map, `dcs_mission_generator_offline_syria.html` (18 MB) or `dcs_mission_generator_offline_germanycw.html` (26 MB), from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
+<img src="docs/screenshots/briefing.jpg" alt="The briefing tab beside the map: who does what, with the take-off times and frequencies of each flight, then the execution" width="72%"> <img src="docs/screenshots/phone.jpg" alt="A generated mission on a phone: the flights and their support in a list, with a bar of tabs at the bottom" width="25%">
 
-Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
+The briefing written from the mission, and a mission on a phone.
 
-## Sources and licences
+## 📱 Built for the tablet (and your phone)
+
+- **Touch** — drag units and place them with a finger as well as with a mouse; in 3D, two fingers slide the ground
+- **Phone layout** — the list and the map each take the screen, with a bar of tabs at the bottom
+- **No install** — open a link or a single file in the browser
+
+## 🔒 Local-first & non-destructive
+
+- **100% local** — your missions are read and written in the browser; nothing leaves your device
+- **Kept on the device** — your work stays in the browser storage
+- **Non-destructive** — what you did not touch comes out as it was; the generator adds to a mission and never moves what you placed
+- **Undo and redo** everything
+
+## 🚀 Quick Start
+
+**Option A — online (nothing to download)**
+
+1. Open **[the hosted version](https://mirabellebenou.github.io/dcs-mission-generator/)**
+2. The terrain of the map that the bar shows, Syria (7 MB) or Cold War Germany (13 MB), is downloaded once, then kept on the device
+
+**Option B — offline file**
+
+1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (18 MB) or `dcs_mission_generator_offline_germanycw.html` (26 MB)
+2. Open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast
+
+`dcs_mission_generator.html` is the online page; it asks for the terrain the first time. Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
+
+## 📓 Changelog
+
+See [CHANGELOG.md](CHANGELOG.md), which also says how versions are numbered.
+
+## 🏗️ Building from source
+
+Python 3.11 or later, git, and Node 22 or later for the tests. No package is needed.
+
+```
+python3 -B tools/fetch_mission_plan.py ../mission-plan                          # Mission Plan, at the pinned commit
+python3 -B build_mission_generator.py --mp ../mission-plan                      # writes dist/dcs_mission_generator.html
+python3 -B build_mission_generator.py --mp ../mission-plan --check              # compares dist/ with what the sources build
+python3 -B build_mission_generator.py --mp ../mission-plan --offline ../out     # writes the offline pages, outside the repository
+```
+
+Tests: `node --test 'tests/node/**/*.test.js'`, then `MG_MP=../mission-plan python3 -m pytest tests/` with `pytest`, `playwright` and its Chromium, and `lupa`.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) says how the code is laid out and what the parts promise each other; [CHANGELOG.md](CHANGELOG.md) says what changed and how versions are numbered.
+
+## 📦 Publishing a release (maintainers)
+
+The action `Release` does it; nothing is uploaded by hand.
+
+1. On `main`: in `version_block.py`, the new `SUITE_VERSION` and `DEV_BUILD = 0`; in `CHANGELOG.md`, the line `## MG-V<x.y.z> — YYYY-MM-DD` under `## Unreleased`; build `dist/`, commit, push. Wait until the action `Tests` is green.
+2. From that commit, a branch `release/essai-<name>` with two files more: `.release/manifest.json` (`tag`, `title`, `commit`) and `.release/notes.md`, which ends with `## Version numbers` and that paragraph of the changelog. It checks and builds everything, publishes nothing, and writes `.release/CHECK.md`.
+3. The same two files on a branch `release/MG-V<x.y.z>`: the pages are built from the commit and published with their SHA-256, and the branch is deleted. A check that fails publishes nothing and writes `.release/FAILED.md`.
+
+## 📄 License
 
 The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The game data is not**:
 
@@ -58,31 +131,12 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 *This project is not affiliated with or endorsed by Eagle Dynamics, the developers of DCS World.*
 
-## Build it
+## 🙏 Acknowledgments
 
-Python 3.11 or later, git, and Node 22 or later for the tests. No package is needed.
+- Built for the DCS World virtual aviation community
+- **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later), for the DCS data
+- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles, and **Flappie** for the navigation chart of the Caucasus
+- **Goldwolf** for the front views of the aircraft
+- A companion to **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (briefings, flight packages, route planning), **[DCS Mission Tools](https://github.com/MirabelleBenou/dcs-mission-tools)** (`.miz` editors) and **[DCS Mission Map](https://github.com/MirabelleBenou/dcs-mission-map)** (your route in flight)
 
-```
-python3 -B tools/fetch_mission_plan.py ../mission-plan                          # Mission Plan, at the pinned commit
-python3 -B build_mission_generator.py --mp ../mission-plan                      # writes dist/dcs_mission_generator.html
-python3 -B build_mission_generator.py --mp ../mission-plan --check              # compares dist/ with what the sources build
-python3 -B build_mission_generator.py --mp ../mission-plan --offline ../out     # writes the offline pages, outside the repository
-```
-
-Tests: `node --test 'tests/node/**/*.test.js'`, then `MG_MP=../mission-plan python3 -m pytest tests/` with `pytest`, `playwright` and its Chromium, and `lupa`.
-
-[ARCHITECTURE.md](ARCHITECTURE.md) says how the code is laid out and what the parts promise each other; [CHANGELOG.md](CHANGELOG.md) says what changed and how versions are numbered.
-
-### Publishing a release (maintainers)
-
-The action `Release` does it; nothing is uploaded by hand.
-
-1. On `main`: in `version_block.py`, the new `SUITE_VERSION` and `DEV_BUILD = 0`; in `CHANGELOG.md`, the line `## MG-V<x.y.z> — YYYY-MM-DD` under `## Unreleased`; build `dist/`, commit, push. Wait until the action `Tests` is green.
-2. From that commit, a branch `release/essai-<name>` with two files more: `.release/manifest.json` (`tag`, `title`, `commit`) and `.release/notes.md`, which ends with `## Version numbers` and that paragraph of the changelog. It checks and builds everything, publishes nothing, and writes `.release/CHECK.md`.
-3. The same two files on a branch `release/MG-V<x.y.z>`: the pages are built from the commit and published with their SHA-256, and the branch is deleted. A check that fails publishes nothing and writes `.release/FAILED.md`.
-
-## Family
-
-Part of the Squadron Ready Room family, with [DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan), [DCS Mission Tools](https://github.com/MirabelleBenou/dcs-mission-tools) and [DCS Mission Map](https://github.com/MirabelleBenou/dcs-mission-map).
-
-Developed with the help of Claude AI.
+Part of the Squadron Ready Room family.
