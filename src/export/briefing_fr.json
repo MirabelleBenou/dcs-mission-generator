@@ -399,6 +399,10 @@
     "work.layer": "Objectif et menaces",
     "work.marker": "OBJECTIF",
     "work.precision": "Au kilomètre près",
-    "work.within": "Dans un rayon de {radius}"
+    "work.within": "Dans un rayon de {radius}",
+    "work.tower": "Tour {ofBase}",
+    "work.common": "Fréquence commune",
+    "work.byAi": "{flight} (IA)",
+    "work.crew": "Indicatifs : {list}."
   }
 }

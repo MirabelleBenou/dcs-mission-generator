@@ -7,7 +7,8 @@ import { latLonOf, layersKey, requireProjection } from './layers.js';
 import { flightWarnings, packedTimes, plainRoute, setHours, startOf } from './packages.js';
 import { pictureOf } from './picture.js';
 import { legsOf, passesAtM, together } from './legs.js';
-import { togetherInTime } from './briefing_flights.js';
+import { targetText, togetherInTime } from './briefing_flights.js';
+import { fieldsOf, radioPlanOf, targetsOf } from './work_tables.js';
 import { clockText, wordsOf } from './words.js';
 
 const FORMAT = 'dcs-mission-plan-work-v1';
@@ -21,20 +22,23 @@ const FAR_M = 6000;
  * The file has only what we know: Mission Plan makes the datacards from the flights, and clears what is not there. The settings of whoever
  * opens it (units, headings) stay as they are.
  * @param {import('../core/state.js').State} state
- * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string, version?: string } & import('./picture.js').PictureOptions} [options]
- *   `seed` makes the ids, `createdAt` is an ISO date, left out when it is not given, `version` that of this page
+ * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string, version?: string, mapImage?: string }
+ *   & import('./picture.js').PictureOptions} [options]
+ *   `seed` makes the ids, `createdAt` is an ISO date, left out when it is not given, `version` that of this page; `mapImage`: the map of
+ *   the briefing (`mapOf`) as the address of a picture, that only a browser can draw
  * @returns {{ file: object, warnings: import('./picture.js').Warning[] }}
  */
-export function exportWork(state, { lang = 'fr', seed = '', createdAt, version = 'MG', ...options } = {}) {
+export function exportWork(state, { lang = 'fr', seed = '', createdAt, version = 'MG', mapImage = '', ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings, namesIn } = pictureOf(state, options),
     words = wordsOf(lang),
     briefing = briefingOf(picture, lang, state.meta.briefing),
     { theatre } = picture;
-  const { routes, flights, warnings: limits } = flightKeys(picture, seed);
+  const { routes, flights, warnings: limits } = flightKeys(picture, seed),
+    radio = radioPlanOf(picture, words, seed);
   const keys = {
     mp_theatre_v1: { theatre },
-    briefing_state_v2: briefingKey(picture, briefing, words, { seed, corrections: state.meta.briefing }),
+    briefing_state_v2: briefingKey(picture, briefing, words, { radio, mapImage, corrections: state.meta.briefing }),
     route_layers_v1: layersKey(state, picture, words, seed),
     ...(flights.length && {
       flight_set_v1: { format: 'dcs-flight-set-v1', theatre, flights },
@@ -48,8 +52,9 @@ export function exportWork(state, { lang = 'fr', seed = '', createdAt, version =
     theatre,
     keys: Object.fromEntries(Object.entries(keys).map(([key, value]) => [key, JSON.stringify(value)])),
   };
-  const typed = typedTexts(briefing);
-  return { file, warnings: [...warnings, ...limits, ...namesIn(typed), ...levelWarnings(state, picture, typed)] };
+  const typed = typedTexts(briefing),
+    channels = radio.names.map((text) => ({ key: 'channel', text }));
+  return { file, warnings: [...warnings, ...limits, ...namesIn([...typed, ...channels]), ...levelWarnings(state, picture, typed)] };
 }
 
 // ---------------------------------------------------------------- flights and routes
@@ -156,38 +161,31 @@ const textOf = ({ sections }, id, keep = () => true) =>
 
 /**
  * The short form of the Briefing Generator, which has two lists of sentences: the situation and the mission. The long form also shows what
- * each flight does, from `phases`: there, each has its lines, however many they are. What is not said here takes its usual value there.
+ * each flight does, from `phases`: there, each has its lines, however many they are; it opens on `cover`, and has the channels of each
+ * aircraft. What is not said here takes its usual value there: the operation, the squadrons and the names of the crews, that no mission
+ * knows, and the classification.
  */
-function briefingKey(picture, briefing, words, { seed, corrections }) {
+function briefingKey(picture, briefing, words, { radio, mapImage, corrections }) {
   const { title } = briefing,
     { date, startS } = picture,
     read = readableBriefingOf(picture, words.lang, corrections);
   return {
     meta: { operation: '', mission: title, date, time: clockText(startS).slice(0, 5), format: 'simple' },
+    cover: { title: picture.title, narrative: ['context', 'situation'].flatMap((id) => textOf(read, id)).join('\n') },
     sitac: {
       date: date.split('-').reverse().join('-'),
       points: [...['context', 'situation', 'enemy', 'weather'].flatMap((id) => textOf(read, id)), ...typedElsewhere(read)],
       metar: metarOf({ ...picture, weather: picture.onBase }),
+      ...(mapImage && { mapImage }),
     },
     mission: {
       objectives: ['objective', 'team', 'execution', 'timings'].flatMap((id) => textOf(read, id)),
       farp: fieldsOf(picture),
       threats: threatCells(picture, words, textOf(briefing, 'enemy', isUntold)),
-      targets: targetsOf(picture, words),
+      targets: targetsOf(picture, words, picture.objective && theObjective(words, picture.objective)),
     },
     phases: picture.flights.map((flight) => phaseOf(picture, briefing, words, flight)),
-    radioPlan: {
-      items: picture.flights
-        .filter((f) => f.frequencyMhz)
-        .map(({ name, frequencyMhz, modulation }, i) => ({
-          id: idOf(seed, `radio ${i}`),
-          label: name,
-          frequency: frequencyMhz.toFixed(3),
-          modulation,
-          showOnOverview: i < 6,
-        })),
-      aircraftPlans: [],
-    },
+    radioPlan: radio.plan,
   };
 }
 
@@ -195,17 +193,6 @@ const isWind = ({ key }) => key.includes('.flights.wind.');
 /** Mission Plan makes its own table of the flights and of the frequencies: a line there is what somebody corrected, or the wind. */
 const typedElsewhere = (briefing) =>
   ['flights', 'frequencies'].flatMap((id) => textOf(briefing, id, (line) => line.corrected || isWind(line)));
-
-/** The bases and the pads that the flights leave from or land on. */
-function fieldsOf({ flights }) {
-  const named = (names) => [...new Set(names.filter(Boolean))],
-    bases = named(flights.flatMap((f) => [f.base?.name, f.landsAt?.name])),
-    pads = named(flights.flatMap((f) => [f.pad, f.landsOnPad]));
-  return [
-    ...bases.map((name) => ({ icao: '', name, isFarp: false, rwy: '', atc: true })),
-    ...pads.map((name) => ({ icao: '', name, isFarp: true, rwy: '', atc: false })),
-  ];
-}
 
 /** What the briefing says in the place of the threats, when the players are told nothing of them. */
 const isUntold = ({ key }) => key.endsWith('.enemy.unknown');
@@ -237,17 +224,6 @@ function threatCells(picture, words, [untold = '']) {
 const radarsText = (systems, words) =>
   words.list(systems.filter((s) => s.kind === 'radar').map(({ label }) => words.say('enemy.sees', { label })));
 
-const ARTICLE = /^(l’|l[ea]s? |the )/;
-
-function targetsOf({ objective, intel }, words) {
-  if (!objective) return [];
-  const { place, radiusM, ours } = objective,
-    nature = theObjective(words, objective).replace(ARTICLE, ''),
-    within = words.say('work.within', { radius: words.distance(radiusM) });
-  const remark = ours || intel === 'exact' ? '' : intel === 'none' ? within : words.say('work.precision');
-  return [{ num: 'T1', nature: nature[0].toUpperCase() + nature.slice(1), position: place.mgrs ?? '', remark: words.typeset(remark) }];
-}
-
 function phaseOf(picture, briefing, words, flight) {
   const { objective } = picture,
     { name, task, units, base, pad, route } = flight,
@@ -259,7 +235,7 @@ function phaseOf(picture, briefing, words, flight) {
     the = order && theObjective(words, objective);
   return {
     title: order ? words.say(objective.ours ? 'work.protect' : 'work.strike', { the }) : (words.text('tasks', task) ?? ''),
-    objective: order ?? '',
+    objective: order ?? (mine('team', flight.id).length ? aimText(picture, words, flight) : ''),
     execution: mine('execution', leader(together(picture.flights))).map((text) => ({ text, subtasks: [] })),
     flightPlan: route.map((p) => p.name).join(' – '),
     threatLevel: threatLevel(picture, flight),
@@ -267,14 +243,37 @@ function phaseOf(picture, briefing, words, flight) {
       ...mine('team', flight.id),
       ...mine('flights', flight.id),
       ...mine('timings', leader(togetherInTime(picture.flights, words))),
+      ...crewText(words, units),
     ].join(' '),
     images: [],
+    // no squadron is known; whoever chooses « guest » there finds the rest of the card filled in
     squadron: '',
+    guestSquadron: { name: '', subgroup: name, aircraft: units[0].type },
     aircraft: units[0].type,
     subgroup: name,
     count: String(units.length),
     departure: base?.name ?? pad ?? '',
   };
+}
+
+/** What a flight that does not go for the objective is there for: its own target, the flight that it serves, or what its role says. */
+function aimText({ team }, words, { id }) {
+  const member = team.members.find((one) => one.id === id),
+    { target, served, role } = member;
+  if (target) {
+    const at = target.place.mgrs ? words.say('at', { mgrs: target.place.mgrs }) : '',
+      order = words.ofThing(target.thing, 'order', { system: target.system });
+    return words.typeset(words.say('objective.order', { order, at }));
+  }
+  if (!served) return words.typeset(targetText(words, member));
+  const text = words.say(`team.serves.${role}`, { flight: served.name });
+  return words.typeset(`${text[0].toUpperCase()}${text.slice(1)}.`);
+}
+
+/** « Indicatifs : Enfield 11 (41) et Enfield 12 (42). »: who sits there, by what the mission knows of him. */
+function crewText(words, units) {
+  const seats = units.filter(({ callsign }) => callsign).map(({ callsign, onboard }) => (onboard ? `${callsign} (${onboard})` : callsign));
+  return seats.length ? [words.typeset(words.say('work.crew', { list: words.list(seats) }))] : [];
 }
 
 /** `low` without a known threat on the way, `high` when a missile reaches the route from afar. Untold, it is neither. */

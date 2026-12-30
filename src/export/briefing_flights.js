@@ -51,7 +51,7 @@ function memberText(words, member, startS) {
 }
 
 /** What it goes for: a site that the players are told of, else what its role says; those that keep the sky go for nothing. */
-function targetText(words, { role, target, aim, atS, isOld }) {
+export function targetText(words, { role, target, aim, atS, isOld }) {
   if (target) {
     const at = target.place.mgrs ? words.say('at', { mgrs: target.place.mgrs }) : '';
     return words.say('team.target', { target: words.ofThing(target.thing, 'the', { system: target.system }), at });
