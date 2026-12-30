@@ -208,21 +208,26 @@ function withFollowers(ctx, op, result) {
   return { ...result, state, changed: [...result.changed, ...landing, ...flights], ...said };
 }
 
+/** What is refused because of an hour: it may be one of ours. */
+const OF_HOURS = ['UNREACHABLE_TIME', 'SPEED_AND_TIME'];
+
 /** One operation with all that follows from it. The hours of who puts by batch are his: he counted them himself. */
 function single(ctx, op, asked, touch) {
   const run = (from) => withFollowers(from, op, { ...NOTHING, state: from.state, ...op.run(from, asked) });
   const isWatched = touch && op.kind === 'write' && op !== setTeamHour;
-  const settled = (result, byS) => {
-    const state = isWatched ? holdHours(ctx, ctx.state, result.state, result.changed, byS) : result.state;
-    if (state === result.state) return result;
+  const settled = (result, freed = null) => {
+    const state = isWatched ? holdHours(ctx, ctx.state, result.state, result.changed, { asked, freed }) : result.state;
+    if (!state || state === result.state) return state && result;
     return { ...result, state, ...(result.route && { route: groupById(state, asked.groupId).route }) };
   };
   try {
-    return settled(run(ctx), 0);
+    return settled(run(ctx));
   } catch (error) {
-    const room = isWatched && error instanceof Refusal && error.code === 'UNREACHABLE_TIME' ? withRoom(ctx.state, op.name, asked) : null;
-    if (!room) throw error;
-    return settled(run({ ...ctx, state: room.state }), room.byS);
+    const isLate = isWatched && error instanceof Refusal && OF_HOURS.includes(error.code),
+      free = isLate ? withRoom(ctx, asked) : null,
+      result = free && settled(run({ ...ctx, state: free }), asked.groupId);
+    if (!result) throw error;
+    return result;
   }
 }
 

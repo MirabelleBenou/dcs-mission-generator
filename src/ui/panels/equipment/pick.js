@@ -16,7 +16,15 @@ const SLOP_PX = 9;
 /** The marks of the map that are a thing of the mission: see touch.js. */
 const KINDS = { group: 'group', site: 'group', unit: 'unit', target: 'target' };
 
-let stop = null;
+let stop = null, look = () => {};
+const watched = new WeakSet();
+
+/** Another tab, or another mission, gives it up: the bar is about what was on the screen. */
+function watchTabs(app) {
+  if (watched.has(app)) return;
+  watched.add(app);
+  app.onChange(() => look());
+}
 
 /**
  * @param {import('../../app.js').App} app
@@ -33,6 +41,7 @@ export function pickOnMap(app, { text, onTouch, extra = null, onEnd = () => {} }
     document.body.classList.remove('mg-picking');
     bar.remove();
     stop = null;
+    look = () => {};
     onEnd();
   };
   const back = () => {
@@ -81,6 +90,9 @@ export function pickOnMap(app, { text, onTouch, extra = null, onEnd = () => {} }
   container.append(bar);
   stop = end;
   if (!app.onMap) app.show(matchMedia('(max-width: 1023.98px)').matches ? 'map' : panel);
+  const tab = () => (app.onMap ? 'map' : app.panel), shown = tab();
+  watchTabs(app);
+  look = () => (app.session !== session || tab() !== shown) && end();
   return { say };
 }
 

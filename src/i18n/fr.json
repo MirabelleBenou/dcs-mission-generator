@@ -1445,6 +1445,7 @@
  "order.placed": "Posé : {count}.",
  "order.stayed.one": "Gardé : {n} groupe que tu as retouché ou verrouillé.",
  "order.stayed.other": "Gardés : {n} groupes que tu as retouchés ou verrouillés.",
+ "order.keptBase": "{name} part toujours de {base}, la base que tu as choisie.",
  "order.farDrawings.one": "{n} dessin reste à plus de 20 km de l’objectif et ira dans le .miz : {names}.",
  "order.farDrawings.other": "{n} dessins restent à plus de 20 km de l’objectif et iront dans le .miz : {names}.",
  "order.farDrawings.show": "Voir les dessins",

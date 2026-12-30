@@ -74,7 +74,7 @@ function wayLines(flights, words) {
       legs = legsOf(group[0].route);
     if (!legs) return [[`execution.${id}.out`, words.say('execution.toDraw', { flights: namesOf(words, group) })]];
     const lines = [[`execution.${id}.out`, outText(words, group, legs)]];
-    if (legs.attack) lines.push([`execution.${id}.attack`, attackText(words, legs)]);
+    if (legs.attack) lines.push([`execution.${id}.attack`, attackText(words, legs, group.some(({ attacks }) => attacks))]);
     const low = lowText(words, group[0].route);
     if (low) lines.push([`execution.${id}.low`, low]);
     return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)]];
@@ -161,8 +161,8 @@ function outText(words, group, { out, target, headingDeg }) {
   return words.say(target ? 'execution.straight' : 'execution.direct', values);
 }
 
-function attackText(words, { attack: { from, headingDeg }, target }) {
-  return words.say('execution.attack', {
+function attackText(words, { attack: { from, headingDeg }, target }, isAttack) {
+  return words.say(isAttack ? 'execution.attack' : 'execution.arrival', {
     point: from.name,
     distance: words.distance(Math.round(distance(target, from) / 1000) * 1000),
     towards: words.towards(headingTo(target, from)),
