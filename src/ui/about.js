@@ -20,6 +20,7 @@ const MADE_WITH = [
   ['DCS Airfield Charts', 'MIT', 'https://github.com/MirabelleBenou/dcs-airfield-charts', 'about.charts'],
   ['DCS Real Weather', 'MIT', 'https://github.com/evogelsa/DCS-real-weather', 'about.clouds'],
   ['VEAF Mission Creation Tools', null, 'https://github.com/VEAF/VEAF-Mission-Creation-Tools', 'about.wind'],
+  ['Goldwolf, DCS Reference Guide', null, `${CODE}/blob/main/assets/views/LICENSE.md`, 'about.views'],
   ['Leaflet', 'BSD-2-Clause', 'https://leafletjs.com', 'about.leaflet'],
   ['MapLibre GL JS', 'BSD-3-Clause', 'https://maplibre.org', 'about.leaflet'],
   ['milsymbol', 'MIT', 'https://github.com/spatialillusions/milsymbol', 'about.symbols'],

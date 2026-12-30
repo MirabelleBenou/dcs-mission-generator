@@ -4,6 +4,7 @@ import re
 import pytest
 
 from common import ROOT
+from flights import ROUTE, put_flight
 from user import ANY_ORIGIN, EMPTY_TILE, TERRAIN, Mission
 
 
@@ -36,3 +37,17 @@ def online(browser):
     for context in contexts:
         context.close()
     assert errors == []
+
+
+@pytest.fixture
+def new_flight(online):
+    """new_flight(type=…, count=…, player=…): the page with this flight chosen, everything folded."""
+    def start(width=1440, height=900, language='fr', touch=False, **more):
+        mission = online(width, height, language, touch).with_terrain()
+        mission.start('blank')
+        mission.base = mission.ask('list_airbases', near=ROUTE[0]['pos'], text='Rayak', limit=1)['airbases'][0]['id']
+        mission.id = put_flight(mission, **more)
+        mission.select('group', mission.id)
+        mission.tab('mission')
+        return mission
+    return start

@@ -3,7 +3,6 @@ import re
 
 import pytest
 
-from test_equipment import new_flight  # noqa: F401
 from user import open_miz
 
 
@@ -24,36 +23,49 @@ class List:
         return self.panel.locator('.tbm-msg').inner_text()
 
 
+class Weapons:
+    """The weapons of a pylon, in the window of the loadout."""
+
+    def __init__(self, mission, station):
+        self.window = mission.page.locator('.mg-window')
+        mission.field('load.open').click()
+        self.window.locator(f'[name="cell.{station}"]').click()
+
+    def search(self, words):
+        self.window.locator('[name="weapon.search"]').fill(words)
+        return self.window.locator('.mg-weapon:not([name="weapon.none"]) > span:first-child').all_inner_texts()
+
+    def said(self):
+        return ' '.join(self.window.locator('.mg-point-list > .mg-note').all_inner_texts())
+
+
 def examples_in(text):
     return re.findall(r'«\s(.+?)\s»', text)
 
 
 @pytest.mark.parametrize('width, height, touch', [(1440, 900, False), (390, 844, True)])
-def test_a_weapon_is_found_as_a_french_ear_writes_it_and_enter_takes_it(new_flight, width, height, touch):  # noqa: F811
-    mission = new_flight(width=width, height=height, touch=touch)
-    mission.unfold()
-    pylon = List(mission, 'pylon.1')
+def test_a_weapon_is_found_as_a_french_ear_writes_it_and_enter_takes_it(new_flight, width, height, touch):
+    mission = new_flight(width=width, height=height, touch=touch, type='Mi-24P')
+    pylon = Weapons(mission, 1)
     everything = pylon.search('')
     found = pylon.search('Chtourm')
     assert found and all('Shturm' in name for name in found) and len(found) < len(everything)
     assert pylon.said() == ''
-    pylon.page.keyboard.press('Enter')
-    assert pylon.panel.count() == 0
-    assert 'Shturm' in pylon.field.evaluate('list => list.selectedOptions[0].label')
+    pylon.search('Ataka')
+    mission.page.keyboard.press('Enter')
+    assert 'Ataka' in pylon.window.locator('.mg-weapon[aria-pressed=true]').inner_text()
+    assert 'Ataka' in pylon.window.locator('[name="cell.1"]').get_attribute('aria-label')
 
 
-def test_a_list_where_nothing_answers_gives_three_words_that_do(new_flight):  # noqa: F811
-    mission = new_flight()
-    mission.unfold()
-    pylon = List(mission, 'pylon.1')
+def test_a_list_where_nothing_answers_gives_three_words_that_do(new_flight):
+    pylon = Weapons(new_flight(), 1)
     assert pylon.search('xylophone') == []
     examples = examples_in(pylon.said())
     assert len(examples) == 3
-    box, panel = pylon.panel.locator('.tbm-msg').bounding_box(), pylon.panel.bounding_box()
-    assert box['x'] >= panel['x'] and box['x'] + box['width'] <= panel['x'] + panel['width'], 'the sentence is cut'
+    box, window = pylon.window.locator('.mg-point-list > .mg-note').bounding_box(), pylon.window.locator('.mg-points').bounding_box()
+    assert box['x'] >= window['x'] and box['x'] + box['width'] <= window['x'] + window['width'], 'the sentence is cut'
     for example in examples:
         assert pylon.search(example), example
-    pylon.page.keyboard.press('Escape')
 
 
 def test_a_town_has_its_french_name_in_the_order_and_on_the_map(online):

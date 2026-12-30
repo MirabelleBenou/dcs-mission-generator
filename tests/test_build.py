@@ -3,7 +3,9 @@ import base64
 import hashlib
 import json
 import re
+import shutil
 import subprocess
+import zlib
 
 import pytest
 
@@ -52,7 +54,11 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     (clone / 'build_route_planner.py').write_text('raise SystemExit("this build ran")')
     fonts = {asset: 'AAAA' for _family, _weight, asset in builder.ARCHIVES_FONTS}
     (clone / 'assets.json').write_text(json.dumps(fonts))
-    git(clone, 'add', 'build_route_planner.py', 'assets.json')
+    views = clone / 'data' / 'views'
+    views.mkdir(parents=True)
+    (views / 'stations.json').write_text('{}')
+    shutil.copy(builder.VIEWS_LICENCE, views)
+    git(clone, 'add', 'build_route_planner.py', 'assets.json', 'data')
     git(clone, 'commit', '-q', '-m', 'one')
     base = sources / 'mission_plan_base.json'
     base.write_text(json.dumps(json.loads(base.read_text()) | {'commit': git(clone, 'rev-parse', 'HEAD')}))
@@ -70,6 +76,19 @@ def test_a_font_gone_from_mission_plan_stops_the_build(tmp_path):
     (tmp_path / 'assets.json').write_text(json.dumps({'COURIER_PRIME_400': 'AAAA'}))
     with pytest.raises(SystemExit, match='COURIER_PRIME_700'):
         builder.fonts_css(tmp_path)
+
+
+def test_the_front_views_are_those_of_mission_plan_with_what_their_author_asks(mission_plan, tmp_path):
+    views = json.loads(json.loads(re.fullmatch(r'globalThis\.MG_VIEWS = JSON\.parse\((.*)\);\n', builder.views_data(mission_plan))[1]))
+    folder = mission_plan / 'data' / 'views'
+    assert set(views['drawings']) == {path.name for path in folder.glob('*.svg')} == {view['drawing'] for view in views['types'].values()}
+    for name, packed in views['drawings'].items():
+        assert zlib.decompress(base64.b64decode(packed)) == (folder / name).read_bytes(), name
+    assert 'Goldwolf' in views['licence']
+    shutil.copytree(folder, tmp_path / 'data' / 'views')
+    (tmp_path / 'data' / 'views' / 'LICENSE.md').write_text('Ask first.')
+    with pytest.raises(SystemExit, match='LICENSE.md'):
+        builder.views_data(tmp_path)
 
 
 def test_an_offline_page_is_the_same_page_with_the_terrain_of_its_theatre(sources, run_build, tmp_path):
