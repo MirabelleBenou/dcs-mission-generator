@@ -5,8 +5,10 @@
 import { el } from './dom.js';
 import { t } from './i18n.js';
 import { triedInDcs } from './home.js';
-import { openWindow } from './kit.js';
+import { button, openWindow } from './kit.js';
+import { openFirstMission } from './first_mission.js';
 import { mapCredits } from './rp.js';
+import { sourceLine } from './terrain_sources.js';
 
 const MISSION_PLAN = 'https://github.com/MirabelleBenou/dcs-mission-plan';
 const CODE = 'https://github.com/MirabelleBenou/dcs-mission-generator';
@@ -34,11 +36,12 @@ export function openAbout({ terrain }, build) {
     el('p', { class: 'mg-about-name' }, el('img', { src: pictogram, alt: '', width: 40, height: 40 }),
       el('span', {}, el('b', {}, t('page.name')), el('span', {}, `${t('family')} · ${version}`))),
     el('p', { class: 'mg-about-based', lang: 'en' }, ATTRIBUTION, link(MISSION_PLAN)),
+    el('p', {}, button({ label: t('first.title'), name: 'about.first', onClick: openFirstMission })),
     triedInDcs(build),
     part('about.code', el('p', {}, COPYRIGHT), el('p', {}, t('about.licence'), ' ', link(`${CODE}/blob/main/LICENSE`)),
       el('p', {}, t('about.source'), ' ', link(CODE))),
-    part('about.terrain', el('p', { lang: credits ? 'en' : null }, credits ?? t('about.noTerrain')),
-      sources.length > 0 && el('ul', { lang: 'en' }, ...sources.map(source => el('li', {}, source)))),
+    part('about.terrain', credits ? sourceLine(credits) : el('p', {}, t('about.noTerrain')),
+      sources.length > 0 && el('ul', {}, ...sources.map(source => sourceLine(source, 'li')))),
     part('about.map', el('p', {}, mapCredits())),
     part('about.madeWith', el('ul', {}, ...MADE_WITH.map(([name, licence, address, what]) =>
       el('li', {}, el('b', {}, name), `${licence ? ` (${licence})` : ''} : ${t(what)}. `, link(address))))),

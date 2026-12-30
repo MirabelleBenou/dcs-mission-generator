@@ -14,7 +14,6 @@
    thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
    profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull */
 
-import { familiar } from './familiar.js';
 import { lendRoute } from './map/profile_lent.js';
 
 const THEATRE_KEY = 'mp_theatre_v1';
@@ -54,7 +53,6 @@ let runOpen = null;
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
-  for (const [key, text] of Object.entries(I18N.fr)) if (typeof text === 'string') I18N.fr[key] = familiar(text);
   for (const code of ['fr', 'en']) {
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);

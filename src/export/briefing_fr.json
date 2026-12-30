@@ -350,7 +350,7 @@
     "flights.ground": "au sol, moteurs coupés",
     "flights.groundHot": "au sol, moteurs tournants",
     "flights.air": "en vol",
-    "flights.wind": "Vent au sol {where} : du {heading}° pour {knots} kt.",
+    "flights.wind": "Vent au sol {where} : souffle de {heading}°, {knots} kt.",
     "flights.calm": "Vent nul au sol {where}.",
     "flights.windFrom": "au départ de {flights}",
 
@@ -365,7 +365,7 @@
     "weather.storm": "{sky} Orage.",
     "weather.snow": "{sky} Neige.",
     "weather.calm": "Vent nul à 10 m, au niveau de la mer.",
-    "weather.wind": "Vent à 10 m, au niveau de la mer : du {heading}° pour {knots} kt.",
+    "weather.wind": "Vent à 10 m, au niveau de la mer : souffle de {heading}°, {knots} kt.",
     "weather.aloft": "{ground} À {altitude} : du {heading}° pour {knots} kt.",
     "weather.aloftCalm": "{ground} À {altitude} : nul.",
     "weather.air": "Température : {celsius} °C. QNH : {hpa} hPa, soit {other} mmHg.",

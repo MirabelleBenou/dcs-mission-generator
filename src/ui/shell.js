@@ -3,11 +3,12 @@ import { openAbout } from './about.js';
 import { el, icon } from './dom.js';
 import { openFinish } from './finish.js';
 import { giveBack, inHand, lookAfter, refuseAgain, refusedIn } from './hand.js';
-import { hasText, t } from './i18n.js';
+import { t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
 import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap, yieldMap } from './rp.js';
 import { editingBar } from './tools.js';
+import { redo, stepName, undo } from './undo.js';
 
 /**
  * @typedef {Object} Page   the parts that src/main.js puts together
@@ -136,11 +137,12 @@ function signature(app, build) {
     button({ label: t('about.title'), name: 'about', quiet: true, onClick: () => openAbout(app, build) }));
 }
 
-/** One full button per screen: that of the panel if it has its own foot; else generating before there is a mission, finishing after. */
+/** One full button per screen: that of the panel if it has its own foot; else generating before there is a mission, saving after. The home
+ * page has its own way to generate. */
 function drawFoot(app, page, foot, generate) {
-  const panel = page.panels.find(item => item.id === app.panel);
+  const panel = page.panels.find(item => item.id === app.panel), isHome = !app.store && app.panel === 'mission';
   const buttons = panel.foot?.(app) ?? [
-    generate.run && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, name: 'generate',
+    generate.run && !isHome && button({ label: t('foot.generate'), icon: generate.icon, primary: !app.store, name: 'generate',
       onClick: () => generate.run(app),
       ...generate.inFoot?.(app) }),
     app.store && button({ label: t('foot.finish'), icon: 'finish', primary: true, onClick: () => openFinish(app, page) }),
@@ -151,25 +153,24 @@ function drawFoot(app, page, foot, generate) {
 
 function drawCommands(app, commands, others) {
   const { store } = app;
-  const named = (key, action) => (action ? t(`${key}.named`, { action: hasText(action) ? t(action) : action }) : t(key));
+  const named = (key, action) => (action ? t(`${key}.named`, { action: stepName(action) }) : t(key));
   const command = options => button({ ...options, iconOnly: true });
   commands.replaceChildren(
     command({ label: t(store ? 'map.overview.mission' : 'map.overview'), icon: 'overview',
       onClick: () => (store ? showMission(app) : showOnMap()) }),
-    command({ label: named('undo', store?.undoLabel), icon: 'undo', name: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
+    command({ label: named('undo', store?.undoLabel), icon: 'undo', name: 'undo', disabled: !store?.canUndo, onClick: () => undo(app) }),
     command({ label: named('redo', store?.redoLabel), icon: 'redo', name: 'redo', disabled: !store?.canRedo,
-      onClick: () => store.redo() }),
+      onClick: () => redo(app) }),
     ...others.filter(({ shows }) => shows())
       .map(({ id, icon, run }) => command({ label: t(`command.${id}`), icon, name: id, onClick: run })));
 }
 
 /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, except where the browser has its own undo, in drawing mode and under a window. */
-function undoByKey({ store }, event) {
+function undoByKey(app, event) {
   const key = event.key.toLowerCase();
-  if (!store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key)) return;
+  if (!app.store || !(event.ctrlKey || event.metaKey) || event.altKey || !'zy'.includes(key)) return;
   if (event.target.closest('input, textarea, [contenteditable], [role=dialog]')) return;
   event.preventDefault();
-  const redo = key === 'y' || event.shiftKey;
-  if (redo && store.canRedo) store.redo();
-  if (!redo && store.canUndo) store.undo();
+  if (key === 'y' || event.shiftKey) redo(app);
+  else undo(app);
 }

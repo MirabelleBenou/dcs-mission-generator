@@ -89,6 +89,31 @@ test('a frequency that somebody chose stays as long as a radio takes it', async 
   assert.equal(frequency(), 305);
 });
 
+test('the aircraft of a flight change together, in one step, and what the old type had goes away', async () => {
+  const { store, does, refuses } = await scene();
+  const { groupId } = does('add_flight', { ...TIGER, count: 4, role: 'cap' }),
+    before = store.state,
+    table = () => tableOf(store.state, groupId),
+    each = (...path) => [1, 2, 3, 4].map((i) => toJS(get(table(), 'units', i, ...path)));
+  const { warnings } = does('set_flight_type', { groupId, type: 'MiG-21Bis' });
+  assert.deepEqual(
+    warnings.map((w) => w.code),
+    ['FREQUENCY_CHANGED'],
+  );
+  const twin = does('add_flight', { ...TIGER, type: 'MiG-21Bis', count: 4, role: 'cap' }),
+    twinUnit = (...path) => toJS(get(tableOf(store.state, twin.groupId), 'units', 1, ...path));
+  assert.deepEqual(new Set(each('type')), new Set(['MiG-21Bis']));
+  for (const key of ['payload', 'livery_id', 'Radio']) for (const one of each(key)) assert.deepEqual(one, twinUnit(key), key);
+  assert.deepEqual([get(table(), 'task'), get(table(), 'frequency')], ['CAP', get(tableOf(store.state, twin.groupId), 'frequency')]);
+  store.undo();
+  store.undo();
+  assert.equal(store.state, before);
+  // the type that it has already changes nothing, and one that its base has no room for changes nobody
+  does('set_flight_type', { groupId, type: 'F-5E-3' });
+  assert.equal(store.state, before);
+  refuses('set_flight_type', { groupId, type: 'Mi-24P' }, 'UNKNOWN_TYPE');
+});
+
 test('one aircraft of a flight does not change alone, unless the file has several types there already', async () => {
   const { store, does, refuses } = await scene();
   const { unitIds, groupId } = does('add_flight', { ...TIGER, count: 3, role: 'cap' });

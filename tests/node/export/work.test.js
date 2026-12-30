@@ -6,9 +6,10 @@ import { exportLayers } from '../../../src/export/layers.js';
 import { exportPackage, exportPackages } from '../../../src/export/packages.js';
 import { mgrsOf } from '../../../src/export/projection.js';
 import { exportWork } from '../../../src/export/work.js';
+import { createStore } from '../../../src/core/store.js';
 import { withMeta } from '../../../src/core/state.js';
 import { clock, weather } from '../../../src/core/views.js';
-import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, fogOf, randomMission, strike } from './missions.js';
+import { GOAL, HOME, Mission, PLACES, ROUTE, addSecrets, fogOf, randomMission, strike, tables } from './missions.js';
 
 const keysOf = ({ file }) => Object.fromEntries(Object.entries(file.keys).map(([key, text]) => [key, JSON.parse(text)]));
 const codesOf = ({ warnings }) => warnings.map((w) => w.code);
@@ -174,6 +175,18 @@ test('a channel in FM or with a name is told to whoever makes the mission: no fi
       { code: 'CHANNEL_NAME_LEFT', params: { flight: 'FLT-01', radio: 'R-863 (VHF/UHF)', channels: [1] }, refs },
       { code: 'CHANNEL_FM_LEFT', params: { flight: 'FLT-01', radio: 'R-828 (VHF FM)', channels: [2, 3] }, refs },
     ]);
+});
+
+test('the frequency of a flight in FM leaves without its modulation, and that is told too', () => {
+  const m = new Mission(),
+    [first] = ['FLT-01', 'FLT-02'].map((name) => m.flight('blue', name, 'Mi-24P', 1, [HOME, GOAL], { base: 38 })),
+    store = createStore(m.state, { terrain: null, tables });
+  assert.ok(store.run('set_group', { groupId: first, frequencyMhz: 31.5, modulation: 'FM' }).ok);
+  for (const write of [exportWork, exportPackages, exportPackage])
+    assert.deepEqual(
+      write(store.state).warnings.filter(({ code }) => code === 'FREQUENCY_FM_LEFT'),
+      [{ code: 'FREQUENCY_FM_LEFT', params: { flight: 'FLT-01', mhz: 31.5 }, refs: [{ kind: 'group', id: first }] }],
+    );
 });
 
 test('the hour over the objective is the fixed one', () => {

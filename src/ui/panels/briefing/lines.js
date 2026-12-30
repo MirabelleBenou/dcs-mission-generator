@@ -64,6 +64,9 @@ function editorOf(app, { key, text, written, added }, readers, close) {
     onRemove: () => write(app, key, added ? null : '', written), onSave: correct });
 }
 
+/** « 5 h 40 » stays on one line. */
+const unbroken = text => text.replace(/(\d) h(?: (?=\d))?/g, found => found.replaceAll(' ', '\u00a0'));
+
 /** A line is text until it is touched, then a field. */
 function editable(app, line, readers) {
   const { key, text, written, corrected, stale, added, level } = line;
@@ -74,7 +77,7 @@ function editable(app, line, readers) {
   const shown = el('button', { type: 'button', class: 'mg-line', name: `line.${key}`, title: t('briefing.correct'), onclick: () => {
     box.replaceChildren(editorOf(app, line, readers, close));
     box.querySelector('textarea').focus();
-  } }, text);
+  } }, unbroken(text));
   const giveBack = !added && button({ label: t('briefing.giveBack'), quiet: true, name: `back.${key}`,
     onClick: () => write(app, key, null) });
   const { from } = app.store.state.meta.briefing[key] ?? {}, leave = () => write(app, key, text, from);

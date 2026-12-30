@@ -3,7 +3,7 @@ import { MARCH_FORMATIONS, NEAR_ROAD_M, USUAL, roadLegs } from '../../core/route
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { button, note, section, tick } from '../kit.js';
+import { button, note, refusable, section, tick } from '../kit.js';
 import { setMode, toMgrs } from '../rp.js';
 import { landOn, padUnder } from '../pads.js';
 import { distanceText, heightField, speedField } from '../units.js';
@@ -69,32 +69,26 @@ function pointRow(app, group, { point, index, leg, flies, ground }) {
   const name = point.name || (index ? t('route.point', { index }) : t('route.start'));
   const ref = { kind: 'group', id: group.id, point: index };
   const tied = point.airbaseId !== null || point.padUnitId !== null;
-  const reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true });
-  const say = (why, control, old) => {
-    if (!control.isConnected) return;
-    reason.textContent = why;
-    reason.hidden = !why;
-    if (why) control.value = old;
-  };
   const fast = speedField(), high = heightField();
   const speed = numberCell({ label: t('route.speed', { name, unit: fast.unit }), name: `point.${index}.speed`,
     value: fast.shown(point.speedKmh), min: 1, max: fast.shown(USUAL[group.category].maxKmh), disabled: tied && !index,
-    onChange: typed => set({ speedKmh: fast.kept(typed) }, 'op.speed'), say });
+    onChange: typed => set({ speedKmh: fast.kept(typed) }, 'op.speed') });
   const altitude = flies && numberCell({ label: t('route.altitudeOf', { name, unit: high.unit }), name: `point.${index}.alt`,
     value: high.shown(point.altM), min: 0, max: high.shown(MOST_ALTITUDE_M), disabled: tied,
-    onChange: typed => set({ altM: high.kept(typed) }, 'op.altitude'), say });
+    onChange: typed => set({ altM: high.kept(typed) }, 'op.altitude') });
+  const pace = ground && paceList(point, index, set);
   return el('div', { class: 'mg-leg', 'aria-current': chosen ? 'true' : null },
     el('button', { type: 'button', class: 'mg-leg-number', name: `point.${index}`, 'aria-label': t('route.show', { name }), onclick: () => {
       app.session.selection.set(ref);
       app.session.show(ref);
     } }, String(index)),
     el('span', { class: 'mg-leg-name' }, el('span', {}, name), el('small', {}, toMgrs(point), leg && `, ${distanceText(leg.lengthM)}`)),
-    altitude || (ground ? paceList(point, index, set, say) : el('span', {})),
-    speed,
+    altitude ? altitude.control : pace ? pace.element : el('span', {}),
+    speed.control,
     index > 0 ? button({ label: t('route.remove', { name }), icon: 'close', iconOnly: true, quiet: true,
       onClick: () => act(app, 'delete_waypoint', { groupId: group.id, index }, 'op.deletePoint') }) : el('span', {}),
     flies && index > 0 && landingTick(app, group, point, index),
-    reason);
+    altitude && altitude.reason, pace && pace.reason, speed.reason);
 }
 
 /** On a pad of its side, a helicopter may come down and take what it needs; it leaves again when other points follow. */
@@ -105,25 +99,30 @@ function landingTick(app, group, point, index) {
       : act(app, 'set_waypoint', { groupId: group.id, index, type: 'turningPoint' }, 'op.landing')) || app.show(app.panel) });
 }
 
-function numberCell({ label, name, value, min, max, disabled, onChange, say }) {
+/** A cell of the table: its label is its column, and the reason of a refusal takes a line under the row. */
+function numberCell({ label, name, value, min, max, disabled, onChange }) {
   const control = el('input', { type: 'text', inputmode: 'numeric', name, 'aria-label': label, title: label, disabled,
     autocomplete: 'off' });
   control.value = value;
+  const reason = refusable(control);
   control.addEventListener('change', () => {
     const typed = Number(control.value.trim().replace(',', '.'));
     const good = control.value.trim() && typed >= min && typed <= max;
-    say(good ? onChange(typed) : t('kit.between', { min, max }), control, value);
+    control.refuse(good ? onChange(typed) : t('kit.between', { min, max }));
   });
-  return control;
+  return { control, reason };
 }
 
-function paceList(point, index, set, say) {
+function paceList(point, index, set) {
   const known = MARCH_FORMATIONS.includes(point.formation);
   const options = [...(known ? [] : [point.formation]), ...MARCH_FORMATIONS]
     .map(pace => el('option', { value: pace, selected: pace === point.formation },
     known || pace !== point.formation ? t(`pace.${pace.replace(' ', '')}`) : pace));
   const control = el('select', { name: `point.${index}.pace`, 'aria-label': t('route.paceOf', { index }),
-    onchange: () => control.value !== point.formation && say(set({ formation: control.value }, 'op.pace'), control,
-      point.formation) }, ...options);
-  return el('span', { class: 'mg-field mg-leg-pace' }, control);
+    onchange: () => {
+      const why = control.value === point.formation ? '' : set({ formation: control.value }, 'op.pace');
+      if (why) control.value = point.formation;                // a choice goes back: only what is typed waits to be corrected
+      control.refuse(why);
+    } }, ...options), reason = refusable(control);
+  return { element: el('span', { class: 'mg-field mg-leg-pace' }, control), reason };
 }

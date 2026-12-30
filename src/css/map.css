@@ -240,6 +240,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 /* a message says what a tap did: it must cover neither what stands at the bottom of the map (--mg-card-height), nor the main
    action at the foot of the panel */
 #toast {
+  text-transform: none;
   bottom: calc(max(var(--mg-profile-height, 0px) + var(--mg-tools-height, 0px) + var(--mg-card-height, 0px), var(--mg-foot-height, 0px))
     + 16px) !important;
 }

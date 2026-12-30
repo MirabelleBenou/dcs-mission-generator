@@ -20,6 +20,7 @@ import { drawnText } from './why.js';
 export const trainingOutput = {
   id: 'training',
   icon: 'training',
+  place: 'training',
   missing: ({ store: { state: { meta } }, terrain }) => {
     if (!meta.generator?.summary?.objective) return 'output.training.none';
     return terrain ? undefined : 'output.training.terrain';

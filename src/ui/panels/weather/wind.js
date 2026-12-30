@@ -4,12 +4,12 @@
  */
 import { baseOfPlayers, groundOf, windWarnings } from '../../../core/weather-base.js';
 import { settingFor, windAt } from '../../../core/wind.js';
-import { el } from '../../dom.js';
+import { el, icon } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { note, numberField, segmented, select } from '../../kit.js';
 import { warningText } from '../../refusals.js';
 import { sideOfPlayers } from '../../titles.js';
-import { number } from '../../words.js';
+import { bearing, bothWays, number } from '../../words.js';
 
 const KT = 1.852;
 /** Where helicopters fly between two places. */
@@ -73,9 +73,16 @@ export function windFields(app, { winds }, set) {
 }
 
 function line({ name, place, wind: { fromDeg, knots }, change }) {
-  return el('div', { class: 'mg-wind' }, el('span', {}, place),
-    numberField({ label: t('weather.windFrom', { place }), hideLabel: true, name: `wind.${name}.from`, bare: true, value: fromDeg, min: 0,
-      max: 360, unit: '°', onChange: value => change({ fromDeg: value % 360 }) }),
+  const other = el('span', { class: 'mg-wind-to' }), tell = deg => {
+    const arrow = icon('up');
+    arrow.style.transform = `rotate(${deg + 180}deg)`;         // it points to where the wind blows, as the words say
+    other.replaceChildren(arrow, t('weather.windTo', bothWays(deg)));
+  };
+  const from = numberField({ label: t('weather.windFrom', { place }), hideLabel: true, name: `wind.${name}.from`, bare: true,
+    value: fromDeg, min: 0, max: 360, unit: '°', says: bearing, onChange: value => change({ fromDeg: value % 360 }) });
+  tell(fromDeg);
+  from.addEventListener('input', ({ target: { value } }) => /^\s*\d{1,3}\s*$/.test(value) && value <= 360 && tell(Number(value)));
+  return el('div', { class: 'mg-wind' }, el('span', {}, place), el('span', { class: 'mg-wind-from' }, t('weather.windOf')), from, other,
     numberField({ label: t('weather.windSpeed', { place }), hideLabel: true, name: `wind.${name}.speed`, bare: true, value: knots, min: 0,
       max: 190, unit: 'kt', onChange: value => change({ speedKmh: value * KT }) }));
 }
@@ -94,7 +101,7 @@ function fieldList(app) {
 /** Where the wind is said for, what DCS is given, and what one meets higher. */
 function textOf(way, { name, groundM, winds, told, alone }) {
   const [low] = winds, aloft = Math.round(windAt(winds, groundM, LOW_FLIGHT_M).speedKmh / KT), setting = shownWind(low, low);
-  const texts = [t(`weather.wind.${way}.text`, { base: name, altitude: number(Math.round(groundM)), from: setting.fromDeg,
+  const texts = [t(`weather.wind.${way}.text`, { base: name, altitude: number(Math.round(groundM)), to: bothWays(setting.fromDeg).to,
     setting: number(Math.round(low.speedKmh / KT * 10) / 10), knots: told.knots, aloft })];
   if (way === 'base' && !alone) texts.push(t('weather.wind.high'));
   return texts.join(' ');

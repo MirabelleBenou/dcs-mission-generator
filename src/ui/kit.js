@@ -3,7 +3,7 @@
  * `onChange` and keeps the state. Texts are given already translated (`t(key)`); all of them enter the page as text.
  */
 import { el, icon } from './dom.js';
-import { isInPieces } from './hand.js';
+import { isInPieces, keepInHand } from './hand.js';
 import { t } from './i18n.js';
 import { askBeforeLoss, foldAllIcons, hideMessage, isOpen, keepOpen, showMessage } from './rp.js';
 
@@ -99,18 +99,32 @@ const reasonOf = reply => (typeof reply === 'string' ? reply : '');
  */
 export function field({ label, control, around = control, help, hideLabel }) {
   control.id ||= newId();
-  const reason = el('p', { class: 'mg-refusal', id: `${control.id}-why`, role: 'alert', hidden: true });
+  const reason = refusable(control);
   const element = el('div', { class: 'mg-field' }, !hideLabel && el('label', { for: control.id }, label), around,
     help && note(help), reason);
-  element.refuse = why => {
+  element.refuse = control.refuse;
+  return element;
+}
+
+/**
+ * Gives a control its `refuse(reason, isAgain)`: what was typed stays, marked, with the reason, and the caret goes back in it. The mark
+ * goes away with the next letter. `isAgain`: it is only shown again, and the hand may be elsewhere.
+ * @param {HTMLElement} control
+ * @returns {HTMLElement}  the line of the reason, to put right under the control
+ */
+export function refusable(control) {
+  control.id ||= newId();
+  const reason = el('p', { class: 'mg-refusal', id: `${control.id}-why`, role: 'alert', hidden: true });
+  control.refuse = (why, isAgain = false) => {
     reason.textContent = why;
     reason.hidden = !why;
     control.setAttribute('aria-invalid', String(Boolean(why)));
     if (why) control.setAttribute('aria-describedby', reason.id);
     else control.removeAttribute('aria-describedby');
+    if (why && !isAgain) keepInHand(control);
   };
-  control.addEventListener('input', () => element.refuse(''));
-  return element;
+  control.addEventListener('input', () => control.refuse(''));
+  return reason;
 }
 
 /**
@@ -154,26 +168,29 @@ export function textField({ label, value = '', onChange, check = () => '', type 
 /**
  * A number between − and +. A comma is read as a point; what is not a number between min and max is refused, with the reason.
  * @param {{ label: string, value: number, onChange: (value: number) => string|void, min?: number, max?: number, step?: number,
- *   unit?: string, name?: string, bare?: boolean, hideLabel?: boolean }} options  `bare`: without − and +, for a number that nobody
- *   counts one by one;
+ *   unit?: string, name?: string, bare?: boolean, hideLabel?: boolean, says?: (value: number) => string }} options
+ *   `bare`: without − and +, for a number that nobody counts one by one; `says`: how it is written, « 070 »;
  *   `onChange` may return the reason of a refusal
  */
-export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name, bare, hideLabel }) {
+export function numberField({ label, value, onChange, min = 0, max = Infinity, step = 1, unit, name, bare, hideLabel, says = String }) {
   const control = el('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off', name, class: 'mg-number' });
   const move = way => button({ label: t(way > 0 ? 'kit.more' : 'kit.less', { label }), icon: way > 0 ? 'plus' : 'minus', iconOnly: true,
     name: name && `${name}${way > 0 ? '+' : '-'}`, onClick: () => take(Math.min(max, Math.max(min, value + way * step))) });
   const [less, more] = [move(-1), move(1)];
   const show = () => {
-    control.value = String(value);
+    control.value = says(value);
     less.disabled = value <= min;
     more.disabled = value >= max;
   };
   const take = next => {
+    const before = value;
     element.refuse('');
-    const changed = next !== value;
     value = next;
     show();
-    if (changed) element.refuse(reasonOf(onChange(value)));
+    const why = next === before ? '' : reasonOf(onChange(next));
+    if (!why) return;
+    value = before;                                            // the text stays; typed once more, it is refused once more
+    element.refuse(why);
   };
   const around = el('div', { class: 'mg-stepper' }, !bare && less, control, unit && el('span', { class: 'mg-unit' }, unit), !bare && more);
   const element = field({ label, control, around, hideLabel });

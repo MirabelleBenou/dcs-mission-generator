@@ -96,6 +96,7 @@ export const WORKS = {
   lock_groups: { groupIds: [3, 4], locked: true },
   copy_settings: { fromGroupId: 3, toGroupIds: [4, 5], sections: ['orders', 'skill'] },
   add_unit: { groupId: 3, skill: 'High' },
+  set_flight_type: { groupId: 11, type: 'F-15C' },
   set_unit: { unitId: 111, callsign: 'Uzi21', onboard: '42', livery: 'other', name: 'Lead' },
   set_payload: { groupId: 11, loadout: 'sead-1994', flare: 30 },
   set_task: { groupId: 11, task: 'SEAD' },
@@ -338,6 +339,13 @@ export const REFUSED = [
   ['set_unit', 'WRONG_STAND', { unitId: 142, type: 'Mi-26' }, [['add_flight', { ...hind, count: 1, player: false }]]],
   ['set_unit', 'BAD_CALLSIGN', { unitId: 141, callsign: 'Enfield11' }],
   ['set_unit', 'KEPT_AS_IS', { unitId: 101, type: 'Kuznetsov' }],
+
+  ['set_flight_type', 'NOT_FOUND', { groupId: 999, type: 'F-15C' }],
+  ['set_flight_type', 'UNKNOWN_TYPE', { groupId: 11, type: 'T-1000' }],
+  ['set_flight_type', 'TYPE_NOT_IN_COUNTRY', { groupId: 11, type: 'Su-17M4' }],
+  ['set_flight_type', 'NOT_FOR_CATEGORY', { groupId: 3, type: 'F-15C' }],
+  ['set_flight_type', 'NOT_FLYABLE', { groupId: 11, type: 'B-52H' }],
+  ['set_flight_type', 'WRONG_STAND', { groupId: 16, type: 'Mi-26' }, [['add_flight', { ...hind, count: 1, player: false }]]],
 
   ['set_payload', 'NOT_FOUND', { unitIds: [999], gun: 50 }],
   ['set_payload', 'NOT_FOR_CATEGORY', { groupId: 3, gun: 50 }],

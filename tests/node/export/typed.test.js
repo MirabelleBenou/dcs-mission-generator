@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore } from '../../../src/core/store.js';
 import { briefing } from '../../../src/core/views.js';
-import { typedCounts, writeBriefing } from '../../../src/export/briefing.js';
+import { linesToKeep, typedCounts, writeBriefing } from '../../../src/export/briefing.js';
 import { withDcsTexts } from '../../../src/export/in_dcs.js';
 import { mapPicture } from '../../../src/export/map_picture.js';
 import { exportPackages } from '../../../src/export/packages.js';
@@ -177,4 +177,18 @@ test('what a file may hold in the place of a text breaks nothing', () => {
   m.corrected({ [newKey]: { text: 3, from: '' }, [newKey.replace(/\d+$/, 'x')]: { text: 'Sans numéro.', from: '' } });
   assert.ok(!JSON.stringify(writeBriefing(m.state)).includes('Sans numéro'));
   assertSound(writeBriefing(m.state, { everyLine: true }), 'odd keys');
+});
+
+test('a briefing written again in the other language keeps the lines of its author, where that language has none of his', () => {
+  const { store, type } = typing();
+  const french = keyOf(store.state, 'enemy', /^Site SA-8\s/), { newKey } = everyLine(store.state, 'enemy', { lang: 'fr' });
+  type(french.key, 'Un site bouge la nuit.', french.written);
+  type(newKey, 'Rendez-vous au point 2.');
+  const told = { lang: 'fr', intel: 'known', side: 'blue' }, kept = linesToKeep(store.state, told, 'en');
+  assert.deepEqual(kept.map(({ text }) => text), ['Un site bouge la nuit.', 'Rendez-vous au point 2.']);
+  assert.ok(kept.every(({ key }) => key.startsWith('en.')) && /^SA-8/.test(kept[0].from) && kept[1].from === '');
+  kept.forEach(({ key, text, from }) => type(key, text, from));
+  const now = everyLine(store.state, 'enemy', { lang: 'en' }).lines;
+  assert.ok(kept.every(({ text }) => now.some((line) => line.text === text && !line.stale)));
+  assert.deepEqual(linesToKeep(store.state, told, 'en'), [], 'a second time, he has them already');
 });

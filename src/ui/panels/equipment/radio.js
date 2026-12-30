@@ -2,7 +2,7 @@
 import { t } from '../../i18n.js';
 import { el } from '../../dom.js';
 import { modulationsAt } from '../../../core/equipment.js';
-import { button, field, note, numberField, section } from '../../kit.js';
+import { button, note, numberField, refusable, section } from '../../kit.js';
 import { number } from '../../words.js';
 import { tryTo } from '../run.js';
 import { radiosIn } from './carried.js';
@@ -53,17 +53,15 @@ function channelRow(app, unitIds, { set: { radio, ...bands }, one, shown }) {
   const cell = (key, value, label, attributes, change) => {
     const control = el('input', { type: 'text', name: `${id}.${key}`, autocomplete: 'off', 'aria-label': label, ...attributes });
     control.value = value;
-    control.addEventListener('change', () => row.refuse(change(control.value.trim())));
-    return control;
+    const reason = refusable(control);
+    control.addEventListener('change', () => control.refuse(change(control.value.trim())));
+    return { control, reason };
   };
-  const cells = el('div', { class: 'mg-channel' }, el('span', { class: 'mg-data' }, String(shown)),
-    cell('mhz', number(mhz), t('radio.mhzOf', { channel: shown }), { inputmode: 'decimal' }, typed => {
-      const next = Number(typed.replace(/\s/g, '').replace(',', '.'));
-      return next > 0 && Number.isFinite(next) ? set({ mhz: next }) : t('kit.atLeast', { min: number(.1) });
-    }),
-    heardIn(bands, one, id, modulation => row.refuse(set({ modulation }))),
-    cell('name', name, t('radio.nameOf', { channel: shown }), {}, typed => set({ name: typed })));
-  const row = field({ label: t('radio.channel', { channel: shown }), control: cells.querySelector('input'), around: cells,
-    hideLabel: true });
-  return row;
+  const tuned = cell('mhz', number(mhz), t('radio.mhzOf', { channel: shown }), { inputmode: 'decimal' }, typed => {
+    const next = Number(typed.replace(/\s/g, '').replace(',', '.'));
+    return next > 0 && Number.isFinite(next) ? set({ mhz: next }) : t('kit.atLeast', { min: number(.1) });
+  });
+  const named = cell('name', name, t('radio.nameOf', { channel: shown }), {}, typed => set({ name: typed }));
+  return el('div', { class: 'mg-field' }, el('div', { class: 'mg-channel' }, el('span', { class: 'mg-data' }, String(shown)), tuned.control,
+    heardIn(bands, one, id, modulation => tuned.control.refuse(set({ modulation }))), named.control), tuned.reason, named.reason);
 }
