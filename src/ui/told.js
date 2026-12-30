@@ -54,10 +54,19 @@ const FOR_INFORMATION = ['ROUTE_CHANGED', 'HOURS_CHANGED'];
 /** What the exports say to whoever makes the mission: never in a file. @param {import('../export/picture.js').Warning[]} warnings */
 export function warningsList(warnings) {
   const listOf = (look, some) => some.length > 0 && el('ul', { class: look },
-    ...[...new Set(some.map(sentence))].map(text => el('li', {}, text)));
+    ...[...new Set(together(some).map(sentence))].map(text => el('li', {}, text)));
   const isInformation = ({ code }) => FOR_INFORMATION.includes(code);
   return warnings.length > 0 && el('div', {}, listOf('mg-warnings', warnings.filter(warning => !isInformation(warning))),
     listOf('mg-informations', warnings.filter(isInformation)));
+}
+
+/** What moves in the routes is explained once, for all the flights that it touches. */
+function together(warnings) {
+  const moved = warnings.filter(({ code }) => code === 'ROUTE_CHANGED');
+  if (moved.length < 2) return warnings;
+  const list = moved.map(({ params: { flight, points } }) => t('told.ROUTE_CHANGED_ALL.one', { flight, points: points.join(', '),
+    n: points.length })).join(language() === 'fr' ? '\u202f; ' : '; ');
+  return [...warnings.filter(warning => !moved.includes(warning)), { code: 'ROUTE_CHANGED_ALL', params: { list } }];
 }
 
 function sentence({ code, params }) {

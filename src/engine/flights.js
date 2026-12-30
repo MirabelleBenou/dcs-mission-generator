@@ -8,6 +8,7 @@ import { airfieldsNearest, asBase, neighboursOf, roomAt } from './bases.js';
 import { PAD_PLACES, groundOf } from './farp.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
+import { elsewhere, isKept, withOwnWay } from './kept.js';
 import { deeperThan } from './line.js';
 import { rowFrom } from './pads.js';
 import { planRoute } from './route.js';
@@ -18,7 +19,8 @@ const ON_AIRFIELD_M = 5000;
 const SAME = { metres: 2, kmh: 1, seconds: 2 };
 
 /**
- * The flights of the order, whether they are already in the mission or still to be placed.
+ * The flights of the order, whether they are already in the mission or still to be placed. `serves`: the slot of the one that a flight is
+ * the support of; without it, there is nobody to support.
  * @returns {{ flights: object[], refused: object[] }}
  */
 export function readFlights(order, mission, tables) {
@@ -27,9 +29,21 @@ export function readFlights(order, mission, tables) {
     const flight = isNew ? newFlight(asked, order.side, mission, tables) : flightInMission(asked, mission, tables);
     if (flight.code) return { role: 'flight', ...flight };
     const { role = null, crew = null } = asked;
-    return { slot: `flight${i + 1}`, ...flight, asked: { role, crew }, role: roleIn(order, flight, tables) };
+    const served = order.players.flights[asked.for];
+    const serves = served && { serves: `flight${asked.for + 1}`, servesType: typeOf(served, mission) };
+    return { slot: `flight${i + 1}`, ...flight, ...serves, asked: { role, crew }, role: roleIn(order, flight, tables) };
   });
-  return { flights: read.filter((f) => !f.code), refused: read.filter((f) => f.code) };
+  const { flights, refused } = withTheirs(read.filter((f) => !f.code));
+  return { flights, refused: [...read.filter((f) => f.code), ...refused] };
+}
+
+const typeOf = ({ type, groupId }, mission) => type ?? mission.group(groupId)?.units[0]?.type;
+
+/** Whoever was to serve a flight that is not there goes with it, and that is said. */
+export function withTheirs(flights) {
+  const isThere = ({ serves }) => !serves || flights.some(({ slot }) => slot === serves);
+  return { flights: flights.filter(isThere), refused: flights.filter((f) => !isThere(f)).map(({ type, count, servesType }) => (
+    { role: 'flight', code: 'SUPPORT_GONE', params: { type, count, served: servesType } })) };
 }
 
 /** What a flight is for in this mission. One that was there does what its author gave it to do. */
@@ -147,9 +161,22 @@ export function settleFlights(world, scene) {
     const wanted = flight.base || scene.base;
     settle(flight, wanted, neighboursOf(world, wanted, scene.objective, flight));
   });
-  others.forEach((flight) => settle(flight, flight.base, airfieldsNearest(world, scene, flight)));
+  // whoever serves one of them comes after it: without it, there is nobody to serve
+  const ownPlace = (flight) => settle(flight, flight.base, airfieldsNearest(world, sceneOf(flight), flight));
+  /** Whoever serves a flight that its author sends elsewhere leaves from near there. */
+  const sceneOf = ({ serves }) => {
+    const served = settled.find(({ slot }) => slot === serves);
+    const place = served && isKept(served) ? elsewhere(withOwnWay(world, served, scene.objective, [])) : null;
+    return place ? { base: served.base, objective: { ...scene.objective, ...place } } : scene;
+  };
+  others.filter((flight) => !flight.serves).forEach(ownPlace);
+  const serving = others.filter((flight) => flight.serves);
+  const { flights: theirs, refused: gone } = withTheirs([...settled, ...serving]);
+  const lost = settled.filter((flight) => !theirs.includes(flight));
+  serving.filter((flight) => theirs.includes(flight)).forEach(ownPlace);
   const isOther = ({ slot }) => others.some((f) => f.slot === slot);
-  return { flights: settled.filter((f) => !isOther(f)), others: settled.filter(isOther), refused };
+  const left = settled.filter((flight) => !lost.includes(flight));
+  return { flights: left.filter((f) => !isOther(f)), others: left.filter(isOther), refused: [...refused, ...gone] };
 }
 
 /**

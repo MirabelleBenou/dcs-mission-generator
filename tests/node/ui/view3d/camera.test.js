@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Camera, HELICOPTER_UP_M } from '../../../../src/ui/view3d/camera.js';
+import { AHEAD_M, Camera } from '../../../../src/ui/view3d/camera.js';
 import { Ground } from '../../../../src/ui/view3d/ground.js';
 import { length, minus } from '../../../../src/ui/view3d/vectors.js';
 
@@ -60,30 +60,6 @@ test('under a card, a group is seen whole in what is left of the picture, and a 
   }
 });
 
-test('the helicopter is as far as asked, 30 m above the ground under it, and looks at the unit', () => {
-  const unit = unitAt(700, 200), camera = cameraOn(unit);
-  for (const distanceM of [500, 2000, 5000]) {
-    camera.helicopter.distanceM = distanceM;
-    camera.seeFromHelicopter(() => false);
-    const { eye } = camera.compute(0);
-    near(Math.hypot(eye[0] - unit.x, eye[2] - unit.z), distanceM);
-    near(eye[1] - hills.heightAt(eye[0], eye[2]), HELICOPTER_UP_M);
-    const [x, y] = camera.toScreen(camera.aim());
-    near(x, 500);
-    near(y, 300);
-  }
-});
-
-test('the helicopter comes from the nearest side where the unit is in sight', () => {
-  const camera = cameraOn(unitAt(0, 0)), first = camera.orbit.heading + Math.PI;
-  camera.seeFromHelicopter(() => false);
-  near(camera.helicopter.azimuth, first);
-  camera.seeFromHelicopter(() => Math.abs(camera.helicopter.azimuth - first) < 0.7);
-  near(Math.abs(camera.helicopter.azimuth - first), Math.PI / 4);
-  camera.seeFromHelicopter(() => true);
-  near(camera.helicopter.azimuth, first);                          // in sight from nowhere: still a side
-});
-
 test('from a unit, the eye is above it and looks along its heading; from a flight, it is at its altitude', () => {
   for (const above of [0, 1500]) {
     const unit = unitAt(100, 100, above), camera = cameraOn(unit);
@@ -94,15 +70,54 @@ test('from a unit, the eye is above it and looks along its heading; from a fligh
   }
 });
 
-test('the hand never takes the eye under the ground, nor what it looks at off the table', () => {
+test('the hand never takes the eye under the ground, nor what it looks at further than the next table', () => {
   const camera = cameraOn();
   for (let i = 0; i < 300; i++) {
     camera[['turn', 'slide'][i % 2]]((i * 37) % 200 - 60, (i * 53) % 160 - 110);
     camera.zoom(i % 3 ? 0.9 : 1.2, [300, 300]);
     const { eye } = camera.compute(0), { x, z } = camera.orbit;
-    assert.ok(Math.max(Math.abs(x), Math.abs(z)) <= 1500 + 1e-6);
+    assert.ok(Math.max(Math.abs(x), Math.abs(z)) <= 1500 + AHEAD_M + 1e-6);
     if (hills.table.holds(eye[0], eye[2])) assert.ok(eye[1] >= hills.heightAt(eye[0], eye[2]) + 1.99);
   }
+});
+
+test('what slides stays under the finger, on hills as on flat ground', () => {
+  const flat = new Ground({ heightOf: () => 80, quality: () => 'fine' });
+  for (const [ground, within] of [[flat, 0.01], [hills, 25]]) {
+    const camera = new Camera({ ground, calm: () => true });
+    camera.resize(1000, 600);
+    camera.compute(0);
+    camera.zoom(0.3);
+    const { eye } = camera.compute(0), finger = [620, 400], way = camera.ray(finger), metres = camera.hitGround(way);
+    const spot = eye.map((value, axis) => value + metres * way[axis]);
+    for (let i = 1; i <= 10; i++) {
+      camera.slide(-12, -9, [finger[0] - 12 * i, finger[1] - 9 * i]);
+      camera.compute(0);
+    }
+    const [x, y] = camera.toScreen(spot);
+    near(x, 500, within);
+    near(y, 310, within);
+  }
+});
+
+test('the table comes along once one has slid far enough, and nothing moves in the picture', () => {
+  const camera = cameraOn(unitAt(0, 0)), heightOf = (x, z) => 60 + 40 * Math.sin(x / 300) + 20 * Math.cos(z / 200);
+  assert.equal(camera.strayed(), null);
+  camera.seeAll();
+  assert.equal(camera.strayed(), null, 'seen whole, the table stays until a hand slides it');
+  camera.compute(0);
+  while (!camera.strayed()) {
+    camera.slide(-40, 0);
+    camera.compute(0);
+  }
+  const by = camera.strayed(), spot = [by.x + 100, hills.heightAt(by.x + 100, by.z - 50), by.z - 50], before = camera.toScreen(spot);
+  assert.ok(by.x % 125 === 0 && by.z % 125 === 0 && Math.max(Math.abs(by.x), Math.abs(by.z)) >= 300);
+  const next = new Ground({ heightOf: (x, z) => heightOf(x + by.x, z + by.z), quality: () => 'fine' });
+  camera.changeTable(next, [-by.x, hills.baseM - next.baseM, -by.z]);
+  camera.compute(0);
+  const after = camera.toScreen([100, next.heightAt(100, -50), -50]);
+  before.forEach((value, i) => near(after[i], value, 0.5));
+  assert.equal(camera.strayed(), null);
 });
 
 test('coming closer keeps the ground that is under the finger', () => {
@@ -138,7 +153,7 @@ test('from afar a unit is drawn twice its size at most, and at its size outdoors
   camera.seeUnits([unit]);
   camera.compute(0);
   assert.equal(camera.growthOf(unit), 1);
-  camera.seeFromHelicopter(() => false);
+  camera.seeFromUnit();
   camera.compute(0);
   assert.equal(camera.growthOf(unit), 1);
 });

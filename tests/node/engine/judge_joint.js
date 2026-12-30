@@ -65,7 +65,8 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
   if (members.length > 1 && seen?.members.length !== members.length) say('J15 not all of them on the timeline', '', seen?.members.length);
   if (seen?.members.some((m) => m.isOld)) say('J15 old at once', seen.members.find((m) => m.isOld).group.name);
   const asked = order.players.flights.filter((f) => f.groupId === undefined).length;
-  const lost = refused.filter((r) => ['NO_STAND', 'NOT_FLYABLE', 'NOT_FOUND', 'ENEMY_BASE'].includes(r.code)).length;
+  const lost = refused.filter((r) => ['NO_STAND', 'NOT_FLYABLE', 'NOT_FOUND', 'ENEMY_BASE', 'SUPPORT_GONE'].includes(r.code)
+    || (r.code === 'FLIGHT_WITHOUT' && r.params.what === 'flight')).length;
   if (members.filter((m) => m.group.meta?.source === 'generated').length < asked - lost) say('J1 a flight is missing');
   return wrong;
 }
@@ -149,7 +150,8 @@ function checkClock(member, { team, after, order, told, say }) {
   if (crew === 'players' && kmh < 50) say('J2 no pace', name);
 }
 
-function checkPlace({ name, role, atS, onStationS, group, way, targetId }, { after, all, circles, told, terrain, tables, order, say }) {
+function checkPlace({ name, role, atS, onStationS, group, way, targetId, forId },
+  { after, all, circles, told, terrain, tables, order, say }) {
   const { route } = group;
   if (route.some((p) => terrain.ground(p) === 'outside')) say('J3 off the map', name);
   if (group.category === 'plane') {
@@ -164,7 +166,9 @@ function checkPlace({ name, role, atS, onStationS, group, way, targetId }, { aft
   if (inside && !told.has('NO_FREE_SKY')) say(`J6 ${role} in range`, name, Math.round(distance(a, inside)));
   const { objective } = after.meta.generator.summary;
   const middle = track[10];
-  if (role === 'cap' && !told.has('NO_FREE_SKY') && distance(middle, objective) > 75000) say('J6 too far to cover', name);
+  // one that is there for a flight is near what that one goes for: `judge_support.js`
+  const isForAll = role === 'cap' && forId === undefined && !told.has('NO_FREE_SKY');
+  if (isForAll && distance(middle, objective) > 75000) say('J6 too far to cover', name);
   const [least, most] = group.category === 'plane' ? [29000, 51000] : [7000, 13000];
   if (role === 'cap' && (distance(a, b) < least || distance(a, b) > most) && !told.has('NO_FREE_SKY')) say('J6 length', name);
   if (role !== 'sead') return;
@@ -199,8 +203,10 @@ function checkOrder({ team: { atS: H }, members, told, say }) {
   const hours = main.filter((m) => m.crew === 'ai').map((m) => m.atS);
   if (new Set(hours).size < hours.length || Math.max(...hours, H) > H + main.length * MIN) say('J4 over the objective', '', hours.join());
   const hasRotors = main.some((m) => m.group.category === 'helicopter');
+  // who serves a flight that somebody holds goes by its hour: `judge_support.js` looks at that
+  const isOfAnother = ({ forId }) => members.some(({ group: { id, meta } }) => id === forId && (meta.touched || meta.locked));
   // nobody waits for a flight whose own hour the session does not hold
-  members.filter((m) => !main.includes(m) && !m.lateS).forEach(({ name, role, onStationS, untilS, group }) => {
+  members.filter((m) => !main.includes(m) && !m.lateS && !isOfAnother(m)).forEach(({ name, role, onStationS, untilS, group }) => {
     const [from, until] = [(H - onStationS) / MIN, (untilS - H) / MIN];
     if (role === 'sead' && (from < 7.9 || until < 4.9 || until > 10.1)) say('J4 sead', name, `${from.toFixed(1)} ${until.toFixed(1)}`);
     if (role === 'cap' && (from < 7.9 || until < 4.9 || until > 20.1)) say('J4 cap', name, `${from.toFixed(1)} ${until.toFixed(1)}`);

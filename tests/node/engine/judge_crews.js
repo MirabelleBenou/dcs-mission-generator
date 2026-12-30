@@ -94,20 +94,24 @@ function checkDeeds({ name, type, role, crew, atS, targetId, group }, { after, s
 }
 
 /** Between the objective and the enemy, or it is said; and it is not said for nothing. */
-function checkSky({ name, type, role, atS, onStationS, group, way }, { objective, members, team, told, say }) {
+function checkSky({ name, type, role, atS, onStationS, group, way, forId }, { objective: its, all, members, team, told, say }) {
   if (role !== 'cap' || atS !== undefined || group.category !== 'plane') return;
   const i = way.at.findIndex((s) => Math.abs(s - onStationS) < 61);
   if (i < 1 || !group.route[i + 1] || told('NO_FREE_SKY', type)) return;
   const [a, b] = [group.route[i], group.route[i + 1]], middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   const home = members.find((m) => m.atS === team.atS)?.group.route[0];
   if (!home) return;
+  // one that is there for a flight is between the enemy and what that one goes for
+  const served = forId === undefined ? undefined : members.find((m) => m.group.id === forId);
+  const over = served?.group.route.find((p) => ['OBJ', 'TGT'].includes(p.name));
+  const objective = over ?? all.find(({ id }) => id === served?.targetId) ?? its;
   const deg = between(heading(objective, middle), heading(home, objective)), metres = distance(objective, middle);
   if (deg > BEHIND_DEG && !told('SKY_BEHIND', type)) say('K3 behind the helicopters', name, `${Math.round(deg)} ${Math.round(metres)}`);
   if (metres > FAR_M && !told('SKY_BEHIND', type) && !told('SKY_FURTHER', type)) say('K3 far', name, Math.round(metres));
 }
 
 /** Never what sees with its eyes; never a gun, as long as missiles that a radar guides cover the objective or somebody's way. */
-function checkHunt({ name, type, role, atS, targetId, group }, { all, order, site, members, objective, told, tables, say }) {
+function checkHunt({ name, type, role, atS, targetId, group, forId }, { all, order, site, members, objective, told, tables, say }) {
   if (role !== 'sead' || atS !== undefined) return;
   const { units } = tables.threatWeights;
   const radarOf = (g) => Math.max(...g.units.map((u) => (!units[u.type]?.radarM || BY_EYE.test(u.type) ? 0
@@ -116,8 +120,12 @@ function checkHunt({ name, type, role, atS, targetId, group }, { all, order, sit
   const rank = told('NO_RADAR_TO_HUNT', type) || !hunted ? 0 : radarOf(hunted);
   if (!rank && !told('NO_RADAR_TO_HUNT', type)) say('K2 hunts what has no radar', name, hunted?.units.map((u) => u.type).join());
   if (rank === 2 || members.filter((m) => m.role === 'sead').length > 1) return;
-  const main = members.filter((m) => m.atS !== undefined && m.targetId === undefined);
-  const isWithin = (g, metres) => distance(g, objective) < metres || main.some((m) => m.way.places.some((p) => distance(p, g) < metres));
+  // one that serves a flight whose author sends it elsewhere hunts what threatens that one, and not what stands at the objective
+  const served = members.find((m) => m.group.id === forId), isElsewhere = Boolean(served) && served.atS === undefined
+    && (served.group.meta.touched || served.group.meta.locked);
+  const main = isElsewhere ? [served] : members.filter((m) => m.atS !== undefined && m.targetId === undefined);
+  const isWithin = (g, metres) => (!isElsewhere && distance(g, objective) < metres)
+    || main.some((m) => m.way.places.some((p) => distance(p, g) < metres));
   const left = all.find((g) => g.side !== order.side && g.category === 'vehicle' && g !== group && !drives(g) && radarOf(g) === 2
     && isWithin(g, Math.max(...g.units.map((u) => units[u.type]?.rangeM ?? 0)) - 300));
   if (left) say('K2 leaves the radar', name, left.name);

@@ -71,7 +71,8 @@ export function createGenerator(app, terrain) {
   };
   app.onChange(what => {
     if (what === 'selection' && app.session?.selection.get()) isOpen = false;
-    if (what === 'mission') [order, isOpen, wish, training] = [freshOrder(), false, null, null];
+    // « Fermer » leaves no mission: what was composed for the flights is still there for the next one
+    if (what === 'mission') [order, isOpen, wish, training] = [app.store ? freshOrder() : composed(order), false, null, null];
   });
 
   // ---- the terrain may still be on its way: the draw then waits for it, and the button says how far it is
@@ -193,7 +194,7 @@ function place(app, form, tries = {}) {
     ?? blankMission(tables, { theatre: theatre(), date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
   const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
-  const isAsked = form.withFlights && !flightsThere(state, form.side).length;
+  const isAsked = !flightsThere(state, form.side).length;
   const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
   const batch = { label: 'op.generate', operations: [...withPlaces(drawn.operations, asked, state),
     ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };
@@ -204,6 +205,9 @@ function place(app, form, tries = {}) {
   if (isAsked) noteTypes(form.flights.filter(({ type, cast }) => type && !cast).map(({ type }) => type));
   return '';
 }
+
+const composed = ({ side, period, sessionMin, flights, expected, kind }) =>
+  ({ ...freshOrder(), side, period, sessionMin, flights, expected, kind });
 
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
 

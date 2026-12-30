@@ -1,4 +1,4 @@
-"""« Vol principal »: whoever makes the mission has nothing to choose, and the device remembers the mission, never the aircraft."""
+"""« Vols des joueurs »: whoever makes the mission has nothing to choose, and the device remembers the mission, never the aircraft."""
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
@@ -12,9 +12,15 @@ def generate(mission):
 
 
 def coming(mission):
-    """The roles of those who come, and in what."""
-    flights = mission.page.locator('.mg-panel [data-fold^="order.flight."] .ui-sum').all_inner_texts()
-    return [line.replace('\u00a0', ' ') for line in flights]
+    """In what the AI comes, for the flights of players and then for nobody in particular."""
+    lines = [*mission.page.locator('.mg-support .mg-section-title').all_inner_texts(),
+             *mission.page.locator('.mg-panel [data-fold^="order.other."] > .ui-fa-box .ui-sum').all_inner_texts()]
+    return [line.replace('\u00a0', ' ') for line in lines]
+
+
+def asked(mission):
+    """What the order of the last draw says of each flight."""
+    return mission.page.evaluate('missionGenerator.store.state.meta.generator.order.players.flights')
 
 
 def said(mission):
@@ -37,41 +43,46 @@ def test_the_first_visit_generates_at_once(online, width, touch):
     page, press = mission.page, lambda button: button.tap() if touch else button.click()
     mission.start('generate', flown=None)
     folds = page.locator('.mg-panel [data-fold]').evaluate_all('list => list.map(one => one.dataset.fold)')
-    order = [f'order.{name}' for name in ('mission', 'main', 'flights', 'objective', 'enemy', 'seed')]
+    order = [f'order.{name}' for name in ('mission', 'players', 'others', 'objective', 'enemy', 'seed')]
     assert [name for name in folds if name in order] == order
     assert said(mission) == 'Frappe, bleu, guerre froide, 90 min' and mission.field('order.type.0').input_value() == ''
-    assert mission.summary('order.main').replace('\u00a0', ' ') == '2 × au choix du tirage (joueurs)'
-    assert not any(mission.field(f'order.compose.{name}').is_disabled() for name in ('alone', 'supported', 'full'))
+    assert mission.summary('order.players').replace('\u00a0', ' ') == '2 × au choix du tirage, attaque, sans soutien'
+    boxes = [mission.field(f'order.support.0.{role}') for role in ('cap', 'sead', 'escort')]
+    assert not any(box.is_checked() or box.is_disabled() for box in boxes)
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
-    press(mission.field('order.compose.full'))
-    assert [line.split(' (')[-1] for line in coming(mission)] == ['CAP, IA)', 'SEAD, IA)']
+    press(boxes[0])
+    press(boxes[1])
+    assert len(coming(mission)) == 2 and all(line.endswith(', au choix du tirage') for line in coming(mission))
     mission.order('FIRST-1')
     assert generate(mission).inner_text() == mission.text('order.generate')
     press(generate(mission))
     page.wait_for_function('missionGenerator.store')
-    [first, *others] = page.evaluate('missionGenerator.store.state.meta.generator.order.players.flights')
-    assert first['role'] == 'strike' and 'crew' not in first and len(others) == 2
+    [first, *others] = asked(mission)
+    assert first['role'] == 'strike' and 'crew' not in first
+    assert [(one['role'], one['crew'], one['for']) for one in others] == [('cap', 'ai', 0), ('sead', 'ai', 0)]
     # its card says what was drawn, and it can go back to the draw
     drawn = page.evaluate('missionGenerator.store.state.meta.generator.order.form.flights[0]')
     open_order(mission)
     assert mission.field('order.type.0').input_value() == drawn['type'] and drawn['cast']
-    assert mission.field('order.compose.full').get_attribute('aria-pressed') == 'true'
+    assert boxes[0].is_checked() and boxes[1].is_checked()
     mission.choose('order.type.0', '')
-    assert 'au choix du tirage' in mission.summary('order.main') and mission.field('order.role.0').count() == 0
+    assert 'au choix du tirage' in mission.summary('order.players') and mission.field('order.role.0').input_value() == ''
     assert page.evaluate(OVERFLOW) == []
 
 
 @BOTH
 @pytest.mark.parametrize('aircraft, role, side, period', FLOWN)
-def test_whatever_the_main_flight_is_the_others_do_the_rest(online, width, touch, aircraft, role, side, period):
+def test_whatever_the_players_fly_the_ai_does_what_makes_sense_for_it(online, width, touch, aircraft, role, side, period):
     mission = online(width, 844, touch=touch).with_terrain()
     page, press = mission.page, lambda button: button.tap() if touch else button.click()
     mission.start('generate', flown=dict(type=aircraft, count=3, side=side, period=period))
     mission.choose('order.role.0', role)
-    press(mission.field('order.compose.full'))
-    roles = [line.split(' (')[-1].split(',')[0] for line in coming(mission)]
-    wanted = {'cap': ['attaque', 'SEAD'], 'support': ['attaque', 'CAP', 'SEAD'], 'strike': ['CAP', 'SEAD']}[role]
-    assert roles == wanted and all(line.startswith('2 × ') and line.endswith('IA)') for line in coming(mission))
+    wanted = {'cap': ['sead'], 'support': ['cap', 'sead'], 'strike': ['cap', 'sead', 'escort']}[role]
+    names = page.locator('.mg-panel [name^="order.support.0."]').evaluate_all('list => list.map(({ name }) => name)')
+    assert names == [f'order.support.0.{one}' for one in wanted]
+    for name in names:
+        press(mission.field(name))
+    assert len(coming(mission)) == len(wanted) and all(line.startswith('2 × ') for line in coming(mission))
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     generate(mission).click()
     page.wait_for_function('missionGenerator.store')
@@ -96,9 +107,9 @@ def test_a_helicopter_can_come_out_of_the_draw_for_the_red_side(online):
         mission.order(seed)
         generate(mission).click()
         page.wait_for_function('seed => missionGenerator.store?.state.meta.generator.order.seed === seed', arg=seed)
-        [main] = page.evaluate('missionGenerator.store.state.meta.generator.order.form.flights')
-        assert main['role'] == 'support'
-        drawn.add(main['type'])
+        [flight] = asked(mission)
+        assert flight['role'] == 'support'
+        drawn.add(flight['type'])
         if drawn & {'Mi-24P', 'Mi-8MT'}:
             return
         open_order(mission)
@@ -114,22 +125,44 @@ def test_an_aircraft_that_attacks_nothing_is_said_and_a_touch_adds_the_attack(on
     warning = page.locator('.mg-panel').get_by_text(mission.text('order.noAttack'))
     assert warning.is_visible() and page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     press(mission.field('order.noAttack.add'))
-    assert warning.count() == 0 and [line.split(' (')[-1] for line in coming(mission)] == ['attaque, IA)']
+    assert warning.count() == 0 and mission.summary('order.others').endswith(', attaque')
 
 
-@pytest.mark.parametrize('year, known, unknown', [(1960, {'F-100D', 'F-86F'}, 'SEAD'), (2010, None, None)])
-def test_the_year_of_an_open_mission_casts_the_aircraft(online, year, known, unknown):
+@pytest.mark.parametrize('year, known, lacks', [(1960, {'F-100D', 'F-86F'}, True), (2010, None, False)])
+def test_the_year_of_an_open_mission_casts_the_aircraft(online, year, known, lacks):
     mission = online().with_terrain()
     mission.start('blank')
     mission.page.wait_for_function('missionGenerator.store')
     mission.ask('set_date_time', date=f'{year}-06-01')
     generate(mission).click()
     mission.fly('F-86F Sabre' if year < 1970 else 'A-10C', 2, 'blue', 'coldWar')
-    mission.field('order.compose.full').click()
-    models = {line.split('× ')[1].split(' (')[0] for line in coming(mission)}
+    for role in ('cap', 'escort'):
+        mission.field(f'order.support.0.{role}').click()
+    models = {line.split('× ')[1].split(',')[0] for line in coming(mission)}
     assert models and (known is None or models <= known)
-    card = mission.field('order.compose.full').inner_text()
-    assert ('1965' in card) == (unknown is not None) and mission.page.evaluate(OVERFLOW) == []
+    box = mission.field('order.support.0.sead')
+    why = mission.page.get_by_text(mission.text('order.supports.missing.blue', year=1965))
+    assert box.is_disabled() == lacks == (why.count() == 1) and mission.page.evaluate(OVERFLOW) == []
+
+
+@BOTH
+def test_two_f100_that_attack_with_a_cover_take_four_touches(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page, press = mission.page, lambda button: button.tap() if touch else button.click()
+    mission.start('generate', flown=None)
+    mission.choose('order.type.0', 'F-100D')
+    press(mission.field('order.support.0.cap'))
+    assert mission.summary('order.players').replace('\u00a0', ' ') == '2 × F-100D, attaque, avec couverture'
+    press(generate(mission))
+    page.wait_for_function('missionGenerator.store')
+    [attack, cover] = asked(mission)
+    assert (attack['type'], attack['role'], cover['role'], cover['for'], cover['crew']) == ('F-100D', 'strike', 'cap', 0, 'ai')
+    if touch:
+        mission.tab('mission')
+    names = [flight['name'] for flight in page.evaluate('missionGenerator.store.state.meta.generator.summary.package.flights')]
+    under = page.locator('.mg-time-line.mg-serves')
+    assert under.count() == 1 and mission.text('serves.cap', name=names[0]) in under.inner_text()
+    assert not page.get_by_text('principal').count()
 
 
 def test_the_tool_of_the_map_asks_for_an_aircraft_once(online):

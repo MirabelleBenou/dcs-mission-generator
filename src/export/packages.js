@@ -75,6 +75,7 @@ function packedTeam({ team: { atS, commonMhz, isOld, members }, startS }, { titl
     aircraft: member.models,
     role: member.role,
     crew: member.crew,
+    ...(member.served && { serves: member.served.name }),
     airdrome: member.base?.name ?? null,
     ...(!member.isOld && hoursOf(member)),
     frequency: member.frequencyMhz,

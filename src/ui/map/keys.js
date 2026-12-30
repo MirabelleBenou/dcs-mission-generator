@@ -23,7 +23,7 @@ export function listenToKeyboard(app, tapMiddle) {
 }
 
 /** One thing at a time: the place that is offered, the tool, the points, then one step back in what is in hand. */
-function leave(session) {
+export function leave(session) {
   const { selection, many, tool, offer } = session, { name, options } = tool.get();
   if (offer.get()) offer.set(null);
   else if (name !== 'choose') tool.set('choose');

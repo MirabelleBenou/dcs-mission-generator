@@ -1,4 +1,4 @@
-"""Several flights that work together: the sets that fill the cards, the hours of each on the timeline, and the same in the briefing."""
+"""Several flights that work together: what the AI does for each, the hours of each on the timeline, and the same in the briefing."""
 import json
 import math
 import re
@@ -19,9 +19,10 @@ def cards(mission):
     return found
 
 
-def pressed(mission):
-    names = mission.page.locator('.mg-presets [aria-pressed=true]').evaluate_all('list => list.map(({ name }) => name)')
-    return [name.removeprefix('order.compose.') for name in names]
+def ticked(mission, index=0):
+    """What the AI does for the flight at a place of the order."""
+    boxes = mission.page.locator(f'.mg-panel [name^="order.support.{index}."]:checked')
+    return [name.split('.')[-1] for name in boxes.evaluate_all('list => list.map(({ name }) => name)')]
 
 
 def test_the_flight_that_was_said_is_alone_when_nothing_else_was_touched(online):
@@ -35,29 +36,40 @@ def test_the_flight_that_was_said_is_alone_when_nothing_else_was_touched(online)
 
 
 @pytest.mark.parametrize('width, touch, language', [(390, True, 'fr'), (1024, True, 'en'), (1440, False, 'fr')])
-def test_a_set_fills_the_cards_and_they_can_still_be_changed(online, width, touch, language):
+def test_a_box_brings_what_the_ai_does_for_a_flight_and_it_can_still_be_changed(online, width, touch, language):
     mission = online(width, 844, touch=touch, language=language).with_terrain()
-    page = mission.page
+    page, press = mission.page, lambda name: mission.field(name).tap() if touch else mission.field(name).click()
     mission.start('generate')
-    mission.unfold()
-    assert pressed(mission) == ['alone'] and cards(mission) == ['4 Mi-24P']
-    full = mission.field('order.compose.full')
-    full.tap() if touch else full.click()
-    roles = lambda: [card.split()[-1] for card in cards(mission)[1:]]
-    models = lambda: [card.split()[1] for card in cards(mission)[1:]]
-    assert pressed(mission) == ['full'] and roles() == ['strike', 'cap', 'sead'] and cards(mission)[0] == '4 Mi-24P'
-    western = models()
+    mission.choose('order.type.0', 'F-4E-45MC')
+    assert ticked(mission) == [] and mission.text('order.with.nobody') in mission.summary('order.players')
+    for role in ('cap', 'sead', 'escort'):
+        press(f'order.support.0.{role}')
+    assert ticked(mission) == ['cap', 'sead', 'escort']
+    line = mission.summary('order.players')
+    assert all(mission.text(f'order.with.{role}') in line for role in ('cap', 'sead', 'escort')), line
+    # a line says in what each one comes, and that nobody chose it
+    comes = page.locator('.mg-support .mg-section-title')
+    assert [text.endswith(mission.text('order.any')) for text in comes.all_inner_texts()] == [True] * 3
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
-    mission.field('order.side=red').click()                           # what the East flew that year, which had nothing for SEAD
-    assert pressed(mission) == ['full'] and roles() == ['strike', 'cap'] and not set(models()) & set(western)
-    assert mission.text('order.compose.missing.red', role='SEAD', year=1990) in full.inner_text()
-    mission.field('order.period=modern').click()
-    assert roles() == ['strike', 'cap', 'sead'] and models()[2] == 'Su-25T'
-    before = cards(mission)
+    models = lambda: page.evaluate("[...document.querySelectorAll('.mg-support .mg-section-title')].map(e => e.innerText.split(',')[0])")
+    western = models()
+    press('order.side=red')                                           # what the East flew that year, which had nothing against radars
+    assert ticked(mission) == ['cap', 'escort'] and not set(models()) & set(western)
+    assert mission.field('order.support.0.sead').is_disabled()
+    assert page.get_by_text(mission.text('order.supports.missing.red', year=1990)).is_visible()
+    press('order.period=modern')
+    press('order.support.0.sead')
+    assert ticked(mission) == ['cap', 'sead', 'escort']
+    mission.unfold()
     mission.fill('order.count.1', 4)
-    assert pressed(mission) == []
-    mission.field('order.side=blue').click()                          # the cards that somebody changed are his
-    assert cards(mission) == [before[0], before[1].replace('2 ', '4 ', 1), *before[2:]]
+    mission.choose('order.type.1', 'MiG-29A')
+    assert mission.text('order.any') not in comes.first.inner_text() and comes.first.inner_text().startswith('4')
+    # whoever holds the sky has nobody above him, and no company
+    mission.choose('order.role.0', 'cap')
+    assert ticked(mission) == ['sead'] and mission.field('order.support.0.cap').count() == 0
+    mission.choose('order.role.0', '')
+    assert ticked(mission) == ['sead'] and mission.field('order.support.0.escort').is_visible()
+    assert page.evaluate(OVERFLOW) == []
 
 
 FOLDED = '[data-fold="mission.timeline"] .ui-fold-head[aria-expanded=false]'
@@ -79,8 +91,14 @@ def test_the_timeline_fits_the_screen_and_a_bar_chooses_its_flight(online, width
     if width < 1024:
         mission.tab('mission')
     team = page.evaluate('missionGenerator.store.state.meta.generator.summary.package')
-    arriving = [flight['name'] for flight in sorted(team['flights'], key=lambda flight: flight['onStationS'])]
-    assert lines(mission).locator('b').all_inner_texts() == arriving and len(arriving) == 4
+    arriving = sorted(team['flights'], key=lambda flight: flight['onStationS'])
+    # each flight in the order in which it arrives, and under it what the AI does for it
+    ranks = [name for one in arriving if 'forId' not in one
+             for name in (one['name'], *(other['name'] for other in arriving if other.get('forId') == one['groupId']))]
+    assert lines(mission).locator('b').all_inner_texts() == ranks and len(ranks) == 4
+    served = next(one['name'] for one in arriving if one['slot'] == 'flight1')
+    under = page.locator('.mg-time-line.mg-serves').all_inner_texts()
+    assert len(under) == 2 and all(mission.text(f'serves.{role}', name=served) in '\n'.join(under) for role in ('cap', 'sead'))
     assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     # each bar is inside its line, and H is in the middle of all of them
     for bar in page.locator('.mg-time-bar').all():
@@ -122,10 +140,10 @@ def outside(frame, spots):
 
 
 def fly_by_themselves(mission):
-    """All the flights of the order but the first one go to the AI."""
-    mission.unfold()                                                  # several flights are a line each
-    for i in (1, 2, 3):
-        mission.field(f'order.crew.{i}=ai').click()
+    """Three flights of the AI that serve nobody in particular: each has its base to choose."""
+    for i, role in enumerate(('strike', 'cap', 'sead'), 1):
+        mission.field('order.addOther').click()
+        mission.choose(f'order.role.{i}', role)
 
 
 @pytest.mark.parametrize('width, touch, way', [(1440, False, 'read'), (1440, False, 'profile'), (1024, True, 'edit'), (390, True, 'read')])
@@ -136,7 +154,7 @@ def test_a_draw_is_shown_whole_with_the_flights_of_the_ai(online, width, touch, 
         page.locator('#btn-display').click()
         page.locator('#dsp-panel [data-k=profile]').click()
         page.keyboard.press('Escape')
-    draw_together(mission, before=fly_by_themselves)
+    draw_together(mission)
     if way == 'edit':
         mission.edit()
         mission.button('order.again').click()
@@ -268,7 +286,7 @@ def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_na
     main = main_flight(mission)
     for chosen in (None, *sorted(flights)):
         if chosen:
-            lines(mission).filter(has_text=chosen).click()
+            lines(mission).filter(has=page.locator('b', has_text=chosen)).click()
             page.wait_for_timeout(100)
         said, talks = names_on(mission), chosen or main
         assert said.count('WP1') <= 1, chosen
@@ -284,9 +302,10 @@ def test_the_timeline_reads_in_each_theme_without_its_colours(online):
     page = mission.page
     draw_together(mission)
     mission.tab('mission')
-    first = lines(mission).nth(0)
-    # the role is a sign and a word, the hours are words: nothing is only a colour
-    assert first.locator('svg').count() == 1 and mission.text('order.role.cap.short') in first.inner_text()
+    lines(mission)
+    first = page.locator('.mg-time-line.mg-serves').first
+    # the role is a sign and words, the hours are words: nothing is only a colour
+    assert first.locator('svg').count() == 1 and mission.text('serves.cap', name='FLT-') in first.inner_text()
     assert re.search(r'\d\d:\d\d – \d\d:\d\d', first.inner_text())
     found = {theme: wrong for theme in THEMES if not set_theme(page, theme) and (wrong := page.evaluate(CONTRAST))}
     assert found == {}
@@ -363,7 +382,7 @@ def test_a_forward_pad_or_a_base_one_puts_the_other_out_and_the_line_says_why(on
     rayak = base.locator('option', has_text='Rayak').first.get_attribute('value')
     mission.choose('order.base.0', rayak)
     assert not pad.is_checked()
-    assert mission.page.get_by_text(mission.text('order.farp.based', list='Vol principal, Rayak')).is_visible()
+    assert mission.page.get_by_text(mission.text('order.farp.based', list='Vol 1, Rayak')).is_visible()
     assert mission.page.evaluate(OVERFLOW) == []
     pad.set_checked(True)
     assert base.input_value() == '' and pad.is_checked()
@@ -420,28 +439,40 @@ def test_too_far_for_helicopters_the_first_thing_said_has_the_pad_in_one_touch(o
     assert mission.field('order.farp').is_checked()
 
 
-def test_the_flights_are_a_line_each_on_a_phone_and_the_one_that_is_added_is_open(online):
+def test_the_flights_are_a_line_each_once_there_are_several_and_the_one_that_is_added_is_open(online):
     mission = online(390, 844, touch=True).with_terrain()
     page = mission.page
     mission.start('generate')
-    mission.field('order.compose.full').tap()
-    rows = page.locator('[data-fold^="order.flight."]')
-    assert rows.count() == 3 and page.locator('.mg-panel [name^="order.type."]').count() == 1      # and « Vol principal » above
-    first, last, panel = rows.first.bounding_box(), rows.last.bounding_box(), page.locator('.mg-panel').bounding_box()
-    assert last['y'] + last['height'] - first['y'] < panel['height'] / 2                       # all of them at a glance
-    mission.field('order.addFlight').tap()
-    opened = lambda: rows.locator('.ui-fold-head').evaluate_all("list => list.map(head => head.getAttribute('aria-expanded') === 'true')")
-    assert opened() == [False] * 3 + [True] and mission.field('order.type.4').count() == 1
-    mission.choose('order.type.4', 'UH-1H')
-    # the ones after a flight that goes take its place, and stay as they were
+    rows = page.locator('[data-fold^="order.flight."]:not([data-fold$=".base"])')
+    opened = lambda: rows.locator('> .ui-fa-box .ui-fold-head').evaluate_all(
+        "list => list.map(head => head.getAttribute('aria-expanded') === 'true')")
+    assert opened() == [True]                                         # one alone is there to be filled in
+    mission.field('order.support.0.cap').tap()
+    for aircraft in ('A-10A', 'UH-1H', 'F-4E-45MC'):
+        mission.field('order.addFlight').tap()
+        page.locator('.mg-panel [name^="order.type."]').last.evaluate(
+            "(list, value) => { list.value = value; list.dispatchEvent(new Event('change', { bubbles: true })); }", aircraft)
     mission.fold('order.flight.1')
-    page.locator('[name="order.removeFlight.1"]').tap()
-    assert opened() == [False] * 2 + [True] and mission.field('order.type.3').input_value() == 'UH-1H'
-    # what was made by hand is replaced by a set in one touch, and comes back in one touch
-    mission.field('order.compose.alone').tap()
-    assert cards(mission) == ['4 Mi-24P']
-    page.locator('#toast').get_by_text(mission.text('order.compose.back')).tap()
-    assert rows.count() == 3 and pressed(mission) == []
+    mission.fold('order.flight.2')
+    assert opened() == [False] * 3 + [True] and rows.count() == 4
+    titles = rows.locator('> .ui-fa-box .mg-section-title').all_inner_texts()
+    assert titles == [mission.text('order.flight', index=i) for i in (1, 2, 3, 4)], 'all of the same rank'
+    first, third, panel = rows.first.bounding_box(), rows.nth(2).bounding_box(), page.locator('.mg-panel').bounding_box()
+    assert third['y'] + third['height'] - first['y'] < panel['height'] / 2                     # all of them at a glance
+    # the ones after a flight that goes take its place, and stay as they were; its support goes with it
+    mission.fold('order.flight.0')
+    page.locator('[name="order.removeFlight.0"]').tap()
+    assert opened() == [False] * 2 + [True] and 'F-4E' in rows.last.locator('.ui-sum').first.inner_text()
+    line = mission.summary('order.players')
+    assert mission.text('order.with.cap') not in line and line.count(mission.text('order.with.nobody')) == 3
+    # nobody at all is an order too: the flight leads make theirs in Mission Plan
+    for _ in range(3):
+        head = rows.first.locator('> .ui-fa-box .ui-fold-head')
+        if head.get_attribute('aria-expanded') == 'false':
+            head.tap()
+        page.locator('.mg-panel [name="order.removeFlight.0"]').tap()
+    assert rows.count() == 0 and mission.field('order.expected').is_visible() and mission.field('order.addFlight').is_visible()
+    assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
 
 
 @pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
@@ -453,11 +484,8 @@ def test_who_keeps_the_sky_ticks_the_enemy_fighters_and_the_box_is_obeyed(online
     box = mission.field('order.fighters')
     said = lambda key, who='cap': page.locator('.mg-panel').get_by_text(mission.text(key, who=mission.text(f'order.foes.{who}')))
     assert not box.is_checked() and said('order.foes').count() == 0
-    mission.field('order.compose.supported').click()
+    mission.field('order.support.0.cap').click()
     assert box.is_checked() and said('order.foes').is_visible()
-    # the planes that go with the helicopters are for the AI, and the line says who flies
-    told = [mission.summary('order.main'), *page.locator('.mg-panel [data-fold^="order.flight."] .ui-sum').all_inner_texts()]
-    assert [mission.text(f'order.crew.{who}.short') in line for who, line in zip(('players', 'ai', 'ai'), told, strict=True)] == [True] * 3
     box.uncheck()
     assert said('order.foes.none').count() == 2                        # beside the flights, and under the box
     assert page.evaluate(OVERFLOW) == []
@@ -473,8 +501,9 @@ def test_who_keeps_the_sky_ticks_the_enemy_fighters_and_the_box_is_obeyed(online
     mission.button('list.changeOrder').click()
     mission.unfold()
     assert not box.is_checked()
-    mission.choose('order.type.1', 'F-15C')
-    mission.choose('order.role.1', 'escort')
+    mission.field('order.addOther').click()
+    assert not box.is_checked()
+    mission.choose('order.role.2', 'escort')
     assert box.is_checked()
 
 

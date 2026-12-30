@@ -13,22 +13,26 @@ const RUNWAY = '#a9a396', ROAD = '#f1e8d6', ROAD_EDGE = 'rgba(98, 76, 52, .62)';
 const ROAD_M = 7.6, ROAD_WITH_EDGE_M = 11;
 const DRAWN_ROAD_M = 25, DRAWN_WALL_M = 7;     // how much of the map a road and a wall cover, with their outlines
 const TRACK = [205, 178, 138];                 // a road that the terrain file does not know is only made quieter
+const BAND = 32 * MAP_PX;
+const LIGHTER = Uint8ClampedArray.from({ length: 256 }, (_, value) => 25 + 230 * (value / 255) ** 0.82);
 const QUIET = 0.62;                            // what is left of the colours: the sides must stand out
 
 /**
  * @param {{ base: { canvas: HTMLCanvasElement, layer: string } | null, terrain: Object|null, centre: { x: number, y: number },
  *   buildings: import('./buildings.js').Building[], roads: { points: { x: number, y: number }[] }[] }} place  `base`: what pictureOfGround
  *   of rp.js gives
- * @returns {{ picture: HTMLCanvasElement, country: number[], isWood: (x: number, z: number) => boolean }}  `country`: its mean colour, from
- *   0 to 1
+ * @param {import('./breath.js').Breathe} breathe
+ * @returns {Promise<{ picture: HTMLCanvasElement, country: number[], isWood: (x: number, z: number) => boolean }>}  `country`: its mean
+ *   colour, from 0 to 1
  */
-export function paintGround({ base, terrain, centre, buildings, roads }) {
+export async function paintGround({ base, terrain, centre, buildings, roads }, breathe) {
   const work = sheet(MAP_PX), gameMap = base?.layer === 'dcs';
   const lines = roads.map(({ points }) => points.map(point => toView(centre, point)));
   let isWood = (x, z) => terrain?.ground(toDcs(centre, { x, z })) === 'forest';
   paintCells(work, terrain, centre);
   if (base) work.pen.drawImage(base.canvas, 0, 0, MAP_PX, MAP_PX);
-  if (gameMap) isWood = cleanGameMap(work, lines, buildings);
+  await breathe();
+  if (gameMap) isWood = await cleanGameMap(work, lines, buildings, breathe);
   const { canvas, pen, pxPerM } = sheet(PICTURE_PX);
   pen.imageSmoothingQuality = 'high';
   pen.drawImage(work.canvas, 0, 0, PICTURE_PX, PICTURE_PX);
@@ -40,6 +44,13 @@ export function paintGround({ base, terrain, centre, buildings, roads }) {
     fillFootprints({ pen, pxPerM }, buildings, aroundM, shade);
   }
   return { picture: canvas, country: meanColour(work.canvas), isWood };
+}
+
+/** A ground without anything on it. @returns {{ picture: HTMLCanvasElement, country: number[] }} */
+export function plainGround() {
+  const work = sheet(MAP_PX);
+  paintCells(work, null);
+  return { picture: work.canvas, country: meanColour(work.canvas) };
 }
 
 /** The map around the table, in the same tones. @param {{ canvas: HTMLCanvasElement, layer: string }} base @returns {HTMLCanvasElement} */
@@ -110,34 +121,46 @@ function meanColour(canvas) {
 // ---- the map of DCS
 
 /** Takes away what the view draws itself, quietens the colours, and gives the woods: the olive green of the map. */
-function cleanGameMap(work, lines, buildings) {
+async function cleanGameMap(work, lines, buildings, breathe) {
   const { pen } = work, image = pen.getImageData(0, 0, MAP_PX, MAP_PX), { data } = image;
   const mask = sheet(MAP_PX);
   strokeLines(mask, lines, DRAWN_ROAD_M, '#fff');
   fillFootprints(mask, buildings, DRAWN_WALL_M, '#fff');
-  const holes = holesOf(data, mask.pen.getImageData(0, 0, MAP_PX, MAP_PX).data), woods = holes.map(hole => 1 - hole);
-  fillHoles(data, holes);
-  for (let i = 0; i < woods.length; i++) if (woods[i] && !isOlive(data, i * 4)) woods[i] = 0;
-  quieten(data);
+  await breathe();
+  const { data: covered } = mask.pen.getImageData(0, 0, MAP_PX, MAP_PX), holes = new Uint8Array(MAP_PX * MAP_PX);
+  await inBands(breathe, (from, to) => findHoles(holes, data, covered, from, to));
+  const woods = holes.map(hole => 1 - hole);
+  await fillHoles(data, holes, breathe);
+  await inBands(breathe, (from, to) => {
+    for (let i = from; i < to; i++) if (woods[i] && !isOlive(data, i * 4)) woods[i] = 0;
+    quieten(data, from, to);
+  });
   pen.putImageData(image, 0, 0);
   return (x, z) => woods[Math.floor(onSheet(z, work.pxPerM)) * MAP_PX + Math.floor(onSheet(x, work.pxPerM))] === 1;
+}
+
+/** The whole picture, some rows at a time. @param {(from: number, to: number) => void} work  from this pixel to that one */
+async function inBands(breathe, work) {
+  for (let from = 0; from < MAP_PX * MAP_PX; from += BAND) {
+    work(from, from + BAND);
+    await breathe();
+  }
 }
 
 const isOlive = (data, i) => data[i + 1] > data[i] * 0.86 && data[i + 2] < data[i + 1] * 0.5 && data[i + 1] > 52 && data[i + 1] < 140;
 const isStandNumber = (data, i) => data[i + 2] > data[i + 1] + 16 && data[i + 2] > data[i] + 8;
 
 /** 1 where the map is to be painted over: under the mask, and on the blue numbers of the stands with what is close to them. */
-function holesOf(data, mask) {
-  const holes = new Uint8Array(MAP_PX * MAP_PX), close = [0, 1, -1, 2, -2, MAP_PX, -MAP_PX, 2 * MAP_PX, -2 * MAP_PX];
-  for (let i = 0; i < holes.length; i++) {
+function findHoles(holes, data, mask, from, to) {
+  const close = [0, 1, -1, 2, -2, MAP_PX, -MAP_PX, 2 * MAP_PX, -2 * MAP_PX];
+  for (let i = from; i < to; i++) {
     if (mask[i * 4 + 3] > 90) holes[i] = 1;
     if (isStandNumber(data, i * 4)) for (const step of close) if (i + step in holes) holes[i + step] = 1;
   }
-  return holes;
 }
 
 /** Fills the holes from their edges inwards with the colours around them. */
-function fillHoles(data, holes) {
+async function fillHoles(data, holes, breathe) {
   let left = [];
   holes.forEach((hole, i) => hole && left.push(i));
   for (let pass = 0; pass < 40 && left.length; pass++) {
@@ -160,16 +183,16 @@ function fillHoles(data, holes) {
       holes[i] = 0;
     }
     left = inside;
+    await breathe();
   }
 }
 
 /** Roads that are left go from red to the colour of a track; then less colour, and more light. */
-function quieten(data) {
-  const lighter = Uint8ClampedArray.from({ length: 256 }, (_, value) => 25 + 230 * (value / 255) ** 0.82);
-  for (let i = 0; i < data.length; i += 4) {
+function quieten(data, from = 0, to = data.length / 4) {
+  for (let i = from * 4; i < to * 4; i += 4) {
     const road = clamp((data[i] - data[i + 1] * 1.52 - 6) / 34, 0, 1);
     if (road > 0) for (let channel = 0; channel < 3; channel++) data[i + channel] = mix(data[i + channel], TRACK[channel], road);
     const grey = 0.3 * data[i] + 0.59 * data[i + 1] + 0.11 * data[i + 2];
-    for (let channel = 0; channel < 3; channel++) data[i + channel] = lighter[Math.round(mix(grey, data[i + channel], QUIET))];
+    for (let channel = 0; channel < 3; channel++) data[i + channel] = LIGHTER[Math.round(mix(grey, data[i + channel], QUIET))];
   }
 }

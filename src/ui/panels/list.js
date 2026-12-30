@@ -1,15 +1,16 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
+import { inRanks, teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { toldHour } from '../../export/story.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, card, note, notice, section } from '../kit.js';
-import { letterOf } from '../letters.js';
+import { letterOf, lettersIn } from '../letters.js';
 import { warningText } from '../refusals.js';
-import { isInSight, mode, setMode, showOnMap } from '../rp.js';
+import { isInSight, keepOpen, mode, setMode, showOnMap } from '../rp.js';
 import { isLocked, piecesText, setOf, setTitle } from '../sets.js';
 import { chooseSeveral, isSeveral, lock, toggle } from '../several.js';
 import { groupTitle, nameAfterTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
@@ -19,7 +20,10 @@ import { templateTool } from '../map/tools/template.js';
 import { unitTool } from '../map/tools/unit.js';
 import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
-import { composition, hourText, number } from '../words.js';
+import { anyTypeName, composition, hourText, number, spoken } from '../words.js';
+import { flightsThere, lastForm } from './asked.js';
+import { isPiloted, placesOf } from './cards.js';
+import { baseName, flightTitle } from './order_card.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
@@ -48,6 +52,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
   const checks = checksOf(app), far = stillTooFar(state, () => checks), isEmpty = !all.length && !state.meta.targets.length;
   return el('div', { class: 'mg-list' },
     heading(app, { all, theirs, objective, onClose }),
+    ...unposedNotices(app, generator),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
     isEmpty && firstSteps(app),
@@ -55,7 +60,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     far && farNotice(state, far, generator),
     !isEmpty && checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
-    ...(isEmpty ? [] : allGroups(app, { search, unfolded, met })));
+    ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator })));
 }
 
 /** An empty map: three things to put on it, each with its tool in hand. */
@@ -71,15 +76,17 @@ const firstSteps = app => el('div', { class: 'mg-cards' }, ...FIRST.map(({ id, i
  * Every group of the mission: by role for what was put here, by side and kind for what came with the file. While several are being chosen,
  * a touch on a line adds its groups or takes them out.
  * @param {import('../app.js').App} app
- * @param {{ search: { text: string }, unfolded: Set<string>, met?: Object | null }} options  `search` and `unfolded` are kept from one
- *   drawing to the next; `met`: see whereMet()
+ * @param {{ search: { text: string }, unfolded: Set<string>, met?: Object | null, generator?: Object }} options  `search` and `unfolded`
+ *   are kept from one drawing to the next; `met`: see whereMet()
  */
-export function allGroups(app, { search, unfolded, met }) {
+export function allGroups(app, { search, unfolded, met, generator }) {
   const { state } = app.store, all = groups(state), ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
   const context = { objective: met === undefined ? whereMet(state, all) : met, unfolded, redraw: () => app.show('mission'),
     several: isSeveral(app.session) };
   const row = group => groupRow(app, group, context);
-  return [all.length > 1 && listHead(app, all), flights(app, ours, theirs, row), ...ROLES.map(role => rolePart(app, role, ours, context)),
+  const unposed = generator ? unposedRows(app, generator) : [];
+  return [all.length > 1 && listHead(app, all), flights(app, ours, theirs, row, unposed), ...ROLES.map(role => rolePart(app,
+    role, ours, context)),
     theirs.length > 0 && filePart(app, theirs, search, row)].filter(Boolean);
 }
 
@@ -167,6 +174,51 @@ function drawSection(app, { story, way, far }, generator) {
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }
 
+// ---- what was asked and has no place
+
+const unposedNotices = (app, generator) => unposedFlights(app.store.state).map(one => el('div', { class: 'mg-notice', role: 'alert' },
+  el('b', {}, unposedText(app, one)),
+  button({ label: t('list.unposed.change'), name: `unposed.change.${one.index}`, onClick: () => changeBase(app, generator, one) })));
+
+const unposedRows = (app, generator) => unposedFlights(app.store.state).map(one => el('button', { type: 'button',
+  class: 'mg-item mg-unposed', name: `unposed.${one.index}`, onclick: () => changeBase(app, generator, one) },
+el('span', { class: 'mg-item-text' }, el('b', {}, flightTitle(one.flights, one.index)),
+  el('small', {}, joined(t('list.unposed'), whatOf(one.card))))));
+
+const whatOf = ({ type, count }) => type && `${count} × ${anyTypeName(type)}`;
+
+/** The flights of players that the last draw was asked for, and that stand nowhere. */
+function unposedFlights(state) {
+  const { generator } = state.meta, side = generator?.order?.form?.side;
+  if (!generator?.order?.form?.flights || flightsThere(state, side).length) return [];
+  const { flights } = lastForm(state);
+  return placesOf(flights, isPiloted).map((index, n) => ({ flights, index, n, card: flights[index] }))
+    .filter(({ card }) => card.placed === undefined);
+}
+
+function unposedText(app, { flights, index, card }) {
+  const { state } = app.store, refused = state.meta.generator.refused?.find(one => one.role === 'flight' && one.params?.type === card.type);
+  const { airports = {} } = loadTables().theatres.theatres[state.theatre] ?? {};
+  const base = baseName(app, card.airfieldId) ?? airports[card.airfieldId];
+  const why = refused?.code === 'NO_STAND' || !refused
+    ? t(base ? 'list.unposed.full' : 'list.unposed.fullAll', base ? { atBase: spoken().at(base) } : {}) : drawnText(refused);
+  return t('list.unposed.text', { flight: flightTitle(flights, index), what: whatOf(card) ?? '', why });
+}
+
+/** Back to the order, on the card of this flight, with its base open. */
+function changeBase(app, generator, { index, n }) {
+  keepOpen(`order.flight.${n}`, true);
+  keepOpen(`order.flight.${n}.base`, true);
+  generator.open();
+  setTimeout(() => {
+    const field = document.querySelector(`.mg-panel [name="order.base.${index}"]`);
+    // the list of the bases has a search: its button stands for the field, which is hidden
+    const box = field?.closest('.mg-field'), shown = box?.querySelector('button') ?? field;
+    box?.scrollIntoView({ block: 'center' });
+    shown?.focus({ preventScroll: true });
+  }, 50);
+}
+
 // ---- the numbers
 
 function facts(state, all, way) {
@@ -178,7 +230,7 @@ function facts(state, all, way) {
     return factsRow([[number(all.length), t('list.groups', { n: all.length })], [number(seats), t('list.seats', { n: seats })], last]);
   }
   return factsRow([[distanceText(way.distanceM), t('list.toObjective')],
-    [way.minutes === null ? '–' : `${way.minutes} min`, t('list.flightTime')], last]);
+    [way.minutes === null ? '–' : `${way.minutes} min`, t(way.isZone ? 'list.zoneTime' : 'list.flightTime')], last]);
 }
 
 const factsRow = list => el('div', { class: 'mg-facts' },
@@ -186,10 +238,19 @@ const factsRow = list => el('div', { class: 'mg-facts' },
 
 // ---- the groups
 
-function flights(app, ours, theirs, row) {
-  const mine = ours.filter(inFlights).toSorted((a, b) => (a.players === 0) - (b.players === 0));
+/** Those of players first, each with its support under it; then what the AI flies for nobody in particular. */
+function flights(app, ours, theirs, row, unposed) {
+  const { state } = app.store, letters = [...lettersIn(app).keys()], team = teamOf(state, groups(state))?.members ?? [];
+  const servedBy = new Map(team.filter(({ served }) => served)
+    .map(({ group, role, served }) => [group.id, { ...served, role }]));
+  const all = ours.filter(inFlights).map(group => ({ id: group.id, group, served: servedBy.get(group.id) }));
+  const sorted = all.map(one => (all.some(({ id }) => id === one.served?.id) ? one : { ...one, served: undefined }))
+    .toSorted((a, b) => letters.indexOf(a.id) - letters.indexOf(b.id));
+  const mine = inRanks(sorted).map(({ group, served }) => ({ ...group, served }));
   const inFile = theirs.filter(({ players }) => players > 0);
-  if (mine.length) return part(app, { name: 'flights', title: t('list.flights'), list: mine }, mine.map(row));
+  if (mine.length || unposed.length) {
+    return part(app, { name: 'flights', title: t('list.flights'), list: mine }, [...mine.map(row), ...unposed]);
+  }
   const seats = inFile.reduce((sum, { players }) => sum + players, 0);
   const why = inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length }) : t('list.noFlights');
   return part(app, { name: 'flights', title: t('list.flights'), list: [] }, [note(why)]);
@@ -248,12 +309,14 @@ const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'g
   ? distance(group, objective) : null);
 
 function groupRow(app, group, context) {
-  const title = groupTitle(group);
+  const title = groupTitle(group), { served } = group;
   const line = row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
     letter: letterOf(app, group), title: `${title}${isTouched(group) ? ' ✎' : ''}`,
-    detail: joined(isAiOfDraw(group) && t('order.crew.ai'), nameAfterTitle(group), composition(group)),
+    detail: joined(served && t(`serves.${served.role}`, served), isAiOfDraw(group) && t('order.crew.ai'), nameAfterTitle(group),
+      composition(group)),
     distanceM: fromFile(group) ? null : awayFrom(context.objective, group), context });
-  return context.several ? line : el('div', { class: 'mg-set-line' }, line, lockButton(app, [group], `group ${group.id}`, title));
+  return context.several ? line : el('div', { class: served ? 'mg-set-line mg-serves' : 'mg-set-line' }, line,
+    lockButton(app, [group], `group ${group.id}`, title));
 }
 
 function targetRow(app, target) {

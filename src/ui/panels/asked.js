@@ -8,7 +8,8 @@ import { withMeta } from '../../core/state.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
-import { mainOf, withAircraft } from './presets.js';
+import { SUPPORTS, isPiloted, isSupport, onlyThose } from './cards.js';
+import { roleFor, supportsFor, withAircraft } from './cast.js';
 
 const MODERN_FROM = 1992;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
@@ -23,7 +24,7 @@ export const newSeed = () => seedFrom(Math.random);
  * and what helicopters can reach is within the reach of everybody.
  */
 export function freshOrder() {
-  return { genre: null, period: null, sessionMin: null, side: null, withFlights: true,
+  return { genre: null, period: null, sessionMin: null, side: null,
     flights: [{ type: null, count: 2, airfieldId: null }], expected: 6,
     kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
     fighters: false, patrols: true, friendly: false, seed: newSeed() };
@@ -33,15 +34,42 @@ export function freshOrder() {
 export function lastForm(state) {
   const form = state.meta.generator?.order?.form;
   if (!form) return null;
-  const flights = form.flights && cardsLeft(state, form.flights).map(card => asItIs(state, card));
-  return { genre: 'strike', ...form, ...(flights && { flights }) };
+  const today = ofToday(state, { genre: 'strike', ...form });
+  return { ...today, flights: cardsLeft(state, today.flights).map(card => asItIs(state, card)) };
 }
+
+/** Is it an order of before the 0.6.0? One flight was the main one, all the others came with it, and a box said whether there were any. */
+const isOfBefore = form => 'withFlights' in form || 'preset' in form;
+
+/**
+ * The same order as one of today: the main flight is one of players like another, those of the AI that can help it are its support, and the
+ * others serve nobody.
+ */
+function ofToday(state, form) {
+  if (!isOfBefore(form)) return form;
+  const { withFlights = true, preset, flights: all = [], ...rest } = form, main = all.findIndex(isPiloted);
+  if (!withFlights) return { ...rest, flights: [] };
+  const setting = settingOf(state, form), tables = loadTables();
+  // what the kind of mission had asked of an aircraft of the draw is no choice of anybody
+  const flights = all.map(({ role, ...card }) => (role && !(card.cast && isPiloted(card) && role === roleFor(card, setting, tables))
+    ? { ...card, role } : card));
+  const helped = main < 0 ? [] : [...supportsFor(flights[main], setting, tables),
+    ...(isLed(flights[main], setting, tables) ? ['escort'] : [])];
+  const isFirst = (card, i) => flights.findIndex(other => !isPiloted(other) && other.role === card.role) === i;
+  return { ...rest, flights: flights.map((card, i) => (!isPiloted(card) && helped.includes(card.role) && isFirst(card, i)
+    ? { ...card, for: main } : card)) };
+}
+
+/** An escort was given to helicopters too: over them, it kept the sky. */
+const isLed = (card, setting, tables) => ['strike', 'support'].includes(roleFor(card, setting, tables));
 
 /** A card whose flight was given another aircraft, or was made larger, asks for what stands there. */
 function asItIs(state, card) {
   if (card.placed === undefined || isOffMap(state, card)) return card;
   const { units } = groupById(state, card.placed), [{ type }] = units;
-  return card.type === type && card.count === units.length ? card : { ...card, type, count: units.length };
+  if (card.type === type) return card.count === units.length ? card : { ...card, count: units.length };
+  const { cast, ...rest } = card;
+  return { ...rest, type, count: units.length };
 }
 
 /** No group has this number. */
@@ -54,7 +82,7 @@ const NOWHERE = 0;
  */
 export function withOldCards(state) {
   const { generator } = state.meta, form = generator?.order?.form;
-  if (!form?.withFlights || !Array.isArray(form.flights) || form.flights.some(({ placed }) => placed !== undefined)) return state;
+  if (!Array.isArray(form?.flights) || form.withFlights === false || form.flights.some(({ placed }) => placed !== undefined)) return state;
   const drawn = groups(state).filter(isDrawn);
   const free = drawn.filter(group => group.meta.role === 'flight' && group.side === form.side);
   if (!free.length) return state;
@@ -77,40 +105,43 @@ export function withOldCards(state) {
 
 // ---- a flight that is taken off the map goes out of the order
 
-const isPiloted = ({ crew }) => crew !== 'ai';
-
 /** Was this card placed, and its flight taken away since? A mission drawn before the cards were noted says nothing of it. */
 function isOffMap(state, { placed }) {
   const group = placed === undefined ? null : groupById(state, placed);
   return placed !== undefined && !(isDrawn(group ?? {}) && group.meta.role === 'flight');
 }
 
-/** The cards whose flight still stands, or never did. An order keeps somebody to fly: the first of its pilots, else its first flight. */
+/**
+ * The cards whose flight still stands, or never did; whoever served one that is gone goes with it. An order keeps somebody to fly: the
+ * first of its pilots, else its first flight.
+ */
 function cardsLeft(state, cards) {
-  const left = cards.filter(card => !isOffMap(state, card));
-  if (left.some(isPiloted) || (left.length && !cards.some(isPiloted))) return left;
-  const last = cards.find(isPiloted) ?? cards[0];
-  return cards.filter(card => card === last || left.includes(card));
+  const stands = cards.map(card => !isOffMap(state, card)), left = onlyThose(cards, (_, i) => stands[i]);
+  if (!cards.length || left.some(isPiloted) || (left.length && !cards.some(isPiloted))) return left;
+  const last = Math.max(0, cards.findIndex(isPiloted));
+  return onlyThose(cards, (_, i) => i === last || stands[i]);
 }
 
 /**
  * What a change of the mission did to the order, for the flights that it took off the map.
- * @returns {{ again: Object | null } | null}  null when the order asked for none of them; `again`: the card that it keeps all the same,
- *   when it was the last one
+ * @returns {{ again: Object | null, withIt: number } | null}  null when the order asked for none of them; `again`: the card that it keeps
+ *   all the same, when it was the last one; `withIt`: how many served one of them, and go out of the order with it
  */
 export function outOfOrder(before, after) {
   const form = after.meta.generator?.order?.form;
-  if (!form?.withFlights || flightsThere(after, form.side).length) return null;
-  const gone = form.flights.filter(card => isOffMap(after, card) && !isOffMap(before, card));
+  if (!form || flightsThere(after, form.side).length) return null;
+  const { flights } = ofToday(after, form), gone = flights.filter(card => isOffMap(after, card) && !isOffMap(before, card));
   if (!gone.length) return null;
-  const againIn = state => cardsLeft(state, form.flights).find(card => isOffMap(state, card)) ?? null, again = againIn(after);
-  return { again: again === againIn(before) ? null : again };
+  const againIn = state => cardsLeft(state, flights).find(card => isOffMap(state, card)) ?? null, again = againIn(after);
+  const standing = flights.filter(card => !isOffMap(after, card)).length;
+  const withIt = Math.max(0, standing - cardsLeft(after, flights).filter(card => !isOffMap(after, card)).length);
+  return { again: again === againIn(before) ? null : again, withIt };
 }
 
 /** The operations of a draw, whose notes say which group each card became. @param {Object} asked  as `engineOrder` gives it */
 export function withPlaces(operations, asked, state) {
   const { players: { flights }, form } = asked;
-  if (!form.withFlights || flightsThere(state, form.side).length) return operations;
+  if (flightsThere(state, form.side).length) return operations;
   const added = i => operations.findIndex(({ op, input }) => op === 'add_flight' && input.meta?.slot === `flight${i + 1}`);
   const noted = (card, i) => {
     const place = flights[i].groupId ?? added(i);
@@ -127,16 +158,22 @@ export function orderFor(state, order) {
     period: periodOf(state) };
 }
 
-/** Of a training, that keeps no form: what can be seen in it, with the flights that are there, the main one first. */
+/** Of a training, that keeps no form: what can be seen in it, with the flights that are there, those of players first. */
 function formFrom(state) {
   const { generator } = state.meta, { order } = generator ?? {};
   if (!order?.genre) return null;
   const cards = groups(state).filter(group => isDrawn(group) && group.meta.role === 'flight').map(group => {
-    const { role } = partIn(generator, group) ?? {}, { players, units } = group;
-    return { type: units[0].type, count: units.length, airfieldId: null, ...(role && { role, ...(!players && { crew: 'ai' }) }) };
+    const { role, forId } = partIn(generator, group) ?? {}, { id, players, units } = group;
+    return { id, forId, card: { type: units[0].type, count: units.length, airfieldId: null, ...(role && { role,
+      ...(!players && { crew: 'ai' }) }) } };
   });
-  const main = mainOf(cards), { genre, side, sessionMin, difficulty } = order;
-  return { genre, side, sessionMin, difficulty, ...(main && { flights: [main, ...cards.filter(card => card !== main)] }) };
+  const { genre, side, sessionMin, difficulty } = order, all = [...cards.filter(({ card }) => isPiloted(card)),
+    ...cards.filter(({ card }) => !isPiloted(card))];
+  const flights = all.map(({ forId, card }) => {
+    const served = all.findIndex(({ id }) => id === forId);
+    return served >= 0 && SUPPORTS.includes(card.role) ? { ...card, for: served } : card;
+  });
+  return { genre, side, sessionMin, difficulty, ...(flights.length && { flights }) };
 }
 
 const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar');
@@ -170,16 +207,41 @@ function flightsKept(state, side) {
   return groups(state).filter(group => isDrawn(group) && group.meta.role === 'flight' && group.side === side && !isRedrawn(group));
 }
 
-/** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
-function flightsOf(form, state) {
-  const kept = flightsKept(state, form.side), year = yearFor(state, form.period);
-  const isNoted = ({ id }) => form.flights.some(({ placed }) => placed === id);
+/**
+ * The flight that was kept from each card: the next draw leaves it as it is, whatever the card says. Undefined for the others.
+ * @param {Object} form @param {import('../../core/state.js').State} state
+ * @returns {(import('../../core/views.js').GroupView | undefined)[]}
+ */
+export function heldCards(form, state) {
+  const kept = flightsKept(state, form.side), isNoted = ({ id }) => form.flights.some(({ placed }) => placed === id);
   // by the group that the card became; an older mission only says its place in the list
   const ofCard = ({ type, placed }, i) => kept.find(group => group.units[0]?.type === type
     && (placed === undefined ? !isNoted(group) && group.meta.slot === `flight${i + 1}` : group.id === placed));
-  const cards = form.withFlights ? form.flights.map((flight, i) => ofCard(flight, i) ?? flight) : [];
-  return [...cards, ...kept.filter(group => !cards.includes(group))]
-    .map(one => (kept.includes(one) ? { groupId: one.id } : askedOf(one, year)));
+  return form.flights.map(ofCard);
+}
+
+/** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
+function flightsOf(form, state) {
+  const kept = flightsKept(state, form.side), roleIn = rolesAsked(form.flights, settingOf(state, form)), groupsOf = heldCards(form, state);
+  return [...form.flights.map((card, i) => ({ ...(groupsOf[i] ? { groupId: groupsOf[i].id } : askedOf(card, roleIn(card))),
+    ...(isSupport(card) && { for: card.for }) })),
+    ...kept.filter(group => !groupsOf.includes(group)).map(({ id }) => ({ groupId: id }))];
+}
+
+/** Do these flights work together? Several of one kind that nobody told apart go side by side, each to the objective. */
+export const worksTogether = cards => cards.length > 1 && (cards.some(({ role, crew }) => role || crew === 'ai')
+  || new Set(cards.map(({ type }) => Boolean(loadTables().aircraft.types[type]?.helicopter))).size > 1);
+
+/**
+ * What the generator is told of the role of a card. A flight alone, of an aircraft that somebody chose, does what the generator gives it,
+ * as it always did; as soon as they work together, the one of which nothing was said does what its card says that it does.
+ */
+function rolesAsked(cards, setting) {
+  const tables = loadTables(), isTold = worksTogether(cards);
+  return card => {
+    const can = flightRole(card, setting.year, tables);
+    return can ?? (isPiloted(card) && (card.cast || isTold) ? roleFor(card, setting, tables) : null);
+  };
 }
 
 /** What the user made the objective. That of a draw is the business of the generator, which keeps it if its site stays. */
@@ -212,8 +274,7 @@ export function withPad(order) {
 }
 
 /** A flight as the generator reads it: what nobody chose is left to it. */
-function askedOf(flight, year) {
-  const { type, count, airfieldId, crew } = flight, role = flightRole(flight, year, loadTables());
+function askedOf({ type, count, airfieldId, crew }, role) {
   return { type, count, ...(airfieldId && { airfieldId }), ...(role && { role }), ...(crew === 'ai' && { crew }) };
 }
 
@@ -223,7 +284,7 @@ function askedOf(flight, year) {
  */
 export function engineOrder(asked, state) {
   const { startS } = clock(state), chosen = chosenObjective(state);
-  const there = flightsThere(state, asked.side).map(({ id }) => ({ groupId: id })), isAsked = asked.withFlights && !there.length;
+  const there = flightsThere(state, asked.side).map(({ id }) => ({ groupId: id })), isAsked = !there.length;
   const form = isAsked ? { ...asked, flights: withAircraft(asked.flights, settingOf(state, asked), loadTables()) } : asked;
   return {
     genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,

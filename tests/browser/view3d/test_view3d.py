@@ -89,7 +89,7 @@ def test_on_a_phone_what_is_in_hand_is_above_the_card_and_the_scale(page_with):
     x = whole['width'] / 2
     view.page.mouse.move(x, middle + seen)
     view.page.mouse.down(button='right')
-    view.page.mouse.move(x, scale - 40, steps=4)
+    view.page.mouse.move(x, scale + 60, steps=4)
     view.page.mouse.up(button='right')
     name = view.still().view.locator('.mg-3d-label', has_text='Truck').bounding_box()
     under_name = name['y'] + name['height'] + 30
@@ -137,19 +137,13 @@ def test_it_goes_where_the_chosen_thing_is_when_that_is_off_the_table(page_with)
     assert 'Far' in view.card()
 
 
-def test_from_a_unit_and_from_a_helicopter_it_says_what_one_sees(page_with):
+def test_from_a_unit_it_says_what_one_sees(page_with):
     view = page_with()
     view.select('group', view.truck)
     view.open()
     view.press('unit')
     assert view.text('view3d.overUnit', up='3 m') in view.sight()
-    view.press('helicopter')
-    said = [view.text(key) for key in ('view3d.inSight', 'view3d.hidden.building', 'view3d.hidden.ground', 'view3d.hidden.trees')]
-    assert any(text in view.sight() for text in said) and '2 km' in view.sight()
-    view.view.locator('[name="view3d.distance+"]').click()
-    view.view.locator('[name="view3d.distance+"]').click()
-    assert '3 km' in view.still().sight()
-    view.press('helicopter')                                      # the same button goes back to the table
+    view.press('unit')                                            # the same button goes back to the table
     assert not view.view.locator('.mg-3d-sight').is_visible()
 
 
@@ -176,7 +170,7 @@ def test_the_keyboard_turns_comes_closer_and_steps_back(page_with):
     assert view.still() and scale.inner_text() != before
     needle = view.view.locator('[name="view3d.north"] svg')
     turned = needle.get_attribute('style')
-    view.page.keyboard.press('ArrowLeft')
+    view.page.keyboard.press('Shift+ArrowLeft')
     assert view.still() and needle.get_attribute('style') != turned
     view.press('unit')
     view.page.keyboard.press('Escape')
@@ -264,7 +258,7 @@ def test_its_words_are_readable_and_its_buttons_large_enough(page_with, width, h
     view.select('group', view.tanks)
     view.open()
     wrong = set()
-    for step in ('all', 'helicopter'):
+    for step in ('all', 'unit'):
         view.press(step)
         for theme in THEMES:
             set_theme(view.page, theme)

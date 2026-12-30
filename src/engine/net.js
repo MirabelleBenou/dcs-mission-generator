@@ -23,12 +23,13 @@ const hasHours = ({ input: { startS, route, points } }) => startS !== undefined 
  * @param {{ op: string, input: object }[]} operations
  * @param {(string|null)[]} owners the name of the flight that each one is for, null for the rest
  * @param {{ state: object, terrain: object, tables: object }} context
+ * @param {Map<string, string>} [servedBy] the name of the flight that each support is there for
  * @returns {{ operations: { op: string, input: object }[], refused: object[], moved: (value: *) => *, noted: (notes: object) => object }}
  *   operations that the core takes, all of them; moved: any value, a list or an object, where what was called `$12` has its new number;
  *   what leads nowhere any more is undefined; noted: the notes of the draw, that only say what the mission holds
  */
-export function caught(operations, owners, context) {
-  const refused = [], lost = new Map();
+export function caught(operations, owners, context, servedBy = new Map()) {
+  const refused = [], lost = new Map(), gone = new Set();
   const lose = (name, what, why) => lost.set(name, new Map([...(lost.get(name) ?? []), [what, why]]));
   let left = operations.map((operation, at) => ({ ...operation, at }));
   for (;;) {
@@ -48,11 +49,21 @@ export function caught(operations, owners, context) {
     left.filter((one) => !isStill.has(one.at) && owners[one.at] !== null && owners[one.at] !== name)
       .forEach((one) => lose(owners[one.at], 'target', code));
     left = without;
+    if (failed.op !== 'add_flight') continue;
+    // nobody is left to serve: whoever was there for this flight goes with it
+    const isTheirs = ({ op, at: own }) => op === 'add_flight' && name !== null && servedBy.get(owners[own]) === name;
+    for (let one = left.findIndex(isTheirs); one >= 0; one = left.findIndex(isTheirs)) {
+      const { at: own, input: { type, count } } = left[one];
+      refused.push({ role: 'flight', code: 'SUPPORT_GONE', params: { type, count, served: failed.input.type } });
+      lose(owners[own], 'flight', code);
+      gone.add(owners[own]);
+      left = withoutOne(left, one);
+    }
   }
   const places = new Map(left.map(({ at }, i) => [at, i])), moved = (value) => renamed(value, places);
   return {
     operations: left.map(({ op, input }) => ({ op, input })), moved,
-    refused: distinct([...refused, ...[...lost].flatMap(([name, whats]) => saidOf(name, whats))]),
+    refused: distinct([...refused, ...[...lost].filter(([name]) => !gone.has(name)).flatMap(([name, whats]) => saidOf(name, whats))]),
     noted: (notes) => moved(notesWithout(notes, { lost, operations, owners, state: context.state })),
   };
 }

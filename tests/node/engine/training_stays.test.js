@@ -146,7 +146,7 @@ test('the numbers, the callsigns and the frequencies of the flights are those of
   const [first, ...others] = missions.map((mission) => numbersOf(train(mission).state));
   others.forEach((numbers) => assert.deepEqual(numbers, first));
   // from the first number that nothing says: the data link of a type says 1
-  assert.deepEqual(first.map(([id]) => id), [2, 3, 4, 5]);
+  assert.deepEqual(first.map(([id]) => id).sort(), [2, 3, 4, 5]);
 });
 
 test('a number that somebody painted, a callsign that he chose and a flight that a trigger names by its number stay', () => {

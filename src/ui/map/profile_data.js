@@ -33,7 +33,7 @@ export function mainFlight(state) {
   return mainFlightOf(teamOf(state, all), all.filter(group => group.players > 0 && isFlight(group) && goesSomewhere(group)));
 }
 
-/** The group whose route is shown: the chosen one, or else the main flight. */
+/** The group whose route is shown: the chosen one, or else the first one over the objective. */
 export function groupToShow(state, chosen) {
   const group = chosen && groupOfRef(state, chosen);
   return group && goesSomewhere(group) ? group : mainFlight(state);

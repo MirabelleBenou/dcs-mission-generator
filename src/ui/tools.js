@@ -1,4 +1,4 @@
-/** The editing bar under the map: six tools, and what the one in hand needs to know. */
+/** The editing bar under the map, and under the view in 3D: the tools, and what the one in hand needs to know. */
 import { el, icon } from './dom.js';
 import { language, t } from './i18n.js';
 import { button, moveByKey } from './kit.js';
@@ -13,6 +13,7 @@ import { isOpen, keepOpen, mode, onMode, onTap } from './rp.js';
  *   (`place`: see onTap in rp.js)
  * @property {(app: import('./app.js').App) => (Node|false|null)[]|null} options  what to choose before the tap; without any, the sentence.
  * @property {(app: import('./app.js').App) => void} [take]  when the tool is picked in the bar
+ * @property {boolean} [in3d]  the view in 3D has it too
  * @property {(options: Object) => *} [wording]  what changes these words among its own options: the fields show their value by themselves,
  *   and are not written again while the user goes through them
  */
@@ -45,19 +46,22 @@ export function editingBar(app, tools) {
     render();
   };
 
+  const atHand = () => (app.view3d ? tools.filter(({ in3d }) => in3d) : tools);
+
   let last = [];
   const render = () => {
     element.hidden = mode() !== 'edit' || !app.session;
     if (element.hidden) return;
     const open = isOpen(FOLD, true), tool = inHand(), { selection, many, store } = app.session, { options } = app.session.tool.get();
-    const shown = [app.session, tool, open, language(), selection.get(), many.get(), store.state, tool.wording?.(options)];
+    const shown = [app.session, tool, open, language(), selection.get(), many.get(), store.state, app.view3d,
+      tool.wording?.(options)];
     if (shown.every((part, i) => part === last[i])) return;
     last = shown;
     const focus = keepFocus(element);
     const row = el('div', { class: 'mg-tool-row', role: 'radiogroup', 'aria-label': t('tools.label'), onkeydown: event => {
       const next = moveByKey(event, [...row.children]);
-      if (next >= 0) choose(tools[next]);
-    } }, ...tools.map(toolButton));
+      if (next >= 0) choose(atHand()[next]);
+    } }, ...atHand().map(toolButton));
     const foldButton = button({ label: t(open ? 'tools.fold' : 'tools.unfold'), icon: open ? 'down' : 'up', name: 'fold', iconOnly: true,
       quiet: true, onClick: () => fold(!open) });
     const line = el('div', { class: 'mg-tool-options', hidden: !open }, ...(tool.options(app) ?? [el('p', {}, t(`tool.${tool.id}.text`))]));

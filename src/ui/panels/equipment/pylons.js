@@ -1,12 +1,9 @@
-/** The stations of an aircraft one by one: each offers only what the DCS editor would put there, with what the others have. */
-import { requirePylons, stationsOf, weaponInfo } from '../../../core/loadouts.js';
+/** What each station can take, with what the others carry: the rules are those of the DCS editor. */
+import { isBeyondTables, requirePylons, stationsOf, weaponInfo, withWeapons } from '../../../core/loadouts.js';
 import { Refusal } from '../../../core/refusal.js';
 import { loadTables } from '../../../core/tables.js';
-import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
-import { button, note, select } from '../../kit.js';
-import { kilos, massOf } from './carried.js';
-import { weaponName } from './weapon_names.js';
+import { listName, weaponName } from './weapon_names.js';
 
 /** DCS sorts its weapons by hand; their names say enough to find one in a list of a hundred. The first family that fits takes it. */
 const FAMILIES = [
@@ -18,13 +15,14 @@ const FAMILIES = [
   ['guns', /gun|cannon|GSh|UPK|MMG|HMG|\bMG\b|SUU-23|\bM60|\bM240|M3P/i],
   ['pods', /pod|LITENING|LANTIRN|FLIR|ALQ|ECM|designat|datalink/i],
 ];
-/** One of FAMILIES, or `others`. @param {string} clsid */
+export const FAMILY_NAMES = [...FAMILIES.map(([name]) => name), 'others'];
+/** One of FAMILY_NAMES. @param {string} clsid */
 export const familyOf = clsid => FAMILIES.find(([, words]) => words.test(weaponName(clsid)))?.[0] ?? 'others';
 
-/** What refuses a set of weapons, or null. */
-function wrongWith(type, pylons) {
+/** What refuses a set of weapons, or null: a file can hold what the editor would not have. @returns {Refusal | null} */
+export function wrongWith(type, pylons) {
   try {
-    requirePylons(loadTables(), type, pylons);
+    requirePylons(loadTables(), type, pylons, [pylons]);
     return null;
   } catch (error) {
     if (error instanceof Refusal) return error;
@@ -32,87 +30,60 @@ function wrongWith(type, pylons) {
   }
 }
 
-/** What the other stations carry, without what is wrong already in the file: it must not empty the list of this one. */
-function besides(type, pylons, station) {
-  const others = { ...pylons };
-  delete others[station];
-  for (let wrong = wrongWith(type, others); wrong && wrong.params.station in others; wrong = wrongWith(type, others)) {
-    delete others[wrong.params.station];
-  }
-  return others;
-}
-
-/** The weapons of a station with what the others carry, and the stations that keep the rest of them away. */
-function offered(type, pylons, { station, weapons }) {
-  const others = besides(type, pylons, station), keepers = new Set();
-  const free = weapons.filter(clsid => {
-    const { params } = wrongWith(type, { ...others, [station]: clsid }) ?? {};
-    if (params) keepers.add(params.station === station ? params.other : params.station);
-    return !params;
-  });
-  return { free, kept: weapons.length - free.length, keepers: [...keepers].filter(Boolean) };
-}
+/** The stations that carry something that our tables ignore: it is kept as it is. @returns {string[]} */
+export const unknownIn = (type, pylons) => Object.entries(pylons)
+  .filter(([station, clsid]) => isBeyondTables(loadTables(), type, station, clsid)).map(([station]) => station);
 
 /** The station on the other wing: the stations of a wing are numbered up to its tip and back, and take as many weapons on each side. */
-function twinOf(stations, station) {
+export function twinOf(stations, station) {
   const counts = stations.map(({ weapons }) => weapons.length), at = stations.findIndex(one => one.station === station);
   for (let last = counts.length; last > 1; last--) {
     const wings = counts.slice(0, last);
-    if (at < last && wings.every((count, i) => count === wings[last - 1 - i])) return at === last - 1 - at ? null : stations[last - 1 - at];
+    if (at < last && wings.every((count, i) => count === wings[last - 1 - i])) {
+      return at === last - 1 - at ? null : stations[last - 1 - at].station;
+    }
   }
   return null;
 }
 
 /** The same weapon for the other side: DCS has one of its own for a left and a right one, with the same name. */
-const mirrored = (clsid, { weapons }) => (weapons.includes(clsid) ? clsid : weapons.find(other => weaponName(other) === weaponName(clsid)));
+const mirrored = (clsid, weapons) => (weapons.includes(clsid) ? clsid : weapons.find(other => weaponName(other) === weaponName(clsid)));
 
-/** @param {{ type: string, load: import('./carried.js').Load, give: Function }} parts  `give`: see load.js */
-export function pylonFields({ type, load, give }) {
-  const stations = stationsOf(loadTables(), type), { pylons } = load;
-  const put = (changes, place) => give({ pylons: Object.fromEntries(Object.entries({ ...pylons, ...changes })
-    .filter(([, clsid]) => clsid)) },
-    place);
-  const field = one => {
-    const { station } = one, now = pylons[station] ?? '', { free, kept, keepers } = offered(type, pylons, one),
-      twin = twinOf(stations, station);
-    const same = now && twin && mirrored(now, twin), line = lineFor(type, load, station);
-    const list = select({ label: t('load.pylon', { station }), name: `pylon.${station}`, value: now, search: true,
-      options: [{ value: '', label: t('load.pylon.empty') }, ...(now && !free.includes(now) ? [line(now)] : []), ...byFamily(free, line)],
-      onChange: clsid => put({ [station]: clsid }, () => list) });
-    return el('div', { class: 'mg-pylon' }, list,
-      same && pylons[twin.station] !== same && button({ label: t('load.pylon.twin', { station: twin.station }),
-        name: `pylon.${station}.twin`,
-        onClick: () => list.refuse(put({ [twin.station]: same }, () => list)) }),
-      kept > 0 && note(t('load.pylon.kept', { n: kept, stations: keepers.join(', ') })));
-  };
-  return [...stations.map(field), note(t('load.pylons.text'))];
-}
-
-/** « B-8V20A, 344 kg », with a mark when the aircraft would be too heavy with it. */
-function lineFor(type, load, station) {
-  return clsid => {
-    const { massKg } = weaponInfo(loadTables(), clsid) ?? {},
-      mass = massOf(type, { ...load, pylons: { ...load.pylons, [station]: clsid } });
-    const words = [weaponName(clsid) + sideOf(clsid), Number.isFinite(massKg) && kilos(massKg),
-      mass && mass.massKg > mass.maxKg && `⚠ ${t('load.heavy.short')}`];
-    return { value: clsid, label: words.filter(Boolean).join(', ') };
-  };
-}
-
-const sideOf = clsid => {
-  const side = /left/i.test(clsid) || /_L\}?$/.test(clsid) ? 'left' : /right/i.test(clsid) || /_R\}?$/.test(clsid) ? 'right' : null;
-  return side ? ` (${t(`load.side.${side}`)})` : '';
-};
-
-/** The weapons in their families. Two that DCS calls the same way are told apart by a number. */
-function byFamily(weapons, line) {
-  const named = new Map(), lines = weapons.map(clsid => ({ ...line(clsid), family: familyOf(clsid) }));
-  for (const one of lines) {
-    const n = (named.get(one.label) ?? 0) + 1;
-    named.set(one.label, n);
-    if (n > 1) one.label = `${one.label} (${n})`;
+/**
+ * What the aircraft carries once a station was given a weapon, or emptied; its twin gets the same when it can. Null when DCS would never
+ * have it.
+ * @param {{ type: string, pylons: Record<string, string>, station: string, clsid: string, twin: string | null }} choice
+ *   `clsid`: '' for none; `twin`: the station that follows
+ * @returns {{ pylons: Record<string, string>, left: string[], come: string[], because: Record<string, string>,
+ *   isTwinned: boolean } | null}  `left`, `come`, `because`: see withWeapons()
+ */
+export function outcomeOf({ type, pylons, station, clsid, twin }) {
+  const tables = loadTables(), given = wanted => withWeapons(tables, type, pylons, wanted);
+  // what nobody knows in front is only replaced from its own station
+  if (twin && !isBeyondTables(tables, type, twin, pylons[twin])) {
+    const [here, there] = [station, twin].map(name => stationsOf(tables, type).find(one => one.station === name).weapons);
+    const before = pylons[station] && mirrored(pylons[station], there);
+    // a station that is emptied empties its twin when they carried the same, and leaves it alone when not
+    const same = clsid ? here.includes(clsid) && mirrored(clsid, there) : before && pylons[twin] === before && '';
+    const both = typeof same === 'string' ? given({ [station]: clsid, [twin]: same }) : null;
+    if (both) return { ...both, isTwinned: true };
   }
-  return [...FAMILIES.map(([name]) => name), 'others'].map(name => ({ group: t(`load.family.${name}`),
-    options: lines.filter(({ family }) => family === name).sort((a, b) => a.label.localeCompare(b.label)) }))
-    .filter(({ options }) => options.length);
+  const alone = given({ [station]: clsid });
+  return alone && { ...alone, isTwinned: false };
+}
+
+/**
+ * The weapons of a station, by family and by name, each with what choosing it would do. Two that DCS calls the same way have a number.
+ * @returns {{ clsid: string, name: string, massKg: number | null, family: string, outcome: ReturnType<typeof outcomeOf> }[]}
+ */
+export function weaponsFor({ type, pylons, station, twin }) {
+  const { weapons = [] } = stationsOf(loadTables(), type).find(one => one.station === station) ?? {}, seen = new Map();
+  return weapons.map(clsid => ({ clsid, name: listName(clsid), massKg: weaponInfo(loadTables(), clsid)?.massKg ?? null,
+    family: familyOf(clsid), outcome: outcomeOf({ type, pylons, station, clsid, twin }) }))
+    .map(one => {
+      const n = (seen.get(one.name) ?? 0) + 1;
+      seen.set(one.name, n);
+      return n > 1 ? { ...one, name: t('load.weapon.again', { name: one.name, n }) } : one;
+    })
+    .sort((a, b) => FAMILY_NAMES.indexOf(a.family) - FAMILY_NAMES.indexOf(b.family) || a.name.localeCompare(b.name));
 }

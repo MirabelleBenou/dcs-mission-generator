@@ -1,5 +1,5 @@
 /**
- * The ground of the view: a table of three kilometres in fine steps, and the country around it, from where a helicopter may look.
+ * The ground of the view: a table of three kilometres in fine steps, and the country around it, for whoever looks from a unit.
  * The frame of the view: x east, z south, in metres from its centre; y up, in metres above the lowest point of the table.
  * No DOM here: the tests run it in Node.
  */
@@ -7,7 +7,8 @@ import { clamp } from './vectors.js';
 
 export const TABLE_M = 3000;
 export const AROUND_M = 15000;
-const TABLE_STEP_M = 25, AROUND_STEP_M = 125;
+export const AROUND_STEP_M = 125;
+const TABLE_STEP_M = 25;
 
 /** A point of DCS (x north, y east) in the frame of the view. */
 export const toView = (centre, { x, y }) => ({ x: y - centre.y, z: centre.x - x });

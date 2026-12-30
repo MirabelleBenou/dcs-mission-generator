@@ -43,6 +43,18 @@ export function treeCrown() {
   return vertices;
 }
 
+/** The same from afar, with a quarter of the corners: there are thousands of them. */
+export function farCrown() {
+  const sides = 5, vertices = [], turn = side => -side * 2 * Math.PI / sides;
+  for (let side = 0; side < sides; side++) {
+    for (const [angle, wide, up] of [[turn(side), 0.95, 0], [turn(side + 1), 0.95, 0], [turn(side + 0.5), 0, 1]]) {
+      const x = Math.cos(angle), z = Math.sin(angle);
+      vertices.push(x * wide, up, z * wide, ...unit([x, 0.45 + up * 0.8, z]), 0.5, up, 0, 1);
+    }
+  }
+  return vertices;
+}
+
 /** @param {import('./trees.js').Tree[]} trees @param {import('./ground.js').Ground} ground */
 export function treePlaces(trees, ground) {
   const numbers = new Float32Array(trees.length * 13);
@@ -60,7 +72,10 @@ export const pins = (units, colourOf) => [{ perInstance: true, attributes: [[0, 
   numbers: units.flatMap(({ x, y, z, groundY, shape, group }) => [x, y, z, shape.heightM, ...colourOf(group.side), 2 * shape.radiusM,
     groundY]) }];
 
-/** The mesh of a grid of heights, without the squares that `hidden` says. */
+/**
+ * The mesh of a grid of heights, without the squares that `hidden` says.
+ * @param {import('./ground.js').HeightGrid} grid @param {(x: number, z: number) => boolean} [hidden]
+ */
 export function groundMesh({ count, stepM, halfM, heights }, hidden = () => false) {
   const vertices = new Float32Array(count * count * 5), indices = [];
   const height = (row, column) => heights[Math.min(Math.max(row, 0), count - 1) * count + Math.min(Math.max(column, 0), count - 1)];
@@ -70,10 +85,67 @@ export function groundMesh({ count, stepM, halfM, heights }, hidden = () => fals
       vertices.set([x, heights[i], z, (height(row, column + 1) - height(row, column - 1)) / (2 * stepM),
         (height(row + 1, column) - height(row - 1, column)) / (2 * stepM)], i * 5);
       if (row === count - 1 || column === count - 1 || hidden(x + stepM / 2, z + stepM / 2)) continue;
-      indices.push(i, i + count, i + 1, i + 1, i + count, i + count + 1);
+      indices.push(...twoTriangles(i, 1, count));
     }
   }
   return { lists: [{ numbers: vertices, attributes: GROUND_ATTRIBUTES }], indices: new Uint32Array(indices) };
+}
+
+/** A square of the grid, `step` points wide, from the point `i` of its corner. */
+const twoTriangles = (i, step, count) => [i, i + step * count, i + step, i + step, i + step * count, i + step * (count + 1)];
+
+/** How many parts the table has on each side: only those that are in sight are drawn. */
+const PARTS = 6;
+
+/**
+ * The table, with its triangles sorted by parts, then those of the whole of it seen from afar, a quarter as many.
+ * @param {import('./ground.js').HeightGrid} grid
+ * @returns {{ lists: Object[], indices: Uint32Array, parts: { box: Box, from: number, count: number }[], far: [number, number] }}  `from`,
+ *   `count`: among the indices
+ *
+ * @typedef {[number, number, number, number, number, number]} Box  the least and the most x, y and z
+ */
+export function tableMesh(grid) {
+  const { count, stepM, halfM, heights } = grid, side = (count - 1) / PARTS, { lists } = groundMesh(grid, () => true), indices = [];
+  const parts = partsOf(PARTS, (row, column) => {
+    const from = indices.length, [top, left] = [row * side, column * side], inside = [];
+    for (let south = top; south < top + side; south++) {
+      for (let east = left; east < left + side; east++) indices.push(...twoTriangles(south * count + east, 1, count));
+    }
+    for (let south = top; south <= top + side; south++) {
+      for (let east = left; east <= left + side; east++) inside.push(heights[south * count + east]);
+    }
+    const at = place => place * stepM - halfM;
+    return { from, count: indices.length - from, box: [at(left), at(left + side), Math.min(...inside), Math.max(...inside), at(top),
+      at(top + side)] };
+  }), all = indices.length;
+  for (let south = 0; south < count - 1; south += 2) {
+    for (let east = 0; east < count - 1; east += 2) indices.push(...twoTriangles(south * count + east, 2, count));
+  }
+  return { lists, indices: new Uint32Array(indices), parts, far: [all, indices.length - all] };
+}
+
+const partsOf = (count, make) => Array.from({ length: count * count }, (_, i) => make(Math.floor(i / count), i % count));
+
+/** The trees by the same parts. @param {import('./trees.js').Tree[]} trees @param {number} sideM @returns {Tree[][]} */
+export function treesByParts(trees, sideM) {
+  const parts = partsOf(PARTS, () => []), at = metres => Math.min(PARTS - 1, Math.floor((metres / sideM + 0.5) * PARTS));
+  for (const tree of trees) parts[at(tree.z) * PARTS + at(tree.x)].push(tree);
+  return parts;
+}
+
+/** Is any of this box in what a matrix shows? A box beside a corner may pass for one that is. @param {Box} box @param {Float32Array} m */
+export function isInSight([west, east, low, high, north, south], m, stretch) {
+  const out = [0, 0, 0, 0, 0, 0];
+  for (const x of [west, east]) {
+    for (const y of [low * stretch, high * stretch]) {
+      for (const z of [north, south]) {
+        const [right, up, deep, w] = [0, 1, 2, 3].map(row => m[row] * x + m[row + 4] * y + m[row + 8] * z + m[row + 12]);
+        [right < -w, right > w, up < -w, up > w, deep < -w, deep > w].forEach((isOut, side) => { out[side] += isOut ? 1 : 0; });
+      }
+    }
+  }
+  return !out.includes(8);
 }
 
 /** The four sides of the table. The second number says top (0) or foot (1). */

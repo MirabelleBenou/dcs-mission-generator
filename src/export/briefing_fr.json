@@ -273,7 +273,10 @@
     "objective.moving": "En tout : {counts}.",
     "objective.free": "Aucun objectif n’est désigné.",
 
-    "team.hour": "Heure H : {time}, le vol principal est sur l’objectif.",
+    "team.hour": "Heure H : {time}, {flights} sur l’objectif.",
+    "team.serves.cap": "couverture de {flight}",
+    "team.serves.sead": "chasse aux radars pour {flight}",
+    "team.serves.escort": "escorte de {flight}",
     "team.common": "Fréquence commune : {mhz} MHz {modulation}.",
     "team.commonOfPlayers": "Fréquence commune des joueurs : {mhz} MHz {modulation}.",
     "team.one": "{flight} : {aircraft}, {role}{base}.",

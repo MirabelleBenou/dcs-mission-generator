@@ -20,15 +20,16 @@ const STROKES = [{ color: PAPER, weight: 7, opacity: .85 }, { color: INK, weight
  * @param {import('../session.js').Session} session
  * @param {{ code: string, params: Object }} error
  * @param {{ x: number, y: number } | null} pos  the place that was refused, or null for what has none of its own: a base
- * @param {import('./room.js').Order & { done: (results: Object[]) => void }} order
+ * @param {import('./room.js').Order & { done?: (results: Object[]) => void, why?: string }} order  `why`: the sentence, when it is not that
+ *   of the refusal
  */
-export function refuseAndOffer(session, error, pos, order) {
-  const { code } = error.code === 'OPERATION_FAILED' ? error.params : error, why = refusalText(error);
+export function refuseAndOffer(session, error, pos, { why = refusalText(error), done = () => {}, ...order }) {
+  const { code } = error.code === 'OPERATION_FAILED' ? error.params : error;
   const room = pos && PLACES.includes(code) && closestRoom(session.store, pos, order);
   if (!room) return void message(why, { kind: 'error' });
   offerPlace(session, { from: pos, to: room.spot, why, take() {
     const result = session.run('apply_batch', { label: order.label, operations: room.operations }, order.label);
-    if (result.ok) order.done(result.results);
+    if (result.ok) done(result.results);
   } });
 }
 

@@ -125,7 +125,8 @@ export function labelLayer() {
       .map((point, i) => ({ key: `${key} ${i}`, side: 'ink', spots: beside(point, cut(point.name)) }));
   };
   /**
-   * The main flight, the other ones of players, then ours: the name of each, once, on its route. What is in hand has its name already.
+   * The first flight over the objective, the other ones of players, then ours: the name of each, once, on its route. What is in
+   * hand has its name already.
    * `isShort`: only its letter, at its start when there is room.
    */
   const namesOnRoutes = ({ display, selected, letters }, { flights, main, ours }, isShort) => {

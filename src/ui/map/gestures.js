@@ -1,5 +1,8 @@
-/** What a drag does on the map: one operation of the core, run again at each step from where the gesture began, and one step of undo. */
-import { headingTo, normalDeg } from '../../core/geo.js';
+/**
+ * What a drag does, on the map and in the view in 3D: one operation of the core, run again at each step from where the gesture began, and
+ * one step of undo.
+ */
+import { distance, headingTo, normalDeg } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { groupOfUnit } from '../../core/views.js';
 import { comesHome, isOnBase } from '../bases.js';
@@ -13,20 +16,23 @@ import { groupOfRef } from '../titles.js';
 import { wayText } from '../units.js';
 import { spoken } from '../words.js';
 import { baseDrag } from './bases.js';
+import { refuseAndOffer } from './offer.js';
 import { sceneryNear } from './scenery.js';
 import { movedOnScreen } from './where.js';
 import { zoneMove } from './zone.js';
 
 const STEP_DEG = 5;
+const BESIDE_ITS_OWN_M = 8;      // a unit goes back beside those of its group
 const DEG_PER_PIXEL = 0.5;       // for the arrows of the keyboard: one press, ten pixels, one step
 
 /**
  * @param {import('../app.js').App} app
  * @param {import('./hint.js').Hint} hint  says next to the hand how far it goes, or why nothing moves
+ * @param {typeof baseDrag} [dragToBase]  what the drag of a flight does when it goes from base to base
  * @returns {{ hold: (grip: string, from: Object) => Object, nudge: (grip: string) => Object, stay: (why: string) => Object }}
  *   see hands.js; null for what does not move; `stay` only says why
  */
-export function createGestures(app, hint) {
+export function createGestures(app, hint, dragToBase = baseDrag) {
   const { session } = app, { state } = session.store;
   const locked = grip => isGripLocked(session, grip) && t('choose.locked');
 
@@ -52,18 +58,31 @@ export function createGestures(app, hint) {
     if (!isPoint && !['group', 'whole', 'site', 'unit'].includes(kind)) return null;
     const flight = isPoint ? heldBy(session).group : kind === 'unit' ? groupOfUnit(state, id) : groupOfRef(state, { kind: 'group', id });
     if (!flight || !isAircraft(flight.category) || refsOf(state, wholeRef(state, flight.id)).length > 1) return null;
-    if (isPoint) return id === flight.route.length - 1 && isOnBase(flight.route[id]) ? baseDrag(app, hint, flight, 'end') : null;
-    return isOnBase(flight.route[0]) ? baseDrag(app, hint, flight, comesHome(flight) ? 'both' : 'start') : null;
+    if (isPoint) return id === flight.route.length - 1 && isOnBase(flight.route[id]) ? dragToBase(app, hint, flight, 'end') : null;
+    return isOnBase(flight.route[0]) ? dragToBase(app, hint, flight, comesHome(flight) ? 'both' : 'start') : null;
   };
 
-  const run = ({ op, label, ref, at, turns }) => {
+  /** Nothing goes there: why, and the closest place that takes what is moved, when it is closer than where it stayed. */
+  const refuse = ({ op, ref, label, inputAt }, { error, wanted, after }) => {
+    if (op !== 'move_objects' || !['group', 'unit'].includes(ref.kind)) return void message(after, { kind: 'error' });
+    const { store } = session, now = thingOf(store.state, ref);
+    const moved = new Set(inputAt(wanted).refs.flatMap(one => (one.kind === 'unit' ? [one.id]
+      : groupOfRef(store.state, one).units.map(({ id }) => id))));
+    return refuseAndOffer(session, error, wanted, { why: after, label, category: groupOfRef(store.state, ref).category, moved,
+      withinM: distance(now, wanted), apartM: ref.kind === 'unit' ? BESIDE_ITS_OWN_M : undefined,
+      operationsAt: ({ x, y }) => [[{ op, input: inputAt({ x, y }) }]] });
+  };
+
+  const run = what => {
+    const { op, label, ref, at, turns } = what;
     let gesture = null, refused = null, followed = [];
     return {
       to(input, spot) {
         if (!gesture && ref) session.selection.set(ref);
         gesture ??= session.gesture(label);
         const result = input && gesture.update(op, input);
-        refused = !input ? stopped(t('map.no.scenery')) : result.ok ? null : reasonOf(result.error);
+        refused = !input ? stopped(t('map.no.scenery')) : result.ok ? null
+          : { ...reasonOf(result.error), error: result.error, wanted: input.to };
         if (result?.ok) followed = result.followed ?? [];
         if (refused) hint(spot, refused.near, true);
         else hint(spot, turns ? null : wayText(at, input.to ?? input.pos));
@@ -72,7 +91,8 @@ export function createGestures(app, hint) {
         gesture?.commit();
         hint(null);
         const flight = gesture && op === 'move_waypoint' && heldBy(session).group, late = flight && lateNews(session, flight, state);
-        if (refused) message(refused.after, { kind: 'error' });
+        if (refused?.wanted) refuse(what, refused);
+        else if (refused) message(refused.after, { kind: 'error' });
         else if (late) whileLate(session, flight, message(late.text, { action: late.action }));
         else if (followed.length) message(followedText(followed), { kind: 'done' });
       },

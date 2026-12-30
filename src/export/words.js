@@ -43,6 +43,14 @@ function ofName(name) {
 
 const atName = (name) => (/^Les? /.test(name) ? name.replace(/^Les /, 'aux ').replace(/^Le /, 'au ') : `à ${name}`);
 
+/** A heliport of DCS has a code for a name, « H FRG 39 »: it is said to be one. */
+const PAD = /^H( [A-Za-z]+)? [A-Z]{3} \d+$/;
+const padded = (ways, french) => Object.fromEntries(Object.entries(ways).map(([way, say]) => [way, (name) => {
+  if (!PAD.test(name ?? '')) return say(name);
+  const before = french ? { of: 'de', from: 'de', at: 'à', to: 'à' } : { of: 'of', from: 'from', at: 'at', to: 'to' };
+  return `${before[way]} ${french ? 'l’héliport' : 'the heliport'} ${name}`;
+}]));
+
 /**
  * @param {'fr' | 'en'} lang
  * @returns {object}  `say(key, values)` a sentence of `lines`, `text(…path)` any other text, and the ways to say a value
@@ -106,10 +114,12 @@ export function wordsOf(lang) {
     /** « au nord », « north ». */
     towards: (deg) => text('towards')[Math.round(deg / EIGHTH) % 8],
     // null is a base that has no name for us
+    ...padded({
     of: (name) => (name === null ? text('aBase', 'of') : french ? ofName(name) : `of ${name}`),
     from: (name) => (name === null ? text('aBase', 'from') : french ? ofName(name) : `from ${name}`),
     at: (name) => (name === null ? text('aBase', 'at') : french ? atName(name) : `at ${name}`),
     to: (name) => (name === null ? text('aBase', 'to') : french ? atName(name) : `to ${name}`),
+    }, french),
   };
 }
 

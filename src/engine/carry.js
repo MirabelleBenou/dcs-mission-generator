@@ -55,6 +55,7 @@ export const pick = (object, names) => Object.fromEntries(names.filter((name) =>
  * @property {number} groupId its number in the training
  * @property {number} wasId the one that it had
  * @property {string|null} role that it had in a team
+ * @property {number|undefined} servesId the one that it is the support of, by the number that this one had
  * @property {'players'|'ai'} crew
  * @property {number|undefined} airfieldId where it starts, and stays
  * @property {boolean} isFromPad it started from a pad that goes away
@@ -174,7 +175,7 @@ function flightOf(group, { state: { meta: { generator } }, pads, tuning }) {
   const isAtPad = pads.some((pad) => start?.padUnitId === pad.units[0].id || (!start?.airbaseId && distance(pad, group) < AT_PAD_M));
   const { isOld, isChosen } = isDrawn(group) ? tuning.of(group) : { isOld: false, isChosen: false };
   return { wasId: id, category, isOld, isChosen, frequencyMhz: group.frequencyMhz, slot: (isDrawn(group) && meta.slot) || '',
-    role: part?.role ?? null, crew: players ? 'players' : 'ai',
+    role: part?.role ?? null, servesId: part?.forId, crew: players ? 'players' : 'ai',
     airfieldId: start?.airbaseId ?? undefined, isFromPad: isAtPad, isDrawn: isDrawn(group),
     isUsual: isDrawn(group) && !meta.touched, startS: ownHourOf(group, generator.summary) };
 }

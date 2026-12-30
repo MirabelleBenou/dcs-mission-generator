@@ -39,20 +39,12 @@
 }
 
 .mg-slider-line { display: flex; align-items: center; gap: 12px; }
-#mg .mg-field .mg-slider {
+:is(#mg, .mg-window) .mg-field .mg-slider {
   flex: 1; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent;
   accent-color: var(--mg-accent);
   cursor: pointer;
 }
 .mg-slider-value { flex: none; min-width: 120px; font: 400 13px/1.3 var(--f-mono); text-align: right; }
-
-/* the name beside the list: twelve stations fit on a screen */
-.mg-pylon > .mg-field { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; margin-top: 6px; }
-.mg-pylon > .mg-field > label { margin: 0; }
-.mg-pylon > .mg-field > .mg-refusal { grid-column: 2; }
-.mg-pylon > :is(.mg-note, .mg-button) { margin-left: 64px; }
-.mg-pylon .mg-note { margin-top: 4px; }
-.mg-pylon > .mg-button { margin-top: 6px; }
 
 /* ---------- the channels of a radio ---------- */
 .mg-channel { display: grid; grid-template-columns: 26px 92px 48px minmax(0, 1fr); gap: 0 6px; align-items: center; }

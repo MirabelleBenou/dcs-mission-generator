@@ -3,7 +3,9 @@ import base64
 import hashlib
 import json
 import re
+import shutil
 import subprocess
+import zlib
 
 import pytest
 
@@ -52,7 +54,12 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     (clone / 'build_route_planner.py').write_text('raise SystemExit("this build ran")')
     fonts = {asset: 'AAAA' for _family, _weight, asset in builder.ARCHIVES_FONTS}
     (clone / 'assets.json').write_text(json.dumps(fonts))
-    git(clone, 'add', 'build_route_planner.py', 'assets.json')
+    views = clone / 'data' / 'views'
+    views.mkdir(parents=True)
+    (views / 'stations.json').write_text('{}')
+    shutil.copy(builder.VIEWS_LICENCE, views)
+    (sources / 'assets' / 'views' / 'drawings.json').write_text('{}')                # this clone has no drawing
+    git(clone, 'add', 'build_route_planner.py', 'assets.json', 'data')
     git(clone, 'commit', '-q', '-m', 'one')
     base = sources / 'mission_plan_base.json'
     base.write_text(json.dumps(json.loads(base.read_text()) | {'commit': git(clone, 'rev-parse', 'HEAD')}))
@@ -70,6 +77,40 @@ def test_a_font_gone_from_mission_plan_stops_the_build(tmp_path):
     (tmp_path / 'assets.json').write_text(json.dumps({'COURIER_PRIME_400': 'AAAA'}))
     with pytest.raises(SystemExit, match='COURIER_PRIME_700'):
         builder.fonts_css(tmp_path)
+
+
+def test_the_front_views_are_those_of_mission_plan_with_what_their_author_asks(mission_plan, tmp_path):
+    views = json.loads(json.loads(re.fullmatch(r'globalThis\.MG_VIEWS = JSON\.parse\((.*)\);\n', builder.views_data(mission_plan))[1]))
+    folder = mission_plan / 'data' / 'views'
+    assert set(views['drawings']) == {path.name for path in folder.glob('*.svg')} == {view['drawing'] for view in views['types'].values()}
+    for name, packed in views['drawings'].items():
+        assert zlib.decompress(base64.b64decode(packed)) == (folder / name).read_bytes(), name
+    assert 'Goldwolf' in views['licence']
+    shutil.copytree(folder, tmp_path / 'data' / 'views')
+    (tmp_path / 'data' / 'views' / 'LICENSE.md').write_text('Ask first.')
+    with pytest.raises(SystemExit, match='LICENSE.md'):
+        builder.views_data(tmp_path)
+
+
+def test_another_compression_does_not_change_the_page(mission_plan, tmp_path, monkeypatch):
+    def page(name):
+        (tmp_path / name).mkdir()
+        return builder.build_page(mission_plan, tmp_path / name)
+    first, compress = page('one'), zlib.compress
+    monkeypatch.setattr(zlib, 'compress', lambda data, *_level: compress(data, 1))
+    assert page('two') == first
+
+
+def test_a_drawing_that_is_not_that_of_mission_plan_stops_the_build(mission_plan, tmp_path, monkeypatch):
+    good = json.loads(builder.VIEWS_DRAWINGS.read_text(encoding='utf-8'))
+    name, other = sorted(good)[:2]
+    changed = tmp_path / 'drawings.json'
+    monkeypatch.setattr(builder, 'VIEWS_DRAWINGS', changed)
+    for drawings in (good | {name: good[other]}, good | {name: 'AAAA'}, {k: v for k, v in good.items() if k != name},
+                     good | {'gone.svg': good[name]}):
+        changed.write_text(json.dumps(drawings))
+        with pytest.raises(SystemExit, match=r'\((%s|gone\.svg)\): run tools/pack_views\.py' % re.escape(name)):
+            builder.views_data(mission_plan)
 
 
 def test_an_offline_page_is_the_same_page_with_the_terrain_of_its_theatre(sources, run_build, tmp_path):

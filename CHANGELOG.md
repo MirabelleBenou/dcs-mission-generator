@@ -13,6 +13,36 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.6.0 — 2026-12-31
+
+- **Flights of players, all of the same rank**: the order has one card for each flight that players will fly, "Flight 1", "Flight 2"…, with its aircraft, its number, its role and its base. None is the main one any more, and there may be none at all.
+- **The support of a flight, by the AI**, is ticked on its own card: air cover, a hunt for radars, an escort, each with a sentence that says what it does. Only what makes sense for the role is proposed, and what did not exist that year says from when it does. A line says in what the AI comes, and that can be changed. This takes the place of "Compose for me".
+- **"Other AI flights"**: those that serve nobody in particular, such as one attack more.
+- **A support is there for its flight**: the cover turns over what that one attacks, at its hour; the hunters go for the radars that threaten its way; the escort goes with it. Two flights that go to the same place each have their own, on other racetracks or at other heights. When a flight finds no place, its support goes with it, and the page says so.
+- **It follows its flight wherever that one goes**: when you lock a flight, or change its route, the next draw places its cover, its hunters and its escort by its own target and its own hour, and no longer around the new objective. A support that you hold yourself, and whose flight goes elsewhere, says that it no longer covers it; one that arrives after its flight says so too.
+- **Told under the flight that it serves**: "Air cover for FLT-01", on the timeline, in the list, in the reasons, in "Who does what" and in the packages for Mission Plan (`serves`). The names and the letters follow the order of the cards: "Flight 1" is `FLT-01` and A.
+- **The racetrack of a cover or of a hunter no longer shows the objective**: with the enemy told as "None", the straight line across it led there. It now leans at random, and its middle slides. The same seed gives another racetrack than before.
+- The hours of a support that is there long before or after H are told by the clock, no longer as "H−-43".
+- **The card of a flight that stays** as you changed it cannot be changed any more, says so, and "Draw it again" gives the flight back to the draw.
+- Without a role of its own, a flight does what the kind of mission asks, even when another one does it too.
+- A flight that is late opens the timeline, which starts folded when there are more than three flights.
+- A mission of the 0.4.0 or the 0.5.0 opens as before: its main flight is the first of the players, and those of the AI that can help it are its support.
+- **Loadout…**: a window shows the aircraft from the front, with what hangs under each pylon and its name. Touch a pylon, on the drawing, on its button or in the list, and choose among what DCS takes there, by family, with a search and the masses. The opposite pylon follows if you want. A weapon that does not go with another one says which, and choosing it takes the other off; the pylon that was emptied says why. The mass at take-off, the fuel, the flares, the chaff and the rounds are under the aircraft. **Start from** a ready loadout, from another aircraft of the flight, or from nothing; undo and redo are in the window.
+- **A weapon that our tables do not know is kept**: changing another pylon no longer takes it away, and the window says so. Only a choice on its own pylon replaces it.
+- The drawings are by **Goldwolf** (DCS Reference Guide), used with his permission: 33 of them, for 45 types of DCS, and for close variants such as the other Mirage F1. An aircraft without a drawing has the same window with its pylons in a row.
+- The sheet of a flight shows its aircraft in small, with its loadout and its mass, in the place of the list of its pylons.
+- **The view in 3D is a place to work.** Drag a unit, a group or a site with the finger or the mouse, turn it by its handle, undo and redo in the window: the gestures, the refusals and the steps of undo are those of the map.
+- **Dragged to the end of the ground that is shown** in 3D, a unit stops there and it is said; put it down, and the view follows.
+- **Place in 3D**: the editing bar is in the window. Take a unit, a template or a building and touch the ground; “Delete” takes away what is in hand.
+- **The view in 3D moves**: two fingers, the right button, Shift and drag, the arrows on the screen or on the keyboard slide the ground, and the ground goes on beyond the first three kilometres.
+- **A place that is refused at the end of a drag** offers the closest one that takes the same thing, on the map as in 3D.
+- In the view in 3D, the arrows of the keyboard slide the ground, and turn the view with the Shift key: it was the other way round.
+- The view in 3D asks less of a slow device: about twice as many pictures a second while something moves.
+- The view from a helicopter, with its distance, is gone from the view in 3D; the view from the unit stays.
+- A flight that was asked for and found no stand is said at the top of the panel, with a button that changes its base.
+- In the loadout window, a weapon that takes others away says which, before and after, and “Undo” puts them back.
+- The README has the shape of those of the family, with screenshots.
+
 ## MG-V0.5.0 — 2026-12-30
 
 - After the trial run: one length for a bridge, plainer words for trainings, why the theatre list has one map, “Undo” in the phone
