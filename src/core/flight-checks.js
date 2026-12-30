@@ -2,6 +2,7 @@
  * The checks of the flights and of the routes, in the form of those of `checks.js`: what each finds, `[{ params, refs }]`. They ask what
  * the operations ask (`fitness.js`), of what is there: it may come from a file, or have changed around the flight.
  */
+import { aircraftFacts } from './budget.js';
 import { distance } from './geo.js';
 import { followers, isSameMhz, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
@@ -135,6 +136,35 @@ export function noCommonFrequency({ state, tables }) {
     params: { name: group.name, mhz, fix: { op: 'set_radio', input: { unitIds, radio, channels: [{ channel, mhz }] } } },
     refs: [groupRef(group)],
   }));
+}
+
+const MINUTE = 60;
+
+/** The flights that are not in their place when the others of their team count on them: H may be put where they can be there. */
+export function lateForTeam({ state }) {
+  const late = (teamOf(state, groups(state))?.members ?? []).filter(({ gapS }) => Math.abs(gapS) >= MINUTE);
+  return late.map(({ group, gapS }) => ({
+    params: {
+      ...{ why: gapS > 0 ? 'late' : 'early', name: group.name, minutes: Math.round(Math.abs(gapS) / MINUTE) },
+      fix: { op: 'set_team_hour', input: { groupId: group.id } },
+    },
+    refs: [groupRef(group)],
+  }));
+}
+
+/** So much more than its cruise, and an aircraft no longer keeps the hour. */
+const PUSHED = 1.35;
+
+/** A point whose hour is fixed, and that the flight would have to come to faster than it flies: `fix` gives it its speed back. */
+export function tooFastForHour({ tables, ours }) {
+  return flightsOf(ours).flatMap((group) => {
+    const { cruiseKmh } = aircraftFacts(group.units[0]?.type, tables, group.category),
+      index = group.route.findIndex(({ timeLocked, speedKmh }, i) => i > 0 && timeLocked && speedKmh > cruiseKmh * PUSHED);
+    if (index < 0) return [];
+    const params = { name: group.name, index, speedKmh: Math.round(group.route[index].speedKmh), cruiseKmh },
+      fix = { op: 'set_waypoint', input: { groupId: group.id, index, speedKmh: cruiseKmh } };
+    return [{ params: { ...params, fix }, refs: [groupRef(group)] }];
+  });
 }
 
 /** A point that lands on no airfield, no pad and no ship. */

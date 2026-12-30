@@ -9,10 +9,11 @@ body {
   --mg-accent: var(--mp-action);
   --mg-chosen: rgba(208, 160, 70, .13);
   --mg-warn: var(--mp-warn);
+  --mg-late: #f2b33d;
   --mg-bottom: 60px;
 }
 /* the red of the Route Planner is made for dark surfaces */
-body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); --mg-warn: #a3331f; }
+body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); --mg-warn: #a3331f; --mg-late: #7d5200; }
 
 /* The surfaces of the page */
 #mg, .mg-bottom, .mg-tools, .mg-commands, .mg-window-body, .mg-window-actions {

@@ -99,13 +99,16 @@
 }
 .mg-pick * { box-sizing: border-box; }
 .mg-pick p { margin: 0; }
+.mg-pick-rather:empty { display: none; }
 /* nothing else can be done meanwhile: the map has all the room */
 .mg-picking .mg-tools { display: none; }
 .mg-picking .leaflet-container, .mg-picking .leaflet-container * { cursor: crosshair; }
 .mg-picking .mg-pick .mg-button { cursor: pointer; }
 
 @media (max-width: 719.98px) {
-  .mg-pick { top: 8px; right: 8px; left: 8px; width: auto; max-width: none; justify-content: space-between; }
+  .mg-pick {
+    top: 8px; right: 8px; left: 8px; width: auto; max-width: none; flex-wrap: wrap; gap: 8px 14px; justify-content: space-between;
+  }
   .mg-field .mg-slider-value { min-width: 104px; }
   #mg .mg-channel input { font-size: 16px; }
 }

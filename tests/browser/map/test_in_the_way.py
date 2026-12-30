@@ -185,13 +185,15 @@ def test_a_flight_on_its_base_goes_before_the_point_where_it_lands(editor):
     editor.look(place(before), 11)
     editor.tap(place(before))
     assert editor.chosen()[:2] == ('group', flight) and editor.mark('point 2').count() == 0
-    editor.drag(f'group {flight}', FIELD)
-    assert editor.group(flight) == before and editor.message() == TEXTS['refusal.PARKED']
-    # its point says that it stays there, and what can be done
+    beside = (place(before)[0] + 5000, place(before)[1])
+    editor.drag(f'group {flight}', beside)                             # from base to base alone: there is none here
+    nowhere = TEXTS['base.nowhere'].replace('{name}', before['name'])
+    assert editor.group(flight) == before and editor.message() == nowhere
+    # its point says that it is on a base, and what can be done
     editor.page.evaluate('id => missionGenerator.session.selection.set({ kind: "group", id, point: 2 })', flight)
-    assert editor.page.locator('.mg-tool-text').inner_text() == TEXTS['choose.point.onBase'].replace('{n}', '2')
-    editor.drag('point 2', FIELD)
-    assert editor.group(flight) == before and editor.message() == TEXTS['refusal.TIED_TO_BASE']
+    assert editor.page.locator('.mg-tool-text').inner_text() == TEXTS['choose.point.home'].replace('{n}', '2')
+    editor.drag('point 2', beside)
+    assert editor.group(flight) == before and editor.message() == nowhere
     editor.button('choose.removePoint').click()
     assert len(editor.group(flight)['route']) == 2
 
