@@ -30,6 +30,7 @@ SHORTEST, HOLE = 2, 6       # points in a row, points that may miss
 LONGEST_M = 3000
 BANKS_M = 20
 LONG_M = 200                # from there on, a bridge is drawn as a deck
+AROUND = 20                 # points: a deck of the flat map is wide, and the line wavers on it
 BLEND = 24                  # how far a colour may be from its own: the lines of one pixel are never pure
 DRAWN = 0.4                 # share of a bridge on which the road is seen: the rest is only a guess of ours
 KINDS = ['road', 'rail']
@@ -75,15 +76,18 @@ def meets_water(scene, points, way):
     return found
 
 
-def crossings_of(line, scene, close, drawn):
-    """The bridges of a line of pixels: middle, direction, length in pixels, share that is drawn as a road on the ground."""
+def crossings_of(line, scene, close, drawn, around=0):
+    """The bridges of a line of pixels: middle, direction, length in pixels, share that is drawn as a road on the ground.
+
+    The direction is that of the line at the middle; with `around`, from that many points before the bridge to as many after it.
+    """
     points, marks = sample(line, STEP)
     near = read(close, points) > 0
     if not near.any():
         return
-    along = distances(line)
-    part = np.clip(np.searchsorted(along, marks, 'right') - 1, 0, len(line) - 2)
-    way = np.diff(line, axis=0)[part] / np.maximum(np.diff(along)[part], 1e-9)[:, None]
+    after = distances(line)
+    part = np.clip(np.searchsorted(after, marks, 'right') - 1, 0, len(line) - 2)
+    way = np.diff(line, axis=0)[part] / np.maximum(np.diff(after)[part], 1e-9)[:, None]
     over = np.zeros(len(points), np.uint8)
     over[near] = between_waters(scene, points[near], way[near])
     over = np.concatenate([[0], cv2.morphologyEx(over, cv2.MORPH_CLOSE, np.ones(HOLE + 1, np.uint8)).ravel(), [0]]).astype(np.int8)
@@ -91,7 +95,9 @@ def crossings_of(line, scene, close, drawn):
     for i, j in zip(edge[0::2], edge[1::2]):
         if j - i >= SHORTEST and read(drawn, points[i:j]).mean() >= DRAWN:
             middle = (i + j - 1) // 2
-            yield points[middle], way[middle], marks[j - 1] - marks[i], (read(scene, points[i:j]) == WAY).mean()
+            ends = points[max(0, i - around)], points[min(len(points), j + around) - 1]
+            along = ends[1] - ends[0] if around else way[middle]
+            yield points[middle], along, marks[j - 1] - marks[i], (read(scene, points[i:j]) == WAY).mean()
 
 
 def read_lines(path, theatre, frame):
@@ -120,7 +126,7 @@ def extract(theatre, tiles, zoom, paths):
         end = square.offset + square.frame.shape[::-1]
         for i in np.flatnonzero((low < end).all(1) & (high >= square.offset).all(1)):
             kind, line = lines[i]
-            for middle, way, pixels, share in crossings_of(line - square.offset, scene, close, drawn):
+            for middle, way, pixels, share in crossings_of(line - square.offset, scene, close, drawn, AROUND * tiles.flat):
                 if square.owns(middle[None])[0] and pixels * scale <= (LONG_M if share > 0.5 else LONGEST_M):
                     found.append((*(middle + square.offset), *way, pixels * scale + BANKS_M, kind))
     found = np.array(found).reshape(-1, 6)

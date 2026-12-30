@@ -1,7 +1,8 @@
 """The F10 map as DCS Olympus draws it: flat colours without any shade of relief, sharp lines, no border between countries.
 
 The ground goes from green to yellow, then white, with the altitude. The woods are of one green, darker than any ground. Roads are brown,
-railways black, buildings and the decks of the bridges nearly black. Zoom 13 has the same colours, but dark streams and paler roads. A pixel at the edge of two colours is a blend of both.
+railways black, buildings and the decks of the bridges nearly black. Zoom 13 has the same colours, but dark streams and paler roads. A pixel
+at the edge of two colours is a blend of both.
 """
 import cv2
 import numpy as np

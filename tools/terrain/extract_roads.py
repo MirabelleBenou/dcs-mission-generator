@@ -80,8 +80,11 @@ def close_gaps(edges):
     return edges + added, [e for i, e in enumerate(ends) if i not in taken]
 
 
-def across_decks(edges, deck):
-    """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first."""
+def across_decks(edges, deck, flat=False):
+    """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first.
+
+    On a flat map the decks are wide and clean: where the straight way stays on the deck, it is the way.
+    """
     ends = dead_ends(edges)
     label = cv2.connectedComponents(cv2.dilate(deck, np.ones((UNDER, UNDER), np.uint8)), connectivity=8)[1]
     on = defaultdict(list)
@@ -100,11 +103,22 @@ def across_decks(edges, deck):
                     pairs.append((gap, i, j))
     taken, added = set(), []
     for _, i, j in sorted(set(pairs)):
-        path = None if i in taken or j in taken else _deck_path(deck, ends[i][1], ends[j][1])
+        if i in taken or j in taken:
+            continue
+        path = _straight_path(deck, ends[i][1], ends[j][1]) if flat else None
+        path = _deck_path(deck, ends[i][1], ends[j][1]) if path is None else path
         if path is not None:
             taken |= {i, j}
             added.append((ends[i][0], ends[j][0], path, True))
     return join_chains(edges + added)
+
+
+def _straight_path(deck, start, end):
+    """The straight way between two points, or None when it leaves the deck."""
+    count = max(2, int(np.abs(end - start).max()) + 1)
+    path = np.linspace(start, end, count).round().astype(int)
+    inner = path[DECK_REACH:-DECK_REACH] if len(path) > 4 * DECK_REACH else path[1:-1]
+    return path if len(inner) and deck[inner[:, 1], inner[:, 0]].mean() >= 0.9 else None
 
 
 def _deck_path(deck, start, end):
@@ -277,7 +291,7 @@ def road_edges(square, wide):
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges)[0], flat_map.deck_mask(square) if flat else deck_mask(square))
+    edges = across_decks(close_gaps(edges)[0], flat_map.deck_mask(square) if flat else deck_mask(square), flat)
     if flat:                    # there a road is drawn over the trees
         return touching(edges, dead_ends(edges))
     return dark_paths(touching(edges, dead_ends(edges)), light)

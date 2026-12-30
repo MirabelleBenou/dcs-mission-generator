@@ -20,7 +20,7 @@ def rail_edges(square):
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges)[0], flat_map.deck_mask(square, rails=True) if flat else deck_mask(square))
+    edges = across_decks(close_gaps(edges)[0], flat_map.deck_mask(square, rails=True) if flat else deck_mask(square), flat)
     return touching(edges, dead_ends(edges))
 
 
