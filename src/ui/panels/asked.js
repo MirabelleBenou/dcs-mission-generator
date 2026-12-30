@@ -207,14 +207,22 @@ function flightsKept(state, side) {
   return groups(state).filter(group => isDrawn(group) && group.meta.role === 'flight' && group.side === side && !isRedrawn(group));
 }
 
-/** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
-function flightsOf(form, state) {
-  const kept = flightsKept(state, form.side), roleIn = rolesAsked(form.flights, settingOf(state, form));
-  const isNoted = ({ id }) => form.flights.some(({ placed }) => placed === id);
+/**
+ * The flight that was kept from each card: the next draw leaves it as it is, whatever the card says. Undefined for the others.
+ * @param {Object} form @param {import('../../core/state.js').State} state
+ * @returns {(import('../../core/views.js').GroupView | undefined)[]}
+ */
+export function heldCards(form, state) {
+  const kept = flightsKept(state, form.side), isNoted = ({ id }) => form.flights.some(({ placed }) => placed === id);
   // by the group that the card became; an older mission only says its place in the list
   const ofCard = ({ type, placed }, i) => kept.find(group => group.units[0]?.type === type
     && (placed === undefined ? !isNoted(group) && group.meta.slot === `flight${i + 1}` : group.id === placed));
-  const groupsOf = form.flights.map(ofCard);
+  return form.flights.map(ofCard);
+}
+
+/** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
+function flightsOf(form, state) {
+  const kept = flightsKept(state, form.side), roleIn = rolesAsked(form.flights, settingOf(state, form)), groupsOf = heldCards(form, state);
   return [...form.flights.map((card, i) => ({ ...(groupsOf[i] ? { groupId: groupsOf[i].id } : askedOf(card, roleIn(card))),
     ...(isSupport(card) && { for: card.for }) })),
     ...kept.filter(group => !groupsOf.includes(group)).map(({ id }) => ({ groupId: id }))];

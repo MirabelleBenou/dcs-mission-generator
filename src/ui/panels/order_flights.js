@@ -4,7 +4,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
 import { isOpen, keepOpen } from '../rp.js';
-import { flightsThere, settingOf } from './asked.js';
+import { flightsThere, heldCards, settingOf } from './asked.js';
 import { isOther, placesOf, withoutFlight } from './cards.js';
 import { withAi } from './cast.js';
 import { withFoes } from './cover.js';
@@ -18,6 +18,7 @@ const foldOf = n => `order.other.${n}`;
 export function othersPart(app, order, change) {
   const { flights, side } = order, { state } = app.store ?? {};
   if (state && flightsThere(state, side).length) return null;
+  const held = state ? heldCards(order, state) : [];
   const setting = settingOf(state, order), places = placesOf(flights, isOther), set = changes => change(withFoes(state, order, changes));
   const textOf = index => `${aiText(flights[index])}, ${t(`order.role.${flights[index].role}.short`)}`;
   const remove = (index, n) => {
@@ -29,7 +30,7 @@ export function othersPart(app, order, change) {
       note(t('order.others.text')),
       places.length > 0 && el('div', { class: 'mg-flights' }, ...places.map((index, n) => section({ id: foldOf(n), open: false,
         title: flightTitle(flights, index), summary: aiText(flights[index]), body: () => [
-          ...aiFields(app, flights, { index, setting, set }),
+          ...aiFields(app, flights, { index, setting, set, held }),
           button({ label: t('order.removeFlight'), icon: 'trash', quiet: true, name: `order.removeFlight.${index}`,
             onClick: () => remove(index, n) })] }))),
       places.length < MOST_FLIGHTS && button({ label: t('order.addOther'), icon: 'plus', name: 'order.addOther', onClick: () => {

@@ -94,23 +94,40 @@ export function stationsOf(tables, type) {
   return Object.entries(types[type].stations).map(([station, set]) => ({ station, weapons: sets[set].map((place) => weapons[place][0]) }));
 }
 
-/** The first thing that the DCS editor would not have in these weapons: `{ code, params, set }`, `set` being what is needed; or null. */
-function wrongIn({ pylons: { types, sets } }, type, pylons, placeOf) {
+/** Is this something that our tables ignore, the weapon or the station? DCS is newer than they are, or has a module that they lack. */
+export function isBeyondTables(tables, type, station, clsid) {
+  const known = tables.pylons.types[type]?.stations;
+  return Boolean(clsid && known) && (known[station] === undefined || !weaponInfo(tables, clsid));
+}
+
+/**
+ * The first thing that the DCS editor would not have in these weapons: `{ code, params, set }`, `set` being what is needed; or null. What
+ * our tables ignore and that is there already is let alone, with whatever was there beside it.
+ * @param {Record<string, string>[]} there  what these aircraft carry
+ */
+function wrongIn(tables, type, pylons, there) {
+  const { types, sets } = tables.pylons,
+    placeOf = placesIn(tables),
+    stays = (station) => there.some((had) => had[station] === pylons[station]),
+    isLeft = (station) => isBeyondTables(tables, type, station, pylons[station]) && stays(station);
   const known = Object.hasOwn(types, type) ? types[type] : null;
   if (!known) return Object.keys(pylons).length ? { code: 'STATIONS_UNKNOWN', params: { type } } : null;
   const places = Object.fromEntries(Object.entries(pylons).map(([station, clsid]) => [station, placeOf(clsid)]));
   for (const [station, clsid] of Object.entries(pylons)) {
+    if (isLeft(station)) continue;
     const set = known.stations[station];
     if (set === undefined) return { code: 'UNKNOWN_STATION', params: { type, station, stations: Object.keys(known.stations) } };
     if (!sets[set].includes(places[station])) return { code: 'WEAPON_REFUSED', params: { type, station, weapon: clsid } };
   }
   const holds = (station, set) =>
-    places[station] !== undefined && (set === null ? !isBare(pylons[station]) : sets[set].includes(places[station]));
+    pylons[station] !== undefined && (set === null ? !isBare(pylons[station]) : sets[set].includes(places[station]));
+  // nobody knows what goes with a weapon that nobody knows: beside what was there, it stays
+  const isOld = (station, other) => (isLeft(station) && stays(other)) || (isLeft(other) && stays(station));
   const conflict = (station, other, needs, set) => ({ code: 'STATION_CONFLICT', params: { type, station, other, needs }, set });
   for (const [station, set, other, otherSet] of known.excludes ?? [])
-    if (holds(station, set) && holds(other, otherSet)) return conflict(station, other, false, otherSet);
+    if (holds(station, set) && holds(other, otherSet) && !isOld(station, other)) return conflict(station, other, false, otherSet);
   for (const [station, set, other, otherSet] of known.needs ?? [])
-    if (holds(station, set) && !holds(other, otherSet)) return conflict(station, other, true, otherSet);
+    if (holds(station, set) && !holds(other, otherSet) && !isLeft(station) && !isOld(station, other)) return conflict(station, other, true, otherSet);
   return null;
 }
 
@@ -119,15 +136,16 @@ const placesIn = (tables) => (clsid) => weaponInfo(tables, clsid)?.place;
 /**
  * Refuses the weapons that the DCS editor would not put there: STATIONS_UNKNOWN, UNKNOWN_STATION, WEAPON_REFUSED, STATION_CONFLICT.
  * @param {Record<string, string>} pylons  the CLSID by station
+ * @param {Record<string, string>[]} [there]  what these aircraft carry already: what our tables ignore of it is no reason to refuse
  */
-export function requirePylons(tables, type, pylons) {
-  const wrong = wrongIn(tables, type, pylons, placesIn(tables));
+export function requirePylons(tables, type, pylons, there = []) {
+  const wrong = wrongIn(tables, type, pylons, there);
   if (wrong) throw new Refusal(wrong.code, wrong.params);
 }
 
 /**
  * What an aircraft carries once some stations were given something else, as the DCS editor takes it: what does not go with them leaves,
- * and what they need elsewhere comes, the same weapon if it can.
+ * and what they need elsewhere comes, the same weapon if it can. What our tables ignore stays, unless its own station is given something.
  * @param {Record<string, string>} pylons
  * @param {Record<string, string>} wanted  the CLSID by station; '' takes it off
  * @returns {{ pylons: Record<string, string>, left: string[], come: string[], because: Record<string, string> } | null}
@@ -140,7 +158,7 @@ export function withWeapons(tables, type, pylons, wanted) {
     left = new Set(),
     come = new Set(),
     because = {},
-    isFixed = (station) => Object.hasOwn(wanted, station) || come.has(station);
+    isFixed = (station) => Object.hasOwn(wanted, station) || come.has(station) || isBeyondTables(tables, type, station, now[station]);
   const leaves = (station, other) => {
     left.add(station);
     if (other !== undefined) because[station] = other;
@@ -148,7 +166,7 @@ export function withWeapons(tables, type, pylons, wanted) {
   };
   // each turn settles a station, and none is settled twice
   for (let turns = 2 * Object.keys(types[type]?.stations ?? {}).length + 1; turns > 0; turns--) {
-    const wrong = wrongIn(tables, type, now, placesIn(tables));
+    const wrong = wrongIn(tables, type, now, [pylons]);
     if (!wrong) return { pylons: now, left: [...left].filter((station) => !now[station]), come: [...come], because };
     const { station, other, needs } = wrong.params;
     if (needs && isFixed(station)) {

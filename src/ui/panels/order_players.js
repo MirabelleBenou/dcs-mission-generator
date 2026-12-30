@@ -8,10 +8,11 @@ import { t } from '../i18n.js';
 import { button, note, notice, numberField, section, segmented, tick } from '../kit.js';
 import { isOpen, keepOpen } from '../rp.js';
 import { composition } from '../words.js';
-import { basedRotors, flightsThere, settingOf, wantsPad, withPad } from './asked.js';
+import { basedRotors, flightsThere, heldCards, settingOf, wantsPad, withPad } from './asked.js';
 import { isPiloted, placesOf, supportOf, withoutFlight } from './cards.js';
 import { castFor, firstYear, lacksAttack, supportsFor, withAi } from './cast.js';
 import { coversIn, withCast, withFoes } from './cover.js';
+import { heldFields, heldNote } from './held_card.js';
 import { aiText, baseName, flightFields, flightTitle, pilotedText } from './order_card.js';
 
 const MOST_FLIGHTS = 6;
@@ -24,10 +25,11 @@ export function playersPart(app, order, change) {
   const { state } = app.store ?? {}, { flights, side } = order, there = state ? flightsThere(state, side) : [];
   if (there.length) return placedAlready(app, order, there);
   const setting = settingOf(state, order), places = placesOf(flights, isPiloted), set = changes => change(withFoes(state, order, changes));
+  const held = state ? heldCards(order, state) : [];
   const summary = places.map(index => pilotedText(flights, index, setting)).join(' · ') || t('order.flights.none');
   return section({ id: 'order.players', title: t('order.players'), summary, body: [
     places.length > 0 && el('div', { class: 'mg-flights' }, ...places.map((index, n) => flightCard(app, order, { index, n, setting, set,
-      change }))),
+      change, held }))),
     ...(flights.length ? [] : withoutFlights(order, change)), !places.length && flights.length > 0 && note(t('order.crew.nobody')),
     ...(lacksAttack(flights, setting, loadTables()) ? attackMissing(flights, setting, set) : []),
     places.length < MOST_FLIGHTS && button({ label: t('order.addFlight'), icon: 'plus', name: 'order.addFlight', onClick: () => {
@@ -49,7 +51,7 @@ const placedAlready = (app, order, there) => section({ id: 'order.players', titl
 /** The fold of a card, by its place among those of players. */
 const foldOf = n => `order.flight.${n}`;
 
-function flightCard(app, order, { index, n, setting, set, change }) {
+function flightCard(app, order, { index, n, setting, set, change, held }) {
   const { flights } = order, card = flights[index], { state } = app.store ?? {}, all = placesOf(flights, isPiloted).length;
   // what this flight does decides who can help it
   const changeIt = changes => change(withCast(state, order, { flights: flights.with(index, chosen(card, changes)) }));
@@ -61,10 +63,11 @@ function flightCard(app, order, { index, n, setting, set, change }) {
   return section({ id: foldOf(n), title: flightTitle(flights, index), summary: pilotedText(flights, index, setting),
     open: all <= OPEN_AT_FIRST, body: () => {
       const { type, count, tooRecent, role, base } = flightFields(app, card, { index, setting, change: changeIt });
-      return [el('div', { class: 'mg-two' }, type, count), tooRecent, !card.type && note(t('order.type.any')), role,
-        supports(flights, { index, setting, set }),
+      const isHeld = Boolean(held[index]);
+      return [...heldNote(app, held[index]), ...heldFields(isHeld, el('div', { class: 'mg-two' }, type, count), tooRecent,
+        !card.type && note(t('order.type.any')), role), supports(app, flights, { index, setting, set, held }),
         section({ id: `${foldOf(n)}.base`, title: t('order.base'), open: false,
-          summary: baseName(app, card.airfieldId) ?? t('order.any'), body: [base] }),
+          summary: baseName(app, card.airfieldId) ?? t('order.any'), body: heldFields(isHeld, base) }),
         button({ label: t('order.removeFlight'), icon: 'trash', quiet: true, name: `order.removeFlight.${index}`, onClick: remove }),
       ].filter(Boolean);
     } });
@@ -79,15 +82,15 @@ function chosen({ cast, ...card }, changes) {
 // ---- what the AI does for it
 
 /** One box for each thing that the AI can do for this flight, with a sentence that says what it is. */
-function supports(flights, { index, setting, set }) {
+function supports(app, flights, { index, setting, set, held }) {
   const tables = loadTables(), offered = supportsFor(flights[index], setting, tables);
   // one that an older version had given it is there to be taken away
   const roles = ['cap', 'sead', 'escort'].filter(role => offered.includes(role) || supportOf(flights, index, role) >= 0);
   return el('div', { class: 'mg-supports', role: 'group', 'aria-label': t('order.supports') }, el('h4', {}, t('order.supports')),
-    ...(roles.length ? roles.map(role => support(flights, { role, index, setting, set })) : [note(t('order.supports.none'))]));
+    ...(roles.length ? roles.map(role => support(app, flights, { role, index, setting, set, held })) : [note(t('order.supports.none'))]));
 }
 
-function support(flights, { role, index, setting, set }) {
+function support(app, flights, { role, index, setting, set, held }) {
   const tables = loadTables(), at = supportOf(flights, index, role), isOn = at >= 0, there = castFor(role, setting, tables).length > 0;
   const why = there || isOn ? '' : t(`order.supports.missing.${setting.side}`, { year: firstYear(role, setting, tables) });
   const label = el('span', {}, el('b', {}, t(`order.role.${role}`)), el('small', {}, why || t(`order.supports.${role}`)));
@@ -98,15 +101,22 @@ function support(flights, { role, index, setting, set }) {
       set({ flights: on ? withAi(flights, role, { setting, tables, index }) : withoutFlight(flights, at) });
     } }),
     isOn && section({ id: fold, title: aiText(flights[at]), open: false,
-      body: () => aiFields(null, flights, { index: at, setting, set }) }));
+      body: () => aiFields(app, flights, { index: at, setting, set, held, isSupport: true }) }));
 }
 
-/** In what the AI comes, and how many. @param {import('../app.js').App | null} app  null: its base is up to the draw */
-export function aiFields(app, flights, { index, setting, set }) {
+/**
+ * In what the AI comes, and how many.
+ * @param {import('../app.js').App} app
+ * @param {Object[]} flights
+ * @param {{ index: number, setting: Object, set: Function, held: Object[], isSupport?: boolean }} options  `held`: as `heldCards` gives
+ *   them; `isSupport`: its role is that of its box, and its base is up to the draw
+ */
+export function aiFields(app, flights, { index, setting, set, held, isSupport = false }) {
   const card = flights[index], tables = loadTables();
   const change = changes => set({ flights: flights.with(index, aiChosen(card, changes, setting, tables)) });
-  const { type, count, role, base } = flightFields(app ?? {}, card, { index, setting, change });
-  return [...(app ? [role] : []), el('div', { class: 'mg-two' }, type, count), ...(app ? [base] : [])];
+  const { type, count, role, base } = flightFields(isSupport ? {} : app, card, { index, setting, change });
+  return [...heldNote(app, held[index]), ...heldFields(Boolean(held[index]), !isSupport && role,
+    el('div', { class: 'mg-two' }, type, count), !isSupport && base).filter(Boolean)];
 }
 
 /** An aircraft that is given back to the draw, or that cannot do what is asked now, is cast at once: the card says in what it comes. */

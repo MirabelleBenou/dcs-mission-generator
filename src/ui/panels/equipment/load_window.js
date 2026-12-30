@@ -17,7 +17,7 @@ import { copyToOthers, LEAST_FUEL } from './copy.js';
 import { Craft } from './craft.js';
 import { countFields, fuelField, giver, massScale } from './load_fields.js';
 import { Points } from './points.js';
-import { twinOf, wrongWith } from './pylons.js';
+import { twinOf, unknownIn, wrongWith } from './pylons.js';
 import { alike } from './scope.js';
 import { mirrorOf, viewOf } from './views.js';
 
@@ -109,7 +109,8 @@ class LoadWindow {
     // what was said holds as long as the station is as the choice left it
     const told = Object.fromEntries(Object.entries(this.told).filter(([station, { clsid }]) => (pylons[station] ?? '') === clsid)
       .map(([station, { text }]) => [station, text]));
-    return wrong?.params.station ? { ...told, [wrong.params.station]: refusalText(wrong) } : told;
+    const unknown = Object.fromEntries(unknownIn(type, pylons).map(station => [station, t('load.window.unknown')]));
+    return { ...told, ...unknown, ...(wrong?.params.station && { [wrong.params.station]: refusalText(wrong) }) };
   }
 
   arm(outcome, station) {
