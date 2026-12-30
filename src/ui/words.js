@@ -29,6 +29,9 @@ export function composition({ units, category }) {
 /** The numbers, the places and the days as the briefing says them. */
 export const spoken = () => wordsOf(language());
 
+/** « FLT-02 et FLT-03 ». @param {string[]} names */
+export const listText = names => new Intl.ListFormat(language(), { type: 'conjunction' }).format(names);
+
 /** A number as the language writes it. @param {number} value */
 export const number = value => value.toLocaleString(language());
 

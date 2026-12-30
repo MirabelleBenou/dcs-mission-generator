@@ -9,13 +9,13 @@ import { button, note, notice, section, segmented, select, textField, tick } fro
 import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
 import { spoken } from '../words.js';
-import { USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn, yearFor } from './asked.js';
-import { flightsPart } from './order_flights.js';
+import { DIFFICULTIES, USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn, yearFor } from './asked.js';
+import { withFoes } from './cover.js';
+import { flightsPart, foesNote } from './order_flights.js';
 import { flightsFor } from './presets.js';
 
 const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers' };
 const SESSIONS = ['60', '90', '120'];
-const DIFFICULTIES = ['easy', 'normal', 'hard'];
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],
@@ -61,8 +61,8 @@ function missionPart(app, order, set) {
   const periods = ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }));
   // the flights that were composed for the user are those of the side and of the year
   const missionOf = asked => ({ side: asked.side, year: yearFor(app.store?.state, asked.period) });
-  const setWithFlights = changes => set({ ...changes,
-    flights: flightsFor(order, missionOf(order), missionOf({ ...order, ...changes }), loadTables()) });
+  const setWithFlights = changes => set(withFoes(app.store?.state, order, { ...changes,
+    flights: flightsFor(order, missionOf(order), missionOf({ ...order, ...changes }), loadTables()) }));
   return section({ id: 'order.mission', title: t('order.mission'),
     summary: `${t(`genre.${genre}`)}, ${t(`period.${period}`).toLowerCase()}`, body: [
     genreChoice(order, set),
@@ -107,13 +107,18 @@ function objectivePart(app, { genre, objective, near, mediumRange }, set) {
     ].filter(Boolean) });
 }
 
-function enemyPart(app, { genre, difficulty, fighters, patrols, friendly }, set) {
+function enemyPart(app, order, set) {
+  const { genre, difficulty, fighters, patrols, friendly } = order;
   const box = (name, value) => tick({ label: t(`order.${name}`), name: `order.${name}`, value, onChange: on => set({ [name]: on }) });
-  return section({ id: 'order.enemy', title: t('order.enemy'), open: false, summary: t(`level.${difficulty}`).toLowerCase(), body: [
+  return section({ id: 'order.enemy', title: t('order.enemy'), open: false,
+    summary: [t(`level.${difficulty}`), fighters && t('order.fighters')].filter(Boolean).join(', ').toLowerCase(), body: [
     segmented({ label: t('order.difficulty'), name: 'order.difficulty', value: difficulty, onChange: value => set({ difficulty: value }),
       options: DIFFICULTIES.map(value => ({ value, label: t(`level.${value}`) })) }),
-    note(t(`level.${difficulty}.text`)), box('fighters', fighters), box('patrols', patrols),
-    genre === 'support' ? note(t('order.friendly.support')) : box('friendly', friendly)] });
+    note(t(`level.${difficulty}.text`)),
+    // ticked by hand, they are the user's: no role takes them away
+    tick({ label: t('order.fighters'), name: 'order.fighters', value: fighters, onChange: on => set({ fighters: on, isCalled: false }) }),
+    foesNote(app, order, { onlyNobody: true }), box('patrols', patrols),
+    genre === 'support' ? note(t('order.friendly.support')) : box('friendly', friendly)].filter(Boolean) });
 }
 
 function seedPart(app, { seed }, set) {

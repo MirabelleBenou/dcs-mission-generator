@@ -60,8 +60,7 @@ def test_the_list_counts_what_it_shows(online):
     total = mission.ask('list_objects', kind='group', limit=1)['total']
     assert lines < total
     page.locator('.mg-foot .mg-primary').click()
-    said = f"{mission.text('count.sets.other', n=lines)}, {mission.text('count.groups.other', n=total)}"
-    assert said in page.locator('.mg-window').inner_text()
+    assert mission.text('count.groups.other', n=total) in page.locator('.mg-window').inner_text()
 
 
 def test_what_nobody_could_look_at_is_not_good(online, small_miz):
@@ -123,7 +122,7 @@ def test_points_shown_elsewhere_are_information_and_say_that_nothing_is_to_be_do
         if information.count():
             break
         mission.tab('mission')
-    assert 'rien à faire' in information.first.inner_text() and mission.page.locator('.mg-warnings').count() == 0
+    assert 'Rien à faire' in information.first.inner_text() and mission.page.locator('.mg-warnings').count() == 0
 
 
 def test_the_panels_speak_the_units_of_the_display_menu(online):

@@ -13,10 +13,19 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **What you type is kept**: when you go from one field to the next, by a finger, the mouse or the Tab key, the next one stays in hand, where it was on the screen; a button that you touch after a field needs one touch, and a text that was refused stays with its reason. An hour typed on the keyboard is heard once it is whole.
 - **The border between Lebanon and Syria is no longer a road**: the map draws both almost alike, and nearly one convoy in ten was sent along it, over the mountains. A new terrain file of Syria, downloaded once. With the same seed, about one draw in fifteen is not the same as before.
 - **The radio follows the flight**: when you change the frequency of a flight, the channel that DCS ties to it changes too, in the cockpit of each player, for the 44 types where DCS does so. A channel that you set yourself stays; a check says that the two differ, and one touch puts it right. A new flight has its frequency on that channel from the start.
 - The time of flight stays the same after you touch a flight: it no longer takes in the wait on the ground, which is said apart, like the time on a racetrack.
 - **A flight that you take away goes out of the order too**: the next draw no longer brings it back, a message says so, and undoing gives both back. The last flight of pilots stays in the order, and that is said.
+- So does a flight taken away from a mission that an older version made, and changing the aircraft or the number of a flight no longer adds one at the next draw.
+- **An hour typed on the keyboard is heard once it is whole**. One that is before the start of the mission is refused, instead of counting as that of the next day; when it is the next day, the field says so.
+- **"Enemy fighters" is obeyed**: a flight that gets the air cover or the escort ticks the box, and the page says so. Unticked afterwards, no fighter comes, and it says that nobody will be met.
+- **The planes that go with your helicopters are for the AI** when you ask for a set, or change a flight for a plane. The folded line says "players" or "AI".
+- **Easier, harder**: two buttons at the top of the mission, which draw it again with the same number.
+- **Taking away what a flight attacks**: the question no longer has the names of DCS. It offers the enemy that is the closest to the objective, a touch on the map, or no target, in one step of undo.
+- **"Another draw" is away from "Finishâ€¦"**. Its message says the new objective, the new base, what stayed and the trigger sentences to look at again, with "Undo" in it.
+- Clearer words: the number of the draw, its settings, the threat placed, what is counted, one file per flight, the points that are moved in the files of the players. "What the players see" also speaks of the F10 map in the game.
 - When a flight behind a padlock leaves no timeline, a sentence says which one, with the button that opens the padlock. A flight whose base you changed goes back to that of the draw in one touch. A target that a task has lost is said with the tasks, no longer with the triggers.
 - **Where flights work together, these sentences keep their hours**: enemy fighters that come later meet your cover, your escort or planes that you fly, or are not offered; an ambush waits for the helicopters, not for the planes that open their way.
 - **"One of our helicopters"**: "When a player comes near", an ambush and a convoy can watch the helicopters of your side alone, those of the AI too, and no longer any aircraft. Nobody has seen it play in DCS yet, and the screen says so.

@@ -200,12 +200,79 @@ def test_an_orbit_ends_at_an_hour_and_an_escort_at_a_point_of_the_others(front):
     assert params['stopCondition'] == {'time': 1800} and '06:10' in mission.page.locator('.mg-task-head[aria-expanded=true]').inner_text()
     mission.fill('task.atS', '05:40')
     assert '05:40' in mission.page.locator('.mg-task .mg-refusal:visible').inner_text() and told(mission)[0][2] == params
+    mission.fill('task.atS', '05:00')                                                       # missed, and not that of the next day
+    assert mission.text('hour.isBefore', hour='05:00', start='05:40') == mission.page.locator('.mg-task .mg-refusal:visible').inner_text()
+    assert told(mission)[0][2] == params
     mission.field('task.remove').click()
     add(mission, 'Escorter Partenaire')
     mission.step(lambda: mission.choose('task.untilIndex', '1'), 'op.task')
     assert [(params['lastWptIndexFlag'], params['lastWptIndex']) for _, task, params in told(mission)] == [(True, 2)]
     mission.step(lambda: mission.choose('task.untilIndex', ''), 'op.task')
     assert [params['lastWptIndex'] for _, task, params in told(mission)] == [3]
+
+
+def test_an_hour_after_midnight_is_said_to_be_that_of_the_next_day(front):
+    mission = front()
+    mission.ask('set_date_time', startS=22 * 3600)
+    add(mission, 'Tourner sur place')
+    mission.unfold()
+    said = mission.page.locator('.mg-task').get_by_text(mission.text('hour.nextDay'), exact=True)
+    mission.step(lambda: mission.fill('task.atS', '23:30'), 'op.task')
+    assert said.count() == 0
+    mission.step(lambda: mission.fill('task.atS', '01:00'), 'op.task')
+    assert told(mission)[0][2]['stopCondition'] == {'time': 3 * 3600} and said.is_visible()
+
+
+def put_guns(mission, name, far_m):
+    """Guns at a distance from the tanks, there where the ground is free."""
+    pos = mission.page.evaluate("""([{ x, y }, farM]) => Array.from({ length: 72 }, (_, i) => i * Math.PI / 36)
+      .map(way => ({ x: x + farM * Math.cos(way), y: y + farM * Math.sin(way) }))
+      .find(at => missionGenerator.store.run('apply_batch', { label: 'x', dryRun: true, operations: [{ op: 'add_group', input: {
+        side: 'red', country: 'USSR', pos: at, units: [{ type: 'ZU-23 Emplacement', count: 1 }] } }] }, 'x').ok)""", [TO, far_m])
+    units = [{'type': 'ZU-23 Emplacement', 'count': 1}]
+    return mission.ask('add_group', side='red', country='USSR', name=name, pos=pos, units=units)['groupId']
+
+
+@pytest.mark.parametrize('width, height, finger', [(1440, 900, False), (390, 844, True)])
+def test_what_a_flight_attacks_goes_away_and_the_flight_is_given_another_target(front, width, height, finger):
+    mission = front(width=width, height=height, touch=finger)
+    page, lone = mission.page, mission.foe
+    near, far = put_guns(mission, 'Bitube', 800), put_guns(mission, 'Loin', 3000)
+    mission.ask('add_task', groupId=mission.id, index=2, task='attackGroup', params={'targetId': lone})
+    mission.ask('set_objective', groupId=lone)
+    target = lambda: [params['groupId'] for _, task, params in told(mission) if task == 'AttackGroup']
+    is_there = lambda id: any(item['id'] == id for item in mission.ask('list_objects', kind='group', limit=50)['items'])
+    window = page.locator('.mg-window')
+    press = lambda button: button.tap() if finger else button.click()
+
+    def take_away():
+        mission.select('group', lone)
+        mission.tab('mission')
+        press(mission.in_panel('group.delete'))
+        window.wait_for()
+    give = lambda key, **params: window.get_by_role('button', name=mission.text(key, **params), exact=True)
+    take_away()
+    said = window.text_content()
+    assert 'AttackGroup' not in said and mission.text('retarget.title.one', flights='Meneur') in said and '800' in said
+    press(give('kit.close'))
+    assert is_there(lone) and target() == [lone]
+    # the closest one, in one step
+    take_away()
+    press(give('retarget.give', flights='Meneur'))
+    assert not is_there(lone) and target() == [near]
+    page.evaluate('missionGenerator.store.undo()')
+    assert is_there(lone) and target() == [lone]
+    # another one, shown on the map: nothing goes away before it is
+    take_away()
+    press(give('retarget.onMap'))
+    assert is_there(lone)
+    touch(mission, far)
+    page.wait_for_function("!document.querySelector('.mg-pick')")
+    assert not is_there(lone) and target() == [far]
+    page.evaluate('missionGenerator.store.undo()')
+    take_away()
+    press(give('retarget.leave.one'))
+    assert not is_there(lone) and target() == [lone]                                         # the panel of the flight says that it is gone
 
 
 def test_a_flight_that_only_has_its_start_turns_above_its_ground(front):

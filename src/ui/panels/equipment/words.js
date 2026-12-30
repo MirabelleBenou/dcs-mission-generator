@@ -6,7 +6,7 @@ import { hasText, t } from '../../i18n.js';
 import { toMgrs } from '../../rp.js';
 import { groupTitle } from '../../titles.js';
 import { distanceText, heightText } from '../../units.js';
-import { anyTypeName, hourText, number } from '../../words.js';
+import { anyTypeName, firstText, hourText, number } from '../../words.js';
 
 /** Those that real missions hold as we write them; the others come from the files of the DCS editor, and no DCS has shown them yet. */
 const SEEN = ['orbit', 'hold', 'cap', 'cas', 'sead', 'tanker', 'awacs', 'fac', 'setFrequency', 'tacan', 'switchWaypoint', 'engageGroup'];
@@ -58,9 +58,15 @@ function named(state, group, { params: p }) {
 /** « Escorter FLT-02 »; an option by its name and its value; what we do not know by its name in DCS. @returns {string} */
 export function sentenceOf(state, group, entry) {
   if (entry.option) return `${optionText(entry.option)}: ${optionValueText(entry.option, entry.value)}`;
-  if (!entry.task) return t('task.unknown', { name: entry.dcs });
+  if (!entry.task) return unknownText(entry.dcs);
   const key = [`job.${entry.task}.${entry.params.pattern}`, `job.${entry.task}`].find(hasText);
   return t(key, named(state, group, entry));
+}
+
+/** What we do not write: an option is a number in the file, and only some of them have a name here. */
+function unknownText(dcs) {
+  const [, number] = /^Option (.+)$/.exec(dcs) ?? [];
+  return number ? firstText([`task.dcs.${number}`, 'task.dcs.other'], { number }) : t('task.unknown', { name: dcs });
 }
 
 /**

@@ -200,8 +200,8 @@ function placeForces(world, scene, random, tries) {
   const parts = [...partsOf(objective), ...(airfield ? [airfield] : [])];
   const spent = parts.reduce((sum, part) => sum + (part.points ?? part.template?.threatPoints ?? 0), 0);
   const budget = world.budgetAt(objective);
-  // those who keep the sky are why there are fighters: these take no point from what stands on the ground
-  const met = filled.has('fighters') ? 0 : fightersFor(players.keepSky, order.difficulty);
+  // the fighters that were asked for are there for those who keep the sky: these take no point from what stands on the ground
+  const met = !order.extras.fighters || filled.has('fighters') ? 0 : fightersFor(players.keepSky, order.difficulty);
   const force = chooseForce(random('force'), {
     kind: scene.kind, defends: GENRES[order.genre].defends, template: objective.template?.id,
     budget, spent, left: Math.max(0, budget - spent), aircraft: players.aircraft,

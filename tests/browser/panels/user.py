@@ -37,8 +37,11 @@ class Mission:
         return self.page.locator(f'.mg-panel [name="{name}"]')
 
     def fill(self, name, value):
-        self.field(name).fill(str(value))
-        self.field(name).press('Tab')
+        """Types it, and leaves the field. In an hour or a day, the Tab key goes from one number to the next: Enter ends it."""
+        field = self.field(name)
+        field.fill(str(value))
+        field.press('Enter' if field.get_attribute('type') in ('time', 'date') else 'Tab')
+        self.page.evaluate('() => new Promise(done => setTimeout(done))')    # the panel waits for the focus to arrive
 
     def choose(self, name, value):
         """A value of a list that the Route Planner dresses: its own button hides the list."""

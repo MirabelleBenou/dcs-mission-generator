@@ -38,6 +38,10 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 .mg-sides { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 10px 12px 0 18px; }
 .mg-sides > span { flex: 1; color: var(--mg-text-2); font-size: 13px; }
 #mg .mg-sides > .mg-button { min-width: 56px; padding: 0 10px; border-color: var(--mg-line); }
+/* how hard the draw is, and one step easier or harder */
+.mg-level { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--mg-line); }
+.mg-level > span { flex: 1; color: var(--mg-text-2); white-space: nowrap; }
+.mg-level b { color: var(--mg-text); font-weight: 500; }
 .mg-tickbox {
   display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--mg-text-2); border-radius: 3px;
 }

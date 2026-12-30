@@ -43,7 +43,7 @@ export function toldChoice(app, onChange) {
   return el('div', {},
     segmented({ label: t('told.title'), name: 'told', value: work.intel,
       options: LEVELS.map(value => ({ value, label: t(`told.${value}`) })), onChange: intel => change({ intel }) }),
-    note(`${t(`told.${work.intel}.text`)} ${t('told.scope')}`),
+    note(`${t(`told.${work.intel}.text`)} ${t('told.scope')}`), note(t('told.f10')),
     isForeign && segmented({ label: t('told.lang'), name: 'told.lang', value: work.lang ?? language(),
       options: LANGUAGES.map(value => ({ value, label: t(`told.lang.${value}`) })), onChange: lang => change({ lang }) }));
 }

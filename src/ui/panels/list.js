@@ -11,7 +11,7 @@ import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, note, notice, section } from '../kit.js';
 import { warningText } from '../refusals.js';
 import { isInSight, mode, setMode, showOnMap } from '../rp.js';
-import { countOf, isLocked, piecesText, setOf, setTitle } from '../sets.js';
+import { isLocked, piecesText, setOf, setTitle } from '../sets.js';
 import { chooseSeveral, isSeveral, lock, toggle } from '../several.js';
 import { groupTitle, nameAfterTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
@@ -21,6 +21,7 @@ import { composition, hourText, number } from '../words.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
+import { levelRow } from './level.js';
 import { timelineSection } from './timeline.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
@@ -44,6 +45,7 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
+    levelRow(state, generator),
     timelineSection(app),
     far && farNotice(state, far, generator),
     checksSection(app, checks),
@@ -149,8 +151,8 @@ function drawSection(app, { story, way, far }, generator) {
   const refused = all.filter(item => item !== far && !isPad(item));
   const why = reasonsNow(store, null, summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0 || Boolean(story?.startUpMin),
-    summary: summary ? t('list.budget', { points: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })
-      : t('order.seed.short', { seed: order.seed }), body: [
+    summary: t('order.seed.short', { seed: order.seed }), body: [
+      summary && note(t('list.budget', { n: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })),
       story && outcome(app, story),
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
@@ -183,10 +185,7 @@ function facts(state, all, way) {
   const last = [number(ground), t('list.groundUnits', { n: ground })];
   if (!way) {
     const seats = players.reduce((sum, group) => sum + group.players, 0);
-    const count = countOf(state), grouped = count.sets < count.groups;
-    const what = grouped ? `${t('list.sets', { n: count.sets })}, ${t('count.groups', { n: count.groups })}`
-      : t('list.groups', { n: count.groups });
-    return factsRow([[number(count.sets), what], [number(seats), t('list.seats', { n: seats })], last]);
+    return factsRow([[number(all.length), t('list.groups', { n: all.length })], [number(seats), t('list.seats', { n: seats })], last]);
   }
   return factsRow([[distanceText(way.distanceM), t('list.toObjective')],
     [way.minutes === null ? '–' : `${way.minutes} min`, t('list.flightTime')], last]);
