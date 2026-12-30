@@ -85,13 +85,13 @@ Where there is no tile, the slope is said to be 90°, and nothing is placed ther
 
 ### The Caucasus
 
-The game has no map file for the Caucasus that we can read. Its F10 map comes from the tiles of DCS Olympus, whose drawing is another one: flat colours without shade, that `flat_map.py` tells apart (`DRAWN_FLAT` in `theatres.py` says which theatres are drawn so). No border is drawn there, so nothing is taken out of the roads.
+The game has no map file for the Caucasus that we can read. Its F10 map comes from the tiles of DCS Olympus, whose drawing is another one: flat colours without shade, that `flat_map.py` tells apart (`DRAWN_FLAT` in `theatres.py` says which theatres are drawn so). It draws the coast in the brown of the roads, three times as wide, and at zoom 13 the borders between countries in a redder brown: both are left out as the roads are read, without `light_borders.py`.
 
 - **Zoom 14 is there only where something is built.** `fill_tiles.py` makes the other tiles from those of zoom 13, that are everywhere on the detailed part of the map: 95,000 tiles in all.
 - **Around the detailed part** (the Crimea, Turkey, the steppe of the north), DCS has bare ground, without roads or houses. It is read at zoom 11: free ground and water, with their slope. `coverage()` is `fine` on the detailed part only.
 - **A cell is free only when all of it is bare** (`--free-share 1`), where Syria and Germany ask for three quarters; a cell that holds a house, even a small one, or a stream, is not free.
 - **The main roads** are those drawn wider than the others; `extract_roads.py` writes which ones.
-- **The bridges** are the dark decks drawn between two waters; a road that crosses a stream without a deck has a bridge too, as short as the stream is narrow.
+- **The bridges**: every one of the 1,307 but one stands on a dark deck that the map draws over the water, and every deck looked at (71) has its bridge.
 - The names of the places are those of `towns.json` of DCS Mission Plan.
 
 ```sh
@@ -100,7 +100,7 @@ python3 extract_cover.py --theatre Caucasus --tiles <tiles of zoom 14> --source 
 python3 extract_cover.py --theatre Caucasus --tiles <tiles of zoom 11> --zoom 11 --source "<their name>" --besides .work/cover.npz --out .work/around.npz
 ```
 
-then the other `extract_….py` as for Germany, without `light_borders.py`, and the sections as for Germany, but for these:
+then the other `extract_….py` as for Germany, and the sections as for Germany, but for these:
 
 ```sh
 python3 ground.py --theatre Caucasus --layers <names> --airfields <game/Caucasus.json> --taxiways <AirfieldsTaxiways> --buildings .work/buildings.npz --cover .work/cover.npz .work/around.npz --free-share 1 --out .work/sections
