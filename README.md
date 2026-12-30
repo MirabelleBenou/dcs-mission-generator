@@ -29,15 +29,15 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 - **Undo and redo** everything. The work is kept on the device.
 - **Give** the `.miz`, a work file for DCS Mission Plan, a flight package with every player flight (or one for each), and map layers.
 
-**Not yet**: Syria and Cold War Germany are the only maps with their ground, their roads and their stands (a mission of another map opens without them).
+**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground, their roads and their stands (a mission of another map opens without them).
 
 French and English, eight themes. Nothing leaves your device: your missions are read and written in the browser.
 
 ## Open it
 
-**Online**: the link above. The terrain of the map that the bar shows, Syria (7 MB) or Cold War Germany (13 MB), is downloaded once, then kept on the device.
+**Online**: the link above. The terrain of the map that the bar shows, Syria (7 MB), Cold War Germany (13 MB) or the Caucasus (5 MB), is downloaded once, then kept on the device.
 
-**Offline**: download the page of your map, `dcs_mission_generator_offline_syria.html` (18 MB) or `dcs_mission_generator_offline_germanycw.html` (26 MB), from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
+**Offline**: download the page of your map, `dcs_mission_generator_offline_syria.html` (18 MB), `dcs_mission_generator_offline_germanycw.html` (26 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB), from the [releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) and open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast. `dcs_mission_generator.html` is the online page; it asks for the terrain the first time.
 
 Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
 
@@ -48,7 +48,7 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
 - **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
-- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, and **Flappie** for the navigation chart of the Caucasus.
+- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus is read too, and **Flappie** for the navigation chart of the Caucasus.
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
 - **[VEAF Mission Creation Tools](https://github.com/VEAF/VEAF-Mission-Creation-Tools)** (the VEAF, Virtual European Air Force): the law of the wind of DCS, that they measured in the game and published. The page works out the wind on a base and at each altitude from it.
 - "About", at the foot of the panel or behind the small "i" of the map, says all this in the page; the credits of the map background are on the map.

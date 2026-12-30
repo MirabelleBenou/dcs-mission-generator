@@ -31,8 +31,9 @@ const TOO_MUCH = 2;
 /** With a front line, a close support looks for two forces at home on each side of it that see each other: there are few such places. */
 const HAS_LINE = Boolean(tables.theatres.theatres[THEATRE].front);
 if (HAS_LINE) USUAL_COST.support = 2.2;
-/** One order in so many may find no place; and more where it wants a fight hundreds of kilometres behind that line. */
-const PLACELESS_IN = HAS_LINE ? 40 : 100;
+/** One order in so many may find no place; and more where it wants a fight hundreds of kilometres behind that line, or
+ * among the woods and the slopes of the Caucasus. */
+const PLACELESS_IN = { Caucasus: 20 }[THEATRE] ?? (HAS_LINE ? 40 : 100);
 const REFERENCE_EVERY = 12;
 /** How many times each dozen is drawn. */
 const TURNS = 3;
