@@ -83,7 +83,11 @@ def test_a_kind_is_locked_and_freed_in_one_step(three):
     assert locked() == [True] * 3
     one_step(three, lambda: click(three, 'lock.placed'), 'op.unlock')
     assert not any(locked())
-    one_step(three, lambda: click(three, f'lock.group {three.ids[1]}'), 'op.lock')
+    lock = f'lock.group {three.ids[1]}'
+    if not three.field(lock).is_visible():                        # with a finger, an open padlock comes with the chosen group
+        three.select('group', three.ids[1])
+        lock = 'group.lock'
+    one_step(three, lambda: click(three, lock), 'op.lock')
     assert [bool(one) for one in locked()] == [False, True, False]
 
 

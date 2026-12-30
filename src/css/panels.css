@@ -20,9 +20,14 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 #mg .mg-section-body > .mg-button { width: 100%; margin-top: 12px; }
 
 /* ---------- a line that is chosen, a side ---------- */
-.mg-side { display: inline-block; width: 11px; height: 11px; margin-right: 3px; background: #4a8fdc; vertical-align: -1px; }
-.mg-side[data-side="red"] { background: #e0524a; transform: rotate(45deg) scale(.86); }
-.mg-side[data-side="neutrals"] { border-radius: 50%; background: #7fa257; }
+.mg-side { display: inline-block; width: 11px; height: 11px; margin-right: 3px; background: var(--mg-side-blue); vertical-align: -1px; }
+.mg-side[data-side="red"] { background: var(--mg-side-red); transform: rotate(45deg) scale(.86); }
+.mg-side[data-side="neutrals"] { border-radius: 50%; background: var(--mg-side-neutrals); }
+
+/* the title of a list or of its groups: never paler than what it announces */
+:is(.mg-part, .mg-gallery) h3, .mg-presets h4 {
+  margin: 0; color: var(--mg-text); font: 500 13px/1.4 var(--f-ui); letter-spacing: .06em; text-transform: uppercase;
+}
 
 .mg-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 6px; cursor: pointer; }
 .mg-tick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--mp-action); }
@@ -34,27 +39,39 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 .mg-facts b { display: block; font: 500 18px/1.2 var(--f-condensed); }
 .mg-facts span { color: var(--mg-text-2); font-size: 13px; }
 
-.mg-part { padding: 12px 0 4px; }
-.mg-part h3 { margin: 0; padding: 0 18px 4px; color: var(--mg-text-2); font: 500 13px/1.4 var(--f-ui); }
+.mg-part { padding: 0 0 8px; }
+.mg-part h3 { padding: 0 18px; }
+.mg-part > h3 { padding-top: 14px; padding-bottom: 6px; }
 /* a kind of group: its name, all of them at one touch, their padlock */
 .mg-part-head { display: flex; align-items: center; min-height: 44px; padding-right: 8px; }
 .mg-part-head > :is(h3, span) { flex: 1; min-width: 0; padding: 0 18px; }
 .mg-part-head > span { color: var(--mg-text-2); font-size: 13px; }
 #mg .mg-part-head > .mg-button, #mg .mg-set-line > .mg-button { color: var(--mg-text-2); }
-#mg :is(.mg-part-head, .mg-set-line, .mg-sides) > .mg-button[aria-pressed="true"] { color: var(--mg-accent); }
-.mg-sides { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 10px 12px 0 18px; }
-.mg-sides > span { flex: 1; color: var(--mg-text-2); font-size: 13px; }
-#mg .mg-sides > .mg-button { min-width: 56px; padding: 0 10px; border-color: var(--mg-line); }
+#mg :is(.mg-part-head, .mg-set-line, .mg-list-head) > .mg-button[aria-pressed="true"] { color: var(--mg-accent) !important; }
+/* nothing is to be read in an open padlock: it comes under the mouse, and where the group is in hand; a closed one is always there */
+#mg :is(.mg-part-head, .mg-set-line) > [name^="lock."][aria-pressed="false"] { opacity: 0; }
+#mg :is(.mg-part-head, .mg-set-line):is(:hover, :focus-within, :has(> [aria-current])) > [name^="lock."],
+#mg .mg-part:has([aria-current]) > .mg-part-head > [name^="lock."] { opacity: 1; }
+/* a finger has nothing to show it with: a kind keeps its padlock, and that of a group comes with what one does of the chosen one */
+@media (hover: none) {
+  #mg .mg-part-head > [name^="lock."] { opacity: 1 !important; }
+  #mg .mg-set-line:not(:has(> [aria-current])) > [name^="lock."][aria-pressed="false"] { visibility: hidden; }
+}
+/* the head of the list, like those of the sections above it: how many groups, and all those of a side at one touch */
+.mg-list-head { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; padding: 0 8px 0 18px; }
+.mg-list-head > b { flex: 1; font: 500 16px/1.2 var(--f-ui); }
+#mg .mg-list-head > .mg-button { min-width: 56px; padding: 0 10px; }
 /* how hard the draw is, and one step easier or harder */
-.mg-level { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--mg-line); }
+.mg-level { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 10px; }
 .mg-level > span { flex: 1; color: var(--mg-text-2); white-space: nowrap; }
 .mg-level b { color: var(--mg-text); font-weight: 500; }
 .mg-tickbox {
-  display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--mg-text-2); border-radius: 3px;
+  display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--mg-text-2);
+  border-radius: var(--mg-radius);
 }
 [aria-pressed="true"] > .mg-tickbox { border-color: var(--mg-accent); background: var(--mg-accent); color: var(--mp-on-action, #14110a); }
 .mg-tickbox .mg-icon { width: 18px; height: 18px; stroke-width: 3; }
-#mg .mg-item[aria-pressed="true"] { border-left-color: var(--mg-accent) !important; background: var(--mg-chosen); }
+#mg .mg-item[aria-pressed="true"] { border-left-color: var(--mg-accent) !important; }
 .mg-tick small { display: block; color: var(--mg-text-2); font-size: 12px; }
 .mg-part > .mg-note { margin: 4px 18px 8px; }
 .mg-part .mg-section:first-of-type { border-top: 1px solid var(--mg-line); }
@@ -66,15 +83,15 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
   border-left: 3px solid transparent !important;
   background: transparent; color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
 }
-#mg .mg-item:hover { background: var(--mg-chosen); }
-#mg .mg-item[aria-current] { border-left-color: var(--mg-accent) !important; background: var(--mg-chosen); }
+#mg .mg-item:hover { background: var(--mg-hover); }
+#mg .mg-item[aria-current] { border-left-color: var(--mg-accent) !important; }
 .mg-item-picture { display: grid; flex: 0 0 36px; place-items: center; }
 .mg-item-picture svg { display: block; max-width: 36px; max-height: 40px; }
 .mg-item-text { flex: 1; min-width: 0; }
 .mg-item-text :is(b, small) { display: block; line-height: 1.3; overflow-wrap: anywhere; }
 .mg-item-text b { font-weight: 500; }
 .mg-letter {
-  display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 4px; border-radius: 3px; background: var(--mg-text-2);
+  display: inline-block; min-width: 20px; margin-right: 6px; padding: 0 4px; border-radius: var(--mg-radius); background: var(--mg-text-2);
   color: var(--mg-paper); font: 700 12px/1.5 var(--f-mono); text-align: center;
 }
 .mg-letter.mg-blue { background: var(--mg-blue); }
@@ -136,10 +153,10 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
   border-bottom: 1px solid var(--mg-line);
 }
 .mg-leg-head { min-height: 0; color: var(--mg-text-2); font-size: 12px; }
-.mg-leg[aria-current] { background: var(--mg-chosen); }
+.mg-leg[aria-current] { box-shadow: inset 3px 0 0 var(--mg-accent); }
 .mg-leg .mg-refusal { grid-column: 1 / -1; }
 #mg .mg-leg-number {
-  min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--mg-line); border-radius: 50%; background: transparent;
+  min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--mg-edge); border-radius: 50%; background: transparent;
   color: var(--mg-text);
   font: 500 14px/1 var(--f-mono); cursor: pointer;
 }
@@ -147,8 +164,8 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 .mg-leg-name { min-width: 0; font-size: 13px; }
 .mg-leg-name small { display: block; color: var(--mg-text-2); font: 400 12px/1.35 var(--f-mono); overflow-wrap: anywhere; }
 #mg .mg-leg input {
-  width: 100%; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; border-bottom: 2px solid var(--mg-line);
-  border-radius: 4px 4px 0 0;
+  width: 100%; min-width: 0; min-height: 44px; padding: 0 4px; border: 0; border-bottom: 2px solid var(--mg-edge);
+  border-radius: var(--mg-radius) var(--mg-radius) 0 0;
   background: var(--mg-field); color: var(--mp-field-fg); font: 400 14px/1.4 var(--f-mono); text-align: center;
 }
 #mg .mg-leg input:disabled { opacity: .5; }
@@ -162,10 +179,11 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 #mg .mg-layouts button {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0; min-height: 70px;
   padding: 6px 4px;
-  border: 1px solid var(--mg-line); border-radius: 4px; background: transparent; color: var(--mg-text-2); font: inherit; cursor: pointer;
+  border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); background: transparent; color: var(--mg-text-2); font: inherit;
+  cursor: pointer;
 }
 #mg .mg-layouts button[aria-pressed="true"] {
-  border-color: var(--mg-accent) !important; background: var(--mg-chosen); color: var(--mg-text);
+  border-color: var(--mg-accent) !important; box-shadow: inset 0 -3px 0 var(--mg-accent); color: var(--mg-text);
 }
 .mg-layouts svg { width: 34px; height: 34px; fill: currentColor; }
 .mg-layouts small { font-size: 12px; line-height: 1.2; }
@@ -173,7 +191,7 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 .mg-heading-field { display: flex; align-items: flex-end; gap: 8px; }
 .mg-heading-field .mg-field { flex: 1; min-width: 0; }
 :is(#mg, .mg-window) .mg-dial {
-  flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--mg-line); border-radius: 50%; background: transparent;
+  flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--mg-edge); border-radius: 50%; background: transparent;
   color: var(--mg-accent);
   cursor: grab; touch-action: none;
 }
@@ -183,7 +201,7 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 .mg-units { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 #mg .mg-units > button {
   display: flex; flex: 1 1 calc(50% - 4px); align-items: center; gap: 8px; min-width: max-content; min-height: 44px; padding: 4px 10px;
-  border: 1px solid var(--mg-line); border-radius: 4px;
+  border: 1px solid var(--mg-edge); border-radius: var(--mg-radius);
   background: transparent; color: var(--mg-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
 }
 .mg-units > button > :is(b, small) { color: var(--mg-text-2); font-weight: 500; }
@@ -195,22 +213,23 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 .mg-unit-open > .mg-button { margin-top: 12px; }
 .mg-unit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .mg-unit-head b { font-weight: 500; }
-.mg-box { margin-top: 12px; padding: 6px 12px 14px; border: 1px solid var(--mg-line); border-radius: 6px; }
+.mg-box { margin-top: 12px; padding: 6px 12px 14px; border: 1px solid var(--mg-line); border-radius: var(--mg-radius); }
 
 /* ---------- the order ---------- */
 /* a choice of four with their pictures: a segmented choice, two by two */
 .mg-genres .mg-segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 0; }
 #mg .mg-genres .mg-segmented button {
-  min-height: 72px; padding: 10px; border: 1px solid var(--mg-line) !important; border-radius: 6px !important; text-align: left;
+  min-height: 72px; padding: 10px 10px 10px 13px; border: 1px solid var(--mg-edge) !important; border-radius: var(--mg-radius) !important;
+  text-align: left;
 }
 #mg .mg-genres .mg-segmented button[aria-checked="true"] {
-  border-color: var(--mg-accent) !important; box-shadow: inset 0 0 0 1px var(--mg-accent);
+  border-color: var(--mg-accent) !important; box-shadow: inset 3px 0 0 var(--mg-accent);
 }
 /* the training, when there is one to make, is the fifth */
 .mg-genres .mg-segmented button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .mg-genres + p { margin-top: 10px; }
 .mg-genre { display: flex; gap: 10px; align-items: flex-start; }
-.mg-genre .mg-icon { flex: none; }
+.mg-genre .mg-icon { flex: none; width: 24px; height: 24px; }
 .mg-genres [aria-checked="true"] .mg-icon { color: var(--mg-accent); }
 .mg-genre b { display: block; font-weight: 500; line-height: 1.3; }
 .mg-genre small { display: block; font-size: 12px; line-height: 1.35; white-space: normal; }
@@ -230,15 +249,32 @@ p.mg-label { margin-top: 14px; }
 .mg-triggers em { font-style: normal; font-weight: 500; }
 .mg-triggers .mg-gone { text-decoration: underline; text-decoration-color: var(--mg-warn); }
 .mg-briefing { padding: 4px 18px 18px; }
-.mg-briefing h3, .mg-finish h3 { margin: 16px 0 2px; color: var(--mg-text-2); font: 500 14px/1.4 var(--f-ui); }
+:is(.mg-briefing, .mg-finish, .mg-about-page) h3 { margin: 18px 0 2px; color: var(--mg-accent); font: 700 14px/1.4 var(--f-ui); }
 #mg .mg-line {
-  display: block; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 4px; margin-left: -8px;
+  display: block; width: 100%; min-height: 44px; padding: 6px 8px; border: 0; border-radius: var(--mg-radius); margin-left: -8px;
   background: transparent; color: var(--mg-text);
   font: inherit; text-align: left; white-space: pre-line; cursor: text;
 }
-#mg .mg-line:hover { background: var(--mg-chosen); }
+#mg .mg-line:hover { background: var(--mg-hover); }
+/* what the enemy fires with, in columns: a line is a sentence of the briefing, and is corrected like the others */
+.mg-threats { width: 100%; border-collapse: collapse; }
+.mg-threats tr { border-bottom: 1px solid var(--mg-line); }
+#mg .mg-threats :is(th, td) {
+  padding: 6px 10px 6px 0; background: transparent; color: inherit; font: inherit; line-height: 1.35; letter-spacing: 0; text-align: left;
+  text-transform: none; vertical-align: top;
+}
+#mg .mg-threats thead th { padding-bottom: 4px; color: var(--mg-text-2); font-size: 12px; }
+#mg .mg-threats :is(th, td):last-child { padding-right: 0; }
+#mg .mg-threats .mg-system:has(> .mg-line) { padding-block: 0; }
+#mg .mg-threats .mg-system b { font-size: inherit; font-weight: 700; }
+.mg-threats small { display: block; color: var(--mg-text-2); font-size: 12px; }
+.mg-threats tbody { cursor: text; }
+.mg-threats tbody:hover { background: var(--mg-hover); }
+.mg-threats .mg-reach { white-space: nowrap; }
+#panel #mg .mg-threats .mg-line { margin: 0; padding: 6px 0; line-height: 1.35 !important; }
+#mg .mg-threats .mg-line:hover { background: transparent; }
 .mg-corrected { padding-left: 8px; border-left: 3px solid var(--mg-accent); }
-.mg-map-picture { display: block; width: 100%; max-width: 600px; height: auto; margin: 8px 0; border-radius: 6px; }
+.mg-map-picture { display: block; width: 100%; max-width: 600px; height: auto; margin: 8px 0; border-radius: var(--mg-radius); }
 .mg-unread { margin: 0; padding: 6px 0; color: var(--mg-text-2); overflow-wrap: anywhere; }
 
 /* ---------- home, "Finish…" ---------- */
@@ -256,12 +292,20 @@ p.mg-label { margin-top: 14px; }
   #mg .mg-leg input { font-size: 16px; }
   .mg-genres .mg-segmented { grid-template-columns: minmax(0, 1fr); }
   #mg .mg-genres .mg-segmented button { min-height: 56px; }
+  /* one threat after the other: what it is and how far it reaches, then where */
+  .mg-threats thead { display: none; }
+  .mg-threats tbody tr {
+    display: grid; grid-template: minmax(44px, auto) auto / minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px;
+  }
+  #mg .mg-threats tbody td { padding-block: 0; }
+  #mg .mg-threats .mg-reach { padding-right: 0; }
+  .mg-threats :is(.mg-place, .mg-correcting) { grid-column: 1 / -1; }
+  .mg-threats tbody small { display: inline; margin-left: 8px; }
 }
 
 .mg-about-page { font-size: 14px; line-height: 1.5; }
 .mg-about-page :is(p, ul) { margin: 0 0 8px; }
 .mg-about-page ul { padding-left: 18px; }
-.mg-about-page h3 { margin: 16px 0 6px; color: var(--mg-text-2); font: 500 14px/1.3 var(--f-condensed); }
 .mg-about-page a { display: inline-block; min-height: 24px; color: var(--mg-text); text-decoration: underline; overflow-wrap: anywhere; }
 .mg-about-name { display: flex; align-items: center; gap: 12px; }
 .mg-about-name > span > * { display: block; }
@@ -269,12 +313,11 @@ p.mg-label { margin-top: 14px; }
 
 /* ---------- the flights that work together: the sets that fill the cards, and their hours ---------- */
 .mg-presets { display: grid; gap: 8px; margin-top: 12px; }
-.mg-presets h4 { margin: 0; color: var(--mg-text-2); font: 500 13px/1.4 var(--f-ui); }
 .mg-whole { white-space: nowrap; }
 .mg-lack { display: block; }
 
-.mg-timeline { --mg-of-side: #4a8fdc; margin: 0 -18px; }
-.mg-timeline[data-side="red"] { --mg-of-side: #e0524a; }
+.mg-timeline { --mg-of-side: var(--mg-side-blue); margin: 0 -18px; }
+.mg-timeline[data-side="red"] { --mg-of-side: var(--mg-side-red); }
 .mg-time-axis { position: relative; height: 20px; margin: 0 18px; color: var(--mg-text-2); font: 400 12px/20px var(--f-mono); }
 .mg-time-axis > * { position: absolute; transform: translateX(-50%); }
 .mg-time-axis > b { left: 50%; color: var(--mg-text); font-weight: 700; }
@@ -282,8 +325,8 @@ p.mg-label { margin-top: 14px; }
   display: block; width: 100%; min-height: 52px; padding: 6px 18px 8px; border: 0; border-left: 3px solid transparent !important;
   background: transparent; color: var(--mg-text); font: inherit; text-align: left; cursor: pointer;
 }
-#mg .mg-time-line:hover { background: var(--mg-chosen); }
-#mg .mg-time-line[aria-current] { border-left-color: var(--mg-accent) !important; background: var(--mg-chosen); }
+#mg .mg-time-line:hover { background: var(--mg-hover); }
+#mg .mg-time-line[aria-current] { border-left-color: var(--mg-accent) !important; }
 .mg-time-who { display: flex; align-items: baseline; gap: 2px 8px; flex-wrap: wrap; }
 .mg-time-who .mg-icon { flex: none; align-self: center; width: 18px; height: 18px; }
 .mg-time-who b { font-weight: 500; }

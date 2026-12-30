@@ -63,7 +63,7 @@ function forwardPad(app, order, set) {
     isOn ? note(t('order.farp.on')) : based.length > 0 && note(t('order.farp.based', { list }))];
 }
 
-const PICTURES = { alone: 'flight', supported: 'cap', full: 'sead' };
+const PICTURES = { alone: 'flight', supported: 'pair', full: 'squadron' };
 
 /** « Compose for me »: a touch fills the cards, that can all be changed. It says what each one does; the cards say in what. */
 function composeForMe(state, order, set) {

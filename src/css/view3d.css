@@ -14,7 +14,7 @@
 /* ---------- names ---------- */
 .mg-3d-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .mg-3d-label {
-  position: absolute; top: 0; left: 0; padding: 3px 8px; border: 0; border-left: 4px solid var(--side); border-radius: 3px;
+  position: absolute; top: 0; left: 0; padding: 3px 8px; border: 0; border-left: 4px solid var(--side); border-radius: var(--mg-radius);
   background: var(--mg-surface); box-shadow: 0 1px 5px rgba(0, 0, 0, .4); color: var(--mg-text); font: 500 12px/18px var(--f-ui);
   white-space: nowrap; pointer-events: auto; cursor: pointer;
 }
@@ -31,7 +31,8 @@
 .mg-3d .mg-button[aria-pressed="true"] { border-color: var(--mg-accent); color: var(--mg-accent); }
 .mg-3d-top { position: absolute; top: 12px; left: 12px; display: grid; justify-items: start; gap: 8px; max-width: calc(100% - 80px); }
 :is(.mg-3d-sight, .mg-3d-notes, .mg-3d-ruler, .mg-3d-card) {
-  margin: 0; padding: 7px 11px; border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-surface); font-size: 13px;
+  margin: 0; padding: 7px 11px; border: 1px solid var(--mg-line); border-radius: var(--mg-radius); background: var(--mg-surface);
+  font-size: 13px;
 }
 .mg-3d-notes { color: var(--mg-text-2); }
 .mg-3d-notes:empty { display: none; }

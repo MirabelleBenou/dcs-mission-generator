@@ -48,6 +48,7 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 - **[VEAF Mission Creation Tools](https://github.com/VEAF/VEAF-Mission-Creation-Tools)** (the VEAF, Virtual European Air Force): the law of the wind of DCS, that they measured in the game and published. The page works out the wind on a base and at each altitude from it.
 - "About", at the foot of the panel or behind the small "i" of the map, says all this in the page; the credits of the map background are on the map.
 - Squadron Ready Room insignia: original artwork of the project; lettering from Oswald (SIL Open Font License 1.1), converted to outlines. The licence of the font is in [`assets/brand/OFL-Oswald.txt`](assets/brand/OFL-Oswald.txt).
+- The Archives themes use **Courier Prime** (The Courier Prime Project Authors) and **Big Shoulders Stencil Display** (Google Inc.), both under the SIL Open Font License 1.1: Latin subsets, taken from DCS Mission Plan when the page is built. Their licences are in [`assets/fonts/`](assets/fonts/).
 
 *This project is not affiliated with or endorsed by Eagle Dynamics, the developers of DCS World.*
 

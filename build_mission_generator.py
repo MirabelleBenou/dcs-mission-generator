@@ -33,6 +33,10 @@ TERRAIN = HERE / 'data' / 'terrain'
 BASE = HERE / 'mission_plan_base.json'
 BRAND = HERE / 'assets' / 'brand'
 TITLE = 'Mission Generator'
+# The two Archives themes name fonts that Mission Plan keeps in its own page, not in the Route Planner: (family, weight, asset of the
+# clone). Latin subsets, with every accent and mark of French; their licences are in assets/fonts/.
+ARCHIVES_FONTS = [('Courier Prime', 400, 'COURIER_PRIME_400'), ('Courier Prime', 700, 'COURIER_PRIME_700'),
+                  ('Big Shoulders Stencil Display', 800, 'BIG_SHOULDERS_STENCIL_800')]
 DEV_MARK = 'data-dev-build'      # only in a build between two releases: the release action refuses a page that carries it
 MAP_MODULES = ('src/ui/rp.js', 'src/ui/rp_ground.js')      # the only modules that may use a name of the Route Planner
 
@@ -113,6 +117,17 @@ def write_inputs(folder):
     return [folder / name for name, _text in texts]
 
 
+def fonts_css(clone):
+    """The fonts of the Archives themes, as they are in Mission Plan."""
+    try:
+        assets = json.loads((clone / 'assets.json').read_text(encoding='utf-8'))
+        fonts = [(family, weight, assets[asset]) for family, weight, asset in ARCHIVES_FONTS]
+    except (OSError, ValueError, KeyError) as e:
+        die('a font of the Archives themes is not in assets.json of the clone (%s)' % e)
+    return ''.join("@font-face { font-family: '%s'; font-weight: %d; font-display: swap; "
+                   "src: url('data:font/woff2;base64,%s') format('woff2'); }\n" % font for font in fonts)
+
+
 # ---------------------------------------------------------------- the names of the Route Planner
 
 RE_TOP_FUNCTION = r'(?m)^(?:async\s+)?function\s+(%s)\s*\('
@@ -166,7 +181,8 @@ def build_page(clone, folder):
     """The bytes of the page, built in the temporary folder."""
     out = folder / 'page.html'
     command = [sys.executable, '-B', str(clone / 'build_route_planner.py'), '--profile', 'mission-map', '--out', str(out), '--title', TITLE]
-    for sheet in [HERE / 'src' / 'page.css', *sorted((HERE / 'src' / 'css').glob('*.css'))]:
+    (folder / 'fonts.css').write_text(fonts_css(clone), encoding='utf-8', newline='\n')
+    for sheet in [folder / 'fonts.css', HERE / 'src' / 'page.css', *sorted((HERE / 'src' / 'css').glob('*.css'))]:
         command += ['--add-css', str(sheet)]
     for script in write_inputs(folder):
         command += ['--add-js', str(script)]

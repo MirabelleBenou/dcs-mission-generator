@@ -188,7 +188,7 @@ export const mizOutput = {
 /** @type {Output} */
 export const missionPlanOutput = {
   id: 'missionPlan',
-  icon: 'briefing',
+  icon: 'plan',
   missing: withoutProjection,
   run(app) {
     const name = `${nameOf(app)}_Mission_Plan.json`;

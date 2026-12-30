@@ -7,10 +7,11 @@
 
 /* ---------- the clouds ---------- */
 #mg .mg-sky, .mg-skies button {
-  border: 1px solid var(--mg-line); border-radius: 4px; background: transparent; color: var(--mg-text); font: inherit; cursor: pointer;
+  border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); background: transparent; color: var(--mg-text); font: inherit;
+  cursor: pointer;
 }
 #mg .mg-sky { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 12px 6px 6px; text-align: left; }
-.mg-sky :is(svg, .mg-no-sky) { flex: none; width: 88px; height: 46px; border-radius: 3px; }
+.mg-sky :is(svg, .mg-no-sky) { flex: none; width: 88px; height: 46px; border-radius: var(--mg-radius); }
 /* a sky has the colours of a sky, a little towards those of the theme */
 :is(.mg-sky-picture, .mg-no-sky) {
   --high: color-mix(in srgb, #3f78a8 82%, var(--mg-field)); --low: color-mix(in srgb, #b4d3e4 82%, var(--mg-field));
@@ -35,7 +36,7 @@
 .mg-sky small, .mg-skies small { color: var(--mg-text-2); font-size: 12px; }
 .mg-sky-end { margin-left: auto; text-decoration: underline; text-decoration-color: var(--mg-accent); text-underline-offset: 3px; }
 .mg-skies { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; }
-.mg-gallery h3 { margin: 16px 0 6px; color: var(--mg-text-2); font: 500 14px/1.4 var(--f-ui); }
+.mg-gallery h3 { margin: 16px 0 6px; }
 .mg-skies button { display: block; min-width: 0; padding: 4px 4px 8px; text-align: left; }
 .mg-skies :is(svg, .mg-no-sky) { display: block; width: 100%; height: auto; aspect-ratio: 200 / 103; margin-bottom: 4px; }
 .mg-skies :is(b, small) { display: block; padding: 0 4px; line-height: 1.35; }
@@ -44,7 +45,7 @@
 /* ---------- the centres ---------- */
 .mg-chart {
   position: relative; width: 100%; max-width: 340px; aspect-ratio: 1; margin: 4px auto 0; overflow: hidden;
-  border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-field); isolation: isolate;
+  border: 1px solid var(--mg-line); border-radius: var(--mg-radius); background: var(--mg-field); isolation: isolate;
 }
 .mg-chart svg { display: block; width: 100%; height: 100%; fill: none; stroke: var(--mp-field-fg); }
 .mg-chart svg * { vector-effect: non-scaling-stroke; }

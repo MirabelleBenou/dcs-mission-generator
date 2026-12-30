@@ -13,6 +13,13 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **The Archives themes have their fonts**, Courier Prime and Big Shoulders Stencil Display: they no longer change from one device to the next.
+- **What is chosen is seen in every theme**: a tint of the accent and a bar of three pixels on the tabs, the kinds of mission, the choices, the lines of the list and the editing bar. The edges of buttons and fields are readable everywhere, the scroll bars follow the theme, and each theme has one rounding.
+- **Each kind of mission has its own picture**: a bridge, a tank, a truck, a radar, and a cap for the training. No icon has two meanings any more.
+- **The list of the groups starts higher**: how hard the draw is has moved into "Draw", folded, and all the groups of a side are chosen from the head of the list. The titles stand out.
+- **The threats of the briefing are in columns**: system, range, position. A touch still corrects the sentence, which is what the `.miz` keeps.
+- An empty map offers three things to place: a unit, a template, a flight. An open padlock only shows under the mouse or for the chosen group.
+- On a phone, "Undo" and "Redo" are on the map while you edit.
 - **One letter for each flight**, that no other has: before its name on the map ("A Â· FLT-01"), at the start of its route, in the lists, on its sheet, on the timeline and on the map of the briefing. Each route has its own pattern of dashes, in the colour of its side; the chosen flight is a full line. The files for Mission Plan hold the flights in the same order.
 - **One package for all the flights** of the players; one file for each flight is still there, under "Other files".
 - **The hour over the target is in the package** (`route.times`), with those that you locked in the mission; the version of the page is in the work file.

@@ -14,7 +14,7 @@ import { flightsPart, foesNote } from './order_flights.js';
 import { mainPart } from './order_main.js';
 import { canTrain, trainingParts } from './order_training.js';
 
-const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers', training: 'dice' };
+const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', training: 'training' };
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],

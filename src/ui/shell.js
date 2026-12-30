@@ -156,8 +156,9 @@ function drawCommands(app, commands, others) {
   commands.replaceChildren(
     command({ label: t(store ? 'map.overview.mission' : 'map.overview'), icon: 'overview',
       onClick: () => (store ? showMission(app) : showOnMap()) }),
-    command({ label: named('undo', store?.undoLabel), icon: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
-    command({ label: named('redo', store?.redoLabel), icon: 'redo', disabled: !store?.canRedo, onClick: () => store.redo() }),
+    command({ label: named('undo', store?.undoLabel), icon: 'undo', name: 'undo', disabled: !store?.canUndo, onClick: () => store.undo() }),
+    command({ label: named('redo', store?.redoLabel), icon: 'redo', name: 'redo', disabled: !store?.canRedo,
+      onClick: () => store.redo() }),
     ...others.filter(({ shows }) => shows())
       .map(({ id, icon, run }) => command({ label: t(`command.${id}`), icon, name: id, onClick: run })));
 }

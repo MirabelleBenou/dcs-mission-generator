@@ -57,7 +57,7 @@ const wide = element => {
 };
 
 /** « Prendre sur la carte », beside what is taken now. */
-const onMap = ({ app, task, set }, param) => button({ label: t('task.onMap'), icon: 'target', name: 'task.onMap',
+const onMap = ({ app, task, set }, param) => button({ label: t('task.onMap'), icon: 'map', name: 'task.onMap',
   onClick: () => pickTarget(app, task, param, set) });
 
 /** A target that is said by a sentence, and shown on the map. */

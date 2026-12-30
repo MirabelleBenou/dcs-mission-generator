@@ -109,7 +109,9 @@ def test_the_miz_of_a_mission_of_ours_carries_its_briefing(online):
     page.locator('.mg-briefing section').nth(1).locator('.mg-line').first.click()
     page.locator('.mg-briefing textarea').fill('Deux canons au nord.')
     mission.in_panel('briefing.save').click()
-    lines = [line.replace('\u00a0', ' ').replace('\u202f', ' ') for line in page.locator('.mg-line').all_inner_texts()]
+    # a threat is in columns on the screen: its sentence, the one that the file has, is the title of its line
+    said = page.locator('.mg-line').evaluate_all("all => all.map(e => (e.closest('.mg-threats') ? e.title : e.innerText))")
+    lines = [line.replace('\u00a0', ' ').replace('\u202f', ' ') for line in said]
     before = page.evaluate('() => { window.before = missionGenerator.store.state; return missionGenerator.store.undoLabel; }')
     texts = dcs_texts(give(mission).path())
     assert lines[0] in texts['descriptionText'] and 'Deux canons au nord.' in texts['descriptionBlueTask']

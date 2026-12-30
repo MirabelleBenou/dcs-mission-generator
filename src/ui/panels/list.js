@@ -8,7 +8,7 @@ import { teamOf } from '../../core/team.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
-import { button, note, notice, section } from '../kit.js';
+import { button, card, note, notice, section } from '../kit.js';
 import { letterOf } from '../letters.js';
 import { warningText } from '../refusals.js';
 import { isInSight, mode, setMode, showOnMap } from '../rp.js';
@@ -16,19 +16,24 @@ import { isLocked, piecesText, setOf, setTitle } from '../sets.js';
 import { chooseSeveral, isSeveral, lock, toggle } from '../several.js';
 import { groupTitle, nameAfterTitle, objectiveOf, targetTitle, titleOf } from '../titles.js';
 import { groupLook, targetLook } from '../map/look.js';
+import { flightTool } from '../map/tools/flight.js';
+import { templateTool } from '../map/tools/template.js';
+import { unitTool } from '../map/tools/unit.js';
 import { sideMark } from '../side.js';
 import { distanceText } from '../units.js';
 import { composition, hourText, number } from '../words.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
-import { levelRow } from './level.js';
+import { levelRow, levelSummary } from './level.js';
 import { timelineSection } from './timeline.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
 const KINDS = { vehicle: 'vehicle', static: 'static', plane: 'air', helicopter: 'air', ship: 'ship' };
 const SIDES = ['red', 'blue', 'neutrals'];
 const SHOWN = 30;
+/** What an empty map can start with. */
+const FIRST = [unitTool, templateTool, flightTool];
 const isFlight = ({ category }) => category === 'plane' || category === 'helicopter';
 /** Of the file, touched or not: only what was put here says where it comes from. */
 export const fromFile = group => !group.meta?.source;
@@ -41,18 +46,27 @@ export const fromFile = group => !group.meta?.source;
 export function missionList(app, { search, unfolded, generator, onClose }) {
   const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
   const theirs = all.filter(fromFile), met = whereMet(state, all, story), way = wayThere(state, all, met);
-  const checks = checksOf(app), far = stillTooFar(state, () => checks);
-  return el('div', {},
+  const checks = checksOf(app), far = stillTooFar(state, () => checks), isEmpty = !all.length && !state.meta.targets.length;
+  return el('div', { class: 'mg-list' },
     heading(app, { all, theirs, objective, onClose }),
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
-    levelRow(state, generator),
+    isEmpty && firstSteps(app),
     timelineSection(app),
     far && farNotice(state, far, generator),
-    checksSection(app, checks),
+    !isEmpty && checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
-    ...allGroups(app, { search, unfolded, met }));
+    ...(isEmpty ? [] : allGroups(app, { search, unfolded, met })));
 }
+
+/** An empty map: three things to put on it, each with its tool in hand. */
+const firstSteps = app => el('div', { class: 'mg-cards' }, ...FIRST.map(({ id, icon: picture, take }) => card({ icon: picture,
+  name: `first.${id}`, title: t(`list.first.${id}`), text: t(`list.first.${id}.text`), onClick: () => {
+    app.show('map');
+    setMode('edit');
+    app.session.tool.set(id);
+    take?.(app);
+  } })));
 
 /**
  * Every group of the mission: by role for what was put here, by side and kind for what came with the file. While several are being chosen,
@@ -66,7 +80,7 @@ export function allGroups(app, { search, unfolded, met }) {
   const context = { objective: met === undefined ? whereMet(state, all) : met, unfolded, redraw: () => app.show('mission'),
     several: isSeveral(app.session) };
   const row = group => groupRow(app, group, context);
-  return [all.length > 1 && sidesRow(app, all), flights(app, ours, theirs, row), ...ROLES.map(role => rolePart(app, role, ours, context)),
+  return [all.length > 1 && listHead(app, all), flights(app, ours, theirs, row), ...ROLES.map(role => rolePart(app, role, ours, context)),
     theirs.length > 0 && filePart(app, theirs, search, row)].filter(Boolean);
 }
 
@@ -76,10 +90,11 @@ function whereMet(state, all, story = toldBy(state, all)) {
   return objective && { ...objective, ...story?.place };
 }
 
-/** « Choisir plusieurs »: all the groups of a side at one touch. */
-function sidesRow(app, all) {
+/** The head of the list: how many groups, and all those of a side at one touch. */
+function listHead(app, all) {
   const bySide = SIDES.map(side => [side, all.filter(group => group.side === side)]).filter(([, list]) => list.length);
-  return el('div', { class: 'mg-sides', role: 'group', 'aria-label': t('several.bySide') }, el('span', {}, t('several.bySide')),
+  return el('div', { class: 'mg-list-head', role: 'group', 'aria-label': t('several.bySide') },
+    el('b', {}, `${number(all.length)} ${t('list.groups', { n: all.length })}`),
     ...bySide.map(([side, list]) => {
       const line = allButton(app, list, `side.${side}`, t('several.ofSide', { side: t(`side.${side}`) }));
       line.replaceChildren(sideMark(side), ` ${number(list.length)}`);
@@ -151,8 +166,9 @@ function drawSection(app, { story, way, far }, generator) {
   const { store, store: { state } } = app, { order, refused: all = [], summary } = state.meta.generator;
   const refused = all.filter(item => item !== far && !isPad(item));
   const why = reasonsNow(store, null, summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
-  return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0 || Boolean(story?.startUpMin),
-    summary: t('order.seed.short', { seed: order.seed }), body: [
+  return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
+    summary: joined(levelSummary(state), t('order.seed.short', { seed: order.seed })), body: [
+      levelRow(state, generator),
       summary && note(t('list.budget', { n: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })),
       story && outcome(app, story),
       why.length > 0 && whyList(why),
@@ -224,8 +240,8 @@ const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objec
 /** A kind of group: its name, all of them at one touch, and the padlock of them all. */
 const part = (app, { name, title, list }, rows) => el('section', { class: 'mg-part' },
   el('div', { class: 'mg-part-head' }, el('h3', {}, title),
-    list.length > 1 && allButton(app, list, name, t('several.ofKind', { kind: title })),
-    list.length > 1 && lockButton(app, list, name, title)), ...rows);
+    list.length > 1 && lockButton(app, list, name, title),
+    list.length > 1 && allButton(app, list, name, t('several.ofKind', { kind: title }))), ...rows);
 
 /** A set takes one line, which unfolds to choose one of its pieces. Touching the line chooses the main one and shows all of them. */
 function setRow(app, set, context) {
@@ -327,7 +343,7 @@ function kindPart(app, found, { side, kind, open }, row) {
   const more = found.length - SHOWN;
   const title = el('span', {}, sideMark(side), ` ${t(`list.kind.${kind}`)}`), name = `file.${side}.${kind}`, what = t(`list.kind.${kind}`);
   const all = el('div', { class: 'mg-part-head' }, el('span', {}, t('several.allOfThem', { n: found.length })),
-    allButton(app, found, name, t('several.ofKind', { kind: what })), lockButton(app, found, name, what));
+    lockButton(app, found, name, what), allButton(app, found, name, t('several.ofKind', { kind: what })));
   return section({ id: `file.${side}.${kind}${open ? '.found' : ''}`, title, summary: number(found.length), open,
     body: [found.length > 1 && all, ...found.slice(0, SHOWN).map(row), more > 0 && note(t('list.more', { n: more }))].filter(Boolean) });
 }
