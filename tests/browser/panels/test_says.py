@@ -66,7 +66,8 @@ def test_the_aircraft_of_a_flight_change_together_and_undoing_says_so(online):
 
 def test_what_was_put_is_no_longer_said_once_it_is_undone(online):
     mission = drawn(online)
-    mission.press(mission.button('order.again'))
+    mission.tab('mission')
+    mission.button('order.again').click()
     toast = mission.page.locator(TOAST)
     toast.get_by_role('button').first.wait_for()
     said = toast.inner_text()
