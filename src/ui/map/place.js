@@ -28,10 +28,11 @@ export function facing(state, side, point) {
  * @param {import('../app.js').App} app
  * @param {{ x: number, y: number } | null} pos  null for what has no place of its own: it goes to a base
  * @param {{ op: string, category: string, label: string, inputsAt: (spot: import('./room.js').Spot) => Iterable<Object>,
- *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number } }} order  see room.js
+ *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number }, after?: { op: string, input: Object }[] }} order  see
+ *   room.js; `after`: operations that go with it, in the same step: `refOf` is then given the result of a batch
  * @returns {boolean}
  */
-export function put({ session, store }, pos, { op, inputsAt, refOf, ...order }) {
+export function put({ session, store }, pos, { op, inputsAt, refOf, after = null, ...order }) {
   const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
@@ -39,13 +40,14 @@ export function put({ session, store }, pos, { op, inputsAt, refOf, ...order }) 
   };
   let result = null;
   for (const input of inputsAt(pos)) {
-    result = store.run(op, input, order.label);
+    result = after ? store.run('apply_batch', { label: order.label, operations: [{ op, input }, ...after] }, order.label)
+      : store.run(op, input, order.label);
     if (result.ok || !GROUND.includes(result.error.code)) break;
   }
   if (result.ok) done(result);
   else {
     const operationsAt = function* (spot) {
-      for (const input of inputsAt(spot)) yield [{ op, input }];
+      for (const input of inputsAt(spot)) yield [{ op, input }, ...(after ?? [])];
     };
     refuseAndOffer(session, result.error, pos, { ...order, operationsAt, done: ([first]) => done(first) });
   }

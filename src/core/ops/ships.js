@@ -1,6 +1,6 @@
 /** What is of ships alone: their radio and their beacons, the helicopter that guards them, their deck into the wind. */
 import { assign, fromJS, get, setIn } from '../lua.js';
-import { legIntoWind, speedIntoWind, windAtSea } from '../deck-wind.js';
+import { openLeg, speedIntoWind, windAtSea } from '../deck-wind.js';
 import { findGroup, findUnit, freeName, mapUnits, saveGroup, usedNames } from '../edit.js';
 import { deedOf, entriesOf, withEntries } from '../entries.js';
 import { offset } from '../geo.js';
@@ -118,7 +118,7 @@ export const turnIntoWind = defineOp({
       [start] = pointsOf(table),
       { x, y, type } = groupById(ctx.state, groupId).units[0];
     if (!wind) throw new Refusal('NO_WIND_IN_DYNAMIC', {});
-    const end = legIntoWind(ctx.terrain, { x, y }, wind.fromDeg);
+    const end = openLeg(ctx.terrain, { x, y }, wind.fromDeg);
     if (!end) throw new Refusal('BAD_GROUND', { why: 'land', type, x, y });
     const speedKmh = speedIntoWind(ctx.tables, type, wind.speedKmh),
       point = waypoint(ctx, placement, { pos: end, speedKmh });

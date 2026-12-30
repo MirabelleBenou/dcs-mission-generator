@@ -9,7 +9,8 @@ import { windAt } from './wind.js';
 export const WANTED_KMH = 46;
 /** What a ship keeps to steer, and how far it goes into the wind, the longest way first. */
 const SLOWEST_KMH = 9;
-const LEGS_M = [40000, 30000, 20000, 10000, 5000];
+const LEGS_M = [80000, 60000, 40000, 30000, 20000, 10000, 5000];
+const LONGEST_M = 40000; // an hour or so
 /** A deck that is turned this little from the wind is into it. */
 const INTO_WIND_DEG = 10;
 const radians = (deg) => (deg * Math.PI) / 180;
@@ -49,8 +50,8 @@ export function windOnDeck(state, { route, headingDeg }) {
 export const speedIntoWind = (tables, type, windKmh, wantedKmh = WANTED_KMH) =>
   Math.min(shipInfo(tables, type)?.maxKmh ?? WANTED_KMH, Math.max(SLOWEST_KMH, wantedKmh - windKmh));
 
-/** The end of the longest leg into the wind that stays on the water, or null when there is no room at all. */
-export function legIntoWind(terrain, from, fromDeg) {
-  const ends = LEGS_M.map((metres) => offset(from, normalDeg(fromDeg), metres));
+/** The end of the longest straight leg that stays on the water, or null when there is no room at all. */
+export function openLeg(terrain, from, headingDeg, longestM = LONGEST_M) {
+  const ends = LEGS_M.filter((metres) => metres <= longestM).map((metres) => offset(from, normalDeg(headingDeg), metres));
   return ends.find((end) => terrain?.ground(end) !== 'outside' && !landOnLeg(terrain, from, end)) ?? null;
 }

@@ -1,7 +1,8 @@
 /** Where and how a flight starts: airfield, stands, pad, engines, on the ground or in the air. */
 import { distance } from '../../../core/geo.js';
+import { deckTakes, shipInfo } from '../../../core/hulls.js';
 import { loadTables } from '../../../core/tables.js';
-import { groups } from '../../../core/views.js';
+import { groupOfUnit, groups } from '../../../core/views.js';
 import { baseOperations, comesHome } from '../../bases.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
@@ -34,7 +35,9 @@ export function startSection(app, group) {
 function summaryOf({ store }, { route: [{ type, airbaseId, padUnitId, etaS }], units }) {
   const { state } = store;
   const way = wayOf(type), base = loadTables().theatres.theatres[state.theatre]?.airports[airbaseId];
-  const where = padUnitId !== null ? t('flight.pad') : base, stands = [...new Set(units.map(({ stand }) => stand).filter(Boolean))];
+  const isDeck = padUnitId !== null && groupOfUnit(state, padUnitId)?.category === 'ship';
+  const where = isDeck ? t('flight.deck') : padUnitId !== null ? t('flight.pad') : base;
+  const stands = [...new Set(units.map(({ stand }) => stand).filter(Boolean))];
   return [t(`flight.start.${way === 'air' ? 'air' : type}`), where,
     way === 'parking' && padUnitId === null && stands.length > 0
       && t('start.stands.short', { n: stands.length, stands: stands.join(', ') }),
@@ -59,7 +62,8 @@ export function baseOfDraw(app, group) {
 /** Another base for where it starts, and for where it comes back when that was the same one: the map does no other. */
 function toBase(group, value) {
   const [kind, id] = value.split(' ');
-  return baseOperations(group, comesHome(group) ? 'both' : 'start', { isPad: kind === 'pad', id: Number(id) });
+  const isPad = kind === 'pad', isDeck = isPad && group.route[0].type === 'runway'; // no other pad is offered to who leaves a runway
+  return baseOperations(group, comesHome(group) ? 'both' : 'start', { isPad, isDeck, id: Number(id) });
 }
 
 function startBody(app, group) {
@@ -68,18 +72,20 @@ function startBody(app, group) {
   const hot = first.type.endsWith('Hot'), startOf = next => ENGINES[next]?.[Number(hot)] ?? next;
   const toWay = next => {
     if (next === way) return '';
-    const fields = bases.filter(({ pad }) => next === 'parking' || !pad), base = fields.find(({ value }) => value === now) ?? fields[0];
+    const fields = bases.filter(({ pad, deck }) => next === 'parking' || !pad || deck);
+    const base = fields.find(({ value }) => value === now) ?? fields[0];
     if (!['parking', 'runway'].includes(next)) return set({ start: next === 'ground' ? startOf(next) : next });
     return base ? set({ start: startOf(next), ...baseInput(base.value) }) : t('start.noBase');
   };
-  const offered = bases.filter(({ pad }) => way === 'parking' || !pad);
+  const offered = bases.filter(({ pad, deck }) => way === 'parking' || !pad || deck);
   const some = (title, wanted) => ({ group: title, options: offered.filter(wanted) });
   const lists = [some(t('start.bases', { side: sideName(group.side) }), ({ pad, side }) => !pad && side === group.side),
-    some(t('start.bases.neutral'), ({ pad, side }) => !pad && side !== group.side), some(t('start.pads'), ({ pad }) => pad)];
+    some(t('start.bases.neutral'), ({ pad, side }) => !pad && side !== group.side), some(t('start.pads'), ({ pad, deck }) => pad && !deck),
+    some(t('start.decks'), ({ deck }) => deck)];
   const strange = now && !offered.some(({ value }) => value === now) ? [{ value: now, label: t('start.base.kept') }] : [];
   return [
     segmented({ label: t('start.way'), name: 'start.way', value: way, onChange: toWay,
-      options: WAYS.map(value => ({ value, label: t(`start.way.${value}`) })) }),
+      options: WAYS.map(value => ({ value, label: t(`start.way.${value === 'runway' ? runwayOf(app, first) : value}`) })) }),
     ENGINES[way] && segmented({ label: t('start.engines'), name: 'start.engines', value: hot ? 'hot' : 'cold',
       options: ['cold', 'hot'].map(value => ({ value, label: t(`start.engines.${value}`) })),
       onChange: value => set({ start: ENGINES[way][Number(value === 'hot')] }) }),
@@ -98,6 +104,14 @@ function startBody(app, group) {
   ];
 }
 
+/** What a start from the runway is on a ship: its catapults, or its deck when it has none. */
+function runwayOf({ store }, { padUnitId }) {
+  const ship = padUnitId === null ? null : groupOfUnit(store.state, padUnitId);
+  if (ship?.category !== 'ship') return 'runway';
+  const { type } = ship.units.find(({ id }) => id === padUnitId);
+  return shipInfo(loadTables(), type)?.deck === 'catapult' ? 'catapult' : 'deck';
+}
+
 /** Seconds after the start of the mission; a flight that somebody brings later counts its hours from there. */
 function hourFields(app, { route: [{ type, etaS }], players, lateActivation }, set) {
   if (lateActivation) return [note(t('start.hour.late'))];
@@ -109,7 +123,8 @@ function hourFields(app, { route: [{ type, etaS }], players, lateActivation }, s
 }
 
 /** The airfields that are not the enemy's, and for a helicopter the pads of its side, the closest first. */
-function basesFor({ store }, { side, category, route: [first] }) {
+function basesFor({ store }, flight) {
+  const { side, category, route: [first] } = flight;
   const { airbases } = store.run('list_airbases', { limit: 1000 }), far = place => (place.x === undefined ? 0 : distance(place, first));
   const fields = airbases.filter(base => base.side === side || base.side === 'neutrals')
     .map(base => ({ value: `base ${base.id}`, label: base.name, side: base.side, far: far(base) + (base.side === side ? 0 : FAR_AWAY_M) }));
@@ -117,7 +132,11 @@ function basesFor({ store }, { side, category, route: [first] }) {
     .filter(group => group.category === 'static' && group.side === side)
     .flatMap(group => group.units.filter(({ kind }) => kind === PAD).map(unit =>
       ({ value: `pad ${unit.id}`, label: groupTitle(group), side, pad: true, far: far(unit) })));
-  return [...fields, ...pads].sort((a, b) => a.far - b.far);
+  const tables = loadTables(), { units: [{ type }] } = flight;
+  const decks = groups(store.state).filter(group => group.category === 'ship' && group.side === side)
+    .flatMap(group => group.units.filter(ship => deckTakes(tables, ship.type, category, type))
+      .map(ship => ({ value: `pad ${ship.id}`, label: ship.name, side, pad: true, deck: true, far: far(ship) })));
+  return [...fields, ...pads, ...decks].sort((a, b) => a.far - b.far);
 }
 
 const FAR_AWAY_M = 1e7;      // an airfield of the side comes before a neutral one, wherever it is

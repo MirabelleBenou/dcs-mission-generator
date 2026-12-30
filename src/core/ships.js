@@ -1,9 +1,10 @@
 /** The group that DCS writes for some ships, with their beacons. */
-import { get } from './lua.js';
+import { get, list } from './lua.js';
 import { command, deedOf, entriesOf } from './entries.js';
 import { headingFields, newPoint } from './route.js';
 import { shipInfo } from './hulls.js';
 import { KMH } from './kinds.js';
+import { indexOf } from './walk.js';
 
 /** Between two ships that nobody spaced, in metres. */
 export const USUAL_SHIP_SPACING_M = 1000;
@@ -95,6 +96,18 @@ export function freeBeacons(beacons, taken) {
   };
   const set = (kind) => [kind, { ...beacons[kind], channel: free(kind, beacons[kind].channel) }];
   return { ...beacons, ...Object.fromEntries(['tacan', 'icls'].filter((kind) => beacons[kind]).map(set)) };
+}
+
+/**
+ * The radio of a ship of the mission: `{ towerMhz, tacan, icls, link4, acls }`, without the beacons that are out. Its frequency is that
+ * of its unit, not of its group.
+ */
+export function shipRadio(state, unitId) {
+  const { table } = indexOf(state.docs.mission.root).units.get(unitId),
+    units = list(get(table, 'units')),
+    hertz = get(units.find((unit) => get(unit, 'unitId') === unitId), 'frequency');
+  const isFirst = get(units[0], 'unitId') === unitId;
+  return { towerMhz: typeof hertz === 'number' ? hertz / MHZ : null, ...beaconsAt(get(table, 'route', 'points', 1), unitId, isFirst) };
 }
 
 /** The beacons that a ship lights at the start of its route: `{ tacan, icls, link4, acls }`, in the words of `set_ship`. */
