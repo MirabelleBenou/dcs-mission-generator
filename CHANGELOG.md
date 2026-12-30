@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+## MG-V0.3.0 â€” 2026-12-30
+
 - On a phone or a tablet held upright, leaving the drawing for another tab shows that tab; back to the map, you are drawing again. The flights that the AI flies are listed with the flights.
 - **What you type is kept**: when you go from one field to the next, by a finger, the mouse or the Tab key, the next one stays in hand (on a phone, the field that you touch is brought to the middle of the screen); a button that you touch after a field needs one touch, and a text that was refused stays with its reason.
 - **The border between Lebanon and Syria is no longer a road**: the map draws both almost alike, and nearly one convoy in ten was sent along it, over the mountains. A new terrain file of Syria, downloaded once. With the same seed, about one draw in fifteen is not the same as before.
