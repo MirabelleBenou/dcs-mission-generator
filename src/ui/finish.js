@@ -5,7 +5,7 @@ import { groups } from '../core/views.js';
 import { writeBriefing } from '../export/briefing.js';
 import { f10Drawings, f10Warnings, withF10 } from '../export/f10.js';
 import { exportLayers } from '../export/layers.js';
-import { exportPackages } from '../export/packages.js';
+import { exportPackage, exportPackages } from '../export/packages.js';
 import { dcsMaps, drawOf, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
 import { SIZE_PX } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
@@ -14,7 +14,7 @@ import { el } from './dom.js';
 import { datedName, fileName, giveFile, joined } from './files.js';
 import { triedInDcs } from './home.js';
 import { t } from './i18n.js';
-import { button, card, message, note, openWindow, tick } from './kit.js';
+import { button, card, message, note, openWindow, section, tick } from './kit.js';
 import { pngOf } from './png.js';
 import { titleOf } from './titles.js';
 import { openDrawings, whoSees } from './panels/briefing/drawings.js';
@@ -29,6 +29,7 @@ import { toldChoice, toldWith, warningsList } from './told.js';
  * @property {(app: import('./app.js').App) => string|void} [missing]  the key of the text that says why it cannot be given now
  * @property {(app: import('./app.js').App) => void|Promise<void>} [run]  without it, the output is shown with the version that brings it
  * @property {string} [version]
+ * @property {boolean} [folded]  few want it: it is under « Other files »
  */
 
 /**
@@ -37,10 +38,13 @@ import { toldChoice, toldWith, warningsList } from './told.js';
  */
 export function openFinish(app, { build, outputs }) {
   const body = el('div', { class: 'mg-finish' });
+  const cards = folded => outputs.filter(output => Boolean(output.folded) === folded).map(output => outputCard(app, output));
   const draw = () => body.replaceChildren(...[
     el('p', {}, countsText(app.store.state)), checksLine(app), triedInDcs(build),
     toldChoice(app, draw), briefingChoice(app), warningsList(warningsOf(app)), drawingsLine(app, () => close()),
-    el('h3', {}, t('finish.files')), el('div', { class: 'mg-cards mg-cards-wide' }, ...outputs.map(output => outputCard(app, output)))]
+    el('h3', {}, t('finish.files')), el('div', { class: 'mg-cards mg-cards-wide' }, ...cards(false)),
+    section({ id: 'finish.more', title: t('finish.more'), open: false,
+      body: [el('div', { class: 'mg-cards mg-cards-wide' }, ...cards(true))] })]
       .filter(Boolean));
   draw();
   const { close } = openWindow({ title: t('finish.title'), wide: true, body: [body],
@@ -155,7 +159,8 @@ function outputCard(app, output) {
 // ---- the files
 
 const nameOf = app => datedName({ title: titleOf(app), opened: app.work.fileName }, new Date());
-const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString() });
+const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString(),
+  version: globalThis.MG_BUILD?.version });
 const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
 const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));
 const giveJson = (name, file) => giveFile(name, `${JSON.stringify(file, null, 1)}\n`, 'application/json');
@@ -192,14 +197,31 @@ export const missionPlanOutput = {
   },
 };
 
-/** One file for each flight of players. @type {Output} */
+const withoutFlights = app => withoutProjection(app)
+  ?? (groups(app.store.state).some(({ players }) => players) ? undefined : 'output.packages.none');
+
+/** All the flights of players in one file. @type {Output} */
+export const packageOutput = {
+  id: 'package',
+  icon: 'package',
+  missing: withoutFlights,
+  run(app) {
+    const name = `${nameOf(app)}_${t('file.package')}.json`, { file } = exportPackage(app.store.state, options(app));
+    if (!file) return message(t('output.packages.none'));
+    giveJson(name, file);
+    done(name);
+  },
+};
+
+/** One file for each of them. @type {Output} */
 export const packagesOutput = {
   id: 'packages',
   icon: 'package',
-  missing: app => withoutProjection(app) ?? (groups(app.store.state).some(({ players }) => players) ? undefined : 'output.packages.none'),
+  folded: true,
+  missing: withoutFlights,
   run(app) {
     const { files } = exportPackages(app.store.state, options(app)), name = nameOf(app);
-    for (const { flight, file } of files) giveJson(`${name}_${joined(fileName(flight, 'vol'))}.json`, file);
+    for (const { flight, file } of files) giveJson(`${name}_${joined(fileName(flight, t('file.flight')))}.json`, file);
     message(t('finish.packages', { n: files.length }), { kind: 'done' });
   },
 };
@@ -210,7 +232,7 @@ export const layersOutput = {
   icon: 'layers',
   missing: withoutProjection,
   run(app) {
-    const name = `${nameOf(app)}_calques.json`;
+    const name = `${nameOf(app)}_${t('file.layers')}.json`;
     giveJson(name, exportLayers(app.store.state, options(app)).file);
     done(name);
   },

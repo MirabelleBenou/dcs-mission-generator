@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { metarOf } from '../../../src/export/briefing_weather.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { exportLayers } from '../../../src/export/layers.js';
-import { exportPackages } from '../../../src/export/packages.js';
+import { exportPackage, exportPackages } from '../../../src/export/packages.js';
 import { mgrsOf } from '../../../src/export/projection.js';
 import { exportWork } from '../../../src/export/work.js';
 import { withMeta } from '../../../src/core/state.js';
@@ -158,6 +158,22 @@ test('the radios and the load of an aircraft go with it', () => {
   ]);
   assert.equal(unit.payloadIn.fuel, 1701);
   assert.deepEqual([packed.payload.flare, packed.onboardNum], [192, '41']);
+});
+
+test('a channel in FM or with a name is told to whoever makes the mission: no file has a key for it', () => {
+  const m = new Mission(),
+    radios = {
+      1: { channels: { 1: 127.5, 2: 135 }, modulations: { 1: 0 }, channelsNames: { 2: 'JTAC' } },
+      2: { channels: { 1: 21.5, 3: 28, 4: 29 }, modulations: { 3: 1, 4: 1 } },
+    };
+  const id = m.flight('blue', 'FLT-01', 'Mi-24P', 2, [HOME, GOAL], { base: 38, radios }),
+    refs = [{ kind: 'group', id }];
+  for (const write of [exportWork, exportPackages, exportPackage])
+    assert.deepEqual(write(m.state).warnings.filter(({ code }) => code.startsWith('CHANNEL_')), [
+      // the cockpit of a Mi-24P calls the first channel of each radio 0
+      { code: 'CHANNEL_NAME_LEFT', params: { flight: 'FLT-01', radio: 'R-863 (VHF/UHF)', channels: [1] }, refs },
+      { code: 'CHANNEL_FM_LEFT', params: { flight: 'FLT-01', radio: 'R-828 (VHF FM)', channels: [2, 3] }, refs },
+    ]);
 });
 
 test('the hour over the objective is the fixed one', () => {

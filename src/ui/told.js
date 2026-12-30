@@ -63,5 +63,6 @@ export function warningsList(warnings) {
 function sentence({ code, params }) {
   const values = Object.fromEntries(Object.entries(params).map(([name, value]) =>
     [name, Array.isArray(value) ? value.join(', ') : name === 'side' ? sideName(value).toLowerCase() : value]));
-  return hasText(`told.${code}`) ? t(`told.${code}`, { ...values, n: params.count ?? params.points?.length ?? params.n }) : code;
+  const n = params.count ?? (params.points ?? params.channels)?.length ?? params.n;
+  return hasText(`told.${code}`) ? t(`told.${code}`, { ...values, n }) : code;
 }

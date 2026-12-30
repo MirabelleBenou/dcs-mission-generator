@@ -43,7 +43,7 @@ export const kilos = kg => `${number(Math.round(kg))} kg`;
 
 /**
  * The radios of an aircraft of a player, as `radiosOfFlight` reads them, with of each channel what `set_radio` takes.
- * @returns {{ radio: number, name: string | null, bandsMhz: number[][], first: number,
+ * @returns {{ radio: number, name: string | null, bandsMhz: number[][], modulations: (string | null)[], first: number,
  *   channels: { channel: number, mhz: number, modulation?: 'AM' | 'FM', name?: string }[] }[]}
  */
 export const radiosIn = ({ store }, group, { id }) => (radiosOfFlight(store.state, loadTables(), group.id).aircraft

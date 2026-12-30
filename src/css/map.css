@@ -152,6 +152,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-card-map > * { flex: none; }
 .mg-card-map > .mg-why { flex: 0 1 auto; min-height: 44px; overflow-y: auto; }
 .mg-card-map header { display: flex; align-items: center; gap: 10px; }
+.mg-card-map .mg-letter { flex: none; margin-right: 0; }
 .mg-card-map header b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
 .mg-card-map p { margin: 4px 0 0; color: var(--mg-text-2); font-size: 13px; }
 .mg-card-look { display: grid; flex: none; place-items: center; min-width: 36px; }

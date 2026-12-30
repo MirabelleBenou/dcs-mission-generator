@@ -23,6 +23,7 @@ import { handleLayer } from './handles.js';
 import { listenToHands } from './hands.js';
 import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
+import { lettersIn } from '../letters.js';
 import { labelLayer } from './labels.js';
 import { liftAboveBar } from './lift.js';
 import { offerLayer } from './offer.js';
@@ -145,14 +146,14 @@ const NOTHING = { state: { meta: { targets: [] } }, things: [], leads: [], conto
   selection: null, selected: null, objective: null, editing: false, reading: false, terrain: null };
 
 /** All that the layers need to know, once for all of them. */
-function sceneOf({ store, session }) {
-  const { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
+function sceneOf(app) {
+  const { store, session } = app, { state, terrain } = store, tables = loadTables(), selection = session.selection.get();
   const things = thingsOf(state, tables), key = keyOf(state, selection), tool = session.tool.get(), editing = mode() === 'edit';
   const selected = things.find(thing => thing.key === key) ?? null;
   const many = new Set(session.many.get().map(id => `group ${id}`)), taken = things.filter(thing => many.has(thing.key));
   const held = heldBy(session), company = new Set((held ? setOf(state, held.group.id).members : []).map(({ id }) => `group ${id}`));
-  return { state, terrain, tables, company, things, tool, selection, selected, held, editing, reading: mode() === 'read',
-    offer: session.offer.get(), display: display(), touch: touch.matches, gesturing: store.gesturing,
+  return { state, terrain, tables, letters: lettersIn(app), company, things, tool, selection, selected, held, editing,
+    reading: mode() === 'read', offer: session.offer.get(), display: display(), touch: touch.matches, gesturing: store.gesturing,
     objective: things.find(thing => thing.objective) ?? null,
     close: closeEnough(things), leads: leadsOf(things, selected), 
     contours: many.size ? contoursOfMany(taken.slice(0, MOST_LINED)) : contoursOf(state, held), many,

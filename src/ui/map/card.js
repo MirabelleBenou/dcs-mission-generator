@@ -4,6 +4,7 @@ import { remove } from '../actions.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
+import { letterOf } from '../letters.js';
 import { map, mapBars, setMode, toMgrs } from '../rp.js';
 import { reasonsNow, whyList } from '../why.js';
 import { distanceText } from '../units.js';
@@ -47,13 +48,14 @@ function keepClear(elements) {
   [...elements, frame].forEach(element => sizes.observe(element));
 }
 
-function content({ session }, { kind, id, view }, tables, title) {
+function content(app, { kind, id, view }, tables, title) {
+  const { session } = app;
   const look = el('span', { class: 'mg-card-look' });
   look.innerHTML = (kind === 'target' ? targetLook(view) : groupLook(view, tables)).html;       // our drawing: nothing of the file is in it
   const route = kind === 'group' && view.route.length > 1 && t('card.route', { distance: distanceText(lengthM(view)) });
   const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });
   return [
-    el('header', {}, look, el('b', {}, title), close),
+    el('header', {}, look, kind === 'group' && letterOf(app, view), el('b', {}, title), close),
     kind === 'group' && el('p', {}, composition(view)),
     el('p', {}, [toMgrs(view), route].filter(Boolean).join(', ')),
     view.meta?.why?.length > 0 && whyList(reasonsNow(session.store, view, view.meta.why)),

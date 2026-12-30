@@ -17,6 +17,7 @@ const MADE_WITH = [
   ['pydcs', 'LGPL-3.0-or-later', 'https://github.com/pydcs/dcs', 'about.pydcs'],
   ['DCS Airfield Charts', 'MIT', 'https://github.com/MirabelleBenou/dcs-airfield-charts', 'about.charts'],
   ['DCS Real Weather', 'MIT', 'https://github.com/evogelsa/DCS-real-weather', 'about.clouds'],
+  ['VEAF Mission Creation Tools', null, 'https://github.com/VEAF/VEAF-Mission-Creation-Tools', 'about.wind'],
   ['Leaflet', 'BSD-2-Clause', 'https://leafletjs.com', 'about.leaflet'],
   ['MapLibre GL JS', 'BSD-3-Clause', 'https://maplibre.org', 'about.leaflet'],
   ['milsymbol', 'MIT', 'https://github.com/spatialillusions/milsymbol', 'about.symbols'],
@@ -39,6 +40,6 @@ export function openAbout({ terrain }, build) {
       sources.length > 0 && el('ul', { lang: 'en' }, ...sources.map(source => el('li', {}, source)))),
     part('about.map', el('p', {}, mapCredits())),
     part('about.madeWith', el('ul', {}, ...MADE_WITH.map(([name, licence, address, what]) =>
-      el('li', {}, el('b', {}, name), ` (${licence}) : ${t(what)}. `, link(address))))),
+      el('li', {}, el('b', {}, name), `${licence ? ` (${licence})` : ''} : ${t(what)}. `, link(address))))),
     part('about.dcs', el('p', {}, t('about.dcs.text'))))] });
 }

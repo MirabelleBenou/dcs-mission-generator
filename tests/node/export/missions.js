@@ -90,11 +90,12 @@ export class Mission {
       }),
     );
     if (radios) units.forEach((unit) => (unit.Radio = radios));
-    const points = route.map(({ x, y, name: label = '', altM = 100, speedKmh = 200, etaS = 0 }, i) => {
+    const points = route.map(({ x, y, name: label = '', altM = 100, speedKmh = 200, etaS = 0, isHeld }, i) => {
       const lands = i === route.length - 1 && i > 0 && land,
         action = i === 0 ? start : lands ? 'Landing' : 'Turning Point';
       const airdromeId = i === 0 ? base : lands ? land : undefined;
-      return newPoint({ x, y, name: label, alt: altM, alt_type: 'RADIO', speed: speedKmh / 3.6, ETA: etaS, action, airdromeId });
+      const hour = { ETA: etaS, ...(isHeld && { ETA_locked: true }) };
+      return newPoint({ x, y, name: label, alt: altM, alt_type: 'RADIO', speed: speedKmh / 3.6, ...hour, action, airdromeId });
     });
     const group = flightGroup(tables, { id, name, category, type, units, start: points[0], lateActivation: late });
     group.route.points = points;
