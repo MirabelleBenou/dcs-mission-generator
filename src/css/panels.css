@@ -52,10 +52,10 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 #mg :is(.mg-part-head, .mg-set-line) > [name^="lock."][aria-pressed="false"] { opacity: 0; }
 #mg :is(.mg-part-head, .mg-set-line):is(:hover, :focus-within, :has(> [aria-current])) > [name^="lock."],
 #mg .mg-part:has([aria-current]) > .mg-part-head > [name^="lock."] { opacity: 1; }
-/* a finger does not find what it cannot see */
+/* a finger has nothing to show it with: a kind keeps its padlock, and that of a group comes with what one does of the chosen one */
 @media (hover: none) {
-  #mg :is(.mg-part-head, .mg-set-line):not(:has(> [aria-current])) > [name^="lock."][aria-pressed="false"] { visibility: hidden; }
-  #mg .mg-part:has([aria-current]) > .mg-part-head > [name^="lock."] { visibility: visible !important; }
+  #mg .mg-part-head > [name^="lock."] { opacity: 1 !important; }
+  #mg .mg-set-line:not(:has(> [aria-current])) > [name^="lock."][aria-pressed="false"] { visibility: hidden; }
 }
 /* the head of the list, like those of the sections above it: how many groups, and all those of a side at one touch */
 .mg-list-head { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; padding: 0 8px 0 18px; }

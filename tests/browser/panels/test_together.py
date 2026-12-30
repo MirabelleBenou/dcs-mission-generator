@@ -477,6 +477,7 @@ def test_easier_or_harder_is_the_same_draw_with_less_or_more_to_face(online, wid
     page = mission.page
     if touch:
         mission.tab('mission')
+    mission.fold('mission.draw')
     press = lambda button: button.tap() if touch else button.click()
     drawn = lambda: page.evaluate("""(({ order, summary }) => [order.seed, order.difficulty, summary.budget])(
       missionGenerator.store.state.meta.generator)""")
