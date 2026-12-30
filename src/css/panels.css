@@ -371,3 +371,6 @@ p.mg-label { margin-top: 14px; }
 }
 #mg .mg-time-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 18px 0; color: var(--mg-text-2); font-size: 12px; }
 .mg-time-legend i { display: inline-block; width: 22px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+
+/* a flight that was asked for and has no place */
+.mg-item.mg-unposed { opacity: .65; }

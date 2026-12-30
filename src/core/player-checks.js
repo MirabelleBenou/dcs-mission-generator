@@ -337,6 +337,7 @@ export function tooFar({ state, tables, flights }) {
 
 /** The roles that go to the objective. */
 export const STRIKES = ['strike', 'cas'];
+const AWAY = ['cap', 'sead'];
 
 /** A flight that strikes, and whose way passes far from the objective; or the nearest of the players when none of them goes there. */
 export function objectiveOffRoute({ state, terrain, flights }) {
@@ -346,12 +347,14 @@ export function objectiveOffRoute({ state, terrain, flights }) {
     .map((flight) => {
       const objective = goalOf(state, flight, terrain);
       const distanceM = Math.round(Math.min(...flight.route.slice(1).map((point) => distance(point, objective))));
-      return { flight, distanceM, strikes: STRIKES.includes(roleOf(flight.task)) };
+      const role = roleOf(flight.task);
+      return { flight, distanceM, strikes: STRIKES.includes(role), isAway: AWAY.includes(role) };
     });
   const far = ways.filter(({ distanceM }) => distanceM > OFF_ROUTE_M),
     said = ({ flight, distanceM }, more) => ({ params: { ...more, name: flight.name, distanceM }, refs: [groupRef(flight)] });
   if (far.some(({ strikes }) => strikes)) return far.filter(({ strikes }) => strikes).map((way) => said(way));
-  if (!ways.length || far.length < ways.length) return [];
+  // a flight that keeps the sky or hunts radars stands elsewhere: that says why nobody goes there
+  if (!ways.length || far.length < ways.length || far.some(({ isAway }) => isAway)) return [];
   return [
     said(
       far.reduce((a, b) => (b.distanceM < a.distanceM ? b : a)),

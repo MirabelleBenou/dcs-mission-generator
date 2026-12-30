@@ -84,7 +84,9 @@ function supports(flights, { index, setting, set }) {
   // one that an older version had given it is there to be taken away
   const roles = ['cap', 'sead', 'escort'].filter(role => offered.includes(role) || supportOf(flights, index, role) >= 0);
   return el('div', { class: 'mg-supports', role: 'group', 'aria-label': t('order.supports') }, el('h4', {}, t('order.supports')),
-    ...(roles.length ? roles.map(role => support(flights, { role, index, setting, set })) : [note(t('order.supports.none'))]));
+    ...(roles.length ? roles.map(role => support(flights, { role, index, setting, set })) : [note(t('order.supports.none'))]),
+    roles.length > 0 && !roles.includes('escort') && tables.aircraft.types[flights[index].type]?.helicopter
+      && note(t('order.supports.noEscort')));
 }
 
 function support(flights, { role, index, setting, set }) {

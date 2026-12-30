@@ -33,6 +33,7 @@
 }
 .mg-craft-view > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
 /* the drawings are black on white: their lines take the colour of the text, and their white that of the frame */
+.mg-craft-view > svg:not(.mg-craft-points) { overflow: hidden; }   /* a line of a drawing may run past its frame */
 .mg-craft-view > svg:not(.mg-craft-points) [stroke]:not([stroke="none"]) { stroke: currentColor; }
 .mg-craft-view > svg:not(.mg-craft-points) [fill="#ffffff"] { fill: var(--mg-field); }
 .mg-craft-view > svg:not(.mg-craft-points) [fill="#000000"] { fill: currentColor; }
@@ -92,6 +93,9 @@
 .mg-point-head h3 { margin: 0; font-size: 15px; }
 .mg-point-head > * + * { margin-top: 8px; }
 .mg-point-head p:empty { display: none; }
+.mg-removed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--mg-warn); font-size: 13px; }
+.mg-removed > span { flex: 1 1 200px; }
+.mg-removed:empty { display: none; }
 .mg-point-title { display: flex; align-items: center; gap: 4px; }
 .mg-point-title h3 { flex: 1; text-align: center; }
 .mg-warned { color: var(--mg-warn); }

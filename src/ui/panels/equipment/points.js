@@ -42,6 +42,8 @@ export class Points {
       const here = now.load.pylons[now.station];
       this.about.textContent = [here ? t('load.window.here', { weapon: pointName(here) }) : t('load.window.free'),
         now.twin && t('load.window.twin', { station: now.twin })].filter(Boolean).join(' ');
+      this.removed.replaceChildren(...now.removal ? [el('span', {}, `⚠ ${now.removal.text}`),
+        button({ label: t('undo'), icon: 'undo', name: 'load.removed.undo', onClick: now.removal.undo })] : []);
       this.trouble.textContent = now.wrong[now.station] ? `⚠ ${now.wrong[now.station]}` : '';
       rewrite(this.list, this.weaponRows());
     }
@@ -53,6 +55,10 @@ export class Points {
   /** From the keyboard, the choice goes on in the list. */
   focus() {
     (this.list.querySelector('[aria-pressed="true"]') ?? this.list.querySelector('button'))?.focus();
+  }
+
+  search() {
+    this.element.querySelector('[name="weapon.search"]')?.focus({ preventScroll: true });
   }
 
   stationRows() {
@@ -82,6 +88,7 @@ export class Points {
       }, onkeydown: event => this.fromSearch(event) });
     this.about = el('p', { class: 'mg-note' });
     this.trouble = el('p', { class: 'mg-warned', role: 'status' });
+    this.removed = el('div', { class: 'mg-removed', role: 'status' });
     const families = FAMILY_NAMES.filter(name => this.weapons.some(({ family }) => family === name));
     const chips = [null, ...families].map(name => el('button', { type: 'button', class: 'mg-family', name: `family.${name ?? 'all'}`,
       'aria-pressed': String(name === null), onclick: () => {
@@ -92,7 +99,7 @@ export class Points {
     return [el('div', { class: 'mg-point-title' },
       button({ icon: 'back', label: t('load.window.back'), quiet: true, name: 'points.all', onClick: () => this.onPoint(null) }),
       el('h3', {}, t('load.pylon', { station })), go('up', 'load.window.before', -1), go('down', 'load.window.after', 1)),
-    this.trouble, this.about, search,
+    this.removed, this.trouble, this.about, search,
     families.length > 1 && el('div', { class: 'mg-families', role: 'group', 'aria-label': t('load.window.families'), onkeydown: byKey },
       ...chips)].filter(Boolean);
   }
