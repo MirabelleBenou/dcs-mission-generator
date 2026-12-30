@@ -13,6 +13,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
+- The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
+
 ## MG-V0.6.0 — 2026-12-31
 
 - **Flights of players, all of the same rank**: the order has one card for each flight that players will fly, "Flight 1", "Flight 2"…, with its aircraft, its number, its role and its base. None is the main one any more, and there may be none at all.

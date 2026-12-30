@@ -6,7 +6,7 @@ from test_open_and_keep import contents, give
 from user import ANY_ORIGIN
 
 OFFERED, LIST = '#theatre option', '[aria-controls=tbm-list-theatre]'
-NAMES = {'GermanyCW': 'Allemagne', 'Syria': 'Syrie'}
+NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Syria': 'Syrie'}
 
 
 def any_terrain(route):
@@ -29,7 +29,7 @@ def go_to(mission, theatre):
 def test_a_mission_is_drawn_on_the_map_that_the_bar_shows(online):
     mission = online(terrain=any_terrain).with_terrain()
     page = mission.page
-    assert page.evaluate('RPMM.state().theatre') == 'Syria' and sorted(offered(page)) == ['GermanyCW', 'Syria']
+    assert page.evaluate('RPMM.state().theatre') == 'Syria' and sorted(offered(page)) == ['Caucasus', 'GermanyCW', 'Syria']
     go_to(mission, 'GermanyCW')
     mission.draw('FULDA-1')
     assert page.evaluate('missionGenerator.store.state.theatre') == 'GermanyCW' and offered(page) == ['GermanyCW', '']
@@ -39,7 +39,7 @@ def test_a_mission_is_drawn_on_the_map_that_the_bar_shows(online):
     mission.tab('mission')
     mission.button('mission.close').click()
     page.wait_for_function('!missionGenerator.store')
-    assert sorted(offered(page)) == ['GermanyCW', 'Syria'], 'the choice comes back'
+    assert sorted(offered(page)) == ['Caucasus', 'GermanyCW', 'Syria'], 'the choice comes back'
     shown = page.evaluate('[RPMM.state().theatre, document.getElementById("theatre").value]')
     assert shown == ['GermanyCW'] * 2, 'the map stays where it was'
 

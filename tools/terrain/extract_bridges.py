@@ -10,13 +10,14 @@ import argparse
 import cv2
 import numpy as np
 
+import flat_map
 from extract_cover import FLAT
 from extract_roads import SIDE, metres_per_pixel
 from ground import WATER
 from lines import distances, sample
 from projection import to_pixels
 from skeleton import DECKS, read, road_colours
-from theatres import GRIDS
+from theatres import DRAWN_FLAT, GRIDS
 from tiles import TILE, Tiles
 
 # In pixels.
@@ -29,6 +30,7 @@ SHORTEST, HOLE = 2, 6       # points in a row, points that may miss
 LONGEST_M = 3000
 BANKS_M = 20
 LONG_M = 200                # from there on, a bridge is drawn as a deck
+AROUND = 20                 # points: a deck of the flat map is wide, and the line wavers on it
 BLEND = 24                  # how far a colour may be from its own: the lines of one pixel are never pure
 DRAWN = 0.4                 # share of a bridge on which the road is seen: the rest is only a guess of ours
 KINDS = ['road', 'rail']
@@ -38,11 +40,16 @@ LAND, WAY, DECK, RIVER = range(4)
 def scene_of(square, water):
     """What is drawn at each pixel: RIVER, DECK, WAY for a road or a railway, or LAND."""
     out = np.zeros(square.frame.shape, np.uint8)
+    flat = square.tiles.flat
     for y, x, image in square.images():
         colours = image[:, :, :3].astype(np.int16)
-        scene = np.where((road_colours(image) > 0) | (colours.max(2) < 45), WAY, LAND)
-        for deck in DECKS:
-            scene[np.abs(colours - deck).max(2) <= BLEND] = DECK
+        if flat:
+            scene = np.where(flat_map.road_colours(image) > 0, WAY, LAND)
+            scene[flat_map.dark(image)] = DECK
+        else:
+            scene = np.where((road_colours(image) > 0) | (colours.max(2) < 45), WAY, LAND)
+            for deck in DECKS:
+                scene[np.abs(colours - deck).max(2) <= BLEND] = DECK
         scene[np.abs(colours - water).max(2) <= BLEND] = RIVER
         out[y:y + TILE, x:x + TILE] = scene
     return out
@@ -69,15 +76,18 @@ def meets_water(scene, points, way):
     return found
 
 
-def crossings_of(line, scene, close, drawn):
-    """The bridges of a line of pixels: middle, direction, length in pixels, share that is drawn as a road on the ground."""
+def crossings_of(line, scene, close, drawn, around=0):
+    """The bridges of a line of pixels: middle, direction, length in pixels, share that is drawn as a road on the ground.
+
+    The direction is that of the line at the middle; with `around`, from that many points before the bridge to as many after it.
+    """
     points, marks = sample(line, STEP)
     near = read(close, points) > 0
     if not near.any():
         return
-    along = distances(line)
-    part = np.clip(np.searchsorted(along, marks, 'right') - 1, 0, len(line) - 2)
-    way = np.diff(line, axis=0)[part] / np.maximum(np.diff(along)[part], 1e-9)[:, None]
+    after = distances(line)
+    part = np.clip(np.searchsorted(after, marks, 'right') - 1, 0, len(line) - 2)
+    way = np.diff(line, axis=0)[part] / np.maximum(np.diff(after)[part], 1e-9)[:, None]
     over = np.zeros(len(points), np.uint8)
     over[near] = between_waters(scene, points[near], way[near])
     over = np.concatenate([[0], cv2.morphologyEx(over, cv2.MORPH_CLOSE, np.ones(HOLE + 1, np.uint8)).ravel(), [0]]).astype(np.int8)
@@ -85,7 +95,9 @@ def crossings_of(line, scene, close, drawn):
     for i, j in zip(edge[0::2], edge[1::2]):
         if j - i >= SHORTEST and read(drawn, points[i:j]).mean() >= DRAWN:
             middle = (i + j - 1) // 2
-            yield points[middle], way[middle], marks[j - 1] - marks[i], (read(scene, points[i:j]) == WAY).mean()
+            ends = points[max(0, i - around)], points[min(len(points), j + around) - 1]
+            along = ends[1] - ends[0] if around else way[middle]
+            yield points[middle], along, marks[j - 1] - marks[i], (read(scene, points[i:j]) == WAY).mean()
 
 
 def read_lines(path, theatre, frame):
@@ -98,22 +110,23 @@ def read_lines(path, theatre, frame):
 
 def extract(theatre, tiles, zoom, paths):
     """The bridges as rows of x, y, heading in degrees, length in metres, place in KINDS."""
-    tiles = Tiles(tiles, zoom)
+    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
     lines = [(kind, line) for kind, path in enumerate(paths) for line in read_lines(path, theatre, tiles.frame)]
     low, high = np.array([line.min(0) for _, line in lines]), np.array([line.max(0) for _, line in lines])
     scale = metres_per_pixel(tiles.frame, theatre)
+    water = tuple(flat_map.WATER[::-1]) if tiles.flat else FLAT[theatre][WATER]
     found = []
     for square in tiles.squares(SIDE):
-        scene = scene_of(square, FLAT[theatre][WATER])
-        water = (scene == RIVER).astype(np.uint8)
-        if not water.any():
+        scene = scene_of(square, water)
+        river = (scene == RIVER).astype(np.uint8)
+        if not river.any():
             continue
-        close = cv2.dilate(water, np.ones((2 * NEAR + 1, 2 * NEAR + 1), np.uint8))
+        close = cv2.dilate(river, np.ones((2 * NEAR + 1, 2 * NEAR + 1), np.uint8))
         drawn = cv2.dilate(((scene == WAY) | (scene == DECK)).astype(np.uint8), np.ones((3, 3), np.uint8))
         end = square.offset + square.frame.shape[::-1]
         for i in np.flatnonzero((low < end).all(1) & (high >= square.offset).all(1)):
             kind, line = lines[i]
-            for middle, way, pixels, share in crossings_of(line - square.offset, scene, close, drawn):
+            for middle, way, pixels, share in crossings_of(line - square.offset, scene, close, drawn, AROUND * tiles.flat):
                 if square.owns(middle[None])[0] and pixels * scale <= (LONG_M if share > 0.5 else LONGEST_M):
                     found.append((*(middle + square.offset), *way, pixels * scale + BANKS_M, kind))
     found = np.array(found).reshape(-1, 6)
@@ -125,7 +138,7 @@ def extract(theatre, tiles, zoom, paths):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--theatre', required=True, choices=[t for t in GRIDS if WATER in FLAT[t]])
+    p.add_argument('--theatre', required=True, choices=[t for t in GRIDS if t in DRAWN_FLAT or WATER in FLAT[t]])
     p.add_argument('--tiles', required=True)
     p.add_argument('--zoom', type=int, default=14)
     p.add_argument('--source', required=True, help='the name of the tiles, for the header')

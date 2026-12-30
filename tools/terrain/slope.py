@@ -38,12 +38,12 @@ def main():
     p = section_parser(__doc__)
     p.add_argument('--elevation', required=True, help='the altitudes, from elevation.py')
     p.add_argument('--source', required=True, help='the name of the relief, for the header')
-    p.add_argument('--cover', help='what was read on the tiles of the whole map, from extract_cover.py')
+    p.add_argument('--cover', nargs='*', help='what was read on the tiles of the map, from extract_cover.py')
     a = p.parse_args()
     grid = grid_of(a)
     slopes = grid.part_of(GRIDS[a.theatre], slope_deg(np.load(a.elevation)))
     if a.cover:
-        slopes = np.where(unseen(a.cover, grid), np.nan, slopes)
+        slopes = np.where(np.logical_and.reduce([unseen(path, grid) for path in a.cover]), np.nan, slopes)
     data, meta = pack_grid(np.digitize(slopes, STEPS_DEG).astype(np.uint8), grid)
     write_section(a.out, 'slope', data, {**meta, 'stepsDeg': STEPS_DEG}, [a.source])
 

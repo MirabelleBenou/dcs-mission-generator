@@ -47,6 +47,13 @@ jobs:
       - name: Generator tests on Germany (Node)
         run: MG_THEATRE=GermanyCW node --test $(grep -l "from './theatre.js'" tests/node/engine/*.test.js)
 
+      # on the Caucasus, those that try the map itself: draws by the hundred, every type, every genre. The others follow seeds, bases and
+      # distances that were chosen on the first two maps, or a made-up map with the airfields of these
+      - name: Generator tests on the Caucasus (Node)
+        run: |
+          of_the_map="many_draws crews hours_random kept populated shared_frequency team_kept told_way training_draws"
+          MG_THEATRE=Caucasus node --test $(printf 'tests/node/engine/%s.test.js ' $of_the_map)
+
   build:
     name: Build and tests without the browser
     runs-on: ubuntu-24.04

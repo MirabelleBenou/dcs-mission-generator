@@ -129,18 +129,18 @@ def add_cover(fine, grid, first_row, cover):
     np.copyto(under, seen, where=(under == FREE) & (seen != FREE) & (seen != UNSEEN))
 
 
-def classify(fine):
+def classify(fine, free_share=FREE_SHARE):
     """The class of each cell from the classes of its fine cells."""
     rows, columns = fine.shape[0] // FINE, fine.shape[1] // FINE
     whole = FINE * FINE
     shares = np.stack([(fine == c).reshape(rows, FINE, columns, FINE).sum((1, 3), dtype=np.uint8) for c in range(5)])
     taken = np.argmax(shares[1:], 0).astype(np.uint8) + 1
-    out = np.where(shares[FREE] >= FREE_SHARE * whole, FREE, taken).astype(np.uint8)
+    out = np.where(shares[FREE] >= free_share * whole, FREE, taken).astype(np.uint8)
     out[shares[AIRFIELD] >= AIRFIELD_SHARE * whole] = AIRFIELD
     return out
 
 
-def ground(theatre, grid, layers, airfields, taxiways, buildings, covers):
+def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE):
     """The class of every cell of the grid."""
     drawn = [(FOREST, polygon_edges(layers, 'forets', theatre)), (TOWN, polygon_edges(layers, 'agglomerations', theatre)),
              (WATER, polygon_edges(layers, 'eau', theatre))]
@@ -154,7 +154,7 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers):
         for cover in covers:
             add_cover(fine, grid, row * FINE, cover)
         fine[fill(fields, grid, row * FINE, rows * FINE)] = AIRFIELD
-        out[row:row + rows] = classify(fine)
+        out[row:row + rows] = classify(fine, free_share)
     for first in range(0, len(buildings), MANY):
         out[cells_of(building_points(buildings[first:first + MANY]), grid) & (out == FREE)] = TOWN
     out[cells_of(taxiway_points(taxiways), grid)] = AIRFIELD
@@ -173,12 +173,13 @@ def main():
     p.add_argument('--taxiways', required=True, help='the directory of the .rn5 files of the theatre')
     p.add_argument('--buildings', required=True, help='the buildings, from extract_buildings.py')
     p.add_argument('--cover', nargs='*', default=[], help='the woods and the villages of the tiles, one a zone, from extract_cover.py')
+    p.add_argument('--free-share', type=float, default=FREE_SHARE, help='share of a cell that must be bare for it to be free')
     a = p.parse_args()
     with open(a.airfields, encoding='utf-8') as f:
         airfields = json.load(f)
     covers = [read_cover(path) for path in a.cover]
     cells = ground(a.theatre, grid_of(a), a.layers, airfields['airdromes'], read_taxiways(a.taxiways),
-                   np.load(a.buildings)['buildings'], [cover for cover, _ in covers])
+                   np.load(a.buildings)['buildings'], [cover for cover, _ in covers], a.free_share)
     data, meta = pack_grid(cells, grid_of(a))
     sources = [edition_of(a.layers), airfields['source'], 'DCS World taxiway files (.rn5)', *dict.fromkeys(s for _, s in covers)]
     write_section(a.out, 'ground', data, {**meta, 'classes': CLASSES}, sources)

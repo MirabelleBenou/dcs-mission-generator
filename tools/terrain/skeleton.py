@@ -60,11 +60,11 @@ def rail_mask(square):
     return cv2.morphologyEx(black, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
 
 
-def read_roads(frame, images):
+def read_roads(frame, images, colours=road_colours):
     """The marks and the brightness of the whole frame."""
     marks, light = np.zeros(frame.shape, np.uint8), np.zeros(frame.shape, np.uint8)
     for y, x, image in images:
-        marks[y:y + TILE, x:x + TILE] = road_colours(image)
+        marks[y:y + TILE, x:x + TILE] = colours(image)
         light[y:y + TILE, x:x + TILE] = brightness(image)
     return marks, light
 
