@@ -24,7 +24,7 @@ src/export/                  Mission Plan work file, flight packages, layers, br
 src/ui/                      the screen; src/ui/rp.js and src/ui/rp_ground.js are the only files that touch the Route Planner
 src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
-assets/                      the insignia and the pictogram, and the licences of the fonts and of the front views
+assets/                      the insignia and the pictogram, and the licences of the fonts and of the front views (and these, packed)
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
 data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline pages of a release, one a theatre
@@ -501,7 +501,7 @@ Those of the flights are in `src/core/flight-checks.js`. `RUNWAY_SHORT` (`base`,
 | `--mg-radius` | one rounding a theme: 4 px in the two of the Chart room, 2 px elsewhere; a circle stays a circle |
 | `--mg-side-red`, `-blue`, `-neutrals` | the marks of a side in the panels, by day those of the map; the NATO symbols keep their own colours |
 
-The title of a list is never paler than its lines. An icon has one meaning (`src/ui/dom.js`): a new notion takes a new drawing, on the grid of 24, with a line of 1.75 and round ends. The fonts of the two Archives themes are in the page of Mission Plan, not in the Route Planner: the build takes them from the clone (`ARCHIVES_FONTS`), and their licences are in `assets/fonts/`. `tests/browser/panels/test_dress.py` measures all this in the eight themes. The front views of the aircraft come from the clone too (`views_data`): each drawing as it is, packed alone, 0.4 MB in all. They are Goldwolf's, outside the licence of the repository: his name is in the window, in « About » and in the README, and the build stops if `LICENSE.md` of the clone is no longer `assets/views/LICENSE.md`.
+The title of a list is never paler than its lines. An icon has one meaning (`src/ui/dom.js`): a new notion takes a new drawing, on the grid of 24, with a line of 1.75 and round ends. The fonts of the two Archives themes are in the page of Mission Plan, not in the Route Planner: the build takes them from the clone (`ARCHIVES_FONTS`), and their licences are in `assets/fonts/`. `tests/browser/panels/test_dress.py` measures all this in the eight themes. The front views of the aircraft come from the clone too (`views_data`): each drawing as it is, packed alone, 0.4 MB in all. They are packed once, by `tools/pack_views.py`, into `assets/views/drawings.json`: two builds of zlib do not give the same bytes, so the build never compresses. It unpacks each one and stops unless names and bytes are those of the clone. They are Goldwolf's, outside the licence of the repository: his name is in the window, in « About » and in the README, and the build stops if `LICENSE.md` of the clone is no longer `assets/views/LICENSE.md`.
 
 **The session.** The map does not know the panels, the panels do not know the map: they meet in the state and in `app.session`, made by `openMission`.
 
