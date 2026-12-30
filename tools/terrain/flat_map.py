@@ -1,7 +1,7 @@
 """The F10 map as DCS Olympus draws it: flat colours without any shade of relief, sharp lines, no border between countries.
 
 The ground goes from green to yellow, then white, with the altitude. The woods are of one green, darker than any ground. Roads are brown,
-railways black, buildings and the decks of the bridges nearly black. A pixel at the edge of two colours is a blend of both.
+railways black, buildings and the decks of the bridges nearly black. Zoom 13 has the same colours, but dark streams and paler roads. A pixel at the edge of two colours is a blend of both.
 """
 import cv2
 import numpy as np
@@ -38,18 +38,20 @@ def near(image, colour, by=NEAR):
 def wet(image):
     """The water, and what is mostly water: a stream is two pixels wide."""
     red, green, blue = channels(image)
-    return (blue >= 130) & (blue - red >= 30) & (green - blue <= 18)
+    # at zoom 13 the streams are dark blue
+    return (blue >= 130) & (blue - red >= 30) & (green - blue <= 18) | (blue - red >= 40) & (blue >= green)
 
 
 def dark(image, most=DARK):
     """The railways, the decks and the buildings."""
-    return (image[:, :, :3].max(2) <= most) & drawn(image)
+    red, _, blue = channels(image)
+    return (image[:, :, :3].max(2) <= most) & (blue - red < 30) & drawn(image)
 
 
 def road_colours(image):
     """Marks the pixels that are surely a road, and those that are likely one: half of a blend with the ground."""
     red, green, blue = channels(image)
-    sure = (red >= 120) & (100 * green < 64 * red) & (100 * blue < 34 * red)
+    sure = (red >= 120) & (100 * green < 64 * red) & (100 * blue < 34 * red) | (red >= 126) & (green <= 96) & (blue >= 20) & (blue <= 34)
     likely = (red >= 118) & (green <= 114) & (blue >= 22) & (100 * blue < 48 * red) & (100 * green < 92 * red)
     core = (green <= 96) & (red >= 148) & (blue <= 34)
     return (sure * np.uint8(SURE) | (sure | likely) * np.uint8(LIKELY) | core * np.uint8(CORE)) * drawn(image)
@@ -96,9 +98,17 @@ def deck_mask(square, rails=False):
 
 
 def buildings(square):
-    """The buildings: what is dark and is no railway."""
+    """The buildings: what is dark, is no railway, and is not beside the water, as a deck is."""
     every, rails = dark_mask(square)
-    return every & ~cv2.dilate(rails, np.ones((3, 3), np.uint8)) & 1
+    every &= ~cv2.dilate(rails, np.ones((3, 3), np.uint8))
+    water = np.zeros(square.frame.shape, np.uint8)
+    for y, x, image in square.images():
+        water[y:y + TILE, x:x + TILE] = wet(image)
+    count, label = cv2.connectedComponents(every, connectivity=8)
+    kept = np.ones(count, np.uint8)
+    kept[label[cv2.dilate(water, np.ones((3, 3), np.uint8)) > 0]] = 0
+    kept[0] = 0
+    return kept[label]
 
 
 def small(square, out, classes):

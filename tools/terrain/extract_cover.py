@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 import flat_map
-from ground import AIRFIELD, FINE, FOREST, TOWN, UNSEEN, WATER, add_cover, read_cover
+from ground import AIRFIELD, FINE, FOREST, TOWN, UNSEEN, WATER, read_cover
 from projection import to_pixels
 from theatres import CELL_M, DRAWN_FLAT, GRIDS
 from tiles import TILE, Tiles, drawn
@@ -96,12 +96,16 @@ def mark(places, value, out, grid):
     out[row[bare], column[bare]] = value
 
 
-def seen(path, grid, shape):
-    """Which fine cells of a grid another cover has read."""
-    (cover, north, west), _ = read_cover(path)
-    fine = np.zeros(shape, np.uint8)
-    add_cover(fine, grid, 0, (np.where(cover == UNSEEN, UNSEEN, 1).astype(np.uint8), north, west))
-    return fine > 0
+def hide(cover, grid, path):
+    """Forgets what another cover has read too."""
+    (other, north, west), _ = read_cover(path)
+    size = CELL_M // FINE
+    top, left = (grid.north - north) // size, (west - grid.west) // size
+    rows = slice(max(0, top), min(cover.shape[0], top + other.shape[0]))
+    columns = slice(max(0, left), min(cover.shape[1], left + other.shape[1]))
+    if rows.start < rows.stop and columns.start < columns.stop:
+        there = other[rows.start - top:rows.stop - top, columns.start - left:columns.stop - left]
+        np.copyto(cover[rows, columns], UNSEEN, where=there != UNSEEN)
 
 
 def main():
@@ -115,7 +119,7 @@ def main():
     a = p.parse_args()
     cover, grid = extract(a.theatre, a.tiles, a.zoom)
     if a.besides:
-        cover[seen(a.besides, grid, cover.shape)] = UNSEEN
+        hide(cover, grid, a.besides)
     for value, name in ((FOREST, 'woods'), (TOWN, 'villages'), (WATER, 'water'), (UNSEEN, 'no tile')):
         print(f'{name}: {np.count_nonzero(cover == value) * (CELL_M / FINE / 1000)**2:.0f} km2')
     np.savez_compressed(a.out, cover=cover, north=grid.north, west=grid.west, source=a.source)
