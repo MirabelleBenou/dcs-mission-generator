@@ -2,10 +2,11 @@
 import { openAbout } from './about.js';
 import { el, icon } from './dom.js';
 import { openFinish } from './finish.js';
+import { giveBack, inHand, lookAfter, refuseAgain, refusedIn } from './hand.js';
 import { hasText, t } from './i18n.js';
 import { button, drawFoldAll, moveByKey } from './kit.js';
 import { showMission } from './map/map.js';
-import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap } from './rp.js';
+import { mode, onCredits, onMode, onSave, setMode, setOpenButton, showOnMap, yieldMap } from './rp.js';
 import { editingBar } from './tools.js';
 
 /**
@@ -51,7 +52,7 @@ export function buildShell(app, page) {
   const content = el('div', { class: 'mg-panel', role: 'tabpanel', id: 'mg-panel' });
   const foot = el('div', { class: 'mg-foot' });
   const commands = el('div', { class: 'mg-commands' });
-  const tools = editingBar(app, page.tools);
+  const tools = editingBar(app, page.tools), hand = lookAfter();
   document.getElementById('panel').append(el('div', { id: 'mg' }, sideTabs, ...page.status.map(({ element }) => element), content, foot));
   document.querySelector('.mapwrap').append(commands, tools.element);
   document.body.append(bottomTabs);
@@ -60,7 +61,9 @@ export function buildShell(app, page) {
 
   const start = id => page.starts.find(item => item.id === id);
   const render = () => {
+    hand.isDone();
     document.body.dataset.mgView = app.onMap ? 'map' : 'panel';
+    yieldMap(!app.onMap);
     drawTabs(app, sideTabs, page.panels, app.panel, id => t(`tab.${id}`));
     drawTabs(app, bottomTabs, [first, mapTab, ...others], app.onMap ? 'map' : app.panel, id => t(`tab.${id}.short`), true);
     drawPanel(app, page, content);
@@ -80,9 +83,10 @@ export function buildShell(app, page) {
   onSave(() => app.store && openFinish(app, page));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
+    if (what !== 'mission') return hand.whenFree(render, content.dataset.shown !== shownNow(app, page) || app.onMap);
     render();
-    if (what === 'mission' && !app.store && CHANGES.includes(mode())) setMode('read');
-    if (what === 'mission' && document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
+    if (!app.store && CHANGES.includes(mode())) setMode('read');
+    if (document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });
   });
   render();
   return { render: () => { page.status.forEach(line => line.render()); render(); }, tapGround: tools.tap };
@@ -102,28 +106,27 @@ function drawTabs(app, row, tabs, current, label, withIcons) {
   if (focused) row.querySelector('[aria-selected=true]').focus();
 }
 
+/** What the panel shows, in a word: the place of its scroll and the field in hand are kept as long as it says the same. */
+function shownNow(app, { panels }) {
+  const panel = panels.find(({ id }) => id === app.panel);
+  return `${panel.id} ${panel.shows?.(app) ?? ''}`;
+}
+
 /** Writes the panel again. What it shows (`panel.shows`) keeps the place of its scroll and the field being typed in. */
 function drawPanel(app, page, content) {
-  const panel = page.panels.find(item => item.id === app.panel);
-  const shown = `${panel.id} ${panel.shows?.(app) ?? ''}`, before = content.dataset.shown;
-  const name = before === shown && content.contains(document.activeElement) ? nameOf(document.activeElement) : '';
+  const panel = page.panels.find(item => item.id === app.panel), shown = shownNow(app, page), before = content.dataset.shown;
+  const [held, refused] = before === shown ? [inHand(content), refusedIn(content)] : [null, []];
   if (before !== undefined) scrolls.set(before, content.scrollTop);
   content.replaceChildren(panel.render(app, page), signature(app, page.build));
   content.dataset.shown = shown;
   content.setAttribute('aria-label', t(`tab.${panel.id}`));
   content.querySelectorAll('.mg-section:first-of-type').forEach(section => drawFoldAll(section.parentElement));
   content.scrollTop = scrolls.get(shown) ?? 0;
-  if (name) focusOn(content.querySelector(`[name="${CSS.escape(name)}"]`));
+  refuseAgain(content, refused);
+  giveBack(content, held);
 }
 
 const scrolls = new Map();
-/** The Route Planner puts a button of its own before each list, and hides the list. */
-const nameOf = control => control.name || (control.matches('.tbm-trigger') ? control.nextElementSibling?.name : '');
-
-function focusOn(control) {
-  if (control?.matches('select')) setTimeout(() => control.parentElement?.querySelector('.tbm-trigger')?.focus({ preventScroll: true }));
-  else control?.focus({ preventScroll: true });
-}
 
 function signature(app, build) {
   const version = el('span', {}, build.version);

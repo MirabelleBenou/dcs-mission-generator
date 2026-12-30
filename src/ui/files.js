@@ -23,8 +23,27 @@ export const bytesOf = async file => new Uint8Array(await file.arrayBuffer());
 const FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f]+/g;
 
 /** A name that every system accepts. @param {string} name @param {string} otherwise  when nothing is left of it */
-export const fileName = (name, otherwise) => name.replace(FORBIDDEN, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80)
-  || otherwise;
+export const fileName = (name, otherwise) => [...name.replace(FORBIDDEN, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '')]
+  .slice(0, 80).join('') || otherwise;
+
+/** The day and the hour that we put behind a name, and what a browser adds when the folder has that file already. */
+const DATED = /_\d{4}-\d\d-\d\d_\d{4}(?: ?\(\d+\))?$/;
+
+/**
+ * « Tonnerre_lointain_2026-12-28_0745 »: two files of one mission never have the same name, and the last one is easy to find. What comes
+ * from a file keeps the name of that file, with one day and one hour behind it, however many times it was given.
+ * @param {{ title: string, opened: string }} names  the title of the mission, and the name of its file without the extension, or ''
+ * @param {Date} at  told in the hour of the device
+ */
+export function datedName({ title, opened }, at) {
+  const two = number => String(number).padStart(2, '0');
+  const day = [at.getFullYear(), two(at.getMonth() + 1), two(at.getDate())].join('-');
+  const name = opened ? fileName(opened.replace(DATED, ''), 'mission') : joined(fileName(title, 'mission'));
+  return `${name}_${day}_${two(at.getHours())}${two(at.getMinutes())}`;
+}
+
+/** The same name without spaces, as those of DCS are written. */
+export const joined = name => name.replaceAll(' ', '_');
 
 /**
  * Hands a file to the user, as a download.

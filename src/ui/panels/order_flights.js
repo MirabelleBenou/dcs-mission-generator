@@ -7,19 +7,22 @@ import { button, card, message, note, numberField, section, segmented, select, t
 import { isOpen, keepOpen } from '../rp.js';
 import { anyTypeName, composition } from '../words.js';
 import { basedRotors, flightsThere, wantsPad, withPad, yearFor } from './asked.js';
-import { PRESETS, composed, presetOf } from './presets.js';
+import { coversIn, withFoes } from './cover.js';
+import { PRESETS, composed, crewFor, presetOf } from './presets.js';
 
 const MOST_FLIGHTS = 6;
 
-export function flightsPart(app, order, set) {
+export function flightsPart(app, order, change) {
   const { withFlights, flights, side } = order, there = app.store ? flightsThere(app.store.state, side) : [];
+  const set = changes => change(withFoes(app.store?.state, order, changes));
   const title = t('order.flights'), year = yearFor(app.store?.state, order.period);
   if (there.length) {
     return section({ id: 'order.flights', title, summary: t('order.flightsThere', { n: there.length }),
-      body: [...there.map(group => el('p', {}, el('b', {}, group.name), ` ${composition(group)}`)), note(t('order.flightsThere.text'))] });
+      body: [...there.map(group => el('p', {}, el('b', {}, group.name), ` ${composition(group)}`)), note(t('order.flightsThere.text')),
+        foesNote(app, order)].filter(Boolean) });
   }
   const summary = withFlights ? flights.map(flight => flightText(flight, year)).join(', ') : t('order.flights.none');
-  const change = (index, changes) => set({ flights: flights.map((flight, i) => (i === index ? { ...flight, ...changes } : flight)) });
+  const changeOne = (index, changes) => set({ flights: flights.map((flight, i) => (i === index ? { ...flight, ...changes } : flight)) });
   return section({ id: 'order.flights', title, summary, body: [
     segmented({ label: title, hideLabel: true, name: 'order.withFlights', value: String(withFlights), onChange: value =>
       set({ withFlights: value === 'true' }),
@@ -27,15 +30,25 @@ export function flightsPart(app, order, set) {
     ...(withFlights ? [
       composeForMe(order, { side, year }, set),
       el('div', { class: 'mg-flights' }, ...flights.map((flight, index) => flightCard(app, flight, { index, year,
-        alone: flights.length === 1, change: changes => change(index, changes), remove: () => removeFlight(flights, index, set) }))),
+        alone: flights.length === 1, change: changes => changeOne(index, 'type' in changes ? { ...changes, ...crewFor(flights, index,
+          changes.type, loadTables()) } : changes), remove: () => removeFlight(flights, index, set) }))),
+      foesNote(app, order),
       flights.every(({ crew }) => crew === 'ai') && note(t('order.crew.nobody')),
       flights.length < MOST_FLIGHTS && button({ label: t('order.addFlight'), icon: 'plus', name: 'order.addFlight', onClick: () => {
         keepOpen(foldOf(flights.length), true);                // the one that comes is the one to fill in
-        set({ flights: [...flights, { ...flights.at(-1) }] });
+        const { placed, ...like } = flights.at(-1);
+        set({ flights: [...flights, like] });
       } }),
       ...forwardPad(app, order, set),
     ] : withoutFlights(order, set)),
   ].filter(Boolean) });
+}
+
+/** Who the flights that keep the sky will meet, or that nobody will come. */
+export function foesNote(app, order, { onlyNobody } = {}) {
+  const [role] = coversIn(app.store?.state, order).sort();
+  if (!role || (order.fighters && onlyNobody)) return null;
+  return note(t(order.fighters ? 'order.foes' : 'order.foes.none', { who: t(`order.foes.${role}`) }));
 }
 
 /** The fold of a card: a flight that is alone is open, several are one line each until one is touched. */
@@ -63,7 +76,7 @@ const PICTURES = { alone: 'flight', supported: 'cap', full: 'sead' };
 
 /** « Compose for me »: a touch fills the cards, that can all be changed. */
 function composeForMe(order, mission, set) {
-  const { year } = mission, tables = loadTables(), now = presetOf(order, mission, tables), { flights: own } = order;
+  const { year } = mission, tables = loadTables(), now = presetOf(order, mission, tables), { flights: own, fighters, isCalled } = order;
   const choice = preset => {
     const { flights: list, missing } = composed(preset, mission, tables);
     const what = list.flatMap((flight, i) => [i ? ', ' : '', el('span', { class: 'mg-whole' }, flightText(flight, year))]);
@@ -72,7 +85,8 @@ function composeForMe(order, mission, set) {
     return card({ icon: PICTURES[preset], name: `order.compose.${preset}`, title: t(`order.compose.${preset}`),
       text: el('span', {}, ...what, ...lacks.map(text => el('span', { class: 'mg-lack' }, text))), pressed: preset === now,
       onClick: () => {
-        if (!now) message(t('order.compose.replaced'), { action: { label: t('order.compose.back'), run: () => set({ flights: own }) } });
+        const back = () => set({ flights: own, fighters, isCalled });
+        if (!now) message(t('order.compose.replaced'), { action: { label: t('order.compose.back'), run: back } });
         set({ flights: list, preset });
       } });
   };
@@ -80,11 +94,11 @@ function composeForMe(order, mission, set) {
     ...PRESETS.map(choice));
 }
 
-/** « 2 × F-16C (SEAD, IA) » */
+/** « 2 × F-16C (SEAD, IA) », « 4 × Mi-24P (pilotes) » */
 function flightText(flight, year) {
   const { type, count, crew } = flight, role = flightRole(flight, year, loadTables());
-  const more = [role && t(`order.role.${role}.short`), crew === 'ai' && t('order.crew.ai')].filter(Boolean).join(', ');
-  return `${count}\u00a0×\u00a0${anyTypeName(type)}${more && ` (${more})`}`;
+  const more = [role && t(`order.role.${role}.short`), t(`order.crew.${crew ?? 'players'}.short`)].filter(Boolean).join(', ');
+  return `${count}\u00a0×\u00a0${anyTypeName(type)} (${more})`;
 }
 
 function flightCard(app, flight, { index, year, alone, change, remove }) {

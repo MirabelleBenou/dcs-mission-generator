@@ -244,6 +244,7 @@
 
     "team.hour": "H-hour: {time}, the main flight is over the objective.",
     "team.common": "Common frequency: {mhz} MHz {modulation}.",
+    "team.commonOfPlayers": "Common frequency of the players: {mhz} MHz {modulation}.",
     "team.one": "{flight}: {aircraft}, {role}{base}.",
     "team.byAi": "{flight}: {aircraft} (AI), {role}{base}.",
     "team.base": ", {fromBase}",
@@ -356,6 +357,8 @@
     "frequencies.one": "{flight}: {mhz} MHz {modulation}.",
     "frequencies.none": "No frequency is set.",
 
+    "picture.known": "Enemy positions to the nearest kilometre.",
+    "picture.none": "The objective is in the circle.",
     "work.strike": "Strike on {the}",
     "work.protect": "Protection: {the}",
     "work.layer": "Objective and threats",

@@ -7,15 +7,16 @@ import { Refusal } from './refusal.js';
 const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : null);
 
 /**
- * The radios that a mission can set for a type: `[{ radio, name, bandsMhz, first, channels }]`. `channels`: those of the DCS editor, by the
- * number of the file; `first`: what the cockpit calls the first of them. No band: not known.
+ * The radios that a mission can set for a type: `[{ radio, name, bandsMhz, first, tied, channels }]`. `channels`: those of the DCS
+ * editor, by the number of the file; `first`: what the cockpit calls the first of them; `tied`: the channel that follows the frequency of
+ * the flight, or null. No band: not known.
  */
 export function radiosOf(tables, type) {
   const channels = own(tables.aircraft.types, type)?.radios ?? {},
     known = own(tables.equipment.radios, type) ?? {};
   return Object.entries(channels).map(([radio, usual]) => {
-    const { name = null, bandsMhz = [], first = 1 } = known[radio] ?? {};
-    return { radio: Number(radio), name, bandsMhz, first, channels: { ...usual } };
+    const { name = null, bandsMhz = [], first = 1, tied = null } = known[radio] ?? {};
+    return { radio: Number(radio), name, bandsMhz, first, tied, channels: { ...usual } };
   });
 }
 
@@ -36,15 +37,17 @@ export function settingsOf(tables, type) {
   });
 }
 
-/** The unit with some channels of a radio. Refused: NO_PLAYER_ABOARD, NO_SUCH_RADIO, BAD_VALUE for a channel it has not, BAD_FREQUENCY. */
-export function withRadio(tables, unit, radio, channels) {
+/**
+ * The unit with some channels of a radio; `usual`: the radios to start from when it has none of its own.
+ * Refused: NO_PLAYER_ABOARD, NO_SUCH_RADIO, BAD_VALUE for a channel it has not, BAD_FREQUENCY.
+ */
+export function withRadio(tables, unit, radio, channels, usual) {
   const type = get(unit, 'type'),
     all = radiosOf(tables, type),
     set = all.find((one) => one.radio === radio);
   if (!isPlayer(get(unit, 'skill'))) throw new Refusal('NO_PLAYER_ABOARD', { type });
   if (!set) throw new Refusal('NO_SUCH_RADIO', { type, radio, radios: all.map((one) => one.radio) });
-  const count = Object.keys(set.channels).length,
-    usual = Object.fromEntries(all.map((one) => [one.radio, { channels: one.channels, modulations: {}, channelsNames: {} }]));
+  const count = Object.keys(set.channels).length;
   const tuned = channels.reduce(
     (table, { channel, mhz, modulation, name }, i) => {
       if (channel > count) throw new Refusal('BAD_VALUE', { field: `channels[${i}].channel`, minimum: 1, maximum: count });

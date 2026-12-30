@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 import { useLanguage } from '../../../src/ui/i18n.js';
-import { distanceText, heightField, heightText, speedField, speedText, useUnits } from '../../../src/ui/units.js';
+import { distanceText, heightField, heightText, speedField, speedText, useUnits, wayText } from '../../../src/ui/units.js';
 
 const texts = code => JSON.parse(readFileSync(new URL(`../../../src/i18n/${code}.json`, import.meta.url), 'utf8'));
 const plain = text => text.replace(/\u00a0/g, ' ');
@@ -34,4 +34,14 @@ test('a field shows a whole number in the unit, and gives back what the mission 
   assert.deepEqual([heightField().unit, heightField().shown(1000)], ['ft', 3281]);
   assert.ok(Math.abs(heightField().kept(3000) - 914.4) < 1e-6);
   assert.deepEqual([speedField().unit, speedField().shown(220), Math.round(speedField().kept(100) * 10) / 10], ['kt', 119, 185.2]);
+});
+
+test('how far a hand went keeps its decimal, and its bearing three digits', () => {
+  const from = { x: 1000, y: 2000 }, ways = [[0, 2000], [-15300, 0], [340, -30], [0, 0.4]];
+  const written = () => ways.map(([x, y]) => plain(wayText(from, { x: from.x + x, y: from.y + y })));
+  assert.deepEqual(written(), ['2,0 km au 090°', '15,3 km au 180°', '341 m au 355°', '']);
+  useUnits({ distance: 'nm', altitude: 'ft' });
+  assert.deepEqual(written(), ['1,1 NM au 090°', '8,3 NM au 180°', '0,2 NM au 355°', '']);
+  useLanguage('en', texts('en'));
+  assert.equal(plain(wayText(from, { x: 3000, y: 2010 })), '1.1 NM at 000°');
 });

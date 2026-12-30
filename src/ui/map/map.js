@@ -14,6 +14,7 @@ import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, 
 import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
+import { placesDrawn } from './drawings.js';
 import { createFoldedList } from './folded.js';
 import { createFrame } from './frame.js';
 import { createGestures } from './gestures.js';
@@ -24,6 +25,7 @@ import { listenToKeyboard } from './keys.js';
 import { createHint } from './hint.js';
 import { labelLayer } from './labels.js';
 import { liftAboveBar } from './lift.js';
+import { offerLayer } from './offer.js';
 import { orbitsOf } from './orbits.js';
 import { outlineLayer } from './outlines.js';
 import { routeLayer } from './routes.js';
@@ -71,7 +73,7 @@ export function drawMission(app, tapGround) {
     planned = true;
   };
   layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), groupLayer(), unitLayer(), labelLayer(), handleLayer(),
-    zoneLayer());
+    zoneLayer(), offerLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);
@@ -103,9 +105,9 @@ export function drawMission(app, tapGround) {
   const isTaken = grip => scene?.many.has(grip.startsWith('unit ') ? scene.groupOfUnit(grip) : grip);
   listenToHands({
     hold(grip, from) {
-      if (!choosing()) return null;
+      if (!choosing() || grip === 'offer') return null;
       const things = foldedUnder(scene, grip), gestures = createGestures(app, hint);
-      const several = createSeveralGestures(app.session, gestures.stay);
+      const several = createSeveralGestures(app.session, gestures.stay, hint);
       if (grip.startsWith('several') || isTaken(grip)) return several.hold(grip, from);
       if (app.session.tool.get().options.several) return null;                  // a frame starts there as well as beside
       return things.length ? gestures.stay(t('map.folded.hold', { n: things.length })) : gestures.hold(grip, from);
@@ -116,9 +118,9 @@ export function drawMission(app, tapGround) {
       return drawFrame(from, ids => (ids.length ? add(session, ids) : message(t('several.none'))));
     },
     nudge(grip) {
-      if (!choosing()) return null;
+      if (!choosing() || grip === 'offer') return null;
       const gestures = createGestures(app, hint);
-      return grip.startsWith('several') ? createSeveralGestures(app.session, gestures.stay).nudge(grip) : gestures.nudge(grip);
+      return (grip.startsWith('several') ? createSeveralGestures(app.session, gestures.stay, hint) : gestures).nudge(grip);
     },
     tap: touchThing,
   });
@@ -150,7 +152,8 @@ function sceneOf({ store, session }) {
   const many = new Set(session.many.get().map(id => `group ${id}`)), taken = things.filter(thing => many.has(thing.key));
   const held = heldBy(session), company = new Set((held ? setOf(state, held.group.id).members : []).map(({ id }) => `group ${id}`));
   return { state, terrain, tables, company, things, tool, selection, selected, held, editing, reading: mode() === 'read',
-    display: display(), touch: touch.matches, gesturing: store.gesturing, objective: things.find(thing => thing.objective) ?? null,
+    offer: session.offer.get(), display: display(), touch: touch.matches, gesturing: store.gesturing,
+    objective: things.find(thing => thing.objective) ?? null,
     close: closeEnough(things), leads: leadsOf(things, selected), 
     contours: many.size ? contoursOfMany(taken.slice(0, MOST_LINED)) : contoursOf(state, held), many,
     middle: many.size ? middleOfHand(session) : null, lockedInHand: Boolean(held) && isSiteLocked(state, held.group.id),
@@ -203,14 +206,25 @@ function goTo(app, { kind, id, point = null, way = false }) {
 const extentOf = (state, things) => things
   .flatMap(thing => (thing.route ? [thing, ...thing.route, ...orbitsOf(state, thing).flat()] : [thing]));
 
-/** The whole mission: its groups, its buildings, its targets and its routes; the whole theatre when nothing is placed. */
-export function showMission({ store: { state } }) {
-  showOnMap(extentOf(state, [...groups(state), ...state.meta.targets]));
+/** Shows all these places on the map. @param {import('../app.js').App} app @param {{ x: number, y: number }[]} places */
+export function showPlaces(app, places) {
+  if (!app.onMap && narrow.matches) app.show('map');
+  queueMicrotask(() => showOnMap(places));               // once the map has its size
 }
 
-/** What the last draw placed, all of it, and every flight of players: the rest of a mission that was opened may be far away. */
+/** The whole mission: its groups, its buildings, its targets, its routes and its drawings; the whole theatre when nothing is placed. */
+export function showMission(app) {
+  const { state } = app.store;
+  showOnMap([...extentOf(state, [...groups(state), ...state.meta.targets]), ...placesDrawn(app)]);
+}
+
+/**
+ * What the last draw placed, all of it, with the flights of its order that somebody touched, which it keeps, and those of the players: the
+ * rest of a mission that was opened may be far away.
+ */
 export function showDraw({ store: { state } }) {
   const { objective, targets, generator } = state.meta, drawn = new Set(Object.values(generator.slots).flat());
-  const isOfIt = ({ id, players }) => drawn.has(id) || players > 0 || id === objective?.group;
+  const isOfIt = ({ id, players, meta }) => drawn.has(id) || players > 0 || id === objective?.group
+    || (meta?.source === 'generated' && meta.role === 'flight');
   showOnMap(extentOf(state, [...groups(state).filter(isOfIt), ...targets.filter(({ id }) => id === objective?.target)]));
 }

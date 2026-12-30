@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GENRES } from '../../../src/engine/genres.js';
 import { draw } from '../../../src/engine/draw.js';
-import { engineOrder, freshOrder, orderFor } from '../../../src/ui/panels/asked.js';
+import { engineOrder, freshOrder, lastForm, orderFor, outOfOrder, withOldCards, withPlaces } from '../../../src/ui/panels/asked.js';
 import { FLIGHT_ROLES, flightRole, roleOptions, tooRecent } from '../../../src/core/roles.js';
-import { PRESETS, composed, flightsFor, presetOf } from '../../../src/ui/panels/presets.js';
+import { withFoes } from '../../../src/ui/panels/cover.js';
+import { PRESETS, composed, crewFor, flightsFor, presetOf } from '../../../src/ui/panels/presets.js';
+import { groups } from '../../../src/core/views.js';
 import { apply, blank, tables } from '../engine/mission_kit.js';
 import { flatland } from '../engine/flatland.js';
 
@@ -72,6 +74,31 @@ test('an order with roles is one that the generator takes', () => {
   assert.ok(summary, JSON.stringify(refused));
 });
 
+// ---- those who keep the sky, and who they meet
+
+test('a flight that keeps the sky ticks the fighters; the last one that goes takes them away, unless the user asked for them', () => {
+  const [cap, escort] = ['cap', 'escort'].map((role) => ({ type: 'F-15C', count: 2, role }));
+  const withCards = (order, list) => ({ ...order, ...withFoes(null, order, { flights: list }) });
+  const start = { ...freshOrder(), flights: [HIND] };
+  assert.equal(start.fighters, false);
+  for (const one of [cap, escort, { type: 'F-15C', count: 2 }]) assert.equal(withCards(start, [HIND, one]).fighters, true, one.role);
+  assert.equal(withCards(start, [HIND, { type: 'F-4E-45MC', count: 2, role: 'strike' }]).fighters, false);
+  const called = withCards(start, [HIND, cap]);
+  assert.equal(withCards(called, [HIND]).fighters, false);
+  const unticked = { ...called, fighters: false, isCalled: false };
+  assert.equal(withCards(unticked, [HIND, { ...cap, count: 4 }]).fighters, false, 'the box is obeyed as long as nobody else keeps the sky');
+  assert.equal(withCards(unticked, [HIND, cap, escort]).fighters, true);
+  assert.equal(withCards({ ...start, fighters: true }, [HIND]).fighters, true);
+  assert.deepEqual(engineOrder(unticked, blank()).extras.fighters, false);
+});
+
+test('the planes that go with helicopters are for the AI, those that go alone for the pilots', () => {
+  const eagle = { type: 'F-15C', count: 2, role: 'cap' };
+  assert.deepEqual(crewFor([HIND, HIND], 1, 'F-15C', tables), { crew: 'ai' });
+  assert.deepEqual([crewFor([HIND], 0, 'F-15C', tables), crewFor([HIND, eagle], 1, 'F-4E-45MC', tables), crewFor([HIND, eagle], 1, 'UH-1H',
+    tables)], [{}, {}, {}]);
+});
+
 // ---- « Compose for me »
 
 const missions = ['blue', 'red'].flatMap((side) => [1986, 2008].map((year) => ({ side, year })));
@@ -111,7 +138,7 @@ test('what was composed follows the side and the year; what somebody made stays'
   const mine = list.with(1, { ...list[1], count: 3 });
   assert.equal(flightsFor({ flights: mine, preset: 'full' }, before, after, tables), mine);
   assert.equal(presetOf({ flights: mine, preset: 'full' }, before, tables), null);
-  assert.equal(presetOf({ flights: list.with(1, { ...list[1], crew: 'ai' }) }, before, tables), null);
+  assert.equal(presetOf({ flights: list.with(1, { ...list[1], crew: undefined }) }, before, tables), null, 'pilots fly one of them');
 });
 
 test('a set that lacks an aircraft one year has it back another year', () => {
@@ -127,4 +154,79 @@ test('the generator takes each set', () => {
       const { summary, refused } = drawn({ ...form, period, side: mission.side });
       assert.ok(summary, `${preset} ${JSON.stringify(mission)}: ${JSON.stringify(refused)}`);
     }
+});
+
+// ---- a flight that is taken off the map
+
+const byAi = (type, role) => ({ type, count: 2, role, crew: 'ai' });
+const TOGETHER = [HIND, byAi('F-4E-45MC', 'strike'), byAi('Mirage-F1CE', 'cap'), byAi('F-4E-45MC', 'sead')];
+/** The mission after a draw, noted as the page does. */
+function play(form, state = blank()) {
+  const asked = engineOrder(form, state), { operations } = draw(asked, { terrain: flatland, state, tables });
+  return apply(state, withPlaces(operations, asked, state), flatland);
+}
+const again = (state, seed) => play({ ...lastForm(state), seed }, state);
+const flightsIn = (state) => groups(state).filter(({ meta }) => meta?.role === 'flight');
+const typesIn = (state) => flightsIn(state).map(({ units: [{ type }] }) => type).sort();
+const without = (state, ...some) => apply(state, [{ op: 'delete_objects', input: { evenIfReferenced: true,
+  refs: some.map(({ id }) => ({ kind: 'group', id })) } }], flatland);
+const flying = (state, type) => flightsIn(state).filter(({ units }) => units[0].type === type);
+
+test('a flight that is taken off the map goes out of the order, and the next draw leaves it out', () => {
+  const first = play(flights(...TOGETHER)), [mirages] = flying(first, 'Mirage-F1CE'), after = without(first, mirages);
+  assert.deepEqual(outOfOrder(first, after), { again: null });
+  assert.deepEqual(lastForm(after).flights.map(({ type }) => type), ['Mi-24P', 'F-4E-45MC', 'F-4E-45MC']);
+  assert.deepEqual(typesIn(again(after, 'NEXT')), ['F-4E-45MC', 'F-4E-45MC', 'Mi-24P']);
+  assert.equal(lastForm(first).flights.length, 4, 'and undoing one undoes the other');
+  const [tanks] = groups(first).filter(({ category, side }) => category === 'vehicle' && side === 'red');
+  assert.equal(outOfOrder(first, without(first, tanks)), null, 'the order did not ask for that');
+});
+
+test('a flight that was equipped stays that of its own card, whatever goes away before it', () => {
+  const first = play(flights(...TOGETHER)), bySlot = (a, b) => a.meta.slot.localeCompare(b.meta.slot);
+  const [strike, sead] = flying(first, 'F-4E-45MC').sort(bySlot);
+  const named = apply(first, [{ op: 'set_group', input: { groupId: sead.id, name: 'Weasel' } }], flatland);
+  const next = again(without(named, strike), 'NEXT');
+  assert.deepEqual(typesIn(next), ['F-4E-45MC', 'Mi-24P', 'Mirage-F1CE']);
+  assert.equal(flying(next, 'F-4E-45MC')[0].name, 'Weasel');
+});
+
+test('an order keeps somebody to fly: the last flight of pilots comes back, and it says so', () => {
+  const first = play(flights(...TOGETHER)), [hinds] = flying(first, 'Mi-24P'), after = without(first, hinds);
+  assert.equal(outOfOrder(first, after).again.type, 'Mi-24P');
+  assert.equal(flying(again(after, 'NEXT'), 'Mi-24P').length, 1);
+  // the others can still go, and nothing more is said of the pilots
+  const [mirages] = flying(after, 'Mirage-F1CE');
+  assert.deepEqual(outOfOrder(after, without(after, mirages)), { again: null });
+  const alone = play(flights(HIND));
+  assert.equal(outOfOrder(alone, without(alone, ...flightsIn(alone))).again.type, 'Mi-24P');
+});
+
+/** The same mission as a version that did not note its cards left it. */
+const asBefore = (state) => {
+  const { generator } = state.meta, { form } = generator.order;
+  const order = { ...generator.order, form: { ...form, flights: form.flights.map(({ placed, ...card }) => card) } };
+  return { ...state, meta: { ...state.meta, generator: { ...generator, order } } };
+};
+
+test('the order of an older mission is bound to its flights when it is opened: one that is taken away does not come back', () => {
+  for (const cards of [TOGETHER, [HIND, { type: 'UH-1H', count: 2 }]]) {
+    const first = play(flights(...cards)), opened = withOldCards(asBefore(first));
+    assert.deepEqual(opened.meta.generator.order.form.flights, first.meta.generator.order.form.flights);
+    const last = flying(opened, cards.at(-1).type).at(-1), after = without(opened, last);
+    assert.deepEqual(outOfOrder(opened, after), { again: null });
+    assert.equal(flightsIn(again(after, 'NEXT')).length, cards.length - 1);
+    // one that the older version had taken away already is not asked for either
+    assert.equal(flightsIn(again(withOldCards(without(asBefore(first), last)), 'NEXT')).length, cards.length - 1);
+  }
+  const noted = play(flights(...TOGETHER));
+  assert.equal(withOldCards(noted), noted);
+  assert.equal(withOldCards(blank()), blank());
+});
+
+test('a flight that was given another aircraft is still that of its card: the next draw adds none', () => {
+  const first = play(flights(HIND, { ...byAi('F-4E-45MC', 'strike'), count: 1 })), [phantom] = flying(first, 'F-4E-45MC');
+  const changed = apply(first, [{ op: 'set_unit', input: { unitId: phantom.units[0].id, type: 'A-10A' } }], flatland);
+  assert.deepEqual(typesIn(again(changed, 'NEXT')), ['A-10A', 'Mi-24P']);
+  assert.deepEqual(lastForm(changed).flights.map(({ type }) => type), ['Mi-24P', 'A-10A']);
 });

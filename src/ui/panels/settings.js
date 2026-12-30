@@ -4,7 +4,7 @@ import { briefing, clock, countriesOfSides } from '../../core/views.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { button, field, note, section, segmented, select, textField } from '../kit.js';
+import { button, field, note, section, segmented, select, textField, whenTyped } from '../kit.js';
 import { sideLabel, sideMark } from '../side.js';
 import { sideOfPlayers } from '../titles.js';
 import { hourText, sideName, spoken } from '../words.js';
@@ -41,7 +41,7 @@ function dateSection(app, { date, startS }) {
     const control = el('input', { type, name: `settings.${type}`, required: true });
     control.value = value;
     const cellField = field({ label, control });
-    control.addEventListener('change', () => cellField.refuse(control.value ? change(control.value) : t('settings.incomplete')));
+    whenTyped(control, isWhole => cellField.refuse(isWhole && control.value ? change(control.value) : t('settings.incomplete')));
     return cellField;
   };
   const set = input => tryTo(app, 'set_date_time', input, 'op.date');

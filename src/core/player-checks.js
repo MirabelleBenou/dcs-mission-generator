@@ -175,7 +175,7 @@ function huntedBy(state, { targetId, onStationS, atS }) {
 }
 
 /** The way of a flight with its hours, the wait on the ground left out: `entersAtS` asks for it. */
-function flownWay([start, first, ...more]) {
+export function flownWay([start, first, ...more]) {
   if (!first) return [];
   const { x, y } = start;
   return [{ x, y, etaS: first.etaS - distance(start, first) / 1000 / Math.max(1, first.speedKmh) * 3600 }, first, ...more];
@@ -311,13 +311,6 @@ export function noOneForSam(ctx) {
     if (flights.length || !sites.length) return [...flights, ...strangers];
     return [{ params: { names: namesOf(sites) }, refs: sites.map(({ group }) => groupRef(group)) }];
   });
-}
-
-/** How long a way takes. A flight whose first point has an hour waits for it on the ground: that leg takes its time at the next speed. */
-export function minutesOf([start, first, next, ...more]) {
-  const end = more.at(-1) ?? next ?? first;
-  if (!next || !first.timeLocked) return Math.round((end.etaS - start.etaS) / 60);
-  return Math.round((distance(start, first) / 1000 / Math.max(1, next.speedKmh)) * 60 + (end.etaS - first.etaS) / 60);
 }
 
 /** A way that is longer than the fuel lets, or than the session, or than anybody flies: `minutes` is the session that it would take. */

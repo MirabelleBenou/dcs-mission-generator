@@ -6,7 +6,7 @@
  * @typedef {import('./sentences.js').Sentence} Sentence
  */
 import { asRead, assign, fromJS, get, list } from '../lua.js';
-import { freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
+import { asUntouched, freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
 import { heldAt, linkedTo } from '../links.js';
 import { groupById } from '../views.js';
 import { indexOf, zoneTables } from '../walk.js';
@@ -200,8 +200,10 @@ function isCalled(state, groupId) {
 
 function setLate(state, groupId, late) {
   const placement = indexOf(mission(state)).groups.get(groupId),
-    { table } = placement;
-  return saveGroup(state, placement, assign(table, { lateActivation: late || notLate(table) }));
+    { table } = placement,
+    saved = saveGroup(state, placement, assign(table, { lateActivation: late || notLate(table) }));
+  // a group of a draw is still its own: the next draw takes it away, and gives the sentence another
+  return groupById(state, groupId).meta?.source === 'generated' ? asUntouched(state, saved) : saved;
 }
 
 /** How the file said that this group starts with the mission: often by saying nothing. */

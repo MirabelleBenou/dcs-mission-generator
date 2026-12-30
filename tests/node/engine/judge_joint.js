@@ -3,7 +3,7 @@
  * worked out again from the places and the paces, with nothing borrowed from the generator; what it told is then compared with them.
  */
 import { groups, tasksAt } from '../../../src/core/views.js';
-import { teamOf } from '../../../src/export/team.js';
+import { teamOf } from '../../../src/core/team.js';
 import { WAY } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -15,6 +15,8 @@ const [NEAR_M, NEAR_S, NEAR_BASE_M, NEAR_TARGET_M, ATTACK_S] = [2000, 5 * MIN, 1
 /** A plane that attacks comes down on its target: from there on, its height does not count. How fast one climbs after take-off, and what
  * height keeps a plane that only passes away from helicopters. */
 const [DIVES_WITHIN_M, CLIMBS, ABOVE_M] = [25000, 0.25, 1500];
+/** An AI whose engines somebody chose to have running leaves this soon. */
+const AI_IS_HOT_MIN = { runway: 1, groundHot: 2, parkingHot: 5 };
 const COVER = new Set(['cap', 'escort']);
 const HOLDS = new Set(['cap', 'sead']);
 const FIGHTERS_AROUND_MIN = 10;
@@ -47,11 +49,17 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
   const enemies = all.filter((g) => g.side !== order.side && ['vehicle', 'static'].includes(g.category)).map(metAt);
   const rangeOf = (g) => Math.max(0, ...g.units.map((u) => tables.threatWeights.units[u.type]?.rangeM ?? 0));
   const circles = enemies.filter((g) => rangeOf(g) > 3000).map((g) => ({ x: g.x, y: g.y, reachM: rangeOf(g) }));
-  const context = { after, order, team, members, all, circles, told, tables, terrain, say };
+  const context = { before, after, order, team, members, all, circles, told, tables, terrain, say };
 
-  members.forEach((m) => { checkClock(m, context); checkPlace(m, context); checkTasks(m, context); });
-  checkOrder(context);
-  checkApart(context);
+  // the route of its author is as it was: only the hours that are told of it are ours
+  const isKept = (m) => refused.some((r) => r.code === 'ROUTE_KEPT' && r.params.groupId === m.group.id);
+  const drawn = members.filter((m) => !isKept(m));
+  members.filter(isKept).forEach((m) => checkKept(m, context));
+  drawn.forEach((m) => { checkClock(m, context); checkPlace(m, context); checkTasks(m, context); });
+  if (drawn.length === members.length) {
+    checkOrder(context);
+    checkApart(context);
+  }
   checkFighters(context);
   const seen = teamOf(after, all);
   if (members.length > 1 && seen?.members.length !== members.length) say('J15 not all of them on the timeline', '', seen?.members.length);
@@ -92,6 +100,16 @@ export function wayOf({ route, units }, { role, lateS = 0 }, kmh, terrain) {
 
 const isNear = (a, b) => Math.abs(a - b) <= DOUBT_S;
 
+function checkKept({ name, group, atS, startS, takeOffS, onStationS, untilS, lateS = 0 }, { before, after, say }) {
+  const was = groups(before).find((g) => g.id === group.id);
+  if (JSON.stringify(was?.route) !== JSON.stringify(group.route)) say('J16 the route of its author was changed', name);
+  if (!group.route.some((p) => isNear(p.etaS + lateS, onStationS))) say('J16 told at another hour than its own', name, onStationS);
+  if (startS > takeOffS || takeOffS > onStationS || onStationS > untilS) say('J16 hours out of order', name);
+  const { objective } = after.meta.generator.summary;
+  const over = group.route.slice(1).filter((p) => distance(p, objective) < 3000);
+  if (atS !== undefined && !over.some((p) => isNear(p.etaS + lateS, atS))) say('J16 told over the objective, and it is not', name);
+}
+
 /** The point where a flight is at an hour, or -1: the nearest to it, for one before may be a few seconds away. */
 function stationOf({ at }, hour) {
   const [best] = at.map((s, i) => ({ i, away: Math.abs(s - hour) })).slice(1).sort((a, b) => a.away - b.away);
@@ -101,7 +119,7 @@ function stationOf({ at }, hour) {
 function checkClock(member, { team, after, order, told, say }) {
   const { name, role, crew, atS, targetId, startS, takeOffS, onStationS, untilS, group, way, kmh } = member;
   const { route, category } = group;
-  const { startMin, overMin } = WAY[category];
+  const { overMin } = WAY[category], startMin = (crew === 'ai' && AI_IS_HOT_MIN[route[0].type]) || WAY[category].startMin;
   if (startS < 0 || startS > takeOffS || takeOffS > onStationS || onStationS > untilS) say('J2 hours out of order', name);
   if (takeOffS - startS < startMin * MIN - 1) say('J2 no time to start', name, takeOffS - startS);
   // the AI leaves as soon as it has started: with an hour that somebody gave, that may be long before it has to
@@ -126,7 +144,7 @@ function checkClock(member, { team, after, order, told, say }) {
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
   const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN : 0);
   const isLate = homeS > order.sessionMin * MIN + 2 * DOUBT_S;
-  const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION');
+  const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION') || (told.has('OWN_HOUR') && member.lateS > 0);
   if (crew === 'players' && isLate && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
   if (crew === 'players' && kmh < 50) say('J2 no pace', name);
 }
@@ -170,8 +188,11 @@ function checkTasks({ name, role, crew, atS, group }, { after, told, say }) {
 }
 
 /** The hunters, then the attack, then the helicopters; and somebody in the sky all the while. */
-function checkOrder({ team: { atS: H }, members, say }) {
-  if (!members.some((m) => m.atS === H)) { say('J4 nobody at H'); return; }
+function checkOrder({ team: { atS: H }, members, told, say }) {
+  if (!members.some((m) => m.atS === H)) {
+    if (!told.has('NOBODY_TO_COVER')) say('J4 nobody at H');
+    return;
+  }
   // the flights of the AI over the objective come a minute after one another: never the same way at the same second
   const kind = members.find((m) => m.atS === H).group.category;
   const main = members.filter((m) => m.atS >= H && m.group.category === kind);
@@ -203,13 +224,14 @@ function checkApart({ members, say }) {
   }));
 }
 
-/** Whoever keeps the sky meets somebody, and only then. */
+/** Whoever keeps the sky meets somebody when the order asks for fighters, and nobody when it does not. */
 function checkFighters({ all, order, team: { atS: H }, members, told, say }) {
   const cover = members.filter((m) => COVER.has(m.role)).reduce((sum, m) => sum + m.count, 0);
   const foes = all.filter((g) => g.meta?.role === 'fighters');
   const count = foes.reduce((sum, g) => sum + g.units.length, 0);
+  if (count && !order.extras.fighters && foes.some((g) => g.meta.source === 'generated')) say('J11 somebody comes unasked', '', count);
   if (!cover) return;
-  if (!count && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE')) say('J11 nobody comes');
+  if (!count && order.extras.fighters && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE')) say('J11 nobody comes');
   if (order.difficulty !== 'hard' && count > cover) say('J11 more than one for one', '', `${count} ${cover}`);
   foes.filter((g) => g.meta.source === 'generated').forEach((g) => {
     // from its station on, it goes back and forth between two places

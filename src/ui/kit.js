@@ -3,8 +3,9 @@
  * `onChange` and keeps the state. Texts are given already translated (`t(key)`); all of them enter the page as text.
  */
 import { el, icon } from './dom.js';
+import { isInPieces } from './hand.js';
 import { t } from './i18n.js';
-import { askBeforeLoss, foldAllIcons, isOpen, keepOpen, showMessage } from './rp.js';
+import { askBeforeLoss, foldAllIcons, hideMessage, isOpen, keepOpen, showMessage } from './rp.js';
 
 let lastId = 0;
 const newId = () => `mg-${++lastId}`;
@@ -113,6 +114,26 @@ export function field({ label, control, around = control, help, hideLabel }) {
 }
 
 /**
+ * Hears of what is typed once it is whole. An hour and a day are typed in pieces, and the browser tells each of them as a change: « 07:15 »
+ * is 07:00 for a while. They are heard when the field is left, or at the Enter key; `run` is told when a piece is still missing.
+ * @param {HTMLInputElement | HTMLTextAreaElement} control  with its first value
+ * @param {(isWhole: boolean) => void} run
+ */
+export function whenTyped(control, run) {
+  if (!isInPieces(control)) return control.addEventListener('change', () => run(true));
+  let heard = control.value, wasWhole = true;
+  const hear = () => {
+    const isWhole = !control.validity.badInput;
+    if (control.value === heard && isWhole === wasWhole) return;
+    [heard, wasWhole] = [control.value, isWhole];
+    run(isWhole);
+  };
+  control.addEventListener('blur', hear);
+  control.addEventListener('keydown', ({ key }) => key === 'Enter' && hear());
+  return undefined;
+}
+
+/**
  * A line, or several, of text. A refused text stays in the field.
  * @param {{ label: string, value?: string, onChange: (value: string) => void, check?: (value: string) => string, type?: string,
  *   placeholder?: string, lines?: number, name?: string, help?: string }} options  `check` returns the reason of a refusal, or ''
@@ -122,8 +143,8 @@ export function textField({ label, value = '', onChange, check = () => '', type 
     : el('input', { type, placeholder, name, autocomplete: 'off' });
   control.value = value;
   const element = field({ label, control, help });
-  control.addEventListener('change', () => {
-    const why = check(control.value);
+  whenTyped(control, isWhole => {
+    const why = isWhole ? check(control.value) : t('settings.incomplete');
     element.refuse(why);
     if (!why) onChange(control.value);
   });
@@ -175,10 +196,13 @@ export function numberField({ label, value, onChange, min = 0, max = Infinity, s
 export function segmented({ label, value, options, onChange, name, hideLabel }) {
   const buttons = options.map(option => el('button', { type: 'button', role: 'radio', name: name && `${name}=${option.value}`,
     onclick: () => choose(option.value) }, option.label));
-  const mark = () => options.forEach((option, i) => {
-    buttons[i].setAttribute('aria-checked', String(option.value === value));
-    buttons[i].tabIndex = option.value === value ? 0 : -1;
-  });
+  const mark = () => {
+    const reached = Math.max(0, options.findIndex(option => option.value === value));     // the first one when nothing is chosen yet
+    options.forEach((option, i) => {
+      buttons[i].setAttribute('aria-checked', String(option.value === value));
+      buttons[i].tabIndex = i === reached ? 0 : -1;
+    });
+  };
   const reason = el('p', { class: 'mg-refusal', role: 'alert', hidden: true });
   const choose = next => {
     const before = value;
@@ -328,6 +352,7 @@ export function openWindow({ title, body, actions = [], wide, onClose }) {
     el('div', { class: 'ui-backdrop', onclick: close }),
     el('div', { class: wide ? 'ui-panel ui-wide' : 'ui-panel' }, cross, heading, el('div', { class: 'mg-window-body' }, ...body),
       actions.length > 0 && el('div', { class: 'mg-window-actions' }, ...actions)));
+  hideMessage();
   document.body.append(element);
   (element.querySelector('.mg-primary') || cross).focus({ preventScroll: true });
   return { element, close };
@@ -340,5 +365,5 @@ export function openWindow({ title, body, actions = [], wide, onClose }) {
  */
 export const confirmLoss = options => askBeforeLoss(options);
 
-/** A short message at the bottom of the page. @param {string} text @param {{ kind?: 'info'|'done'|'error', action?: Object }} [options] */
+/** A short message at the bottom of the page: showMessage() of rp.js. @param {string} text @param {Object} [options] */
 export const message = (text, options) => showMessage(text, options);

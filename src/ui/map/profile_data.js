@@ -12,7 +12,7 @@ import { isAircraft } from '../../core/kinds.js';
 import { roadLegs } from '../../core/route.js';
 import { groups } from '../../core/views.js';
 import { systemsOf } from '../../export/systems.js';
-import { teamOf } from '../../export/team.js';
+import { mainFlightOf, teamOf } from '../../core/team.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 
 const TILE_PX = 256;
@@ -29,9 +29,8 @@ export const countRoutes = state => groups(state).filter(({ route }) => route.le
 
 /** The flight of players that the hour of a mission is set by, or else the first one that has a route; null without any. */
 export function mainFlight(state) {
-  const all = groups(state), isOurs = group => group.players > 0 && isFlight(group) && goesSomewhere(group), team = teamOf(state, all);
-  const main = team?.members.find(({ atS, group }) => atS === team.atS && isOurs(group));
-  return main?.group ?? all.find(isOurs) ?? null;
+  const all = groups(state);
+  return mainFlightOf(teamOf(state, all), all.filter(group => group.players > 0 && isFlight(group) && goesSomewhere(group)));
 }
 
 /** The group whose route is shown: the chosen one, or else the main flight. */

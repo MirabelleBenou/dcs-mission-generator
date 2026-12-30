@@ -21,8 +21,9 @@
  *   end: { place: Place, atS: number } | null, signal: { colour: string, menuText: string } | null,
  *   waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Told  what `storyOf` found, as far as this level tells it;
  *   `troops`: those to help, where they fight
- * @typedef {{ atS: number, isOld: boolean, members: { id: number, name: string, models: { model: string, count: number }[], role: string,
- *   crew: 'players' | 'ai', base: { name: string | null } | null, startS: number, takeOffS: number, onStationS: number, untilS: number,
+ * @typedef {{ atS: number, commonMhz: number | null, isOld: boolean, members: { id: number, name: string,
+ *   models: { model: string, count: number }[], role: string, crew: 'players' | 'ai', base: { name: string | null } | null,
+ *   startS: number, takeOffS: number, onStationS: number, untilS: number,
  *   atS: number | null, isOld: boolean, aim: 'objective' | 'other' | null,
  *   target: { thing: string, system: string | null, place: Place } | null,
  *   frequencyMhz: number | null, modulation: 'AM' | 'FM' }[] }} TeamTold  who does what among the flights of the side, those of the AI
@@ -46,6 +47,8 @@ import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } f
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
+import { teamOf } from '../core/team.js';
+import { commonOf } from '../core/team-radio.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { isOnGround, playerFlights } from './flights.js';
@@ -55,7 +58,6 @@ import { namesInTexts, tellRoutes } from './secrets.js';
 import { storyOf, toldHour } from './story.js';
 import { countsOf, isAircraft, modelOf, moves, thingOf } from './things.js';
 import { systemsOf } from './systems.js';
-import { teamOf } from './team.js';
 import { hourOver, wingOf } from './wing.js';
 
 export const LEVELS = ['known', 'exact', 'none'];
@@ -115,6 +117,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
   if (!found) warnings.push({ code: 'SIDE_ASSUMED', params: { side }, refs: [] });
   warnOtherFlights(enemy, warnings);
   const objective = site && objectiveOf(context, site),
+    team = teamToldOf(context, all, side, { placed, site }),
     secrets = {
       groups: intel === 'exact' ? [] : enemy,
       objective: site && !objective.ours ? { x: site.x, y: site.y, place: objective.place } : null,
@@ -135,7 +138,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     winds: windsOf(context, side, flights),
     objective,
     story: story && toldOf(context, story),
-    team: teamToldOf(context, all, side, { placed, site }),
+    team,
     wing: wingToldOf(context, all, side, { placed, site }),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
@@ -143,7 +146,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     friends: friendsOf(context, all, side, objective)
       .filter(({ id }) => id !== story?.friends?.id)
       .map(({ seen }) => seen),
-    flights: tellRoutes(flights, intel, site, secrets, warnings),
+    flights: tellRoutes(flights, intel, site, secrets, warnings).map((flight) => atItsHours(flight, team)),
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),
@@ -194,7 +197,18 @@ function teamToldOf(context, all, side, { placed, site }) {
       target: targetOf(targetId),
     };
   });
-  return { atS: team.atS, commonMhz: team.commonMhz, isOld: team.isOld, members };
+  const common = commonOf(state, tables, team);
+  return { atS: team.atS, commonMhz: common && !common.without.length ? common.mhz : null, isOld: team.isOld, members };
+}
+
+/**
+ * A flight whose route leaves out its engines is told at the hours of its team, at each of its points: whatever is written from the picture
+ * reads the same ones.
+ */
+function atItsHours(flight, team) {
+  const { lateS, isOld } = team?.members.find(({ id }) => id === flight.id) ?? {};
+  if (!lateS || isOld) return flight;
+  return { ...flight, route: flight.route.map((point) => ({ ...point, etaS: point.etaS + lateS })) };
 }
 
 /**

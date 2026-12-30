@@ -37,8 +37,11 @@ class Mission:
         return self.page.locator(f'.mg-panel [name="{name}"]')
 
     def fill(self, name, value):
-        self.field(name).fill(str(value))
-        self.field(name).press('Tab')
+        """Types it, and leaves the field. In an hour or a day, the Tab key goes from one number to the next: Enter ends it."""
+        field = self.field(name)
+        field.fill(str(value))
+        field.press('Enter' if field.get_attribute('type') in ('time', 'date') else 'Tab')
+        self.page.evaluate('() => new Promise(done => setTimeout(done))')    # the panel waits for the focus to arrive
 
     def choose(self, name, value):
         """A value of a list that the Route Planner dresses: its own button hides the list."""
@@ -120,6 +123,17 @@ class Mission:
         redo.click()
         assert page.evaluate('missionGenerator.store.state === after'), label
 
+    def step_in(self, tab, gesture, label):
+        """The same from a tab. On a phone, the buttons that undo are on the map."""
+        if self.page.locator('.mg-commands').is_visible():
+            return self.step(gesture, label)
+
+        def then_to_the_map():
+            gesture()
+            self.tab('map')
+        self.step(then_to_the_map, label)
+        self.tab(tab)
+
     # ---- the generator
 
     def draw(self, seed='TIR-1', genre=None, **ticks):
@@ -170,6 +184,13 @@ def open_miz(mission, path):
 
 
 # ---- several flights that work together
+
+def players_everywhere(mission):
+    """Players take the flights that « Compose for me » gives to the AI."""
+    mission.unfold()                                                  # several flights are a line each
+    for i in (1, 2, 3):
+        mission.field(f'order.crew.{i}=players').click()
+
 
 def draw_together(mission, preset='full', seed='TIR-1', before=None):
     """A mission of several flights: drawn from one of the sets that are ready, with the note of who does what. `before`: what is changed in

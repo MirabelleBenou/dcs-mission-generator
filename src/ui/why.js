@@ -3,6 +3,7 @@
  * what can be measured again is, what is no longer true goes away, and the rest says that it dates from the draw.
  */
 import { distance, headingTo } from '../core/geo.js';
+import { timesOf, wayLengthM } from '../core/session.js';
 import { groupById } from '../core/views.js';
 import { angleBetween } from '../engine/geometry.js';
 import { nearestPlace } from '../engine/place.js';
@@ -28,11 +29,17 @@ const WRITTEN = {
   headingDeg: deg => ({ towards: spoken().towards(deg), heading: spoken().heading(deg) }),
 };
 
+/** A reason that is said in several ways: which one goes with its values. */
+const VARIANTS = {
+  WEAPON_RANGE: ({ coversObjective }) => (coversObjective ? '' : '.short'),
+  ON_THE_ROAD: ({ network }) => (network === 'main' ? '.main' : ''),
+  ROUTE: ({ groundMin, airMin }) => (groundMin && airMin ? '.both' : groundMin ? '.ground' : airMin ? '.air' : ''),
+};
+
 /** @param {{ code: string, params?: Object }} reason */
 export function whyText({ code, params = {} }) {
   const values = Object.assign({ ...params }, ...Object.entries(params).map(([name, value]) => WRITTEN[name]?.(value) ?? {}));
-  const variant = code === 'WEAPON_RANGE' && !params.coversObjective ? '.short' : code === 'ON_THE_ROAD' && params.network === 'main'
-    ? '.main' : '';
+  const variant = VARIANTS[code]?.(params) ?? '';
   return t(`why.${code}${variant}`, values);
 }
 
@@ -72,12 +79,14 @@ const MEASURED = {
   DRIVES_TO_OBJECTIVE({ here: { route }, goal }) {
     return goal && route?.length && distance(route.at(-1), goal) < ARRIVES_WITHIN_M ? {} : null;
   },
-  ROUTE({ here: { route } }) {
-    if (!route?.length) return undefined;
-    const lengthM = route.slice(1).reduce((sum, point, i) => sum + distance(route[i], point), 0);
-    return { lengthM, minutes: Math.round((route.at(-1).etaS - route[0].etaS) / 60) };
-  },
+  ROUTE: ({ here: { route } }) => (route?.length > 1 ? asFlown(route) : undefined),
 };
+
+/** A route as it is now, moved or not: the draw cannot say what a flight waits for. */
+function asFlown(route) {
+  const { flownMin: minutes, ...waits } = timesOf(route);
+  return { lengthM: wayLengthM(route), minutes, ...waits };
+}
 
 function fromGoal({ here, goal }) {
   if (!goal) return undefined;
@@ -95,8 +104,11 @@ const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROU
   'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT',
   'OPENS_THE_WAY', 'KEEPS_THE_SKY', 'HUNTS_FROM', 'ON_STATION', 'SILENCED_BEFORE'];
 
-/** Where the players find the objective. One that drives starts elsewhere: it is as far from there now as it was at the draw. */
-function goalOf(state, { objective, start, contact } = {}) {
+/**
+ * Where the players find the objective, or null. One that drives starts elsewhere: it is as far from there now as it was at the draw.
+ * @param {import('../core/state.js').State} state @param {Object} [summary]  what the last draw noted
+ */
+export function goalOf(state, { objective, start, contact } = {}) {
   const goal = objectiveOf(state);
   if (!goal || !start || contact?.stance === 'advances') return goal;
   return { ...goal, x: goal.x + objective.x - start.x, y: goal.y + objective.y - start.y };
@@ -114,7 +126,8 @@ export function reasonsNow({ state, terrain }, group, reasons) {
     || distance(summary.objective, goal) > MOVED_M;
   if (!hasMoved) {
     return reasons.flatMap(({ code, params = {} }) => {
-      const said = code === 'FACES_PLAYERS' && group ? facing(group, params.headingDeg) : params;
+      const said = code === 'FACES_PLAYERS' && group ? facing(group, params.headingDeg)
+        : code === 'ROUTE' && group?.route.length > 1 ? asFlown(group.route) : params;
       return said ? [{ code, params: said, old: false }] : [];
     });
   }
@@ -144,13 +157,14 @@ export const whyList = reasons => el('ul', { class: 'mg-why' }, ...reasons.map(r
  */
 export function drawnText({ role, code, params: own = {} }, pad) {
   const isTooFar = code === 'TOO_FAR_FOR_SESSION', params = { ...own, ...pad?.params };
-  const variant = isTooFar ? wayOut(params, pad) : code === 'FLIGHT_WITHOUT' ? `.${params.what}` : '';
+  const variant = isTooFar ? wayOut(params, pad) : params.what ? `.${params.what}` : code === 'OWN_HOUR' && params.fits ? '.fits' : '';
   return t(`draw.${code}${variant}`, { ...params, n: params.points, role: t(`draw.role.${role}`),
     type: params.type && anyTypeName(params.type),
     ...(params.wanted && { wanted: t(`order.role.${params.wanted}.short`), why: t(`order.role.${params.why}`, params) }),
     ...(isTooFar && params.base && { base: fromPlace(params.base) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
-    ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }) });
+    ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
+    ...(params.rangeM !== undefined && { range: distanceText(params.rangeM) }) });
 }
 
 /** What would make a way fit: a longer session, another base, a pad where no base will do, one of two, or nothing. */

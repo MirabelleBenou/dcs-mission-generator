@@ -25,11 +25,14 @@ export const inReach = (world, p, base) => {
 export const isPossible = (world, p, base) => world.isTooFar || isInSession(world, p, base);
 export const isAllowed = (world, p, base) => isPossible(world, p, base) && isOnEnemySide(world, p, base);
 
-/** Closer to an enemy airfield than to one of ours, when the mission says whose they are. */
+/**
+ * Closer to an enemy airfield than to one of ours, when the mission says whose they are; `isAnywhere`: the only ones that the enemy has are
+ * out of reach from there.
+ */
 export function isOnEnemySide(world, point, base) {
   const { mission, order, enemy } = world;
   if (distance(point, base) < BASE_CLEARANCE_M) return false;
-  if (order.objective.near || !hasSide(mission, enemy)) return true;
+  if (order.objective.near || world.isAnywhere || !hasSide(mission, enemy)) return true;
   const nearestM = (side) => Math.min(...mission.airfields.filter((a) => a.side === side).map((a) => distance(a, point)));
   return nearestM(enemy) < nearestM(order.side);
 }

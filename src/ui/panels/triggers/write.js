@@ -24,8 +24,10 @@ function run({ store }, op, input, label) {
 const write = ({ state }, op, input, label) => ['apply_batch', { label, operations: writingOf(state, op, input) }, label];
 
 /** Puts something else in a blank; null empties it, and a `Spot` becomes a zone. @returns {string} the reason of a refusal, or '' */
-export const change = (app, { id }, field, value) => run(app, ...write(app.store, 'set_trigger', { sentenceId: id,
-  values: { [field]: value } }, 'op.trigger'));
+export const change = (app, sentence, field, value) => changeAll(app, sentence, { [field]: value });
+
+/** The same for several blanks at once. @returns {string} */
+export const changeAll = (app, { id }, values) => run(app, ...write(app.store, 'set_trigger', { sentenceId: id, values }, 'op.trigger'));
 
 /** Writes a sentence again as it stands: its zone goes back around what it names. */
 export const writeAgain = (app, { id }) => say(run(app, 'set_trigger', { sentenceId: id }, 'op.trigger'));
@@ -53,7 +55,7 @@ function say(why) {
 }
 
 const wishOf = (app, more) => ({ side: sideOfPlayers(app) ?? 'blue', language: language(), toldAs: group => toldAs(app, group), ...more });
-const contextOf = ({ store: { state } }) => ({ state, tables: loadTables() });
+const contextOf = ({ store: { state }, terrain }) => ({ state, tables: loadTables(), terrain });
 
 /** What a new sentence would say here. @param {{ calls?: number }} [more] @returns {import('../../../core/triggers/starts.js').Start} */
 export const start = (app, recipe, more) => startOf(contextOf(app), recipe, wishOf(app, more));

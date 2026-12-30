@@ -182,11 +182,11 @@ def test_a_mission_that_is_opened_is_in_sight_and_what_a_trigger_names_is_not_lo
     editor.choose('group', 4)
     editor.button('choose.delete').click()
     question = page.get_by_role('dialog').or_(page.get_by_role('alertdialog'))
-    assert TEXTS['delete.named.title'] in question.text_content()
+    assert TEXTS['retarget.title.one'].replace('{flights}', 'Strike') in question.text_content()        # a flight attacks it
     page.keyboard.press('Escape')
     assert 4 in [group['id'] for group in editor.groups()]
     editor.button('choose.delete').click()
-    question.get_by_role('button', name=TEXTS['delete.named.verb'], exact=True).click()
+    question.get_by_role('button', name=TEXTS['retarget.leave.one'], exact=True).click()
     assert 4 not in [group['id'] for group in editor.groups()]
 
 

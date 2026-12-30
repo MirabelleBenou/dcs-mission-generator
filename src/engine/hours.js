@@ -48,25 +48,35 @@ export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLA
 /** Seconds from one place of a route to another, at the pace of the flight, or at that of those that it goes with. */
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
-const startUpS = ({ category }) => SESSION[category].startUpMin * 60;
+/** The AI goes as soon as it is there: with its engines running, or on the runway, it is in the air so soon. Not seen in DCS. */
+const HOT_MIN = { parkingHot: 5, groundHot: 2, runway: 1 };
+const startUpS = ({ category, crew, group }) => (
+  (crew === 'ai' && HOT_MIN[group?.route[0]?.type]) || SESSION[category].startUpMin) * 60;
 /** Home so much after the end of the session is still in time. */
 export const LATE_HOME_MIN = 1;
 
 /**
  * An hour that somebody gave to a flight, `opensS`, is his: the others wait for it, as for the slowest of them. When the session does not
- * hold it, they go without waiting, and that flight keeps its hour, with none at its points.
+ * hold it, they go without waiting, and that flight keeps its hour, with none at its points. One of a team that is in its place in time
+ * keeps those of the team: when they bring it home late, it is the session that is too short for all of them.
  * @param {object[]} flights
- * @param {(isCounted: (flight: object) => boolean) => { flights: object[], atS: number }} settle the hours, set by those that count
+ * @param {(isCounted: (flight: object) => boolean, isAlone?: boolean) => { flights: object[], atS: number }} settle the hours, set by those
+ *   that count; alone, a flight meets what is on its way when it can: the hour of the meeting was put back for the others
  * @param {(flight: object) => number} homeS when a flight that has its hours is back
  * @param {number} sessionMin
- * @returns {object[]} the flights with their hours; `isUnlocked`: no hour at its points
+ * @returns {object[]} the flights with their hours; `isUnlocked`: no hour at its points; `isHomeInTime`: it is, were it alone
  */
 export function waitForOwnHours(flights, settle, homeS, sessionMin) {
   const all = settle(() => true);
   const isLate = (f) => homeS(f) > (sessionMin + LATE_HOME_MIN) * 60;
-  if (!flights.some((f) => f.opensS) || !all.flights.some((f) => isLate(f) && (f.crew !== 'ai' || f.opensS))) return all.flights;
-  const others = flights.some((f) => !f.opensS) ? settle((f) => !f.opensS) : all;
-  return (others.atS < all.atS ? others : all).flights.map((f) => (f.opensS && (f.isBehind || isLate(f)) ? { ...f, isUnlocked: true } : f));
+  // a route that is its author's has his hours already
+  const isOwn = (f) => Boolean(f.opensS) && !f.fixed;
+  if (!flights.some(isOwn) || !all.flights.some((f) => !f.fixed && isLate(f) && (f.crew !== 'ai' || isOwn(f)))) return all.flights;
+  const others = flights.some((f) => !isOwn(f)) ? settle((f) => !isOwn(f)) : all;
+  const isHomeInTime = ({ slot }) => !isLate(settle((f) => f.slot === slot, true).flights.find((f) => f.slot === slot));
+  const isLeft = (f) => isOwn(f) && (f.isBehind || (!f.hours && isLate(f)));
+  return (others.atS < all.atS ? others : all).flights
+    .map((f) => (isLeft(f) ? { ...f, isUnlocked: true, isHomeInTime: isHomeInTime(f) } : f));
 }
 
 /**
@@ -77,8 +87,11 @@ export function waitForOwnHours(flights, settle, homeS, sessionMin) {
  *   and `overS` for those that go over the objective
  */
 export function settleHours(flights, need) {
-  return waitForOwnHours(flights, (isCounted) => {
-    const settled = hoursBy(flights, need, isCounted);
+  const main = flights.filter((f) => f.part === 'main' && !f.fixed);
+  // the others are there for those who go over the objective: when somebody chose the hour of all of these, he chose that of everybody
+  if (main.length && main.every((f) => f.opensS)) return hoursBy(flights, need, () => true);
+  return waitForOwnHours(flights, (isCounted, isAlone) => {
+    const settled = hoursBy(flights, isAlone ? { ...need, notBeforeS: 0 } : need, isCounted);
     return { flights: settled, atS: settled[0]?.hours.objectiveS ?? 0 };
   }, ({ hours }) => hours.endS, need.sessionMin);
 }
@@ -86,28 +99,37 @@ export function settleHours(flights, need) {
 /** H is set by the flights that count; one that does not may be behind its hour, `isBehind`. */
 function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
   const ledOf = ({ leads }) => flights.find((f) => f.slot === leads);
-  const beforeS = (flight) => {
+  /** When a flight is in its place, once H is known; the route of its author has its own hour, and its escort goes by that. */
+  const comesS = (flight, atS) => {
+    if (flight.fixed) return flight.fixed.onStationS;
     const led = ledOf(flight);
-    return led ? beforeS(led) + flyingS(led, 1, led.route.key) : beforeMin(flight, sessionMin) * 60 - (flight.afterS ?? 0);
+    if (!led) return usualHourS(flight, atS);
+    // an escort goes by those that it goes with, however late they are
+    const theirsS = led.fixed || isCounted(led) ? comesS(led, atS) : Math.max(readyS(led), comesS(led, atS));
+    return theirsS - flyingS(led, 1, led.route.key);
   };
+  const usualHourS = (flight, atS) => atS - beforeMin(flight, sessionMin) * 60 + (flight.afterS ?? 0);
   const readyS = (f) => (f.opensS ?? 0) + startUpS(f) + flyingS(f, 0, f.route.key);
-  const atS = Math.ceil(Math.max(notBeforeS, ...flights.filter(isCounted).map((f) => readyS(f) + beforeS(f))) / 60) * 60;
-  /** When a flight should be in its place: an escort goes by those that it goes with, however late they are. */
-  const dueS = (flight) => {
-    const led = ledOf(flight);
-    if (!led || isCounted(led)) return atS - beforeS(flight);
-    return Math.max(readyS(led), atS - beforeS(led)) - flyingS(led, 1, led.route.key);
-  };
+  const goesByH = (f) => !f.fixed && !ledOf(f)?.fixed;
+  const soonestS = Math.max(notBeforeS, ...flights.filter((f) => goesByH(f) && isCounted(f)).map((f) => readyS(f) - comesS(f, 0)));
+  const atS = Math.max(Math.ceil(soonestS / 60) * 60, hourOfTheirsS(flights, goesByH));
   const inPlaceS = (flight) => {
-    const usualS = dueS(flight);
+    const usualS = goesByH(flight) ? comesS(flight, atS) : Math.max(readyS(flight), comesS(flight, atS));
     if (flight.part !== 'sead' || !flight.target?.reachM) return usualS;
     // a site of long range is silenced before the first of the others comes within it, as far as the hour lets the hunters be there
     const firstS = Math.min(...flights.filter((f) => COME_AFTER.has(f.part))
-      .map((f) => entersAtS(wayWith(f, atS - beforeS(f)), flight.target)));
-    return Math.max(readyS(flight), atS - MOST_BEFORE_S, Math.min(usualS, firstS - SILENT_AFTER_S - MARGIN_S));
+      .map((f) => entersAtS(wayWith(f, comesS(f, atS)), flight.target)));
+    const soonS = Math.max(readyS(flight), atS - MOST_BEFORE_S, Math.min(usualS, firstS - SILENT_AFTER_S - MARGIN_S));
+    // one that is ready after its usual hour is late, and that is said: its place is no later for that
+    return Math.min(soonS, usualS);
   };
   return flights.map((flight) => {
-    const { part, route: { key, last, points }, category, crew, opensS = 0 } = flight;
+    const { part, route: { key, last, points }, category, crew, fixed, opensS = 0 } = flight;
+    if (fixed) {
+      const { isOver, awayM: _, ...own } = fixed;
+      return { ...flight, ...(isOver && isOverObjective(flight) && { overS: own.onStationS }),
+        hours: { objectiveS: atS, ...own, apartS: own.onStationS - usualHourS(flight, atS) } };
+    }
     const placeS = inPlaceS(flight);
     const isBehind = !isCounted(flight) && readyS(flight) > placeS + 1;
     // the AI leaves as soon as it starts: on its racetrack, it is there the sooner
@@ -130,8 +152,21 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
   });
 }
 
+/**
+ * When nobody else goes over the objective, the others are set by the flight that its author sends there, as soon as they can be; when
+ * every hour is an author's, H is that of the main flight, wherever it goes.
+ */
+function hourOfTheirsS(flights, goesByH) {
+  const main = flights.filter((f) => f.part === 'main');
+  if (main.some((f) => !f.fixed)) return 0;
+  const there = main.filter((f) => f.fixed.isOver);
+  const others = flights.some(goesByH) ? [] : [main, flights.filter((f) => f.fixed)].find((some) => some.length);
+  const set = there.length ? there : others;
+  return set.length ? Math.min(...set.map((f) => f.fixed.onStationS)) : 0;
+}
+
 /** The way of a flight with the hour of each of its points, from the one at which it is in its place. */
 export const wayWith = (flight, onStationS) => flight.route.points.map(({ x, y }, i) => (
   { x, y, etaS: onStationS + (i < flight.route.key ? -flyingS(flight, i, flight.route.key) : flyingS(flight, flight.route.key, i)) }));
 
-const isOverObjective = ({ part, target }) => part === 'main' || (part === 'attack' && target.isObjective);
+const isOverObjective = ({ part, target }) => part === 'main' || (part === 'attack' && Boolean(target?.isObjective));

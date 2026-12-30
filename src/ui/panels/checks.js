@@ -4,6 +4,7 @@ import { loadTables } from '../../core/tables.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { section } from '../kit.js';
+import { act } from './run.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 import { written } from '../refusals.js';
 import { untoldIn } from '../told.js';
@@ -36,6 +37,14 @@ export function checksSection(app, checks) {
 export const whyNotLooked = (why, params = {}) =>
   firstText([params.types && `check.notLooked.${why}.named`, `check.notLooked.${why}`].filter(Boolean), written(params));
 
+/** What a check found wrong: the first thing, and how many others. @param {{ code: string, params: Object }} check */
+export function wrongText({ code, params }) {
+  const [first = {}, ...others] = params.found ?? [];
+  const keys = [`check.${code}.${first.why ?? first.code}`, `check.${code}.wrong`, 'check.other.wrong'];
+  return [firstText(keys, { n: first.points, ...written(first) }), others.length > 0 && t('check.others', { n: others.length })]
+    .filter(Boolean).join(' ');
+}
+
 const sign = (state, mark) => el('i', { role: 'img', 'aria-label': t(`check.${state}`) }, mark);
 
 function line(app, { code, state, why, params, refs }) {
@@ -45,13 +54,12 @@ function line(app, { code, state, why, params, refs }) {
     return el('li', { class: 'mg-unlooked' }, sign('notLooked', '–'), title,
       el('span', {}, whyNotLooked(why, params)));
   }
-  const [first = {}, ...others] = params.found ?? [];
-  const keys = [`check.${code}.${first.why ?? first.code}`, `check.${code}.wrong`, 'check.other.wrong'];
-  const about = el('span', {}, firstText(keys, { n: first.points, ...written(first) }),
-    others.length > 0 && ` ${t('check.others', { n: others.length })}`);
-  return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, about,
+  const [first = {}] = params.found ?? [];
+  return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, el('span', {}, wrongText({ code, params })),
     el('span', { class: 'mg-links' }, ...distinctGroups(app.store.state, refs).slice(0, 4).map(group => el('button', { type: 'button',
       class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group))),
+      first.fix && el('button', { type: 'button', class: 'mg-link', name: `check.fix.${code}`,
+        onclick: () => act(app, first.fix.op, first.fix.input, 'op.fix') }, t(`check.${code}.fix`, written(first))),
       first.sentenceId && el('button', { type: 'button', class: 'mg-link', name: 'check.sentence',
         onclick: () => openById(app, first.sentenceId) }, t('check.sentence'))));
 }

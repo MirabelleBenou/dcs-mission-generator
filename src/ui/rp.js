@@ -9,10 +9,10 @@
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
    layersChanged, renderTheatreOptions, uiFoldAll, uiFoldAllLabel, uiFoldOpen, uiFoldSave, DISP, saveDisplay, revealPanelField,
-   syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drRenderSheet, drSel, drSheetHtml, drUpdateDesc, drawLayers,
-   readNum, cfLayer, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID, thrBuildGrid, thrTile,
-   profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead, profMeta, profNavSig,
-   profRender, profSetH, profSync, profTile */
+   syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drCopyLayer, drRenderSheet, drSel, drSheetHtml, drUpdateDesc,
+   drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
+   thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
+   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull */
 
 import { familiar } from './familiar.js';
 import { lendRoute } from './map/profile_lent.js';
@@ -78,6 +78,38 @@ function keepWhatWorks() {
   loadDisplay = () => {
     innerLoad();
     Object.assign(DISP, { refs: true, cf: true });          // or the menu would say for ever that something is not as usual
+  };
+}
+
+/**
+ * Every list of the page that has a search, and the search of the map, answer by our rule; what answers best is the one that Enter takes.
+ * @typedef {{ label: string, group: string|null, value: string }} Option
+ * @param {{ rank: (query: string, texts: string[]) => number[], textOf: (option: Option) => string,
+ *   noOption: (options: Option[]) => string }} by  `rank`: Infinity for what does not answer; `noOption`: what is said when none does
+ */
+export function searchBy({ rank, textOf, noOption }) {
+  const showAll = tbmShow;
+  tbmShow = list => {
+    const query = list.q?.value.trim();
+    if (!query) return showAll(list);
+    const options = [...list.sel.options].map(({ label, value }, i) => ({ label, value, group: list.grp[i] }));
+    const isKept = i => list.lis[i].hasAttribute('data-keep');
+    const ranks = rank(query, options.map(textOf)).map((one, i) => (
+      isKept(i) || options[i].value === '' || (list.cat && options[i].group && options[i].group !== list.cat) ? Infinity : one));
+    list.lis.forEach((line, i) => line.classList.toggle('tbm-off', !isKept(i) && ranks[i] === Infinity));
+    list.heads.forEach(({ li, from, to }) => li.classList.toggle('tbm-off', list.lis.slice(from, to + 1)
+      .every(line => line.classList.contains('tbm-off'))));
+    const best = Math.min(...ranks), n = ranks.filter(one => one < Infinity).length;
+    if (!n) list.empty = noOption(options.filter(({ value }) => value !== ''));
+    return { q: query, n, first: n ? ranks.indexOf(best) : -1 };
+  };
+  srSearch = query => {
+    if (query.trim().length < SR_MIN) return null;
+    const places = srItems(), ranks = rank(query, places.map(({ name }) => name)), typed = srNorm(query).trim();
+    const byName = new Intl.Collator(language()).compare, isAhead = ({ nn }) => Number(!nn.startsWith(typed));
+    const all = places.map((place, i) => ({ ...place, rank: ranks[i] })).filter(place => place.rank < Infinity);
+    if (!all.length) I18N[language()]['sr.none'] = noOption(places.map(({ name }) => ({ label: name, group: null, value: name })));
+    return all.sort((a, b) => a.rank - b.rank || isAhead(a) - isAhead(b) || a.kind - b.kind || byName(a.name, b.name)).slice(0, SR_ROWS);
   };
 }
 
@@ -150,6 +182,12 @@ function listen() {
     const kept = innerPersist();
     if (!replacing) tell('layers');
     return kept;
+  };
+  const innerCopy = drCopyLayer;
+  drCopyLayer = layer => {
+    copied = layer?.id ?? null;
+    innerCopy(layer);
+    copied = null;
   };
   // it calls this one after any change of its settings, those that come from another tab too
   const innerSync = syncControls;
@@ -263,10 +301,13 @@ export function overlay(name, zIndex) {
 /** On a small screen something must still be seen: what stands at the bottom counts for no more than this part of the height. */
 const MOST_COVERED = 0.6;
 
-/** Shows all these points, or the whole theatre without any. @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] */
-export function showOnMap(points = [], maxZoom = 13) {
+/**
+ * Shows all these points, or the whole theatre without any.
+ * @param {{ x: number, y: number }[]} [points] @param {number} [maxZoom] @param {number} [morePx]  covered as well, above what stands there
+ */
+export function showOnMap(points = [], maxZoom = 13, morePx = 0) {
   if (points.length) {
-    const covered = Math.min(coveredPx(), map().getSize().y * MOST_COVERED);
+    const covered = Math.min(coveredPx() + morePx, map().getSize().y * MOST_COVERED);
     map().fitBounds(L.latLngBounds(points.map(toLatLng)).pad(0.2), { animate: false, maxZoom, paddingBottomRight: [0, covered] });
     return;
   }
@@ -284,9 +325,12 @@ export function coveredPx() {
   return Math.max(0, ...standing.map(element => bottom - element.getBoundingClientRect().top));
 }
 
-/** Are all these points in sight, with some room around them? @param {{ x: number, y: number }[]} points */
-export const isInSight = points => {
-  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - coveredPx() - top;
+/**
+ * Are all these points in sight, with some room around them?
+ * @param {{ x: number, y: number }[]} points @param {number} [morePx]  as for `showOnMap`
+ */
+export const isInSight = (points, morePx = 0) => {
+  const { x: width, y: height } = map().getSize(), inX = width * 0.08, top = height * 0.08, bottom = height - coveredPx() - morePx - top;
   return points.map(point => map().latLngToContainerPoint(toLatLng(point)))
     .every(({ x, y }) => x > inX && x < width - inX && y > top && y < bottom);
 };
@@ -313,6 +357,24 @@ export function toMgrs(point) {
 /** 'read', 'edit', 'draw' or 'ruler'. */
 export const mode = () => Object.keys(MODES).find(name => MODES[name] === tapMode) || 'read';
 export const setMode = name => setTapMode(MODES[name]);
+// On a narrow screen, the drawing and the button under the magnifier give the whole window to the map, and the panel has no height left.
+let putAside = [];
+
+/**
+ * Another tab than the map takes the panel back, whatever the mode; back to the map, it is in full again.
+ * @param {boolean} isPanel  the panel is what is asked for
+ */
+export function yieldMap(isPanel) {
+  if (isPanel && SP.mq.matches) {
+    const held = ['dr', 'user', 'exp'].filter(why => SP.full[why]);
+    putAside.push(...held);
+    held.forEach(why => spFull(why, false));
+    return;
+  }
+  const back = putAside.filter(why => why !== 'dr' || mode() === 'draw');
+  putAside = [];
+  back.forEach(why => spFull(why, true));
+}
 /** @param {(mode: string) => void} fn */
 export const onMode = fn => listeners.mode.push(fn);
 /**
@@ -364,8 +426,22 @@ export const layers = () => RPMM.layers();
 const isDrawn = ({ source }) => source?.kind !== 'battleground';
 /** A copy of the layers that the user drew or read from a file; not the one that a server shows. */
 export const drawnLayers = () => structuredClone(layers().filter(isDrawn));
+/** The same, with only what is seen: the eye of a layer hides all of it, and the Display menu a kind of items. */
+export const shownLayers = () => drawnLayers().filter(({ visible }) => visible)
+  .map(layer => ({ ...layer, items: layer.items.filter(item => cfItemShown(layer, item)) }));
+const MOST_DRAWN_NAMES = 80;
+/** Where the names and the texts of the drawings are on the map, in its pixels: `[left, top, right, bottom]` each. */
+export function drawnNames() {
+  const frame = map().getContainer(), names = [...frame.querySelectorAll('.cf-name, .cf-pt-nm, .cf-tx')].slice(0, MOST_DRAWN_NAMES);
+  if (!names.length) return [];                              // nothing to measure: the browser has no page to lay out
+  const { left: x, top: y } = frame.getBoundingClientRect();
+  return names.map(name => name.getBoundingClientRect()).map(({ left, top, right, bottom }) => [left - x, top - y, right - x, bottom - y]);
+}
 /** After each change of a layer by hand. @param {() => void} fn */
 export const onLayers = fn => listeners.layers.push(fn);
+let copied = null;
+/** The layer that « Copy to draw » is making a copy of, while the change is told; null for any other change. @returns {string | null} */
+export const copiedLayer = () => copied;
 let replacing = false;
 /**
  * Puts these layers in the place of those that are there, without telling. They may come from a file: what cannot be read is left out.
@@ -433,11 +509,27 @@ export const onTheme = fn => uiThemeWatch(fn);
 /**
  * A short message at the bottom of the page.
  * @param {string} text
- * @param {{ kind?: 'info'|'done'|'error', action?: { label: string, run: () => void } }} [options]
+ * @param {{ kind?: 'info'|'done'|'error', action?: { label: string, run: () => void }, other?: { label: string, run: () => void } }}
+ *   [options]  `other`: a second thing to do, beside `action`
  */
-export function showMessage(text, { kind = 'info', action } = {}) {
+export function showMessage(text, { kind = 'info', action, other } = {}) {
   const type = { info: '', done: 'ok', error: 'err' }[kind];
   RPMM.showToast(kind === 'error' ? `⚠ ${text}` : text, { type, action: action && { label: action.label, fn: action.run } });
+  if (other) secondButton(other);
+}
+
+/** A window that opens is not under the message of what came before it. */
+export const hideMessage = () => document.getElementById('toast')?.classList.remove('show', 'act');
+
+/** The message of the Route Planner has room for one button only. */
+function secondButton({ label, run }) {
+  const toast = document.getElementById('toast'), button = document.createElement('button');
+  Object.assign(button, { type: 'button', className: 'toast-action', textContent: label });
+  button.addEventListener('click', () => {
+    hideMessage();
+    run();
+  });
+  toast.append(' ', button);
 }
 
 /**

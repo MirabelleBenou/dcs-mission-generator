@@ -69,15 +69,25 @@ test('what still names a thing that we took away is said, and what was already b
   const { store, does } = await smallStore({ changes: { mission: broken } });
   assert.deepEqual(wrong(store.state), []);
   does('delete_objects', { refs: [{ kind: 'group', id: 5 }], evenIfReferenced: true });
-  const [found] = toSee(store.state);
-  assert.equal(found.code, 'NAMED_BUT_GONE');
+  const found = Object.fromEntries(toSee(store.state).map(({ code, params }) => [code, params.found]));
   assert.deepEqual(
-    found.params.found.map((f) => [f.kind, f.id, f.by.kind]),
-    [
-      ['unit', 51, 'group'],
-      ['group', 5, 'trigger'],
-    ],
+    found.TARGET_GONE.map((f) => [f.kind, f.id]),
+    [['unit', 51]],
   );
+  assert.deepEqual(
+    found.NAMED_BUT_GONE.map((f) => [f.kind, f.id, f.by.kind]),
+    [['group', 5, 'trigger']],
+  );
+});
+
+test('a target that a task lost is with the tasks, by the name of its flight and its point: no trigger is to blame', async () => {
+  const { store, does } = await smallStore();
+  does('add_task', { groupId: 13, index: 1, task: 'attackGroup', params: { targetId: 14 } });
+  does('delete_objects', { refs: [{ kind: 'group', id: 14 }], evenIfReferenced: true });
+  const [{ code, params, refs }, ...others] = toSee(store.state);
+  assert.deepEqual([code, others, refs], ['TARGET_GONE', [], [{ kind: 'group', id: 13 }]]);
+  const { name } = groupById(store.state, 13);
+  assert.deepEqual(params.found, [{ kind: 'group', id: 14, name, index: 1, what: 'AttackGroup', why: 'atPoint' }]);
 });
 
 test('two flights on one stand, a base of the other side, a country without a side: DCS would spoil the mission', async () => {

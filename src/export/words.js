@@ -113,6 +113,9 @@ export function wordsOf(lang) {
   };
 }
 
+/** A text without the halves of a character that a cut may have left: neither a file nor a picture takes them. */
+export const wellFormed = (text) => String(text).replace(/\p{Surrogate}/gu, '');
+
 /** « 05:30:00 », of whatever day. */
 export function clockText(seconds) {
   const s = Math.round(seconds) % 86400;

@@ -12,15 +12,16 @@ export const SCENERY_KINDS = ['bridge', 'building', 'runway', 'free'];
  * @param {Object|null} terrain  only a free target does without it
  * @param {'bridge'|'building'|'runway'|'free'} kind
  * @param {{ x: number, y: number }} point
+ * @param {number} [reachM]
  * @returns {{ pos: { x: number, y: number }, headingDeg: number, lengthM: number, widthM: number, airfieldId?: number } | null}
  */
-export function sceneryNear(terrain, kind, point) {
+export function sceneryNear(terrain, kind, point, reachM = REACH_M[kind]) {
   if (kind === 'free') return { pos: { x: point.x, y: point.y }, headingDeg: 0, lengthM: FREE_M, widthM: FREE_M };
   if (!terrain) return null;
-  if (kind === 'building') return asTarget(terrain.buildings.near(point, REACH_M.building)[0]);
-  if (kind === 'bridge') return asTarget(closest(terrain.bridges, point, REACH_M.bridge), { widthM: BRIDGE_WIDTH_M });
+  if (kind === 'building') return asTarget(terrain.buildings.near(point, reachM)[0]);
+  if (kind === 'bridge') return asTarget(closest(terrain.bridges, point, reachM), { widthM: BRIDGE_WIDTH_M });
   const runways = terrain.airfields.flatMap(({ id, runways: all }) => all.map(runway => ({ ...runway, airfieldId: id })));
-  const runway = closest(runways, point, REACH_M.runway);
+  const runway = closest(runways, point, reachM);
   return asTarget(runway, runway && { airfieldId: runway.airfieldId });
 }
 

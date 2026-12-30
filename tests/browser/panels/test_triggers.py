@@ -22,15 +22,7 @@ def tab(online):
 
 
 def step(mission, gesture, label='op.trigger'):
-    """One gesture is one step of undo. On a phone, the buttons that undo are on the map."""
-    if mission.page.locator('.mg-commands').is_visible():
-        return mission.step(gesture, label)
-
-    def then_to_the_map():
-        gesture()
-        mission.tab('map')
-    mission.step(then_to_the_map, label)
-    mission.tab('triggers')
+    mission.step_in('triggers', gesture, label)
 
 
 def click(mission, name):
@@ -119,6 +111,27 @@ def test_a_blank_opens_its_choice_where_it_is(tab, size):
     blank(mission, 'flightId').click()
     step(mission, lambda: mission.choose('trigger.flightId', ''))
     assert 'un joueur' in phrase(mission, 'playerNear')
+
+
+@pytest.mark.parametrize('size', [(390, 844), (1440, 900)])
+def test_who_comes_near_may_be_one_of_our_helicopters(tab, size):
+    mission = tab(*size, touch=size[0] == 390)
+    add(mission, 'ambush')
+    card = lambda: mission.page.locator('.mg-said[data-open]').inner_text().replace('\u00a0', ' ')
+    seen = mission.text('triggers.unseen').replace('\u00a0', ' ')
+    assert 'quand un joueur arrive' in phrase(mission, 'ambush') and seen not in card()
+    blank(mission, 'flightId').click()
+    helicopter = mission.options('trigger.flightId')['']['un hélicoptère de notre camp']
+    step(mission, lambda: mission.choose('trigger.flightId', helicopter))
+    assert values(mission, 'ambush')['aircraft'] == 'helicopter' and 'flightId' not in values(mission, 'ambush')
+    assert 'quand un hélicoptère de notre camp arrive à moins de' in phrase(mission, 'ambush')
+    assert 'ceux de l’IA aussi' in card() and seen in card()
+    blank(mission, 'flightId').click()
+    assert mission.field('trigger.flightId').input_value() == helicopter
+    flight = next(iter(mission.options('trigger.flightId')[mission.text('side.blue')].values()))
+    mission.choose('trigger.flightId', flight)
+    assert 'aircraft' not in values(mission, 'ambush') and f"group {values(mission, 'ambush')['flightId']}" == flight
+    assert 'La phrase ne regarde que ce vol' in card()
 
 
 def test_numbers_texts_and_colours(tab):
@@ -250,6 +263,21 @@ def remove(mission, id, answer):
     window.get_by_role('button', name=mission.text(answer), exact=True).click() if answer else mission.page.keyboard.press('Escape')
 
 
+def test_a_flight_that_leaves_on_the_next_day_leaves_the_tab_standing(tab):
+    mission = tab()
+    mission.ask('set_date_time', startS=20400)                                             # 05:40
+    ours = [mission.group(item['id']) for item in mission.ask('list_objects', kind='group', side='blue', limit=200)['items']]
+    flight = next(group for group in ours if group['players'])
+    # « 05:00 » is on the next day: it comes back more than 24 hours after the start
+    mission.ask('set_start', groupId=flight['id'], start=flight['route'][0]['type'], startS=23 * 3600 + 1200)
+    mission.tab('mission')
+    mission.tab('triggers')
+    assert mission.field('triggers.add').count() == 1 and mission.field('offered.endMission').count() == 0
+    click(mission, 'triggers.add')
+    window = mission.page.locator('.mg-window')
+    assert window.locator('[name="new.endMission"]').count() == 0 and window.locator('[name="new.messageAtStart"]').count() == 1
+
+
 def test_a_group_that_a_sentence_names_goes_with_it_or_without_it(tab):
     mission = tab()
     add(mission, 'playerNear')
@@ -288,6 +316,34 @@ def test_a_group_is_made_to_appear_from_its_own_settings(tab):
     assert mission.summary('group.triggers') == 'Des renforts à l’heure dite' and mission.field('group.triggers.call').count() == 0
     mission.page.locator('[name^="group.trigger."]').click()
     assert mission.page.locator('.mg-said[data-open][data-recipe=reinforceAtTime]').is_visible()
+
+
+def test_from_a_group_a_player_comes_near_this_group_and_not_the_objective(tab):
+    mission = tab()
+    objects = mission.ask('list_objects', kind='group', side='red', limit=200)['items']
+    patrol = next(item['id'] for item in objects if item['name'].startswith('PTL'))
+    mission.edit()
+    mission.select('group', patrol)
+    mission.tab('mission')
+    mission.fold('group.triggers')
+    click(mission, 'group.triggers.call')
+    mission.page.locator('.mg-window [name="new.playerNear"]').click()
+    around = values(mission, 'playerNear')['around']
+    assert around['kind'] == 'zone' or around == {'kind': 'group', 'id': patrol}
+
+
+def test_a_sentence_that_lost_all_that_it_named_is_put_right_in_one_touch(tab):
+    mission = tab()
+    add(mission, 'reactToLosses')
+    lost = values(mission, 'reactToLosses')
+    refs = [{'kind': 'group', 'id': lost[field]} for field in ('groupId', 'spawnId')]
+    mission.ask('delete_objects', refs=refs, evenIfReferenced=True)
+    mission.tab('mission')
+    mission.tab('triggers')
+    take = mission.page.get_by_role('button', name=re.compile('^Prendre '))
+    assert [problem['code'] for problem in sentences(mission)[0]['problems']] == ['REFERENCE_GONE'] * 2 and take.count() == 1
+    step(mission, take.click)
+    assert 'REFERENCE_GONE' not in [problem['code'] for problem in sentences(mission)[0]['problems']]
 
 
 def test_who_is_there_already_is_said_with_a_distance_that_suits(tab):

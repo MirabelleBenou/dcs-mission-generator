@@ -11,9 +11,9 @@ import { localName } from '../names.js';
 import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
-import { countOf } from '../sets.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad } from './asked.js';
+import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces } from './asked.js';
+import { watchDraw } from './drawn.js';
 import { orderForm } from './order_form.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -29,6 +29,7 @@ const BUTTON = 'generate';
  * @property {() => void} open
  * @property {(groupId: number) => void} another   draws one group of the last draw again
  * @property {() => void} fromPad   draws the last order again, its helicopters leaving from a forward pad
+ * @property {(difficulty: 'easy' | 'normal' | 'hard') => void} atLevel   the same draw, with less or more to face
  */
 
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
@@ -85,10 +86,10 @@ export function createGenerator(app, terrain) {
   // ---- drawing
 
   function generate(asked, tries) {
-    const chooseAgain = keepChosen(app), why = place(app, asked, tries);
+    const chooseAgain = keepChosen(app), say = watchDraw(app), why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
     chooseAgain();
-    if (!tries) message(placedText(app.store.state), { kind: 'done' });
+    say({ isBrief: Boolean(tries) });
     order = asked;
     isOpen = false;
     draws++;
@@ -100,6 +101,8 @@ export function createGenerator(app, terrain) {
 
   /** The same draw from a forward pad: what the user reads first when no base is near enough. */
   const fromPad = () => whenReady(() => generate(withPad({ ...order, ...lastForm(app.store.state) })));
+
+  const atLevel = difficulty => whenReady(() => generate({ ...order, ...lastForm(app.store.state), difficulty }));
 
   /** One group of the last draw goes somewhere else; the others stay where they are. */
   function another(groupId) {
@@ -116,6 +119,7 @@ export function createGenerator(app, terrain) {
   return {
     another,
     fromPad,
+    atLevel,
     get isOpen() {
       return isOpen;
     },
@@ -150,23 +154,16 @@ function keepChosen({ store, session }) {
   };
 }
 
-/** « Posé : 6 ensembles, 8 groupes. Gardé : 1 groupe que tu as retouché ou verrouillé. » */
-function placedText(state) {
-  const isFresh = redrawnIn(state), drawn = groups(state).filter(isDrawn), kept = drawn.filter(group => !isFresh(group));
-  return [t('order.placed', { count: countOf(state, drawn.filter(isFresh)).text }), kept.length && t('order.stayed', { n: kept.length })]
-    .filter(Boolean).join(' ');
-}
-
 // ---- on a blank mission if there is none, one step of undo; the draw has tried itself what it gives
 
 /** @returns {string} why nothing was placed, or '' */
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
   const state = app.store?.state ?? blankMission(tables, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
-  const drawn = draw(engineOrder(form, state), { terrain, state, tables, tries });
+  const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
   const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
-  const batch = { label: 'op.generate', operations: [...drawn.operations,
+  const batch = { label: 'op.generate', operations: [...withPlaces(drawn.operations, asked, state),
     ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };
   if (!app.store) app.openMission(store);
   const done = store.run('apply_batch', batch, 'op.generate');

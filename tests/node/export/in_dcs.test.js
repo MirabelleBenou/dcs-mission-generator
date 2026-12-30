@@ -108,7 +108,7 @@ test('it tells no more of the enemy than the players may know', async () => {
 test('a file says whether its briefing is ours, and what it was written with', async () => {
   const { state } = strike(), of = file => { const { whose, changed } = fileBriefing(file); return [whose, changed]; };
   const ours = await given(state, { intel: 'none', lang: 'en', saidSide: 'blue' });
-  assert.deepEqual(fileBriefing(ours), { whose: 'ours', changed: [], intel: 'none', lang: 'en', side: 'blue' });
+  assert.deepEqual(fileBriefing(ours), { whose: 'ours', changed: [], intel: 'none', lang: 'en', side: 'blue', draw: null });
   assert.deepEqual(of(state), ['none', []]);
   assert.deepEqual(of(await smallMission()), ['theirs', []]);
   assert.equal(fileBriefing(await given(state)).side, null, 'nobody said the side');

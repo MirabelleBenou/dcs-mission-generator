@@ -1,6 +1,7 @@
 /** A flight: its aircraft, who flies it and what it is for. Where it starts and what it has are in equipment/. */
 import { callsignSection } from './equipment/callsign.js';
 import { loadForRole } from './equipment/load.js';
+import { baseOfDraw } from './equipment/start.js';
 import { tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
@@ -27,6 +28,7 @@ export function flightSection(app, group) {
         resize(app, group, wanted) })),
     el('div', { class: 'mg-two' }, flyable && pilots(app, group), role(app, group)),
     loadForRole(app, group),
+    baseOfDraw(app, group),
     units.length > 1 && note(t('flight.oneType')),
     callsignSection(app, group),
   ].filter(Boolean) });

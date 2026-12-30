@@ -10,6 +10,7 @@ import { smallStore, tables } from '../core/helpers.js';
 import { flatland } from '../engine/flatland.js';
 import { EVERYTHING, blank, orderWith, play } from '../engine/mission_kit.js';
 import { CONVOY, RESERVE, TARGET, inRealLua, playing } from './helpers.js';
+import { NEVER, firstWithin, placeAt, trackOf } from './moving.js';
 
 const RECIPES = Object.keys(tables.triggerRecipes.recipes);
 const wish = { side: 'blue', language: 'fr' };
@@ -42,13 +43,13 @@ const FELT = /^a_(activate_group|out_text|end_mission|explosion|group_)/; // wha
 /** An ambush keeps silent and a convoy waits, from the first seconds. */
 const holds = (at, name) => at < 10 && ['a_group_off', 'a_group_stop'].includes(name);
 
-/** Everybody comes, everything is lost, every command is chosen, ten seconds after the start; then more than an hour goes by. */
+/** Everybody comes, everything is lost, every command is chosen, ten seconds after the start; then everybody has the time to go home. */
 function busy(state) {
   const all = groups(state),
     ids = all.flatMap(({ id, units }) => [`group ${id}`, `half ${id}`, ...units.map((unit) => `unit ${unit.id}`)]);
   const inside = ['blue HELICOPTER', 'blue AIRPLANE', ...all.map(({ id }) => `group ${id}`)];
   const event = { inside, dead: [...ids, ...zones(state).map(({ id }) => `zone ${id}`)], flags: { MG_1: 1 } };
-  return { until: 4000, drawn: 1, events: [{ at: 10, ...event, landed: all.flatMap(({ units }) => units.map(({ id }) => id)) }] };
+  return { until: 7200, drawn: 1, events: [{ at: 10, ...event, landed: all.flatMap(({ units }) => units.map(({ id }) => id)) }] };
 }
 
 test('in a real Lua, what is offered does nothing before its time, and something then', { skip: noLua }, () => {
@@ -186,4 +187,58 @@ test('after a draw, two or three sentences that suit it, each with a group of it
 
 test('a mission that the generator did not draw is offered nothing', async () => {
   assert.deepEqual(proposalsFor({ state: (await smallStore()).store.state, tables }, wish), []);
+});
+
+/** The convoy of a draw goes elsewhere: it starts further from the objective than what is around it. */
+const convoyIn = (state) => groups(state).find(({ meta }) => meta?.slot === 'convoy');
+const from = (state, group, recipe) => startOf({ state, tables, terrain: flatland }, recipe, { ...wish, calls: group.id }).values;
+const flightIn = (state) => groups(state).find(({ players }) => players);
+/** The first second at which a flight is within a distance of a place. */
+const passes = (flight, place, metres) => firstWithin(trackOf(flight), () => place, metres, { until: 7200 });
+
+test('« a player comes near » from a group is around this group: the first place of its road that the players pass, and it says so', () => {
+  let onRoad = 0;
+  for (const seed of ['T0', 'T1', 'T2', 'T3', 'T4', 'T5']) {
+    const state = drawn('strike', seed),
+      convoy = convoyIn(state);
+    if (!convoy) continue;
+    const objective = { kind: 'group', id: state.meta.objective.group },
+      { around, spawnId, distanceM } = from(state, convoy, 'playerNear');
+    assert.equal(spawnId, convoy.id);
+    assert.notDeepEqual(around, objective);
+    const place = around.pos ?? convoy;
+    assert.ok(passes(flightIn(state), place, distanceM + 100) < NEVER, `${seed}: the players pass there`);
+    if (around.kind === 'spot') {
+      assert.equal(around.name, `la route de ${convoy.name}`);
+      assert.ok(passes(flightIn(state), convoy, distanceM) === NEVER, `${seed}: where it starts, nobody passes`);
+      onRoad++;
+    } else assert.deepEqual(around, { kind: 'group', id: convoy.id });
+    const { warnings } = written(state, { recipe: 'playerNear', values: from(state, convoy, 'playerNear') });
+    assert.deepEqual(warnings, []);
+    // from the tab, the objective stays what the sentence is about
+    const usual = startOf({ state, tables }, 'playerNear', wish).values;
+    if (state.meta.objective.group) assert.deepEqual(usual.around, objective);
+  }
+  assert.ok(onRoad > 0);
+});
+
+test('« a player comes near » from a group that nobody passes near is around where it starts', () => {
+  const units = [{ type: 'BTR-80' }],
+    convoy = { side: 'red', country: 'CJTF Red', units, name: 'FAR', pos: { x: 150000, y: 150000 } };
+  const { state } = run(drawn('strike', 'T0'), 'add_group', { ...convoy, route: [{ pos: { x: 155000, y: 150000 }, speedKmh: 40 }] });
+  const far = groups(state).find(({ name }) => name === 'FAR');
+  assert.deepEqual(from(state, far, 'playerNear').around, { kind: 'group', id: far.id });
+});
+
+test('« at an hour » from a convoy that goes elsewhere: it is closer to the players than if they were over the objective first', () => {
+  for (const seed of ['T0', 'T2', 'T3']) {
+    const state = drawn('strike', seed),
+      [flight, convoy] = [flightIn(state), convoyIn(state)].map(trackOf);
+    const endS = flight.points.at(-1).t,
+      hours = (fromS) => Array.from({ length: Math.ceil((endS - fromS) / 10) }, (_, i) => fromS + 10 * i);
+    const closestM = (afterS) => Math.min(...hours(afterS).map((s) => distance(placeAt(flight, s), placeAt(convoy, s - afterS))));
+    const { afterS } = from(state, convoyIn(state), 'reinforceAtTime'),
+      usualS = startOf({ state, tables }, 'reinforceAtTime', wish).values.afterS;
+    assert.ok(closestM(afterS) < closestM(usualS) - 10000, `${seed}: ${closestM(afterS)} m, ${closestM(usualS)} m`);
+  }
 });

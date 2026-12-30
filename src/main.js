@@ -13,14 +13,16 @@ import { flightTool } from './ui/map/tools/flight.js';
 import { targetTool } from './ui/map/tools/target.js';
 import { templateTool } from './ui/map/tools/template.js';
 import { unitTool } from './ui/map/tools/unit.js';
+import { pageSearch } from './ui/lists.js';
 import { openFile } from './ui/open.js';
 import { briefingPanel } from './ui/panels/briefing.js';
 import { missionPanel } from './ui/panels/mission.js';
 import { createGenerator } from './ui/panels/order.js';
+import { pickTarget } from './ui/panels/equipment/target.js';
 import { settingsPanel } from './ui/panels/settings.js';
 import { triggersPanel } from './ui/panels/triggers/panel.js';
 import { sayRefusal } from './ui/refusals.js';
-import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, units } from './ui/rp.js';
+import { language, mapReady, onLanguage, onSymbols, onUnits, prepareMap, searchBy, units } from './ui/rp.js';
 import { buildShell } from './ui/shell.js';
 import { followTerrain } from './ui/terrain.js';
 import { useUnits } from './ui/units.js';
@@ -31,10 +33,11 @@ const build = globalThis.MG_BUILD;
 const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
 
 prepareMap({ theatres: [USUAL_THEATRE], texts, pictogram: build.pictogram });
+searchBy(pageSearch);
 mapReady().then(async () => {
   useLanguage(language(), texts[language()]);
   useUnits(units());
-  const app = createApp({ sayRefusal });
+  const app = createApp({ sayRefusal, pickTarget });
   const terrain = followTerrain(app, { index: globalThis.MG_DATA['data/terrain/index.json'], usual: USUAL_THEATRE });
   const keeper = keepWork(app), generator = createGenerator(app, terrain);
   const shell = buildShell(app, {
@@ -46,8 +49,8 @@ mapReady().then(async () => {
     outputs: [mizOutput, missionPlanOutput, packagesOutput, layersOutput],
     commands: [view3d(app)],
   });
+  followDrawings(app);                // first: a mission that opens is shown whole, with its drawings
   drawMission(app, shell.tapGround);
-  followDrawings(app);
   followProfile(app);
   onLanguage(code => {
     useLanguage(code, texts[code]);

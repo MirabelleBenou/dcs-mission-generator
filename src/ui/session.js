@@ -6,6 +6,8 @@
  *   `point`: the place in `GroupView.route` of the chosen waypoint of a group, or null; `alone`: this group without the rest of its site
  *   (held.js says what is in hand)
  * @typedef {'choose' | 'unit' | 'template' | 'building' | 'target' | 'flight'} ToolName
+ * @typedef {{ from: { x: number, y: number }, to: { x: number, y: number }, isTarget: boolean, take: () => void }} Offer  `take` puts the
+ *   thing there
  *
  * @typedef {Object} Session
  * @property {Object} store  what createStore of src/core returns
@@ -22,9 +24,13 @@
  * @property {{ get: () => { name: ToolName, options: Object }, set: (name: ToolName, options?: Object) => void,
  *   subscribe: (fn: (tool: { name: ToolName, options: Object }) => void) => (() => void) }} tool  each tool keeps its options: `set` adds
  *   to them
+ * @property {{ get: () => Offer | null, set: (offer: Offer | null) => void, subscribe: (fn: (offer: Offer | null) => void)
+ *   => (() => void) }} offer  the place that the map offers instead of one that was refused; it goes away as soon as anything else changes
  * @property {(ref: { kind: string, id: number, point?: number | null, way?: boolean }) => void} show  the map goes there; `way`: it shows
  *   all of the route of a group
  * @property {(fn: (ref: Object) => void) => (() => void)} onShow  for the map alone
+ * @property {((job: string, field: string, onPick: (value: *) => string) => void) | undefined} pickTarget  what a task is about, shown
+ *   with a finger on the map (`pickTarget` of equipment/target.js); undefined where there is none
  */
 import { groupById, groupOfUnit, zones } from '../core/views.js';
 
@@ -32,12 +38,15 @@ const NONE = Object.freeze([]);
 export const TOOL_NAMES = ['choose', 'unit', 'template', 'building', 'target', 'flight'];
 
 /**
- * @param {{ store: Object, sayRefusal?: (error: { code: string, params: Object }) => void }} parts
+ * @param {{ store: Object, sayRefusal?: (error: { code: string, params: Object }) => void, pickTarget?: Session['pickTarget'] }} parts
  * @returns {Session}
  */
-export function createSession({ store, sayRefusal = () => {} }) {
-  const chosen = channel(null), many = channel(NONE), tool = channel({ name: 'choose', options: {} }), shown = channel(null);
+export function createSession({ store, sayRefusal = () => {}, pickTarget }) {
+  const chosen = channel(null), many = channel(NONE), tool = channel({ name: 'choose', options: {} }), shown = channel(null),
+    offered = channel(null);
   const optionsOf = Object.fromEntries(TOOL_NAMES.map(name => [name, {}]));
+  const offer = next => next !== offered.get() && offered.set(next);
+  for (const { subscribe } of [chosen, many, tool, store]) subscribe(() => offer(null));
 
   const handTool = (name, options) => {
     optionsOf[name] = Object.freeze({ ...optionsOf[name], ...options });
@@ -75,6 +84,7 @@ export function createSession({ store, sayRefusal = () => {} }) {
 
   return {
     store,
+    pickTarget,
     run(op, input, labelKey) {
       const result = store.run(op, input, labelKey);
       if (!result.ok) sayRefusal(result.error);
@@ -95,6 +105,7 @@ export function createSession({ store, sayRefusal = () => {} }) {
       },
       subscribe: tool.subscribe,
     },
+    offer: { get: offered.get, set: offer, subscribe: offered.subscribe },
     show: ref => shown.set(ref),
     onShow: shown.subscribe,
   };

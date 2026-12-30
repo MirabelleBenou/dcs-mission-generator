@@ -6,7 +6,7 @@ import re
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
-from user import draw_together
+from user import draw_together, players_everywhere
 
 
 def cards(mission):
@@ -137,6 +137,65 @@ def test_a_draw_is_shown_whole_with_the_flights_of_the_ai(online, width, touch, 
     assert {name: lost for name, spots in seen['spots'].items() if (lost := outside(seen['frame'], spots))} == {}
 
 
+def named_by_hand(mission):
+    """The flights of the AI get a name from the user, who keeps them so; gives these names."""
+    items = mission.ask('list_objects', kind='group', limit=200)['items']
+    names = {'FLT-02': 'Attaque 2', 'FLT-03': 'Couverture 3', 'FLT-04': 'Radars 4'}
+    for item in items:
+        if item['name'] in names:
+            mission.ask('set_group', groupId=item['id'], name=names[item['name']])
+    return set(names.values())
+
+
+@pytest.mark.parametrize('width, touch', [(1440, False), (390, True)])
+def test_another_draw_is_shown_with_the_flights_that_somebody_named(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+
+    def far_apart(mission):
+        fly_by_themselves(mission)
+        for i, field in enumerate(('Hariri', 'Palmyra', 'Palmyra', 'Palmyra')):
+            base = mission.field(f'order.base.{i}').locator('option', has_text=field).first.get_attribute('value')
+            mission.choose(f'order.base.{i}', base)
+    draw_together(mission, before=far_apart)
+    kept = named_by_hand(mission)
+    if touch:
+        mission.tab('mission')
+    mission.unfold()
+    mission.button('list.changeOrder').click()
+    mission.unfold()
+    mission.fill('order.seed', 'TIR-2')
+    mission.button('order.generate').click()
+    page.wait_for_function("missionGenerator.store.state.meta.generator.order.seed === 'TIR-2'")
+    if touch:
+        mission.tab('map')
+    seen = page.evaluate(SEEN)
+    assert kept <= set(seen['spots'])
+    assert {name: lost for name in kept if (lost := outside(seen['frame'], seen['spots'][name]))} == {}
+
+
+def main_flight(mission):
+    return mission.page.evaluate("""() => {
+      const { atS, flights } = missionGenerator.store.state.meta.generator.summary.package;
+      return flights.find(flight => flight.atS === atS).name;
+    }""")
+
+
+@pytest.mark.parametrize('seed', ['TEL-1', 'TEL-2', 'TEL-3'])
+def test_on_a_phone_the_routes_bear_numbers_when_there_is_no_room_for_all_the_names(online, seed):
+    mission = online(390, 844, touch=True).with_terrain()
+    draw_together(mission, seed=seed)
+    mission.tab('map')
+    mission.page.wait_for_timeout(100)
+    said = tags(mission)
+    assert [said.count(number) for number in ('01', '02', '03', '04')] == [1] * 4, said
+    assert not [text for text in said if text.startswith('FLT-')], 'all in the same way'
+    boxes = [tag.bounding_box() for tag in mission.page.locator('#map .mg-tag > span').all()]
+    over = [(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:] if a['x'] < b['x'] + b['width'] and b['x'] < a['x'] + a['width']
+            and a['y'] < b['y'] + b['height'] and b['y'] < a['y'] + a['height']]
+    assert over == [], 'they are measured, and none is over another'
+
+
 @pytest.mark.parametrize('width, touch', [(1440, False), (390, True)])
 def test_a_bar_shows_the_whole_way_of_its_flight_and_the_oval_where_it_waits(online, width, touch):
     mission = online(width, 844, touch=touch).with_terrain()
@@ -169,21 +228,18 @@ def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_na
     page = mission.page
     draw_together(mission)
     flights = {lines(mission).nth(i).locator('b').inner_text() for i in range(4)}
-    main = page.evaluate("""() => {
-      const { atS, flights } = missionGenerator.store.state.meta.generator.summary.package;
-      return flights.find(flight => flight.atS === atS).name;
-    }""")
+    main = main_flight(mission)
     for chosen in (None, *sorted(flights)):
         if chosen:
             mission.page.locator('.mg-time-line', has_text=chosen).click()
             page.wait_for_timeout(100)
         said, talks = tags(mission), chosen or main
         assert said.count('WP1') <= 1, chosen
-        assert all(said.count(name) == 1 for name in flights - {talks}), (chosen, said)
+        assert all(said.count(name) == 1 for name in flights), (chosen, said)
     page.locator('#btn-display').click()
     page.locator('#dsp-panel [data-routes=active]').click()
     page.keyboard.press('Escape')
-    assert not flights - {talks} & set(tags(mission))                  # the routes of the others are not drawn: neither are their names
+    assert not (flights - {talks}) & set(tags(mission))                # the routes of the others are not drawn: neither are their names
 
 
 def test_the_timeline_reads_in_each_theme_without_its_colours(online):
@@ -202,7 +258,7 @@ def test_the_timeline_reads_in_each_theme_without_its_colours(online):
 def test_the_briefing_gives_the_hours_of_the_timeline(online):
     mission = online().with_terrain()
     page = mission.page
-    draw_together(mission)
+    draw_together(mission, before=players_everywhere)
     said = lines(mission).evaluate_all('list => list.map(e => e.getAttribute("aria-label"))')
     mission.tab('briefing')
     table = page.locator('.mg-briefing section', has=page.get_by_role('heading', name='Qui fait quoi')).locator('.mg-line')
@@ -348,3 +404,81 @@ def test_the_flights_are_a_line_each_on_a_phone_and_the_one_that_is_added_is_ope
     assert cards(mission) == ['4 Mi-24P']
     page.locator('#toast').get_by_text(mission.text('order.compose.back')).tap()
     assert rows.count() == 4 and pressed(mission) == []
+
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
+def test_who_keeps_the_sky_ticks_the_enemy_fighters_and_the_box_is_obeyed(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.unfold()
+    box = mission.field('order.fighters')
+    said = lambda key, who='cap': page.locator('.mg-panel').get_by_text(mission.text(key, who=mission.text(f'order.foes.{who}')))
+    assert not box.is_checked() and said('order.foes').count() == 0
+    mission.field('order.compose.supported').click()
+    assert box.is_checked() and said('order.foes').is_visible()
+    # the planes that go with the helicopters are for the AI, and the line says who flies
+    told = page.locator('.mg-panel [data-fold^="order.flight."] .ui-sum').all_inner_texts()
+    assert [mission.text(f'order.crew.{who}.short') in line for who, line in zip(('players', 'ai', 'ai'), told, strict=True)] == [True] * 3
+    box.uncheck()
+    assert said('order.foes.none').count() == 2                        # beside the flights, and under the box
+    assert page.evaluate(OVERFLOW) == []
+    mission.fill('order.seed', 'TIR-1')
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+    roles = """missionGenerator.store.run('list_objects', { kind: 'group', side: 'red', limit: 200 }, 'x').items
+      .map(({ id }) => missionGenerator.store.run('get_object', { ref: { kind: 'group', id } }, 'x').object.meta?.role)"""
+    assert 'patrol' in page.evaluate(roles) and 'fighters' not in page.evaluate(roles)
+    if touch:
+        mission.tab('mission')
+    mission.unfold()
+    mission.button('list.changeOrder').click()
+    mission.unfold()
+    assert not box.is_checked()
+    mission.choose('order.type.1', 'F-15C')
+    mission.choose('order.role.1', 'escort')
+    assert box.is_checked()
+
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
+def test_easier_or_harder_is_the_same_draw_with_less_or_more_to_face(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain().draw('TIR-1')
+    page = mission.page
+    if touch:
+        mission.tab('mission')
+    press = lambda button: button.tap() if touch else button.click()
+    drawn = lambda: page.evaluate("""(({ order, summary }) => [order.seed, order.difficulty, summary.budget])(
+      missionGenerator.store.state.meta.generator)""")
+    first = drawn()
+    assert first[:2] == ['TIR-1', 'normal'] and page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
+    press(mission.button('list.harder'))
+    seed, level, budget = drawn()
+    assert (seed, level) == ('TIR-1', 'hard') and budget > first[2] and mission.button('list.harder').is_disabled()
+    press(page.locator('#toast').get_by_role('button', name=mission.text('undo'), exact=True))
+    assert drawn() == first
+    press(mission.button('list.easier'))
+    seed, level, budget = drawn()
+    assert (seed, level) == ('TIR-1', 'easy') and budget < first[2] and mission.button('list.easier').is_disabled()
+
+
+@pytest.mark.parametrize('width, touch', [(390, True), (1440, False)])
+def test_another_draw_says_what_it_changed_and_the_sentences_to_look_at_and_goes_back_in_one_touch(online, width, touch):
+    mission = online(width, 844, touch=touch).with_terrain().draw('TIR-1')
+    page = mission.page
+    if touch:
+        mission.tab('mission')
+    threat = next(item['id'] for item in mission.ask('list_objects', kind='group', side='red', limit=200)['items']
+                  if (group := mission.group(item['id']))['category'] == 'vehicle' and group['meta']['slot'] != 'objective')
+    mission.run('add_trigger', {'recipe': 'threatSwitchedOff', 'values': {'menuText': 'Couper', 'groupId': threat, 'side': 'blue'}})
+    page.evaluate('void (window.before = missionGenerator.store.state)')
+    page.evaluate('void (Math.random = () => 0.3)')                   # the same next seed every time
+    again, finish = mission.button('order.again'), page.locator('.mg-foot .mg-primary')
+    [left, right] = [button.bounding_box() for button in (again, finish)]
+    assert right['x'] - left['x'] - left['width'] >= 24                # nobody touches one for the other
+    again.tap() if touch else again.click()
+    toast = page.locator('#toast')
+    said = toast.text_content()
+    assert mission.text('order.newObjective', objective='')[:14] in said and mission.text('order.sentences.gone.one', list='')[:40] in said
+    undo = toast.get_by_role('button', name=mission.text('undo'), exact=True)
+    undo.tap() if touch else undo.click()
+    assert page.evaluate('missionGenerator.store.state === before')

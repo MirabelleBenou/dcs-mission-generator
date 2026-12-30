@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groups } from '../../../src/core/views.js';
-import { teamOf } from '../../../src/export/team.js';
+import { teamOf } from '../../../src/core/team.js';
 import { scaleOf } from '../../../src/ui/panels/timeline.js';
 import { H_S, joint } from '../export/joint.js';
 

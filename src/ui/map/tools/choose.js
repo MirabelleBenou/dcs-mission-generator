@@ -1,5 +1,6 @@
 /** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
 import { loadTables } from '../../../core/tables.js';
+import { ON_ROAD } from '../../../core/kinds.js';
 import { groupById, groups } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
 import { el } from '../../dom.js';
@@ -12,7 +13,9 @@ import { isLocked, isSiteLocked, setOf } from '../../sets.js';
 import { chooseSeveral, duplicateAll, isSeveral, lock, movable, removeAll } from '../../several.js';
 import { groupOfRef, targetTitle } from '../../titles.js';
 import { COVERED_PX, canTurn } from '../handles.js';
+import { refuseAndOffer } from '../offer.js';
 import { tapText } from '../place.js';
+import { ROOM_M } from '../room.js';
 import { pixelsPerMetre } from '../where.js';
 
 const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
@@ -110,10 +113,12 @@ function textFor({ point }, { level, group }, addPoints) {
   const { units, route } = group;
   if (addPoints) return t('choose.addPoints');
   if (point !== null) return t(isOnBase(route[point]) ? 'choose.point.onBase' : 'choose.point', { n: point });
-  if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : 'choose.unit.onRoute');
-  if (level === 'site') return t('choose.dragSite');
-  if (isOnBase(route[0])) return t('choose.parked');
-  return t(units.length > 1 ? 'choose.dragGroup' : 'choose.drag');
+  const parked = isOnBase(route[0]), onRoute = route.length > 1 && !parked;          // its stand, or its first leg, gives its heading
+  if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : onRoute ? 'choose.unit.onRoute' : 'choose.unit.alone');
+  if (level === 'group' && parked) return t('choose.parked');
+  const drag = level === 'site' ? t('choose.dragSite') : units.length > 1 && t('choose.dragGroup');
+  const turn = onRoute && t(isOnBase(route[1]) ? 'choose.onRoute.tied' : 'choose.onRoute');
+  return [drag, turn].filter(Boolean).join(' ') || t('choose.drag');
 }
 
 /** A flight on its stand stays there, and so does the point where it lands: DCS ties them to the base. */
@@ -147,21 +152,23 @@ export function removePoint(session, { id, point }) {
 
 /** The first point of a ground group makes it follow the roads, when there is a way. */
 function extendRoute(session, id, pos) {
-  const { state, terrain } = session.store, { category, route } = groupById(state, id);
-  const add = { op: 'add_waypoint', input: { groupId: id, point: { pos } } };
-  const follows = category === 'vehicle' && route.length === 1 && terrain?.roads.path(route[0], pos);
-  if (category === 'helicopter') return offerPad(session, id, pos, session.run(add.op, add.input, 'op.addPoint'));
-  if (!follows) return session.run(add.op, add.input, 'op.addPoint');
-  const follow = { op: 'set_road_mode', input: { groupId: id, follow: true } };
-  return session.run('apply_batch', { label: 'op.addPoint', operations: [add, follow] }, 'op.addPoint');
+  const { state, terrain } = session.store, { category, route } = groupById(state, id), label = 'op.addPoint';
+  const operationsAt = ({ x, y, isOnRoad }) => {
+    const follows = category === 'vehicle' && route.length === 1 && terrain?.roads.path(route[0], { x, y });
+    const point = { pos: { x, y }, ...(isOnRoad && { formation: ON_ROAD }) }, add = { op: 'add_waypoint', input: { groupId: id, point } };
+    return [follows ? [add, { op: 'set_road_mode', input: { groupId: id, follow: true } }] : [add]];
+  };
+  const result = session.store.run('apply_batch', { label, operations: operationsAt(pos)[0] }, label);
+  if (result.ok) return category === 'helicopter' && offerPad(session, id, pos, result.results[0].index);
+  const isMarch = category === 'vehicle' && (route.length === 1 || route.at(-1).formation === ON_ROAD);
+  const spotsFirst = ({ roads }, point) => [isMarch && roads.nearest(point, ROOM_M)].filter(Boolean)
+    .map(({ x, y }) => ({ x, y, isOnRoad: true }));
+  return refuseAndOffer(session, result.error, pos, { label, category, operationsAt, spotsFirst, apartM: 0, done: () => {} });
 }
 
 /** A point that falls on a pad of its side may be where the flight comes down: said, never done without asking. */
-function offerPad(session, id, pos, result) {
-  const group = groupById(session.store.state, id), pad = result.ok && padUnder(session.store.state, group, pos,
-    COVERED_PX / pixelsPerMetre(pos));
-  if (pad) {
-    message(t('pad.offer', { pad: pad.name }), { action: { label: t('pad.land'), run: () => landOn(session, id, result.index, pad.id) } });
-  }
-  return result;
+function offerPad(session, id, pos, index) {
+  const { state } = session.store, pad = padUnder(state, groupById(state, id), pos, COVERED_PX / pixelsPerMetre(pos));
+  if (!pad) return;
+  message(t('pad.offer', { pad: pad.name }), { action: { label: t('pad.land'), run: () => landOn(session, id, index, pad.id) } });
 }

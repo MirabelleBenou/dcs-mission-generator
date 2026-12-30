@@ -5,6 +5,7 @@
 import { createStore } from '../core/store.js';
 import { briefing as textsOf, groups } from '../core/views.js';
 import { FOR_EVERYBODY, readableBriefingOf } from './briefing.js';
+import { mapPicture } from './map_picture.js';
 import { LEVELS, pictureOf } from './picture.js';
 import { LANGUAGES } from './words.js';
 
@@ -14,7 +15,7 @@ const TASKS = ['blueTask', 'redTask'];
 const TEXTS = ['situation', ...TASKS, 'title'];
 /**
  * The notes that `meta.briefing` keeps beside the corrected lines: each text as we wrote it last (`dcs.situation`…), and what it was
- * written with (`dcs.intel`, `dcs.lang`, `dcs.side`).
+ * written with (`dcs.intel`, `dcs.lang`, `dcs.side`); and `dcs.map`, when its maps go with it.
  */
 const NOTE = 'dcs.';
 
@@ -24,17 +25,45 @@ const write = sections => sections
   .map(({ title, lines }) => plain([title.toUpperCase(), ...lines.map(({ text }) => text)].join('\n'))).join('\n\n');
 
 /**
- * The side that the files are for has its task, and so has the other one when it has players.
- * @returns {{ situation: string, blueTask?: string, redTask?: string }}
+ * What to write the briefing of each side with: that of the files first, then the other one when it has players.
+ * @param {import('./picture.js').PictureOptions} options
+ * @returns {import('./picture.js').PictureOptions[]}
  */
+function eachSide(state, options) {
+  const { side } = pictureOf(state, options).picture, other = SIDES.find(one => one !== side);
+  const isPlayed = groups(state).some(group => group.side === other && group.players);
+  return [{ ...options, side }, ...(isPlayed ? [{ ...options, side: other, attackers: side }] : [])];
+}
+
+/** @returns {{ situation: string, blueTask?: string, redTask?: string }} */
 export function dcsTexts(state, { lang = 'fr', ...options } = {}) {
-  const sectionsOf = picture => readableBriefingOf(picture, lang, state.meta.briefing).sections, { picture } = pictureOf(state, options);
-  const isCommon = ({ id }) => FOR_EVERYBODY.includes(id), task = sections => write(sections.filter(section => !isCommon(section)));
-  const texts = { situation: write(sectionsOf(picture).filter(isCommon)), [`${picture.side}Task`]: task(sectionsOf(picture)) };
-  const other = SIDES.find(side => side !== picture.side);
-  if (!groups(state).some(({ side, players }) => side === other && players)) return texts;
-  const theirs = pictureOf(state, { ...options, side: other, attackers: picture.side }).picture;
-  return { ...texts, [`${other}Task`]: task(sectionsOf(theirs)) };
+  const isCommon = ({ id }) => FOR_EVERYBODY.includes(id);
+  const sectionsOf = picture => readableBriefingOf(picture, lang, state.meta.briefing).sections;
+  const told = eachSide(state, options).map(one => pictureOf(state, one).picture)
+    .map(picture => ({ side: picture.side, sections: sectionsOf(picture) }));
+  const tasks = told.map(({ side, sections }) => [`${side}Task`, write(sections.filter(section => !isCommon(section)))]);
+  return { situation: write(told[0].sections.filter(isCommon)), ...Object.fromEntries(tasks) };
+}
+
+/** The correction that says that the maps go in the file: it is undone, and kept in the .miz, as the lines are. */
+export const MAP_KEY = `${NOTE}map`;
+export const wantsMaps = state => MAP_KEY in state.meta.briefing;
+
+/**
+ * The maps that the briefing of DCS shows, each drawn with what its side is told; null for a side that has none.
+ * @param {{ lang?: 'fr' | 'en' } & import('./picture.js').PictureOptions} options
+ * @returns {{ blue: string | null, red: string | null }}  as SVG
+ */
+export function dcsMaps(state, options) {
+  const none = { blue: null, red: null };
+  if (!wantsMaps(state)) return none;
+  return { ...none, ...Object.fromEntries(eachSide(state, options).map(one => [one.side, mapPicture(state, one)])) };
+}
+
+/** The mission with these maps, as PNG in base64, among the pictures of its briefing. The answer is that of `withDcsTexts`. */
+export function withMaps(state, { tables, maps }) {
+  const store = createStore(state, { tables }), done = store.run('set_briefing_maps', maps);
+  return done.ok ? { ok: true, state: store.state } : { ok: false, error: done.error };
 }
 
 /**
@@ -75,6 +104,7 @@ const notesOf = ({ meta: { briefing } }) => Object.fromEntries(Object.entries(br
  * @property {'known' | 'exact' | 'none' | null} intel  what the players are told of the enemy; null when the file does not say it
  * @property {'fr' | 'en' | null} lang
  * @property {'blue' | 'red' | null} side  that of the players, when the user had said it
+ * @property {string | null} draw  the last draw of the generator that it holds, as `drawOf` says it
  *
  * @returns {FileBriefing}
  */
@@ -84,5 +114,10 @@ export function fileBriefing(state) {
   const changed = wrote ? TEXTS.filter(name => texts[name] !== (notes[name] ?? '')) : [];
   const isEmpty = !['situation', ...TASKS].some(name => texts[name].trim());
   return { whose: isEmpty ? 'none' : wrote && !changed.length ? 'ours' : 'theirs', changed, intel, lang: oneOf(LANGUAGES, notes.lang),
-    side: oneOf(SIDES, notes.side) };
+    side: oneOf(SIDES, notes.side), draw: drawOf(state) };
+}
+
+/** What tells a draw of the generator from another one, or null when it has put no mission here. */
+export function drawOf({ meta: { generator } }) {
+  return generator?.summary ? JSON.stringify([generator.order, generator.tries]) : null;
 }

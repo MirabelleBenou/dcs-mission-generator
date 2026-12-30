@@ -8,7 +8,7 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 
 > ☕ **These tools are free and open source, and will stay that way.** If they help your squadron, you can [support the project on Ko-fi](https://ko-fi.com/mirabellebenou). A big thank you for your support!
 
-> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI and the full weather have not been seen in the game yet, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
+> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI, the full weather, the drawings and the map of the briefing have not been seen in the game yet, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
 
 ## What it does today
 
@@ -20,7 +20,8 @@ A mission editor for DCS World, in the browser, on a computer, a tablet or a pho
 - **Generate a mission**: a strike on one of thirteen kinds of objective, close support, interdiction of a column, or the silencing of an air defence site; cold war or modern, three levels of difficulty. Up to six flights work together, players or AI (attack, against radars, air cover, escort), each at its hour on a timeline. It adds to the mission, never moves what you placed, and the same order with the same seed gives the same mission.
 - **Checks** after every step, on what you touched: ground, slope, stands, threat to the players, objects one on the other. They warn; the mission stays yours.
 - **Triggers in sentences**: "When a player comes within 8 km of the objective, make the patrol appear"; and your own `.lua` scripts, if you have some.
-- **Date, hour, weather** (simple, a DCS preset, or dynamic, with the wind that you want on the base), the side of each country, and a **briefing** written from the mission, that you can correct.
+- **Date, hour, weather** (simple, a DCS preset, or dynamic, with the wind that you want on the base), the side of each country, and a **briefing** written from the mission: correct a line, add one, take one away.
+- **Draw on the map** what the players find on the F10 map of DCS: lines, zones, texts, for the side that you choose.
 - **Undo and redo** everything. The work is kept on the device.
 - **Give** the `.miz`, a work file for DCS Mission Plan, a flight package per player flight, and map layers.
 
@@ -42,7 +43,7 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
-- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, what each pylon can carry and the aircraft of a dynamic spawn (`data/tables/pylons.json` and `dynamic_spawn.json`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
+- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
 - "About", at the foot of the panel or behind the small "i" of the map, says all this in the page; the credits of the map background are on the map.
 - Squadron Ready Room insignia: original artwork of the project; lettering from Oswald (SIL Open Font License 1.1), converted to outlines. The licence of the font is in [`assets/brand/OFL-Oswald.txt`](assets/brand/OFL-Oswald.txt).

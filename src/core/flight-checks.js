@@ -3,11 +3,14 @@
  * the operations ask (`fitness.js`), of what is there: it may come from a file, or have changed around the flight.
  */
 import { distance } from './geo.js';
+import { followers, isSameMhz, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
 import { isAircraft } from './kinds.js';
 import { LANDS } from './route.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
+import { teamOf } from './team.js';
+import { commonOf } from './team-radio.js';
 import { airbaseSides, groupOfUnit, groups, startsFrom, tasksAt } from './views.js';
 import { mayDo } from './jobs.js';
 
@@ -102,6 +105,36 @@ export function badFrequency({ tables, ours }) {
   return flightsOf(ours)
     .filter(({ category, units, frequencyMhz }) => frequencyMhz !== null && !hasFrequency(tables, category, units[0]?.type, frequencyMhz))
     .map((group) => ({ params: { frequencyMhz: group.frequencyMhz, type: group.units[0].type }, refs: [groupRef(group)] }));
+}
+
+/**
+ * The channel that follows the frequency of the flight was set to another one: the players start on a channel where nobody of the flight
+ * is. `fix` is the operation that puts it back.
+ */
+export function channelApart({ state, tables, ours }) {
+  return flightsOf(ours).flatMap(({ id, name, players }) => {
+    if (!players) return [];
+    const { flightMhz, aircraft } = radiosOfFlight(state, tables, id);
+    const apart = aircraft.flatMap(({ id: unitId, radios }) =>
+      followers(radios ?? [], flightMhz)
+        .filter(({ mhz }) => !isSameMhz(mhz, flightMhz))
+        .map((one) => ({ ...one, unitId })),
+    );
+    if (!apart.length) return [];
+    const [{ radio, channel, shown, mhz }] = apart,
+      unitIds = apart.filter((one) => one.radio === radio).map(({ unitId }) => unitId),
+      fix = { op: 'set_radio', input: { unitIds, radio, channels: [{ channel, mhz: flightMhz }] } };
+    return [{ params: { name, frequencyMhz: flightMhz, mhz, channel: shown, fix }, refs: [groupRef({ id })] }];
+  });
+}
+
+/** The flights of players that no longer have the frequency that their team shares, each with the operation that gives it back. */
+export function noCommonFrequency({ state, tables }) {
+  const { mhz, without = [] } = commonOf(state, tables, teamOf(state, groups(state))) ?? {};
+  return without.map(({ group, unitIds, radio, channel }) => ({
+    params: { name: group.name, mhz, fix: { op: 'set_radio', input: { unitIds, radio, channels: [{ channel, mhz }] } } },
+    refs: [groupRef(group)],
+  }));
 }
 
 /** A point that lands on no airfield, no pad and no ship. */
