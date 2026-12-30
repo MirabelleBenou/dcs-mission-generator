@@ -54,7 +54,7 @@ let runOpen = null;
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
-  sayWhyOneMap(theatres.length);
+  sayWhyOneMap();
   for (const code of ['fr', 'en']) {
     I18N[code]['mg.theatre.locked'] = texts[code]['theatre.locked'];
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
@@ -130,12 +130,13 @@ function keepTheatres(ids) {
   RPMM.state().theatre = storedTheatre();
 }
 
+let isLocked = false;                                     // a mission is open, and another map could be taken without it
 /** With a mission open, the list has its map only: a line under it, that cannot be taken, says why. */
-function sayWhyOneMap(offered) {
+function sayWhyOneMap() {
   const inner = renderTheatreOptions;
   renderTheatreOptions = () => {
     inner();
-    if (RPMM.theatres().length > 1 || offered < 2) return;
+    if (!isLocked) return;
     document.getElementById('theatre').add(Object.assign(new Option(I18N[language()]['mg.theatre.locked'], ''), { disabled: true }));
   };
 }
@@ -319,8 +320,9 @@ export const knowsTheatre = id => allTheatres.some(item => item.id === id) && id
 export const theatreName = id => I18N[language()][`th.${id}`] ?? id;
 /** Called when the user takes another theatre in the bar. @param {() => void} fn */
 export const onTheatre = fn => listeners.theatre.push(fn);
-/** The map goes to a theatre, and the bar offers these: that of the mission alone, or all of ours. */
-export function showTheatre(id, offered) {
+/** The map goes to a theatre, and the bar offers these: that of the mission alone, which `locked` says, or all of ours. */
+export function showTheatre(id, offered, locked = false) {
+  isLocked = locked;
   if (offered.toSorted().join() !== theatres().toSorted().join()) {
     offerTheatres(offered);
     renderTheatreOptions();

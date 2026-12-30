@@ -60,7 +60,14 @@ def test_a_set_fills_the_cards_and_they_can_still_be_changed(online, width, touc
     assert cards(mission) == [before[0], before[1].replace('2 ', '4 ', 1), *before[2:]]
 
 
+FOLDED = '[data-fold="mission.timeline"] .ui-fold-head[aria-expanded=false]'
+
+
 def lines(mission):
+    """The bars of the timeline, unfolded: with more than three flights it starts folded."""
+    folded = mission.page.locator(FOLDED)
+    if folded.count():
+        folded.click()
     return mission.page.locator('.mg-time-line')
 
 
@@ -261,7 +268,7 @@ def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_na
     main = main_flight(mission)
     for chosen in (None, *sorted(flights)):
         if chosen:
-            mission.page.locator('.mg-time-line', has_text=chosen).click()
+            lines(mission).filter(has_text=chosen).click()
             page.wait_for_timeout(100)
         said, talks = names_on(mission), chosen or main
         assert said.count('WP1') <= 1, chosen

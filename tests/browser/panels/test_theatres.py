@@ -32,7 +32,9 @@ def test_a_mission_is_drawn_on_the_map_that_the_bar_shows(online):
     assert page.evaluate('RPMM.state().theatre') == 'Syria' and sorted(offered(page)) == ['GermanyCW', 'Syria']
     go_to(mission, 'GermanyCW')
     mission.draw('FULDA-1')
-    assert page.evaluate('missionGenerator.store.state.theatre') == 'GermanyCW' and offered(page) == ['GermanyCW']
+    assert page.evaluate('missionGenerator.store.state.theatre') == 'GermanyCW' and offered(page) == ['GermanyCW', '']
+    why = page.locator('#theatre option[disabled]')                     # a line that cannot be taken says why there is one map
+    assert why.all_text_contents() == [mission.text('theatre.locked')]
     assert contents(give(mission).path())['theatre'] == b'GermanyCW'
     mission.tab('mission')
     mission.button('mission.close').click()
