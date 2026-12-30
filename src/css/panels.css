@@ -325,6 +325,7 @@ p.mg-label { margin-top: 14px; }
 .mg-about-based { padding: 10px 12px; border-left: 3px solid var(--mg-accent); background: var(--mg-chosen); }
 
 /* ---------- the flights that work together: what the AI does for each of the players, and their hours ---------- */
+.mg-held { margin: 0; padding: 0; border: 0; min-width: 0; opacity: .55; }
 .mg-supports { margin: 14px 0 4px; }
 .mg-supports .mg-tick { align-items: flex-start; margin-top: 0; padding: 8px 0; }
 .mg-supports .mg-tick b { font-weight: 500; }

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { loadoutsOf, requirePylons, stationsOf, weaponInfo, withWeapons } from '../../../src/core/loadouts.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { cellsIn } from '../../../src/ui/panels/equipment/craft.js';
-import { outcomeOf, twinOf, weaponsFor } from '../../../src/ui/panels/equipment/pylons.js';
+import { outcomeOf, twinOf, unknownIn, weaponsFor, wrongWith } from '../../../src/ui/panels/equipment/pylons.js';
 import { mirrorOf } from '../../../src/ui/panels/equipment/views.js';
 import { listName, pointName } from '../../../src/ui/panels/equipment/weapon_names.js';
 import { tables } from '../core/helpers.js';
@@ -50,11 +50,39 @@ test('what a weapon needs on another station comes with it, and leaves with it',
     { pylons: {}, left: [other], come: [], because: { [other]: station } });
 });
 
-test('a weapon that no table knows, in a file, does not keep the others from being changed', () => {
+test('a weapon that no table knows, in a file, does not keep the others from being changed, and stays', () => {
   const clsid = named('F-16C_50', '3', /^Mk-82 - /);
   const outcome = outcomeOf({ type: 'F-16C_50', pylons: { 4: '{unknown}' }, station: '3', clsid, twin: '7' });
-  assert.deepEqual([outcome.pylons, outcome.left, outcome.isTwinned], [{ 3: clsid, 7: clsid }, ['4'], true]);
+  assert.deepEqual([outcome.pylons, outcome.left, outcome.isTwinned], [{ 3: clsid, 4: '{unknown}', 7: clsid }, [], true]);
   assert.deepEqual(outcome.because, {});
+});
+
+test('whatever is chosen on another station, a weapon that no table knows stays; only its own station replaces it', () => {
+  for (const type of ['F-16C_50', 'F-4E-45MC', 'Mi-24P', 'F-14B']) {
+    const stations = stationsOf(tables, type), hasTwin = stations.find(({ station }) => twinOf(stations, station));
+    const held = (hasTwin ?? stations[2]).station;
+    const pylons = { [held]: '{unknown}' };
+    for (const { station } of stations) {
+      const outcomes = weaponsFor({ type, pylons, station, twin: null }).map(({ outcome }) => outcome);
+      // the rails of a Tomcat go together: some stations have nothing to offer beside what nobody knows
+      assert.ok(type === 'F-14B' || outcomes.some(Boolean), `${type} ${station}`);
+      if (station === held) assert.ok(outcomes.every((one) => one?.pylons[held] !== '{unknown}'), type);
+      else assert.ok(outcomes.every((one) => !one || (one.pylons[held] === '{unknown}' && !one.left.includes(held))), `${type} ${station}`);
+    }
+    assert.deepEqual([wrongWith(type, pylons), unknownIn(type, pylons)], [null, [held]]);
+    if (!hasTwin) continue;
+    // the station in front does not take it away either
+    const front = twinOf(stations, held), [{ clsid }] = weaponsFor({ type, pylons, station: front, twin: held });
+    assert.equal(outcomeOf({ type, pylons, station: front, clsid, twin: held }).pylons[held], '{unknown}', type);
+    assert.equal(outcomeOf({ type, pylons, station: front, clsid: '', twin: held }).pylons[held], '{unknown}', type);
+  }
+});
+
+test('the core takes a weapon that it does not know from an aircraft of the flight that has it, and from nobody else', () => {
+  const type = 'F-16C_50', known = named(type, '3', /^Mk-82 - /);
+  const requires = (pylons, there) => () => requirePylons(tables, type, pylons, there);
+  assert.doesNotThrow(requires({ 3: known, 4: '{unknown}' }, [{}, { 4: '{unknown}' }]));
+  for (const there of [[], [{ 6: '{unknown}' }]]) assert.throws(requires({ 4: '{unknown}' }, there), { code: 'WEAPON_REFUSED' });
 });
 
 test('a station that is emptied empties the opposite one when both carried the same, and only then', () => {

@@ -80,7 +80,7 @@ export function writeOperations(world, scene, drawn, flights) {
   // the first group of a site is the one that shoots
   const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
     : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
-  const refused = isTeam ? writeTasks(context, flights, written, idOf) : [];
+  const refused = isTeam ? [...writeTasks(context, flights, written, idOf), ...lostSupports(flights, written)] : [];
   const given = isTeam ? writeRadios(context, flights, written) : { commonMhz: null, bySlot: {} };
   const together = isTeam ? packageOf(context, flights, written, idOf, given.commonMhz) : null;
   // the briefing finds each flight of a team by its slot
@@ -298,7 +298,8 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   const index = push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,
     ...start, ...(isAi && { startS }), name, route: points,
-    meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name, why: whyRoute(flight, scene.objective) },
+    meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name,
+      why: whyRoute(flight, scene.objective, world.order.startS) },
   });
   if (deed?.task) push('set_task', { groupId: `$${index}.groupId`, task: deed.task, touch: false });
   return { index, ref: `$${index}.groupId`, name, noted: noteFor(`$${index}.groupId`), deed };
@@ -386,6 +387,17 @@ function writeTasks({ push, forFlight }, flights, written, idOf) {
   return refused;
 }
 
+/** The supports that somebody holds away from their flight, and those that are in their place after it. */
+function lostSupports(flights, written) {
+  const nameOf = (slot) => written[slot]?.name;
+  return flights.flatMap(({ slot, part, serves, leaves, hours }) => {
+    if (leaves) return [{ role: 'flight', code: 'SUPPORT_KEPT', params: { name: nameOf(slot), flight: nameOf(leaves), what: part } }];
+    const served = isOnStation({ part }) && flights.find((f) => f.slot === serves);
+    const minutes = served ? Math.round((hours.onStationS - served.hours.onStationS) / 60) : 0;
+    return minutes > 0 ? [{ role: 'flight', code: 'SUPPORT_LATE', params: { name: nameOf(slot), flight: nameOf(serves), minutes } }] : [];
+  });
+}
+
 /**
  * One frequency for each flight that we place, and one that the players share, on their first channels: that of the last draw as long as a
  * flight that somebody made his own has it, since nobody changes its radios.
@@ -427,7 +439,7 @@ function tunedBy({ world: { state, tables, order } }, flights, written, { common
  * Who does what, for the briefing and the screen: those too whose route is their author's, at the hours that it has. One that has no route
  * at all, and that somebody locked, has nothing to tell.
  */
-function packageOf({ scene }, flights, written, idOf, commonMhz) {
+function packageOf({ world, scene }, flights, written, idOf, commonMhz) {
   const told = flights.filter((f) => !f.group || f.routable || f.fixed);
   // alone and without anybody over the objective, a flight has no hour to share
   if (told.length < 2 && !told.some((f) => f.part === 'main' && !f.fixed)) return null;
@@ -446,7 +458,8 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
         // no hour at its points: DCS counts them from its start, without the engines nor what it waits for when the others need it later
         ...((lateS || flight.isUnlocked) && { lateS: lateS || takeOffS - opensS }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not
-        ...(target && (part === 'sead' || !target.isObjective) && { targetId: idOf(target) }), why: whyRoute(flight, scene.objective),
+        ...(target && (part === 'sead' || !target.isObjective) && { targetId: idOf(target) }),
+        why: whyRoute(flight, scene.objective, world.order.startS),
       };
     }),
   };

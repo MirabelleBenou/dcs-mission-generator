@@ -14,8 +14,28 @@ const ENGINES_OFF = new Set(['parkingCold', 'groundCold']);
 
 const isLanding = ({ type }) => type === 'land' || type === 'landRefuelRearm';
 
+/** What the draw calls the point where a flight strikes: the name goes with it, wherever the next objective is. */
+const STRUCK = new Set(['OBJ', 'TGT']);
+
 /** Is the route of this flight somebody else's? */
 export const isKept = ({ group, routable }) => Boolean(group) && !routable;
+
+/** What a flight was told to go for, or what the last draw gave it, as long as that stands. @returns {object|undefined} a group */
+export function toldTarget({ state, mission }, { group }) {
+  const told = group.route.flatMap((_, i) => tasksAt(state, group.id, i)).map(({ params }) => params?.targetId);
+  return mission.group(told.find((one) => mission.group(one)) ?? mission.last.aimOf(group));
+}
+
+/**
+ * Where a flight does its part when its author sends it elsewhere than to the objective of this draw: those who are there for it go by
+ * that. Null for any other.
+ * @param {object} flight with its route, as `withOwnWay` gives it
+ */
+export function elsewhere({ fixed, part, route }) {
+  if (!fixed || fixed.isOver) return null;
+  const { x, y } = HOLDS.has(part) ? route.centre : route.points[route.key];
+  return { x, y };
+}
 
 /**
  * @param {object} world
@@ -26,14 +46,24 @@ export const isKept = ({ group, routable }) => Boolean(group) && !routable;
  *   hours: { isOver, awayM, startS, takeOffS, onStationS, untilS, endS, lateS }, `lateS` later than its route says when nobody counted the
  *   engines; the same flight when it has no route
  */
-export function withOwnWay({ state }, flight, objective, circles) {
+export function withOwnWay(world, flight, objective, circles) {
+  const { state } = world;
   const { group: { id, route: own }, part, crew, category } = flight;
   if (own.length < 2) return flight;
   const points = own.map(({ x, y, name, speedKmh }, i) => ({ name: name || `WP${i}`, x, y, kmh: Math.max(1, speedKmh) }));
   const turns = own.findIndex((_, i) => i > 0 && tasksAt(state, id, i).some(({ task }) => task === 'orbit'));
   // it does nothing where it lands, however close that is
-  const away = own.map((p, i) => (i > 0 && !(isLanding(p) && own.length > 2) ? distance(p, objective) : Infinity));
-  const key = HOLDS.has(part) && turns > 0 ? turns : away.indexOf(Math.min(...away));
+  const awayFrom = (place) => own.map((p, i) => (i > 0 && !(isLanding(p) && own.length > 2) ? distance(p, place) : Infinity));
+  const away = awayFrom(objective);
+  const nearest = (metres) => metres.indexOf(Math.min(...metres));
+  /** The point where it strikes when that is not the objective: its hour there is the one that counts for those who go with it. */
+  const struck = () => {
+    const named = own.findIndex(({ name }, i) => i > 0 && STRUCK.has(name));
+    const target = named < 0 && toldTarget(world, flight);
+    return named > 0 ? named : nearest(target ? awayFrom(target) : away);
+  };
+  const isElsewhere = !HOLDS.has(part) && part !== 'escort' && Math.min(...away) > OVER_M;
+  const key = HOLDS.has(part) && turns > 0 ? turns : isElsewhere ? struck() : nearest(away);
   const last = Math.min(key + 1, points.length - 1);
   const lengthM = wayLengthM(own);
   const [here, next] = [points[key], points[last]];

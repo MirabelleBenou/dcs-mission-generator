@@ -1,5 +1,5 @@
 /** What each station can take, with what the others carry: the rules are those of the DCS editor. */
-import { requirePylons, stationsOf, weaponInfo, withWeapons } from '../../../core/loadouts.js';
+import { isBeyondTables, requirePylons, stationsOf, weaponInfo, withWeapons } from '../../../core/loadouts.js';
 import { Refusal } from '../../../core/refusal.js';
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
@@ -22,13 +22,17 @@ export const familyOf = clsid => FAMILIES.find(([, words]) => words.test(weaponN
 /** What refuses a set of weapons, or null: a file can hold what the editor would not have. @returns {Refusal | null} */
 export function wrongWith(type, pylons) {
   try {
-    requirePylons(loadTables(), type, pylons);
+    requirePylons(loadTables(), type, pylons, [pylons]);
     return null;
   } catch (error) {
     if (error instanceof Refusal) return error;
     throw error;
   }
 }
+
+/** The stations that carry something that our tables ignore: it is kept as it is. @returns {string[]} */
+export const unknownIn = (type, pylons) => Object.entries(pylons)
+  .filter(([station, clsid]) => isBeyondTables(loadTables(), type, station, clsid)).map(([station]) => station);
 
 /** The station on the other wing: the stations of a wing are numbered up to its tip and back, and take as many weapons on each side. */
 export function twinOf(stations, station) {
@@ -55,7 +59,8 @@ const mirrored = (clsid, weapons) => (weapons.includes(clsid) ? clsid : weapons.
  */
 export function outcomeOf({ type, pylons, station, clsid, twin }) {
   const tables = loadTables(), given = wanted => withWeapons(tables, type, pylons, wanted);
-  if (twin) {
+  // what nobody knows in front is only replaced from its own station
+  if (twin && !isBeyondTables(tables, type, twin, pylons[twin])) {
     const [here, there] = [station, twin].map(name => stationsOf(tables, type).find(one => one.station === name).weapons);
     const before = pylons[station] && mirrored(pylons[station], there);
     // a station that is emptied empties its twin when they carried the same, and leaves it alone when not

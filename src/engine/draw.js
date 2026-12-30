@@ -33,7 +33,7 @@ import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
 import { strikesGround, withSomebodyToLead } from './team.js';
-import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers } from './together.js';
+import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, withoutTheirFlight } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
@@ -117,7 +117,8 @@ function compose(order, context, isAdvising) {
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
   const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
   const timed = timeFlights(world, scene, routed.flights);
-  const flights = world.players.isTeam ? pastTheHunters(timed, everyCircle(world, scene, forces)) : timed;
+  const flights = world.players.isTeam
+    ? withoutTheirFlight(world, scene.objective, pastTheHunters(timed, everyCircle(world, scene, forces))) : timed;
   if (forces.comeLater) callFighters(random('fighters'), world, scene, forces, flights);
 
   // the reasons speak of the axis that is flown

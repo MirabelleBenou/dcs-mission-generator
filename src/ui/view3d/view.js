@@ -28,6 +28,7 @@ import { hiddenBy } from './sight.js';
 import { NO_MARKS, Stage, calm } from './stage.js';
 import { clearTrees } from './trees.js';
 import { unitsOnTable } from './units.js';
+import { clamp } from './vectors.js';
 
 const FINGER_PX = 24;
 const LOW_PX = 420, CARD_PX = 404;             // a phone on its side; what the card takes of its width
@@ -164,7 +165,8 @@ export class View {
   followState(goes = this.chosen !== null) {
     const { place, app, units } = this;
     if (!place || !app.store) return;
-    const { state, gesturing } = app.store;
+    const { state, gesturing } = app.store, isPutDown = this.wasHeld && !gesturing;
+    this.wasHeld = gesturing;
     if (this.next?.place && !gesturing) return void this.changeTable();               // it was waiting for the hand
     const now = unitsOnTable(state, loadTables(), place.centre, place.ground, this.known);
     const same = now.length === units.length && now.every((one, i) => one === units[i]);
@@ -172,7 +174,8 @@ export class View {
     if (!this.trees || (!gesturing && (!same || this.treesLate))) this.clear(now);
     this.treesLate = gesturing && (!same || this.treesLate);
     this.writeSteps();
-    if (same && this.units === units && this.shownOn === place) return;
+    // the view waits for the hand before it goes after what was dragged to the edge
+    if (same && this.units === units && this.shownOn === place && !isPutDown) return;
     this.shownOn = place;
     this.units = now;
     this.named = namedGroups(now);
@@ -210,7 +213,9 @@ export class View {
     if (far(this.centre, spot) > NEAR_M) return void this.load(spot);
     const chosen = session.selection.get();
     await this.bring(spot);
-    if (chosen === session.selection.get() && this.mates.some(one => !this.isInPicture(one))) this.goToChosen();
+    // left where it is, an eye that is far from the middle would call the former table back, and what is chosen would be off it
+    const isAside = this.mates.some(one => !this.isInPicture(one)) || this.camera.strayed();
+    if (chosen === session.selection.get() && isAside) this.goToChosen();
   }
 
   /** Is this point of the view in the picture, clear of its edges and of what is written over it? */
@@ -220,12 +225,18 @@ export class View {
     return ahead > 0 && isBetween(left, 0, camera.width) && isBetween(down, top, camera.height - bottom);
   }
 
-  /** The point under a pixel, in the frame of DCS: on the ground, or at a height for what flies. Null off the table. */
-  pointAt(at, height = null) {
+  /**
+   * The point under a pixel, in the frame of DCS: on the ground, or at a height for what flies. Off the table, null, or with `isHeld` the
+   * closest one that is on it, near enough to its edge for the view to follow once it is put there.
+   */
+  pointAt(at, height = null, isHeld = false) {
     const { camera, centre } = this, { eye, stretch } = camera.frame, way = camera.ray(at);
     const metres = height === null ? camera.hitGround(way) : (height * stretch - eye[1]) / way[1];
     const [x, z] = [0, 2].map(axis => eye[axis] + way[axis] * metres);
-    return metres > 0 && camera.ground.table.holds(x, z) ? toDcs(centre, { x, z }) : null;
+    if (!(metres > 0)) return null;
+    if (camera.ground.table.holds(x, z)) return toDcs(centre, { x, z });
+    const within = value => clamp(value, 1 - TABLE_M / 2, TABLE_M / 2 - 1);
+    return isHeld ? toDcs(centre, { x: within(x), z: within(z) }) : null;
   }
 
   /** Where the chosen thing is, in the frame of DCS. */

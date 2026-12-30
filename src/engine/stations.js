@@ -35,6 +35,18 @@ const COVERS = { withinM: { plane: 42000, helicopter: 15000 }, withinDeg: { plan
 /** Beyond the reach of what it hunts, and within that of its missiles. */
 const SEAD = { beyondM: [6000, 14000], leastM: 12000, withoutTargetM: [22000, 32000], spreadDeg: 95, legM: [20000, 28000], offAxisDeg: 45,
   widerBy: [1, 1.8] };
+/**
+ * A racetrack straight across the way to what it is there for would show it to whoever looks at the map: two of them would cross on it. It
+ * leans to one side or the other, and its middle slides along it by a share of its length.
+ */
+const LEANS = { deg: 40, slide: 0.15 };
+/** How far from the place of its flight a racetrack still is of use to it: as a draw does it at once, and at the most. */
+export const TRACK = {
+  cap: { plane: { usualM: COVERS.withinM.plane, mostM: 75000 }, helicopter: { usualM: COVERS.withinM.helicopter, mostM: 32000 } },
+  seadM: 75000,
+};
+/** The middle of a racetrack halfway, and its length, as shares of the way. */
+const [HALFWAY, HALFWAY_LEG] = [[0.35, 0.45], 0.2];
 const HALFWAY_APART_M = 6000;
 /** An escort flies beside the others: helicopters keep in sight of one another. */
 const BESIDE_M = { plane: 4000, helicopter: 800 };
@@ -61,9 +73,11 @@ export function planCap(random, need) {
   const stages = [...(isServing ? CLOSER : [1]).map((share) => ({ ...first, apartM: share * apartM })), ...further];
   const route = bestTrack(need, stages.length, (stage) => {
     const { awayM, spreadDeg, apartM: leastM = 0 } = stages[stage];
-    const centre = travel(objective, enemyDeg + between(random, -spreadDeg, spreadDeg), between(random, ...awayM));
-    if (others.some((other) => distance(other, centre) < leastM)) return null;
-    return { centre, acrossDeg: headingTo(objective, centre) + 90, legM: between(random, ...legM) };
+    const abreast = travel(objective, enemyDeg + between(random, -spreadDeg, spreadDeg), between(random, ...awayM));
+    const track = leaning(random, { centre: abreast, acrossDeg: headingTo(objective, abreast) + 90, legM: between(random, ...legM) });
+    const metres = distance(objective, track.centre);
+    const isAside = metres < awayM[0] || metres > awayM[1] || others.some((other) => distance(other, track.centre) < leastM);
+    return isAside ? null : track;
   });
   if (!route) return null;
   const distanceM = distance(objective, route.centre);
@@ -81,10 +95,20 @@ export function planSead(random, need) {
   return bestTrack(need, SEAD.widerBy.length, (stage) => {
     const heading = home + between(random, -SEAD.spreadDeg, SEAD.spreadDeg) * SEAD.widerBy[stage];
     if (!stage && axesDeg.some((deg) => angleBetween(heading, deg) < SEAD.offAxisDeg)) return null;
-    const metres = hasTarget ? Math.max(SEAD.leastM, target.reachM) + between(random, ...SEAD.beyondM)
-      : between(random, ...SEAD.withoutTargetM);
-    return { centre: travel(target, heading, metres), acrossDeg: heading + 90, legM: between(random, ...SEAD.legM) };
+    const [reachM, [leastM, mostM]] = hasTarget ? [Math.max(SEAD.leastM, target.reachM), SEAD.beyondM] : [0, SEAD.withoutTargetM];
+    const beyondM = between(random, leastM, mostM);
+    const track = leaning(random, { acrossDeg: heading + 90, legM: between(random, ...SEAD.legM) });
+    // its nearest end stays out of there too, and the whole of it no further than it has to be: the others wait for them
+    const nearerM = track.legM / 2 * Math.sin(angleBetween(track.acrossDeg, heading + 90) * Math.PI / 180);
+    const abreast = travel(target, heading, reachM + Math.max(beyondM, leastM + nearerM));
+    return { ...track, centre: travel(abreast, track.acrossDeg, track.slideM) };
   });
+}
+
+/** The same racetrack, at an angle and a little to one side of what it is there for: `LEANS`. */
+function leaning(random, { centre, acrossDeg, legM }) {
+  const slideM = between(random, -LEANS.slide, LEANS.slide) * legM, leansDeg = acrossDeg + between(random, -LEANS.deg, LEANS.deg);
+  return { ...(centre && { centre: travel(centre, leansDeg, slideM) }), acrossDeg: leansDeg, legM, slideM };
 }
 
 /**
@@ -142,13 +166,16 @@ export function ownFire({ points, key, last }, circles) {
 }
 
 /**
- * Back and forth on the first half of the way to a place, for those who have no free sky any closer.
+ * Back and forth on the first half of the way to a place, for those who have no free sky any closer. Neither its line nor its length says
+ * where that place is.
  * @param {number} before how many are there already: each one is a little further to the side
  */
-export function planHalfway(need, place, before = 0) {
+export function planHalfway(random, need, place, before = 0) {
   const right = Math.ceil(before / 2) * HALFWAY_APART_M * (before % 2 ? 1 : -1);
-  const [a, centre, b] = [0.3, 0.4, 0.5].map((share) => offset({ x: need.base.x + (place.x - need.base.x) * share,
-    y: need.base.y + (place.y - need.base.y) * share }, headingTo(need.base, place), 0, right));
+  const wayDeg = headingTo(need.base, place), metres = distance(need.base, place);
+  const { centre, acrossDeg } = leaning(random, { centre: offset(need.base, wayDeg, between(random, ...HALFWAY) * metres, right),
+    acrossDeg: wayDeg, legM: metres * HALFWAY_LEG });
+  const [a, b] = [-1, 1].map((end) => travel(centre, acrossDeg, end * metres * HALFWAY_LEG / 2));
   return { ...routeBy(need, [a, b]), centre, isHalfway: true };
 }
 

@@ -64,11 +64,11 @@ function tooHeavy(tables, { category, type }, { mass, fuelKg }) {
 }
 
 /** The payload of one aircraft with what was asked, its fuel, and its mass at take-off. */
-function loaded(tables, { category, type }, unit, { pylons, fuelShare, ...counts }) {
+function loaded(tables, { category, type, there }, unit, { pylons, fuelShare, ...counts }) {
   const has = get(unit, 'payload'),
     payload = isTable(has) ? has : fromJS(newPayload(tables, category, type)),
     given = Object.fromEntries(Object.entries(counts).filter(([, value]) => value !== undefined));
-  if (pylons) requirePylons(tables, type, pylons);
+  if (pylons) requirePylons(tables, type, pylons, there);
   if (given.flare !== undefined || given.chaff !== undefined)
     requireDecoys(tables, category, type, { flare: numberOf(payload, 'flare'), chaff: numberOf(payload, 'chaff'), ...given });
   const fuelKg = fuelShare === undefined ? numberOf(payload, 'fuel') : fuelFor(typeInfo(tables, category, type), fuelShare),
@@ -122,12 +122,15 @@ export const setPayload = defineOp({
       { placements, wanted, category, type } = flightsOf(ctx, input),
       { flare, chaff, gun, evenIfTooHeavy = false } = input,
       load = { ...weaponsOf(tables, type, input), flare, chaff, gun },
+      // a weapon that our tables ignore passes from one aircraft of a flight to another, and to no other flight
+      mates = placements.flatMap(({ table }) => list(get(table, 'units'))).filter((unit) => get(unit, 'type') === type),
+      there = mates.map((unit) => pylonsIn(get(unit, 'payload'))),
       loads = [];
     let { state } = ctx;
     for (const placement of placements) {
       const table = mapUnits(placement.table, (unit) => {
         if (!wanted.has(get(unit, 'unitId'))) return null;
-        loads.push(loaded(tables, { category, type }, unit, load));
+        loads.push(loaded(tables, { category, type, there }, unit, load));
         return { payload: loads.at(-1).payload };
       });
       state = saveGroup(state, placement, table);
