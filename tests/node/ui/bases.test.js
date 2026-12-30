@@ -14,8 +14,8 @@ const idOf = (name) => syria.airfields.find((a) => a.name === name).id;
 
 function basesOf(type) {
   const store = createStore(blank(), { terrain: syria, tables });
-  const { ok, groupId, error } = store.run('add_flight', { side: 'blue', country: 'USA', type, count: 2, player: true, start: 'parkingCold',
-    airbaseId: idOf('Incirlik') });
+  const flight = { side: 'blue', country: 'CJTF Blue', type, count: 2, player: true, start: 'parkingCold', airbaseId: idOf('Incirlik') };
+  const { ok, groupId, error } = store.run('add_flight', flight);
   assert.ok(ok, JSON.stringify(error));
   return basesFor(store, groupById(store.state, groupId), 'both');
 }
