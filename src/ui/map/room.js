@@ -13,6 +13,7 @@ const RINGS_M = [...steps(100, 1000, 100), ...steps(1250, ROOM_M, 250)];
 const APART_M = 60;                    // from what is there already
 const ALONG_M = 50;
 const STRAIGHT_ON_DEG = 60;
+const NOBODY = new Set();
 
 /**
  * @typedef {{ x: number, y: number, isOnRoad?: boolean, path?: { x: number, y: number }[], headM?: number }} Spot  for a column: its path,
@@ -23,6 +24,8 @@ const STRAIGHT_ON_DEG = 60;
  * @property {(spot: Spot) => Iterable<{ op: string, input: Object }[]>} operationsAt  what to try at a place, the best first
  * @property {(terrain: Object, point: { x: number, y: number }) => Spot[]} [spotsFirst]  the places to try before all the others
  * @property {number} [apartM]  how far it stays from what is there already
+ * @property {Set<number>} [moved]  the units that go there: they do not stand in their own way
+ * @property {number} [withinM]  how far it is worth looking
  */
 
 /**
@@ -30,16 +33,18 @@ const STRAIGHT_ON_DEG = 60;
  * @param {Object} store @param {{ x: number, y: number }} point @param {Order} order
  * @returns {{ spot: Spot, operations: { op: string, input: Object }[] } | null}
  */
-export function closestRoom(store, point, { label, category, operationsAt, spotsFirst = () => [], apartM = APART_M }) {
+export function closestRoom(store, point, { label, category, operationsAt, spotsFirst = () => [], apartM = APART_M, moved = NOBODY,
+  withinM = Infinity }) {
   const { state, terrain } = store;
   if (!terrain) return null;
-  const isApart = apartFrom(state, point, apartM), stands = (kind, pos, how) => !groundProblem(terrain, kind, pos, how);
+  const isApart = apartFrom(state, point, apartM, moved), stands = (kind, pos, how) => !groundProblem(terrain, kind, pos, how);
   // the units of a template, which say where they are
   const fits = ({ input }) => (input.groups ?? []).every(piece => piece.units
     .every(({ pos, look }) => stands(piece.category, pos, { aircraft: Boolean(look), ship: Boolean(look) }) && isApart(pos)));
   const goes = operations => operations.every(fits) && store.run('apply_batch', { label, operations, dryRun: true }, label).ok;
   for (const spots of [spotsFirst(terrain, point), ringsAround(point)]) {
     for (const spot of spots) {
+      if (distance(spot, point) >= withinM) continue;
       if (!stands(category, spot, { road: spot.isOnRoad }) || !isApart(spot)) continue;
       for (const operations of operationsAt(spot)) if (goes(operations)) return { spot, operations };
     }
@@ -48,8 +53,8 @@ export function closestRoom(store, point, { label, category, operationsAt, spots
 }
 
 /** Nothing goes on top of what stands there: the same place is not offered twice. */
-function apartFrom(state, point, metres) {
-  const units = groups(state).flatMap(group => group.units).filter(unit => distance(unit, point) < 2 * ROOM_M);
+function apartFrom(state, point, metres, moved) {
+  const units = groups(state).flatMap(group => group.units).filter(unit => !moved.has(unit.id) && distance(unit, point) < 2 * ROOM_M);
   return place => units.every(unit => distance(unit, place) >= metres);
 }
 

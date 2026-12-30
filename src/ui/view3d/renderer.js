@@ -6,7 +6,8 @@ import { BOARD_M, GROWN_PX, MOST_GROWTH } from './camera.js';
 import { openGpu } from './gpu.js';
 import { AROUND_M, TABLE_M } from './ground.js';
 import {
-  buildingBox, buildingPlaces, groundMesh, pins, square, tableSides, things, treeCrown, treePlaces, unitPlaces,
+  buildingBox, buildingPlaces, farCrown, groundMesh, isInSight, pins, square, tableMesh, tableSides, things, treeCrown, treePlaces,
+  treesByParts, unitPlaces,
 } from './meshes.js';
 import {
   BOARD_FRAGMENT, BOARD_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, KINDS, NOTHING_FRAGMENT, PIN_FRAGMENT, PIN_PARTS, PIN_VERTEX, SKY_FRAGMENT,
@@ -20,8 +21,10 @@ const HAZE = [0.8, 0.82, 0.8];
 const SHADOW_PX = 2048, OUTDOOR_SHADOW_M = 220;
 const SHADOW_STEP = 1.35;                      // the fine shadow map is made again when the view is that much closer or further
 const SAMPLERS = ['uPicture', 'uNearShadow', 'uFarShadow'];
+const SIMPLE_M = 1500;                         // from there, a tree is a few pixels
 const FAINT = 0.38;                            // a pin behind a wall or a crest
 const PIN_CORNERS = 6;
+const TREE_M = 30;                             // no tree is wider or higher
 const NOTHING = { draw() {}, free() {} };
 
 /**
@@ -60,6 +63,7 @@ class Renderer {
     const { gpu, given } = this;
     this.lost = false;
     this.parts = {};
+    this.ahead = null;
     this.programs = {
       sky: gpu.program(SKY_VERTEX, SKY_FRAGMENT),
       thing: gpu.program(THING_VERTEX, THING_FRAGMENT, SAMPLERS),
@@ -69,7 +73,8 @@ class Renderer {
       thingDepth: gpu.program(THING_VERTEX, NOTHING_FRAGMENT),
       groundDepth: gpu.program(GROUND_VERTEX, NOTHING_FRAGMENT),
     };
-    this.shadows = { near: gpu.depthMap(SHADOW_PX), far: gpu.depthMap(SHADOW_PX) };
+    this.shadows = { near: gpu.depthMap(SHADOW_PX), still: gpu.depthMap(SHADOW_PX), far: gpu.depthMap(SHADOW_PX) };
+    this.unitParts = new Map();
     if (given.place) this.setPlace(given.place);
     if (given.country) this.setCountry(given.country);
     if (given.trees) this.setTrees(given.trees);
@@ -91,22 +96,69 @@ class Renderer {
     return places.length ? this.gpu.mesh(things(vertices, places)) : NOTHING;
   }
 
+  /** What draws a place: a name, how it is made, and the shadow maps that show it. @param {Place} place */
+  partsOf({ ground, buildings, picture }) {
+    const { gpu } = this, mesh = (grid, hidden) => {
+      const { lists, indices } = groundMesh(grid, hidden);
+      return gpu.mesh(lists, { indices });
+    };
+    const standing = onTable => this.many(buildingBox(), buildingPlaces(buildings.filter(building => building.onTable === onTable)));
+    return [
+      ['picture', () => gpu.picture(picture)],
+      ['table', () => this.table(ground.table), ['still', 'far']],
+      ['around', () => mesh(ground.around, (x, z) => ground.table.holds(x, z))],
+      ['sides', () => gpu.mesh(tableSides(ground.table))],
+      ['buildings', () => standing(true)],
+      ['farBuildings', () => standing(false)],
+    ];
+  }
+
+  /** The table: from close, what is in sight of it; from afar, all of it in less detail. */
+  table(grid) {
+    const { lists, indices, parts, far } = tableMesh(grid), whole = this.gpu.mesh(lists, { indices });
+    return {
+      parts,
+      draw: (view, stretch, simple) => (simple ? whole.draw(...far)
+        : parts.filter(({ box }) => isInSight(box, view, stretch)).forEach(({ from, count }) => whole.draw(from, count))),
+      free: whole.free,
+    };
+  }
+
+  /** The trees, by the parts of the table, with the simpler ones that are drawn from afar. */
+  wood(trees) {
+    const { ground } = this.given.place, all = this.many(farCrown(), treePlaces(trees, ground));
+    const parts = treesByParts(trees, TABLE_M).map((some, i) => {
+      const [west, east, low, high, north, south] = this.parts.table.parts[i].box;
+      return { box: [west - TREE_M, east + TREE_M, low, high + TREE_M, north - TREE_M, south + TREE_M],
+        mesh: this.many(treeCrown(), treePlaces(some, ground)) };
+    });
+    return {
+      draw: (view, stretch, simple) => (simple ? all.draw()
+        : parts.filter(({ box }) => isInSight(box, view, stretch)).forEach(({ mesh }) => mesh.draw())),
+      free: () => [all, ...parts.map(({ mesh }) => mesh)].forEach(mesh => mesh.free()),
+    };
+  }
+
+  /** Makes ahead what draws a place, piece by piece: putting it there is then the matter of one picture. */
+  async prepare(place, breathe) {
+    const ahead = { place, parts: {} };
+    this.ahead = ahead;
+    for (const [name, make] of this.partsOf(place)) {
+      await breathe();
+      if (this.lost || this.ahead !== ahead) return;             // the device took it back, or another place comes
+      ahead.parts[name] = make();
+    }
+  }
+
   /** @param {Place} place */
   setPlace(place) {
-    const { gpu, given } = this, { ground, buildings, picture } = place;
+    const { given, ahead } = this, made = ahead?.place === place ? ahead.parts : {};
+    this.ahead = null;
     given.place = place;
     given.country = null;
     this.put('countryPicture', NOTHING);
-    const table = groundMesh(ground.table), around = groundMesh(ground.around, (x, z) => ground.table.holds(x, z));
-    this.put('table', gpu.mesh(table.lists, table), ['near', 'far']);
-    this.put('around', gpu.mesh(around.lists, around));
-    this.put('sides', gpu.mesh(tableSides(ground.table)));
-    this.put('frame', gpu.mesh(square(BOARD_M)));
-    this.put('picture', gpu.picture(picture));
-    for (const [name, onTable] of [['buildings', true], ['farBuildings', false]]) {
-      const some = buildings.filter(building => building.onTable === onTable);
-      this.put(name, this.many(buildingBox(), buildingPlaces(some)));
-    }
+    for (const [name, make, shadows] of this.partsOf(place)) this.put(name, made[name] ?? make(), shadows);
+    if (!this.parts.frame) this.put('frame', this.gpu.mesh(square(BOARD_M)));
   }
 
   /** The map of the country around the table. @param {HTMLCanvasElement} picture */
@@ -117,15 +169,23 @@ class Renderer {
 
   setTrees(trees) {
     this.given.trees = trees;
-    this.put('trees', this.many(treeCrown(), treePlaces(trees, this.given.place.ground)), ['near', 'far']);
+    this.put('trees', this.wood(trees), ['still', 'far']);
   }
 
-  /** @param {import('./units.js').ViewUnit[]} units @param {(side: string) => number[]} colourOf */
+  /** Only those that are not the same as before are given to the card. @param {import('./units.js').ViewUnit[]} units
+   *  @param {(side: string) => number[]} colourOf */
   setUnits(units, colourOf) {
     const { gpu, given } = this, { ground } = given.place;
     Object.assign(given, { units, colourOf });
-    this.put('units', [...new Set(units.map(({ shape }) => shape))].map(shape => this.many(shape.vertices,
-      unitPlaces(units.filter(one => one.shape === shape), ground, colourOf))), ['near']);
+    const before = this.unitParts, now = new Map();
+    for (const shape of new Set(units.map(one => one.shape))) {
+      const mine = units.filter(one => one.shape === shape), old = before.get(shape);
+      const isSame = old?.ground === ground && old.units.length === mine.length && old.units.every((one, i) => one === mine[i]);
+      now.set(shape, isSame ? old : { units: mine, ground, part: this.many(shape.vertices, unitPlaces(mine, ground, colourOf)) });
+    }
+    for (const [shape, old] of before) if (now.get(shape) !== old) old.part.free();
+    this.unitParts = now;
+    this.shadows.near.shown = null;
     this.put('pins', units.length ? gpu.mesh(pins(units, colourOf), { corners: PIN_CORNERS }) : NOTHING);
   }
 
@@ -139,8 +199,10 @@ class Renderer {
 
   /**
    * @param {import('./camera.js').Frame} frame
-   * @param {{ chosen: number, ring: number[], range: number[], rangeColour: number[], pixel: number }} marks  `chosen`: the place of the
-   *   chosen unit in the list, or -1; `ring`, `range`: x, z, radius, and 0 for none; `pixel`: how many of the canvas make one of the page
+   * @param {{ chosen: number, ring: number[], range: number[], rangeColour: number[], pixel: number,
+   *   quick: boolean }} marks  `chosen`: the place of the
+   *   chosen unit in the list, or -1; `ring`, `range`: x, z, radius, and 0 for none; `pixel`: how many of the canvas make one of the page;
+   *   `quick`: less detail, for a slow device where something moves
    */
   draw(frame, marks) {
     if (this.lost) return;
@@ -150,13 +212,16 @@ class Renderer {
     gl.viewport(0, 0, width, height);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     this.drawSky(frame);
+    parts.picture.sharpen(!marks.quick);                        // first: it takes the place of a texture
     gpu.bind([parts.picture.texture, shadows.near.texture, shadows.far.texture]);
     const light = { uView: frame.matrix, uStretch: frame.stretch, uNearSun: shadows.near.sun, uFarSun: shadows.far.sun, uSun: SUN,
-      uEye: frame.eye, uHaze: HAZE, uOutdoors: outdoors, uHazeM: frame.hazeM };
-    this.drawThings(programs.thing, { ...light, ...growthOf(frame) }, { units: true, far: outdoors > 0 });
+      uEye: frame.eye, uHaze: HAZE, uOutdoors: outdoors, uHazeM: frame.hazeM, uQuick: marks.quick ? 1 : 0 };
+    const simple = outdoors === 0 && frame.distanceM > SIMPLE_M;
+    this.drawThings(programs.thing, { ...light, ...growthOf(frame) }, { far: outdoors > 0, simple });
+    this.drawUnits(programs.thing);
     programs.ground.use(light, { uHalf: HALF_M, uPictured: 1, uChosen: marks.ring, uRange: marks.range, uRangeColour: marks.rangeColour,
       uAccent: given.colours.accent, uCountry: given.place.country });
-    parts.table.draw();
+    parts.table.draw(frame.matrix, frame.stretch, simple);
     if (outdoors > 0) {
       if (given.country) gpu.bind([parts.countryPicture.texture]);
       programs.ground.set({ uHalf: AROUND_M / 2, uPictured: given.country ? 1 : 0 });
@@ -177,19 +242,21 @@ class Renderer {
     gl.enable(gl.DEPTH_TEST);
   }
 
-  /** The buildings, the trees, the units: what is closed shows its outside only. */
-  drawThings(program, uniforms, { units, far }) {
+  /** The buildings and the trees: what is closed shows its outside only. @param {{ far: boolean, simple: boolean }} how */
+  drawThings(program, uniforms, { far, simple }) {
     const { parts, gpu: { gl } } = this;
     program.use(uniforms, { uKind: KINDS.building });
     gl.enable(gl.CULL_FACE);
     parts.buildings.draw();
     if (far) parts.farBuildings.draw();
     program.set({ uKind: KINDS.tree });
-    parts.trees.draw();
+    parts.trees.draw(uniforms.uView, uniforms.uStretch, simple);
     gl.disable(gl.CULL_FACE);
-    if (!units) return;
+  }
+
+  drawUnits(program) {
     program.set({ uKind: KINDS.unit });
-    for (const some of parts.units) some.draw();
+    for (const { part } of this.unitParts.values()) part.draw();
   }
 
   drawBoard(light) {
@@ -222,7 +289,7 @@ class Renderer {
 
   // ---- shadows
 
-  /** Two maps: one follows the eye, the other holds the table. Each is made again only when what it shows changes. */
+  /** One map follows the eye, the other holds the table. Each is made again only when what it shows changes. */
   drawShadows(frame) {
     const { outdoors, stretch, eye, direction, target, distanceM, width, height } = frame, outside = outdoors > 0.5;
     const relief = this.given.place.ground.reliefM * stretch, wide = Math.max(1, width / height * 0.8);
@@ -230,29 +297,52 @@ class Renderer {
     const half = SHADOW_STEP ** Math.ceil(Math.log(wanted) / Math.log(SHADOW_STEP)), grid = half * 0.2;
     // from a unit, the target is a direction: the shadows are for what is in front of it
     const middle = outside && distanceM < 101 ? add(eye, times([direction[0], 0, direction[2]], OUTDOOR_SHADOW_M * 0.77)) : target;
-    const growthStep = outside ? 0 : Math.round(Math.log(distanceM) * 7);
-    this.drawShadow('near', frame, { middle: middle.map(value => Math.round(value / grid) * grid), half, deep: half + relief + 300,
-      key: growthStep });
-    this.drawShadow('far', frame, { middle: [0, relief / 2, 0], half: HALF_M * 1.5 + relief * 0.3, deep: HALF_M * 2 + relief + 300,
-      key: 0 });
+    const growthStep = outside ? 0 : Math.round(Math.log(distanceM) * 7), { still, near, far } = this.shadows;
+    const around = { middle: middle.map(value => Math.round(value / grid) * grid), half, deep: half + relief + 300 };
+    const simple = !outside && distanceM > SIMPLE_M;
+    if (this.takeShadow(still, stretch, around, simple)) near.shown = null;
+    this.addUnits(still, near, frame, growthStep);
+    this.takeShadow(far, stretch, { middle: [0, relief / 2, 0], half: HALF_M * 1.5 + relief * 0.3, deep: HALF_M * 2 + relief + 300 }, true);
   }
 
-  drawShadow(name, frame, { middle, half, deep, key }) {
-    const { gpu, programs, parts, shadows } = this, { gl } = gpu, map = shadows[name], { stretch } = frame;
-    const now = [...middle, half, stretch, key].join();
-    if (map.shown === now) return;
+  /** The shadows of what does not move. @returns {boolean}  were they made again? */
+  takeShadow(map, stretch, { middle, half, deep }, simple) {
+    const { programs, parts, gpu: { gl } } = this, now = [...middle, half, stretch].join();
+    if (map.shown === now) return false;
     map.shown = now;
     const view = looking(middle, FROM_SUN), step = half / (SHADOW_PX / 2);
     for (const i of [12, 13]) view[i] = Math.round(view[i] / step) * step;      // the edges of the shadows do not tremble
     map.sun = multiply(parallel(half, deep), view);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, map.frame);
+    this.intoShadow(map, () => {
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      this.drawThings(programs.thingDepth, { uView: map.sun, uStretch: stretch }, { far: false, simple });
+      programs.groundDepth.use({ uView: map.sun, uStretch: stretch });
+      parts.table.draw(map.sun, stretch, simple);
+    });
+    return true;
+  }
+
+  /** The units over it, in a map of their own: while one of them moves, the rest is copied and not made again. */
+  addUnits(still, near, frame, growthStep) {
+    if (near.shown === growthStep) return;
+    const { programs, gpu: { gl } } = this, corners = [0, 0, SHADOW_PX, SHADOW_PX];
+    Object.assign(near, { shown: growthStep, sun: still.sun });
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, still.frame);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, near.frame);
+    gl.blitFramebuffer(...corners, ...corners, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    this.intoShadow(near, () => {
+      programs.thingDepth.use({ uView: near.sun, uStretch: frame.stretch, ...growthOf(frame) });
+      this.drawUnits(programs.thingDepth);
+    });
+  }
+
+  intoShadow({ frame }, draw) {
+    const { gl } = this.gpu;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.viewport(0, 0, SHADOW_PX, SHADOW_PX);
-    gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(2, 5);
-    this.drawThings(programs.thingDepth, { uView: map.sun, uStretch: stretch, ...growthOf(frame) }, { units: name === 'near', far: false });
-    programs.groundDepth.use({ uView: map.sun, uStretch: stretch });
-    parts.table.draw();
+    draw();
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }

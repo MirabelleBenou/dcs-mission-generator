@@ -10,9 +10,10 @@ const LIGHT = `
 uniform sampler2DShadow uNearShadow, uFarShadow;
 uniform mat4 uNearSun, uFarSun;
 uniform vec3 uSun, uEye, uHaze;
-uniform float uOutdoors, uHazeM;
+uniform float uOutdoors, uHazeM, uQuick;     // uQuick: on a slow device, while something moves
 
 float lookUp(sampler2DShadow map, vec3 at) {
+  if (uQuick > .5) return texture(map, at);
   float light = 0.;
   for (int i = 0; i < 4; i++) light += texture(map, vec3(at.xy + vec2(float(i & 1) - .5, float(i >> 1) - .5) * 7e-4, at.z));
   return light * .25;

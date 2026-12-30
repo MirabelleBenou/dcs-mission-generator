@@ -3,7 +3,8 @@ import { el } from '../dom.js';
 import { listenToHands } from './hands.js';
 import { createRenderer } from './renderer.js';
 
-const COARSE = 0.55, SLOW_MS = 42, QUICK_MS = 24;       // on a slow device, fewer pixels as long as something moves
+const GLIDE_PX = 620, LONGEST_MS = 100;                  // in a second; after a longer pause, it does not jump
+const COARSE = [0.55, 0.4], SLOW_MS = 38, QUICK_MS = 24; // on a slow device, fewer pixels as long as something moves
 const calmly = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** No circle around a unit, none for a range, no unit chosen. */
@@ -12,13 +13,17 @@ export const NO_MARKS = Object.freeze({ ring: [0, 0, 0, 0], range: [0, 0, 0, 0],
 /** Does the user want no movement? For the camera. */
 export const calm = () => calmly.matches;
 
+const nothing = () => null;
+
 export class Stage {
   /**
-   * @param {{ marks: () => Object, onDrawn?: () => void, tap?: (at: [number, number]) => void }} parts  `marks`: what the renderer adds to
-   *   the scene, without `pixel`; `onDrawn`: a picture is there, `camera.frame` says from where
+   * @param {{ marks: () => Object, onDrawn?: () => void, tap?: Function, hold?: Function, hover?: Function, keys?: HTMLElement }} parts
+   *   `marks`: what the renderer adds to the scene, without `pixel`; `onDrawn`: a picture is there, `camera.frame` says from where; the
+   *   others: see hands.js
    */
-  constructor({ marks, onDrawn = () => {}, tap = () => {} }) {
-    Object.assign(this, { marks, onDrawn, tap, camera: null, renderer: null, planned: 0, share: 1, pace: 0, last: 0, gone: false });
+  constructor({ marks, onDrawn = nothing, tap = nothing, hold = nothing, hover = nothing, keys }) {
+    Object.assign(this, { marks, onDrawn, tap, hold, hover, keys, camera: null, renderer: null, planned: 0, share: 1, pace: 0, last: 0,
+      gone: false, gliding: null });
     this.canvas = el('canvas', { tabindex: 0, role: 'application' });
   }
 
@@ -30,7 +35,8 @@ export class Stage {
       console.error(error);
     }
     if (!this.renderer) return false;
-    this.hands = listenToHands(this.canvas, { camera: () => this.camera, redraw: () => this.redraw(), tap: this.tap });
+    this.hands = listenToHands(this.canvas, { camera: () => this.camera, redraw: () => this.redraw(),
+      glide: way => this.glide(way), tap: this.tap, hold: this.hold, hover: this.hover, keys: this.keys });
     return true;
   }
 
@@ -44,15 +50,39 @@ export class Stage {
     this.redraw();
   }
 
+  /** Slides the ground that way, until it is told to stop. @param {number[] | null} way  as in ARROWS of hands.js */
+  glide(way) {
+    if (way && this.gliding) Object.assign(this.gliding, { way });
+    else this.gliding = way && { way, since: performance.now() };
+    if (!way) return;
+    this.camera.settle();
+    this.redraw();
+  }
+
+  goOn(now) {
+    const { way, since } = this.gliding, far = GLIDE_PX * Math.min(LONGEST_MS, Math.max(0, now - since)) / 1000;
+    this.gliding.since = now;
+    this.camera.slide(way[0] * far, way[1] * far);
+  }
+
+  /** Where a finger is, in pixels of the canvas. @param {PointerEvent} event @returns {[number, number]} */
+  placeOf({ clientX, clientY }) {
+    const { left, top } = this.canvas.getBoundingClientRect();
+    return [clientX - left, clientY - top];
+  }
+
   draw(now) {
+    this.hands.follow();                       // what it changes is in this picture, and asks for no other
     this.planned = 0;
-    const { camera, canvas, hands } = this, { width, height } = camera, moving = hands.busy || camera.journey !== null;
+    if (this.gliding) this.goOn(now);
+    const { camera, canvas, hands, gliding } = this, { width, height } = camera;
+    const moving = hands.busy || gliding !== null || camera.journey !== null;
     const pixel = Math.min(2, devicePixelRatio || 1) * this.shareOfPixels(moving, now);
     const [across, down] = [width, height].map(size => Math.max(1, Math.round(size * pixel)));
     if (canvas.width !== across || canvas.height !== down) Object.assign(canvas, { width: across, height: down });
-    this.renderer.draw(camera.compute(now), { ...this.marks(), pixel });
+    this.renderer.draw(camera.compute(now), { ...this.marks(), pixel, quick: this.share < 1 });
     this.onDrawn();
-    if (camera.journey || (this.share < 1 && !hands.busy)) this.redraw();
+    if (gliding || camera.journey || (this.share < 1 && !hands.busy)) this.redraw();
   }
 
   shareOfPixels(moving, now) {
@@ -61,7 +91,9 @@ export class Stage {
     if (!moving) this.share = 1;
     else if (took < 400) {
       this.pace += (took - this.pace) * 0.2;
-      this.share = this.pace > SLOW_MS ? COARSE : this.pace < QUICK_MS ? 1 : this.share;
+      const next = COARSE.find(share => share < this.share);
+      if (this.pace > SLOW_MS && next) Object.assign(this, { share: next, pace: (SLOW_MS + QUICK_MS) / 2 });
+      else if (this.pace < QUICK_MS) this.share = 1;
     }
     return this.share;
   }

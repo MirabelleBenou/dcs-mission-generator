@@ -26,8 +26,18 @@ const HEAVY_M = 28;                            // a plane as long as this has en
  * @property {{ key: string, kind: string, vertices: Float32Array, heightM: number, radiusM: number }} shape
  */
 
-/** The units of the mission that stand or fly over the table. @param {import('../../core/state.js').State} state */
-export const unitsOnTable = (state, tables, centre, ground) => unitsOf(groups(state), tables, centre, ground);
+/**
+ * The units of the mission that stand or fly over the table.
+ * @param {import('../../core/state.js').State} state
+ * @param {WeakMap<Object, ViewUnit[]>} [known]  those of the groups that were seen before on this table: a view of the core that is
+ *   the same has the same units
+ */
+export function unitsOnTable(state, tables, centre, ground, known = new WeakMap()) {
+  return groups(state).flatMap(group => {
+    if (!known.has(group)) known.set(group, unitsOf([group], tables, centre, ground));
+    return known.get(group);
+  });
+}
 
 /**
  * The units of some groups, those that are over the table.

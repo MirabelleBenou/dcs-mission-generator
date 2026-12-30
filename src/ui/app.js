@@ -8,6 +8,8 @@
  * @property {Object|null} terrain   the terrain of the theatre: what openTerrain returns (section 7); null until it is there
  * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
  * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
+ * @property {boolean} view3d        the view in 3D lies over the map
+ * @property {(open: boolean) => void} setView3d
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
  * @property {(changes: Partial<Work>) => void} setWork
  * @property {() => boolean} isTouched   was the open mission changed since its file was opened?
@@ -52,6 +54,7 @@ export function createApp({ sayRefusal, pickTarget } = {}) {
     terrain: null,
     panel: 'mission',
     onMap: false,
+    view3d: false,
     openMission(store, { id = newId(), fileName = '', file = fileBriefing(store.state), touched = false, intel = file.intel ?? 'known',
       lang = file.lang, side = file.side, ownBriefing = null, layersFor } = {}) {
       app.store = store;
@@ -86,6 +89,10 @@ export function createApp({ sayRefusal, pickTarget } = {}) {
     },
     setWork(changes) {
       app.work = { ...app.work, ...changes };
+      tell('view');
+    },
+    setView3d(open) {
+      app.view3d = open;
       tell('view');
     },
     show(view) {

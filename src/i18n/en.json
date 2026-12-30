@@ -2011,7 +2011,13 @@
 
  "command.view3d": "See in 3D",
  "view3d.title": "View in 3D",
- "view3d.canvas": "View in 3D. Arrows: turn; with Shift: move; + and −: closer, further; Escape: go back.",
+ "view3d.canvas": "View in 3D. Arrows: move; with Shift: turn; + and −: closer, further; Escape: back.",
+ "view3d.parked": "On the apron of its base: change it on the map.",
+ "view3d.pad": "Move the view",
+ "view3d.up": "Go forward",
+ "view3d.left": "Go left",
+ "view3d.right": "Go right",
+ "view3d.down": "Go back",
  "view3d.close": "Close the view in 3D",
  "view3d.north": "North up",
  "view3d.stretch": "Exaggerate the relief",
@@ -2035,9 +2041,7 @@
  "view3d.altitude.flying": "altitude {altitude}, {above} above the ground",
  "view3d.range": "range {range}",
  "view3d.fromUnit": "From the unit",
- "view3d.fromHelicopter": "From a helicopter",
  "view3d.back": "Back to the table",
- "view3d.distance": "Distance of the helicopter",
 
  "view3d.building": "Building of the map",
  "view3d.building.source": "Footprint read on the F10 map.",
@@ -2047,11 +2051,6 @@
 
  "view3d.looking": "Looking {heading}",
  "view3d.overUnit": "{up} above the unit",
- "view3d.inSight": "Unit in sight",
- "view3d.hidden.building": "Hidden by a building",
- "view3d.hidden.ground": "Hidden by the ground",
- "view3d.hidden.trees": "Hidden by trees",
- "view3d.fromThere": "from {heading}, {distance} away, {up} above the ground",
 
  "view3d.realSize": "Units at their size",
  "view3d.grown": "Units grown ×{times}",

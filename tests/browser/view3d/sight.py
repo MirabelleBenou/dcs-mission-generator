@@ -139,8 +139,46 @@ class Page:
     def text(self, key, **values):
         return re.sub(r'\{(\w+)\}', lambda m: str(values[m[1]]), self.texts[key])
 
-    def click(self, dx=0, dy=0):
-        """A tap at some pixels from the middle of the view."""
-        box = self.view.bounding_box()
+    def click(self, dx=0, dy=None):
+        """A tap at some pixels from the middle of the view; without `dy`, in the middle of what the editing bar leaves of it."""
+        box, bar = self.view.bounding_box(), self.page.locator('.mg-tools').bounding_box()
+        dy = dy if dy is not None else (bar['y'] - box['y'] - box['height']) / 2 if bar else 0
         self.page.mouse.click(box['x'] + box['width'] / 2 + dx, box['y'] + box['height'] / 2 + dy)
         return self.still()
+
+    # ---- by hand
+
+    def foot(self):
+        """Where the chosen thing stands on the page: its handle starts there."""
+        box, at = self.view.bounding_box(), self.view.locator('.mg-3d-stem').get_attribute('style')
+        x, y = map(float, re.search(r'translate\((-?[\d.]+)px, (-?[\d.]+)px\)', at).groups())
+        return box['x'] + x, box['y'] + y
+
+    def handle(self):
+        box = self.view.locator('.mg-3d-turn').bounding_box()
+        return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+    def press_at(self, x, y, button='left'):
+        self.page.mouse.move(x, y)
+        self.page.mouse.down(button=button)
+
+    def move(self, x, y, steps=8):
+        self.page.mouse.move(x, y, steps=steps)
+
+    def release(self, button='left'):
+        self.page.mouse.up(button=button)
+        return self.still()
+
+    def fingers(self, kind, *points):
+        """'touchStart', 'touchMove' or 'touchEnd', with where the fingers are."""
+        self.touches = getattr(self, 'touches', None) or self.page.context.new_cdp_session(self.page)
+        self.touches.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y} for x, y in points]})
+
+    def message(self):
+        return self.page.locator('#toast').inner_text()
+
+    def places(self, group):
+        return [(unit['x'], unit['y']) for unit in self.units(group)]
+
+    def groups(self):
+        return self.run('list_objects', kind='group', limit=50)['items']

@@ -122,8 +122,11 @@ export function listenToHands({ hold, frame, tap, nudge }) {
   listenToKeys(container, tap, nudge);
 }
 
-/** Enter taps the mark that has the focus; the arrows move it, and the whole press is one gesture. */
-function listenToKeys(container, tap, nudge) {
+/**
+ * Enter taps the mark that has the focus; the arrows move it, and the whole press is one gesture.
+ * @param {HTMLElement} container  of the marks @param {Hands['tap']} tap @param {Hands['nudge']} nudge
+ */
+export function listenToKeys(container, tap, nudge) {
   let press = null;
   const end = () => {
     press?.nudge?.end();

@@ -24,6 +24,13 @@ Between two releases, the page shows its build number at the foot of the panel �
 - **Loadout…**: a window shows the aircraft from the front, with what hangs under each pylon and its name. Touch a pylon, on the drawing, on its button or in the list, and choose among what DCS takes there, by family, with a search and the masses. The opposite pylon follows if you want. A weapon that does not go with another one says which, and choosing it takes the other off; the pylon that was emptied says why. The mass at take-off, the fuel, the flares, the chaff and the rounds are under the aircraft. **Start from** a ready loadout, from another aircraft of the flight, or from nothing; undo and redo are in the window.
 - The drawings are by **Goldwolf** (DCS Reference Guide), used with his permission: 33 of them, for 45 types of DCS, and for close variants such as the other Mirage F1. An aircraft without a drawing has the same window with its pylons in a row.
 - The sheet of a flight shows its aircraft in small, with its loadout and its mass, in the place of the list of its pylons.
+- **The view in 3D is a place to work.** Drag a unit, a group or a site with the finger or the mouse, turn it by its handle, undo and redo in the window: the gestures, the refusals and the steps of undo are those of the map.
+- **Place in 3D**: the editing bar is in the window. Take a unit, a template or a building and touch the ground; “Delete” takes away what is in hand.
+- **The view in 3D moves**: two fingers, the right button, Shift and drag, the arrows on the screen or on the keyboard slide the ground, and the ground goes on beyond the first three kilometres.
+- **A place that is refused at the end of a drag** offers the closest one that takes the same thing, on the map as in 3D.
+- In the view in 3D, the arrows of the keyboard slide the ground, and turn the view with the Shift key: it was the other way round.
+- The view in 3D asks less of a slow device: about twice as many pictures a second while something moves.
+- In the view in 3D, the view from a helicopter, with its distance. The view from the unit stays.
 
 ## MG-V0.5.0 — 2026-12-30
 

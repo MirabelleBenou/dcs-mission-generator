@@ -6,11 +6,12 @@ const BESIDE_PX = 18, ABOVE_PX = 22, OVER_FINGER_PX = 56, EDGE_PX = 8;
 
 /**
  * @typedef {(spot: { x: number, y: number, finger?: boolean } | null, text?: string | null, refused?: boolean) => void} Hint
- *   `spot`: in pixels of the map, and whether a finger is there: the words stand above it, a mouse has them beside its arrow
+ *   `spot`: in pixels of the container, and whether a finger is there: the words stand above it, a mouse has them beside its arrow
+ * @param {HTMLElement} [container]  where the hand is: the map, or the view in 3D
  * @returns {Hint}  to call with null once the hand is gone
  */
-export function createHint() {
-  const element = el('div', { class: 'mg-hint', hidden: true, 'aria-hidden': 'true' }), container = map().getContainer();
+export function createHint(container = map().getContainer()) {
+  const element = el('div', { class: 'mg-hint', hidden: true, 'aria-hidden': 'true' });
   container.append(element);
   return (spot, text, refused = false) => {
     element.hidden = !spot || !text;

@@ -2011,7 +2011,13 @@
 
  "command.view3d": "Voir en 3D",
  "view3d.title": "Vue en 3D",
- "view3d.canvas": "Vue en 3D. Flèches : tourner ; avec Maj : déplacer ; + et − : approcher, éloigner ; Échap : revenir.",
+ "view3d.canvas": "Vue en 3D. Flèches : déplacer ; avec Maj : tourner ; + et − : approcher, éloigner ; Échap : revenir.",
+ "view3d.parked": "Au parking de sa base : changez-la sur la carte.",
+ "view3d.pad": "Déplacer la vue",
+ "view3d.up": "Avancer",
+ "view3d.left": "Aller à gauche",
+ "view3d.right": "Aller à droite",
+ "view3d.down": "Reculer",
  "view3d.close": "Fermer la vue en 3D",
  "view3d.north": "Nord en haut",
  "view3d.stretch": "Exagérer le relief",
@@ -2035,9 +2041,7 @@
  "view3d.altitude.flying": "altitude {altitude}, {above} au-dessus du sol",
  "view3d.range": "portée {range}",
  "view3d.fromUnit": "Vu de l’unité",
- "view3d.fromHelicopter": "Vu d’un hélicoptère",
  "view3d.back": "Retour à la table",
- "view3d.distance": "Distance de l’hélicoptère",
 
  "view3d.building": "Bâtiment du décor",
  "view3d.building.source": "Emprise lue sur la carte F10.",
@@ -2047,11 +2051,6 @@
 
  "view3d.looking": "Regard au {heading}",
  "view3d.overUnit": "{up} au-dessus de l’unité",
- "view3d.inSight": "Unité en vue",
- "view3d.hidden.building": "Masquée par un bâtiment",
- "view3d.hidden.ground": "Masquée par le relief",
- "view3d.hidden.trees": "Masquée par des arbres",
- "view3d.fromThere": "depuis le {heading}, à {distance}, {up} au-dessus du sol",
 
  "view3d.realSize": "Unités à leur taille",
  "view3d.grown": "Unités grossies ×{times}",

@@ -487,7 +487,7 @@ Those of the flights are in `src/core/flight-checks.js`. `RUNWAY_SHORT` (`base`,
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts, outputs and commands on the map: **the only file where a part is plugged in** |
 | `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'offer', 'terrain', 'view'; nothing during a gesture |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'offer', 'terrain', 'view'; nothing during a gesture. `view3d`, `setView3d(open)`: the view in 3D lies over the map |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, slider, choice, list, window, confirmation, message. The `body` of a section may be a function: it is called when the section first opens |
 | `src/ui/i18n.js` | `t('key', { n })` |
@@ -539,7 +539,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `touch.js` | what a touch on a mark chooses |
 | `contour.js` | the line around what is in hand; it can be touched, and is the whole |
 | `handles.js` | the points of the route in hand, and what turns it; a point that lies on its own group gives way to it, unless the points are in hand |
-| `gestures.js` | what a drag does: one operation of the core, run again at each step |
+| `gestures.js` | what a drag does, on the map and in the view in 3D: one operation of the core, run again at each step; when it ends where nothing goes, the closest place that takes what is moved is offered |
 | `hint.js` | the words next to the hand: how far it went and where to (`wayText` of `src/ui/units.js`), or why it cannot go there |
 | `place.js` | `put(app, pos, order)`, for each tool that puts something: tries the place turned one way and another, then offers the closest one |
 | `room.js` | where something that was refused could go, within 3 km: rings around the place, and before them the roads for a column. The operation itself decides, in a dry run; pure |
@@ -554,20 +554,26 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `several.js`, `carried.js`, `frame.js` | what a drag does to several groups, the picture of them that goes along, the frame that takes them |
 | `tools/` | the six tools |
 
-**The view in 3D** — `src/ui/view3d/`. It lies over the map and shows three kilometres around the chosen thing, or around the middle of the map: the relief of DCS, the map that is shown, the buildings, the units. It reads the state and the session, and changes nothing but `session.selection`; when what is chosen is not on its table, it goes there. WebGL 2, without a library; no picture is drawn while nothing moves, and closing it gives the context back.
+**The view in 3D** — `src/ui/view3d/`. It lies over the map and shows three kilometres around the chosen thing, or around the middle of the map: the relief of DCS, the map that is shown, the buildings, the units. When what is chosen is not on its table, it goes there. WebGL 2, without a library; no picture is drawn while nothing moves, and closing it gives the context back.
+
+*One logic, two views.* The view changes the mission by the gestures, the tools and the bar of the map, and adds only the point of the ground that is under the finger (`view.pointAt`): `edit.js` gives it to `createGestures` of `src/ui/map/gestures.js`, which runs the operation, says the refusals and makes one step of undo, and to `tapGround`, which is the tool in hand. What decides of a move belongs there, never here. `app.view3d` says that the view is open: the bar then keeps the tools that have `in3d`, without what only the map shows (routes, bases, several groups), and the map waits for the end of a gesture to be drawn. The mode is that of the map: in « Read », a drag turns the view.
+
+*The ground goes on.* `camera.strayed()` says when a hand has slid far enough; the view then gathers the next table (`bring`) while one goes on sliding on this one, in pieces of 8 ms (`breath.js`), has its meshes and its picture made ahead (`renderer.prepare`), and puts it under an eye that does not move (`changeTable`): its centre is a whole number of steps of the grids away, so that the same points have the same heights. Nothing is changed under a gesture. While something moves on a slow device, `stage.js` asks for fewer pixels, and the renderer for less detail (`quick`); only the parts of the table that are in sight are drawn, and the shadows of what does not move are kept.
 
 | file | what it holds |
 |---|---|
 | `command.js`, `view.js` | the command on the map; the view: what it follows, what is done in it |
+| `edit.js`, `handles.js` | what one changes in it, with the gestures and the tools of the map; the handle that turns, the place that is offered |
 | `place.js` | what does not move: gathers the ground, its map, its buildings, its woods, and says what is lacking |
 | `ground.js`, `buildings.js`, `trees.js`, `units.js` | each of them in the frame of the view: x east, y up, z south, metres from its centre; pure |
 | `sight.js` | is a unit in sight, and what hides it; pure |
-| `camera.js`, `vectors.js` | around the table, from a unit, from a helicopter; pure |
+| `camera.js`, `vectors.js` | around the table, from a unit; pure |
 | `shape.js`, `models-ground.js`, `models-air.js` | the brush, and the volumes made with it; pure |
 | `picture.js`, `board.js` | the canvases that lie on the table and around it |
 | `stage.js` | the canvas, what draws on it, the eye and the hands, and when a picture is drawn: the window of the templates uses it too |
 | `renderer.js`, `meshes.js`, `shaders.js`, `gpu.js` | one picture: what is drawn, from which numbers, by which programs, through WebGL |
-| `hands.js`, `labels.js`, `card.js` | the finger, the mouse and the keys; the names; the words |
+| `hands.js`, `pad.js`, `labels.js`, `card.js` | the finger, the mouse and the keys; the arrows on the screen; the names; the words |
+| `breath.js` | long work in short pieces |
 
 `rp_ground.js` gives it `reliefAround(centre, sideM)`, the altitudes of the relief tiles, and `pictureOfGround(centre, sideM, sizePx)`, the map that is shown as a picture with the north of DCS up; both answer null without a network. The view then takes `terrain.altitudeM`, or a flat ground, and says so.
 
