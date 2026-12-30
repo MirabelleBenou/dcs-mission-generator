@@ -12,6 +12,7 @@
  * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[], newKey: string,
  *   isForAll: boolean }[] }} Briefing  `newKey`: that of the next line that somebody adds to the section; `isForAll`: both sides read it
  */
+import { carrierLines } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { executionLines, flightLines, frequencyLines, teamLines, timingLines } from './briefing_flights.js';
 import { weatherLines } from './briefing_weather.js';
@@ -282,12 +283,13 @@ function contextLines({ theatre, date, startS, objective, airfields, isTraining 
 
 function situationLines(picture, words) {
   const { objective, friends } = picture;
-  if (!objective) return [['situation.objective', words.say('situation.free')]];
+  if (!objective) return [['situation.objective', words.say('situation.free')], ...carrierLines(picture, words)];
   const troops = troopLines(picture, words);
   return [
     ['situation.objective', heldText(picture, words)],
     ...troops,
     ...(troops.length && !friends.length ? [] : friendLines(picture, words, friends)),
+    ...carrierLines(picture, words),
   ];
 }
 
