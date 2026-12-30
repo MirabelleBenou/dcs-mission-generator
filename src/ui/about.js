@@ -21,6 +21,7 @@ const MADE_WITH = [
   ['Leaflet', 'BSD-2-Clause', 'https://leafletjs.com', 'about.leaflet'],
   ['MapLibre GL JS', 'BSD-3-Clause', 'https://maplibre.org', 'about.leaflet'],
   ['milsymbol', 'MIT', 'https://github.com/spatialillusions/milsymbol', 'about.symbols'],
+  ['Courier Prime, Big Shoulders Stencil Display', 'OFL-1.1', `${CODE}/tree/main/assets/fonts`, 'about.fonts'],
 ];
 
 const link = address => el('a', { href: address, target: '_blank', rel: 'noopener noreferrer' }, address);

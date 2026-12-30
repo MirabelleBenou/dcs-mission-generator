@@ -5,9 +5,10 @@
  * @typedef {{ label: string, kind: string, range: string, place: string, bearing: string }} Threat  what a sentence says of a threat,
  *   in columns, for the screen: nothing more than the sentence, which is what the files have
  * @typedef {{ key: string, text: string, written: string, corrected: boolean, stale: boolean, added?: boolean, removed?: string[],
- *   gone?: boolean, level?: string, threats?: Threat[] }} Line  `written` is our text; `stale`: it is no longer the one that was corrected; `added`: we had
- *   written nothing; `removed`, `gone`: nobody reads it, for it was taken away (the keys that say so), or the mission has nothing left to
- *   say there; `level`: it was typed when the players were told that much of the enemy, and they are told less now
+ *   gone?: boolean, level?: string, threats?: Threat[] }} Line  `written` is our text; `stale`: it is no longer the one that was
+ *   corrected; `added`: we had written nothing; `removed`, `gone`: nobody reads it, for it was taken away (the keys that say so), or the
+ *   mission has nothing left to say there; `level`: it was typed when the players were told that much of the enemy, and they are told
+ *   less now; `threats`: those that it tells
  * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[], newKey: string,
  *   isForAll: boolean }[] }} Briefing  `newKey`: that of the next line that somebody adds to the section; `isForAll`: both sides read it
  */

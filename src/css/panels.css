@@ -292,7 +292,7 @@ p.mg-label { margin-top: 14px; }
   .mg-genres .mg-segmented { grid-template-columns: minmax(0, 1fr); }
   #mg .mg-genres .mg-segmented button { min-height: 56px; }
   /* one threat after the other: what it is and how far it reaches, then where */
-  .mg-threats thead { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+  .mg-threats thead { display: none; }
   .mg-threats tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px; }
   #mg .mg-threats tbody :is(th, td) { padding-block: 0; }
   #mg .mg-threats tbody th:not(:has(> .mg-line)) { padding-top: 8px; }

@@ -9,7 +9,7 @@ body {
   --mg-text: var(--mp-text);
   --mg-text-2: var(--mp-text-2);
   --mg-accent: var(--mp-action);
-  --mg-chosen: rgba(208, 160, 70, .13);        /* the accent of the theme, seen through */
+  --mg-chosen: rgba(208, 160, 70, .11);        /* the accent of the theme, seen through */
   --mg-hover: rgba(208, 160, 70, .06);
   --mg-warn: var(--mp-warn);
   --mg-late: #f2b33d;
@@ -55,7 +55,7 @@ body[data-theme="cartes-nuit"] { --mg-edge: #687b9f; }
 :is(.mg-button, .mg-card) { border-radius: var(--mg-radius) !important; }
 /* …the edge of a button or of a field, which they draw with the line that separates, is one that is seen, in the bar and on the map too… */
 :is(#mg, .mg-window, .mg-tools, .mg-3d, .mg-card-map, .mg-folded-list, .mapwrap, .toolbar) :is(button, input, textarea, select) {
-  --khaki: var(--mg-edge); --c-filet: var(--mg-edge);
+  --khaki: var(--mg-edge); --c-filet: var(--mg-edge); --mp-line: var(--mg-edge);
 }
 /* …and what is chosen has the tint of the accent, with a bar of three pixels on the side where its neighbours have none */
 :is(#panel #mg, .mg-window.mg-window, .mg-tools.mg-tools, .mg-bottom.mg-bottom)

@@ -136,7 +136,7 @@ def test_the_threats_are_in_columns_and_each_is_still_a_sentence_to_correct(onli
     line = page.locator('.mg-threats tbody', has=page.locator('.mg-line', has_text='SA-8'))
     row = line.locator('tr')
     assert re.search(r'\d\skm', row.locator('.mg-reach').inner_text()) and '37S' in row.locator('.mg-place').inner_text()
-    assert page.locator('.mg-threats thead').evaluate('e => e.offsetHeight > 1') == (width > 1000)
+    assert page.locator('.mg-threats thead').is_visible() == (width > 1000)
     row.locator('.mg-place').click()
     field = page.locator('.mg-threats textarea')
     assert field.input_value().startswith('Site SA-8')

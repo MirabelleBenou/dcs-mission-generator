@@ -1,6 +1,6 @@
 /**
- * What the enemy fires or sees with, in columns, to be compared: what it is, how far it reaches, where it is. Each line is a sentence of the
- * briefing, that the files keep as a sentence: a touch opens it, and it is corrected like the others.
+ * What the enemy fires or sees with, in columns, to be compared: what it is, how far it reaches, where it is. Each line is a sentence of
+ * the briefing, that the files keep as a sentence: a touch opens it, and it is corrected like the others.
  */
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';

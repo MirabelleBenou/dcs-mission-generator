@@ -25,6 +25,23 @@ test('no briefing has a hole, a wrong contraction or a double space, in any lang
   }
 });
 
+test('the columns of the threats say what the sentence says, and nothing more', () => {
+  const seen = { none: 0, known: 0, exact: 0 };
+  for (let n = 0; n < MISSIONS; n++) {
+    const { state } = randomMission(n);
+    for (const lang of LANGUAGES)
+      for (const intel of LEVELS)
+        for (const { written, threats = [] } of writeBriefing(state, { lang, intel, terrain: PLACES }).sections.flatMap((s) => s.lines))
+          for (const { label, range, place, bearing } of threats) {
+            seen[intel] += 1;
+            const reach = /\d\S*\s\S+$/.exec(range)?.[0] ?? '';           // « voit à 60 km »: the distance is what is told
+            const said = written.toLowerCase();
+            for (const text of [label, reach, place, bearing]) assert.ok(said.includes(text.toLowerCase()), `${text}: ${written}`);
+          }
+  }
+  assert.ok(seen.none === 0 && seen.known > 100 && seen.exact > 100, JSON.stringify(seen));
+});
+
 test('the two languages have the same sentences', () => {
   const [fr, en] = LANGUAGES.map((lang) => JSON.parse(fs.readFileSync(`src/export/briefing_${lang}.json`, 'utf8')));
   const paths = (value, path = '') =>

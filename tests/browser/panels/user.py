@@ -127,12 +127,14 @@ class Mission:
 
     def step(self, gesture, label):
         """One gesture is one step of undo, named: undoing gives the very state from before, redoing the very state from after."""
-        page, (undo, redo) = self.page, [self.page.locator('.mg-commands .mg-button').nth(i) for i in (1, 2)]
+        page, (undo, redo) = self.page, [self.page.locator(f'.mg-commands [name={name}]') for name in ('undo', 'redo')]
         page.evaluate('void (window.before = missionGenerator.store.state)')
         gesture()
         page.wait_for_function('missionGenerator.store.state !== before')
         page.evaluate('void (window.after = missionGenerator.store.state)')
         assert undo.get_attribute('title') == f"{self.text('undo')}\u00a0: {self.texts[label]}"
+        if not undo.is_visible():
+            self.edit()                                           # on a phone, they are there while one edits
         undo.click()
         assert page.evaluate('missionGenerator.store.state === before'), label
         redo.click()

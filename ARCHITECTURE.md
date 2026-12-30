@@ -24,6 +24,7 @@ src/export/                  Mission Plan work file, flight packages, layers, br
 src/ui/                      the screen; src/ui/rp.js and src/ui/rp_ground.js are the only files that touch the Route Planner
 src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
+assets/                      the insignia and the pictogram, and the licences of the fonts
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
 data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline pages of a release, one a theatre
@@ -486,6 +487,17 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, slider, choice, list, window, confirmation, message. The `body` of a section may be a function: it is called when the section first opens |
 | `src/ui/i18n.js` | `t('key', { n })` |
 
+**How it is dressed.** The colours come from the tokens of the eight themes of the Route Planner; `src/page.css` makes ours out of them, and a sheet of `src/css/` writes no colour, no rounding of its own:
+
+| token | what it is for |
+|---|---|
+| `--mg-line`, `--mg-edge` | between two things, and it may be pale; around what is touched, 3:1 at least on every surface, in the bar and on the map too |
+| `--mg-chosen`, `--mg-hover` | the accent seen through. What is chosen has the first one and a bar of three pixels: one rule reads it from `aria-selected`, `aria-checked`, `aria-pressed` and `aria-current`, so that a new choice only has to say its state |
+| `--mg-radius` | one rounding a theme: 4 px in the two of the Chart room, 2 px elsewhere; a circle stays a circle |
+| `--mg-side-red`, `-blue`, `-neutrals` | the marks of a side in the panels, by day those of the map; the NATO symbols keep their own colours |
+
+The title of a list is never paler than its lines. An icon has one meaning (`src/ui/dom.js`): a new notion takes a new drawing, on the grid of 24, with a line of 1.75 and round ends. The fonts of the two Archives themes are in the page of Mission Plan, not in the Route Planner: the build takes them from the clone (`ARCHIVES_FONTS`), and their licences are in `assets/fonts/`. `tests/browser/panels/test_dress.py` measures all this in the eight themes.
+
 **The session.** The map does not know the panels, the panels do not know the map: they meet in the state and in `app.session`, made by `openMission`.
 
 ```js
@@ -573,7 +585,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `../map/bases.js` | another base for a flight: its symbol, or its landing point, dragged onto an airfield that draws it in, or « Base… » of the editing bar and a touch, with `pickOnMap`. `src/ui/bases.js` says how many places each base has for it, why one is refused, and gives the operations of one batch: the start, the landing, or both for a flight that comes home. The panel « Start » gives the same |
 | `timeline.js` | the hours of the flights that work together, one bar each around H, in the order in which they arrive; a bar chooses its flight, and follows the hand that drags one of its points. One that is not there in time is in amber, with by how much, and a button that sets the others by it. The panel of a flight of the team has it too. `noTimeline`, there and in the briefing: why there are none, when the main one keeps a route of its own |
 | `equipment/` | what a group has and is told: one folded section each, whose summary is enough most of the time (below) |
-| `settings.js`, `briefing.js` | two other tabs; `briefing/`: the lines, who sees the drawings on the F10 map, the map, the notes of whoever runs the mission |
+| `settings.js`, `briefing.js` | two other tabs; `briefing/`: the lines, the threats in columns (`threats.js`: each is a sentence that is corrected like the others), who sees the drawings on the F10 map, the map, the notes of whoever runs the mission |
 | `triggers/` | the tab of the triggers: `panel.js`; `sentence.js`, a sentence of ours whose blanks are its buttons; `blank.js` and `spot.js`, the choice that opens under it, and the finger on the map; `new.js`, the twelve as they would read here; `offered.js`, what suits a draw; `file.js`, those of the file; `of_group.js`, the section of a group; `words.js` and `write.js`, how a sentence reads and how it is written |
 | `scripts/` | the scripts of the user, a section of the settings |
 | `templates/` | the window of the templates: `filters.js` and `footprint.js` (pure), `plan.js` from above and to scale, `preview.js` in 3D, `shelf.js` those that the device keeps, `editor.js` and `hands.js` to change one |
@@ -702,6 +714,8 @@ A draw that takes the objective elsewhere leaves the drawings where they are: `f
 **The secrets.** The four are written from a picture of the mission (`picture.js`) that only has what the players are told; none of them reads the state. `known`: the objective, and the air defences that stand there from the start, each in the middle of its MGRS square of one kilometre; patrols, moving groups, late activations, groups hidden on the F10 map and other troops are left out, and so is every group that a trigger brings in or wakes, of the file or of ours (`surprisesOf(state)` of `src/core/triggers/surprises.js`), with what was placed with it: an ambush is there from the start, and nothing in its group says that it sleeps. `none`: the objective, somewhere in a circle of 5 km whose centre is off. `exact`: everything. Below `exact`, a waypoint that stands for the objective or for a threat goes where they are said to be, so a package is not the route of the mission: `ROUTE_CHANGED` says which points. A new output starts from the picture too.
 
 **The briefing** has ten sections: `context`, `situation`, `enemy`, `objective`, `team`, `execution`, `flights`, `weather`, `timings`, `frequencies`; one that has nothing to say is not there. The screen shows `text`. When somebody corrects a line it keeps `{ text, from: written }` under `key` in `meta.briefing`; taking the entry away gives our sentence back. `stale` says that the mission has changed since. A key holds for one language; for one side too, but in `context` and `weather`, that both sides read; and for one level in `situation`, `enemy`, `objective`, `team` and `execution`. Corrected lines go to the work file as they are.
+
+**The threats in columns.** A sentence of `enemy` that tells threats has them as `threats` too: label, kind, reach, place, bearing. Only the screen reads them, and they say nothing that the sentence does not say at that level; the `.miz` has the sentence.
 
 **Lines added and taken away** are corrections too. `newKey` of a section is the key of the next one that is added (`….added.<n>`), after ours. A line whose correction has no text, in either language, is `removed` in both: `removed` lists the keys that say so. This takes a text away, not a threat, which stays on the map of the briefing and in the boxes of Mission Plan; but the order of the objective is in no phase of the work file either. A corrected line that the mission has no more to say of (its flight left, another draw) is `gone`: it is told to nobody. Only `everyLine: true` gives these two, for the tab where they are put back, kept or forgotten. `typedCounts` says how many lines were typed in each language, and for another level: we never translate them. A line of `flights`, `timings`, `frequencies`, `context` or `weather` holds at every level: one that was typed at a higher one has its `level`, and `LINES_OF_HIGHER_LEVEL` counts them. `isForAll` marks the sections that both sides read.
 
