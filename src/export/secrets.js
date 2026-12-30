@@ -23,18 +23,20 @@ const ASIDE_M = [300, 600];
  * @param {{ groups: object[], objective: object | null, threats: object[], aims: object[], untold: object[] }} secrets  `objective`,
  *   `threats` and `aims`: `x`, `y` and the `place` that is told; `untold`: units; `groups`: those whose names are not told
  * @param {import('./picture.js').Warning[]} warnings  gets one for each route that is not that of the mission
- * @param {{ members: { id: number, isOld: boolean, atS: number | null, key: number | null }[] } | null} team  of the points that stand
- *   for the objective, `isKey` marks the one where the flight is at its hour: whoever tells the hour of the objective reads that one
+ * @param {{ members: { id: number, isOld: boolean, atS: number | null, aim: string | null, key: number | null }[] } | null} team
+ *   `isKey` marks the point where a flight that goes over the objective is at its hour, wherever somebody moved it: whoever tells the
+ *   objective of a route reads that one, as the team does, and not the one that is the closest
  */
 export function tellRoutes(flights, intel, site, secrets, warnings, team) {
   const names = namesOf(secrets.groups);
   return flights.map((flight) => {
-    const { key = null } = team?.members.find(({ id, isOld, atS }) => id === flight.id && !isOld && atS !== null) ?? {};
+    const member = team?.members.find(({ id, isOld, atS, aim }) => id === flight.id && !isOld && atS !== null && aim !== 'other'),
+      key = member?.key ?? null;
     const told = flight.route.map((point, i) => {
       if (i === 0 || point.baseId !== null) return point;
       const isTarget = Boolean(site) && distance(point, site) <= ON_TARGET_M[intel],
         name = names.some((n) => mentions(point.name, n)) ? `WP${i}` : point.name,
-        hour = isTarget && i === key ? { isKey: true } : {};
+        hour = i === key ? { isKey: true } : {};
       return { ...point, ...(intel !== 'exact' && placeToTell(point, isTarget, secrets)), name, isTarget, ...hour };
     });
     // several points in a row that are told at one place are one: the one that has the hour, else the first

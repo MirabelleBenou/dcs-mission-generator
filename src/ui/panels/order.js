@@ -16,6 +16,7 @@ import { USUAL_DATES, engineOrder, flightsThere, freshOrder, isDrawn, lastForm, 
   withoutPlaces } from './asked.js';
 import { watchDraw } from './drawn.js';
 import { orderForm } from './order_form.js';
+import { giveTraining } from '../training.js';
 import { noteTypes, noteUsual, withUsual } from './usual.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
@@ -38,6 +39,8 @@ const BUTTON = 'generate';
 export function createGenerator(app, terrain) {
   // what was said of the order of this mission; `whole` is what the form shows
   let order = freshOrder(), isOpen = false, wish = null, draws = 0, orderedOn = terrain.status().theatre;
+  /** What is asked of a training, when the order is for one: it is drawn from the mission that is open, which does not change. */
+  let training = null;
   const whole = () => withUsual(order);
 
   const refresh = () => app.show('mission');
@@ -48,10 +51,18 @@ export function createGenerator(app, terrain) {
     refresh();
   };
   const open = () => {
-    isOpen = true;
+    [isOpen, training] = [true, null];
     if (app.store) order = orderFor(app.store.state, order);
     app.session?.selection.set(null);
     refresh();
+  };
+  const ask = changes => {
+    training = changes && { around: 'twin', easier: false, ...training, made: undefined, ...changes };
+    refresh();
+  };
+  const train = async () => {
+    const made = await giveTraining(app, training);
+    if (made && training) ask({ made });
   };
   const close = () => {
     isOpen = false;
@@ -60,7 +71,7 @@ export function createGenerator(app, terrain) {
   };
   app.onChange(what => {
     if (what === 'selection' && app.session?.selection.get()) isOpen = false;
-    if (what === 'mission') [order, isOpen, wish] = [freshOrder(), false, null];
+    if (what === 'mission') [order, isOpen, wish, training] = [freshOrder(), false, null, null];
   });
 
   // ---- the terrain may still be on its way: the draw then waits for it, and the button says how far it is
@@ -135,13 +146,14 @@ export function createGenerator(app, terrain) {
       return draws;
     },
     start: { id: 'generate', icon: 'dice', run: open,
-      inFoot: ({ store }) => store?.state.meta.generator && { label: labelOf(t('order.again')), onClick: again } },
+      // a training does not say what was asked: there is nothing to draw again
+      inFoot: ({ store }) => store && lastForm(store.state) && { label: labelOf(t('order.again')), onClick: again } },
     open,
-    render: () => orderForm(app, whole(), set, whyNot()),
+    render: () => orderForm(app, whole(), set, whyNot(), { asked: training, ask }),
     foot: () => [
       button({ label: t('order.back'), onClick: close }),
-      button({ label: labelOf(t('order.generate')), icon: 'dice', primary: true, name: BUTTON, disabled: Boolean(whyNot()),
-        onClick: () => whenReady(() => generate(whole())) }),
+      button({ label: labelOf(t(training ? 'training.draw' : 'order.generate')), icon: 'dice', primary: true, name: BUTTON,
+        disabled: Boolean(whyNot()), onClick: () => whenReady(() => (training ? train() : generate(whole()))) }),
     ],
   };
 }
@@ -188,6 +200,6 @@ const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Y
 /** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched its site. */
 export function slotOf(state, groupId) {
   const { generator } = state.meta;
-  if (!generator?.slots || !redrawnIn(state)(groupById(state, groupId))) return undefined;
+  if (!generator?.slots || !lastForm(state) || !redrawnIn(state)(groupById(state, groupId))) return undefined;
   return Object.keys(generator.slots).find(slot => [generator.slots[slot]].flat().includes(groupId));
 }

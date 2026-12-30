@@ -1,40 +1,49 @@
-/** Who speaks where, when several flights work together: a frequency for each, and one that all the players can hear. */
+/**
+ * Who speaks where, when several flights work together: a frequency for each, and one that all the players can hear. They come from how
+ * many flights there are and from the place of each, and not from the seed: players know them from one mission to the next, and whoever
+ * reads them learns nothing of the draw.
+ */
 
 import { radiosOf } from '../core/equipment.js';
 import { typeInfo } from '../core/tables.js';
 import { placeIn } from '../core/team-radio.js';
+import { createRandom, pick as pickOne } from './random.js';
 
 /** Where nobody else speaks: past the towers of the map, and away from the two of distress. In MHz, the band of most aircraft first. */
 const POOLS = [{ from: 262, to: 398, step: 0.5 }, { from: 125, to: 148, step: 0.25 }];
-/** Two that are closer than this are heard one over the other. */
 const APART_MHZ = 1;
-/** Around what DCS gives to an aircraft whose radios our tables do not know. */
+/** What is counted on for an aircraft whose bands the table does not know. */
 const USUAL_BANDS = [[118, 148]];
 const OWN_STEP_MHZ = 0.1;
 
+const bandsOf = ({ category, type }, tables) => {
+  const known = typeInfo(tables, category, type)?.bandsMhz ?? [];
+  return known.length ? known : USUAL_BANDS;
+};
+/** The first radios had a few megahertz of their own. */
+const ownSteps = (flight, tables) => bandsOf(flight, tables).map(([from, to]) => ({ from, to, step: OWN_STEP_MHZ }));
+const stepsIn = ({ from, to, step }) => Array.from({ length: Math.floor((to - from) / step) + 1 },
+  (_, i) => Math.round((from + i * step) * 1000) / 1000);
+const isStepOf = (mhz) => (steps) => stepsIn(steps).some((one) => Math.abs(one - mhz) < 0.0005);
+
 /**
- * @param {() => number} random
- * @param {{ slot: string, type: string, category: string, crew: string, group?: object }[]} flights one that was there keeps its own
- * @param {{ tables: object, taken: number[], sharedMhz?: number|null }} context taken: those that the mission uses already; sharedMhz: the
- *   one that the players who were there share, and that the others join
+ * @param {{ slot: string, type: string, category: string, crew: string, group?: object, isRetuned?: boolean,
+ *   isChosen?: boolean }[]} flights one that was there keeps its own, unless it is to have another; `isChosen`: its own is that of its
+ *   author, and stays all the same
+ * @param {{ tables: object, taken: number[], sharedMhz?: number|null, randomOf?: (rank: number) => () => number }} context taken: those
+ *   that the mission uses already; sharedMhz: the one that the players who were there share, and that the others join
  * @returns {{ commonMhz: number|null, bySlot: Record<string, number> }} commonMhz: null for one flight of players alone, since the AI
  *   hears its own frequency and no other, and when no frequency is in the radios of all of them
  */
-export function tuneTeam(random, flights, { tables, taken, sharedMhz = null }) {
+export function tuneTeam(flights, { tables, taken, sharedMhz = null,
+  randomOf = (rank) => createRandom('frequency', flights.length, rank) }) {
   const used = [...taken], isFree = (mhz) => used.every((other) => Math.abs(other - mhz) >= APART_MHZ);
-  const bandsOf = ({ category, type }) => {
-    const known = typeInfo(tables, category, type)?.bandsMhz ?? [];
-    return known.length ? known : USUAL_BANDS;
-  };
-  const hears = (mhz) => (f) => bandsOf(f).some(([low, high]) => mhz >= low && mhz <= high);
-  const pick = (those) => {
-    // the first radios had a few megahertz of their own
-    const own = those.length > 1 ? [] : bandsOf(those[0]).map(([from, to]) => ({ from, to, step: OWN_STEP_MHZ }));
-    for (const { from, to, step } of [...POOLS, ...own]) {
-      const free = Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => Math.round((from + i * step) * 1000) / 1000)
-        .filter((mhz) => isFree(mhz) && those.every(hears(mhz)));
+  const hears = (mhz) => (f) => bandsOf(f, tables).some(([low, high]) => mhz >= low && mhz <= high);
+  const pick = (those, rank) => {
+    for (const steps of [...POOLS, ...(those.length > 1 ? [] : ownSteps(those[0], tables))]) {
+      const free = stepsIn(steps).filter((mhz) => isFree(mhz) && those.every(hears(mhz)));
       if (!free.length) continue;
-      const mhz = free[Math.floor(random() * free.length)];
+      const mhz = pickOne(randomOf(rank), free);
       used.push(mhz);
       return mhz;
     }
@@ -42,10 +51,17 @@ export function tuneTeam(random, flights, { tables, taken, sharedMhz = null }) {
   };
   const players = flights.filter(({ crew }) => crew === 'players');
   const joins = sharedMhz !== null && isFree(sharedMhz) && players.every(hears(sharedMhz));
-  const commonMhz = players.length < 2 ? null : joins ? sharedMhz : pick(players);
+  const commonMhz = players.length < 2 ? null : joins ? sharedMhz : pick(players, 0);
   if (joins && commonMhz) used.push(commonMhz);
-  const own = flights.filter((f) => !f.group).map((f) => [f.slot, pick([f])]).filter(([, mhz]) => mhz !== null);
-  return { commonMhz, bySlot: Object.fromEntries(own) };
+  const own = flights.map((f, i) => [f.slot, f.group && (!f.isRetuned || f.isChosen) ? null : pick([f], i + 1)]);
+  return { commonMhz, bySlot: Object.fromEntries(own.filter(([, mhz]) => mhz !== null)) };
+}
+
+/** Is it one of those that a draw may give to a flight of this type, or put in one of its channels for everybody? */
+export function mayBeDrawn(mhz, flight, tables, { isShared = false } = {}) {
+  const heard = POOLS.filter(({ from, to }) => bandsOf(flight, tables).some(([low, high]) => high >= from && low <= to));
+  const its = heard.length ? heard.slice(0, isShared ? heard.length : 1) : ownSteps(flight, tables);
+  return its.some(isStepOf(mhz));
 }
 
 /**

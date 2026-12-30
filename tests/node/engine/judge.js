@@ -23,6 +23,8 @@ const LOOP = 1.07;
 const LOOP_BEYOND_LINE = 1.3;
 /** Of the pace of a type, the least that a leg is written with. */
 const LEAST_PACE = 0.6;
+/** Who comes over the objective after others knows their hour to these minutes before the draw, and keeps them to come home. */
+const AFTER_OTHERS_MIN = 5;
 const START_UP_MIN = 10;
 const ROUND_ABOUT_MIN = 10;
 const MOST_GROUND_UNITS = 120;
@@ -356,10 +358,12 @@ function checkFlight(g, { tables, before, after, site, order, result, objective,
   if (lengthM > allowedM + 1 && !told.has('TOO_FAR_FOR_SESSION')) say('M3 too far for the session', g, Math.round(lengthM / 1000));
   // beyond a front line, the first ground of the enemy may be as far as a team can go that waits for its last flight
   const loop = tables.theatres.theatres[after.theatre].front ? LOOP_BEYOND_LINE : LOOP;
+  const mPerMin = kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60;
   // whoever had an hour of his own before the draw has what is left of the session
-  const lateS = groups(before).find((f) => f.id === g.id)?.route[0].etaS ?? 0;
-  const lateM = lateS / 3600 * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000;
-  const hasRoom = !told.has('TOO_FAR_FOR_SESSION') && allowedM - lateM > 2 * loop * distance(home, objective);
+  const lateMin = (groups(before).find((f) => f.id === g.id)?.route[0].etaS ?? 0) / 60, { package: team } = after.meta.generator.summary;
+  const backMin = team ? order.sessionMin - overMin - team.atS / 60 - AFTER_OTHERS_MIN : Infinity;
+  const roomM = Math.min(allowedM - lateMin * mPerMin, 2 * backMin * mPerMin);
+  const hasRoom = !told.has('TOO_FAR_FOR_SESSION') && roomM > 2 * loop * distance(home, objective);
   if (hasRoom && between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   // what moves and is the objective is met there, and not where it starts
   const isMet = (f) => f.meta?.slot === 'objective' && f.meta.site === site && f.route.length > 1;

@@ -191,6 +191,7 @@
     "fromObjective": " à {distance} {towards} de l’objectif",
     "nearObjective": " à moins de 1 km de l’objectif",
 
+    "context.training": "Entraînement : mêmes vols, même jour et même météo que la mission prévue, contre un autre adversaire.",
     "context.when": "{theatre}{region}, {date}. La mission commence à {time}, heure locale.",
     "context.region": ", région {ofPlace}",
 

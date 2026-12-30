@@ -6,6 +6,7 @@
 import { runOperation } from '../core/ops/registry.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
 import { isRouteOurs, isStartOurs } from './flights.js';
+import { partIn } from './tuning.js';
 
 const isDrawn = ({ meta }) => Boolean(meta) && meta.source === 'generated';
 /** A site is one thing, whatever the number of its groups. A mission saved before sites had a name has one per group. */
@@ -110,9 +111,11 @@ function notesOf(state) {
     routes: listOf('routes', (r) => Number.isInteger(r.groupId) && Array.isArray(r.points) && r.points.every(Boolean)),
     baseId: base && Number.isInteger(base.airfieldId) ? base.airfieldId : null,
     signals: listOf('signals', (s) => Number.isInteger(s.sentenceId) && typeof s.site === 'string'),
-    // what each flight went for, by its name
-    aims: Object.fromEntries((Array.isArray(summary?.package?.flights) ? summary.package.flights : [])
-      .filter((f) => f && Number.isInteger(f.targetId)).map((f) => [f.name, f.targetId])),
+    // what each flight went for
+    aimOf: (group) => {
+      const targetId = partIn(state.meta.generator, group)?.targetId;
+      return Number.isInteger(targetId) ? targetId : null;
+    },
     objective: isPlace(objective) ? { x: objective.x, y: objective.y } : null,
     meeting: isPlace(meeting) && Number.isFinite(meeting.atS) ? { x: meeting.x, y: meeting.y, atS: meeting.atS } : null,
   };
