@@ -11,7 +11,7 @@ import { language, t } from '../../i18n.js';
 import { button, note, openWindow, segmented, select, tick } from '../../kit.js';
 import { refusalText } from '../../refusals.js';
 import { redo, undo } from '../../undo.js';
-import { composition } from '../../words.js';
+import { composition, listText } from '../../words.js';
 import { kilos, loadsOf, readyMade, weaponsText } from './carried.js';
 import { copyToOthers, LEAST_FUEL } from './copy.js';
 import { Craft } from './craft.js';
@@ -20,6 +20,7 @@ import { Points } from './points.js';
 import { twinOf, unknownIn, wrongWith } from './pylons.js';
 import { alike } from './scope.js';
 import { mirrorOf, viewOf } from './views.js';
+import { pointName } from './weapon_names.js';
 
 const ALL = 'all', NONE = 'none';
 let now = null, isSymmetric = true;                          // the window that is open; the choice holds from one flight to the next
@@ -55,10 +56,29 @@ class LoadWindow {
     this.again = button({ label: t('redo'), icon: 'redo', iconOnly: true, name: 'load.redo', onClick: () => redo(app) });
     this.window = openWindow({ title: t('load.window.title', { name: group.name, what: composition(group) }), wide: true, onClose: () => {
       now = null;
+      removeEventListener('keydown', this.stepBack, true);
       document.querySelector('.mg-panel [name="load.open"]')?.focus({ preventScroll: true });       // the sheet was written again since
     }, body: [this.element], actions: [this.back, this.again, el('span', { class: 'mg-grow' }),
       button({ label: t('load.window.done'), primary: true, name: 'load.done', onClick: () => this.window.close() })] });
     this.draw();
+    this.stepBack = event => this.onEscape(event);
+    addEventListener('keydown', this.stepBack, true);
+    // the keyboard starts on the aircraft, not on the button that closes
+    this.craft.cells.values().next().value?.focus({ preventScroll: true });
+  }
+
+  /** Escape closes what is open in the window before the window: the list of a station, or who drew the aircraft. */
+  onEscape(event) {
+    const credits = this.element.querySelector('[name="load.credit"][aria-expanded="true"]');
+    if (event.key !== 'Escape' || !this.element.isConnected || !(credits || this.station !== null)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const { station } = this;
+    if (credits) credits.click();
+    else {
+      this.open(null);
+      this.craft.cells.get(station)?.focus({ preventScroll: true });
+    }
   }
 
   /** What is on the screen, out of the mission: also after an undo, or when the flight has gone. */
@@ -86,7 +106,7 @@ class LoadWindow {
     craft.draw({ pylons, chosen: station, twin, wrong });
     // a list that is written again stays where it was
     const scrolled = [points.list, this.rest].map(element => [element, element.scrollTop]), isAnother = points.shown !== station;
-    points.draw({ type, load, stations: names, station, twin, wrong, view });
+    points.draw({ type, load, stations: names, station, twin, wrong, view, removal: this.removalHere() });
     if (!isAnother) for (const [element, top] of scrolled) element.scrollTop = top;
   }
 
@@ -101,6 +121,15 @@ class LoadWindow {
     this.rest.scrollTop = 0;
     this.drawPoints();
     if (isByKey) this.points.focus();
+    // with a mouse, what is typed next looks for a weapon; a finger would only bring the keyboard up
+    else if (station !== null && matchMedia('(pointer: fine)').matches) this.points.search();
+  }
+
+  /** What the last choice took away, as long as the aircraft is as it left it. */
+  removalHere() {
+    const { removal, station, load: { pylons } } = this;
+    if (removal?.station !== station || JSON.stringify(Object.entries(pylons).sort()) !== removal.after) return null;
+    return { text: removal.text, undo: () => undo(this.app) };
   }
 
   /** What is said of a station: what the last choice did there, and what the editor of DCS would not have, in a file that came with it. */
@@ -118,7 +147,16 @@ class LoadWindow {
     const tell = (names, key) => names.filter(isOther).map(name => [name, { clsid: outcome.pylons[name] ?? '',
       text: name in outcome.because ? t(key, { station: outcome.because[name] }) : t('load.window.refused') }]);
     this.told = Object.fromEntries([...tell(outcome.left, 'load.window.emptied'), ...tell(outcome.come, 'load.window.brought')]);
-    this.take({ pylons: outcome.pylons });
+    const before = this.load.pylons, clsid = outcome.pylons[station];
+    const gone = outcome.left.filter(name => isOther(name) && before[name]);
+    this.removal = gone.length ? { station, after: JSON.stringify(Object.entries(outcome.pylons).filter(([, id]) => id).sort()),
+      text: removedText(gone, before, clsid) } : null;
+    const why = this.take({ pylons: outcome.pylons });
+    // too heavy: the reason says what was refused
+    if (why && clsid) this.said.textContent = t('load.window.notTaken', { weapon: pointName(clsid), why });
+    if (why) this.removal = null;
+    this.drawPoints();
+    if (this.removal) this.rest.scrollTop = 0;
   }
 
   /** Gives something, and says under the mass why it cannot be. */
@@ -189,6 +227,17 @@ class LoadWindow {
     return el('dl', { class: 'mg-masses' }, ...masses.filter(([name, kg]) => name !== 'rounds' || kg > 0)
       .map(([name, kg]) => el('div', {}, el('dt', {}, t(`load.window.mass.${name}`)), el('dd', {}, kilos(kg)))));
   }
+}
+
+/** « Retiré : GBU-12 des pylônes 3 et 11… », by weapon, and the weapon that took their place. */
+function removedText(stations, before, clsid) {
+  const byName = new Map();
+  for (const station of stations) {
+    const name = pointName(before[station]);
+    byName.set(name, [...byName.get(name) ?? [], station]);
+  }
+  const list = listText([...byName].map(([weapon, at]) => t('load.window.removedFrom', { weapon, n: at.length, stations: listText(at) })));
+  return clsid ? t('load.window.removed', { list, weapon: pointName(clsid) }) : t('load.window.removedToo', { list });
 }
 
 /** Who drew the aircraft, behind a small « i »: the drawings are lent with that. */

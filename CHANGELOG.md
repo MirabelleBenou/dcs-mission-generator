@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- A flight that was asked for and found no stand is said at the top of the panel; the loadout window says what a weapon takes away.
+- Smaller fixes of the loadout window, of cover-only flights and of the wording.
 - **Flights of players, all of the same rank**: the order has one card for each flight that players will fly, "Flight 1", "Flight 2"â€¦, with its aircraft, its number, its role and its base. None is the main one any more, and there may be none at all.
 - **The support of a flight, by the AI**, is ticked on its own card: air cover, a hunt for radars, an escort, each with a sentence that says what it does. Only what makes sense for the role is proposed, and what did not exist that year says from when it does. A line says in what the AI comes, and that can be changed. This takes the place of "Compose for me".
 - **"Other AI flights"**: those that serve nobody in particular, such as one attack more.

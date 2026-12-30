@@ -71,7 +71,8 @@ export function createGenerator(app, terrain) {
   };
   app.onChange(what => {
     if (what === 'selection' && app.session?.selection.get()) isOpen = false;
-    if (what === 'mission') [order, isOpen, wish, training] = [freshOrder(), false, null, null];
+    // « Fermer » leaves no mission: what was composed for the flights is still there for the next one
+    if (what === 'mission') [order, isOpen, wish, training] = [app.store ? freshOrder() : composed(order), false, null, null];
   });
 
   // ---- the terrain may still be on its way: the draw then waits for it, and the button says how far it is
@@ -204,6 +205,9 @@ function place(app, form, tries = {}) {
   if (isAsked) noteTypes(form.flights.filter(({ type, cast }) => type && !cast).map(({ type }) => type));
   return '';
 }
+
+const composed = ({ side, period, sessionMin, flights, expected, kind }) =>
+  ({ ...freshOrder(), side, period, sessionMin, flights, expected, kind });
 
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
 

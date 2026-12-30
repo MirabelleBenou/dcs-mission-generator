@@ -204,6 +204,8 @@ def test_the_keyboard_goes_from_the_pylons_to_the_weapons(new_flight):
     page.keyboard.press('Enter')
     assert focused() == chosen != f'weapon.{held}'
     assert f"weapon.{weapons(mission)[0]['5']}" == chosen or window.named('load.anyway').is_visible()
+    page.keyboard.press('Escape')                       # the list of the station first
+    assert window.element.count() == 1 and focused() == 'cell.5'
     page.keyboard.press('Escape')
     assert window.element.count() == 0 and focused() == 'load.open'
 
