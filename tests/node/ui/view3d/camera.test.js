@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Camera, HELICOPTER_UP_M } from '../../../../src/ui/view3d/camera.js';
+import { Camera } from '../../../../src/ui/view3d/camera.js';
 import { Ground } from '../../../../src/ui/view3d/ground.js';
 import { length, minus } from '../../../../src/ui/view3d/vectors.js';
 
@@ -60,30 +60,6 @@ test('under a card, a group is seen whole in what is left of the picture, and a 
   }
 });
 
-test('the helicopter is as far as asked, 30 m above the ground under it, and looks at the unit', () => {
-  const unit = unitAt(700, 200), camera = cameraOn(unit);
-  for (const distanceM of [500, 2000, 5000]) {
-    camera.helicopter.distanceM = distanceM;
-    camera.seeFromHelicopter(() => false);
-    const { eye } = camera.compute(0);
-    near(Math.hypot(eye[0] - unit.x, eye[2] - unit.z), distanceM);
-    near(eye[1] - hills.heightAt(eye[0], eye[2]), HELICOPTER_UP_M);
-    const [x, y] = camera.toScreen(camera.aim());
-    near(x, 500);
-    near(y, 300);
-  }
-});
-
-test('the helicopter comes from the nearest side where the unit is in sight', () => {
-  const camera = cameraOn(unitAt(0, 0)), first = camera.orbit.heading + Math.PI;
-  camera.seeFromHelicopter(() => false);
-  near(camera.helicopter.azimuth, first);
-  camera.seeFromHelicopter(() => Math.abs(camera.helicopter.azimuth - first) < 0.7);
-  near(Math.abs(camera.helicopter.azimuth - first), Math.PI / 4);
-  camera.seeFromHelicopter(() => true);
-  near(camera.helicopter.azimuth, first);                          // in sight from nowhere: still a side
-});
-
 test('from a unit, the eye is above it and looks along its heading; from a flight, it is at its altitude', () => {
   for (const above of [0, 1500]) {
     const unit = unitAt(100, 100, above), camera = cameraOn(unit);
@@ -138,7 +114,7 @@ test('from afar a unit is drawn twice its size at most, and at its size outdoors
   camera.seeUnits([unit]);
   camera.compute(0);
   assert.equal(camera.growthOf(unit), 1);
-  camera.seeFromHelicopter(() => false);
+  camera.seeFromUnit();
   camera.compute(0);
   assert.equal(camera.growthOf(unit), 1);
 });

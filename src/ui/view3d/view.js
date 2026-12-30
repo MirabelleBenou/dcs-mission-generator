@@ -233,8 +233,7 @@ export class View {
 
   look(mode) {
     const { camera } = this;
-    this.go({ table: () => camera.seeTable(), unit: () => camera.seeFromUnit(),
-      helicopter: () => camera.seeFromHelicopter(() => this.hiddenBy(camera.unit) !== null) }[mode], 900);
+    this.go(() => (mode === 'unit' ? camera.seeFromUnit() : camera.seeTable()), 900);
     this.canvas.focus({ preventScroll: true });
     if (mode !== 'table') this.fetchCountry();
   }
@@ -248,12 +247,6 @@ export class View {
     if (!picture || turn !== this.turn) return;
     this.renderer.setCountry(picture);
     this.redraw();
-  }
-
-  setDistance(metres) {
-    this.go(() => {
-      this.camera.helicopter.distanceM = metres;
-    }, 300);
   }
 
   /** What hides a unit from where the eye is going to be. */
@@ -297,7 +290,7 @@ export class View {
     if (classList.value !== before && this.camera.mode === 'table') this.goToChosen();                // the words are elsewhere
   }
 
-  /** Is a whole in hand, and not one unit? From a unit or a helicopter, one looks at a unit all the same. */
+  /** Is a whole in hand, and not one unit? From a unit, one looks at a unit all the same. */
   holdsMany() {
     return this.camera?.mode === 'table' && this.held?.level !== 'unit' && this.mates.length > 1;
   }
@@ -353,9 +346,8 @@ export class View {
   writeCard() {
     const { camera, chosen: unit, building, place } = this;
     const shown = { unit, building, many: this.holdsMany() && this.many(), mode: camera?.mode ?? 'table',
-      distanceM: camera?.helicopter.distanceM, baseM: place?.ground.baseM };
-    rewrite(this.card, cardOf(shown, { look: mode => this.look(mode), setDistance: metres => this.setDistance(metres),
-      close: () => this.forget() }));
+      baseM: place?.ground.baseM };
+    rewrite(this.card, cardOf(shown, { look: mode => this.look(mode), close: () => this.forget() }));
   }
 
   writeNotes() {
@@ -364,7 +356,7 @@ export class View {
 
   /** What follows the eye: the names, the compass, the scale, and what is in sight. */
   writeAround() {
-    const { camera, place, units, chosen } = this, sight = chosen && sightText(camera, unit => this.hiddenBy(unit));
+    const { camera, place, units, chosen } = this, sight = chosen && sightText(camera);
     this.needle.style.transform = `rotate(${camera.northDeg}deg)`;
     this.sight.hidden = !sight;
     if (sight) [...this.sight.children].forEach((child, i) => say(child, i ? ` · ${sight[i]}` : sight[i]));

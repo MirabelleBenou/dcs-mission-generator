@@ -3,17 +3,16 @@ import { loadTables } from '../../core/tables.js';
 import { normalDeg } from '../../core/geo.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { button, numberField } from '../kit.js';
+import { button } from '../kit.js';
 import { threatRange } from '../map/things.js';
 import { typeName } from '../names.js';
 import { sideMark } from '../side.js';
 import { groupTitle } from '../titles.js';
 import { distanceText, heightText } from '../units.js';
 import { composition, number } from '../words.js';
-import { EYE_OVER_UNIT_M, HELICOPTER, HELICOPTER_UP_M } from './camera.js';
+import { EYE_OVER_UNIT_M } from './camera.js';
 import { RADIANS } from './vectors.js';
 
-const KM = 1000;
 const RULER_M = [2000, 1000, 500, 200, 100, 50, 20, 10], RULER_PX = 150;
 
 /** « 023° ». @param {number} heading  radians */
@@ -21,25 +20,22 @@ const headingText = heading => `${String(Math.round(normalDeg(heading / RADIANS)
 
 /**
  * The card of what is chosen.
- * @param {{ unit: import('./units.js').ViewUnit|null, building: import('./buildings.js').Building|null, mode: string, distanceM: number,
- *   baseM: number, many: { mates: import('./units.js').ViewUnit[], held: import('../held.js').Held, name: string } | null }} shown
+ * @param {{ unit: import('./units.js').ViewUnit|null, building: import('./buildings.js').Building|null, mode: string, baseM: number,
+ *   many: { mates: import('./units.js').ViewUnit[], held: import('../held.js').Held, name: string } | null }} shown
  *   `many`: a whole group or site is in hand; `unit` is then the one from which one looks
- * @param {{ look: (mode: string) => void, setDistance: (metres: number) => void, close: () => void }} acts
+ * @param {{ look: (mode: string) => void, close: () => void }} acts
  * @returns {HTMLElement[]}
  */
-export function cardOf({ unit, building, many, mode, distanceM, baseM }, { look, setDistance, close }) {
+export function cardOf({ unit, building, many, mode, baseM }, { look, close }) {
   if (!unit && !building) return [el('p', {}, t('view3d.touch'))];
   const cross = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: close });
   if (!unit) return [header(t(building.shelter ? 'view3d.shelter' : 'view3d.building'), cross), ...aboutBuilding(building)];
-  const from = (name, label) => button({ label: mode === name ? t('view3d.back') : label, pressed: mode === name, name: `view3d.${name}`,
-    onClick: () => look(mode === name ? 'table' : name) });
+  const isThere = mode === 'unit';
+  const from = button({ label: t(isThere ? 'view3d.back' : 'view3d.fromUnit'), pressed: isThere, name: 'view3d.unit',
+    onClick: () => look(isThere ? 'table' : 'unit') });
   const about = many ? [header(many.name, cross), ...aboutMany(many, unit, baseM)]
     : [header(typeName(loadTables(), unit.group.category, unit.view.type), cross), ...aboutUnit(unit, baseM)];
-  return [...about,
-    el('div', { class: 'mg-3d-actions' }, from('unit', t('view3d.fromUnit')), from('helicopter', t('view3d.fromHelicopter'))),
-    mode === 'helicopter' && numberField({ label: t('view3d.distance'), value: distanceM / KM, min: HELICOPTER.least / KM,
-      max: HELICOPTER.most / KM, step: HELICOPTER.step / KM, unit: 'km', name: 'view3d.distance', onChange: km => setDistance(km * KM) }),
-  ].filter(Boolean);
+  return [...about, el('div', { class: 'mg-3d-actions' }, from)];
 }
 
 const header = (title, cross) => el('header', {}, el('h3', {}, title), cross);
@@ -71,18 +67,11 @@ const aboutBuilding = ({ lengthM, widthM, heightM, shelter }) => [
   el('p', {}, t(shelter ? 'view3d.shelter.source' : 'view3d.building.source'))];
 
 /**
- * What one sees from a unit or a helicopter: the fact, then the place of the eye. Null around the table.
- * @param {import('./camera.js').Camera} camera @param {(unit: Object) => 'building'|'ground'|'trees'|null} hiddenBy
+ * From a unit: where one looks, then the place of the eye. Null around the table.
+ * @param {import('./camera.js').Camera} camera
  */
-export function sightText(camera, hiddenBy) {
-  if (camera.mode === 'unit') {
-    return [t('view3d.looking', { heading: headingText(camera.look.heading) }), t('view3d.overUnit', { up: heightText(EYE_OVER_UNIT_M) })];
-  }
-  if (camera.mode !== 'helicopter') return null;
-  const by = hiddenBy(camera.unit), { azimuth, distanceM } = camera.helicopter;
-  return [t(by ? `view3d.hidden.${by}` : 'view3d.inSight'),
-    t('view3d.fromThere', { heading: headingText(azimuth), distance: distanceText(distanceM), up: heightText(HELICOPTER_UP_M) })];
-}
+export const sightText = ({ mode, look }) => (mode !== 'unit' ? null
+  : [t('view3d.looking', { heading: headingText(look.heading) }), t('view3d.overUnit', { up: heightText(EYE_OVER_UNIT_M) })]);
 
 /** The scale, how much the units are grown, and what is only supposed. */
 export function createRuler() {

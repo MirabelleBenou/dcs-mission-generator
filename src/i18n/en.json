@@ -2039,9 +2039,7 @@
  "view3d.altitude.flying": "altitude {altitude}, {above} above the ground",
  "view3d.range": "range {range}",
  "view3d.fromUnit": "From the unit",
- "view3d.fromHelicopter": "From a helicopter",
  "view3d.back": "Back to the table",
- "view3d.distance": "Distance of the helicopter",
 
  "view3d.building": "Building of the map",
  "view3d.building.source": "Footprint read on the F10 map.",
@@ -2051,11 +2049,6 @@
 
  "view3d.looking": "Looking {heading}",
  "view3d.overUnit": "{up} above the unit",
- "view3d.inSight": "Unit in sight",
- "view3d.hidden.building": "Hidden by a building",
- "view3d.hidden.ground": "Hidden by the ground",
- "view3d.hidden.trees": "Hidden by trees",
- "view3d.fromThere": "from {heading}, {distance} away, {up} above the ground",
 
  "view3d.realSize": "Units at their size",
  "view3d.grown": "Units grown ×{times}",

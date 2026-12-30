@@ -1,6 +1,5 @@
 /**
- * Where the view is looked at from: around the table, from a unit, or from a helicopter at some distance of it. No DOM: the clock and the
- * size of the picture are given.
+ * Where the view is looked at from: around the table, or from a unit. No DOM: the clock and the size of the picture are given.
  */
 import { AROUND_M, TABLE_M } from './ground.js';
 import {
@@ -10,18 +9,14 @@ import {
 const HALF_M = TABLE_M / 2;
 /** Half the side of the board on which the table lies, with its graduated edge. */
 export const BOARD_M = HALF_M * 1.14;
-export const HELICOPTER_UP_M = 30;
 export const EYE_OVER_UNIT_M = 3;
 export const NARROW_PX = 620;
-/** How far the helicopter stands, in metres. */
-export const HELICOPTER = { usual: 2000, least: 500, most: 5000, step: 500 };
 
 const CLEAR_AIR_M = 2800;                      // beyond, on the ground, what is seen melts into the haze
-const AZIMUTHS = 24;
 const LEAST_FREE = 0.25;                       // of the height of the picture, whatever the words cover
 
 /**
- * @typedef {'table' | 'unit' | 'helicopter'} Mode
+ * @typedef {'table' | 'unit'} Mode
  *
  * @typedef {Object} Frame   what one picture is made from
  * @property {number[]} eye @property {number[]} direction @property {number[]} right @property {number[]} up
@@ -30,7 +25,7 @@ const LEAST_FREE = 0.25;                       // of the height of the picture, 
  * @property {number} distanceM  from the eye to what it looks at
  * @property {number[]} target
  * @property {Float32Array} matrix
- * @property {number} outdoors   0 around the table, 1 from a unit or a helicopter, between the two on the way
+ * @property {number} outdoors   0 around the table, 1 from a unit, between the two on the way
  * @property {number} hazeM
  * @property {number} stretch    how much the heights are exaggerated
  * @property {number} width @property {number} height
@@ -44,12 +39,11 @@ export class Camera {
     this.calm = calm;
     /** @type {Mode} */
     this.mode = 'table';
-    this.unit = null;                          // the ViewUnit that the two other modes are about
+    this.unit = null;                          // the ViewUnit that the other mode is about
     this.width = this.height = 1;
     this.aside = 0;
     this.orbit = { x: 0, z: 0, rise: 0, heading: 0, tilt: 0.7, distanceM: TABLE_M, lift: 0 };
     this.look = { heading: 0, above: 0, fovDeg: 52 };
-    this.helicopter = { azimuth: 0, fovDeg: 15, distanceM: HELICOPTER.usual };
     this.wantedStretch = this.stretch = 1;
     this.journey = null;
     this.frame = null;
@@ -75,7 +69,7 @@ export class Camera {
 
   /** @returns {{ eye: number[], target: number[], fovDeg: number, outdoors: number, hazeM: number, lift: number }} */
   pose() {
-    return { table: () => this.fromAbove(), unit: () => this.fromUnit(), helicopter: () => this.fromHelicopter() }[this.mode]();
+    return this.mode === 'unit' ? this.fromUnit() : this.fromAbove();
   }
 
   fromAbove() {
@@ -91,13 +85,6 @@ export class Camera {
     return { eye, target: add(eye, times(towards(heading, above), 100)), fovDeg, outdoors: 1, hazeM, lift: 0 };
   }
 
-  fromHelicopter() {
-    const { azimuth, fovDeg, distanceM } = this.helicopter, { x, z } = this.unit, way = towards(azimuth);
-    const [east, south] = [x + way[0] * distanceM, z + way[2] * distanceM];
-    const eye = [east, this.ground.heightAt(east, south) + HELICOPTER_UP_M, south];
-    return { eye, target: this.aim(), fovDeg, outdoors: 1, hazeM: Math.max(CLEAR_AIR_M, 1.4 * distanceM), lift: 0 };
-  }
-
   /** Above the table, the eye never goes under the ground. */
   overGround([x, y, z], leastM) {
     return [x, this.ground.table.holds(x, z) ? Math.max(y, this.ground.heightAt(x, z) * this.stretch + leastM) : y, z];
@@ -109,7 +96,7 @@ export class Camera {
     if (this.journey) pose = this.travel(now);
     const { width, height } = this, way = minus(pose.target, pose.eye), distanceM = length(way), direction = unit(way);
     const tangent = Math.tan(pose.fovDeg * RADIANS / 2), right = unit(cross(direction, [0, 1, 0]));
-    const near = pose.outdoors === 0 ? Math.max(0.5, distanceM * 0.03) : this.mode === 'helicopter' && !this.journey ? 4 : 0.4;
+    const near = pose.outdoors === 0 ? Math.max(0.5, distanceM * 0.03) : 0.4;
     const far = (pose.outdoors > 0 ? AROUND_M : 4 * TABLE_M) + distanceM;
     this.frame = { ...pose, width, height, distanceM, direction, right, up: cross(right, direction), tangent, stretch: this.stretch,
       focalPx: height / 2 / tangent, matrix: multiply(perspective(tangent, width / height, near, far, 2 * this.aside / width,
@@ -174,19 +161,6 @@ export class Camera {
     this.look = { heading: turn, above: -0.1 - Math.atan((y - groundY) / 4000), fovDeg: this.width < this.height ? 62 : 50 };
   }
 
-  /** From the first side where the unit is in sight, starting behind the one who looks. @param {() => boolean} isHidden */
-  seeFromHelicopter(isHidden) {
-    const first = this.orbit.heading + Math.PI;
-    this.mode = 'helicopter';
-    this.wantedStretch = this.stretch = 1;
-    this.helicopter.fovDeg = this.width < this.height ? 17 : 14;
-    for (let i = 0; i < AZIMUTHS; i++) {
-      this.helicopter.azimuth = first + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2 * Math.PI / AZIMUTHS;
-      if (!isHidden()) return;
-    }
-    this.helicopter.azimuth = first;
-  }
-
   seeTable() {
     if (this.unit) Object.assign(this.orbit, { x: this.unit.x, z: this.unit.z, rise: this.unit.y - this.unit.groundY });
     this.mode = 'table';
@@ -194,15 +168,13 @@ export class Camera {
 
   faceNorth() {
     if (this.mode === 'unit') this.look.heading = 0;
-    else if (this.mode === 'helicopter') this.helicopter.azimuth = Math.PI;
     else this.orbit.heading = 0;
   }
 
   // ---- by hand, in pixels
 
   turn(dx, dy) {
-    if (this.mode === 'helicopter') this.helicopter.azimuth += dx * 0.0045;
-    else if (this.mode === 'unit') {
+    if (this.mode === 'unit') {
       this.look.heading -= dx / this.frame.focalPx;
       this.look.above = clamp(this.look.above + dy / this.frame.focalPx, -1.3, 0.9);
     } else {
@@ -223,7 +195,6 @@ export class Camera {
   /** @param {number} factor  under 1, closer @param {[number, number]} [at]  the pixel that stays where it is */
   zoom(factor, at) {
     if (this.mode === 'unit') this.look.fovDeg = clamp(this.look.fovDeg * factor, 6, 75);
-    else if (this.mode === 'helicopter') this.helicopter.fovDeg = clamp(this.helicopter.fovDeg * factor, 3, 50);
     else {
       const { orbit } = this, distanceM = clamp(orbit.distanceM * factor, 22, TABLE_M * 2.8), closer = 1 - distanceM / orbit.distanceM;
       orbit.distanceM = distanceM;

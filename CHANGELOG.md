@@ -20,6 +20,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 ### Changed
 - The sheet of a flight shows its aircraft in small, with its loadout and its mass, in the place of the list of its pylons.
 
+### Removed
+- In the view in 3D, the view from a helicopter, with its distance. The view from the unit stays.
+
 ## MG-V0.5.0 — 2026-12-30
 
 - After the trial run: one length for a bridge, plainer words for trainings, why the theatre list has one map, “Undo” in the phone

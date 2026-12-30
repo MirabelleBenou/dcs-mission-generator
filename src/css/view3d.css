@@ -46,7 +46,7 @@
 .mg-3d-card h3 { flex: 1; min-width: 0; margin: 0; font: 500 16px/1.25 var(--f-ui); letter-spacing: 0; overflow-wrap: anywhere; }
 .mg-3d-card p { margin: 0 0 3px; }
 .mg-3d-card .mg-quiet { border-color: transparent; color: var(--mg-text-2); }
-.mg-3d-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.mg-3d-actions { display: grid; margin-top: 10px; }
 .mg-3d-actions .mg-button { min-width: 0; padding: 0 8px; }
 .mg-3d-ruler { flex: none; font-size: 12px; }
 .mg-3d-ruler b { display: block; font-weight: 700; }
@@ -65,9 +65,6 @@
 .mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: 54px; }
 @media (max-width: 800px) { .mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: 76px; } }
 .mg-3d-low .mg-3d-card { width: min(380px, calc(60% - 24px)); }
-.mg-3d-low .mg-3d-card .mg-field { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.mg-3d-low .mg-3d-card .mg-field > label { flex: 1; margin: 0; }
-.mg-3d-low .mg-3d-card .mg-field > div { flex: 1.5; }
 
 /* ---------- a device that cannot draw it ---------- */
 .mg-3d-none :is(canvas, .mg-3d-bottom, .mg-3d-commands > :not(:first-child)) { display: none; }

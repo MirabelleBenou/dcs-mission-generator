@@ -137,19 +137,13 @@ def test_it_goes_where_the_chosen_thing_is_when_that_is_off_the_table(page_with)
     assert 'Far' in view.card()
 
 
-def test_from_a_unit_and_from_a_helicopter_it_says_what_one_sees(page_with):
+def test_from_a_unit_it_says_what_one_sees(page_with):
     view = page_with()
     view.select('group', view.truck)
     view.open()
     view.press('unit')
     assert view.text('view3d.overUnit', up='3 m') in view.sight()
-    view.press('helicopter')
-    said = [view.text(key) for key in ('view3d.inSight', 'view3d.hidden.building', 'view3d.hidden.ground', 'view3d.hidden.trees')]
-    assert any(text in view.sight() for text in said) and '2 km' in view.sight()
-    view.view.locator('[name="view3d.distance+"]').click()
-    view.view.locator('[name="view3d.distance+"]').click()
-    assert '3 km' in view.still().sight()
-    view.press('helicopter')                                      # the same button goes back to the table
+    view.press('unit')                                            # the same button goes back to the table
     assert not view.view.locator('.mg-3d-sight').is_visible()
 
 
@@ -264,7 +258,7 @@ def test_its_words_are_readable_and_its_buttons_large_enough(page_with, width, h
     view.select('group', view.tanks)
     view.open()
     wrong = set()
-    for step in ('all', 'helicopter'):
+    for step in ('all', 'unit'):
         view.press(step)
         for theme in THEMES:
             set_theme(view.page, theme)

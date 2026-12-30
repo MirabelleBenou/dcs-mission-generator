@@ -559,7 +559,7 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 | `place.js` | what does not move: gathers the ground, its map, its buildings, its woods, and says what is lacking |
 | `ground.js`, `buildings.js`, `trees.js`, `units.js` | each of them in the frame of the view: x east, y up, z south, metres from its centre; pure |
 | `sight.js` | is a unit in sight, and what hides it; pure |
-| `camera.js`, `vectors.js` | around the table, from a unit, from a helicopter; pure |
+| `camera.js`, `vectors.js` | around the table, from a unit; pure |
 | `shape.js`, `models-ground.js`, `models-air.js` | the brush, and the volumes made with it; pure |
 | `picture.js`, `board.js` | the canvases that lie on the table and around it |
 | `stage.js` | the canvas, what draws on it, the eye and the hands, and when a picture is drawn: the window of the templates uses it too |

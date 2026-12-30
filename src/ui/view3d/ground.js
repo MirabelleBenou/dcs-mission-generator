@@ -1,5 +1,5 @@
 /**
- * The ground of the view: a table of three kilometres in fine steps, and the country around it, from where a helicopter may look.
+ * The ground of the view: a table of three kilometres in fine steps, and the country around it, for whoever looks from a unit.
  * The frame of the view: x east, z south, in metres from its centre; y up, in metres above the lowest point of the table.
  * No DOM here: the tests run it in Node.
  */

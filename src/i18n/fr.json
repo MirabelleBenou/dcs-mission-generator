@@ -2039,9 +2039,7 @@
  "view3d.altitude.flying": "altitude {altitude}, {above} au-dessus du sol",
  "view3d.range": "portée {range}",
  "view3d.fromUnit": "Vu de l’unité",
- "view3d.fromHelicopter": "Vu d’un hélicoptère",
  "view3d.back": "Retour à la table",
- "view3d.distance": "Distance de l’hélicoptère",
 
  "view3d.building": "Bâtiment du décor",
  "view3d.building.source": "Emprise lue sur la carte F10.",
@@ -2051,11 +2049,6 @@
 
  "view3d.looking": "Regard au {heading}",
  "view3d.overUnit": "{up} au-dessus de l’unité",
- "view3d.inSight": "Unité en vue",
- "view3d.hidden.building": "Masquée par un bâtiment",
- "view3d.hidden.ground": "Masquée par le relief",
- "view3d.hidden.trees": "Masquée par des arbres",
- "view3d.fromThere": "depuis le {heading}, à {distance}, {up} au-dessus du sol",
 
  "view3d.realSize": "Unités à leur taille",
  "view3d.grown": "Unités grossies ×{times}",
