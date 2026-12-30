@@ -8,6 +8,7 @@
 .mg-3d [hidden] { display: none !important; }
 .mg-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .mg-3d canvas:active { cursor: grabbing; }
+.mg-3d canvas.mg-3d-hold { cursor: move; }
 .mg-3d :focus-visible { outline: 2px solid var(--mg-accent) !important; outline-offset: 2px; }
 .mg-3d canvas:focus-visible { outline-offset: -2px; }
 
@@ -24,12 +25,42 @@
 .mg-3d-label span { margin-left: 6px; color: var(--mg-text-2); }
 .mg-3d-label.mg-3d-hidden { opacity: .6; }
 
+/* ---------- what a hand takes: the handle that turns, the place that is offered ---------- */
+.mg-3d-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.mg-3d-marks > * { position: absolute; top: 0; left: 0; }
+.mg-3d-stem { height: 2px; background: var(--mg-accent); transform-origin: 0 50%; }
+.mg-3d-marks button { pointer-events: auto; touch-action: none; cursor: grab; }
+.mg-3d-turn {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--mg-accent); border-radius: 50%;
+  background: var(--mg-surface); color: var(--mg-accent);
+}
+.mg-3d-offer {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 8px; border: 2px solid var(--mg-accent);
+  border-radius: 22px 22px 22px 0; background: var(--mg-surface); color: var(--mg-text); font: 500 13px/1.2 var(--f-ui);
+  white-space: nowrap;
+}
+.mg-3d-marks .mg-3d-offer { cursor: pointer; }
+.mg-3d-refused { color: #e5574c; font: 700 30px/1 'B612', sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+/* the bar of the map serves the view too */
+.mapwrap:has(> .mg-3d) > .mg-tools { z-index: 1160; bottom: 14px; }
+
 /* ---------- commands and words ---------- */
-.mg-3d-commands { position: absolute; top: 12px; right: 12px; display: grid; gap: 8px; }
+.mg-3d-commands { position: absolute; top: 12px; right: 12px; display: grid; grid-template-columns: repeat(3, 44px); gap: 2px; }
+.mg-3d-commands > :nth-child(1) { grid-area: 1 / 3; }
+.mg-3d-commands > :nth-child(2) { grid-area: 1 / 1; }
+.mg-3d-commands > :nth-child(3) { grid-area: 1 / 2; }
 .mg-3d-commands .mg-button { width: 44px; padding: 0; background: var(--mg-surface); }
+/* the arrows around the compass, in a cross */
+.mg-3d-pad { display: grid; grid-template-columns: repeat(3, 44px); grid-column: 1 / -1; gap: 2px; margin-top: 8px; touch-action: none; }
+.mg-3d-pad > :nth-child(1) { grid-column: 2; }
+.mg-3d-pad > :nth-child(2) { grid-column: 1; }
+.mg-3d-pad > :nth-child(2) svg { transform: rotate(-90deg); }
+.mg-3d-pad > :nth-child(4) svg { transform: rotate(90deg); }
+.mg-3d-pad > :nth-child(5) { grid-column: 2; }
+.mg-3d-pad > :nth-child(5) svg { transform: rotate(180deg); }
 .mg-3d-commands .mg-button:disabled { opacity: 1; color: var(--mg-text-2); }
 .mg-3d .mg-button[aria-pressed="true"] { border-color: var(--mg-accent); color: var(--mg-accent); }
-.mg-3d-top { position: absolute; top: 12px; left: 12px; display: grid; justify-items: start; gap: 8px; max-width: calc(100% - 80px); }
+.mg-3d-top { position: absolute; top: 12px; left: 12px; display: grid; justify-items: start; gap: 8px; max-width: calc(100% - 176px); }
 :is(.mg-3d-sight, .mg-3d-notes, .mg-3d-ruler, .mg-3d-card) {
   margin: 0; padding: 7px 11px; border: 1px solid var(--mg-line); border-radius: var(--mg-radius); background: var(--mg-surface);
   font-size: 13px;
@@ -37,7 +68,8 @@
 .mg-3d-notes { color: var(--mg-text-2); }
 .mg-3d-notes:empty { display: none; }
 .mg-3d-bottom {
-  position: absolute; right: 12px; bottom: 12px; left: 12px; display: flex; align-items: flex-end; justify-content: space-between;
+  position: absolute; right: 12px; bottom: calc(12px + var(--mg-tools-height, 0px)); left: 12px; display: flex;
+  align-items: flex-end; justify-content: space-between;
   gap: 12px; pointer-events: none;
 }
 .mg-3d-bottom > * { pointer-events: auto; }
@@ -58,12 +90,31 @@
 .mg-3d-narrow .mg-3d-ruler { align-self: flex-start; min-height: 62px; }
 .mg-3d-narrow .mg-3d-card { width: auto; }
 
+/* while one edits, the bar says what is in hand: the card keeps what it adds */
+body[data-mg-mode="edit"] :is(.mg-3d-narrow, .mg-3d-low) .mg-3d-card[data-about="nothing"] { display: none; }
+body[data-mg-mode="edit"] :is(.mg-3d-narrow, .mg-3d-low) .mg-3d-card[data-about="unit"] {
+  display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px;
+}
+body[data-mg-mode="edit"] :is(.mg-3d-narrow, .mg-3d-low) .mg-3d-card[data-about="unit"] {
+  & header { display: contents; }
+  & header button { order: 1; }
+  & :is(h3, p:not(.mg-3d-facts)) { display: none; }
+  & .mg-3d-facts { flex: 1; margin: 0; }
+  & .mg-3d-actions { flex: none; margin: 0; }
+}
+
 /* ---------- a low one: the words go beside the card, not under it ---------- */
-.mg-3d-low .mg-3d-commands { grid-auto-flow: column; }
-.mg-3d-low .mg-3d-top { top: auto; right: 12px; bottom: 12px; left: min(404px, 60%); justify-items: end; max-width: none; }
+/* all the commands in one line, the arrows with them */
+.mg-3d-low .mg-3d-commands { display: flex; direction: rtl; }
+.mg-3d-low .mg-3d-commands > * { direction: ltr; }
+.mg-3d-low .mg-3d-pad { display: flex; margin: 0 12px; }
+.mg-3d-low .mg-3d-top {
+  top: auto; right: 12px; bottom: calc(12px + var(--mg-tools-height, 0px)); left: min(404px, 60%); justify-items: end; max-width: none;
+}
+.mapwrap:has(> .mg-3d-low) > .mg-tools .mg-tool-text:not(:only-child) { display: none; }
 .mg-3d-low .mg-3d-ruler { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 10px; }
-.mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: 54px; }
-@media (max-width: 800px) { .mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: 76px; } }
+.mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: calc(54px + var(--mg-tools-height, 0px)); }
+@media (max-width: 800px) { .mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: calc(76px + var(--mg-tools-height, 0px)); } }
 .mg-3d-low .mg-3d-card { width: min(380px, calc(60% - 24px)); }
 
 /* ---------- a device that cannot draw it ---------- */

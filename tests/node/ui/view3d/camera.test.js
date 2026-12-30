@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Camera } from '../../../../src/ui/view3d/camera.js';
+import { AHEAD_M, Camera } from '../../../../src/ui/view3d/camera.js';
 import { Ground } from '../../../../src/ui/view3d/ground.js';
 import { length, minus } from '../../../../src/ui/view3d/vectors.js';
 
@@ -70,13 +70,13 @@ test('from a unit, the eye is above it and looks along its heading; from a fligh
   }
 });
 
-test('the hand never takes the eye under the ground, nor what it looks at off the table', () => {
+test('the hand never takes the eye under the ground, nor what it looks at further than the next table', () => {
   const camera = cameraOn();
   for (let i = 0; i < 300; i++) {
     camera[['turn', 'slide'][i % 2]]((i * 37) % 200 - 60, (i * 53) % 160 - 110);
     camera.zoom(i % 3 ? 0.9 : 1.2, [300, 300]);
     const { eye } = camera.compute(0), { x, z } = camera.orbit;
-    assert.ok(Math.max(Math.abs(x), Math.abs(z)) <= 1500 + 1e-6);
+    assert.ok(Math.max(Math.abs(x), Math.abs(z)) <= 1500 + AHEAD_M + 1e-6);
     if (hills.table.holds(eye[0], eye[2])) assert.ok(eye[1] >= hills.heightAt(eye[0], eye[2]) + 1.99);
   }
 });

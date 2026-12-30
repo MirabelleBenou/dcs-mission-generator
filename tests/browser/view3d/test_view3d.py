@@ -89,7 +89,7 @@ def test_on_a_phone_what_is_in_hand_is_above_the_card_and_the_scale(page_with):
     x = whole['width'] / 2
     view.page.mouse.move(x, middle + seen)
     view.page.mouse.down(button='right')
-    view.page.mouse.move(x, scale - 40, steps=4)
+    view.page.mouse.move(x, scale + 60, steps=4)
     view.page.mouse.up(button='right')
     name = view.still().view.locator('.mg-3d-label', has_text='Truck').bounding_box()
     under_name = name['y'] + name['height'] + 30
@@ -170,7 +170,7 @@ def test_the_keyboard_turns_comes_closer_and_steps_back(page_with):
     assert view.still() and scale.inner_text() != before
     needle = view.view.locator('[name="view3d.north"] svg')
     turned = needle.get_attribute('style')
-    view.page.keyboard.press('ArrowLeft')
+    view.page.keyboard.press('Shift+ArrowLeft')
     assert view.still() and needle.get_attribute('style') != turned
     view.press('unit')
     view.page.keyboard.press('Escape')

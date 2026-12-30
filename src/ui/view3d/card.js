@@ -40,7 +40,7 @@ export function cardOf({ unit, building, many, mode, baseM }, { look, close }) {
 
 const header = (title, cross) => el('header', {}, el('h3', {}, title), cross);
 
-const line = facts => el('p', {}, facts.filter(Boolean).join(' · '));
+const line = facts => el('p', { class: 'mg-3d-facts' }, facts.filter(Boolean).join(' · '));
 
 /** How high it is, and how far it fires. */
 function factsOf({ group, y, groundY, flying }, baseM) {

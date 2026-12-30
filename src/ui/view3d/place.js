@@ -1,6 +1,7 @@
 /** Everything that does not move in the view, around a point: the ground, its map, its buildings, its woods. */
 import { loadTables } from '../../core/tables.js';
 import { pictureOfGround, reliefAround } from '../rp_ground.js';
+import { inOneGo } from './breath.js';
 import { buildingsAround } from './buildings.js';
 import { AROUND_M, Ground, TABLE_M, heightSource, toDcs } from './ground.js';
 import { MAP_PX, paintCountry, paintGround } from './picture.js';
@@ -25,14 +26,18 @@ const SEEN_M = 5000;                            // from a unit, the buildings th
 /**
  * @param {{ x: number, y: number }} centre
  * @param {Object|null} terrain
+ * @param {import('./breath.js').Breathe} [breathe]  when something moves meanwhile
  * @returns {Promise<ViewPlace>}
  */
-export async function gatherPlace(centre, terrain) {
+export async function gatherPlace(centre, terrain, breathe = inOneGo) {
   const [relief, base] = await Promise.all([inTime(reliefAround(centre, AROUND_M)), inTime(pictureOfGround(centre, TABLE_M, MAP_PX))]);
   const ground = new Ground(heightSource({ centre, relief, terrain }));
+  await breathe();
   const buildings = buildingsAround(terrain, loadTables().unitSizes.scenery, centre, ground, SEEN_M);
   const roads = terrain?.roads.near(centre, CORNER_M) ?? [];
-  const { picture, country, isWood } = paintGround({ base, terrain, centre, buildings, roads });
+  await breathe();
+  const { picture, country, isWood } = await paintGround({ base, terrain, centre, buildings, roads }, breathe);
+  await breathe();
   const lacks = [ground.quality !== 'fine' && `relief.${ground.quality}`, !base && 'map', terrain && missingBuildings(terrain, centre)]
     .filter(Boolean);
   return { centre, ground, buildings, picture, country, trees: plantTrees(isWood, TABLE_M), lacks };

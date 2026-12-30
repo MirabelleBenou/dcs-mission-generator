@@ -139,8 +139,9 @@ class Page:
     def text(self, key, **values):
         return re.sub(r'\{(\w+)\}', lambda m: str(values[m[1]]), self.texts[key])
 
-    def click(self, dx=0, dy=0):
-        """A tap at some pixels from the middle of the view."""
-        box = self.view.bounding_box()
+    def click(self, dx=0, dy=None):
+        """A tap at some pixels from the middle of the view; without `dy`, in the middle of what the editing bar leaves of it."""
+        box, bar = self.view.bounding_box(), self.page.locator('.mg-tools').bounding_box()
+        dy = dy if dy is not None else (bar['y'] - box['y'] - box['height']) / 2 if bar else 0
         self.page.mouse.click(box['x'] + box['width'] / 2 + dx, box['y'] + box['height'] / 2 + dy)
         return self.still()

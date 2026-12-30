@@ -53,6 +53,7 @@ export function drawMission(app, tapGround) {
   let planned = false, scene = null, chosenAnew = false;
   const draw = () => {
     planned = false;
+    if (app.view3d && app.store?.gesturing) return;                // the map lies under the view: the end of the gesture is enough
     foldedList.close();
     map().boxZoom[mode() === 'edit' ? 'disable' : 'enable']();                    // there, Shift takes several groups
     scene = app.store && sceneOf(app);

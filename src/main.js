@@ -49,7 +49,7 @@ mapReady().then(async () => {
     starts: [generator.start, blankMap, openFile(keeper)],
     tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool],
     outputs: [mizOutput, missionPlanOutput, packageOutput, layersOutput, trainingOutput, packagesOutput],
-    commands: [view3d(app)],
+    commands: [view3d(app, point => shell.tapGround(point))],
   });
   followDrawings(app);                // first: a mission that opens is shown whole, with its drawings
   drawMission(app, shell.tapGround);

@@ -25,12 +25,13 @@ const MOST = { vehicle: 99, plane: 4, helicopter: 4 };
 /** @type {import('../../tools.js').Tool} */
 export const chooseTool = {
   id: 'choose',
+  in3d: true,
   icon: 'choose',
   wording: ({ addPoints, several }) => `${addPoints} ${several}`,
   options(app) {
     const { session, store } = app, chosen = session.selection.get();
     if (isSeveral(session)) return severalOptions(app);
-    if (!chosen) return groups(store.state).length ? [severalButton(session), tapText(t('tool.choose.text'))] : null;
+    if (!chosen) return groups(store.state).length ? [!app.view3d && severalButton(session), tapText(t('tool.choose.text'))] : null;
     if (chosen.kind === 'target') return targetOptions(app, chosen);
     if (chosen.kind === 'zone') return null;
     return groupOptions(app, chosen, groupOfRef(store.state, chosen));
@@ -75,20 +76,20 @@ function targetOptions(app, { id }) {
 
 function groupOptions(app, chosen, group) {
   const { session } = app, { addPoints } = session.tool.get().options, { point } = chosen, held = heldBy(session);
-  const locked = isSiteLocked(session.store.state, group.id);
+  const locked = isSiteLocked(session.store.state, group.id), onMap = !app.view3d;                // the view in 3D has no routes
   const hasRoute = group.category !== 'static', more = MOST[group.category] ?? 1, counted = held.level !== 'site' && point === null;
   return [
     el('b', { class: 'mg-tool-name' }, heldText(session.store.state, held)),
     wholeButton(session, held),
-    !addPoints && severalButton(session),
+    !addPoints && onMap && severalButton(session),
     tapText(locked ? t('choose.locked') : textFor(chosen, held, addPoints)),
     locked && button({ label: t('lock.off'), icon: 'lock', name: 'choose-lock', pressed: true,
       onClick: () => lock(session, [group.id], false) }),
     !addPoints && counted && more > 1 && counter(session, group.units.length, more),
-    !addPoints && !locked && baseButton(app, group, point),
+    !addPoints && !locked && onMap && baseButton(app, group, point),
     point > 0 && button({ label: t('choose.removePoint'), name: 'choose-point', onClick: () => removePoint(session, chosen) }),
-    hasRoute && button({ label: t(addPoints ? 'choose.points.done' : 'choose.points'), icon: addPoints ? '' : 'plus', name: 'choose-points',
-      pressed: Boolean(addPoints), onClick: () => togglePoints(session) }),
+    hasRoute && onMap && button({ label: t(addPoints ? 'choose.points.done' : 'choose.points'), icon: addPoints ? '' : 'plus',
+      name: 'choose-points', pressed: Boolean(addPoints), onClick: () => togglePoints(session) }),
     details(app),
     !addPoints && button({ label: t('choose.duplicate'), name: 'choose-duplicate', onClick: () => duplicate(session, group.id) }),
     deleteButton(app),

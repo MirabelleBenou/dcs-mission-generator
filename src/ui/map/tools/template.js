@@ -27,6 +27,7 @@ const yearOf = state => Number(clock(state).date.slice(0, 4));
 /** @type {import('../../tools.js').Tool} */
 export const templateTool = {
   id: 'template',
+  in3d: true,
   icon: 'template',
   wording: ({ template, inARow }) => `${template} ${inARow}`,
   take: app => inHand(app) || chooseTemplate(app),

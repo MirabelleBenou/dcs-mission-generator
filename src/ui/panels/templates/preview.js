@@ -7,7 +7,7 @@ import { number } from '../../words.js';
 import { numbersOf, paintBoard, themeOf } from '../../view3d/board.js';
 import { Camera } from '../../view3d/camera.js';
 import { Ground, heightSource } from '../../view3d/ground.js';
-import { paintGround } from '../../view3d/picture.js';
+import { plainGround } from '../../view3d/picture.js';
 import { NO_MARKS, Stage, calm } from '../../view3d/stage.js';
 import { unitsOf } from '../../view3d/units.js';
 
@@ -44,7 +44,7 @@ export class Preview {
       return false;
     }
     this.ground = new Ground(heightSource({ centre: HERE, relief: null, terrain: null }));
-    const { picture, country } = paintGround({ base: null, terrain: null, centre: HERE, buildings: [], roads: [] });
+    const { picture, country } = plainGround();
     const { renderer } = this.stage, theme = themeOf(this.box);
     renderer.setPlace({ ground: this.ground, buildings: [], picture, country });
     renderer.setTrees([]);

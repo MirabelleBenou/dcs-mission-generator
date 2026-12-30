@@ -12,6 +12,7 @@ const now = ({ session }) => ({ ...START, ...session.tool.get().options });
 /** @type {import('../../tools.js').Tool} */
 export const unitTool = {
   id: 'unit',
+  in3d: true,
   icon: 'unit',
   wording: ({ inARow }) => inARow,
   options(app) {

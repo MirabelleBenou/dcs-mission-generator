@@ -7,7 +7,8 @@ import { clamp } from './vectors.js';
 
 export const TABLE_M = 3000;
 export const AROUND_M = 15000;
-const TABLE_STEP_M = 25, AROUND_STEP_M = 125;
+export const AROUND_STEP_M = 125;
+const TABLE_STEP_M = 25;
 
 /** A point of DCS (x north, y east) in the frame of the view. */
 export const toView = (centre, { x, y }) => ({ x: y - centre.y, z: centre.x - x });

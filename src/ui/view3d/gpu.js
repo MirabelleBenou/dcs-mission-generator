@@ -1,5 +1,7 @@
 /** WebGL 2, as much of it as the view needs. What is made here is given back by `dispose`. */
 
+const MOST_SHARP = 8;
+
 /** @returns {Gpu | null}  null when the device has no WebGL 2 */
 export function openGpu(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false });
@@ -84,9 +86,10 @@ class Gpu {
     }
     gl.bindVertexArray(null);
     return {
-      draw() {
+      /** @param {number} [from] @param {number} [count]  of the indices, for a part of it */
+      draw(from = 0, count = counts.corners) {
         gl.bindVertexArray(array);
-        if (indices) gl.drawElements(gl.TRIANGLES, counts.corners, gl.UNSIGNED_INT, 0);
+        if (indices) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, from * 4);
         else gl.drawArraysInstanced(gl.TRIANGLES, 0, counts.corners, counts.instances || 1);
       },
       free() {
@@ -96,7 +99,7 @@ class Gpu {
     };
   }
 
-  /** A picture, sharp from afar and from the side. */
+  /** A picture, sharp from afar and from the side; `sharpen(false)` leaves that out, which costs a slow device a lot. */
   picture(canvas) {
     const { gl } = this, texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -105,8 +108,16 @@ class Gpu {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     this.#toTheEdge();
     const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');        // asked again after a context comes back
-    if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    return { texture, free: () => gl.deleteTexture(texture) };
+    let sharp = 0;
+    const sharpen = isSharp => {
+      const wanted = isSharp ? MOST_SHARP : 1;
+      if (!anisotropy || wanted === sharp) return;
+      sharp = wanted;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, sharp);
+    };
+    sharpen(true);
+    return { texture, sharpen, free: () => gl.deleteTexture(texture) };
   }
 
   /** A map of depths, for shadows. */
