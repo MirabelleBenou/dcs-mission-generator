@@ -35,6 +35,13 @@ function does(store, slot, op, input) {
 const byKm = (index, north, east) => ({ route }) => (
   { index, to: { x: route[index].x + north * 1000, y: route[index].y + east * 1000 } });
 
+/** The whole team ten minutes later, as the screen does it: one of them starts later, and H is put at his hour. */
+function putBack(store) {
+  const startS = hoursIn(store.state, COVER).startS + 600;
+  does(store, COVER, 'set_start', ({ route: [{ type }] }) => ({ start: type, startS }));
+  does(store, COVER, 'set_team_hour', {});
+}
+
 /** Each leg takes what its speed asks for, but where the flight waits: no hour of the route contradicts another. */
 function assertFlown({ name, route }, waitsBefore) {
   route.slice(1).forEach((point, i) => {
@@ -177,7 +184,11 @@ test('brought back near its first way, a late flight is on time again', () => {
 });
 
 test('an hour that somebody fixed holds, and the departure goes with it', () => {
-  const store = open(), over = memberIn(drawn, MAIN).key, planned = hoursIn(drawn, MAIN).onStationS, his = planned + 300;
+  const store = open();
+  putBack(store);
+  const over = memberIn(store.state, MAIN).key, { onStationS: planned, takeOffS } = hoursIn(store.state, MAIN), his = planned + 300;
+  const waitS = takeOffS - 600;
+  assert.ok(waitS >= 600, `it waits ${waitS} s on the ground`);
   does(store, MAIN, 'set_waypoint', { index: over, etaS: his });
   assert.deepEqual([hoursIn(store.state, MAIN).onStationS, hoursIn(store.state, MAIN).gapS], [his, 300]);
   does(store, MAIN, 'move_waypoint', byKm(1, 8, 8));
@@ -186,9 +197,10 @@ test('an hour that somebody fixed holds, and the departure goes with it', () => 
   assert.ok(Math.abs(route[over].speedKmh - 180) < 2, 'the leg to it is flown as before');
   assertFlown(flightIn(store.state, MAIN), [1]);
   // much too soon for a helicopter: it holds all the same, and the checks say so
-  does(store, MAIN, 'set_waypoint', { index: over, etaS: planned - 450 });
+  const soon = planned - waitS - 200;
+  does(store, MAIN, 'set_waypoint', { index: over, etaS: soon });
   const found = check(store.state, { terrain: syria, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').params.found[0];
-  assert.equal(flightIn(store.state, MAIN).route[over].etaS, planned - 450);
+  assert.equal(flightIn(store.state, MAIN).route[over].etaS, soon);
   assert.equal(hoursIn(store.state, MAIN).takeOffS, 600, 'it leaves as soon as it can');
   assert.equal(found.index, over);
   assert.ok(store.run(found.fix.op, found.fix.input, 'fix').ok);
@@ -208,7 +220,10 @@ test('a flight may start after the hour that the draw had given to its first poi
 
 test('sooner than its first point allowed, an hour makes the flight leave sooner, the AI too', () => {
   for (const slot of [MAIN, ATTACK]) {
-    const store = open(), { key, onStationS, startS } = memberIn(drawn, slot);
+    const store = open();
+    putBack(store);
+    const { key, onStationS, startS, takeOffS } = memberIn(store.state, slot);
+    assert.ok(startS >= 200 && takeOffS - 600 >= 200, `${slot}: starts at ${startS}, off at ${takeOffS}`);
     does(store, slot, 'set_waypoint', { index: key, etaS: onStationS - 200 });
     const now = hoursIn(store.state, slot);
     assert.deepEqual([now.onStationS, now.gapS, now.startS], [onStationS - 200, -200, startS - 200], slot);
