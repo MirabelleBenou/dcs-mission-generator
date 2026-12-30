@@ -37,7 +37,9 @@ export function sentencesAfterDraw(before, after, tables) {
     if (called && from && to && nearestM(called, to) > AROUND_M && nearestM(called, from) <= AROUND_M)
       return [{ id, recipe, name, fate: 'left', fields: ['spawnId'] }];
     const changed = refsOfValues(values).filter(({ field, ...ref }) => !isSame(old.values, field, ref));
-    return changed.length ? [{ id, recipe, name, fate: 'follows', fields: changed.map(({ field }) => field) }] : [];
+    // the groups of a draw are new ones each time: it is only worth saying when the objective has gone elsewhere
+    const fields = changed.map(({ field }) => field);
+    return fields.length && from && to && distance(from, to) > 0 ? [{ id, recipe, name, fate: 'follows', fields }] : [];
   });
 }
 

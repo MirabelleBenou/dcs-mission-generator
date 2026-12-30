@@ -12,7 +12,7 @@
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drCopyLayer, drRenderSheet, drSel, drSheetHtml, drUpdateDesc,
    drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
    thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
-   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow */
+   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull */
 
 import { familiar } from './familiar.js';
 import { lendRoute } from './map/profile_lent.js';
@@ -357,6 +357,24 @@ export function toMgrs(point) {
 /** 'read', 'edit', 'draw' or 'ruler'. */
 export const mode = () => Object.keys(MODES).find(name => MODES[name] === tapMode) || 'read';
 export const setMode = name => setTapMode(MODES[name]);
+// On a narrow screen, the drawing and the button under the magnifier give the whole window to the map, and the panel has no height left.
+let putAside = [];
+
+/**
+ * Another tab than the map takes the panel back, whatever the mode; back to the map, it is in full again.
+ * @param {boolean} isPanel  the panel is what is asked for
+ */
+export function yieldMap(isPanel) {
+  if (isPanel && SP.mq.matches) {
+    const held = ['dr', 'user', 'exp'].filter(why => SP.full[why]);
+    putAside.push(...held);
+    held.forEach(why => spFull(why, false));
+    return;
+  }
+  const back = putAside.filter(why => why !== 'dr' || mode() === 'draw');
+  putAside = [];
+  back.forEach(why => spFull(why, true));
+}
 /** @param {(mode: string) => void} fn */
 export const onMode = fn => listeners.mode.push(fn);
 /**

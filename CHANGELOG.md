@@ -13,7 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
-- **What you type is kept**: when you go from one field to the next, by a finger, the mouse or the Tab key, the next one stays in hand, where it was on the screen; a button that you touch after a field needs one touch, and a text that was refused stays with its reason.
+- On a phone or a tablet held upright, leaving the drawing for another tab shows that tab; back to the map, you are drawing again. The flights that the AI flies are listed with the flights.
+- **What you type is kept**: when you go from one field to the next, by a finger, the mouse or the Tab key, the next one stays in hand (on a phone, the field that you touch is brought to the middle of the screen); a button that you touch after a field needs one touch, and a text that was refused stays with its reason.
 - **The border between Lebanon and Syria is no longer a road**: the map draws both almost alike, and nearly one convoy in ten was sent along it, over the mountains. A new terrain file of Syria, downloaded once. With the same seed, about one draw in fifteen is not the same as before.
 - **The radio follows the flight**: when you change the frequency of a flight, the channel that DCS ties to it changes too, in the cockpit of each player, for the 44 types where DCS does so. A channel that you set yourself stays; a check says that the two differ, and one touch puts it right. A new flight has its frequency on that channel from the start.
 - The time of flight stays the same after you touch a flight: it no longer takes in the wait on the ground, which is said apart, like the time on a racetrack.

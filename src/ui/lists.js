@@ -13,6 +13,11 @@ function typeOf(value) {
   return TYPE_LISTS.some(([, list]) => Object.hasOwn(tables[list].types, type)) ? type : '';
 }
 
+function isUnnamed(value) {
+  const tables = loadTables(), type = typeOf(value);
+  return Boolean(type) && !TYPE_LISTS.some(([, list]) => tables[list].types[type]?.name);
+}
+
 /** An option is found by what one reads, by the title above it, and by its type in DCS. */
 export const optionText = ({ label, group, value }) => [label, group, typeOf(value)].filter(Boolean).join(APART);
 
@@ -49,7 +54,10 @@ export function nothingFound(lists) {
 
 /** Among options, one of the examples is the title of a group: a whole kind can be searched too. */
 function noOption(options) {
-  const labels = options.map(({ label }) => label), groups = options.map(({ group }) => group).filter(Boolean), half = labels.length >> 1;
+  // a type that we have no name for is listed under that of DCS, which is no example of what to type
+  const named = options.filter(({ value }) => !isUnnamed(String(value)));
+  const labels = (named.length ? named : options).map(({ label }) => label);
+  const groups = options.map(({ group }) => group).filter(Boolean), half = labels.length >> 1;
   return nothingFound(groups.length ? [labels.slice(0, half), groups, labels.slice(half)] : [labels]);
 }
 
