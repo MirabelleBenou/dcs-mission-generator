@@ -111,8 +111,10 @@ export async function giveTraining(app, wanted) {
     const metres = distance(state.meta.generator.summary.objective, app.store.state.meta.generator.summary.objective);
     return { told: t('training.given', { name, distance: distanceText(metres) }), refused };
   } catch (error) {
-    if (typeof error.code !== 'string') throw error;
-    if (error.isOfDraw) message(drawnText(error), { kind: 'error' });
+    if (typeof error.code !== 'string') {
+      console.error(error);
+      message(t('order.broke'), { kind: 'error' });
+    } else if (error.isOfDraw) message(drawnText(error), { kind: 'error' });
     else sayRefusal(error);
     return null;
   }

@@ -32,6 +32,15 @@ export function modulationsAt({ bandsMhz, modulations }, mhz) {
   return modulations[band]?.split(' ') ?? [];
 }
 
+/**
+ * The modulation of a channel that goes from one frequency to another: what a band alone decides is nobody's choice, so it does not follow
+ * into one that has both. Undefined when what was chosen stays.
+ */
+export function modulationAfter(radio, from, to) {
+  const heard = modulationsAt(radio, to);
+  return heard.length === 1 || modulationsAt(radio, from).length === 1 ? heard[0] : undefined;
+}
+
 /** The settings of a type: `[{ id, name, usual, kind, values }]`; `kind`: `yesNo`, `list` with its `values`, `number` or `text`. */
 export function settingsOf(tables, type) {
   const usual = own(tables.aircraft.types, type)?.properties ?? {},
@@ -68,10 +77,11 @@ export function withRadio(tables, unit, radio, channels, usual) {
         throw new Refusal('BAD_FREQUENCY', { type, radio, bandsMhz: set.bandsMhz });
       const heard = modulationsAt(set, mhz),
         said = get(table, radio, 'modulations', channel),
-        isMoved = said !== undefined && get(table, radio, 'channels', channel) !== mhz;
+        was = get(table, radio, 'channels', channel),
+        isMoved = said !== undefined && was !== mhz;
       if (modulation !== undefined && heard.length && !heard.includes(modulation))
         throw new Refusal('BAD_VALUE', { field: `channels[${i}].modulation`, allowed: heard });
-      const wanted = modulation ?? (isMoved && heard.length === 1 ? heard[0] : undefined);
+      const wanted = modulation ?? (isMoved ? modulationAfter(set, was, mhz) : undefined);
       let next = setIn(table, [radio, 'channels', channel], mhz);
       if (wanted !== undefined) next = setIn(next, [radio, 'modulations', channel], wanted === 'FM' ? 1 : 0);
       return name === undefined ? next : setIn(next, [radio, 'channelsNames', channel], name);

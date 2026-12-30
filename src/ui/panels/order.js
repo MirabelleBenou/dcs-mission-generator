@@ -105,7 +105,7 @@ export function createGenerator(app, terrain) {
   // ---- drawing
 
   function generate(asked, tries) {
-    const chooseAgain = keepChosen(app), say = watchDraw(app), why = place(app, asked, tries);
+    const chooseAgain = keepChosen(app), say = watchDraw(app), why = placed(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
     chooseAgain();
     say({ isBrief: Boolean(tries) });
@@ -175,6 +175,16 @@ function keepChosen({ store, session }) {
 }
 
 // ---- on a blank mission if there is none, one step of undo; the draw has tried itself what it gives
+
+/** What breaks on the way is said too: a button that does nothing, without a word, helps nobody. */
+function placed(...asked) {
+  try {
+    return place(...asked);
+  } catch (error) {
+    console.error(error);
+    return t('order.broke');
+  }
+}
 
 /** @returns {string} why nothing was placed, or '' */
 function place(app, form, tries = {}) {

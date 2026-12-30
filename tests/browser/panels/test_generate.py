@@ -35,6 +35,20 @@ def test_an_order_gives_a_mission_that_can_be_flown_and_one_undo_takes_it_away(o
     assert groups(mission) == placed
 
 
+def test_a_draw_that_breaks_says_so_and_changes_nothing(online):
+    mission = online().with_terrain()
+    page = mission.page
+    mission.start('generate')
+    mission.order('TIR-1')
+    page.evaluate("window.kept = Math.imul; Math.imul = () => { throw new Error('broken on purpose'); }")
+    mission.button('order.generate').click()
+    page.get_by_text(mission.text('order.broke')).wait_for()
+    assert page.evaluate('Boolean(missionGenerator.store)') is False
+    page.evaluate('Math.imul = window.kept')
+    mission.button('order.generate').click()
+    page.wait_for_function('missionGenerator.store')
+
+
 SUCCESS = {'support': 'success.support.', 'interdiction': 'success.interdiction', 'airDefence': 'success.airDefence.'}
 
 

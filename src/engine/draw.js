@@ -32,6 +32,7 @@ import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
+import { withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
@@ -82,7 +83,7 @@ function compose(order, context, isAdvising) {
   const chosen = sceneOf(empty, random('objective'));
   if (chosen.code) return nothing('objective', chosen, bare.players.refused);
   const settled = settleFlights(empty, chosen);
-  const placed = { ...chosen, flights: settled.flights, others: settled.others };
+  const placed = { ...chosen, flights: settled.flights, others: withSomebodyToLead(settled) };
   placed.bases = [...(settled.flights.length ? settled.flights : [chosen]), ...settled.others].map((f) => f.base);
 
   const front = drawFront(bare, placed);

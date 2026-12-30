@@ -92,6 +92,14 @@ export function readTeam(order, flights, tables) {
   return { isTeam: true, refused: said, flights: parts.map((f, i) => ({ ...f, rank: rankOf(f, i) })) };
 }
 
+/** Those whom an escort was for may have found no room, and that is said: it keeps the sky then, as one that nobody can follow does. */
+export function withSomebodyToLead({ flights, others }) {
+  const isLed = (escort) => [...flights, ...others.filter(({ part }) => part === 'attack')].some((led) => canFollow(escort, led));
+  let rank = others.filter(({ part }) => part === 'cap').length;
+  return others.map((f) => (f.part !== 'escort' || isLed(f) ? f
+    : { ...f, teamRole: 'cap', part: 'cap', role: CORE_ROLES.cap, rank: rank++ }));
+}
+
 /** What a new flight has that is not of that year, its model or else its weapons, and one that nothing arms. */
 function sayOfItsTime({ type, category, group, teamRole }, { year, tables, say }) {
   if (isUnarmed(tables, type)) say('UNARMED', { type });

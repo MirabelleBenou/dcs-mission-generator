@@ -75,7 +75,7 @@ Sur place : 2 installations.
 Exécution
 HIND 1 et HIND 2 : départ de Taftanaz, cap 101°, par WP1 et IP.
 Depuis IP, à 11 km au nord-ouest de l’objectif : attaque au cap 143°.
-Retour à Taftanaz par WP4. Route : 121 km.
+Retour à Taftanaz par WP4. Route : 122 km.
 
 Vols
 HIND 1 : 2 Mi-24P, au parking de Taftanaz, places 17 et 18, moteurs coupés.
@@ -108,7 +108,7 @@ test('and like this in English', () => {
   assert.deepEqual(linesOf(briefing, 'execution'), [
     'HIND 1 and HIND 2: take-off from Taftanaz, heading 101°, via WP1 and IP.',
     'From IP, 11 km north-west of the objective: attack on heading 143°.',
-    'Back to Taftanaz via WP4. Route: 121 km.',
+    'Back to Taftanaz via WP4. Route: 122 km.',
   ]);
 });
 

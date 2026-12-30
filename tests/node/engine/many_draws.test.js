@@ -34,6 +34,8 @@ if (HAS_LINE) USUAL_COST.support = 2.2;
 /** One order in so many may find no place; and more where it wants a fight hundreds of kilometres behind that line. */
 const PLACELESS_IN = HAS_LINE ? 40 : 100;
 const REFERENCE_EVERY = 12;
+/** How many times each dozen is drawn. */
+const TURNS = 3;
 
 /** What may be missing where the user insists on a place or on a base: the map has no such thing there. */
 const MAY_BE_MISSING = {
@@ -131,13 +133,18 @@ for (const genre of Object.keys(GENRES)) test(`${genre}: a draw takes no longer 
   };
   for (let i = 0; i < 5; i++) reference();
   draw(orders[0], { terrain, state, tables });
-  const references = [], times = orders.map((order, i) => {
-    if (i % REFERENCE_EVERY === 0) references.push(msOf(reference));
-    return msOf(() => draw(order, { terrain, state, tables }));
+  // whatever else the machine does only ever adds time: of several turns, the best one says what the work costs. The reference and
+  // the draws take turns, so that both have the same quiet moments and the same busy ones
+  const best = Array.from({ length: Math.ceil(orders.length / REFERENCE_EVERY) }, (_, i) => {
+    const some = orders.slice(i * REFERENCE_EVERY, (i + 1) * REFERENCE_EVERY);
+    const turns = Array.from({ length: TURNS }, () => (
+      { unit: msOf(reference), all: msOf(() => some.forEach((order) => draw(order, { terrain, state, tables }))) }));
+    return { count: some.length, unit: Math.min(...turns.map((turn) => turn.unit)), all: Math.min(...turns.map((turn) => turn.all)) };
   });
-  const meanOf = (list) => list.reduce((a, b) => a + b, 0) / list.length;
-  const [mean, unit] = [times, references].map(meanOf), cost = mean / unit;
-  const said = `${mean.toFixed(1)} ms on average, ${Math.max(...times).toFixed(0)} at worst; ${cost.toFixed(2)} times the reference`;
+  const sumOf = (field) => best.reduce((sum, one) => sum + one[field], 0);
+  const mean = sumOf('all') / orders.length, unit = sumOf('unit') / best.length, cost = mean / unit;
+  const worst = Math.max(...best.map(({ all, count }) => all / count));
+  const said = `${mean.toFixed(1)} ms on average, ${worst.toFixed(0)} in the slowest dozen; ${cost.toFixed(2)} times the reference`;
   console.log(`# ${genre}: ${said} (${unit.toFixed(1)} ms)`);
   assert.ok(mean < FELT_MS, said);
   assert.ok(cost < TOO_MUCH * USUAL_COST[genre], `${said}, for ${USUAL_COST[genre]} usually`);
