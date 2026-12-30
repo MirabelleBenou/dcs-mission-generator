@@ -52,7 +52,7 @@ import { teamOf } from '../core/team.js';
 import { commonOf } from '../core/team-radio.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
-import { isOnGround, playerFlights } from './flights.js';
+import { isOnGround, playerFlights, routeOf } from './flights.js';
 import { padsOf } from './pads.js';
 import { hasProjection, mgrsOf, squareOf } from './projection.js';
 import { namesInTexts, tellRoutes } from './secrets.js';
@@ -137,6 +137,12 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
       untold: enemy.filter((g) => !placed.includes(g)).flatMap((g) => g.units),
     };
   if (intel === 'known') warnHidden(context, others, warnings);
+  const who = {
+    flights: flights.map((flight) => atItsHours(flight, team)),
+    unseated: unseatedOf(context, all, team).map((flight) => atItsHours(flight, team)),
+    ...{ team, startS: clock(state).startS },
+  };
+  const ways = tellRoutes(who, intel, site, secrets, warnings);
   const picture = {
     theatre: state.theatre,
     intel,
@@ -149,7 +155,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     winds: windsOf(context, side, flights),
     objective,
     story: story && toldOf(context, story),
-    team,
+    team: ways.team,
     wing: wingToldOf(context, all, side, { placed, site }),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
@@ -157,7 +163,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     friends: friendsOf(context, all, side, objective)
       .filter(({ id }) => id !== story?.friends?.id)
       .map(({ seen }) => seen),
-    flights: tellRoutes(flights, intel, site, secrets, warnings, team).map((flight) => atItsHours(flight, team)),
+    flights: ways.flights,
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),
@@ -221,6 +227,12 @@ function atItsHours(flight, team) {
   if (!lateS || isOld) return flight;
   return { ...flight, route: flight.route.map((point) => ({ ...point, etaS: point.etaS + lateS })) };
 }
+
+/** The ways of those of a team that no player flies: they are in no file, but their hours are, and go by them. */
+const unseatedOf = (context, all, team) =>
+  (team?.members ?? [])
+    .filter(({ crew }) => crew === 'ai')
+    .map(({ id, name }) => ({ id, name, route: routeOf(all.find((g) => g.id === id), (base) => nameOfBase(context, base)) }));
 
 /**
  * The flights of the side that the AI flies, the first ones to be busy first. Those that come later are a surprise for our side too. What

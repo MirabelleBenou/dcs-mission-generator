@@ -3,8 +3,8 @@
  * the AI flies stays here.
  *
  * @typedef {{ name: string, x: number, y: number, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
- *   baseId: number | null, isTimed: boolean, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there; `isTimed`: the
- *   mission holds its hour; `isKey`: see tellRoutes()
+ *   baseId: number | null, isTimed: boolean, isPaced: boolean, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there;
+ *   `isTimed`: the mission holds its hour; `isPaced`: it holds its speed; `isKey`: see tellRoutes()
  * @typedef {{ number: number, name: string, x: number, y: number }} Stand
  * @typedef {{ name: string, type: string, model: string, known: boolean, onboard: string, livery: string, callsign: string,
  *   rawCallsign: unknown, radios: Record<string, Record<string, number>>, payload: object | null, properties: object | null,
@@ -62,7 +62,7 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
     warnings.push({ code: 'AI_IN_FLIGHT', params: { flight: group.name, left: group.units.length - seats.length }, refs });
   if (seats.length > MAX_UNITS)
     warnings.push({ code: 'TOO_MANY_UNITS', params: { flight: group.name, kept: MAX_UNITS, left: seats.length - MAX_UNITS }, refs });
-  const route = group.route.map((point, i) => pointOf(point, i, nameOfBase)),
+  const route = routeOf(group, nameOfBase),
     base = (id) => (id === null ? null : { id, name: nameOfBase(id) });
   return {
     id: group.id,
@@ -138,10 +138,13 @@ function payloadOf({ pylons, fuel, flare, chaff, gun }) {
 /** What a point of a base is called in both languages when nobody knows the name of that base. */
 const BASE_POINT = 'BASE';
 
+/** @param {import('../core/views.js').GroupView} group @returns {RoutePoint[]} the route as the mission has it */
+export const routeOf = ({ route }, nameOfBase) => route.map((point, i) => pointOf(point, i, nameOfBase));
+
 /** The first point has the name of its base when it has none of its own; the others are WP1, WP2… as in Mission Plan. */
 function pointOf(point, i, nameOfBase) {
-  const { x, y, altM, altRef, speedKmh, etaS, timeLocked, airbaseId } = point,
+  const { x, y, altM, altRef, speedKmh, etaS, timeLocked, speedLocked, airbaseId } = point,
     lands = i > 0 && airbaseId !== null ? airbaseId : null,
     usual = airbaseId === null ? `WP${i}` : (nameOfBase(airbaseId) ?? BASE_POINT);
-  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, isTimed: timeLocked, baseId: lands };
+  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, isTimed: timeLocked, isPaced: speedLocked, baseId: lands };
 }
