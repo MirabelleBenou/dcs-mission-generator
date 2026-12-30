@@ -32,6 +32,6 @@ function oneLine(line, editorOf) {
 function row({ label, kind, range, place, bearing }, button) {
   const name = [el('b', {}, label), el('small', {}, kind)];
   if (button) button.append(...name);
-  return el('tr', {}, el('th', { scope: 'row' }, ...(button ? [button] : name)), el('td', { class: 'mg-reach' }, range || '–'),
+  return el('tr', {}, el('td', { class: 'mg-system', role: 'rowheader' }, ...(button ? [button] : name)), el('td', { class: 'mg-reach' }, range || '–'),
     el('td', { class: 'mg-place' }, place || bearing || '–', place && bearing && el('small', {}, bearing)));
 }

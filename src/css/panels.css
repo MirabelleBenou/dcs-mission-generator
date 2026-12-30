@@ -265,7 +265,8 @@ p.mg-label { margin-top: 14px; }
 }
 #mg .mg-threats thead th { padding-bottom: 4px; color: var(--mg-text-2); font-size: 12px; }
 #mg .mg-threats :is(th, td):last-child { padding-right: 0; }
-#mg .mg-threats th:has(> .mg-line) { padding-block: 0; }
+#mg .mg-threats .mg-system:has(> .mg-line) { padding-block: 0; }
+#mg .mg-threats .mg-system b { font-size: inherit; font-weight: 700; }
 .mg-threats small { display: block; color: var(--mg-text-2); font-size: 12px; }
 .mg-threats tbody { cursor: text; }
 .mg-threats tbody:hover { background: var(--mg-hover); }
@@ -294,8 +295,8 @@ p.mg-label { margin-top: 14px; }
   /* one threat after the other: what it is and how far it reaches, then where */
   .mg-threats thead { display: none; }
   .mg-threats tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px; }
-  #mg .mg-threats tbody :is(th, td) { padding-block: 0; }
-  #mg .mg-threats tbody th:not(:has(> .mg-line)) { padding-top: 8px; }
+  #mg .mg-threats tbody td { padding-block: 0; }
+  #mg .mg-threats .mg-system:not(:has(> .mg-line)) { padding-top: 8px; }
   #mg .mg-threats .mg-reach { padding-right: 0; }
   .mg-threats :is(.mg-place, .mg-correcting) { grid-column: 1 / -1; }
   .mg-threats tbody small { display: inline; margin-left: 8px; }
