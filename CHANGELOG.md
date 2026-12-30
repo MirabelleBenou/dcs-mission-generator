@@ -13,8 +13,6 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
-- A flight that was asked for and found no stand is said at the top of the panel; the loadout window says what a weapon takes away.
-- Smaller fixes of the loadout window, of cover-only flights and of the wording.
 - **Flights of players, all of the same rank**: the order has one card for each flight that players will fly, "Flight 1", "Flight 2"…, with its aircraft, its number, its role and its base. None is the main one any more, and there may be none at all.
 - **The support of a flight, by the AI**, is ticked on its own card: air cover, a hunt for radars, an escort, each with a sentence that says what it does. Only what makes sense for the role is proposed, and what did not exist that year says from when it does. A line says in what the AI comes, and that can be changed. This takes the place of "Compose for me".
 - **"Other AI flights"**: those that serve nobody in particular, such as one attack more.
@@ -39,6 +37,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 - In the view in 3D, the arrows of the keyboard slide the ground, and turn the view with the Shift key: it was the other way round.
 - The view in 3D asks less of a slow device: about twice as many pictures a second while something moves.
 - The view from a helicopter, with its distance, is gone from the view in 3D; the view from the unit stays.
+- A flight that was asked for and found no stand is said at the top of the panel, with a button that changes its base.
+- In the loadout window, a weapon that takes others away says which, before and after, and “Undo” puts them back.
+- The README has the shape of those of the family, with screenshots.
 
 ## MG-V0.5.0 — 2026-12-30
 

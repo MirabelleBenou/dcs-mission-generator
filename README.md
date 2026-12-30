@@ -20,7 +20,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI, the full weather, the drawings and the map of the briefing have not been seen in the game yet, nothing on Cold War Germany has been flown, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
+> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI, the full weather, the drawings, the loadouts composed in the page and the map of the briefing have not been seen in the game yet, nothing on Cold War Germany has been flown, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
