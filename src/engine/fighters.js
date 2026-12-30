@@ -3,6 +3,7 @@
 import { distance } from '../core/geo.js';
 import { roundM, travel } from './geometry.js';
 import { START_UP_MIN } from '../core/limits.js';
+import { enemyGround } from './line.js';
 import { between } from './random.js';
 
 const BEHIND_M = [18000, 40000];
@@ -11,6 +12,8 @@ const HALF_LEG_M = 25000;
 const LEG_M = 2 * HALF_LEG_M;
 const BASE_CLEARANCE_M = 30000;
 const TRIES = 60;
+/** A front line bends, and leaves less sky on its other side. */
+const TRIES_AT_LINE = 240;
 const ALTITUDE_M = 5000;
 const SPEED_KMH = 600;
 const METRES_PER_MIN = SPEED_KMH * 1000 / 60;
@@ -38,8 +41,9 @@ export function placeFighters(random, world, scene, count, stay = null) {
   const type = TYPES[means.family][means.period].find((t) => service[t][0] <= means.year);
   if (!type) return null;
   const axis = approach.arrivalDeg;
-  const isGood = (p) => terrain.ground(p) !== 'outside' && !bases.some((b) => distance(b, p) < BASE_CLEARANCE_M);
-  for (let i = 0; i < TRIES; i++) {
+  const isTheirs = enemyGround(world, objective);
+  const isGood = (p) => isTheirs(p) && terrain.ground(p) !== 'outside' && !bases.some((b) => distance(b, p) < BASE_CLEARANCE_M);
+  for (let i = 0; i < (world.line ? TRIES_AT_LINE : TRIES); i++) {
     const centre = travel(objective, axis + 180 + between(random, -SPREAD_DEG, SPREAD_DEG), between(random, ...BEHIND_M));
     const ends = [90, -90].map((side) => round(travel(centre, axis + side, HALF_LEG_M)));
     if (![centre, ...ends].every(isGood)) continue;

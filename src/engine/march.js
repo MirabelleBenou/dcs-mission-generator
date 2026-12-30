@@ -6,6 +6,7 @@ import { bestLevel, escortFor, leastEscort, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
 import { COLUMN_EXTRA_M, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
+import { enemyGround } from './line.js';
 import { drawPoint, inReach, isAllowed, ringTouches } from './search.js';
 import { ARMED_CLEARANCE_M, armedPlaces, isClearOfTroops, isFreeRoad, nearestM, sharedShare } from './troops.js';
 
@@ -89,15 +90,16 @@ function findWay(world, random, base) {
     if (!isLate && isInWoods(terrain, meeting)) continue;
     const fromM = isLate ? BEFORE_LATE_M : BEFORE_M;
     const away = headingTo(base, meeting);
-    const isCloser = (p) => distance(p, base) >= BASE_CLEARANCE_M && distance(p, base) <= distance(meeting, base) - CLOSER_M;
-    const from = drawEnd(random, terrain, meeting, fromM.drawn, away);
+    const isTheirs = enemyGround(world, meeting);
+    const isCloser = (p) => isTheirs(p) && distance(p, base) >= BASE_CLEARANCE_M && distance(p, base) <= distance(meeting, base) - CLOSER_M;
+    const from = drawEnd(random, terrain, meeting, fromM.drawn, away, isTheirs);
     const to = from && drawEnd(random, terrain, meeting, AFTER_M.drawn, away + 180, isCloser);
     if (!to) continue;
     ways++;
     const before = readPath(terrain.roads.path(from, meeting), fromM.path[1]);
     const after = before && readPath(terrain.roads.path(meeting, to), AFTER_M.path[1]);
     if (!after || before.lengthM < fromM.path[0] || after.lengthM < AFTER_M.path[0] || turnsBack(before, after)) continue;
-    if ([...before.milestones, ...after.milestones].some((p) => ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
+    if ([...before.milestones, ...after.milestones].some((p) => !isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
     // the base may be the nearest to the place that was asked: a road that ends further on may still go by it
     if (after.milestones.some((p) => distance(p, base) < BASE_CLEARANCE_M)) continue;
     const points = [...before.points, ...after.points.slice(1)];
@@ -211,6 +213,7 @@ export function placeDecoy(random, world, scene, group) {
   const { objective: { march, road }, bases } = scene;
   const troops = armedPlaces(mission, world.order.side, world.tables);
   const [head] = scene.objective.units ?? [scene.objective];
+  const isTheirs = enemyGround(world, scene.objective);
   const towards = headingTo(march.meeting, march.end);
   const template = means.resolve(group.templateId, group.level, 'B');
   const { lengthM: columnM } = columnOf(template);
@@ -220,7 +223,7 @@ export function placeDecoy(random, world, scene, group) {
     if (!to || angleBetween(headingTo(from, to), towards) > 70 || distance(to, bases[0]) < BASE_CLEARANCE_M) continue;
     const path = readPath(terrain.roads.path(from, to), DECOY_M.path[1]);
     if (!path || path.lengthM < DECOY_M.path[0] || path.lengthM > WINDING_AT_MOST * distance(from, to)) continue;
-    if (path.milestones.some((p) => distance(p, march.meeting) < DECOY_M.apart
+    if (path.milestones.some((p) => !isTheirs(p) || distance(p, march.meeting) < DECOY_M.apart
       || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
     if (road && sharedShare(path.milestones, road, DECOY_M.beside) > DECOY_SHARES_AT_MOST) continue;
     if (!isFreeRoad(path.points, mission.standing) || !isClearOfTroops(path.points, troops)) continue;

@@ -56,7 +56,7 @@ function givenTarget(world, id) {
   const airfield = target.kind === 'runway' && mission.airfields.find((a) => a.id === target.airfieldId && a.runways.length);
   if (!airfield) return { x: target.x, y: target.y, radiusM: Math.max(POINT_RADIUS_M, (target.lengthM || 0) / 2), given };
   const isHome = players.flights.some(({ base }) => base && base.airfield && base.airfield.id === airfield.id);
-  if (airfield.side === order.side || isHome) return { code: 'TARGET_FRIENDLY', params: { airfieldId: airfield.id } };
+  if ((airfield.side === order.side && !airfield.isByLine) || isHome) return { code: 'TARGET_FRIENDLY', params: { airfieldId: airfield.id } };
   return { ...runwayObjective(world, airfield, runwayOf(airfield, target)), given };
 }
 

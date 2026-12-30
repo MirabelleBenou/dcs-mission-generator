@@ -6,6 +6,7 @@ import { BASE_MARGIN_M, LOOP } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
 import { forwardPad } from './farp.js';
+import { isNearLine } from './line.js';
 import { besidePad } from './pads.js';
 
 /** At the very most, the way there and the way back still part, a few kilometres on each side of the straight line. */
@@ -99,7 +100,7 @@ const isSafe = ({ mission }, a) => !mission.threats.some((t) => t.rangeM > 0 && 
 function anyOf(world, random) {
   const { mission, order, terrain } = world;
   return mission.airfields.filter((a) => a.runways.length && isOpenTo(order.side, a) && isSafe(world, a))
-    .map((place) => ({ place, tier: tierOf(place), score: random() - (isCovered(terrain, place) ? 1 : 0) }))
+    .map((place) => ({ place, tier: tierOf(place) + (isNearLine(world, place) ? 0 : TIER.tooFar), score: random() - (isCovered(terrain, place) ? 1 : 0) }))
     .sort((a, b) => a.tier - b.tier || a.score - b.score);
 }
 

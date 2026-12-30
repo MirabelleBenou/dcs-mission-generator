@@ -4,6 +4,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
 import { angleBetween, roundM, startOfPath } from './geometry.js';
 import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M } from '../core/limits.js';
+import { enemyGround } from './line.js';
 import { kindOfSlot } from './names.js';
 
 const TRIES = 150;
@@ -35,7 +36,8 @@ export function placeColumn(random, world, scene, group) {
   const sort = kindOfSlot(group.slot);
   const towardsBase = headingTo(objective, bases[0]);
   const { friends } = objective;
-  const isTheirs = (p) => (friends && distance(friends, p) < FRIENDS_CLEARANCE_M)
+  const isOfEnemy = enemyGround(world, objective);
+  const isTheirs = (p) => !isOfEnemy(p) || (friends && distance(friends, p) < FRIENDS_CLEARANCE_M)
     || (distance(objective, p) > ENEMY_GROUND_M && angleBetween(headingTo(objective, p), towardsBase) < ARRIVAL_SPREAD_DEG);
   const spec = COLUMNS[sort];
   const template = means.resolve(group.templateId, group.level, spec.layout);

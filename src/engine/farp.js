@@ -2,6 +2,7 @@
 
 import { distance, headingTo } from '../core/geo.js';
 import { circleOf, covers } from '../core/threats.js';
+import { ourGround } from './line.js';
 import { createNamer } from './names.js';
 import { findSite } from './place.js';
 import { createRandom } from './random.js';
@@ -11,6 +12,8 @@ const AWAY_M = [30000, 45000];
 /** The way there and back fits in the session with some room left. */
 const SHARE_OF_REACH = 0.9;
 const SPREAD_DEG = 70;
+/** With a front line in between, the pad is behind it all the same, as far as the session allows. */
+const BEHIND_LINE_M = 12000;
 const ROAD_WITHIN_M = 2500;
 /** Nobody of the enemy is close enough to shell it, nor to take it. */
 const ENEMY_M = 15000;
@@ -35,9 +38,11 @@ export const PAD_PLACES = 4;
 export function forwardPad(world, target, home) {
   const { mission, order, enemy, players: { reach } } = world;
   const [nearest, farthest] = AWAY_M;
-  const maxM = Math.min(farthest, reach.maxM * SHARE_OF_REACH);
+  const lineM = world.line ? world.line.depthM(target, enemy) + BEHIND_LINE_M : 0;
+  const maxM = Math.min(Math.max(farthest, lineM), reach.maxM * SHARE_OF_REACH);
   const foes = mission.groups.filter((g) => g.side === enemy && g.category === 'vehicle' && !g.dead);
-  const accept = (p) => !foes.some((g) => distance(g, p) < ENEMY_M) && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M));
+  const isOurs = ourGround(world);
+  const accept = (p) => isOurs(p) && !foes.some((g) => distance(g, p) < ENEMY_M) && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M));
   const area = {
     centre: target, minM: Math.min(nearest, maxM * 0.8), maxM, ...(home && { headingDeg: headingTo(target, home), spreadDeg: SPREAD_DEG }),
   };
