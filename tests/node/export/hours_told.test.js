@@ -89,6 +89,22 @@ for (const [name, gestureOf] of Object.entries(GESTURES)) {
   });
 }
 
+test('a point that is moved, without another draw: whoever tells the hour of its flight tells the same, late or not', () => {
+  const { after } = play(with4({ seed: 'O1' }), syria), noted = teamOf(after, groups(after)).members;
+  for (const km of [3, 40]) {
+    const store = createStore(after, { terrain: syria, tables }), [{ id, route }] = inSlot(after, 'flight1'), { x, y } = route[1];
+    const input = { groupId: id, index: 1, to: { x: x + km * 1000, y: y + km * 500 } };
+    assert.ok(store.run('move_waypoint', input, 'user').ok);
+    const member = teamOf(store.state, groups(store.state)).members.find(({ group }) => group.id === id),
+      was = noted.find(({ group }) => group.id === id);
+    assert.equal(member.gapS > 60, km === 40);
+    assert.ok(member.takeOffS !== was.takeOffS);
+    const over = (clock(store.state).startS + member.atS) / 60;
+    for (const [where, hour] of Object.entries(hoursOver(store.state, id)))
+      assert.ok(Math.abs(hour - over) <= 1, `${km} km, ${where}: ${hour}, not ${over}`);
+  }
+});
+
 test('a flight that waits on the ground reaches its first point in Mission Plan when the mission says', () => {
   const { after } = play(with4({ seed: 'O1', flights: [HINDS, { type: 'Mirage-F1CE', count: 2, role: 'cap' }] }), syria),
     [{ name, route }] = inSlot(after, 'flight2'),
