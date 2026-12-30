@@ -143,7 +143,7 @@ function line(app, member, { scale: { at }, hour }) {
       app.session.selection.set(ref);
       app.session.show({ ...ref, way: true });
     } },
-  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), el('b', {}, letterOf(app, group), group.name),
+  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), letterOf(app, group), el('b', {}, group.name),
     el('small', {}, about.join(' · ')), el('em', {}, there, gap && el('strong', {}, gap))),
   el('span', { class: 'mg-time-bar' }, placed('mg-engines', at(startS), at(takeOffS)), placed('mg-way', at(takeOffS), at(onStationS)),
     placed('mg-there', at(onStationS), at(untilS))));

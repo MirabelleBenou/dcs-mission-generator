@@ -3830,6 +3830,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-card-map > * { flex: none; }
 .mg-card-map > .mg-why { flex: 0 1 auto; min-height: 44px; overflow-y: auto; }
 .mg-card-map header { display: flex; align-items: center; gap: 10px; }
+.mg-card-map .mg-letter { flex: none; margin-right: 0; }
 .mg-card-map header b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
 .mg-card-map p { margin: 4px 0 0; color: var(--mg-text-2); font-size: 13px; }
 .mg-card-look { display: grid; flex: none; place-items: center; min-width: 36px; }
@@ -45494,7 +45495,7 @@ function routeMarks({ flights, team }, { frame, labels, letters }) {
 function nameWays(ways, labels, letters) {
   if (!ways.length) return;
   const look = { size: 18, colour: COLOURS.ink, bold: true },
-    lettersIn = ({ group }) => listOf(group.map(({ id }) => letters.get(id).letter)),
+    lettersIn = ({ group }) => group.map(({ id }) => letters.get(id).letter).join(', '),
     namesIn = ({ group }) => listOf(group.map(({ id, name }) => withLetter(letters.get(id), name))),
     atStart = (way) => labels.add(way.points[0], namesIn(way), { ...look, room: 12, isNeeded: true });
   if (ways.length === 1) atStart(ways[0]);
@@ -45508,7 +45509,8 @@ function nameWays(ways, labels, letters) {
     const [whole, short] = [false, true].map((isShort) => labels.fit(named(isShort), look));
     const found = short.filter(Boolean).length > whole.filter(Boolean).length ? short : whole;
     found.forEach((put, i) => (put ? put() : atStart(ways[i])));
-    const starts = found === short ? [] : labels.fit(ways.map((way) => ({ text: lettersIn(way), places: placesAtStart(spotsOf(way)) })), look);
+    const atStarts = ways.map((way) => ({ text: lettersIn(way), places: placesAtStart(spotsOf(way)) })),
+      starts = found === short ? [] : labels.fit(atStarts, look);
     starts.forEach((put, i) => found[i] && put?.()); // whoever has no room on his way has his name at his start
   }
   const [{ group, points }] = ways;
@@ -54318,6 +54320,35 @@ function followSecondTaps() {
 return { followSecondTaps };
 })();
 
+/* src/ui/letters.js */
+const $src_ui_letters = (() => {
+const { lettersOf } = $src_core_letters;
+const { groups } = $src_core_views;
+const { el } = $src_ui_dom;
+const { sideOfPlayers } = $src_ui_titles;
+/** The letter of each flight, on the screen: see src/core/letters.js. */
+
+
+
+
+
+let last = {};
+
+/** The letters of the mission that is open. @param {import('./app.js').App} app @returns {ReturnType<typeof lettersOf>} */
+function lettersIn(app) {
+  const { state } = app.store, side = sideOfPlayers(app);
+  if (last.state !== state || last.side !== side) last = { state, side, letters: lettersOf(groups(state), side) };
+  return last.letters;
+}
+
+/** The letter of a flight, before its name; nothing for a group that does not fly. @param {import('./app.js').App} app */
+function letterOf(app, { id, side }) {
+  const mark = lettersIn(app).get(id);
+  return mark && el('span', { class: `mg-letter mg-${side}` }, mark.letter);
+}
+return { lettersIn, letterOf };
+})();
+
 /* src/ui/why.js */
 const $src_ui_why = (() => {
 const { distance, headingTo } = $src_core_geo;
@@ -54607,12 +54638,14 @@ const { remove } = $src_ui_actions;
 const { el } = $src_ui_dom;
 const { t } = $src_ui_i18n;
 const { button } = $src_ui_kit;
+const { letterOf } = $src_ui_letters;
 const { map, mapBars, setMode, toMgrs } = $src_ui_rp;
 const { reasonsNow, whyList } = $src_ui_why;
 const { distanceText } = $src_ui_units;
 const { composition } = $src_ui_words;
 const { groupLook, targetLook } = $src_ui_map_look;
 /** In read mode, what the chosen thing is, in a card on the map. The panel says the rest. */
+
 
 
 
@@ -54661,13 +54694,14 @@ function keepClear(elements) {
   [...elements, frame].forEach(element => sizes.observe(element));
 }
 
-function content({ session }, { kind, id, view }, tables, title) {
+function content(app, { kind, id, view }, tables, title) {
+  const { session } = app;
   const look = el('span', { class: 'mg-card-look' });
   look.innerHTML = (kind === 'target' ? targetLook(view) : groupLook(view, tables)).html;       // our drawing: nothing of the file is in it
   const route = kind === 'group' && view.route.length > 1 && t('card.route', { distance: distanceText(lengthM(view)) });
   const close = button({ label: t('kit.close'), icon: 'close', iconOnly: true, quiet: true, onClick: () => session.selection.set(null) });
   return [
-    el('header', {}, look, el('b', {}, title), close),
+    el('header', {}, look, kind === 'group' && letterOf(app, view), el('b', {}, title), close),
     kind === 'group' && el('p', {}, composition(view)),
     el('p', {}, [toMgrs(view), route].filter(Boolean).join(', ')),
     view.meta?.why?.length > 0 && whyList(reasonsNow(session.store, view, view.meta.why)),
@@ -56787,35 +56821,6 @@ function createHint() {
 return { createHint };
 })();
 
-/* src/ui/letters.js */
-const $src_ui_letters = (() => {
-const { lettersOf } = $src_core_letters;
-const { groups } = $src_core_views;
-const { el } = $src_ui_dom;
-const { sideOfPlayers } = $src_ui_titles;
-/** The letter of each flight, on the screen: see src/core/letters.js. */
-
-
-
-
-
-let last = {};
-
-/** The letters of the mission that is open. @param {import('./app.js').App} app @returns {ReturnType<typeof lettersOf>} */
-function lettersIn(app) {
-  const { state } = app.store, side = sideOfPlayers(app);
-  if (last.state !== state || last.side !== side) last = { state, side, letters: lettersOf(groups(state), side) };
-  return last.letters;
-}
-
-/** The letter of a flight, before its name; nothing for a group that does not fly. @param {import('./app.js').App} app */
-function letterOf(app, { id, side }) {
-  const mark = lettersIn(app).get(id);
-  return mark && el('span', { class: `mg-letter mg-${side}` }, mark.letter);
-}
-return { lettersIn, letterOf };
-})();
-
 /* src/ui/map/labels.js */
 const $src_ui_map_labels = (() => {
 const { isAircraft } = $src_core_kinds;
@@ -56969,7 +56974,8 @@ function labelLayer() {
     const all = flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS);
     return all.filter(thing => thing !== selected).map(thing => {
       const others = all.filter(other => other !== thing).map(wayOf), mark = letters.get(thing.id);
-      const text = isShort ? mark.letter : withLetter(mark, cut(thing.view.name)), way = wayOf(thing), along = placesOnRoute(way, others, isShort);
+      const text = isShort ? mark.letter : withLetter(mark, cut(thing.view.name));
+      const way = wayOf(thing), along = placesOnRoute(way, others, isShort);
       const places = isShort ? [...placesAtStart(way), ...along] : along;
       return { key: `way ${thing.key}`, side: thing.side,
         spots: places.map(place => ({ ...place, text, align: 'centre' })) };
@@ -63510,7 +63516,7 @@ function line(app, member, { scale: { at }, hour }) {
       app.session.selection.set(ref);
       app.session.show({ ...ref, way: true });
     } },
-  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), el('b', {}, letterOf(app, group), group.name),
+  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), letterOf(app, group), el('b', {}, group.name),
     el('small', {}, about.join(' · ')), el('em', {}, there, gap && el('strong', {}, gap))),
   el('span', { class: 'mg-time-bar' }, placed('mg-engines', at(startS), at(takeOffS)), placed('mg-way', at(takeOffS), at(onStationS)),
     placed('mg-there', at(onStationS), at(untilS))));

@@ -244,7 +244,7 @@ function routeMarks({ flights, team }, { frame, labels, letters }) {
 function nameWays(ways, labels, letters) {
   if (!ways.length) return;
   const look = { size: 18, colour: COLOURS.ink, bold: true },
-    lettersIn = ({ group }) => listOf(group.map(({ id }) => letters.get(id).letter)),
+    lettersIn = ({ group }) => group.map(({ id }) => letters.get(id).letter).join(', '),
     namesIn = ({ group }) => listOf(group.map(({ id, name }) => withLetter(letters.get(id), name))),
     atStart = (way) => labels.add(way.points[0], namesIn(way), { ...look, room: 12, isNeeded: true });
   if (ways.length === 1) atStart(ways[0]);

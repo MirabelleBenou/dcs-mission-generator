@@ -9,7 +9,7 @@ from user import open_miz
 from test_open_and_keep import give
 
 SCREENS = [(390, 844, True), (1024, 768, True), (1440, 900, False)]
-OUTPUTS = {'missionPlan': '_Mission_Plan.json', 'package': '_paquet.json', 'layers': '_calques.json', 'miz': '.miz'}
+OUTPUTS = {'missionPlan': '_Mission_Plan.json', 'layers': '_calques.json', 'miz': '.miz'}
 DATED = r'_\d{4}-\d\d-\d\d_\d{4}'
 
 
@@ -59,7 +59,10 @@ def test_generated(mission):
     assert '["Mi-24P"]' in files['miz'] or '"Mi-24P"' in files['miz']
     assert files['missionPlan'] and files['layers'] and files['missionPlan']['version'].startswith('MG-V')
     flights = [flight['name'] for flight in mission.ask('list_objects', kind='group')['items'] if flight['name'].startswith('FLT-')]
-    assert [flight['groupName'] for flight in files['package']['flights']] == flights[:len(files['package']['flights'])]
+    package = give(mission, 'package')
+    assert re.fullmatch('Tonnerre_lointain' + DATED + '_paquet.json', package.suggested_filename)
+    packed = [flight['groupName'] for flight in json.loads(package.path().read_text(encoding='utf-8'))['flights']]
+    assert packed and packed == flights[:len(packed)]
     mission.page.locator('.mg-foot .mg-primary').click()
     mission.page.locator('.mg-window [data-fold="finish.more"] .ui-fold-head').click()
     with mission.page.expect_download() as download:

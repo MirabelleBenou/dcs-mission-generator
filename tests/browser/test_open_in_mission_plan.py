@@ -180,6 +180,27 @@ def test_hq_puts_the_flights_in_a_mission(suite, files):
     assert len(report) == 2 and all(line.startswith('ok') and 'Taftanaz' in line for line in report), report
 
 
+def test_one_package_brings_every_flight_with_the_hour_over_its_target(suite, files, mission_plan):
+    path = files / 'package_all.json'
+    sent = {flight['groupName']: flight['route'] for flight in json.loads(path.read_text(encoding='utf-8'))['flights']}
+    assert list(sent) == FLIGHTS and all(route['times'] for route in sent.values())
+    configurator = tool(suite, 'fc')
+    configurator.evaluate("() => { document.getElementById('fc-imp').open = true; }")
+    configurator.click('#fc-imp-groups')
+    configurator.click('[data-imp-src="file"]')
+    configurator.set_input_files('#imp-file-in', str(path))
+    configurator.wait_for_function("() => document.querySelectorAll('#imp-list .imp-flight').length === 2")
+    configurator.click('#imp-go')
+    configurator.wait_for_function("() => (JSON.parse(localStorage.getItem('flight_set_v1') || '{}').flights || []).length === 2")
+    kept = configurator.evaluate("() => JSON.parse(localStorage.getItem('flight_set_v1')).flights")
+    assert [flight['name'] for flight in kept] == FLIGHTS
+    # a Mission Plan from before its page of the formats takes the flights, and passes over the hours
+    for flight in kept if (mission_plan / 'formats').is_dir() else []:
+        theirs = [(at, time['t'], time['fixed'], time.get('label')) for at, time in flight['route']['times'].items() if time.get('fixed')]
+        assert theirs == [(at, time['t'], 'locked', time.get('label')) for at, time in sent[flight['name']]['times'].items()]
+        assert [label for *_, label in theirs] == ['TGT']
+
+
 # ---------------------------------------------------------------- Mission Map
 
 def panel(page):
