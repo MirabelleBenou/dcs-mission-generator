@@ -1286,6 +1286,7 @@
  "ship.rescue.none": "Ce pays n’a pas d’hélicoptère de secours cette année-là.",
  "ship.rescue.help": "Il vole à 200 m sur tribord arrière, à 60 m de haut, sur la route du navire. Changez celle-ci, il suit.",
  "ship.wind": "Cap {heading} à {speed}, vent du {from} pour {wind}. Vent sur le pont : {along} dans l’axe",
+ "ship.wind.calm": "Cap {heading} à {speed}, aucun vent. Vent sur le pont : {along} dans l’axe",
  "ship.wind.right": ", {speed} de travers par la droite",
  "ship.wind.left": ", {speed} de travers par la gauche",
  "ship.wind.turn": "Mettre au vent",

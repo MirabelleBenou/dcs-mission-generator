@@ -166,7 +166,7 @@ const READ = {
   FAC_AttackGroup: (p) => ({ ...group(p), laserCode: get(p, 'laserCode'), ...radio(p) }),
   SetFrequency: radio,
   ActivateBeacon: (p) => ({ channel: get(p, 'channel'), band: get(p, 'modeChannel'), callsign: get(p, 'callsign') }),
-  ActivateICLS: (p) => ({ channel: get(p, 'channel') }),
+  ActivateICLS: (p) => ({ channel: get(p, 'channel'), callsign: get(p, 'name') }),
   ActivateLink4: (p) => ({ mhz: get(p, 'frequency') / 1e6 }),
   ActivateACLS: () => ({}),
   SwitchWaypoint: toPoint('goToWaypointIndex'),

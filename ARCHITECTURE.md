@@ -115,6 +115,7 @@ meta = {
     role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
     slot,                                // which group of the draw it is
+    rescueOf,                            // the unit of the ship that this helicopter guards
     site,                                // the name of its site: the generator keeps or takes away a site as a whole
     set,                                 // the first group of its template
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
@@ -149,8 +150,9 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | | operations |
 |---|---|
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
-| put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
+| put | `add_group`, `add_ships`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
+| ships | `set_ship`, `set_rescue`, `turn_into_wind` |
 | settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_flight_type`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
 | tasks | `add_task`, `change_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
@@ -260,6 +262,16 @@ run('add_flight', { ...players, type: 'Mi-24P', role: 'strike', route: [{ pos: f
 `ai` is `{ side, country, count, player: false, start: 'parkingCold', airbaseId }`, `home` `{ pos, type: 'land', airbaseId }`. A plane that attacks a group or a unit goes on `cas` or `sead`: on a `strike`, the task « Ground Attack » of DCS, it can only be given places (`bombPoint`, `attackScenery`). A helicopter on a `strike` flies with « CAS »: groups and units, not places.
 
 **A pad.** `add_farp({ side, country, pos, kind: 'farp' | 'singlePad' | 'invisible', … })` puts the pad, its radio, its stock, and beside it the trucks without which DCS neither refuels nor arms (`SERVICE_MISSING` says what this country has not).
+
+**Ships.** `add_ships({ side, country, pos, units: [{ type, count?, name?, pos?, headingDeg? }], headingDeg?, speedKmh?, layout?, spacingM?, route?, beacons? })`; `place_template` takes pieces of `category: 'ship'`.
+
+- `tables.ships` (`ships.json`, from `tools/tables/build_ships.py`): by type, the family, the name, the years, the size of the hull, the speed; `deck` (`catapult`, `arrested`, `ramp`, `flat` or `pad`), its `places`, how many aircraft it carries; `decks`: the planes that go on each; `beacons`: what we set on it; `rescue`: the helicopters, with their first year; `countries`. `src/core/hulls.js` reads it, `src/core/ships.js` writes the group.
+- **On the water**: the middle of the hull and its two ends (`requireHull`), no leg across land (`landOnLeg`), and half the lengths of two hulls between them (`TOO_TIGHT`). Without a terrain nothing is refused.
+- **What is on a ship goes with it** (`src/core/decks.js`), after any operation: the flights that start from it, the points that land on it, the statics tied to it, which turn with it when the file says so (`linkOffset`). A ground group tied to a ship is still `CARRIES_OBJECTS`.
+- **A deck is a `padId`**, that of the unit of the ship, for `add_flight`, `set_start` and a point that lands. `runway` is then the catapult, or the deck. The first aircraft take its places; the others have none, as in the DCS editor, and it is said (`DECK_CROWDED`). `WRONG_PAD` with `why: 'deck'`: this type does not go on this ship.
+- **`set_ship({ unitId, frequencyMhz?, tacan?, icls?, link4?, acls? })`** changes what it is given; null puts a beacon out. They are commands at the first point of the group, each with the `unitId` of its ship; the frequency is that of the unit. `shipRadio(state, unitId)` reads them. `icls`, `link4` and `acls` are tasks of `add_task` too.
+- **`set_rescue({ unitId, on, type? })`** (`src/core/rescue.js`): a helicopter beside the ship, tied to it by `meta.groups[id].rescueOf`. Its route is made again whenever that of the ship changes, whatever somebody did to it in between: at each point, 200 m away on the starboard quarter of the mean of the two legs, at the hour of the ship; then a circle 1,500 m abeam of where the ship stops. A ship that goes round (`switchWaypoint` at its last point) has it go round, at its speed. When the ship goes away, it stays as a flight like any other.
+- **`turn_into_wind({ groupId })`**: one leg of 40 km at most into the wind at sea, at the speed that makes 25 knots of wind down the deck. `windOnDeck(state, group)` of `src/core/deck-wind.js` says what there is; the angle of a deck is not counted.
 
 **The equipment of a type.** `list_equipment({ type, what, country?, task? })`: `payloads`, `weapons`, `liveries`, `callsigns`, `radios`, `options` or `tasks`.
 
@@ -444,6 +456,10 @@ resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, ta
 **The templates of the user** are `OwnTemplate`s of `src/core/templates-own.js`, pure: made by `copyOf` (one of ours), `templateOfGroups` (groups of the map) or `emptyTemplate`, changed by functions that each give another one, written and read by `templatesFile` and `readTemplates` (`dcs-mission-generator-templates-v1`). **What is made can be placed, kept and read again**: `templateOfGroups` refuses the rest at once, with the reason, and `readTemplates` gives `{ templates, broken }`, so that one that is spoilt is named and does not take the others with it. A static that our tables do not know keeps its `look`, the fields that DCS draws it with in the mission it comes from (`src/core/looks.js`, `UnitView.look`). `asTemplate` puts one in the form of `templates.json`, and `workOut(template, options, tables)`, which is `resolveTemplate` for a template at hand, takes it from there: it is placed by the same operation, and the ground judges it the same. Two things differ: neither the year nor the country changes a vehicle that the user chose, and it may have more groups than ours (`part5`, `part6`…). `meta.template` of its groups is then an id that only this device knows: a group is shown by its name.
 
 A draw goes through one file per stage: `order`, `clean` (the last draw goes away), `mission` (what is there) and `world` (what the stages read), `bases`, `objective` (with `contact` or `march`, by genre) or `given`, `front`, `story` (what happens and when), `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, for a team `team`, `tasks` (what the AI is told, and the task that lets it), `together` (what the others go for, and their ways), `stations` (racetracks and escorts), `kept` (the routes that are not ours) and `hours`, `farp`, `operations` (with `clean`, the only one that knows the names of the operations). What the checks share with the generator is in the core, so that there is one table and one rule: `src/core/limits.js` holds every limit, with its reason; `src/core/threats.js` is the only place that says whether a weapon counts, and how far; `src/core/budget.js` says what an enemy weighs and what players can bear.
+
+**The carriers of the mission** (`src/engine/decks.js`). `mission.decks` holds those that somebody has put, read like airfields without a runway whose id is that of the unit under zero: `airfieldId: -12` in an order is the deck of unit 12, and `summary.base.airfieldId` says the same. They are bases for the planes that their deck takes, never for a helicopter, and come first when nothing else was asked. The line between the sides does not look at them, and the draw puts none.
+
+**The flotillas** are in `data/tables/flotillas.json`, kept by hand, in the form of `templates.json` with the part `ship`: `everyTemplate(tables)` gives both lists, `isFlotilla(template)` tells one. `speedKmh` is its speed, `rescue` that its first ship may have a helicopter. A ship that is not in service yet gives way to an older one (`replaceBefore`), or to nothing. The generator uses none of them.
 
 ## 9 · Checks — `src/core/checks.js`
 
@@ -772,3 +788,5 @@ What the last draw noted (`meta.generator.summary`) gives the briefing its genre
 | `CHANNEL_FM_LEFT`, `CHANNEL_NAME_LEFT` | the `channels` of a `radio` of the `flight` that the mission sets to FM, or names: Mission Plan has no key for either, the `.miz` keeps them |
 
 A map without a projection (Iraq, the Marianas of 1944) has a briefing, and a `Refusal('NO_PROJECTION')` for the three files.
+
+**The carriers** (`src/export/carriers.js`): the briefing of a side tells its own, in the situation and in the frequencies; the helicopter that guards one is told with it, and not among the flights of the AI.

@@ -76,7 +76,7 @@ export function usualBeacons(tables, type) {
   const { tacan, icls, link4Mhz, acls } = shipInfo(tables, type)?.beacons ?? {};
   return {
     ...(tacan && { tacan: { channel: tacan[0], band: tacan[1], callsign: tacan[2] } }),
-    ...(icls && { icls: { channel: icls } }),
+    ...(icls && { icls: { channel: icls, ...(tacan && { callsign: tacan[2] }) } }),
     ...(link4Mhz && { link4: { mhz: link4Mhz } }),
     ...(acls && { acls: {} }),
   };
@@ -119,7 +119,7 @@ export function beaconsAt(start, unitId, isFirst) {
     if (!kind || get(entry, 'enabled') === false || !(get(params, 'unitId') === unitId || (isFirst && !get(params, 'unitId')))) continue;
     const said = {
       tacan: { channel: get(params, 'channel'), band: get(params, 'modeChannel'), callsign: get(params, 'callsign') },
-      icls: { channel: get(params, 'channel') },
+      icls: { channel: get(params, 'channel'), ...(get(params, 'name') !== undefined && { callsign: get(params, 'name') }) },
       link4: { mhz: get(params, 'frequency') / MHZ },
       acls: {},
     };

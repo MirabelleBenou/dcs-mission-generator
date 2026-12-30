@@ -1286,6 +1286,7 @@
  "ship.rescue.none": "This country has no rescue helicopter in that year.",
  "ship.rescue.help": "It flies 200 m off the starboard quarter, 60 m high, on the route of the ship. Change that route and it follows.",
  "ship.wind": "Heading {heading} at {speed}, wind from {from} at {wind}. Wind on the deck: {along} down the axis",
+ "ship.wind.calm": "Heading {heading} at {speed}, no wind. Wind on the deck: {along} down the axis",
  "ship.wind.right": ", {speed} across from the right",
  "ship.wind.left": ", {speed} across from the left",
  "ship.wind.turn": "Turn into the wind",

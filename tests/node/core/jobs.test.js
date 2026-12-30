@@ -306,8 +306,8 @@ const FORMS = {
   icls: [
     10,
     null,
-    { channel: 7 },
-    { id: 'WrappedAction', params: { action: { id: 'ActivateICLS', params: { type: 131584, channel: 7, unitId: 101 } } } },
+    { channel: 7, callsign: 'STN' },
+    { id: 'WrappedAction', params: { action: { id: 'ActivateICLS', params: { type: 131584, channel: 7, unitId: 101, name: 'STN' } } } },
   ],
   link4: [
     10,

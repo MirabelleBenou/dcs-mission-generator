@@ -11,6 +11,8 @@ export const WANTED_KMH = 46;
 const SLOWEST_KMH = 9;
 const LEGS_M = [80000, 60000, 40000, 30000, 20000, 10000, 5000];
 const LONGEST_M = 40000; // an hour or so
+/** Less than this is no wind. */
+export const CALM_KMH = 1;
 /** A deck that is turned this little from the wind is into it. */
 const INTO_WIND_DEG = 10;
 const radians = (deg) => (deg * Math.PI) / 180;
@@ -35,7 +37,7 @@ export function windOnDeck(state, { route, headingDeg }) {
     speedKmh = next ? next.speedKmh : 0,
     heading = next ? headingTo(start, next) : headingDeg,
     off = radians(wind.fromDeg - heading);
-  const isIntoWind = wind.speedKmh < 1 || Math.abs(((wind.fromDeg - heading + 540) % 360) - 180) <= INTO_WIND_DEG;
+  const isIntoWind = wind.speedKmh < CALM_KMH || Math.abs(((wind.fromDeg - heading + 540) % 360) - 180) <= INTO_WIND_DEG;
   return {
     headingDeg: heading,
     speedKmh,

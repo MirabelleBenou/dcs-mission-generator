@@ -1,5 +1,5 @@
 /** What a ship has of its own: its deck, its radio and its beacons, the helicopter that guards it, the wind on its deck. */
-import { windOnDeck } from '../../core/deck-wind.js';
+import { CALM_KMH, windOnDeck } from '../../core/deck-wind.js';
 import { hasDeck, shipInfo } from '../../core/hulls.js';
 import { rescueOf, rescueTypesFor } from '../../core/rescue.js';
 import { shipRadio, usualBeacons } from '../../core/ships.js';
@@ -90,7 +90,8 @@ function windFields(app, group) {
   const { headingDeg, speedKmh, wind, alongKmh, acrossKmh, isIntoWind } = now, across = Math.abs(acrossKmh);
   const side = across < 2 ? '' : t(acrossKmh > 0 ? 'ship.wind.right' : 'ship.wind.left', { speed: speedText(across) });
   return [
-    note(t('ship.wind', { heading: degreesText(headingDeg), speed: speedText(speedKmh), from: degreesText(wind.fromDeg),
+    note(t(wind.speedKmh < CALM_KMH ? 'ship.wind.calm' : 'ship.wind', { heading: degreesText(headingDeg), speed: speedText(speedKmh),
+      from: degreesText(wind.fromDeg),
       wind: speedText(wind.speedKmh), along: speedText(alongKmh) }) + side),
     button({ label: t(isIntoWind ? 'ship.wind.again' : 'ship.wind.turn'), icon: 'settings', name: 'ship.wind',
       onClick: () => act(app, 'turn_into_wind', { groupId: group.id }, 'op.intoWind') }),

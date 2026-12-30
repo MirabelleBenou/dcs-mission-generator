@@ -378,7 +378,13 @@ export const FORMS = {
     }),
     make: beacon,
   },
-  icls: { params: fields({ channel: { type: 'integer', minimum: 1, maximum: 20 } }), make: onShip('icls') },
+  icls: {
+    params: fields({
+      channel: { type: 'integer', minimum: 1, maximum: 20 },
+      'callsign?': { type: 'string', pattern: '^[A-Za-z0-9]{1,5}$' },
+    }),
+    make: onShip('icls'),
+  },
   link4: { params: fields({ mhz: { type: 'number', minimum: 225, maximum: 400 } }), make: onShip('link4') },
   acls: { params: fields({}), make: onShip('acls') },
   switchWaypoint: {
@@ -422,7 +428,7 @@ const WRITES = {
   modulation: ['modulation'],
   channel: ['channel', 'frequency'],
   band: ['modeChannel', 'system', 'frequency'],
-  callsign: ['callsign'],
+  callsign: ['callsign', 'name'], // an ICLS keeps its own under `name`
   toIndex: ['goToWaypointIndex', 'nWaypointIndx'],
   lua: ['command'],
 };

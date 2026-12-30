@@ -1,6 +1,6 @@
 /** What is of ships alone: their radio and their beacons, the helicopter that guards them, their deck into the wind. */
 import { assign, fromJS, get, setIn } from '../lua.js';
-import { openLeg, speedIntoWind, windAtSea } from '../deck-wind.js';
+import { CALM_KMH, openLeg, speedIntoWind, windAtSea } from '../deck-wind.js';
 import { findGroup, findUnit, freeName, mapUnits, saveGroup, usedNames } from '../edit.js';
 import { deedOf, entriesOf, withEntries } from '../entries.js';
 import { offset } from '../geo.js';
@@ -100,8 +100,8 @@ export const turnIntoWind = defineOp({
   name: 'turn_into_wind',
   touches: true,
   summary:
-    'Sends a group of ships into the wind from where it is, fast enough for the deck of its first ship to have some 25 knots of it. ' +
-    'Its route becomes one leg, as long as the water lets it be.',
+    'Sends a group of ships into the wind from where it is, fast enough for the deck of its first ship to have some 25 knots of it; ' +
+    'straight ahead when there is none. Its route becomes one leg, as long as the water lets it be.',
   input: fields({ groupId: ID }),
   refuses: [
     REFUSALS.notFound,
@@ -116,9 +116,9 @@ export const turnIntoWind = defineOp({
     if (category !== 'ship') throw new Refusal('NOT_A_SHIP', { groupId, category });
     const wind = windAtSea(ctx.state),
       [start] = pointsOf(table),
-      { x, y, type } = groupById(ctx.state, groupId).units[0];
+      { x, y, type, headingDeg } = groupById(ctx.state, groupId).units[0];
     if (!wind) throw new Refusal('NO_WIND_IN_DYNAMIC', {});
-    const end = openLeg(ctx.terrain, { x, y }, wind.fromDeg);
+    const end = openLeg(ctx.terrain, { x, y }, wind.speedKmh < CALM_KMH ? headingDeg : wind.fromDeg);
     if (!end) throw new Refusal('BAD_GROUND', { why: 'land', type, x, y });
     const speedKmh = speedIntoWind(ctx.tables, type, wind.speedKmh),
       point = waypoint(ctx, placement, { pos: end, speedKmh });
