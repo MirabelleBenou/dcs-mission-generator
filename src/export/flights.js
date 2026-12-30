@@ -47,7 +47,8 @@ export const isOnGround = ({ route: [first] }) => first?.type in STARTS;
  */
 export function playerFlights(state, groups, names) {
   const warnings = [],
-    flights = groups.filter((g) => isAircraft(g) && g.players > 0).map((group) => flightOf(state, group, names, warnings));
+    seated = groups.filter((g) => isAircraft(g) && g.players > 0).sort((a, b) => a.id - b.id), // the order of their letters
+    flights = seated.map((group) => flightOf(state, group, names, warnings));
   return { flights, warnings };
 }
 

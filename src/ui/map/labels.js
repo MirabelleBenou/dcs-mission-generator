@@ -1,11 +1,12 @@
 /**
- * The names on the map (K8): the objective, what is chosen, the points of one flight and the name of each on its route, the
+ * The names on the map (K8): the objective, what is chosen, the points of one flight, the letter and the name of each on its route, the
  * threats, and how many groups are folded. The name of a thing can be touched, like its symbol.
  */
 import { isAircraft } from '../../core/kinds.js';
 import { drawnNames, map, toLatLng } from '../rp.js';
 import { offset } from '../../core/geo.js';
-import { placesOnRoute, shortNames } from '../../export/way_names.js';
+import { withLetter } from '../../core/letters.js';
+import { placesOnRoute, placesAtStart } from '../../export/way_names.js';
 import { t } from '../i18n.js';
 import { systemName } from '../names.js';
 import { distanceText } from '../units.js';
@@ -83,11 +84,12 @@ export function labelLayer() {
     return [away, -away, 2 * away, -2 * away].map(way => ({ x, y: y + way * ABOVE_PX, text, align: 'centre' }));
   };
 
-  const named = ({ leads, selected, nameOf, objective, contours, held }, main) => leads
+  const named = ({ leads, selected, nameOf, objective, contours, held, letters }, main) => leads
     .filter(({ thing }) => thing === selected || thing === objective)
     .sort((a, b) => Number(b.thing === selected) - Number(a.thing === selected))
     .map(({ thing, under }) => {
-      const text = cut(nameOf(thing)) + (under.length ? ` ${t('map.folded', { n: under.length })}` : '');
+      const mark = thing.kind === 'group' ? letters.get(thing.id) : undefined;
+      const text = withLetter(mark, cut(nameOf(thing))) + (under.length ? ` ${t('map.folded', { n: under.length })}` : '');
       const inHand = thing === selected, line = inHand && contours.at(-1);
       return { key: thing.key, side: thing.side, needed: inHand, spots: line ? besideLine(line.shape, text, held.group.headingDeg)
         : [...beside(thing.view, text), ...aboveAndBelow(thing.view, text, main?.view)],
@@ -124,24 +126,31 @@ export function labelLayer() {
   };
   /**
    * The main flight, the other ones of players, then ours: the name of each, once, on its route. What is in hand has its name already.
-   * `isShort`: only the numbers, for our side, since the enemy has the same ones.
+   * `isShort`: only its letter, at its start when there is room.
    */
-  const namesOnRoutes = ({ display, selected }, { flights, main, ours }, isShort) => {
+  const namesOnRoutes = ({ display, selected, letters }, { flights, main, ours }, isShort) => {
     if (display.routes !== 'all') return [];
     const rank = thing => (thing === main ? 0 : thing.view.players ? 1 : thing.side === ours ? 2 : 3), ways = new Map();
     const wayOf = thing => {
       if (!ways.has(thing)) ways.set(thing, thing.view.route.map(spotOf));
       return ways.get(thing);
     };
-    const all = flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS), alike = all.filter(({ side }) => side === ours);
-    const numbers = isShort ? shortNames(alike.map(({ view }) => view.name)) : [];
+    const all = flights.toSorted((a, b) => rank(a) - rank(b)).slice(0, MOST_FLIGHTS);
     return all.filter(thing => thing !== selected).map(thing => {
-      const others = all.filter(other => other !== thing).map(wayOf), number = numbers[alike.indexOf(thing)];
-      const text = number || cut(thing.view.name), places = placesOnRoute(wayOf(thing), others, Boolean(number));
-      return { key: `way ${thing.key}`, side: thing.view.players ? 'ink' : thing.side,
+      const others = all.filter(other => other !== thing).map(wayOf), mark = letters.get(thing.id);
+      const text = isShort ? mark.letter : withLetter(mark, cut(thing.view.name));
+      const way = wayOf(thing), along = placesOnRoute(way, others, isShort);
+      const places = isShort ? [...placesAtStart(way), ...along] : along;
+      return { key: `way ${thing.key}`, side: thing.side,
         spots: places.map(place => ({ ...place, text, align: 'centre' })) };
     });
   };
+
+  /** The letter of each flight whose way is drawn, where that way starts: several leave one base, and they go apart from there. */
+  const lettersAtStart = ({ display, selected, letters }, { flights }) => flights
+    .filter(thing => display.routes === 'all' || (display.routes === 'active' && thing === selected))
+    .map(thing => ({ key: `start ${thing.key}`, side: thing.side, place: letters.get(thing.id).letter, way: thing.view.route.map(spotOf) }))
+    .map(({ place: text, way, ...label }) => ({ ...label, spots: placesAtStart(way).map(spot => ({ ...spot, text, align: 'centre' })) }));
 
   const boxesOf = ({ leads, things, close }) => {
     const units = things.filter(({ key }) => close.has(key)).flatMap(({ view }) => view.units).slice(0, MOST_UNITS);
@@ -153,16 +162,17 @@ export function labelLayer() {
     draw(scene) {
       const found = flightsOf(scene), taken = boxesOf(scene), [longest, ...others] = threats(scene);
       const names = [...named(scene, found.main), longest, ...folded(scene)].filter(Boolean);
-      const points = found.main ? pointsOf(scene, found.main) : [];
+      const points = found.main ? pointsOf(scene, found.main) : [], starts = lettersAtStart(scene, found);
       // the threat that reaches furthest matters more than who flies where, and that more than the other ones
-      const place = ways => {
-        const labels = [...names, ...ways, ...points, ...others];
+      const place = (ways, isShort) => {
+        const named = new Set(isShort ? ways.map(({ key }) => key.replace('way', 'start')) : []);
+        const labels = [...names, ...ways, ...starts.filter(({ key }) => !named.has(key)), ...points, ...others];
         const placed = placeLabels(labels, taken, map().getSize(), text => ruler.measureText(text).width);
         return { known: new Map(labels.map(label => [label.key, label])), placed, n: ways.filter(({ key }) => placed.has(key)).length };
       };
-      // when a small map has no room for all their names, their numbers may do
+      // when a small map has no room for all their names, their letters may do
       const ways = namesOnRoutes(scene, found, false), whole = place(ways);
-      const short = whole.n < ways.length ? place(namesOnRoutes(scene, found, true)) : whole;
+      const short = whole.n < ways.length ? place(namesOnRoutes(scene, found, true), true) : whole;
       const { known, placed } = short.n > whole.n ? short : whole;
       layer.draw(new Map([...placed].map(([key, { x, y, text, align }]) => {
         const span = document.createElement('span');

@@ -5,7 +5,7 @@ import { createStore } from '../../../../src/core/store.js';
 import { loadTables } from '../../../../src/core/tables.js';
 import { countryFor } from '../../../../src/ui/countries.js';
 import { placeLabels } from '../../../../src/ui/map/labels.js';
-import { placesOnRoute, shortNames } from '../../../../src/export/way_names.js';
+import { placesAtStart, placesOnRoute } from '../../../../src/export/way_names.js';
 import { symbolKind } from '../../../../src/ui/map/look.js';
 import { fold, thingsOf, threatRange } from '../../../../src/ui/map/things.js';
 
@@ -87,7 +87,8 @@ test('the name of a flight goes on the longest leg that no other flight takes', 
   assert.deepEqual(placesOnRoute([at(0, 0)], []), []);
 });
 
-test('a flight is known by the number of its name, unless another one has it', () => {
-  assert.deepEqual(shortNames(['FLT-01', 'FLT-02', 'Radars 4', 'Viper', '12']), ['01', '02', '4', '', '']);
-  assert.deepEqual(shortNames(['Colt 1', 'Viper 1', 'Viper 2']), ['', '', '2']);
+test('the letter of a flight goes near the start of its way, a little farther each time, and past a corner', () => {
+  const at = (x, y) => ({ x, y });
+  assert.deepEqual(placesAtStart([at(0, 0), at(50, 0), at(50, 40)]), [at(26, 0), at(44, 0), at(50, 12), at(50, 30)]);
+  assert.deepEqual(placesAtStart([at(0, 0), at(20, 0)]), []);
 });

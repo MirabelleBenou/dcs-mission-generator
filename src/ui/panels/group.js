@@ -8,6 +8,7 @@ import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, section, segmented, select } from '../kit.js';
+import { letterOf } from '../letters.js';
 import { chooseTemplate } from '../map/tools/template.js';
 import { sayRefusal } from '../refusals.js';
 import { refsTogether } from '../sets.js';
@@ -66,7 +67,7 @@ function backRow(app, group) {
   const name = field({ label: t('group.name'), control, hideLabel: true });
   control.addEventListener('change', () => name.refuse(control.value.trim()
     ? tryTo(app, 'set_group', { groupId: group.id, name: control.value.trim() }, 'op.rename') : t('group.name.empty')));
-  return el('header', { class: 'mg-back' }, backButton(app), name,
+  return el('header', { class: 'mg-back' }, backButton(app), letterOf(app, group), name,
     canRestore(app.store.state, group.id) && button({ label: t('group.restore'), quiet: true,
       onClick: () => act(app, 'restore_group', { groupId: group.id }, 'op.restore') }));
 }

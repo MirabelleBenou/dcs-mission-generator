@@ -9,6 +9,7 @@ import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, note, notice, section } from '../kit.js';
+import { letterOf } from '../letters.js';
 import { warningText } from '../refusals.js';
 import { isInSight, mode, setMode, showOnMap } from '../rp.js';
 import { isLocked, piecesText, setOf, setTitle } from '../sets.js';
@@ -251,7 +252,7 @@ const joined = (...parts) => parts.filter(Boolean).join(' · ');
 /** Touched here, a group of a set is in hand by itself. */
 const pieceRow = (app, group) => row(app, { ref: { kind: 'group', id: group.id, alone: true },
   picture: drawing(groupLook(group, loadTables())),
-  title: group.name, detail: composition(group), distanceM: null });
+  letter: letterOf(app, group), title: group.name, detail: composition(group), distanceM: null });
 
 const isTouched = ({ meta }) => Boolean(meta?.touched);
 const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'group' && objective.ref.id === group.id)
@@ -260,7 +261,7 @@ const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'g
 function groupRow(app, group, context) {
   const title = groupTitle(group);
   const line = row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
-    title: `${title}${isTouched(group) ? ' ✎' : ''}`,
+    letter: letterOf(app, group), title: `${title}${isTouched(group) ? ' ✎' : ''}`,
     detail: joined(isAiOfDraw(group) && t('order.crew.ai'), nameAfterTitle(group), composition(group)),
     distanceM: fromFile(group) ? null : awayFrom(context.objective, group), context });
   return context.several ? line : el('div', { class: 'mg-set-line' }, line, lockButton(app, [group], `group ${group.id}`, title));
@@ -272,24 +273,24 @@ function targetRow(app, target) {
     detail: t('list.onMap'), distanceM: null });
 }
 
-function row(app, { ref, picture, title, detail, distanceM, show = () => app.session.show(ref), context = {} }) {
-  if (context.several) return pickRow(app, { ref, picture, title, detail });
+function row(app, { ref, picture, letter, title, detail, distanceM, show = () => app.session.show(ref), context = {} }) {
+  if (context.several) return pickRow(app, { ref, picture, letter, title, detail });
   const chosen = app.session.selection.get();
   const on = chosen?.kind === ref.kind && chosen.id === ref.id && chosen.alone === Boolean(ref.alone);
   return el('button', { type: 'button', class: 'mg-item', 'aria-current': on ? 'true' : null, onclick: () => {
     app.session.selection.set(ref);
     show();
   } }, el('span', { class: 'mg-item-picture' }, picture),
-    el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)),
+    el('span', { class: 'mg-item-text' }, el('b', {}, letter, title), el('small', {}, detail)),
   distanceM !== null && el('span', { class: 'mg-item-end' }, distanceText(distanceM)));
 }
 
 /** The line of a group while several are being chosen: it has a box, and stays where it is. */
-function pickRow({ session }, { ref, picture, title, detail }) {
+function pickRow({ session }, { ref, picture, letter, title, detail }) {
   const taken = session.many.get().includes(ref.id), box = el('span', { class: 'mg-tickbox' }, taken && icon('check'));
   return el('button', { type: 'button', class: 'mg-item', name: `pick.${ref.id}`, 'aria-pressed': String(taken),
     onclick: () => toggle(session, [ref.id]) }, box, el('span', { class: 'mg-item-picture' }, picture),
-  el('span', { class: 'mg-item-text' }, el('b', {}, title), el('small', {}, detail)));
+  el('span', { class: 'mg-item-text' }, el('b', {}, letter, title), el('small', {}, detail)));
 }
 
 /** The drawing of a thing, as on the map. */
