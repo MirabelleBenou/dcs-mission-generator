@@ -9,7 +9,7 @@ import { GENRES } from './genres.js';
 import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
-import { BEYOND_M, isFoughtOnLine, reachesBeyond } from './line.js';
+import { BEYOND_M, isBeyondLine, isFoughtOnLine, isTownBeyond, reachesBeyond } from './line.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
@@ -171,7 +171,7 @@ function searchBridge(world, random, kind, base) {
 function searchBuilding(world, random, kind, base) {
   const { terrain } = world;
   const { near } = world.order.objective;
-  const isRead = (town) => inReach(world, town, base) && terrain.roads.coverage(town) === 'fine';
+  const isRead = (town) => inReach(world, town, base) && isTownBeyond(world, town, base) && terrain.roads.coverage(town) === 'fine';
   const centres = near ? [near] : shuffle(random, terrain.towns.filter(isRead));
   for (const centre of centres.slice(0, 12)) {
     for (const radius of near ? SEARCH_RINGS_M : [TOWN_RADIUS_M]) {
@@ -194,7 +194,7 @@ function searchRunway(world, random, kind, base) {
   const isTheirs = (a) => a.side === (hasSide(mission, enemy) && !world.isAnywhere ? enemy : null);
   const all = mission.airfields.filter((a) => a.runways.length && !homes.includes(a.id) && (isTheirs(a) || isWanted(world, a)));
   // those that the line leaves far behind only when the session reaches no other
-  const close = world.line ? all.filter((a) => world.line.depthM(a, enemy) <= BEYOND_M.most) : all;
+  const close = world.line && !world.order.objective.near ? all.filter((a) => world.line.depthM(a, enemy) <= BEYOND_M.most) : all;
   const theirs = close.some((a) => isPossible(world, a, base)) ? close : all;
   const airfield = pickOnMap(world, random, base, theirs, true);
   if (!airfield) return { code: 'NO_AIRFIELD' };
@@ -216,12 +216,14 @@ const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch };
 
 /** One of the objects DCS already drew: the nearest to the wanted place, or any the players can reach. */
 function pickOnMap(world, random, base, list, isAirfield = false) {
-  const { near } = world.order.objective;
+  const { near, behindM } = world.order.objective;
   if (near) {
     const sorted = list.map((o) => ({ o, d: distance(o, near) }))
       .filter((e) => e.d <= SEARCH_RINGS_M.at(-1) && isPossible(world, e.o, base))
       .filter((e) => !isAirfield || distance(e.o, base) >= NEXT_AIRFIELD_M).sort((a, b) => a.d - b.d);
-    return sorted.length ? sorted[0].o : null;
+    // the nearest may be across the line: what is on the side that was asked goes first, and a training takes nothing else
+    const isThere = ({ o }) => !world.line || (isAirfield && !behindM) || isBeyondLine(world, o, base);
+    return (sorted.find(isThere) ?? (behindM ? null : sorted[0]))?.o ?? null;
   }
   const inRange = list.filter((o) => inReach(world, o, base) && (isAirfield || isOnEnemySide(world, o, base)));
   const covered = inRange.filter((o) => world.terrain.roads.coverage(o) === 'fine');

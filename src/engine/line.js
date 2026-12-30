@@ -10,6 +10,8 @@ import { travel } from './geometry.js';
 export const BEYOND_M = { least: 2000, most: 80000 };
 /** A close support is fought on the line: the middle of each force is this far behind it, that of the enemy no further than the second. */
 export const CONTACT_M = [200, 2200];
+/** Below 10 km, 30, 80, or beyond: what a training keeps of how far behind the line the real objective is. */
+const DEPTHS_M = [10000, 30000, BEYOND_M.most, Infinity];
 /** How much ground of the enemy a mission of each genre wants within reach of its base: a column needs a road that comes closer. */
 const NEEDS_M = { strike: 5000, support: 0, interdiction: 15000, airDefence: 5000 };
 /** A base from which the furthest place would only just do is not a likely one. */
@@ -89,16 +91,30 @@ function readLine(front, red, terrain) {
   };
 }
 
+/**
+ * How far behind the line the objective of a training may be, for a real one that is so far: on the same side, and of the same order. The
+ * same few answers for every mission, so that no number of trainings says more of the real one.
+ * @returns {[number, number]} `behindM` of an order
+ */
+export function depthsLike(genre, depthM) {
+  if (genre === 'support' && depthM >= 0 && depthM <= CONTACT_M[1]) return CONTACT_M;
+  const i = DEPTHS_M.findIndex((most) => Math.abs(depthM) <= most), least = DEPTHS_M[i - 1] ?? 0;
+  return depthM < 0 ? [-DEPTHS_M[i], -least] : [Math.max(BEYOND_M.least, least), DEPTHS_M[i]];
+}
+
+export const isBetween = ([least, most], metres) => metres >= least && metres <= most;
+
 /** Did the user ask for a place on our own side of the line? That is his wish. */
 const isAskedOnOurs = ({ line, enemy, order: { objective: { near } } }) => Boolean(near) && line.depthM(near, enemy) < 0;
 
 /** May an objective stand here, as far as the line is concerned? */
 export function isBeyondLine(world, point, base) {
   const { line, enemy, order } = world;
+  const { near, behindM } = order.objective, depthM = line.depthM(point, enemy);
+  if (behindM) return isBetween(behindM, depthM);
   if (isAskedOnOurs(world)) return true;
-  const { near } = order.objective, depthM = line.depthM(point, enemy);
   if (near) return depthM >= Math.min(BEYOND_M.least, line.depthM(near, enemy));
-  if (order.genre === 'support') return depthM >= CONTACT_M[0] && depthM <= CONTACT_M[1];
+  if (order.genre === 'support') return isBetween(CONTACT_M, depthM);
   return depthM >= BEYOND_M.least && depthM <= mostBeyondM(world, base);
 }
 
@@ -108,6 +124,9 @@ const mostBeyondM = ({ line, enemy }, base) => Math.max(BEYOND_M.most, line.dept
 /** How far a base of ours is from the line, 0 beyond it; and from where it runs on land. */
 const behindM = ({ line, order }, base) => Math.max(0, line.depthM(base, order.side));
 const fromLandM = ({ line, order }, base) => (line.depthM(base, order.side) > 0 ? line.landM(base) : 0);
+
+/** Is there any ground of the enemy around here? */
+export const isTownBeyond = (world, town, base) => !world.line || isBeyondLine(world, town, base);
 
 /** Does the session reach from this base what this genre strikes? */
 export const isNearLine = (world, base) => !world.line
@@ -153,7 +172,8 @@ export function enemyGround({ line, enemy }, objective) {
 }
 
 /** Is the fight one that the draw places, and so on the line? In front of what somebody asked for, both sides stand anywhere. */
-export const isFoughtOnLine = ({ line, order: { objective } }) => Boolean(line) && !objective.near && objective.groupId === undefined;
+export const isFoughtOnLine = ({ line, order: { objective: { near, behindM, groupId } } }) => Boolean(line) && groupId === undefined
+  && (behindM ? behindM[1] === CONTACT_M[1] : !near);
 
 /** Where a side stands in such a fight: at home. */
 export const homeGround = (world, side) => (isFoughtOnLine(world) ? (p) => world.line.depthM(p, side) >= CONTACT_M[0] : () => true);
@@ -174,7 +194,10 @@ export function placeOnWay({ line }, from, to) {
 /** More names than this say nothing. */
 const NAMES = 6;
 
-/** What the user wanted, and that the line would have put elsewhere: the objective, a base, the airfields that he gave to a side. */
+/**
+ * What the user wanted, and that the line would have put elsewhere: the objective, the troops that we place in front of it, a base, the
+ * airfields that he gave to a side. A training is where the real mission is, and not where somebody asked for it: `what`.
+ */
 export function acrossLine({ line, order, enemy, mission }, { bases, objective }) {
   if (!line) return [];
   const isAcross = (p, side) => line.depthM(p, side) < 0;
@@ -183,8 +206,13 @@ export function acrossLine({ line, order, enemy, mission }, { bases, objective }
     && a.id !== objective.airfield?.id).sort((a, b) => distance(a, objective) - distance(b, objective)).map(({ name }) => name);
   const names = [...others.slice(0, NAMES), ...(others.length > NAMES ? ['…'] : [])].join(', ');
   const objectiveM = Math.round(-line.depthM(objective, enemy));
+  const { friends, advance, isThere } = objective;
+  const troops = friends && !isThere ? [friends, ...(advance?.by === 'friends' && advance.from ? [advance.from] : [])] : [];
+  const troopsM = Math.round(Math.max(0, ...troops.map((p) => -line.depthM(p, order.side))));
+  const like = order.objective.behindM && { what: 'training' };
+  const across = (code, distanceM) => (distanceM > 0 ? [{ role: 'objective', code, params: { distanceM, ...like } }] : []);
   return [
-    ...(objectiveM > 0 ? [{ role: 'objective', code: 'OBJECTIVE_ON_OUR_SIDE', params: { distanceM: objectiveM } }] : []),
+    ...across('OBJECTIVE_ON_OUR_SIDE', objectiveM), ...across('FRIENDS_ACROSS_THE_LINE', troopsM),
     ...homes.map((base) => ({ role: 'flight', code: 'BASE_ACROSS_THE_LINE', params: { base } })),
     ...(others.length ? [{ role: 'objective', code: 'AIRFIELDS_ACROSS_THE_LINE', params: { names } }] : []),
   ];

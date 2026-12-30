@@ -39,6 +39,8 @@ export function readOrder(order, clock) {
   if (!(sessionMin >= SESSION_MIN.least && sessionMin <= SESSION_MIN.most)) return bad('sessionMin');
   if (objective.kind !== 'any' && !GENRES[genre].kinds.includes(objective.kind)) return bad('objective.kind');
   if (objective.near && !(Number.isFinite(objective.near.x) && Number.isFinite(objective.near.y))) return bad('objective.near');
+  const { behindM } = objective;
+  if (behindM && !(objective.near && behindM.length === 2 && behindM[0] <= behindM[1])) return bad('objective.behindM');
   if (!['short', 'medium', undefined].includes(objective.sam)) return bad('objective.sam');
   const isFlight = (f) => f.groupId !== undefined || (f.type && Number.isInteger(f.count) && f.count >= 1 && f.count <= FLIGHT_SIZE);
   if (!players.flights.every(isFlight)) return bad('players.flights');
