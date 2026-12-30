@@ -46,16 +46,18 @@ def take_away(mission, id):
 def test_a_flight_that_is_taken_away_is_no_longer_asked_for_and_that_is_said(drawn, width, touch):
     mission = drawn(width, touch)
     before = flights(mission)
-    take_away(mission, before['Mirage-F1CE flight3'])
+    cover = next(name for name in before if name.endswith(' flight3'))
+    take_away(mission, before[cover])
     mission.page.locator('#toast.show', has_text=mission.text('delete.outOfOrder')).wait_for()
     # undoing gives back the flight, and the order with it
     mission.page.keyboard.press('Control+z')
     assert flights(mission) == before
     again(mission)
     assert len(flights(mission)) == 4
-    take_away(mission, flights(mission)['Mirage-F1CE flight3'])
+    take_away(mission, flights(mission)[cover])
     again(mission)
-    assert sorted(name.split(' flight')[0] for name in flights(mission)) == ['F-4E-45MC', 'F-4E-45MC', 'Mi-24P']
+    types = lambda names: sorted(name.split(' flight')[0] for name in names)
+    assert types(flights(mission)) == types(name for name in before if name != cover)
 
 
 def test_the_last_flight_of_pilots_says_that_it_comes_back(online):

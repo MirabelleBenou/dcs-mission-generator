@@ -12,7 +12,7 @@ import { baseName, cardText, flightFields, flightTitle, hasRoles } from './order
 
 const FOLD = 'order.yours';
 /** The field that says each of the things that a draw cannot do without. */
-const FIELDS = { type: 'order.type.0', kind: 'order.kind=helicopter', side: 'order.side=blue', period: 'order.period=coldWar' };
+const FIELDS = { type: 'order.type.0', kind: 'order.kind=plane', side: 'order.side=blue', period: 'order.period=coldWar' };
 
 /** « Choisis ton appareil » */
 export const askFor = lack => t('order.choose', { what: t(`order.lack.${lack}`) });

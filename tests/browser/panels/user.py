@@ -201,9 +201,10 @@ def open_miz(mission, path):
 # ---- several flights that work together
 
 def players_everywhere(mission):
-    """Players take the flights that « Compose for me » gives to the AI."""
+    """Players take the flights that « Compose for me » gives to the AI, in aircraft whose radios have a band in common."""
     mission.unfold()                                                  # several flights are a line each
-    for i in (1, 2, 3):
+    for i, aircraft in ((1, 'F-4E-45MC'), (2, 'Mirage-F1CE'), (3, 'F-4E-45MC')):
+        mission.choose(f'order.type.{i}', aircraft)
         mission.field(f'order.crew.{i}=players').click()
 
 
@@ -212,10 +213,10 @@ def draw_together(mission, preset='full', seed='TIR-1', before=None):
     the order first."""
     mission.start('generate')
     mission.unfold()
+    mission.fill('order.seed', seed)                                  # first: it casts the aircraft of the set
     mission.field(f'order.compose.{preset}').click()
     if before:
         before(mission)
-    mission.fill('order.seed', seed)
     mission.button('order.generate').click()
     mission.page.wait_for_function('missionGenerator.store')
     team = mission.page.evaluate('missionGenerator.store.state.meta.generator.summary.package')
