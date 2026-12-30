@@ -40,11 +40,17 @@ def test_a_draw_that_breaks_says_so_and_changes_nothing(online):
     page = mission.page
     mission.start('generate')
     mission.order('TIR-1')
-    page.evaluate("window.kept = Math.imul; Math.imul = () => { throw new Error('broken on purpose'); }")
+    page.evaluate("""() => {
+        window.kept = [Math.imul, console.error];
+        window.logged = [];
+        Math.imul = () => { throw new Error('broken on purpose'); };
+        console.error = error => logged.push(error.message);
+    }""")
     mission.button('order.generate').click()
     page.get_by_text(mission.text('order.broke')).wait_for()
     assert page.evaluate('Boolean(missionGenerator.store)') is False
-    page.evaluate('Math.imul = window.kept')
+    assert page.evaluate('logged') == ['broken on purpose']
+    page.evaluate('() => { [Math.imul, console.error] = window.kept; }')
     mission.button('order.generate').click()
     page.wait_for_function('missionGenerator.store')
 

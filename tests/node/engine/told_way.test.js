@@ -8,9 +8,9 @@ import { exportPackage } from '../../../src/export/packages.js';
 import { pictureOf } from '../../../src/export/picture.js';
 import { memberTold, withToldHours } from '../../../src/export/told_way.js';
 import { createRandom } from '../../../src/engine/random.js';
-import { orderWith, play } from '../engine/mission_kit.js';
-import { terrain } from '../engine/theatre.js';
-import { GOAL, HOME, Mission } from './missions.js';
+import { orderWith, play } from './mission_kit.js';
+import { terrain } from './theatre.js';
+import { GOAL, HOME, Mission } from '../export/missions.js';
 
 const DRAWS = 40 * Number(process.env.MG_DRAWS || 1);
 const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];

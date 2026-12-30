@@ -17,10 +17,12 @@ test('an escort whose flight has no stand keeps the sky, and the draw says which
     const order = orderWith({ seed: `alone${i}`, genre: GENRES[i % 4], period: 'modern', sessionMin: 90,
       players: { flights: [main, { type: 'F-4E-45MC', count: 2, crew: 'ai', role: 'escort' }] } });
     // not through the judge of the genres: it takes every flight that is left for one that goes to the objective
-    const state = blank(), result = draw(order, { terrain, state, tables, tries: {} }), left = result.refused.find(({ code }) => code === 'NO_STAND');
+    const state = blank(), result = draw(order, { terrain, state, tables, tries: {} });
+    const left = result.refused.find(({ code }) => code === 'NO_STAND');
     assert.ok(result.operations.length || result.refused.length, `${i}: nothing is drawn, and nothing is said`);
     if (!result.summary || left?.params.count !== main.count) return;
-    const ours = groups(apply(state, result.operations, terrain)).filter(({ side, meta }) => side === order.side && meta?.role === 'flight');
+    const ours = groups(apply(state, result.operations, terrain))
+      .filter(({ side, meta }) => side === order.side && meta?.role === 'flight');
     assert.deepEqual(ours.map(({ task, players }) => [task, players]), [['CAP', 0]], `${i}`);
     alone++;
   });
