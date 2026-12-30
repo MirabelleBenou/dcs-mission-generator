@@ -17,9 +17,11 @@ const NEEDS_M = { strike: 5000, support: 0, interdiction: 15000, airDefence: 500
 /** A base from which the furthest place would only just do is not a likely one. */
 const SHARE_OF_REACH = 0.85;
 const SAMPLE_M = 2000;
+const SQUARE_M = 8000;
 /** From a base that is too far, the objective is where the line is about the nearest. */
 const NEAREST_STRETCH_M = 20000;
 const INLAND_M = 40000;
+const DEEPER_M = 10000;
 
 /**
  * @param {{ front?: [number, number][], bullseyes: object }} theatre
@@ -41,14 +43,10 @@ function readLine(front, red, terrain) {
     const [ax, ay] = front[i], dx = bx - ax, dy = by - ay;
     return { ax, ay, dx, dy, square: dx * dx + dy * dy, isRedLeft: dx * (red.y - ay) - dy * (red.x - ax) > 0 };
   });
-  /**
-   * The nearest place of the line, and whether the straight way from here to the red bullseye crosses it an odd number of times; a corner
-   * belongs to one of its two legs, and is crossed once. A search asks for it thousands of times: one loop does both.
-   */
-  const lookFrom = ({ x, y }) => {
-    const wx = red.x - x, wy = red.y - y;
-    let nearestX = 0, nearestY = 0, least = Infinity, isAcross = false;
-    for (const { ax, ay, dx, dy, square, isRedLeft } of legs) {
+  /** The nearest place of these legs. */
+  const nearestOf = (some, { x, y }) => {
+    let nearestX = 0, nearestY = 0, least = Infinity;
+    for (const { ax, ay, dx, dy, square } of some) {
       const px = x - ax, py = y - ay;
       const share = Math.min(1, Math.max(0, (px * dx + py * dy) / square));
       const offX = px - dx * share, offY = py - dy * share, away = offX * offX + offY * offY;
@@ -57,10 +55,32 @@ function readLine(front, red, terrain) {
         nearestY = y - offY;
         least = away;
       }
-      const turn = wy * px - wx * py;
-      if (turn > 0 !== turn - wy * dx + wx * dy > 0 && dx * py - dy * px > 0 !== isRedLeft) isAcross = !isAcross;
     }
-    return { x: nearestX, y: nearestY, metres: Math.sqrt(least), isRed: !isAcross };
+    return { x: nearestX, y: nearestY, metres: Math.sqrt(least) };
+  };
+  /** Does the straight way from here to the red bullseye cross the line an even number of times? A corner belongs to one of its legs. */
+  const isRedAt = ({ x, y }) => {
+    const wx = red.x - x, wy = red.y - y;
+    return legs.filter(({ ax, ay, dx, dy, isRedLeft }) => {
+      const px = x - ax, py = y - ay, turn = wy * px - wx * py;
+      return turn > 0 !== turn - wy * dx + wx * dy > 0 && dx * py - dy * px > 0 !== isRedLeft;
+    }).length % 2 === 0;
+  };
+  /** A search asks for thousands of places: each square of the map knows the legs that may be the nearest there, and whose ground it is. */
+  const squares = new Map();
+  const squareOf = ({ x, y }) => {
+    const [i, j] = [Math.floor(x / SQUARE_M), Math.floor(y / SQUARE_M)], key = i * 10000 + j;
+    if (!squares.has(key)) {
+      const middle = { x: (i + 0.5) * SQUARE_M, y: (j + 0.5) * SQUARE_M }, cornerM = SQUARE_M * 0.71;
+      const { metres } = nearestOf(legs, middle);
+      squares.set(key, { legs: legs.filter((leg) => nearestOf([leg], middle).metres <= metres + 2 * cornerM),
+        isRed: metres > cornerM ? isRedAt(middle) : null });
+    }
+    return squares.get(key);
+  };
+  const lookFrom = (p) => {
+    const square = squareOf(p);
+    return { ...nearestOf(square.legs, p), isRed: square.isRed ?? isRedAt(p) };
   };
   const isLand = (p) => !['water', 'outside'].includes(terrain.ground(p));
   const places = legs.flatMap(({ ax, ay, dx, dy }) => {
@@ -175,6 +195,13 @@ function countCloser(places, metres) {
 export function enemyGround({ line, enemy }, objective) {
   const leastM = line ? Math.min(BEYOND_M.least, line.depthM(objective, enemy)) : -1;
   return leastM < 0 ? () => true : (p) => line.depthM(p, enemy) >= leastM;
+}
+
+/** Helicopters do not go round by the rear of the enemy: how much further than what they go for a place is behind the line. */
+export function deeperThan({ line, enemy }, objective) {
+  if (!line) return undefined;
+  const mostM = Math.max(0, line.depthM(objective, enemy)) + DEEPER_M;
+  return (p) => Math.max(0, line.depthM(p, enemy) - mostM);
 }
 
 /** Is the fight one that the draw places, and so on the line? In front of what somebody asked for, both sides stand anywhere. */

@@ -8,6 +8,7 @@ import { airfieldsNearest, asBase, neighboursOf, roomAt } from './bases.js';
 import { PAD_PLACES, groundOf } from './farp.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
+import { deeperThan } from './line.js';
 import { rowFrom } from './pads.js';
 import { planRoute } from './route.js';
 import { paceKmh, wayLengthM } from '../core/session.js';
@@ -198,7 +199,7 @@ export function routeFlights(random, world, scene, circles) {
 export const needOf = (world, objective, circles, { base, category, kmh, longestM }) => {
   const { x, y } = base.airfield || base;
   return { base: { x, y }, objective, circles, category, kmh, longestM, terrain: world.terrain,
-    dislikes: dislikesOf(world, objective, category) };
+    dislikes: dislikesOf(world, objective, category), ...(category === 'helicopter' && { tooDeepM: deeperThan(world, objective) }) };
 };
 
 /** What a flight will really fly: the route that we drew, or its own when we leave it as it is. */

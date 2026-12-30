@@ -74,7 +74,8 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
   // in front of what somebody asked for, the troops to help are where it is, and that is said
   const isTold = (isAsked || isDeep(behindM)) && told.includes('FRIENDS_ACROSS_THE_LINE');
   const across = drawn.filter((g) => g.side === order.side && !isFlight(g) && deepest(g, order.side) < -FORMATION_M);
-  across.filter((g) => !(isTold && g.meta.slot === 'friends')).forEach((g) => say('F4 ours across the line', g.name, deepest(g, order.side)));
+  across.filter((g) => !(isTold && g.meta.slot === 'friends'))
+    .forEach((g) => say('F4 ours across the line', g.name, deepest(g, order.side)));
   const isAnyAcross = drawn.some((g) => g.meta.slot === 'friends' && deepest(g, order.side) < FORMATION_M);
   if (told.includes('FRIENDS_ACROSS_THE_LINE') && !isAnyAcross) say('F4 told, and nobody is across', 'friends', 0);
 

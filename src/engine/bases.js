@@ -20,6 +20,8 @@ export const NEAREST_BASE_M = { helicopter: 15000, plane: 40000 };
 const BASES_TO_TRY = 12;
 /** With fewer airfields than this that have the front line in reach, helicopters leave from their own fields as well. */
 const FEW_BASES = 3;
+/** Closer to the line, a field is within range of the guns across it: another goes before it. */
+const UNDER_GUNS_M = 5000;
 const BASES_NEAR_A_PLACE = 3;
 const COVERED_WITHIN_M = 40000;
 const NEIGHBOUR_M = 60000;
@@ -91,21 +93,28 @@ export function candidateBases(world, random, given) {
 
 /**
  * With a front line, when nothing was asked: the airfields that have it within reach and room for everybody, and then what is worth less,
- * by `tier`: room for the first flight only, the others being next door; then those from which the session hardly goes across, the
- * nearest first; and last the others.
+ * by `tier`: room for the first flight only, the others being next door; then those that are too close to the line, or from
+ * which the session hardly goes across; and the others, the nearest first, when there is nothing else.
  */
 function basesAtLine(world, random) {
   const { flights } = world.players;
-  const ranked = anyOf(world, random), rooms = [flights, ...(flights.length > 1 ? [flights.slice(0, 1)] : [])];
-  const withRoom = rooms.map((guests) => ranked.flatMap(({ place, tier }) => {
-    const base = roomAt(world, place, guests);
-    return base ? [{ ...base, tier }] : [];
-  }));
-  const rankOf = (base) => (base.tier < TIER.tooFar ? 0 : reachesBeyond(world, base) ? 1 : 2) * rooms.length;
-  const all = withRoom.flatMap((bases, i) => bases.map((base) => ({ ...base, tier: rankOf(base) + i })));
-  const isFirst = (base, i) => all.findIndex(({ airfield }) => airfield === base.airfield) === i;
-  const tiers = [...new Set(all.map(({ tier }) => tier))].sort((a, b) => a - b);
-  return tiers.flatMap((tier) => all.filter((base, i) => base.tier === tier && isFirst(base, i)).slice(0, BASES_TO_TRY));
+  const rooms = [flights, ...(flights.length > 1 ? [flights.slice(0, 1)] : [])], ranked = anyOf(world, random), bases = [];
+  const isLikely = ({ place, tier }) => tier < TIER.tooFar && world.line.landM(place) >= UNDER_GUNS_M;
+  const rankOf = (one) => (isLikely(one) ? 0 : reachesBeyond(world, one.place) ? 1 : 2);
+  const ranks = ranked.map(rankOf);
+  for (const rank of [0, 1, 2]) {
+    // from the others the session never goes across: they are for whoever has nothing else
+    if (rank === 2 && bases.length) break;
+    rooms.forEach((guests, i) => {
+      const tier = rank * rooms.length + i;
+      for (const { place } of ranked.filter((_, k) => ranks[k] === rank)) {
+        if (bases.filter((base) => base.tier === tier).length === BASES_TO_TRY) break;
+        const base = bases.some(({ airfield }) => airfield === place) ? null : roomAt(world, place, guests);
+        if (base) bases.push({ ...base, tier });
+      }
+    });
+  }
+  return bases;
 }
 
 const isForRotors = (flights) => flights.length > 0 && flights.every((f) => f.category === 'helicopter');

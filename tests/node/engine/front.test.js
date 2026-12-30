@@ -105,7 +105,8 @@ test('what the user wants goes before the line, and the page says so', without, 
 test('troops to help far behind the line are there because somebody asked for it, and the page says how far', without, () => {
   for (const side of ['blue', 'red']) {
     const isThere = (town) => depth(town, OTHER[side]) > 25000 && depth(town, OTHER[side]) < 45000;
-    const { x, y } = terrain.towns.find(isThere), order = orderWith({ genre: 'support', side, seed: 'deep', objective: { near: { x, y } } });
+    const { x, y } = terrain.towns.find(isThere), objective = { near: { x, y } };
+    const order = orderWith({ genre: 'support', side, seed: 'deep', objective });
     const { result, after } = play(order, terrain), friends = inSlot(after, 'friends');
     const said = result.refused.find(({ code }) => code === 'FRIENDS_ACROSS_THE_LINE');
     const deepest = (g) => Math.max(...[g, ...g.route].map((p) => depth(p, OTHER[side])));

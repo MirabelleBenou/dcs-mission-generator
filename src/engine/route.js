@@ -27,7 +27,7 @@ const DETOURS = { most: 4, perWay: 3, stepsOut: [1.15, 1.4, 1.8] };
 /** What each fault is worth, in metres of detour. */
 const COST_M = {
   late: 10000000, sameWay: 400000, crossing: 300000, underFire: 80000, sharedWay: 600000, offAxisPerDeg: 3000, perMetreUnderFire: 3,
-  perMetreAvoidable: 2, closeToOthers: 60000,
+  perMetreAvoidable: 2, closeToOthers: 60000, perMetreTooDeep: 4,
 };
 
 /**
@@ -39,7 +39,8 @@ const COST_M = {
  *           closeTo?: (wayIn: object[], wayOut: object[]) => number }} need
  *   longestM: what the session allows, detours included; it is only passed when the straight line there and back is longer
  *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses, and `dislikes` says what coming
- *   from a heading costs; closeTo: how often this way passes over others, who are to be kept away from
+ *   from a heading costs; closeTo: how often this way passes over others, who are to be kept away from;
+ *   tooDeepM: how much too far behind the front line a place is, where there is one
  * @returns {{ points: { name: string, x: number, y: number }[], ip: { x: number, y: number }, arrivalDeg: number, lengthM: number,
  *   minutes: number, minutesToObjective: number, underFireM: number, avoidableM: number, ipSafe: boolean, exitSafe: boolean,
  *   inTime: boolean }} underFireM: all of it; avoidableM: without the attack itself, when the objective is what is covered
@@ -106,6 +107,8 @@ function measure(need, line, toBeat) {
   if (score >= toBeat) return null;
   const fire = underFire(legsOf(need, line), circles, objective);
   score += fire.underFireM * COST_M.perMetreUnderFire + fire.avoidableM * COST_M.perMetreAvoidable;
+  if (score >= toBeat) return null;
+  if (need.tooDeepM) score += Math.max(...[...there, ip, ...back].map(need.tooDeepM)) * COST_M.perMetreTooDeep;
   if (score >= toBeat) return null;
   if (crossFarFromBase(base, wayIn, wayOut)) score += COST_M.crossing;
   const shared = sharedWay(wayIn, wayOut);
