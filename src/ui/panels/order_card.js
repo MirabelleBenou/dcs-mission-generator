@@ -4,16 +4,16 @@ import { loadTables } from '../../core/tables.js';
 import { t } from '../i18n.js';
 import { note, numberField, segmented, select } from '../kit.js';
 import { anyTypeName } from '../words.js';
+import { recentTypes } from './usual.js';
 
-/** « Ton vol », then « Vol 2 »… One of the AI that came first in an order of before is not that of the user. */
-export const flightTitle = ({ flights }, index) => (index === 0 && flights[0].crew !== 'ai' ? t('order.yours')
-  : t('order.flight', { index: index + 1 }));
+/** « Vol principal », then « Vol 2 »… */
+export const flightTitle = index => (index === 0 ? t('order.main') : t('order.flight', { index: index + 1 }));
 
-/** « 2 × F-16C (SEAD, IA) », « 4 × F-14B (pilotes) » */
+/** « 2 × F-16C (SEAD, IA) », « 2 × au choix du tirage (joueurs) » */
 export function flightText(flight, year) {
-  const { type, count, crew } = flight, role = flightRole(flight, year, loadTables());
+  const { type, count, crew } = flight, role = type ? flightRole(flight, year, loadTables()) : flight.role;
   const more = [role && t(`order.role.${role}.short`), t(`order.crew.${crew ?? 'players'}.short`)].filter(Boolean).join(', ');
-  return `${count}\u00a0×\u00a0${anyTypeName(type)} (${more})`;
+  return `${count}\u00a0×\u00a0${type ? anyTypeName(type) : t('order.any')} (${more})`;
 }
 
 export const baseName = (app, airfieldId) => app.terrain?.airfields.find(({ id }) => id === airfieldId)?.name;
@@ -33,10 +33,9 @@ export function flightFields(app, flight, { index, year, change }) {
   const bases = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
     .map(({ id, name }) => ({ value: String(id), label: name }))
     .sort((a, b) => a.label.localeCompare(b.label));
-  const unchosen = { value: '', label: t('order.choose', { what: t('order.lack.type') }) };
   return {
     type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: type ?? '',
-      options: [...(type ? [] : [unchosen]), ...typeChoices()], onChange: value => change({ type: value }) }),
+      options: [{ value: '', label: t('order.any') }, ...typeChoices()], onChange: value => change({ type: value || null }) }),
     count: numberField({ label: t('flight.count'), name: `order.count.${index}`, value: count, min: 1, max: 4, onChange: value =>
       change({ count: value }) }),
     tooRecent: model && note(t('order.tooRecent', { type: anyTypeName(type), model, year })),
@@ -50,12 +49,13 @@ export function flightFields(app, flight, { index, year, change }) {
   };
 }
 
-/** Everything that a player can fly. */
-function typeChoices() {
-  const { types } = loadTables().aircraft, flown = Object.keys(types).filter(name => types[name].task);
-  return [['order.planes', false], ['order.helicopters', true]].map(([key, helicopter]) => ({ group: t(key), options: flown
-    .filter(name => types[name].helicopter === helicopter).map(name => ({ value: name, label: anyTypeName(name) }))
-      .sort((a, b) => a.label.localeCompare(b.label)) }));
+/** Everything that a player can fly, for a list; the last ones that were used on the device come first. */
+export function typeChoices() {
+  const { types } = loadTables().aircraft, flown = Object.keys(types).filter(name => types[name].task), recent = recentTypes();
+  const optionsOf = names => names.map(name => ({ value: name, label: anyTypeName(name) }));
+  return [...(recent.length ? [{ group: t('order.recent'), options: optionsOf(recent) }] : []),
+    ...[['order.planes', false], ['order.helicopters', true]].map(([key, helicopter]) => ({ group: t(key),
+      options: optionsOf(flown.filter(name => types[name].helicopter === helicopter)).sort((a, b) => a.label.localeCompare(b.label)) }))];
 }
 
 /** Every role is shown: one that the type cannot have is greyed, and says why. */
