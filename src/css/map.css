@@ -74,7 +74,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 }
 .mg-offer-mark svg { width: 24px; height: 24px; stroke-width: 3; filter: none; }
 .mg-offer-mark b {
-  position: absolute; top: 50%; left: 100%; padding: 4px 8px; border: 1px solid var(--mg-ink); border-radius: 2px;
+  position: absolute; top: 50%; left: 100%; padding: 4px 8px; border: 1px solid var(--mg-ink); border-radius: var(--mg-radius);
   background: var(--mg-paper); color: var(--mg-ink); font: 700 13px/1.3 'B612', 'Oswald', sans-serif; white-space: nowrap;
   transform: translateY(-50%);
 }
@@ -93,7 +93,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 }
 .mg-frame[hidden] { display: none; }
 .mg-frame b {
-  position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 2px; background: var(--mg-ink); color: var(--mg-paper);
+  position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: var(--mg-radius); background: var(--mg-ink);
+  color: var(--mg-paper);
   font: 700 13px/1.4 'B612', 'Oswald', sans-serif; white-space: nowrap;
 }
 /* the bases, while a flight looks for another one: how many places each has for it */
@@ -122,7 +123,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 /* ---------- labels ---------- */
 .leaflet-container .mg-tag { width: 0; height: 0; pointer-events: none; }
 .mg-tag > span {
-  position: absolute; top: 0; padding: 1px 5px; border: 1px solid var(--mg-ink); border-radius: 2px; background: var(--mg-paper);
+  position: absolute; top: 0; padding: 1px 5px; border: 1px solid var(--mg-ink); border-radius: var(--mg-radius);
+  background: var(--mg-paper);
   color: var(--mg-ink); font: 700 12px/1.35 'B612', 'Oswald', sans-serif; white-space: nowrap; transform: translateY(-50%);
 }
 /* a finger needs more than the height of a line */
@@ -132,7 +134,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-tag.mg-centre > span { transform: translate(-50%, -50%); }
 .mg-tag.mg-corner > span { left: 2px; padding: 0 2px; line-height: 1.15; transform: translateY(20%); }
 .mg-hint {
-  position: absolute; top: 0; left: 0; z-index: 1000; padding: 4px 10px; border: 2px solid var(--mg-ink); border-radius: 4px;
+  position: absolute; top: 0; left: 0; z-index: 1000; padding: 4px 10px; border: 2px solid var(--mg-ink); border-radius: var(--mg-radius);
   background: var(--mg-paper); color: var(--mg-ink); font: 700 13px/1.3 'B612', 'Oswald', sans-serif; white-space: nowrap;
   pointer-events: none;
 }
@@ -145,13 +147,15 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   position: absolute; bottom: calc(12px + var(--prof-h, 0px)); left: 12px; z-index: 950; display: flex; flex-direction: column;
   width: min(380px, calc(100% - 24px)); max-height: max(132px, calc(100% - var(--prof-h, 0px) - 84px)); padding: 12px 14px;
   overflow-y: auto;
-  border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
+  border: 1px solid var(--mg-line); border-radius: var(--mg-radius); background: var(--mg-surface);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
   box-sizing: border-box; color: var(--mg-text); font: 500 14px/1.45 var(--f-ui); letter-spacing: 0; text-transform: none;
 }
 /* above the ground profile, below the modes: when that is little, the reasons scroll, and its buttons stay */
 .mg-card-map > * { flex: none; }
 .mg-card-map > .mg-why { flex: 0 1 auto; min-height: 44px; overflow-y: auto; }
 .mg-card-map header { display: flex; align-items: center; gap: 10px; }
+.mg-card-map .mg-letter { flex: none; margin-right: 0; }
 .mg-card-map header b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
 .mg-card-map p { margin: 4px 0 0; color: var(--mg-text-2); font-size: 13px; }
 .mg-card-look { display: grid; flex: none; place-items: center; min-width: 36px; }
@@ -162,7 +166,8 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 /* ---------- what is folded under a symbol ---------- */
 .mg-folded-list {
   position: absolute; z-index: 1000; display: flex; flex-direction: column; width: min(300px, calc(100% - 16px));
-  max-height: min(340px, calc(100% - var(--mg-tools-height, 0px) - 16px)); border: 1px solid var(--mg-line); border-radius: 6px;
+  max-height: min(340px, calc(100% - var(--mg-tools-height, 0px) - 16px)); border: 1px solid var(--mg-line);
+  border-radius: var(--mg-radius);
   background: var(--mg-surface); box-shadow: 0 8px 28px rgba(0, 0, 0, .35); box-sizing: border-box; color: var(--mg-text);
   font: 500 14px/1.45 var(--f-ui); letter-spacing: 0; text-transform: none;
 }
@@ -176,20 +181,21 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 }
 .mg-folded-list .mg-item:is(:hover, :focus-visible) { background: var(--mg-chosen); }
 .mg-folded-list :focus-visible { outline: 2px solid var(--mg-accent); outline-offset: -3px; }
-.mg-folded-list > .mg-button { flex: none; margin: 4px 8px 8px; border-color: var(--mg-line); }
+.mg-folded-list > .mg-button { flex: none; margin: 4px 8px 8px; border-color: var(--mg-edge); }
 
 /* ---------- the search and the full screen of the Route Planner: two of our commands ---------- */
 #map :is(.rp-search .leaflet-bar, .rp-full) { border: 0; box-shadow: none; }
 #map :is(.rp-search, .rp-full) { margin: 8px 0 0 12px; }
 #map .rp-search { margin-top: 12px; }
 #map :is(.rp-search-btn, .rp-full-btn), #map :is(.rp-search-btn, .rp-full-btn):hover {
-  box-sizing: border-box; width: 44px; height: 44px; border: 1px solid var(--mg-line); border-radius: 4px; background: var(--mg-surface);
+  box-sizing: border-box; width: 44px; height: 44px; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius);
+  background: var(--mg-surface);
   color: var(--mg-text);
 }
 #map .rp-full-btn[aria-pressed="true"] { background: var(--mg-chosen); color: var(--mg-accent); }
 
 /* ---------- the editing bar ---------- */
-.mg-tools { max-width: 940px; }
+.mg-tools { max-width: 1180px; }
 .mg-tool-options { padding: 8px 10px; }
 .mg-tool-options .mg-field { margin: 0; }
 /* there is no room for a label above each field: it is still read aloud */
@@ -203,9 +209,24 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-tool-options > [name="choose-together"] { order: -3; min-width: 124px; }
 .mg-tool-text { flex: 1 1 200px; color: var(--mg-text-2); }
 .mg-tool-name { max-width: 330px; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-line); border-radius: 4px; }
+.mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); }
 .mg-counter output { min-width: 28px; text-align: center; }
 .mg-counter .mg-button { border-color: transparent; }
+/* on a wide screen, one line: the sentence gives up its place first (it is still read out), then the last buttons go under « … » */
+.mg-tool-options.mg-one-line { flex-wrap: nowrap; }
+.mg-tool-options.mg-one-line > :is(.mg-button, .mg-counter) { flex: none; white-space: nowrap; }
+.mg-tool-options.mg-one-line > .mg-tool-name { flex: none; max-width: none; }
+.mg-tool-options.mg-one-line > .mg-field:has(select) { flex: 1 1 210px; min-width: 210px; max-width: 280px; }
+.mg-tool-options.mg-one-line > .mg-tool-text { flex: 1 1 200px; min-width: 180px; }
+.mg-tool-options.mg-one-line.mg-no-text > .mg-tool-text {
+  position: absolute; top: 0; left: 0; min-width: 0; clip-path: inset(50%); pointer-events: none;
+}
+.mg-tool-more { position: relative; flex: none; margin-left: auto; }
+.mg-tool-menu {
+  position: absolute; right: 0; bottom: calc(100% + 14px); display: grid; gap: 6px; min-width: 190px; padding: 8px;
+  border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); background: var(--mg-surface);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .4);
+}
 .mg-tools .mg-button[aria-pressed="true"] { border-color: var(--mg-accent); color: var(--mg-accent); }
 .mg-narrow-only { display: contents; }
 .mg-placing #map, .mg-placing #map .leaflet-interactive { cursor: crosshair; }
@@ -234,8 +255,16 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 /* a message says what a tap did: it must cover neither what stands at the bottom of the map (--mg-card-height), nor the main
    action at the foot of the panel */
 #toast {
+  text-transform: none;
   bottom: calc(max(var(--mg-profile-height, 0px) + var(--mg-tools-height, 0px) + var(--mg-card-height, 0px), var(--mg-foot-height, 0px))
     + 16px) !important;
+}
+/* beside the panel, it stands over the map and never over the panel */
+@media (min-width: 1024px) {
+  #toast {
+    left: calc(50% + var(--mg-panel-width, 0px) / 2) !important; max-width: calc(100% - var(--mg-panel-width, 0px) - 24px);
+    width: max-content; white-space: normal;
+  }
 }
 @media (max-width: 1023.98px) {
   #toast {

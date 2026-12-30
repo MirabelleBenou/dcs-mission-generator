@@ -36,7 +36,9 @@ test('without a terrain, the checks say that nobody looked at the ground', async
   const said = check(store.state, { terrain: null, tables }).filter(({ why }) => why === 'noTerrain');
   assert.deepEqual(
     said.map(({ code, state, ok }) => [code, state, ok]),
-    ['WRONG_STAND', 'BAD_GROUND', 'WATER_ON_ROUTE', 'NO_ROAD_PATH', 'NEAR_AIRFIELD'].map((code) => [code, 'notLooked', false]),
+    ['WRONG_STAND', 'RUNWAY_SHORT', 'BAD_GROUND', 'WATER_ON_ROUTE', 'NO_ROAD_PATH', 'NEAR_AIRFIELD'].map(
+      (code) => [code, 'notLooked', false],
+    ),
   );
   assert.deepEqual(wrong(store.state, null), []);
   assert.deepEqual(wrong(store.state), ['BAD_GROUND']);

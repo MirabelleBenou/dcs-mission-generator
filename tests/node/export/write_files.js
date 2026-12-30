@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { exportLayers } from '../../../src/export/layers.js';
-import { exportPackages } from '../../../src/export/packages.js';
+import { exportPackage, exportPackages } from '../../../src/export/packages.js';
 import { exportWork } from '../../../src/export/work.js';
 import { saveMiz } from '../../../src/core/miz.js';
 import { GOAL, Mission, ROUTE, strike } from './missions.js';
@@ -20,6 +20,8 @@ for (const intel of ['known', 'exact', 'none']) {
   write(`layers_${intel}.json`, exportLayers(state, { ...options, intel }).file);
   for (const { flight, file } of exportPackages(state, { ...options, intel }).files) write(`package_${intel}_${flight}.json`, file);
 }
+
+write('package_all.json', exportPackage(strike().state, options).file);
 
 const bridge = new Mission({ title: 'COLD HARBOUR' });
 bridge.target({ kind: 'bridge', ...GOAL, headingDeg: 160, lengthM: 95 });

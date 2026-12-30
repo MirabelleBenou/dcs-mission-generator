@@ -46,7 +46,9 @@ const roleInMission = ({ group, lastRole }) => lastRole ?? (group ? AS_ASKED[rol
  *   `teamRole`, that of the order, `role`, that of the core, and `crew`
  */
 export function readTeam(order, flights, tables) {
-  if (!isTeam(flights)) return { isTeam: false, flights: flights.map((f) => ({ ...f, part: 'main', crew: 'players' })), refused: [] };
+  if (order.players.together === false || !isTeam(flights)) {
+    return { isTeam: false, flights: flights.map((f) => ({ ...f, part: 'main', crew: 'players' })), refused: [] };
+  }
   const year = Number(order.date.slice(0, 4));
   const said = [];
   const say = (code, params) => said.push({ role: 'flight', code, ...(params && { params }) });
@@ -88,6 +90,14 @@ export function readTeam(order, flights, tables) {
   }));
   const rankOf = (f, i) => parts.slice(0, i).filter((other) => other.part === f.part).length;
   return { isTeam: true, refused: said, flights: parts.map((f, i) => ({ ...f, rank: rankOf(f, i) })) };
+}
+
+/** Those whom an escort was for may have found no room, and that is said: it keeps the sky then, as one that nobody can follow does. */
+export function withSomebodyToLead({ flights, others }) {
+  const isLed = (escort) => [...flights, ...others.filter(({ part }) => part === 'attack')].some((led) => canFollow(escort, led));
+  let rank = others.filter(({ part }) => part === 'cap').length;
+  return others.map((f) => (f.part !== 'escort' || isLed(f) ? f
+    : { ...f, teamRole: 'cap', part: 'cap', role: CORE_ROLES.cap, rank: rank++ }));
 }
 
 /** What a new flight has that is not of that year, its model or else its weapons, and one that nothing arms. */

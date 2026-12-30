@@ -1,0 +1,26 @@
+/** What a terrain was drawn from: its file says it in English, and a sentence that we know is said in the language of the page. */
+import { el } from './dom.js';
+import { t } from './i18n.js';
+
+/** The sentence of the file, the key of ours, and the names of what it holds, in their order. */
+const KNOWN = [
+  [/^Drawn from DCS World, Eagle Dynamics SA\. Non-commercial use\.$/, 'credits', []],
+  [/^DCS F10 map files \((.+)\), DCS (\S+)$/, 'files', ['files', 'version']],
+  [/^DCS World (\S+) mission editor \(Eagle Dynamics\): airfields, runways, tower radios, beacons and parking stands; non-commercial use$/,
+    'editor', ['version']],
+  [/^DCS World taxiway files \(\.rn5\)$/, 'taxiways', []],
+  [/^DCS F10 map tiles, zoom (\d+)$/, 'tiles', ['zoom']],
+  [/^DCS F10 map tiles, zooms (\d+) and (\d+)$/, 'tilesOfTwo', ['one', 'two']],
+  [/^DCS relief tiles, zoom (\d+)$/, 'relief', ['zoom']],
+  [/^Parking stands inside the footprint of a hardened, covered, .+ of the DCS mission editor \(footprints learned from the stands\)$/,
+    'shelters', []],
+];
+
+/** @param {string} text @param {string} [tag] @returns {HTMLElement} */
+export function sourceLine(text, tag = 'p') {
+  for (const [pattern, key, names] of KNOWN) {
+    const found = pattern.exec(text);
+    if (found) return el(tag, {}, t(`source.${key}`, Object.fromEntries(names.map((name, i) => [name, found[i + 1]]))));
+  }
+  return el(tag, { lang: 'en' }, text);
+}

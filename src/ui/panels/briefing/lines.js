@@ -4,6 +4,7 @@ import { t } from '../../i18n.js';
 import { button, note } from '../../kit.js';
 import { sideName } from '../../words.js';
 import { act, tryTo } from '../run.js';
+import { threatsTable } from './threats.js';
 
 const STEP = 'op.correct';
 const LETTERS_A_ROW = 45;
@@ -30,7 +31,10 @@ export function linesSection(app, section) {
     place.querySelector('textarea').focus();
   } });
   place.append(add);
-  return el('section', {}, el('h3', {}, title), ...lines.map(line => lineOf(app, line, section, readers)), place);
+  const isRow = ({ threats, corrected, gone }) => threats && !corrected && !gone, rows = lines.filter(isRow);
+  return el('section', {}, el('h3', {}, title),
+    rows.length > 0 && threatsTable(rows, (line, close) => editorOf(app, line, readers, close)),
+    ...lines.filter(line => !isRow(line)).map(line => lineOf(app, line, section, readers)), place);
 }
 
 function lineOf(app, line, { id, newKey }, readers) {
@@ -53,6 +57,16 @@ function unread({ key, text }, why, actions) {
       name: `${name}.${key}`, onClick }))));
 }
 
+/** The field that corrects a line, in the place of its text. */
+function editorOf(app, { key, text, written, added }, readers, close) {
+  const correct = next => tryTo(app, 'set_briefing_line', lineWith(app, key, next === written ? null : next, written), STEP);
+  return editor({ label: t('briefing.correct'), readers, save: t('briefing.save'), text, giveUp: close,
+    onRemove: () => write(app, key, added ? null : '', written), onSave: correct });
+}
+
+/** « 5 h 40 » stays on one line. */
+const unbroken = text => text.replace(/(\d) h(?: (?=\d))?/g, found => found.replaceAll(' ', '\u00a0'));
+
 /** A line is text until it is touched, then a field. */
 function editable(app, line, readers) {
   const { key, text, written, corrected, stale, added, level } = line;
@@ -60,12 +74,10 @@ function editable(app, line, readers) {
     box.replaceChildren(shown, ...marks);
     shown.focus();
   };
-  const correct = next => tryTo(app, 'set_briefing_line', lineWith(app, key, next === written ? null : next, written), STEP);
   const shown = el('button', { type: 'button', class: 'mg-line', name: `line.${key}`, title: t('briefing.correct'), onclick: () => {
-    box.replaceChildren(editor({ label: t('briefing.correct'), readers, save: t('briefing.save'), text, giveUp: close,
-      onRemove: () => write(app, key, added ? null : '', written), onSave: correct }));
+    box.replaceChildren(editorOf(app, line, readers, close));
     box.querySelector('textarea').focus();
-  } }, text);
+  } }, unbroken(text));
   const giveBack = !added && button({ label: t('briefing.giveBack'), quiet: true, name: `back.${key}`,
     onClick: () => write(app, key, null) });
   const { from } = app.store.state.meta.briefing[key] ?? {}, leave = () => write(app, key, text, from);

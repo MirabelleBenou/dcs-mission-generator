@@ -10,7 +10,6 @@ const NOT_FOUND = Infinity;
 const RANK = { whole: 0, start: 1, sound: 2, inside: 3, near: 4 };
 const LONGEST_NAME = 3;                        // words in the name of a thing, in search_words.js
 const BEGUN_FROM = 3, SOUND_FROM = 5, NEAR_FROM = 6;   // letters: a shorter word is like too many others
-const SHORT_NAME = 3;                          // « Tor » is a missile before it is the beginning of a Tornado
 const KEPT_TEXTS = 6000;
 
 // ---- a text, ready to be searched
@@ -153,8 +152,8 @@ const singular = word => (/[a-z]{3}[sx]$/.test(word) ? word.slice(0, -1) : word)
 function rankOf(text, { word, others }) {
   if (others.some(other => find(text, other, true) === 'whole')) return RANK.whole;
   const how = find(text, word, others.length > 0);
-  // « SA-1 » is not SA-10; « chars » is « char », not « charge »
-  if (how === 'whole' || (how && !/\d$/.test(word) && !(others.length && word.length <= SHORT_NAME))) return RANK[how];
+  // « SA-1 » is not SA-10; « Tor », a name that we know, is not the beginning of a Tornado; « chars » is « char », not « charge »
+  if (how === 'whole' || (how && !/\d$/.test(word) && !others.length)) return RANK[how];
   if (singular(word) !== word && find(text, singular(word)) === 'whole') return RANK.whole;
   if (others.length || word.length < SOUND_FROM || !/^[a-z]+$/.test(word)) return NOT_FOUND;
   return text.words.some(one => soundOf(one).startsWith(soundOf(word))) ? RANK.sound : NOT_FOUND;

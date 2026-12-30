@@ -7,6 +7,7 @@ import pytest
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
 from map.editor import SPOT, Editor
 from user import draw_together
+from test_together import lines
 
 TEAM = """() => Object.fromEntries([...document.querySelectorAll('.mg-time-line')].map(line =>
   [line.querySelector('b').textContent, line.title]))"""
@@ -74,6 +75,7 @@ def test_a_late_flight_is_in_amber_and_the_others_are_set_by_it(online, width, t
     mission.run('move_waypoint', {'groupId': id, 'index': 1, 'to': {'x': x, 'y': y}})
     if width < 1024:
         mission.tab('mission')
+    lines(mission)                                              # four flights: folded the first time
     line = page.locator('.mg-time-line.mg-apart')
     assert line.locator('b').inner_text() == name
     assert re.fullmatch(r'\+\d+\smin', line.locator('strong').inner_text())

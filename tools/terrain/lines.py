@@ -43,6 +43,13 @@ def cut(line, marks):
 
 def simplify(line, tolerance):
     """The same line with fewer vertices, never further than the tolerance from the first one (Douglas and Peucker)."""
+    # OpenCV measures the distance to a straight line without ends: a loop, or a hairpin, would be lost. It is cut at its far point.
+    chord = np.hypot(*(line[-1] - line[0]))
+    for end in (line[0], line[-1]):
+        away = np.hypot(*(line - end).T)
+        far = int(away.argmax())
+        if away[far] > chord + tolerance:
+            return np.concatenate([simplify(line[:far + 1], tolerance), simplify(line[far:], tolerance)[1:]])
     origin = line[0]
     kept = cv2.approxPolyDP((line - origin).astype(np.float32).reshape(-1, 1, 2), tolerance, False).reshape(-1, 2) + origin
     kept[0], kept[-1] = line[0], line[-1]

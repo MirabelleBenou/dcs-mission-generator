@@ -13,6 +13,54 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.5.0 — 2026-12-30
+
+- After the trial run: one length for a bridge, plainer words for trainings, why the theatre list has one map, “Undo” in the phone
+  menu, a “First mission” link on the home page, a long timeline folded at first, and smaller wording and layout fixes.
+
+- **The French page says « vous »**, as the other pages of the family do: the texts, the briefing, the triggers, and those of the map.
+- **A wind always says its sense**: "from 070°, toward 250°" where one types it, with an arrow that points to where it blows, and "from 070°" in the summary and in the briefing. The setting for DCS is said the way DCS takes it, "toward 250°".
+- **A refused text stays in its field**, marked, with the reason under it and the caret in it, the speeds and the heights of a route included. The mark goes away with the next letter.
+- **The aircraft of a flight change together**: no need to bring it down to one first. The page says what goes away with the old aircraft (its loadout, its livery, its channels), and one step undoes it all.
+- **Undoing says what it undid**, in the place of the message of what is gone.
+- **"Save…" takes the place of "Finish…"**: the mission is its full button, the files for Mission Plan and Mission Map come under their own title, and the page then says where the `.miz` goes.
+- **A briefing that comes from the file in the other language is said**, with a button that writes it again in the language of the page; the lines of its author stay as he wrote them.
+- **"First mission"**, in "About": five steps, each with a small drawing.
+- The frequency of a flight in FM leaves without its modulation in the files for Mission Plan: the page says so before you save.
+- From 1024 px on, the editing bar is one line: what has no room goes under "…".
+- One way has one length, in the list, on the card and in the reasons: that of the route that the mission has. The briefing has that of the route that the players are told.
+- **The files of the players no longer give the objective away by their hours**: a flight whose point is told elsewhere than it is has its hours, its speeds and its length by the route that is told, in the briefing, the packages, the work file and "Who does what". Its hour over the objective stays, to the minute; the others may be a minute or two from those of the mission, and the page says so.
+- "Generate" no longer stays silent when the flight that an escort goes with finds no room: the escort keeps the sky, and the page says which flight is left out. A draw that breaks says so too.
+- A flight alone has the hour of the point over its target, and not that of another one put just before it.
+- A radio that is set wrong both ways is said one way at a time, each with its button; a channel that goes to another band takes the modulation of that band.
+- The jets that one learns on (L-39, C-101, MB-339, Hawk) need 1,000 m of runway, not 600.
+- "Generate" is there only once on the home page, which says how far DCS has gone with these missions; the sources of the terrain are in the language of the page; the mark of the red side keeps its shape beside a number.
+- **The Archives themes have their fonts**, Courier Prime and Big Shoulders Stencil Display: they no longer change from one device to the next.
+- **What is chosen is seen in every theme**: a tint of the accent and a bar of three pixels on the tabs, the kinds of mission, the choices, the lines of the list and the editing bar. The edges of buttons and fields are readable everywhere, the scroll bars follow the theme, and each theme has one rounding.
+- **Each kind of mission has its own picture**: a bridge, a tank, a truck, a radar, and a cap for the training. No icon has two meanings any more.
+- **The list of the groups starts higher**: how hard the draw is has moved into "Draw", folded, and all the groups of a side are chosen from the head of the list. The titles stand out.
+- **The threats of the briefing are in columns**: system, range, position. A touch still corrects the sentence, which is what the `.miz` keeps.
+- An empty map offers three things to place: a unit, a template, a flight. An open padlock only shows under the mouse or for the chosen group.
+- On a phone, "Undo" and "Redo" are on the map while you edit or draw.
+- **One letter for each flight**, that no other has: before its name on the map ("A · FLT-01"), at the start of its route, in the lists, on its sheet, on the timeline and on the map of the briefing. Each route has its own pattern of dashes, in the colour of its side; the chosen flight is a full line. The files for Mission Plan hold the flights in the same order.
+- **One package for all the flights** of the players; one file for each flight is still there, under "Other files".
+- **The hour over the target is in the package** (`route.times`), with those that you locked in the mission; the version of the page is in the work file.
+- **AM or FM is offered only where DCS offers it**: A-10C II, F/A-18C, MiG-29 Fulcrum and JF-17. Elsewhere the radio or the band fixes it, and the page writes it. A mission that holds another modulation is not corrected: the checks say so.
+- **What Mission Plan cannot take is said before you save**: a channel in FM, or one that has a name. The `.miz` keeps both.
+- "Save…" says that the DCS editor wipes our notes when it saves a mission: the locks, the draw, the corrections of the briefing.
+- In the work file, the first point of a flight is a plain waypoint, as Mission Plan wants it.
+- The names of the files follow the language of the page, and "About" credits the VEAF, who measured the wind of DCS.
+- **Cold War Germany**: the whole map, with every road, railway, bridge, wood, village and building that the F10 map draws, 247 airfields and their stands. Choose it in the list of the bar, before you start; a mission that is open keeps its own map. Its terrain (13 MB) is downloaded once. Nothing drawn there has been flown yet.
+- **The page answers while it reads a terrain**: it no longer stands still for a second or more, above all on a phone, and says that it reads.
+- **One offline page a map**: `dcs_mission_generator_offline_syria.html` (18 MB) and `dcs_mission_generator_offline_germanycw.html` (26 MB), in the place of `dcs_mission_generator_offline.html`.
+- **A training mission**: a kind of mission among the others once the generator has drawn one ("Training" in the order), and a file of "Save…". The main flight and the supporting ones, with their loadouts, their stands, their parts, their hours among them and their frequencies, on the same day and under the same weather, against another enemy: around the same objective or 5 to 40 km away, as hard or one step easier. The mission that is open does not change, and nothing of it is in the training: the page says first what stays and what is left out.
+- Flights that work together have the same frequencies from one draw to the next: they go by the number of flights and the place of each. A frequency that you chose stays in the training, and the page names its flight; one that the draw of an older version may have given is changed there, since it would lead back to the real mission.
+- **The objective of a flight is one point, whoever tells it**: with other waypoints beside it, and the one that has the hour moved away, the timings and Mission Plan gave the name and the hour of the closest one. All of them now follow the timeline.
+- With nothing told of the enemy, a flight that you kept and **renamed** no longer shows the hidden battery that it went for.
+- After another draw, the message names what stays: "FLT-02 keeps the route that you changed".
+- The briefing no longer finds its way by a cathedral or a television tower, and knows the towns whose name ends with a bracket.
+- **A front line in Germany**: the inner border of 1985. The objective and everything of the enemy are on his side of it, 2 to 80 km away when the session allows, a close support is fought on it, our troops and our bases are on ours, and every airfield goes to the side of its ground. A place that you ask for, or an airfield that you gave to a side, comes first, and the page says so. Nothing changes over Syria.
+
 ## MG-V0.4.0 — 2026-12-30
 
 - **The hours follow the route.** Move, add or remove a waypoint, change a speed, a base or a start: a flight of a team keeps its hour over the objective and leaves sooner or later, a flight alone keeps its departure. One that cannot be there in time shows its true hour in amber in the timeline, with how late it is and a button to set the others by it. The timeline, « Who does what », the briefing and Mission Plan say the same hour.

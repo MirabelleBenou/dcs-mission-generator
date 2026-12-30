@@ -3,23 +3,30 @@ import { ColumnReader } from './columns.js';
 
 /** The buildings drawn on the game map, where they were read. */
 export class Buildings {
-  /** @param {{ meta: object, data: Uint8Array }} section @param {object} bounds */
-  constructor({ meta, data }, bounds) {
+  /**
+   * In steps (steps.js).
+   * @param {{ meta: object, data: Uint8Array }} section @param {object} bounds @returns {Generator<void, Buildings>}
+   */
+  static *of({ meta: { count }, data }, bounds) {
     const columns = new ColumnReader(data);
-    this.x = columns.running(meta.count);
-    this.y = columns.running(meta.count);
-    this.length = columns.values(meta.count);
-    this.width = columns.values(meta.count);
-    this.heading = columns.values(meta.count);
-    this.count = meta.count;
-    this.index = new CellIndex(bounds, meta.count, (i, box) => {
-      const reach = Math.hypot(this.length[i], this.width[i]) / 2;
-      box[0] = this.x[i] - reach;
-      box[1] = this.y[i] - reach;
-      box[2] = this.x[i] + reach;
-      box[3] = this.y[i] + reach;
+    const x = yield* columns.running(count);
+    const y = yield* columns.running(count);
+    const length = yield* columns.values(count);
+    const width = yield* columns.values(count);
+    const heading = yield* columns.values(count);
+    const index = yield* CellIndex.of(bounds, count, (i, box) => {
+      const reach = Math.hypot(length[i], width[i]) / 2;
+      box[0] = x[i] - reach;
+      box[1] = y[i] - reach;
+      box[2] = x[i] + reach;
+      box[3] = y[i] + reach;
       return true;
     });
+    return new Buildings({ x, y, length, width, heading, count, index });
+  }
+
+  constructor(columns) {
+    Object.assign(this, columns);
   }
 
   /**

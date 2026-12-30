@@ -5,8 +5,8 @@ import { createStore } from '../../../src/core/store.js';
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { pictureOf } from '../../../src/export/picture.js';
-import { apply, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { THEATRE, apply, inSlot, orderWith, play, tables } from './mission_kit.js';
+import { terrain as syria } from './theatre.js';
 
 const HINDS = { type: 'Mi-24P', count: 4 };
 const byAi = (type, role) => ({ type, count: 2, crew: 'ai', ...(role && { role }) });
@@ -67,7 +67,7 @@ test('when the only flight over the objective has an hour of its own, the others
     const backS = route.slice(over + 1).reduce((sum, p, k) => sum + metres(route[over + k], p), 0) / 1000 / 180 * 3600;
     // fifteen minutes over the objective, then home
     if (atS + 900 + backS <= 62 * 60) continue;
-    assert.ok(codes(result).includes('TOO_SHORT_TOGETHER'), `H${i}: ${codes(result)}`);
+    assert.ok(['TOO_SHORT_TOGETHER', 'TOO_FAR_FOR_SESSION'].some((code) => codes(result).includes(code)), `H${i}: ${codes(result)}`);
     short++;
   }
   assert.ok(short > 3, `${short} of them`);
@@ -96,6 +96,8 @@ test('a hidden site is not shown by the route of a flight that kept it as its ta
 
 test('an airfield given to the enemy too far from a flight that stays costs a sentence, and not the mission', () => {
   let said = 0;
+  // where a front line parts the sides, the objective is beyond it all the same, and only the airfield is told
+  const code = tables.theatres.theatres[THEATRE].front ? 'AIRFIELDS_ACROSS_THE_LINE' : 'ENEMY_BASES_TOO_FAR';
   for (const [i, genre] of [...GENRES, ...GENRES].entries()) {
     const order = orderOf(FOUR, { seed: `X${i}`, genre }), first = play(order, syria).after, { objective } = first.meta.generator.summary;
     const far = syria.airfields.filter((a) => a.runways.length).toSorted((a, b) => metres(b, objective) - metres(a, objective))[i];
@@ -104,7 +106,7 @@ test('an airfield given to the enemy too far from a flight that stays costs a se
       { op: 'lock_groups', input: { groupIds: [id], locked: true } }], syria);
     const { result } = play(again(held, order, `X${i}b`), syria, held);
     assert.ok(result.summary, `${genre}: ${codes(result)}`);
-    if (codes(result).includes('ENEMY_BASES_TOO_FAR')) said++;
+    if (codes(result).includes(code)) said++;
   }
   assert.ok(said > 3, `${said} times`);
 });

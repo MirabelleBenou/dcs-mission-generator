@@ -7,17 +7,38 @@ import { Refusal } from './refusal.js';
 const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : null);
 
 /**
- * The radios that a mission can set for a type: `[{ radio, name, bandsMhz, first, tied, channels }]`. `channels`: those of the DCS
- * editor, by the number of the file; `first`: what the cockpit calls the first of them; `tied`: the channel that follows the frequency of
- * the flight, or null. No band: not known.
+ * The radios that a mission can set for a type: `[{ radio, name, bandsMhz, modulations, first, tied, channels }]`. `channels`: those of
+ * the DCS editor, by the number of the file; `modulations`: see modulationsAt(); `first`: what the cockpit calls the first of them;
+ * `tied`: the channel that follows the frequency of the flight, or null. No band: not known.
  */
 export function radiosOf(tables, type) {
   const channels = own(tables.aircraft.types, type)?.radios ?? {},
     known = own(tables.equipment.radios, type) ?? {};
   return Object.entries(channels).map(([radio, usual]) => {
-    const { name = null, bandsMhz = [], first = 1, tied = null } = known[radio] ?? {};
-    return { radio: Number(radio), name, bandsMhz, first, tied, channels: { ...usual } };
+    const { name = null, bandsMhz = [], modulations = [], first = 1, tied = null } = known[radio] ?? {};
+    return { radio: Number(radio), name, bandsMhz, modulations, first, tied, channels: { ...usual } };
   });
+}
+
+/**
+ * What a radio is heard in at a frequency, as DCS says it for each of its bands: one when the band fixes it, two when the player chooses,
+ * the usual one first, and none when nobody knows.
+ * @param {{ bandsMhz: number[][], modulations: (string | null)[] }} radio  of a radio without bands, the only word is that of all of it
+ * @param {number} mhz
+ * @returns {('AM' | 'FM')[]}
+ */
+export function modulationsAt({ bandsMhz, modulations }, mhz) {
+  const band = bandsMhz.length ? bandsMhz.findIndex(([low, high]) => mhz >= low && mhz <= high) : 0;
+  return modulations[band]?.split(' ') ?? [];
+}
+
+/**
+ * The modulation of a channel that goes from one frequency to another: what a band alone decides is nobody's choice, so it does not follow
+ * into one that has both. Undefined when what was chosen stays.
+ */
+export function modulationAfter(radio, from, to) {
+  const heard = modulationsAt(radio, to);
+  return heard.length === 1 || modulationsAt(radio, from).length === 1 ? heard[0] : undefined;
 }
 
 /** The settings of a type: `[{ id, name, usual, kind, values }]`; `kind`: `yesNo`, `list` with its `values`, `number` or `text`. */
@@ -39,7 +60,8 @@ export function settingsOf(tables, type) {
 
 /**
  * The unit with some channels of a radio; `usual`: the radios to start from when it has none of its own.
- * Refused: NO_PLAYER_ABOARD, NO_SUCH_RADIO, BAD_VALUE for a channel it has not, BAD_FREQUENCY.
+ * Refused: NO_PLAYER_ABOARD, NO_SUCH_RADIO, BAD_FREQUENCY, BAD_VALUE for a channel it has not or a modulation that DCS does not offer.
+ * A channel that goes to a band which fixes its modulation takes that one; where it stays, what the file says is left as it is.
  */
 export function withRadio(tables, unit, radio, channels, usual) {
   const type = get(unit, 'type'),
@@ -53,8 +75,15 @@ export function withRadio(tables, unit, radio, channels, usual) {
       if (channel > count) throw new Refusal('BAD_VALUE', { field: `channels[${i}].channel`, minimum: 1, maximum: count });
       if (set.bandsMhz.length && !set.bandsMhz.some(([low, high]) => mhz >= low && mhz <= high))
         throw new Refusal('BAD_FREQUENCY', { type, radio, bandsMhz: set.bandsMhz });
+      const heard = modulationsAt(set, mhz),
+        said = get(table, radio, 'modulations', channel),
+        was = get(table, radio, 'channels', channel),
+        isMoved = said !== undefined && was !== mhz;
+      if (modulation !== undefined && heard.length && !heard.includes(modulation))
+        throw new Refusal('BAD_VALUE', { field: `channels[${i}].modulation`, allowed: heard });
+      const wanted = modulation ?? (isMoved ? modulationAfter(set, was, mhz) : undefined);
       let next = setIn(table, [radio, 'channels', channel], mhz);
-      if (modulation !== undefined) next = setIn(next, [radio, 'modulations', channel], modulation === 'FM' ? 1 : 0);
+      if (wanted !== undefined) next = setIn(next, [radio, 'modulations', channel], wanted === 'FM' ? 1 : 0);
       return name === undefined ? next : setIn(next, [radio, 'channelsNames', channel], name);
     },
     isTable(get(unit, 'Radio')) ? get(unit, 'Radio') : fromJS(usual),

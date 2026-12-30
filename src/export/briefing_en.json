@@ -171,6 +171,7 @@
     "fromObjective": " {distance} {towards} of the objective",
     "nearObjective": " less than 1 km from the objective",
 
+    "context.training": "Training: the same flights, day and weather as the planned mission, against another enemy.",
     "context.when": "{theatre}{region}, {date}. The mission starts at {time}, local time.",
     "context.region": ", {place} area",
 
@@ -216,6 +217,16 @@
     "enemy.untold": "Patrols, ambushes and reinforcements are not reported.",
     "enemy.unknownDefence": "The defence of the objective is not known.",
     "enemy.unknown": "Nothing is known of the enemy.",
+    "threat.site.one": "Site",
+    "threat.site.many": "{n} sites",
+    "threat.guns.one": "Guns",
+    "threat.guns.many": "Guns, {n} positions",
+    "threat.shoulder.one": "Portable missiles",
+    "threat.shoulder.many": "Portable missiles, {n} positions",
+    "threat.radar.one": "Search radar",
+    "threat.radar.many": "{n} search radars",
+    "threat.sees": "sees {range}",
+    "threat.onSite": "On the objective",
 
     "objective.order": "{order}{at}.",
     "objective.within": "{order}, within {radius} of {mgrs}.",
@@ -319,7 +330,7 @@
     "flights.ground": "on the ground, engines off",
     "flights.groundHot": "on the ground, engines running",
     "flights.air": "airborne",
-    "flights.wind": "Wind on the ground {where}: {heading}° at {knots} kt.",
+    "flights.wind": "Wind on the ground {where}: from {heading}° at {knots} kt.",
     "flights.calm": "No wind on the ground {where}.",
     "flights.windFrom": "at the start of {flights}",
 
@@ -334,7 +345,7 @@
     "weather.storm": "{sky} Thunderstorm.",
     "weather.snow": "{sky} Snow.",
     "weather.calm": "No wind at 10 m, at sea level.",
-    "weather.wind": "Wind at 10 m, at sea level: {heading}° at {knots} kt.",
+    "weather.wind": "Wind at 10 m, at sea level: from {heading}° at {knots} kt.",
     "weather.aloft": "{ground} At {altitude}: {heading}° at {knots} kt.",
     "weather.aloftCalm": "{ground} At {altitude}: none.",
     "weather.air": "Temperature: {celsius} °C. QNH: {hpa} hPa ({other} inHg).",

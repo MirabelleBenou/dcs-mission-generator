@@ -41,7 +41,7 @@ def mission(online, request):
 
 
 def finish(mission, name):
-    """What each file that « Terminer… » gives holds. All have the name of the mission, then the day and the hour."""
+    """What each file that « Sauvegarder… » gives holds. All have the name of the mission, then the day and the hour."""
     if mission.page.locator('[data-tab=mission]:visible').count():
         mission.tab('mission')
     files = {}
@@ -57,9 +57,17 @@ def test_generated(mission):
     mission.run('set_briefing', {'title': 'Tonnerre lointain'})
     files = finish(mission, 'Tonnerre_lointain')
     assert '["Mi-24P"]' in files['miz'] or '"Mi-24P"' in files['miz']
-    assert files['missionPlan'] and files['layers']
+    assert files['missionPlan'] and files['layers'] and files['missionPlan']['version'].startswith('MG-V')
     flights = [flight['name'] for flight in mission.ask('list_objects', kind='group')['items'] if flight['name'].startswith('FLT-')]
-    assert re.fullmatch('Tonnerre_lointain' + DATED + f'_{flights[0]}.json', give(mission, 'packages').suggested_filename)
+    package = give(mission, 'package')
+    assert re.fullmatch('Tonnerre_lointain' + DATED + '_paquet.json', package.suggested_filename)
+    packed = [flight['groupName'] for flight in json.loads(package.path().read_text(encoding='utf-8'))['flights']]
+    assert packed and packed == flights[:len(packed)]
+    mission.page.locator('.mg-foot .mg-primary').click()
+    mission.page.locator('.mg-window [data-fold="finish.more"] .ui-fold-head').click()
+    with mission.page.expect_download() as download:
+        mission.page.locator('.mg-window').get_by_role('button', name=mission.texts['output.packages.title']).click()
+    assert re.fullmatch('Tonnerre_lointain' + DATED + f'_{flights[0]}.json', download.value.suggested_filename)
 
 
 def test_from_an_empty_map(mission):
@@ -101,7 +109,9 @@ def test_the_miz_of_a_mission_of_ours_carries_its_briefing(online):
     page.locator('.mg-briefing section').nth(1).locator('.mg-line').first.click()
     page.locator('.mg-briefing textarea').fill('Deux canons au nord.')
     mission.in_panel('briefing.save').click()
-    lines = [line.replace('\u00a0', ' ').replace('\u202f', ' ') for line in page.locator('.mg-line').all_inner_texts()]
+    # a threat is in columns on the screen: its sentence, the one that the file has, is the title of its line
+    said = page.locator('.mg-line').evaluate_all("all => all.map(e => (e.closest('.mg-threats') ? e.title : e.innerText))")
+    lines = [line.replace('\u00a0', ' ').replace('\u202f', ' ') for line in said]
     before = page.evaluate('() => { window.before = missionGenerator.store.state; return missionGenerator.store.undoLabel; }')
     texts = dcs_texts(give(mission).path())
     assert lines[0] in texts['descriptionText'] and 'Deux canons au nord.' in texts['descriptionBlueTask']

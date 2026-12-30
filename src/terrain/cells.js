@@ -1,36 +1,50 @@
+import { byPieces } from './steps.js';
+
 /** Side of the squares used to find things near a point, in metres. */
 const SIDE_M = 1000;
 
-/** Things filed by the squares they touch, to find those near a point without reading them all. */
+/** Things filed by the squares they touch, to find those near a point without reading them all. They are filed in steps (steps.js). */
 export class CellIndex {
   /**
    * @param {{ minX: number, maxX: number, minY: number, maxY: number }} bounds
    * @param {number} count
    * @param {(item: number, box: Float64Array) => boolean} boxOf writes minX, minY, maxX, maxY of an item; false leaves it out
+   * @returns {Generator<void, CellIndex>}
    */
-  constructor(bounds, count, boxOf) {
+  static *of(bounds, count, boxOf) {
+    const index = new CellIndex(bounds);
+    yield* index.#fill(count, boxOf);
+    return index;
+  }
+
+  constructor(bounds) {
     this.minX = bounds.minX;
     this.minY = bounds.minY;
     this.across = Math.ceil((bounds.maxX - bounds.minX) / SIDE_M) + 1;
     this.along = Math.ceil((bounds.maxY - bounds.minY) / SIDE_M) + 1;
     this.first = new Int32Array(this.across * this.along + 1);
-    this.#file(count, boxOf, (cell) => this.first[cell + 1]++);
+  }
+
+  *#fill(count, boxOf) {
+    yield* this.#file(count, boxOf, (cell) => this.first[cell + 1]++);
     for (let i = 1; i < this.first.length; i++) this.first[i] += this.first[i - 1];
     this.items = new Int32Array(this.first[this.first.length - 1]);
     const next = this.first.slice();
-    this.#file(count, boxOf, (cell, item) => { this.items[next[cell]++] = item; });
+    yield* this.#file(count, boxOf, (cell, item) => { this.items[next[cell]++] = item; });
   }
 
-  #file(count, boxOf, put) {
+  *#file(count, boxOf, put) {
     const box = new Float64Array(4);
-    for (let item = 0; item < count; item++) {
-      if (!boxOf(item, box)) continue;
-      const lastI = this.#column(box[2] - this.minX, this.across);
-      const lastJ = this.#column(box[3] - this.minY, this.along);
-      for (let i = this.#column(box[0] - this.minX, this.across); i <= lastI; i++) {
-        for (let j = this.#column(box[1] - this.minY, this.along); j <= lastJ; j++) put(i * this.along + j, item);
+    yield* byPieces(count, (from, to) => {
+      for (let item = from; item < to; item++) {
+        if (!boxOf(item, box)) continue;
+        const lastI = this.#column(box[2] - this.minX, this.across);
+        const lastJ = this.#column(box[3] - this.minY, this.along);
+        for (let i = this.#column(box[0] - this.minX, this.across); i <= lastI; i++) {
+          for (let j = this.#column(box[1] - this.minY, this.along); j <= lastJ; j++) put(i * this.along + j, item);
+        }
       }
-    }
+    });
   }
 
   #column(metres, count) {

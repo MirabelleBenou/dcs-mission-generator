@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { teamOf } from '../../../src/core/team.js';
-import { apply, inSlot, orderWith, play } from './mission_kit.js';
-import { syria } from './syria.js';
+import { THEATRE, apply, inSlot, orderWith, play } from './mission_kit.js';
+import { terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const HINDS = { type: 'Mi-24P', count: 4 };
@@ -50,7 +50,8 @@ test('a flight that keeps the route of its author is told at the hours of that r
 });
 
 test('when the only flight over the objective has the route of its author, the others are set by its hour', () => {
-  const { state, order, id } = withOwnRoute(with4({ seed: 'W5' }), 'flight1');
+  // a battery is a group on any map, and stays the objective of the second draw
+  const { state, order, id } = withOwnRoute(with4({ seed: 'W5', objective: { kind: 'artillery' } }), 'flight1');
   const over = groups(state).find((g) => g.id === id).route.find((p) => p.name === 'OBJ');
   const { after, result } = play({ ...order, objective: { groupId: state.meta.objective.group } }, syria, state);
   const { atS, flights } = teamIn(after);
@@ -80,14 +81,18 @@ test('an escort goes with a flight whose route is not ours', () => {
   assert.equal(escorts?.params.targetId, id);
 });
 
+/** A place to strike near, a base from where the fuel is enough, another from where it is not. */
+const FUEL = { Syria: ['Hama', 'Shayrat', 'King Hussein Air College'], GermanyCW: ['Bindersleben', 'Frankfurt', 'Peenemunde'] };
+
 test('what flies longer than its fuel lets is said with the time that it waits', () => {
+  const [town, near, far] = FUEL[THEATRE];
   const field = (name) => syria.airfields.find((a) => a.name === name);
   const fuelFrom = (name) => {
-    const patrol = { ...byAi('MiG-21Bis', 'cap'), airfieldId: field(name).id }, { x, y } = field('Hama');
+    const patrol = { ...byAi('MiG-21Bis', 'cap'), airfieldId: field(name).id }, { x, y } = field(town);
     const order = with4({ sessionMin: 180, seed: 'F1', players: { flights: [HINDS, patrol] }, objective: { near: { x: x + 25000, y } } });
     return play(order, syria).result.refused.find(({ code }) => code === 'BEYOND_FUEL')?.params;
   };
-  assert.equal(fuelFrom('Shayrat'), undefined);
-  const { type, lengthM, rangeM } = fuelFrom('King Hussein Air College');
+  assert.equal(fuelFrom(near), undefined);
+  const { type, lengthM, rangeM } = fuelFrom(far);
   assert.ok(type === 'MiG-21Bis' && lengthM > rangeM, `${lengthM} ${rangeM}`);
 });

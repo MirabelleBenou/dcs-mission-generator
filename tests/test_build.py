@@ -50,7 +50,9 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     r = run_build(sources, clone=clone)
     assert r.returncode == 1 and 'not a clone' in r.stderr
     (clone / 'build_route_planner.py').write_text('raise SystemExit("this build ran")')
-    git(clone, 'add', 'build_route_planner.py')
+    fonts = {asset: 'AAAA' for _family, _weight, asset in builder.ARCHIVES_FONTS}
+    (clone / 'assets.json').write_text(json.dumps(fonts))
+    git(clone, 'add', 'build_route_planner.py', 'assets.json')
     git(clone, 'commit', '-q', '-m', 'one')
     base = sources / 'mission_plan_base.json'
     base.write_text(json.dumps(json.loads(base.read_text()) | {'commit': git(clone, 'rev-parse', 'HEAD')}))
@@ -64,7 +66,13 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     assert r.returncode == 1 and 'not at' in r.stderr and not (sources / PAGE).exists()
 
 
-def test_the_offline_page_is_the_same_page_with_its_terrain(sources, run_build, tmp_path):
+def test_a_font_gone_from_mission_plan_stops_the_build(tmp_path):
+    (tmp_path / 'assets.json').write_text(json.dumps({'COURIER_PRIME_400': 'AAAA'}))
+    with pytest.raises(SystemExit, match='COURIER_PRIME_700'):
+        builder.fonts_css(tmp_path)
+
+
+def test_an_offline_page_is_the_same_page_with_the_terrain_of_its_theatre(sources, run_build, tmp_path):
     raw, folder = bytes(range(256)) * 5, sources / 'data' / 'terrain'
     entry = {'file': 'Here-0.mgt', 'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()}
     (folder / 'index.json').write_text(json.dumps({'Here': entry}))
@@ -79,7 +87,8 @@ def test_the_offline_page_is_the_same_page_with_its_terrain(sources, run_build, 
     assert run_build(sources, '--offline', str(tmp_path / 'out')).returncode == 0
     assert not (sources / PAGE).exists()                                            # dist/ is left alone
     assert run_build(sources).returncode == 0
-    offline = (tmp_path / 'out' / 'dcs_mission_generator_offline.html').read_text(encoding='utf-8')
+    assert [f.name for f in (tmp_path / 'out').iterdir()] == ['dcs_mission_generator_offline_here.html']
+    offline = (tmp_path / 'out' / 'dcs_mission_generator_offline_here.html').read_text(encoding='utf-8')
     element = '<script type="text/plain" data-file="Here-0.mgt">%s</script>\n' % base64.b64encode(raw).decode()
     assert offline.count(element) == 1 and offline.replace(element, '') == (sources / PAGE).read_text(encoding='utf-8')
 

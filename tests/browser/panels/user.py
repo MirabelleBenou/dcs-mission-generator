@@ -2,6 +2,7 @@
 import json
 import re
 
+from checks import unfold_the_bar
 from common import ROOT
 
 TEXTS = {code: json.loads((ROOT / 'src' / 'i18n' / f'{code}.json').read_text(encoding='utf-8')) for code in ('fr', 'en')}
@@ -23,6 +24,7 @@ class Mission:
         return re.sub(r'\{(\w+)\}', lambda m: str(values[m[1]]), self.texts[key])
 
     def button(self, key, **values):
+        unfold_the_bar(self.page, self.text(key, **values))
         return self.page.get_by_role('button', name=self.text(key, **values), exact=True)
 
     def in_panel(self, key, **values):
@@ -127,12 +129,15 @@ class Mission:
 
     def step(self, gesture, label):
         """One gesture is one step of undo, named: undoing gives the very state from before, redoing the very state from after."""
-        page, (undo, redo) = self.page, [self.page.locator('.mg-commands .mg-button').nth(i) for i in (1, 2)]
+        page, (undo, redo) = self.page, [self.page.locator(f'.mg-commands [name={name}]') for name in ('undo', 'redo')]
         page.evaluate('void (window.before = missionGenerator.store.state)')
         gesture()
         page.wait_for_function('missionGenerator.store.state !== before')
+        self.said = page.evaluate("document.getElementById('toast')?.textContent ?? ''")      # undoing takes its place
         page.evaluate('void (window.after = missionGenerator.store.state)')
         assert undo.get_attribute('title') == f"{self.text('undo')}\u00a0: {self.texts[label]}"
+        if not undo.is_visible():
+            self.edit()                                           # on a phone, they are there while one edits
         undo.click()
         assert page.evaluate('missionGenerator.store.state === before'), label
         redo.click()

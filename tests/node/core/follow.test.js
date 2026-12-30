@@ -5,7 +5,7 @@ import { check } from '../../../src/core/checks.js';
 import { groupById, groups, tasksAt } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { apply, blank, orderWith, play } from '../engine/mission_kit.js';
-import { largeBases, syria } from '../engine/syria.js';
+import { largeBases, terrain as syria } from '../engine/theatre.js';
 import { handMadeTerrain, smallStore, tables } from './helpers.js';
 
 const at = (x, y) => ({ x, y });

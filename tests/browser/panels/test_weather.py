@@ -119,7 +119,7 @@ def test_what_the_players_are_told_is_the_wind_of_their_base(settings, size):
     assert turns in mission.page.locator('.mg-panel .mg-warnings').inner_text()
     mission.tab('briefing')
     said = mission.page.locator('.mg-briefing').inner_text().replace('\u00a0', ' ')
-    assert re.search(r'240°? .*22 kt', said), said
+    assert re.search(r'souffle de 240°, 22 kt', said), said
 
 
 @pytest.mark.parametrize('language, name', [('fr', 'Couvert et pluie 1'), ('en', 'Overcast And Rain 1')])
@@ -181,7 +181,7 @@ def test_a_fog_that_lifts_or_that_dcs_makes(settings):
     step(mission, lambda: touch(mission, 'weather.dust'))
     now = weather(mission)
     assert (now['fog'], now['autoFog'], now['dust']) == (None, False, {'visibilityM': 1000})
-    assert mission.text('weather.notBoth') in mission.page.locator('#toast').text_content()
+    assert mission.text('weather.notBoth') in mission.said
 
 
 def drag(mission, name, right, down):

@@ -41,7 +41,9 @@ function dateSection(app, { date, startS }) {
     const control = el('input', { type, name: `settings.${type}`, required: true });
     control.value = value;
     const cellField = field({ label, control });
-    whenTyped(control, isWhole => cellField.refuse(isWhole && control.value ? change(control.value) : t('settings.incomplete')));
+    // an hour or a day left blank is not one that lacks a figure
+    whenTyped(control, isWhole => cellField.refuse(isWhole && control.value ? change(control.value)
+      : t(isWhole ? 'settings.empty' : 'settings.incomplete')));
     return cellField;
   };
   const set = input => tryTo(app, 'set_date_time', input, 'op.date');

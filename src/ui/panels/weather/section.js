@@ -5,7 +5,7 @@ import { simpleSkyOf } from '../../../core/weather.js';
 import { tryTo } from '../run.js';
 import { t } from '../../i18n.js';
 import { note, section, segmented } from '../../kit.js';
-import { number } from '../../words.js';
+import { bearing, number } from '../../words.js';
 import { airFields } from './air.js';
 import { centreFields, firstCentre } from './centres.js';
 import { cloudFields, cloudsText } from './clouds.js';
@@ -48,7 +48,7 @@ function isSimple({ cloudBaseM, winds, fog, autoFog, dust, turbulence }, sky) {
   return sky && (!usual || usual.baseM === cloudBaseM) && !fog && !autoFog && !dust && !turbulence && winds.every(wind => !wind.speedKmh);
 }
 
-/** « Couvert à 900 m, 270° 12 kt, 15 °C, brouillard »: what a simple weather keeps without showing it. */
+/** « Couvert à 900 m, vent de 270° 12 kt, 15 °C, brouillard »: what a simple weather keeps without showing it. */
 function factsOf(app, now) {
   const { fog, autoFog, dust, temperatureC } = now;
   return [cloudsText(now), windText(app, now), degrees(temperatureC), (fog || autoFog) && t('weather.fog').toLowerCase(),
@@ -67,5 +67,5 @@ const degrees = celsius => `${number(Math.round(celsius))} °C`;
 
 function windText(app, now) {
   const { fromDeg, knots } = groundWind(app, now);
-  return knots ? `${fromDeg}° ${knots} kt` : t('weather.noWind');
+  return knots ? t('weather.windShort', { from: bearing(fromDeg), knots }) : t('weather.noWind');
 }

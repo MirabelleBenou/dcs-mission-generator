@@ -20,7 +20,6 @@ from pathlib import Path
 import our_words as our
 
 TABLES = Path(__file__).resolve().parents[2] / 'data' / 'tables'
-THEATRE = 'Syria'
 
 
 def read(path):
@@ -214,20 +213,23 @@ def statics(study):
     }
 
 
-def theatres(tools, plan):
-    names = read(tools / 'data/airport_names.json')[THEATRE]
-    places = {a[1]: a for a in read(plan / 'data/parkings.json')['theatres'][THEATRE]}
-    blue, red = (places[name] for name in our.BULLSEYES)
+def theatres(plan):
+    known = read(plan / 'data/parkings.json')['theatres']
+    table = {}
+    for name, ours in our.THEATRES.items():
+        places = {a[1]: a for a in known[name]}
+        blue, red = (places[airfield] for airfield in ours['bullseyes'])
+        table[name] = {
+            'airports': {str(a[0]): a[1] for a in sorted(known[name], key=lambda a: a[0])},
+            'view': ours['view'],
+            'bullseyes': {'blue': {'x': blue[2], 'y': blue[3]}, 'red': {'x': red[2], 'y': red[3]}},
+            **({'front': [list(p) for p in ours['front']]} if 'front' in ours else {}),
+        }
     return {
         'note': 'What a new mission needs to know of a map: its airfields by DCS id, the first view and the two bullseyes (an airfield '
-        'of each side).',
-        'theatres': {
-            THEATRE: {
-                'airports': dict(sorted(names.items(), key=lambda a: int(a[0]))),
-                'view': {'x': -20000, 'y': 40000, 'zoom': 1000000},
-                'bullseyes': {'blue': {'x': blue[2], 'y': blue[3]}, 'red': {'x': red[2], 'y': red[3]}},
-            }
-        },
+        'of each side). front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red '
+        'bullseye is red.',
+        'theatres': table,
     }
 
 
@@ -254,7 +256,7 @@ def main():
         'vehicles': vehicles(tools, study),
         'aircraft': aircraft(tools, plan, args.pydcs),
         'statics': statics(study),
-        'theatres': theatres(tools, plan),
+        'theatres': theatres(plan),
     }
     stale = []
     for name, table in tables.items():

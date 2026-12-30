@@ -25,15 +25,19 @@ export function rewrite(element, children) {
   if (name) element.querySelector(`[name="${CSS.escape(name)}"]`)?.focus({ preventScroll: true });
 }
 
-// Line icons on a 24 × 24 grid, one per notion.
+// Line icons on a 24 × 24 grid, one per notion: a new notion takes a new drawing, never that of another one (tests/node/ui/icons.test.js).
 const ICONS = {
   back: 'M15 5l-7 7 7 7',
+  blank: 'M4 5h16v14H4zM12 9v6M9 12h6',
+  bridge: 'M2 16h20M5 16v4M19 16v4M3 16a9 9.5 0 0 1 18 0M7.5 16V7.8M12 16V6.5M16.5 16V7.8',
   briefing: 'M4 5h16v11H4zM8 20h8M12 16v4',
   building: 'M4 20V9l8-5 8 5v11zM10 20v-6h4v6',
   cap: 'M8 8h8a4.5 4.5 0 0 1 0 9H8a4.5 4.5 0 0 1 0-9zM13 5l3 3-3 3',
   check: 'M5 13l5 5 9-11',
   choose: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   close: 'M6 6l12 12M18 6L6 18',
+  column: 'M4.5 17H2V8.5A2.5 2.5 0 0 1 4.5 6h7A2.5 2.5 0 0 1 14 8.5V17H9.5M14 10h4l4 3.5V17h-1.5M15.5 17H14'
+    + 'M7 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
   dice: 'M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01',
   down: 'M6 9l6 6 6-6',
@@ -53,19 +57,26 @@ const ICONS = {
   package: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',
   plus: 'M12 6v12M6 12h12',
   redo: 'M15 7l5 5-5 5M20 12H9a5 5 0 0 0 0 10h3',
-  sead: 'M4 11a9 9 0 0 0 9 9zM9 15l4-4M13 7a4 4 0 0 1 4 4M13 3a8 8 0 0 1 8 8',
+  pair: 'M7 4v11M7 8l5 4M7 8l-5 4M7 15l2 2M7 15l-2 2M18 9v8M18 12l3.5 3M18 12l-3.5 3',
+  plan: 'M5 3h14v18H5zM9 14.5a1.5 1.5 0 1 0 .01 0M9 14.5V12h6V9.5M15 6.5a1.5 1.5 0 1 0 .01 0',
+  radar: 'M5 4a9.2 9.2 0 0 0 12.5 12.5zM11 10.5L15.5 6M16 5.5h.01M9 15.5L6.5 21M4 21h9M18.5 2.5a5 5 0 0 1 3 3',
   several: 'M4 4h7v7H4zM4 15h7v5H4zM15 4h5v7h-5zM14 17l3 3 5-6',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
-  ship: 'M4 14h16l-3 6H7zM7 14V9h10v5M12 9V4',
+  squadron: 'M12 2.5v8M12 5.5l4 3M12 5.5l-4 3M5.5 12v8M5.5 15l3.5 3M5.5 15L2 18M18.5 12v8M18.5 15l3.5 3M18.5 15L15 18',
+  tank: 'M5.5 14.5h13a3 3 0 0 1 0 6h-13a3 3 0 0 1 0-6zM5 14.5l1.5-3.5h11l1.5 3.5M8.5 11V6.5h6V11M14.5 8H22M7 17.5h.01'
+    + 'M12 17.5h.01M17 17.5h.01',
   target: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5',
   template: 'M12 4l3 6H9zM6 14l3 6H3zM18 14l3 6h-6z',
   time: 'M12 4a8 8 0 1 0 .01 0M12 8v4l3 2',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
+  training: 'M12 5l10 4.5L12 14 2 9.5zM6.5 11.5V16c1.5 1.7 3.3 2.5 5.5 2.5s4-.8 5.5-2.5v-4.5M22 9.5V15',
   triggers: 'M13 3L5 14h6l-1 7 8-11h-6z',
   undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3',
   unit: 'M12 4l6 15-6-4-6 4z',
   unlock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.6-1.8M12 14v3',
   up: 'M6 15l6-6 6 6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  wind: 'M12 21V4M6 10l6-6 6 6',
   view3d: 'M3 7.5A3 3 0 1 1 6 12a3 3 0 1 1-3 4M13 7v10h2.5a5 5 0 0 0 0-10z',
 };
 const SVG = 'http://www.w3.org/2000/svg';

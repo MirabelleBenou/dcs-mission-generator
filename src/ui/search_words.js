@@ -79,6 +79,16 @@ export const WORDS = {
     finds(['Kokon'], ['Shturm']),
     finds(['MANPADS', 'MANPAD'], ['Igla', 'Stinger']),
     finds(['EWR'], ['1L13', '55G6', 'P-14', 'FPS-117']),
+    // ---- the places of Germany: the name that a German reads, and another one that DCS took
+    finds(['Köln'], ['Cologne']),
+    finds(['Kopenhagen', 'København'], ['Copenhagen', 'Kastrup']),
+    finds(['Stettin'], ['Szczecin']),
+    finds(['Kolberg'], ['Kolobrzeg']),
+    finds(['Staßfurt'], ['Stabfurt']),
+    finds(['Neuhardenberg'], ['Marxwalde']),
+    finds(['Ribnitz'], ['Damgarten']),
+    finds(['Ohrdruf'], ['Ordurf']),
+    finds(['Rhein-Main'], ['Frankfurt']),
   ],
   fr: [
     // ---- the units and the templates
@@ -142,6 +152,29 @@ export const WORDS = {
     finds(['Alexandrette'], ['Iskenderun']),
     finds(['Saint-Jean-d’Acre'], ['Acre']),
     finds(['T4'], ['Tiyas']),
+    finds(['Francfort'], ['Frankfurt']),
+    finds(['Hanovre'], ['Hannover']),
+    finds(['Brême'], ['Bremen']),
+    finds(['Hambourg'], ['Hamburg']),
+    finds(['Brunswick'], ['Braunschweig']),
+    finds(['Mayence'], ['Mainz']),
+    finds(['Coblence'], ['Koblenz']),
+    finds(['Cassel'], ['Kassel']),
+    finds(['Gœttingue', 'Göttingue'], ['Gottingen']),
+    finds(['Wurtzbourg'], ['Wurzburg']),
+    finds(['Magdebourg'], ['Magdeburg']),
+    finds(['Lunebourg'], ['Luneburg']),
+    finds(['Brandebourg'], ['Brandenburg']),
+    finds(['porte de Brandebourg'], ['Brandenburg Gate']),
+    finds(['Deux-Ponts'], ['Zweibrucken']),
+    finds(['Copenhague'], ['Copenhagen', 'Kastrup']),
+    // ---- what the map names in English
+    finds(['cathédrale'], ['Cathedral']),
+    finds(['château', 'citadelle'], ['Castle', 'Schloss', 'Citadel']),
+    finds(['barrage'], ['Dam']),
+    finds(['église', 'basilique'], ['Church', 'Basilica']),
+    finds(['mosquée'], ['Mosque']),
+    finds(['champ de tir', 'terrain d’entraînement', 'camp d’entraînement'], ['tank training ground', 'Army Training Ground']),
   ],
   en: [
     // ---- the units and the templates
@@ -198,6 +231,10 @@ export const WORDS = {
     finds(['Antioch'], ['Antakya']),
     finds(['Alexandretta'], ['Iskenderun']),
     finds(['T4'], ['Tiyas']),
+    finds(['Hanover'], ['Hannover']),
+    finds(['Brunswick'], ['Braunschweig']),
+    finds(['Mayence'], ['Mainz']),
+    finds(['Coblenz'], ['Koblenz']),
   ],
 };
 

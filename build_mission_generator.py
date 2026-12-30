@@ -3,8 +3,8 @@
 
     python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan>                     writes dist/dcs_mission_generator.html
     python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --check             writes nothing: compares with dist/
-    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --offline <folder>  writes dcs_mission_generator_offline.html
-                                                                                               there: the same page, with its terrain
+    python3 -B build_mission_generator.py --mp <clone of dcs-mission-plan> --offline <folder>  writes there one
+             dcs_mission_generator_offline_<theatre>.html a theatre: the same page, with this terrain inside
 
 The clone must be at the commit pinned in mission_plan_base.json, and unmodified. Whatever goes wrong, nothing is written and the
 exit code is not zero. The code of the Route Planner is never copied here: it enters the page through the build of the clone, then
@@ -28,11 +28,15 @@ from version_block import DEV_BUILD, IN_DCS, SUITE_VERSION  # noqa: E402
 import bundle  # noqa: E402
 
 DIST = HERE / 'dist' / 'dcs_mission_generator.html'
-OFFLINE_NAME = 'dcs_mission_generator_offline.html'
+OFFLINE_NAME = 'dcs_mission_generator_offline_%s.html'
 TERRAIN = HERE / 'data' / 'terrain'
 BASE = HERE / 'mission_plan_base.json'
 BRAND = HERE / 'assets' / 'brand'
 TITLE = 'Mission Generator'
+# The two Archives themes name fonts that Mission Plan keeps in its own page, not in the Route Planner: (family, weight, asset of the
+# clone). Latin subsets, with every accent and mark of French; their licences are in assets/fonts/.
+ARCHIVES_FONTS = [('Courier Prime', 400, 'COURIER_PRIME_400'), ('Courier Prime', 700, 'COURIER_PRIME_700'),
+                  ('Big Shoulders Stencil Display', 800, 'BIG_SHOULDERS_STENCIL_800')]
 DEV_MARK = 'data-dev-build'      # only in a build between two releases: the release action refuses a page that carries it
 MAP_MODULES = ('src/ui/rp.js', 'src/ui/rp_ground.js')      # the only modules that may use a name of the Route Planner
 
@@ -113,6 +117,17 @@ def write_inputs(folder):
     return [folder / name for name, _text in texts]
 
 
+def fonts_css(clone):
+    """The fonts of the Archives themes, as they are in Mission Plan."""
+    try:
+        assets = json.loads((clone / 'assets.json').read_text(encoding='utf-8'))
+        fonts = [(family, weight, assets[asset]) for family, weight, asset in ARCHIVES_FONTS]
+    except (OSError, ValueError, KeyError) as e:
+        die('a font of the Archives themes is not in assets.json of the clone (%s)' % e)
+    return ''.join("@font-face { font-family: '%s'; font-weight: %d; font-display: swap; "
+                   "src: url('data:font/woff2;base64,%s') format('woff2'); }\n" % font for font in fonts)
+
+
 # ---------------------------------------------------------------- the names of the Route Planner
 
 RE_TOP_FUNCTION = r'(?m)^(?:async\s+)?function\s+(%s)\s*\('
@@ -166,7 +181,8 @@ def build_page(clone, folder):
     """The bytes of the page, built in the temporary folder."""
     out = folder / 'page.html'
     command = [sys.executable, '-B', str(clone / 'build_route_planner.py'), '--profile', 'mission-map', '--out', str(out), '--title', TITLE]
-    for sheet in [HERE / 'src' / 'page.css', *sorted((HERE / 'src' / 'css').glob('*.css'))]:
+    (folder / 'fonts.css').write_text(fonts_css(clone), encoding='utf-8', newline='\n')
+    for sheet in [folder / 'fonts.css', HERE / 'src' / 'page.css', *sorted((HERE / 'src' / 'css').glob('*.css'))]:
         command += ['--add-css', str(sheet)]
     for script in write_inputs(folder):
         command += ['--add-js', str(script)]
@@ -183,21 +199,25 @@ def build_page(clone, folder):
     return page.encode('utf-8')
 
 
-def with_terrain(page):
-    """The same page with the terrain files of the index inside, as text that the browser leaves alone; src/ui/embedded.js reads them."""
-    elements = []
-    for theatre, entry in sorted(bundle.read_json(TERRAIN / 'index.json').items()):
-        try:
-            raw = (TERRAIN / entry['file']).read_bytes()
-        except OSError as e:
-            die('data/terrain/%s unreadable (%s)' % (entry['file'], e))
-        if hashlib.sha256(raw).hexdigest() != entry['sha256']:
-            die('data/terrain/%s is not the file that index.json describes (%s)' % (entry['file'], theatre))
-        elements.append(b'<script type="text/plain" data-file="%s">%s</script>\n' % (entry['file'].encode(), base64.b64encode(raw)))
+def with_terrain(page, theatre):
+    """The same page with the terrain of a theatre inside, as text that the browser leaves alone; src/ui/embedded.js reads it."""
+    entry = bundle.read_json(TERRAIN / 'index.json')[theatre]
+    try:
+        raw = (TERRAIN / entry['file']).read_bytes()
+    except OSError as e:
+        die('data/terrain/%s unreadable (%s)' % (entry['file'], e))
+    if hashlib.sha256(raw).hexdigest() != entry['sha256']:
+        die('data/terrain/%s is not the file that index.json describes (%s)' % (entry['file'], theatre))
+    element = b'<script type="text/plain" data-file="%s">%s</script>\n' % (entry['file'].encode(), base64.b64encode(raw))
     end = b'</body>\n</html>\n'
     if not page.endswith(end):
         die('the end of the page is not where the terrain goes')
-    return page[:-len(end)] + b''.join(elements) + end
+    return page[:-len(end)] + element + end
+
+
+def offline_pages(page):
+    """One page a theatre, by file name: each is as heavy as its terrain."""
+    return {OFFLINE_NAME % theatre.lower(): with_terrain(page, theatre) for theatre in sorted(bundle.read_json(TERRAIN / 'index.json'))}
 
 
 def write_page(path, data):
@@ -223,24 +243,26 @@ def main(argv=None):
     parser.add_argument('--mp', required=True, help='a clone of dcs-mission-plan, at the commit of mission_plan_base.json')
     way = parser.add_mutually_exclusive_group()
     way.add_argument('--check', action='store_true', help='write nothing: compare with dist/ (exit code 1 if it differs)')
-    way.add_argument('--offline', metavar='FOLDER', help='write %s in this folder, and leave dist/ alone' % OFFLINE_NAME)
+    way.add_argument('--offline', metavar='FOLDER',
+                     help='write %s in this folder, one a theatre, and leave dist/ alone' % (OFFLINE_NAME % '<theatre>'))
     options = parser.parse_args(argv)
     clone = Path(options.mp).resolve()
     check_clone(clone)
-    offline = Path(options.offline).resolve() / OFFLINE_NAME if options.offline else None
+    offline = Path(options.offline).resolve() if options.offline else None
     if offline and offline.is_relative_to(HERE):
-        die('--offline writes outside the repository: this file is never committed')
+        die('--offline writes outside the repository: these files are never committed')
     with tempfile.TemporaryDirectory(prefix='mg_build_') as folder:
         data = build_page(clone, Path(folder))
+    if offline:
+        for name, carried in offline_pages(data).items():
+            write_page(offline / name, carried)
+            print('[OK] %s - %d bytes - %s' % (offline / name, len(carried), version()))
+        return
     if options.check:
         check_dist(data)
-    elif offline:
-        data = with_terrain(data)
-        write_page(offline, data)
     else:
         write_page(DIST, data)
-    said = str(offline) if offline else 'dist/%s%s' % (DIST.name, ' is up to date' if options.check else '')
-    print('[OK] %s - %d bytes - %s' % (said, len(data), version()))
+    print('[OK] dist/%s%s - %d bytes - %s' % (DIST.name, ' is up to date' if options.check else '', len(data), version()))
 
 
 if __name__ == '__main__':

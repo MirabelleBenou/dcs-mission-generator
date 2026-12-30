@@ -11,7 +11,7 @@ import { indexOf } from '../../../src/core/walk.js';
 import { draw } from '../../../src/engine/draw.js';
 import { baseOperations, basesFor, endsOf } from '../../../src/ui/bases.js';
 import { apply, blank, inSlot, orderWith, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const byAi = (type, role, count = 2) => ({ type, count, crew: 'ai', role });
 const TEAMS = [

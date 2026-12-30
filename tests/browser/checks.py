@@ -35,6 +35,51 @@ OVERFLOW = '() => {' + OURS + """
   return out;
 }"""
 
+# what two measures below share: a colour as the eye gets it, over all that is behind it
+SEEN = OURS + """
+  const brush = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const mixed = colours => {
+    brush.clearRect(0, 0, 1, 1);
+    for (const colour of ['#fff', ...colours]) { brush.fillStyle = colour; brush.fillRect(0, 0, 1, 1); }
+    return [...brush.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const layers = e => (e ? [...layers(e.parentElement), getComputedStyle(e).backgroundColor] : []);
+  const shine = colour => colour.map(v => v / 255).map(v => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const between = (one, other) => {
+    const [low, high] = [shine(one), shine(other)].sort((a, b) => a - b);
+    return (high + .05) / (low + .05);
+  };
+"""
+
+# a command or a field whose edge is under 3:1 against what is around it; one without an edge says what it is in another way
+EDGES = '() => {' + SEEN + """
+  const out = [];
+  for (const e of shown) {
+    if (!e.matches('button, input:not([type=checkbox], [type=range]), textarea') || e.disabled) continue;
+    const style = getComputedStyle(e), around = layers(e.parentElement);
+    if (style.borderBottomStyle === 'none' || !parseFloat(style.borderBottomWidth)) continue;
+    if (mixed([...around, style.borderBottomColor]).join() === mixed(around).join()) continue;
+    const ratio = between(mixed([...around, style.borderBottomColor]), mixed(around));
+    if (ratio < 3) out.push(`${ratio.toFixed(2)}:1 ${name(e)}`);
+  }
+  return out;
+}"""
+
+# what is chosen, without its tint or without its bar of three pixels
+CHOSEN = '() => {' + SEEN + """
+  const out = [], on = '[aria-selected=true], [aria-checked=true], [aria-pressed=true]:not(.mg-quiet), [aria-current]';
+  for (const e of shown.filter(e => e.matches(on) && e.closest('#mg, .mg-tools, .mg-bottom, .mg-window'))) {
+    const style = getComputedStyle(e), around = layers(e.parentElement);
+    const tint = between(mixed([...around, style.backgroundColor]), mixed(around));
+    const sides = ['Top', 'Right', 'Bottom', 'Left'].filter(side => style[`border${side}Width`] === '3px'
+      && !/, 0\\)$/.test(style[`border${side}Color`]));
+    if (tint < 1.12) out.push(`tint ${tint.toFixed(2)}:1 ${name(e)}`);
+    if (!sides.length && !/ (3px 0px|0px -3px) 0px 0px inset/.test(style.boxShadow)) out.push(`no bar ${name(e)}`);
+  }
+  return out;
+}"""
+
 # a button or a field under 44 pixels; a box to tick counts with its line, which ticks it as well
 SMALL_TARGETS = '() => {' + OURS + """
   return shown.filter(e => e.matches('button, input, select, textarea')).filter(e => {
@@ -71,3 +116,11 @@ CONTRAST = '() => {' + OURS + """
   }
   return out;
 }"""
+
+
+def unfold_the_bar(page, label):
+    """From 1024 px on, the buttons that have no room in the editing bar are under « … »: one opens it first."""
+    more = page.locator('[name="tools.more"][aria-expanded=false]')
+    folded = "(menu, label) => [...menu.children].some(one => one.textContent.trim() === label)"
+    if more.count() and page.locator('.mg-tool-menu').evaluate(folded, label):
+        more.click()

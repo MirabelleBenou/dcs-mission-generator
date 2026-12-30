@@ -1,14 +1,15 @@
 /** The hours of the flights when somebody gave one, what he changed from one draw to the next, and the net under a draw. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { groups } from '../../../src/core/views.js';
+import { airbaseSides, groups } from '../../../src/core/views.js';
 import { createStore } from '../../../src/core/store.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { caught } from '../../../src/engine/net.js';
+import { distance } from '../../../src/core/geo.js';
 import { teamOf } from '../../../src/core/team.js';
-import { apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
+import { largeBases, terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const MIN = 60;
@@ -30,6 +31,10 @@ function changed(state, operations) {
 }
 const toPlayers = (state, id) => changed(state, byId(state, id).units
   .map((u) => ({ op: 'set_unit', input: { unitId: u.id, skill: 'Client' } })));
+/** The large airfield that is nearest to the middle of the map, and another one than that of a flight. */
+const middle = { x: (syria.bounds.minX + syria.bounds.maxX) / 2, y: (syria.bounds.minY + syria.bounds.maxY) / 2 };
+const [MIDDLE, ...OTHERS] = largeBases.toSorted((a, b) => distance(a, middle) - distance(b, middle));
+const anotherThan = (airbaseId) => [MIDDLE, ...OTHERS].find((a) => a.id !== airbaseId).id;
 const startsAt = (state, id, startS) => changed(state,
   [{ op: 'set_start', input: { groupId: id, start: byId(state, id).route[0].type, startS } }]);
 
@@ -66,10 +71,10 @@ test('the hour that somebody gave to a flight is his: the others wait for it, or
 test('a flight of players that was placed with an hour of its own: four genres, 60 and 90 minutes, and always a mission', () => {
   const said = [];
   const cases = Object.keys(GENRES).flatMap((genre) => [60, 90].flatMap((sessionMin) => [0, 10, 20, 40].flatMap((minutes) => (
-    [['Mi-24P', 'Taftanaz'], ['F-4E-45MC', 'Aleppo']].map(([type, base]) => ({ genre, sessionMin, minutes, type, base }))))));
-  for (const { genre, sessionMin, minutes, type, base } of cases) {
+    ['Mi-24P', 'F-4E-45MC'].map((type) => ({ genre, sessionMin, minutes, type }))))));
+  for (const { genre, sessionMin, minutes, type } of cases) {
     const start = { op: 'add_flight', input: { side: 'blue', country: 'CJTF Blue', type, count: 2, player: true, start: 'parkingCold',
-      airbaseId: syria.airfields.find((a) => a.name === base).id, startS: minutes * MIN } };
+      airbaseId: MIDDLE.id, startS: minutes * MIN } };
     const mine = apply(apply(blank(), [{ op: 'set_date_time', input: { date: '2008-05-12', startS: 28800 } }], syria), [start], syria);
     const { id } = groups(mine)[0];
     const { after, result } = play(with4({ genre, sessionMin, seed: 'H1', players: { flights: [{ groupId: id }] } }), syria, mine);
@@ -85,7 +90,7 @@ test('a flight of players that was placed with an hour of its own: four genres, 
 
 test('what the user changed holds at every draw after, not at the next one alone: base, route, hour', () => {
   const elsewhere = (state, id) => changed(state, [{ op: 'set_start', input: { groupId: id, start: 'parkingCold',
-    airbaseId: syria.airfields.find((a) => a.name === 'Incirlik').id } }]);
+    airbaseId: anotherThan(byId(state, id).route[0].airbaseId) } }]);
   const moved = (state, id) => {
     const { x, y } = byId(state, id).route[1];
     return changed(state, [{ op: 'move_waypoint', input: { groupId: id, index: 1, to: { x: x + 3000, y } } }]);
@@ -111,11 +116,18 @@ test('what the user changed holds at every draw after, not at the next one alone
 test('a drawn flight whose base was given back to the draw follows it again', () => {
   const order = with4({ seed: 'T5' }), first = play(order, syria).after, [{ id, route }] = inSlot(first, 'flight2');
   const go = (state, airbaseId) => changed(state, [{ op: 'set_start', input: { groupId: id, start: 'parkingCold', airbaseId } }]);
-  const incirlik = syria.airfields.find((a) => a.name === 'Incirlik').id;
-  const held = play(again(order, 'flight2', id, 'T6'), syria, go(first, incirlik)).after;
-  const noted = held.meta.generator.summary.routes.find((r) => r.groupId === id).start;
-  assert.equal(noted.airbaseId, route[0].airbaseId, 'the note keeps the base that the draw had given');
-  assert.ok(!codes(play(again(order, 'flight2', id, 'T7'), syria, go(held, noted.airbaseId)).result).includes('ROUTE_KEPT'));
+  for (const { id: other } of [MIDDLE, ...OTHERS]) {
+    const lent = other !== route[0].airbaseId && go(first, other);
+    if (!lent) continue;
+    const held = play(again(order, 'flight2', id, 'T6'), syria, lent).after;
+    const noted = held.meta.generator.summary.routes.find((r) => r.groupId === id).start;
+    assert.equal(noted.airbaseId, route[0].airbaseId, 'the note keeps the base that the draw had given');
+    const back = go(held, noted.airbaseId);
+    if (!back) continue; // the other flights have taken its stands
+    assert.ok(!codes(play(again(order, 'flight2', id, 'T7'), syria, back).result).includes('ROUTE_KEPT'));
+    return;
+  }
+  assert.fail('no other airfield would do');
 });
 
 test('an airfield that was only lent goes back with the draw, and nobody leaves from there two hundred kilometres away', () => {
@@ -123,9 +135,13 @@ test('an airfield that was only lent goes back with the draw, and nobody leaves 
     const order = with4({ seed: `N${i}` }), first = play(order, syria).after;
     const ids = SLOTS.map((slot) => inSlot(first, slot)[0].id);
     const renamed = apply(first, ids.map((groupId, k) => ({ op: 'set_group', input: { groupId, name: `Mine ${k}` } })), syria);
-    const far = { x: -330000, y: 20000 };
+    const goal = first.meta.generator.summary.objective, awayM = (a) => Math.abs(distance(a, goal) - 300000);
+    // with a front line, one of the enemy's that is not too far from ours
+    const sides = airbaseSides(first), isNearOurs = (a) => largeBases.some((b) => sides[b.id] === 'blue' && distance(a, b) < 150000);
+    const hasLine = Boolean(tables.theatres.theatres[THEATRE].front);
+    const [far] = largeBases.filter((a) => !hasLine || (sides[a.id] === 'red' && isNearOurs(a))).toSorted((a, b) => awayM(a) - awayM(b));
     const players = { flights: ids.map((groupId) => ({ groupId })) };
-    const next = { ...order, seed: `N${i}z`, objective: { kind: 'any', near: far }, players };
+    const next = { ...order, seed: `N${i}z`, objective: { kind: 'any', near: { x: far.x, y: far.y } }, players };
     const { after, result } = play(next, syria, renamed);
     const { objective } = result.summary;
     ids.forEach((id) => {

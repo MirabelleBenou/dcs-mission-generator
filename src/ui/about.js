@@ -5,8 +5,10 @@
 import { el } from './dom.js';
 import { t } from './i18n.js';
 import { triedInDcs } from './home.js';
-import { openWindow } from './kit.js';
+import { button, openWindow } from './kit.js';
+import { openFirstMission } from './first_mission.js';
 import { mapCredits } from './rp.js';
+import { sourceLine } from './terrain_sources.js';
 
 const MISSION_PLAN = 'https://github.com/MirabelleBenou/dcs-mission-plan';
 const CODE = 'https://github.com/MirabelleBenou/dcs-mission-generator';
@@ -17,9 +19,11 @@ const MADE_WITH = [
   ['pydcs', 'LGPL-3.0-or-later', 'https://github.com/pydcs/dcs', 'about.pydcs'],
   ['DCS Airfield Charts', 'MIT', 'https://github.com/MirabelleBenou/dcs-airfield-charts', 'about.charts'],
   ['DCS Real Weather', 'MIT', 'https://github.com/evogelsa/DCS-real-weather', 'about.clouds'],
+  ['VEAF Mission Creation Tools', null, 'https://github.com/VEAF/VEAF-Mission-Creation-Tools', 'about.wind'],
   ['Leaflet', 'BSD-2-Clause', 'https://leafletjs.com', 'about.leaflet'],
   ['MapLibre GL JS', 'BSD-3-Clause', 'https://maplibre.org', 'about.leaflet'],
   ['milsymbol', 'MIT', 'https://github.com/spatialillusions/milsymbol', 'about.symbols'],
+  ['Courier Prime, Big Shoulders Stencil Display', 'OFL-1.1', `${CODE}/tree/main/assets/fonts`, 'about.fonts'],
 ];
 
 const link = address => el('a', { href: address, target: '_blank', rel: 'noopener noreferrer' }, address);
@@ -32,13 +36,14 @@ export function openAbout({ terrain }, build) {
     el('p', { class: 'mg-about-name' }, el('img', { src: pictogram, alt: '', width: 40, height: 40 }),
       el('span', {}, el('b', {}, t('page.name')), el('span', {}, `${t('family')} · ${version}`))),
     el('p', { class: 'mg-about-based', lang: 'en' }, ATTRIBUTION, link(MISSION_PLAN)),
+    el('p', {}, button({ label: t('first.title'), name: 'about.first', onClick: openFirstMission })),
     triedInDcs(build),
     part('about.code', el('p', {}, COPYRIGHT), el('p', {}, t('about.licence'), ' ', link(`${CODE}/blob/main/LICENSE`)),
       el('p', {}, t('about.source'), ' ', link(CODE))),
-    part('about.terrain', el('p', { lang: credits ? 'en' : null }, credits ?? t('about.noTerrain')),
-      sources.length > 0 && el('ul', { lang: 'en' }, ...sources.map(source => el('li', {}, source)))),
+    part('about.terrain', credits ? sourceLine(credits) : el('p', {}, t('about.noTerrain')),
+      sources.length > 0 && el('ul', {}, ...sources.map(source => sourceLine(source, 'li')))),
     part('about.map', el('p', {}, mapCredits())),
     part('about.madeWith', el('ul', {}, ...MADE_WITH.map(([name, licence, address, what]) =>
-      el('li', {}, el('b', {}, name), ` (${licence}) : ${t(what)}. `, link(address))))),
+      el('li', {}, el('b', {}, name), `${licence ? ` (${licence})` : ''} : ${t(what)}. `, link(address))))),
     part('about.dcs', el('p', {}, t('about.dcs.text'))))] });
 }

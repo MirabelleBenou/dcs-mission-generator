@@ -2,12 +2,15 @@
 """Makes three tables of data/tables/: liveries.json, the liveries that DCS brings for each of our types; equipment.json, the radios and
 the settings of the aircraft that a player can fly; dynamic_spawn.json, what an airfield offers to those who come during the game.
 
-    python3 tools/tables/build_equipment.py --survey <folder> --mission-plan <clone> [--check]
+    python3 tools/tables/build_equipment.py --survey <folder> --mission-plan <clone> --radios <file> [--check]
+    python3 tools/tables/build_equipment.py --only equipment --mission-plan <clone> --radios <file> [--check]
 
 <folder> is the survey of the game: the description.lua of every livery, at its place under Bazar, CoreMods and Mods (a livery that is a
 .zip has its own under « <name>.zip! »). Only facts are kept: the name of the folder, the name shown, the countries it is offered to.
 <clone> is a checkout of DCS Mission Plan, where the origin of each value is written: its radios, the settings that weigh, the types of a
 dynamic spawn, and the liveries of its own survey that the first one lacks.
+<file> is another survey of the game, in JSON: `aircraft.<type>.panel_radio`, the radio tables of DCS as its editor reads them. Only one
+word is kept for each band: whether it is heard in AM, in FM, or in the one that the player chooses.
 The same input always gives the same bytes; --check fails if the tables in the repository are not those bytes.
 """
 
@@ -121,16 +124,44 @@ def block(plan, file, name):
     return ast.literal_eval(re.search(r'const %s = (\{.*?\});' % name, text, re.S).group(1))
 
 
-def radios(plan):
+BOTH = 2  # of `modulation` in a band: the editor lets one choose; `modulationDef` is what it offers first
+LOW_VHF = 88  # MHz: the radios that go under it are in FM there, the others are in AM
+
+
+def said(band, channels):
+    """`AM`, `FM`, or both with the usual one first; None when the game does not tell. A band without a word of its own has that of its
+    channels, as DCS brings them, unless it is not the one of all the other radios there (F-15E, « FM » from 225 MHz): then nobody knows."""
+    names, word = ('AM', 'FM'), band.get('modulation')
+    if word in (0, 1):
+        return names[word]
+    own = {one.get('modulation') for one in channels if band['min'] <= (one.get('default') or 0) <= band['max']}
+    if word == BOTH:
+        usual = names[band['modulationDef']] if 'modulationDef' in band else own.pop() if len(own) == 1 else 'AM'
+        return '%s %s' % (usual, 'FM' if usual == 'AM' else 'AM')
+    return next(iter(own)) if own == {'FM' if band['max'] <= LOW_VHF else 'AM'} else None
+
+
+def modulations(survey, bands):
+    """One word for each band of ours; one alone for a radio whose bands we do not know, when it is the same everywhere."""
+    theirs = survey.get('range') or []
+    theirs = theirs if isinstance(theirs, list) else [theirs]
+    words = {(band['min'], band['max']): said(band, survey.get('channels') or []) for band in theirs}
+    own = [words.get(tuple(band)) for band in bands] if bands else list(set(words.values()))
+    return own if any(own) and (bands or len(own) == 1) else []
+
+
+def radios(plan, survey):
     names, bands = block(plan, 'radio_block.py', 'RADIO_POSTES'), block(plan, 'radio_bands_block.py', 'RADIO_BANDS')
     first, table = block(plan, 'radio_block.py', 'RADIO_FIRST_CHANNEL'), {}
     for name, info in read('aircraft')['types'].items():
-        own = {}
+        own, panel = {}, survey.get(name, {}).get('panel_radio') or []
         for radio in info.get('radios') or {}:
             n = int(radio)
+            heard = modulations(panel[n - 1], bands.get(name, {}).get(n, [])) if n <= len(panel) else []
             own[radio] = {
                 **({'name': names[name][n]} if n in names.get(name, {}) else {}),
                 'bandsMhz': bands.get(name, {}).get(n, []),
+                **({'modulations': heard} if heard else {}),
                 **({'first': first[name][n]} if first.get(name, {}).get(n, 1) != 1 else {}),
                 **({'tied': TIED[name][n]} if n in TIED.get(name, {}) else {}),
             }
@@ -152,12 +183,14 @@ def settings(plan):
     return table
 
 
-def equipment(plan):
+def equipment(plan, survey):
     return {
         'note': 'By type: the radios that a mission sets, with the bands of each (none: not known) and the number that the cockpit gives '
-        'to the first channel when it is not 1; tied: the channel that follows the frequency of the flight; the settings of which more is '
-        'known than their usual value (aircraft.json). From DCS Mission Plan, where the sources are named.',
-        'radios': radios(plan),
+        'to the first channel when it is not 1; modulations: what each of these bands is heard in, both when the player chooses, the usual '
+        'one first (null: not known; one word alone for a radio without bands); tied: the channel that follows the frequency of the '
+        'flight; the settings of which more is known than their usual value (aircraft.json). From DCS Mission Plan, where the sources are '
+        'named; the modulations from the radio tables of DCS 2.9.32.',
+        'radios': radios(plan, survey),
         'settings': settings(plan),
     }
 
@@ -185,12 +218,18 @@ def text_of(table):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--survey', type=Path, required=True)
+    parser.add_argument('--survey', type=Path, help='not needed for the equipment alone')
+    parser.add_argument('--radios', type=Path, required=True)
+    parser.add_argument('--only', choices=['equipment'])
     parser.add_argument('--mission-plan', type=Path, required=True)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    plan = args.mission_plan
-    tables, stale = {'liveries': of_types(args.survey, plan), 'equipment': equipment(plan), 'dynamic_spawn': dynamic_spawn(plan)}, []
+    if not args.only and not args.survey:
+        parser.error('--survey is needed for the liveries')
+    plan, stale = args.mission_plan, []
+    tables = {'equipment': equipment(plan, json.loads(args.radios.read_text(encoding='utf-8'))['aircraft'])}
+    if not args.only:
+        tables = {'liveries': of_types(args.survey, plan), **tables, 'dynamic_spawn': dynamic_spawn(plan)}
     for name, table in tables.items():
         path, text = TABLES / (name + '.json'), text_of(table)
         if args.check:

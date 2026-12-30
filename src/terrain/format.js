@@ -1,8 +1,14 @@
-/** Reading a terrain file: its header, and its sections, each compressed alone. The layout is described in tools/terrain/assemble.py. */
+/**
+ * Reading a terrain file: its header, and its sections, each compressed alone. The layout is described in tools/terrain/assemble.py. It is
+ * done in steps, so that the page answers in the meantime (steps.js).
+ */
+import { byPieces, createPace, inSteps } from './steps.js';
 
 const MAGIC = 'DMGT';
 const VERSION = 2;
 const PROLOGUE = 16;
+/** So many packed bytes go to the browser at a time: it unpacks them at once. */
+const PACKET = 1 << 16;
 
 /** A file that is not a terrain this version can read. `code`: 'notATerrain', 'otherVersion', 'truncated' or 'damaged'. */
 export class TerrainFileError extends Error {
@@ -25,8 +31,8 @@ export async function readTerrainFile(bytes) {
   const places = header.sections.map((meta) => ({ meta, from: at, to: (at += meta.bytes) }));
   if (bytes.length < at) throw new TerrainFileError('truncated', `${bytes.length} bytes of ${at}`);
   if (bytes.length > at) throw new TerrainFileError('damaged', 'bytes after the last section');
-  const unpacked = await Promise.all(places.map(({ meta, from, to }) => unpack(meta, bytes.subarray(from, to))));
-  const byName = new Map(places.map(({ meta }, i) => [meta.name, { meta, data: unpacked[i] }]));
+  const byName = new Map();
+  for (const { meta, from, to } of places) byName.set(meta.name, { meta, data: await unpack(meta, bytes.subarray(from, to)) });
   return {
     header,
     section(name) {
@@ -52,10 +58,9 @@ function readHeader(bytes) {
 }
 
 async function unpack(meta, packed) {
-  if (crc32(packed) !== meta.crc32) throw new TerrainFileError('damaged', meta.name);
+  if (await inSteps(checksum(packed)) !== meta.crc32) throw new TerrainFileError('damaged', meta.name);
   const stream = new DecompressionStream('deflate-raw');
-  const writer = stream.writable.getWriter();
-  const sent = writer.write(packed).then(() => writer.close());
+  const sent = send(packed, stream.writable.getWriter());
   const out = new Uint8Array(meta.rawBytes);
   const reader = stream.readable.getReader();
   let at = 0;
@@ -68,14 +73,33 @@ async function unpack(meta, packed) {
   return out;
 }
 
+async function send(packed, writer) {
+  const pace = createPace();
+  for (let from = 0; from < packed.length; from += PACKET) {
+    await writer.write(packed.subarray(from, from + PACKET));
+    await pace();
+  }
+  await writer.close();
+}
+
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   let c = n;
   for (let bit = 0; bit < 8; bit++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
   return c;
 });
 
-function crc32(bytes) {
+/** The checksum of some bytes more. */
+function goOn(c, bytes, from, to) {
+  for (let i = from; i < to; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 255];
+  return c;
+}
+
+const crc32 = (bytes) => ~goOn(-1, bytes, 0, bytes.length) >>> 0;
+
+function* checksum(bytes) {
   let c = -1;
-  for (let i = 0; i < bytes.length; i++) c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 255];
+  yield* byPieces(bytes.length, (from, to) => {
+    c = goOn(c, bytes, from, to);
+  });
   return ~c >>> 0;
 }

@@ -197,7 +197,8 @@ function checkSupport({ all, drawn, byId, noted, order, after, terrain, tables, 
   if (moves.some(isTooNear)) say('S6 too close at the start', ours);
   const arrivals = flightsOf(drawn).map(hourOver);
   const first = Math.min(...arrivals);
-  const isMissed = !arrivals.length || isAsked || told.has('FRIENDS_GONE');
+  // from a base that is too far for the session, the fight does not wait for the players, and they are told
+  const isMissed = !arrivals.length || isAsked || told.has('FRIENDS_GONE') || told.has('TOO_FAR_FOR_SESSION');
   // who has no hour at his points comes when he can, and is told the one that he is expected at
   if (!isMissed && ((first < firstShots + 240 && !told.has('OWN_HOUR')) || first > firstShots + 9 * 60)) {
     say('S6 the players miss the fight', null, `${Math.round(firstShots / 60)} ${Math.round(first / 60)}`);

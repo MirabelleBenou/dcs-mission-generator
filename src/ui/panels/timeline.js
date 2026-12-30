@@ -3,12 +3,14 @@
  * reads at a glance on a phone, and a touch on a bar chooses the flight and shows its whole way.
  */
 import { loadTables } from '../../core/tables.js';
+import { withLetter } from '../../core/letters.js';
 import { teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { isRouteOurs } from '../../engine/flights.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
+import { letterOf, lettersIn } from '../letters.js';
 import { lock } from '../several.js';
 import { composition, hourText } from '../words.js';
 import { act } from './run.js';
@@ -17,7 +19,8 @@ const MINUTE = 60;
 const LEAST_MIN = 20;                                      // on each side of H
 const STEPS_MIN = [5, 10, 15, 20, 30, 60];
 const MOST_STEPS = 3;                                      // on each side of H: their numbers have room at 390 px
-const ROLE_ICONS = { strike: 'target', support: 'unit', sead: 'sead', cap: 'cap', escort: 'escort' };
+/** What a flight does has the picture of the kind of mission that is about the same thing. */
+const ROLE_ICONS = { strike: 'bridge', support: 'tank', sead: 'radar', cap: 'cap', escort: 'escort' };
 
 /**
  * The scale of the bars, H in the middle.
@@ -77,7 +80,8 @@ function barsSection(app, team, id) {
   const bars = el('div', { class: 'mg-bars' }, ...barsOf(app, team));
   followHand(app, bars);
   const summary = t('timeline.hour', { hour: hourOf(app.store.state)(team.atS) });
-  return section({ id, title: t('timeline.title'), summary, body: [bars] });
+  // more than three would push the list of the mission off a phone: folded the first time, then as it was left
+  return section({ id, title: t('timeline.title'), summary, body: [bars], open: id !== 'mission.timeline' || team.members.length <= 3 });
 }
 
 const hourOf = state => seconds => hourText(clock(state).startS + seconds);
@@ -136,12 +140,13 @@ function line(app, member, { scale: { at }, hour }) {
   const isChosen = app.session.selection.get()?.id === group.id && app.session.selection.get().kind === 'group';
   return el('button', { type: 'button', class: gap ? 'mg-time-line mg-apart' : 'mg-time-line', name: `timeline.${group.id}`,
     'aria-current': isChosen ? 'true' : null,
-    'aria-label': `${group.name}, ${[...about, gap].filter(Boolean).join(', ')}. ${hours}`, title: hours, onclick: () => {
+    'aria-label': `${withLetter(lettersIn(app).get(group.id), group.name)}, ${[...about, gap].filter(Boolean).join(', ')}. ${hours}`,
+    title: hours, onclick: () => {
       app.session.selection.set(ref);
       app.session.show({ ...ref, way: true });
     } },
-  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), el('b', {}, group.name), el('small', {}, about.join(' · ')),
-    el('em', {}, there, gap && el('strong', {}, gap))),
+  el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), letterOf(app, group), el('b', {}, group.name),
+    el('small', {}, about.join(' · ')), el('em', {}, there, gap && el('strong', {}, gap))),
   el('span', { class: 'mg-time-bar' }, placed('mg-engines', at(startS), at(takeOffS)), placed('mg-way', at(takeOffS), at(onStationS)),
     placed('mg-there', at(onStationS), at(untilS))));
 }

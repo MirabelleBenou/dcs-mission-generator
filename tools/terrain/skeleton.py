@@ -1,14 +1,27 @@
-"""The roads of the F10 map tiles as one-pixel lines."""
+"""The roads and the railways of the F10 map tiles as one-pixel lines."""
 import cv2
 import numpy as np
 from skimage.morphology import skeletonize
 
-from tiles import TILE
+from tiles import TILE, drawn
 
 BLOCK = 2048
 MARGIN = 24
 AROUND = 11                 # side of the square in which a road covers little
 SURE, LIKELY = 1, 2
+SYMBOL_EDGE = np.ones((5, 5), np.uint8)
+# Blue, green, red: the long bridges and the viaducts. The first is also the concrete of the airfields, the last the grey of the buildings.
+DECKS = [(126, 150, 150), (106, 149, 169), (51, 75, 77)]
+WIDEST_DECK = 13
+
+
+def read(pixels, points):
+    """The values of an image at some points, 0 outside."""
+    column, row = np.round(points).astype(int).T
+    inside = (column >= 0) & (row >= 0) & (column < pixels.shape[1]) & (row < pixels.shape[0])
+    out = np.zeros(len(points), pixels.dtype)
+    out[inside] = pixels[row[inside], column[inside]]
+    return out
 
 
 def road_colours(image):
@@ -19,12 +32,32 @@ def road_colours(image):
             | (red >= 44) & (blue * 100 <= green * 19) & (red * 100 >= green * 113))
     likely = ((red >= 36) & (blue * 100 <= green * 25) & (red * 100 >= green * 108)
               | (red > 85) & (green * 100 < red * 63) & (blue * 100 < red * 33))
-    return sure * np.uint8(SURE) | likely * np.uint8(LIKELY)
+    # the red cross in a ring that marks a hospital is of a purer red
+    symbol = cv2.dilate(((red > 215) & (green < 60) & (blue < 60)).astype(np.uint8), SYMBOL_EDGE)
+    return (sure * np.uint8(SURE) | likely * np.uint8(LIKELY)) * (symbol == 0)
+
+
+def deck_mask(square):
+    """The ribbons of the colour of the bridges; the aprons and the runways are too wide."""
+    found = np.zeros(square.frame.shape, np.uint8)
+    for y, x, image in square.images():
+        colours = image[:, :, :3].astype(np.int16)
+        found[y:y + TILE, x:x + TILE] = np.any([np.abs(colours - deck).max(2) <= 12 for deck in DECKS], 0)
+    found = cv2.morphologyEx(found, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    return found & ~cv2.morphologyEx(found, cv2.MORPH_OPEN, np.ones((WIDEST_DECK, WIDEST_DECK), np.uint8)) & 1
 
 
 def brightness(image):
     s = image.astype(np.uint16)
     return (2 * s[:, :, 1] + s[:, :, 2] + s[:, :, 0] >> 2).astype(np.uint8)
+
+
+def rail_mask(square):
+    """The black lines, those of a double track or of a yard run together."""
+    black = np.zeros(square.frame.shape, np.uint8)
+    for y, x, image in square.images():
+        black[y:y + TILE, x:x + TILE] = (image[:, :, :3].max(2) < 45) & drawn(image)
+    return cv2.morphologyEx(black, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
 
 
 def read_roads(frame, images):

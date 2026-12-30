@@ -60,7 +60,14 @@ def test_a_set_fills_the_cards_and_they_can_still_be_changed(online, width, touc
     assert cards(mission) == [before[0], before[1].replace('2 ', '4 ', 1), *before[2:]]
 
 
+FOLDED = '[data-fold="mission.timeline"] .ui-fold-head[aria-expanded=false]'
+
+
 def lines(mission):
+    """The bars of the timeline, unfolded: with more than three flights it starts folded."""
+    folded = mission.page.locator(FOLDED)
+    if folded.count():
+        folded.click()
     return mission.page.locator('.mg-time-line')
 
 
@@ -185,14 +192,14 @@ def main_flight(mission):
 
 
 @pytest.mark.parametrize('seed', ['TEL-1', 'TEL-2', 'TEL-3'])
-def test_on_a_phone_the_routes_bear_numbers_when_there_is_no_room_for_all_the_names(online, seed):
+def test_on_a_phone_the_routes_bear_letters_when_there_is_no_room_for_all_the_names(online, seed):
     mission = online(390, 844, touch=True).with_terrain()
     draw_together(mission, seed=seed)
     mission.tab('map')
     mission.page.wait_for_timeout(100)
     said = tags(mission)
-    assert [said.count(number) for number in ('01', '02', '03', '04')] == [1] * 4, said
-    assert not [text for text in said if text.startswith('FLT-')], 'all in the same way'
+    assert [said.count(letter) for letter in 'ABCD'] == [1] * 4, said
+    assert not [text for text in said if 'FLT-' in text], 'all in the same way'
     boxes = [tag.bounding_box() for tag in mission.page.locator('#map .mg-tag > span').all()]
     over = [(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:] if a['x'] < b['x'] + b['width'] and b['x'] < a['x'] + a['width']
             and a['y'] < b['y'] + b['height'] and b['y'] < a['y'] + a['height']]
@@ -226,6 +233,33 @@ def tags(mission):
     return mission.page.locator('#map .mg-tag > span').all_inner_texts()
 
 
+def names_on(mission):
+    """The same without the letter that goes before the name of a flight."""
+    return [re.sub(r'^[A-Z] · ', '', text) for text in tags(mission)]
+
+
+def test_the_letter_of_a_flight_is_the_same_everywhere(online):
+    mission = online().with_terrain()
+    draw_together(mission)
+    letters = {name: letter for letter, name in (text.split(' · ') for text in tags(mission) if ' · FLT-' in text)}
+    assert sorted(letters.values()) == ['A', 'B', 'C', 'D']
+    assert letters[main_flight(mission)] == 'A'                        # that of the players
+    said = [text for text in tags(mission) if len(text) == 1]
+    assert said and set(said) <= set('ABCDEFGH') and len(said) == len(set(said)), 'at the start of its way, once'
+    for i in range(4):
+        line = lines(mission).nth(i)
+        assert line.locator('.mg-letter').inner_text() == letters[line.locator('b').inner_text()]
+        assert line.get_attribute('aria-label').startswith(f"{line.locator('.mg-letter').inner_text()} · FLT-")
+    name, letter = sorted(letters.items())[0]
+    row = mission.page.locator('.mg-item', has_text=name).first
+    assert row.locator('.mg-letter').inner_text() == letter
+    row.click()
+    assert mission.page.locator('.mg-card-map .mg-letter').inner_text() == letter
+    assert f'{letter} · {name}' in tags(mission)
+    mission.edit()
+    assert mission.page.locator('.mg-back .mg-letter').inner_text() == letter
+
+
 def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_name(online):
     mission = online().with_terrain()
     page = mission.page
@@ -234,15 +268,15 @@ def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_na
     main = main_flight(mission)
     for chosen in (None, *sorted(flights)):
         if chosen:
-            mission.page.locator('.mg-time-line', has_text=chosen).click()
+            lines(mission).filter(has_text=chosen).click()
             page.wait_for_timeout(100)
-        said, talks = tags(mission), chosen or main
+        said, talks = names_on(mission), chosen or main
         assert said.count('WP1') <= 1, chosen
         assert all(said.count(name) == 1 for name in flights), (chosen, said)
     page.locator('#btn-display').click()
     page.locator('#dsp-panel [data-routes=active]').click()
     page.keyboard.press('Escape')
-    assert not (flights - {talks}) & set(tags(mission))                # the routes of the others are not drawn: neither are their names
+    assert not (flights - {talks}) & set(names_on(mission))                # the routes of the others are not drawn: neither are their names
 
 
 def test_the_timeline_reads_in_each_theme_without_its_colours(online):
@@ -271,7 +305,7 @@ def test_the_briefing_gives_the_hours_of_the_timeline(online):
     # « 05:45 » on the screen, « 5 h 45 » in the briefing
     minutes = lambda text: {int(h) * 60 + int(m or 0) for h, m in re.findall(r'(\d{1,2})(?::|\sh\s?)(\d\d)?', text)}
     for line, label in zip(told[2:], said):
-        assert line.split(' : ')[0] == label.split(',')[0]
+        assert line.split(' : ')[0] == label.split(',')[0].split(' · ')[1]
         assert 2 <= len(minutes(line)) and minutes(line) <= minutes(label), json.dumps([line, label], ensure_ascii=False)
 
 
@@ -450,6 +484,7 @@ def test_easier_or_harder_is_the_same_draw_with_less_or_more_to_face(online, wid
     page = mission.page
     if touch:
         mission.tab('mission')
+    mission.fold('mission.draw')
     press = lambda button: button.tap() if touch else button.click()
     drawn = lambda: page.evaluate("""(({ order, summary }) => [order.seed, order.difficulty, summary.budget])(
       missionGenerator.store.state.meta.generator)""")

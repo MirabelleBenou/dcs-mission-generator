@@ -9,6 +9,9 @@ const LONGEST_MS = 1000;
 const IN_PIECES = ['time', 'date'];
 export const isInPieces = ({ type }) => IN_PIECES.includes(type);
 
+/** Did the hand that left a field touch something, or did a key do it? */
+let isTouch = false;
+
 const isTyped = target => target.matches('textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file])');
 
 /** A box says that it changed after its click, if it is still in the page; and a click on its words is followed by another one, on it. */
@@ -41,7 +44,7 @@ export function lookAfter() {
       flush();
     });
   };
-  document.addEventListener('pointerdown', () => { isDown = true; }, true);
+  document.addEventListener('pointerdown', () => { [isDown, isTouch] = [true, true]; }, true);
   for (const name of ['pointerup', 'pointercancel']) {
     document.addEventListener(name, () => {
       isLeaving = false;
@@ -61,6 +64,7 @@ export function lookAfter() {
     if (isTyped(target) && document.activeElement !== target) leave();
   }, true);
   document.addEventListener('keydown', ({ key }) => {
+    isTouch = false;
     if (key === 'Tab') leave();
     if (key === 'Enter') typing = null;                        // an hour is whole, and is heard just after this
   }, true);
@@ -78,6 +82,19 @@ export function lookAfter() {
     }, LONGEST_MS);
     return undefined;
   } };
+}
+
+/**
+ * The caret goes back in a field whose text was just refused: the Tab key, or a touch beside, took it away. A hand that touched another
+ * control knows where it goes: the field stays marked, and waits.
+ */
+export function keepInHand(control) {
+  if (!isTyped(control)) return;
+  setTimeout(() => {
+    const { activeElement } = document, isWaiting = control.isConnected && control.getAttribute('aria-invalid') === 'true';
+    if (!isWaiting || activeElement === control || (isTouch && activeElement?.matches('button, input, select, textarea, a[href]'))) return;
+    control.focus({ preventScroll: true });
+  });
 }
 
 // ---- the field that was in hand, found again in the panel that takes the place of the old one
@@ -120,7 +137,7 @@ export function refuseAgain(area, refused) {
     const control = alike(area, old, key)[place];
     if (!control || !why) continue;
     control.value = text;
-    control.closest('.mg-field')?.refuse?.(why);
+    control.refuse?.(why, true);
   }
 }
 

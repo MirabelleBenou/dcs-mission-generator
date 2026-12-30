@@ -1,10 +1,10 @@
 /**
  * The routes. On the ground: a full line along the roads of DCS, a broken one off the roads, dots where no way is known. In the air: a
- * straight line, in ink for a flight of players.
+ * straight line in the colour of the side, with the pattern of the flight; the chosen one is a full line.
  */
 import { roadLegs } from '../../core/route.js';
 import { leaflet, overlay, toLatLng } from '../rp.js';
-import { INK, PAPER, SIDE_COLOURS } from './look.js';
+import { PAPER, SIDE_COLOURS } from './look.js';
 import { scale, sight, touches, where } from './where.js';
 
 const SMALLEST_PX = 12;
@@ -18,25 +18,26 @@ export function routeLayer(redraw) {
 
   const line = ({ points, colour, weight, casing, dash }) => [
     casing && lib.polyline(points, { renderer, interactive: false, color: PAPER, weight: casing, opacity: 0.85 }),
-    lib.polyline(points, { renderer, interactive: false, color: colour, weight, dashArray: dash }),
+    lib.polyline(points, { renderer, interactive: false, color: colour, weight, dashArray: dash, ...(dash && { lineCap: 'butt' }) }),
   ].filter(Boolean);
 
   return {
-    draw({ things, display, selected, editing, terrain }) {
+    draw({ things, display, selected, editing, terrain, letters }) {
       const shown = thing => display.routes === 'all' || (thing === selected && (editing || display.routes === 'active'));
       const wanted = new Map(inSight(things).filter(shown).map(thing => [thing.key, thing]));
-      const known = legs.start(terrain);
-      for (const [key, { thing, whole, lines }] of drawn) {
-        if (wanted.get(key) === thing && whole && known) continue;
+      const known = legs.start(terrain), patternOf = thing => (thing === selected ? undefined : letters.get(thing.id)?.dash);
+      for (const [key, { thing, whole, lines, dash }] of drawn) {
+        if (wanted.get(key) === thing && whole && known && dash === patternOf(thing)) continue;
         lines.forEach(item => layer.removeLayer(item));
         drawn.delete(key);
       }
       for (const [key, thing] of wanted) {
         if (drawn.has(key)) continue;
         const found = thing.view.category === 'vehicle' ? legs.of(thing.view, thing === selected) : null;
-        const lines = (found ? groundLines(thing.view, found) : airLines(thing.view)).flatMap(line);
+        const dash = patternOf(thing);
+        const lines = (found ? groundLines(thing.view, found) : airLine(thing.view, dash)).flatMap(line);
         lines.forEach(item => item.addTo(layer));
-        drawn.set(key, { thing, lines, whole: !found || found.every(leg => leg.kind !== 'later') });
+        drawn.set(key, { thing, lines, dash, whole: !found || found.every(leg => leg.kind !== 'later') });
       }
       if ([...drawn.values()].some(({ whole }) => !whole)) requestAnimationFrame(redraw);
     },
@@ -88,8 +89,5 @@ function groundLines({ route, side }, legs) {
   });
 }
 
-function airLines({ route, side, players }) {
-  const points = route.map(point => where(point).at);
-  if (players) return [{ points, colour: INK, weight: 4, casing: 8 }];
-  return [{ points, colour: SIDE_COLOURS[side], weight: 3, casing: 5, dash: '10 6' }];
-}
+const airLine = ({ route, side }, dash) => [{ points: route.map(point => where(point).at), colour: SIDE_COLOURS[side], weight: 2.5,
+  casing: 6, dash }];

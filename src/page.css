@@ -3,17 +3,36 @@
 body {
   --mg-surface: var(--olive-deep);
   --mg-field: var(--mp-field-bg);
-  --mg-line: var(--khaki);
+  --mg-line: var(--khaki);                     /* between two things: it may be pale */
+  --mg-edge: var(--khaki);                     /* around what is touched, and the scroll bars: 3:1 at least on the surface */
+  --mg-radius: 2px;
   --mg-text: var(--mp-text);
   --mg-text-2: var(--mp-text-2);
   --mg-accent: var(--mp-action);
-  --mg-chosen: rgba(208, 160, 70, .13);
+  --mg-chosen: rgba(208, 160, 70, .11);        /* the accent of the theme, seen through */
+  --mg-hover: rgba(208, 160, 70, .06);
   --mg-warn: var(--mp-warn);
   --mg-late: #f2b33d;
+  --mg-side-red: #e35e57;
+  --mg-side-blue: #468cdd;
+  --mg-side-neutrals: #7fa257;
   --mg-bottom: 60px;
 }
-/* the red of the Route Planner is made for dark surfaces */
-body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); --mg-warn: #a3331f; --mg-late: #7d5200; }
+/* the red of the Route Planner is made for dark surfaces, and so are our sides: by day, those of the map */
+body[data-theme$="-jour"] {
+  --mg-chosen: rgba(20, 33, 61, .09); --mg-hover: rgba(20, 33, 61, .045); --mg-warn: #a3331f; --mg-late: #7d5200;
+  --mg-side-red: #b3261e; --mg-side-blue: #1f5fa8; --mg-side-neutrals: #5b7a3a;
+}
+body[data-theme="archives-jour"] { --mg-chosen: rgba(27, 26, 23, .09); --mg-hover: rgba(27, 26, 23, .045); }
+body[data-theme="archives-nuit"] { --mg-chosen: rgba(220, 214, 196, .11); --mg-hover: rgba(220, 214, 196, .05); }
+body[data-theme^="cartes-"] { --mg-radius: 4px; }
+/* the lines of these separate, and are too pale to say where a button ends, above all in a window, whose surface is lighter */
+body[data-theme="cw-nato"] { --mg-edge: #8f8260; }
+body[data-theme="modern-nato"] { --mg-edge: #687888; }
+body[data-theme="cw-soviet"] { --mg-edge: #6f8259; }
+body[data-theme="modern-east"] { --mg-edge: #7a8660; }
+body[data-theme="cartes-jour"] { --mg-edge: #717a8c; }
+body[data-theme="cartes-nuit"] { --mg-edge: #687b9f; }
 
 /* The surfaces of the page */
 #mg, .mg-bottom, .mg-tools, .mg-commands, .mg-window-body, .mg-window-actions {
@@ -30,6 +49,23 @@ body[data-theme$="-jour"] { --mg-chosen: rgba(20, 33, 61, .07); --mg-warn: #a333
   stroke-linejoin: round;
 }
 .mg-note, .mg-card small, .mg-planned { color: var(--mg-text-2); font-size: 12px; }
+
+/* What the themes of the Route Planner say of a button does not hold here: one rounding a theme, a circle stays a circle… */
+:is(#panel #mg, .mg-window.mg-window, .mg-tools.mg-tools, .mg-commands.mg-commands, .mg-3d.mg-3d, .mg-card-map.mg-card-map)
+:is(.mg-button, .mg-card) { border-radius: var(--mg-radius) !important; }
+/* …the edge of a button or of a field, which they draw with the line that separates, is one that is seen, in the bar and on the map too… */
+:is(#mg, .mg-window, .mg-tools, .mg-3d, .mg-card-map, .mg-folded-list, .mapwrap, .toolbar) :is(button, input, textarea, select) {
+  --khaki: var(--mg-edge); --c-filet: var(--mg-edge); --mp-line: var(--mg-edge);
+}
+/* …and what is chosen has the tint of the accent, with a bar of three pixels on the side where its neighbours have none */
+:is(#panel #mg, .mg-window.mg-window, .mg-tools.mg-tools, .mg-bottom.mg-bottom)
+:is([aria-current], [aria-checked="true"], [aria-pressed="true"]:not(.mg-quiet), [aria-selected="true"]) {
+  background-color: var(--mg-chosen) !important;
+}
+/* the bars that scroll; those of the Route Planner have their own colours */
+:is(#mg, .mg-window, .mg-tools, .mg-card-map, .mg-folded-list, .mg-3d, #imp-body, #pick-body) {
+  scrollbar-color: var(--mg-edge) transparent; scrollbar-width: thin;
+}
 
 /* ---------- the bar ---------- */
 .mg-pictogram { flex: none; width: 26px; height: 26px; margin-right: -2px; }
@@ -80,7 +116,7 @@ body[data-theme] aside#panel#panel {
 /* ---------- bricks (src/ui/kit.js) ---------- */
 .mg-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 14px;
-  border: 1px solid var(--mg-line); border-radius: 4px; background: transparent; color: var(--mg-text); font: inherit;
+  border: 1px solid var(--mg-edge); background: transparent; color: var(--mg-text); font: inherit;
   white-space: nowrap; cursor: pointer;
 }
 .mg-button:hover { border-color: var(--mg-text-2); }
@@ -92,12 +128,13 @@ body[data-theme] aside#panel#panel {
   font-weight: 700;
 }
 #mg .mg-button[aria-pressed="true"] { border-color: var(--mg-accent) !important; color: var(--mg-accent) !important; }
+:is(#mg, .mg-tools) .mg-button[aria-pressed="true"]:not(.mg-quiet) { box-shadow: inset 0 -3px 0 var(--mg-accent); }
 
 .mg-cards { display: grid; gap: 10px; padding: 14px 18px; }
 .mg-cards-wide { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); padding: 14px 0 0; }
 .mg-card {
-  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 12px 14px; border: 1px dashed var(--mg-line);
-  border-radius: 6px;
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 12px 14px; border: 1px dashed var(--mg-edge);
+  border-radius: var(--mg-radius);
   background: transparent; color: var(--mg-text); font: inherit; text-align: left;
 }
 .mg-card > .mg-icon { width: 26px; height: 26px; color: var(--mg-text-2); }
@@ -110,7 +147,7 @@ button.mg-card > .mg-icon { color: var(--mg-accent); }
 /* what it would do can be read all the same */
 button.mg-card:disabled { border-style: dashed; cursor: default; }
 button.mg-card:disabled > .mg-icon { color: var(--mg-text-2); }
-button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important; background: var(--mg-chosen); }
+button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important; box-shadow: inset 3px 0 0 var(--mg-accent); }
 .mg-planned { font-style: italic; white-space: nowrap; }
 
 .mg-notice {
@@ -120,13 +157,17 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 
 .mg-section { border-bottom: 1px solid var(--mg-line); }
 .mg-section > .ui-fa-box { position: relative; }
-#mg .mg-section .ui-fold-head {
+:is(#mg, .mg-window) .mg-section .ui-fold-head {
   flex-wrap: nowrap; width: 100%; min-height: 52px; padding: 6px 56px 6px 18px; border: 0 !important; background: transparent !important;
   color: var(--mg-text) !important;
   font: 500 16px/1.2 var(--f-ui); letter-spacing: 0; text-align: left; text-transform: none;
 }
+/* above the list, two lines to go through */
+#panel #mg .mg-list > .mg-section .ui-fold-head { min-height: 44px !important; padding-block: 0; }
 .mg-section-title { flex: none; }
-#mg .mg-section .ui-fold-head > .ui-sum {
+.mg-window .mg-section { margin-top: 12px; border-bottom: 0; }
+.mg-window .mg-section-body { padding: 0; }
+:is(#mg, .mg-window) .mg-section .ui-fold-head > .ui-sum {
   display: block; flex: 1; min-width: 0; margin: 0 0 0 14px; padding: 0; overflow: hidden; color: var(--mg-text-2);
   font: 400 13px/1.3 var(--f-ui); text-align: right; white-space: normal;
 }
@@ -137,7 +178,8 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 .mg-field { margin-top: 12px; }
 .mg-field > label, .mg-label { display: block; margin-bottom: 6px; color: var(--mg-text-2); font-size: 13px; letter-spacing: .02em; }
 .mg-field :is(input, textarea) {
-  width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 2px solid var(--mg-line); border-radius: 4px 4px 0 0;
+  width: 100%; min-height: 44px; padding: 0 10px; border: 0; border-bottom: 2px solid var(--mg-edge);
+  border-radius: var(--mg-radius) var(--mg-radius) 0 0;
   background: var(--mg-field);
   color: var(--mp-field-fg); font: 400 14px/1.4 var(--f-mono); letter-spacing: 0; text-transform: none;
 }
@@ -146,7 +188,8 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 .mg-field select { height: 44px; }
 #app .mg-field .tbm-trigger.tbm-field, .mg-window .mg-field .tbm-trigger.tbm-field {
   position: relative; display: block; width: 100% !important; min-height: 44px; padding: 0 30px 0 10px; overflow: hidden;
-  border: 0 !important; border-bottom: 2px solid var(--mg-line) !important; border-radius: 4px 4px 0 0;
+  border: 0 !important; border-bottom: 2px solid var(--mg-edge) !important;
+  border-radius: var(--mg-radius) var(--mg-radius) 0 0 !important;
   background: var(--mg-field) !important; color: var(--mp-field-fg) !important; font: 500 14px/1.4 var(--f-ui); letter-spacing: 0;
   text-align: left; text-overflow: ellipsis; text-transform: none; white-space: nowrap; cursor: pointer;
 }
@@ -158,24 +201,27 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
   content: ''; position: absolute; top: 50%; right: 12px; width: 8px; height: 8px; margin-top: -7px; border: solid var(--mg-accent);
   border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
-.mg-field [aria-invalid="true"] { border-bottom-color: var(--mg-warn); }
+:is(.mg-field, .mg-leg) [aria-invalid="true"] { border-color: var(--mg-warn); box-shadow: inset 0 0 0 1px var(--mg-warn); }
 .mg-refusal { margin: 4px 0 0; font-size: 13px; }
 .mg-refusal::before { content: '⚠ '; color: var(--mg-warn); }
 .mg-stepper { display: flex; align-items: stretch; gap: 4px; }
 .mg-stepper input { flex: 1; min-width: 0; text-align: center; }
 .mg-unit { align-self: center; color: var(--mg-text-2); }
-.mg-segmented { display: flex; border: 1px solid var(--mg-line); border-radius: 4px; }
+.mg-segmented { display: flex; overflow: hidden; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); }
 .mg-segmented button {
-  flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0 !important; background: transparent; color: var(--mg-text-2);
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 0 !important; border-radius: 0 !important; background: transparent;
+  color: var(--mg-text-2);
   font: inherit; cursor: pointer;
 }
-.mg-segmented button + button { border-left: 1px solid var(--mg-line) !important; }
+.mg-segmented button + button { border-left: 1px solid var(--mg-edge) !important; }
 .mg-segmented button[aria-checked="true"] {
-  background: var(--mg-chosen) !important; box-shadow: inset 0 -3px 0 var(--mg-accent); color: var(--mg-text) !important;
+  box-shadow: inset 0 -3px 0 var(--mg-accent); color: var(--mg-text) !important;
 }
 /* the body scrolls, and nothing else: its buttons stay in sight */
 .mg-window .ui-panel { display: flex; flex-direction: column; overflow: hidden; }
 .mg-window-body { flex: 0 1 auto; min-height: 0; margin: -4px; padding: 4px; overflow-y: auto; }
+.mg-next { flex: 1 1 100%; margin: 0; text-align: right; }
+.mg-next:empty { display: none; }
 .mg-window-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 /* ---------- tabs ---------- */
@@ -199,12 +245,12 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 
 /* ---------- on the map ---------- */
 .mg-commands { position: absolute; top: 116px; left: 12px; z-index: 900; display: flex; flex-direction: column; gap: 8px; }
-.mg-commands .mg-button { border-color: var(--mg-line); background: var(--mg-surface); }
+.mg-commands .mg-button { background: var(--mg-surface); }
 .mg-commands .mg-button:disabled { opacity: 1; }
 .mg-commands .mg-button:disabled .mg-icon { opacity: .45; }
 .mg-tools {
   position: absolute; right: 12px; bottom: calc(14px + var(--prof-h, 0px)); left: 12px; z-index: 1100; max-width: 860px; margin: 0 auto;
-  border: 1px solid var(--mg-line); border-radius: 8px;
+  border: 1px solid var(--mg-line); border-radius: var(--mg-radius);
   background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); container-type: inline-size;
 }
 /* the credits of the map stay in sight above what stands in their corner: our bar, that of the pencil or of the ruler, the card */
@@ -216,7 +262,7 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
   display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 48px; padding: 0 6px; border: 0;
   border-bottom: 3px solid transparent; background: transparent; color: var(--mg-text-2); font: inherit; cursor: pointer;
 }
-.mg-tool-row button[aria-checked="true"] { border-bottom-color: var(--mg-accent); background: var(--mg-chosen); color: var(--mg-text); }
+.mg-tool-row button[aria-checked="true"] { border-bottom-color: var(--mg-accent); color: var(--mg-text); }
 @container (max-width: 640px) {
   .mg-tool-row button { flex: 1 1 auto; flex-direction: column; gap: 1px; min-width: 44px; padding: 0 2px; font-size: 12px; }
 }
@@ -250,4 +296,8 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 }
 @media (max-width: 719.98px) {
   .mg-field :is(input, textarea) { font-size: 16px; }
+}
+/* on a phone, the map keeps its room: undo and redo come back while one edits or draws */
+@media (max-width: 719.98px), (max-height: 480px) {
+  body:not([data-mg-mode="edit"], [data-mg-mode="draw"]) .mg-commands > :is([name="undo"], [name="redo"]) { display: none; }
 }

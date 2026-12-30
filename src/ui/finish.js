@@ -1,11 +1,11 @@
-/** « Terminer… »: what the players are told, the checks, the files. */
+/** « Save… »: what the players are told, the checks, the files. */
 import { saveMiz } from '../core/miz.js';
 import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
 import { writeBriefing } from '../export/briefing.js';
 import { f10Drawings, f10Warnings, withF10 } from '../export/f10.js';
 import { exportLayers } from '../export/layers.js';
-import { exportPackages } from '../export/packages.js';
+import { exportPackage, exportPackages } from '../export/packages.js';
 import { dcsMaps, drawOf, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
 import { SIZE_PX } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
@@ -14,7 +14,7 @@ import { el } from './dom.js';
 import { datedName, fileName, giveFile, joined } from './files.js';
 import { triedInDcs } from './home.js';
 import { t } from './i18n.js';
-import { button, card, message, note, openWindow, tick } from './kit.js';
+import { button, card, message, note, openWindow, section, tick } from './kit.js';
 import { pngOf } from './png.js';
 import { titleOf } from './titles.js';
 import { openDrawings, whoSees } from './panels/briefing/drawings.js';
@@ -27,8 +27,10 @@ import { toldChoice, toldWith, warningsList } from './told.js';
  * @property {string} id         names its texts: `output.<id>.title` and `output.<id>.text`
  * @property {string} icon
  * @property {(app: import('./app.js').App) => string|void} [missing]  the key of the text that says why it cannot be given now
- * @property {(app: import('./app.js').App) => void|Promise<void>} [run]  without it, the output is shown with the version that brings it
+ * @property {(app: import('./app.js').App) => unknown} [run]  without it, the output is shown with the version that brings it
  * @property {string} [version]
+ * @property {'mission'|'training'|'more'} [place]  the mission itself has the full button; a training, its own title; what few want is
+ *   under « Other files »; without a place, it is one of the files for Mission Plan and Mission Map
  */
 
 /**
@@ -37,14 +39,25 @@ import { toldChoice, toldWith, warningsList } from './told.js';
  */
 export function openFinish(app, { build, outputs }) {
   const body = el('div', { class: 'mg-finish' });
+  const at = place => outputs.filter(output => output.place === place), [mission] = at('mission');
+  const cards = place => el('div', { class: 'mg-cards mg-cards-wide' }, ...at(place).map(output => outputCard(app, output)));
   const draw = () => body.replaceChildren(...[
     el('p', {}, countsText(app.store.state)), checksLine(app), triedInDcs(build),
     toldChoice(app, draw), briefingChoice(app), warningsList(warningsOf(app)), drawingsLine(app, () => close()),
-    el('h3', {}, t('finish.files')), el('div', { class: 'mg-cards mg-cards-wide' }, ...outputs.map(output => outputCard(app, output)))]
+    note(t('output.miz.text')),
+    el('h3', {}, t('finish.files')), cards(undefined),
+    el('h3', {}, t('finish.training')), cards('training'),
+    section({ id: 'finish.more', title: t('finish.more'), open: false, body: [cards('more')] })]
       .filter(Boolean));
   draw();
+  const next = el('p', { class: 'mg-next', role: 'status' });
+  const save = button({ label: t('output.miz.save'), icon: 'file', primary: true, name: 'finish.save', onClick: async () => {
+    save.disabled = true;
+    const name = await mission.run(app).finally(() => { save.disabled = false; });
+    next.textContent = name ? `${t('finish.given', { name })} ${t('finish.next')}` : '';
+  } });
   const { close } = openWindow({ title: t('finish.title'), wide: true, body: [body],
-    actions: [button({ label: t('kit.close'), onClick: () => close() })] });
+    actions: [next, button({ label: t('kit.close'), onClick: () => close() }), save] });
 }
 
 /** What the files say of the enemy that they should not, whatever the map. */
@@ -155,27 +168,34 @@ function outputCard(app, output) {
 // ---- the files
 
 const nameOf = app => datedName({ title: titleOf(app), opened: app.work.fileName }, new Date());
-const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString() });
+const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString(),
+  version: globalThis.MG_BUILD?.version });
 const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
 const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));
 const giveJson = (name, file) => giveFile(name, `${JSON.stringify(file, null, 1)}\n`, 'application/json');
 const done = name => message(t('finish.given', { name }), { kind: 'done' });
 
-/** The mission is read again and compared before it is given: a file that differs never leaves the page. @type {Output} */
+/** The mission is read again and compared before it is given: a file that differs never leaves the page. `run` gives its name, or ''.
+ * @type {Output} */
 export const mizOutput = {
   id: 'miz',
   icon: 'file',
+  place: 'mission',
   async run(app) {
     const name = `${nameOf(app)}.miz`;
     try {
       const written = await missionWithMaps(app);
-      if (!written.ok) return sayRefusal(written.error);
+      if (!written.ok) {
+        sayRefusal(written.error);
+        return '';
+      }
       giveFile(name, await saveMiz(written.state));
       if (written.lacksMaps) message(t('briefingMap.failed'));
-      else done(name);
+      return name;
     } catch (error) {
       if (typeof error.code !== 'string') throw error;
       sayRefusal(error);
+      return '';
     }
   },
 };
@@ -183,7 +203,7 @@ export const mizOutput = {
 /** @type {Output} */
 export const missionPlanOutput = {
   id: 'missionPlan',
-  icon: 'briefing',
+  icon: 'plan',
   missing: withoutProjection,
   run(app) {
     const name = `${nameOf(app)}_Mission_Plan.json`;
@@ -192,14 +212,31 @@ export const missionPlanOutput = {
   },
 };
 
-/** One file for each flight of players. @type {Output} */
+const withoutFlights = app => withoutProjection(app)
+  ?? (groups(app.store.state).some(({ players }) => players) ? undefined : 'output.packages.none');
+
+/** All the flights of players in one file. @type {Output} */
+export const packageOutput = {
+  id: 'package',
+  icon: 'package',
+  missing: withoutFlights,
+  run(app) {
+    const name = `${nameOf(app)}_${t('file.package')}.json`, { file } = exportPackage(app.store.state, options(app));
+    if (!file) return message(t('output.packages.none'));
+    giveJson(name, file);
+    done(name);
+  },
+};
+
+/** One file for each of them. @type {Output} */
 export const packagesOutput = {
   id: 'packages',
   icon: 'package',
-  missing: app => withoutProjection(app) ?? (groups(app.store.state).some(({ players }) => players) ? undefined : 'output.packages.none'),
+  place: 'more',
+  missing: withoutFlights,
   run(app) {
     const { files } = exportPackages(app.store.state, options(app)), name = nameOf(app);
-    for (const { flight, file } of files) giveJson(`${name}_${joined(fileName(flight, 'vol'))}.json`, file);
+    for (const { flight, file } of files) giveJson(`${name}_${joined(fileName(flight, t('file.flight')))}.json`, file);
     message(t('finish.packages', { n: files.length }), { kind: 'done' });
   },
 };
@@ -210,7 +247,7 @@ export const layersOutput = {
   icon: 'layers',
   missing: withoutProjection,
   run(app) {
-    const name = `${nameOf(app)}_calques.json`;
+    const name = `${nameOf(app)}_${t('file.layers')}.json`;
     giveJson(name, exportLayers(app.store.state, options(app)).file);
     done(name);
   },

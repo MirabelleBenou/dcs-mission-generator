@@ -7,7 +7,7 @@ import { groups } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { exportPackages } from '../../../src/export/packages.js';
 import { apply, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const by = (crew) => (type, role) => ({ type, count: 2, crew, ...(role && { role }) });

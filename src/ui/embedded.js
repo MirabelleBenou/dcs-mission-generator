@@ -3,13 +3,17 @@
 const SLICE = 1 << 20;             // characters of base64, a multiple of 4: one slice takes a few milliseconds
 const pause = () => new Promise(resolve => setTimeout(resolve));
 
+const elementOf = name => document.querySelector(`script[data-file="${CSS.escape(name)}"]`);
+/** Does the page carry this file? @param {string} name */
+export const isEmbedded = name => Boolean(elementOf(name));
+
 /**
  * The bytes of a file of the page, or null if the page does not carry it. Decoded slice by slice, so that the page keeps answering.
  * @param {string} name
  * @returns {Promise<Uint8Array|null>}
  */
 export async function embeddedFile(name) {
-  const text = document.querySelector(`script[data-file="${CSS.escape(name)}"]`)?.textContent;
+  const text = elementOf(name)?.textContent;
   if (!text) return null;
   const bytes = new Uint8Array(text.length / 4 * 3 - (text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0));
   for (let from = 0; from < text.length; from += SLICE) {

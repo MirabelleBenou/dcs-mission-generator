@@ -191,6 +191,7 @@
     "fromObjective": " à {distance} {towards} de l’objectif",
     "nearObjective": " à moins de 1 km de l’objectif",
 
+    "context.training": "Entraînement : mêmes vols, même jour et même météo que la mission prévue, contre un autre adversaire.",
     "context.when": "{theatre}{region}, {date}. La mission commence à {time}, heure locale.",
     "context.region": ", région {ofPlace}",
 
@@ -236,6 +237,16 @@
     "enemy.untold": "Patrouilles, embuscades et renforts ne sont pas renseignés.",
     "enemy.unknownDefence": "La défense de l’objectif n’est pas renseignée.",
     "enemy.unknown": "L’adversaire n’est pas renseigné.",
+    "threat.site.one": "Site",
+    "threat.site.many": "{n} sites",
+    "threat.guns.one": "Canons",
+    "threat.guns.many": "Canons, {n} positions",
+    "threat.shoulder.one": "Missiles portables",
+    "threat.shoulder.many": "Missiles portables, {n} positions",
+    "threat.radar.one": "Radar de veille",
+    "threat.radar.many": "{n} radars de veille",
+    "threat.sees": "voit à {range}",
+    "threat.onSite": "Sur l’objectif",
 
     "objective.order": "{order}{at}.",
     "objective.within": "{order}, dans un rayon de {radius} autour de {mgrs}.",
@@ -339,7 +350,7 @@
     "flights.ground": "au sol, moteurs coupés",
     "flights.groundHot": "au sol, moteurs tournants",
     "flights.air": "en vol",
-    "flights.wind": "Vent au sol {where} : du {heading}° pour {knots} kt.",
+    "flights.wind": "Vent au sol {where} : souffle de {heading}°, {knots} kt.",
     "flights.calm": "Vent nul au sol {where}.",
     "flights.windFrom": "au départ de {flights}",
 
@@ -354,7 +365,7 @@
     "weather.storm": "{sky} Orage.",
     "weather.snow": "{sky} Neige.",
     "weather.calm": "Vent nul à 10 m, au niveau de la mer.",
-    "weather.wind": "Vent à 10 m, au niveau de la mer : du {heading}° pour {knots} kt.",
+    "weather.wind": "Vent à 10 m, au niveau de la mer : souffle de {heading}°, {knots} kt.",
     "weather.aloft": "{ground} À {altitude} : du {heading}° pour {knots} kt.",
     "weather.aloftCalm": "{ground} À {altitude} : nul.",
     "weather.air": "Température : {celsius} °C. QNH : {hpa} hPa, soit {other} mmHg.",

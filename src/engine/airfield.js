@@ -1,6 +1,7 @@
 /** An enemy airfield as an objective: guns and missiles along its runway, stores, and aircraft parked in the open. */
 
 import { distance, headingTo, offset } from '../core/geo.js';
+import { hasRunwayFor } from '../core/runways.js';
 import { standsFor } from '../core/stands.js';
 import { roundDeg, roundM, travel } from './geometry.js';
 import { rangeOf, threatPoints } from '../core/budget.js';
@@ -80,11 +81,13 @@ function freeSpot(wanted, unit, ground, placed) {
   return null;
 }
 
-/** Aircraft on open stands, nose away from the runway. */
+/** Aircraft on open stands, nose away from the runway; none where no runway is long enough for those of the year. */
 function parkedAircraft(airfield, frame, level, means, world) {
   const { airfield: table } = means.tables.templates;
   const { types } = table[means.family].parked.find((p) => p.to === null || means.year <= p.to);
-  const type = types.find((t) => means.tables.serviceYears.aircraft[t][0] <= means.year) || types[0];
+  const landing = types.filter((type) => hasRunwayFor(airfield, { type, category: 'plane' }, means.tables));
+  const type = landing.find((t) => means.tables.serviceYears.aircraft[t][0] <= means.year) || landing[0];
+  if (!type) return [];
   const nose = roundDeg(frame.headingDeg + 90 * frame.standSide);
   return standsFor(world, airfield.id, 'plane', type).filter((s) => !s.sheltered && s.takenBy === null)
     .slice(0, table.parkedCount[level])

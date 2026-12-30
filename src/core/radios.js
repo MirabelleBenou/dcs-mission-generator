@@ -5,7 +5,7 @@
  */
 import { get, isTable, list, setIn } from './lua.js';
 import { isPlayer } from './kinds.js';
-import { radiosOf } from './equipment.js';
+import { modulationAfter, modulationsAt, radiosOf } from './equipment.js';
 import { indexOf } from './walk.js';
 
 /** Frequencies go by the kilohertz. */
@@ -45,14 +45,19 @@ export function followed(tables, unit, { from, to }) {
       now = get(unit, ...path),
       wanted = takes(radio, to) ? to : usual,
       isFree = typeof now === 'number' && [from, usual].some((mhz) => typeof mhz === 'number' && isSameMhz(now, mhz));
-    return isFree && !isSameMhz(now, wanted) ? setIn(next, path, wanted) : next;
+    if (!isFree || isSameMhz(now, wanted)) return next;
+    const said = ['Radio', radio.radio, 'modulations', radio.tied],
+      modulation = get(unit, ...said) === undefined ? undefined : modulationAfter(radio, now, wanted),
+      moved = setIn(next, path, wanted);
+    return modulation === undefined ? moved : setIn(moved, said, modulation === 'FM' ? 1 : 0);
   }, unit);
 }
 
 /**
  * @typedef {{ channel: number, shown: number, mhz: number, modulation?: 'AM' | 'FM', name?: string, tied: boolean }} Channel
  *   `channel`: its number in the file; `shown`: what the cockpit calls it; `tied`: it follows the frequency of the flight
- * @typedef {{ radio: number, name: string | null, bandsMhz: number[][], first: number, channels: Channel[] }} Radio
+ * @typedef {{ radio: number, name: string | null, bandsMhz: number[][], modulations: (string | null)[], first: number,
+ *   channels: Channel[] }} Radio
  * @typedef {{ flightMhz: number | null, aircraft: { id: number, type: string, player: boolean, radios: Radio[] | null }[],
  *   shared: number[] | null }} FlightRadios
  */
@@ -121,3 +126,10 @@ export function hasChannelFor(state, tables, groupId, mhz) {
   const { shared } = radiosOfFlight(state, tables, groupId);
   return shared && shared.some((other) => isSameMhz(other, mhz));
 }
+
+/** The channels that are set to a modulation which their band has not in DCS: a file can hold one, and nothing here corrects it. */
+export const misheard = (radio) =>
+  radio.channels.flatMap((one) => {
+    const heard = modulationsAt(radio, one.mhz);
+    return one.modulation && heard.length && !heard.includes(one.modulation) ? [{ ...one, wanted: heard[0] }] : [];
+  });

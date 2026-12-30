@@ -9,11 +9,12 @@ from user import open_miz
 HERE = {'x': 40400, 'y': 7600}
 
 
-def test_the_whole_page_says_tu(online):
+def test_the_whole_page_says_vous(online):
     mission = online()
     said = mission.page.evaluate("Object.values(I18N.fr).filter(text => typeof text === 'string')")
-    formal = re.compile(r"\b(vous|votre|vos|(?!(?:assez|chez|nez|rez|rendez)\b)\w+ez)\b", re.I)
-    assert len(said) > 500 and [text for text in said if formal.search(text)] == []
+    familiar = re.compile(r"\b([Tt]u|[Tt]oi|[Tt]on|[Tt]a|[Tt]es|[Tt]e|[Tt]ouche|[Cc]hoisis|[Gg]lisse)\b(?! de)")
+    assert len(said) > 500 and [text for text in said if familiar.search(text)] == []
+    assert any(text.startswith('Touchez') for text in said), 'the texts of the map are those of its own page'
 
 
 def test_a_name_of_the_map_has_no_mark_of_a_program(online):

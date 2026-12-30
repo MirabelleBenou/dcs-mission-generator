@@ -43,3 +43,8 @@ export function hourText(seconds) {
 
 /** The text of the first of these keys that has one. */
 export const firstText = (keys, params) => t(keys.find(hasText) ?? keys.at(-1), params);
+
+/** A direction in three figures, « 070 ». @param {number} deg */
+export const bearing = deg => String((Math.round(deg) % 360 + 360) % 360).padStart(3, '0');
+/** A wind is said by where it comes from; the other sense stands beside. @param {number} fromDeg @returns {{ from: string, to: string }} */
+export const bothWays = fromDeg => ({ from: bearing(fromDeg), to: bearing(fromDeg + 180) });

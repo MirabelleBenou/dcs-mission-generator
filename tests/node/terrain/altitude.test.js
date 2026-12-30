@@ -1,23 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Altitude } from '../../../src/terrain/altitude.js';
+import { inSteps } from '../../../src/terrain/steps.js';
 import { drawPoint, openTestTerrain, randomFrom } from './helpers.js';
 
 const terrain = await openTestTerrain();
 const { maxX, minY } = terrain.bounds;
 const zigzag = (n) => (n < 0 ? -2 * n - 1 : 2 * n);
 
-/** An altitude section from rows of metres, null where the relief is not known. */
+/** The altitudes of a section made from rows of metres, null where the relief is not known. */
 function altitudeOf(rows) {
   const steps = rows.map((row) => row.map((metres) => (metres === null ? 0 : metres / 10 + 1)));
   const data = steps.flatMap((row, i) => row.map((n, j) => zigzag(n - (((row[j - 1] ?? 0) + (steps[i - 1]?.[j] ?? 0)) >> 1))));
   assert.ok(data.every((n) => n < 128), 'one byte a number');
   const meta = { north: 500 * rows.length, west: 0, cellM: 500, rows: rows.length, columns: rows[0].length, stepM: 10 };
-  return new Altitude({ meta, data: Uint8Array.from(data) });
+  return inSteps(Altitude.of({ meta, data: Uint8Array.from(data) }));
 }
 
-test('the altitude is that of the points, and goes straight from one to the next', () => {
-  const altitude = altitudeOf([[0, 100, 200], [50, 150, 250], [100, 200, null]]);
+test('the altitude is that of the points, and goes straight from one to the next', async () => {
+  const altitude = await altitudeOf([[0, 100, 200], [50, 150, 250], [100, 200, null]]);
   assert.equal(altitude.at(1250, 250), 0);
   assert.equal(altitude.at(1250, 750), 100);
   assert.equal(altitude.at(1000, 750), 125);
@@ -26,15 +27,15 @@ test('the altitude is that of the points, and goes straight from one to the next
   assert.ok(Number.isNaN(altitude.at(500, 1000)));
 });
 
-test('a wall hides what is below its top, and the round Earth what is far', () => {
+test('a wall hides what is below its top, and the round Earth what is far', async () => {
   const flat = Array.from({ length: 40 }, () => new Array(40).fill(0));
   const wall = flat.map((row) => row.map((_, column) => (column === 20 ? 300 : 0)));
   const west = { x: 10250, y: 250 };
   const degrees = (rise, far) => (Math.atan(rise / far) * 180) / Math.PI;
-  const seen = altitudeOf(wall).horizonDeg(west, 90, 10, 25000);
+  const hidden = await altitudeOf(wall), seen = hidden.horizonDeg(west, 90, 10, 25000);
   assert.ok(Math.abs(seen - degrees(290, 10000)) < 0.05);
-  assert.ok(Math.abs(altitudeOf(wall).horizonDeg(west, 90, 10, 5000)) < 0.2, 'the wall is out of reach');
-  const level = altitudeOf(flat).horizonDeg(west, 90, 10, 15000);
+  assert.ok(Math.abs(hidden.horizonDeg(west, 90, 10, 5000)) < 0.2, 'the wall is out of reach');
+  const level = (await altitudeOf(flat)).horizonDeg(west, 90, 10, 15000);
   assert.ok(level < 0 && level > -0.1);
 });
 

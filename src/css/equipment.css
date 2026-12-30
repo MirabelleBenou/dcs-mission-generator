@@ -18,7 +18,7 @@
 /* ---------- the mass at take-off ---------- */
 .mg-mass { position: sticky; top: 0; z-index: 2; margin: 12px 0 4px; padding: 8px 0; background: var(--mg-surface); }
 .mg-mass > div {
-  height: 8px; overflow: hidden; border-radius: 4px; background: var(--mg-field); box-shadow: inset 0 0 0 1px var(--mg-line);
+  height: 8px; overflow: hidden; border-radius: var(--mg-radius); background: var(--mg-field); box-shadow: inset 0 0 0 1px var(--mg-line);
 }
 .mg-mass i { display: block; height: 100%; background: var(--mg-accent); }
 .mg-mass p { margin: 6px 0 0; font-size: 13px; }
@@ -29,8 +29,8 @@
 /* ---------- a choice of loadouts ---------- */
 .mg-choices { display: grid; gap: 6px; margin-top: 8px; }
 #mg .mg-choice {
-  width: 100%; min-height: 52px; padding: 7px 12px; border: 1px solid var(--mg-line); border-radius: 4px; background: transparent;
-  color: var(--mg-text); font: inherit; line-height: 1.3; text-align: left; cursor: pointer;
+  width: 100%; min-height: 52px; padding: 7px 12px; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius);
+  background: transparent; color: var(--mg-text); font: inherit; line-height: 1.3; text-align: left; cursor: pointer;
 }
 .mg-choice :is(span, small) { display: block; }
 .mg-choice small { margin-top: 2px; color: var(--mg-text-2); font-size: 12px; }
@@ -59,12 +59,13 @@
 .mg-channel-head { color: var(--mg-text-2); font-size: 12px; }
 .mg-channels .mg-field { margin-top: 4px; }
 .mg-channel .mg-button { padding: 0; }
+.mg-heard { color: var(--mg-text-2); text-align: center; }
 .mg-channel .mg-field input { padding: 0 6px; }
 
 /* ---------- the tasks ---------- */
 .mg-task-point { margin: 16px 0 6px; color: var(--mg-text-2); font: 500 13px/1.4 var(--f-ui); }
 .mg-tasks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.mg-task { border: 1px solid var(--mg-line); border-radius: 4px; }
+.mg-task { border: 1px solid var(--mg-line); border-radius: var(--mg-radius); }
 .mg-task:has([aria-expanded="true"]) { border-color: var(--mg-accent); }
 .mg-task-line { display: flex; align-items: center; }
 .mg-task-line > .mg-grip { flex: 0 0 36px; height: 48px; }
@@ -94,7 +95,8 @@
 .mg-pick {
   position: absolute; top: 70px; right: 16px; left: 68px; z-index: 1200; display: flex; flex-wrap: wrap; align-items: center;
   justify-content: center; gap: 8px 14px;
-  width: fit-content; max-width: 620px; margin: 0 auto; padding: 8px 8px 8px 16px; border: 1px solid var(--mg-accent); border-radius: 8px;
+  width: fit-content; max-width: 620px; margin: 0 auto; padding: 8px 8px 8px 16px; border: 1px solid var(--mg-accent);
+  border-radius: var(--mg-radius);
   background: var(--mg-surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .35); color: var(--mg-text); font: 500 14px/1.4 var(--f-ui);
   cursor: default;
 }

@@ -166,8 +166,24 @@ def test_the_livery_of_the_country_first_and_that_of_the_squadron_by_its_folder(
     assert {unit['livery'] for unit in mission.group(mission.id)['units']} == {known[1]['id']}
     assert mission.summary('group.livery') == known[1]['name']
     mission.step(lambda: mission.fill('livery.folder', 'Mes couleurs'), 'op.livery')
-    assert 'mes couleurs' in mission.page.locator('#toast').inner_text().lower()          # DCS does not have it: said, not refused
+    assert 'mes couleurs' in mission.said.lower()          # DCS does not have it: said, not refused
     assert mission.summary('group.livery') == 'Mes couleurs'
+
+
+def test_am_or_fm_is_offered_where_dcs_offers_it(new_flight):
+    mission = new_flight()
+    mission.page.evaluate("""() => { const { store, session } = missionGenerator, at = { x: 40400, y: 7600 };
+      const { groupId } = store.run('add_flight', { side: 'blue', country: 'CJTF Blue', type: 'FA-18C_hornet', count: 1, player: true,
+        start: 'air', pos: at, route: [{ pos: { x: 60400, y: 7600 } }] });
+      session.selection.set({ kind: 'group', id: groupId }); }""")
+    mission.fold('group.radio')
+    mission.fold('group.radio.1')
+    button, seen = mission.field('radio.1.1.modulation'), mission.page.locator('[data-fold="group.radio.1"] .mg-heard')
+    assert button.inner_text() == 'AM' and seen.count() == 0
+    mission.step(button.click, 'op.radio')
+    assert button.inner_text() == 'FM'
+    mission.step(lambda: mission.fill('radio.1.1.mhz', '125'), 'op.radio')
+    assert button.count() == 0 and seen.first.inner_text() == 'AM'
 
 
 def test_the_channels_of_the_players_and_the_frequency_of_the_flight(new_flight):
@@ -178,11 +194,12 @@ def test_the_channels_of_the_players_and_the_frequency_of_the_flight(new_flight)
     mission.fold('group.radio.2')
     mission.step(lambda: mission.fill('radio.2.1.mhz', '40,5'), 'op.radio')
     mission.step(lambda: mission.fill('radio.2.1.name', 'Sol'), 'op.radio')
-    mission.step(lambda: mission.field('radio.2.1.modulation').click(), 'op.radio')
-    mission.step(lambda: mission.field('radio.2.1.modulation').click(), 'op.radio')
+    # the R-828 is in FM, and the R-863 in AM: DCS offers no choice, so the word is there without a button
+    assert mission.field('radio.2.1.modulation').count() == 0
+    assert mission.page.locator('[data-fold="group.radio.2"] .mg-heard').first.inner_text() == 'FM'
     for unit in mission.group(mission.id)['radio']:
         second = unit['channels'][1]
-        assert (second['channels'][0], second['modulations'], second['channelsNames']) == (40.5, [1], ['Sol'])
+        assert (second['channels'][0], second['channelsNames']) == (40.5, ['Sol'])
     mission.fill('radio.2.1.mhz', '300')
     assert '20' in mission.page.locator('.mg-channels [role=alert]:visible').inner_text()                   # its bands
     mission.choose('flight.pilots', 'High')

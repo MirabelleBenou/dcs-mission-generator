@@ -4,10 +4,11 @@
  */
 import { aircraftFacts } from './budget.js';
 import { distance } from './geo.js';
-import { followers, isSameMhz, radiosOfFlight } from './radios.js';
+import { followers, isSameMhz, misheard, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
 import { isAircraft } from './kinds.js';
 import { LANDS } from './route.js';
+import { shortRunwayM } from './runways.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
 import { typeInfo } from './tables.js';
 import { teamOf } from './team.js';
@@ -63,6 +64,17 @@ export function wrongStand({ terrain, tables, ours }) {
       info = typeInfo(tables, group.category, unit.type);
     if (!stand || !info || fits(stand, group.category, info.sizeM)) return [];
     return [{ params: { stand: stand.name, airbaseId, type: unit.type }, refs: [groupRef(group)] }];
+  });
+}
+
+/** A plane that leaves from a runway too short for it, or comes down on one: whoever chose it keeps it. One line for each airfield. */
+export function runwayShort({ terrain, tables, ours }) {
+  return flightsOf(ours).flatMap((group) => {
+    const [{ type }] = group.units, ids = [...new Set(group.route.map(({ airbaseId }) => airbaseId))];
+    return terrain.airfields.filter(({ id }) => ids.includes(id)).flatMap((airfield) => {
+      const lengthM = shortRunwayM(airfield, { type, category: group.category }, tables);
+      return lengthM === null ? [] : [{ params: { base: airfield.name, lengthM, type }, refs: [groupRef(group)] }];
+    });
   });
 }
 
@@ -128,6 +140,31 @@ export function channelApart({ state, tables, ours }) {
     return [{ params: { name, frequencyMhz: flightMhz, mhz, channel: shown, fix }, refs: [groupRef({ id })] }];
   });
 }
+
+/**
+ * A channel of a player is in AM where its radio is in FM alone, or the other way round. Those of the file are looked at too: the page does
+ * not offer it, so it comes from there. `fix` puts right the first radio of the flight, and the next one is said after it.
+ */
+export function modulationApart({ state, tables }) {
+  return flightsOf(groups(state)).flatMap(({ id, name, players }) => {
+    if (!players) return [];
+    const apart = radiosOfFlight(state, tables, id).aircraft.flatMap(({ id: unitId, radios }) =>
+      (radios ?? []).map((one) => ({ unitId, one, wrong: alike(misheard(one)) })).filter(({ wrong }) => wrong.length),
+    );
+    if (!apart.length) return [];
+    const [{ one, wrong }] = apart,
+      channels = wrong.map(({ channel, mhz, wanted }) => ({ channel, mhz, modulation: wanted })),
+      isSame = (other) => other.one.radio === one.radio && JSON.stringify(other.wrong) === JSON.stringify(wrong),
+      unitIds = apart.filter(isSame).map(({ unitId }) => unitId),
+      fix = { op: 'set_radio', input: { unitIds, radio: one.radio, channels } };
+    const [{ modulation, wanted }] = wrong,
+      params = { name, radio: one.name ?? String(one.radio), channels: wrong.map(({ shown }) => shown), modulation, wanted, fix };
+    return [{ params, refs: [groupRef({ id })] }];
+  });
+}
+
+/** Those that are wrong as the first one is: one sentence and one button say one modulation. The others are said after it. */
+const alike = (wrong) => wrong.filter(({ modulation, wanted }) => modulation === wrong[0].modulation && wanted === wrong[0].wanted);
 
 /** The flights of players that no longer have the frequency that their team shares, each with the operation that gives it back. */
 export function noCommonFrequency({ state, tables }) {

@@ -78,11 +78,11 @@ test('the weather is the same for both sides, and says no base; each side finds 
   const { state, terrain } = windy(m);
   const [blue, red] = [await given(state, { terrain }), await given(state, { terrain, side: 'red' })].map(briefing);
   assert.equal(blue.situation, red.situation, 'whoever writes it');
-  assert.match(blue.situation, /Vent à 10 m, au niveau de la mer : du 270° pour 10 kt\./);
+  assert.match(blue.situation, /Vent à 10 m, au niveau de la mer : souffle de 270°, 10 kt\./);
   assert.doesNotMatch(blue.situation, /au sol|Taftanaz/);
   const windOf = task => task.match(/Vent au sol .*/g);
-  assert.deepEqual(windOf(blue.blueTask), ['Vent au sol à Taftanaz : du 270° pour 16 kt.'], 'two flights, one base');
-  assert.deepEqual(windOf(blue.redTask), ['Vent au sol au départ de FISHBED 1 : du 270° pour 14 kt.']);
+  assert.deepEqual(windOf(blue.blueTask), ['Vent au sol à Taftanaz : souffle de 270°, 16 kt.'], 'two flights, one base');
+  assert.deepEqual(windOf(blue.redTask), ['Vent au sol au départ de FISHBED 1 : souffle de 270°, 14 kt.']);
 });
 
 test('no wind of a base where nobody knows its height, nor in a dynamic weather', async () => {

@@ -1,8 +1,10 @@
 /** What the cards of the flights have in common: the fields that say who flies what, for what, from where, and the line that sums it up. */
 import { flightRole, roleOptions, tooRecent } from '../../core/roles.js';
+import { shortRunwayM } from '../../core/runways.js';
 import { loadTables } from '../../core/tables.js';
 import { t } from '../i18n.js';
 import { note, numberField, segmented, select } from '../kit.js';
+import { distanceText } from '../units.js';
 import { anyTypeName } from '../words.js';
 import { recentTypes } from './usual.js';
 
@@ -31,7 +33,7 @@ export const cardText = (app, flight, year) => [`${tooRecent(flight.type, year, 
 export function flightFields(app, flight, { index, year, change }) {
   const { type, count, airfieldId, crew = 'players' } = flight, model = type && tooRecent(type, year, loadTables());
   const bases = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
-    .map(({ id, name }) => ({ value: String(id), label: name }))
+    .map(airfield => ({ value: String(airfield.id), label: fieldLabel(airfield, type) }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return {
     type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: type ?? '',
@@ -47,6 +49,13 @@ export function flightFields(app, flight, { index, year, change }) {
     base: select({ label: t('order.base'), name: `order.base.${index}`, search: true, value: String(airfieldId ?? ''),
       options: [{ value: '', label: t('order.any') }, ...bases], onChange: value => change({ airfieldId: Number(value) || null }) }),
   };
+}
+
+/** The name of an airfield, and its runway when that is short for this type: the user may still have it. */
+function fieldLabel(airfield, type) {
+  const category = loadTables().aircraft.types[type]?.helicopter ? 'helicopter' : 'plane';
+  const lengthM = type && shortRunwayM(airfield, { type, category }, loadTables());
+  return lengthM ? t('base.runway', { base: airfield.name, length: distanceText(lengthM), type: anyTypeName(type) }) : airfield.name;
 }
 
 /** Everything that a player can fly, for a list; the last ones that were used on the device come first. */

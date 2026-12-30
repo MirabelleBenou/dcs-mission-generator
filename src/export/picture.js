@@ -32,8 +32,9 @@
  *   doing: import('./wing.js').Doing, atS: number | null, fromS: number | null, untilS: number | null, aim: 'objective' | 'other',
  *   target: { thing: string, system: string | null, place: Place } | null, escorted: string | null, frequencyMhz: number | null,
  *   modulation: 'AM' | 'FM' }} WingTold  a flight of the side that the AI flies; `escorted`: the name of the flight that it goes with
- * @typedef {{ theatre: string, intel: Intel, title: string, date: string, startS: number, side: string, weather: object,
- *   onBase: object, winds: { base: { id: number, name: string } | null, flights: { id: number, name: string }[], fromDeg: number,
+ * @typedef {{ theatre: string, intel: Intel, title: string, isTraining: boolean, date: string, startS: number, side: string,
+ *   weather: object, onBase: object,
+ *   winds: { base: { id: number, name: string } | null, flights: { id: number, name: string }[], fromDeg: number,
  *   speedKmh: number }[],
  *   objective: Objective | null, story: Told | null, team: TeamTold | null, wing: WingTold[], threats: Threat[], seen: Seen[],
  *   fighters: string[], friends: Seen[],
@@ -51,7 +52,7 @@ import { teamOf } from '../core/team.js';
 import { commonOf } from '../core/team-radio.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
-import { isOnGround, playerFlights } from './flights.js';
+import { isOnGround, playerFlights, routeOf } from './flights.js';
 import { padsOf } from './pads.js';
 import { hasProjection, mgrsOf, squareOf } from './projection.js';
 import { namesInTexts, tellRoutes } from './secrets.js';
@@ -75,14 +76,23 @@ const ENEMY_ROLES = ['objective', 'close', 'airDefence', 'patrol', 'fighters'];
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
 /** The map of DCS also has the names of barracks, hotels and mosques: nobody finds his way by them. */
 const NOT_A_TOWN = new RegExp(
-  '[\\d%&(]|\\b(Academy|Bank|Base|Basilica|Beach|Brigade|Building|Castle|Cent(er|re)|Church|Citadel|Dam|Division|Factory|Ground|Hall|' +
-    'Hospital|Hotel|Krak|Mall|Mine|Ministry|Monastery|Mosque|Park|Port|Regiment|Stadium|Station|Storage|Temple|Tower|Town|University|' +
-    'and|of|the)\\b',
+  '[\\d%&]|\\b(Academy|Bank|Base|Basilica|Beach|Brigade|Building|Castle|Cathedral|Cent(er|re)|Church|Citadel|Column|Dam|Division|Factory|' +
+    'Fair|Gate|Ground|Hall|Headquarters|Hospital|Hotel|Krak|Lighthouse|Mall|Mine|Ministry|Monastery|Monument|Mosque|Palace|Park|Port|' +
+    'Prison|Regiment|Stadium|Station|Storage|Temple|Tower|Town|University|Watertower|and|of|the)\\b',
+  'i',
+);
+/** The same in German and in French, and the few that no word tells. « Burg » alone is a town. */
+const NOT_A_TOWN_THERE = new RegExp(
+  '\\b(Anlage|Burg \\w+|\\w*halle \\w+|Hauptbahnhof|[\\w-]+haus|[\\w-]+kirche|Oper|Palais|Schloss|\\w+turm)\\b|' +
+    '^(Colonius|Hammershus|Reichstag|Teufelsberg|Valentin)$',
   'i',
 );
 
 /** Among the places that the map names, some are barracks, factories or stations. @param {{ name: string }} place */
-export const isTown = ({ name }) => !NOT_A_TOWN.test(name);
+export function isTown({ name }) {
+  const words = name.replaceAll('_', ' ');
+  return !NOT_A_TOWN.test(words) && !NOT_A_TOWN_THERE.test(words);
+}
 
 /**
  * @param {import('../core/state.js').State} state
@@ -127,10 +137,17 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
       untold: enemy.filter((g) => !placed.includes(g)).flatMap((g) => g.units),
     };
   if (intel === 'known') warnHidden(context, others, warnings);
+  const who = {
+    flights: flights.map((flight) => atItsHours(flight, team)),
+    unseated: unseatedOf(context, all, team).map((flight) => atItsHours(flight, team)),
+    ...{ team, startS: clock(state).startS },
+  };
+  const ways = tellRoutes(who, intel, site, secrets, warnings);
   const picture = {
     theatre: state.theatre,
     intel,
     title: briefing(state).title.trim(),
+    isTraining: Boolean(state.meta.generator?.summary?.training),
     ...clock(state),
     side,
     weather: weather(state),
@@ -138,7 +155,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     winds: windsOf(context, side, flights),
     objective,
     story: story && toldOf(context, story),
-    team,
+    team: ways.team,
     wing: wingToldOf(context, all, side, { placed, site }),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
@@ -146,7 +163,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     friends: friendsOf(context, all, side, objective)
       .filter(({ id }) => id !== story?.friends?.id)
       .map(({ seen }) => seen),
-    flights: tellRoutes(flights, intel, site, secrets, warnings, team).map((flight) => atItsHours(flight, team)),
+    flights: ways.flights,
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),
@@ -210,6 +227,12 @@ function atItsHours(flight, team) {
   if (!lateS || isOld) return flight;
   return { ...flight, route: flight.route.map((point) => ({ ...point, etaS: point.etaS + lateS })) };
 }
+
+/** The ways of those of a team that no player flies: they are in no file, but their hours are, and go by them. */
+const unseatedOf = (context, all, team) =>
+  (team?.members ?? [])
+    .filter(({ crew }) => crew === 'ai')
+    .map(({ id, name }) => ({ id, name, route: routeOf(all.find((g) => g.id === id), (base) => nameOfBase(context, base)) }));
 
 /**
  * The flights of the side that the AI flies, the first ones to be busy first. Those that come later are a surprise for our side too. What

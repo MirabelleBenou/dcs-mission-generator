@@ -3,9 +3,10 @@ import { blankMission } from '../core/blank.js';
 import { createStore } from '../core/store.js';
 import { loadTables } from '../core/tables.js';
 import { el } from './dom.js';
+import { openFirstMission } from './first_mission.js';
 import { language, t } from './i18n.js';
 import { button, card, confirmLoss, note, notice } from './kit.js';
-import { setMode, theatreName } from './rp.js';
+import { setMode, theatre, theatreName } from './rp.js';
 
 /**
  * @typedef {Object} Start
@@ -17,13 +18,13 @@ import { setMode, theatreName } from './rp.js';
  * @property {string} [version]
  */
 
-/** An empty map, ready to be edited. @type {Start} */
+/** An empty map of the theatre that the bar shows, ready to be edited. @type {Start} */
 export const blankMap = {
   id: 'blank',
-  icon: 'choose',
+  icon: 'blank',
   run(app) {
     const tables = loadTables();
-    app.openMission(createStore(blankMission(tables), { terrain: app.terrain, tables }));
+    app.openMission(createStore(blankMission(tables, { theatre: theatre() }), { terrain: app.terrain, tables }));
     app.show('map');
     setMode('edit');
     document.querySelector('.mg-tool-row button')?.focus({ preventScroll: true });       // the button that was pressed is gone
@@ -43,6 +44,7 @@ export const homePage = (app, { build, starts }, keeper) => el('div', { class: '
     el('div', {}, el('h2', { tabindex: -1 }, t('home.title')), el('p', {}, t('home.text')))),
   el('div', { class: 'mg-cards' }, ...starts.map(start => card({ icon: start.icon, version: start.version, name: `start-${start.id}`,
     title: t(`start.${start.id}.title`), text: t(`start.${start.id}.text`), onClick: start.run && (() => start.run(app)) }))),
+  el('p', { class: 'mg-first-link' }, button({ label: t('first.title'), name: 'home.first', quiet: true, onClick: openFirstMission })),
   keptWorks(app, keeper),
   triedInDcs(build));
 

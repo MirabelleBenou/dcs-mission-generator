@@ -12,9 +12,9 @@
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drCopyLayer, drRenderSheet, drSel, drSheetHtml, drUpdateDesc,
    drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
    thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
-   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull */
+   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull,
+   UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow */
 
-import { familiar } from './familiar.js';
 import { lendRoute } from './map/profile_lent.js';
 
 const THEATRE_KEY = 'mp_theatre_v1';
@@ -27,6 +27,8 @@ const OUR_TEXTS = {
   // here a drawing that goes away can come back
   'dsp.sym': 'display.drawnSymbols', 'dsp.threats.tip': 'display.threats.tip', 'dsp.profile.tip': 'profile.tip',
   'prof.empty': 'profile.empty',
+  // the whole name takes the list of the theatres out of the bar of a phone
+  'th.GermanyCW': 'theatre.GermanyCW',
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
@@ -38,7 +40,7 @@ const SYMBOLS = {
 };
 
 const listeners = { tap: [], mode: [], language: [], display: [], credits: [], units: [], layers: [], symbols: [],
-  save: [] };
+  save: [], theatre: [] };
 const tell = (kind, ...args) => listeners[kind].forEach(fn => fn(...args));
 let runOpen = null;
 
@@ -47,12 +49,14 @@ let runOpen = null;
 /**
  * Prepares the Route Planner. To call while the page is being read, before it starts.
  * @param {{ theatres: string[], texts: { fr: Object, en: Object }, pictogram: string }} options
- *   theatres: the only maps offered, the first one being the default; texts: our dictionaries; pictogram: the image at the left of the name
+ *   theatres: the maps offered while no mission is open, the first one being the default; texts: our dictionaries; pictogram: the image at
+ *   the left of the name
  */
 export function prepareMap({ theatres, texts, pictogram }) {
   keepTheatres(theatres);
-  for (const [key, text] of Object.entries(I18N.fr)) if (typeof text === 'string') I18N.fr[key] = familiar(text);
+  sayWhyOneMap();
   for (const code of ['fr', 'en']) {
+    I18N[code]['mg.theatre.locked'] = texts[code]['theatre.locked'];
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
       I18N[code][theirs] = texts[code][ours];
@@ -123,7 +127,40 @@ function keepTheatres(ids) {
   allTheatres = [...RPMM.theatres()];
   offerTheatres(ids);
   if (!ids.includes(storedTheatre())) localStorage.setItem(THEATRE_KEY, JSON.stringify({ theatre: ids[0] }));
-  RPMM.state().theatre = ids[0];
+  RPMM.state().theatre = storedTheatre();
+}
+
+let isLocked = false;                                     // a mission is open, and another map could be taken without it
+/** With a mission open, the list has its map only: a line under it, that cannot be taken, says why. */
+function sayWhyOneMap() {
+  const inner = renderTheatreOptions;
+  renderTheatreOptions = () => {
+    inner();
+    if (!isLocked) return;
+    document.getElementById('theatre').add(Object.assign(new Option(I18N[language()]['mg.theatre.locked'], ''), { disabled: true }));
+  };
+}
+
+/**
+ * On a phone, the map only has « Undo » while one edits or draws: the menu « … » of the bar has it from every tab. The same query as in
+ * page.css.
+ * @param {() => { label: string, disabled: boolean, run: () => void } | null} undo  null when there is nothing it could be about
+ */
+export function setBarUndo(undo) {
+  const inner = uiBarMoreFill;
+  uiBarMoreFill = list => {
+    inner(list);
+    const wanted = matchMedia('(max-width: 719.98px), (max-height: 480px)').matches && undo();
+    if (!wanted) return;
+    const drawing = document.querySelector('.mg-commands [name="undo"] svg')?.cloneNode(true) ?? null;
+    const row = uiBarMoreRow(drawing, wanted.label, false, wanted.disabled, () => {
+      uiBarMoreClose();
+      wanted.run();
+    }, '');
+    row.dataset.mgUndo = '';
+    list.prepend(row);
+    UIMORE.rows.unshift(row);
+  };
 }
 
 /** The list of the Route Planner is its own array: what is in it is what the bar offers. */
@@ -170,7 +207,10 @@ function listen() {
     drawnAs = symbols;
     tell('symbols');
   };
-  mapReady().then(() => { drawnAs = display().symbols; });
+  mapReady().then(() => {
+    drawnAs = display().symbols;
+    document.getElementById('theatre').addEventListener('change', () => tell('theatre'));       // after its own
+  });
   // in its menu, longer than the page, the drawing of the symbols was under the bottom: it comes first
   const innerMenu = dspBuild;
   dspBuild = () => {
@@ -278,12 +318,17 @@ export const setTheatre = id => RPMM.setTheatre(id);
 export const knowsTheatre = id => allTheatres.some(item => item.id === id) && id in TM_PARAMS;
 /** The name of a theatre in the language of the page. */
 export const theatreName = id => I18N[language()][`th.${id}`] ?? id;
-/** The map goes to the theatre of a mission, the only one that the bar then offers. */
-export function showTheatre(id) {
-  if (id === theatre()) return;
-  offerTheatres([id]);
-  renderTheatreOptions();
-  setTheatre(id);
+/** Called when the user takes another theatre in the bar. @param {() => void} fn */
+export const onTheatre = fn => listeners.theatre.push(fn);
+/** The map goes to a theatre, and the bar offers these: that of the mission alone, which `locked` says, or all of ours. */
+export function showTheatre(id, offered, locked = false) {
+  isLocked = locked;
+  if (offered.toSorted().join() !== theatres().toSorted().join()) {
+    offerTheatres(offered);
+    renderTheatreOptions();
+    syncControls();
+  }
+  if (id !== theatre()) setTheatre(id);
 }
 
 /**

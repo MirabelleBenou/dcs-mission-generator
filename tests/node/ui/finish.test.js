@@ -1,4 +1,4 @@
-/** What « Finish… » does with the briefing of a .miz that was opened: nobody loses a text without having said so. */
+/** What « Save… » does with the briefing of a .miz that was opened: nobody loses a text without having said so. */
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';

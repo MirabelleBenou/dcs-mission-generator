@@ -166,4 +166,5 @@ def test_the_theatre_and_the_theme_can_be_read_and_heard(parts):
     parts.evaluate('() => { parts.rp.onTheme(() => parts.heard.push(parts.rp.theme())); parts.rp.setTheatre("Syria"); }')
     set_theme(parts, 'archives-nuit')
     parts.wait_for_function('parts.heard.length')
-    assert heard(parts) == ['archives-nuit'] and parts.evaluate('[parts.rp.theatre(), parts.rp.theatres()]') == ['Syria', ['Syria']]
+    assert heard(parts) == ['archives-nuit']
+    assert parts.evaluate('[parts.rp.theatre(), parts.rp.theatres()]') == ['Syria', ['GermanyCW', 'Syria']]

@@ -3,6 +3,7 @@
 import { distance } from '../core/geo.js';
 import { isInSession } from './bases.js';
 import { travel } from './geometry.js';
+import { drawPointAtLine, drawPointOfFight, furtherToLineM, isBeyondLine, isFoughtOnLine } from './line.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';
 import { between } from './random.js';
 
@@ -18,7 +19,8 @@ export const hasSide = ({ airfields }, side) => airfields.some((a) => a.side ===
 export const inReach = (world, p, base) => {
   const d = distance(p, base);
   const { minM, maxM } = world.players.reach;
-  return d >= minM * 0.7 && d <= maxM + (world.isTooFar ? FURTHER_M : 0) && isPossible(world, p, base);
+  const furtherM = world.isTooFar ? Math.max(FURTHER_M, furtherToLineM(world, base)) : 0;
+  return d >= minM * 0.7 && d <= maxM + furtherM && isPossible(world, p, base);
 };
 
 /** A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. */
@@ -27,20 +29,24 @@ export const isAllowed = (world, p, base) => isPossible(world, p, base) && isOnE
 
 /**
  * Closer to an enemy airfield than to one of ours, when the mission says whose they are; `isAnywhere`: the only ones that the enemy has are
- * out of reach from there.
+ * out of reach from there. Where a line parts the two sides, it says it alone.
  */
 export function isOnEnemySide(world, point, base) {
   const { mission, order, enemy } = world;
   if (distance(point, base) < BASE_CLEARANCE_M) return false;
+  if (world.line) return isBeyondLine(world, point, base);
   if (order.objective.near || world.isAnywhere || !hasSide(mission, enemy)) return true;
   const nearestM = (side) => Math.min(...mission.airfields.filter((a) => a.side === side).map((a) => distance(a, point)));
   return nearestM(enemy) < nearestM(order.side);
 }
 
 /** Around the wanted place, wider and wider; or anywhere the players can reach, and further and further when there is nothing there. */
-export function drawPoint(random, progress, { order, players: { reach }, isTooFar }, base) {
-  const { near } = order.objective;
-  if (near) return travel(near, random() * 360, random() * SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)]);
+export function drawPoint(random, progress, world, base) {
+  const { order: { objective: { near } }, players: { reach }, isTooFar } = world;
+  const ringM = SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)];
+  if (near && !isFoughtOnLine(world)) return travel(near, random() * 360, random() * ringM);
+  const atLine = near ? drawPointOfFight(random, world, near, ringM) : drawPointAtLine(random, progress, world, base);
+  if (atLine) return atLine;
   return travel(base, random() * 360, between(random, reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)));
 }
 
