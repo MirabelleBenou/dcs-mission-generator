@@ -142,6 +142,17 @@ export const WORDS = {
     finds(['Alexandrette'], ['Iskenderun']),
     finds(['Saint-Jean-d’Acre'], ['Acre']),
     finds(['T4'], ['Tiyas']),
+    finds(['Francfort'], ['Frankfurt']),
+    finds(['Hambourg'], ['Hamburg']),
+    finds(['Brême'], ['Bremen']),
+    finds(['Hanovre'], ['Hannover']),
+    finds(['Mayence'], ['Mainz']),
+    finds(['Coblence'], ['Koblenz']),
+    finds(['Brunswick'], ['Braunschweig']),
+    finds(['Magdebourg'], ['Magdeburg']),
+    finds(['Wurtzbourg'], ['Wurzburg']),
+    finds(['Copenhague'], ['Copenhagen']),
+    finds(['Stettin'], ['Szczecin']),
   ],
   en: [
     // ---- the units and the templates
@@ -198,6 +209,9 @@ export const WORDS = {
     finds(['Antioch'], ['Antakya']),
     finds(['Alexandretta'], ['Iskenderun']),
     finds(['T4'], ['Tiyas']),
+    finds(['Köln'], ['Cologne']),
+    finds(['Brunswick'], ['Braunschweig']),
+    finds(['Stettin'], ['Szczecin']),
   ],
 };
 

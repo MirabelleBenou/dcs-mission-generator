@@ -14,7 +14,7 @@ import { travel } from '../../../src/engine/geometry.js';
 import { between, createRandom, pick } from '../../../src/engine/random.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { DATES, blank, orderWith, play, tables } from './mission_kit.js';
-import { syria as terrain } from './syria.js';
+import { terrain } from './theatre.js';
 
 const COUNT = 12 * Number(process.env.MG_DRAWS || 1);
 const SIDES = { blue: { country: 'CJTF Blue', tank: 'M-60', carrier: 'M-113', truck: 'M 818', gun: 'Vulcan', enemy: 'red' },

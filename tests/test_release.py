@@ -13,12 +13,14 @@ NUMBERS = 'Each release is tagged `MG-V<major>.<minor>.<patch>`.\n\nBetween two 
 CHANGELOG = f'# Changelog\n\n### Version numbers\n\n{NUMBERS}\n\n## Unreleased\n\n## {TAG} — 2026-11-20\n\n- one thing\n'
 NOTES = f'What is new.\n\n## Version numbers\n\n{NUMBERS}\n'
 VERSION = "SUITE_VERSION = '2.0.0'\nDEV_BUILD = 0\n"
-PAGE, WITH_TERRAIN = '<!DOCTYPE html>the page', '<!DOCTYPE html>the page and its terrain'
+PAGE, WITH_TERRAIN = '<!DOCTYPE html>the page', '<!DOCTYPE html>the page and its terrain, '
+OFFLINE = [release.OFFLINE.replace('*', theatre) for theatre in ('here', 'there')]
 BUILD = f'''import sys
 assert sys.argv[1] == '--mp' and sys.argv[2] == 'the clone'
 if sys.argv[3] == '--check':
     sys.exit(open('dist/{release.PAGE}').read() != {PAGE!r} and 'dist is not what this source builds')
-open(sys.argv[4] + '/{release.OFFLINE}', 'w').write({WITH_TERRAIN!r})
+for name in {OFFLINE!r}:
+    open(sys.argv[4] + '/' + name, 'w').write({WITH_TERRAIN!r} + name)
 '''
 COMMIT = {'CHANGELOG.md': CHANGELOG, 'version_block.py': VERSION, 'build_mission_generator.py': BUILD, 'dist/' + release.PAGE: PAGE}
 
@@ -106,10 +108,10 @@ class Case:
         return git(self.origin, 'show', '%s:.release/%s' % (self.branch, name))
 
 
-def test_a_release_builds_its_two_files_and_deletes_its_branch(tmp_path, monkeypatch):
+def test_a_release_builds_its_files_and_deletes_its_branch(tmp_path, monkeypatch):
     case = Case(tmp_path)
     assert case.run(monkeypatch) == 0
-    assert case.api.received == {release.PAGE: PAGE.encode(), release.OFFLINE: WITH_TERRAIN.encode()}
+    assert case.api.received == {release.PAGE: PAGE.encode(), **{name: (WITH_TERRAIN + name).encode() for name in OFFLINE}}
     published = case.api.releases[1]
     assert case.api.tags == {TAG: case.commit} and case.api.asked_tests_of == case.commit and published['draft'] is False
     assert published['body'].startswith('What is new.') and published['body'].endswith(NOTES.split('What is new.\n\n')[1])
@@ -174,7 +176,7 @@ def test_a_trial_checks_and_builds_everything_and_publishes_nothing(tmp_path, mo
     said = case.answer('CHECK.md')
     steps = ['manifest', 'commit', 'version', 'changelog', 'notes', 'tag', 'tests', 'build']
     assert [line.split(':')[0] for line in said.splitlines()] == ['- OK, ' + step for step in steps]
-    assert release.sha256(PAGE.encode()) in said and release.sha256(WITH_TERRAIN.encode()) in said
+    assert release.sha256(PAGE.encode()) in said and all(release.sha256((WITH_TERRAIN + name).encode()) in said for name in OFFLINE)
     assert git(case.origin, 'tag') == ''
 
 

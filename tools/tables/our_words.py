@@ -311,8 +311,12 @@ MORE_STATICS = [
     ['Container white', 'Fortifications', 'konteiner_white', 100, 'depot', {'fr': 'Conteneur blanc', 'en': 'White container'}, [6, 3]],
 ]
 
-# The airfields that are the bullseye of the blue and of the red side in a new mission.
-BULLSEYES = ['Akrotiri', 'Damascus']
+# By theatre, of a new mission: the airfields that are the bullseye of the blue and of the red side, and the first view of the editor
+# (on Germany the gap of Fulda, about 200 km wide).
+THEATRES = {
+    'GermanyCW': {'bullseyes': ['Frankfurt', 'Brandis'], 'view': {'x': -383400, 'y': -750650, 'zoom': 400000}},
+    'Syria': {'bullseyes': ['Akrotiri', 'Damascus'], 'view': {'x': -20000, 'y': 40000, 'zoom': 1000000}},
+}
 
 # Types that a country has in DCS and that no table describes: the one whose fuel, countermeasures and tasks they take.
 FLIES_LIKE = {'F-16C': 'F-16C bl.50', 'FULCRUM-LAB': 'MiG-29 Fulcrum', 'MB-339A/PAN': 'MB-339APAN'}

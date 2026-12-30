@@ -31,8 +31,8 @@ class Grid:
     def window(self, south, north, west, east):
         """The part of the grid that covers a window, in whole blocks."""
         side = BLOCK * CELL_M
-        top, bottom = (self.north - north) // side, -(-(self.north - south) // side)
-        left, right = (west - self.west) // side, -(-(east - self.west) // side)
+        top, bottom = max(0, (self.north - north) // side), min(self.rows // BLOCK, -(-(self.north - south) // side))
+        left, right = max(0, (west - self.west) // side), min(self.columns // BLOCK, -(-(east - self.west) // side))
         return Grid(self.north - top * side, self.west + left * side, (bottom - top) * BLOCK, (right - left) * BLOCK)
 
     def part_of(self, whole, cells):
@@ -42,7 +42,9 @@ class Grid:
 
 
 # The map without its margins. On Syria the relief climbs from sea level along the northern and southern edges: that skirt is left out.
+# On Germany it is the part whose tiles go down to zoom 14; the rest of the rectangle is not known.
 GRIDS = {
+    'GermanyCW': Grid(north=212000, west=-1049600, rows=8544, columns=7984),
     'Syria': Grid(north=470000, west=-580000, rows=9504, columns=11984),
 }
 

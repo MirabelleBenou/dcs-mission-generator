@@ -16,8 +16,11 @@ def edition_of(layers):
 
 
 def features(layers, name):
-    """Yields (properties, rings): each ring or line is a list of [longitude, latitude]."""
-    with gzip.open(os.path.join(layers, name + '.geojson.gz'), 'rt', encoding='utf-8') as f:
+    """Yields (properties, rings): each ring or line is a list of [longitude, latitude]. Nothing when the edition has not this layer."""
+    path = os.path.join(layers, name + '.geojson.gz')
+    if not os.path.exists(path):
+        return
+    with gzip.open(path, 'rt', encoding='utf-8') as f:
         for line in f:
             start = line.find('{"type":"Feature",')
             if start < 0:
@@ -63,6 +66,8 @@ def polygon_edges(layers, name, theatre):
             p = np.array(ring, np.float64)
             rings.append(p)
             owners.append(i)
+    if not rings:
+        return edges_of([np.zeros((1, 2))], [0])
     sizes = np.cumsum([0] + [len(r) for r in rings])
     p = np.concatenate(rings)
     metres = to_metres(theatre, p[:, 1], p[:, 0])

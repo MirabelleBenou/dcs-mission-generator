@@ -8,7 +8,7 @@ import { sentencesAfterDraw } from '../../../src/core/triggers/after_draw.js';
 import { startOf } from '../../../src/core/triggers/starts.js';
 import { flatland } from './flatland.js';
 import { EVERYTHING, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const wish = { side: 'blue', language: 'fr' };
 const DEPOT = orderWith({ seed: 'A', objective: { kind: 'depot' }, extras: EVERYTHING });

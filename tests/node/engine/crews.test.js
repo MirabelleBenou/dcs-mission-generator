@@ -7,7 +7,7 @@ import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { judgeCrews } from './judge_crews.js';
 import { apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const HINDS = { type: 'Mi-24P', count: 4 };

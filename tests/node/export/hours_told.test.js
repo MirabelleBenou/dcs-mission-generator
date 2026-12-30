@@ -9,7 +9,7 @@ import { exportPackages } from '../../../src/export/packages.js';
 import { exportWork } from '../../../src/export/work.js';
 import { draw } from '../../../src/engine/draw.js';
 import { apply, inSlot, orderWith, play, tables } from '../engine/mission_kit.js';
-import { syria } from '../engine/syria.js';
+import { terrain as syria } from '../engine/theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];

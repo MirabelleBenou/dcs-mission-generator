@@ -178,6 +178,9 @@ export const basedRotors = flights => flights.map(({ type, airfieldId }, index) 
 /** Is a pad asked for? A mission that was drawn before the two excluded each other may hold both: the base goes first. */
 export const wantsPad = ({ farp, flights }) => Boolean(farp) && !basedRotors(flights).length;
 
+/** The order for another map: its places and its bases are not there. */
+export const withoutPlaces = order => ({ ...order, near: null, flights: order.flights.map(flight => ({ ...flight, airfieldId: null })) });
+
 /** The order with a pad: the helicopters give their base back to the draw. */
 export function withPad(order) {
   const based = basedRotors(order.flights).map(({ index }) => index);

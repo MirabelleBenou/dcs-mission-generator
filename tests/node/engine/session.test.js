@@ -10,7 +10,7 @@ import { groups } from '../../../src/core/views.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { flatland } from './flatland.js';
 import { apply, blank, orderWith, play, tables } from './mission_kit.js';
-import { largeBases, syria } from './syria.js';
+import { largeBases, terrain as syria } from './theatre.js';
 
 const PER_CASE = Number(process.env.MG_DRAWS || 6);
 const metres = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

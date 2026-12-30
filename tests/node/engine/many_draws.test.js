@@ -16,7 +16,7 @@ import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { unchanged } from './judge.js';
 import { DATES, blank, contents, orderWith, play, tables } from './mission_kit.js';
-import { largeBases as bases, syria as terrain } from './syria.js';
+import { largeBases as bases, terrain } from './theatre.js';
 
 const PER_CASE = Number(process.env.MG_DRAWS || 1);
 const PRIVATE = process.env.MG_PRIVATE_MISSIONS;
