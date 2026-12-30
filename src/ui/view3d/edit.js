@@ -25,7 +25,10 @@ export class Editing {
    * @param {(point: { x: number, y: number }) => void} tapGround  what a finger on the ground does, with the tool in hand
    */
   constructor(view, tapGround) {
-    Object.assign(this, { view, app: view.app, tapGround, hint: createHint(view.element) });
+    const say = createHint(view.element);
+    /** At the end of the ground that is shown, what is held goes no further: that is said, unless it cannot even stay there. */
+    const hint = (spot, text, refused) => say(spot, this.isAtEdge && !refused ? t('view3d.edge') : text, refused);
+    Object.assign(this, { view, app: view.app, tapGround, hint, isAtEdge: false });
     this.handles = createHandles({ hold: event => this.holdHandle(event), nudge: grip => this.gestures().nudge(grip),
       take: () => this.app.session.offer.get()?.take() });
   }
@@ -71,16 +74,22 @@ export class Editing {
 
   /** One gesture of the map. The foot of what is held stays as far from the finger as when it was taken. */
   drag(grip, { x, y, z, flying }, at) {
-    const { view } = this, { camera, centre } = view, gesture = this.gestures().hold(grip, toDcs(centre, { x, z }));
+    const { view } = this, { camera, centre } = view, gesture = this.gestures().hold(grip, toDcs(centre, { x, z })), editing = this;
     if (!gesture) return null;
+    const leaving = done => (...given) => {
+      this.isAtEdge = false;
+      return done(...given);
+    };
     const foot = camera.toScreen([x, y * camera.stretch, z]), aside = [at[0] - foot[0], at[1] - foot[1]];
     return {
       move([left, top], finger) {
-        const point = view.pointAt([left - aside[0], top - aside[1]], flying ? y : null);
-        if (point) gesture.move(point, { x: left, y: top, finger });
+        const under = [left - aside[0], top - aside[1]], height = flying ? y : null, point = view.pointAt(under, height);
+        editing.isAtEdge = !point;
+        const held = point ?? view.pointAt(under, height, true);
+        if (held) gesture.move(held, { x: left, y: top, finger });
       },
-      end: gesture.end,
-      cancel: gesture.cancel,
+      end: leaving(gesture.end),
+      cancel: leaving(gesture.cancel),
     };
   }
 

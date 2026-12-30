@@ -86,6 +86,31 @@ def test_it_stops_at_the_shore_says_why_and_offers_the_closest_place(page_with):
     assert far(taken[0], (to['x'], to['y'])) < 1 and taken != stayed and not offered.is_visible()
 
 
+def test_at_the_end_of_the_ground_that_is_shown_it_says_so_and_the_view_follows(page_with):
+    view = page_with()
+    view.run('add_group', side='blue', country='USA', name='Further', pos={'x': FIELD[0], 'y': FIELD[1] + FURTHER_M},
+             units=[{'type': 'M-1 Abrams'}])
+    view.select('group', view.truck)
+    view.open().press('all').press('north')
+    further = view.view.locator('.mg-3d-label', has_text='Further')
+    assert further.count() == 0
+    (before,), (x, y) = view.places(view.truck), view.foot()
+    view.press_at(x, y)
+    edge = view.view.locator('.mg-hint', has_text=view.text('view3d.edge'))
+    for step in range(1, 60):
+        view.move(x + 12 * step, y, steps=1)
+        view.page.wait_for_timeout(40)
+        if edge.count() and edge.is_visible():
+            break
+    assert edge.is_visible()
+    view.move(x + 12 * step + 60, y, steps=1)
+    view.release()
+    (after,) = view.places(view.truck)
+    assert 1200 < after[1] - before[1] < 1700, 'as far as the ground goes, whatever the hand did beyond'
+    further.wait_for()
+    assert not edge.is_visible()
+
+
 def test_the_handle_turns_it_and_so_do_the_arrows_on_the_handle(page_with):
     view = page_with()
     view.select('group', view.truck)

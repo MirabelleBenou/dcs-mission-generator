@@ -28,6 +28,7 @@ import { hiddenBy } from './sight.js';
 import { NO_MARKS, Stage, calm } from './stage.js';
 import { clearTrees } from './trees.js';
 import { unitsOnTable } from './units.js';
+import { clamp } from './vectors.js';
 
 const FINGER_PX = 24;
 const LOW_PX = 420, CARD_PX = 404;             // a phone on its side; what the card takes of its width
@@ -220,12 +221,18 @@ export class View {
     return ahead > 0 && isBetween(left, 0, camera.width) && isBetween(down, top, camera.height - bottom);
   }
 
-  /** The point under a pixel, in the frame of DCS: on the ground, or at a height for what flies. Null off the table. */
-  pointAt(at, height = null) {
+  /**
+   * The point under a pixel, in the frame of DCS: on the ground, or at a height for what flies. Off the table, null, or with `isHeld` the
+   * closest one that is on it, near enough to its edge for the view to follow once it is put there.
+   */
+  pointAt(at, height = null, isHeld = false) {
     const { camera, centre } = this, { eye, stretch } = camera.frame, way = camera.ray(at);
     const metres = height === null ? camera.hitGround(way) : (height * stretch - eye[1]) / way[1];
     const [x, z] = [0, 2].map(axis => eye[axis] + way[axis] * metres);
-    return metres > 0 && camera.ground.table.holds(x, z) ? toDcs(centre, { x, z }) : null;
+    if (!(metres > 0)) return null;
+    if (camera.ground.table.holds(x, z)) return toDcs(centre, { x, z });
+    const within = value => clamp(value, 1 - TABLE_M / 2, TABLE_M / 2 - 1);
+    return isHeld ? toDcs(centre, { x: within(x), z: within(z) }) : null;
   }
 
   /** Where the chosen thing is, in the frame of DCS. */

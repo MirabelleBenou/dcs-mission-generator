@@ -2023,6 +2023,7 @@
  "command.view3d": "See in 3D",
  "view3d.title": "View in 3D",
  "view3d.canvas": "View in 3D. Arrows: move; with Shift: turn; + and −: closer, further; Escape: back.",
+ "view3d.edge": "End of the ground that is shown: put it down, and the view will follow.",
  "view3d.parked": "On the apron of its base: change it on the map.",
  "view3d.pad": "Move the view",
  "view3d.up": "Go forward",

@@ -60,6 +60,31 @@ def test_a_flight_that_is_taken_away_is_no_longer_asked_for_and_that_is_said(dra
     assert types(flights(mission)) == types(name for name in before if name != cover)
 
 
+@SIZES
+def test_the_card_of_a_flight_that_stays_cannot_be_changed_and_gives_it_back_to_the_draw(drawn, width, touch):
+    mission = drawn(width, touch)
+    (first, group), *_ = [(name, group) for name, group in flights(mission).items() if name.endswith(' flight1')]
+    fields = [mission.field(f'order.{name}.0') for name in ('type', 'count', 'role')]
+    mission.page.evaluate("id => missionGenerator.store.run('set_payload', { groupId: id, fuelShare: 0.5 })", group)
+    mission.in_panel('list.changeOrder').click()
+    note = mission.page.locator('.mg-panel', has_text=mission.text('order.held.touched'))
+    note.wait_for()
+    assert all(field.is_disabled() for field in fields)
+    assert not mission.field('order.support.0.cap').is_disabled(), 'what helps it is still to be chosen'
+    assert mission.page.evaluate(OVERFLOW) == [] and mission.page.evaluate(SMALL_TARGETS) == []
+    mission.press(mission.field(f'order.again.{group}'))
+    note.wait_for(state='detached')
+    assert not any(field.is_disabled() for field in fields)
+    # undoing holds it again; given back, it leaves the mission with the next draw, and another one comes from the same card
+    mission.page.keyboard.press('Control+z')
+    note.wait_for()
+    mission.press(mission.field(f'order.again.{group}'))
+    note.wait_for(state='detached')
+    mission.press(mission.page.locator('[name=generate]:visible'))
+    mission.field('order.seed').wait_for(state='detached')
+    assert flights(mission)[first] != group
+
+
 def test_the_last_flight_of_pilots_says_that_it_comes_back(online):
     mission = online().with_terrain().draw('TIR-1')
     mission.press = lambda button: button.click()

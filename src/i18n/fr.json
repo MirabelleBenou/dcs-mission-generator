@@ -2023,6 +2023,7 @@
  "command.view3d": "Voir en 3D",
  "view3d.title": "Vue en 3D",
  "view3d.canvas": "Vue en 3D. Flèches : déplacer ; avec Maj : tourner ; + et − : approcher, éloigner ; Échap : revenir.",
+ "view3d.edge": "Fin du terrain affiché : posez, et la vue suivra.",
  "view3d.parked": "Au parking de sa base : changez-la sur la carte.",
  "view3d.pad": "Déplacer la vue",
  "view3d.up": "Avancer",
