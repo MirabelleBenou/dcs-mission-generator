@@ -7,6 +7,8 @@ const NEAR_BASE_M = 300000;
 const LOW_M = 50;
 const MOST_WING = 12;
 const ENGINES_OFF = ['parking', 'ground'];
+/** Less than this before the first leg is no time to start anything. */
+const LEAST_START_UP_MIN = 5;
 const NEEDS_BASE = ['parking', 'parkingHot', 'runway'];
 
 const namesOf = (words, flights) => words.list(flights.map((f) => f.name));
@@ -225,9 +227,17 @@ export function timingLines({ flights, startS, story, team }, words) {
       values = { flights: namesOf(words, group), list: words.list(hours) };
     if (hours.length) lines.push([`timings.${group[0].id}`, words.say('timings.flight', values)]);
   }
-  if (lines.length === 1 || !flights.some((f) => ENGINES_OFF.includes(f.start) && enginesAt(f) === undefined)) return lines;
-  const minutes = story?.startUpMin;
+  const cold = flights.filter((f) => ENGINES_OFF.includes(f.start) && enginesAt(f) === undefined);
+  if (lines.length === 1 || !cold.length) return lines;
+  const least = Math.min(...cold.map(waitMin)),
+    minutes = story?.startUpMin ?? (least >= LEAST_START_UP_MIN ? least : null);
   return [...lines, ['timings.engines', minutes ? words.say('timings.enginesIn', { minutes }) : words.say('timings.engines')]];
+}
+
+/** How long a flight has on the ground, from the hour of its first point and the way there. */
+function waitMin({ route: [start, first] }) {
+  if (!first?.etaS || !(first.speedKmh > 0)) return 0;
+  return Math.floor((first.etaS - start.etaS - (distance(start, first) / 1000 / first.speedKmh) * 3600) / 60);
 }
 
 /** The hours of the points that matter: the one before the objective, the objective, the end. A route without hours has none to tell. */

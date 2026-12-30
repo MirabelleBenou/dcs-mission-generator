@@ -89,8 +89,9 @@ export function judge({ before, after }, order, result, { terrain, tables }) {
     // the axis is known to 20 degrees when the group is placed, and a site close to the objective sees the difference
     const askew = arrives ? between(looksTo(g), heading(g, arrives)) : 0;
     if ((has(MEDIUM_SAM) || has(SHORT_SAM)) && askew > ASKEW_DEG + 35) say('M4 looks away', g, Math.round(askew));
-    // a group is where its first unit is, which may be 150 m from its middle
-    const isOnAxis = away <= 61 + Math.atan(150 / far) * 180 / Math.PI;
+    // a group is where its first unit is, which may be 150 m from its middle; in a team, the next ones come a kilometre beside the first
+    const besideM = result.summary.package && arrives ? 1000 / distance(objective, arrives) : 0;
+    const isOnAxis = away <= 61 + (Math.atan(150 / far) + Math.atan(besideM)) * 180 / Math.PI;
     const isSaidSo = g.name === g.meta.site && g.meta.why.some((w) => w.code === 'ON_ARRIVAL_AXIS');
     if (isSaidSo && !isOnAxis) say('M9 not on the axis', g, Math.round(away));
   });

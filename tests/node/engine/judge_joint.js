@@ -144,7 +144,7 @@ function checkClock(member, { team, after, order, told, say }) {
   if (crew === 'ai' && Math.abs(group.startS - startS) > 1) say('J2 the AI starts at another hour', name, group.startS);
   const homeS = way.at.at(-1) + (atS === team.atS ? overMin * MIN : 0);
   const isLate = homeS > order.sessionMin * MIN + 2 * DOUBT_S;
-  const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION');
+  const isSaid = told.has('TOO_SHORT_TOGETHER') || told.has('TOO_FAR_FOR_SESSION') || (told.has('OWN_HOUR') && member.lateS > 0);
   if (crew === 'players' && isLate && !isSaid) say('J10 home too late', name, Math.round(homeS / MIN));
   if (crew === 'players' && kmh < 50) say('J2 no pace', name);
 }
@@ -224,13 +224,14 @@ function checkApart({ members, say }) {
   }));
 }
 
-/** Whoever keeps the sky meets somebody, and only then. */
-function checkFighters({ all, order, team: { atS: H }, members, told, say }) {
+/** Whoever keeps the sky meets somebody, and only then. Those that the user kept from an earlier draw have their number and their hours. */
+function checkFighters({ before, all, order, team: { atS: H }, members, told, say }) {
   const cover = members.filter((m) => COVER.has(m.role)).reduce((sum, m) => sum + m.count, 0);
   const foes = all.filter((g) => g.meta?.role === 'fighters');
   const count = foes.reduce((sum, g) => sum + g.units.length, 0);
   if (!cover) return;
   if (!count && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE')) say('J11 nobody comes');
+  if (foes.some((g) => groups(before).some(({ id }) => id === g.id))) return;
   if (order.difficulty !== 'hard' && count > cover) say('J11 more than one for one', '', `${count} ${cover}`);
   foes.filter((g) => g.meta.source === 'generated').forEach((g) => {
     // from its station on, it goes back and forth between two places

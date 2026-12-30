@@ -8,6 +8,7 @@ import { TARGET_KINDS } from '../meta.js';
 import { withMeta } from '../state.js';
 import { zoneTables } from '../walk.js';
 import { zones } from '../views.js';
+import { targetsNamed } from '../triggers/notes.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, FOLLOWED, ID, METRES, NAME, POINT, REFUSALS, YES_NO, defineOp, fields } from './define.js';
 
@@ -162,7 +163,7 @@ export const addTarget = defineOp({
     requireInside(ctx.terrain, pos);
     const used = usedNames(ctx.state);
     if (name !== undefined) checkName('zone', name, used);
-    const id = Math.max(0, ...ctx.state.meta.targets.map((t) => t.id)) + 1,
+    const id = Math.max(0, ...ctx.state.meta.targets.map((t) => t.id), ...targetsNamed(ctx.state)) + 1,
       place = { kind, ...pos, headingDeg, lengthM, widthM },
       around = zoneAround(place);
     const zoned = around

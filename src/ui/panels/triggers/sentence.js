@@ -11,7 +11,7 @@ import { firstText, sideName } from '../../words.js';
 import { blankField, sideField } from './blank.js';
 import { frameSentence, showSentence, showZone } from './on_map.js';
 import { nameOf, partsOf, recipeOf, titleOfRecipe } from './words.js';
-import { change, holdAgain, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
+import { change, changeAll, holdAgain, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
 
 const blankName = ({ id }, field) => `trigger.${id}.${field}`;
 
@@ -110,10 +110,17 @@ const REPAIRS = {
   },
   ALREADY_THERE: (app, sentence, { params: { fitsM, distanceM } }) => (fitsM < distanceM
     ? [t('triggers.fix.nearer', { distance: distanceText(fitsM) }), () => change(app, sentence, 'distanceM', fitsM)] : null),
+  /** One gesture for all that is gone: the core refuses a sentence that still names some of it. */
   REFERENCE_GONE(app, sentence, { params: { field } }) {
-    const value = start(app, sentence.recipe).values?.[field], { state } = app.store;
-    const name = value && nameOf(state, typeof value === 'object' ? value : { kind: 'group', id: value });
-    return name ? [t('triggers.fix.take', { name }), () => change(app, sentence, field, value)] : null;
+    const gone = sentence.problems.filter(({ code }) => code === 'REFERENCE_GONE').map(({ params }) => params.field);
+    const { values = {} } = start(app, sentence.recipe), { fields } = recipeOf(sentence.recipe), { state } = app.store;
+    if (field !== gone[0] || !gone.every(name => values[name] || fields[name].optional)) return null;
+    const names = gone.filter(name => values[name])
+      .map(name => nameOf(state, typeof values[name] === 'object' ? values[name] : { kind: 'group', id: values[name] }));
+    const taken = Object.fromEntries(gone.map(name => [name, values[name] ?? null]));
+    // in place of a flight that is gone, the sentence may watch a kind of aircraft
+    if (taken.flightId === null && values.aircraft) taken.aircraft = values.aircraft;
+    return names.length ? [t('triggers.fix.take', { name: names.join(', ') }), () => changeAll(app, sentence, taken)] : null;
   },
 };
 

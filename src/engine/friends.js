@@ -1,6 +1,7 @@
 /** Friendly troops on the players' side of the objective: a line to know, not to hit. */
 
 import { distance, headingTo } from '../core/geo.js';
+import { driveOf } from './drive.js';
 import { DEFENCES, FAMILY_OF } from './kinds.js';
 import { distanceToPath } from './geometry.js';
 import { findSite } from './place.js';
@@ -20,11 +21,13 @@ export function placeFriends(random, world, scene) {
   if (!id) return null;
   const owner = { year: means.year, side: order.side, country: world.mission.countryOf(order.side) };
   const template = resolverFor(owner, means.tables)(id, 'easy');
-  const area = { centre: scene.objective, headingDeg: headingTo(scene.objective, scene.bases[0]), ...AREA,
-    ...(scene.roads.length && { spreadDeg: BESIDE_DEG }) };
   const enemies = world.mission.groups.filter((g) => g.side === enemy && g.category === 'vehicle');
+  // a column of an earlier draw that somebody kept is on its way too
+  const roads = [...scene.roads, ...enemies.map((g) => driveOf(world.terrain, g)?.points).filter(Boolean)];
+  const area = { centre: scene.objective, headingDeg: headingTo(scene.objective, scene.bases[0]), ...AREA,
+    ...(roads.length && { spreadDeg: BESIDE_DEG }) };
   const accept = (p) => enemies.every((g) => distance(g, p) >= ENEMY_CLEARANCE_M)
-    && scene.roads.every((road) => distanceToPath(p, road) >= ARMED_CLEARANCE_M + template.radiusM);
+    && roads.every((road) => distanceToPath(p, road) >= ARMED_CLEARANCE_M + template.radiusM);
   const site = findSite(random, world, template, area, { side: order.side, face: scene.objective, roadWithinM: ROAD_WITHIN_M, accept });
   return site && { ...site, template };
 }

@@ -17,6 +17,13 @@ export function notesOf(state) {
   return read.get(entry);
 }
 
+/** The targets of the map that a sentence names, there or gone: their numbers are not given again. */
+export const targetsNamed = (state) =>
+  notesOf(state)
+    .flatMap((note) => Object.values(note?.values ?? {}))
+    .filter((value) => value?.kind === 'target' && Number.isSafeInteger(value.id))
+    .map(({ id }) => id);
+
 function parse(text) {
   try {
     const notes = JSON.parse(text);

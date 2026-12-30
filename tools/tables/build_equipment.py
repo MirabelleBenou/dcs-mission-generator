@@ -37,6 +37,19 @@ COUNTRIES = """ABH Abkhazia|ARE United Arab Emirates|ARG Argentina|AUS Australia
     |TUN Tunisia|TUR Turkey|UK UK|UKR Ukraine|UN UN|USA USA|VEN Venezuela|VNM Vietnam|YEM Yemen|YUG Yugoslavia"""
 
 
+# The channel that follows the frequency of the flight, by type and radio: `connect` in the radio tables of DCS 2.9.32, read in the game for
+# all of our types. Those that are not here have none: C-130J-30, F-14, JF-17, Ka-50, La-7, MB-339, MiG-19P, SA342, Yak-52.
+TIED = {
+    **dict.fromkeys(['A-10C_2', 'AJS37', 'AV8BNA', 'C-101CC', 'C-101EB', 'Christen Eagle II', 'F-100D', 'F-15ESE', 'F-4E-45MC', 'F-5E-3',
+                     'F-86F Sabre', 'F-86F_FC', 'F4U-1D', 'FA-18C_hornet', 'Hawk', 'I-16', 'L-39C', 'L-39ZA', 'M-2000C', 'Mi-24P', 'Mi-8MT',
+                     'MiG-21Bis', 'MiG-29 Fulcrum', 'Mirage-F1BE', 'Mirage-F1CE', 'Mirage-F1EE', 'MosquitoFBMkVI', 'OH58D', 'P-47D-30',
+                     'P-47D-30bl1', 'P-47D-40', 'P-51D', 'P-51D-30-NA', 'SpitfireLFMkIX', 'SpitfireLFMkIXCW', 'TF-51D', 'UH-1H'], {1: 1}),
+    **dict.fromkeys(['A-10C', 'AH-64D_BLK_II', 'CH-47Fbl1'], {2: 1}),
+    **dict.fromkeys(['Bf-109K-4', 'FW-190A8', 'FW-190D9'], {1: 2}),
+    'F-16C_50': {1: 1, 2: 1},
+}
+
+
 def read(name):
     return json.loads((TABLES / (name + '.json')).read_text(encoding='utf-8'))
 
@@ -119,6 +132,7 @@ def radios(plan):
                 **({'name': names[name][n]} if n in names.get(name, {}) else {}),
                 'bandsMhz': bands.get(name, {}).get(n, []),
                 **({'first': first[name][n]} if first.get(name, {}).get(n, 1) != 1 else {}),
+                **({'tied': TIED[name][n]} if n in TIED.get(name, {}) else {}),
             }
         if own:
             table[name] = own
@@ -141,8 +155,8 @@ def settings(plan):
 def equipment(plan):
     return {
         'note': 'By type: the radios that a mission sets, with the bands of each (none: not known) and the number that the cockpit gives '
-        'to the first channel when it is not 1; the settings of which more is known than their usual value (aircraft.json). From DCS '
-        'Mission Plan, where the sources are named.',
+        'to the first channel when it is not 1; tied: the channel that follows the frequency of the flight; the settings of which more is '
+        'known than their usual value (aircraft.json). From DCS Mission Plan, where the sources are named.',
         'radios': radios(plan),
         'settings': settings(plan),
     }

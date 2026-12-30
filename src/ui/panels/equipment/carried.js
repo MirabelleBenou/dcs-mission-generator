@@ -1,6 +1,7 @@
 /** What the aircraft of a flight have, as their file says it, and in the words of the user. */
-import { radiosOf, settingsOf } from '../../../core/equipment.js';
+import { settingsOf } from '../../../core/equipment.js';
 import { loadoutsOf, takeOffMass } from '../../../core/loadouts.js';
+import { radiosOfFlight } from '../../../core/radios.js';
 import { loadTables } from '../../../core/tables.js';
 import { language, t } from '../../i18n.js';
 import { number } from '../../words.js';
@@ -41,21 +42,12 @@ export function weaponsText(type, load) {
 export const kilos = kg => `${number(Math.round(kg))} kg`;
 
 /**
- * The channels of an aircraft, those of the DCS editor when its file has none.
+ * The radios of an aircraft of a player, as `radiosOfFlight` reads them, with of each channel what `set_radio` takes.
  * @returns {{ radio: number, name: string | null, bandsMhz: number[][], first: number,
  *   channels: { channel: number, mhz: number, modulation?: 'AM' | 'FM', name?: string }[] }[]}
  */
-export function radiosIn(app, group, { id, type }) {
-  const own = new Map(numbered(detail(app, group, 'radio').find(({ unitId }) => unitId === id)?.channels));
-  return radiosOf(loadTables(), type).map(({ channels: usual, ...radio }) => {
-    const set = own.get(radio.radio), [mhz, modulations, names] = ['channels', 'modulations', 'channelsNames']
-      .map(field => new Map(numbered(set?.[field])));
-    return { ...radio, channels: Object.entries(usual).map(([key, usualMhz]) => {
-      const channel = Number(key), modulation = { 0: 'AM', 1: 'FM' }[modulations.get(channel)], name = names.get(channel);
-      return { channel, mhz: mhz.get(channel) ?? usualMhz, ...(modulation && { modulation }), ...(name && { name }) };
-    }) };
-  });
-}
+export const radiosIn = ({ store }, group, { id }) => (radiosOfFlight(store.state, loadTables(), group.id).aircraft
+  .find(one => one.id === id).radios ?? []).map(radio => ({ ...radio, channels: radio.channels.map(({ shown, tied, ...one }) => one) }));
 
 /** The settings of the type that the file gives an aircraft: `{ id: value }`. */
 export const fittingsIn = (app, group, { id }) => numbered(detail(app, group, 'raw').units).map(([, unit]) => unit)

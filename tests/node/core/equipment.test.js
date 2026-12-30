@@ -42,7 +42,7 @@ test('the radios are those of a player: the DCS editor takes them from the other
     radio = (id) => unitOf(store.state, id).Radio;
   assert.equal(radio(unitIds[0]), undefined);
   does('set_unit', { unitId: unitIds[0], skill: 'Client' });
-  assert.deepEqual(radio(unitIds[0])[0].channels.slice(0, 2), [127.5, 135]);
+  assert.deepEqual(radio(unitIds[0])[0].channels.slice(0, 2), [251, 135], 'the first one follows the frequency of the flight');
   does('set_radio', { unitIds: [unitIds[0]], radio: 1, channels: [{ channel: 1, mhz: 124 }] });
   does('set_unit', { unitId: unitIds[0], skill: 'Player' });
   assert.equal(radio(unitIds[0])[0].channels[0], 124, 'from one player to the other, they stay');

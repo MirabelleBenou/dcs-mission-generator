@@ -30,7 +30,7 @@ import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
-import { oneAfterTheOther, overPlace, pastTheHunters, routeOthers } from './together.js';
+import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
@@ -165,7 +165,7 @@ function routeAll(random, world, goal, forces) {
   const ways = main.map((f) => (isKept(f) ? withOwnWay(world, f, goal.objective, circles) : f));
   const target = { ...goal.objective, isObjective: true };
   const over = oneAfterTheOther(ways, { circles, terrain: world.terrain }).map((f) => (
-    f.fixed ? { ...f, target: f.fixed.isOver ? target : null } : { ...f, target, route: overPlace(f.route) }));
+    f.fixed ? { ...f, target: ownTarget(world, f, target) } : { ...f, target, route: overPlace(f.route) }));
   const around = { ...goal, others: all.filter((f) => f.part !== 'main') };
   const { flights, refused } = routeOthers(random, world, around, { main: over, forces, circles });
   return { flights: [...over, ...flights].sort((a, b) => a.slot.localeCompare(b.slot)), refused };
@@ -407,7 +407,7 @@ const nearestToRoad = (mission, side, road, tables) => Math.min(Infinity,
   ...placesNear(road, armedPlaces(mission, side, tables), ARMED_CLEARANCE_M).map(({ metres }) => metres));
 
 /** What the players should know: said once per cause, whatever the number of flights. */
-function warnings({ mission, order, means, tables }, { bases, objective, story: { contact, meeting } }, flights) {
+function warnings({ mission, order, means, tables }, { bases, objective, isAnywhere, story: { contact, meeting } }, flights) {
   const { near } = order.objective;
   const farM = near && !objective.given ? Math.round(distance(near, objective)) : 0;
   const isUnderThreat = mission.threats.some((t) => isLongArm(t.rangeM) && bases.some((b) => covers(circleOf(t), b)));
@@ -423,6 +423,7 @@ function warnings({ mission, order, means, tables }, { bases, objective, story: 
     ...said(!isInPeriod(order.date, order.period), 'order', 'DATE_OUT_OF_PERIOD', { year: means.year }),
     ...said(objective.isNeutral, 'objective', 'OBJECTIVE_NEUTRAL'),
     ...said(farM > FAR_FROM_ASKED_M, 'objective', 'FAR_FROM_ASKED', { distanceM: farM }),
+    ...said(isAnywhere, 'objective', 'ENEMY_BASES_TOO_FAR'),
     ...said(isUnderThreat, 'flight', 'BASE_UNDER_THREAT'),
     ...said(order.genre === 'airDefence' && flights.length && !isHunted, 'flight', 'NOBODY_HUNTS_RADARS'),
     ...said(isAny(({ arrivalDeg }) => isOverFriends(objective, arrivalDeg)), 'flight', 'OVER_FRIENDS'),

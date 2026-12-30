@@ -3,6 +3,7 @@ import { get } from '../lua.js';
 import { findUnit, mapUnits, saveGroup } from '../edit.js';
 import { callsignNames } from '../callsigns.js';
 import { radiosOf, requireKnown, settingsOf, withRadio, withSettings } from '../equipment.js';
+import { usualRadio } from '../build.js';
 import { isAircraft } from '../kinds.js';
 import { liveriesOf } from '../liveries.js';
 import { loadoutsOf, stationsOf } from '../loadouts.js';
@@ -46,7 +47,7 @@ export const listEquipment = defineOp({
 const UNITS = { type: 'array', minItems: 1, items: ID };
 const CHANGED = 'the ids of the aircraft that were changed';
 
-/** Changes some aircraft, in their groups; `change` gives the table of one. Refused: NOT_FOUND, NOT_FOR_CATEGORY. */
+/** Changes some aircraft; `change` gives the table of one, out of it and its place. Refused: NOT_FOUND, NOT_FOR_CATEGORY. */
 function changeAircraft({ state }, unitIds, field, change) {
   const wanted = new Set(unitIds);
   let next = state;
@@ -57,7 +58,7 @@ function changeAircraft({ state }, unitIds, field, change) {
   for (const placement of new Set(unitIds.map((id) => findUnit(state, id)))) {
     const table = mapUnits(placement.table, (unit) => {
       if (!wanted.has(get(unit, 'unitId'))) return null;
-      const changed = change(unit);
+      const changed = change(unit, placement);
       return { [field]: get(changed, field) };
     });
     next = saveGroup(next, placement, table);
@@ -92,7 +93,16 @@ export const setRadio = defineOp({
     { code: 'BAD_FREQUENCY', when: 'the radio does not have it; `bandsMhz` gives what it has' },
   ],
   returns: { unitIds: CHANGED },
-  run: (ctx, { unitIds, radio, channels }) => changeAircraft(ctx, unitIds, 'Radio', (unit) => withRadio(ctx.tables, unit, radio, channels)),
+  run: (ctx, { unitIds, radio, channels }) =>
+    changeAircraft(ctx, unitIds, 'Radio', (unit, { category, table }) =>
+      withRadio(
+        ctx.tables,
+        unit,
+        radio,
+        channels,
+        usualRadio(ctx.tables, category, get(unit, 'type'), get(unit, 'skill'), get(table, 'frequency')),
+      ),
+    ),
 });
 
 export const setAircraftOptions = defineOp({

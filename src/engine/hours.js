@@ -57,9 +57,11 @@ export const LATE_HOME_MIN = 1;
 
 /**
  * An hour that somebody gave to a flight, `opensS`, is his: the others wait for it, as for the slowest of them. When the session does not
- * hold it, they go without waiting, and that flight keeps its hour, with none at its points.
+ * hold it, they go without waiting, and that flight keeps its hour, with none at its points. One of a team that is in its place in time
+ * keeps those of the team: when they bring it home late, it is the session that is too short for all of them.
  * @param {object[]} flights
- * @param {(isCounted: (flight: object) => boolean) => { flights: object[], atS: number }} settle the hours, set by those that count
+ * @param {(isCounted: (flight: object) => boolean, isAlone?: boolean) => { flights: object[], atS: number }} settle the hours, set by those
+ *   that count; alone, a flight meets what is on its way when it can: the hour of the meeting was put back for the others
  * @param {(flight: object) => number} homeS when a flight that has its hours is back
  * @param {number} sessionMin
  * @returns {object[]} the flights with their hours; `isUnlocked`: no hour at its points; `isHomeInTime`: it is, were it alone
@@ -71,9 +73,10 @@ export function waitForOwnHours(flights, settle, homeS, sessionMin) {
   const isOwn = (f) => Boolean(f.opensS) && !f.fixed;
   if (!flights.some(isOwn) || !all.flights.some((f) => !f.fixed && isLate(f) && (f.crew !== 'ai' || isOwn(f)))) return all.flights;
   const others = flights.some((f) => !isOwn(f)) ? settle((f) => !isOwn(f)) : all;
-  const isHomeInTime = ({ slot }) => !isLate(settle((f) => f.slot === slot).flights.find((f) => f.slot === slot));
+  const isHomeInTime = ({ slot }) => !isLate(settle((f) => f.slot === slot, true).flights.find((f) => f.slot === slot));
+  const isLeft = (f) => isOwn(f) && (f.isBehind || (!f.hours && isLate(f)));
   return (others.atS < all.atS ? others : all).flights
-    .map((f) => (isOwn(f) && (f.isBehind || isLate(f)) ? { ...f, isUnlocked: true, isHomeInTime: isHomeInTime(f) } : f));
+    .map((f) => (isLeft(f) ? { ...f, isUnlocked: true, isHomeInTime: isHomeInTime(f) } : f));
 }
 
 /**
@@ -87,8 +90,8 @@ export function settleHours(flights, need) {
   const main = flights.filter((f) => f.part === 'main' && !f.fixed);
   // the others are there for those who go over the objective: when somebody chose the hour of all of these, he chose that of everybody
   if (main.length && main.every((f) => f.opensS)) return hoursBy(flights, need, () => true);
-  return waitForOwnHours(flights, (isCounted) => {
-    const settled = hoursBy(flights, need, isCounted);
+  return waitForOwnHours(flights, (isCounted, isAlone) => {
+    const settled = hoursBy(flights, isAlone ? { ...need, notBeforeS: 0 } : need, isCounted);
     return { flights: settled, atS: settled[0]?.hours.objectiveS ?? 0 };
   }, ({ hours }) => hours.endS, need.sessionMin);
 }

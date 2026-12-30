@@ -10,7 +10,7 @@ import { GENRES } from '../../../src/engine/genres.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { unchanged } from './judge.js';
-import { apply, blank, contents, orderWith, play, tables } from './mission_kit.js';
+import { apply, blank, contents, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, syria } from './syria.js';
 
 const DRAWS = 25 * Number(process.env.MG_DRAWS || 1);
@@ -86,4 +86,16 @@ for (const genre of Object.keys(GENRES)) test(`${genre}, drawn twice: same order
     }
   }
   console.log(`# ${genre} ${JSON.stringify(seen)}`);
+});
+
+test('our troops stay away from the road of a second column that somebody kept', () => {
+  const players = { flights: [{ type: 'Mi-24P', count: 4 }, { type: 'Mi-24P', count: 4 }] }, extras = { friendly: true };
+  // the judge measures how far they are from every column: without this rule, these six are wrong
+  for (const [seed, then] of [['D0', ''], ['D2', ''], ['D112', ''], ['D59', 'b'], ['D114', 'b'], ['D123', 'b']]) {
+    const order = orderWith({ genre: 'interdiction', difficulty: 'hard', seed, objective: { kind: 'convoy' }, extras, players });
+    const first = play(order, syria).after, [decoy] = inSlot(first, 'decoy');
+    const kept = apply(first, [{ op: 'set_group', input: { groupId: decoy.id, locked: true } }], syria);
+    const { after } = play({ ...order, seed: seed + then }, syria, kept);
+    assert.ok(groups(after).some((g) => g.id === decoy.id));
+  }
 });

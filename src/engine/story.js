@@ -126,8 +126,9 @@ export function timeFlights(world, { story }, flights) {
   const hunters = flights.filter((f) => f.role === 'sead');
   const isFirst = (f) => !hunters.length || hunters.includes(f);
   const homeS = ({ overS, category, route }) => overS + (route.minutes - route.minutesToObjective + SESSION[category].overMin) * 60;
-  return waitForOwnHours(flights, (isCounted) => {
-    const firstS = Math.max(story.meeting ? story.meeting.atS : 0, ...flights.filter((f) => isFirst(f) && isCounted(f)).map(naturalS));
+  return waitForOwnHours(flights, (isCounted, isAlone) => {
+    const meetsS = story.meeting && !isAlone ? story.meeting.atS : 0;
+    const firstS = Math.max(meetsS, ...flights.filter((f) => isFirst(f) && isCounted(f)).map(naturalS));
     return { atS: firstS, flights: flights.map((f) => {
       const wantedS = isFirst(f) ? firstS : firstS + AFTER_HUNTERS_S;
       return { ...f, overS: Math.max(naturalS(f), wantedS), ...(!isCounted(f) && naturalS(f) > wantedS && { isBehind: true }) };

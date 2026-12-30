@@ -1,0 +1,163 @@
+/** The frequency of a flight and the channel that follows it, as in the DCS editor; what somebody set himself stays, and is said. */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { check } from '../../../src/core/checks.js';
+import { radiosOf } from '../../../src/core/equipment.js';
+import { openMiz } from '../../../src/core/miz.js';
+import { hasChannelFor, isSameMhz, radiosOfFlight } from '../../../src/core/radios.js';
+import { groupById, groups } from '../../../src/core/views.js';
+import { smallStore, tables } from './helpers.js';
+
+const flightOf = (type, more = {}) => ({
+  ...{
+    side: 'blue',
+    country: 'CJTF Blue',
+    type,
+    count: 2,
+    player: true,
+    start: 'air',
+    pos: { x: 1000, y: 2000 },
+    route: [{ pos: { x: 9000, y: 2000 } }],
+  },
+  ...more,
+});
+/** What the players find on the channels that follow their flight, by radio. */
+const tiedIn = (state, id) =>
+  radiosOfFlight(state, tables, id).aircraft.map(({ radios }) =>
+    Object.fromEntries(radios.flatMap(({ radio, channels }) => channels.filter(({ tied }) => tied).map(({ mhz }) => [radio, mhz]))),
+  );
+const apart = (state) => check(state, { terrain: null, tables }).find(({ code }) => code === 'CHANNEL_APART');
+
+test('the channel that DCS ties to the flight has its frequency from the start, and follows it', async () => {
+  const { store, does } = await smallStore();
+  const { groupId } = does('add_flight', flightOf('Mi-24P'));
+  assert.deepEqual(tiedIn(store.state, groupId), [{ 1: 251 }, { 1: 251 }]);
+  const before = store.state;
+  does('set_group', { groupId, frequencyMhz: 251.5 });
+  assert.deepEqual(tiedIn(store.state, groupId), [{ 1: 251.5 }, { 1: 251.5 }]);
+  const [{ radios }] = radiosOfFlight(store.state, tables, groupId).aircraft;
+  assert.deepEqual([radios[0].channels[0].shown, radios[0].channels[1].mhz], [0, 135], 'the cockpit calls it 0, and the next one stays');
+  assert.equal(apart(store.state).state, 'good');
+  store.undo();
+  assert.equal(store.state, before, 'one step');
+});
+
+test('it is not the same radio for every type, and one follows only where it can be set', async () => {
+  const { store, does } = await smallStore();
+  const after = (type, ...all) => {
+    const { groupId } = does('add_flight', flightOf(type, { count: 1 }));
+    return all.map((frequencyMhz) => {
+      does('set_group', { groupId, frequencyMhz });
+      return tiedIn(store.state, groupId)[0];
+    });
+  };
+  assert.deepEqual(after('A-10C', 270), [{ 2: 270 }]);
+  // one radio of the F-16 has the high band, the other the low one
+  assert.deepEqual(after('F-16C_50', 290, 130, 291), [
+    { 1: 290, 2: 127 },
+    { 1: 305, 2: 130 },
+    { 1: 291, 2: 127 },
+  ]);
+  assert.deepEqual(after('F-14B', 260), [{}], 'DCS ties nothing for a Tomcat');
+  assert.equal(apart(store.state).state, 'good');
+});
+
+test('a channel that somebody set stays; it is said, with what puts it right', async () => {
+  const { store, does } = await smallStore();
+  const { groupId, unitIds } = does('add_flight', flightOf('Mi-24P'));
+  does('set_radio', { unitIds: [unitIds[1]], radio: 1, channels: [{ channel: 1, mhz: 140, name: 'Tower' }] });
+  does('set_group', { groupId, frequencyMhz: 260 });
+  assert.deepEqual(tiedIn(store.state, groupId), [{ 1: 260 }, { 1: 140 }]);
+  const { state, severity, params, refs } = apart(store.state),
+    [{ fix, ...said }] = params.found;
+  assert.deepEqual([state, severity, refs], ['toSee', 'warning', [{ kind: 'group', id: groupId }]]);
+  assert.deepEqual(said, { name: groupById(store.state, groupId).name, frequencyMhz: 260, mhz: 140, channel: 0 });
+  assert.deepEqual(fix.input.unitIds, [unitIds[1]]);
+  does(fix.op, fix.input);
+  assert.deepEqual(tiedIn(store.state, groupId), [{ 1: 260 }, { 1: 260 }]);
+  assert.equal(apart(store.state).state, 'good');
+  does('set_group', { groupId, frequencyMhz: 261 });
+  assert.deepEqual(tiedIn(store.state, groupId), [{ 1: 261 }, { 1: 261 }], 'and it follows again');
+});
+
+test('a player who takes a seat, one more aircraft and another type have the frequency of their flight', async () => {
+  const { store, does } = await smallStore();
+  const { groupId, unitIds } = does('add_flight', flightOf('Mi-24P', { count: 1, player: false }));
+  does('set_group', { groupId, frequencyMhz: 263 });
+  assert.deepEqual(radiosOfFlight(store.state, tables, groupId), {
+    flightMhz: 263,
+    aircraft: [{ id: unitIds[0], type: 'Mi-24P', player: false, radios: [] }],
+    shared: [],
+  });
+  does('set_unit', { unitId: unitIds[0], skill: 'Client' });
+  assert.deepEqual(tiedIn(store.state, groupId), [{ 1: 263 }]);
+  does('set_unit', { unitId: unitIds[0], type: 'UH-1H' });
+  assert.deepEqual([groupById(store.state, groupId).frequencyMhz, tiedIn(store.state, groupId)], [263, [{ 1: 263 }]]);
+  does('add_unit', { groupId });
+  assert.deepEqual(tiedIn(store.state, groupId), [{ 1: 263 }, { 1: 263 }]);
+});
+
+test('what a flight has in all of its aircraft: a frequency that one of them lacks is not there', async () => {
+  const { store, does } = await smallStore();
+  const { groupId, unitIds } = does('add_flight', flightOf('Mi-24P')),
+    has = (mhz) => hasChannelFor(store.state, tables, groupId, mhz);
+  does('set_radio', { unitIds, radio: 1, channels: [{ channel: 2, mhz: 264 }] });
+  assert.deepEqual([has(264), has(264.0001), has(251), has(265)], [true, true, true, false]);
+  does('set_radio', { unitIds: [unitIds[0]], radio: 1, channels: [{ channel: 2, mhz: 270 }] });
+  assert.equal(has(264), false);
+  // on another channel, it is there all the same
+  does('set_radio', { unitIds: [unitIds[0]], radio: 1, channels: [{ channel: 9, mhz: 264 }] });
+  assert.equal(has(264), true);
+  const { shared } = radiosOfFlight(store.state, tables, groupId);
+  assert.deepEqual(
+    [...shared].sort((a, b) => a - b),
+    shared,
+  );
+  assert.equal(new Set(shared).size, shared.length);
+});
+
+test('of a type that our tables do not know, nobody can tell', async () => {
+  const { store, does } = await smallStore();
+  const { groupId } = does('add_flight', flightOf('Mi-24P'));
+  const { 'Mi-24P': _, ...types } = tables.aircraft.types,
+    fewer = { ...tables, aircraft: { ...tables.aircraft, types } };
+  assert.equal(radiosOfFlight(store.state, fewer, groupId).shared, null);
+  assert.equal(hasChannelFor(store.state, fewer, groupId, 251), null);
+});
+
+test('the channel that follows is one of its radio, for every type', () => {
+  const all = Object.keys(tables.equipment.radios).flatMap((type) => radiosOf(tables, type).map((radio) => ({ type, ...radio })));
+  assert.deepEqual(
+    all.filter(({ tied, channels }) => tied !== null && !Object.hasOwn(channels, tied)),
+    [],
+  );
+  assert.ok(all.filter(({ tied }) => tied !== null).length > 40);
+});
+
+const folder = process.env.MG_PRIVATE_MISSIONS;
+test(
+  'real missions: the channel that we say follows the flight does so',
+  { skip: !folder && 'MG_PRIVATE_MISSIONS is not set' },
+  async () => {
+    const wrong = new Set(),
+      seen = new Set();
+    for (const name of fs.readdirSync(folder).filter((file) => file.endsWith('.miz'))) {
+      const state = await openMiz(new Uint8Array(fs.readFileSync(path.join(folder, name))));
+      for (const { id, players, units } of groups(state)) {
+        if (!players || !tables.aircraft.types[units[0].type]) continue;
+        const { flightMhz, aircraft } = radiosOfFlight(state, tables, id);
+        for (const { type, radios } of aircraft)
+          for (const { bandsMhz, channels } of radios ?? [])
+            for (const { mhz } of channels.filter(({ tied }) => tied)) {
+              if (bandsMhz.length && !bandsMhz.some(([low, high]) => flightMhz >= low && flightMhz <= high)) continue;
+              seen.add(type);
+              if (!isSameMhz(mhz, flightMhz)) wrong.add(type);
+            }
+      }
+    }
+    assert.deepEqual([...wrong], []);
+    assert.ok(seen.size >= 5);
+  },
+);

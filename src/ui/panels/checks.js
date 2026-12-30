@@ -4,6 +4,7 @@ import { loadTables } from '../../core/tables.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { section } from '../kit.js';
+import { act } from './run.js';
 import { groupOfRef, groupTitle } from '../titles.js';
 import { written } from '../refusals.js';
 import { untoldIn } from '../told.js';
@@ -57,6 +58,8 @@ function line(app, { code, state, why, params, refs }) {
   return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, el('span', {}, wrongText({ code, params })),
     el('span', { class: 'mg-links' }, ...distinctGroups(app.store.state, refs).slice(0, 4).map(group => el('button', { type: 'button',
       class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group))),
+      first.fix && el('button', { type: 'button', class: 'mg-link', name: `check.fix.${code}`,
+        onclick: () => act(app, first.fix.op, first.fix.input, 'op.fix') }, t(`check.${code}.fix`, written(first))),
       first.sentenceId && el('button', { type: 'button', class: 'mg-link', name: 'check.sentence',
         onclick: () => openById(app, first.sentenceId) }, t('check.sentence'))));
 }

@@ -1,12 +1,13 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
-import { minutesOf } from '../../core/player-checks.js';
+import { timesOf } from '../../core/session.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
 import { storyOf, toldHour } from '../../export/story.js';
 import { teamOf } from '../../core/team.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
+import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, note, notice, section } from '../kit.js';
 import { warningText } from '../refusals.js';
 import { isInSight, mode, setMode, showOnMap } from '../rp.js';
@@ -168,7 +169,7 @@ function wayThere(state, all, objective) {
   const first = main ?? all.find(({ players }) => players > 0);
   if (!objective || !first) return null;
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
-  return { distanceM: distance(first, objective), minutes: there > 0 ? minutesOf(first.route.slice(0, there + 1)) : null,
+  return { distanceM: distance(first, objective), minutes: there > 0 ? timesOf(first.route.slice(0, there + 1)).flownMin : null,
     base: loadTables().theatres.theatres[state.theatre]?.airports[first.route[0]?.airbaseId] };
 }
 
@@ -298,12 +299,11 @@ function drawing({ html }) {
 function filePart(app, theirs, search, row) {
   const lists = el('div', {});
   const draw = () => {
-    const words = search.text.trim().toLowerCase();
-    const found = words ? theirs.filter(group => `${group.name} ${composition(group)}`.toLowerCase().includes(words)) : theirs;
+    const found = foundGroups(search.text, theirs);
     const of = (side, kind) => found.filter(group => group.side === side && KINDS[group.category] === kind);
     lists.replaceChildren(...SIDES.flatMap(side => ['vehicle', 'static', 'air', 'ship']
-      .map(kind => kindPart(app, of(side, kind), { side, kind, open: Boolean(words) }, row))).filter(Boolean),
-    found.length ? '' : note(t('list.nothingFound')));
+      .map(kind => kindPart(app, of(side, kind), { side, kind, open: Boolean(search.text.trim()) }, row))).filter(Boolean),
+    found.length ? '' : note(nothingFound(wordsOfGroups(theirs))));
   };
   const field = el('input', { type: 'search', name: 'search', placeholder: t('list.search'), 'aria-label': t('list.search'),
     autocomplete: 'off',
