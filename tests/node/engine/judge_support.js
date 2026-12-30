@@ -13,6 +13,8 @@ const BY_EYE = /Chaparral|Avenger|Linebacker|Strela|[Ss]tinger|Igla|manpad/;
 const LOST = ['NO_STAND', 'NOT_FLYABLE', 'NOT_FOUND', 'ENEMY_BASE'];
 /** How far from what its flight strikes a patrol may turn, and how far from its hunting ground a hunter may. */
 const [COVERS_M, HUNTS_M, BESIDE_M] = [75000, 110000, 7000];
+/** This near, a patrol covers it, whoever says that it does not. */
+const COVERED_M = 14000;
 /** The circle of a site starts from its outermost piece, and not from its middle. */
 const RIM_M = 1500;
 /** Two that do the same are either this far apart, or at heights this far apart. */
@@ -35,13 +37,15 @@ export function judgeSupport({ after }, order, result, { terrain, tables }) {
   const at = (i) => bySlot.get(`flight${i + 1}`);
   const isWithout = (type) => result.refused.some(({ code, params }) => code === 'FLIGHT_WITHOUT' && params.what === 'flight'
     && type) || told('NO_STAND', type);
-  const context = { say, told, all, objective, tables };
+  const late = new Set(result.refused.filter(({ code }) => code === 'SUPPORT_LATE').map(({ params }) => params.name));
+  const context = { say, told, all, objective, tables, late };
   for (const i of supports) {
     const support = at(i), served = at(asked[i].for);
     if (!support) {
       if (served && !isWithout(asked[i].type)) say('S1 it does not come, and nothing says so', asked[i].type);
       if (!served && !told('SUPPORT_GONE') && !isWithout(asked[i].type)) say('S1 gone with its flight, and nothing says so', asked[i].type);
     } else if (!served) say('S1 it serves a flight that is not there', support.name);
+    else if (isLeft(support, served, result)) lookLeft(support, served, context);
     else if (support.forId !== served.group.id) say('S1 it does not say whom it serves', support.name);
     else look(support, served, context);
   }
@@ -50,17 +54,34 @@ export function judgeSupport({ after }, order, result, { terrain, tables }) {
   return wrong;
 }
 
+const isLeft = ({ name }, served, { refused }) => refused.some(({ code, params }) => code === 'SUPPORT_KEPT' && params.name === name
+  && params.flight === served.name);
+const middleOf = ({ group: { route }, key }) => ({ x: (route[key].x + route[key + 1].x) / 2, y: (route[key].y + route[key + 1].y) / 2 });
+/** Where the flight that is served does its part: over what it strikes, or where it holds when its author sends it there. */
+const placeOf = (served, { all, objective }) => served.over ?? all.find(({ id }) => id === served.targetId)
+  ?? (['cap', 'sead'].includes(served.role) && (served.group.meta.touched || served.group.meta.locked) ? middleOf(served) : objective);
+
+/** One that is said to serve nobody any more: somebody holds it, nothing says that it serves, and it is no use to that flight indeed. */
+function lookLeft(support, served, context) {
+  const { say } = context, { role, name, group, onStationS, untilS } = support, place = placeOf(served, context);
+  if (!(group.meta.touched || group.meta.locked)) say('S7 nobody holds it, and it leaves its flight', name);
+  if (support.forId !== undefined) say('S7 it is said to serve a flight that it leaves', name);
+  const isThere = onStationS <= served.onStationS && untilS > served.onStationS;
+  if (role === 'cap' && isThere && distance(middleOf(support), place) < COVERED_M) say('S7 it covers it all the same', name);
+}
+
 function look(support, served, context) {
-  const { role, name, onStationS, untilS } = support, { say, objective, told, all } = context;
-  const place = served.over ?? all.find(({ id }) => id === served.targetId) ?? objective;
+  const { role, name, onStationS, untilS } = support, { say, told } = context;
+  const place = placeOf(served, context);
   if (role === 'escort') return lookBeside(support, served, context);
   // over its place at its hour, from a few minutes before
+  const isLate = context.late.has(name);
   const isInAHurry = support.startS < 2 * MIN || told('OWN_HOUR'), beforeS = served.onStationS - onStationS;
-  if (beforeS < 4.9 * MIN && !isInAHurry) say(`S2 ${role} comes too late`, name, beforeS / MIN);
+  if (beforeS < -MIN / 2 && !isLate) say(`S2 ${role} is there after its flight, and nothing says so`, name, beforeS / MIN);
+  if (beforeS < 4.9 * MIN && !isInAHurry && !isLate) say(`S2 ${role} comes too late`, name, beforeS / MIN);
   if (untilS < served.onStationS + 3.9 * MIN) say(`S2 ${role} leaves too soon`, name, (untilS - served.onStationS) / MIN);
   if (beforeS > 45 * MIN) say(`S2 ${role} is there long before`, name, beforeS / MIN);
-  const station = support.group.route[support.key], turns = support.group.route[support.key + 1];
-  const middle = { x: (station.x + turns.x) / 2, y: (station.y + turns.y) / 2 };
+  const middle = middleOf(support);
   const awayM = Math.round(distance(middle, place));
   if (role === 'cap' && awayM > COVERS_M && !told('NO_FREE_SKY')) say('S3 too far to cover it', name, awayM);
   if (role === 'sead') lookHunt(support, served, context, middle);

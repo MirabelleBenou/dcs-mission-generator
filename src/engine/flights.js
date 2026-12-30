@@ -8,6 +8,7 @@ import { airfieldsNearest, asBase, neighboursOf, roomAt } from './bases.js';
 import { PAD_PLACES, groundOf } from './farp.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
+import { elsewhere, isKept, withOwnWay } from './kept.js';
 import { deeperThan } from './line.js';
 import { rowFrom } from './pads.js';
 import { planRoute } from './route.js';
@@ -161,7 +162,13 @@ export function settleFlights(world, scene) {
     settle(flight, wanted, neighboursOf(world, wanted, scene.objective, flight));
   });
   // whoever serves one of them comes after it: without it, there is nobody to serve
-  const ownPlace = (flight) => settle(flight, flight.base, airfieldsNearest(world, scene, flight));
+  const ownPlace = (flight) => settle(flight, flight.base, airfieldsNearest(world, sceneOf(flight), flight));
+  /** Whoever serves a flight that its author sends elsewhere leaves from near there. */
+  const sceneOf = ({ serves }) => {
+    const served = settled.find(({ slot }) => slot === serves);
+    const place = served && isKept(served) ? elsewhere(withOwnWay(world, served, scene.objective, [])) : null;
+    return place ? { base: served.base, objective: { ...scene.objective, ...place } } : scene;
+  };
   others.filter((flight) => !flight.serves).forEach(ownPlace);
   const serving = others.filter((flight) => flight.serves);
   const { flights: theirs, refused: gone } = withTheirs([...settled, ...serving]);

@@ -55,9 +55,11 @@ export const REASONS = {
   HUNTS_FIRST: [],
   OPENS_THE_WAY: ['minutes'],
   KEEPS_THE_SKY: ['distanceM', 'headingDeg'],
+  KEEPS_THE_SKY_OF: ['distanceM', 'headingDeg'],
   HUNTS_FROM: ['distanceM'],
   GOES_WITH: [],
   ON_STATION: ['before', 'after'],
+  ON_STATION_AT: ['fromS', 'untilS'],
   SILENCED_BEFORE: ['distanceM'],
   FORWARD_PAD: ['distanceM'],
 };
@@ -65,7 +67,7 @@ export const REASONS = {
 /** Why something was not placed, or what the players should know before they fly. */
 export const REFUSALS = [
   'BAD_ORDER', 'GENRE_NOT_YET', 'NO_TERRAIN', 'NO_BASE', 'NO_PLACE', 'NO_BRIDGE', 'NO_BUILDING', 'NO_AIRFIELD', 'NO_ROAD', 'NO_STAND',
-  'NOT_FLYABLE', 'ENEMY_BASE', 'SUPPORT_GONE',
+  'NOT_FLYABLE', 'ENEMY_BASE', 'SUPPORT_GONE', 'SUPPORT_KEPT', 'SUPPORT_LATE',
   'NOT_FOUND', 'TARGET_FRIENDLY', 'OBJECTIVE_FLIES', 'BUDGET_SPENT', 'NOT_IN_SERVICE', 'BASE_UNDER_THREAT', 'TOO_FAR_FOR_SESSION',
   'INITIAL_POINT_UNDER_FIRE', 'WAY_OUT_UNDER_FIRE', 'WAY_UNDER_FIRE', 'ROUTE_KEPT', 'OBJECTIVE_NEUTRAL', 'FAR_FROM_ASKED',
   'ENEMY_BASES_TOO_FAR', 'OBJECTIVE_ON_OUR_SIDE', 'FRIENDS_ACROSS_THE_LINE', 'BASE_ACROSS_THE_LINE', 'AIRFIELDS_ACROSS_THE_LINE',
@@ -220,7 +222,8 @@ export const whyPad = (world, { base, objective }) => [
 
 export const whyFighters = (scene, flight) => [because('ACROSS_YOUR_AXIS', { distanceM: round(distance(scene.objective, flight.centre)) })];
 
-export function whyRoute(flight, objective) {
+/** @param {number} startS the hour at which the mission starts */
+export function whyRoute(flight, objective, startS) {
   const { route, base, wantedBase, overS, role, hiddenDeg } = flight;
   return [
     ...(wantedBase ? [because('OTHER_BASE', { wanted: nameOf(wantedBase), base: nameOf(base) })] : []),
@@ -232,20 +235,25 @@ export function whyRoute(flight, objective) {
     ...(hiddenDeg >= HIDDEN_FROM_DEG ? [because('HIDDEN_BY_GROUND', { horizonDeg: round(hiddenDeg) })] : []),
     ...(role === 'sead' ? [because('HUNTS_FIRST')] : []),
     ...(overS === undefined ? [] : [because('OVER_AT', { minutes: minutesOf(overS) })]),
-    ...whyInTeam(flight, objective),
+    ...whyInTeam(flight, objective, startS),
   ];
 }
 
-/** What a flight does for the others, and when, counted from the hour of the main ones. */
-function whyInTeam({ part, target, hours, route }, objective) {
+/** Further than this from H, or all on one side of it, a station is told by the clock. */
+const NEAR_H_MIN = 60;
+
+/** What a flight does for the others, and when, counted from the hour of the main ones. `around`: whom it serves is sent elsewhere. */
+function whyInTeam({ part, target, hours, route, around }, objective, startS) {
   if (!hours || part === 'main') return [];
   const [before, after] = [minutesOf(hours.objectiveS - hours.onStationS), minutesOf(hours.untilS - hours.objectiveS)];
   if (part === 'attack') return [because('OPENS_THE_WAY', { minutes: before })];
   if (part === 'escort') return [because('GOES_WITH')];
   const [a, b] = [route.points[route.key], route.points[route.last]];
   const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  const { distanceM, headingDeg } = fromObjective(objective, middle).params;
-  const place = part === 'cap' ? [because('KEEPS_THE_SKY', { distanceM, headingDeg })]
+  const { distanceM, headingDeg } = fromObjective(around ?? objective, middle).params;
+  const place = part === 'cap' ? [because(around ? 'KEEPS_THE_SKY_OF' : 'KEEPS_THE_SKY', { distanceM, headingDeg })]
     : target ? [because('HUNTS_FROM', { distanceM: round(distance(target, middle)) })] : [];
-  return [...place, because('ON_STATION', { before, after })];
+  const isNearH = [before, after].every((minutes) => minutes >= 0 && minutes <= NEAR_H_MIN);
+  return [...place, isNearH ? because('ON_STATION', { before, after })
+    : because('ON_STATION_AT', { fromS: startS + hours.onStationS, untilS: startS + hours.untilS })];
 }
