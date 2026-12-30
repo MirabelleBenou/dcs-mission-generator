@@ -69,7 +69,7 @@ python3 -B build_mission_generator.py --mp ../mission-plan --check              
 python3 -B build_mission_generator.py --mp ../mission-plan --offline ../out     # writes the offline pages, outside the repository
 ```
 
-Tests: `node --test 'tests/node/**/*.test.js'`, then `MG_MP=../mission-plan python3 -m pytest tests/` with `pytest`, `playwright` and its Chromium, and `lupa`.
+Tests: `node --test 'tests/node/**/*.test.js'`, then `MG_MP=../mission-plan python3 -m pytest tests/` with `pytest`, `playwright` and its Chromium, and `lupa`. The action Tests plays the browser ones in three parts: a new file of `tests/browser` is named in `tools/test_parts.py`.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) says how the code is laid out and what the parts promise each other; [CHANGELOG.md](CHANGELOG.md) says what changed and how versions are numbered.
 
