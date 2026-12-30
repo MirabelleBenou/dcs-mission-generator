@@ -76,10 +76,12 @@ function look(support, served, context) {
   if (role === 'escort') return lookBeside(support, served, context);
   // over its place at its hour, from a few minutes before
   const isLate = context.late.has(name);
-  const isInAHurry = support.startS < 2 * MIN || told('OWN_HOUR'), beforeS = served.onStationS - onStationS;
+  const isInAHurry = support.startS < MIN || told('OWN_HOUR'), beforeS = served.onStationS - onStationS;
   if (beforeS < -MIN / 2 && !isLate) say(`S2 ${role} is there after its flight, and nothing says so`, name, beforeS / MIN);
   if (beforeS < 4.9 * MIN && !isInAHurry && !isLate) say(`S2 ${role} comes too late`, name, beforeS / MIN);
   if (untilS < served.onStationS + 3.9 * MIN) say(`S2 ${role} leaves too soon`, name, (untilS - served.onStationS) / MIN);
+  const isHis = served.group.meta.touched || served.group.meta.locked;
+  if (isHis && untilS > served.onStationS + 25 * MIN) say(`S2 ${role} stays long after`, name, (untilS - served.onStationS) / MIN);
   if (beforeS > 45 * MIN) say(`S2 ${role} is there long before`, name, beforeS / MIN);
   const middle = middleOf(support);
   const awayM = Math.round(distance(middle, place));

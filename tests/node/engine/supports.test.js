@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lettersOf } from '../../../src/core/letters.js';
 import { inRanks, teamOf } from '../../../src/core/team.js';
-import { groups } from '../../../src/core/views.js';
+import { clock, groups } from '../../../src/core/views.js';
 import { trainingFrom } from '../../../src/engine/training.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { exportPackage } from '../../../src/export/packages.js';
@@ -133,6 +133,86 @@ test('the next draw, and a training, keep to each flight its support', () => {
   assert.deepEqual(pairs(drawn({ ...lastForm(named), seed: 'NEXT' }, named).after), pairs(first));
   const made = trainingFrom(first, { terrain, tables, random: createRandom('training'), around: 'twin' });
   assert.deepEqual(pairs(made.state), pairs(first), JSON.stringify(made.problem));
+});
+
+// ---- somebody holds the flight that is served, or its support, and the next draw goes elsewhere
+
+const BOMBERS = ['F-100D', 'F-4E-45MC', 'Mi-24P', 'A-10A'], FAR = Array.from({ length: 8 }, (_, i) => i);
+const middleOf = ({ x: a, y: b }, { x, y }) => ({ x: (a + x) / 2, y: (b + y) / 2 });
+const apartM = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/** A flight with its cover and its hunter; `hold` does something to it, or to them; then another draw, that everybody judges. */
+function drawnAgain(i, hold) {
+  const first = drawn(orderOf({ side: 'blue', seed: `V${i}` }, [[card(BOMBERS[i % 4]), 'cap', 'sead']])).after, team = teamIn(first);
+  const cover = team.find(({ role }) => role === 'cap'), held = apply(first, hold(cover), terrain);
+  const { after, result } = drawn({ ...lastForm(held), seed: `V${i}b` }, held), again = teamIn(after);
+  return { after, result, first: cover, cover: again.find(({ role }) => role === 'cap'), flown: again.find(({ group }) => group.players) };
+}
+const locked = ({ id }) => [{ op: 'lock_groups', input: { groupIds: [id], locked: true } }];
+const moved = ({ id, route }) => [{ op: 'move_waypoint', input: { groupId: id, index: 1, to: { x: route[1].x + 3000, y: route[1].y } } }];
+
+test('the support of a flight that somebody holds goes where that one goes, and not to the new objective', () => {
+  let wentElsewhere = 0;
+  for (const i of FAR) for (const hold of [locked, moved]) {
+    const { after, result, cover, flown } = drawnAgain(i, ({ served }) => hold(served));
+    const goal = flown.group.route.find(({ name }) => ['OBJ', 'TGT'].includes(name));
+    const middle = middleOf(cover.group.route[cover.key], cover.group.route[cover.key + 1]);
+    assert.equal(cover.served.id, flown.group.id);
+    assert.ok(apartM(middle, goal) < 75000, `${i}: ${Math.round(apartM(middle, goal))} m from what its flight goes for`);
+    if (!result.refused.some(({ code }) => code === 'KEPT_ELSEWHERE')) continue;
+    wentElsewhere += 1;
+    assert.ok(cover.group.meta.why.some(({ code }) => code === 'KEEPS_THE_SKY_OF'));
+    assert.ok(cover.onStationS < flown.onStationS && cover.untilS > flown.onStationS, `${i}: at its hour`);
+    assert.ok(apartM(after.meta.generator.summary.objective, goal) > 3000);
+  }
+  assert.ok(wentElsewhere >= FAR.length, `${wentElsewhere}`);
+});
+
+test('a cover that somebody holds no longer covers a flight that goes elsewhere: that is said, and nothing says the contrary', () => {
+  let left = 0;
+  for (const i of FAR) {
+    const { after, result, first, flown } = drawnAgain(i, ({ group }) => locked(group));
+    const said = result.refused.find(({ code }) => code === 'SUPPORT_KEPT'), cover = teamIn(after).find(({ group }) => group.id === first.group.id);
+    assert.equal(cover.served === null, Boolean(said), String(i));
+    const { lines } = writeBriefing(after, { lang: 'fr' }).sections.find(({ id }) => id === 'team');
+    assert.equal(lines.some(({ text }) => text.startsWith(cover.group.name) && text.includes('couverture de')), !said);
+    if (!said) continue;
+    left += 1;
+    assert.deepEqual(said.params, { name: cover.group.name, flight: flown.group.name, what: 'cap' });
+  }
+  assert.ok(left >= FAR.length / 2, `${left}`);
+});
+
+test('a cover that is there after its flight is told so, and a station far from H is told by the clock', () => {
+  const form = orderOf({ side: 'blue', seed: 'hr5' }, [[card('F-100D'), 'cap'], [card('A-10A'), 'cap']]), { after } = drawn(form);
+  const { served } = teamIn(after).find(({ role }) => role === 'cap');
+  const later = (id, startS) => [{ op: 'set_start', input: { groupId: id, start: 'parkingCold', startS } }];
+  const held = apply(after, later(served.id, 3600), terrain), again = drawn({ ...lastForm(held), seed: 'hr5b' }, held).after;
+  const there = teamIn(again).find((one) => one.served?.id === served.id), { startS } = clock(again);
+  const why = there.group.meta.why.find(({ code }) => code.startsWith('ON_STATION'));
+  assert.deepEqual(why, { code: 'ON_STATION_AT', params: { fromS: startS + there.onStationS, untilS: startS + there.untilS } });
+  assert.ok(teamIn(again).every((one) => one.group.meta.why.every(({ params }) => !(params?.before < 0 || params?.after < 0))));
+  // these start an hour after everybody, and stay where they are: too late, or for nobody any more when the objective is no longer there
+  const said = FAR.map((i) => {
+    const { result, first } = drawnAgain(i, ({ group }) => [...later(group.id, 3600), ...locked(group)]);
+    return result.refused.find(({ code, params }) => ['SUPPORT_LATE', 'SUPPORT_KEPT'].includes(code) && params.name === first.group.name);
+  });
+  assert.ok(said.every(Boolean) && said.some(({ code, params }) => code === 'SUPPORT_LATE' && params.minutes > 30), JSON.stringify(said));
+});
+
+test('nobody finds the objective from the racetracks: they lean, and two of them do not cross on it', () => {
+  const { flights } = engineOrder(orderOf({ side: 'blue' }, [[card('F-4E-45MC'), 'cap', 'sead'], [card('A-10A'), 'cap']]), blank()).players;
+  const off = Array.from({ length: 24 }, (_, i) => {
+    const { after } = play({ ...engineOrder(orderOf({ side: 'blue', seed: `T${i}` }, [[card('F-4E-45MC')]]), blank()), players: { flights } }, terrain);
+    const { objective } = after.meta.generator.summary, tracks = teamIn(after).filter(({ role }) => role === 'cap').map(({ group, key }) => {
+      const [a, b] = [group.route[key], group.route[key + 1]], metres = apartM(a, b), middle = middleOf(a, b);
+      return { ...middle, ahead: ((objective.x - middle.x) * (b.x - a.x) + (objective.y - middle.y) * (b.y - a.y)) / metres,
+        metres: apartM(objective, middle) };
+    });
+    // the angle between the way to the objective and the straight across of each racetrack
+    return tracks.map(({ ahead, metres }) => Math.asin(Math.abs(ahead) / metres) * 180 / Math.PI);
+  }).flat();
+  assert.ok(off.length >= 40 && off.every((deg) => deg < 62), off.map(Math.round).join());
+  assert.ok(off.filter((deg) => deg > 10).length > off.length / 2, off.map(Math.round).join());
 });
 
 // ---- the judge must see what is wrong too

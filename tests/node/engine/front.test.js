@@ -2,6 +2,7 @@
  * The line that parts the two sides. On a map that has one, the draws are judged by `judge_front.js`; on one that has none, they are what
  * they were before there was any line: the prints of tests/fixtures/engine/draws_without_a_line.json were taken then. A change of the
  * generator that is meant to change the draws takes them again: MG_TAKE_PRINTS=1 node --test tests/node/engine/front.test.js
+ * `changedByTracks` are those that the racetracks changed when they began to lean, with the print of before: a team keeps the sky in each.
  * `changedByRunways` are those that the length of the runways changed, with the print of before and the airfield that was too short.
  */
 import assert from 'node:assert/strict';
@@ -63,6 +64,16 @@ test('the length of the runways only changed the draws that had one too short fo
     const [genre, i] = draws.split(' '), lengthM = longestRunwayM(terrain.airfields.find(({ name }) => name === airfield));
     assert.notEqual(Syria[genre][i], was, draws);
     assert.ok(lengthM > 0 && lengthM < tables.threatWeights.runwayM.usual, `${draws}: ${airfield}, ${lengthM} m`);
+  }
+});
+
+test('the racetracks that lean only changed the draws where a flight keeps the sky', ofSyria, () => {
+  const { Syria, changedByTracks } = JSON.parse(readFileSync(PRINTS, 'utf8')), changed = Object.entries(changedByTracks);
+  assert.equal(changed.length, 24);
+  for (const [draws, was] of changed) {
+    const [genre, i] = draws.split(' '), { flights } = orderNumber(genre, Number(i)).players;
+    assert.notEqual(Syria[genre][i], was, draws);
+    assert.ok(flights.some(({ role }) => role === 'cap'), draws);
   }
 });
 

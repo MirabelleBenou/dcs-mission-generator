@@ -95,18 +95,18 @@ export function planSead(random, need) {
   return bestTrack(need, SEAD.widerBy.length, (stage) => {
     const heading = home + between(random, -SEAD.spreadDeg, SEAD.spreadDeg) * SEAD.widerBy[stage];
     if (!stage && axesDeg.some((deg) => angleBetween(heading, deg) < SEAD.offAxisDeg)) return null;
-    const metres = hasTarget ? Math.max(SEAD.leastM, target.reachM) + between(random, ...SEAD.beyondM)
-      : between(random, ...SEAD.withoutTargetM);
+    const [reachM, [leastM, mostM]] = hasTarget ? [Math.max(SEAD.leastM, target.reachM), SEAD.beyondM] : [0, SEAD.withoutTargetM];
+    const beyondM = between(random, leastM, mostM);
     const track = leaning(random, { acrossDeg: heading + 90, legM: between(random, ...SEAD.legM) });
-    // its nearest end is as far as the whole of it would be, were it straight across
+    // its nearest end stays out of there too, and the whole of it no further than it has to be: the others wait for them
     const nearerM = track.legM / 2 * Math.sin(angleBetween(track.acrossDeg, heading + 90) * Math.PI / 180);
-    return { ...track, centre: travel(travel(target, heading, metres + nearerM), track.acrossDeg, track.slideM) };
+    return { ...track, centre: travel(travel(target, heading, reachM + Math.max(beyondM, leastM + nearerM)), track.acrossDeg, track.slideM) };
   });
 }
 
 /** The same racetrack, at an angle and a little to one side of what it is there for: `LEANS`. */
 function leaning(random, { centre, acrossDeg, legM }) {
-  const leansDeg = acrossDeg + between(random, -LEANS.deg, LEANS.deg), slideM = between(random, -LEANS.slide, LEANS.slide) * legM;
+  const slideM = between(random, -LEANS.slide, LEANS.slide) * legM, leansDeg = acrossDeg + between(random, -LEANS.deg, LEANS.deg);
   return { ...(centre && { centre: travel(centre, leansDeg, slideM) }), acrossDeg: leansDeg, legM, slideM };
 }
 

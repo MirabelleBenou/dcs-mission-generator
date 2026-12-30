@@ -203,8 +203,10 @@ function checkOrder({ team: { atS: H }, members, told, say }) {
   const hours = main.filter((m) => m.crew === 'ai').map((m) => m.atS);
   if (new Set(hours).size < hours.length || Math.max(...hours, H) > H + main.length * MIN) say('J4 over the objective', '', hours.join());
   const hasRotors = main.some((m) => m.group.category === 'helicopter');
+  // who serves a flight that somebody holds goes by its hour: `judge_support.js` looks at that
+  const isOfAnother = ({ forId }) => members.some(({ group: { id, meta } }) => id === forId && (meta.touched || meta.locked));
   // nobody waits for a flight whose own hour the session does not hold
-  members.filter((m) => !main.includes(m) && !m.lateS).forEach(({ name, role, onStationS, untilS, group }) => {
+  members.filter((m) => !main.includes(m) && !m.lateS && !isOfAnother(m)).forEach(({ name, role, onStationS, untilS, group }) => {
     const [from, until] = [(H - onStationS) / MIN, (untilS - H) / MIN];
     if (role === 'sead' && (from < 7.9 || until < 4.9 || until > 10.1)) say('J4 sead', name, `${from.toFixed(1)} ${until.toFixed(1)}`);
     if (role === 'cap' && (from < 7.9 || until < 4.9 || until > 20.1)) say('J4 cap', name, `${from.toFixed(1)} ${until.toFixed(1)}`);

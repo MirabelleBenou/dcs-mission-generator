@@ -111,7 +111,7 @@ function checkSky({ name, type, role, atS, onStationS, group, way, forId }, { ob
 }
 
 /** Never what sees with its eyes; never a gun, as long as missiles that a radar guides cover the objective or somebody's way. */
-function checkHunt({ name, type, role, atS, targetId, group }, { all, order, site, members, objective, told, tables, say }) {
+function checkHunt({ name, type, role, atS, targetId, group, forId }, { all, order, site, members, objective, told, tables, say }) {
   if (role !== 'sead' || atS !== undefined) return;
   const { units } = tables.threatWeights;
   const radarOf = (g) => Math.max(...g.units.map((u) => (!units[u.type]?.radarM || BY_EYE.test(u.type) ? 0
@@ -120,8 +120,11 @@ function checkHunt({ name, type, role, atS, targetId, group }, { all, order, sit
   const rank = told('NO_RADAR_TO_HUNT', type) || !hunted ? 0 : radarOf(hunted);
   if (!rank && !told('NO_RADAR_TO_HUNT', type)) say('K2 hunts what has no radar', name, hunted?.units.map((u) => u.type).join());
   if (rank === 2 || members.filter((m) => m.role === 'sead').length > 1) return;
-  const main = members.filter((m) => m.atS !== undefined && m.targetId === undefined);
-  const isWithin = (g, metres) => distance(g, objective) < metres || main.some((m) => m.way.places.some((p) => distance(p, g) < metres));
+  // one that serves a flight whose author sends it elsewhere hunts what threatens that one, and not what stands at the objective
+  const served = members.find((m) => m.group.id === forId), isElsewhere = Boolean(served) && served.atS === undefined
+    && (served.group.meta.touched || served.group.meta.locked);
+  const main = isElsewhere ? [served] : members.filter((m) => m.atS !== undefined && m.targetId === undefined);
+  const isWithin = (g, metres) => (!isElsewhere && distance(g, objective) < metres) || main.some((m) => m.way.places.some((p) => distance(p, g) < metres));
   const left = all.find((g) => g.side !== order.side && g.category === 'vehicle' && g !== group && !drives(g) && radarOf(g) === 2
     && isWithin(g, Math.max(...g.units.map((u) => units[u.type]?.rangeM ?? 0)) - 300));
   if (left) say('K2 leaves the radar', name, left.name);
