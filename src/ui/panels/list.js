@@ -85,7 +85,8 @@ export function allGroups(app, { search, unfolded, met, generator }) {
     several: isSeveral(app.session) };
   const row = group => groupRow(app, group, context);
   const unposed = generator ? unposedRows(app, generator) : [];
-  return [all.length > 1 && listHead(app, all), flights(app, ours, theirs, row, unposed), ...ROLES.map(role => rolePart(app, role, ours, context)),
+  return [all.length > 1 && listHead(app, all), flights(app, ours, theirs, row, unposed), ...ROLES.map(role => rolePart(app,
+    role, ours, context)),
     theirs.length > 0 && filePart(app, theirs, search, row)].filter(Boolean);
 }
 
@@ -211,8 +212,10 @@ function changeBase(app, generator, { index, n }) {
   generator.open();
   setTimeout(() => {
     const field = document.querySelector(`.mg-panel [name="order.base.${index}"]`);
-    field?.scrollIntoView({ block: 'center' });
-    field?.focus({ preventScroll: true });
+    // the list of the bases has a search: its button stands for the field, which is hidden
+    const box = field?.closest('.mg-field'), shown = box?.querySelector('button') ?? field;
+    box?.scrollIntoView({ block: 'center' });
+    shown?.focus({ preventScroll: true });
   }, 50);
 }
 

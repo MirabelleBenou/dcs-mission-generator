@@ -44,7 +44,7 @@ function ofName(name) {
 const atName = (name) => (/^Les? /.test(name) ? name.replace(/^Les /, 'aux ').replace(/^Le /, 'au ') : `à ${name}`);
 
 /** A heliport of DCS has a code for a name, « H FRG 39 »: it is said to be one. */
-const PAD = /^H [A-Z]{2,4} \d+$/;
+const PAD = /^H( [A-Za-z]+)? [A-Z]{3} \d+$/;
 const padded = (ways, french) => Object.fromEntries(Object.entries(ways).map(([way, say]) => [way, (name) => {
   if (!PAD.test(name ?? '')) return say(name);
   const before = french ? { of: 'de', from: 'de', at: 'à', to: 'à' } : { of: 'of', from: 'from', at: 'at', to: 'to' };

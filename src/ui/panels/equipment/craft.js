@@ -9,7 +9,7 @@ import { storeAt, storeSign } from './stores.js';
 import { drawInto } from './views.js';
 import { pointName } from './weapon_names.js';
 
-const GAP = 6, NAMED_PX = 96, FINGER_PX = 44, WIDEST_PX = 168, WIDE_PX = 600, KNEE_PX = 14, LEAD_PX = 30, UNDER = { store: 15, hook: 4 };
+const GAP = 6, NAMED_PX = 96, FINGER_PX = 44, WIDEST_PX = 168, KNEE_PX = 14, LEAD_PX = 30, THREE_PX = 480, UNDER = { store: 15, hook: 4 };
 
 /**
  * How the buttons of the stations stand in a width: in one row, or in two or three where each is set between those above. The first way
@@ -19,7 +19,7 @@ const GAP = 6, NAMED_PX = 96, FINGER_PX = 44, WIDEST_PX = 168, WIDE_PX = 600, KN
 export function cellsIn(width, count) {
   const cell = rows => (count === 1 ? width : (rows * width - GAP * (count - 1)) / (count - 1 + rows));
   const first = (most, least) => Array.from({ length: most }, (_, i) => i + 1).find(rows => cell(rows) >= least);
-  const named = first(width > WIDE_PX ? 3 : 2, NAMED_PX), rows = named ?? first(count, FINGER_PX) ?? count;
+  const named = first(width >= THREE_PX ? 3 : 2, NAMED_PX), rows = named ?? first(count, FINGER_PX) ?? count;
   return { rows, cellPx: Math.min(WIDEST_PX, cell(rows)), isNamed: named !== undefined };
 }
 

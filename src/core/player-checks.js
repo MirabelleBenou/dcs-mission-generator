@@ -348,7 +348,9 @@ export function objectiveOffRoute({ state, terrain, flights }) {
       const objective = goalOf(state, flight, terrain);
       const distanceM = Math.round(Math.min(...flight.route.slice(1).map((point) => distance(point, objective))));
       const role = roleOf(flight.task);
-      return { flight, distanceM, strikes: STRIKES.includes(role), isAway: AWAY.includes(role) };
+      // the draw gave it a zone of its own: nobody need say that it stands elsewhere
+      const isAway = AWAY.includes(role) && flight.meta?.source === 'generated';
+      return { flight, distanceM, strikes: STRIKES.includes(role), isAway };
     });
   const far = ways.filter(({ distanceM }) => distanceM > OFF_ROUTE_M),
     said = ({ flight, distanceM }, more) => ({ params: { ...more, name: flight.name, distanceM }, refs: [groupRef(flight)] });

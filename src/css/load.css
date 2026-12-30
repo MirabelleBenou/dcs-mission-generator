@@ -146,6 +146,13 @@
 .mg-load-card span > span { margin-top: 2px; font-size: 13px; }
 .mg-load-card small { margin-top: 2px; color: var(--mg-text-2); font-size: 12px; }
 
+/* a wide window that is low: a smaller drawing, so that the names stand under it and the fuel is in sight */
+@media (min-width: 860px) and (max-height: 860px) {
+  .mg-load { height: min(80vh, 800px); gap: 8px 24px; }
+  .mg-craft-frame { padding: 6px 8px 20px; }
+  .mg-craft-view { width: min(100%, calc(12vh * var(--ratio))); }
+}
+
 /* ---------- a phone, or a narrow window: the aircraft stays above, the rest scrolls under it ---------- */
 @media (max-width: 859.98px) {
   .mg-window:has(.mg-load) { padding: 0; }
