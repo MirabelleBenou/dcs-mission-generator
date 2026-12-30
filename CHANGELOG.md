@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.5.0 — 2026-12-30
+
 - After the trial run: one length for a bridge, plainer words for trainings, why the theatre list has one map, “Undo” in the phone
   menu, a “First mission” link on the home page, a long timeline folded at first, and smaller wording and layout fixes.
 
