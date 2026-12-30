@@ -17,11 +17,12 @@ const nothing = () => null;
 
 export class Stage {
   /**
-   * @param {{ marks: () => Object, onDrawn?: () => void, tap?: Function, hold?: Function, hover?: Function }} parts  `marks`: what the
-   *   renderer adds to the scene, without `pixel`; `onDrawn`: a picture is there, `camera.frame` says from where; the others: see hands.js
+   * @param {{ marks: () => Object, onDrawn?: () => void, tap?: Function, hold?: Function, hover?: Function, keys?: HTMLElement }} parts
+   *   `marks`: what the renderer adds to the scene, without `pixel`; `onDrawn`: a picture is there, `camera.frame` says from where; the
+   *   others: see hands.js
    */
-  constructor({ marks, onDrawn = nothing, tap = nothing, hold = nothing, hover = nothing }) {
-    Object.assign(this, { marks, onDrawn, tap, hold, hover, camera: null, renderer: null, planned: 0, share: 1, pace: 0, last: 0,
+  constructor({ marks, onDrawn = nothing, tap = nothing, hold = nothing, hover = nothing, keys }) {
+    Object.assign(this, { marks, onDrawn, tap, hold, hover, keys, camera: null, renderer: null, planned: 0, share: 1, pace: 0, last: 0,
       gone: false, gliding: null });
     this.canvas = el('canvas', { tabindex: 0, role: 'application' });
   }
@@ -35,7 +36,7 @@ export class Stage {
     }
     if (!this.renderer) return false;
     this.hands = listenToHands(this.canvas, { camera: () => this.camera, redraw: () => this.redraw(),
-      glide: way => this.glide(way), tap: this.tap, hold: this.hold, hover: this.hover });
+      glide: way => this.glide(way), tap: this.tap, hold: this.hold, hover: this.hover, keys: this.keys });
     return true;
   }
 

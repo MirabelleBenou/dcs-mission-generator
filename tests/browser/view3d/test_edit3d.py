@@ -188,6 +188,20 @@ def test_the_ground_goes_on_beyond_the_first_table_and_nothing_jumps(page_with):
     assert further.is_visible() and view.view.locator('.mg-3d-notes').inner_text() == ''
 
 
+def test_two_fingers_slide_the_ground_and_move_nothing_of_the_mission(page_with):
+    view = page_with(390, 844, touch=True)
+    view.select('group', view.truck)
+    view.open()
+    before, (x, y) = view.places(view.truck), view.foot()
+    view.fingers('touchStart', (x, y))                            # the first one comes down on the truck
+    view.fingers('touchStart', (x, y), (x, y + 120))
+    for step in range(1, 7):
+        view.fingers('touchMove', (x - 10 * step, y + 10 * step), (x - 10 * step, y + 120 + 10 * step))
+    view.fingers('touchEnd')
+    assert view.still().places(view.truck) == before
+    assert far(view.foot(), (x - 60, y + 60)) < 12
+
+
 def test_the_arrows_on_the_screen_slide_the_ground_as_long_as_they_are_held(page_with):
     view = page_with()
     view.select('group', view.truck)

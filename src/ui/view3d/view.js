@@ -47,15 +47,15 @@ export class View {
     this.stage = new Stage({ marks: () => this.marks(), onDrawn: () => this.writeAround(), tap: at => this.tap(at),
       hold: at => this.editing.hold(at), hover: at => this.hover(at) });
     this.canvas = this.stage.canvas;
+    this.stage.keys = this.element = el('section', { class: 'mg-3d', onkeydown: event => this.stepBack(event) }, this.canvas);
     this.labels = createLabels(id => this.chooseGroup(id));
     this.ruler = createRuler();
     this.sight = el('p', { class: 'mg-3d-sight', hidden: true }, el('b'), el('span'));
     this.notes = el('p', { class: 'mg-3d-notes', role: 'status' });
     this.card = el('section', { class: 'mg-3d-card', 'aria-live': 'polite' });
     this.commands = el('div', { class: 'mg-3d-commands' });
-    this.element = el('section', { class: 'mg-3d', onkeydown: event => this.stepBack(event) }, this.canvas, this.labels.element);
     this.editing = new Editing(this, tapGround);
-    this.element.append(this.editing.handles.element,
+    this.element.append(this.labels.element, this.editing.handles.element,
       el('div', { class: 'mg-3d-top' }, this.sight, this.notes), this.commands,
       this.bottom = el('div', { class: 'mg-3d-bottom' }, this.card, this.ruler.element));
   }
