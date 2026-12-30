@@ -5,7 +5,7 @@ import { createStore } from '../../../../src/core/store.js';
 import { loadTables } from '../../../../src/core/tables.js';
 import { countryFor } from '../../../../src/ui/countries.js';
 import { placeLabels } from '../../../../src/ui/map/labels.js';
-import { placesAtStart, placesOnRoute } from '../../../../src/export/way_names.js';
+import { placesAround, placesAtStart, placesOnRoute } from '../../../../src/export/way_names.js';
 import { symbolKind } from '../../../../src/ui/map/look.js';
 import { fold, thingsOf, threatRange } from '../../../../src/ui/map/things.js';
 
@@ -89,6 +89,10 @@ test('the name of a flight goes on the longest leg that no other flight takes', 
 
 test('the letter of a flight goes near the start of its way, a little farther each time, and past a corner', () => {
   const at = (x, y) => ({ x, y });
-  assert.deepEqual(placesAtStart([at(0, 0), at(50, 0), at(50, 40)]), [at(26, 0), at(44, 0), at(50, 12), at(50, 30)]);
+  const places = placesAtStart([at(0, 0), at(50, 0), at(50, 40)]);
+  assert.deepEqual(places, [at(26, 0), at(35, 0), at(44, 0), at(50, 3), at(50, 12), at(50, 21), at(50, 30), at(50, 39)]);
   assert.deepEqual(placesAtStart([at(0, 0), at(20, 0)]), []);
+  // a way without room for it: around its start, never on it
+  const around = placesAround([at(100, 50), at(120, 50)]).map(({ x, y }) => Math.round(Math.hypot(x - 100, y - 50)));
+  assert.deepEqual([around.length, Math.min(...around), Math.max(...around)], [24, 28, 60]);
 });

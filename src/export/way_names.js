@@ -28,8 +28,8 @@ export function placesOnRoute(route, others, isShort = false) {
   return [...places.filter(isApart), ...places.filter((place) => !isApart(place))];
 }
 
-/** How far from its start a way says its letter, in pixels: each flight of a base finds a place of its own. */
-const FROM_START = [26, 44, 62, 80, 98];
+/** How far from its start a way says its letter, in pixels: each flight of a base finds a place of its own, by small steps. */
+const FROM_START = Array.from({ length: 16 }, (_, i) => 26 + 9 * i);
 
 /** The places for the letter of a way: along it, the closest to its start first; none on a way that is too short. @param {Point[]} route */
 export function placesAtStart(route) {
@@ -44,6 +44,13 @@ export function placesAtStart(route) {
     return [];
   });
 }
+
+/** Where a letter still says who starts here, when his way has no room for it: around its start, closer first. */
+const AROUND_START = [28, 44, 60].flatMap((away) => [0, 45, 90, 135, 180, 225, 270, 315].map((deg) => [away, (deg * Math.PI) / 180]));
+
+/** @param {Point[]} route */
+export const placesAround = ([{ x, y }]) =>
+  AROUND_START.map(([away, turn]) => ({ x: x + away * Math.cos(turn), y: y + away * Math.sin(turn) }));
 
 const lengthOf = ([a, b]) => Math.hypot(b.x - a.x, b.y - a.y);
 
