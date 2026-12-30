@@ -11,6 +11,7 @@ import { t } from '../i18n.js';
 import { button, note, section } from '../kit.js';
 import { lock } from '../several.js';
 import { composition, hourText } from '../words.js';
+import { act } from './run.js';
 
 const MINUTE = 60;
 const LEAST_MIN = 20;                                      // on each side of H
@@ -25,7 +26,8 @@ const ROLE_ICONS = { strike: 'target', support: 'unit', sead: 'sead', cap: 'cap'
  *   minutes before and after H that are written, H left out
  */
 export function scaleOf({ atS, members }) {
-  const away = members.flatMap(({ startS, untilS }) => [atS - startS, untilS - atS]), half = Math.max(LEAST_MIN * MINUTE, ...away);
+  const away = members.flatMap(({ startS, untilS }) => [atS - startS, untilS - atS]);
+  const half = Math.max(LEAST_MIN * MINUTE, ...away);
   const step = STEPS_MIN.find(minutes => half / MINUTE / minutes < MOST_STEPS + 1) ?? Math.ceil(half / MINUTE / MOST_STEPS);
   const count = Math.floor(half / MINUTE / step * 0.95);   // a number at the very edge would be cut
   const after = Array.from({ length: count }, (_, i) => (i + 1) * step);
@@ -62,13 +64,47 @@ export function noTimeline(app) {
 /** @param {import('../app.js').App} app @returns {HTMLElement | null}  nothing when no flights were asked to work together */
 export function timelineSection(app) {
   const { state } = app.store, team = teamOf(state, groups(state));
-  if (!team) return noTimeline(app);
-  const { startS } = clock(state), hour = seconds => hourText(startS + seconds), scale = scaleOf(team);
-  return section({ id: 'mission.timeline', title: t('timeline.title'), summary: t('timeline.hour', { hour: hour(team.atS) }), body: [
+  return team ? barsSection(app, team, 'mission.timeline') : noTimeline(app);
+}
+
+/** The same in the panel of a flight of the team: what is done to its way shows there at once. Nothing for another flight. */
+export function timelineOfFlight(app, { id }) {
+  const { state } = app.store, team = teamOf(state, groups(state));
+  return Boolean(team?.members.some(({ group }) => group.id === id)) && barsSection(app, team, 'group.timeline');
+}
+
+function barsSection(app, team, id) {
+  const bars = el('div', { class: 'mg-bars' }, ...barsOf(app, team));
+  followHand(app, bars);
+  const summary = t('timeline.hour', { hour: hourOf(app.store.state)(team.atS) });
+  return section({ id, title: t('timeline.title'), summary, body: [bars] });
+}
+
+const hourOf = state => seconds => hourText(clock(state).startS + seconds);
+
+function barsOf(app, team) {
+  const scale = scaleOf(team), hour = hourOf(app.store.state);
+  return [
     el('div', { class: 'mg-timeline', 'data-side': team.side },
       axis(scale, team), ...team.members.map(member => line(app, member, { scale, hour })), legend()),
+    ...team.members.filter(isApart).map(member => apart(app, team, member)),
     (team.isOld || team.members.some(({ isOld }) => isOld)) && note(t('timeline.old')),
-  ].filter(Boolean) });
+  ].filter(Boolean);
+}
+
+/** The panel waits for the end of a gesture, and is then drawn again; the bars go along with the point that the hand drags. */
+function followHand(app, bars) {
+  const { store } = app;
+  let frame = 0;
+  const draw = () => {
+    frame = 0;
+    const team = bars.isConnected && store.gesturing && bars.firstChild.checkVisibility() && teamOf(store.state, groups(store.state));
+    if (team) bars.replaceChildren(...barsOf(app, team));
+  };
+  const stop = store.subscribe(() => {
+    if (!bars.isConnected) stop();
+    else if (store.gesturing) frame ||= requestAnimationFrame(draw);
+  });
 }
 
 const placed = (name, from, to) => el('i', { class: name, style: `left: ${from.toFixed(2)}%; width: ${(to - from).toFixed(2)}%` });
@@ -77,20 +113,35 @@ const axis = ({ at, ticks }, { atS }) => el('div', { class: 'mg-time-axis', 'ari
   ...ticks.map(minutes => el('span', { style: `left: ${at(atS + minutes * MINUTE).toFixed(2)}%` },
     `${minutes < 0 ? '−' : '+'}${Math.abs(minutes)}`)));
 
+/** By how much a flight is not where the others count on it, to the minute; less than one is nobody's business. */
+const isApart = ({ gapS }) => Math.abs(gapS) >= MINUTE;
+const gapText = ({ gapS }) => t('timeline.gap', { sign: gapS > 0 ? '+' : '−', minutes: Math.round(Math.abs(gapS) / MINUTE) });
+
+/** One that is late, or early, with the gesture that puts the others back with it. */
+function apart(app, { members }, { group: { id, name }, gapS }) {
+  const others = members.filter(({ group, key }) => group.id !== id && key !== null);
+  return el('div', { class: 'mg-notice mg-time-apart', role: 'note' },
+    t(gapS > 0 ? 'timeline.late' : 'timeline.early', { name, minutes: Math.round(Math.abs(gapS) / MINUTE) }),
+    others.length > 0 && el('div', { class: 'mg-row' }, button({ label: t('timeline.follow', { name }), icon: 'time',
+      name: `timeline.follow.${id}`, onClick: () => act(app, 'set_team_hour', { groupId: id }, 'op.teamHour') })));
+}
+
 function line(app, member, { scale: { at }, hour }) {
   const { group, role, crew, startS, takeOffS, onStationS, untilS, atS, isOld } = member, ref = { kind: 'group', id: group.id };
   const there = atS === null ? `${hour(onStationS)} – ${hour(untilS)}` : hour(atS);
+  const gap = isApart(member) && gapText(member);
   const about = [composition(group), t(`order.role.${role}.short`), crew === 'ai' && t('order.crew.ai'), isOld && '✎'].filter(Boolean);
   const hours = t(atS === null ? 'timeline.station' : 'timeline.over',
     { start: hour(startS), takeOff: hour(takeOffS), from: hour(onStationS), to: hour(untilS), over: atS === null ? '' : hour(atS) });
   const isChosen = app.session.selection.get()?.id === group.id && app.session.selection.get().kind === 'group';
-  return el('button', { type: 'button', class: 'mg-time-line', name: `timeline.${group.id}`, 'aria-current': isChosen ? 'true' : null,
-    'aria-label': `${group.name}, ${about.join(', ')}. ${hours}`, title: hours, onclick: () => {
+  return el('button', { type: 'button', class: gap ? 'mg-time-line mg-apart' : 'mg-time-line', name: `timeline.${group.id}`,
+    'aria-current': isChosen ? 'true' : null,
+    'aria-label': `${group.name}, ${[...about, gap].filter(Boolean).join(', ')}. ${hours}`, title: hours, onclick: () => {
       app.session.selection.set(ref);
       app.session.show({ ...ref, way: true });
     } },
   el('span', { class: 'mg-time-who' }, icon(ROLE_ICONS[role]), el('b', {}, group.name), el('small', {}, about.join(' · ')),
-    el('em', {}, there)),
+    el('em', {}, there, gap && el('strong', {}, gap))),
   el('span', { class: 'mg-time-bar' }, placed('mg-engines', at(startS), at(takeOffS)), placed('mg-way', at(takeOffS), at(onStationS)),
     placed('mg-there', at(onStationS), at(untilS))));
 }

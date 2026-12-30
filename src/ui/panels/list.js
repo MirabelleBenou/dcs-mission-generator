@@ -167,7 +167,7 @@ function drawSection(app, { story, way, far }, generator) {
  * which airfield.
  */
 function wayThere(state, all, objective) {
-  const team = teamOf(state, all), main = team?.members.find(({ group, atS }) => group.players && atS === team.atS)?.group;
+  const team = teamOf(state, all), main = team?.members.find(({ group, isMain }) => group.players && isMain)?.group;
   const first = main ?? all.find(({ players }) => players > 0);
   if (!objective || !first) return null;
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
@@ -197,7 +197,8 @@ const factsRow = list => el('div', { class: 'mg-facts' },
 // ---- the groups
 
 function flights(app, ours, theirs, row) {
-  const mine = ours.filter(group => isFlight(group) && group.players > 0), inFile = theirs.filter(({ players }) => players > 0);
+  const mine = ours.filter(inFlights).toSorted((a, b) => (a.players === 0) - (b.players === 0));
+  const inFile = theirs.filter(({ players }) => players > 0);
   if (mine.length) return part(app, { name: 'flights', title: t('list.flights'), list: mine }, mine.map(row));
   const seats = inFile.reduce((sum, { players }) => sum + players, 0);
   const why = inFile.length ? t('list.flightsInFile', { seats: number(seats), n: inFile.length }) : t('list.noFlights');
@@ -205,12 +206,16 @@ function flights(app, ours, theirs, row) {
 }
 
 function rolePart(app, role, ours, context) {
-  const { state } = app.store, sets = new Set(ours.filter(group => !(isFlight(group) && group.players)).map(({ id }) => setOf(state, id)));
+  const { state } = app.store, sets = new Set(ours.filter(group => !inFlights(group)).map(({ id }) => setOf(state, id)));
   const here = [...sets].filter(({ main }) => roleOf(main) === role), rows = here.map(set => setRow(app, set, context));
   const targets = state.meta.targets.filter(target => targetRole(state, target) === role).map(target => targetRow(app, target));
   return (targets.length > 0 || rows.length > 0) && part(app, { name: role, title: t(`list.role.${role}`),
     list: here.flatMap(({ members }) => members) }, [...targets, ...rows]);
 }
+
+/** Under « flights »: those that pilots fly, and those of the draw that the AI flies. What the user put stays where he put it. */
+const inFlights = group => isFlight(group) && (group.players > 0 || isAiOfDraw(group));
+const isAiOfDraw = group => isFlight(group) && !group.players && group.meta?.role === 'flight';
 
 const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed');
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
@@ -255,7 +260,8 @@ const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'g
 function groupRow(app, group, context) {
   const title = groupTitle(group);
   const line = row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
-    title: `${title}${isTouched(group) ? ' ✎' : ''}`, detail: joined(nameAfterTitle(group), composition(group)),
+    title: `${title}${isTouched(group) ? ' ✎' : ''}`,
+    detail: joined(isAiOfDraw(group) && t('order.crew.ai'), nameAfterTitle(group), composition(group)),
     distanceM: fromFile(group) ? null : awayFrom(context.objective, group), context });
   return context.several ? line : el('div', { class: 'mg-set-line' }, line, lockButton(app, [group], `group ${group.id}`, title));
 }

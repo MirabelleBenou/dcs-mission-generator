@@ -6,7 +6,9 @@ import { asUntouched } from '../edit.js';
 import { followObjective } from '../follow.js';
 import { followPads } from '../landings.js';
 import { requireHeld } from '../locks.js';
+import { holdHours, withRoom } from '../team-hours.js';
 import { requireWritable } from '../foreign.js';
+import { groupById } from '../views.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
@@ -34,6 +36,7 @@ import { newMission, setBriefing, setBriefingLine, setCountrySide, setDateTime, 
 import { setWeather } from './weather.js';
 import { restoreGroup } from './restore.js';
 import { checkMission, describeMission, findReferences, getObject, listAirbases, listObjects, listStands, listTypes } from './read.js';
+import { setTeamHour } from './team.js';
 import { TRIGGER_OPS } from './triggers.js';
 
 const RE_EARLIER = /^\$(\d+)\.([\w.]+)$/;
@@ -168,6 +171,7 @@ const registry = new Map(
     setWaypoint,
     deleteWaypoint,
     setRoadMode,
+    setTeamHour,
     addZone,
     setZone,
     addTarget,
@@ -204,6 +208,24 @@ function withFollowers(ctx, op, result) {
   return { ...result, state, changed: [...result.changed, ...landing, ...flights], ...said };
 }
 
+/** One operation with all that follows from it. The hours of who puts by batch are his: he counted them himself. */
+function single(ctx, op, asked, touch) {
+  const run = (from) => withFollowers(from, op, { ...NOTHING, state: from.state, ...op.run(from, asked) });
+  const isWatched = touch && op.kind === 'write' && op !== setTeamHour;
+  const settled = (result, byS) => {
+    const state = isWatched ? holdHours(ctx, ctx.state, result.state, result.changed, byS) : result.state;
+    if (state === result.state) return result;
+    return { ...result, state, ...(result.route && { route: groupById(state, asked.groupId).route }) };
+  };
+  try {
+    return settled(run(ctx), 0);
+  } catch (error) {
+    const room = isWatched && error instanceof Refusal && error.code === 'UNREACHABLE_TIME' ? withRoom(ctx.state, op.name, asked) : null;
+    if (!room) throw error;
+    return settled(run({ ...ctx, state: room.state }), room.byS);
+  }
+}
+
 /** Every operation: `{ name, kind, summary, input, refuses, returns }`, as plain JSON. */
 export function listOperations() {
   return [...registry.values()].map(({ run, ...said }) => said);
@@ -222,7 +244,7 @@ export function runOperation(ctx, name, input) {
   const problem = problemWith(op.input, input);
   if (problem) throw new Refusal(problem.code, problem.params);
   const { touch = true, ...asked } = input,
-    result = name === 'apply_batch' ? op.run(ctx, asked) : withFollowers(ctx, op, { ...NOTHING, state: ctx.state, ...op.run(ctx, asked) });
+    result = name === 'apply_batch' ? op.run(ctx, asked) : single(ctx, op, asked, touch);
   requireWritable(ctx.state, result.state, asked);
   if (op.kind === 'write' && name !== 'apply_batch') requireHeld(ctx.state, result.state);
   return touch ? result : { ...result, state: asUntouched(ctx.state, result.state) };

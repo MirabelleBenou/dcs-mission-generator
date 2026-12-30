@@ -126,13 +126,27 @@ test('a frequency or an hour that the table says is not said twice', () => {
 test('a flight that no longer flies at its hours is told without them, and H goes with the main one', () => {
   const { m, ids } = joint(),
     store = createStore(m.state, { tables });
-  const late = store.run('set_waypoint', { groupId: ids['PHANTOM 1'], index: 1, etaS: H_S + 900 });
+  // in another editor, which knows nothing of the notes
+  const late = store.run('set_waypoint', { groupId: ids['PHANTOM 1'], index: 1, etaS: H_S + 900, touch: false });
   assert.ok(late.ok, JSON.stringify(late.error));
   const line = (name) => teamIn(store.state).find((text) => text.startsWith(name));
   assert.equal(line('PHANTOM 1'), 'PHANTOM 1 : 2 F-4E, attaque, départ de Palmyra. Cible : l’objectif. 305,000 MHz AM.');
   assert.match(line('Heure H'), /8 h 20/);
   assert.ok(store.run('delete_objects', { refs: [{ kind: 'group', id: ids['HIND 1'] }] }).ok);
   assert.ok(!teamIn(store.state).some((text) => /Heure H|HIND/.test(text)));
+});
+
+test('one whose hour somebody changed here is told at its new one, and H is not told once the main one is late', () => {
+  const { m, ids } = joint(),
+    store = createStore(m.state, { tables }),
+    line = (name) => teamIn(store.state).find((text) => text.startsWith(name));
+  assert.ok(store.run('set_waypoint', { groupId: ids['PHANTOM 1'], index: 1, etaS: H_S + 900 }).ok);
+  assert.match(line('PHANTOM 1'), /sur l’objectif à 8 h 35\./);
+  assert.match(line('Heure H'), /8 h 20/);
+  const index = groups(store.state).find(({ id }) => id === ids['HIND 1']).route.findIndex(({ name }) => name === 'OBJ');
+  assert.ok(store.run('set_waypoint', { groupId: ids['HIND 1'], index, etaS: H_S + 300 }).ok);
+  assert.match(line('HIND 1'), /sur l’objectif à 8 h 25\./);
+  assert.equal(line('Heure H'), undefined);
 });
 
 test('without a package, or with one flight, nothing of this is said', () => {

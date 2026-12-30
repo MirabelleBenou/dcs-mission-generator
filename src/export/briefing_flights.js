@@ -20,7 +20,8 @@ const pointsText = (words, points) => words.list(points.map((p) => p.name));
 export function teamLines({ team, startS }, words) {
   if (!team) return [];
   const { atS, commonMhz, isOld, members } = team,
-    hasMain = members.some((member) => member.atS === atS),
+    // H is told as the hour of the main flight: when that one is late, each has its own and no other
+    hasMain = members.some(({ isMain, gapS }) => isMain && Math.abs(gapS) < 60),
     hour = isOld || !hasMain ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]],
     withAi = members.some(({ crew }) => crew === 'ai'), // it hears its own frequency and no other
     said = commonMhz && words.say(withAi ? 'team.commonOfPlayers' : 'team.common', { mhz: words.number(commonMhz, 3), modulation: 'AM' }),

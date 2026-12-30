@@ -38,10 +38,14 @@ export const neededMin = (pace, lengthM) => (lengthM > SESSION[pace.category].mo
  */
 export const wayLengthM = (route) => Math.round(pathLength(fromMiddle(route)));
 
-function fromMiddle(route) {
+/** The route from the middle of its airfield, when it comes back there. */
+export function fromMiddle(route) {
   const [start, end] = [route[0], route.at(-1)];
   return Number.isInteger(start.airbaseId) && start.airbaseId === end.airbaseId ? [end, ...route.slice(1)] : route;
 }
+
+/** The AI goes as soon as it is there: with its engines running, or on the runway, it is in the air so soon. Not seen in DCS. */
+export const HOT_START_MIN = { parkingHot: 5, groundHot: 2, runway: 1 };
 
 /** How much longer than its leg an aircraft may take before one says that it waits: roundings, and the turns that DCS counts. */
 const WAITS_FROM = 1.05;

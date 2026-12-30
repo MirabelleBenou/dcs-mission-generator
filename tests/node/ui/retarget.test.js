@@ -53,3 +53,14 @@ test('the same tasks on another target, and nothing names what goes away any mor
   const named = tasksAt(store.state, one, 1).map(({ params }) => params.targetId ?? params.unitId).filter(Boolean);
   assert.deepEqual(named, [near, other.units[0].id]);
 });
+
+test('a SEAD flight is given a group with a radar, if one is left, though others are closer', () => {
+  const { store, run, site } = front();
+  const sead = run('add_flight', { side: 'blue', country: 'CJTF Blue', type: 'F-16C_50', count: 2, role: 'sead', player: true,
+    start: 'air', pos: { x: 0, y: 0 }, route: [{ pos: { x: 20000, y: 0 } }] }).groupId;
+  const radar = run('add_group', { side: 'red', country: 'USSR', pos: { x: 20000, y: 30000 },
+    units: [{ type: 'Kub 1S91 str', count: 1 }] }).groupId;
+  run('add_task', { groupId: sead, index: 1, task: 'attackGroup', params: { targetId: site } });
+  const attacks = attacksOn(store.state, group(site)).filter(({ groupId }) => groupId === sead);
+  assert.equal(othersNear(store.state, group(site), attacks)[0].group.id, radar);
+});

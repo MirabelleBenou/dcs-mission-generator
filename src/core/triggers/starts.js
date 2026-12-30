@@ -65,7 +65,7 @@ function sceneOf({ state, tables, terrain = null }, { side, spare = [] }) {
   const taken = new Set([...spare, ...sentencesOf(state, tables).flatMap(({ values }) => [values.spawnId, values.groupId])]);
   const middle = main ?? target ?? enemies.find(({ category }) => category === 'vehicle') ?? enemies[0] ?? players[0] ?? all[0] ?? null;
   const team = teamFor(state, all, side),
-    lead = team?.members.find(({ atS, crew, isOld }) => atS === team.atS && crew === 'players' && !isOld)?.group ?? null;
+    lead = team?.members.find(({ isMain, crew, isOld }) => isMain && crew === 'players' && !isOld)?.group ?? null;
   const metAt = (flight) => meetingPlace(state, flight) ?? middle,
     hasCover = all.some((group) => group.side === side && meetsFighters(group));
   return {

@@ -140,3 +140,11 @@ test('the number of a target that is gone is not given again while a sentence na
   const other = apply(one, [{ op: 'delete_objects', input: { refs: [values.target], evenIfReferenced: true } }, target], null);
   assert.deepEqual([other.meta.targets.map(({ id }) => id), codes(other)], [[2], ['REFERENCE_GONE']]);
 });
+
+test('a draw that leaves the objective where it was says of no sentence that it follows the new one', () => {
+  let { after: state } = play(DEPOT, flatland);
+  state = add(state, 'groupDestroyed', start(state, 'groupDestroyed'));
+  const { after } = play(DEPOT, flatland, state);
+  assert.notEqual(after.meta.objective.group, state.meta.objective.group, 'the group of the objective is a new one');
+  assert.deepEqual(fates(state, after), {});
+});
