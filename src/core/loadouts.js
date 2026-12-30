@@ -94,26 +94,72 @@ export function stationsOf(tables, type) {
   return Object.entries(types[type].stations).map(([station, set]) => ({ station, weapons: sets[set].map((place) => weapons[place][0]) }));
 }
 
+/** The first thing that the DCS editor would not have in these weapons: `{ code, params, set }`, `set` being what is needed; or null. */
+function wrongIn({ pylons: { types, sets } }, type, pylons, placeOf) {
+  const known = Object.hasOwn(types, type) ? types[type] : null;
+  if (!known) return Object.keys(pylons).length ? { code: 'STATIONS_UNKNOWN', params: { type } } : null;
+  const places = Object.fromEntries(Object.entries(pylons).map(([station, clsid]) => [station, placeOf(clsid)]));
+  for (const [station, clsid] of Object.entries(pylons)) {
+    const set = known.stations[station];
+    if (set === undefined) return { code: 'UNKNOWN_STATION', params: { type, station, stations: Object.keys(known.stations) } };
+    if (!sets[set].includes(places[station])) return { code: 'WEAPON_REFUSED', params: { type, station, weapon: clsid } };
+  }
+  const holds = (station, set) =>
+    places[station] !== undefined && (set === null ? !isBare(pylons[station]) : sets[set].includes(places[station]));
+  const conflict = (station, other, needs, set) => ({ code: 'STATION_CONFLICT', params: { type, station, other, needs }, set });
+  for (const [station, set, other, otherSet] of known.excludes ?? [])
+    if (holds(station, set) && holds(other, otherSet)) return conflict(station, other, false, otherSet);
+  for (const [station, set, other, otherSet] of known.needs ?? [])
+    if (holds(station, set) && !holds(other, otherSet)) return conflict(station, other, true, otherSet);
+  return null;
+}
+
+const placesIn = (tables) => (clsid) => weaponInfo(tables, clsid)?.place;
+
 /**
  * Refuses the weapons that the DCS editor would not put there: STATIONS_UNKNOWN, UNKNOWN_STATION, WEAPON_REFUSED, STATION_CONFLICT.
  * @param {Record<string, string>} pylons  the CLSID by station
  */
 export function requirePylons(tables, type, pylons) {
-  const { types, sets } = tables.pylons,
-    known = Object.hasOwn(types, type) ? types[type] : null,
-    places = Object.fromEntries(Object.entries(pylons).map(([station, clsid]) => [station, weaponInfo(tables, clsid)?.place]));
-  if (!known && Object.keys(pylons).length) throw new Refusal('STATIONS_UNKNOWN', { type });
-  for (const [station, clsid] of Object.entries(pylons)) {
-    const set = known.stations[station];
-    if (set === undefined) throw new Refusal('UNKNOWN_STATION', { type, station, stations: Object.keys(known.stations) });
-    if (!sets[set].includes(places[station])) throw new Refusal('WEAPON_REFUSED', { type, station, weapon: clsid });
+  const wrong = wrongIn(tables, type, pylons, placesIn(tables));
+  if (wrong) throw new Refusal(wrong.code, wrong.params);
+}
+
+/**
+ * What an aircraft carries once some stations were given something else, as the DCS editor takes it: what does not go with them leaves,
+ * and what they need elsewhere comes, the same weapon if it can.
+ * @param {Record<string, string>} pylons
+ * @param {Record<string, string>} wanted  the CLSID by station; '' takes it off
+ * @returns {{ pylons: Record<string, string>, left: string[], come: string[] } | null}
+ *   `left`, `come`: the other stations that were emptied and armed; null when these cannot be together
+ */
+export function withWeapons(tables, type, pylons, wanted) {
+  const { types, sets, weapons } = tables.pylons,
+    now = Object.fromEntries(Object.entries({ ...pylons, ...wanted }).filter(([, clsid]) => clsid)),
+    left = new Set(),
+    come = new Set(),
+    isFixed = (station) => Object.hasOwn(wanted, station) || come.has(station);
+  const leaves = (station) => {
+    left.add(station);
+    delete now[station];
+  };
+  // each turn settles a station, and none is settled twice
+  for (let turns = 2 * Object.keys(types[type]?.stations ?? {}).length + 1; turns > 0; turns--) {
+    const wrong = wrongIn(tables, type, now, placesIn(tables));
+    if (!wrong) return { pylons: now, left: [...left].filter((station) => !now[station]), come: [...come] };
+    const { station, other, needs } = wrong.params;
+    if (needs && isFixed(station)) {
+      if (isFixed(other)) return null;
+      const offered = sets[wrong.set].map((place) => weapons[place][0]),
+        name = weaponInfo(tables, now[station])?.name;
+      come.add(other);
+      const same = offered.includes(now[station]) ? now[station] : offered.find((clsid) => weaponInfo(tables, clsid).name === name);
+      now[other] = same ?? offered[0];
+    } else if (!isFixed(station)) leaves(station);
+    else if (other !== undefined && !isFixed(other)) leaves(other);
+    else return null;
   }
-  const holds = (station, set) =>
-    places[station] !== undefined && (set === null ? !isBare(pylons[station]) : sets[set].includes(places[station]));
-  for (const [station, set, other, otherSet] of known?.excludes ?? [])
-    if (holds(station, set) && holds(other, otherSet)) throw new Refusal('STATION_CONFLICT', { type, station, other, needs: false });
-  for (const [station, set, other, otherSet] of known?.needs ?? [])
-    if (holds(station, set) && !holds(other, otherSet)) throw new Refusal('STATION_CONFLICT', { type, station, other, needs: true });
+  return null;
 }
 
 /**

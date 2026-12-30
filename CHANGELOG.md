@@ -13,6 +13,13 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+### Added
+- **Loadout…**: a window shows the aircraft from the front, with what hangs under each pylon and its name. Touch a pylon, on the drawing, on its button or in the list, and choose among what DCS takes there, by family, with a search and the masses. The opposite pylon follows if you want. A weapon that does not go with another one says which, and choosing it takes the other off; the pylon that was emptied says why. The mass at take-off, the fuel, the flares, the chaff and the rounds are under the aircraft. **Start from** a ready loadout, from another aircraft of the flight, or from nothing; undo and redo are in the window.
+- The drawings are by **Goldwolf** (DCS Reference Guide), used with his permission: 33 of them, for 45 types of DCS, and for close variants such as the other Mirage F1. An aircraft without a drawing has the same window with its pylons in a row.
+
+### Changed
+- The sheet of a flight shows its aircraft in small, with its loadout and its mass, in the place of the list of its pylons.
+
 ## MG-V0.5.0 — 2026-12-30
 
 - After the trial run: one length for a bridge, plainer words for trainings, why the theatre list has one map, “Undo” in the phone

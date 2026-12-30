@@ -3,83 +3,32 @@ import re
 
 import pytest
 
-ROUTE = [{'pos': {'x': 40400, 'y': 7600}}, {'pos': {'x': 60400, 'y': 17600}}]
-
-
-def put_flight(mission, **more):
-    """Two Mi-24P of players on the parking of the closest airfield."""
-    given = {'side': 'blue', 'country': 'CJTF Blue', 'type': 'Mi-24P', 'count': 2, 'player': True, 'start': 'parkingCold', 'route': ROUTE,
-             **more}
-    if given['start'].startswith('parking'):
-        given['airbaseId'] = mission.base
-    return mission.ask('add_flight', **given)['groupId']
-
-
-@pytest.fixture
-def new_flight(online):
-    """new_flight(type=…, count=…, player=…): the page with this flight chosen, everything folded."""
-    def start(width=1440, height=900, language='fr', touch=False, **more):
-        mission = online(width, height, language, touch).with_terrain()
-        mission.start('blank')
-        mission.base = mission.ask('list_airbases', near=ROUTE[0]['pos'], text='Rayak', limit=1)['airbases'][0]['id']
-        mission.id = put_flight(mission, **more)
-        mission.select('group', mission.id)
-        mission.tab('mission')
-        return mission
-    return start
-
-
-def payloads(mission):
-    return [{key: value for key, value in load.items() if key != 'unitId'} for load in
-            mission.ask('get_object', ref={'kind': 'group', 'id': mission.id}, parts=['payload'])['object']['payload']]
-
-
-def numbered(table):
-    """A Lua table comes as a list when its numbers follow each other from 1."""
-    return {str(i): value for i, value in enumerate(table, 1)} if isinstance(table, list) else table
-
-
-def weapons(mission):
-    return [{station: weapon['CLSID'] for station, weapon in numbered(load['pylons']).items()} for load in payloads(mission)]
+from flights import ROUTE, payloads, put_flight, weapons
 
 
 def scale(mission):
     return mission.page.locator('.mg-mass p').inner_text()
 
 
+def said(mission):
+    """What the card of the loadout says."""
+    return mission.field('load.open').inner_text()
+
+
 def test_a_ready_loadout_comes_first_and_the_summary_says_it(new_flight):
     mission = new_flight()
     ready = {item['id']: item for item in mission.ask('list_equipment', type='Mi-24P', what='payloads')['items']}
-    assert ready['strike-1984']['name']['fr'] in mission.summary('group.load') and '85' in mission.summary('group.load')
+    assert ready['strike-1984']['name']['fr'] in said(mission) and '85' in mission.summary('group.load')
     mission.fold('group.load')
     assert mission.field('load.strike-1984').get_attribute('aria-pressed') == 'true'
     mission.step(lambda: mission.field('load.strike-1976').click(), 'op.load')
     assert weapons(mission) == [ready['strike-1976']['pylons']] * 2
-    assert ready['strike-1976']['name']['fr'] in mission.summary('group.load') and '95' in mission.summary('group.load')
+    assert ready['strike-1976']['name']['fr'] in said(mission) and '95' in mission.summary('group.load')
     # what came into service later is not in the way, and can still be chosen
     assert mission.field('load.strike-1996').count() == 0
     mission.fold('group.load.others')
     mission.step(lambda: mission.field('load.none').click(), 'op.load')
-    assert weapons(mission) == [{}, {}] and mission.text('flight.unarmed') in mission.summary('group.load')
-
-
-@pytest.mark.parametrize('type, station', [('Mi-24P', '7'), ('Mi-24P', '3'), ('F-16C_50', '4'), ('FA-18C_hornet', '5')])
-def test_a_pylon_offers_what_the_core_takes_and_nothing_else(new_flight, type, station):
-    mission = new_flight(type=type, count=1)
-    mission.fold('group.load')
-    mission.fold('group.load.pylons')
-    offered = {value for texts in mission.options(f'pylon.{station}').values() for value in texts.values() if value}
-    known = {item['station']: item['weapons'] for item in mission.ask('list_equipment', type=type, what='weapons')['items']}[station]
-    [now] = weapons(mission)
-    taken = mission.page.evaluate("""([groupId, now, station, known]) => known.filter(clsid => {
-      const before = missionGenerator.store.state, input = { groupId, pylons: { ...now, [station]: clsid }, evenIfTooHeavy: true };
-      const { ok } = missionGenerator.store.run('set_payload', input);
-      if (missionGenerator.store.state !== before) missionGenerator.store.undo();
-      return ok;
-    })""", [mission.id, now, station, known])
-    assert offered and offered == set(taken)
-    if len(offered) < len(known):
-        assert str(len(known) - len(offered)) in mission.page.locator('.mg-pylon', has=mission.field(f'pylon.{station}')).inner_text()
+    assert weapons(mission) == [{}, {}] and mission.text('flight.unarmed') in said(mission)
 
 
 def test_the_mass_follows_the_hand_and_what_is_too_heavy_has_two_ways_out(new_flight):
@@ -114,16 +63,15 @@ def test_another_role_offers_its_loadout_and_does_not_impose_it(new_flight):
     mission.step(lambda: mission.choose('flight.task', 'Escort'), 'op.role')
     assert weapons(mission) == bombs and 'S530F' in offer.inner_text()
     mission.step(lambda: offer.click(), 'op.load')
-    assert weapons(mission) != bombs and 'S530F' in mission.summary('group.load') and offer.count() == 0
+    assert weapons(mission) != bombs and 'S530F' in said(mission) and offer.count() == 0
     # one station changed by hand: the words stay short, and nothing more is offered
-    mission.fold('group.load')
-    mission.unfold()
-    station = next(iter(weapons(mission)[0]))
-    mission.step(lambda: mission.choose(f'pylon.{station}', ''), 'op.load')
+    station, *rest = weapons(mission)[0]
+    left = {name: weapons(mission)[0][name] for name in rest}
+    mission.step(lambda: mission.ask('set_payload', groupId=mission.id, pylons=left), 'op.move')
     mission.choose('flight.task', 'CAS')
     assert offer.count() == 0
-    said = mission.summary('group.load')
-    assert 'S530F' in said and 'Magic 1' in said and ' - ' not in said and '(' not in said
+    words = said(mission)
+    assert 'S530F' in words and 'Magic 1' in words and ' - ' not in words and '(' not in words
 
 
 def test_one_aircraft_is_armed_alone_and_gives_what_it_has_to_the_flight(new_flight):
@@ -131,17 +79,15 @@ def test_one_aircraft_is_armed_alone_and_gives_what_it_has_to_the_flight(new_fli
     ids = [unit['id'] for unit in mission.group(mission.id)['units']]
     mission.fold('group.load')
     mission.field(f'load.for={ids[1]}').click()
-    mission.fold('group.load.pylons')
-    mission.step(lambda: mission.choose('pylon.2', ''), 'op.load')
+    without = {station: weapon for station, weapon in weapons(mission)[0].items() if station != '2'}
+    mission.step(lambda: mission.ask('set_payload', unitIds=[ids[1]], pylons=without), 'op.move')
     first, second, third = weapons(mission)
     assert '2' in first and '2' not in second and '2' in third
-    assert mission.text('load.different', n=2) in mission.summary('group.load')
+    mission.select('group', mission.id)
+    assert mission.text('load.different', n=2) in said(mission)
+    mission.select('unit', ids[1])
     mission.step(lambda: mission.field('load.copy').click(), 'op.copyEquipment')
     assert weapons(mission) == [second] * 3
-    # the other wing takes the same in one touch
-    mission.choose('pylon.1', '{2x9M120_Ataka_V}')
-    mission.field('pylon.1.twin').click()
-    assert weapons(mission)[1]['6'] == '{2x9M120_Ataka_V}'
     # and all that it has: its livery, its channels, its settings
     mission.ask('set_unit', unitId=ids[1], livery='')
     mission.ask('set_radio', unitIds=[ids[1]], radio=1, channels=[{'channel': 3, 'mhz': 140, 'modulation': 'AM', 'name': 'Tour'}])

@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -37,6 +38,9 @@ TITLE = 'Mission Generator'
 # clone). Latin subsets, with every accent and mark of French; their licences are in assets/fonts/.
 ARCHIVES_FONTS = [('Courier Prime', 400, 'COURIER_PRIME_400'), ('Courier Prime', 700, 'COURIER_PRIME_700'),
                   ('Big Shoulders Stencil Display', 800, 'BIG_SHOULDERS_STENCIL_800')]
+# The front views of the aircraft, where their stations are, and what their author asks: they are not under the licence of this repository.
+VIEWS = Path('data') / 'views'
+VIEWS_LICENCE = HERE / 'assets' / 'views' / 'LICENSE.md'
 DEV_MARK = 'data-dev-build'      # only in a build between two releases: the release action refuses a page that carries it
 MAP_MODULES = ('src/ui/rp.js', 'src/ui/rp_ground.js')      # the only modules that may use a name of the Route Planner
 
@@ -106,10 +110,31 @@ def build_constants():
     return 'globalThis.MG_BUILD = Object.freeze(%s);\n' % json.dumps(facts, indent=1)
 
 
-def write_inputs(folder):
+def views_data(clone):
+    """The front views, as they are in Mission Plan: globalThis.MG_VIEWS, read by src/ui/panels/equipment/views.js. Each drawing is packed
+    alone (zlib, base64), since the page shows one at a time; `types` says which one a type has, and where its stations are on it."""
+    folder = clone / VIEWS
+    try:
+        licence = (folder / 'LICENSE.md').read_bytes()
+        types = json.loads((folder / 'stations.json').read_text(encoding='utf-8'))
+        names = sorted({Path(view['svg']).name for view in types.values()})
+        drawings = {name: base64.b64encode(zlib.compress((folder / name).read_bytes(), 9)).decode('ascii') for name in names}
+        kept = {type_: {'drawing': Path(view['svg']).name, 'size': view['viewBox'],
+                        'stations': {station: [at['x'], at['y']] for station, at in view['stations'].items()}}
+                for type_, view in types.items()}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        die('the front views of the clone are unreadable (%r)' % e)
+    if licence != VIEWS_LICENCE.read_bytes():
+        die('data/views/LICENSE.md of the clone is no longer assets/views/LICENSE.md: read what the author of the drawings asks')
+    facts = {'licence': licence.decode('utf-8').strip(), 'types': kept, 'drawings': drawings}
+    return 'globalThis.MG_VIEWS = JSON.parse(%s);\n' % json.dumps(json.dumps(facts, separators=(',', ':'))).replace('</', '<\\/')
+
+
+def write_inputs(folder, clone):
     """The scripts to add, in order, written in folder: the constants and the tables first, then the modules."""
     try:
-        texts = [('mg_build.js', build_constants()), ('mg_data.js', bundle.embedded_data(HERE)), ('mg_main.js', bundle.bundle(HERE))]
+        texts = [('mg_build.js', build_constants()), ('mg_data.js', bundle.embedded_data(HERE)), ('mg_views.js', views_data(clone)),
+                 ('mg_main.js', bundle.bundle(HERE))]
     except bundle.BundleError as e:
         die(str(e))
     for name, text in texts:
@@ -184,7 +209,7 @@ def build_page(clone, folder):
     (folder / 'fonts.css').write_text(fonts_css(clone), encoding='utf-8', newline='\n')
     for sheet in [folder / 'fonts.css', HERE / 'src' / 'page.css', *sorted((HERE / 'src' / 'css').glob('*.css'))]:
         command += ['--add-css', str(sheet)]
-    for script in write_inputs(folder):
+    for script in write_inputs(folder, clone):
         command += ['--add-js', str(script)]
     r = subprocess.run(command, capture_output=True, text=True, cwd=str(folder))
     if r.returncode != 0:
