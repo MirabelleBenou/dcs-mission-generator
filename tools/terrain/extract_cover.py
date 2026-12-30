@@ -10,9 +10,10 @@ import argparse
 import cv2
 import numpy as np
 
-from ground import FINE, FOREST, TOWN, UNSEEN, WATER
+import flat_map
+from ground import AIRFIELD, FINE, FOREST, TOWN, UNSEEN, WATER, add_cover, read_cover
 from projection import to_pixels
-from theatres import CELL_M, GRIDS
+from theatres import CELL_M, DRAWN_FLAT, GRIDS
 from tiles import TILE, Tiles, drawn
 
 # Blue, green, red: these have no shade of relief. On Syria the water comes from the map layers.
@@ -22,6 +23,7 @@ FLAT = {
 }
 NEAR = 6
 BAND = 200
+CLASSES = {'wood': FOREST, 'town': TOWN, 'water': WATER, 'airfield': AIRFIELD}
 SIDE = 40                   # tiles along a side of the squares worked at a time
 
 
@@ -40,15 +42,24 @@ def covered(image, flat):
 
 def extract(theatre, tiles, zoom):
     """The cover, and the part of the grid of the theatre it stands on."""
-    tiles = Tiles(tiles, zoom)
+    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
     grid = around(tiles.frame, theatre)
+
+    def read(image):
+        if tiles.flat:
+            return np.where(drawn(image), flat_map.covered(image, CLASSES), UNSEEN)
+        return covered(image, FLAT[theatre])
+
     out = np.full((grid.rows * FINE, grid.columns * FINE), UNSEEN, np.uint8)
     for square in tiles.squares(SIDE):
-        frame = square.own
+        frame = square.frame if tiles.flat else square.own
         classes = np.full(frame.shape, UNSEEN, np.uint8)
         for y, x, image in tiles.images(frame):
-            classes[y:y + TILE, x:x + TILE] = covered(image, FLAT[theatre])
+            classes[y:y + TILE, x:x + TILE] = read(image)
         lay(classes, frame, theatre, out, grid)
+        if tiles.flat:
+            for value, pixels in flat_map.small(square, classes, CLASSES):
+                mark(frame.to_metres(theatre, pixels), value, out, grid)
     return out, grid
 
 
@@ -75,15 +86,36 @@ def lay(classes, frame, theatre, out, grid):
         under[row:row + len(x)][inside] = classes[line[inside], column[inside]]
 
 
+def mark(places, value, out, grid):
+    """Gives a class to the fine cells that hold one of the places and are bare ground so far."""
+    size = CELL_M // FINE
+    row, column = np.floor((grid.north - places[:, 0]) / size).astype(int), np.floor((places[:, 1] - grid.west) / size).astype(int)
+    inside = (row >= 0) & (column >= 0) & (row < out.shape[0]) & (column < out.shape[1])
+    row, column = row[inside], column[inside]
+    bare = out[row, column] == 0
+    out[row[bare], column[bare]] = value
+
+
+def seen(path, grid, shape):
+    """Which fine cells of a grid another cover has read."""
+    (cover, north, west), _ = read_cover(path)
+    fine = np.zeros(shape, np.uint8)
+    add_cover(fine, grid, 0, (np.where(cover == UNSEEN, UNSEEN, 1).astype(np.uint8), north, west))
+    return fine > 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--theatre', default='Syria', choices=GRIDS)
     p.add_argument('--tiles', required=True)
     p.add_argument('--zoom', type=int, default=14)
     p.add_argument('--source', required=True, help='the name of the tiles, for the header')
+    p.add_argument('--besides', help='another cover, from finer tiles: only what it has not seen is written')
     p.add_argument('--out', required=True)
     a = p.parse_args()
     cover, grid = extract(a.theatre, a.tiles, a.zoom)
+    if a.besides:
+        cover[seen(a.besides, grid, cover.shape)] = UNSEEN
     for value, name in ((FOREST, 'woods'), (TOWN, 'villages'), (WATER, 'water'), (UNSEEN, 'no tile')):
         print(f'{name}: {np.count_nonzero(cover == value) * (CELL_M / FINE / 1000)**2:.0f} km2')
     np.savez_compressed(a.out, cover=cover, north=grid.north, west=grid.west, source=a.source)

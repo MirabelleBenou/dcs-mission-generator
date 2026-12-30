@@ -15,10 +15,11 @@ import numpy as np
 from scipy.spatial import cKDTree
 from skimage.graph import MCP_Geometric
 
+import flat_map
 from graph import components, groups, join_chains
 from lines import length, simplify
-from skeleton import deck_mask, read_roads, road_mask, skeleton, trace
-from theatres import GRIDS
+from skeleton import deck_mask, read_roads, road_colours, road_mask, skeleton, trace
+from theatres import DRAWN_FLAT, GRIDS
 from tiles import TILE, Tiles
 
 SAME_NODE = 2.5
@@ -33,6 +34,7 @@ TOLERANCE_M = 7
 DECK_LONGEST = 420          # 2.5 km
 DECK_REACH = 6              # between the end of the road and the deck
 UNDER = 7                   # a road that passes under a bridge is drawn over it, and cuts it
+MAIN_SHARE = 0.6
 SIDE = 40                   # tiles along a side of the squares worked at a time: 1.5 GB of memory
 
 
@@ -262,16 +264,29 @@ def in_metres(edges, frame, theatre, tolerance=TOLERANCE_M):
     return out
 
 
-def road_edges(square):
-    """The roads of a square, in pixels of its frame."""
-    marks, light = read_roads(square.frame, square.images())
-    lines = trace(skeleton(road_mask(marks)))
-    del marks
+def road_edges(square, wide):
+    """The roads of a square, in pixels of its frame. On a flat map, the middle of the main ones is added to `wide`."""
+    flat = square.tiles.flat
+    marks, light = read_roads(square.frame, square.images(), flat_map.road_colours if flat else road_colours)
+    thin = skeleton(road_mask(marks))
+    if flat:
+        there = np.argwhere(flat_map.wide(marks, thin))[:, ::-1]
+        wide.append(there[square.owns(there)] + square.offset)
+    lines = trace(thin)
+    del marks, thin
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges)[0], deck_mask(square))
+    edges = across_decks(close_gaps(edges)[0], flat_map.deck_mask(square) if flat else deck_mask(square))
+    if flat:                    # there a road is drawn over the trees
+        return touching(edges, dead_ends(edges))
     return dark_paths(touching(edges, dead_ends(edges)), light)
+
+
+def main_roads(edges, wide):
+    """Which edges are drawn wide on most of their length."""
+    tree = cKDTree(np.concatenate(wide))
+    return [np.mean(tree.query(line, distance_upper_bound=SAME_NODE)[0] <= SAME_NODE) >= MAIN_SHARE for _, _, line, _ in edges]
 
 
 def read_lines(tiles, side, edges_of_square):
@@ -293,9 +308,16 @@ def metres_per_pixel(frame, theatre):
 
 def extract(theatre, tiles, zoom, side=SIDE, tolerance=TOLERANCE_M):
     """The roads of the tiles as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
-    tiles = Tiles(tiles, zoom)
-    edges = prune(read_lines(tiles, side, road_edges), metres_per_pixel(tiles.frame, theatre))
-    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre)
+    return extract_with_main(theatre, tiles, zoom, side, tolerance)[:2]
+
+
+def extract_with_main(theatre, tiles, zoom, side, tolerance):
+    """The same, and on a flat map which lines are main roads."""
+    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
+    wide = []
+    edges = prune(read_lines(tiles, side, lambda square: road_edges(square, wide)), metres_per_pixel(tiles.frame, theatre))
+    main = main_roads(edges, wide) if tiles.flat else None
+    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre), main
 
 
 def tile_parser(description):
@@ -311,14 +333,16 @@ def tile_parser(description):
     return p
 
 
-def write_lines(path, lines, zone, source):
+def write_lines(path, lines, zone, source, main=None):
     print(f'{len(lines)} edges, {sum(map(length, lines)) / 1000:.0f} km')
-    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines], zone=zone, source=source)
+    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines], zone=zone, source=source,
+                        **({} if main is None else {'main': main}))
 
 
 def main():
     a = tile_parser(__doc__).parse_args()
-    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance), a.source)
+    lines, zone, main = extract_with_main(a.theatre, a.tiles, a.zoom, a.side, a.tolerance)
+    write_lines(a.out, lines, zone, a.source, main)
 
 
 if __name__ == '__main__':

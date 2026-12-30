@@ -58,12 +58,12 @@ class Square:
 
 
 class Tiles:
-    """All the tiles of a zoom in a directory."""
+    """All the tiles of a zoom in a directory; `flat` when they are drawn as flat_map.py says."""
 
-    def __init__(self, directory, zoom):
+    def __init__(self, directory, zoom, flat=False):
         names = [re.fullmatch(rf'{zoom}_(\d+)_(\d+)\.png', n) for n in os.listdir(directory)]
         self.names = {(int(m[1]), int(m[2])): m[0] for m in names if m}
-        self.directory = directory
+        self.directory, self.flat = directory, flat
         columns, rows = np.array(sorted(self.names)).T
         self.frame = Frame(zoom, int(columns.min()), int(rows.min()), int(np.ptp(columns)) + 1, int(np.ptp(rows)) + 1)
 

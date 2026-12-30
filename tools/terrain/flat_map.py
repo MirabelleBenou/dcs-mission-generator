@@ -1,0 +1,119 @@
+"""The F10 map as DCS Olympus draws it: flat colours without any shade of relief, sharp lines, no border between countries.
+
+The ground goes from green to yellow, then white, with the altitude. The woods are of one green, darker than any ground. Roads are brown,
+railways black, buildings and the decks of the bridges nearly black. A pixel at the edge of two colours is a blend of both.
+"""
+import cv2
+import numpy as np
+
+from tiles import TILE, drawn
+
+# Red, green, blue.
+VILLAGE = np.array([198, 131, 0])
+WATER = np.array([126, 186, 197])
+CONCRETE = np.array([197, 195, 173])
+NEAR = 8
+# with the contours drawn on it; the lowest ground is (98, 153, 104)
+WOOD_LOW, WOOD_HIGH = np.array([78, 126, 78]), np.array([102, 146, 100])
+SURE, LIKELY, CORE = 1, 2, 4
+DARK = 78                   # half of a blend of a building and the ground
+PALE = 104                  # the thinnest lines are nowhere pure
+BUILDING = 4                # pixels: no railway is that wide
+RAIL_LEAST = 60             # pixels from one end to the other: shorter, it is a bridge or a building
+WIDEST_LINE = 13
+WIDTH_AROUND = 15           # side of the square in which the width of a road is measured
+WIDE = 1.8                  # pixels of full colour across a main road
+
+
+def channels(image):
+    """Red, green, blue of a tile as stored."""
+    s = image.astype(np.int16)
+    return s[:, :, 2], s[:, :, 1], s[:, :, 0]
+
+
+def near(image, colour, by=NEAR):
+    return np.abs(image[:, :, 2::-1].astype(np.int16) - colour).max(2) <= by
+
+
+def wet(image):
+    """The water, and what is mostly water: a stream is two pixels wide."""
+    red, green, blue = channels(image)
+    return (blue >= 130) & (blue - red >= 30) & (green - blue <= 18)
+
+
+def dark(image, most=DARK):
+    """The railways, the decks and the buildings."""
+    return (image[:, :, :3].max(2) <= most) & drawn(image)
+
+
+def road_colours(image):
+    """Marks the pixels that are surely a road, and those that are likely one: half of a blend with the ground."""
+    red, green, blue = channels(image)
+    sure = (red >= 120) & (100 * green < 64 * red) & (100 * blue < 34 * red)
+    likely = (red >= 118) & (green <= 114) & (blue >= 22) & (100 * blue < 48 * red) & (100 * green < 92 * red)
+    core = (green <= 96) & (red >= 148) & (blue <= 34)
+    return (sure * np.uint8(SURE) | (sure | likely) * np.uint8(LIKELY) | core * np.uint8(CORE)) * drawn(image)
+
+
+def covered(image, classes):
+    """The class of each pixel, 0 for the bare ground; `classes` gives the values of wood, town, water and airfield."""
+    colours = image[:, :, 2::-1].astype(np.int16)
+    out = np.where(((colours >= WOOD_LOW) & (colours <= WOOD_HIGH)).all(2), classes['wood'], 0).astype(np.uint8)
+    for name, colour in (('town', VILLAGE), ('airfield', CONCRETE)):
+        out[near(image, colour)] = classes[name]
+    out[wet(image)] = classes['water']
+    # what is drawn over a wood, a village or the water does not cut it
+    over = (road_colours(image) > 0) | dark(image)
+    for name in ('wood', 'town', 'water'):
+        closed = cv2.morphologyEx((out == classes[name]).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+        out[over & (out == 0) & (closed > 0)] = classes[name]
+    return out
+
+
+def dark_mask(square):
+    """What is dark on a square, and its railways: the long thin lines, where no building is that long."""
+    every, lines = np.zeros(square.frame.shape, np.uint8), np.zeros(square.frame.shape, np.uint8)
+    for y, x, image in square.images():
+        every[y:y + TILE, x:x + TILE] = dark(image)
+        lines[y:y + TILE, x:x + TILE] = dark(image, PALE)
+    lines &= ~cv2.morphologyEx(lines, cv2.MORPH_OPEN, np.ones((BUILDING, BUILDING), np.uint8))
+    count, label, stats, _ = cv2.connectedComponentsWithStats(lines, connectivity=8)
+    long = stats[:, 2:4].max(1) >= RAIL_LEAST
+    long[0] = False
+    return every, long[label].astype(np.uint8)
+
+
+def rail_mask(square):
+    """The railways; the lines of a double track or of a yard run together."""
+    return cv2.morphologyEx(dark_mask(square)[1], cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+
+
+def deck_mask(square, rails=False):
+    """The thin dark ribbons. A road never goes along a railway to its other end."""
+    every, lines = dark_mask(square)
+    found = every if rails else every & ~lines
+    return found & ~cv2.morphologyEx(found, cv2.MORPH_OPEN, np.ones((WIDEST_LINE, WIDEST_LINE), np.uint8)) & 1
+
+
+def buildings(square):
+    """The buildings: what is dark and is no railway."""
+    every, rails = dark_mask(square)
+    return every & ~cv2.dilate(rails, np.ones((3, 3), np.uint8)) & 1
+
+
+def small(square, out, classes):
+    """What a grid of 25 m may miss of a square: the houses and the streams, as (class, pixels of its frame)."""
+    houses = buildings(square) & (out == 0)
+    water = (out == classes['water']).astype(np.uint8)
+    streams = water & ~cv2.morphologyEx(water, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    return [(classes[name], np.argwhere(found)[:, ::-1]) for name, found in (('town', houses), ('water', streams & 1))]
+
+
+def wide(marks, thin):
+    """Which pixels of a skeleton are in the middle of a main road, drawn wider than the others."""
+    size = (WIDTH_AROUND, WIDTH_AROUND)
+    surface = cv2.boxFilter((marks & CORE > 0).astype(np.float32), -1, size, normalize=False)
+    straight = cv2.filter2D(thin, cv2.CV_8U, np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], np.uint8)) > 0
+    steps = np.where(straight, 1, np.float32(np.sqrt(2))) * (thin > 0)
+    along = cv2.boxFilter(steps, -1, size, normalize=False)
+    return (thin > 0) & (surface > WIDE * along)

@@ -10,13 +10,14 @@ import argparse
 import cv2
 import numpy as np
 
+import flat_map
 from extract_cover import FLAT
 from extract_roads import SIDE, metres_per_pixel
 from ground import WATER
 from lines import distances, sample
 from projection import to_pixels
 from skeleton import DECKS, read, road_colours
-from theatres import GRIDS
+from theatres import DRAWN_FLAT, GRIDS
 from tiles import TILE, Tiles
 
 # In pixels.
@@ -38,11 +39,16 @@ LAND, WAY, DECK, RIVER = range(4)
 def scene_of(square, water):
     """What is drawn at each pixel: RIVER, DECK, WAY for a road or a railway, or LAND."""
     out = np.zeros(square.frame.shape, np.uint8)
+    flat = square.tiles.flat
     for y, x, image in square.images():
         colours = image[:, :, :3].astype(np.int16)
-        scene = np.where((road_colours(image) > 0) | (colours.max(2) < 45), WAY, LAND)
-        for deck in DECKS:
-            scene[np.abs(colours - deck).max(2) <= BLEND] = DECK
+        if flat:
+            scene = np.where(flat_map.road_colours(image) > 0, WAY, LAND)
+            scene[flat_map.dark(image)] = DECK
+        else:
+            scene = np.where((road_colours(image) > 0) | (colours.max(2) < 45), WAY, LAND)
+            for deck in DECKS:
+                scene[np.abs(colours - deck).max(2) <= BLEND] = DECK
         scene[np.abs(colours - water).max(2) <= BLEND] = RIVER
         out[y:y + TILE, x:x + TILE] = scene
     return out
@@ -98,17 +104,18 @@ def read_lines(path, theatre, frame):
 
 def extract(theatre, tiles, zoom, paths):
     """The bridges as rows of x, y, heading in degrees, length in metres, place in KINDS."""
-    tiles = Tiles(tiles, zoom)
+    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
     lines = [(kind, line) for kind, path in enumerate(paths) for line in read_lines(path, theatre, tiles.frame)]
     low, high = np.array([line.min(0) for _, line in lines]), np.array([line.max(0) for _, line in lines])
     scale = metres_per_pixel(tiles.frame, theatre)
+    water = tuple(flat_map.WATER[::-1]) if tiles.flat else FLAT[theatre][WATER]
     found = []
     for square in tiles.squares(SIDE):
-        scene = scene_of(square, FLAT[theatre][WATER])
-        water = (scene == RIVER).astype(np.uint8)
-        if not water.any():
+        scene = scene_of(square, water)
+        river = (scene == RIVER).astype(np.uint8)
+        if not river.any():
             continue
-        close = cv2.dilate(water, np.ones((2 * NEAR + 1, 2 * NEAR + 1), np.uint8))
+        close = cv2.dilate(river, np.ones((2 * NEAR + 1, 2 * NEAR + 1), np.uint8))
         drawn = cv2.dilate(((scene == WAY) | (scene == DECK)).astype(np.uint8), np.ones((3, 3), np.uint8))
         end = square.offset + square.frame.shape[::-1]
         for i in np.flatnonzero((low < end).all(1) & (high >= square.offset).all(1)):
@@ -125,7 +132,7 @@ def extract(theatre, tiles, zoom, paths):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--theatre', required=True, choices=[t for t in GRIDS if WATER in FLAT[t]])
+    p.add_argument('--theatre', required=True, choices=[t for t in GRIDS if t in DRAWN_FLAT or WATER in FLAT[t]])
     p.add_argument('--tiles', required=True)
     p.add_argument('--zoom', type=int, default=14)
     p.add_argument('--source', required=True, help='the name of the tiles, for the header')
