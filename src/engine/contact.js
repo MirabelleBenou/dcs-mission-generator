@@ -22,6 +22,8 @@ import { findTemplate, inUse, resolverFor } from './templates.js';
 const APART_M = [1900, 2700];
 /** Between any two of their vehicles: they see each other and can hit each other, and nobody starts under the tracks. */
 const NEAREST_M = 1500;
+/** A formation that starts turned another way than on its line may end this much closer. */
+const NEAREST_TURNED_M = 1450;
 const FARTHEST_M = 3000;
 const TOWARDS_BASE_DEG = 60;
 const PLACE_TRIES = 16;
@@ -233,11 +235,12 @@ function startOf(world, random, roll, place, foe, side, base) {
   return null;
 }
 
-/** A formation keeps its shape on its way: once there, a vehicle or two may stand in the edge of a wood, and it sees the others. */
+/** A formation keeps its shape on its way: once there, a vehicle or two may stand in the edge of a wood, and sees the others from afar. */
 function fits(terrain, units, place, foes) {
   const [lead] = units;
   const there = units.map((u) => ({ x: place.x + u.x - lead.x, y: place.y + u.y - lead.y }));
-  return there.filter((p) => terrain.ground(p) !== 'free').length <= units.length / 4 && seesEnough(terrain, there, foes);
+  const isApart = there.every((p) => foes.every((foe) => distance(p, foe) >= NEAREST_TURNED_M));
+  return isApart && there.filter((p) => terrain.ground(p) !== 'free').length <= units.length / 4 && seesEnough(terrain, there, foes);
 }
 
 /** Free ground all along, and on both sides: vehicles do not swim, a wood stops a formation, and so does whoever stands in its way. */

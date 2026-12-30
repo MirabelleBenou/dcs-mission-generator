@@ -6,7 +6,7 @@ import { SAFE_MARGIN_M } from '../core/limits.js';
 import { between } from './random.js';
 import { covers, underFire } from '../core/threats.js';
 
-const TRIES = 240;
+const TRIES = { usual: 240, most: 1000 };
 /** How far a leg may bow to the side, as a share of the distance: the usual, then more when nothing else will do. */
 const BOW = { usual: 0.24, most: 0.5, usualTries: 150 };
 const IP_NEAREST_M = { helicopter: 7000, plane: 15000 };
@@ -20,6 +20,8 @@ const LEAVES_M = [12000, 26000];
 const MEET_NEAR_BASE_M = 8000;
 const APART_M = 3000;
 const SHARED_AT_MOST = 1 / 3;
+/** With more of it beside the way in, and a base this far, one sees a single way where there is room for two: the search goes on. */
+const ALIKE = { share: 0.4, fromM: 20000 };
 const LOOK_EVERY_M = 1000;
 const DETOURS = { most: 4, perWay: 3, stepsOut: [1.15, 1.4, 1.8] };
 /** What each fault is worth, in metres of detour. */
@@ -45,7 +47,8 @@ const COST_M = {
 export function planRoute(random, need) {
   // whatever the detours cost, there is always this one
   let best = measure(need, straightLine(need), Infinity);
-  for (let i = 0; i < TRIES; i++) {
+  const isAlike = () => best.shared > ALIKE.share && distance(need.base, need.objective) > ALIKE.fromM;
+  for (let i = 0; i < TRIES.usual || (i < TRIES.most && isAlike()); i++) {
     const line = drawLine(random, need, i < BOW.usualTries);
     const route = line && measure(need, line, best ? best.score : Infinity);
     if (route) best = route;
@@ -105,10 +108,11 @@ function measure(need, line, toBeat) {
   score += fire.underFireM * COST_M.perMetreUnderFire + fire.avoidableM * COST_M.perMetreAvoidable;
   if (score >= toBeat) return null;
   if (crossFarFromBase(base, wayIn, wayOut)) score += COST_M.crossing;
-  score += Math.max(0, sharedWay(wayIn, wayOut) - SHARED_AT_MOST) * COST_M.sharedWay;
+  const shared = sharedWay(wayIn, wayOut);
+  score += Math.max(0, shared - SHARED_AT_MOST) * COST_M.sharedWay;
   if (need.closeTo && score < toBeat) score += need.closeTo(wayIn, wayOut) * COST_M.closeToOthers;
   if (score >= toBeat) return null;
-  return { line, score, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
+  return { line, score, shared, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
 }
 
 /** The legs of a line; the attack is the leg to the objective and the one that leaves it. */
@@ -171,7 +175,7 @@ function withPoint({ there, ip, back }, legIndex, point) {
   return afterObjective >= 0 && back.length < DETOURS.perWay ? { there, ip, back: back.toSpliced(afterObjective, 0, point) } : null;
 }
 
-function described({ base, objective }, { line: { there, ip, back }, score, worst, ...told }) {
+function described({ base, objective }, { line: { there, ip, back }, score, shared, worst, ...told }) {
   const points = [base, ...there, ip, objective, ...back, base];
   const names = { 0: 'BASE', [there.length + 1]: 'IP', [there.length + 2]: 'OBJ', [points.length - 1]: 'BASE' };
   return {
