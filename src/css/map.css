@@ -214,11 +214,12 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-counter .mg-button { border-color: transparent; }
 /* on a wide screen, one line: the sentence gives up its place first (it is still read out), then the last buttons go under « … » */
 .mg-tool-options.mg-one-line { flex-wrap: nowrap; }
-.mg-one-line > :is(.mg-button, .mg-counter) { flex: none; white-space: nowrap; }
-.mg-one-line > .mg-tool-name { flex: 0 1 auto; min-width: 86px; }
-.mg-one-line > .mg-tool-text { min-width: 180px; }
-.mg-one-line.mg-no-text > .mg-tool-text {
-  position: absolute; width: 1px; min-width: 0; height: 1px; overflow: hidden; clip-path: inset(50%);
+.mg-tool-options.mg-one-line > :is(.mg-button, .mg-counter) { flex: none; white-space: nowrap; }
+.mg-tool-options.mg-one-line > .mg-tool-name { flex: none; max-width: none; }
+.mg-tool-options.mg-one-line > .mg-field:has(select) { flex: 1 1 210px; min-width: 210px; max-width: 280px; }
+.mg-tool-options.mg-one-line > .mg-tool-text { flex: 1 1 200px; min-width: 180px; }
+.mg-tool-options.mg-one-line.mg-no-text > .mg-tool-text {
+  position: absolute; top: 0; left: 0; min-width: 0; clip-path: inset(50%); pointer-events: none;
 }
 .mg-tool-more { position: relative; flex: none; margin-left: auto; }
 .mg-tool-menu {

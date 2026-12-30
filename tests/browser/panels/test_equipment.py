@@ -166,7 +166,7 @@ def test_the_livery_of_the_country_first_and_that_of_the_squadron_by_its_folder(
     assert {unit['livery'] for unit in mission.group(mission.id)['units']} == {known[1]['id']}
     assert mission.summary('group.livery') == known[1]['name']
     mission.step(lambda: mission.fill('livery.folder', 'Mes couleurs'), 'op.livery')
-    assert 'mes couleurs' in mission.page.locator('#toast').inner_text().lower()          # DCS does not have it: said, not refused
+    assert 'mes couleurs' in mission.said.lower()          # DCS does not have it: said, not refused
     assert mission.summary('group.livery') == 'Mes couleurs'
 
 

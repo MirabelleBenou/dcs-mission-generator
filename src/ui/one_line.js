@@ -8,9 +8,23 @@ import { button } from './kit.js';
 
 const WIDE = '(min-width: 1024px)';
 
+/** Another theme brings another font, now or once it is read: the line that is shown is fitted again, though the bar kept its width. */
+let shown = null;
+const again = () => shown?.isConnected && fitOnOneLine(shown);
+const sizes = new ResizeObserver(again), themes = new MutationObserver(again);
+
+function follow(line) {
+  if (line === shown) return;
+  shown = line;
+  sizes.disconnect();
+  sizes.observe(line.querySelector('.mg-tool-name') ?? line.firstElementChild ?? line);       // these stay in the line whatever happens
+  for (const element of [document.documentElement, document.body]) themes.observe(element, { attributeFilter: ['data-theme'] });
+}
+
 /** @param {HTMLElement | null} line  `.mg-tool-options`; what an earlier call moved is put back first */
 export function fitOnOneLine(line) {
   if (!line || line.hidden) return;
+  follow(line);
   const old = line.querySelector('.mg-tool-more');
   if (old) old.replaceWith(...old.querySelector('.mg-tool-menu').children);
   line.classList.remove('mg-one-line', 'mg-no-text');
@@ -22,7 +36,7 @@ export function fitOnOneLine(line) {
   const [name, text] = ['.mg-tool-name', '.mg-tool-text'].map(one => line.querySelector(`:scope > ${one}`));
   if (name && text) name.title = text.textContent;
   if (!isTooLong()) return;
-  const last = [...line.children].filter(child => child.matches('.mg-button:not([aria-pressed=true])')), menu = menuOf();
+  const last = [...line.children].filter(child => child.matches('.mg-counter, .mg-button:not([aria-pressed=true])')), menu = menuOf();
   line.append(menu.element);
   while (isTooLong() && last.length) menu.list.prepend(last.pop());
   if (!isTooLong() && menu.list.children.length) return;
@@ -38,7 +52,7 @@ function menuOf() {
   };
   const more = button({ label: t('tools.more'), icon: 'more', iconOnly: true, name: 'tools.more', onClick: () => {
     open(list.hidden);
-    if (!list.hidden) list.firstElementChild.focus();
+    if (!list.hidden) (list.querySelector('button:not(:disabled)') ?? more).focus();
   } });
   more.setAttribute('aria-expanded', 'false');
   const element = el('span', { class: 'mg-tool-more', onkeydown: event => {

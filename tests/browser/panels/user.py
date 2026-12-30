@@ -133,6 +133,7 @@ class Mission:
         page.evaluate('void (window.before = missionGenerator.store.state)')
         gesture()
         page.wait_for_function('missionGenerator.store.state !== before')
+        self.said = page.evaluate("document.getElementById('toast')?.textContent ?? ''")      # undoing takes its place
         page.evaluate('void (window.after = missionGenerator.store.state)')
         assert undo.get_attribute('title') == f"{self.text('undo')}\u00a0: {self.texts[label]}"
         if not undo.is_visible():

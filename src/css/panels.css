@@ -246,6 +246,10 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 .mg-wind-from, .mg-wind-to { color: var(--mg-text-2); white-space: nowrap; }
 .mg-wind-to { display: flex; align-items: center; gap: 4px; }
 .mg-wind-to svg { flex: none; width: 18px; height: 18px; }
+@media (max-width: 480px) {
+  .mg-wind { grid-template-columns: 62px auto repeat(2, minmax(0, 1fr)); }
+  .mg-wind-to { grid-row: 2; grid-column: 3 / -1; }
+}
 p.mg-label { margin-top: 14px; }
 .mg-countries { margin: 0 0 10px !important; font-size: 13px; }
 .mg-triggers { counter-reset: trigger; }

@@ -181,7 +181,7 @@ def test_a_fog_that_lifts_or_that_dcs_makes(settings):
     step(mission, lambda: touch(mission, 'weather.dust'))
     now = weather(mission)
     assert (now['fog'], now['autoFog'], now['dust']) == (None, False, {'visibilityM': 1000})
-    assert mission.text('weather.notBoth') in mission.page.locator('#toast').text_content()
+    assert mission.text('weather.notBoth') in mission.said
 
 
 def drag(mission, name, right, down):

@@ -77,7 +77,7 @@ def test_what_stays_and_what_does_not_is_said_first_in_every_theme(online):
     mission.run('add_trigger', {'recipe': 'messageAtStart', 'values': {'text': 'Bonne chasse.', 'side': 'blue'}})
     window = open_training(mission)
     stays, left = [window.locator('.mg-notice', has_text=mission.texts[key]).inner_text() for key in ('training.stays', 'training.left')]
-    assert '1 zone' in stays and '1 de tes phrases' in left
+    assert '1 zone' in stays and '1 de vos phrases' in left
     assert {theme: wrong for theme in THEMES if not set_theme(page, theme) and (wrong := page.evaluate(CONTRAST))} == {}
 
 
