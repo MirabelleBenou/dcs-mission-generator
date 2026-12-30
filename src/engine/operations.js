@@ -72,6 +72,7 @@ export function writeOperations(world, scene, drawn, flights) {
   drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
   if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
   const isTeam = flights.some((f) => f.hours);
+  context.flightNames = namesOf(flights, context.nameFor);
   // in the order in which they were given their stands: those over the objective first
   const written = Object.fromEntries(flights.toSorted((a, b) => (b.part === 'main') - (a.part === 'main'))
     .map((flight) => [flight.slot, forFlight(flight, () => writeFlight(context, flight))]));
@@ -94,6 +95,13 @@ export function writeOperations(world, scene, drawn, flights) {
 }
 
 /** The forward pad, with its trucks. @returns {string} the pad, for those who start and land there */
+/** The names of the flights to place, by their slots: those of players first, as the order lists them. Whoever made it finds them again. */
+function namesOf(flights, nameFor) {
+  const rankOf = ({ crew, part }) => (crew !== 'ai' ? 0 : part === 'main' ? 1 : 2);
+  return new Map(flights.filter(({ group }) => !group).toSorted((a, b) => rankOf(a) - rankOf(b))
+    .map(({ slot }) => [slot, nameFor('flight')]));
+}
+
 function writeFarp({ world, push, nameFor }, scene) {
   const { side } = world.order;
   const { pad } = scene.base;
@@ -248,7 +256,7 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
  * @returns {{ index?: number, ref?: number|string, name: string, noted?: object }} index: the place of the operation that adds it; ref: its
  *   group, when its route is ours; noted: what we wrote, to know the next time what is still ours
  */
-function writeFlight({ world, scene, push, nameFor, padId }, flight) {
+function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   const { base, category, crew, hours } = flight;
   // of a route that is not ours, what we wrote last is still what tells it from ours
   if (flight.group && !flight.routable) return { name: flight.group.name, noted: flight.lastNote };
@@ -285,7 +293,7 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
     return { ref: groupId, name, noted: noteFor(groupId), deed };
   }
   const { side } = world.order;
-  const name = nameFor('flight');
+  const name = flightNames.get(flight.slot);
   const role = isAi ? roleOfAi(world.tables, flight) : flight.role;
   const index = push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,

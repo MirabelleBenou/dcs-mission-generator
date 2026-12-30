@@ -8,7 +8,7 @@ import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, card, note, notice, section } from '../kit.js';
-import { letterOf } from '../letters.js';
+import { letterOf, lettersIn } from '../letters.js';
 import { warningText } from '../refusals.js';
 import { isInSight, mode, setMode, showOnMap } from '../rp.js';
 import { isLocked, piecesText, setOf, setTitle } from '../sets.js';
@@ -189,11 +189,12 @@ const factsRow = list => el('div', { class: 'mg-facts' },
 
 /** Those of players first, each with its support under it; then what the AI flies for nobody in particular. */
 function flights(app, ours, theirs, row) {
-  const { state } = app.store, servedBy = new Map((teamOf(state, groups(state))?.members ?? []).filter(({ served }) => served)
+  const { state } = app.store, letters = [...lettersIn(app).keys()], team = teamOf(state, groups(state))?.members ?? [];
+  const servedBy = new Map(team.filter(({ served }) => served)
     .map(({ group, role, served }) => [group.id, { ...served, role }]));
   const all = ours.filter(inFlights).map(group => ({ id: group.id, group, served: servedBy.get(group.id) }));
   const sorted = all.map(one => (all.some(({ id }) => id === one.served?.id) ? one : { ...one, served: undefined }))
-    .toSorted((a, b) => (a.group.players === 0) - (b.group.players === 0));
+    .toSorted((a, b) => letters.indexOf(a.id) - letters.indexOf(b.id));
   const mine = inRanks(sorted).map(({ group, served }) => ({ ...group, served }));
   const inFile = theirs.filter(({ players }) => players > 0);
   if (mine.length) return part(app, { name: 'flights', title: t('list.flights'), list: mine }, mine.map(row));

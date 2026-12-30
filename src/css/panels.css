@@ -344,7 +344,7 @@ p.mg-label { margin-top: 14px; }
 #mg .mg-time-line:hover { background: var(--mg-hover); }
 #mg .mg-time-line[aria-current] { border-left-color: var(--mg-accent) !important; }
 /* the support of a flight, under it */
-#mg .mg-time-line.mg-serves { padding-left: 42px; }
+#mg .mg-serves .mg-time-who { padding-left: 24px; }
 .mg-set-line.mg-serves { margin-left: 24px; }
 .mg-time-who { display: flex; align-items: baseline; gap: 2px 8px; flex-wrap: wrap; }
 .mg-time-who .mg-icon { flex: none; align-self: center; width: 18px; height: 18px; }

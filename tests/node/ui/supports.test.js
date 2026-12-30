@@ -1,6 +1,7 @@
 /** Several flights of players, none before the others, each with what the AI does for it: from the cards of the order to the mission. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { lettersOf } from '../../../src/core/letters.js';
 import { inRanks, teamOf } from '../../../src/core/team.js';
 import { groups } from '../../../src/core/views.js';
 import { trainingFrom } from '../../../src/engine/training.js';
@@ -152,4 +153,13 @@ test('the judge of the supports sees who serves somebody else, who comes too lat
   says('sead', ({ onStationS }) => ({ untilS: onStationS + 60 }), 'S2');
   says('sead', () => ({ targetId: undefined }), 'S4');
   says('strike', () => ({ slot: 'flight9' }), 'S1');
+});
+
+test('« Vol 1 » is FLT-01 and A, « Vol 2 » is FLT-02 and B, whoever goes first over the objective', () => {
+  const wanted = [[card('F-100D'), 'cap'], [card('Mi-24P'), 'sead']], { after } = drawn(orderOf({ side: 'blue' }, wanted));
+  const flown = groups(after).filter(({ players }) => players), letters = lettersOf(groups(after), 'blue');
+  const saidOf = (type) => flown.filter(({ units }) => units[0].type === type).map(({ id, name }) => [name, letters.get(id).letter]).flat();
+  assert.deepEqual([saidOf('F-100D'), saidOf('Mi-24P')], [['FLT-01', 'A'], ['FLT-02', 'B']]);
+  const { file } = exportPackage(after, { lang: 'fr' });
+  assert.deepEqual(file.flights.map(({ groupName }) => groupName), ['FLT-01', 'FLT-02']);
 });
