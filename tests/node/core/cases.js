@@ -22,6 +22,10 @@ const hind = { side: 'red', country: 'USSR', type: 'Mi-24P', count: 2, player: t
 const viper = { side: 'blue', country: 'USA', type: 'F-16C_50', count: 1, player: true, start: 'parkingHot', airbaseId: 16 };
 const { airbaseId, ...anywhere } = hind;
 const inTheAir = { ...anywhere, start: 'air', pos: at(0, 0) };
+const SEA = at(-340000, 0);
+const fleet = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }, { type: 'PERRY' }] };
+/** The fleet as it is put before a case: its group is then 15, its carrier 142. */
+const AFLOAT = ['add_ships', fleet];
 const depot = { side: 'red', country: 'USSR', type: 'Warehouse', pos: FREE };
 const site = {
   templateId: 'east-sa6',
@@ -73,6 +77,7 @@ export const WORKS = {
   },
   add_static: { ...depot, headingDeg: 45, name: 'Depot 2', dead: true },
   place_template: site,
+  add_ships: { ...fleet, route: [{ pos: at(-340000, 60000) }], speedKmh: 45, name: 'Fleet', layout: 'wedge', spacingM: 2000 },
   duplicate_objects: { refs: [group(13), group(4), zone(2), group(6)], to: at(50000, 1000), count: 2 },
   move_objects: { refs: [group(3), unit(42), zone(1), group(6)], byBearingDeg: 90, byDistanceM: 250 },
   rotate_objects: { refs: [group(4), group(6), zone(2)], byDeg: 30, pivot: 'together' },
@@ -95,6 +100,9 @@ export const WORKS = {
   },
   lock_groups: { groupIds: [3, 4], locked: true },
   copy_settings: { fromGroupId: 3, toGroupIds: [4, 5], sections: ['orders', 'skill'] },
+  set_ship: { unitId: 101, frequencyMhz: 310, tacan: { channel: 74, band: 'X' }, icls: { channel: 1 }, acls: {}, link4: null },
+  set_rescue: { unitId: 101, on: true },
+  turn_into_wind: { groupId: 15 },
   add_unit: { groupId: 3, skill: 'High' },
   set_flight_type: { groupId: 11, type: 'F-15C' },
   set_unit: { unitId: 111, callsign: 'Uzi21', onboard: '42', livery: 'other', name: 'Lead' },
@@ -164,6 +172,7 @@ export const BEFORE = {
     ['set_generator', teamOfTwo],
   ],
   set_target: [['add_target', bridge]],
+  turn_into_wind: [AFLOAT],
   show_drawings: [['set_drawings', { layers: [{ id: 'l1', name: 'Drawn', items: [] }] }]],
   restore_group: [['set_waypoint', { groupId: 3, index: 1, name: 'Halt' }]],
   ...TRIGGER_BEFORE,
@@ -260,8 +269,37 @@ export const REFUSED = [
     [['set_waypoint', { groupId: 3, index: 1, etaS: 500 }]],
   ],
   ['move_objects', 'NEED_ONE_TARGET', { refs: [group(4)] }],
-  ['move_objects', 'CARRIES_OBJECTS', { refs: [group(10)], byBearingDeg: 0, byDistanceM: 10 }],
+  ['move_objects', 'CARRIES_OBJECTS', { refs: [group(8)], byBearingDeg: 0, byDistanceM: 10 }],
+  ['move_objects', 'TOO_TIGHT', { refs: [unit(143)], to: at(-340050, 0) }, [AFLOAT]],
   ['move_objects', 'KEPT_AS_IS', { refs: [zone(3)], to: FREE }],
+
+  ['add_ships', 'UNKNOWN_TYPE', { ...fleet, units: [{ type: 'Titanic' }] }],
+  ['add_ships', 'UNKNOWN_COUNTRY', { ...fleet, country: 'Atlantis' }],
+  ['add_ships', 'TYPE_NOT_IN_COUNTRY', { ...fleet, units: [{ type: 'KUZNECOW' }] }],
+  ['add_ships', 'COUNTRY_ON_OTHER_SIDE', { ...fleet, side: 'red' }],
+  ['add_ships', 'BAD_GROUND', { ...fleet, pos: FREE }],
+  ['add_ships', 'OUTSIDE_THEATRE', { ...fleet, pos: NOWHERE }],
+  ['add_ships', 'NAME_TAKEN', { ...fleet, name: 'Convoy' }],
+  ['add_ships', 'UNREACHABLE_TIME', { ...fleet, route: [{ pos: at(-340000, 60000), etaS: 5 }] }],
+  ['add_ships', 'SPEED_AND_TIME', { ...fleet, route: [{ pos: at(-340000, 60000), etaS: 9000, speedKmh: 30 }] }],
+  ['add_ships', 'NOT_FOR_CATEGORY', { ...fleet, route: [{ pos: at(-340000, 60000), altM: 5 }] }],
+  ['add_ships', 'HEADING_FROM_ROUTE', { ...fleet, headingDeg: 5, route: [{ pos: at(-340000, 60000) }] }],
+  ['add_ships', 'TOO_TIGHT', { ...fleet, spacingM: 50 }],
+  ['add_ships', 'GROUP_FULL', { ...fleet, units: [{ type: 'PERRY', count: 60 }, { type: 'PERRY', count: 60 }] }],
+  ['set_ship', 'NOT_FOUND', { unitId: 999, acls: null }],
+  ['set_ship', 'NOT_A_SHIP', { unitId: 41, acls: null }],
+  ['set_rescue', 'NOT_FOUND', { unitId: 999, on: true }],
+  ['set_rescue', 'OUTSIDE_THEATRE', { unitId: 142, on: true }, [['add_ships', { ...fleet, pos: at(-340000, 399900) }]]],
+  ['set_rescue', 'NOT_A_SHIP', { unitId: 41, on: true }],
+  ['set_rescue', 'NO_RESCUE_TYPE', { unitId: 101, on: true, type: 'Ka-27' }],
+  ['turn_into_wind', 'NOT_FOUND', { groupId: 999 }],
+  ['turn_into_wind', 'NOT_A_SHIP', { groupId: 4 }],
+  ['turn_into_wind', 'BAD_GROUND', { groupId: 10 }],
+  ['turn_into_wind', 'NO_WIND_IN_DYNAMIC', { groupId: 15 }, [
+    AFLOAT,
+    ['set_weather', { mode: 'dynamic', centres: [{ kind: 'low', pos: SEA }] }],
+  ]],
+  ['place_template', 'TOO_TIGHT', { ...site, groups: [{ category: 'ship', units: Array(2).fill({ type: 'REZKY', pos: SEA }) }] }],
 
   ['rotate_objects', 'NOT_FOUND', { refs: [group(999)], byDeg: 1 }],
   ['rotate_objects', 'BAD_GROUND', { refs: [group(4)], byDeg: 180 }, [['move_objects', { refs: [group(4)], to: at(-13010, 52500) }]]],
@@ -326,7 +364,7 @@ export const REFUSED = [
   ['add_unit', 'NO_STAND', { groupId: 14 }],
   ['add_unit', 'NO_TERRAIN_DATA', { groupId: 11 }],
   ['add_unit', 'NOT_FLYABLE', { groupId: 3, skill: 'Client' }],
-  ['add_unit', 'KEPT_AS_IS', { groupId: 10 }],
+  ['add_unit', 'TOO_TIGHT', { groupId: 15, pos: at(-340050, 0) }, [AFLOAT]],
 
   ['set_unit', 'NOT_FOUND', { unitId: 999, name: 'x' }],
   ['set_unit', 'UNKNOWN_TYPE', { unitId: 41, type: 'T-1000' }],
@@ -338,7 +376,9 @@ export const REFUSED = [
   ['set_unit', 'NOT_FLYABLE', { unitId: 41, skill: 'Client' }],
   ['set_unit', 'WRONG_STAND', { unitId: 142, type: 'Mi-26' }, [['add_flight', { ...hind, count: 1, player: false }]]],
   ['set_unit', 'BAD_CALLSIGN', { unitId: 141, callsign: 'Enfield11' }],
-  ['set_unit', 'KEPT_AS_IS', { unitId: 101, type: 'Kuznetsov' }],
+  ['set_unit', 'BAD_GROUND', { unitId: 142, type: 'Seawise_Giant' }, [
+    ['add_ships', { ...fleet, pos: at(-300100, 0), headingDeg: 0, units: [{ type: 'HarborTug' }] }],
+  ]],
 
   ['set_flight_type', 'NOT_FOUND', { groupId: 999, type: 'F-15C' }],
   ['set_flight_type', 'UNKNOWN_TYPE', { groupId: 11, type: 'T-1000' }],
@@ -389,7 +429,6 @@ export const REFUSED = [
   ['move_waypoint', 'STATIC_HAS_NO_ROUTE', { groupId: 6, index: 0, to: FREE }],
   ['move_waypoint', 'FIRST_POINT_PARKED', { groupId: 11, index: 0, to: FREE }],
   ['move_waypoint', 'TIED_TO_BASE', { groupId: 11, index: 2, to: FREE }],
-  ['move_waypoint', 'CARRIES_OBJECTS', { groupId: 10, index: 0, to: at(-350000, 0) }],
   ['move_waypoint', 'BAD_VALUE', { groupId: 3, index: 3, to: FREE }],
 
   ['set_waypoint', 'NOT_FOUND', { groupId: 13, index: 1, airbaseId: 999 }],

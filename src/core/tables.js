@@ -39,7 +39,8 @@ function readFolder() {
 
 /** What the tables know of a type of a category, or null. */
 export function typeInfo(tables, category, type) {
-  const table = { vehicle: tables.vehicles, static: tables.statics, plane: tables.aircraft, helicopter: tables.aircraft }[category];
+  const { vehicles, ships, statics, aircraft } = tables,
+    table = { vehicle: vehicles, ship: ships, static: statics, plane: aircraft, helicopter: aircraft }[category];
   const info = table && Object.hasOwn(table.types, type) ? table.types[type] : null;
   if (!info || (category !== 'plane' && category !== 'helicopter')) return info;
   return info.helicopter === (category === 'helicopter') ? info : null;
@@ -60,8 +61,15 @@ export function countryInfo(tables, name) {
 
 /** Can this country have this type? True as well for a type that the tables do not know: they cannot tell. */
 export function countryHas(tables, country, category, type) {
+  if (category === 'ship') return shipOf(tables.ships, country, type);
   const owned = countryInfo(tables, country),
     [names, ids] = category === 'vehicle' ? [tables.countries.vehicles, owned?.vehicles] : [tables.countries.aircraft, owned?.aircraft];
   const place = names.indexOf(type);
-  return !ids || place < 0 || category === 'static' || category === 'ship' || ids.includes(place);
+  return !ids || place < 0 || category === 'static' || ids.includes(place);
+}
+
+/** The countries of `ships.json` name their ships by their place in its list. One that is not there, a task force, has them all. */
+function shipOf({ types, countries }, country, type) {
+  const place = Object.keys(types).indexOf(type);
+  return place < 0 || !Object.hasOwn(countries, country) || countries[country].includes(place);
 }

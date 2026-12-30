@@ -54,6 +54,9 @@ export const JOBS = {
   designate: { id: 'FAC_AttackGroup', for: [...AIR, ...VEHICLE], tasks: ['AFAC'], takesTime: true },
   setFrequency: { id: 'SetFrequency', for: [...AIR, ...VEHICLE] },
   tacan: { id: 'ActivateBeacon', for: ['plane', 'ship'], once: true },
+  icls: { id: 'ActivateICLS', for: ['ship'], once: true },
+  link4: { id: 'ActivateLink4', for: ['ship'], once: true },
+  acls: { id: 'ActivateACLS', for: ['ship'], once: true },
   switchWaypoint: {
     id: { plane: 'SwitchWaypoint', helicopter: 'SwitchWaypoint', vehicle: 'GoToWaypoint', ship: 'GoToWaypoint' },
     for: [...AIR, ...GROUND],
@@ -62,7 +65,7 @@ export const JOBS = {
 };
 export const JOB_NAMES = Object.keys(JOBS);
 /** The commands of DCS: they take no time and cannot be told when to stop. */
-export const COMMANDS = ['setFrequency', 'tacan', 'switchWaypoint', 'runScript'];
+export const COMMANDS = ['setFrequency', 'tacan', 'icls', 'link4', 'acls', 'switchWaypoint', 'runScript'];
 
 const idFor = ({ id }, category) => (typeof id === 'string' ? id : id[category]);
 export const dcsNameOf = (job, category) => idFor(JOBS[job], category);
@@ -163,6 +166,9 @@ const READ = {
   FAC_AttackGroup: (p) => ({ ...group(p), laserCode: get(p, 'laserCode'), ...radio(p) }),
   SetFrequency: radio,
   ActivateBeacon: (p) => ({ channel: get(p, 'channel'), band: get(p, 'modeChannel'), callsign: get(p, 'callsign') }),
+  ActivateICLS: (p) => ({ channel: get(p, 'channel') }),
+  ActivateLink4: (p) => ({ mhz: get(p, 'frequency') / 1e6 }),
+  ActivateACLS: () => ({}),
   SwitchWaypoint: toPoint('goToWaypointIndex'),
   GoToWaypoint: toPoint('nWaypointIndx'),
   Script: (p) => ({ lua: get(p, 'command') }),

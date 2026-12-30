@@ -1,0 +1,192 @@
+/** Ships: put, moved with what is on them, sent somewhere; flights on their deck; their beacons; the helicopter that guards them. */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { windOnDeck } from '../../../src/core/deck-wind.js';
+import { distance, headingTo, offset } from '../../../src/core/geo.js';
+import { get, list, toJS } from '../../../src/core/lua.js';
+import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { rescueOf } from '../../../src/core/rescue.js';
+import { runOperation } from '../../../src/core/ops/registry.js';
+import { groupById, groupOfUnit, tasksAt } from '../../../src/core/views.js';
+import { indexOf } from '../../../src/core/walk.js';
+import { handMadeTerrain, smallMission, tables } from './helpers.js';
+
+const at = (x, y) => ({ x, y });
+const SEA = at(-340000, 0);
+const terrain = handMadeTerrain();
+const stennis = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }, { type: 'PERRY' }], speedKmh: 45 };
+const EAST = [{ pos: at(-340000, 60000) }];
+const near = (a, b, limit = 0.5) => assert.ok(distance(a, b) < limit, `${JSON.stringify(a)} is not at ${JSON.stringify(b)}`);
+
+/** A mission with a carrier in it, and what runs an operation on it. */
+async function atSea(route = EAST) {
+  const box = { state: await smallMission() };
+  box.does = (name, input) => {
+    const result = runOperation({ state: box.state, terrain, tables }, name, input);
+    box.state = result.state;
+    return result;
+  };
+  box.refused = (name, input, code, params = {}) => assert.throws(() => runOperation({ state: box.state, terrain, tables }, name, input),
+    (error) => error.code === code && Object.entries(params).every(([key, value]) => error.params[key] === value));
+  const { groupId, unitIds: [carrier, frigate] } = box.does('add_ships', { ...stennis, route });
+  return { box, groupId, carrier, frigate };
+}
+const table = (state, id) => indexOf(state.docs.mission.root).groups.get(id).table;
+const hornets = (padId, more) => ({
+  side: 'blue', country: 'USA', type: 'FA-18C_hornet', count: 4, player: true, start: 'parkingCold', padId,
+  route: [{ pos: at(-330000, 30000) }, { pos: SEA, type: 'land', padId }], ...more,
+});
+
+test('a group of ships has the fields that the DCS editor writes, the beacons of its carrier and its stock', async () => {
+  const { box, groupId, carrier, frigate } = await atSea();
+  const made = toJS(table(box.state, groupId));
+  assert.deepEqual(Object.keys(made).sort(), ['groupId', 'hidden', 'lateActivation', 'name', 'route', 'start_time', 'tasks',
+    'uncontrollable', 'units', 'visible', 'x', 'y']);
+  assert.deepEqual(Object.keys(made.units[0]).sort(), ['frequency', 'heading', 'modulation', 'name', 'type', 'unitId', 'x', 'y']);
+  assert.equal(made.units[0].frequency, 308000000);
+  assert.deepEqual(Object.keys(made.route.points[0]).sort(), ['ETA', 'ETA_locked', 'action', 'alt', 'alt_type', 'formation_template',
+    'name', 'speed', 'speed_locked', 'task', 'type', 'x', 'y']);
+  const told = tasksAt(box.state, groupId, 0);
+  assert.deepEqual(told.map(({ task }) => task), ['tacan', 'icls', 'link4', 'acls']);
+  assert.deepEqual(told[0].params, { channel: 74, band: 'X', callsign: 'STN' });
+  const { action } = made.route.points[0].task.params.tasks[0].params;
+  assert.deepEqual(action, { id: 'ActivateBeacon', params: { type: 4, AA: false, callsign: 'STN', modeChannel: 'X', channel: 74, system: 3,
+    unitId: carrier, bearing: true, frequency: 1161000000 } });
+  const stock = (id) => get(box.state.docs.warehouses.root, 'warehouses', id);
+  assert.equal(get(stock(carrier), 'coalition'), 'blue');
+  assert.ok(stock(frigate), 'a frigate with a pad has one too');
+  assert.equal(Math.round(groupById(box.state, groupId).headingDeg), 90);
+});
+
+test('two carriers of one class do not answer on one channel, and a ship has only what it was given', async () => {
+  const { box } = await atSea();
+  const { groupId } = box.does('add_ships', { ...stennis, pos: at(-360000, 0) });
+  assert.equal(tasksAt(box.state, groupId, 0)[0].params.channel, 75);
+  const { groupId: silent } = box.does('add_ships', { ...stennis, pos: at(-380000, 0), beacons: false });
+  assert.equal(tasksAt(box.state, silent, 0).length, 0);
+});
+
+test('a ship stays on the water: its hull, its route, and away from the others', async () => {
+  const { box, groupId } = await atSea();
+  box.refused('add_ships', { ...stennis, pos: at(-299000, 0) }, 'BAD_GROUND', { why: 'land' });
+  box.refused('add_ships', { ...stennis, pos: at(-300100, 0), headingDeg: 0 }, 'BAD_GROUND', { why: 'land' });
+  box.does('add_ships', { ...stennis, units: [{ type: 'Stennis' }], pos: at(-300100, 0), headingDeg: 90 });
+  box.refused('add_ships', { ...stennis, pos: at(-360000, 0), spacingM: 100 }, 'TOO_TIGHT', { minimum: 236 });
+  box.refused('set_route', { groupId, points: [{ pos: at(-250000, 0) }] }, 'BAD_GROUND', { why: 'land' });
+  box.refused('move_objects', { refs: [{ kind: 'group', id: groupId }], to: at(0, 0) }, 'BAD_GROUND', { why: 'land' });
+});
+
+test('four aircraft start from the four places of the deck, tied to the ship; a fifth has none, and it is said', async () => {
+  const { box, carrier } = await atSea();
+  const { groupId, stands, warnings } = box.does('add_flight', hornets(carrier));
+  assert.deepEqual(stands, ['1', '2', '3', '4']);
+  assert.ok(!warnings.some(({ code }) => code === 'DECK_CROWDED'));
+  const { route, units } = toJS(table(box.state, groupId));
+  for (const { linkUnit, helipadId, airdromeId } of [route.points[0], route.points[2]])
+    assert.deepEqual([linkUnit, helipadId, airdromeId], [carrier, carrier, undefined]);
+  assert.deepEqual([route.points[0].type, route.points[2].type], ['TakeOffParking', 'Land']);
+  units.forEach((unit) => near(unit, SEA));
+  const late = box.does('add_flight', hornets(carrier, { count: 1, start: 'runway' }));
+  assert.deepEqual(late.warnings.find(({ code }) => code === 'DECK_CROWDED').params, { padId: carrier, wanted: 1, room: 0 });
+  const { route: way, units: [only] } = toJS(table(box.state, late.groupId));
+  assert.deepEqual([way.points[0].type, way.points[0].action, way.points[0].helipadId], ['TakeOff', 'From Runway', carrier]);
+  assert.equal(only.parking, undefined);
+});
+
+test('a deck takes what DCS lets on it', async () => {
+  const { box, carrier, frigate } = await atSea();
+  box.refused('add_flight', hornets(carrier, { type: 'F-15C', player: false }), 'WRONG_PAD', { why: 'deck' });
+  box.refused('add_flight', hornets(frigate), 'WRONG_PAD', { why: 'deck' });
+  box.does('add_flight', { ...hornets(frigate), type: 'SH-60B', count: 1, player: false });
+  box.refused('add_flight', { ...hornets(carrier), side: 'red', country: 'USSR', type: 'Mi-24P' }, 'WRONG_PAD', { why: 'side' });
+});
+
+test('a ship that moves or turns takes its flights with it, at both ends of their route', async () => {
+  const { box, groupId, carrier } = await atSea([]);
+  const { groupId: flight } = box.does('add_flight', hornets(carrier));
+  box.does('move_objects', { refs: [{ kind: 'group', id: groupId }], to: at(-350000, 5000) });
+  const { units, route } = groupById(box.state, flight);
+  units.forEach((unit) => near(unit, at(-350000, 5000)));
+  near(route[0], at(-350000, 5000));
+  near(route.at(-1), at(-350000, 5000));
+  near(route[1], at(-330000, 30000));
+  box.refused('move_objects', { refs: [{ kind: 'group', id: flight }], to: SEA }, 'PARKED');
+});
+
+test('a thing on the deck keeps its place on it when the ship turns', async () => {
+  const { box, groupId, carrier } = await atSea([]);
+  const { groupId: tug } = box.does('add_static', { side: 'blue', country: 'USA', type: 'F-14B', pos: at(1000, 2000), headingDeg: 30 });
+  const deck = offset(SEA, 0, 60, 20), root = box.state.docs.mission.root, { path, table: loose } = indexOf(root).groups.get(tug);
+  const { setIn, assign } = await import('../../../src/core/lua.js');
+  const { withRoot } = await import('../../../src/core/state.js');
+  const tied = setIn(setIn(assign(loose, { ...deck, linkOffset: true }), ['units', 1], assign(get(loose, 'units', 1), deck)),
+    ['route', 'points', 1], assign(get(loose, 'route', 'points', 1), { ...deck, linkUnit: carrier }));
+  box.state = withRoot(box.state, 'mission', setIn(root, path, tied));
+  box.does('rotate_objects', { refs: [{ kind: 'group', id: groupId }], headingDeg: 90 });
+  near(groupById(box.state, tug), offset(SEA, 90, 60, 20));
+  assert.equal(Math.round(groupById(box.state, tug).headingDeg), 120);
+});
+
+test('the helicopter flies beside the ship at its hours, and follows its route when it changes', async () => {
+  const { box, groupId, carrier } = await atSea([...EAST, { pos: at(-370000, 60000) }]);
+  const { groupId: guard } = box.does('set_rescue', { unitId: carrier, on: true });
+  assert.equal(rescueOf(box.state, carrier), guard);
+  const check = () => {
+    const [ship, heli] = [groupOfUnit(box.state, carrier), groupById(box.state, guard)];
+    assert.equal(heli.units[0].type, 'UH-60A');
+    ship.route.forEach((point, i) => {
+      assert.ok(Math.abs(distance(point, heli.route[i]) - 200) < 1);
+      assert.ok(Math.abs(point.etaS - heli.route[i].etaS) < 0.01, `at point ${i}`);
+      assert.deepEqual([heli.route[i].altM, heli.route[i].altRef], [60, 'AGL']);
+    });
+    const from = headingTo(ship.units[0], heli.route[0]) - ship.headingDeg;
+    assert.equal(Math.round((from + 360) % 360), 135);
+    assert.deepEqual(tasksAt(box.state, guard, heli.route.length - 1).map(({ task }) => task), ['orbit']);
+  };
+  check();
+  box.does('move_waypoint', { groupId, index: 1, to: at(-345000, 70000) });
+  check();
+  box.does('set_waypoint', { groupId, index: 2, speedKmh: 30 });
+  check();
+  box.does('move_objects', { refs: [{ kind: 'group', id: groupId }], byBearingDeg: 180, byDistanceM: 3000 });
+  check();
+  box.does('delete_objects', { refs: [{ kind: 'group', id: groupId }], evenIfReferenced: true });
+  assert.equal(groupById(box.state, guard).meta.rescueOf, undefined);
+});
+
+test('the rescue goes away when it is asked to, and is of the country and of the year', async () => {
+  const { box, carrier } = await atSea([]);
+  const { groupId: guard } = box.does('set_rescue', { unitId: carrier, on: true });
+  assert.equal(groupById(box.state, guard).route.length, 1);
+  const { groupId: other } = box.does('set_rescue', { unitId: carrier, on: true, type: 'UH-1H' });
+  assert.equal(groupById(box.state, other).units[0].type, 'UH-1H');
+  assert.equal(groupById(box.state, guard)?.units[0].type === 'UH-60A', false);
+  box.refused('set_rescue', { unitId: carrier, on: true, type: 'Ka-27' }, 'NO_RESCUE_TYPE');
+  assert.equal(box.does('set_rescue', { unitId: carrier, on: false }).groupId, null);
+  assert.equal(rescueOf(box.state, carrier), null);
+});
+
+test('a ship is turned into the wind, with some 25 knots on its deck', async () => {
+  const { box, groupId } = await atSea();
+  const winds = [[0, 20], [2000, 25], [8000, 30]].map(([altM, speedKmh]) => ({ altM, fromDeg: 180, speedKmh }));
+  box.does('set_weather', { mode: 'simple', sky: 'clear', winds });
+  assert.equal(windOnDeck(box.state, groupById(box.state, groupId)).isIntoWind, false);
+  box.does('turn_into_wind', { groupId });
+  const now = windOnDeck(box.state, groupById(box.state, groupId));
+  assert.ok(now.isIntoWind);
+  assert.ok(Math.abs(now.alongKmh - 46) < 1 && Math.abs(now.acrossKmh) < 1, JSON.stringify(now));
+});
+
+test('set_ship changes one beacon and leaves the others, and comes back from the file as it was', async () => {
+  const { box, groupId, carrier } = await atSea();
+  box.does('set_ship', { unitId: carrier, frequencyMhz: 310, tacan: { channel: 20, band: 'X', callsign: 'ABC' }, link4: null });
+  const told = tasksAt(box.state, groupId, 0);
+  assert.deepEqual(told.map(({ task }) => task), ['tacan', 'icls', 'acls']);
+  assert.equal(told[0].params.channel, 20);
+  const { groupId: guard } = box.does('set_rescue', { unitId: carrier, on: true });
+  box.does('add_flight', hornets(carrier));
+  const again = await openMiz(await saveMiz(box.state));
+  assert.equal(rescueOf(again, carrier), guard);
+  assert.equal(list(get(table(again, groupId), 'units')).length, 2);
+  assert.equal(get(list(get(table(again, groupId), 'units'))[0], 'frequency'), 310000000);
+});

@@ -7,6 +7,7 @@ import { Refusal } from './refusal.js';
 const MAX_SLOPE_DEG = { vehicle: 25, static: 15 };
 const ON_ROAD_M = 20; // this close to a road, a vehicle is on it, whatever the class of the ground around
 const WATER_STEP_M = 50;
+const LAND_STEP_M = 200; // a ship goes far, and no island that DCS shows is smaller
 
 /**
  * Why a unit cannot stand here, or null.
@@ -45,4 +46,9 @@ export function requireInside(terrain, { x, y }) {
 /** The first point of a straight leg that is in the water, or null: DCS drives a column into a lake without a word. */
 export function waterOnLeg(terrain, from, to) {
   return terrain ? (along(from, to, WATER_STEP_M).find((point) => terrain.ground(point) === 'water') ?? null) : null;
+}
+
+/** The first point of a straight leg that is on land, or null: DCS sends a ship across an island without a word. */
+export function landOnLeg(terrain, from, to) {
+  return terrain ? (along(from, to, LAND_STEP_M).find((point) => !['water', 'outside'].includes(terrain.ground(point))) ?? null) : null;
 }

@@ -5,6 +5,7 @@ import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../
 import { comesBack, isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { staysLike } from '../fitness.js';
 import { requireGround, requireInside } from '../ground.js';
+import { hullOf, requireApart, requireHull } from '../hulls.js';
 import { requireHeld, siteKey } from '../locks.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { indexOf, memo } from '../walk.js';
@@ -108,11 +109,15 @@ export function eachOf(state, found, { allOrNothing = false, alone = false }, st
 /** The groups of a piece that stand on a unit: on the deck of a ship, or on a pad. */
 const carriedIn = memo((piece) =>
   piece.all
-    .map(({ id, table }) => ({ id, table, on: get(pointsOf(table)[0], 'linkUnit') ?? get(pointsOf(table)[0], 'helipadId') }))
+    .map((group) => ({ ...group, start: pointsOf(group.table)[0] }))
+    .map(({ id, table, category, start }) => ({ id, table, category, on: get(start, 'linkUnit') ?? get(start, 'helipadId') }))
     .filter(({ on }) => on !== undefined),
 );
 
-/** Refuses to move what is tied: a flight on its stand, a ship or a pad that others stand on, a static that stands on a ship. */
+/** What goes with a ship that moves (`followShips`): the flights and the statics of its deck. */
+const goesWithShip = (group) => group.category === 'static' || isAircraft(group.category);
+
+/** Refuses to move what is tied: a flight on its stand, a pad that others stand on, a static that stands on a ship. */
 function requireFree(state, { table, category }, ref) {
   if (category === 'static' && get(pointsOf(table)[0], 'linkUnit') !== undefined)
     throw new Refusal('KEPT_AS_IS', { ...ref, why: 'linked' });
@@ -120,18 +125,26 @@ function requireFree(state, { table, category }, ref) {
   const units = new Set(list(get(table, 'units')).map((unit) => get(unit, 'unitId')));
   const carried = indexOf(state.docs.mission.root)
     .pieces.flatMap(carriedIn)
-    .filter((other) => other.table !== table && units.has(other.on));
+    .filter((other) => other.table !== table && units.has(other.on) && !(category === 'ship' && goesWithShip(other)));
   if (carried.length) throw new Refusal('CARRIES_OBJECTS', { ...ref, groups: carried.map(({ id }) => id) });
 }
 
 /** Refuses a group with a unit where it cannot stand. */
 export function requireStands(ctx, table, category) {
+  if (category === 'ship') return requireAfloat(ctx, table);
   const kind = get(table, 'units', 1, 'category'),
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
   for (const unit of list(get(table, 'units'))) {
     const how = { road, ...staysLike(kind) };
     requireGround(ctx.terrain, category, placeOf(unit), how, { unitId: get(unit, 'unitId'), type: get(unit, 'type') });
   }
+}
+
+/** The same for ships: each hull in the water, and none against another. A ship that our tables do not know is a point. */
+function requireAfloat(ctx, table) {
+  const units = list(get(table, 'units'));
+  for (const unit of units) requireHull(ctx, hullOf(unit), { unitId: get(unit, 'unitId') });
+  requireApart(ctx.tables, units.map(hullOf));
 }
 
 /** A static has one point and no hours: it is moved as it stands. */
@@ -185,8 +198,9 @@ function moveUnit(ctx, state, ref, by) {
   requireFree(state, placement, ref);
   const moved = assign(unit, added(placeOf(unit), by)),
     road = get(pointsOf(table)[0], 'action') === ON_ROAD;
-  requireGround(ctx.terrain, category, placeOf(moved), { road }, { unitId: ref.id, type: get(unit, 'type') });
   const next = mapUnits(table, (u) => (u === unit ? placeOf(moved) : null));
+  if (category === 'ship') requireAfloat(ctx, next);
+  else requireGround(ctx.terrain, category, placeOf(moved), { road }, { unitId: ref.id, type: get(unit, 'type') });
   const loose = outOfFormation(state, get(table, 'groupId'));
   if (get(table, 'units', 1) !== unit) return saved(loose, placement, { table: next, legs: [] });
   const [start, ...rest] = pointsOf(table);
@@ -249,7 +263,8 @@ export const moveObjects = defineOp({
     REFUSALS.parked,
     REFUSALS.noTime,
     { code: 'NEED_ONE_TARGET', when: 'give `to`, the new place of the first, or a bearing and a distance' },
-    { code: 'CARRIES_OBJECTS', when: 'other groups stand on this ship or this pad' },
+    { code: 'CARRIES_OBJECTS', when: 'other groups stand on this pad, or ground groups on this ship' },
+    { code: 'TOO_TIGHT', when: 'two ships could touch as they turn' },
     { code: 'KEPT_AS_IS', when: 'a zone or a static that follows a unit' },
   ],
   returns: { moved: 'the refs that moved', roadLegs: 'by group id, the legs of its route', followed: FOLLOWED, ...ROOM },

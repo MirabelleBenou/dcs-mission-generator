@@ -303,6 +303,19 @@ const FORMS = {
       },
     },
   ],
+  icls: [
+    10,
+    null,
+    { channel: 7 },
+    { id: 'WrappedAction', params: { action: { id: 'ActivateICLS', params: { type: 131584, channel: 7, unitId: 101 } } } },
+  ],
+  link4: [
+    10,
+    null,
+    { mhz: 331 },
+    { id: 'WrappedAction', params: { action: { id: 'ActivateLink4', params: { unitId: 101, frequency: 331000000 } } } },
+  ],
+  acls: [10, null, {}, { id: 'WrappedAction', params: { action: { id: 'ActivateACLS', params: { unitId: 101 } } } }],
   switchWaypoint: [
     13,
     'CAS',
@@ -500,7 +513,7 @@ test('a screen knows what each kind of group can be told', () => {
   assert.deepEqual(names('ship'), ['roe', 'alarm', 'engageAirWeapons', 'interceptRangePct']);
   assert.ok(!names('helicopter').includes('ecm') && names('helicopter').includes('verticalTakeOff'));
   assert.deepEqual(optionsFor('vehicle').find(({ option }) => option === 'roe').values, ['free', 'returnFire', 'hold']);
-  assert.deepEqual(jobsFor('ship', null), ['fireAtPoint', 'hold', 'tacan', 'switchWaypoint', 'runScript']);
+  assert.deepEqual(jobsFor('ship', null), ['fireAtPoint', 'hold', 'tacan', 'icls', 'link4', 'acls', 'switchWaypoint', 'runScript']);
   assert.ok(tables.aircraft);
 });
 

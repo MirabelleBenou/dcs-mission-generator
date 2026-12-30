@@ -144,6 +144,9 @@ const CHANGES = {
   designate: [13, 'AFAC', { targetId: 4 }, { targetId: 5, ...RADIO }],
   setFrequency: [13, 'CAS', { mhz: 251.5, modulation: 'AM' }, { mhz: 252, modulation: 'FM' }],
   tacan: [12, 'Refueling', { channel: 4, band: 'Y' }, { channel: 80, band: 'X', callsign: 'TEX' }],
+  icls: [10, null, { channel: 1 }, { channel: 11 }],
+  link4: [10, null, { mhz: 336 }, { mhz: 331 }],
+  acls: [10, null, {}, {}],
   switchWaypoint: [13, 'CAS', { toIndex: 1 }, { toIndex: 2 }],
   runScript: [13, 'CAS', { lua: 'x = 1' }, { lua: 'x = 2' }],
 };

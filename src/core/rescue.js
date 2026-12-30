@@ -1,0 +1,137 @@
+/**
+ * The helicopter that guards a ship, ready to pick a crew up from the sea. DCS has no order for it that is known to work with a ship, so
+ * it flies a route beside that of the ship, at the same hours. The note `rescueOf` ties the two: when the ship changes, its route is made
+ * again.
+ */
+import { assign, get, setIn } from './lua.js';
+import { distance, headingTo, normalDeg, offset } from './geo.js';
+import { findGroup, mapUnits, saveGroup } from './edit.js';
+import { command, entriesOf } from './entries.js';
+import { jobOf } from './jobs.js';
+import { KMH } from './kinds.js';
+import { pointsOf, putRoute, waypoint } from './route.js';
+import { shipsThatChanged } from './decks.js';
+import { withGroupMeta } from './state.js';
+import { countryHas } from './tables.js';
+import { clock, groupOfUnit } from './views.js';
+import { indexOf } from './walk.js';
+
+/** Two hundred metres away, behind and to the right, sixty metres above the sea. */
+const STATION = { aheadM: -141, rightM: 141 };
+export const RESCUE_ALT_M = 60;
+/** Beside a ship that has stopped it flies a circle, and further, so as not to pass over the deck. */
+const CIRCLE = { rightM: 1500, speedKmh: 90 };
+/** A ship that turns about has no middle way between two legs. */
+const TURNS_ABOUT_DEG = 150;
+const SAME_PLACE_M = 1;
+
+/** The helicopters that a country of that year has for it, the usual one first. */
+export function rescueTypes(tables, country, year) {
+  return Object.entries(tables.ships.rescue)
+    .filter(([type, from]) => from <= year && countryHas(tables, country, 'helicopter', type))
+    .map(([type]) => type);
+}
+
+/** The same for a ship of the mission. */
+export const rescueTypesFor = (state, tables, unitId) =>
+  rescueTypes(tables, groupOfUnit(state, unitId)?.country, Number(clock(state).date.slice(0, 4)));
+
+/** The id of the group that guards a ship, or null. */
+export function rescueOf(state, unitId) {
+  const { groups } = indexOf(state.docs.mission.root);
+  const found = Object.entries(state.meta.groups).find(([id, { rescueOf: ship }]) => ship === unitId && groups.has(Number(id)));
+  return found ? Number(found[0]) : null;
+}
+
+/** The heading of the station at each point: halfway between the leg that comes and the one that goes. */
+function headingsOf(places, headingDeg) {
+  const legs = places.slice(1).map((place, i) => headingTo(places[i], place));
+  return places.map((_, i) => {
+    const [came, goes] = [legs[i - 1] ?? legs[i] ?? headingDeg, legs[i] ?? legs[i - 1] ?? headingDeg],
+      by = ((goes - came + 540) % 360) - 180;
+    return Math.abs(by) > TURNS_ABOUT_DEG ? goes : normalDeg(came + by / 2);
+  });
+}
+
+/**
+ * Where the helicopter goes, as points for `waypoint`, and what it does at the end.
+ * @returns {{ points: { pos: object, etaS?: number, speedKmh?: number }[], backTo: number | null }}  `backTo`: the ship goes round, and
+ *   comes back to this point of its route
+ */
+export function rescueWay(state, unitId) {
+  const ship = groupOfUnit(state, unitId),
+    unit = ship.units.find(({ id }) => id === unitId),
+    [first] = ship.units;
+  const route = ship.route
+    .map((point) => ({ ...point, x: point.x + unit.x - first.x, y: point.y + unit.y - first.y }))
+    .filter((point, i, all) => !i || distance(point, all[i - 1]) >= SAME_PLACE_M);
+  const headings = headingsOf(route, unit.headingDeg);
+  if (route.length < 2) {
+    const beside = offset(unit, unit.headingDeg, 0, CIRCLE.rightM);
+    return { points: [{ pos: beside, speedKmh: CIRCLE.speedKmh }], backTo: null };
+  }
+  const last = entriesOf(pointsOf(findGroup(state, ship.id).table).at(-1)).find((entry) => jobOf(entry, 'ship') === 'switchWaypoint'),
+    backTo = last && route.length === ship.route.length ? get(last, 'params', 'action', 'params', 'nWaypointIndx') : null;
+  const points = route.map((point, i) => ({
+    pos: offset(point, headings[i], STATION.aheadM, STATION.rightM),
+    // on a round, the hours hold once only
+    ...(i && !backTo ? { etaS: point.etaS } : { speedKmh: (i ? point : route[1]).speedKmh }),
+  }));
+  if (!backTo) points.push({ pos: offset(route.at(-1), headings.at(-1), 0, CIRCLE.rightM), speedKmh: CIRCLE.speedKmh });
+  return { points, backTo: backTo ?? null };
+}
+
+const listed = (deed) => ({ id: 'ComboTask', params: { tasks: { 1: { number: 1, auto: false, enabled: true, ...deed } } } });
+const circle = {
+  id: 'Orbit',
+  params: { pattern: 'Circle', altitude: RESCUE_ALT_M, speed: CIRCLE.speedKmh / KMH, altitudeEdited: true, speedEdited: true },
+};
+
+/** The state with the helicopter back beside its ship, on a route made from that of the ship. */
+export function withStation(ctx, state, groupId, unitId) {
+  const placement = findGroup(state, groupId),
+    { points: way, backTo } = rescueWay(state, unitId),
+    startS = groupOfUnit(state, unitId).route[0].etaS;
+  const at = { ...ctx, state },
+    made = way.map(({ pos, ...rest }) => waypoint(at, placement, { pos, altM: RESCUE_ALT_M, altRef: 'AGL', ...rest }));
+  const goesBack = backTo && command('SwitchWaypoint', { goToWaypointIndex: backTo, fromWaypointIndex: way.length }),
+    end = setIn(made.at(-1), ['task'], listed(goesBack || circle));
+  const fields = Object.fromEntries(['x', 'y', 'alt', 'alt_type', 'speed'].map((field) => [field, get(made[0], field)])),
+    first = assign(pointsOf(placement.table)[0], { ...fields, ETA: startS, ETA_locked: true, speed_locked: true }),
+    start = made.length > 1 ? first : assign(first, { task: get(end, 'task') });
+  const { x, y, alt, alt_type, speed } = fields,
+    placed = mapUnits(placement.table, () => ({ x, y, alt, alt_type, speed }));
+  const points = made.length > 1 ? [start, ...made.slice(1, -1), end] : [start];
+  return saveGroup(state, placement, putRoute(at, { table: placed, category: 'helicopter' }, points).table);
+}
+
+/** Forgets the ship that a helicopter guarded: it keeps its route, and is a flight like any other. */
+export function withoutStation(state, groupId) {
+  return withGroupMeta(state, groupId, { rescueOf: undefined });
+}
+
+/**
+ * The state where the helicopters follow the ships that changed. The one of a ship that went away stays, as a flight like any other.
+ * @returns {{ state: object, followed: { kind: 'group', id: number }[] }}
+ */
+export function followRescues(ctx, before, after) {
+  const guards = Object.entries(after.meta.groups).filter(([, notes]) => notes.rescueOf);
+  if (!guards.length || before.docs.mission.root === after.docs.mission.root) return { state: after, followed: [] };
+  const { groups, units } = indexOf(after.docs.mission.root),
+    changed = new Set(shipsThatChanged(before, after).map(({ id }) => id)),
+    followed = [];
+  let state = after;
+  for (const [key, { rescueOf: unitId }] of guards) {
+    const id = Number(key),
+      ship = units.get(unitId);
+    if (!groups.has(id)) continue;
+    if (!ship) state = withoutStation(state, id);
+    else if (changed.has(ship.id)) state = withStation(ctx, state, id, unitId);
+    else continue;
+    followed.push({ kind: 'group', id });
+  }
+  return { state, followed };
+}
+
+/** Does this group guard a ship? */
+export const isRescue = (group) => Boolean(group.meta?.rescueOf);
