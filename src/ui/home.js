@@ -20,7 +20,7 @@ import { setMode, theatre, theatreName } from './rp.js';
 /** An empty map of the theatre that the bar shows, ready to be edited. @type {Start} */
 export const blankMap = {
   id: 'blank',
-  icon: 'choose',
+  icon: 'blank',
   run(app) {
     const tables = loadTables();
     app.openMission(createStore(blankMission(tables, { theatre: theatre() }), { terrain: app.terrain, tables }));

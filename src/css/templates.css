@@ -29,7 +29,7 @@
 
 /* ---------- the plan ---------- */
 :is(.mg-plan, .mg-plan-small, .mg-plan-3d) {
-  display: block; border: 1px solid var(--mg-line); border-radius: 6px; background: var(--mg-paper);
+  display: block; border: 1px solid var(--mg-line); border-radius: var(--mg-radius); background: var(--mg-paper);
 }
 .mg-plan-small { flex: none; width: 60px; height: 52px; }
 .mg-plan { width: 100%; height: auto; max-height: 45vh; margin: 10px 0 6px; }

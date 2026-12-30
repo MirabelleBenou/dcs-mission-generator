@@ -90,7 +90,7 @@ function startBody(app, group) {
     way === 'ground' && numberField({ label: t('units.heading'), name: 'start.heading',
       value: Math.round(units[0].headingDeg) % 360, min: 0,
       max: 359, unit: '°', bare: true, onChange: headingDeg => set({ start: first.type, headingDeg }) }),
-    !now && button({ label: t('start.place'), icon: 'target', name: 'start.place', onClick: () => pickOnMap(app, {
+    !now && button({ label: t('start.place'), icon: 'map', name: 'start.place', onClick: () => pickOnMap(app, {
       text: t(category === 'helicopter' && way === 'ground' ? 'pick.start.ground' : 'pick.start'),
       onTouch: ({ point }) => set({ start: way === 'air' ? 'air' : first.type, pos: { x: point.x, y: point.y } }) }) }),
     note(t(`start.text.${way}`)),

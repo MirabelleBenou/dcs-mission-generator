@@ -2,8 +2,10 @@
  * The briefing, written from the mission in French or in English, one line at a time. Whoever makes the mission can correct a line; the
  * correction is kept in `meta.briefing` and takes the place of ours, until the mission changes what the line said.
  *
+ * @typedef {{ label: string, kind: string, range: string, place: string, bearing: string }} Threat  what a sentence says of a threat,
+ *   in columns, for the screen: nothing more than the sentence, which is what the files have
  * @typedef {{ key: string, text: string, written: string, corrected: boolean, stale: boolean, added?: boolean, removed?: string[],
- *   gone?: boolean, level?: string }} Line  `written` is our text; `stale`: it is no longer the one that was corrected; `added`: we had
+ *   gone?: boolean, level?: string, threats?: Threat[] }} Line  `written` is our text; `stale`: it is no longer the one that was corrected; `added`: we had
  *   written nothing; `removed`, `gone`: nobody reads it, for it was taken away (the keys that say so), or the mission has nothing left to
  *   say there; `level`: it was typed when the players were told that much of the enemy, and they are told less now
  * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[], newKey: string,
@@ -32,7 +34,7 @@ export const FOR_EVERYBODY = ['context', 'weather'];
 /** What does not depend on what the players are told of the enemy: a correction there holds at every level. */
 const SAME_AT_EVERY_LEVEL = ['flights', 'timings', 'frequencies'];
 
-/** @type {Record<string, (picture: object, words: object) => [string, string][]>} the lines of each section, by key */
+/** @type {Record<string, (picture: object, words: object) => [string, string, Threat[]?][]>} the lines of each section, by key */
 const SECTIONS = {
   context: contextLines,
   situation: situationLines,
@@ -85,7 +87,10 @@ export function briefingOf(picture, lang, corrections = {}, everyLine = false) {
   const sections = Object.entries(SECTIONS).map(([id, linesOf]) => {
     const own = SAME_AT_EVERY_LEVEL.includes(id) ? [picture.side] : [picture.side, picture.intel],
       prefix = [lang, ...(FOR_EVERYBODY.includes(id) ? [] : own)].join('.');
-    const lines = linesOf(picture, words).map(([key, text]) => lineOf(`${prefix}.${key}`, words.typeset(text), corrections));
+    const lines = linesOf(picture, words).map(([key, text, threats]) => ({
+      ...lineOf(`${prefix}.${key}`, words.typeset(text), corrections),
+      ...(threats && { threats }),
+    }));
     const isForAll = FOR_EVERYBODY.includes(id);
     return { id, title: words.text('sections', id), isForAll, ...withTyped(lines, `${prefix}.${id}.`, corrections) };
   });
@@ -312,9 +317,16 @@ function friendLines(picture, words, friends) {
 function enemyLines(picture, words) {
   const { intel, objective, threats, fighters } = picture;
   if (intel === 'none') return [['enemy.unknown', untoldText(picture, words)]];
-  const lines = threats.map((threat) => [`enemy.${threat.system.id}`, threatText(picture, words, threat)]);
+  const lines = threats.map((threat) => {
+    const row = threatRow(picture, words, threat);
+    return [`enemy.${threat.system.id}`, threatText(picture, words, threat), [row]];
+  });
   if (objective?.defences.length)
-    lines.unshift(['enemy.onSite', words.say('enemy.onSite', { list: words.list(objective.defences.map((s) => reachText(words, s))) })]);
+    lines.unshift([
+      'enemy.onSite',
+      words.say('enemy.onSite', { list: words.list(objective.defences.map((s) => reachText(words, s))) }),
+      objective.defences.map((system) => onSiteRow(words, system)),
+    ]);
   if (!lines.length) lines.push(['enemy.quiet', words.say('enemy.quiet')]);
   if (fighters.length) lines.push(['enemy.fighters', words.say('enemy.fighters', { list: words.list(fighters) })]);
   if (intel === 'known') return [...lines, ['enemy.untold', words.say('enemy.untold')]];
@@ -327,21 +339,53 @@ export const untoldText = ({ objective }, words) => words.say(objective && !obje
 const reachText = (words, { label, fireM, kind }) =>
   kind === 'radar' ? words.say('enemy.sees', { label }) : words.say('enemy.reach', { label, range: words.distance(fireM) });
 
+const rangeOf = (words, { kind, fireM, detectM }) => words.distance(kind === 'radar' ? detectM : fireM);
+
+/** The places of a system, the nearest to the objective first, as far as they are read; and how many are left. */
+function placesToRead({ objective }, words, places) {
+  const near = objective ? places.toSorted((a, b) => distance(a, objective.place) - distance(b, objective.place)) : places,
+    names = near.filter((p) => p.mgrs).map((p) => p.mgrs),
+    left = names.length - MOST_PLACES;
+  return left > 0 ? [...names.slice(0, MOST_PLACES), words.say(`enemy.morePlaces.${words.plural(left)}`, { n: left })] : names;
+}
+
 function threatText(picture, words, { system, places }) {
-  const { label, kind, fireM, detectM } = system,
-    range = words.distance(kind === 'radar' ? detectM : fireM);
+  const { label, kind } = system,
+    range = rangeOf(words, system);
   if (places.length === 1) {
     const [place] = places;
     return words.say(`enemy.${kind}.one`, { label, range, bearing: bearingOf(picture, words, place), at: atOf(words, place) });
   }
-  const { objective } = picture,
-    near = objective ? places.toSorted((a, b) => distance(a, objective.place) - distance(b, objective.place)) : places;
-  const names = near.filter((p) => p.mgrs).map((p) => p.mgrs),
-    left = names.length - MOST_PLACES;
-  const list = left > 0 ? [...names.slice(0, MOST_PLACES), words.say(`enemy.morePlaces.${words.plural(left)}`, { n: left })] : names;
-  const values = { label, range, n: places.length, places: names.length ? words.say('enemy.places', { list: words.list(list) }) : '' };
+  const list = placesToRead(picture, words, places);
+  const values = { label, range, n: places.length, places: list.length ? words.say('enemy.places', { list: words.list(list) }) : '' };
   return words.say(`enemy.${kind}.many`, values);
 }
+
+/** The same, in columns. @returns {Threat} */
+function threatRow(picture, words, { system, places }) {
+  const { label, kind } = system,
+    n = places.length,
+    range = rangeOf(words, system);
+  return inColumns(words, {
+    label,
+    kind: words.say(`threat.${kind}.${n === 1 ? 'one' : 'many'}`, { n }),
+    range: kind === 'radar' ? words.say('threat.sees', { range }) : range,
+    place: words.list(placesToRead(picture, words, places)),
+    bearing: n === 1 ? bearingOf(picture, words, places[0]) : '',
+  });
+}
+
+/** One of those that defend the objective. How far a radar sees is not in the sentence: it is not here either. @returns {Threat} */
+const onSiteRow = (words, { label, kind, fireM }) =>
+  inColumns(words, {
+    label,
+    kind: words.say(`threat.${kind}.one`),
+    range: kind === 'radar' ? '' : words.distance(fireM),
+    place: words.say('threat.onSite'),
+    bearing: '',
+  });
+
+const inColumns = (words, row) => Object.fromEntries(Object.entries(row).map(([name, text]) => [name, words.typeset(text.trim())]));
 
 /** The other groups of the enemy, the nearest first, as far as they matter. */
 function seenLines(picture, words) {
