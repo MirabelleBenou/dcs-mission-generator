@@ -49,7 +49,7 @@ export function toldChoice(app, onChange) {
 }
 
 /** Nothing is wrong and there is nothing to do: it is only good to know. */
-const FOR_INFORMATION = ['ROUTE_CHANGED'];
+const FOR_INFORMATION = ['ROUTE_CHANGED', 'HOURS_CHANGED'];
 
 /** What the exports say to whoever makes the mission: never in a file. @param {import('../export/picture.js').Warning[]} warnings */
 export function warningsList(warnings) {

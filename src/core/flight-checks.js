@@ -149,7 +149,7 @@ export function modulationApart({ state, tables }) {
   return flightsOf(groups(state)).flatMap(({ id, name, players }) => {
     if (!players) return [];
     const apart = radiosOfFlight(state, tables, id).aircraft.flatMap(({ id: unitId, radios }) =>
-      (radios ?? []).map((one) => ({ unitId, one, wrong: misheard(one) })).filter(({ wrong }) => wrong.length),
+      (radios ?? []).map((one) => ({ unitId, one, wrong: alike(misheard(one)) })).filter(({ wrong }) => wrong.length),
     );
     if (!apart.length) return [];
     const [{ one, wrong }] = apart,
@@ -162,6 +162,9 @@ export function modulationApart({ state, tables }) {
     return [{ params, refs: [groupRef({ id })] }];
   });
 }
+
+/** Those that are wrong as the first one is: one sentence and one button say one modulation. The others are said after it. */
+const alike = (wrong) => wrong.filter(({ modulation, wanted }) => modulation === wrong[0].modulation && wanted === wrong[0].wanted);
 
 /** The flights of players that no longer have the frequency that their team shares, each with the operation that gives it back. */
 export function noCommonFrequency({ state, tables }) {

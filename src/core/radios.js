@@ -5,7 +5,7 @@
  */
 import { get, isTable, list, setIn } from './lua.js';
 import { isPlayer } from './kinds.js';
-import { modulationsAt, radiosOf } from './equipment.js';
+import { modulationAfter, modulationsAt, radiosOf } from './equipment.js';
 import { indexOf } from './walk.js';
 
 /** Frequencies go by the kilohertz. */
@@ -45,7 +45,11 @@ export function followed(tables, unit, { from, to }) {
       now = get(unit, ...path),
       wanted = takes(radio, to) ? to : usual,
       isFree = typeof now === 'number' && [from, usual].some((mhz) => typeof mhz === 'number' && isSameMhz(now, mhz));
-    return isFree && !isSameMhz(now, wanted) ? setIn(next, path, wanted) : next;
+    if (!isFree || isSameMhz(now, wanted)) return next;
+    const said = ['Radio', radio.radio, 'modulations', radio.tied],
+      modulation = get(unit, ...said) === undefined ? undefined : modulationAfter(radio, now, wanted),
+      moved = setIn(next, path, wanted);
+    return modulation === undefined ? moved : setIn(moved, said, modulation === 'FM' ? 1 : 0);
   }, unit);
 }
 

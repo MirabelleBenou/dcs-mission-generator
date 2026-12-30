@@ -153,13 +153,14 @@ RUNWAY_NAMES = {
         "AV8BNA",
     ),
     600: (
-        "A-20G", "Bf-109K-4", "C-101CC", "C-101EB", "C-47", "Christen Eagle II", "E-2C", "F4U-1D", "F4U-1D_CW",
-        "FW-190A8", "FW-190D9", "Falcon_Gyrocopter", "Hawk", "I-16", "Ju-88A4", "L-39C", "L-39ZA", "La-7", "MB-339A",
-        "MB-339A/PAN", "MB-339APAN", "MosquitoFBMkVI", "P-47D-30", "P-47D-30bl1", "P-47D-40", "P-51D", "P-51D-30-NA",
+        "A-20G", "Bf-109K-4", "C-47", "Christen Eagle II", "E-2C", "F4U-1D", "F4U-1D_CW",
+        "FW-190A8", "FW-190D9", "Falcon_Gyrocopter", "I-16", "Ju-88A4", "La-7", "MosquitoFBMkVI", "P-47D-30", "P-47D-30bl1", "P-47D-40", "P-51D", "P-51D-30-NA",
         "SpitfireLFMkIX", "SpitfireLFMkIXCW", "TF-51D", "Yak-52",
     ),
     1000: (
         "An-26B", "An-30M", "B-17G", "C-130", "C-130J-30", "KC130",
+        # the jets that one learns on
+        "C-101CC", "C-101EB", "Hawk", "L-39C", "L-39ZA", "MB-339A", "MB-339A/PAN", "MB-339APAN",
     ),
     1200: (
         "A-10A", "A-10C", "A-10C_2", "Su-25", "Su-25T", "Su-25TM",

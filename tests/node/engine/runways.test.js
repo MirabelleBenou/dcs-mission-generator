@@ -15,8 +15,8 @@ const planesOf = (state) => groups(state).filter((g) => g.category === 'plane' &
 const shortOf = (state) => check(state, { terrain, tables }).find(({ code }) => code === 'RUNWAY_SHORT');
 
 test('a jet needs 1,500 m, some less, the heavy ones more, and a helicopter nothing', () => {
-  const needs = { 'F-5E-3': 1500, 'F-4E-45MC': 1500, 'A-10C_2': 1200, 'Su-25': 1200, AV8BNA: 450, 'P-51D': 600, 'L-39ZA': 600,
-    'C-130': 1000, 'KC-135': 2200, 'Tu-95MS': 2200, 'E-3A': 2200, 'of no table': 1500 };
+  const needs = { 'F-5E-3': 1500, 'F-4E-45MC': 1500, 'A-10C_2': 1200, 'Su-25': 1200, AV8BNA: 450, 'P-51D': 600, 'Yak-52': 600,
+    'L-39ZA': 1000, 'C-101EB': 1000, 'MB-339A': 1000, Hawk: 1000, 'C-130': 1000, 'KC-135': 2200, 'Tu-95MS': 2200, 'E-3A': 2200, 'of no table': 1500 };
   assert.deepEqual(Object.fromEntries(Object.keys(needs).map((type) => [type, needOf(type)])), needs);
   assert.equal(runwayNeedM({ type: 'Mi-24P', category: 'helicopter' }, tables), 0);
   const { types } = tables.aircraft;
