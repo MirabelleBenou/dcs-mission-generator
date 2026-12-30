@@ -5,6 +5,7 @@ import zipfile
 import pytest
 
 from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
+from test_generate import groups
 from user import draw_together, open_miz
 
 STATE = 'missionGenerator.store.state'
@@ -120,8 +121,7 @@ def test_the_order_has_it_among_the_kinds_of_mission_with_a_main_flight_and_thos
 
 def test_a_frequency_that_somebody_chose_is_said_to_stay(online):
     mission = online().with_terrain().draw('TIR-3')
-    flight = mission.page.evaluate("""() => missionGenerator.store.run('list_objects', { kind: 'group', limit: 200 }).items
-      .find(group => group.players > 0)""")
+    flight = next(item for item in groups(mission) if mission.group(item['id'])['meta'].get('role') == 'flight')
     mission.run('set_group', {'groupId': flight['id'], 'frequencyMhz': 271.3})
     window = open_training(mission)
     assert flight['name'] in window.locator('.mg-notice', has_text=mission.texts['training.chosen']).inner_text()

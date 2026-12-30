@@ -14,7 +14,7 @@ import { sayRefusal } from './refusals.js';
 import { targetTitle } from './titles.js';
 import { toldWith } from './told.js';
 import { distanceText } from './units.js';
-import { drawnText, whyList } from './why.js';
+import { drawnText } from './why.js';
 
 /** @type {import('./finish.js').Output} */
 export const trainingOutput = {
@@ -39,7 +39,7 @@ function openTraining(app) {
     give.disabled = true;
     const made = await giveTraining(app, wanted).finally(() => { give.disabled = false; });
     if (!made) return;
-    said.replaceChildren(el('p', { class: 'mg-good' }, made.told), whyList(made.refused));
+    said.replaceChildren(...givenLines(made));
     relabel(give, t('training.again'));
   } });
   render();
@@ -69,6 +69,10 @@ export function trainingFields(app, { around, easier }, change) {
       options: ['same', 'easier'].map(value => ({ value, label: t(`training.level.${value}`) })) }),
     ...keptLines(state, keepsOf(app)[around]), note(t('training.many'))].filter(Boolean);
 }
+
+/** The file that was given, and what its draw could not do. */
+export const givenLines = ({ told, refused }) => [el('p', { class: 'mg-good' }, told),
+  ...(refused.length ? [el('ul', { class: 'mg-warnings' }, ...refused.map(one => el('li', {}, drawnText(one))))] : [])];
 
 /** What stays and could tell something, then what is left out. */
 function keptLines(state, { stays, left }) {

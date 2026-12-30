@@ -142,6 +142,8 @@ function drawnBefore(state) {
 }
 const tunedTo = (state, mhz) => apply(state, [{ op: 'set_group', input: { groupId: flights(state)[0].id, frequencyMhz: mhz } }], syria);
 const [ALONE, NOT_OF_A_DRAW, OF_A_DRAW] = [{ players: { flights: [TEAM[0]] } }, 271.3, 380];
+/** That of the Mi-24P, as long as nobody chooses one. */
+const USUAL = 251;
 
 test('the frequency that somebody gave to a flight stays, whichever version drew the mission, and is said', () => {
   const missions = { today: real(), before: drawnBefore(real()), alone: real(ALONE) };
@@ -156,6 +158,13 @@ test('the frequency that somebody gave to a flight stays, whichever version drew
     const again = play(wanted({ players: { flights: flights(his).map(({ id }) => ({ groupId: id })) } }), syria, his).after;
     assert.deepEqual([flights(train(again).state)[0].frequencyMhz, train(again).stays.radios], [mhz, [flight.name]], name);
   }
+});
+
+test('the usual frequency, given back to a flight of an older draw, is a choice as well', () => {
+  const hindsOf = (state) => flights(state).find(({ units }) => units[0].type === 'Mi-24P'), before = drawnBefore(real());
+  const his = apply(before, [{ op: 'set_group', input: { groupId: hindsOf(before).id, frequencyMhz: USUAL } }], syria);
+  const { state, stays } = train(his), { name, frequencyMhz } = hindsOf(state);
+  assert.deepEqual([frequencyMhz, stays.radios], [USUAL, [name]]);
 });
 
 test('a flight that lost its card, and that the notes do not know, counts as an older one, under any name', () => {

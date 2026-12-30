@@ -57,7 +57,7 @@ export function createGenerator(app, terrain) {
     refresh();
   };
   const ask = changes => {
-    training = changes && { around: 'twin', easier: false, ...training, ...changes };
+    training = changes && { around: 'twin', easier: false, ...training, made: undefined, ...changes };
     refresh();
   };
   const train = async () => {

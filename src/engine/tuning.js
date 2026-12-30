@@ -62,7 +62,9 @@ export function partIn(generator, { id, name }) {
 function workedOut(state, group, tables) {
   const { id, category, frequencyMhz: mhz, units: [{ type }] } = group, usual = usualMhz(tables, category, type);
   const isUsual = isSameMhz(mhz, usual), isAlone = isFromDrawWithoutTeam(state, group);
-  const isChosen = !isUsual && (isAlone || !mayBeDrawn(mhz, { category, type }, tables) || isBesideItsDraw(state, group, tables));
+  // a team of before always had other frequencies than the usual ones: whoever has his again was given it back by somebody
+  const isLeft = isUsual && !(group.meta?.touched && partIn(state.meta.generator, group));
+  const isChosen = !isLeft && (isAlone || !mayBeDrawn(mhz, { category, type }, tables) || isBesideItsDraw(state, group, tables));
   const units = list(get(indexOf(state.docs.mission.root).groups.get(id).table, 'units'));
   const isHeard = units.some((unit) => quietRadio(tables, category, unit, { keptMhz: mhz }) !== unit);
   return { isOld: !isAlone && (isHeard || !(isUsual || isChosen)), isChosen, mhz: isChosen ? null : mhz };
