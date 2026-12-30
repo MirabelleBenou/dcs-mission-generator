@@ -320,6 +320,8 @@ terrain.towns                                   // [{ name, x, y }], every named
 
 `measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. No ground is below the sea in our relief: the valley of the Jordan is flat and at 0. A town, for `ground`, is also any cell with a known building, and in the fine zones what the F10 map paints as a village; an airfield, also any cell with a taxiway. The horizon tells nine masks of more than 3° out of ten; nearer than 500 m it sees nothing. The side of an airfield is a matter of the mission, not of the terrain.
 
+**It opens in steps** (`steps.js`): what reads a section is a generator that stops after each piece, and `inSteps` gives the page its turn every 12 ms. Whoever adds a section reads it in the same way: whole, Germany held a computer for almost a second and a phone for more than three.
+
 The page takes its terrain from the page itself when it carries it (the offline page), else from the device, else downloads it, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 
 ## 8 · The generator — `src/engine/`

@@ -3,7 +3,10 @@ import { ColumnReader } from './columns.js';
 
 /** The buildings drawn on the game map, where they were read. */
 export class Buildings {
-  /** In steps (steps.js). @param {{ meta: object, data: Uint8Array }} section @param {object} bounds @returns {Generator<void, Buildings>} */
+  /**
+   * In steps (steps.js).
+   * @param {{ meta: object, data: Uint8Array }} section @param {object} bounds @returns {Generator<void, Buildings>}
+   */
   static *of({ meta: { count }, data }, bounds) {
     const columns = new ColumnReader(data);
     const x = yield* columns.running(count);
