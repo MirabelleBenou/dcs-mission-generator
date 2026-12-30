@@ -288,6 +288,7 @@
     "execution.straight": "{flights} : {start}, cap {heading}°, droit sur l’objectif.",
     "execution.direct": "{flights} : {start}, cap {heading}°, sans point intermédiaire.",
     "execution.attack": "Depuis {point}, à {distance} {towards} de l’objectif : attaque au cap {heading}°.",
+    "execution.arrival": "Depuis {point}, à {distance} {towards} de l’objectif : arrivée au cap {heading}°.",
     "execution.low": "Au ras du sol entre {from} et {to}, à {height}.",
     "execution.first.one": "{flights} passe en premier, pour faire taire les radars.",
     "execution.first.many": "{flights} passent en premier, pour faire taire les radars.",

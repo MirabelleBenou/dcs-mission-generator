@@ -1,6 +1,12 @@
 /** What a route says: the way out, the last leg before the objective, the way back. */
 import { distance, headingTo } from '../core/geo.js';
 
+/** The place in a route of the point over the objective: the one that has the hour of the flight, else the first; -1 when none is. */
+export function targetIn(route) {
+  const at = route.findIndex((p) => p.isKey);
+  return at < 0 ? route.findIndex((p) => p.isTarget) : at;
+}
+
 /**
  * @param {import('./flights.js').RoutePoint[]} route
  * @returns {{ start: object, out: object[], attack: { from: object, headingDeg: number } | null, target: object | null, back: object[],
@@ -9,7 +15,7 @@ import { distance, headingTo } from '../core/geo.js';
 export function legsOf(route) {
   const flown = route.filter((p, i) => i === 0 || distance(p, route[i - 1]) > 1);
   if (flown.length < 2) return null;
-  const at = flown.findIndex((p) => p.isTarget),
+  const at = targetIn(flown),
     last = flown.length - 1,
     [start, next] = flown;
   const lengthM = flown.slice(1).reduce((sum, p, i) => sum + distance(flown[i], p), 0),

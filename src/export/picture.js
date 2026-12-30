@@ -155,7 +155,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     friends: friendsOf(context, all, side, objective)
       .filter(({ id }) => id !== story?.friends?.id)
       .map(({ seen }) => seen),
-    flights: tellRoutes(flights, intel, site, secrets, warnings).map((flight) => atItsHours(flight, team)),
+    flights: tellRoutes(flights, intel, site, secrets, warnings, team).map((flight) => atItsHours(flight, team)),
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),

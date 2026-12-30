@@ -7,8 +7,9 @@ import { createStore } from '../../../src/core/store.js';
 import { teamOf } from '../../../src/core/team.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
+import { baseOperations, basesFor, closestFit } from '../../../src/ui/bases.js';
 import { apply, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain as syria } from './theatre.js';
 
 const byAi = (type, role) => ({ type, count: 2, crew: 'ai', role });
 const HINDS = { type: 'Mi-24P', count: 4 };
@@ -92,18 +93,80 @@ test('one that cannot leave soon enough is late, by as much as is said; the othe
   assert.deepEqual(found.map(({ why, minutes }) => [why, minutes]), [['late', Math.round(late.gapS / 60)]]);
 
   const { byS } = store.run(found[0].fix.op, found[0].fix.input, 'fix');
-  assert.ok(byS >= late.gapS && byS < late.gapS + 60 && byS % 60 === 0);
+  assert.ok(Math.abs(byS - late.gapS) <= 30 && byS % 60 === 0, 'H is the minute at which it is told to be there');
   const again = teamOf(store.state, groups(store.state));
   assert.equal(again.atS, planned + byS);
   for (const slot of [MAIN, ATTACK, COVER]) {
     const { gapS, onStationS, untilS } = hoursIn(store.state, slot), was = hoursIn(drawn, slot);
-    assert.deepEqual([gapS, onStationS], [0, was.onStationS + byS], slot);
-    if (slot !== MAIN) assert.ok(Math.abs(untilS - was.untilS - byS) <= 1, `${slot} stays as long as before`);
+    if (slot === MAIN) assert.deepEqual([onStationS, gapS], [late.onStationS, late.gapS - byS], 'the one that they are set by stays');
+    else {
+      assert.deepEqual([gapS, onStationS], [0, was.onStationS + byS], slot);
+      assert.ok(Math.abs(untilS - was.untilS - byS) <= 1, `${slot} stays as long as before`);
+    }
     assertFlown(flightIn(store.state, slot), slot === COVER ? [1, 2] : [1]);
   }
   store.undo();
   store.undo();
   assert.equal(store.state, drawn);
+});
+
+test('a base from which it cannot be there in time is given all the same, and the flight is late', () => {
+  const flight = flightIn(drawn, MAIN), bases = basesFor(open(), flight, 'both').filter(({ why, isNow }) => !why && !isNow);
+  let late = 0;
+  for (const base of bases) {
+    const store = open(), result = store.run('apply_batch', { label: 'base', operations: baseOperations(flight, 'both', base) }, 'base');
+    assert.ok(result.ok, `${base.name}: ${JSON.stringify(result.error)}`);
+    const { gapS, takeOffS } = hoursIn(store.state, MAIN), { route } = flightIn(store.state, MAIN);
+    assert.deepEqual([route[0].airbaseId, route.at(-1).airbaseId], [base.id, base.id]);
+    assert.ok(gapS === 0 || (gapS > 0 && Math.abs(takeOffS - 600) <= 1), `${base.name}: ${gapS} s late, off at ${takeOffS}`);
+    assertFlown(flightIn(store.state, MAIN), [1]);
+    if (gapS >= 60) late++;
+  }
+  assert.ok(bases.length > 20 && late > 10, `${late} of ${bases.length}`);
+});
+
+test('what is proposed instead of a base is never that one, and one that the flight can have', () => {
+  const bases = basesFor(open(), flightIn(drawn, MAIN), 'both');
+  for (const refused of bases) {
+    const other = closestFit(bases, refused);
+    assert.ok(other.key !== refused.key && !other.why && !other.isNow, `${other.name} for ${refused.name}`);
+    assert.equal(closestFit(bases, refused, ({ key }) => ![refused.key, other.key].includes(key)).key === other.key, false);
+  }
+  assert.equal(closestFit(bases, bases[0], () => false), null);
+});
+
+test('the hour asked for the first point is the one that it has, however soon', () => {
+  let asked = 0;
+  const team = [HINDS, byAi('Mirage-F1CE', 'cap'), byAi('F-4E-45MC', 'strike'), byAi('F-16C_50', 'sead')];
+  for (const [seed, genre, sessionMin] of [['C2', 'interdiction', 120], ['C7', 'airDefence', 90]]) {
+    const { after } = play(orderWith({ seed, genre, period: 'modern', sessionMin, players: { flights: team } }), syria);
+    for (const { group, crew } of teamOf(after, groups(after)).members.filter((member) => member.crew === 'ai')) {
+      for (let etaS = 60; etaS < group.route[1].etaS - 30; etaS += 60) {
+        const store = open(after), { ok } = store.run('set_waypoint', { groupId: group.id, index: 1, etaS }, 'user');
+        if (!ok) continue;
+        asked++;
+        const [, first] = groups(store.state).find(({ id }) => id === group.id).route;
+        assert.deepEqual([first.etaS, first.timeLocked], [etaS, true], `${seed}, ${crew}, ${group.name}`);
+      }
+    }
+  }
+  assert.ok(asked > 50, `${asked}`);
+});
+
+test('an hour fixed at any point of a route, the landing too, is still there after three draws', () => {
+  const { route } = flightIn(drawn, MAIN);
+  for (let index = 1; index < route.length; index++) {
+    const store = open(), his = Math.round(route[index].etaS + 240);
+    does(store, MAIN, 'set_waypoint', { index, etaS: his });
+    let { state } = store;
+    for (const seed of ['W1a', 'W1b', 'W1c']) {
+      const flights = [MAIN, ATTACK, COVER].map((slot, i) => ({ ...FLIGHTS[i], groupId: flightIn(state, slot).id }));
+      const { operations } = draw({ ...order, seed, players: { flights } }, { terrain: syria, state, tables, tries: {} });
+      state = apply(state, operations, syria);
+      const { etaS, timeLocked } = flightIn(state, MAIN).route[index];
+      assert.deepEqual([etaS, timeLocked], [his, true], `point ${index}, ${seed}`);
+    }
+  }
 });
 
 test('brought back near its first way, a late flight is on time again', () => {

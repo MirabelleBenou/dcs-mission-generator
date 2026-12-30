@@ -6,7 +6,7 @@ import { idOf } from './dice.js';
 import { latLonOf, layersKey, requireProjection } from './layers.js';
 import { flightWarnings, packedRoute, startOf } from './packages.js';
 import { pictureOf } from './picture.js';
-import { legsOf, passesAtM, together } from './legs.js';
+import { legsOf, passesAtM, targetIn, together } from './legs.js';
 import { togetherInTime } from './briefing_flights.js';
 import { clockText, wordsOf } from './words.js';
 
@@ -88,7 +88,7 @@ function keptPoints({ id, name, route }, warnings) {
  * first point on the way: whoever waits on the ground is there from the start of the mission, and that is not when he leaves.
  */
 function routeOf({ theatre, date, startS }, { name }, points, rid, seed) {
-  const target = points.findIndex((p) => p.isTarget),
+  const target = targetIn(points),
     timed = target > 0 && points[target].etaS ? target : Math.max(0, points.findIndex((p, i) => i > 0 && p.etaS > 0));
   return {
     rid,

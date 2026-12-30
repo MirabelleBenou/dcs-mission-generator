@@ -89,7 +89,8 @@ def test_a_late_flight_is_in_amber_and_the_others_are_set_by_it(online, width, t
     mission.step_in('mission', lambda: follow.tap() if touch else follow.click(), 'op.teamHour')
     assert page.locator('.mg-apart').count() == 0 and page.locator('.mg-time-apart').count() == 0
     now = page.evaluate(TEAM)
-    assert all(now[other] != hours for other, hours in others.items()) and now[name] != late
+    assert all(now[other] != hours for other, hours in others.items())
+    assert now[name] == late                                           # the one that the others are set by stays where it is
 
 
 def test_on_a_phone_a_point_that_makes_its_flight_late_says_so_under_the_finger(online):
