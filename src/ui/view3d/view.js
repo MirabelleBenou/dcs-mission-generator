@@ -57,7 +57,7 @@ export class View {
     this.editing = new Editing(this, tapGround);
     this.element.append(this.editing.handles.element,
       el('div', { class: 'mg-3d-top' }, this.sight, this.notes), this.commands,
-      el('div', { class: 'mg-3d-bottom' }, this.card, this.ruler.element));
+      this.bottom = el('div', { class: 'mg-3d-bottom' }, this.card, this.ruler.element));
   }
 
   /** Puts the view over the map. @param {{ x: number, y: number }} centre */
@@ -75,6 +75,8 @@ export class View {
     this.size.observe(this.element);
     this.bar = new ResizeObserver(() => this.camera?.frame && this.uncover());          // it grows once something is in hand
     this.bar.observe(document.querySelector('.mg-tools'));
+    this.low = new ResizeObserver(() => root.style.setProperty('--mg-3d-height', `${this.bottom.offsetHeight}px`));    // for the messages
+    this.low.observe(this.bottom);
     this.leave = [store.subscribe(() => this.followState()), session.selection.subscribe(() => this.followChoice()),
       session.onShow(() => this.goToChosen()), session.offer.subscribe(offer => this.camera && this.editing.showOffer(offer)),
       session.tool.subscribe(() => this.redraw())];
@@ -92,6 +94,8 @@ export class View {
     this.stage.close();
     this.size?.disconnect();
     this.bar?.disconnect();
+    this.low?.disconnect();
+    root.style.removeProperty('--mg-3d-height');
     this.leave?.forEach(stop => stop());
     this.element.remove();
     this.under.forEach(child => child.toggleAttribute('inert', false));
@@ -521,6 +525,7 @@ export class View {
 }
 
 const isThere = ({ width }) => width > 0;
+const root = document.documentElement;
 
 /** The smallest circle, or nearly, that holds these units with the one of each: x, z, radius. */
 function circleAround(units, radiusOf) {

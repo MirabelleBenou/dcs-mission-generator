@@ -95,7 +95,7 @@ export function listenToHands(canvas, { camera, redraw, glide, tap, hold, hover 
       pinch = pinchNow();
       camera().zoom(before.apart / pinch.apart, pinch.middle);
       camera().slide(pinch.middle[0] - before.middle[0], pinch.middle[1] - before.middle[1], pinch.middle);
-    } else if (moved > STILL_PX && !finger.holds) camera()[finger.slides ? 'slide' : 'turn'](dx, dy, at);
+    } else if ((finger.slides || moved > STILL_PX) && !finger.holds) camera()[finger.slides ? 'slide' : 'turn'](dx, dy, at);
     redraw();
   });
 

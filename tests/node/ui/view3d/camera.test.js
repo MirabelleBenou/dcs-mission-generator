@@ -81,6 +81,45 @@ test('the hand never takes the eye under the ground, nor what it looks at furthe
   }
 });
 
+test('what slides stays under the finger, on hills as on flat ground', () => {
+  const flat = new Ground({ heightOf: () => 80, quality: () => 'fine' });
+  for (const [ground, within] of [[flat, 0.01], [hills, 25]]) {
+    const camera = new Camera({ ground, calm: () => true });
+    camera.resize(1000, 600);
+    camera.compute(0);
+    camera.zoom(0.3);
+    const { eye } = camera.compute(0), finger = [620, 400], way = camera.ray(finger), metres = camera.hitGround(way);
+    const spot = eye.map((value, axis) => value + metres * way[axis]);
+    for (let i = 1; i <= 10; i++) {
+      camera.slide(-12, -9, [finger[0] - 12 * i, finger[1] - 9 * i]);
+      camera.compute(0);
+    }
+    const [x, y] = camera.toScreen(spot);
+    near(x, 500, within);
+    near(y, 310, within);
+  }
+});
+
+test('the table comes along once one has slid far enough, and nothing moves in the picture', () => {
+  const camera = cameraOn(unitAt(0, 0)), heightOf = (x, z) => 60 + 40 * Math.sin(x / 300) + 20 * Math.cos(z / 200);
+  assert.equal(camera.strayed(), null);
+  camera.seeAll();
+  assert.equal(camera.strayed(), null, 'seen whole, the table stays until a hand slides it');
+  camera.compute(0);
+  while (!camera.strayed()) {
+    camera.slide(-40, 0);
+    camera.compute(0);
+  }
+  const by = camera.strayed(), spot = [by.x + 100, hills.heightAt(by.x + 100, by.z - 50), by.z - 50], before = camera.toScreen(spot);
+  assert.ok(by.x % 125 === 0 && by.z % 125 === 0 && Math.max(Math.abs(by.x), Math.abs(by.z)) >= 300);
+  const next = new Ground({ heightOf: (x, z) => heightOf(x + by.x, z + by.z), quality: () => 'fine' });
+  camera.changeTable(next, [-by.x, hills.baseM - next.baseM, -by.z]);
+  camera.compute(0);
+  const after = camera.toScreen([100, next.heightAt(100, -50), -50]);
+  before.forEach((value, i) => near(after[i], value, 0.5));
+  assert.equal(camera.strayed(), null);
+});
+
 test('coming closer keeps the ground that is under the finger', () => {
   const camera = cameraOn(), finger = [640, 380], way = camera.ray(finger), { eye } = camera.frame, metres = camera.hitGround(way);
   const spot = eye.map((value, axis) => value + metres * way[axis]);

@@ -44,6 +44,14 @@
 /* the bar of the map serves the view too */
 .mapwrap:has(> .mg-3d) > .mg-tools { z-index: 1160; bottom: 14px; }
 
+/* a message stands above the card and the scale */
+body:has(.mg-3d) #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-3d-height, 0px) + 24px) !important; }
+@media (max-width: 1023.98px) {
+  body[data-mg-view="map"]:has(.mg-3d) #toast {
+    bottom: calc(var(--mg-tools-height, 0px) + var(--mg-3d-height, 0px) + var(--mg-bottom) + 20px) !important;
+  }
+}
+
 /* ---------- commands and words ---------- */
 .mg-3d-commands { position: absolute; top: 12px; right: 12px; display: grid; grid-template-columns: repeat(3, 44px); gap: 2px; }
 .mg-3d-commands > :nth-child(1) { grid-area: 1 / 3; }
