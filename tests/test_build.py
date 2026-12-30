@@ -50,7 +50,9 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     r = run_build(sources, clone=clone)
     assert r.returncode == 1 and 'not a clone' in r.stderr
     (clone / 'build_route_planner.py').write_text('raise SystemExit("this build ran")')
-    git(clone, 'add', 'build_route_planner.py')
+    fonts = {asset: 'AAAA' for _family, _weight, asset in builder.ARCHIVES_FONTS}
+    (clone / 'assets.json').write_text(json.dumps(fonts))
+    git(clone, 'add', 'build_route_planner.py', 'assets.json')
     git(clone, 'commit', '-q', '-m', 'one')
     base = sources / 'mission_plan_base.json'
     base.write_text(json.dumps(json.loads(base.read_text()) | {'commit': git(clone, 'rev-parse', 'HEAD')}))
@@ -62,6 +64,12 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     git(clone, 'commit', '-q', '-m', 'two')
     r = run_build(sources, clone=clone)
     assert r.returncode == 1 and 'not at' in r.stderr and not (sources / PAGE).exists()
+
+
+def test_a_font_gone_from_mission_plan_stops_the_build(tmp_path):
+    (tmp_path / 'assets.json').write_text(json.dumps({'COURIER_PRIME_400': 'AAAA'}))
+    with pytest.raises(SystemExit, match='COURIER_PRIME_700'):
+        builder.fonts_css(tmp_path)
 
 
 def test_an_offline_page_is_the_same_page_with_the_terrain_of_its_theatre(sources, run_build, tmp_path):

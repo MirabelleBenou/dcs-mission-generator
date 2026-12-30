@@ -294,9 +294,10 @@ p.mg-label { margin-top: 14px; }
   #mg .mg-genres .mg-segmented button { min-height: 56px; }
   /* one threat after the other: what it is and how far it reaches, then where */
   .mg-threats thead { display: none; }
-  .mg-threats tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px; }
+  .mg-threats tbody tr {
+    display: grid; grid-template: minmax(44px, auto) auto / minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px;
+  }
   #mg .mg-threats tbody td { padding-block: 0; }
-  #mg .mg-threats .mg-system:not(:has(> .mg-line)) { padding-top: 8px; }
   #mg .mg-threats .mg-reach { padding-right: 0; }
   .mg-threats :is(.mg-place, .mg-correcting) { grid-column: 1 / -1; }
   .mg-threats tbody small { display: inline; margin-left: 8px; }

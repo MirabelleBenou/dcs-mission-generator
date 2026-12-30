@@ -487,7 +487,7 @@ Those of the flights are in `src/core/flight-checks.js`. A stand is known by its
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, slider, choice, list, window, confirmation, message. The `body` of a section may be a function: it is called when the section first opens |
 | `src/ui/i18n.js` | `t('key', { n })` |
 
-**How it is dressed.** The colours come from the tokens of the eight themes of the Route Planner; `src/page.css` makes ours out of them, and a sheet of `src/css/` writes no colour, no rounding of its own:
+**How it is dressed.** The colours come from the tokens of the eight themes of the Route Planner; `src/page.css` makes ours out of them, and the panels take their edges, their tints and their rounding there (what lies on the map keeps the colours of the map in every theme):
 
 | token | what it is for |
 |---|---|
