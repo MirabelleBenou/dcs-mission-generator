@@ -94,10 +94,11 @@ function readLine(front, red, terrain) {
 /**
  * How far behind the line the objective of a training may be, for a real one that is so far: on the same side, and of the same order. The
  * same few answers for every mission, so that no number of trainings says more of the real one.
- * @returns {{ behindM: [number, number], sameSideM: [number, number] }} `behindM` of an order, and all that is on that side
+ * @returns {{ behindM: [number, number], sameSideM: [number, number] }} `behindM` of an order, and what will do on that side when nothing
+ *   is found there: a line in the hills has few places for a fight
  */
 export function depthsLike(genre, depthM) {
-  if (genre === 'support' && depthM >= 0 && depthM <= CONTACT_M[1]) return { behindM: CONTACT_M, sameSideM: CONTACT_M };
+  if (genre === 'support' && depthM >= 0 && depthM <= CONTACT_M[1]) return { behindM: CONTACT_M, sameSideM: [CONTACT_M[0], DEPTHS_M[0]] };
   const i = DEPTHS_M.findIndex((most) => Math.abs(depthM) <= most), least = DEPTHS_M[i - 1] ?? 0;
   return depthM < 0 ? { behindM: [-DEPTHS_M[i], -least], sameSideM: [-Infinity, 0] }
     : { behindM: [Math.max(BEYOND_M.least, least), DEPTHS_M[i]], sameSideM: [BEYOND_M.least, Infinity] };
@@ -147,6 +148,13 @@ export function drawPointAtLine(random, progress, { line, order, players: { reac
   if (to === from) return null;
   const place = places[from + Math.floor(random() * (to - from))];
   return travel(place, random() * 360, random() * (isFight ? CONTACT_M[1] : INLAND_M));
+}
+
+/** Where a fight on the line may be, that close to a place that is on it. */
+export function drawPointOfFight(random, { line }, near, withinM) {
+  const places = line.placesFrom(near);
+  const place = places[Math.floor(random() * Math.max(1, countCloser(places, withinM)))];
+  return travel(place, random() * 360, random() * CONTACT_M[1]);
 }
 
 /** How many of these places, the nearest first, are closer than this. */

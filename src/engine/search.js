@@ -3,7 +3,7 @@
 import { distance } from '../core/geo.js';
 import { isInSession } from './bases.js';
 import { travel } from './geometry.js';
-import { drawPointAtLine, furtherToLineM, isBeyondLine } from './line.js';
+import { drawPointAtLine, drawPointOfFight, furtherToLineM, isBeyondLine, isFoughtOnLine } from './line.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';
 import { between } from './random.js';
 
@@ -43,8 +43,9 @@ export function isOnEnemySide(world, point, base) {
 /** Around the wanted place, wider and wider; or anywhere the players can reach, and further and further when there is nothing there. */
 export function drawPoint(random, progress, world, base) {
   const { order: { objective: { near } }, players: { reach }, isTooFar } = world;
-  if (near) return travel(near, random() * 360, random() * SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)]);
-  const atLine = drawPointAtLine(random, progress, world, base);
+  const ringM = SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)];
+  if (near && !isFoughtOnLine(world)) return travel(near, random() * 360, random() * ringM);
+  const atLine = near ? drawPointOfFight(random, world, near, ringM) : drawPointAtLine(random, progress, world, base);
   if (atLine) return atLine;
   return travel(base, random() * 360, between(random, reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)));
 }

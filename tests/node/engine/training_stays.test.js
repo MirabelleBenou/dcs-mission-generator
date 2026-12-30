@@ -11,16 +11,15 @@ import { withDcsTexts } from '../../../src/export/in_dcs.js';
 import { EVERYTHING, apply, blank, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 import { withFileRules } from '../triggers/helpers.js';
 import { flatland } from './flatland.js';
-import { syria } from './syria.js';
+import { far as FAR, ours, terrain, theirs } from './theatre.js';
 
 const HINDS = { type: 'Mi-24P', count: 4 };
 const FOUR = [HINDS, { type: 'Mirage-F1CE', count: 2, role: 'cap', crew: 'ai' }, { type: 'F-4E-45MC', count: 2, role: 'strike' },
   { type: 'F-16C_50', count: 2, role: 'sead' }];
 const SLOTS = FOUR.map((_, i) => `flight${i + 1}`);
-const FAR = { x: 41234, y: 398765 };
-const context = { terrain: syria, tables };
+const context = { terrain, tables };
 const real = (changes = {}, before) => play(orderWith({ period: 'modern', sessionMin: 90, seed: 'REAL-3', lang: 'fr', extras: EVERYTHING,
-  ...changes, players: { flights: FOUR, ...changes.players } }), syria, before).after;
+  ...changes, players: { flights: FOUR, ...changes.players } }), terrain, before).after;
 const train = (state, wanted = {}) => {
   const made = trainingFrom(state, { ...context, random: createRandom('chance'), ...wanted });
   assert.ok(made.state, JSON.stringify(made.problem));
@@ -38,11 +37,11 @@ const cockpits = (state) => flights(state).map((g) => ({ name: g.name, players: 
 
 test('the same crews in the same aircraft on the same stands, on the same day under the same sky', () => {
   const before = apply(blank(), [{ op: 'set_date_time', input: { date: '2008-03-04', startS: 20000 } },
-    { op: 'set_weather', input: { temperatureC: 3, qnhHpa: 1002, winds: [{ altM: 0, fromDeg: 210, speedKmh: 20 }] } }], syria);
+    { op: 'set_weather', input: { temperatureC: 3, qnhHpa: 1002, winds: [{ altM: 0, fromDeg: 210, speedKmh: 20 }] } }], terrain);
   const mission = real({ date: '2008-03-04', startS: 20000 }, before);
   const hinds = inSlot(mission, 'flight1')[0];
   const own = apply(mission, [{ op: 'set_group', input: { groupId: hinds.id, name: 'Taureau 1' } },
-    { op: 'set_payload', input: { groupId: hinds.id, fuelShare: 0.6 } }], syria);
+    { op: 'set_payload', input: { groupId: hinds.id, fuelShare: 0.6 } }], terrain);
   for (const around of ['same', 'twin']) {
     const { state } = train(own, { around });
     assert.deepEqual(cockpits(state), cockpits(own), around);
@@ -64,7 +63,7 @@ test('a team keeps its parts, its hours among them and its common frequency', ()
 
 test('an hour that somebody gave to a flight is still his; the others are in their aircraft from the start', () => {
   const mission = real(), jets = inSlot(mission, 'flight3')[0];
-  const later = apply(mission, [{ op: 'set_start', input: { groupId: jets.id, start: 'parkingCold', startS: 1500 } }], syria);
+  const later = apply(mission, [{ op: 'set_start', input: { groupId: jets.id, start: 'parkingCold', startS: 1500 } }], terrain);
   const startOf = (state) => named(state, jets.name).route[0].etaS;
   assert.equal(startOf(train(later).state), 1500);
   assert.equal(startOf(train(mission).state), 0);
@@ -84,7 +83,7 @@ test('helicopters that left from a pad of the draw have another one, near the ne
 
 test('what somebody made the objective stays the objective around the same place, and only there', () => {
   const units = [{ type: 'T-55' }, { type: 'Ural-375' }], pos = roundedOf(objectiveOf(real()));
-  const before = apply(blank(), [{ op: 'add_group', input: { side: 'red', country: 'CJTF Red', pos, name: 'Le dépôt', units } }], syria);
+  const before = apply(blank(), [{ op: 'add_group', input: { side: 'red', country: 'CJTF Red', pos, name: 'Le dépôt', units } }], terrain);
   const { id } = named(before, 'Le dépôt'), mission = real({ objective: { groupId: id }, players: { flights: [HINDS] } }, before);
   const [same, twin] = ['same', 'twin'].map((around) => train(mission, { around }));
   assert.equal(same.state.meta.objective.group, named(same.state, 'Le dépôt').id);
@@ -109,7 +108,7 @@ test('its title and its briefing say that it is a training, in the language that
     const { state } = train(mission, { lang });
     assert.match(briefing(state).title, title);
     assert.notEqual(briefing(state).title.split(' – ')[1], briefing(mission).title);
-    const { state: written } = withDcsTexts(state, { tables, terrain: syria, lang, intel: 'known' });
+    const { state: written } = withDcsTexts(state, { tables, terrain, lang, intel: 'known' });
     assert.match(briefing(written).situation, line);
   }
 });
@@ -120,7 +119,7 @@ test('it is a mission like any other: it opens again, and the next draw makes it
   ['form', 'players', 'objective', 'extras'].forEach((key) => assert.ok(!(key in order), `nothing to play it back from: ${key}`));
   const there = summary.package.flights.map(({ name, role, crew }) => ({ groupId: named(state, name).id, role, crew }));
   const next = { ...orderWith(), ...order, seed: 'NEXT', date: clock(state).date, players: { flights: there } };
-  const again = play(next, syria, state);
+  const again = play(next, terrain, state);
   assert.ok(again.result.summary);
   assert.equal(flights(again.after).length, 4);
 });
@@ -128,7 +127,7 @@ test('it is a mission like any other: it opens again, and the next draw makes it
 test('a zone and a target that somebody placed stay; without a draw, there is nothing to train for', () => {
   const his = [{ op: 'add_zone', input: { name: 'Attente', shape: 'circle', pos: FAR, radiusM: 500 } },
     { op: 'add_target', input: { kind: 'building', pos: { x: FAR.x + 900, y: FAR.y }, name: 'La grange' } }];
-  const { state, stays } = train(real({ players: { flights: [HINDS] } }, apply(blank(), his, syria)));
+  const { state, stays } = train(real({ players: { flights: [HINDS] } }, apply(blank(), his, terrain)));
   assert.ok(zones(state).some((z) => z.name === 'Attente'));
   assert.ok(state.meta.targets.some((t) => t.name === 'La grange' || t.source !== 'generated'));
   assert.ok(stays.zones >= 1);
@@ -152,7 +151,7 @@ test('the numbers, the callsigns and the frequencies of the flights are those of
 
 test('a number that somebody painted, a callsign that he chose and a flight that a trigger names by its number stay', () => {
   const mission = real(), [hinds, , jets] = SLOTS.map((slot) => inSlot(mission, slot)[0]);
-  const his = apply(mission, [{ op: 'set_unit', input: { unitId: hinds.units[0].id, onboard: '26', callsign: 'Uzi31' } }], syria);
+  const his = apply(mission, [{ op: 'set_unit', input: { unitId: hinds.units[0].id, onboard: '26', callsign: 'Uzi31' } }], terrain);
   const watched = withFileRules(his, [{ predicate: 'triggerOnce', eventlist: '', comment: 'Rentrés', actions: [],
     rules: [{ predicate: 'c_group_dead', group: jets.id }] }]);
   const { state } = train(watched), [unit] = Object.values(rawGroup(state, named(state, hinds.name).id).units);
@@ -183,7 +182,7 @@ test('frequencies come from the rank of the flights and not from the seed; those
   assert.deepEqual([tuned.commonMhz, ...flights(one).map(({ id }) => tuned.flights.find((f) => f.groupId === id).mhz)], heard(one),
     'the notes say so of each');
   const jets = inSlot(one, 'flight3')[0];
-  const older = withMeta(apply(one, [{ op: 'set_group', input: { groupId: jets.id, frequencyMhz: 333, touch: false } }], syria),
+  const older = withMeta(apply(one, [{ op: 'set_group', input: { groupId: jets.id, frequencyMhz: 333, touch: false } }], terrain),
     { generator: { ...generator, summary: { ...summary, package: { ...team, commonMhz: 249.5 } } } });
   const { state, left } = train(older);
   assert.equal(left.radios, 4);
@@ -191,9 +190,9 @@ test('frequencies come from the rank of the flights and not from the seed; those
 });
 
 test('a runway that somebody chose is not in a training elsewhere, and is said to be the objective around the same place', () => {
-  const field = syria.airfields.find((a) => a.name === 'Hama'), [{ x, y, headingDeg, lengthM, widthM }] = field.runways;
+  const field = terrain.airfields.find((a) => a.name === theirs), [{ x, y, headingDeg, lengthM, widthM }] = field.runways;
   const runway = { kind: 'runway', pos: { x, y }, headingDeg, lengthM, widthM, airfieldId: field.id };
-  const before = apply(blank(), [{ op: 'add_target', input: runway }], syria), [target] = before.meta.targets;
+  const before = apply(blank(), [{ op: 'add_target', input: runway }], terrain), [target] = before.meta.targets;
   const mission = real({ objective: { targetId: target.id }, players: { flights: [HINDS] } }, before);
   const [same, twin] = ['same', 'twin'].map((around) => train(mission, { around }));
   assert.ok(!twin.state.meta.targets.some((t) => away(t, target) < 100));
@@ -202,12 +201,12 @@ test('a runway that somebody chose is not in a training elsewhere, and is said t
 });
 
 test('elsewhere, a runway is only the objective where others could be the real one', () => {
-  const ways = syria.airfields.filter((a) => a.runways.length);
+  const ways = terrain.airfields.filter((a) => a.runways.length);
   const near = (place) => ways.filter((a) => away(a, place) >= 5000 && away(a, place) <= 40000).length;
   const [crowded] = ways.toSorted((a, b) => near(b) - near(a)), kinds = new Set();
   for (let i = 0; i < 16; i++) {
     const where = i % 2 ? { near: { x: crowded.x, y: crowded.y } } : {};
-    const { after } = play(orderWith({ seed: `W${i}`, lang: 'fr', sessionMin: 180, objective: { kind: 'runway', ...where } }), syria);
+    const { after } = play(orderWith({ seed: `W${i}`, lang: 'fr', sessionMin: 180, objective: { kind: 'runway', ...where } }), terrain);
     if (after.meta.generator?.summary.kind !== 'runway') continue;
     const { state } = train(after, { random: createRandom('way', i) }), { kind, objective } = state.meta.generator.summary;
     kinds.add(kind);
@@ -218,9 +217,9 @@ test('elsewhere, a runway is only the objective where others could be the real o
 
 test('in a file of before the version 19 of the format, where names are keys, every flight keeps its name', async () => {
   const older = withRoot(blank(), 'mission', setIn(blank().docs.mission.root, ['version'], 18));
-  const base = syria.airfields.find((a) => a.name === 'Bassel Al-Assad');
+  const base = terrain.airfields.find((a) => a.name === ours);
   const flight = { side: 'blue', country: 'CJTF Blue', type: 'Mi-24P', count: 2, player: true, start: 'parkingCold', airbaseId: base.id };
-  const placed = await openMiz(await saveMiz(apply(older, [{ op: 'add_flight', input: { ...flight, name: 'Taureau 1' } }], syria)));
+  const placed = await openMiz(await saveMiz(apply(older, [{ op: 'add_flight', input: { ...flight, name: 'Taureau 1' } }], terrain)));
   const mission = real({ players: { flights: [{ groupId: groups(placed)[0].id }] } }, placed);
   const state = await openMiz(await saveMiz(train(mission).state));
   assert.deepEqual(groups(state).filter((g) => g.players).map((g) => g.name), ['Taureau 1']);
@@ -234,7 +233,7 @@ test('a flight of the user that went for the enemy of the draw is an arrow to it
   const his = { side: 'blue', country: 'CJTF Blue', type: 'F-16C_50', count: 2, player: false, role: 'cas', name: 'Faucon 1' };
   const way = { start: 'air', pos: { x: x - 60000, y }, route: [{ pos: { x: x - 9000, y } }] };
   const sent = apply(mission, [{ op: 'add_flight', input: { ...his, ...way } },
-    { op: 'add_task', input: { groupId: '$0.groupId', index: 1, task: 'attackGroup', params: { targetId: aim.id } } }], syria);
+    { op: 'add_task', input: { groupId: '$0.groupId', index: 1, task: 'attackGroup', params: { targetId: aim.id } } }], terrain);
   const { state, stays } = train(sent);
   assert.deepEqual([stays.groups, stays.aiming], [['Faucon 1'], ['Faucon 1']]);
   assert.equal(aim.id, 1);

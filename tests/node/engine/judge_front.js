@@ -7,10 +7,15 @@ import { airbaseSides, groups } from '../../../src/core/views.js';
 /** The middle of a group is where the draw places it, and its first vehicle may be so far from there. */
 const FORMATION_M = 400;
 const LEAST_M = 2000;
-/** The middle of a runway is not that of its airfield. A base that somebody chose deep in the ground of the enemy knows no such limit. */
-const MOST_M = 82000;
+/** The middle of a runway is not that of its airfield. */
+const RUNWAY_M = 2000;
+/** A base that somebody chose deep in the ground of the enemy knows no such limit. */
+const MOST_M = 80000 + RUNWAY_M;
 const CONTACT_M = 2300;
 const OTHER = { blue: 'red', red: 'blue' };
+
+/** Further than a fight on the line. */
+const isDeep = (behindM) => Boolean(behindM) && !(behindM[0] >= 0 && behindM[1] <= CONTACT_M);
 
 /**
  * How deep a place is in the ground of a side, less than nothing in that of the other: the line and a way round by the east make a field of
@@ -38,8 +43,9 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
   const wrong = [];
   const say = (rule, name, metres) => wrong.push(`${rule} ${name} ${Math.round(metres)}`);
   const depth = depthOf(theatre), enemy = OTHER[order.side], told = result.refused.map(({ code }) => code);
-  const { summary } = result, { near, groupId, targetId } = order.objective;
-  const isAsked = Boolean(near) || groupId !== undefined || targetId !== undefined;
+  const { summary } = result, { near, behindM, groupId, targetId } = order.objective;
+  // the place of a training is no wish of anybody: it is held to what `behindM` says
+  const isAsked = (Boolean(near) && !behindM) || groupId !== undefined || targetId !== undefined;
   const lent = new Map((before.meta.generator?.summary?.airbases ?? []).map((a) => [a.airbaseId, a.side]));
   const [was, now] = [before, after].map(airbaseSides);
   const isGiven = (id) => ['blue', 'red'].includes(was[id]) && lent.get(id) !== was[id];
@@ -47,7 +53,10 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
   const objectiveM = depth(summary.objective, enemy), baseM = depth(summary.base, order.side);
 
   if (objectiveM < 0 && !told.includes('OBJECTIVE_ON_OUR_SIDE')) say('F1 on our side and not told', 'objective', objectiveM);
-  if (!isAsked && !isGiven(struck)) {
+  if (behindM && !isGiven(struck) && (objectiveM < behindM[0] - RUNWAY_M || objectiveM > behindM[1] + RUNWAY_M)) {
+    say('F1 not as deep as the real one', 'objective', objectiveM);
+  }
+  if (!isAsked && !behindM && !isGiven(struck)) {
     const [least, most] = order.genre === 'support' ? [0, CONTACT_M] : [LEAST_M - 1, baseM < 0 ? Infinity : MOST_M];
     if (objectiveM < least || objectiveM > most) say('F1 not where the enemy is', 'objective', objectiveM);
   }
@@ -62,9 +71,12 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
     drawn.filter((g) => g.side === enemy && deepest(g, enemy) < -FORMATION_M)
       .forEach((g) => say('F3 on our side', g.name, deepest(g, enemy)));
   }
-  // in front of what somebody asked for, the troops to help are where it is
-  drawn.filter((g) => g.side === order.side && !isFlight(g) && !(isAsked && g.meta.slot === 'friends'))
-    .filter((g) => deepest(g, order.side) < -FORMATION_M).forEach((g) => say('F4 ours across the line', g.name, deepest(g, order.side)));
+  // in front of what somebody asked for, the troops to help are where it is, and that is said
+  const isTold = (isAsked || isDeep(behindM)) && told.includes('FRIENDS_ACROSS_THE_LINE');
+  const across = drawn.filter((g) => g.side === order.side && !isFlight(g) && deepest(g, order.side) < -FORMATION_M);
+  across.filter((g) => !(isTold && g.meta.slot === 'friends')).forEach((g) => say('F4 ours across the line', g.name, deepest(g, order.side)));
+  const isAnyAcross = drawn.some((g) => g.meta.slot === 'friends' && deepest(g, order.side) < FORMATION_M);
+  if (told.includes('FRIENDS_ACROSS_THE_LINE') && !isAnyAcross) say('F4 told, and nobody is across', 'friends', 0);
 
   const homes = new Set(groups(after).filter(isFlight).flatMap((g) => g.route.map((p) => p.airbaseId)));
   const isHeld = (a, side) => groups(after).some((g) => g.category === 'vehicle' && g.side === OTHER[side]

@@ -14,7 +14,7 @@ import { lineOf } from '../../../src/engine/line.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { depthOf, judgeFront } from './judge_front.js';
-import { DATES, EVERYTHING, THEATRE, apply, blank, orderWith, play, tables } from './mission_kit.js';
+import { DATES, EVERYTHING, THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain } from './theatre.js';
 
 const PRINTS = 'tests/fixtures/engine/draws_without_a_line.json';
@@ -100,6 +100,34 @@ test('what the user wants goes before the line, and the page says so', without, 
   const { result, after } = play(orderWith({ side, seed: 'given' }), terrain, given);
   assert.equal(airbaseSides(after)[home.id], 'red');
   assert.deepEqual(result.refused.find(({ code }) => code === 'AIRFIELDS_ACROSS_THE_LINE').params, { names: home.name });
+});
+
+test('troops to help far behind the line are there because somebody asked for it, and the page says how far', without, () => {
+  for (const side of ['blue', 'red']) {
+    const isThere = (town) => depth(town, OTHER[side]) > 25000 && depth(town, OTHER[side]) < 45000;
+    const { x, y } = terrain.towns.find(isThere), order = orderWith({ genre: 'support', side, seed: 'deep', objective: { near: { x, y } } });
+    const { result, after } = play(order, terrain), friends = inSlot(after, 'friends');
+    const said = result.refused.find(({ code }) => code === 'FRIENDS_ACROSS_THE_LINE');
+    const deepest = (g) => Math.max(...[g, ...g.route].map((p) => depth(p, OTHER[side])));
+    assert.ok(friends.some((g) => Math.abs(deepest(g) - said.params.distanceM) < 1000), JSON.stringify(said));
+    const silent = { ...result, refused: result.refused.filter((r) => r !== said) };
+    const wrong = judgeFront({ before: blank(), after }, order, silent, { terrain, tables });
+    assert.ok(wrong.length && wrong.every((line) => line.startsWith('F4')), wrong.join());
+  }
+});
+
+test('in an hour, helicopters of a team reach the line from a base that the draw chooses, and not always from the same', without, () => {
+  const jets = { type: 'F-4E-45MC', count: 2, crew: 'ai', role: 'sead' };
+  for (const side of ['blue', 'red']) {
+    const bases = new Set();
+    for (const genre of Object.keys(GENRES)) for (let i = 0; i < 5; i++) {
+      const flights = [{ type: 'Mi-24P', count: 4 }, ...(i % 2 ? [{ type: 'UH-1H', count: 2 }] : []), jets];
+      const { result } = play(orderWith({ genre, side, seed: `hour${i}`, sessionMin: 60, players: { flights } }), terrain);
+      assert.ok(result.summary && !codesOf(result).some((code) => /TOO_FAR|TOO_SHORT|NO_STAND/.test(code)), `${genre} ${side} ${i}`);
+      bases.add(result.summary.base.name);
+    }
+    assert.ok(bases.size > 1, [...bases].join());
+  }
 });
 
 test('the judge sees who is on the wrong side of the line', without, () => {

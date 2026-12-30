@@ -1583,7 +1583,7 @@
  "draw.OBJECTIVE_ON_OUR_SIDE": "The objective is on our side of the front line, {distance} from it: your choice comes first.",
  "draw.OBJECTIVE_ON_OUR_SIDE.training": "The objective is on our side of the front line, {distance} from it, as in the real mission.",
  "draw.FRIENDS_ACROSS_THE_LINE": "Our troops are on the ground of the enemy, {distance} from the front line: this is the place that you asked for.",
- "draw.FRIENDS_ACROSS_THE_LINE.training": "Our troops are on the ground of the enemy, {distance} from the front line, as in the real mission.",
+ "draw.FRIENDS_ACROSS_THE_LINE.training": "Our troops are on the ground of the enemy, {distance} from the front line.",
  "draw.BASE_ACROSS_THE_LINE": "{base} is on the other side of the front line: the flights still leave from it, as you asked.",
  "draw.AIRFIELDS_ACROSS_THE_LINE": "Airfields on the other side of the front line, left to the side that you gave them: {names}.",
  "draw.ENEMY_BASES_TOO_FAR": "The airfields given to the enemy are too far from the base that the flights leave: the objective is closer to ours than to theirs.",

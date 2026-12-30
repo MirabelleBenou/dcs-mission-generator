@@ -10,15 +10,15 @@ import { createRandom } from '../../../src/engine/random.js';
 import { trainingFrom } from '../../../src/engine/training.js';
 import { withFileRules } from '../triggers/helpers.js';
 import { apply, named, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { terrain } from './theatre.js';
 
 const TEAM = [{ type: 'Mi-24P', count: 4 }, { type: 'Mirage-F1CE', count: 2, role: 'cap', crew: 'ai' },
   { type: 'F-4E-45MC', count: 2, role: 'strike' }];
 const wanted = (changes = {}) => orderWith({ period: 'modern', sessionMin: 90, seed: 'REAL-3', lang: 'fr', ...changes,
   players: { flights: TEAM, ...changes.players } });
-const real = (changes) => play(wanted(changes), syria).after;
+const real = (changes) => play(wanted(changes), terrain).after;
 const train = (state, more = {}) => {
-  const made = trainingFrom(state, { terrain: syria, tables, random: createRandom('chance'), ...more });
+  const made = trainingFrom(state, { terrain, tables, random: createRandom('chance'), ...more });
   assert.ok(made.state, JSON.stringify(made.problem));
   return made;
 };
@@ -32,16 +32,16 @@ function older(state, mhz = [305.5, 306.5, 307.5]) {
   const retuned = apply(state, flights(state).flatMap((g, i) => [
     { op: 'set_group', input: { groupId: g.id, frequencyMhz: mhz[i], touch: false } },
     ...(g.players ? [{ op: 'set_radio', input: { unitIds: g.units.map((u) => u.id), radio: 1, touch: false,
-      channels: [{ channel: 1, mhz: mhz[i] }, { channel: 2, mhz: 304.5 }] } }] : [])]), syria);
+      channels: [{ channel: 1, mhz: mhz[i] }, { channel: 2, mhz: 304.5 }] } }] : [])]), terrain);
   const summary = { ...notes, package: { ...notes.package, commonMhz: 304.5 } };
   return withMeta(retuned, { generator: { ...generator, summary } });
 }
 const equipped = (state) => apply(state, flights(state).filter((g) => g.players)
-  .map(({ id }) => ({ op: 'set_payload', input: { groupId: id, fuelShare: 0.8 } })), syria);
+  .map(({ id }) => ({ op: 'set_payload', input: { groupId: id, fuelShare: 0.8 } })), terrain);
 
 test('a flight that a new draw left as it was still has the frequency of an older one: the whole team is given others', () => {
   const plain = train(real()), before = equipped(older(real()));
-  const again = play(wanted({ players: { flights: flights(before).map(({ id }) => ({ groupId: id })) } }), syria, before).after;
+  const again = play(wanted({ players: { flights: flights(before).map(({ id }) => ({ groupId: id })) } }), terrain, before).after;
   const [hinds, , phantoms] = flights(again);
   assert.deepEqual([hinds.frequencyMhz, phantoms.frequencyMhz], [305.5, 307.5], 'the new draw did not touch them');
   const { state, left } = train(again);
@@ -54,7 +54,7 @@ test('without a team in the notes, an unusual frequency may come from an older o
   const alone = real({ players: { flights: [TEAM[0]] } }), [{ id, units }] = flights(alone);
   const set = [{ op: 'set_group', input: { groupId: id, frequencyMhz: 305.5 } }, { op: 'set_radio', input: {
     unitIds: units.map((u) => u.id), radio: 1, channels: [{ channel: 1, mhz: 305.5 }] } }];
-  const kept = apply(alone, set, syria), { generator } = kept.meta, { tuned: _, ...summary } = generator.summary;
+  const kept = apply(alone, set, terrain), { generator } = kept.meta, { tuned: _, ...summary } = generator.summary;
   // the notes of before the rule of ranks, that say that the draw had found it there
   const { state, left } = train(withMeta(kept, { generator: { ...generator, summary,
     order: { ...generator.order, players: { ...generator.order.players, flights: [{ groupId: id }] } } } })), plain = train(alone);
@@ -75,7 +75,7 @@ function withHis(state) {
     { op: 'add_flight', input: { ...HIS, name: 'Veille', type: 'Mi-24P', count: 2, player: false, role: 'cas', start: 'air',
       pos: at(-20000), route: [{ pos: at(-40000) }] } },
     { op: 'add_task', input: { groupId: '$3.groupId', index: 1, task: 'follow', params: { targetId: '$2.groupId' } } },
-  ], syria);
+  ], terrain);
 }
 const NAMES = ['Camions', 'Poste', 'Navette', 'Veille'];
 const placed = (state) => NAMES.map((name) => named(state, name));
@@ -113,7 +113,7 @@ test('one that a trigger or a script names by its number keeps it, and is named'
 test('a group that somebody placed and made the objective is still the objective under its new number', () => {
   const bare = real({ players: { flights: [TEAM[0]] } }), { x, y } = bare.meta.generator.summary.objective;
   const depot = { side: 'red', country: 'CJTF Red', name: 'Le dépôt', pos: { x: x + 4000, y }, units: [{ type: 'Ural-375' }] };
-  const mission = apply(bare, [{ op: 'add_group', input: depot }, { op: 'set_objective', input: { groupId: '$0.groupId' } }], syria);
+  const mission = apply(bare, [{ op: 'add_group', input: depot }, { op: 'set_objective', input: { groupId: '$0.groupId' } }], terrain);
   const { state } = train(mission, { around: 'same' }), { id } = named(state, 'Le dépôt');
   assert.notEqual(id, named(mission, 'Le dépôt').id);
   assert.equal(state.meta.objective.group, id);
@@ -140,7 +140,7 @@ function drawnBefore(state) {
   const made = older(state, flights(state).map(({ meta }) => bySlot[meta.slot])), { summary } = made.meta.generator;
   return withMeta(made, { generator: { ...made.meta.generator, summary: { ...summary, package: { ...summary.package, commonMhz } } } });
 }
-const tunedTo = (state, mhz) => apply(state, [{ op: 'set_group', input: { groupId: flights(state)[0].id, frequencyMhz: mhz } }], syria);
+const tunedTo = (state, mhz) => apply(state, [{ op: 'set_group', input: { groupId: flights(state)[0].id, frequencyMhz: mhz } }], terrain);
 const [ALONE, NOT_OF_A_DRAW, OF_A_DRAW] = [{ players: { flights: [TEAM[0]] } }, 271.3, 380];
 /** That of the Mi-24P, as long as nobody chooses one. */
 const USUAL = 251;
@@ -155,14 +155,14 @@ test('the frequency that somebody gave to a flight stays, whichever version drew
     const old = mission.meta.generator.summary.package?.commonMhz;
     if (name === 'before') assert.ok(channels(state).every((one) => !one?.includes(old)), 'the one that they shared goes');
     // the next draw knows it too
-    const again = play(wanted({ players: { flights: flights(his).map(({ id }) => ({ groupId: id })) } }), syria, his).after;
+    const again = play(wanted({ players: { flights: flights(his).map(({ id }) => ({ groupId: id })) } }), terrain, his).after;
     assert.deepEqual([flights(train(again).state)[0].frequencyMhz, train(again).stays.radios], [mhz, [flight.name]], name);
   }
 });
 
 test('the usual frequency, given back to a flight of an older draw, is a choice as well', () => {
   const hindsOf = (state) => flights(state).find(({ units }) => units[0].type === 'Mi-24P'), before = drawnBefore(real());
-  const his = apply(before, [{ op: 'set_group', input: { groupId: hindsOf(before).id, frequencyMhz: USUAL } }], syria);
+  const his = apply(before, [{ op: 'set_group', input: { groupId: hindsOf(before).id, frequencyMhz: USUAL } }], terrain);
   const { state, stays } = train(his), { name, frequencyMhz } = hindsOf(state);
   assert.deepEqual([frequencyMhz, stays.radios], [USUAL, [name]]);
 });
@@ -170,8 +170,8 @@ test('the usual frequency, given back to a flight of an older draw, is a choice 
 test('a flight that lost its card, and that the notes do not know, counts as an older one, under any name', () => {
   const before = equipped(older(real(), [341.5, 342.5, 343.5])), [hinds, ...others] = flights(before);
   const cards = [{ type: 'UH-1H', count: 2 }, ...others.map(({ id }) => ({ groupId: id })), { groupId: hinds.id }];
-  const again = play(wanted({ players: { flights: cards } }), syria, before).after;
-  for (const mission of [again, apply(again, [{ op: 'set_group', input: { groupId: hinds.id, name: 'Ours 7' } }], syria)]) {
+  const again = play(wanted({ players: { flights: cards } }), terrain, before).after;
+  for (const mission of [again, apply(again, [{ op: 'set_group', input: { groupId: hinds.id, name: 'Ours 7' } }], terrain)]) {
     const { state, left } = train(mission), said = JSON.stringify([heard(state), channels(state)]);
     [341.5, 343.5, 304.5].forEach((mhz) => assert.ok(!said.includes(String(mhz)), `${mhz} in ${said}`));
     assert.equal(left.radios, 4);
@@ -181,7 +181,7 @@ test('a flight that lost its card, and that the notes do not know, counts as an 
 test('a target that somebody placed after the draw does not say whether there was another before it', () => {
   const numbers = ['runway', 'depot'].map((kind) => {
     const mission = real({ ...ALONE, objective: { kind } }), { x, y } = flights(mission)[0];
-    const his = apply(mission, [{ op: 'add_target', input: { kind: 'building', pos: { x: x + 9000, y }, name: 'La grange' } }], syria);
+    const his = apply(mission, [{ op: 'add_target', input: { kind: 'building', pos: { x: x + 9000, y }, name: 'La grange' } }], terrain);
     return [his, train(his).state].map(({ meta }) => meta.targets.find(({ source }) => source !== 'generated').id);
   });
   assert.deepEqual(numbers, [[2, 1], [1, 1]]);

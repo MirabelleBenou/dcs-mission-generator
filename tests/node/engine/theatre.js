@@ -12,3 +12,8 @@ const standsOf = ({ id }, category, type) => standsFor({ state: blank(), terrain
 /** The airfields where any flight of the tests finds its stands. */
 export const largeBases = terrain.airfields.filter((a) => a.runways.length && standsOf(a, 'helicopter', 'Mi-24P') >= 12
   && standsOf(a, 'plane', 'F-4E-45MC') >= 12);
+/** Of each map: a place far from all that is drawn, the airfield of an enemy that helicopters of ours can reach, and one of ours. */
+export const { far, theirs, ours } = {
+  Syria: { far: { x: 41234, y: 398765 }, theirs: 'Hama', ours: 'Bassel Al-Assad' },
+  GermanyCW: { far: { x: -160000, y: -270000 }, theirs: 'Hasselfelde', ours: 'Fulda' },
+}[THEATRE];
