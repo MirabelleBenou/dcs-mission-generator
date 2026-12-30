@@ -29,7 +29,7 @@ const [AUTOMATIC, RED] = [0, 2];
 const UNDER_RADAR_M = 30;
 /** The planes of a team, by what they do: those who strike under those who watch. Two that do the same are this far apart. */
 const PART_ALTITUDE_M = { attack: 4500, escort: 5500, sead: 6400, cap: 7600 };
-const BETWEEN_FLIGHTS_M = 400;
+const [BETWEEN_FLIGHTS_M, HEIGHTS] = [400, 3];
 const ESCORT_WITHIN_KM = 60;
 const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
 
@@ -335,10 +335,11 @@ function pointsOf(world, flight, padId) {
 
 const isOnStation = ({ part }) => part === 'cap' || part === 'sead';
 
-/** Those who fly together do not fly at the same height. */
+/** Those who fly together do not fly at the same height: past the third of a part, the next ones take the heights between the first. */
 function altitudeOf({ category, part, rank = 0 }) {
   const usual = CRUISE_ALTITUDE[category];
-  return category === 'plane' && PART_ALTITUDE_M[part] ? { ...usual, altM: PART_ALTITUDE_M[part] + rank * BETWEEN_FLIGHTS_M } : usual;
+  const above = (rank % HEIGHTS) * BETWEEN_FLIGHTS_M + Math.floor(rank / HEIGHTS) * BETWEEN_FLIGHTS_M / 2;
+  return category === 'plane' && PART_ALTITUDE_M[part] ? { ...usual, altM: PART_ALTITUDE_M[part] + above } : usual;
 }
 
 /** A flight waits on the ground, not over the enemy: it is at its first point at the hour that brings it over the objective on time. */
@@ -422,16 +423,18 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
   const told = flights.filter((f) => !f.group || f.routable || f.fixed);
   // alone and without anybody over the objective, a flight has no hour to share
   if (told.length < 2 && !told.some((f) => f.part === 'main' && !f.fixed)) return null;
+  const refOf = (served) => served && (written[served.slot].ref ?? served.group?.id);
   return {
     atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
     flights: told.map((flight) => {
       const { slot, type, count, part, teamRole, crew, base, target, opensS, hours } = flight;
       const { startS, takeOffS, onStationS, untilS, lateS } = hours;
       const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);
+      const forId = refOf(told.find((f) => f.slot === flight.serves));
       return {
         slot, name: written[slot].name, groupId: written[slot].ref, type, count, role: teamRole, crew,
         base: (base.airfield || base.pad)?.name ?? '', startS, takeOffS, onStationS, untilS, key: flight.route.key,
-        ...(isOver && { atS: onStationS }),
+        ...(isOver && { atS: onStationS }), ...(forId !== undefined && { forId }),
         // no hour at its points: DCS counts them from its start, without the engines nor what it waits for when the others need it later
         ...((lateS || flight.isUnlocked) && { lateS: lateS || takeOffS - opensS }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not

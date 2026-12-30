@@ -46,6 +46,7 @@ export function readOrder(order, clock) {
   if (!players.flights.every(isFlight)) return bad('players.flights');
   if (!players.flights.every((f) => isOneOf(f.role, FLIGHT_ROLES))) return bad('players.flights.role');
   if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
+  if (!players.flights.every((f, i) => isServed(f.for, i, players.flights))) return bad('players.flights.for');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {
@@ -68,6 +69,10 @@ function isInCalendar(date) {
   const day = new Date(`${date}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(date);
 }
+
+/** Whoever serves a flight says its place in the list; that one serves nobody itself. */
+const isServed = (place, own, flights) => place === undefined || place === null
+  || (Number.isInteger(place) && place !== own && Boolean(flights[place]) && (flights[place].for ?? null) === null);
 
 /** Nothing said is an answer too. */
 const isOneOf = (value, list) => value === undefined || value === null || list.includes(value);

@@ -256,8 +256,8 @@ export function segmented({ label, value, options, onChange, name, hideLabel }) 
  * A box to tick: the whole line ticks it.
  * @param {{ label: string, value: boolean, onChange: (value: boolean) => void, name?: string }} options
  */
-export function tick({ label, value, onChange, name }) {
-  const control = el('input', { type: 'checkbox', name, checked: value, onchange: () => onChange(control.checked) });
+export function tick({ label, value, onChange, name, disabled }) {
+  const control = el('input', { type: 'checkbox', name, checked: value, disabled, onchange: () => onChange(control.checked) });
   return el('label', { class: 'mg-tick' }, control, el('span', {}, label));
 }
 

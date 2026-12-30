@@ -1,6 +1,6 @@
 /**
- * At what hour each flight of a team starts, is in its place and leaves it. They are all counted from H, when the main flights are over the
- * objective: the last ones to be ready decide it.
+ * At what hour each flight of a team starts, is in its place and leaves it. They are all counted from H, when those who go over the
+ * objective together are there: the last ones to be ready decide it.
  */
 
 import { distance } from '../core/geo.js';
@@ -17,8 +17,10 @@ const STATION = {
 };
 /** The planes that open the way, flight after flight: nothing falls near the helicopters in the last three minutes. */
 const ATTACK_BEFORE_MIN = [5, 6, 4];
-/** Those who hold the sky do so until the main flights are gone, however short the session. */
+/** Those who hold the sky do so until those over the objective are gone, however short the session. */
 const LEAST_AFTER_S = 5 * 60;
+/** Those who serve a flight that is there before H are in their place so much before it all the same. */
+const LEAST_BEFORE_S = 5 * 60;
 /** Those who are behind the hunters. These are on station so much before the first of them is in range, and never longer before H. */
 export const COME_AFTER = new Set(['main', 'attack', 'escort']);
 const MARGIN_S = 30;
@@ -113,6 +115,7 @@ export function withRealRoom(flights, sessionMin) {
 /** H is set by the flights that count; one that does not may be behind its hour, `isBehind`. */
 function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
   const ledOf = ({ leads }) => flights.find((f) => f.slot === leads);
+  const servedBy = ({ serves }) => flights.find((f) => f.slot === serves);
   /** When a flight is in its place, once H is known; the route of its author has its own hour, and its escort goes by that. */
   const comesS = (flight, atS) => {
     if (flight.fixed) return flight.fixed.onStationS;
@@ -122,13 +125,30 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
     const theirsS = led.fixed || isCounted(led) ? comesS(led, atS) : Math.max(readyS(led), comesS(led, atS));
     return theirsS - flyingS(led, 1, led.route.key);
   };
-  const usualHourS = (flight, atS) => atS - beforeMin(flight, sessionMin) * 60 + (flight.afterS ?? 0);
+  const usualHourS = (flight, atS) => {
+    const usualS = (hourS) => hourS - beforeMin(flight, sessionMin) * 60 + (flight.afterS ?? 0);
+    const served = STATION[flight.part] && servedBy(flight);
+    if (!served) return usualS(atS);
+    // one that has an hour of its own keeps those who are there for it; the others serve everybody by serving one
+    return hasOwnHour(served) ? usualS(servedS(served, atS)) : Math.min(usualS(atS), servedS(served, atS) - LEAST_BEFORE_S);
+  };
+  const hasOwnHour = (f) => Boolean(f.fixed) || !isCounted(f);
+  const servedS = (served, atS) => (served.fixed || isCounted(served) ? comesS(served, atS)
+    : Math.max(readyS(served), comesS(served, atS)));
+  /** The hour that the end of a station is counted from: H, or that of the flight that it serves when it comes later. */
+  const heldFromS = (flight, atS) => {
+    const served = servedBy(flight);
+    return !served ? atS : hasOwnHour(served) ? servedS(served, atS) : Math.max(atS, servedS(served, atS));
+  };
   const readyS = (f) => (f.opensS ?? 0) + startUpS(f) + flyingS(f, 0, f.route.key);
-  const goesByH = (f) => !f.fixed && !ledOf(f)?.fixed;
+  const goesByH = (f) => !f.fixed && !ledOf(f)?.fixed && !(servedBy(f) && hasOwnHour(servedBy(f)));
   const soonestS = Math.max(notBeforeS, ...flights.filter((f) => goesByH(f) && isCounted(f)).map((f) => readyS(f) - comesS(f, 0)));
   const atS = Math.max(Math.ceil(soonestS / 60) * 60, hourOfTheirsS(flights, goesByH));
   const inPlaceS = (flight) => {
     const usualS = goesByH(flight) ? comesS(flight, atS) : Math.max(readyS(flight), comesS(flight, atS));
+    // hunters may have gone sooner: who holds the sky over them does so too, as far as it can
+    const served = flight.part === 'cap' && servedBy(flight);
+    if (served?.part === 'sead') return Math.min(usualS, Math.max(readyS(flight), inPlaceS(served) - LEAST_BEFORE_S));
     if (flight.part !== 'sead' || !flight.target?.reachM) return usualS;
     // a site of long range is silenced before the first of the others comes within it, as far as the hour lets the hunters be there
     const firstS = Math.min(...flights.filter((f) => COME_AFTER.has(f.part))
@@ -153,9 +173,9 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
     const station = STATION[part] && stationOf(flight, sessionMin);
     // across its racetrack once more, then home
     const latestS = sessionMin * 60 - homeS - flyingS(flight, key, last);
-    const wantedS = station && atS + station.after * 60;
+    const heldS = heldFromS(flight, atS), wantedS = station && heldS + station.after * 60;
     const untilS = Math.round(!station ? onStationS + flyingS(flight, key, last)
-      : Math.max(onStationS, crew === 'ai' ? wantedS : Math.max(atS + LEAST_AFTER_S, Math.min(wantedS, latestS))));
+      : Math.max(onStationS, crew === 'ai' ? wantedS : Math.max(heldS + LEAST_AFTER_S, Math.min(wantedS, latestS))));
     const takeOffS = crew === 'ai' && opensS > 0 ? opensS + startUpS(flight) : Math.round(onStationS - flyingS(flight, 0, key));
     const overS = part === 'main' ? SESSION[category].overMin * 60 : 0;
     const endS = Math.round(untilS + homeS + overS + (station ? flyingS(flight, key, last) : 0));

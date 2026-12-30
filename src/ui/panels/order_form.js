@@ -10,8 +10,8 @@ import { sideLabel } from '../side.js';
 import { sideName, spoken } from '../words.js';
 import { DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn } from './asked.js';
 import { withCast } from './cover.js';
-import { flightsPart, foesNote } from './order_flights.js';
-import { mainPart } from './order_main.js';
+import { othersPart } from './order_flights.js';
+import { foesNote, playersPart } from './order_players.js';
 import { canTrain, trainingParts } from './order_training.js';
 
 const PICTURES = { strike: 'bridge', support: 'tank', interdiction: 'column', airDefence: 'radar', training: 'training' };
@@ -29,7 +29,7 @@ const FAMILIES = {
  *   for nothing else, and `asked` is null as long as the order is for a mission
  */
 export function orderForm(app, order, set, why, training) {
-  const parts = [missionPart, mainPart, flightsPart, objectivePart, enemyPart, seedPart];
+  const parts = [missionPart, playersPart, othersPart, objectivePart, enemyPart, seedPart];
   const body = training.asked ? [trainingPart(app, order, set, training)]
     : [app.store && keptPart(app.store.state), ...parts.map(part => part(app, order, set, training))];
   return el('div', {},

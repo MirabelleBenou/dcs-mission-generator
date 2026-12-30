@@ -27,6 +27,8 @@ const [AXES_TO_TRY, TARGETS_TO_TRY] = [8, 2];
 /** What opens the way: it can reach the helicopters, and stands near the objective. */
 const OPENS_THE_WAY = new Set(['guns', 'short', 'light']);
 const NEAR_OBJECTIVE_M = 6000;
+/** Two ways that end closer than this to one another are one. */
+const SAME_WAY_M = 500;
 /** A radar this far from the objective still counts for those who go there. */
 const CONCERNS_M = 40000;
 /** What an antiradar missile homes on: what fires by a radar comes first, missiles then guns, and what only watches last. */
@@ -158,8 +160,35 @@ function asItFlies(flight, { world, scene, circles, targets, done, main }) {
 /** Whom an escort goes with, the attack first: `readTeam` leaves no escort without somebody of its pace. */
 function ledBy(flight, { done, main }) {
   const led = [...done.filter((f) => f.part === 'attack'), ...main].filter((f) => canFollow(flight, f));
-  return led[flight.rank % led.length];
+  return led.find((f) => f.slot === flight.serves) ?? led[flight.rank % led.length];
 }
+
+/** The flight that this one is there for, once it has its route: one that keeps the sky has none yet when the hunters take theirs. */
+const servedBy = ({ serves }, { done, main }) => [...main, ...done].find((f) => f.slot === serves);
+/** Where that one does its part: what it strikes, or what it hunts. */
+const placeOfIts = (flight, context) => servedBy(flight, context)?.target ?? context.scene.objective;
+
+/**
+ * The radar that a hunter goes for: of those that threaten the way of the flight that it serves, the first one that nobody hunts yet, else
+ * the worst of them all the same. When none does, or when it serves nobody, whatever is left to hunt.
+ */
+function huntedBy(flight, { targets: { radars }, done, main }) {
+  const taken = done.filter((f) => f.part === 'sead').map((f) => f.target);
+  const isFree = (radar) => !taken.includes(radar);
+  const served = servedBy(flight, { done, main });
+  const theirs = served ? radars.filter((radar) => threatens(radar, served)) : [];
+  return theirs.find(isFree) ?? theirs[0] ?? radars.find(isFree) ?? radars[0] ?? null;
+}
+
+/** Does this site reach a flight on its way, or where it does its part? */
+const threatens = (site, { route: { points }, target }) => (Boolean(target) && distance(site, target) < site.reachM)
+  || points.slice(1).some((to, i) => lengthInCircle(points[i], to, site, site.reachM) > 0);
+
+/** Do these two come to their target by the same leg? */
+const isSameWay = (a, b) => a === b || [0, 1].every((back) => {
+  const [one, other] = [a, b].map(({ route: { points, key } }) => points[key - back]);
+  return distance(one, other) < SAME_WAY_M;
+});
 
 const ROUTES = {
   attack(random, flight, context) {
@@ -192,8 +221,7 @@ const ROUTES = {
 
   sead(random, flight, context) {
     const { targets, done, axisDeg } = context;
-    const taken = done.filter((f) => f.part === 'sead').map((f) => f.target);
-    const target = targets.radars.find((radar) => !taken.includes(radar)) ?? targets.radars[0] ?? null;
+    const target = huntedBy(flight, context);
     const axesDeg = [axisDeg, ...done.map((f) => f.route.arrivalDeg)].filter(Number.isFinite);
     const place = target ?? { ...targets.objective, reachM: 0 };
     const route = planSead(random, { ...wayOf(flight, context), target: place, axesDeg, hasTarget: Boolean(target) });
@@ -204,7 +232,8 @@ const ROUTES = {
     const { scene, done } = context;
     const enemyDeg = headingTo(scene.base, scene.objective);
     const others = done.filter((f) => f.part === 'cap').map((f) => f.route.centre);
-    const route = planCap(random, { ...wayOf(flight, context), objective: scene.objective, enemyDeg, others });
+    const route = planCap(random, { ...wayOf(flight, context), objective: placeOfIts(flight, context), enemyDeg, others,
+      isServing: Boolean(flight.serves) });
     if (!route?.aside) return stationed(flight, route, context);
     const { distanceM, isBehind } = route.aside;
     return { ...stationed(flight, route, context, isBehind ? 'SKY_BEHIND' : 'SKY_FURTHER'), params: { distanceM: Math.round(distanceM) } };
@@ -212,7 +241,9 @@ const ROUTES = {
 
   escort(random, flight, context) {
     const one = ledBy(flight, context);
-    const before = context.done.filter((f) => f.leads === one.slot).length;
+    // those who go over the objective together share a way: their escorts share its sides
+    const known = [...context.main, ...context.done];
+    const before = context.done.filter((f) => f.leads && isSameWay(known.find(({ slot }) => slot === f.leads), one)).length;
     return { flight: { ...flight, leads: one.slot, route: planEscort(wayOf(flight, context), one, before) } };
   },
 };
@@ -221,9 +252,12 @@ const ROUTES = {
 const attackOn = (flight, { target, route }) => ({ flight: { ...flight, target, route: target.isObjective ? route
   : { ...route, points: route.points.map((p) => (p.name === 'OBJ' ? { ...p, name: 'TGT' } : p)) } } });
 
-/** A flight that found no free sky waits on its way there, and that is said. */
-const stationed = (flight, route, context, code = null) => (route ? { flight: { ...flight, route }, code }
-  : { flight: { ...flight, route: planHalfway(wayOf(flight, context), context.scene.objective) }, code: 'NO_FREE_SKY' });
+/** A flight that found no free sky waits on its way there, beside those who already do, and that is said. */
+function stationed(flight, route, context, code = null) {
+  if (route) return { flight: { ...flight, route }, code };
+  const waiting = context.done.filter((f) => f.route.isHalfway).length;
+  return { flight: { ...flight, route: planHalfway(wayOf(flight, context), context.scene.objective, waiting) }, code: 'NO_FREE_SKY' };
+}
 
 /** The axes that a plane may take to a place: the nearest to its way, first those that keep clear of everybody. */
 function axesFor(place, { base }, { axisDeg, scene, done }) {

@@ -22,8 +22,8 @@ export function whereMet(state, all, story = toldBy(state, all)) {
 }
 
 /**
- * From the main flight of players, else the first one, to the objective: how far, in how long once on its way there (or null), and from
- * which airfield.
+ * From the first flight of players over the objective, else the first one, to the objective: how far, in how long once on its way there (or
+ * null), and from which airfield.
  */
 export function wayThere(state, all, objective) {
   const team = teamOf(state, all), main = team?.members.find(({ group, isMain }) => group.players && isMain)?.group;
@@ -41,9 +41,15 @@ export const asFlown = (reason, way) => (reason.code === 'FLIGHT_FROM_BASE' && w
 /** The length of a route, on its roads where it follows them. */
 export const routeLengthM = (route, terrain) => roadLegs(route, terrain).reduce((sum, { lengthM }) => sum + lengthM, 0);
 
+/** Whom a flight is the support of comes first: by the name that this one has now. */
+function servesOf(state, { id }) {
+  const { role, served } = teamOf(state, groups(state))?.members.find(({ group }) => group.id === id) ?? {};
+  return served ? [{ code: 'SERVES', params: { role, name: served.name }, old: false }] : [];
+}
+
 /** Why a group is there, with the way as the list says it. @param {import('../core/store.js').Store} store */
 export function reasonsOf(store, group) {
-  const { state } = store, reasons = reasonsNow(store, group, group.meta.why);
+  const { state } = store, reasons = [...servesOf(state, group), ...reasonsNow(store, group, group.meta.why)];
   if (!reasons.some(({ code }) => code === 'FLIGHT_FROM_BASE')) return reasons;
   const all = groups(state), way = wayThere(state, all, whereMet(state, all));
   return reasons.map(reason => asFlown(reason, way));

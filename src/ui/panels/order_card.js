@@ -1,54 +1,74 @@
 /** What the cards of the flights have in common: the fields that say who flies what, for what, from where, and the line that sums it up. */
-import { flightRole, roleOptions, tooRecent } from '../../core/roles.js';
+import { FLIGHT_ROLES, roleOptions, tooRecent } from '../../core/roles.js';
 import { shortRunwayM } from '../../core/runways.js';
 import { loadTables } from '../../core/tables.js';
 import { t } from '../i18n.js';
-import { note, numberField, segmented, select } from '../kit.js';
+import { note, numberField, select } from '../kit.js';
 import { distanceText } from '../units.js';
-import { anyTypeName } from '../words.js';
+import { anyTypeName, listText } from '../words.js';
+import { SUPPORTS, isPiloted, placesOf, supportOf } from './cards.js';
+import { canFly, castFor, roleFor } from './cast.js';
 import { recentTypes } from './usual.js';
 
-/** « Vol principal », then « Vol 2 »… */
-export const flightTitle = index => (index === 0 ? t('order.main') : t('order.flight', { index: index + 1 }));
-
-/** « 2 × F-16C (SEAD, IA) », « 2 × au choix du tirage (joueurs) » */
-export function flightText(flight, year) {
-  const { type, count, crew } = flight, role = type ? flightRole(flight, year, loadTables()) : flight.role;
-  const more = [role && t(`order.role.${role}.short`), t(`order.crew.${crew ?? 'players'}.short`)].filter(Boolean).join(', ');
-  return `${count}\u00a0×\u00a0${type ? anyTypeName(type) : t('order.any')} (${more})`;
+/** « Vol 1 », « Vol 2 »… among those of players; one that the AI flies goes by what it does. */
+export function flightTitle(flights, index) {
+  const card = flights[index];
+  if (!isPiloted(card)) return t(`order.role.${card.role}`);
+  return t('order.flight', { index: placesOf(flights, isPiloted).indexOf(index) + 1 });
 }
 
-export const baseName = (app, airfieldId) => app.terrain?.airfields.find(({ id }) => id === airfieldId)?.name;
+const howMany = (count, what) => `${count}\u00a0×\u00a0${what}`;
 
-/** All of a card in a line. */
-export const cardText = (app, flight, year) => [`${tooRecent(flight.type, year, loadTables()) ? '⚠ ' : ''}${flightText(flight, year)}`,
-  baseName(app, flight.airfieldId)].filter(Boolean).join(', ');
+/** « 2 × F-100D, attaque, avec couverture », « 4 × Mi-24P, attaque, sans soutien »: all of a flight of players in a line. */
+export function pilotedText(flights, index, setting) {
+  const card = flights[index], { type, count } = card, tables = loadTables(), role = roleFor(card, setting, tables);
+  const helped = SUPPORTS.filter(one => supportOf(flights, index, one) >= 0).map(one => t(`order.with.${one}`));
+  const what = howMany(count, type ? anyTypeName(type) : t('order.any'));
+  return [`${tooRecent(type, setting.year, tables) ? '⚠ ' : ''}${what}`, role && t(`order.role.${role}.short`),
+    helped.length ? t('order.with', { list: listText(helped) }) : t('order.with.nobody')].filter(Boolean).join(', ');
+}
+
+/** « 2 × F-4E, au choix du tirage »: what the AI comes in. */
+export const aiText = ({ type, count, cast }) => [howMany(count, anyTypeName(type)), cast && t('order.any')].filter(Boolean).join(', ');
+
+export const baseName = (app, airfieldId) => app.terrain?.airfields.find(({ id }) => id === airfieldId)?.name;
 
 /**
  * The fields of a card, by what each one asks: the caller puts them in its order.
  * @param {import('../app.js').App} app
- * @param {import('./presets.js').Card} flight
- * @param {{ index: number, year: number, change: (changes: Object) => void }} options
+ * @param {import('./cards.js').Card} card
+ * @param {{ index: number, setting: import('./cast.js').Setting, change: (changes: Object) => void }} options  `index`: its place in the
+ *   list of the order
  */
-export function flightFields(app, flight, { index, year, change }) {
-  const { type, count, airfieldId, crew = 'players' } = flight, model = type && tooRecent(type, year, loadTables());
+export function flightFields(app, card, { index, setting, change }) {
+  const { type, count, airfieldId, cast } = card, { year } = setting, tables = loadTables(), isAi = !isPiloted(card);
+  const model = type && tooRecent(type, year, tables);
   const bases = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
     .map(airfield => ({ value: String(airfield.id), label: fieldLabel(airfield, type) }))
     .sort((a, b) => a.label.localeCompare(b.label));
+  // the AI flies what can do the thing that it is asked; players fly what they want
+  const types = typeChoices(isAi ? name => canFly(name, card.role, year, tables) : undefined);
   return {
-    type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: type ?? '',
-      options: [{ value: '', label: t('order.any') }, ...typeChoices()], onChange: value => change({ type: value || null }) }),
+    type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: (!(isAi && cast) && type) || '',
+      options: [{ value: '', label: t('order.any') }, ...types], onChange: value => change({ type: value || null }) }),
     count: numberField({ label: t('flight.count'), name: `order.count.${index}`, value: count, min: 1, max: 4, onChange: value =>
       change({ count: value }) }),
     tooRecent: model && note(t('order.tooRecent', { type: anyTypeName(type), model, year })),
-    role: type && select({ label: t('order.role'), name: `order.role.${index}`, value: flightRole(flight, year, loadTables()) ?? '',
-      options: roleChoices(type, year), onChange: value => change({ role: value || undefined }) }),
-    crew: segmented({ label: t('order.crew'), name: `order.crew.${index}`, value: crew, onChange: value =>
-      change({ crew: value === 'ai' ? value : undefined }),
-      options: ['players', 'ai'].map(value => ({ value, label: t(`order.crew.${value}`) })) }),
+    role: select({ label: t('order.role'), name: `order.role.${index}`, value: roleOf(card, setting) ?? '',
+      options: [...(isAi ? [] : [usualRole(card, setting)]), ...(type && !isAi ? rolesOfType(type, year) : rolesOfSide(setting))],
+      onChange: value => change({ role: value || undefined }) }),
     base: select({ label: t('order.base'), name: `order.base.${index}`, search: true, value: String(airfieldId ?? ''),
       options: [{ value: '', label: t('order.any') }, ...bases], onChange: value => change({ airfieldId: Number(value) || null }) }),
   };
+}
+
+/** What somebody chose, as long as it holds. */
+const roleOf = (card, setting) => (card.role === roleFor(card, setting, loadTables()) ? card.role : undefined);
+
+/** « Selon la mission : attaque de l’objectif » */
+function usualRole({ role: _, ...card }, setting) {
+  const usual = roleFor(card, setting, loadTables());
+  return { value: '', label: usual ? t('order.role.usual', { role: t(`order.role.${usual}`) }) : t('order.role.none') };
 }
 
 /** The name of an airfield, and its runway when that is short for this type: the user may still have it. */
@@ -59,19 +79,22 @@ function fieldLabel(airfield, type) {
 }
 
 /** Everything that a player can fly, for a list; the last ones that were used on the device come first. */
-export function typeChoices() {
-  const { types } = loadTables().aircraft, flown = Object.keys(types).filter(name => types[name].task), recent = recentTypes();
+export function typeChoices(isGood = () => true) {
+  const { types } = loadTables().aircraft, flown = Object.keys(types).filter(name => types[name].task && isGood(name));
+  const recent = recentTypes().filter(isGood);
   const optionsOf = names => names.map(name => ({ value: name, label: anyTypeName(name) }));
   return [...(recent.length ? [{ group: t('order.recent'), options: optionsOf(recent) }] : []),
     ...[['order.planes', false], ['order.helicopters', true]].map(([key, helicopter]) => ({ group: t(key),
-      options: optionsOf(flown.filter(name => types[name].helicopter === helicopter)).sort((a, b) => a.label.localeCompare(b.label)) }))];
+      options: optionsOf(flown.filter(name => types[name].helicopter === helicopter)).sort((a, b) => a.label.localeCompare(b.label)) }))
+      .filter(({ options }) => options.length)];
 }
 
-/** Every role is shown: one that the type cannot have is greyed, and says why. */
-const roleChoices = (type, year) => [{ value: '', label: t('order.role.any') }, ...roleOptions(type, year, loadTables())
-  .map(({ role, why }) => ({ value: role, disabled: Boolean(why),
-    label: why ? t('order.role.not', { role: t(`order.role.${role}`), why: t(`order.role.${why.code}`, why.params) })
-      : t(`order.role.${role}`) }))];
+const roleChoice = (role, why) => ({ value: role, disabled: Boolean(why),
+  label: why ? t('order.role.not', { role: t(`order.role.${role}`), why: t(`order.role.${why.code}`, why.params) })
+    : t(`order.role.${role}`) });
 
-/** Has the type more than one role, that year or later? */
-export const hasRoles = type => Boolean(type) && roleOptions(type, Infinity, loadTables()).filter(({ why }) => !why).length > 1;
+/** Every role is shown: one that the type cannot have is greyed, and says why. */
+const rolesOfType = (type, year) => roleOptions(type, year, loadTables()).map(({ role, why }) => roleChoice(role, why));
+
+/** What a side has an aircraft for, that year: the draw is to find one. */
+const rolesOfSide = setting => FLIGHT_ROLES.filter(role => castFor(role, setting, loadTables()).length).map(role => roleChoice(role));

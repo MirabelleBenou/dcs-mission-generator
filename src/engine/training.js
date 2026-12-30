@@ -168,14 +168,14 @@ function orderOf(state, { flights }, { easier, lang }) {
   const { kinds } = GENRES[genre];
   const kind = [objective.kind, summary.kind].find((one) => kinds.includes(one)) ?? 'any';
   const level = easier ? LEVELS[Math.max(0, LEVELS.indexOf(difficulty) - 1)] : difficulty;
-  const isTeam = Boolean(summary.package);
+  const isTeam = Boolean(summary.package), placeOf = (id) => flights.findIndex(({ wasId }) => wasId === id);
   return {
     genre, lang: lang ?? order.lang ?? 'fr', period, date, startS, side, sessionMin, difficulty: level, extras: extras ?? { patrols: true },
     objective: { kind, ...(objective.sam && { sam: objective.sam }) },
     players: {
-      flights: flights.map(({ groupId, role, crew, airfieldId, isFromPad, isRetuned, isChosen }) => ({
+      flights: flights.map(({ groupId, role, crew, airfieldId, isFromPad, isRetuned, isChosen, servesId }) => ({
         groupId, ...(isTeam && role && { role }), ...(crew === 'ai' && { crew }), ...(airfieldId && !isFromPad && { airfieldId }),
-        ...(isRetuned && { isRetuned, isChosen }) })),
+        ...(isRetuned && { isRetuned, isChosen }), ...(isTeam && placeOf(servesId) >= 0 && { for: placeOf(servesId) }) })),
       ...(players.expected && { expected: players.expected }), ...(players.kind && { kind: players.kind }),
       ...(flights.some((f) => f.isFromPad) && { farp: true }), ...(!isTeam && { together: false }),
       ...(summary.package?.commonMhz && !flights.some((f) => f.isRetuned) && { commonMhz: summary.package.commonMhz }),

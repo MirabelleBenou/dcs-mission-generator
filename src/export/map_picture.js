@@ -239,7 +239,7 @@ function routeMarks({ flights, team }, { frame, labels, letters }) {
 
 /**
  * One way alone has its names at its start. Of several, each has its own once, on its way, or its letter where there is no room for all the
- * names, and its letter at its start; and the first one, that of the main flight, says its points for all of them.
+ * names, and its letter at its start; and the first one, that of the first flight over the objective, says its points for all of them.
  */
 function nameWays(ways, labels, letters) {
   if (!ways.length) return;

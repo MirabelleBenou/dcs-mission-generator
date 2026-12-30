@@ -26,8 +26,7 @@ test('one icon, one meaning: a kind of mission has a picture that no tool, no ta
   const genres = picturesOf('ui/panels/order_form.js', 'PICTURES'), roles = picturesOf('ui/panels/timeline.js', 'ROLE_ICONS');
   assert.equal(new Set(Object.values(genres)).size, 5);
   assert.deepEqual([roles.strike, roles.support, roles.sead], [genres.strike, genres.support, genres.airDefence], 'the same thing to do');
-  const taken = new Set([...Object.values(genres), ...Object.values(picturesOf('ui/panels/order_flights.js', 'PICTURES'))]);
-  taken.delete('flight');                                    // a flight alone is a flight
+  const taken = new Set(Object.values(genres));
   for (const file of readdirSync(root, { recursive: true }).filter(name => name.endsWith('.js'))) {
     const source = readFileSync(new URL(file, root), 'utf8');
     for (const [, name] of source.matchAll(/\bicon: '(\w+)'/g)) {

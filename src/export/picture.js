@@ -48,7 +48,7 @@ import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } f
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
 import { distance, offset } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
-import { teamOf } from '../core/team.js';
+import { inRanks, teamOf } from '../core/team.js';
 import { commonOf } from '../core/team-radio.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
@@ -203,13 +203,14 @@ function teamToldOf(context, all, side, { placed, site }) {
     return group ? { thing: thingOf(group, tables), system: labelOf(group), place: placeOf(context, group) } : null;
   };
   const isObjective = (id) => id === null || Boolean(site?.groups.some((g) => g.id === id));
-  const members = team.members.map(({ group, targetId, ...member }) => {
+  const members = inRanks(team.members).map(({ group, targetId, served, ...member }) => {
     const { id, name, units, frequencyMhz } = group;
     return {
       ...{ id, name, frequencyMhz, modulation: rawGroup(state, id).modulation === 1 ? 'FM' : 'AM' },
       models: modelsOf([{ units }], tables),
       base: baseOf(context, group),
       ...member,
+      served: served && { id: served.id, name: served.name },
       aim: targetId === null && member.atS === null ? null : isObjective(targetId) ? 'objective' : 'other',
       target: targetOf(targetId),
     };

@@ -111,7 +111,7 @@ function besideWhat(route, isOnWay, intel, { objective, aims }) {
   return { i, place: { x: route[i].x + what.place.x - what.x, y: route[i].y + what.place.y - what.y } };
 }
 
-/** The hours of the team by the routes that are told; that of the whole is the hour of its main flight. */
+/** The hours of the team by the routes that are told; that of the whole is the hour of those over the objective. */
 function teamBy(team, ways, startS) {
   const isMoved = ({ id }) => Boolean(ways.get(id)?.isMoved),
     isSet = team.members.some((member) => member.isMain && isMoved(member));
