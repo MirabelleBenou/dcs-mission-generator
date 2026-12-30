@@ -4,6 +4,7 @@ import { loadTables } from '../../../core/tables.js';
 import { el, rewrite } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { button, moveByKey } from '../../kit.js';
+import { nothingFound } from '../../lists.js';
 import { found } from '../../search.js';
 import { listText } from '../../words.js';
 import { kilos, massOf } from './carried.js';
@@ -78,7 +79,7 @@ export class Points {
       placeholder: t('load.window.search'), oninput: () => {
         this.query = search.value;
         rewrite(this.list, this.weaponRows());
-      } });
+      }, onkeydown: event => this.fromSearch(event) });
     this.about = el('p', { class: 'mg-note' });
     this.trouble = el('p', { class: 'mg-warned', role: 'status' });
     const families = FAMILY_NAMES.filter(name => this.weapons.some(({ family }) => family === name));
@@ -96,13 +97,23 @@ export class Points {
       ...chips)].filter(Boolean);
   }
 
+  /** Enter takes the first weapon that answers; the arrow goes down to it. */
+  fromSearch(event) {
+    const first = this.list.querySelector('.mg-weapon:not(:disabled)');
+    if (!first || !['Enter', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === 'ArrowDown') first.focus();
+    else if (this.query.trim()) first.click();
+  }
+
   weaponRows() {
     const { station, type, load, twin } = this.now, now = load.pylons[station], { family, query } = this;
-    const some = found(query, this.weapons.filter(one => !family || one.family === family), ({ name }) => name, language());
-    const none = !query && el('button', { type: 'button', class: 'mg-weapon', name: 'weapon.none', 'aria-pressed': String(!now),
+    const all = this.weapons.filter(one => !family || one.family === family);
+    const some = found(query, all, one => `${one.name} ${t(`load.family.${one.family}`)}`, language());
+    const none = !query.trim() && el('button', { type: 'button', class: 'mg-weapon', name: 'weapon.none', 'aria-pressed': String(!now),
       onclick: () => this.onWeapon(outcomeOf({ type, pylons: load.pylons, station, clsid: '', twin }), station) },
     el('span', {}, t('load.pylon.empty')));
-    if (!some.length) return [none, el('p', { class: 'mg-note' }, t('load.window.nothing'))];
+    if (!some.length) return [none, el('p', { class: 'mg-note' }, nothingFound([all.map(({ name }) => name)]))];
     return [none, ...some.flatMap((one, i) => [one.family !== some[i - 1]?.family && el('h4', {}, t(`load.family.${one.family}`)),
       this.weaponRow(one, one.clsid === now)])];
   }
