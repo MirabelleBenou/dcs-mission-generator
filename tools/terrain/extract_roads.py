@@ -282,7 +282,7 @@ def road_edges(square, wide):
     """The roads of a square, in pixels of its frame. On a flat map, the middle of the main ones is added to `wide`."""
     flat = square.tiles.flat
     marks, light = read_roads(square.frame, square.images(), flat_map.road_colours if flat else road_colours)
-    thin = skeleton(road_mask(marks))
+    thin = skeleton(flat_map.road_mask(marks) if flat else road_mask(marks))
     if flat:
         there = np.argwhere(flat_map.wide(marks, thin))[:, ::-1]
         wide.append(there[square.owns(there)] + square.offset)

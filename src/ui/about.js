@@ -18,6 +18,7 @@ const COPYRIGHT = 'Copyright (C) 2026 MirabelleBenou';
 const MADE_WITH = [
   ['pydcs', 'LGPL-3.0-or-later', 'https://github.com/pydcs/dcs', 'about.pydcs'],
   ['DCS Airfield Charts', 'MIT', 'https://github.com/MirabelleBenou/dcs-airfield-charts', 'about.charts'],
+  ['DCS Olympus', null, 'https://github.com/Pax1601/DCSOlympus', 'about.olympus'],
   ['DCS Real Weather', 'MIT', 'https://github.com/evogelsa/DCS-real-weather', 'about.clouds'],
   ['VEAF Mission Creation Tools', null, 'https://github.com/VEAF/VEAF-Mission-Creation-Tools', 'about.wind'],
   ['Goldwolf, DCS Reference Guide', null, `${CODE}/blob/main/assets/views/LICENSE.md`, 'about.views'],

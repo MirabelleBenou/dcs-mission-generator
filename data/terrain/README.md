@@ -22,6 +22,7 @@ Not known: the relief of two corners, south-west and south-east (the slope is 90
 
 - **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the taxiway files (`.rn5`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
 - The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`. So does the reading of the taxiway files (`capture/rn5.py`).
+- **Caucasus** is read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
 - The parameters of the map projection are those published by [pydcs](https://github.com/pydcs/dcs).
 
 None of this has been checked by driving on it in DCS.
@@ -81,6 +82,33 @@ python3 bridges.py  --theatre GermanyCW --found .work/bridges.npz --out .work/se
 Its map file mixes the borders between countries with the main roads, but over green fields their red is plainly lighter: `light_borders.py` tells them by that alone.
 
 Where there is no tile, the slope is said to be 90°, and nothing is placed there.
+
+### The Caucasus
+
+The game has no map file for the Caucasus that we can read. Its F10 map comes from the tiles of DCS Olympus, whose drawing is another one: flat colours without shade, that `flat_map.py` tells apart (`DRAWN_FLAT` in `theatres.py` says which theatres are drawn so). No border is drawn there, so nothing is taken out of the roads.
+
+- **Zoom 14 is there only where something is built.** `fill_tiles.py` makes the other tiles from those of zoom 13, that are everywhere on the detailed part of the map: 95,000 tiles in all.
+- **Around the detailed part** (the Crimea, Turkey, the steppe of the north), DCS has bare ground, without roads or houses. It is read at zoom 11: free ground and water, with their slope. `coverage()` is `fine` on the detailed part only.
+- **A cell is free only when all of it is bare** (`--free-share 1`), where Syria and Germany ask for three quarters; a cell that holds a house, even a small one, or a stream, is not free.
+- **The main roads** are those drawn wider than the others; `extract_roads.py` writes which ones.
+- **The bridges** are the dark decks drawn between two waters; a road that crosses a stream without a deck has a bridge too, as short as the stream is narrow.
+- The names of the places are those of `towns.json` of DCS Mission Plan.
+
+```sh
+python3 fill_tiles.py    --tiles <tiles of zoom 14> --below <tiles of zoom 13>
+python3 extract_cover.py --theatre Caucasus --tiles <tiles of zoom 14> --source "<their name>" --out .work/cover.npz
+python3 extract_cover.py --theatre Caucasus --tiles <tiles of zoom 11> --zoom 11 --source "<their name>" --besides .work/cover.npz --out .work/around.npz
+```
+
+then the other `extract_….py` as for Germany, without `light_borders.py`, and the sections as for Germany, but for these:
+
+```sh
+python3 ground.py --theatre Caucasus --layers <names> --airfields <game/Caucasus.json> --taxiways <AirfieldsTaxiways> --buildings .work/buildings.npz --cover .work/cover.npz .work/around.npz --free-share 1 --out .work/sections
+python3 slope.py  --theatre Caucasus --elevation .work/elevation.npy --source "DCS relief tiles, zoom 10" --cover .work/cover.npz .work/around.npz --out .work/sections
+python3 roads.py  --theatre Caucasus --layers <names> --fine .work/roads.npz --everywhere --tolerance 5 --out .work/sections
+```
+
+`<names>` is a directory with a `MANIFESTE.json` (the name of the edition) and a `noms.csv` (`nom`, `lat`, `lon`).
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
 
