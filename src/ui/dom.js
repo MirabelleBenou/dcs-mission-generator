@@ -59,6 +59,7 @@ const ICONS = {
   ship: 'M4 14h16l-3 6H7zM7 14V9h10v5M12 9V4',
   target: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5',
   template: 'M12 4l3 6H9zM6 14l3 6H3zM18 14l3 6h-6z',
+  time: 'M12 4a8 8 0 1 0 .01 0M12 8v4l3 2',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
   triggers: 'M13 3L5 14h6l-1 7 8-11h-6z',
   undo: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3',

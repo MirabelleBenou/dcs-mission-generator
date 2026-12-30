@@ -32,6 +32,7 @@ import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
 import { keepOwn, newOwn } from './templates/shelf.js';
 import { triggersOfGroup } from './triggers/of_group.js';
+import { timelineOfFlight } from './timeline.js';
 import { formationSection, unitsSection } from './units.js';
 import { reasonsNow, whyList } from '../why.js';
 
@@ -41,6 +42,7 @@ export function groupPanel(app, generator) {
   const isFlight = category === 'plane' || category === 'helicopter';
   const far = isFlight && stillTooFar(state, () => checksOf(app));
   return el('div', {}, backRow(app, group), about(group, state), far && farNotice(state, far, generator),
+    isFlight && timelineOfFlight(app, group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(reasonsNow(app.store, group, group.meta.why))] }),
     ...(isFlight ? [flightSection, startSection, loadSection, liverySection, radioSection, fittingsSection] : [])

@@ -167,7 +167,7 @@ function drawSection(app, { story, way, far }, generator) {
  * which airfield.
  */
 function wayThere(state, all, objective) {
-  const team = teamOf(state, all), main = team?.members.find(({ group, atS }) => group.players && atS === team.atS)?.group;
+  const team = teamOf(state, all), main = team?.members.find(({ group, isMain }) => group.players && isMain)?.group;
   const first = main ?? all.find(({ players }) => players > 0);
   if (!objective || !first) return null;
   const there = first.route.findIndex(point => distance(point, objective) < 3000);

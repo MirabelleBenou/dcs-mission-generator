@@ -26,7 +26,8 @@ function goodOne(genre, changes = {}) {
     pos: { x, y }, ...(timeLocked ? { etaS } : { speedKmh }), ...(formation && { formation }), ...(name && { altM, altRef, name }),
   });
   const rerouted = (group, change) => apply(after, [{ op: 'set_route', input: {
-    groupId: group.id, points: group.route.slice(1).map((p) => change(asInput(p))) } }], ANYWHERE);
+    groupId: group.id, points: group.route.slice(1).map((p) => change(asInput(p))),
+    touch: false } }], ANYWHERE); // as a generator that is wrong would write it
   return { after, verdict, moved, rerouted, find: (name) => named(after, name), flight: (n) => inSlot(after, `flight${n}`)[0] };
 }
 const says = (lines, rule) => assert.ok(lines.some((line) => line.startsWith(rule)), `${rule}: ${lines}`);

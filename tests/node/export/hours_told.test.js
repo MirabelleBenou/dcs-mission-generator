@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore } from '../../../src/core/store.js';
+import { withMeta } from '../../../src/core/state.js';
 import { teamOf } from '../../../src/core/team.js';
 import { clock, groups } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
@@ -19,8 +20,9 @@ const FOUR = [HINDS, byAi('Mirage-F1CE', 'cap'), byAi('F-4E-45MC', 'strike'), by
 const with4 = ({ flights = FOUR, ...changes }) => orderWith({ period: 'modern', sessionMin: 90, ...changes, players: { flights } });
 
 /** The flight in the first slot after a gesture of the user and another draw, or null when the screen refuses the gesture. */
-function drawnAgain(order, gesture) {
-  const first = play(order, syria).after,
+function drawnAgain(order, gesture, isDrawn = true) {
+  const { after } = play(order, syria),
+    first = isDrawn ? after : withMeta(after, { generator: undefined }),
     [{ id }] = inSlot(first, 'flight1'),
     store = createStore(first, { terrain: syria, tables }),
     objective = first.meta.objective.group;
@@ -56,9 +58,10 @@ function hoursOver(state, id) {
   };
 }
 
-const WITH_LATE = 'a route that somebody made his own';
+const WITH_LATE = 'a route that somebody made his own before any draw';
 const GESTURES = {
-  [WITH_LATE]: () => [90, ({ id }) => [{ op: 'delete_waypoint', input: { groupId: id, index: 1 } }]],
+  [WITH_LATE]: () => [90, ({ id }) => [{ op: 'delete_waypoint', input: { groupId: id, index: 1 } }], false],
+  'a route that somebody made his own': () => [90, ({ id }) => [{ op: 'delete_waypoint', input: { groupId: id, index: 1 } }]],
   'an hour of his own': (i) => [60, ({ id, route: [{ type }] }) => (
     [{ op: 'set_start', input: { groupId: id, start: type, startS: [600, 900, 1200, 1500][i % 4] } }])],
 };
@@ -68,8 +71,8 @@ for (const [name, gestureOf] of Object.entries(GESTURES)) {
     let told = 0,
       late = 0; // those whose route leaves out what they wait on the ground
     for (let i = 0; i < 12 * DRAWS; i++) {
-      const [sessionMin, gesture] = gestureOf(i),
-        again = drawnAgain(with4({ seed: `O${i}`, genre: GENRES[(i + Math.floor(i / 4)) % 4], sessionMin }), gesture);
+      const [sessionMin, gesture, isDrawn] = gestureOf(i),
+        again = drawnAgain(with4({ seed: `O${i}`, genre: GENRES[(i + Math.floor(i / 4)) % 4], sessionMin }), gesture, isDrawn);
       const member = again && teamOf(again.state, groups(again.state))?.members.find(({ group }) => group.id === again.id);
       const noted = again?.state.meta.generator.summary.package.flights.find(({ slot }) => slot === 'flight1');
       if (!noted || !member || member.atS === null) continue;
@@ -103,6 +106,8 @@ test('hours that hold the engines are not said to leave them out, for a flight a
   assert.match(timings(after), /^Ces heures laissent au moins \d+\smin pour la mise en route\.$/);
   const [{ id, route }] = inSlot(after, 'flight1'),
     points = route.slice(1).map(({ x, y, altM, altRef, name }) => ({ pos: { x, y }, altM, altRef, name, speedKmh: 700 }));
-  const own = apply(after, [{ op: 'set_route', input: { groupId: id, points } }], syria);
+  const input = { groupId: id, points };
+  assert.match(timings(apply(after, [{ op: 'set_route', input }], syria)), /au moins \d+\smin/, 'it keeps its departure');
+  const own = apply(after, [{ op: 'set_route', input: { ...input, touch: false } }], syria); // in another editor
   assert.equal(timings(own), 'Ces heures ne comptent pas la mise en route.');
 });

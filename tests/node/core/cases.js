@@ -101,6 +101,7 @@ export const WORKS = {
   set_task: { groupId: 11, task: 'SEAD' },
   set_route: { groupId: 5, points: [{ pos: at(-22000, 70000) }, { pos: at(-22000, 75000), etaS: 1200 }], followRoads: false },
   add_waypoint: { groupId: 3, point: waypoint, afterIndex: 1 },
+  set_team_hour: { groupId: 15 },
   move_waypoint: { groupId: 3, index: 2, to: at(-10000, 62000) },
   set_waypoint: { groupId: 3, index: 1, speedKmh: 20, name: 'Halt' },
   delete_waypoint: { groupId: 3, index: 1 },
@@ -141,7 +142,26 @@ export const WORKS = {
 };
 
 /** What must be done first on a mission for some of the inputs. */
+/** Two flights that are told to work together, the first one ten minutes late. */
+const teamOfTwo = {
+  order: { side: 'red' },
+  refused: [],
+  summary: {
+    package: {
+      atS: 3600,
+      flights: [{ name: 'Late', role: 'strike', atS: 4200, wantedS: 3600 }, { name: 'Cover', role: 'cap' }].map((flight) => (
+        { crew: 'players', startS: 0, takeOffS: 900, onStationS: 4200, untilS: 4200, key: 1, ...flight })),
+    },
+  },
+};
+const over = [{ pos: at(0, 0), etaS: 4200, speedKmh: 200 }, { pos: at(9000, 0) }];
+
 export const BEFORE = {
+  set_team_hour: [
+    ['add_flight', { ...inTheAir, name: 'Late', route: over }],
+    ['add_flight', { ...inTheAir, name: 'Cover', route: over }],
+    ['set_generator', teamOfTwo],
+  ],
   set_target: [['add_target', bridge]],
   show_drawings: [['set_drawings', { layers: [{ id: 'l1', name: 'Drawn', items: [] }] }]],
   restore_group: [['set_waypoint', { groupId: 3, index: 1, name: 'Halt' }]],
@@ -223,6 +243,7 @@ export const REFUSED = [
   ],
   ['duplicate_objects', 'KEPT_AS_IS', { refs: [group(9)], to: FREE }],
 
+  ['set_team_hour', 'NOT_FOUND', { groupId: 3 }],
   ['lock_groups', 'NOT_FOUND', { groupIds: [3, 999], locked: true }],
   ['copy_settings', 'NOT_FOUND', { fromGroupId: 3, toGroupIds: [999], sections: ['orders'] }],
   ['copy_settings', 'NOTHING_TO_COPY', { fromGroupId: 3, toGroupIds: [6], sections: ['orders'] }],
