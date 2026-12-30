@@ -139,9 +139,10 @@ const wayOf = (flight, { circles, world }) => {
  * the enemy from the players needs to know it: this route leads there. Without any, it is the objective, when it goes over it.
  * @returns {object|null}
  */
-export function ownTarget({ state, mission }, { fixed, group: { id, name, route, side } }, objective) {
+export function ownTarget({ state, mission }, { fixed, group }, objective) {
+  const { id, route, side } = group;
   const told = route.flatMap((_, i) => tasksAt(state, id, i)).map(({ params }) => params?.targetId).find((one) => mission.group(one));
-  const target = mission.group(told ?? mission.last.aims[name]);
+  const target = mission.group(told ?? mission.last.aimOf(group));
   const isIt = target && [objective.groupId, objective.given?.groupId].includes(target.id);
   if (!target || target.side === side || isIt) return fixed.isOver || isIt ? objective : null;
   return { groupId: target.id, slot: target.meta?.slot, x: target.x, y: target.y };

@@ -23,7 +23,7 @@ const SAME = { metres: 2, kmh: 1, seconds: 2 };
 export function readFlights(order, mission, tables) {
   const read = order.players.flights.map((asked, i) => {
     const isNew = asked.groupId === undefined;
-    const flight = isNew ? newFlight(asked, order.side, mission, tables) : flightInMission(asked.groupId, mission, tables);
+    const flight = isNew ? newFlight(asked, order.side, mission, tables) : flightInMission(asked, mission, tables);
     if (flight.code) return { role: 'flight', ...flight };
     const { role = null, crew = null } = asked;
     return { slot: `flight${i + 1}`, ...flight, asked: { role, crew }, role: roleIn(order, flight, tables) };
@@ -50,7 +50,7 @@ function newFlight({ type, count, airfieldId }, side, mission, tables) {
   return { ...flight, base: asBase(airfield) };
 }
 
-function flightInMission(groupId, mission, tables) {
+function flightInMission({ groupId, airfieldId, isRetuned, isChosen }, mission, tables) {
   const group = mission.group(groupId);
   if (!group || !group.units.length) return { code: 'NOT_FOUND', params: { groupId } };
   const airfield = mission.airfields.reduce((best, a) => (!best || distance(a, group) < distance(best, group) ? a : best), null);
@@ -63,10 +63,14 @@ function flightInMission(groupId, mission, tables) {
   const routable = isRouteOurs(group, written);
   // of a flight that we placed, only the route and the start hold it where it is: its weapons, its name and its paint go with it
   const isMovable = routable && group.meta?.source === 'generated' && isStartOurs(group, written);
+  // it may be asked to stay on its airfield: nothing else tells whether it is there by its own choice
+  const asked = isMovable && airfieldId !== undefined && mission.airfields.find((a) => a.id === airfieldId);
+  const base = isMovable ? (asked ? asBase(asked) : null) : at;
   const startsS = Math.round(group.route[0]?.etaS ?? 0);
   return {
-    group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: isMovable ? null : at, at,
-    routable, isMovable, startsS, opensS: group.lateActivation || isHourOurs(group, written, startsS) ? 0 : startsS,
+    group, type, count: group.units.length, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base, at,
+    routable, isMovable, ...(isRetuned && { isRetuned, isChosen }), startsS,
+    opensS: group.lateActivation || isHourOurs(group, written, startsS) ? 0 : startsS,
     ...(written && { lastNote: written, ...(written.role && { lastRole: written.role }) }), isStartOurs: isStartOurs(group, written),
   };
 }

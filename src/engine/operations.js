@@ -13,6 +13,7 @@ import { createNamer, kindOfSlot } from './names.js';
 import { followDraw } from './sentences.js';
 import { deedOf, roleOfAi } from './tasks.js';
 import { pieceOf, templateInput } from './templates.js';
+import { noteOf, tuningIn, usualMhz } from './tuning.js';
 import {
   whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyPad, whyRoute,
   whySecond,
@@ -35,7 +36,7 @@ const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { alt
 /**
  * @param {import('./world.js').World} world
  * @param {object} scene
- * @param {object} drawn { removals, before, front, airfield, groups, fighters, radio }: radio, the numbers that choose the frequencies
+ * @param {object} drawn { removals, before, front, airfield, groups, fighters, namesFrom }: namesFrom, the first number of the sites
  * @param {object[]} flights each with its route
  * @returns {{ operations: { op: string, input: object }[], owners: (string|null)[], slots: Object<string, number>, refused: object[],
  *   notes: object }} the operations in the order they must run (`$3.groupId` is what the fourth one returns), the flight that each one is
@@ -56,7 +57,7 @@ export function writeOperations(world, scene, drawn, flights) {
     owner = null;
     return done;
   };
-  const context = { world, scene, push, forFlight, nameFor: createNamer(world.mission.names) };
+  const context = { world, scene, push, forFlight, nameFor: createNamer(world.mission.names, drawn.namesFrom) };
 
   drawn.removals.forEach(({ op, input }) => push(op, input));
   const { date, startS } = world.order;
@@ -79,15 +80,16 @@ export function writeOperations(world, scene, drawn, flights) {
   const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
     : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
   const refused = isTeam ? writeTasks(context, flights, written, idOf) : [];
-  const commonMhz = isTeam ? writeRadios(context, flights, written, drawn.radio) : null;
-  const together = isTeam ? packageOf(context, flights, written, idOf, commonMhz) : null;
+  const given = isTeam ? writeRadios(context, flights, written) : { commonMhz: null, bySlot: {} };
+  const together = isTeam ? packageOf(context, flights, written, idOf, given.commonMhz) : null;
   // the briefing finds each flight of a team by its slot
   if (together) flights.forEach(({ slot }) => { if (written[slot].index !== undefined) slots[slot] = written[slot].index; });
   followDraw({ ...drawn, tables: world.tables }, objective, operations).forEach(({ op, input }) => push(op, input));
   // a column that is there before the players is no longer to be stopped
   const code = scene.objective.march?.isStopped ? 'DESTROY_OBJECTIVE' : GENRES[world.order.genre].success;
   const success = { code, ...objective, ...(friends !== undefined && { friendsId: friends }) };
-  const notes = { airbases, routes, signals, success, ...(together && { package: together }) };
+  const notes = { airbases, routes, signals, success, tuned: tunedBy(context, flights, written, given),
+    ...(together && { package: together }) };
   return { operations, owners: owners.map((slot) => (slot === null ? null : written[slot].name)), slots, refused, notes };
 }
 
@@ -378,22 +380,38 @@ function writeTasks({ push, forFlight }, flights, written, idOf) {
 /**
  * One frequency for each flight that we place, and one that the players share, on their first channels: that of the last draw as long as a
  * flight that somebody made his own has it, since nobody changes its radios.
- * @returns {number|null} the shared one
+ * @returns {ReturnType<typeof tuneTeam>} what was given
  */
-function writeRadios({ world: { state, tables, mission }, push, forFlight }, flights, written, random) {
-  const taken = mission.groups.map((g) => g.frequencyMhz).filter(Boolean);
-  const lastMhz = state.meta.generator?.summary?.package?.commonMhz ?? null;
-  const isKept = lastMhz !== null && flights.some(({ group }) => group?.players && hasChannelFor(state, tables, group.id, lastMhz));
-  const { commonMhz, bySlot } = tuneTeam(random, flights, { tables, taken, sharedMhz: isKept ? lastMhz : null });
-  flights.forEach(({ slot, type, crew, group }) => forFlight({ slot }, () => {
+function writeRadios({ world: { state, tables, mission, order }, push, forFlight }, flights, written) {
+  // those that are given up count no more: what replaces them would tell them
+  const isGivenUp = new Set(flights.filter((f) => f.isRetuned && !f.isChosen).map(({ group }) => group.id));
+  const taken = mission.groups.filter(({ id }) => !isGivenUp.has(id)).map((g) => g.frequencyMhz).filter(Boolean);
+  const lastMhz = lastCommonOf(state, order);
+  const holds = ({ group, isRetuned }) => group?.players && !isRetuned && hasChannelFor(state, tables, group.id, lastMhz);
+  const given = tuneTeam(flights, { tables, taken, sharedMhz: lastMhz !== null && flights.some(holds) ? lastMhz : null });
+  const { commonMhz, bySlot } = given;
+  flights.forEach(({ slot, type, crew, group, isRetuned, isChosen }) => forFlight({ slot }, () => {
     const { ref: groupId, index } = written[slot];
-    const ownMhz = bySlot[slot];
-    if (ownMhz !== undefined) push('set_group', { groupId, frequencyMhz: ownMhz, touch: false });
+    const ownMhz = bySlot[slot] ?? (isChosen ? group.frequencyMhz : undefined);
+    if (bySlot[slot] !== undefined) push('set_group', { groupId, frequencyMhz: ownMhz, touch: false });
     // of a flight that somebody equipped, the radios are his
-    const set = crew === 'players' && !group ? channelsFor(type, { ownMhz, commonMhz }, tables) : null;
-    if (set) push('set_radio', { unitIds: `$${index}.unitIds`, ...set, touch: false });
+    const set = crew === 'players' && (!group || isRetuned) ? channelsFor(type, { ownMhz, commonMhz }, tables) : null;
+    const unitIds = group ? group.units.map(({ id }) => id) : `$${index}.unitIds`;
+    if (set) push('set_radio', { unitIds, ...set, touch: false });
   }));
-  return commonMhz;
+  return given;
+}
+
+const lastCommonOf = (state, order) => order.players.commonMhz ?? state.meta.generator?.summary?.package?.commonMhz ?? null;
+
+/** Where each frequency comes from, for the next draw and for a training: `tuningIn` reads it. */
+function tunedBy({ world: { state, tables, order } }, flights, written, { commonMhz, bySlot }) {
+  const before = tuningIn(state, tables), isOld = commonMhz === lastCommonOf(state, order) && before.isCommonOld;
+  return { ...(commonMhz && !isOld && { commonMhz }), flights: flights.flatMap(({ slot, type, category, group, isRetuned }) => {
+    const groupId = written[slot].ref;
+    if (!group || isRetuned) return [{ groupId, mhz: bySlot[slot] ?? usualMhz(tables, category, type) }];
+    return group.meta?.source === 'generated' ? noteOf(groupId, before.of(group)) : [];
+  }) };
 }
 
 /**
@@ -411,8 +429,9 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
       const { startS, takeOffS, onStationS, untilS, lateS } = hours;
       const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);
       return {
-        slot, name: written[slot].name, type, count, role: teamRole, crew, base: (base.airfield || base.pad)?.name ?? '',
-        startS, takeOffS, onStationS, untilS, key: flight.route.key, ...(isOver && { atS: onStationS }),
+        slot, name: written[slot].name, groupId: written[slot].ref, type, count, role: teamRole, crew,
+        base: (base.airfield || base.pad)?.name ?? '', startS, takeOffS, onStationS, untilS, key: flight.route.key,
+        ...(isOver && { atS: onStationS }),
         // no hour at its points: DCS counts them from its start, without the engines nor what it waits for when the others need it later
         ...((lateS || flight.isUnlocked) && { lateS: lateS || takeOffS - opensS }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not

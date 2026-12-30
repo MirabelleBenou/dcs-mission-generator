@@ -1,23 +1,22 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
 import { flightRole } from '../../core/roles.js';
 import { heldSites, siteOf } from '../../engine/clean.js';
+import { seedFrom } from '../../engine/random.js';
+import { partIn } from '../../engine/tuning.js';
 import { loadTables } from '../../core/tables.js';
 import { withMeta } from '../../core/state.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
-import { withAircraft } from './presets.js';
+import { mainOf, withAircraft } from './presets.js';
 
 const MODERN_FROM = 1992;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const SESSIONS = [60, 90, 120];
 export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };
-const SEED_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 /** A seed that can be read aloud. */
-export const newSeed = () => Array.from({ length: 6 },
-  (_, i) => (i === 4 ? '-' : '') + SEED_LETTERS[Math.floor(Math.random() * SEED_LETTERS.length)])
-  .join('');
+export const newSeed = () => seedFrom(Math.random);
 
 /**
  * An order of which nothing has been said. What is null comes from the device: `withUsual`. A flight without a type is left to the draw,
@@ -124,7 +123,20 @@ export function withPlaces(operations, asked, state) {
 /** With a mission open, its year says the period, and its last draw the rest; before the first one, the flights of players say the side. */
 export function orderFor(state, order) {
   const sides = ['blue', 'red'].filter(side => flightsThere(state, side).length);
-  return { ...order, side: order.side ?? (sides.length === 1 ? sides[0] : null), ...lastForm(state), period: periodOf(state) };
+  return { ...order, side: order.side ?? (sides.length === 1 ? sides[0] : null), ...(lastForm(state) ?? formFrom(state)),
+    period: periodOf(state) };
+}
+
+/** Of a training, that keeps no form: what can be seen in it, with the flights that are there, the main one first. */
+function formFrom(state) {
+  const { generator } = state.meta, { order } = generator ?? {};
+  if (!order?.genre) return null;
+  const cards = groups(state).filter(group => isDrawn(group) && group.meta.role === 'flight').map(group => {
+    const { role } = partIn(generator, group) ?? {}, { players, units } = group;
+    return { type: units[0].type, count: units.length, airfieldId: null, ...(role && { role, ...(!players && { crew: 'ai' }) }) };
+  });
+  const main = mainOf(cards), { genre, side, sessionMin, difficulty } = order;
+  return { genre, side, sessionMin, difficulty, ...(main && { flights: [main, ...cards.filter(card => card !== main)] }) };
 }
 
 const periodOf = state => (Number(clock(state).date.slice(0, 4)) >= MODERN_FROM ? 'modern' : 'coldWar');

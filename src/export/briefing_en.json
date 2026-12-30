@@ -171,6 +171,7 @@
     "fromObjective": " {distance} {towards} of the objective",
     "nearObjective": " less than 1 km from the objective",
 
+    "context.training": "Training: the same flights, day and weather as the planned mission, against another enemy.",
     "context.when": "{theatre}{region}, {date}. The mission starts at {time}, local time.",
     "context.region": ", {place} area",
 

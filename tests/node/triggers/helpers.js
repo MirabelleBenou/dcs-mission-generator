@@ -56,16 +56,20 @@ export const FILE_RULES = [
   },
 ];
 
-/** The small mission with the triggers above in the place of its own, saved and opened again, in a store. */
-export async function storeWithTriggers(rules = FILE_RULES) {
-  const kit = await smallStore(),
-    before = kit.store.state;
+/** A mission with these triggers in the place of its own. */
+export function withFileRules(state, rules) {
   const written = rules.map(fromJS),
     texts = written.flatMap((rule, i) => compileRule(tables.triggerCatalog, rule, i + 1) ?? []);
   const lists = { conditions: {}, actions: {}, func: {}, funcStartup: {}, events: {}, flag: {}, custom: {}, customStartup: {} };
   const trig = texts.reduce((table, [path, value]) => setIn(table, path, value), fromJS(lists)),
-    root = setIn(setIn(before.docs.mission.root, ['trigrules'], written), ['trig'], trig);
-  kit.store.replace(await openMiz(await saveMiz(withRoot(before, 'mission', root))), OPENED);
+    root = setIn(setIn(state.docs.mission.root, ['trigrules'], written), ['trig'], trig);
+  return withRoot(state, 'mission', root);
+}
+
+/** The small mission with the triggers above in the place of its own, saved and opened again, in a store. */
+export async function storeWithTriggers(rules = FILE_RULES) {
+  const kit = await smallStore();
+  kit.store.replace(await openMiz(await saveMiz(withFileRules(kit.store.state, rules))), OPENED);
   return kit;
 }
 

@@ -44,11 +44,13 @@ export function play(order, terrain, before = blank(), tries = {}) {
   const result = draw(order, { terrain, state: before, tables, tries });
   if (!result.summary) return { result, before, after: before };
   const after = apply(before, result.operations, terrain);
-  const judges = [judge, judgeGenre, judgeJoint, judgeCrews];
-  const wrong = judges.flatMap((reads) => reads({ before, after }, order, result, { terrain, tables }));
-  assert.deepEqual(wrong, [], JSON.stringify(order));
+  assert.deepEqual(judged({ before, after }, order, result, terrain), [], JSON.stringify(order));
   return { result, before, after };
 }
+
+/** What every judge has against a mission that was drawn. */
+export const judged = (mission, order, result, terrain) => [judge, judgeGenre, judgeJoint, judgeCrews]
+  .flatMap((reads) => reads(mission, order, result, { terrain, tables }));
 
 /** What stands in a mission, without the ids: two missions that say the same are the same for whoever flies them. */
 export function contents(state) {

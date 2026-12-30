@@ -135,7 +135,8 @@ export function createGenerator(app, terrain) {
       return draws;
     },
     start: { id: 'generate', icon: 'dice', run: open,
-      inFoot: ({ store }) => store?.state.meta.generator && { label: labelOf(t('order.again')), onClick: again } },
+      // a training does not say what was asked: there is nothing to draw again
+      inFoot: ({ store }) => store && lastForm(store.state) && { label: labelOf(t('order.again')), onClick: again } },
     open,
     render: () => orderForm(app, whole(), set, whyNot()),
     foot: () => [
@@ -188,6 +189,6 @@ const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Y
 /** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched its site. */
 export function slotOf(state, groupId) {
   const { generator } = state.meta;
-  if (!generator?.slots || !redrawnIn(state)(groupById(state, groupId))) return undefined;
+  if (!generator?.slots || !lastForm(state) || !redrawnIn(state)(groupById(state, groupId))) return undefined;
   return Object.keys(generator.slots).find(slot => [generator.slots[slot]].flat().includes(groupId));
 }

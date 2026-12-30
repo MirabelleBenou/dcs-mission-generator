@@ -58,8 +58,9 @@ const ATTACK_HELICOPTER = 2;
  * Draws a mission: the operations that place it, and why. Same input, same output.
  *
  * @param {object} order see ARCHITECTURE.md, section 8
- * @param {{ terrain: object, state: object, tables: object, tries?: Object<string, number> }} context
+ * @param {{ terrain: object, state: object, tables: object, tries?: Object<string, number>, namesFrom?: number }} context
  *   tries: how many times each slot was asked again; raising one draws that group again and leaves the others where they are
+ *   namesFrom: the number of the first site, 1 when it is not said
  * @returns {{ operations: { op: string, input: object }[], name: { fr: string, en: string }|null,
  *             refused: { role: string, code: string, params?: object }[], summary: object }}
  */
@@ -122,7 +123,7 @@ function compose(order, context, isAdvising) {
   const first = main.find((f) => !f.fixed || f.fixed.isOver);
   const flown = first ? { ...scene, approach: first.route } : scene;
   const written = writeOperations(world, flown, {
-    ...forces, front, removals: cleared.removals, before: state, radio: random('radio'),
+    ...forces, front, removals: cleared.removals, before: state, namesFrom: context.namesFrom,
   }, flights);
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
@@ -137,7 +138,9 @@ function compose(order, context, isAdvising) {
   ];
   const notes = kept.noted(written.notes);
   const slots = placesOf(kept.moved(asRefs(written.slots)));
-  const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter((r) => r.groupId !== undefined) };
+  const isThere = ({ groupId }) => groupId !== undefined;
+  const summary = { ...summarize(world, flown, forces, flights), ...notes, routes: notes.routes.filter(isThere),
+    tuned: { ...notes.tuned, flights: notes.tuned.flights.filter(isThere) } };
   const batch = [...kept.operations, noteDraw({ order, tries, refused, summary }, { operations: kept.operations, slots })];
   return {
     operations: isAdvising ? [...batch, ...followHours(batch, { state, terrain, tables }, read.order)] : batch,

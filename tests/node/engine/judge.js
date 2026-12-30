@@ -22,6 +22,8 @@ export const WAY = {
 const LOOP = 1.07;
 /** Of the pace of a type, the least that a leg is written with. */
 const LEAST_PACE = 0.6;
+/** Who comes over the objective after others knows their hour to these minutes before the draw, and keeps them to come home. */
+const AFTER_OTHERS_MIN = 5;
 const START_UP_MIN = 10;
 const ROUND_ABOUT_MIN = 10;
 const MOST_GROUND_UNITS = 120;
@@ -353,7 +355,10 @@ function checkFlight(g, { after, site, order, result, objective, terrain, rangeO
   const { startMin, overMin, kmh, mostM } = WAY[g.category];
   const allowedM = Math.min(mostM, (order.sessionMin - startMin - overMin) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
   if (lengthM > allowedM + 1 && !told.has('TOO_FAR_FOR_SESSION')) say('M3 too far for the session', g, Math.round(lengthM / 1000));
-  const hasRoom = allowedM > 2 * LOOP * distance(home, objective);
+  const { package: team } = after.meta.generator.summary;
+  const backMin = team ? order.sessionMin - overMin - team.atS / 60 - AFTER_OTHERS_MIN : Infinity;
+  const roomM = Math.min(allowedM, 2 * backMin * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
+  const hasRoom = roomM > 2 * LOOP * distance(home, objective);
   if (hasRoom && between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   // what moves and is the objective is met there, and not where it starts
   const isMet = (f) => f.meta?.slot === 'objective' && f.meta.site === site && f.route.length > 1;

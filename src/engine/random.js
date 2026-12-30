@@ -14,6 +14,10 @@ export function createRandom(...parts) {
   };
 }
 
+const SEED_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+/** A seed that can be read aloud, from a chance that is not one of these streams. @param {() => number} random */
+export const seedFrom = (random) => Array.from({ length: 6 }, (_, i) => (i === 4 ? '-' : '') + pick(random, SEED_LETTERS)).join('');
+
 /** One item of a list that is not empty. */
 export const pick = (random, list) => list[Math.floor(random() * list.length)];
 
