@@ -7,6 +7,7 @@ import { check } from '../../../src/core/checks.js';
 import { modulationsAt, radiosOf } from '../../../src/core/equipment.js';
 import { openMiz } from '../../../src/core/miz.js';
 import { hasChannelFor, isSameMhz, radiosOfFlight } from '../../../src/core/radios.js';
+import { createStore } from '../../../src/core/store.js';
 import { groupById, groups } from '../../../src/core/views.js';
 import { smallStore, tables } from './helpers.js';
 import { GOAL, HOME, Mission } from '../export/missions.js';
@@ -218,4 +219,49 @@ test('a mission that holds another modulation is told of it, not corrected, and 
   const { units } = groupById(state, id);
   const input = { unitIds: units.map((u) => u.id), radio: 2, channels: [{ channel: 3, mhz: 30, modulation: 'FM' }] };
   assert.deepEqual(fix, { op: 'set_radio', input });
+});
+
+test('a radio that is wrong both ways is told one way at a time, each with what puts it right', () => {
+  const m = new Mission(), radios = { 1: { channels: { 1: 251, 2: 251, 3: 109, 4: 40 }, modulations: { 3: 1, 4: 0 } } };
+  m.flight('blue', 'HOG 1', 'A-10C_2', 1, [HOME, GOAL], { base: 38, radios });
+  const store = createStore(m.state, { terrain: null, tables });
+  const wrong = () => check(store.state, { terrain: null, tables }).find(({ code }) => code === 'MODULATION_APART').params?.found ?? [];
+  for (const [modulation, wanted, mhz] of [['FM', 'AM', 109], ['AM', 'FM', 40]]) {
+    const [{ fix, ...said }] = wrong();
+    assert.deepEqual([said.modulation, said.wanted, said.channels.length], [modulation, wanted, 1]);
+    assert.deepEqual(fix.input.channels.map((one) => [one.mhz, one.modulation]), [[mhz, wanted]]);
+    assert.ok(store.run(fix.op, fix.input).ok);
+  }
+  assert.deepEqual(wrong(), []);
+});
+
+test('a channel that follows its flight into another band takes the modulation of that band', async () => {
+  const { store, does } = await smallStore();
+  const { groupId, unitIds } = does('add_flight', flightOf('A-10C_2'));
+  does('set_group', { groupId, frequencyMhz: 109 });
+  const radio = () => radiosOfFlight(store.state, tables, groupId).aircraft[0].radios
+    .find(({ channels }) => channels.some(({ tied }) => tied));
+  const said = () => radio().channels.find(({ tied }) => tied);
+  const { channel, mhz } = said();
+  does('set_radio', { unitIds, radio: radio().radio, channels: [{ channel, mhz, modulation: 'AM' }] });
+  for (const [to, modulation] of [[31, 'FM'], [300, 'AM'], [40, 'FM'], [109, 'AM']]) {
+    does('set_group', { groupId, frequencyMhz: to });
+    assert.deepEqual([said().mhz, said().modulation], [to, modulation]);
+  }
+});
+
+test('what a band alone decided does not follow a channel into one that has both', async () => {
+  const { store, does } = await smallStore();
+  const { groupId, unitIds } = does('add_flight', flightOf('A-10C_2'));
+  const set = (mhz, modulation) => {
+    does('set_radio', { unitIds, radio: 1, channels: [{ channel: 2, mhz, ...(modulation && { modulation }) }] });
+  };
+  const said = () => radiosOfFlight(store.state, tables, groupId).aircraft[0].radios
+    .find(({ radio }) => radio === 1).channels[1].modulation;
+  set(40, 'FM');
+  set(300);
+  assert.equal(said(), 'AM');
+  set(300, 'FM');
+  set(301);
+  assert.equal(said(), 'FM', 'the choice stays where there is one');
 });

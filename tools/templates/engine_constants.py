@@ -154,8 +154,8 @@ RUNWAY_NAMES = {
     ),
     600: (
         "A-20G", "Bf-109K-4", "C-47", "Christen Eagle II", "E-2C", "F4U-1D", "F4U-1D_CW",
-        "FW-190A8", "FW-190D9", "Falcon_Gyrocopter", "I-16", "Ju-88A4", "La-7", "MosquitoFBMkVI", "P-47D-30", "P-47D-30bl1", "P-47D-40", "P-51D", "P-51D-30-NA",
-        "SpitfireLFMkIX", "SpitfireLFMkIXCW", "TF-51D", "Yak-52",
+        "FW-190A8", "FW-190D9", "Falcon_Gyrocopter", "I-16", "Ju-88A4", "La-7", "MosquitoFBMkVI", "P-47D-30",
+        "P-47D-30bl1", "P-47D-40", "P-51D", "P-51D-30-NA", "SpitfireLFMkIX", "SpitfireLFMkIXCW", "TF-51D", "Yak-52",
     ),
     1000: (
         "An-26B", "An-30M", "B-17G", "C-130", "C-130J-30", "KC130",

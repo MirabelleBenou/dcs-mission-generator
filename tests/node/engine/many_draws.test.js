@@ -133,10 +133,11 @@ for (const genre of Object.keys(GENRES)) test(`${genre}: a draw takes no longer 
   };
   for (let i = 0; i < 5; i++) reference();
   draw(orders[0], { terrain, state, tables });
-  // whatever else the machine does only ever adds time: of several turns, the best one says what the work costs. The reference and the draws
-  // take turns, so that both have the same quiet moments and the same busy ones
+  // whatever else the machine does only ever adds time: of several turns, the best one says what the work costs. The reference and
+  // the draws take turns, so that both have the same quiet moments and the same busy ones
   const best = Array.from({ length: Math.ceil(orders.length / REFERENCE_EVERY) }, (_, i) => {
-    const some = orders.slice(i * REFERENCE_EVERY, (i + 1) * REFERENCE_EVERY), turns = Array.from({ length: TURNS }, () => (
+    const some = orders.slice(i * REFERENCE_EVERY, (i + 1) * REFERENCE_EVERY);
+    const turns = Array.from({ length: TURNS }, () => (
       { unit: msOf(reference), all: msOf(() => some.forEach((order) => draw(order, { terrain, state, tables }))) }));
     return { count: some.length, unit: Math.min(...turns.map((turn) => turn.unit)), all: Math.min(...turns.map((turn) => turn.all)) };
   });

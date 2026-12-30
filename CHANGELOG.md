@@ -23,7 +23,12 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **"First mission"**, in "About": five steps, each with a small drawing.
 - The frequency of a flight in FM leaves without its modulation in the files for Mission Plan: the page says so before you save.
 - From 1024 px on, the editing bar is one line: what has no room goes under "â€¦".
-- One way has one length, in the list, on the card, in the reasons and in the briefing: that of the route that the mission has.
+- One way has one length, in the list, on the card and in the reasons: that of the route that the mission has. The briefing has that of the route that the players are told.
+- **The files of the players no longer give the objective away by their hours**: a flight whose point is told elsewhere than it is has its hours, its speeds and its length by the route that is told, in the briefing, the packages, the work file and "Who does what". Its hour over the objective stays, to the minute; the others may be a minute or two from those of the mission, and the page says so.
+- "Generate" no longer stays silent when the flight that an escort goes with finds no room: the escort keeps the sky, and the page says which flight is left out. A draw that breaks says so too.
+- A flight alone has the hour of the point over its target, and not that of another one put just before it.
+- A radio that is set wrong both ways is said one way at a time, each with its button; a channel that goes to another band takes the modulation of that band.
+- The jets that one learns on (L-39, C-101, MB-339, Hawk) need 1,000 m of runway, not 600.
 - "Generate" is there only once on the home page, which says how far DCS has gone with these missions; the sources of the terrain are in the language of the page; the mark of the red side keeps its shape beside a number.
 - **The Archives themes have their fonts**, Courier Prime and Big Shoulders Stencil Display: they no longer change from one device to the next.
 - **What is chosen is seen in every theme**: a tint of the accent and a bar of three pixels on the tabs, the kinds of mission, the choices, the lines of the list and the editing bar. The edges of buttons and fields are readable everywhere, the scroll bars follow the theme, and each theme has one rounding.
