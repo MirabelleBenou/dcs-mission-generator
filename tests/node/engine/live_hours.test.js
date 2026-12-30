@@ -9,7 +9,7 @@ import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { baseOperations, basesFor, closestFit } from '../../../src/ui/bases.js';
 import { apply, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { terrain as syria } from './theatre.js';
+import { syria } from './syria.js';
 
 const byAi = (type, role) => ({ type, count: 2, crew: 'ai', role });
 const HINDS = { type: 'Mi-24P', count: 4 };
