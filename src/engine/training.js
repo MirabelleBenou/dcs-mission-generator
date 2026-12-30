@@ -27,9 +27,10 @@ const TRIES = 16;
 const SAME_KIND_TRIES = 8;
 /** After so many around the same place, the runway or the bridge that is there is the one. */
 const OTHER_TARGET_TRIES = 4;
-const PLACES_TO_TRY = 60;
-/** Where a line parts the two sides, few places are as far behind it as they have to be. */
-const PLACES_TO_TRY_AT_LINE = 1500;
+/** Where a front line parts the two sides, few places are as far behind it as they have to be. */
+const PLACES_TO_TRY = 1500;
+/** After so many, what is on the same side of the line will do, however far from it. */
+const OTHER_DEPTH_TRIES = 12;
 /** Elsewhere, a runway is only the objective when so many others are as near to it as the real one may be: one alone would be it. */
 const OTHER_RUNWAYS = 2;
 /** What is this close to an objective belongs to it: the road that passes it is the same for every draw. */
@@ -94,10 +95,12 @@ function tryOnce(state, { state: empty, flights, restore, isKnown, order, front,
   const { objective: real, name } = placeOf(state);
   const seed = seedFrom(random);
   const given = givenObjective(stays, aimId);
-  const near = given ? null : nearby(random, { terrain, front }, real, AROUND[around], nth);
+  const behindM = front && (nth < OTHER_DEPTH_TRIES ? front.behindM : front.sameSideM);
+  const isThere = (p) => !front || isBetween(behindM, front.depthM(p));
+  const near = given ? null : nearby(random, { terrain, isThere }, real, AROUND[around], nth);
   if (!given && !near) return { problem: { code: 'NO_PLACE' } };
   const { kind } = order.objective, isLoose = around === 'twin' && nth >= SAME_KIND_TRIES, { kinds } = GENRES[order.genre];
-  const objective = given || { ...order.objective, near, ...(front && { behindM: front.behindM }), ...(isLoose && { kind: pick(random, kinds) }) };
+  const objective = given || { ...order.objective, near, ...(front && { behindM }), ...(isLoose && { kind: pick(random, kinds) }) };
   const asked = { ...order, seed, objective };
   const result = draw(asked, { terrain, state: empty, tables, namesFrom: numbersFrom(state) });
   if (!result.summary) return { problem: result.refused[0] };
@@ -143,18 +146,17 @@ function givenObjective({ aim }, aimId) {
 /** Where a line parts the two sides, the side of it that the training is on, and how far from it: as the real one. */
 function frontOf(state, { genre, side }, { terrain, tables }) {
   const line = lineOf(tables.theatres.theatres[state.theatre], terrain), enemy = side === 'blue' ? 'red' : 'blue';
-  return line && { behindM: depthsLike(genre, line.depthM(placeOf(state).objective, enemy)), depthM: (p) => line.depthM(p, enemy) };
+  return line && { ...depthsLike(genre, line.depthM(placeOf(state).objective, enemy)), depthM: (p) => line.depthM(p, enemy) };
 }
 
 /**
  * A place on the ground at that distance from the real one, any way round, and on the same side of a front line; null when the sea or the
  * edge of the map is everywhere.
  */
-function nearby(random, { terrain, front }, { x, y }, { askedM: [least, most], widerByM }, nth) {
-  for (let i = 0; i < (front ? PLACES_TO_TRY_AT_LINE : PLACES_TO_TRY); i++) {
+function nearby(random, { terrain, isThere }, { x, y }, { askedM: [least, most], widerByM }, nth) {
+  for (let i = 0; i < PLACES_TO_TRY; i++) {
     const place = travel({ x, y }, random() * 360, between(random, least, most + nth * widerByM));
-    if (front && !isBetween(front.behindM, front.depthM(place))) continue;
-    if (!['water', 'outside'].includes(terrain.ground(place))) return { x: Math.round(place.x), y: Math.round(place.y) };
+    if (isThere(place) && !['water', 'outside'].includes(terrain.ground(place))) return { x: Math.round(place.x), y: Math.round(place.y) };
   }
   return null;
 }

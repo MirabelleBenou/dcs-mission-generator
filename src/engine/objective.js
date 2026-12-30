@@ -9,7 +9,7 @@ import { GENRES } from './genres.js';
 import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
-import { BEYOND_M, isBeyondLine, isFoughtOnLine, isTownBeyond, reachesBeyond } from './line.js';
+import { BEYOND_M, isBeyondLine, isFoughtOnLine, reachesBeyond } from './line.js';
 import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
@@ -58,9 +58,9 @@ export function chooseScene(world, random, bases) {
   const tiers = [...new Set(bases.map(({ tier }) => tier))].map((tier) => bases.filter((base) => base.tier === tier));
   const isNearInSession = (base) => isInSession(world, travel(near, headingTo(near, base), SEARCH_RINGS_M.at(-1)), base);
   const mayReach = (base) => (near ? isNearInSession(base) : reachesBeyond(world, base));
-  const tryAll = (asked, isWorth) => {
+  const tryAll = (asked, isWorth, groups = tiers) => {
     let failure = null;
-    for (const tier of tiers) {
+    for (const tier of groups) {
       const scene = tryKinds(asked, random, kinds, tier.filter(isWorth));
       if (scene && !scene.code) return scene;
       failure = failure || scene;
@@ -71,7 +71,7 @@ export function chooseScene(world, random, bases) {
   // a base that no session joins with the place that was asked, or with the side of the enemy: the mission is made, and that is said
   // and where a line parts them, there may be nothing of the sort close enough to it for any base
   const isAsked = near || world.line || world.players.flights.some((f) => f.base);
-  const further = scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true) : scene;
+  const further = scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true, world.line ? [bases] : tiers) : scene;
   if (!further.code || near || world.line || !hasSide(world.mission, world.enemy)) return further;
   // the airfields that somebody gave the enemy are too far from a base that somebody chose: the mission is on this side of them
   const nearer = tryAll({ ...world, isAnywhere: true }, () => true);
@@ -82,14 +82,22 @@ function tryKinds(world, random, kinds, bases) {
   let failure = null;
   for (const kind of kinds) {
     const search = SEARCH_OF_GENRE[world.order.genre] || SEARCHES[kind] || searchSite;
+    // what the map has does not come any closer: from the base that is the nearest to one, then
+    const isNearestWanted = world.isTooFar && world.line && search === SEARCHES[kind];
+    let nearest = null;
     for (const base of bases) {
       const objective = search(world, random, kind, base);
-      if (!objective.code) return { kind, base, objective };
-      failure = failure || objective;
+      const scene = objective.code ? null : { kind, base, objective };
+      if (scene && !isNearestWanted) return scene;
+      if (scene && (!nearest || awayM(scene) < awayM(nearest))) nearest = scene;
+      failure = failure || (objective.code ? objective : null);
     }
+    if (nearest) return nearest;
   }
   return failure;
 }
+
+const awayM = ({ base, objective }) => distance(base, objective);
 
 /**
  * @param {(site: object, template: object) => object|null} [complete] what else has to fit around a site; without it, the site is enough
@@ -171,8 +179,9 @@ function searchBridge(world, random, kind, base) {
 function searchBuilding(world, random, kind, base) {
   const { terrain } = world;
   const { near } = world.order.objective;
-  const isRead = (town) => inReach(world, town, base) && isTownBeyond(world, town, base) && terrain.roads.coverage(town) === 'fine';
-  const centres = near ? [near] : shuffle(random, terrain.towns.filter(isRead));
+  const isRead = (town) => inReach(world, town, base) && isAcross(world, town, base) && terrain.roads.coverage(town) === 'fine';
+  const towns = near ? [] : shuffle(random, terrain.towns.filter(isRead));
+  const centres = near ? [near] : world.line && world.isTooFar ? towns.sort((a, b) => distance(a, base) - distance(b, base)) : towns;
   for (const centre of centres.slice(0, 12)) {
     for (const radius of near ? SEARCH_RINGS_M : [TOWN_RADIUS_M]) {
       const large = terrain.buildings.near(centre, radius).filter((b) => b.lengthM >= BUILDING.minLengthM
@@ -214,6 +223,9 @@ export function runwayObjective({ means, budgetAt }, airfield, runway) {
 const SEARCHES = { bridge: searchBridge, building: searchBuilding, runway: searchRunway };
 const SEARCH_OF_GENRE = { support: searchContact, interdiction: searchMarch };
 
+/** On the side of the line where an objective may be; anywhere, on a map that has none. */
+const isAcross = (world, p, base) => !world.line || isBeyondLine(world, p, base);
+
 /** One of the objects DCS already drew: the nearest to the wanted place, or any the players can reach. */
 function pickOnMap(world, random, base, list, isAirfield = false) {
   const { near, behindM } = world.order.objective;
@@ -222,7 +234,7 @@ function pickOnMap(world, random, base, list, isAirfield = false) {
       .filter((e) => e.d <= SEARCH_RINGS_M.at(-1) && isPossible(world, e.o, base))
       .filter((e) => !isAirfield || distance(e.o, base) >= NEXT_AIRFIELD_M).sort((a, b) => a.d - b.d);
     // the nearest may be across the line: what is on the side that was asked goes first, and a training takes nothing else
-    const isThere = ({ o }) => !world.line || (isAirfield && !behindM) || isBeyondLine(world, o, base);
+    const isThere = ({ o }) => (isAirfield && !behindM) || isAcross(world, o, base);
     return (sorted.find(isThere) ?? (behindM ? null : sorted[0]))?.o ?? null;
   }
   const inRange = list.filter((o) => inReach(world, o, base) && (isAirfield || isOnEnemySide(world, o, base)));

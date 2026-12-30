@@ -6,7 +6,7 @@ import { BASE_MARGIN_M, LOOP } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
 import { forwardPad } from './farp.js';
-import { isNearLine } from './line.js';
+import { isNearLine, reachesBeyond } from './line.js';
 import { besidePad } from './pads.js';
 
 /** At the very most, the way there and the way back still part, a few kilometres on each side of the straight line. */
@@ -18,6 +18,8 @@ const NEAREST_MAX_M = { helicopter: 45000, plane: 80000 };
 /** Closer to the place that was asked, an airfield is on the front line, and the flight is over before it began. */
 export const NEAREST_BASE_M = { helicopter: 15000, plane: 40000 };
 const BASES_TO_TRY = 12;
+/** With fewer airfields than this that have the front line in reach, helicopters leave from their own fields as well. */
+const FEW_BASES = 3;
 const BASES_NEAR_A_PLACE = 3;
 const COVERED_WITHIN_M = 40000;
 const NEIGHBOUR_M = 60000;
@@ -68,6 +70,7 @@ export function candidateBases(world, random, given) {
   const [placed] = flights.filter((f) => f.base).toSorted((a, b) => a.farthestM - b.farthestM);
   if (placed) return [placed.base];
   const target = given || order.objective.near;
+  if (!target && world.line) return basesAtLine(world, random);
   const ranked = target ? nearestFirst(world, target, given) : anyOf(world, random);
   const most = target ? BASES_NEAR_A_PLACE : BASES_TO_TRY;
   const usableBy = (guests) => {
@@ -86,6 +89,25 @@ export function candidateBases(world, random, given) {
   return pad ? [pad] : bases;
 }
 
+/**
+ * With a front line, when nothing was asked: the airfields that have it within reach and room for everybody, and then what is worth less,
+ * by `tier`: room for the first flight only, the others being next door; then those from which the session hardly goes across, the
+ * nearest first; and last the others.
+ */
+function basesAtLine(world, random) {
+  const { flights } = world.players;
+  const ranked = anyOf(world, random), rooms = [flights, ...(flights.length > 1 ? [flights.slice(0, 1)] : [])];
+  const withRoom = rooms.map((guests) => ranked.flatMap(({ place, tier }) => {
+    const base = roomAt(world, place, guests);
+    return base ? [{ ...base, tier }] : [];
+  }));
+  const rankOf = (base) => (base.tier < TIER.tooFar ? 0 : reachesBeyond(world, base) ? 1 : 2) * rooms.length;
+  const all = withRoom.flatMap((bases, i) => bases.map((base) => ({ ...base, tier: rankOf(base) + i })));
+  const isFirst = (base, i) => all.findIndex(({ airfield }) => airfield === base.airfield) === i;
+  const tiers = [...new Set(all.map(({ tier }) => tier))].sort((a, b) => a - b);
+  return tiers.flatMap((tier) => all.filter((base, i) => base.tier === tier && isFirst(base, i)).slice(0, BASES_TO_TRY));
+}
+
 const isForRotors = (flights) => flights.length > 0 && flights.every((f) => f.category === 'helicopter');
 
 /** As a base for all these flights, or null: an airfield with the stands, or open ground beside a pad. */
@@ -98,8 +120,12 @@ const isSafe = ({ mission }, a) => !mission.threats.some((t) => t.rangeM > 0 && 
 
 /** Any airfield will do; first those where the map is known best. A better tier goes before all the others. */
 function anyOf(world, random) {
-  const { mission, order, terrain } = world;
-  return mission.airfields.filter((a) => a.runways.length && isOpenTo(order.side, a) && isSafe(world, a)).map((place) => {
+  const { mission, order, terrain, players: { flights } } = world;
+  const fields = mission.airfields.filter((a) => isOpenTo(order.side, a) && isSafe(world, a));
+  const airfields = fields.filter((a) => a.runways.length);
+  const areFew = world.line && isForRotors(flights)
+    && airfields.filter((a) => isNearLine(world, a) && roomAt(world, a, flights)).length < FEW_BASES;
+  return (areFew ? fields : airfields).map((place) => {
     const score = random() - (isCovered(terrain, place) ? 1 : 0);
     // with a front line, those that have it within reach; for a session that is too short for any, the nearest to it
     return isNearLine(world, place) ? { place, tier: tierOf(place), score }

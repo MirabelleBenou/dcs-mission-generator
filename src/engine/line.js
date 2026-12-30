@@ -94,12 +94,13 @@ function readLine(front, red, terrain) {
 /**
  * How far behind the line the objective of a training may be, for a real one that is so far: on the same side, and of the same order. The
  * same few answers for every mission, so that no number of trainings says more of the real one.
- * @returns {[number, number]} `behindM` of an order
+ * @returns {{ behindM: [number, number], sameSideM: [number, number] }} `behindM` of an order, and all that is on that side
  */
 export function depthsLike(genre, depthM) {
-  if (genre === 'support' && depthM >= 0 && depthM <= CONTACT_M[1]) return CONTACT_M;
+  if (genre === 'support' && depthM >= 0 && depthM <= CONTACT_M[1]) return { behindM: CONTACT_M, sameSideM: CONTACT_M };
   const i = DEPTHS_M.findIndex((most) => Math.abs(depthM) <= most), least = DEPTHS_M[i - 1] ?? 0;
-  return depthM < 0 ? [-DEPTHS_M[i], -least] : [Math.max(BEYOND_M.least, least), DEPTHS_M[i]];
+  return depthM < 0 ? { behindM: [-DEPTHS_M[i], -least], sameSideM: [-Infinity, 0] }
+    : { behindM: [Math.max(BEYOND_M.least, least), DEPTHS_M[i]], sameSideM: [BEYOND_M.least, Infinity] };
 }
 
 export const isBetween = ([least, most], metres) => metres >= least && metres <= most;
@@ -124,9 +125,6 @@ const mostBeyondM = ({ line, enemy }, base) => Math.max(BEYOND_M.most, line.dept
 /** How far a base of ours is from the line, 0 beyond it; and from where it runs on land. */
 const behindM = ({ line, order }, base) => Math.max(0, line.depthM(base, order.side));
 const fromLandM = ({ line, order }, base) => (line.depthM(base, order.side) > 0 ? line.landM(base) : 0);
-
-/** Is there any ground of the enemy around here? */
-export const isTownBeyond = (world, town, base) => !world.line || isBeyondLine(world, town, base);
 
 /** Does the session reach from this base what this genre strikes? */
 export const isNearLine = (world, base) => !world.line
