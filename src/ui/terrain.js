@@ -17,6 +17,8 @@ const ADDRESS = 'https://raw.githubusercontent.com/MirabelleBenou/dcs-mission-ge
 const MB = 1e6;
 /** What may be better in a moment; the rest wants another file. */
 const NETWORK = ['offline', 'network'];
+/** A small terrain is open before anybody could read that it is being read. */
+const PATIENCE_MS = 400;
 
 /** Why there is no terrain: `terrain.why.<code>` says it. The codes of TerrainFileError come on top of ours. */
 class NoTerrain extends Error {
@@ -33,8 +35,8 @@ class NoTerrain extends Error {
  *   back to from one that has no terrain. An offline page offers the theatres that it carries, and no other
  * @returns {Follower}
  *
- * @typedef {{ phase: 'none'|'loading'|'ready'|'missing'|'unknown', theatre: string, received?: number, total?: number,
- *   why?: string }} Status  'unknown': there is no file for this theatre
+ * @typedef {{ phase: 'none'|'loading'|'reading'|'ready'|'missing'|'unknown', theatre: string, received?: number, total?: number,
+ *   why?: string }} Status  'reading': its bytes are here, and it takes a while to open; 'unknown': there is no file for this theatre
  * @typedef {Object} Follower
  * @property {HTMLElement} element   the line that says where things stand, empty when all is well
  * @property {() => void} render
@@ -57,9 +59,13 @@ export function followTerrain(app, { index, usual }) {
 
   /** Runs what gives a terrain; only the last one asked for counts. */
   async function take(theatre, give) {
-    const mine = ++turn;
+    const mine = ++turn, tellReading = () => mine === turn && say({ phase: 'reading' });
+    const open = async bytes => {
+      const late = setTimeout(tellReading, PATIENCE_MS);
+      return openTerrain(bytes).finally(() => clearTimeout(late));
+    };
     try {
-      const { terrain, newBytes } = await give(progress => mine === turn && say({ phase: 'loading', ...progress }));
+      const { terrain, newBytes } = await give({ open, tell: progress => mine === turn && say({ phase: 'loading', ...progress }) });
       if (mine !== turn) return;
       app.setTerrain(terrain);
       say({ phase: 'ready' });
@@ -77,13 +83,13 @@ export function followTerrain(app, { index, usual }) {
       turn++;
       return say({ phase: 'unknown' });
     }
-    return take(theatre, async tell => await fromPage(index[theatre]) ?? await fromDevice(theatre, index[theatre])
-      ?? fromNetwork(index[theatre], tell));
+    return take(theatre, async page => await fromPage(index[theatre], page) ?? await fromDevice(theatre, index[theatre], page)
+      ?? fromNetwork(index[theatre], page));
   }
 
   const choose = () => chooseFile('', file => {
     const { theatre } = status;
-    take(theatre, async () => fromFile(await bytesOf(file), index[theatre]));
+    take(theatre, async page => fromFile(await bytesOf(file), index[theatre], page));
   });
 
   function follow() {
@@ -99,30 +105,31 @@ export function followTerrain(app, { index, usual }) {
   return { element, render, status: () => status, onStatus: fn => listeners.push(fn) };
 }
 
-// ---- where it comes from: each gives the terrain, and its bytes when the device does not have them yet
+// ---- where it comes from: each gives the terrain, and its bytes when the device does not have them yet. `page.open` opens a file and says
+// that it takes time, `page.tell` says how far a download is
 
 /** The offline page carries it: the build has checked it against the index. */
-async function fromPage({ file }) {
+async function fromPage({ file }, { open }) {
   const bytes = await embeddedFile(file);
-  return bytes && { terrain: await openTerrain(bytes) };
+  return bytes && { terrain: await open(bytes) };
 }
 
 /** What was kept was checked before; its own checksums tell if the device has damaged it since. */
-async function fromDevice(theatre, { file }) {
+async function fromDevice(theatre, { file }, { open }) {
   try {
     const kept = await readKept('terrain', theatre);
-    return kept?.file === file ? { terrain: await openTerrain(kept.bytes) } : null;
+    return kept?.file === file ? { terrain: await open(kept.bytes) } : null;
   } catch {
     return null;                                                // nothing is kept, or not well: the network has it
   }
 }
 
-async function fromNetwork({ file, bytes: total, sha256: expected }, tell) {
+async function fromNetwork({ file, bytes: total, sha256: expected }, { open, tell }) {
   if (!navigator.onLine) throw new NoTerrain('offline');
   tell({ received: 0, total });
   const bytes = await download(ADDRESS + file, total, received => tell({ received, total }));
-  if (sha256(bytes) !== expected) throw new NoTerrain('otherBytes');
-  return { terrain: await openTerrain(bytes), newBytes: bytes };
+  if (await sha256(bytes) !== expected) throw new NoTerrain('otherBytes');
+  return { terrain: await open(bytes), newBytes: bytes };
 }
 
 async function download(address, total, tell) {
@@ -146,9 +153,9 @@ async function download(address, total, tell) {
 }
 
 /** A file chosen by hand must be the one of the index: its reader says first what is wrong with it, if it can. */
-async function fromFile(bytes, { sha256: expected }) {
-  const terrain = await openTerrain(bytes);
-  if (sha256(bytes) !== expected) throw new NoTerrain('otherFile');
+async function fromFile(bytes, { sha256: expected }, { open }) {
+  const terrain = await open(bytes);
+  if (await sha256(bytes) !== expected) throw new NoTerrain('otherFile');
   return { terrain, newBytes: bytes };
 }
 
@@ -169,6 +176,7 @@ function lineOf({ phase, theatre, received, total, why }, entry, { retry, choose
     const text = t('terrain.loading', { name, done: Math.round(received / MB * 10) / 10, total: Math.round(total / MB * 10) / 10 });
     return [el('p', {}, text), el('progress', { max: total, value: received, 'aria-label': text })];
   }
+  if (phase === 'reading') return [el('p', { class: 'mg-reading' }, el('i', { 'aria-hidden': 'true' }), t('terrain.reading', { name }))];
   if (phase !== 'missing') return [];
   const actions = [
     NETWORK.includes(why) && button({ label: t('terrain.retry'), onClick: retry }),

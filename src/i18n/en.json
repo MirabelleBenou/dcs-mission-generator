@@ -568,6 +568,7 @@
  "keep.other.theirs": "Take the other",
 
  "terrain.loading": "Terrain, {name}: {done} of {total} MB",
+ "terrain.reading": "Reading the terrain, {name}…",
  "terrain.missing": "No terrain ({name}).",
  "terrain.without": "Without it: no ground, no roads, no stands; the rest works.",
  "terrain.why.offline": "No network.",
@@ -1405,6 +1406,7 @@
  "order.newDate": "The mission will move to {date}: the year chooses the equipment.",
  "order.noOtherPlace": "No other place for this group: it is no longer placed. Undo to bring it back.",
  "order.waiting": "Terrain: {percent}%",
+ "order.reading": "Reading the terrain…",
  "order.cannot": "Nothing can be generated here.",
  "order.cannot.missing": "The generator needs the terrain: try again, or open its file, with the buttons at the top of the panel.",
  "order.cannot.unknown": "The terrain of this theatre ({name}) is not in the tool yet: it generates in Syria and in Germany.",

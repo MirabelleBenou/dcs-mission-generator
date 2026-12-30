@@ -1,13 +1,14 @@
 /**
  * SHA-256 (FIPS 180-4). The one of the browser only exists on a page served over https or opened from the disk; ours works anywhere, and a
- * terrain file takes it a tenth of a second.
+ * terrain file takes it a tenth of a second here, a second on a phone: in steps, so that the page answers.
  */
+import { inSteps } from '../terrain/steps.js';
 
 const PRIMES = firstPrimes(64);
 const fraction = root => ((root - Math.floor(root)) * 2 ** 32) | 0;
 const ROUND = Int32Array.from(PRIMES, prime => fraction(Math.cbrt(prime)));
 const START = PRIMES.slice(0, 8).map(prime => fraction(Math.sqrt(prime)));
-const BLOCK = 64;
+const BLOCK = 64, STEP = 1024 * BLOCK;
 
 function firstPrimes(count) {
   const found = [];
@@ -15,11 +16,16 @@ function firstPrimes(count) {
   return found;
 }
 
-/** The fingerprint of these bytes, in hexadecimal. @param {Uint8Array} bytes @returns {string} */
-export function sha256(bytes) {
+/** The fingerprint of these bytes, in hexadecimal. @param {Uint8Array} bytes @returns {Promise<string>} */
+export const sha256 = bytes => inSteps(fingerprint(bytes));
+
+function* fingerprint(bytes) {
   const state = Int32Array.from(START), words = new Int32Array(64);
   const whole = bytes.length - (bytes.length % BLOCK);
-  hashBlocks(state, words, bytes.subarray(0, whole));
+  for (let from = 0; from < whole; from += STEP) {
+    hashBlocks(state, words, bytes.subarray(from, Math.min(whole, from + STEP)));
+    yield;
+  }
   hashBlocks(state, words, lastBlocks(bytes, whole));
   return [...state].map(word => (word >>> 0).toString(16).padStart(8, '0')).join('');
 }

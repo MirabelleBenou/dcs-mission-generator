@@ -67,8 +67,9 @@ export function createGenerator(app, terrain) {
     return phase === 'missing' ? t('order.cannot.missing') : '';
   }
   const labelOf = usual => {
-    const { received = 0, total = 0 } = terrain.status();
-    return wish ? t('order.waiting', { percent: total ? Math.floor(received / total * 100) : 0 }) : usual;
+    const { phase, received = 0, total = 0 } = terrain.status();
+    if (!wish) return usual;
+    return phase === 'reading' ? t('order.reading') : t('order.waiting', { percent: total ? Math.floor(received / total * 100) : 0 });
   };
   function whenReady(run) {
     if (app.terrain) return run();

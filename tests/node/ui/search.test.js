@@ -16,8 +16,12 @@ const tables = loadTables(), { vehicles, statics, aircraft, pylons } = tables;
 const texts = Object.fromEntries(['fr', 'en'].map(code => [code, JSON.parse(readFileSync(new URL(`../../../src/i18n/${code}.json`,
   import.meta.url), 'utf8'))]));
 const folder = new URL('../../../data/terrain/', import.meta.url), index = JSON.parse(readFileSync(new URL('index.json', folder), 'utf8'));
-const bytesOf = file => new Uint8Array(readFileSync(new URL(file, folder)));
-const terrains = await Promise.all(Object.values(index).map(({ file }) => openTerrain(bytesOf(file))));
+/** The names of the places of a map. */
+async function placesOf(theatre) {
+  const { towns, airfields } = await openTerrain(new Uint8Array(readFileSync(new URL(index[theatre].file, folder))));
+  return [...towns, ...airfields].map(({ name }) => name);
+}
+const syria = await placesOf('Syria'), germany = await placesOf('GermanyCW');
 
 /** What the lists of the page hold, in a language: `{ list: [{ key, text }] }`. `key`: the type of DCS, or the name of the thing. */
 function listsIn(language) {
@@ -35,7 +39,8 @@ function listsIn(language) {
     weapons: pylons.weapons.map(([clsid, name]) => ({ key: name, family: familyOf(clsid), text: optionText({ value: clsid, label: name,
       group: t(`load.family.${familyOf(clsid)}`) }) })),
     tasks: Object.values(FAMILIES).flat().map(job => ({ key: job, text: t(`job.${job}.ask`) })),
-    places: named(terrains.flatMap(({ towns, airfields }) => [...towns, ...airfields]).map(({ name }) => name)),
+    places: named(syria),
+    germany: named(germany),
   };
 }
 
@@ -56,7 +61,7 @@ const FAMILY_CASES = [
   ['fr', 'blindés', 'units', vehicle('tank', 'carrier'), 0],
   ['en', 'armor', 'units', vehicle('tank', 'carrier'), 0],
   ['fr', 'char', 'units', vehicle('tank'), 0],
-  ['fr', 'tank', 'units', vehicle('tank'), 7],                 // the types that DCS calls « tank », for fuel
+  ['fr', 'tank', 'units', vehicle('tank'), 6],                 // the types that DCS calls « tank », for fuel
   ['fr', 'DCA', 'units', vehicle('aaa'), 0],
   ['fr', 'canon', 'units', vehicle('aaa'), 0],
   ['fr', 'DCA', 'templates', id => template('guns')(id) || /air-defence/.test(id), 0],
@@ -64,7 +69,7 @@ const FAMILY_CASES = [
   ['fr', 'missile', 'units', vehicle('sam'), 0],
   ['fr', 'sol-air', 'units', vehicle('sam'), 0],
   ['fr', 'sol air', 'templates', template(...SAMS), 0],
-  ['fr', 'missile', 'weapons', (name, { family }) => ['airToAir', 'missiles'].includes(family) || /missile/i.test(name), 0],
+  ['fr', 'missile', 'weapons', (name, { family }) => ['airToAir', 'missiles'].includes(family) || /missile|530/i.test(name), 0],
   ['en', 'surface-to-air missile', 'templates', template(...SAMS), 0],
   // the other vehicles
   ['fr', 'obusier', 'units', like(/^(M-109|SAU |SpGH_Dana|T155_Firtina|PLZ05|L118_Unit|LeFH|M2A1-105)/), 0],
@@ -118,6 +123,17 @@ const FAMILY_CASES = [
   ['fr', 'Lattaquié', 'places', like(/^Latakia/), 0],
   ['fr', 'Hmeimim', 'places', like(/^(Bassel|Jablah)/), 0],
   ['en', 'Antioch', 'places', like(/^Antakya/), 0],
+  ['fr', 'Francfort', 'germany', like(/Frankfurt/), 0],
+  ['fr', 'Hanovre', 'germany', like(/^Hannover/), 0],
+  ['fr', 'Brême', 'germany', like(/^Bremen\b|Bremen$/), 0],
+  ['fr', 'Hambourg', 'germany', like(/^Hamburg/), 0],
+  ['fr', 'Cologne', 'germany', like(/^Cologne/), 0],
+  ['fr', 'Köln', 'germany', like(/^Cologne/), 0],
+  ['fr', 'Lübeck', 'germany', like(/Lubeck/), 0],
+  ['fr', 'cathédrale de Cologne', 'germany', like(/^Cologne Cathedral/), 0],
+  ['fr', 'porte de Brandebourg', 'germany', like(/^Brandenburg Gate/), 0],
+  ['fr', 'Strasbourg', 'germany', like(/[Ss]trasbourg/), 0],
+  ['en', 'Hanover', 'germany', like(/^Hannover/), 0],
   // accents, hyphens, plurals, and a wrong letter
   ['fr', 'depot', 'templates', template('depot'), 0],
   ['fr', 'mi24', 'aircraft', like(/^Mi-24/), 0],
