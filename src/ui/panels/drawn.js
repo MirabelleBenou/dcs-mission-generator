@@ -9,6 +9,8 @@ import { message } from '../kit.js';
 import { showPlaces } from '../map/map.js';
 import { textOf } from './triggers/words.js';
 import { goalOf } from '../why.js';
+import { isStartOurs } from '../../engine/flights.js';
+import { groupTitle } from '../titles.js';
 import { isDrawn, redrawnIn } from './asked.js';
 
 const goalIn = state => goalOf(state, state.meta.generator?.summary ?? undefined);
@@ -26,7 +28,7 @@ export function watchDraw(app) {
 
 function say(app, { before, read }, { isBrief } = {}) {
   const { store } = app, { state } = store, last = before?.meta.generator ? before : null, left = leftBehind(app, before);
-  const said = [...(isBrief ? [] : [...(last ? changesOf(last, state) : []), ...placed(state)]),
+  const said = [...(isBrief ? [] : [...(last ? changesOf(last, state) : []), ...placed(state), ...(last ? heldBases(last, state) : [])]),
     ...(before ? sentencesNow(before, state, read) : []), left?.text].filter(Boolean).join(' ');
   if (!said) return;
   const back = last && !isBrief && { label: t('undo'), run: () => backTo(store, before) };
@@ -59,6 +61,20 @@ function placed(state) {
   const flights = fresh.filter(({ meta }) => meta.role === 'flight').length, kept = drawn.length - fresh.length;
   const count = [ground && t('finish.ground', { n: ground }), flights && t('count.flights', { n: flights })].filter(Boolean).join(', ');
   return [count && t('order.placed', { count }), kept && t('order.stayed', { n: kept })];
+}
+
+/** « FLT-01 part toujours de Hama, la base que tu as choisie. » A flight goes to the new objective from the base that somebody gave it. */
+function heldBases(before, state) {
+  const { airports } = loadTables().theatres.theatres[state.theatre] ?? {}, routes = before.meta.generator.summary?.routes ?? [];
+  const isChosen = group => isDrawn(group) && group.meta.role === 'flight' && group.route.length > 0
+    && !isStartOurs(group, routes.find(({ groupId }) => groupId === group.id));
+  const all = groups(state), chosen = new Map(groups(before).filter(isChosen).map(group => [group.id, group]));
+  return all.filter(({ id }) => chosen.has(id)).map(({ id, name, route: [start] }) => {
+    const [was] = chosen.get(id).route, isSame = start?.airbaseId === was.airbaseId && start?.padUnitId === was.padUnitId;
+    const pad = start && start.padUnitId !== null && all.find(({ units }) => units.some(unit => unit.id === start.padUnitId));
+    const base = pad ? groupTitle(pad) : airports?.[start?.airbaseId];
+    return isSame && base && t('order.keptBase', { name, base });
+  });
 }
 
 /** The sentences of the triggers: those that go with the new objective, those that lost what they name, those that call from afar. */

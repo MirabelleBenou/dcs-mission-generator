@@ -365,5 +365,6 @@ export function openWindow({ title, body, actions = [], wide, onClose }) {
  */
 export const confirmLoss = options => askBeforeLoss(options);
 
-/** A short message at the bottom of the page: showMessage() of rp.js. @param {string} text @param {Object} [options] */
+/** A short message at the bottom of the page: showMessage() of rp.js. @param {string} text @param {Object} [options]
+ * @returns {() => void}  takes it away */
 export const message = (text, options) => showMessage(text, options);

@@ -6,7 +6,7 @@ import { comesHome, isOnBase } from '../bases.js';
 import { groupRef, heldBy, pointRef, takenBy, wholeRef } from '../held.js';
 import { hasText, t } from '../i18n.js';
 import { message } from '../kit.js';
-import { lateNews } from '../late.js';
+import { lateNews, whileLate } from '../late.js';
 import { refusalText } from '../refusals.js';
 import { isSiteLocked, refsOf } from '../sets.js';
 import { groupOfRef } from '../titles.js';
@@ -71,9 +71,9 @@ export function createGestures(app, hint) {
       end() {
         gesture?.commit();
         hint(null);
-        const late = gesture && op === 'move_waypoint' && lateNews(session, heldBy(session).group, state);
+        const flight = gesture && op === 'move_waypoint' && heldBy(session).group, late = flight && lateNews(session, flight, state);
         if (refused) message(refused.after, { kind: 'error' });
-        else if (late) message(late.text, { action: late.action });
+        else if (late) whileLate(session, flight, message(late.text, { action: late.action }));
         else if (followed.length) message(followedText(followed), { kind: 'done' });
       },
       cancel() {

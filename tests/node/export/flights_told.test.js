@@ -16,6 +16,21 @@ const linesOf = ({ sections }, id) => (sections.find((s) => s.id === id)?.lines 
 const textOf = ({ sections }) => sections.flatMap(({ lines }) => lines.map(({ text }) => text)).join('\n');
 const workOf = (state, options) => JSON.parse(exportWork(state, options).file.keys.briefing_state_v2);
 
+test('a flight that attacks nothing arrives over the objective, and one that has weapons attacks it', () => {
+  const said = (type) => {
+    const players = { flights: [{ type, count: 2 }] }, objective = { near: { x: 60000, y: 20000 } };
+    const { after } = play(orderWith({ sessionMin: 90, objective, players }), flatland);
+    const [fr, en] = ['fr', 'en'].map((lang) => writeBriefing(after, { lang, terrain: flatland }));
+    [fr, en].forEach((briefing) => assertSound(briefing, type));
+    return [fr, en].map((briefing) => linesOf(briefing, 'execution').join('\n'));
+  };
+  const [[transport, inEnglish], [hind]] = ['C-130J-30', 'Mi-24P'].map(said);
+  assert.match(transport, /de l’objectif : arrivée au cap \d{3}°/);
+  assert.doesNotMatch(transport, /attaque/);
+  assert.match(inEnglish, /of the objective: arrival on heading \d{3}°/);
+  assert.match(hind, /de l’objectif : attaque au cap \d{3}°/);
+});
+
 test('a flight that leaves a FARP, on its pad or beside it, has its name on the way out and on the way back', () => {
   const sideOf = ({ name }) => (name === 'South' ? 'blue' : 'red'),
     sides = flatland.airfields.map((a) => ({ op: 'set_airbase', input: { airbaseId: a.id, side: sideOf(a) } })),

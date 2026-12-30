@@ -3,7 +3,7 @@
  * the AI flies stays here.
  *
  * @typedef {{ name: string, x: number, y: number, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
- *   baseId: number | null, isTarget?: boolean }} RoutePoint  `baseId`: it lands there
+ *   baseId: number | null, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there; `isKey`: see tellRoutes()
  * @typedef {{ number: number, name: string, x: number, y: number }} Stand
  * @typedef {{ name: string, type: string, model: string, known: boolean, onboard: string, livery: string, callsign: string,
  *   rawCallsign: unknown, radios: Record<string, Record<string, number>>, payload: object | null, properties: object | null,
@@ -11,11 +11,13 @@
  * @typedef {{ id: number, name: string, side: string, task: string | null, frequencyMhz: number | null, modulation: 'AM' | 'FM',
  *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, pad: string | null,
  *   base: { id: number, name: string | null } | null, landsAt: { id: number, name: string | null } | null, units: FlightUnit[],
- *   landsOnPad: string | null, route: RoutePoint[] }} Flight  `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
+ *   landsOnPad: string | null, route: RoutePoint[], attacks: boolean }} Flight  `attacks`: false for one that has no weapon, or that is
+ *   there for something else; `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
  *   one that it leaves, on it or beside it, and of the one where it ends; a base has no name when nothing here knows it; `known`: DCS lets
  *   a player fly this type, and Mission Plan knows it; `model` is its usual name
  */
 import { rawGroup } from '../core/views.js';
+import { roleOf } from '../core/tasks.js';
 import { isAircraft, modelOf } from './things.js';
 
 /** The most units that DCS and Mission Plan put in a flight. */
@@ -27,6 +29,9 @@ const STARTS = {
   groundCold: 'ground',
   groundHot: 'groundHot',
 };
+
+/** What is said of a flight without a task is what is said of one that attacks. */
+const ATTACKERS = ['strike', 'cas', 'sead', null];
 
 /** Does it start with its wheels down? */
 export const isOnGround = ({ route: [first] }) => first?.type in STARTS;
@@ -59,6 +64,7 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
     name: group.name,
     side: group.side,
     task: group.task,
+    attacks: ATTACKERS.includes(roleOf(group.task)) && !group.units.every(({ type }) => tables.loadouts.unarmed.includes(type)),
     frequencyMhz: group.frequencyMhz,
     modulation: raw.modulation === 1 ? 'FM' : 'AM',
     start: STARTS[first?.type] ?? 'air',
