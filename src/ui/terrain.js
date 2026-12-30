@@ -95,7 +95,7 @@ export function followTerrain(app, { index, usual }) {
   function follow() {
     const its = app.store?.state.theatre;
     const theatre = its ?? [shownTheatre(), usual, ...ours].find(id => ours.includes(id));
-    showTheatre(theatre, its ? [its] : ours);
+    showTheatre(theatre, its ? [its] : ours, Boolean(its) && ours.length > 1);
     if (theatre !== status.theatre) load(theatre);
   }
   app.onChange(what => (what === 'mission' || what === 'state') && follow());

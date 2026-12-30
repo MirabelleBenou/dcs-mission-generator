@@ -13,6 +13,9 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- After the trial run: one length for a bridge, plainer words for trainings, why the theatre list has one map, “Undo” in the phone
+  menu, a “First mission” link on the home page, a long timeline folded at first, and smaller wording and layout fixes.
+
 - **The French page says « vous »**, as the other pages of the family do: the texts, the briefing, the triggers, and those of the map.
 - **A wind always says its sense**: "from 070°, toward 250°" where one types it, with an arrow that points to where it blows, and "from 070°" in the summary and in the briefing. The setting for DCS is said the way DCS takes it, "toward 250°".
 - **A refused text stays in its field**, marked, with the reason under it and the caret in it, the speeds and the heights of a route included. The mark goes away with the next letter.

@@ -259,6 +259,13 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
   bottom: calc(max(var(--mg-profile-height, 0px) + var(--mg-tools-height, 0px) + var(--mg-card-height, 0px), var(--mg-foot-height, 0px))
     + 16px) !important;
 }
+/* beside the panel, it stands over the map and never over the panel */
+@media (min-width: 1024px) {
+  #toast {
+    left: calc(50% + var(--mg-panel-width, 0px) / 2) !important; max-width: calc(100% - var(--mg-panel-width, 0px) - 24px);
+    width: max-content; white-space: normal;
+  }
+}
 @media (max-width: 1023.98px) {
   #toast {
     bottom: calc(var(--mg-profile-height, 0px) + var(--mg-tools-height, 0px) + var(--mg-card-height, 0px) + var(--mg-bottom) + 12px)
