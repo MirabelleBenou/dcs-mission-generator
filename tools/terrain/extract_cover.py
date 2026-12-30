@@ -56,7 +56,7 @@ def extract(theatre, tiles, zoom):
         classes = np.full(frame.shape, UNSEEN, np.uint8)
         for y, x, image in tiles.images(frame):
             classes[y:y + TILE, x:x + TILE] = read(image)
-        lay(classes, frame, theatre, out, grid)
+        lay(flat_map.grown(classes, CLASSES) if tiles.flat else classes, frame, theatre, out, grid)
         if tiles.flat:
             for value, pixels in flat_map.small(square, classes, CLASSES):
                 mark(frame.to_metres(theatre, pixels), value, out, grid)

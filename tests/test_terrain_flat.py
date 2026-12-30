@@ -75,6 +75,8 @@ def test_on_a_flat_map_each_colour_is_told(tmp_path, flat):
     stream = cover[int(grid.north - SOUTH - 2700) // 25 - 1:, int(WEST - grid.west) // 25:][:3, :30]
     assert (stream == ground.WATER).any(0).all(), 'a stream is cut nowhere'
     assert (cover[int(grid.north - SOUTH - 2475) // 25:][:3, int(WEST + 500 - grid.west) // 25:][:, :2] == ground.TOWN).any(), 'a house'
+    edge = [cover[int(grid.north - SOUTH - 2600) // 25, int(WEST + y - grid.west) // 25] for y in range(1650, 1800, 25)]
+    assert edge[-1] == ground.FOREST and edge[0] == ground.FREE, 'the wood reaches the cells that its edge only touches, and no further'
     found = extract_buildings.extract('Syria', directory, ZOOM)
     assert len(found) == 8 and np.ptp(found[:, 1]) < 12, 'neither the bridge nor the railway is a building'
 

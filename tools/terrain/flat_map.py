@@ -152,6 +152,16 @@ def coast(marks):
     return long[label].astype(np.uint8)
 
 
+def grown(out, classes):
+    """The woods, the villages and the water two pixels wider: a cell of 25 m has the class of its centre, and its corners count too."""
+    bare = out == 0
+    for name in ('wood', 'town', 'water'):
+        wider = cv2.dilate((out == classes[name]).astype(np.uint8), np.ones((5, 5), np.uint8))
+        out = np.where(bare & (wider > 0), classes[name], out).astype(np.uint8)
+        bare &= wider == 0
+    return out
+
+
 def small(square, out, classes):
     """What a grid of 25 m may miss of a square: the houses and the streams, as (class, pixels of its frame)."""
     houses = buildings(square) & (out == 0)
