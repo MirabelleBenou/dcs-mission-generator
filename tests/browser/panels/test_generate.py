@@ -435,4 +435,4 @@ def test_each_flight_has_a_role_and_someone_to_fly_it(online, width, touch):
     mission.unfold()
     mission.button('list.changeOrder').click()
     said = page.locator('.mg-panel').inner_text().replace('\u00a0', ' ')
-    assert '4 × Mirage F1CE (CAP, IA)' in said and '4 × Mi-24P (pilotes)' in said
+    assert '4 × Mirage F1CE (CAP, IA)' in said and '4 × Mi-24P (joueurs)' in said

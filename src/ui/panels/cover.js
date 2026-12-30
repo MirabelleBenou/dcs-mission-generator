@@ -5,15 +5,15 @@
 import { flightRole, roleOptions } from '../../core/roles.js';
 import { loadTables } from '../../core/tables.js';
 import { roleOf } from '../../core/tasks.js';
-import { flightsThere, yearFor } from './asked.js';
+import { flightsThere, settingOf, yearFor } from './asked.js';
 import { flightsFor } from './presets.js';
 
 const COVER = ['cap', 'escort'];
 
 /** What a card does in the sky: 'cap', 'escort', or undefined. One without a role covers the others when its type can do nothing else. */
 function coverOf(flight, year) {
-  const tables = loadTables(), role = flightRole(flight, year, tables);
-  if (role) return COVER.find(name => name === role);
+  const tables = loadTables(), role = flight.type ? flightRole(flight, year, tables) : flight.role;
+  if (role || !flight.type) return COVER.find(name => name === role);
   const possible = roleOptions(flight.type, year, tables).filter(({ why }) => !why);
   return possible.length && possible.every(option => COVER.includes(option.role)) ? possible[0].role : undefined;
 }
@@ -21,8 +21,8 @@ function coverOf(flight, year) {
 /** Those of the flights to come, or of those that are already in the mission. @returns {('cap' | 'escort')[]} */
 export function coversIn(state, { side, period, withFlights, flights }) {
   const there = state ? flightsThere(state, side) : [], year = yearFor(state, period);
-  const cards = withFlights ? flights.filter(({ type }) => type) : [];
-  const roles = there.length ? there.map(({ task }) => roleOf(task)) : cards.map(flight => coverOf(flight, year));
+  const cards = withFlights ? flights.map(flight => coverOf(flight, year)) : [];
+  const roles = there.length ? there.map(({ task }) => roleOf(task)) : cards;
   return roles.filter(role => COVER.includes(role));
 }
 
@@ -37,12 +37,9 @@ export function withFoes(state, order, changes) {
   return !after && order.isCalled ? { ...changes, fighters: false, isCalled: false } : changes;
 }
 
-/** What the aircraft of a set are cast for. @returns {import('./presets.js').Setting} */
-export const settingOf = (state, { side, period, seed }) => ({ side, year: yearFor(state, period), seed });
-
 /**
- * The changes of an order whose side, period, number or first flight changes: those who come with it are cast again. Another number leaves
- * them once they were drawn, since one draw after the other is made of the same flights.
+ * The changes of an order whose genre, side, period, number or main flight changes: those who come with it are cast again. Another number
+ * leaves them once they were drawn, since one draw after the other is made of the same flights.
  */
 export function withCast(state, order, changes) {
   const next = { ...order, ...changes }, isDrawn = order.flights.slice(1).some(({ placed }) => placed !== undefined);

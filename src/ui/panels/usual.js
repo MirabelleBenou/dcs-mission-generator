@@ -1,26 +1,28 @@
 /**
- * What the user flew last, on which side and when, kept on the device with the small settings of the page: an order and the « Flight »
- * tool start from it. The first time there is nothing, and the page asks.
+ * What the device remembers of the missions that were made on it, with the small settings of the page: the kind of mission, the side, the
+ * period and the length that were chosen last, from which an order starts; and the aircraft that were used last. None of them is chosen for
+ * anybody: they come first in the lists.
  *
- * @typedef {{ flight?: { type: string, count: number, role?: string }, side?: 'blue' | 'red', period?: 'coldWar' | 'modern',
- *   kind?: 'helicopter' | 'plane' }} Usual
+ * @typedef {{ genre?: string, side?: 'blue' | 'red', period?: 'coldWar' | 'modern', sessionMin?: number, recent?: string[] }} Usual
  */
-import { FLIGHT_ROLES } from '../../core/roles.js';
 import { loadTables } from '../../core/tables.js';
-import { withFoes } from './cover.js';
-import { yoursOf } from './presets.js';
+import { GENRES } from '../../engine/genres.js';
+import { SESSIONS } from './asked.js';
 
 const KEY = 'usual_v1';
+/** What the very first order starts from. */
+const FIRST = { genre: 'strike', side: 'blue', period: 'coldWar', sessionMin: 90 };
+const MOST_RECENT = 5;
 /** When the device keeps nothing, it lasts as long as the page. */
 let inMemory = null;
 
 /** What another version of the page wrote, and this one does not know, counts for nothing. */
 const IS_KNOWN = {
-  flight: ({ type, count, role }) => Boolean(loadTables().aircraft.types[type]?.task) && [1, 2, 3, 4].includes(count)
-    && (role === undefined || FLIGHT_ROLES.includes(role)),
+  genre: genre => Object.hasOwn(GENRES, genre),
   side: side => ['blue', 'red'].includes(side),
   period: period => ['coldWar', 'modern'].includes(period),
-  kind: kind => ['helicopter', 'plane'].includes(kind),
+  sessionMin: minutes => SESSIONS.includes(minutes),
+  recent: list => Array.isArray(list) && list.every(type => Boolean(loadTables().aircraft.types[type]?.task)),
 };
 
 function read() {
@@ -49,21 +51,22 @@ export function keepUsual(changes) {
   }
 }
 
-/** An order, with what was chosen last where it says nothing yet: as if it had just been touched. @param {Object} [state] */
-export function withUsual(state, order) {
-  const { flight, side = null, period = null, kind = null } = usual(), [first, ...others] = order.flights;
-  const next = { ...order, side: order.side ?? side, period: order.period ?? period, kind: order.kind ?? kind };
-  return first.type || !flight ? next : { ...next, ...withFoes(state, next, { flights: [{ ...first, ...flight }, ...others] }) };
+/** The order that the form shows: what nobody has said yet is what was chosen last, or what the very first one starts from. */
+export function withUsual(order) {
+  const start = { ...FIRST, ...usual() };
+  return { ...order, ...Object.fromEntries(Object.keys(FIRST).map(name => [name, order[name] ?? start[name]])) };
 }
-
-const flightOf = ({ flights }) => (({ type, count, role }) => ({ type, count, role }))(yoursOf(flights));
-const isSame = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 
 /** Keeps what a touch on the form has just chosen, and nothing else: an order that was opened is not a choice. */
 export function noteUsual(before, after) {
-  const changes = Object.fromEntries(['side', 'period', 'kind'].filter(name => after[name] && after[name] !== before[name])
-    .map(name => [name, after[name]]));
-  const flight = flightOf(after);
-  if (flight.type && !isSame(flight, flightOf(before))) changes.flight = flight;
-  if (Object.keys(changes).length) keepUsual(changes);
+  const changed = Object.keys(FIRST).filter(name => after[name] !== before[name]);
+  if (changed.length) keepUsual(Object.fromEntries(changed.map(name => [name, after[name]])));
+}
+
+/** The aircraft that were used last, the last one first. */
+export const recentTypes = () => usual().recent ?? [];
+
+/** @param {string[]} types  those that somebody chose, and that are now in a mission */
+export function noteTypes(types) {
+  if (types.length) keepUsual({ recent: [...new Set([...types, ...recentTypes()])].slice(0, MOST_RECENT) });
 }

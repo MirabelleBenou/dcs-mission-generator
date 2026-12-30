@@ -12,12 +12,11 @@ import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, freshOrder, isDrawn, lastForm, missingIn, newSeed, orderFor, redrawnIn, withPad,
+import { USUAL_DATES, engineOrder, flightsThere, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad,
   withPlaces } from './asked.js';
 import { watchDraw } from './drawn.js';
 import { orderForm } from './order_form.js';
-import { askFor, goTo } from './order_yours.js';
-import { noteUsual, withUsual } from './usual.js';
+import { noteTypes, noteUsual, withUsual } from './usual.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
 const BUTTON = 'generate';
@@ -37,18 +36,20 @@ const BUTTON = 'generate';
 
 /** @param {import('../app.js').App} app @param {import('../terrain.js').Follower} terrain @returns {Generator} */
 export function createGenerator(app, terrain) {
+  // what was said of the order of this mission; `whole` is what the form shows
   let order = freshOrder(), isOpen = false, wish = null, draws = 0;
+  const whole = () => withUsual(order);
 
   const refresh = () => app.show('mission');
   const set = changes => {
-    const before = order;
+    const before = whole();
     order = { ...order, ...changes };
-    noteUsual(before, order);
+    noteUsual(before, { ...before, ...changes });
     refresh();
   };
   const open = () => {
     isOpen = true;
-    order = app.store ? withUsual(app.store.state, orderFor(app.store.state, order)) : withUsual(null, order);
+    if (app.store) order = orderFor(app.store.state, order);
     app.session?.selection.set(null);
     refresh();
   };
@@ -59,7 +60,7 @@ export function createGenerator(app, terrain) {
   };
   app.onChange(what => {
     if (what === 'selection' && app.session?.selection.get()) isOpen = false;
-    if (what === 'mission') [isOpen, wish] = [false, null];
+    if (what === 'mission') [order, isOpen, wish] = [freshOrder(), false, null];
   });
 
   // ---- the terrain may still be on its way: the draw then waits for it, and the button says how far it is
@@ -121,14 +122,6 @@ export function createGenerator(app, terrain) {
     });
   }
 
-  /** « Generate », or the first thing that it still needs: a touch goes there. */
-  function generateButton() {
-    const [lack] = missingIn(app.store?.state, order);
-    if (lack && !whyNot()) return button({ label: askFor(lack), primary: true, name: BUTTON, onClick: () => goTo(lack, refresh) });
-    return button({ label: labelOf(t('order.generate')), icon: 'dice', primary: true, name: BUTTON, disabled: Boolean(whyNot()),
-      onClick: () => whenReady(() => generate(order)) });
-  }
-
   return {
     another,
     fromPad,
@@ -142,10 +135,11 @@ export function createGenerator(app, terrain) {
     start: { id: 'generate', icon: 'dice', run: open,
       inFoot: ({ store }) => store?.state.meta.generator && { label: labelOf(t('order.again')), onClick: again } },
     open,
-    render: () => orderForm(app, order, set, whyNot()),
+    render: () => orderForm(app, whole(), set, whyNot()),
     foot: () => [
       button({ label: t('order.back'), onClick: close }),
-      generateButton(),
+      button({ label: labelOf(t('order.generate')), icon: 'dice', primary: true, name: BUTTON, disabled: Boolean(whyNot()),
+        onClick: () => whenReady(() => generate(whole())) }),
     ],
   };
 }
@@ -174,6 +168,7 @@ function place(app, form, tries = {}) {
   const state = app.store?.state ?? blankMission(tables, { date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
   const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
+  const isAsked = form.withFlights && !flightsThere(state, form.side).length;
   const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
   const batch = { label: 'op.generate', operations: [...withPlaces(drawn.operations, asked, state),
     ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };
@@ -181,6 +176,7 @@ function place(app, form, tries = {}) {
   const done = store.run('apply_batch', batch, 'op.generate');
   if (!done.ok) return refusalText(done.error);
   showDraw(app);
+  if (isAsked) noteTypes(form.flights.filter(({ type, cast }) => type && !cast).map(({ type }) => type));
   return '';
 }
 

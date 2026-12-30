@@ -1,18 +1,19 @@
-/** The form of « Generate… »: the order given to the generator. What the user flies comes first; the rest has a value to start from. */
+/** The form of « Generate… »: the order given to the generator. The mission comes first; everything has a value to start from. */
 import { GENRES } from '../../engine/genres.js';
-import { groups } from '../../core/views.js';
+import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, note, notice, section, segmented, select, textField, tick } from '../kit.js';
 import { setOf, setTitle } from '../sets.js';
-import { DIFFICULTIES, chosenObjective, newSeed, redrawnIn } from './asked.js';
+import { sideLabel } from '../side.js';
+import { sideName, spoken } from '../words.js';
+import { DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed, redrawnIn } from './asked.js';
 import { withCast } from './cover.js';
 import { flightsPart, foesNote } from './order_flights.js';
-import { yoursPart } from './order_yours.js';
+import { mainPart } from './order_main.js';
 
 const PICTURES = { strike: 'target', support: 'unit', interdiction: 'flight', airDefence: 'triggers' };
-const SESSIONS = ['60', '90', '120'];
 const FAMILIES = {
   forces: ['armour', 'mechanised', 'convoy', 'depot', 'commandPost', 'artillery', 'farp'], airDefence: ['samSite', 'earlyWarning'],
   buildings: ['factory', 'powerPlant', 'fuelDepot', 'radioRelay', 'building'], works: ['bridge', 'runway'],
@@ -25,7 +26,7 @@ const FAMILIES = {
  * @param {string} why  why nothing can be drawn, or ''
  */
 export function orderForm(app, order, set, why) {
-  const parts = [yoursPart, flightsPart, missionPart, objectivePart, enemyPart, seedPart];
+  const parts = [missionPart, mainPart, flightsPart, objectivePart, enemyPart, seedPart];
   return el('div', {},
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, t('start.generate.title')),
       el('p', {}, t('order.text')))),
@@ -41,7 +42,7 @@ function keptPart(state) {
   return names.length > 0 && note(t('order.kept', { list: names.join(', ') }));
 }
 
-/** The four genres first: what the next questions are about. Another genre has other objectives. */
+/** The four genres first: what the next questions are about. Another genre has other objectives, and other flights. */
 function genreChoice({ genre, objective }, set) {
   const label = value => el('span', { class: 'mg-genre' }, icon(PICTURES[value]),
     el('span', {}, el('b', {}, t(`genre.${value}`)), el('small', {}, t(`genre.${value}.text`))));
@@ -51,13 +52,20 @@ function genreChoice({ genre, objective }, set) {
   return el('div', { class: 'mg-genres' }, choice, note(t(`genre.${genre}.draw`)));
 }
 
-function missionPart(app, order, set) {
-  const { genre, sessionMin } = order;
-  return section({ id: 'order.mission', title: t('order.mission'),
-    summary: `${t(`genre.${genre}`)}, ${sessionMin} min`, body: [
+function missionPart(app, order, change) {
+  const { genre, side, period, sessionMin } = order, { state } = app.store ?? {};
+  // the flights are cast for what these say
+  const set = changes => change(withCast(state, order, changes));
+  const choice = (name, value, options) =>
+    segmented({ label: t(`order.${name}`), name: `order.${name}`, value, options, onChange: chosen => set({ [name]: chosen }) });
+  const summary = [t(`genre.${genre}`), sideName(side).toLowerCase(), t(`period.${period}`).toLowerCase(), `${sessionMin} min`];
+  return section({ id: 'order.mission', title: t('order.mission'), summary: summary.join(', '), body: [
     genreChoice(order, set),
+    choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
+    choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
+    state && dateFor(state, period) !== clock(state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
     segmented({ label: t('order.session'), name: 'order.session', value: String(sessionMin), onChange: value =>
-      set({ sessionMin: Number(value) }), options: SESSIONS.map(value => ({ value, label: `${value} min` })) }),
+      change({ sessionMin: Number(value) }), options: SESSIONS.map(value => ({ value: String(value), label: `${value} min` })) }),
     GENRES[genre].keepsHours && note(t('order.session.hours')),
   ].filter(Boolean) });
 }

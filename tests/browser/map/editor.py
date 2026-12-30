@@ -92,7 +92,7 @@ class Editor:
         return self.page.evaluate(SPOT, list(place))
 
     def tool(self, name, flown='Mi-24P'):
-        """Takes a tool. That of the flights asks for an aircraft and a side the first time: `flown` says it, for the blue ones."""
+        """Takes a tool. That of the flights asks for an aircraft the first time: `flown` says it, for the blue side."""
         self.page.locator('.mg-tool-row').get_by_role('radio', name=TEXTS[f'tool.{name}'], exact=True).click()
         types = self.page.locator('.mg-tool-options [name=tool-type]')
         if name == 'flight' and flown and not types.input_value():

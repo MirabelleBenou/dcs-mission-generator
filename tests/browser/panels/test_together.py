@@ -329,7 +329,7 @@ def test_a_forward_pad_or_a_base_one_puts_the_other_out_and_the_line_says_why(on
     rayak = base.locator('option', has_text='Rayak').first.get_attribute('value')
     mission.choose('order.base.0', rayak)
     assert not pad.is_checked()
-    assert mission.page.get_by_text(mission.text('order.farp.based', list='Ton vol, Rayak')).is_visible()
+    assert mission.page.get_by_text(mission.text('order.farp.based', list='Vol principal, Rayak')).is_visible()
     assert mission.page.evaluate(OVERFLOW) == []
     pad.set_checked(True)
     assert base.input_value() == '' and pad.is_checked()
@@ -392,7 +392,7 @@ def test_the_flights_are_a_line_each_on_a_phone_and_the_one_that_is_added_is_ope
     mission.start('generate')
     mission.field('order.compose.full').tap()
     rows = page.locator('[data-fold^="order.flight."]')
-    assert rows.count() == 3 and page.locator('.mg-panel [name^="order.type."]').count() == 1      # and « Ton vol » above
+    assert rows.count() == 3 and page.locator('.mg-panel [name^="order.type."]').count() == 1      # and « Vol principal » above
     first, last, panel = rows.first.bounding_box(), rows.last.bounding_box(), page.locator('.mg-panel').bounding_box()
     assert last['y'] + last['height'] - first['y'] < panel['height'] / 2                       # all of them at a glance
     mission.field('order.addFlight').tap()
@@ -422,7 +422,7 @@ def test_who_keeps_the_sky_ticks_the_enemy_fighters_and_the_box_is_obeyed(online
     mission.field('order.compose.supported').click()
     assert box.is_checked() and said('order.foes').is_visible()
     # the planes that go with the helicopters are for the AI, and the line says who flies
-    told = [mission.summary('order.yours'), *page.locator('.mg-panel [data-fold^="order.flight."] .ui-sum').all_inner_texts()]
+    told = [mission.summary('order.main'), *page.locator('.mg-panel [data-fold^="order.flight."] .ui-sum').all_inner_texts()]
     assert [mission.text(f'order.crew.{who}.short') in line for who, line in zip(('players', 'ai', 'ai'), told, strict=True)] == [True] * 3
     box.uncheck()
     assert said('order.foes.none').count() == 2                        # beside the flights, and under the box
