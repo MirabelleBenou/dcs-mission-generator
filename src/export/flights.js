@@ -18,6 +18,7 @@
  *   one that it leaves, on it or beside it, and of the one where it ends; a base has no name when nothing here knows it; `known`: DCS lets
  *   a player fly this type, and Mission Plan knows it; `model` is its usual name
  */
+import { asListed } from '../core/letters.js';
 import { radiosOfFlight } from '../core/radios.js';
 import { lengthOf } from './legs.js';
 import { rawGroup } from '../core/views.js';
@@ -48,7 +49,7 @@ export const isOnGround = ({ route: [first] }) => first?.type in STARTS;
  */
 export function playerFlights(state, groups, names) {
   const warnings = [],
-    seated = groups.filter((g) => isAircraft(g) && g.players > 0).sort((a, b) => a.id - b.id), // the order of their letters
+    seated = asListed(groups.filter((g) => isAircraft(g) && g.players > 0).sort((a, b) => a.id - b.id)), // the order of their letters
     flights = seated.map((group) => flightOf(state, group, names, warnings));
   return { flights, warnings };
 }

@@ -193,7 +193,7 @@ function place(app, form, tries = {}) {
     ?? blankMission(tables, { theatre: theatre(), date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
   const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
-  const isAsked = form.withFlights && !flightsThere(state, form.side).length;
+  const isAsked = !flightsThere(state, form.side).length;
   const store = app.store ?? createStore(state, { terrain, tables }), titled = app.store && titleOf(app);
   const batch = { label: 'op.generate', operations: [...withPlaces(drawn.operations, asked, state),
     ...(titled || !drawn.name ? [] : [{ op: 'set_briefing', input: { title: localName(drawn.name) } }])] };

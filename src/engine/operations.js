@@ -29,7 +29,7 @@ const [AUTOMATIC, RED] = [0, 2];
 const UNDER_RADAR_M = 30;
 /** The planes of a team, by what they do: those who strike under those who watch. Two that do the same are this far apart. */
 const PART_ALTITUDE_M = { attack: 4500, escort: 5500, sead: 6400, cap: 7600 };
-const BETWEEN_FLIGHTS_M = 400;
+const [BETWEEN_FLIGHTS_M, HEIGHTS] = [400, 3];
 const ESCORT_WITHIN_KM = 60;
 const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
 
@@ -72,6 +72,7 @@ export function writeOperations(world, scene, drawn, flights) {
   drawn.groups.forEach((plan) => { slots[plan.slot] = writeForce(context, plan); });
   if (drawn.fighters) slots.fighters = writeFighters(context, drawn.fighters);
   const isTeam = flights.some((f) => f.hours);
+  context.flightNames = namesOf(flights, context.nameFor);
   // in the order in which they were given their stands: those over the objective first
   const written = Object.fromEntries(flights.toSorted((a, b) => (b.part === 'main') - (a.part === 'main'))
     .map((flight) => [flight.slot, forFlight(flight, () => writeFlight(context, flight))]));
@@ -94,6 +95,13 @@ export function writeOperations(world, scene, drawn, flights) {
 }
 
 /** The forward pad, with its trucks. @returns {string} the pad, for those who start and land there */
+/** The names of the flights to place, by their slots: those of players first, as the order lists them. Whoever made it finds them again. */
+function namesOf(flights, nameFor) {
+  const rankOf = ({ crew, part }) => (crew !== 'ai' ? 0 : part === 'main' ? 1 : 2);
+  return new Map(flights.filter(({ group }) => !group).toSorted((a, b) => rankOf(a) - rankOf(b))
+    .map(({ slot }) => [slot, nameFor('flight')]));
+}
+
 function writeFarp({ world, push, nameFor }, scene) {
   const { side } = world.order;
   const { pad } = scene.base;
@@ -248,7 +256,7 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
  * @returns {{ index?: number, ref?: number|string, name: string, noted?: object }} index: the place of the operation that adds it; ref: its
  *   group, when its route is ours; noted: what we wrote, to know the next time what is still ours
  */
-function writeFlight({ world, scene, push, nameFor, padId }, flight) {
+function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   const { base, category, crew, hours } = flight;
   // of a route that is not ours, what we wrote last is still what tells it from ours
   if (flight.group && !flight.routable) return { name: flight.group.name, noted: flight.lastNote };
@@ -285,7 +293,7 @@ function writeFlight({ world, scene, push, nameFor, padId }, flight) {
     return { ref: groupId, name, noted: noteFor(groupId), deed };
   }
   const { side } = world.order;
-  const name = nameFor('flight');
+  const name = flightNames.get(flight.slot);
   const role = isAi ? roleOfAi(world.tables, flight) : flight.role;
   const index = push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,
@@ -335,10 +343,11 @@ function pointsOf(world, flight, padId) {
 
 const isOnStation = ({ part }) => part === 'cap' || part === 'sead';
 
-/** Those who fly together do not fly at the same height. */
+/** Those who fly together do not fly at the same height: past the third of a part, the next ones take the heights between the first. */
 function altitudeOf({ category, part, rank = 0 }) {
   const usual = CRUISE_ALTITUDE[category];
-  return category === 'plane' && PART_ALTITUDE_M[part] ? { ...usual, altM: PART_ALTITUDE_M[part] + rank * BETWEEN_FLIGHTS_M } : usual;
+  const above = (rank % HEIGHTS) * BETWEEN_FLIGHTS_M + Math.floor(rank / HEIGHTS) * BETWEEN_FLIGHTS_M / 2;
+  return category === 'plane' && PART_ALTITUDE_M[part] ? { ...usual, altM: PART_ALTITUDE_M[part] + above } : usual;
 }
 
 /** A flight waits on the ground, not over the enemy: it is at its first point at the hour that brings it over the objective on time. */
@@ -422,16 +431,18 @@ function packageOf({ scene }, flights, written, idOf, commonMhz) {
   const told = flights.filter((f) => !f.group || f.routable || f.fixed);
   // alone and without anybody over the objective, a flight has no hour to share
   if (told.length < 2 && !told.some((f) => f.part === 'main' && !f.fixed)) return null;
+  const refOf = (served) => served && (written[served.slot].ref ?? served.group?.id);
   return {
     atS: told[0].hours.objectiveS, ...(commonMhz && { commonMhz }),
     flights: told.map((flight) => {
       const { slot, type, count, part, teamRole, crew, base, target, opensS, hours } = flight;
       const { startS, takeOffS, onStationS, untilS, lateS } = hours;
       const isOver = (part === 'main' || part === 'attack') && (!flight.fixed || flight.fixed.isOver);
+      const forId = refOf(told.find((f) => f.slot === flight.serves));
       return {
         slot, name: written[slot].name, groupId: written[slot].ref, type, count, role: teamRole, crew,
         base: (base.airfield || base.pad)?.name ?? '', startS, takeOffS, onStationS, untilS, key: flight.route.key,
-        ...(isOver && { atS: onStationS }),
+        ...(isOver && { atS: onStationS }), ...(forId !== undefined && { forId }),
         // no hour at its points: DCS counts them from its start, without the engines nor what it waits for when the others need it later
         ...((lateS || flight.isUnlocked) && { lateS: lateS || takeOffS - opensS }),
         // over the objective one goes for it; the hunters stay away, and what they hunt is told, be it the objective or not

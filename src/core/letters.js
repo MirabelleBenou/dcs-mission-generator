@@ -21,6 +21,17 @@ export function markAt(place) {
 /** The order of the letters: the flights of players of the side, those that the AI flies for it, then the other side, by their number. */
 const rankFor = (side) => (group) => (group.side !== side ? 2 : group.players > 0 ? 0 : 1);
 
+const placeInOrder = ({ meta }) => Number(/^flight(\d+)$/.exec(meta?.slot ?? '')?.[1] ?? NaN);
+/**
+ * Those of a draw go among themselves as its order lists them, whatever the one that was placed first.
+ * @param {import('./views.js').GroupView[]} flights  of one side, players or not, by their number
+ */
+export function asListed(flights) {
+  const isListed = (group) => placeInOrder(group) > 0,
+    listed = flights.filter(isListed).sort((a, b) => placeInOrder(a) - placeInOrder(b));
+  return flights.map((group) => (isListed(group) ? listed.shift() : group));
+}
+
 /**
  * @param {import('./views.js').GroupView[]} all  the groups of the mission: those that do not fly have no letter
  * @param {string | undefined} side  that of the players, which comes first
@@ -28,7 +39,8 @@ const rankFor = (side) => (group) => (group.side !== side ? 2 : group.players > 
  */
 export function lettersOf(all, side = 'blue') {
   const rank = rankFor(side),
-    flights = all.filter(({ category }) => isAircraft(category)).sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+    known = all.filter(({ category }) => isAircraft(category)).sort((a, b) => a.id - b.id),
+    flights = [0, 1, 2].flatMap((one) => asListed(known.filter((group) => rank(group) === one)));
   return new Map(flights.map(({ id }, place) => [id, markAt(place)]));
 }
 

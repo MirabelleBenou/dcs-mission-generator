@@ -94,13 +94,17 @@ function checkDeeds({ name, type, role, crew, atS, targetId, group }, { after, s
 }
 
 /** Between the objective and the enemy, or it is said; and it is not said for nothing. */
-function checkSky({ name, type, role, atS, onStationS, group, way }, { objective, members, team, told, say }) {
+function checkSky({ name, type, role, atS, onStationS, group, way, forId }, { objective: its, all, members, team, told, say }) {
   if (role !== 'cap' || atS !== undefined || group.category !== 'plane') return;
   const i = way.at.findIndex((s) => Math.abs(s - onStationS) < 61);
   if (i < 1 || !group.route[i + 1] || told('NO_FREE_SKY', type)) return;
   const [a, b] = [group.route[i], group.route[i + 1]], middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   const home = members.find((m) => m.atS === team.atS)?.group.route[0];
   if (!home) return;
+  // one that is there for a flight is between the enemy and what that one goes for
+  const served = forId === undefined ? undefined : members.find((m) => m.group.id === forId);
+  const over = served?.group.route.find((p) => ['OBJ', 'TGT'].includes(p.name));
+  const objective = over ?? all.find(({ id }) => id === served?.targetId) ?? its;
   const deg = between(heading(objective, middle), heading(home, objective)), metres = distance(objective, middle);
   if (deg > BEHIND_DEG && !told('SKY_BEHIND', type)) say('K3 behind the helicopters', name, `${Math.round(deg)} ${Math.round(metres)}`);
   if (metres > FAR_M && !told('SKY_BEHIND', type) && !told('SKY_FURTHER', type)) say('K3 far', name, Math.round(metres));

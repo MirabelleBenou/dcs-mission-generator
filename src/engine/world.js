@@ -37,7 +37,6 @@ const ROOM = 1.3;
  * @property {boolean} isTeam
  * @property {object[]} refused the flights of the order that are not possible, and the parts that cannot be
  * @property {number} aircraft how many the enemy meets from the ground, or how many are expected
- * @property {number} keepSky how many keep the sky or escort the others: they meet fighters
  * @property {boolean} huntsOnly somebody hunts radars and does nothing else
  * @property {'plane'|'helicopter'} category
  * @property {number} kmh the pace of the slowest: see `paceKmh`
@@ -87,7 +86,7 @@ export function createWorld(order, cleared, { terrain, tables }) {
       flights, category, kmh: Math.min(...paces.map(paceKmh)), isTeam: team.isTeam,
       others: team.flights.filter((f) => !first.includes(f)), refused: [...refused, ...team.refused],
       aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
-      keepSky: countOf(team.flights.filter((f) => !strikesGround(f))), huntsOnly: team.flights.some((f) => f.part === 'sead'),
+      huntsOnly: team.flights.some((f) => f.part === 'sead'),
       reach: reachOf(paces, leftMin, category, waitsUntilMin),
       startUpMin: Math.max(...paces.map((f) => SESSION[f.category].startUpMin + (f.opensS ?? 0) / 60)),
       canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
@@ -100,8 +99,6 @@ export function createWorld(order, cleared, { terrain, tables }) {
 /** Those who come last wait for the others: the objective is close enough for them to be back in time, unless no place would be left. */
 const isRoomLeft = (flights, sessionMin, soonestMin) => flights.every((f) => (
   farthestM(longestWayM(f, sessionMin, soonestMin)) > ROOM * NEAREST_BASE_M[f.category]));
-
-const countOf = (flights) => flights.reduce((sum, f) => sum + f.count, 0);
 
 function categoryOf(flights, players) {
   if (!flights.length) return players.kind || 'helicopter';

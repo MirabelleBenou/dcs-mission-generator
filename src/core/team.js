@@ -4,19 +4,23 @@
  *
  * @typedef {{ group: import('./views.js').GroupView, role: import('./roles.js').FlightRole, crew: 'players' | 'ai',
  *   startS: number, takeOffS: number, onStationS: number, untilS: number, atS: number | null, targetId: number | null,
- *   lateS: number, isOld: boolean, isMain: boolean, wantedS: number, gapS: number, key: number | null, noted: number }} Member  in seconds
+ *   lateS: number, isOld: boolean, isMain: boolean, wantedS: number, gapS: number, key: number | null, noted: number,
+ *   served: import('./views.js').GroupView | null }} Member  in seconds
  *   from the start of the mission: the engines, the take-off, over its place, away from it; `atS`: over the objective, for those that go
  *   there; `targetId`: the group that it goes for, when it does not go over the objective; `lateS`: what the hours of its route lack to
  *   be these; `isOld`: it no longer flies at these hours; `isMain`: the hour of the others is set by it; `wantedS`: when it was to be in
- *   its place, `gapS`: how much later it is there; `key`: the point of its route where that is; `noted`: its place in the notes
+ *   its place, `gapS`: how much later it is there; `key`: the point of its route where that is; `noted`: its place in the notes;
+ *   `served`: the flight that it is the support of, when that one is still there
  * @typedef {{ side: string, atS: number, commonMhz: number | null, isOld: boolean, members: Member[] }} Team  `atS`: the hour that all the
- *   others are set by, that of the main flight over the objective; `commonMhz`: the frequency that they share; the members come in the
+ *   others are set by, that of the first flight over the objective; `commonMhz`: the frequency that they share; the members come in the
  *   order in which they arrive
  */
 import { isAircraft } from './kinds.js';
 import { FLIGHT_ROLES } from './roles.js';
 
 const SAME_HOUR_S = 60;
+/** What a flight can do for another one. */
+const SUPPORTS = ['cap', 'sead', 'escort'];
 const HOURS = ['startS', 'takeOffS', 'onStationS', 'untilS'];
 
 /** @param {import('./state.js').State} state @param {import('./views.js').GroupView[]} all @returns {Team | null} */
@@ -26,7 +30,8 @@ export function teamOf(state, all) {
     side = order?.side ?? 'blue';
   if (!Number.isFinite(atS) || !Array.isArray(flights)) return null;
   const ours = all.filter((group) => group.side === side && isAircraft(group.category)),
-    members = flights.map((flight, noted) => memberOf(flight, ours, { slots: slots ?? {}, noted, atS })).filter(Boolean);
+    found = flights.map((flight, noted) => memberOf(flight, ours, { slots: slots ?? {}, noted, atS })).filter(Boolean),
+    members = found.map(({ forId, ...member }) => ({ ...member, served: servedIn(found, member, forId) }));
   if (members.length < 2) return null; // alone, a flight says it all in its own lines
   members.sort((a, b) => a.onStationS - b.onStationS || a.group.id - b.group.id);
   const main = members.filter(({ isMain }) => isMain),
@@ -35,6 +40,21 @@ export function teamOf(state, all) {
     isOld = (hasMain ? main : members).every((member) => member.isOld);
   return { side, atS, commonMhz: Number.isFinite(commonMhz) ? commonMhz : null, isOld, members };
 }
+
+/** Only a flight of the team can be served, by one that keeps the sky, hunts radars or goes along, and that serves nobody itself. */
+function servedIn(found, { group: { id }, role }, forId) {
+  const served = found.find(({ group }) => group.id === forId);
+  return served && forId !== id && SUPPORTS.includes(role) && !Number.isInteger(served.forId) ? served.group : null;
+}
+
+/**
+ * The members as they are read: in the order in which they arrive, each one followed by those that serve it.
+ * @template {{ served?: { id: number } | null, id?: number, group?: { id: number } }} One
+ * @param {One[]} members
+ * @returns {One[]}
+ */
+export const inRanks = (members) => members.filter(({ served }) => !served)
+  .flatMap((member) => [member, ...members.filter(({ served }) => served?.id === (member.group ?? member).id)]);
 
 /**
  * The flight that the hour of the others is set by, or else the first one: the one whose way is shown first.
@@ -77,6 +97,7 @@ function memberOf(flight, ours, { slots, noted, atS: teamS }) {
     crew: group.players ? 'players' : 'ai',
     ...{ startS, takeOffS, onStationS, untilS, atS },
     targetId: Number.isInteger(flight.targetId) ? flight.targetId : null,
+    forId: flight.forId,
     // to the second: a point that somebody moved a little would else be told a minute away from the hour of its flight
     lateS: reached ? hour - reached.etaS : enginesS,
     isOld,

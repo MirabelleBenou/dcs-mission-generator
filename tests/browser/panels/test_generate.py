@@ -441,28 +441,36 @@ def test_each_flight_has_a_role_and_someone_to_fly_it(online, width, touch):
     mission.unfold()
     mission.choose('order.type.0', 'Mirage-F1CE')
     mission.choose('order.role.0', 'cap')
-    mission.field('order.crew.0=ai').click()
-    note = page.get_by_text(mission.text('order.crew.nobody'))
-    assert note.is_visible()                                          # nobody could take a seat
+    alone = page.get_by_text(mission.text('order.noAttack'))
+    assert alone.is_visible()                                         # it holds the sky, and nobody attacks
     mission.field('order.addFlight').click()
-    mission.field('order.crew.1=players').click()
-    assert note.count() == 0
+    assert alone.count() == 0
     mission.choose('order.type.1', 'F-16C_50')
     assert page.get_by_text('ce modèle date de 1991').is_visible()
-    assert mission.field('order.role.1').input_value() == 'cap'       # it can do that too
+    mission.choose('order.role.1', 'cap')
+    assert alone.is_visible() and mission.field('order.role.1').input_value() == 'cap'          # it can do that too
     mission.choose('order.type.1', 'Mi-24P')
     roles = mission.field('order.role.1')
-    assert roles.input_value() == ''                                  # but a helicopter cannot
+    assert roles.input_value() == '' and alone.count() == 0           # but a helicopter cannot
     greyed = roles.locator('option:disabled').all_inner_texts()
     assert len(greyed) == 3 and all('pas d’arme' in text or 'pas pour' in text for text in greyed), greyed
+    # nobody could take a seat where the AI flies alone
+    mission.field('order.addOther').click()
+    note = page.get_by_text(mission.text('order.crew.nobody'))
+    assert note.count() == 0
     assert page.evaluate(OVERFLOW) == []
     mission.button('order.generate').click()
     page.wait_for_function('missionGenerator.store')
     asked = page.evaluate('missionGenerator.store.state.meta.generator.order.players.flights')
-    assert asked == [{'type': 'Mirage-F1CE', 'count': 4, 'role': 'cap', 'crew': 'ai'}, {'type': 'Mi-24P', 'count': 4}]
+    assert asked[:2] == [{'type': 'Mirage-F1CE', 'count': 4, 'role': 'cap'}, {'type': 'Mi-24P', 'count': 2, 'role': 'strike'}]
+    assert (asked[2]['role'], asked[2]['crew'], 'for' in asked[2]) == ('strike', 'ai', False)
     if width < 1024:
         mission.tab('mission')
     mission.unfold()
     mission.button('list.changeOrder').click()
     said = page.locator('.mg-panel').inner_text().replace('\u00a0', ' ')
-    assert '4 × Mirage F1CE (CAP, IA)' in said and '4 × Mi-24P (joueurs)' in said
+    assert '4 × Mirage F1CE, CAP, sans soutien' in said and '2 × Mi-24P, attaque, sans soutien' in said
+    mission.unfold()
+    for index in (1, 0):
+        mission.field(f'order.removeFlight.{index}').click()
+    assert note.is_visible()

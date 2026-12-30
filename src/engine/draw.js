@@ -32,7 +32,7 @@ import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
-import { withSomebodyToLead } from './team.js';
+import { strikesGround, withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
@@ -130,7 +130,7 @@ function compose(order, context, isAdvising) {
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
   // the session that is advised is only looked at: nobody will write that one
-  const kept = isAdvising ? caught(written.operations, written.owners, { state, terrain, tables })
+  const kept = isAdvising ? caught(written.operations, written.owners, { state, terrain, tables }, servedIn(written.notes))
     : { operations: written.operations, refused: [], moved: (value) => value, noted: (value) => value };
   if (!kept.operations.some(({ op }) => op === 'set_objective')) return nothing('objective', { code: 'NO_PLACE' }, kept.refused);
   const refused = [
@@ -150,6 +150,12 @@ function compose(order, context, isAdvising) {
     refused,
     summary: { ...summary, slots },
   };
+}
+
+/** The name of the flight that each support is there for. */
+function servedIn({ package: team }) {
+  const names = new Map((team?.flights ?? []).map(({ groupId, name }) => [groupId, name]));
+  return new Map((team?.flights ?? []).filter(({ forId }) => names.has(forId)).map(({ name, forId }) => [name, names.get(forId)]));
 }
 
 /** The operation that places each slot, called as any value that it would return. */
@@ -223,7 +229,8 @@ function placeForces(world, scene, random, tries) {
   const spent = parts.reduce((sum, part) => sum + (part.points ?? part.template?.threatPoints ?? 0), 0);
   const budget = world.budgetAt(objective);
   // the fighters that were asked for are there for those who keep the sky: these take no point from what stands on the ground
-  const met = !order.extras.fighters || filled.has('fighters') ? 0 : fightersFor(players.keepSky, order.difficulty);
+  const keepSky = [...scene.flights, ...scene.others].filter((f) => !strikesGround(f)).reduce((sum, f) => sum + f.count, 0);
+  const met = !order.extras.fighters || filled.has('fighters') ? 0 : fightersFor(keepSky, order.difficulty);
   const force = chooseForce(random('force'), {
     kind: scene.kind, defends: GENRES[order.genre].defends, template: objective.template?.id,
     budget, spent, left: Math.max(0, budget - spent), aircraft: players.aircraft,

@@ -1,13 +1,14 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
+import { inRanks, teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { toldHour } from '../../export/story.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
 import { button, card, note, notice, section } from '../kit.js';
-import { letterOf } from '../letters.js';
+import { letterOf, lettersIn } from '../letters.js';
 import { warningText } from '../refusals.js';
 import { isInSight, mode, setMode, showOnMap } from '../rp.js';
 import { isLocked, piecesText, setOf, setTitle } from '../sets.js';
@@ -186,8 +187,15 @@ const factsRow = list => el('div', { class: 'mg-facts' },
 
 // ---- the groups
 
+/** Those of players first, each with its support under it; then what the AI flies for nobody in particular. */
 function flights(app, ours, theirs, row) {
-  const mine = ours.filter(inFlights).toSorted((a, b) => (a.players === 0) - (b.players === 0));
+  const { state } = app.store, letters = [...lettersIn(app).keys()], team = teamOf(state, groups(state))?.members ?? [];
+  const servedBy = new Map(team.filter(({ served }) => served)
+    .map(({ group, role, served }) => [group.id, { ...served, role }]));
+  const all = ours.filter(inFlights).map(group => ({ id: group.id, group, served: servedBy.get(group.id) }));
+  const sorted = all.map(one => (all.some(({ id }) => id === one.served?.id) ? one : { ...one, served: undefined }))
+    .toSorted((a, b) => letters.indexOf(a.id) - letters.indexOf(b.id));
+  const mine = inRanks(sorted).map(({ group, served }) => ({ ...group, served }));
   const inFile = theirs.filter(({ players }) => players > 0);
   if (mine.length) return part(app, { name: 'flights', title: t('list.flights'), list: mine }, mine.map(row));
   const seats = inFile.reduce((sum, { players }) => sum + players, 0);
@@ -248,12 +256,14 @@ const awayFrom = (objective, group) => (objective && !(objective.ref.kind === 'g
   ? distance(group, objective) : null);
 
 function groupRow(app, group, context) {
-  const title = groupTitle(group);
+  const title = groupTitle(group), { served } = group;
   const line = row(app, { ref: { kind: 'group', id: group.id }, picture: drawing(groupLook(group, loadTables())),
     letter: letterOf(app, group), title: `${title}${isTouched(group) ? ' ✎' : ''}`,
-    detail: joined(isAiOfDraw(group) && t('order.crew.ai'), nameAfterTitle(group), composition(group)),
+    detail: joined(served && t(`serves.${served.role}`, served), isAiOfDraw(group) && t('order.crew.ai'), nameAfterTitle(group),
+      composition(group)),
     distanceM: fromFile(group) ? null : awayFrom(context.objective, group), context });
-  return context.several ? line : el('div', { class: 'mg-set-line' }, line, lockButton(app, [group], `group ${group.id}`, title));
+  return context.several ? line : el('div', { class: served ? 'mg-set-line mg-serves' : 'mg-set-line' }, line,
+    lockButton(app, [group], `group ${group.id}`, title));
 }
 
 function targetRow(app, target) {

@@ -27,7 +27,7 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 .mg-side[data-side="neutrals"] { border-radius: 50%; background: var(--mg-side-neutrals); }
 
 /* the title of a list or of its groups: never paler than what it announces */
-:is(.mg-part, .mg-gallery) h3, .mg-presets h4 {
+:is(.mg-part, .mg-gallery) h3, .mg-supports h4 {
   margin: 0; color: var(--mg-text); font: 500 13px/1.4 var(--f-ui); letter-spacing: .06em; text-transform: uppercase;
 }
 
@@ -324,10 +324,13 @@ p.mg-label { margin-top: 14px; }
 .mg-about-name > span > * { display: block; }
 .mg-about-based { padding: 10px 12px; border-left: 3px solid var(--mg-accent); background: var(--mg-chosen); }
 
-/* ---------- the flights that work together: the sets that fill the cards, and their hours ---------- */
-.mg-presets { display: grid; gap: 8px; margin-top: 12px; }
+/* ---------- the flights that work together: what the AI does for each of the players, and their hours ---------- */
+.mg-supports { margin: 14px 0 4px; }
+.mg-supports .mg-tick { align-items: flex-start; margin-top: 0; padding: 8px 0; }
+.mg-supports .mg-tick b { font-weight: 500; }
+.mg-supports .mg-tick:has(:disabled) { cursor: default; }
+.mg-support .mg-section { margin: 0 0 6px 36px; }
 .mg-whole { white-space: nowrap; }
-.mg-lack { display: block; }
 
 .mg-timeline { --mg-of-side: var(--mg-side-blue); margin: 0 -18px; }
 .mg-timeline[data-side="red"] { --mg-of-side: var(--mg-side-red); }
@@ -340,6 +343,9 @@ p.mg-label { margin-top: 14px; }
 }
 #mg .mg-time-line:hover { background: var(--mg-hover); }
 #mg .mg-time-line[aria-current] { border-left-color: var(--mg-accent) !important; }
+/* the support of a flight, under it */
+#mg .mg-serves .mg-time-who { padding-left: 24px; }
+.mg-set-line.mg-serves { margin-left: 24px; }
 .mg-time-who { display: flex; align-items: baseline; gap: 2px 8px; flex-wrap: wrap; }
 .mg-time-who .mg-icon { flex: none; align-self: center; width: 18px; height: 18px; }
 .mg-time-who b { font-weight: 500; }

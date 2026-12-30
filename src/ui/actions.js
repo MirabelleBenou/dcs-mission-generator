@@ -74,8 +74,9 @@ export async function removeAnd(session, refs, label, after = []) {
 function sayOutOfOrder(before, after) {
   const said = outOfOrder(before, after);
   if (!said) return;
-  const { again } = said, flight = again && `${again.count} × ${anyTypeName(again.type)}`;
-  message(!again ? t('delete.outOfOrder') : t(again.crew === 'ai' ? 'delete.lastFlight' : 'delete.lastPilots', { flight }));
+  const { again, withIt } = said, flight = again && `${again.count} × ${anyTypeName(again.type)}`;
+  const key = !again ? `outOfOrder${withIt ? '.withSupport' : ''}` : again.crew === 'ai' ? 'lastFlight' : 'lastPilots';
+  message(t(`delete.${key}`, { flight }));
 }
 
 /** Puts a copy of a group, and of what goes with it, beside it where the ground takes it, and chooses the copy. */

@@ -25,11 +25,17 @@ const CAP = {
     places: [{ awayM: [5000, 12000], spreadDeg: 180 }, { awayM: [5000, 30000], spreadDeg: 180 }], legM: [8000, 12000], apartM: 6000,
   },
 };
+/**
+ * Over a flight that it serves, a patrol stays near: when the sky between the enemy and the objective is taken, it comes closer to the
+ * others, at a height of its own, rather than go further.
+ */
+const CLOSER = [1, 0.3, 0];
 /** Further than this from the objective, or behind it, a patrol does not stand between it and the enemy. */
 const COVERS = { withinM: { plane: 42000, helicopter: 15000 }, withinDeg: { plane: 90, helicopter: 180 } };
 /** Beyond the reach of what it hunts, and within that of its missiles. */
 const SEAD = { beyondM: [6000, 14000], leastM: 12000, withoutTargetM: [22000, 32000], spreadDeg: 95, legM: [20000, 28000], offAxisDeg: 45,
   widerBy: [1, 1.8] };
+const HALFWAY_APART_M = 6000;
 /** An escort flies beside the others: helicopters keep in sight of one another. */
 const BESIDE_M = { plane: 4000, helicopter: 800 };
 
@@ -44,17 +50,19 @@ const BESIDE_M = { plane: 4000, helicopter: 800 };
 
 /**
  * The racetrack of those who keep the sky: on the side of the enemy, out of every range.
- * @param {StationNeed & { objective: object, enemyDeg: number, others: object[] }} need enemyDeg: from the objective, the heading of the
- *   enemy; others: the middles of the racetracks of the same sort
+ * @param {StationNeed & { objective: object, enemyDeg: number, others: object[], isServing: boolean }} need enemyDeg: from the objective,
+ *   the heading of the enemy; others: the middles of the racetracks of the same sort; isServing: it is there for one flight, whose place
+ *   `objective` is
  * @returns {object|null} the route; `aside`: { distanceM, isBehind } when it is not between the enemy and the objective
  */
 export function planCap(random, need) {
-  const { objective, enemyDeg, others, category } = need;
-  const { places, legM, apartM } = CAP[category];
-  const route = bestTrack(need, places.length, (stage) => {
-    const { awayM, spreadDeg } = places[stage];
+  const { objective, enemyDeg, others, category, isServing } = need;
+  const { places: [first, ...further], legM, apartM } = CAP[category];
+  const stages = [...(isServing ? CLOSER : [1]).map((share) => ({ ...first, apartM: share * apartM })), ...further];
+  const route = bestTrack(need, stages.length, (stage) => {
+    const { awayM, spreadDeg, apartM: leastM = 0 } = stages[stage];
     const centre = travel(objective, enemyDeg + between(random, -spreadDeg, spreadDeg), between(random, ...awayM));
-    if (!stage && others.some((other) => distance(other, centre) < apartM)) return null;
+    if (others.some((other) => distance(other, centre) < leastM)) return null;
     return { centre, acrossDeg: headingTo(objective, centre) + 90, legM: between(random, ...legM) };
   });
   if (!route) return null;
@@ -133,11 +141,15 @@ export function ownFire({ points, key, last }, circles) {
   return underFire(legs, circles, null).underFireM;
 }
 
-/** Back and forth on the first half of the way to a place, for those who have no free sky any closer. */
-export function planHalfway(need, place) {
-  const [a, centre, b] = [0.3, 0.4, 0.5].map((share) => (
-    { x: need.base.x + (place.x - need.base.x) * share, y: need.base.y + (place.y - need.base.y) * share }));
-  return { ...routeBy(need, [a, b]), centre };
+/**
+ * Back and forth on the first half of the way to a place, for those who have no free sky any closer.
+ * @param {number} before how many are there already: each one is a little further to the side
+ */
+export function planHalfway(need, place, before = 0) {
+  const right = Math.ceil(before / 2) * HALFWAY_APART_M * (before % 2 ? 1 : -1);
+  const [a, centre, b] = [0.3, 0.4, 0.5].map((share) => offset({ x: need.base.x + (place.x - need.base.x) * share,
+    y: need.base.y + (place.y - need.base.y) * share }, headingTo(need.base, place), 0, right));
+  return { ...routeBy(need, [a, b]), centre, isHalfway: true };
 }
 
 /** From the base to these places and back, round what can be gone round. `key`, `last`: the first and the last of them in the route. */

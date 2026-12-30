@@ -1,10 +1,10 @@
 /**
- * The hours of the flights that the draw set to work together: one bar each, around the hour when the main one is over the objective. It
- * reads at a glance on a phone, and a touch on a bar chooses the flight and shows its whole way.
+ * The hours of the flights that the draw set to work together: one bar each, around the hour when the first one is over the objective, and
+ * under each flight those that are its support. It reads at a glance on a phone, and a touch on a bar chooses the flight and shows its
+ * whole way.
  */
-import { loadTables } from '../../core/tables.js';
 import { withLetter } from '../../core/letters.js';
-import { teamOf } from '../../core/team.js';
+import { inRanks, teamOf } from '../../core/team.js';
 import { clock, groups } from '../../core/views.js';
 import { isRouteOurs } from '../../engine/flights.js';
 import { el, icon } from '../dom.js';
@@ -13,6 +13,7 @@ import { button, note, section } from '../kit.js';
 import { letterOf, lettersIn } from '../letters.js';
 import { lock } from '../several.js';
 import { composition, hourText } from '../words.js';
+import { lastForm, worksTogether } from './asked.js';
 import { act } from './run.js';
 
 const MINUTE = 60;
@@ -37,17 +38,13 @@ export function scaleOf({ atS, members }) {
   return { at: seconds => 50 + (seconds - atS) / half * 50, ticks: [...after.toReversed().map(minutes => -minutes), ...after] };
 }
 
-/** Were these flights asked to work together? Several of one kind that nobody told apart go side by side, and have no timeline. */
-const worksTogether = cards => cards.length > 1 && (cards.some(({ role, crew }) => role || crew === 'ai')
-  || new Set(cards.map(({ type }) => Boolean(loadTables().aircraft.types[type]?.helicopter))).size > 1);
-
 /**
- * The flight that keeps the others from working together: the main one, which the last draw could not send where it sends them.
+ * The flight that keeps the others from working together: one that the last draw could not send where it sends them.
  * @returns {{ group: import('../../core/views.js').GroupView, why: 'locked' | 'unlocked' | 'ownRoute' } | null}
  */
 export function whoHolds(state) {
-  const { refused = [], order } = state.meta.generator ?? {}, all = groups(state);
-  if (!order?.form?.withFlights || !worksTogether(order.form.flights) || teamOf(state, all)) return null;
+  const { refused = [] } = state.meta.generator ?? {}, all = groups(state);
+  if (!worksTogether(lastForm(state)?.flights ?? []) || teamOf(state, all)) return null;
   const kept = refused.filter(({ code }) => code === 'ROUTE_KEPT').map(({ params }) => all.find(({ id }) => id === params?.groupId))
     .filter(Boolean);
   const group = kept.find(({ category }) => category === 'helicopter') ?? kept[0];
@@ -80,8 +77,9 @@ function barsSection(app, team, id) {
   const bars = el('div', { class: 'mg-bars' }, ...barsOf(app, team));
   followHand(app, bars);
   const summary = t('timeline.hour', { hour: hourOf(app.store.state)(team.atS) });
-  // more than three would push the list of the mission off a phone: folded the first time, then as it was left
-  return section({ id, title: t('timeline.title'), summary, body: [bars], open: id !== 'mission.timeline' || team.members.length <= 3 });
+  // more than three would push the list of the mission off a phone: folded the first time, then as it was left. One that is late opens it
+  const isOpen = id !== 'mission.timeline' || team.members.length <= 3 || team.members.some(isApart);
+  return section({ id, title: t('timeline.title'), summary, body: [bars], open: isOpen });
 }
 
 const hourOf = state => seconds => hourText(clock(state).startS + seconds);
@@ -90,7 +88,7 @@ function barsOf(app, team) {
   const scale = scaleOf(team), hour = hourOf(app.store.state);
   return [
     el('div', { class: 'mg-timeline', 'data-side': team.side },
-      axis(scale, team), ...team.members.map(member => line(app, member, { scale, hour })), legend()),
+      axis(scale, team), ...inRanks(team.members).map(member => line(app, member, { scale, hour })), legend()),
     ...team.members.filter(isApart).map(member => apart(app, team, member)),
     (team.isOld || team.members.some(({ isOld }) => isOld)) && note(t('timeline.old')),
   ].filter(Boolean);
@@ -131,14 +129,16 @@ function apart(app, { members }, { group: { id, name }, gapS }) {
 }
 
 function line(app, member, { scale: { at }, hour }) {
-  const { group, role, crew, startS, takeOffS, onStationS, untilS, atS, isOld } = member, ref = { kind: 'group', id: group.id };
+  const { group, role, crew, served, startS, takeOffS, onStationS, untilS, atS, isOld } = member, ref = { kind: 'group', id: group.id };
   const there = atS === null ? `${hour(onStationS)} – ${hour(untilS)}` : hour(atS);
   const gap = isApart(member) && gapText(member);
-  const about = [composition(group), t(`order.role.${role}.short`), crew === 'ai' && t('order.crew.ai'), isOld && '✎'].filter(Boolean);
+  const what = served ? t(`serves.${role}`, { name: served.name }) : t(`order.role.${role}.short`);
+  const about = [what, composition(group), crew === 'ai' && t('order.crew.ai'), isOld && '✎'].filter(Boolean);
   const hours = t(atS === null ? 'timeline.station' : 'timeline.over',
     { start: hour(startS), takeOff: hour(takeOffS), from: hour(onStationS), to: hour(untilS), over: atS === null ? '' : hour(atS) });
   const isChosen = app.session.selection.get()?.id === group.id && app.session.selection.get().kind === 'group';
-  return el('button', { type: 'button', class: gap ? 'mg-time-line mg-apart' : 'mg-time-line', name: `timeline.${group.id}`,
+  const looks = ['mg-time-line', gap && 'mg-apart', served && 'mg-serves'].filter(Boolean).join(' ');
+  return el('button', { type: 'button', class: looks, name: `timeline.${group.id}`,
     'aria-current': isChosen ? 'true' : null,
     'aria-label': `${withLetter(lettersIn(app).get(group.id), group.name)}, ${[...about, gap].filter(Boolean).join(', ')}. ${hours}`,
     title: hours, onclick: () => {

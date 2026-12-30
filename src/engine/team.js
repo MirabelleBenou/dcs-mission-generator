@@ -74,14 +74,18 @@ export function readTeam(order, flights, tables) {
 
   // nobody follows helicopters, or planes of another age, at the speed of a fighter: he keeps the sky over them
   const roles = named.map((f) => {
-    if (f.teamRole !== 'escort' || named.some((other) => strikes(other) && canFollow(f, other))) return f;
-    const isOverRotors = f.category === 'plane' && named.filter(strikes).every((other) => other.category === 'helicopter');
-    if (named.some(strikes)) say(isOverRotors ? 'ESCORT_AS_CAP' : 'OTHER_PACE', { type: f.type });
+    // the one that it serves, or anybody who strikes
+    const led = named.filter((other) => (f.serves ? other.slot === f.serves : strikes(other)));
+    if (f.teamRole !== 'escort' || led.some((other) => strikes(other) && canFollow(f, other))) return f;
+    const isOverRotors = f.category === 'plane' && led.filter(strikes).every((other) => other.category === 'helicopter');
+    if (led.some(strikes)) say(isOverRotors ? 'ESCORT_AS_CAP' : 'OTHER_PACE', { type: f.type });
     return { ...f, teamRole: 'cap' };
   });
-  const strikers = roles.filter(strikes);
+  // whoever is there for another flight does not go over the objective in its place
+  const free = roles.filter((f) => !f.serves);
+  const strikers = free.filter(strikes);
   const rotors = strikers.filter((f) => f.category === 'helicopter');
-  const main = new Set([rotors, strikers, roles.filter((f) => f.teamRole === 'sead')].find((some) => some.length) ?? []);
+  const main = new Set([rotors, strikers, free.filter((f) => f.teamRole === 'sead')].find((some) => some.length) ?? []);
   if (!main.size) say('NOBODY_TO_COVER');
   else if (!strikers.length && order.genre !== 'airDefence') say('NOBODY_STRIKES');
   const partOf = (f) => (main.has(f) ? 'main' : strikes(f) ? 'attack' : f.teamRole);
@@ -94,7 +98,8 @@ export function readTeam(order, flights, tables) {
 
 /** Those whom an escort was for may have found no room, and that is said: it keeps the sky then, as one that nobody can follow does. */
 export function withSomebodyToLead({ flights, others }) {
-  const isLed = (escort) => [...flights, ...others.filter(({ part }) => part === 'attack')].some((led) => canFollow(escort, led));
+  const isLed = (escort) => [...flights, ...others.filter(({ part }) => part === 'attack')]
+    .some((led) => (!escort.serves || led.slot === escort.serves) && canFollow(escort, led));
   let rank = others.filter(({ part }) => part === 'cap').length;
   return others.map((f) => (f.part !== 'escort' || isLed(f) ? f
     : { ...f, teamRole: 'cap', part: 'cap', role: CORE_ROLES.cap, rank: rank++ }));

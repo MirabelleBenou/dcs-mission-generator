@@ -1,28 +1,18 @@
 /**
- * What follows when an order changes: the flights that come with the first one, and the fighters that those who keep the sky are there to
- * meet. A role ticks the box, and the draw obeys the box.
+ * What follows when an order changes: who flies what the AI is asked for, and the fighters that those who keep the sky are there to meet. A
+ * role ticks the box, and the draw obeys the box.
  */
-import { flightRole, roleOptions } from '../../core/roles.js';
 import { loadTables } from '../../core/tables.js';
 import { roleOf } from '../../core/tasks.js';
-import { flightsThere, settingOf, yearFor } from './asked.js';
-import { flightsFor } from './presets.js';
+import { flightsThere, settingOf } from './asked.js';
+import { recast, roleFor } from './cast.js';
 
 const COVER = ['cap', 'escort'];
 
-/** What a card does in the sky: 'cap', 'escort', or undefined. One without a role covers the others when its type can do nothing else. */
-function coverOf(flight, year) {
-  const tables = loadTables(), role = flight.type ? flightRole(flight, year, tables) : flight.role;
-  if (role || !flight.type) return COVER.find(name => name === role);
-  const possible = roleOptions(flight.type, year, tables).filter(({ why }) => !why);
-  return possible.length && possible.every(option => COVER.includes(option.role)) ? possible[0].role : undefined;
-}
-
 /** Those of the flights to come, or of those that are already in the mission. @returns {('cap' | 'escort')[]} */
-export function coversIn(state, { side, period, withFlights, flights }) {
-  const there = state ? flightsThere(state, side) : [], year = yearFor(state, period);
-  const cards = withFlights ? flights.map(flight => coverOf(flight, year)) : [];
-  const roles = there.length ? there.map(({ task }) => roleOf(task)) : cards;
+export function coversIn(state, order) {
+  const there = state ? flightsThere(state, order.side) : [], setting = settingOf(state, order), tables = loadTables();
+  const roles = there.length ? there.map(({ task }) => roleOf(task)) : order.flights.map(card => roleFor(card, setting, tables));
   return roles.filter(role => COVER.includes(role));
 }
 
@@ -38,12 +28,12 @@ export function withFoes(state, order, changes) {
 }
 
 /**
- * The changes of an order whose genre, side, period, number or main flight changes: those who come with it are cast again. Another number
- * leaves them once they were drawn, since one draw after the other is made of the same flights.
+ * The changes of an order whose kind, side, period, number or flights change: what the AI flies is cast again. Another number leaves the
+ * flights once they were drawn, since one draw after the other is made of the same ones.
  */
 export function withCast(state, order, changes) {
-  const next = { ...order, ...changes }, isDrawn = order.flights.slice(1).some(({ placed }) => placed !== undefined);
+  const next = { ...order, ...changes }, isDrawn = order.flights.some(({ placed }) => placed !== undefined);
   if ('seed' in changes && isDrawn) return changes;
-  const [before, after] = [order, next].map(one => ({ flights: one.flights, preset: one.preset, setting: settingOf(state, one) }));
-  return withFoes(state, order, { ...changes, flights: flightsFor(before, after, loadTables()) });
+  const [before, after] = [order, next].map(one => ({ flights: one.flights, setting: settingOf(state, one) }));
+  return withFoes(state, order, { ...changes, flights: recast(before, after, loadTables()) });
 }

@@ -16,13 +16,14 @@ const pointsText = (words, points) => words.list(points.map((p) => p.name));
 
 // ---------------------------------------------------------------- who does what
 
-/** One line for each flight that works with the others, in the order in which they arrive. */
+/** One line for each flight that works with the others, in the order in which they arrive, each followed by its support. */
 export function teamLines({ team, startS }, words) {
   if (!team) return [];
   const { atS, commonMhz, isOld, members } = team,
-    // H is told as the hour of the main flight: when that one is late, each has its own and no other
-    hasMain = members.some(({ isMain, gapS }) => isMain && Math.abs(gapS) < 60),
-    hour = isOld || !hasMain ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS) })]],
+    // H is told as the hour of those who are over the objective then: when they are late, each has its own and no other
+    first = members.filter(({ isMain, gapS }) => isMain && Math.abs(gapS) < 60),
+    over = words.list(first.map(({ name }) => name)),
+    hour = isOld || !first.length ? [] : [['team.hour', words.say('team.hour', { time: words.time(startS + atS), flights: over })]],
     withAi = members.some(({ crew }) => crew === 'ai'), // it hears its own frequency and no other
     said = commonMhz && words.say(withAi ? 'team.commonOfPlayers' : 'team.common', { mhz: words.number(commonMhz, 3), modulation: 'AM' }),
     common = said ? [['team.common', said]] : [];
@@ -31,12 +32,12 @@ export function teamLines({ team, startS }, words) {
 
 /** « FLT-02 : 2 F-16C, SEAD, de Hama. Décollage à 7 h 41, sur zone de 7 h 58 à 8 h 20. Cible : le site SA-6. 305,000 MHz AM. » */
 function memberText(words, member, startS) {
-  const { name, models, role, crew, base, takeOffS, onStationS, untilS, atS, aim, isOld, frequencyMhz, modulation } = member,
+  const { name, models, role, crew, served, base, takeOffS, onStationS, untilS, atS, aim, isOld, frequencyMhz, modulation } = member,
     time = (seconds) => words.time(startS + seconds);
   const who = words.say(crew === 'ai' ? 'team.byAi' : 'team.one', {
     flight: name,
     aircraft: words.list(models.map(({ model, count }) => `${count} ${model}`)),
-    role: words.text('roles', role),
+    role: served ? words.say(`team.serves.${role}`, { flight: served.name }) : words.text('roles', role),
     base: base ? words.say('team.base', { fromBase: words.from(base.name) }) : '',
   });
   const hours = { takeOff: time(takeOffS), from: time(onStationS), to: time(untilS), over: atS === null ? '' : time(atS) };
