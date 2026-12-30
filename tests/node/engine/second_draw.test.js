@@ -5,10 +5,11 @@ import { get } from '../../../src/core/lua.js';
 import { airbaseSides, groups } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { draw } from '../../../src/engine/draw.js';
-import { flatland, grassland } from './flatland.js';
+import { flatland, grassland, numberOf } from './flatland.js';
 import { EVERYTHING, apply, blank, contents, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 import { terrain as syria } from './theatre.js';
 
+const [HILL, EAST, VALE] = ['Hill', 'East', 'Vale'].map(numberOf);
 const PHANTOMS = { flights: [{ type: 'F-4E-45MC', count: 4 }] };
 const SITE_ORDER = orderWith({ objective: { kind: 'samSite' }, players: PHANTOMS });
 const DEPOT_ORDER = orderWith({ objective: { kind: 'depot' }, extras: EVERYTHING });
@@ -109,7 +110,7 @@ test('asking one group again on a drawn mission moves that group, and not the ob
 });
 
 test('the route that a draw gave to a placed flight follows the next objective; once somebody changed it, it is his', () => {
-  const hinds = { side: 'blue', country: 'CJTF Blue', type: 'Mi-24P', count: 4, player: true, start: 'parkingCold', airbaseId: 9 };
+  const hinds = { side: 'blue', country: 'CJTF Blue', type: 'Mi-24P', count: 4, player: true, start: 'parkingCold', airbaseId: VALE };
   const placed = apply(blank(), [{ op: 'add_flight', input: hinds }], flatland);
   const [{ id }] = groups(placed);
   const order = orderWith({ players: { flights: [{ groupId: id }] }, objective: { kind: 'depot' }, seed: 'F1' });
@@ -151,12 +152,12 @@ test('the front runs between the base and the objective, and the next draw makes
 
 test('an airfield whose side the user chose keeps it, whether he did so before the draw or after', () => {
   const put = (airbaseId, side) => ({ op: 'set_airbase', input: { airbaseId, side } });
-  const before = apply(blank(), [put(9, 'blue'), put(8, 'blue'), put(2, 'red')], flatland);
-  const order = orderWith({ objective: { kind: 'depot' }, players: { flights: [{ type: 'Mi-24P', count: 2, airfieldId: 9 }] } });
+  const before = apply(blank(), [put(VALE, 'blue'), put(EAST, 'blue'), put(HILL, 'red')], flatland);
+  const order = orderWith({ objective: { kind: 'depot' }, players: { flights: [{ type: 'Mi-24P', count: 2, airfieldId: VALE }] } });
   const first = play(order, flatland, before);
-  const chosen = (state) => [8, 2].map((id) => airbaseSides(state)[id]);
+  const chosen = (state) => [EAST, HILL].map((id) => airbaseSides(state)[id]);
   assert.deepEqual(chosen(first.after), ['blue', 'red']);
-  const ours = first.result.summary.airbases.find((a) => a.airbaseId !== 9);
+  const ours = first.result.summary.airbases.find((a) => a.airbaseId !== VALE);
   const changed = apply(first.after, [put(ours.airbaseId, 'neutrals')], flatland);
   const second = play({ ...order, seed: 'other' }, flatland, changed);
   assert.equal(airbaseSides(second.after)[ours.airbaseId], 'neutrals');

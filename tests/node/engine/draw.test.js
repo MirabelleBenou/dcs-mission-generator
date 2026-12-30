@@ -6,9 +6,10 @@ import { draw } from '../../../src/engine/draw.js';
 import { OBJECTIVE_KINDS } from '../../../src/engine/kinds.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { REASONS, REFUSALS, UNSPENT } from '../../../src/engine/why.js';
-import { airfieldAt, flatland } from './flatland.js';
+import { SPARE, airfieldAt, flatland, numberOf } from './flatland.js';
 import { EVERYTHING, blank, contents, orderWith, play, tables, withRole } from './mission_kit.js';
 
+const VALE = numberOf('Vale');
 /** The mission as if somebody had been through every group: a draw then leaves them all. */
 const touchedAll = (state) => {
   const all = Object.entries(state.meta.groups).map(([id, meta]) => [id, { ...meta, touched: true }]);
@@ -98,26 +99,26 @@ test('near a place, the objective is near it; for a base, the flight starts ther
   const near = { x: -30000, y: 40000 };
   const { result } = play(orderWith({ objective: { kind: 'depot', near } }), flatland);
   assert.ok(Math.hypot(result.summary.objective.x - near.x, result.summary.objective.y - near.y) <= 20000);
-  const [flight] = play(orderWith({ players: { flights: [{ type: 'Mi-24P', count: 2, airfieldId: 9 }] } }), flatland).result.operations
+  const [flight] = play(orderWith({ players: { flights: [{ type: 'Mi-24P', count: 2, airfieldId: VALE }] } }), flatland).result.operations
     .filter((o) => o.op === 'add_flight');
-  assert.equal(flight.input.airbaseId, 9);
+  assert.equal(flight.input.airbaseId, VALE);
 });
 
 test('a flight that finds no room on its base goes to the next one, and the mission says so', () => {
-  const crowded = { ...flatland, airfields: flatland.airfields.map((a) => (a.id === 9 ? { ...a, stands: a.stands.slice(0, 2) } : a)) };
-  const flights = [{ type: 'Mi-24P', count: 4, airfieldId: 9 }];
-  const near = { ...crowded, airfields: [...crowded.airfields, airfieldAt(99, 'Next', -80000, -85000)] };
+  const crowded = { ...flatland, airfields: flatland.airfields.map((a) => (a.id === VALE ? { ...a, stands: a.stands.slice(0, 2) } : a)) };
+  const flights = [{ type: 'Mi-24P', count: 4, airfieldId: VALE }];
+  const near = { ...crowded, airfields: [...crowded.airfields, airfieldAt(SPARE, 'Next', -80000, -85000)] };
   const { result } = play(orderWith({ players: { flights } }), near);
   const { input } = result.operations.find((o) => o.op === 'add_flight');
-  assert.equal(input.airbaseId, 99);
+  assert.equal(input.airbaseId, SPARE);
   assert.ok(input.meta.why.some((w) => w.code === 'OTHER_BASE'));
   assert.ok(codes(play(orderWith({ players: { flights } }), crowded).result).includes('NO_STAND'), 'and is not placed when there is none');
 });
 
 test('a flight that nobody can fly, or whose base is not there or not ours, is refused by name', () => {
-  const enemy = play(orderWith({ side: 'red', players: { flights: [{ type: 'Su-25', count: 2, airfieldId: 9 }] } }), flatland).after;
+  const enemy = play(orderWith({ side: 'red', players: { flights: [{ type: 'Su-25', count: 2, airfieldId: VALE }] } }), flatland).after;
   const hinds = (airfieldId) => ({ type: 'Mi-24P', count: 2, airfieldId });
-  const flights = [{ type: 'Su-24M', count: 2 }, hinds(777), hinds(9)];
+  const flights = [{ type: 'Su-24M', count: 2 }, hinds(777), hinds(VALE)];
   const { result } = play(orderWith({ players: { flights } }), flatland, touchedAll(enemy));
   assert.deepEqual(codes(result).slice(0, 3), ['NOT_FLYABLE', 'NOT_FOUND', 'ENEMY_BASE']);
 });

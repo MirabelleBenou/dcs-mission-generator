@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { rangeOf } from '../../../src/core/budget.js';
-import { airfieldAt, flatland, grassland } from './flatland.js';
+import { airfieldAt, flatland, grassland, numberOf } from './flatland.js';
 import { apply, blank, inSlot, orderWith, play, tables, withRole } from './mission_kit.js';
 
 const HINDS = { flights: [{ type: 'Mi-24P', count: 4 }] };
@@ -106,7 +106,7 @@ test('the runway that is announced, defended, flown over and struck is one and t
 
 test('a place is a town or an airfield, not a barracks; the reason says how far and which way', () => {
   const towns = [{ name: 'SAA 312th Brigade', x: 26000, y: 10000 }, { name: 'Hama', x: 20000, y: 9000 }];
-  const airfields = [airfieldAt(1, 'Vale', -60000, -65000), airfieldAt(2, 'Mid', 46000, 60000)];
+  const airfields = [airfieldAt(numberOf('Vale'), 'Vale', -60000, -65000), airfieldAt(numberOf('Mid'), 'Mid', 46000, 60000)];
   const terrain = { ...flatland, towns, airfields };
   const said = (near) => {
     const { summary } = drawn(orderWith({ sessionMin: 240, objective: { kind: 'bridge', near } }), { terrain });

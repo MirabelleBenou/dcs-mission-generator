@@ -3,6 +3,7 @@
 import { distance, headingTo, lengthInCircle, offset, pathLength } from '../core/geo.js';
 import { rangeOf } from '../core/budget.js';
 import { hasRadar } from '../core/job-roles.js';
+import { LOOP } from '../core/limits.js';
 import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../core/threats.js';
 import { angleBetween } from './geometry.js';
 import { needOf } from './flights.js';
@@ -214,20 +215,25 @@ const ROUTES = {
     const tracks = main.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor)
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
     const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS: -beforeMin(flight, sessionMin) * 60 }, tracks);
-    const wanted = [...free, targets.objective].map((target) => {
+    const inSessionM = longestWayM(flight, sessionMin);
+    const wantedIn = (longestOf) => [...free, targets.objective].map((target) => {
       const place = { x: target.x, y: target.y, ...(scene.objective.friends && { friends: scene.objective.friends }) };
-      const need = { ...needOf(world, place, circles, { base, category, kmh, longestM: longestWayM(flight, sessionMin) }), closeTo };
+      const need = { ...needOf(world, place, circles, { base, category, kmh, longestM: longestOf(place) }), closeTo };
       return { target, need, axes: axesFor(place, flight, context) };
     });
     let best = null;
-    for (let i = 0; i < AXES_TO_TRY; i++) {
-      for (const { target, need, axes } of wanted.filter((one) => i < one.axes.length)) {
-        const route = overPlace(planRoute(random, { ...need, arrivalDeg: axes[i] }));
-        const isApart = angleBetween(route.arrivalDeg, context.axisDeg) >= APART_DEG.least;
-        const { points, key } = route;
-        const score = closeTo(points.slice(0, key + 1), points.slice(key)) + (isApart ? 0 : 1);
-        if (!best || score < best.score) best = { target, route, score };
-        if (!score) return attackOn(flight, best);
+    // from a base at the end of what the session allows, there is but the straight way: one over the helicopters is worse than home late
+    for (const longestOf of [() => inSessionM, (place) => Math.max(inSessionM, 2 * LOOP * distance(base, place))]) {
+      const wanted = wantedIn(longestOf).filter(({ need }) => !best || need.longestM > inSessionM);
+      for (let i = 0; i < AXES_TO_TRY; i++) {
+        for (const { target, need, axes } of wanted.filter((one) => i < one.axes.length)) {
+          const route = overPlace(planRoute(random, { ...need, arrivalDeg: axes[i] }));
+          const isApart = angleBetween(route.arrivalDeg, context.axisDeg) >= APART_DEG.least;
+          const { points, key } = route;
+          const score = closeTo(points.slice(0, key + 1), points.slice(key)) + (isApart ? 0 : 1);
+          if (!best || score < best.score) best = { target, route, score };
+          if (!score) return attackOn(flight, best);
+        }
       }
     }
     return attackOn(flight, best);
