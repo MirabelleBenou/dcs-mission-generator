@@ -30,7 +30,7 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **A place that is refused at the end of a drag** offers the closest one that takes the same thing, on the map as in 3D.
 - In the view in 3D, the arrows of the keyboard slide the ground, and turn the view with the Shift key: it was the other way round.
 - The view in 3D asks less of a slow device: about twice as many pictures a second while something moves.
-- In the view in 3D, the view from a helicopter, with its distance. The view from the unit stays.
+- The view from a helicopter, with its distance, is gone from the view in 3D; the view from the unit stays.
 
 ## MG-V0.5.0 â€” 2026-12-30
 
