@@ -10,7 +10,7 @@ const NODES_A_STEP = 1 << 13;
  * Read in steps (steps.js).
  * @param {{ meta: object, data: Uint8Array }} section
  */
-export function* readNetwork({ meta, data }) {
+export const readNetwork = function* ({ meta, data }) {
   const { nodes, edges, innerPoints, unitM } = meta;
   const columns = new ColumnReader(data);
   const nodeX = scaled(yield* columns.running(nodes), unitM, meta.originX);
@@ -58,7 +58,7 @@ export function* readNetwork({ meta, data }) {
   yield* linkNodes(network);
   yield* numberParts(network);
   return network;
-}
+};
 
 /** The length of the segment that ends at point `k`. */
 export function gap({ x, y }, k) {

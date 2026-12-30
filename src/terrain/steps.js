@@ -29,10 +29,20 @@ export async function inSteps(work) {
   }
 }
 
+/** For a work made of promises: to await between two parts of it. @returns {() => Promise<void>} */
+export function createPace() {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < SLICE_MS) return;
+    await rest();
+    since = performance.now();
+  };
+}
+
 /** From 0 to `count`, a piece after the other. @param {number} count @param {(from: number, to: number) => void} work */
-export function* byPieces(count, work) {
+export const byPieces = function* (count, work) {
   for (let from = 0; from < count; from += PIECE) {
     work(from, Math.min(count, from + PIECE));
     yield;
   }
-}
+};
