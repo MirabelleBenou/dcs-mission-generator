@@ -52,7 +52,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 
 ## 📸 Screenshots
 
-<img src="docs/screenshots/order.jpg" alt="The order of a mission: one card for each flight of players, with its aircraft, number and role, and the boxes for its AI support" width="49%"> <img src="docs/screenshots/loadout.jpg" alt="The loadout window of a flight of F-4E: front view of the aircraft with its pylons, the list of what hangs under each one and the mass at take-off" width="49%">
+<img src="docs/screenshots/order.jpg" alt="The order of a mission: one card for each flight of players, with its aircraft, number and role, and the boxes for its AI support" width="49%"> <img src="docs/screenshots/loadout.jpg" alt="The loadout window of a flight of jets: front view of the aircraft with its pylons, the list of what hangs under each one and the mass at take-off" width="49%">
 
 The order, one card for each flight, and the loadout window. The front views of the aircraft are drawings by **Goldwolf**.
 
@@ -137,6 +137,6 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 - **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later), for the DCS data
 - The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles, and **Flappie** for the navigation chart of the Caucasus
 - **Goldwolf** for the front views of the aircraft
-- A companion to **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (briefings, flight packages, route planning), **[DCS Mission Tools](https://github.com/MirabelleBenou/dcs-mission-tools)** (`.miz` editors) and **[DCS Mission Map](https://github.com/MirabelleBenou/dcs-mission-map)** (your route in flight)
+- A companion to **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (briefings, flight packages, route planning), **[DCS Mission Tools](https://github.com/MirabelleBenou/dcs-mission-tools)** (`.miz` editors) and **[DCS Mission Map](https://github.com/MirabelleBenou/dcs-mission-map)** (the route in flight)
 
 Part of the Squadron Ready Room family.
