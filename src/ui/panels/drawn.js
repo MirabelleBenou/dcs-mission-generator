@@ -12,6 +12,7 @@ import { goalOf } from '../why.js';
 import { isRouteOurs, isStartOurs } from '../../engine/flights.js';
 import { groupTitle } from '../titles.js';
 import { isDrawn, redrawnIn } from './asked.js';
+import { undoTo } from '../undo.js';
 
 const goalIn = state => goalOf(state, state.meta.generator?.summary ?? undefined);
 
@@ -32,13 +33,8 @@ function say(app, { before, read }, { isBrief } = {}) {
   const said = [...(isBrief ? [] : [...(last ? changesOf(last, state) : []), ...placed(state)]), ...sinceLast,
     ...(before ? sentencesNow(before, state, read) : []), left?.text].filter(Boolean).join(' ');
   if (!said) return;
-  const back = last && !isBrief && { label: t('undo'), run: () => backTo(store, before) };
+  const back = last && !isBrief && undoTo(store, before);
   message(said, { kind: 'done', action: back || left?.action, other: back ? left?.action : undefined });
-}
-
-/** As it was before the draw, whatever was done since: doing it again is still possible. */
-function backTo(store, before) {
-  while (store.canUndo && store.state !== before) store.undo();
 }
 
 /** « Nouvel objectif : dépôt de munitions. Départ : Gaziantep. » */

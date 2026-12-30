@@ -1,0 +1,24 @@
+/* « First mission »: five steps, a picture and its words. */
+
+.mg-first { display: grid; gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.mg-first li { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: center; counter-increment: step; }
+.mg-first svg { display: block; width: 100%; height: auto; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.mg-window .mg-first h3 { margin: 0 0 4px; }
+.mg-first h3::before { content: counter(step) ' · '; color: var(--mg-accent); }
+.mg-first p { margin: 0; }
+.mg-draw-edge { stroke: var(--mg-edge); }
+.mg-draw-line { stroke: var(--mg-text-2); stroke-width: 2; opacity: .55; }
+.mg-draw-title { stroke: var(--mg-text); stroke-width: 3; }
+.mg-draw-faint { stroke: var(--mg-line); stroke-width: 2; }
+.mg-draw-chosen { fill: var(--mg-chosen); stroke: var(--mg-accent); }
+.mg-draw-full { fill: var(--mg-accent); stroke: none; }
+.mg-draw-mark, .mg-draw-arrow { stroke: var(--mg-accent); stroke-width: 2.5; }
+.mg-draw-route { stroke: var(--mg-side-blue); stroke-width: 2.5; }
+.mg-draw-moved { stroke: var(--mg-side-blue); stroke-width: 2.5; stroke-dasharray: 4 5; }
+.mg-draw-blue { fill: var(--mg-side-blue); }
+.mg-draw-red { fill: var(--mg-side-red); }
+.mg-draw-ghost { stroke: var(--mg-side-red); stroke-dasharray: 3 3; }
+.mg-draw-hand { stroke: var(--mg-text); stroke-width: 2; }
+@media (max-width: 599px) {
+  .mg-first li { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; }
+}

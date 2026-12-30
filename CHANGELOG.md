@@ -13,6 +13,18 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **The French page says « vous »**, as the other pages of the family do: the texts, the briefing, the triggers, and those of the map.
+- **A wind always says its sense**: "from 070°, toward 250°" where one types it, with an arrow that points to where it blows, and "from 070°" in the summary and in the briefing. The setting for DCS is said the way DCS takes it, "toward 250°".
+- **A refused text stays in its field**, marked, with the reason under it and the caret in it, the speeds and the heights of a route included. The mark goes away with the next letter.
+- **The aircraft of a flight change together**: no need to bring it down to one first. The page says what goes away with the old aircraft (its loadout, its livery, its channels), and one step undoes it all.
+- **Undoing says what it undid**, in the place of the message of what is gone.
+- **"Save…" takes the place of "Finish…"**: the mission is its full button, the files for Mission Plan and Mission Map come under their own title, and the page then says where the `.miz` goes.
+- **A briefing that comes from the file in the other language is said**, with a button that writes it again in the language of the page; the lines of its author stay as he wrote them.
+- **"First mission"**, in "About": five steps, each with a small drawing.
+- The frequency of a flight in FM leaves without its modulation in the files for Mission Plan: the page says so before you save.
+- From 1024 px on, the editing bar is one line: what has no room goes under "…".
+- One way has one length, in the list, on the card, in the reasons and in the briefing: that of the route that the mission has.
+- "Generate" is there only once on the home page, which says how far DCS has gone with these missions; the sources of the terrain are in the language of the page; the mark of the red side keeps its shape beside a number.
 - **The Archives themes have their fonts**, Courier Prime and Big Shoulders Stencil Display: they no longer change from one device to the next.
 - **What is chosen is seen in every theme**: a tint of the accent and a bar of three pixels on the tabs, the kinds of mission, the choices, the lines of the list and the editing bar. The edges of buttons and fields are readable everywhere, the scroll bars follow the theme, and each theme has one rounding.
 - **Each kind of mission has its own picture**: a bridge, a tank, a truck, a radar, and a cap for the training. No icon has two meanings any more.
@@ -25,13 +37,13 @@ Between two releases, the page shows its build number at the foot of the panel �
 - **The hour over the target is in the package** (`route.times`), with those that you locked in the mission; the version of the page is in the work file.
 - **AM or FM is offered only where DCS offers it**: A-10C II, F/A-18C, MiG-29 Fulcrum and JF-17. Elsewhere the radio or the band fixes it, and the page writes it. A mission that holds another modulation is not corrected: the checks say so.
 - **What Mission Plan cannot take is said before you save**: a channel in FM, or one that has a name. The `.miz` keeps both.
-- "Finish…" says that the DCS editor wipes our notes when it saves a mission: the locks, the draw, the corrections of the briefing.
+- "Save…" says that the DCS editor wipes our notes when it saves a mission: the locks, the draw, the corrections of the briefing.
 - In the work file, the first point of a flight is a plain waypoint, as Mission Plan wants it.
 - The names of the files follow the language of the page, and "About" credits the VEAF, who measured the wind of DCS.
 - **Cold War Germany**: the whole map, with every road, railway, bridge, wood, village and building that the F10 map draws, 247 airfields and their stands. Choose it in the list of the bar, before you start; a mission that is open keeps its own map. Its terrain (13 MB) is downloaded once. Nothing drawn there has been flown yet.
 - **The page answers while it reads a terrain**: it no longer stands still for a second or more, above all on a phone, and says that it reads.
 - **One offline page a map**: `dcs_mission_generator_offline_syria.html` (18 MB) and `dcs_mission_generator_offline_germanycw.html` (26 MB), in the place of `dcs_mission_generator_offline.html`.
-- **A training mission**: a kind of mission among the others once the generator has drawn one ("Training" in the order), and a file of "Finish…". The main flight and the supporting ones, with their loadouts, their stands, their parts, their hours among them and their frequencies, on the same day and under the same weather, against another enemy: around the same objective or 5 to 40 km away, as hard or one step easier. The mission that is open does not change, and nothing of it is in the training: the page says first what stays and what is left out.
+- **A training mission**: a kind of mission among the others once the generator has drawn one ("Training" in the order), and a file of "Save…". The main flight and the supporting ones, with their loadouts, their stands, their parts, their hours among them and their frequencies, on the same day and under the same weather, against another enemy: around the same objective or 5 to 40 km away, as hard or one step easier. The mission that is open does not change, and nothing of it is in the training: the page says first what stays and what is left out.
 - Flights that work together have the same frequencies from one draw to the next: they go by the number of flights and the place of each. A frequency that you chose stays in the training, and the page names its flight; one that the draw of an older version may have given is changed there, since it would lead back to the real mission.
 - **The objective of a flight is one point, whoever tells it**: with other waypoints beside it, and the one that has the hour moved away, the timings and Mission Plan gave the name and the hour of the closest one. All of them now follow the timeline.
 - With nothing told of the enemy, a flight that you kept and **renamed** no longer shows the hidden battery that it went for.

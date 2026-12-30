@@ -41,7 +41,7 @@ def mission(online, request):
 
 
 def finish(mission, name):
-    """What each file that « Terminer… » gives holds. All have the name of the mission, then the day and the hour."""
+    """What each file that « Sauvegarder… » gives holds. All have the name of the mission, then the day and the hour."""
     if mission.page.locator('[data-tab=mission]:visible').count():
         mission.tab('mission')
     files = {}

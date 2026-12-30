@@ -12,13 +12,14 @@
  * @typedef {{ id: number, name: string, side: string, task: string | null, frequencyMhz: number | null, modulation: 'AM' | 'FM',
  *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, pad: string | null,
  *   base: { id: number, name: string | null } | null, landsAt: { id: number, name: string | null } | null, units: FlightUnit[],
- *   landsOnPad: string | null, route: RoutePoint[], attacks: boolean,
+ *   landsOnPad: string | null, route: RoutePoint[], lengthM: number, attacks: boolean,
  *   ownChannels: { radio: string, fm: number[], named: number[] }[] }} Flight  `ownChannels`: see channelsOf(); `attacks`: false for one
  *   that has no weapon, or that is there for something else; `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
  *   one that it leaves, on it or beside it, and of the one where it ends; a base has no name when nothing here knows it; `known`: DCS lets
  *   a player fly this type, and Mission Plan knows it; `model` is its usual name
  */
 import { radiosOfFlight } from '../core/radios.js';
+import { lengthOf } from './legs.js';
 import { rawGroup } from '../core/views.js';
 import { roleOf } from '../core/tasks.js';
 import { isAircraft, modelOf } from './things.js';
@@ -80,6 +81,7 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
     units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables)),
     ownChannels: channelsOf(state, tables, group.id),
     route,
+    lengthM: lengthOf(route),
   };
 }
 

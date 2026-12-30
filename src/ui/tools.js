@@ -2,6 +2,7 @@
 import { el, icon } from './dom.js';
 import { language, t } from './i18n.js';
 import { button, moveByKey } from './kit.js';
+import { fitOnOneLine } from './one_line.js';
 import { isOpen, keepOpen, mode, onMode, onTap } from './rp.js';
 
 /**
@@ -59,8 +60,9 @@ export function editingBar(app, tools) {
     } }, ...tools.map(toolButton));
     const foldButton = button({ label: t(open ? 'tools.fold' : 'tools.unfold'), icon: open ? 'down' : 'up', name: 'fold', iconOnly: true,
       quiet: true, onClick: () => fold(!open) });
-    element.replaceChildren(el('div', { class: 'mg-tool-head' }, row, foldButton),
-      el('div', { class: 'mg-tool-options', hidden: !open }, ...(tool.options(app) ?? [el('p', {}, t(`tool.${tool.id}.text`))])));
+    const line = el('div', { class: 'mg-tool-options', hidden: !open }, ...(tool.options(app) ?? [el('p', {}, t(`tool.${tool.id}.text`))]));
+    element.replaceChildren(el('div', { class: 'mg-tool-head' }, row, foldButton), line);
+    fitOnOneLine(line);
     focus();
   };
 
@@ -74,7 +76,10 @@ export function editingBar(app, tools) {
   }, true);
 
   // what the map keeps at its bottom goes above the bar, whose height follows its text; so do the messages
+  let width = 0;
   new ResizeObserver(() => {
+    if (element.offsetWidth !== width) fitOnOneLine(element.querySelector('.mg-tool-options'));
+    width = element.offsetWidth;
     const height = element.hidden ? 0 : element.offsetHeight + 14;
     document.documentElement.style.setProperty('--mg-tools-height', `${height}px`);
   }).observe(element);

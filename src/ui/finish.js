@@ -1,4 +1,4 @@
-/** « Terminer… »: what the players are told, the checks, the files. */
+/** « Save… »: what the players are told, the checks, the files. */
 import { saveMiz } from '../core/miz.js';
 import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
@@ -27,9 +27,10 @@ import { toldChoice, toldWith, warningsList } from './told.js';
  * @property {string} id         names its texts: `output.<id>.title` and `output.<id>.text`
  * @property {string} icon
  * @property {(app: import('./app.js').App) => string|void} [missing]  the key of the text that says why it cannot be given now
- * @property {(app: import('./app.js').App) => void|Promise<void>} [run]  without it, the output is shown with the version that brings it
+ * @property {(app: import('./app.js').App) => unknown} [run]  without it, the output is shown with the version that brings it
  * @property {string} [version]
- * @property {boolean} [folded]  few want it: it is under « Other files »
+ * @property {'mission'|'training'|'more'} [place]  the mission itself has the full button; a training, its own title; what few want is
+ *   under « Other files »; without a place, it is one of the files for Mission Plan and Mission Map
  */
 
 /**
@@ -38,17 +39,25 @@ import { toldChoice, toldWith, warningsList } from './told.js';
  */
 export function openFinish(app, { build, outputs }) {
   const body = el('div', { class: 'mg-finish' });
-  const cards = folded => outputs.filter(output => Boolean(output.folded) === folded).map(output => outputCard(app, output));
+  const at = place => outputs.filter(output => output.place === place), [mission] = at('mission');
+  const cards = place => el('div', { class: 'mg-cards mg-cards-wide' }, ...at(place).map(output => outputCard(app, output)));
   const draw = () => body.replaceChildren(...[
     el('p', {}, countsText(app.store.state)), checksLine(app), triedInDcs(build),
     toldChoice(app, draw), briefingChoice(app), warningsList(warningsOf(app)), drawingsLine(app, () => close()),
-    el('h3', {}, t('finish.files')), el('div', { class: 'mg-cards mg-cards-wide' }, ...cards(false)),
-    section({ id: 'finish.more', title: t('finish.more'), open: false,
-      body: [el('div', { class: 'mg-cards mg-cards-wide' }, ...cards(true))] })]
+    note(t('output.miz.text')),
+    el('h3', {}, t('finish.files')), cards(undefined),
+    el('h3', {}, t('finish.training')), cards('training'),
+    section({ id: 'finish.more', title: t('finish.more'), open: false, body: [cards('more')] })]
       .filter(Boolean));
   draw();
+  const next = el('p', { class: 'mg-next', role: 'status' });
+  const save = button({ label: t('output.miz.save'), icon: 'file', primary: true, name: 'finish.save', onClick: async () => {
+    save.disabled = true;
+    const name = await mission.run(app).finally(() => { save.disabled = false; });
+    next.textContent = name ? `${t('finish.given', { name })} ${t('finish.next')}` : '';
+  } });
   const { close } = openWindow({ title: t('finish.title'), wide: true, body: [body],
-    actions: [button({ label: t('kit.close'), onClick: () => close() })] });
+    actions: [next, button({ label: t('kit.close'), onClick: () => close() }), save] });
 }
 
 /** What the files say of the enemy that they should not, whatever the map. */
@@ -166,21 +175,27 @@ const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.stor
 const giveJson = (name, file) => giveFile(name, `${JSON.stringify(file, null, 1)}\n`, 'application/json');
 const done = name => message(t('finish.given', { name }), { kind: 'done' });
 
-/** The mission is read again and compared before it is given: a file that differs never leaves the page. @type {Output} */
+/** The mission is read again and compared before it is given: a file that differs never leaves the page. `run` gives its name, or ''.
+ * @type {Output} */
 export const mizOutput = {
   id: 'miz',
   icon: 'file',
+  place: 'mission',
   async run(app) {
     const name = `${nameOf(app)}.miz`;
     try {
       const written = await missionWithMaps(app);
-      if (!written.ok) return sayRefusal(written.error);
+      if (!written.ok) {
+        sayRefusal(written.error);
+        return '';
+      }
       giveFile(name, await saveMiz(written.state));
       if (written.lacksMaps) message(t('briefingMap.failed'));
-      else done(name);
+      return name;
     } catch (error) {
       if (typeof error.code !== 'string') throw error;
       sayRefusal(error);
+      return '';
     }
   },
 };
@@ -217,7 +232,7 @@ export const packageOutput = {
 export const packagesOutput = {
   id: 'packages',
   icon: 'package',
-  folded: true,
+  place: 'more',
   missing: withoutFlights,
   run(app) {
     const { files } = exportPackages(app.store.state, options(app)), name = nameOf(app);

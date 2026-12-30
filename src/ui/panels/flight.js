@@ -5,9 +5,11 @@ import { baseOfDraw } from './equipment/start.js';
 import { tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
-import { note, numberField, section, select } from '../kit.js';
+import { message, note, numberField, section, select } from '../kit.js';
 import { loadTables, typeInfo } from '../../core/tables.js';
 import { typeName } from '../names.js';
+import { refusalText, warningText } from '../refusals.js';
+import { undoTo } from '../undo.js';
 import { taskName } from '../words.js';
 
 const MOST = 4;
@@ -19,19 +21,25 @@ export function flightSection(app, group) {
   return section({ id: 'group.flight', title: t('flight.title'),
     summary: `${units.length} × ${typeName(loadTables(), category, type)}`, body: [
     el('div', { class: 'mg-two' },
-      units.length === 1 ? select({ label: t('flight.type'), value: type, name: 'flight.type', search: true,
-        options: typesLike(category, type),
-        onChange: next => tryTo(app, 'set_unit', { unitId: units[0].id, type: next }, 'op.type') })
-        : el('div', { class: 'mg-field' }, el('span', { class: 'mg-label' }, t('flight.type')),
-          el('p', { class: 'mg-fixed' }, typeName(loadTables(), category, type))),
+      select({ label: t('flight.type'), value: type, name: 'flight.type', search: true, options: typesLike(category, type),
+        onChange: next => changeType(app, group, next) }),
       numberField({ label: t('flight.count'), name: 'flight.count', value: units.length, min: 1, max: MOST, onChange: wanted =>
         resize(app, group, wanted) })),
     el('div', { class: 'mg-two' }, flyable && pilots(app, group), role(app, group)),
     loadForRole(app, group),
     baseOfDraw(app, group),
-    units.length > 1 && note(t('flight.oneType')),
+    units.length > 1 && note(t('flight.wholeType', { n: units.length })),
     callsignSection(app, group),
   ].filter(Boolean) });
+}
+
+/** All its aircraft at once. What the old type had goes away, and the page says it, with the way back. */
+function changeType({ store }, { id, category, units }, type) {
+  const before = store.state, result = store.run('set_flight_type', { groupId: id, type }, 'op.type');
+  if (!result.ok) return refusalText(result.error);
+  const said = t('flight.changed', { flight: `${units.length} × ${typeName(loadTables(), category, type)}` });
+  message([said, ...result.warnings.map(warningText)].join(' '), { kind: 'done', action: undoTo(store, before) });
+  return '';
 }
 
 function resize(app, { id, units }, wanted) {

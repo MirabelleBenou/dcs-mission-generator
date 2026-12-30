@@ -33,8 +33,11 @@ const ONLY_FOR = { onboard: isAircraft, callsign: isAircraft, playerCanDrive: (c
 const typesOf = (table) => list(get(table, 'units')).map((unit) => get(unit, 'type'));
 const isAlone = (table) => typesOf(table).length === 1;
 
-/** Refuses a type that the unit cannot become, as if it were put now. @returns {object} the fields that go with the type */
-function fieldsOfType(ctx, { table, category, country }, unit, { type, skill }) {
+/**
+ * Refuses a type that the unit cannot become, as if it were put now; `isWhole`: the others of its flight become it too.
+ * @returns {object} the fields that go with the type
+ */
+function fieldsOfType(ctx, { table, category, country }, unit, { type, skill, isWhole = false }) {
   if (category === 'ship') throw new Refusal('KEPT_AS_IS', { kind: 'unit', id: get(unit, 'unitId'), why: 'ship' });
   if (category === 'static') return { shape_name: undefined, ...requireStatic(ctx, { type }, null) };
   if (category === 'vehicle') {
@@ -42,7 +45,7 @@ function fieldsOfType(ctx, { table, category, country }, unit, { type, skill }) 
     return { AddPropVehicle: undefined };
   }
   // a flight has one type; one of the file that has several already may change them one by one
-  if (!isAlone(table) && new Set(typesOf(table)).size === 1) throw new Refusal('MIXED_FLIGHT', { type });
+  if (!isWhole && !isAlone(table) && new Set(typesOf(table)).size === 1) throw new Refusal('MIXED_FLIGHT', { type });
   const stand = isParked(table) ? standOf(ctx.terrain, get(pointsOf(table)[0], 'airdromeId'), placeOf(unit)) : null;
   requireAircraft(ctx, { category, type, country, skill, stand });
   const flightMhz = get(table, 'frequency'),
@@ -51,24 +54,25 @@ function fieldsOfType(ctx, { table, category, country }, unit, { type, skill }) 
 }
 
 /**
- * The table of a flight after one of its aircraft has another type: it does the same thing as before, with what the new type has for it: a
- * task, weapons, fuel and, unless a radio takes the old one, a frequency. In a flight of several types, only the aircraft is armed again.
+ * The table of a flight after the aircraft of `places` have another type: it does the same thing as before, with what the new type has for
+ * it: a task, weapons, fuel and, unless a radio takes the old one, a frequency. When others keep their type, only these are armed again.
  */
-function likeItsType(ctx, placement, table, at, { from, to }) {
+function likeItsType(ctx, placement, table, places, { from, to }) {
   const { tables } = ctx,
     { id, category } = placement,
     ref = { kind: 'group', id },
     role = roleOf(get(table, 'task')) ?? undefined;
   const { task, loadout, warnings } = missionOf(ctx, { category, type: to, role }, ref),
-    armed = setIn(table, [...at, 'payload'], newPayload(tables, category, to, loadout));
-  if (!isAlone(table)) return { table: armed, warnings };
+    armed = places.reduce((next, at) => setIn(next, [...at, 'payload'], newPayload(tables, category, to, loadout)), table);
+  if (places.length < typesOf(table).length) return { table: armed, warnings };
   const [old, now] = [from, to].map((type) => typeInfo(tables, category, type)),
     mhz = get(table, 'frequency'),
     tuned = now.frequencyMhz && now.frequencyMhz !== mhz && (mhz === old?.frequencyMhz || !hasFrequency(tables, category, to, mhz));
   const flying = withTask(ctx, { ...placement, table: armed }, task, { again: true });
   if (!tuned) return { table: flying, warnings };
   const said = { code: 'FREQUENCY_CHANGED', params: { frequencyMhz: now.frequencyMhz, type: to }, refs: [ref] };
-  const retuned = setIn(flying, at, followed(tables, get(flying, ...at), { from: mhz, to: now.frequencyMhz }));
+  const retuned = places.reduce((next, at) => setIn(next, at, followed(tables, get(next, ...at), { from: mhz, to: now.frequencyMhz })),
+    flying);
   return { table: assign(retuned, { frequency: now.frequencyMhz }), warnings: [...warnings, said] };
 }
 
@@ -79,7 +83,7 @@ function withUnit(ctx, placement, at, changes) {
     next = setIn(table, at, assign(before, changes)),
     [from, to] = [get(before, 'type'), changes.type ?? get(before, 'type')];
   if (from === to) return { table: next, warnings: [] };
-  if (isAircraft(category)) return likeItsType(ctx, placement, next, at, { from, to });
+  if (isAircraft(category)) return likeItsType(ctx, placement, next, [at], { from, to });
   return { table: category === 'vehicle' ? withGroundActions(next, id) : next, warnings: [] };
 }
 
@@ -126,7 +130,7 @@ export const setUnit = defineOp({
     REFUSALS.wrongStand,
     REFUSALS.playerTaken,
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
-    { code: 'MIXED_FLIGHT', when: 'a flight of several aircraft has one type: change it with a flight of one, or put another' },
+    { code: 'MIXED_FLIGHT', when: 'a flight of several aircraft has one type: `set_flight_type` changes them all' },
     { code: 'BAD_CALLSIGN', when: 'the flights of this country do not have such a callsign, or its last figure is not `place`' },
     { code: 'KEPT_AS_IS', when: 'the type of a ship' },
   ],
@@ -150,6 +154,40 @@ export const setUnit = defineOp({
       strange = liveryWarnings(ctx.tables, type, wanted.livery, ref),
       twice = wanted.onboard === undefined ? [] : onboardWarnings(state, placement, unitId, now.onboard);
     return { state, changed: [ref], warnings: [...warnings, ...strange, ...twice, ...named.warnings], unit: now };
+  },
+});
+
+export const setFlightType = defineOp({
+  name: 'set_flight_type',
+  touches: true,
+  summary: 'Gives another type to all the aircraft of a flight: the same role, with the weapons, the livery and the radios of the new one.',
+  input: fields({ groupId: ID, type: NAME }),
+  refuses: [
+    REFUSALS.notFound,
+    REFUSALS.unknownType,
+    REFUSALS.notInCountry,
+    REFUSALS.notForCategory,
+    REFUSALS.notFlyable,
+    REFUSALS.wrongStand,
+  ],
+  returns: { group: 'the flight now, as in `groups(state)`' },
+  run(ctx, { groupId, type }) {
+    const placement = findGroup(ctx.state, groupId),
+      { table, category } = placement;
+    if (!isAircraft(category)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'type', category });
+    const units = list(get(table, 'units')),
+      from = typesOf(table).find((one) => one !== type),
+      places = units.map((_, i) => ['units', i + 1]);
+    if (!from) return { state: ctx.state, changed: [], warnings: [], group: groupById(ctx.state, groupId) };
+    const given = (unit) => ({ type, skill: get(unit, 'skill'), isWhole: true });
+    const next = mapUnits(table, (unit) => ({
+      type,
+      livery_id: usualLivery(ctx, placement, unit, type),
+      ...fieldsOfType(ctx, placement, unit, given(unit)),
+    }));
+    const { table: made, warnings } = likeItsType(ctx, placement, next, places, { from, to: type }),
+      state = saveGroup(ctx.state, placement, made);
+    return { state, changed: [{ kind: 'group', id: groupId }], warnings, group: groupById(state, groupId) };
   },
 });
 

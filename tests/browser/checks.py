@@ -116,3 +116,11 @@ CONTRAST = '() => {' + OURS + """
   }
   return out;
 }"""
+
+
+def unfold_the_bar(page, label):
+    """From 1024 px on, the buttons that have no room in the editing bar are under « … »: one opens it first."""
+    more = page.locator('[name="tools.more"][aria-expanded=false]')
+    folded = "(menu, label) => [...menu.children].some(one => one.textContent.trim() === label)"
+    if more.count() and page.locator('.mg-tool-menu').evaluate(folded, label):
+        more.click()

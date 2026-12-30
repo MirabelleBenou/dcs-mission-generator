@@ -151,7 +151,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
 | put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
-| settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
+| settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_flight_type`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
 | tasks | `add_task`, `change_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
 | map | `add_zone`, `set_zone`, `add_target`, `set_target`, `set_objective`, `set_airbase` |
@@ -207,7 +207,7 @@ set_weather({
 
 - `src/core/job-roles.js`: `taskServing(tables, { category, type, country, task, sparesGround? }, job, kind?)`, the task of DCS in which a flight can be told a job of `jobs.js`: `null` when its own will do, `undefined` when none would. `roleFor` asks it for a flight of the mission; the screen and the generator both go by it. `targetKind` and `hasRadar` say what a target is.
 - `src/core/tasks.js`: `automaticActions(ctx, { category, type, country, task })`, the actions that the DCS editor puts at the first point of a flight for its task, marked `auto`; without them a patrol fires at nobody. `set_task({ groupId, task })` changes them with the task; the actions that somebody added stay, only their number follows. It leaves the weapons as they are. « Ground Attack », « Escort » and « Intercept » come with rules of behaviour and no target: somebody has to add one.
-- `set_unit({ type })` on a flight of one: the same role, with the task, the weapons and the fuel of the new type, and its frequency unless a radio takes the old one. In a flight that the file has with several types, only the aircraft is armed again.
+- `set_unit({ type })` on a flight of one: the same role, with the task, the weapons and the fuel of the new type, and its frequency unless a radio takes the old one. In a flight that the file has with several types, only the aircraft is armed again. `set_flight_type({ groupId, type })` does it for all the aircraft of a flight at once.
 - A ground group with an early warning radar gets the action `EWR` that DCS gives it: without it, it warns nobody.
 - `src/core/loadouts.js`: `loadoutsOf(tables, type)`, the list for a screen; `defaultLoadout(tables, type, role, year)`, the newest that was there in that year, else the oldest; `stationsOf(tables, type)`, what each station takes; `weaponInfo(tables, clsid)`; `takeOffMass(tables, type, load)`.
 - `set_payload({ groupId } or { unitIds }, …)` takes a `loadout`, which brings its fuel, or `pylons` (all of them: `{ station: CLSID }`), and `fuelShare` (of the internal fuel), `flare`, `chaff`, `gun` (percent). What is not given stays. TOO_HEAVY can be overruled with `evenIfTooHeavy`, since DCS lets such an aircraft fly: it is a warning then.
@@ -614,12 +614,13 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 | `sortable.js`, `pads.js` | a list whose lines are put in another order, by a finger, the mouse or buttons; the pad under a point, and a flight that comes down on it |
 | `held.js` | what is in hand, and how it is taken (above) |
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
-| `about.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain |
+| `about.js`, `terrain_sources.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain, in the language of the page |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
-| `finish.js`, `told.js` | « Finish… »: the four files, named by `datedName` of `files.js` (the mission or the file it comes from, then the day and the hour of the device), and what the players are told of the enemy |
-| `training.js`, `panels/order_training.js` | the training, that « Finish… » gives, and the order too, as a kind of mission with its main flight and those in support, once a mission is drawn: around the same objective or elsewhere, as hard or one step easier; what stays in it is said first |
+| `finish.js`, `told.js` | « Save… »: the four files, named by `datedName` of `files.js` (the mission or the file it comes from, then the day and the hour of the device), and what the players are told of the enemy |
+| `training.js`, `panels/order_training.js` | the training, that « Save… » gives, and the order too, as a kind of mission with its main flight and those in support, once a mission is drawn: around the same objective or elsewhere, as hard or one step easier; what stays in it is said first |
 | `refusals.js`, `why.js` (the reasons of a draw, measured again once something has moved), `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
-| `familiar.js` | « vous » becomes « tu » in the French texts of the Route Planner |
+| `undo.js` | one step back or forward, and the message that says which; the way back that a message offers |
+| `first_mission.js`, `first_pictures.js` | « First mission », opened from « About »: five steps, each with a small drawing of our own screens |
 | `search.js`, `search_words.js`, `lists.js` | one rule for every search: the lists that the Route Planner draws and its search of the map (`searchBy` of `rp.js` gives them ours), the templates, the groups of the file. The start of a word, without accents, capitals nor hyphens; other names of the same thing, by language; what sounds alike; then, only when nothing answers, the middle of a word or one wrong letter from six letters on. A new name goes in `search_words.js`: `tests/node/ui/search.test.js` refuses one that finds nothing, and counts, family by family, what comes and should not |
 | `units.js` | distances, heights and speeds in the units of the Display menu: `distanceText(metres)`, `wayText(from, to)` (« 2,0 km au 090° »), `heightText(metres)`, `speedText(kmh)`; `heightField()`, `wayField()` and `speedField()` for what is typed. No other file writes « km », « NM », « m » or « ft » on the screen; what is exported does not follow this setting |
 
@@ -643,7 +644,7 @@ An entry without its function (`tap`, `run`) is shown with "Planned for `version
 
 **An offline page** is the same page with the terrain of one theatre at its end, as base64 in an element that the browser does not read; it starts on that theatre and offers no other. One is made for each theatre of `data/terrain/index.json`: a single one would be the page and all the terrains, 36 MB with two of them. `embeddedFile(name)` of `src/ui/embedded.js` gives their bytes, or `null`. `build_mission_generator.py --offline <folder>` writes them outside the repository: they are made for each release by `tools/release.py`, and never committed.
 
-`globalThis.MG_BUILD` carries the version and `inDcs` (`'no'`, `'opened'` or `'flown'`), from `version_block.py`: until a mission has been flown by players, the home page, « Finish… » and « About » say how far it went.
+`globalThis.MG_BUILD` carries the version and `inDcs` (`'no'`, `'opened'` or `'flown'`), from `version_block.py`: until a mission has been flown by players, the home page, « Save… » and « About » say how far it went.
 
 ## 11 · Triggers — `src/core/triggers/`
 

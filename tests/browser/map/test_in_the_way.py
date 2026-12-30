@@ -128,9 +128,17 @@ def taps(editor, spot, *waits_ms):
         editor.tap_at(*spot)
 
 
+@pytest.fixture(params=[(1440, 900, False), (820, 1180, True), (390, 844, True)], ids=['mouse', 'tablet', 'phone'])
+def grown(open_page, request):
+    """Where the bar grows under a finger: a phone, and a tablet held upright."""
+    width, height, touch = request.param
+    return Editor(open_page(width, height, touch=touch), touch).start()
+
+
 @pytest.mark.parametrize('target', [TEXT, BUILDING], ids=['text', 'tool'])
 @pytest.mark.parametrize('wait_ms', [120, 350])
-def test_a_second_tap_in_the_same_place_takes_the_unit_not_what_came_under_the_finger(editor, wait_ms, target):
+def test_a_second_tap_in_the_same_place_takes_the_unit_not_what_came_under_the_finger(grown, wait_ms, target):
+    editor = grown
     group = editor.group(editor.put_tanks())
     spot = low(editor, group, target)
     taps(editor, spot, wait_ms)
@@ -140,8 +148,9 @@ def test_a_second_tap_in_the_same_place_takes_the_unit_not_what_came_under_the_f
     assert editor.tool_in_hand() == 'choose' and len(editor.groups()) == 1
 
 
-@pytest.fixture(params=[(1024, 768), (390, 844)], ids=['tablet', 'phone'])
+@pytest.fixture(params=[(820, 1180), (390, 844)], ids=['tablet', 'phone'])
 def hand(open_page, request):
+    """A tablet is held upright here: from 1024 px on the bar is one line, and does not grow under the finger."""
     return Editor(open_page(*request.param, touch=True), True).start()
 
 

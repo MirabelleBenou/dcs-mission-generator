@@ -171,7 +171,7 @@ function attackText(words, { attack: { from, headingDeg }, target }, isAttack) {
 }
 
 /** The way back, or where the route ends when it does not land. */
-function backText(words, { base, landsAt, pad, landsOnPad }, { back, end, target, lengthM }) {
+function backText(words, { base, landsAt, pad, landsOnPad, lengthM }, { back, end, target }) {
   const length = words.distance(Math.round(lengthM / 1000) * 1000);
   if (!landsAt && !landsOnPad) return words.say('execution.end', { point: end.name, distance: length });
   const home = landsAt ? base && landsAt.id === base.id : landsOnPad === pad,

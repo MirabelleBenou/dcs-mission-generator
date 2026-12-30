@@ -1,4 +1,4 @@
-/** The training that « Finish… » gives: in the language and at the level of the work, and the mission that is open does not move. */
+/** The training that « Save… » gives: in the language and at the level of the work, and the mission that is open does not move. */
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';

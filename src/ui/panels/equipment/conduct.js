@@ -44,7 +44,8 @@ export function conductSection(app, group) {
 function summaryOf(options) {
   if (!options.length) return t('orders.usual');
   const [[option, value]] = options;
-  return options.length === 1 ? `${optionText(option)}: ${optionValueText(option, value)}` : t('conduct.count', { n: options.length });
+  if (options.length > 1) return t('conduct.count', { n: options.length });
+  return t('conduct.one', { option: optionText(option), value: optionValueText(option, value) });
 }
 
 /** « Par défaut » takes the option away: DCS then does as it does by itself. */

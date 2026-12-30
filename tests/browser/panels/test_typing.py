@@ -55,6 +55,8 @@ AT_THE_END = """() => { const panel = document.querySelector('.mg-panel');
 
 def typed_in(field, i):
     """Something else than what is there, that the field takes: a number close to its own, or a word."""
+    if field['name'].startswith('callsign.onboard'):                   # three figures: a word would be refused, and keep the hand
+        return str(100 + i)
     if not field['isNumber']:
         return f'Essai {i}'
     now = float((field['value'] or '1').replace('\u202f', '').replace('\u00a0', '').replace(' ', '').replace(',', '.'))

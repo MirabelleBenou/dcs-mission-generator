@@ -35,7 +35,8 @@ import { keepOwn, newOwn } from './templates/shelf.js';
 import { triggersOfGroup } from './triggers/of_group.js';
 import { timelineOfFlight } from './timeline.js';
 import { formationSection, unitsSection } from './units.js';
-import { reasonsNow, whyList } from '../why.js';
+import { reasonsOf } from '../way_there.js';
+import { whyList } from '../why.js';
 
 /** @param {import('../app.js').App} app @param {import('./order.js').Generator} generator */
 export function groupPanel(app, generator) {
@@ -45,7 +46,7 @@ export function groupPanel(app, generator) {
   return el('div', {}, backRow(app, group), about(group, state), far && farNotice(state, far, generator),
     isFlight && timelineOfFlight(app, group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
-      body: [whyList(reasonsNow(app.store, group, group.meta.why))] }),
+      body: [whyList(reasonsOf(app.store, group))] }),
     ...(isFlight ? [flightSection, startSection, loadSection, liverySection, radioSection, fittingsSection] : [])
       .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group),

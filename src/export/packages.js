@@ -85,11 +85,12 @@ function packedTeam({ team: { atS, commonMhz, isOld, members }, startS }, { titl
 }
 
 /** What Mission Plan cannot take of a flight. */
-export function flightWarnings({ id, name, start, units, ownChannels }) {
+export function flightWarnings({ id, name, start, units, ownChannels, frequencyMhz, modulation }) {
   const refs = [{ kind: 'group', id }],
     unknown = [...new Set(units.filter((u) => !u.known).map((u) => u.type))];
   const lost = (code, radio, channels) => (channels.length ? [{ code, params: { flight: name, radio, channels }, refs }] : []);
   return [
+    ...(modulation === 'FM' && frequencyMhz ? [{ code: 'FREQUENCY_FM_LEFT', params: { flight: name, mhz: frequencyMhz }, refs }] : []),
     ...ownChannels.flatMap(({ radio, fm, named }) => [...lost('CHANNEL_FM_LEFT', radio, fm), ...lost('CHANNEL_NAME_LEFT', radio, named)]),
     ...unknown.map((type) => ({ code: 'TYPE_NOT_IN_MISSION_PLAN', params: { flight: name, type }, refs })),
     ...(start === 'runway' ? [{ code: 'RUNWAY_START', params: { flight: name }, refs }] : []),

@@ -13,8 +13,8 @@
 "SMOKE_LASTS_FIVE_MINUTES":{"fr":"La fumée tient environ cinq minutes ; la commande ressert.","en":"The smoke lasts about five minutes; the command can be used again."},
 "WHOLE_SIDE_SEES_IT":{"fr":"Tout le camp voit la commande, et elle reste au menu après usage.","en":"The whole side sees the command, and it stays in the menu once used."},
 "LATECOMERS_MISS_IT":{"fr":"Un joueur qui arrive plus tard ne voit pas le message.","en":"A player who joins later does not see the message."},
-"WAKES_BUT_MAY_NOT_FIRE":{"fr":"Dans DCS, elle s’est réveillée comme prévu ; on ne l’a pas encore vue tirer : essaie-la avant la soirée.","en":"In DCS it woke as it should; nobody has seen it fire yet: try it before the evening."},
-"ENDS_FOR_THE_SERVER":{"fr":"Sur un serveur, la fin passe à la mission suivante de sa liste : à ne poser que si tu le veux.","en":"On a server, the end moves on to the next mission of its list: use it only if you want that."}
+"WAKES_BUT_MAY_NOT_FIRE":{"fr":"Dans DCS, elle s’est réveillée comme prévu ; on ne l’a pas encore vue tirer : essayez-la avant la soirée.","en":"In DCS it woke as it should; nobody has seen it fire yet: try it before the evening."},
+"ENDS_FOR_THE_SERVER":{"fr":"Sur un serveur, la fin passe à la mission suivante de sa liste : à ne poser que si vous le voulez.","en":"On a server, the end moves on to the next mission of its list: use it only if you want that."}
 },
 "recipes":{
 "groupDestroyed":{"title":{"fr":"Un groupe est détruit","en":"A group is destroyed"},"fr":"À la destruction de {target}, afficher {text} et compter {points} points.","en":"When {target} is destroyed, show {text} and count {points} points.","traps":["EMPTY_SEATS_COUNT_AS_DEAD"],"fields":{

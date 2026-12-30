@@ -9,6 +9,7 @@ import { button, message, openWindow } from './kit.js';
 import { groupTitle, objectiveOf } from './titles.js';
 import { distanceText } from './units.js';
 import { listText } from './words.js';
+import { undoTo } from './undo.js';
 
 /** The tasks that name one of our own: another one is no target. */
 const FRIENDS = ['escort', 'follow'];
@@ -104,9 +105,7 @@ function whyNear({ group, distanceM, isObjective }, isSead) {
 /** The new target in a word, with the way back to before anything went away. */
 function sayGiven(store, before, target) {
   if (store.state === before) return;
-  message(t('retarget.given', { target }), { kind: 'done', action: { label: t('undo'), run: () => {
-    while (store.canUndo && store.state !== before) store.undo();
-  } } });
+  message(t('retarget.given', { target }), { kind: 'done', action: undoTo(store, before) });
 }
 
 const placeOf = ({ groupId, index, taskIndex }) => ({ groupId, index, taskIndex });

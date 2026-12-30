@@ -1,10 +1,8 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
-import { timesOf } from '../../core/session.js';
 import { loadTables } from '../../core/tables.js';
 import { clock, groups } from '../../core/views.js';
-import { storyOf, toldHour } from '../../export/story.js';
-import { teamOf } from '../../core/team.js';
+import { toldHour } from '../../export/story.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
@@ -27,6 +25,7 @@ import { farNotice, isPad, stillTooFar } from './far.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
 import { timelineSection } from './timeline.js';
+import { asFlown, toldBy, wayThere, whereMet } from '../way_there.js';
 
 const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
 const KINDS = { vehicle: 'vehicle', static: 'static', plane: 'air', helicopter: 'air', ship: 'ship' };
@@ -84,12 +83,6 @@ export function allGroups(app, { search, unfolded, met }) {
     theirs.length > 0 && filePart(app, theirs, search, row)].filter(Boolean);
 }
 
-/** The objective, there where it is met: a column is met on its way, and what is near it is near that place, not near its start. */
-function whereMet(state, all, story = toldBy(state, all)) {
-  const objective = objectiveOf(state);
-  return objective && { ...objective, ...story?.place };
-}
-
 /** The head of the list: how many groups, and all those of a side at one touch. */
 function listHead(app, all) {
   const bySide = SIDES.map(side => [side, all.filter(group => group.side === side)]).filter(([, list]) => list.length);
@@ -142,9 +135,6 @@ function strangeThings(store) {
   return said.length > 0 && el('ul', { class: 'mg-warnings' }, ...said.map(warning => el('li', {}, warningText(warning))));
 }
 
-/** What the last draw says of the mission, as long as nobody moved what it is about; or null. */
-const toldBy = (state, all) => (state.meta.generator ? storyOf(state, all, state.meta.generator.order?.side ?? 'blue') : null);
-
 /** What the mission is won with, and the hour that matters, the same as in the briefing. */
 function outcome({ store: { state }, work: { intel } }, story) {
   const { genre, stance, atS, end, stops, waves, startUpMin } = story, { startS } = clock(state), { summary } = state.meta.generator;
@@ -178,23 +168,6 @@ function drawSection(app, { story, way, far }, generator) {
 }
 
 // ---- the numbers
-
-/**
- * From the main flight of players, else the first one, to the objective: how far, in how long once on its way there (or null), and from
- * which airfield.
- */
-function wayThere(state, all, objective) {
-  const team = teamOf(state, all), main = team?.members.find(({ group, isMain }) => group.players && isMain)?.group;
-  const first = main ?? all.find(({ players }) => players > 0);
-  if (!objective || !first) return null;
-  const there = first.route.findIndex(point => distance(point, objective) < 3000);
-  return { distanceM: distance(first, objective), minutes: there > 0 ? timesOf(first.route.slice(0, there + 1)).flownMin : null,
-    base: loadTables().theatres.theatres[state.theatre]?.airports[first.route[0]?.airbaseId] };
-}
-
-/** The draw counted from the middle of the airfield, before anything was placed: on the screen, one way has one length. */
-const asFlown = (reason, way) => (reason.code === 'FLIGHT_FROM_BASE' && way?.base === reason.params.base
-  ? { ...reason, params: { ...reason.params, distanceM: way.distanceM, minutes: way.minutes ?? reason.params.minutes } } : reason);
 
 function facts(state, all, way) {
   const players = all.filter(group => group.players > 0);

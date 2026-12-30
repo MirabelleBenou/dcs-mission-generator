@@ -202,6 +202,23 @@ export function typedCounts({ meta: { briefing } }, { lang, intel, side }) {
   return { fr: count('fr.'), en: count('en.'), elsewhere: others.reduce((sum, level) => sum + count(`${lang}.${side}.${level}.`), 0) };
 }
 
+/**
+ * What somebody wrote in the briefing of one language, for that of another: his lines, as they are, where that one has none of his.
+ * @param {import('../core/state.js').State} state
+ * @param {{ lang: 'fr' | 'en' } & import('./picture.js').PictureOptions} told
+ * @param {'fr' | 'en'} next
+ * @returns {{ key: string, text: string, from: string, level: string }[]}  as `set_briefing_line` takes them
+ */
+export function linesToKeep(state, told, next) {
+  const linesIn = (lang) => writeBriefing(state, { ...told, lang, everyLine: true }).sections.flatMap(({ lines }) => lines),
+    written = new Map(linesIn(next).map((line) => [line.key, line])),
+    his = linesIn(told.lang).filter(({ corrected, removed, gone }) => corrected && !removed && !gone);
+  return his
+    .map(({ key, text }) => ({ key: `${next}${key.slice(key.indexOf('.'))}`, text, level: told.intel ?? 'known' }))
+    .filter(({ key }) => !typed(state.meta.briefing, key))
+    .map((line) => ({ ...line, from: written.get(line.key)?.written ?? '' }));
+}
+
 // ---------------------------------------------------------------- places
 
 const atOf = (words, { mgrs }) => (mgrs ? words.say('at', { mgrs }) : '');

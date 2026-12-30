@@ -1,4 +1,4 @@
-/* The panels, the home page, "Finish…": what is not a brick of page.css. */
+/* The panels, the home page, "Save…": what is not a brick of page.css. */
 
 .mg-status:empty { display: none; }
 .mg-status { flex: none; padding: 10px 18px; border-bottom: 1px solid var(--mg-line); background: var(--mg-chosen); font-size: 13px; }
@@ -20,7 +20,9 @@ p.mg-fixed { min-height: 44px; margin: 0; padding-top: 11px; }
 #mg .mg-section-body > .mg-button { width: 100%; margin-top: 12px; }
 
 /* ---------- a line that is chosen, a side ---------- */
-.mg-side { display: inline-block; width: 11px; height: 11px; margin-right: 3px; background: var(--mg-side-blue); vertical-align: -1px; }
+.mg-side {
+  display: inline-block; flex: none; width: 11px; height: 11px; margin-right: 3px; background: var(--mg-side-blue); vertical-align: -1px;
+}
 .mg-side[data-side="red"] { background: var(--mg-side-red); transform: rotate(45deg) scale(.86); }
 .mg-side[data-side="neutrals"] { border-radius: 50%; background: var(--mg-side-neutrals); }
 
@@ -236,8 +238,18 @@ body:not([data-theme$="-jour"]) #mg input:is([type="date"], [type="time"]) { col
 .mg-genres > .mg-note, .mg-section-body > .mg-field:has(.mg-segmented) + .mg-note { margin-top: 8px; }
 
 /* ---------- settings, triggers, briefing ---------- */
-.mg-wind { display: grid; grid-template-columns: 70px repeat(2, minmax(0, 1fr)); gap: 0 10px; align-items: center; margin-bottom: 6px; }
+.mg-wind {
+  display: grid; grid-template-columns: 66px auto minmax(68px, 1fr) minmax(84px, auto) minmax(68px, 1fr); gap: 0 8px; align-items: center;
+  margin-bottom: 6px;
+}
 .mg-wind .mg-field { margin: 0; }
+.mg-wind-from, .mg-wind-to { color: var(--mg-text-2); white-space: nowrap; }
+.mg-wind-to { display: flex; align-items: center; gap: 4px; }
+.mg-wind-to svg { flex: none; width: 18px; height: 18px; }
+@media (max-width: 480px) {
+  .mg-wind { grid-template-columns: 62px auto repeat(2, minmax(0, 1fr)); }
+  .mg-wind-to { grid-row: 2; grid-column: 3 / -1; }
+}
 p.mg-label { margin-top: 14px; }
 .mg-countries { margin: 0 0 10px !important; font-size: 13px; }
 .mg-triggers { counter-reset: trigger; }
@@ -277,12 +289,13 @@ p.mg-label { margin-top: 14px; }
 .mg-map-picture { display: block; width: 100%; max-width: 600px; height: auto; margin: 8px 0; border-radius: var(--mg-radius); }
 .mg-unread { margin: 0; padding: 6px 0; color: var(--mg-text-2); overflow-wrap: anywhere; }
 
-/* ---------- home, "Finish…" ---------- */
+/* ---------- home, "Save…" ---------- */
 .mg-kept { padding-bottom: 10px; }
 .mg-kept-line { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px 18px; }
 .mg-kept-line .mg-card { flex: 1; min-width: 0; }
 .mg-kept-line .mg-card b { overflow-wrap: anywhere; }
 .mg-finish > p { margin: 0 0 8px; }
+.mg-notice > .mg-button { display: block; margin-top: 8px; }
 .mg-finish .mg-notice { margin: 8px 0; }
 :is(.mg-far, .mg-no-timeline) { margin: 12px 18px; }
 .mg-good { color: var(--mg-text); }

@@ -195,7 +195,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 #map .rp-full-btn[aria-pressed="true"] { background: var(--mg-chosen); color: var(--mg-accent); }
 
 /* ---------- the editing bar ---------- */
-.mg-tools { max-width: 940px; }
+.mg-tools { max-width: 1180px; }
 .mg-tool-options { padding: 8px 10px; }
 .mg-tool-options .mg-field { margin: 0; }
 /* there is no room for a label above each field: it is still read aloud */
@@ -212,6 +212,21 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 .mg-counter { display: flex; align-items: center; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); }
 .mg-counter output { min-width: 28px; text-align: center; }
 .mg-counter .mg-button { border-color: transparent; }
+/* on a wide screen, one line: the sentence gives up its place first (it is still read out), then the last buttons go under « … » */
+.mg-tool-options.mg-one-line { flex-wrap: nowrap; }
+.mg-tool-options.mg-one-line > :is(.mg-button, .mg-counter) { flex: none; white-space: nowrap; }
+.mg-tool-options.mg-one-line > .mg-tool-name { flex: none; max-width: none; }
+.mg-tool-options.mg-one-line > .mg-field:has(select) { flex: 1 1 210px; min-width: 210px; max-width: 280px; }
+.mg-tool-options.mg-one-line > .mg-tool-text { flex: 1 1 200px; min-width: 180px; }
+.mg-tool-options.mg-one-line.mg-no-text > .mg-tool-text {
+  position: absolute; top: 0; left: 0; min-width: 0; clip-path: inset(50%); pointer-events: none;
+}
+.mg-tool-more { position: relative; flex: none; margin-left: auto; }
+.mg-tool-menu {
+  position: absolute; right: 0; bottom: calc(100% + 14px); display: grid; gap: 6px; min-width: 190px; padding: 8px;
+  border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); background: var(--mg-surface);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .4);
+}
 .mg-tools .mg-button[aria-pressed="true"] { border-color: var(--mg-accent); color: var(--mg-accent); }
 .mg-narrow-only { display: contents; }
 .mg-placing #map, .mg-placing #map .leaflet-interactive { cursor: crosshair; }
@@ -240,6 +255,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 /* a message says what a tap did: it must cover neither what stands at the bottom of the map (--mg-card-height), nor the main
    action at the foot of the panel */
 #toast {
+  text-transform: none;
   bottom: calc(max(var(--mg-profile-height, 0px) + var(--mg-tools-height, 0px) + var(--mg-card-height, 0px), var(--mg-foot-height, 0px))
     + 16px) !important;
 }
