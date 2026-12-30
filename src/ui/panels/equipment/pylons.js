@@ -50,8 +50,8 @@ const mirrored = (clsid, weapons) => (weapons.includes(clsid) ? clsid : weapons.
  * have it.
  * @param {{ type: string, pylons: Record<string, string>, station: string, clsid: string, twin: string | null }} choice
  *   `clsid`: '' for none; `twin`: the station that follows
- * @returns {{ pylons: Record<string, string>, left: string[], come: string[], isTwinned: boolean } | null}
- *   `left`, `come`: see withWeapons()
+ * @returns {{ pylons: Record<string, string>, left: string[], come: string[], because: Record<string, string>,
+ *   isTwinned: boolean } | null}  `left`, `come`, `because`: see withWeapons()
  */
 export function outcomeOf({ type, pylons, station, clsid, twin }) {
   const tables = loadTables(), given = wanted => withWeapons(tables, type, pylons, wanted);

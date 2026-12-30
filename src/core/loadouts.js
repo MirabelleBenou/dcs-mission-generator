@@ -130,33 +130,37 @@ export function requirePylons(tables, type, pylons) {
  * and what they need elsewhere comes, the same weapon if it can.
  * @param {Record<string, string>} pylons
  * @param {Record<string, string>} wanted  the CLSID by station; '' takes it off
- * @returns {{ pylons: Record<string, string>, left: string[], come: string[] } | null}
- *   `left`, `come`: the other stations that were emptied and armed; null when these cannot be together
+ * @returns {{ pylons: Record<string, string>, left: string[], come: string[], because: Record<string, string> } | null}
+ *   `left`, `come`: the other stations that were emptied and armed; `because`: the station that each of them is for, none when DCS
+ *   never has what was there; null when these cannot be together
  */
 export function withWeapons(tables, type, pylons, wanted) {
   const { types, sets, weapons } = tables.pylons,
     now = Object.fromEntries(Object.entries({ ...pylons, ...wanted }).filter(([, clsid]) => clsid)),
     left = new Set(),
     come = new Set(),
+    because = {},
     isFixed = (station) => Object.hasOwn(wanted, station) || come.has(station);
-  const leaves = (station) => {
+  const leaves = (station, other) => {
     left.add(station);
+    if (other !== undefined) because[station] = other;
     delete now[station];
   };
   // each turn settles a station, and none is settled twice
   for (let turns = 2 * Object.keys(types[type]?.stations ?? {}).length + 1; turns > 0; turns--) {
     const wrong = wrongIn(tables, type, now, placesIn(tables));
-    if (!wrong) return { pylons: now, left: [...left].filter((station) => !now[station]), come: [...come] };
+    if (!wrong) return { pylons: now, left: [...left].filter((station) => !now[station]), come: [...come], because };
     const { station, other, needs } = wrong.params;
     if (needs && isFixed(station)) {
       if (isFixed(other)) return null;
       const offered = sets[wrong.set].map((place) => weapons[place][0]),
         name = weaponInfo(tables, now[station])?.name;
       come.add(other);
+      because[other] = station;
       const same = offered.includes(now[station]) ? now[station] : offered.find((clsid) => weaponInfo(tables, clsid).name === name);
       now[other] = same ?? offered[0];
-    } else if (!isFixed(station)) leaves(station);
-    else if (other !== undefined && !isFixed(other)) leaves(other);
+    } else if (!isFixed(station)) leaves(station, other);
+    else if (other !== undefined && !isFixed(other)) leaves(other, station);
     else return null;
   }
   return null;

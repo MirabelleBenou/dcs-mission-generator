@@ -53,7 +53,8 @@ def test_every_drawing_has_its_stations_on_it(new_flight):
         holder.innerHTML = text;
         const { x, y, width, height } = holder.firstElementChild.getBBox();
         sizes[name] = { x, y, width, height, view: holder.firstElementChild.viewBox.baseVal };
-        if (holder.querySelectorAll('path').length < 10) wrong.push(`${name}: empty`);
+        const drawn = [...holder.querySelectorAll('path')].reduce((sum, path) => sum + path.getAttribute('d').length, 0);
+        if (drawn < 4000) wrong.push(`${name}: empty`);
       }
       const stationsOf = MG_DATA['data/tables/pylons.json'].types;
       for (const [type, { drawing, size: [w, h], stations }] of Object.entries(types)) {
@@ -73,7 +74,7 @@ def test_every_drawing_has_its_stations_on_it(new_flight):
 @pytest.mark.parametrize('type, opposite', [('F-4E-45MC', {'1': '13', '3': '11'}), ('Mi-24P', {'1': '6', '2': '5'}),
                                             ('F-16C_50', {'1': '9', '4': '6'}), ('Mirage-F1C', {'1': '7'}), ('MiG-29 Fulcrum', {'3': '5'})])
 def test_the_opposite_pylon_is_the_one_of_the_other_wing(new_flight, type, opposite):
-    window = Window(new_flight(type=type, count=1))
+    window = Window(new_flight(type=type, count=1, player=type != 'Mirage-F1C'))
     for station, other in opposite.items():
         window.press(window.named(f'cell.{station}'))
         assert window.element.locator('.mg-cell.mg-twin').get_attribute('name') == f'cell.{other}'
@@ -112,7 +113,7 @@ def test_armed_on_the_drawing_and_read_again_in_the_file(new_flight, tmp_path, t
     give(mission, 'miz').save_as(path)
     again = mission.another_tab(mission.page.url)
     open_miz(again, path)
-    again.id = again.page.evaluate("missionGenerator.store.run('list_objects', { kinds: ['group'] }).objects[0].id")
+    again.id = again.ask('list_objects', kind='group')['items'][0]['id']
     assert weapons(again) == after
 
 
@@ -123,7 +124,7 @@ def test_a_pylon_offers_what_the_core_takes_and_says_what_the_rest_would_do(new_
     window.symmetric(False)
     window.press(window.named(f'point.{station}'))
     rows = window.element.locator('.mg-weapon:not([name="weapon.none"])').evaluate_all("""rows => rows.map(row =>
-      [row.name.replace('weapon.', ''), row.disabled, row.innerText.includes(' au pylône ')])""")
+      [row.name.replace('weapon.', ''), row.disabled, / (au|du) pylône /.test(row.innerText)])""")
     known = {item['station']: item['weapons'] for item in mission.ask('list_equipment', type=type, what='weapons')['items']}[station]
     [now] = weapons(mission)
     taken = mission.page.evaluate("""([groupId, now, station, known]) => known.filter(clsid => {
@@ -229,15 +230,16 @@ def test_the_drawing_follows_the_theme_and_its_author_is_named(new_flight):
         assert line == text, theme
     window.press(window.named('load.credit'))
     assert 'Goldwolf' in window.element.locator('.mg-credit').inner_text()
-    # nothing is out of the reach of a finger, or of the screen
-    small = window.element.locator('button:visible, select:visible').evaluate_all("""all => all.map(one => [one.name, one.getBoundingClientRect()])
-      .filter(([, { width, height }]) => width < 43.5 || height < 43.5).map(([name]) => name)""")
+    # everything is in the reach of a finger, and on the screen
+    small = window.element.locator('button:visible, select:visible').evaluate_all("""all => all
+      .map(one => [one.name, one.getBoundingClientRect()]).filter(([, { width, height }]) => width < 43.5 || height < 43.5)
+      .map(([name]) => name)""")
     assert small == [] and mission.page.evaluate('document.documentElement.scrollWidth') <= 390
 
 
 def test_the_window_closes_when_its_flight_goes(new_flight):
     mission = new_flight(count=1)
-    window, other = Window(mission), put_flight(mission, type='F-16C_50', count=1, start='air')
+    window, other = Window(mission), put_flight(mission, type='F-16C_50', count=1)
     assert window.element.count() == 1 and other
     mission.ask('delete_objects', refs=[{'kind': 'group', 'id': mission.id}])
     assert window.element.count() == 0

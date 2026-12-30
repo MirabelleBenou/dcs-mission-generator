@@ -120,9 +120,9 @@ export class Points {
     if (!outcome) return [t('load.window.never')];
     const others = names => names.filter(name => name !== twin || !outcome.isTwinned);
     const left = others(outcome.left), come = others(outcome.come);
-    const listed = (names, pylons) => listText(names.map(name => t('load.window.at', { station: name, weapon: pointName(pylons[name]) })));
-    return [left.length > 0 && t('load.window.empties', { list: listed(left, load.pylons) }),
-      come.length > 0 && t('load.window.brings', { list: listed(come, outcome.pylons) }),
+    const listed = (names, pylons, key) => listText(names.map(name => t(key, { station: name, weapon: pointName(pylons[name]) })));
+    return [left.length > 0 && t('load.window.empties', { list: listed(left, load.pylons, 'load.window.off') }),
+      come.length > 0 && t('load.window.brings', { list: listed(come, outcome.pylons, 'load.window.at') }),
       twin && !outcome.isTwinned && t('load.window.alone', { station }),
       isTooHeavy(massOf(type, { ...load, pylons: outcome.pylons })) && `⚠ ${t('load.heavy.short')}`].filter(Boolean);
   }

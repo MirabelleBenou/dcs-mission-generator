@@ -20,7 +20,7 @@ const IN_A_POD = /Rkts|Rocket|CBU|Dispenser|bomblets/i, HANGS = /^(\d+ x |AIM-|A
 export function cutName(dcsName) {
   const [first, second = ''] = dcsName.replaceAll(/\s*\([^()]*\)\s*/g, ' ').replace(/^.* with (?=\d+ ?x )/, '').trim().split(/\s+-\s+/);
   const { n, name } = counted(HANGS.test(second) && !IN_A_POD.test(dcsName) ? second : first);
-  return { n, name: name.split(',')[0].replace(/\s+(Semi-Active|Active Radar|IR AAM|x \d).*$/, '') || dcsName };
+  return { n, name: name.split(',')[0].replace(/\s+(Semi-Active|Active Radar|IR AAM|[xw] \d|\d+lb ).*$/, '') || dcsName };
 }
 
 /** How many of what a station holds; no name for what is only there to help. @returns {{ n: number, name: string }} */

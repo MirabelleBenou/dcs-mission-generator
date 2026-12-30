@@ -2126,6 +2126,8 @@
  "load.window.tank": "réservoir {n} gal",
  "load.window.unseen": "pas visible de face",
  "load.window.at": "{weapon} au pylône {station}",
+ "load.window.off": "{weapon} du pylône {station}",
+ "load.window.refused": "Vidé : DCS n’accepte pas ici ce qui s’y trouvait.",
  "load.window.empties": "Fait retirer {list}",
  "load.window.brings": "Ajoute {list}",
  "load.window.alone": "Pour ce pylône seulement",

@@ -54,7 +54,11 @@ def test_the_clone_must_be_the_pinned_one_and_clean(sources, run_build, tmp_path
     (clone / 'build_route_planner.py').write_text('raise SystemExit("this build ran")')
     fonts = {asset: 'AAAA' for _family, _weight, asset in builder.ARCHIVES_FONTS}
     (clone / 'assets.json').write_text(json.dumps(fonts))
-    git(clone, 'add', 'build_route_planner.py', 'assets.json')
+    views = clone / 'data' / 'views'
+    views.mkdir(parents=True)
+    (views / 'stations.json').write_text('{}')
+    shutil.copy(builder.VIEWS_LICENCE, views)
+    git(clone, 'add', 'build_route_planner.py', 'assets.json', 'data')
     git(clone, 'commit', '-q', '-m', 'one')
     base = sources / 'mission_plan_base.json'
     base.write_text(json.dumps(json.loads(base.read_text()) | {'commit': git(clone, 'rev-parse', 'HEAD')}))

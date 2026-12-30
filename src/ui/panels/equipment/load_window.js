@@ -2,7 +2,7 @@
  * The window where a flight is armed: the aircraft from the front with what hangs under it, a list for the station that is touched, and the
  * mass at take-off, which follows. Each choice is given at once, one step of undo each: the window can be closed at any time.
  */
-import { fuelFor, loadoutsFor, loadoutsOf, stationsOf, weaponInfo } from '../../../core/loadouts.js';
+import { loadoutsFor, loadoutsOf, stationsOf, weaponInfo } from '../../../core/loadouts.js';
 import { loadTables, typeInfo } from '../../../core/tables.js';
 import { roleOf } from '../../../core/tasks.js';
 import { clock, groupById } from '../../../core/views.js';
@@ -113,12 +113,11 @@ class LoadWindow {
   }
 
   arm(outcome, station) {
-    const before = this.told, twin = isSymmetric ? this.twinOf(station) : null, isOther = name => name !== twin || !outcome.isTwinned;
-    const tell = (names, key) => names.filter(isOther)
-      .map(name => [name, { clsid: outcome.pylons[name] ?? '', text: t(key, { station }) }]);
+    const twin = isSymmetric ? this.twinOf(station) : null, isOther = name => name !== twin || !outcome.isTwinned;
+    const tell = (names, key) => names.filter(isOther).map(name => [name, { clsid: outcome.pylons[name] ?? '',
+      text: name in outcome.because ? t(key, { station: outcome.because[name] }) : t('load.window.refused') }]);
     this.told = Object.fromEntries([...tell(outcome.left, 'load.window.emptied'), ...tell(outcome.come, 'load.window.brought')]);
-    const why = this.take({ pylons: outcome.pylons });
-    if (why) this.told = before;
+    this.take({ pylons: outcome.pylons });
   }
 
   /** Gives something, and says under the mass why it cannot be. */

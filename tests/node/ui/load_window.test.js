@@ -39,19 +39,22 @@ test('one door for one gun: the second takes the first off, and does not go to b
   assert.deepEqual([first.pylons, first.isTwinned], [{ 7: left }, false]);
   const second = outcomeOf({ type: 'Mi-24P', pylons: first.pylons, station: '8', clsid: right, twin: null });
   assert.deepEqual([second.pylons, second.left, second.come], [{ 8: right }, ['7'], []]);
+  assert.deepEqual(second.because, { 7: '8' });
 });
 
 test('what a weapon needs on another station comes with it, and leaves with it', () => {
   const [[station, set, other]] = tables.pylons.types['F-14B'].needs, clsid = tables.pylons.weapons[tables.pylons.sets[set][0]][0];
   const armed = withWeapons(tables, 'F-14B', {}, { [station]: clsid });
   assert.deepEqual([armed.come, armed.pylons], [[other], { [station]: clsid, [other]: clsid }]);
-  assert.deepEqual(withWeapons(tables, 'F-14B', armed.pylons, { [station]: '' }), { pylons: {}, left: [other], come: [] });
+  assert.deepEqual(withWeapons(tables, 'F-14B', armed.pylons, { [station]: '' }),
+    { pylons: {}, left: [other], come: [], because: { [other]: station } });
 });
 
 test('a weapon that no table knows, in a file, does not keep the others from being changed', () => {
   const clsid = named('F-16C_50', '3', /^Mk-82 - /);
   const outcome = outcomeOf({ type: 'F-16C_50', pylons: { 4: '{unknown}' }, station: '3', clsid, twin: '7' });
   assert.deepEqual([outcome.pylons, outcome.left, outcome.isTwinned], [{ 3: clsid, 7: clsid }, ['4'], true]);
+  assert.deepEqual(outcome.because, {});
 });
 
 test('a station that is emptied empties the opposite one when both carried the same, and only then', () => {

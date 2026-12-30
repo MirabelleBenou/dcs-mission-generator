@@ -2126,6 +2126,8 @@
  "load.window.tank": "{n} gal tank",
  "load.window.unseen": "not seen from the front",
  "load.window.at": "{weapon} at pylon {station}",
+ "load.window.off": "{weapon} from pylon {station}",
+ "load.window.refused": "Emptied: DCS does not take here what was there.",
  "load.window.empties": "Takes off {list}",
  "load.window.brings": "Adds {list}",
  "load.window.alone": "For this pylon only",
