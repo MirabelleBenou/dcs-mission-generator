@@ -16,7 +16,6 @@ Between two releases, the page shows its build number at the foot of the panel â
 ### Added
 - **Loadoutâ€¦**: a window shows the aircraft from the front, with what hangs under each pylon and its name. Touch a pylon, on the drawing, on its button or in the list, and choose among what DCS takes there, by family, with a search and the masses. The opposite pylon follows if you want. A weapon that does not go with another one says which, and choosing it takes the other off; the pylon that was emptied says why. The mass at take-off, the fuel, the flares, the chaff and the rounds are under the aircraft. **Start from** a ready loadout, from another aircraft of the flight, or from nothing; undo and redo are in the window.
 - The drawings are by **Goldwolf** (DCS Reference Guide), used with his permission: 33 of them, for 45 types of DCS, and for close variants such as the other Mirage F1. An aircraft without a drawing has the same window with its pylons in a row.
-
 - **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
 - The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
 

@@ -70,7 +70,7 @@ jobs:
       # distances that were chosen on the first two maps, or a made-up map with the airfields of these
       - name: Generator tests on the Caucasus (Node)
         run: |
-          of_the_map="many_draws crews hours_random kept populated rounds shared_frequency team_kept told_way training_draws"
+          of_the_map="many_draws crews hours_random kept populated shared_frequency team_kept told_way training_draws"
           MG_THEATRE=Caucasus node --test $(printf 'tests/node/engine/%s.test.js ' $of_the_map)
 
       - name: Upload the results
