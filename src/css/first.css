@@ -20,6 +20,5 @@
 .mg-draw-ghost { stroke: var(--mg-side-red); stroke-dasharray: 3 3; }
 .mg-draw-hand { stroke: var(--mg-text); stroke-width: 2; }
 @media (max-width: 599px) {
-  .mg-first li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .mg-first svg { max-width: 260px; }
+  .mg-first li { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; }
 }

@@ -53,8 +53,8 @@ export function openFinish(app, { build, outputs }) {
   const next = el('p', { class: 'mg-next', role: 'status' });
   const save = button({ label: t('output.miz.save'), icon: 'file', primary: true, name: 'finish.save', onClick: async () => {
     save.disabled = true;
-    const isSaved = await mission.run(app).finally(() => { save.disabled = false; });
-    next.textContent = isSaved ? t('finish.next') : '';
+    const name = await mission.run(app).finally(() => { save.disabled = false; });
+    next.textContent = name ? `${t('finish.given', { name })} ${t('finish.next')}` : '';
   } });
   const { close } = openWindow({ title: t('finish.title'), wide: true, body: [body],
     actions: [next, button({ label: t('kit.close'), onClick: () => close() }), save] });
@@ -175,7 +175,7 @@ const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.stor
 const giveJson = (name, file) => giveFile(name, `${JSON.stringify(file, null, 1)}\n`, 'application/json');
 const done = name => message(t('finish.given', { name }), { kind: 'done' });
 
-/** The mission is read again and compared before it is given: a file that differs never leaves the page. `run` says whether it was.
+/** The mission is read again and compared before it is given: a file that differs never leaves the page. `run` gives its name, or ''.
  * @type {Output} */
 export const mizOutput = {
   id: 'miz',
@@ -187,16 +187,15 @@ export const mizOutput = {
       const written = await missionWithMaps(app);
       if (!written.ok) {
         sayRefusal(written.error);
-        return false;
+        return '';
       }
       giveFile(name, await saveMiz(written.state));
       if (written.lacksMaps) message(t('briefingMap.failed'));
-      else done(name);
-      return true;
+      return name;
     } catch (error) {
       if (typeof error.code !== 'string') throw error;
       sayRefusal(error);
-      return false;
+      return '';
     }
   },
 };

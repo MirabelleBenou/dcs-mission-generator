@@ -75,6 +75,8 @@ const ICONS = {
   unit: 'M12 4l6 15-6-4-6 4z',
   unlock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.6-1.8M12 14v3',
   up: 'M6 15l6-6 6 6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  wind: 'M12 21V4M6 10l6-6 6 6',
   view3d: 'M3 7.5A3 3 0 1 1 6 12a3 3 0 1 1-3 4M13 7v10h2.5a5 5 0 0 0 0-10z',
 };
 const SVG = 'http://www.w3.org/2000/svg';

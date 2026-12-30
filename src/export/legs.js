@@ -7,10 +7,13 @@ export function targetIn(route) {
   return at < 0 ? route.findIndex((p) => p.isTarget) : at;
 }
 
+/** The length of a route, in metres. @param {{ x: number, y: number }[]} route */
+export const lengthOf = (route) => route.slice(1).reduce((sum, p, i) => sum + distance(route[i], p), 0);
+
 /**
  * @param {import('./flights.js').RoutePoint[]} route
  * @returns {{ start: object, out: object[], attack: { from: object, headingDeg: number } | null, target: object | null, back: object[],
- *   end: object, headingDeg: number, lengthM: number } | null}  `out` and `back`: the points between; null when there is no way to go
+ *   end: object, headingDeg: number } | null}  `out` and `back`: the points between; null when there is no way to go
  */
 export function legsOf(route) {
   const flown = route.filter((p, i) => i === 0 || distance(p, route[i - 1]) > 1);
@@ -18,8 +21,7 @@ export function legsOf(route) {
   const at = targetIn(flown),
     last = flown.length - 1,
     [start, next] = flown;
-  const lengthM = flown.slice(1).reduce((sum, p, i) => sum + distance(flown[i], p), 0),
-    shared = { start, end: flown[last], headingDeg: headingTo(start, next), lengthM };
+  const shared = { start, end: flown[last], headingDeg: headingTo(start, next) };
   if (at < 1) return { ...shared, out: flown.slice(1, last), attack: null, target: null, back: [] };
   const from = flown[at - 1];
   return {

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 /** The page, the briefing and the triggers say « vous », like the other pages of the family. */
 const FILES = ['src/i18n/fr.json', 'src/export/briefing_fr.json', 'data/tables/trigger_recipes.json'];
-const FAMILIAR = /(?<![\p{L}-])(tu|toi|te|ton|ta|tes)(?![\p{L}])|(?<!\p{L})t[’'](?!-)\p{L}/iu;
+const FAMILIAR = /(?<![\p{L}-])(tu|toi|te|ton|ta|tes|tienn?e?s?)(?!\p{L})|(?<!\p{L})t[’'](?!-)\p{L}/iu;
 /** Orders that only « tu » is given; the first is also what several groups are. */
 const ONLY_ORDERS = ['choisis', 'relis', 'prévois', 'remets', 'rends', 'saisis', 'prends', 'mets', 'reviens', 'descends', 'viens'];
 /** They are also what a thing does (« il garde ») or its name: orders at the head of a sentence, or with their pronoun. */
@@ -32,7 +32,7 @@ function* textsOf(value, key = '') {
 
 test('what is familiar is found, and what only looks like it is not', () => {
   for (const text of ['Touche la carte.', 'Rien ici : touche un symbole.', 'Un lieu où tu veux.', 'Garde-le.', 'C’est à toi.', 'Relis-la.',
-    'Prévois des réservoirs.', 'Posé par toi.', 'Il t’attend.', 'Ta ligne']) assert.ok(isFamiliar(text), text);
+    'Prévois des réservoirs.', 'Posé par toi.', 'Il t’attend.', 'Ta ligne', 'La tienne.']) assert.ok(isFamiliar(text), text);
   for (const text of ['Touchez la carte.', 'Il garde son heure.', 'Le tirage pose la défense, et trace la route.', 'Y a-t-il', 'Table',
     'Trois groupes choisis', 'Portée : 12 km']) assert.ok(!isFamiliar(text), text);
 });

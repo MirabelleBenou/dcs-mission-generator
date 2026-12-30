@@ -55,7 +55,7 @@
  "start.blank.title": "Une carte vide",
  "start.blank.text": "Posez les unités, les bâtiments et les vols à la main.",
  "start.open.title": "Ouvrir un .miz",
- "start.open.text": "Une mission existante, la tienne ou celle d’un autre.",
+ "start.open.text": "Une mission existante, la vôtre ou celle d’un autre.",
  "start.title": "Départ",
  "start.way": "Départ",
  "start.way.parking": "Parking",
@@ -449,6 +449,7 @@
 
  "tools.label": "Outils d’édition",
  "tools.fold": "Replier la barre",
+ "tools.more": "Autres actions",
  "tools.unfold": "Déplier la barre",
 
  "tool.choose": "Choisir",
@@ -1973,8 +1974,8 @@
 
  "inDcs.no.title": "Pas encore essayé dans DCS.",
  "inDcs.no.text": "Gardez une copie de votre mission avant de la remplacer.",
- "inDcs.opened.title": "Ouvertes et jouées dans DCS, jamais encore volées.",
- "inDcs.opened.text": "Les missions de cet outil s’ouvrent et se jouent dans DCS 2.9.32 ; aucun pilote n’en a encore volé une. Gardez une copie de votre mission avant de la remplacer.",
+ "inDcs.opened.title": "Missions ouvertes et jouées dans DCS, jamais encore volées.",
+ "inDcs.opened.text": "Celles de cet outil s’ouvrent et se jouent dans DCS 2.9.32 ; aucun pilote n’en a encore volé une. Gardez une copie de votre mission avant de la remplacer.",
 
  "unspent.ENOUGH_COVER.one": "Il reste {n} point : assez de portées se croisent déjà.",
  "unspent.ENOUGH_COVER.other": "Il reste {n} points : assez de portées se croisent déjà.",

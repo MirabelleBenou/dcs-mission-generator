@@ -449,6 +449,7 @@
 
  "tools.label": "Editing tools",
  "tools.fold": "Fold the bar",
+ "tools.more": "More actions",
  "tools.unfold": "Unfold the bar",
 
  "tool.choose": "Select",
@@ -1973,8 +1974,8 @@
 
  "inDcs.no.title": "Not tried in DCS yet.",
  "inDcs.no.text": "Keep a copy of your mission before you replace it.",
- "inDcs.opened.title": "Opened and played in DCS, never flown yet.",
- "inDcs.opened.text": "The missions of this tool open and play in DCS 2.9.32; no pilot has flown one yet. Keep a copy of your mission before you replace it.",
+ "inDcs.opened.title": "Missions opened and played in DCS, never flown yet.",
+ "inDcs.opened.text": "Those of this tool open and play in DCS 2.9.32; no pilot has flown one yet. Keep a copy of your mission before you replace it.",
 
  "unspent.ENOUGH_COVER.one": "{n} point is left: enough ranges cross already.",
  "unspent.ENOUGH_COVER.other": "{n} points are left: enough ranges cross already.",

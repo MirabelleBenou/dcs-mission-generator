@@ -345,7 +345,7 @@ export const REFUSED = [
   ['set_flight_type', 'TYPE_NOT_IN_COUNTRY', { groupId: 11, type: 'Su-17M4' }],
   ['set_flight_type', 'NOT_FOR_CATEGORY', { groupId: 3, type: 'F-15C' }],
   ['set_flight_type', 'NOT_FLYABLE', { groupId: 11, type: 'B-52H' }],
-  ['set_flight_type', 'WRONG_STAND', { groupId: 16, type: 'Mi-26' }, [['add_flight', { ...hind, count: 1, player: false }]]],
+  ['set_flight_type', 'WRONG_STAND', { groupId: 15, type: 'Mi-26' }, [['add_flight', { ...hind, count: 1, player: false }]]],
 
   ['set_payload', 'NOT_FOUND', { unitIds: [999], gun: 50 }],
   ['set_payload', 'NOT_FOR_CATEGORY', { groupId: 3, gun: 50 }],

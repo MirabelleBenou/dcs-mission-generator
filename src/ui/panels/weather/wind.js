@@ -74,7 +74,7 @@ export function windFields(app, { winds }, set) {
 
 function line({ name, place, wind: { fromDeg, knots }, change }) {
   const other = el('span', { class: 'mg-wind-to' }), tell = deg => {
-    const arrow = icon('up');
+    const arrow = icon('wind');
     arrow.style.transform = `rotate(${deg + 180}deg)`;         // it points to where the wind blows, as the words say
     other.replaceChildren(arrow, t('weather.windTo', bothWays(deg)));
   };
