@@ -15,14 +15,16 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+# every job takes the same shell, which fails on the first command of a pipe that fails
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  suite:
-    name: Build and tests
+  node:
+    name: Node tests
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -40,6 +42,29 @@ jobs:
 
       - name: Core, terrain and generator tests (Node)
         run: node --test 'tests/node/**/*.test.js'
+
+      # the same tests of the generator on the other map; the step before has done Syria
+      - name: Generator tests on Germany (Node)
+        run: MG_THEATRE=GermanyCW node --test $(grep -l "from './theatre.js'" tests/node/engine/*.test.js)
+
+  build:
+    name: Build and tests without the browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # a real Lua reads what we write
+      - name: Install the Lua of the triggers tests
+        run: pip install lupa==2.9
 
       - name: Fetch Mission Plan at the pinned commit
         run: |
@@ -60,17 +85,71 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Build, tools and page tests (pytest)
-        run: python -m pytest -n 4 --dist loadfile -p no:cacheprovider --durations=10 --junitxml=junit.xml tests/ 2>&1 | tee suite.log
-
-      # the same tests of the generator on the other map; the first step has done Syria
-      - name: Generator tests on Germany (Node)
-        run: MG_THEATRE=GermanyCW node --test $(grep -l "from './theatre.js'" tests/node/engine/*.test.js)
+        run: python -m pytest -n 4 --dist loadfile -p no:cacheprovider --durations=0 --durations-min=1 --junitxml=junit.xml tests/ --ignore=tests/browser 2>&1 | tee suite.log
 
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: suite
+          name: suite-build
+          path: |
+            junit.xml
+            suite.log
+          if-no-files-found: warn
+
+  # the files of each part are in tools/test_parts.py, which fails when one is in none
+  browser:
+    name: Browser tests ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # a part that fails does not stop the others
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # a real Lua reads what we write
+      - name: Install the Lua of the triggers tests
+        run: pip install lupa==2.9
+
+      - name: Fetch Mission Plan at the pinned commit
+        run: |
+          python -B tools/fetch_mission_plan.py "$RUNNER_TEMP/mp"
+          echo "MG_MP=$RUNNER_TEMP/mp" >> "$GITHUB_ENV"
+
+      # the branch of one lot does not carry the built page: it is built here, so that the whole suite can play on it
+      - name: Check that dist/ is what the sources build
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main|lot/integration*) python -B build_mission_generator.py --mp "$MG_MP" --check ;;
+            *) python -B build_mission_generator.py --mp "$MG_MP" ;;
+          esac
+
+      - name: Install the test tools
+        run: |
+          pip install pytest==9.1.1 pytest-xdist==3.8.0 playwright==1.63.0 numpy scipy opencv-python-headless scikit-image
+          python -m playwright install --with-deps chromium
+
+      - name: Browser tests (pytest)
+        run: |
+          files=$(python -B tools/test_parts.py ${{ matrix.part }})
+          python -m pytest -n 4 --dist loadfile -p no:cacheprovider --durations=0 --durations-min=1 --junitxml=junit.xml $files 2>&1 | tee suite.log
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-browser-${{ matrix.part }}
           path: |
             junit.xml
             suite.log
