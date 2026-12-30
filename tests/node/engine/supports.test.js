@@ -15,9 +15,9 @@ import { SUPPORTS } from '../../../src/ui/panels/cards.js';
 import { castFor, roleFor, supportsFor, withAi } from '../../../src/ui/panels/cast.js';
 import { withFoes } from '../../../src/ui/panels/cover.js';
 import { withUsual } from '../../../src/ui/panels/usual.js';
-import { judgeSupport } from '../engine/judge_support.js';
-import { apply, blank, play, tables } from '../engine/mission_kit.js';
-import { terrain } from '../engine/theatre.js';
+import { judgeSupport } from './judge_support.js';
+import { apply, blank, play, tables } from './mission_kit.js';
+import { terrain } from './theatre.js';
 
 /** MG_DRAWS: how many times this many orders. The brief of the lot asked for four hundred on each map: 10. */
 const ORDERS = 40 * Number(process.env.MG_DRAWS || 1);
