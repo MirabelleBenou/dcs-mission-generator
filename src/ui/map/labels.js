@@ -6,7 +6,7 @@ import { isAircraft } from '../../core/kinds.js';
 import { drawnNames, map, toLatLng } from '../rp.js';
 import { offset } from '../../core/geo.js';
 import { withLetter } from '../../core/letters.js';
-import { placesOnRoute, placesAtStart } from '../../export/way_names.js';
+import { placesAround, placesAtStart, placesOnRoute } from '../../export/way_names.js';
 import { t } from '../i18n.js';
 import { systemName } from '../names.js';
 import { distanceText } from '../units.js';
@@ -140,7 +140,7 @@ export function labelLayer() {
       const others = all.filter(other => other !== thing).map(wayOf), mark = letters.get(thing.id);
       const text = isShort ? mark.letter : withLetter(mark, cut(thing.view.name));
       const way = wayOf(thing), along = placesOnRoute(way, others, isShort);
-      const places = isShort ? [...placesAtStart(way), ...along] : along;
+      const places = isShort ? [...placesAtStart(way), ...along, ...placesAround(way)] : along;
       return { key: `way ${thing.key}`, side: thing.side,
         spots: places.map(place => ({ ...place, text, align: 'centre' })) };
     });
@@ -150,7 +150,8 @@ export function labelLayer() {
   const lettersAtStart = ({ display, selected, letters }, { flights }) => flights
     .filter(thing => display.routes === 'all' || (display.routes === 'active' && thing === selected))
     .map(thing => ({ key: `start ${thing.key}`, side: thing.side, place: letters.get(thing.id).letter, way: thing.view.route.map(spotOf) }))
-    .map(({ place: text, way, ...label }) => ({ ...label, spots: placesAtStart(way).map(spot => ({ ...spot, text, align: 'centre' })) }));
+    .map(({ place: text, way, ...label }) => ({ ...label,
+      spots: [...placesAtStart(way), ...placesAround(way)].map(spot => ({ ...spot, text, align: 'centre' })) }));
 
   const boxesOf = ({ leads, things, close }) => {
     const units = things.filter(({ key }) => close.has(key)).flatMap(({ view }) => view.units).slice(0, MOST_UNITS);
