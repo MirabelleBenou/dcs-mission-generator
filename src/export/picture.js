@@ -59,7 +59,7 @@ import { hasProjection, mgrsOf, squareOf } from './projection.js';
 import { namesInTexts, tellRoutes } from './secrets.js';
 import { storyOf, toldHour } from './story.js';
 import { countsOf, isAircraft, modelOf, moves, thingOf } from './things.js';
-import { systemsOf } from './systems.js';
+import { systemsOf, systemsOfGroup } from './systems.js';
 import { hourOver, wingOf } from './wing.js';
 
 export const LEVELS = ['known', 'exact', 'none'];
@@ -456,7 +456,7 @@ function surprisesIn(state, all) {
   return new Set(all.filter((g) => g.lateActivation || called.has(g.id) || together.has(placedAs(g))).map((g) => g.id));
 }
 
-const isDefence = ({ category, units }) => category !== 'static' && systemsOf(units.map((u) => u.type)).length > 0;
+const isDefence = (group) => group.category !== 'static' && systemsOfGroup(group).length > 0;
 const isFighter = ({ meta, task }) => meta?.role === 'fighters' || FIGHTER_TASKS.includes(task);
 
 /** One entry per system, with each place where it stands. */
@@ -464,7 +464,7 @@ function threatsOf(context, told) {
   const threats = new Map();
   for (const group of told) {
     const place = placeOf(context, group);
-    for (const system of systemsOf(group.units.map((u) => u.type))) {
+    for (const system of systemsOfGroup(group)) {
       const threat = threats.get(system.id) ?? { system, count: 0, places: [] };
       threat.count += 1;
       if (!threat.places.some((p) => p.x === place.x && p.y === place.y)) threat.places.push({ x: place.x, y: place.y, mgrs: place.mgrs });

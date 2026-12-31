@@ -2,6 +2,7 @@
  * A map for the briefing screen of DCS, drawn from the picture of the mission, which only has what the players of a side are told, and from
  * the drawings that this side sees on its F10 map. Nothing here reads the groups of the mission: what is not told cannot be on it.
  */
+import { labelIn } from './systems.js';
 import { offset } from '../core/geo.js';
 import { markAt, withLetter } from '../core/letters.js';
 import { mainFlightOf } from '../core/team.js';
@@ -224,7 +225,7 @@ function threatMarks({ threats, side }, { frame, words, labels }) {
   return byReach.flatMap(({ system, places }) => places.map((place) => {
     const [x, y] = frame.at(place).map(px),
       reach = system.kind === 'radar' ? system.detectM : system.fireM;
-    const name = system.kind === 'radar' ? system.label : `${system.label} · ${words.distance(reach)}`;
+    const label = labelIn(system, words.lang), name = system.kind === 'radar' ? label : `${label} · ${words.distance(reach)}`;
     if (isInside(frame.at(place))) labels.add(frame.at(place), name, { size: 17, colour: ink, room: 12, isFar: true });
     const look = `fill="${ink}" fill-opacity="0.07" stroke="${ink}" stroke-width="2"`,
       ring = `<circle cx="${x}" cy="${y}" r="${px(reach * frame.perM)}" ${look}/>`,

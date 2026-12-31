@@ -78,7 +78,10 @@ function countsText(state) {
   const all = groups(state), ground = all.filter(({ category }) => category === 'vehicle')
     .reduce((sum, { units }) => sum + units.length, 0);
   const seats = all.reduce((sum, { players }) => sum + players, 0);
-  return [t('finish.ground', { n: ground }), t('count.groups', { n: all.length }), t('finish.seats', { n: seats })].join(', ') + '.';
+  const ships = all.filter(({ category }) => category === 'ship').reduce((sum, { units }) => sum + units.length, 0);
+  const parts = [t('finish.ground', { n: ground }), ships > 0 && t('finish.ships', { n: ships }), t('count.groups', { n: all.length }),
+    t('finish.seats', { n: seats })];
+  return parts.filter(Boolean).join(', ') + '.';
 }
 
 function checksLine(app) {
@@ -86,7 +89,7 @@ function checksLine(app) {
   const unlooked = checks.filter(({ state }) => state === 'notLooked').length;
   if (!wrong.length) {
     if (unlooked === checks.length) return el('p', {}, t('finish.checksNone'));
-    return el('p', { class: 'mg-good' }, `✓ ${t('finish.checksGood')}${unlooked ? ` ${t('finish.checksUnlooked', { n: unlooked })}` : ''}`);
+    return el('p', { class: 'mg-good' }, `✓ ${unlooked ? t('finish.checksUnlooked', { n: unlooked }) : t('finish.checksGood')}`);
   }
   const names = wrong.map(({ code }) => t(`check.${code}`)).join(', ');
   return el('p', {}, `⚠ ${t('finish.checksWrong', { names })}`, wrong.some(({ severity }) => severity === 'blocking')

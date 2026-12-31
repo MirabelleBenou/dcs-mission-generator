@@ -1,4 +1,5 @@
 /** The work file of DCS Mission Plan, `dcs-mission-plan-work-v1`: the briefing filled in, the flights, their routes, the map layer. */
+import { labelIn } from './systems.js';
 import { loadTables } from '../core/tables.js';
 import { briefingOf, levelWarnings, readableBriefingOf, theObjective, typedTexts } from './briefing.js';
 import { metarOf } from './briefing_weather.js';
@@ -210,7 +211,10 @@ function threatCells(picture, words, [untold = '']) {
   const cell = (...kinds) =>
     unique
       .filter((s) => kinds.includes(s.kind))
-      .map(({ label, fireM }) => words.typeset(fireM ? `${label} (${words.distance(fireM)})` : label))
+      .map((system) => {
+        const label = labelIn(system, words.lang);
+        return words.typeset(system.fireM ? `${label} (${words.distance(system.fireM)})` : label);
+      })
       .join(', ');
   const radars = cell('radar'),
     note = intel === 'none' ? untold : radars && radarsText(unique, words);
@@ -221,7 +225,7 @@ function threatCells(picture, words, [untold = '']) {
     tanks: ofFamily('tank').join(', '),
     apc: ofFamily('carrier').join(', '),
     aaa: cell('guns'),
-    sam: cell('site', 'shoulder'),
+    sam: cell('site', 'shoulder', 'ship'),
     note: words.typeset(note),
   };
 }
@@ -290,5 +294,5 @@ function threatLevel({ intel, objective, threats }, { route }) {
   ];
   const met = all.filter(({ system, places }) => places.some((place) => passesAtM(route, place) < system.fireM));
   if (!met.length) return 'low';
-  return met.some(({ system }) => system.kind === 'site' && system.fireM > FAR_M) ? 'high' : 'moderate';
+  return met.some(({ system }) => ['site', 'ship'].includes(system.kind) && system.fireM > FAR_M) ? 'high' : 'moderate';
 }

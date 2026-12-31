@@ -1,4 +1,5 @@
 /** What the map shows of a mission: its groups, and the targets that were already on the map of DCS. Pure: the tests run it in Node. */
+import { rangeOf } from '../../core/budget.js';
 import { groups } from '../../core/views.js';
 
 const THREAT_M = 1500; // under it, a circle says nothing
@@ -49,7 +50,7 @@ const thingOfTarget = (target, objective) => keep(target, objective, () => (
 /** The range of the longest weapon of a group on the ground or at sea, when it is worth a circle. */
 export function threatRange({ category, units }, tables) {
   if (category !== 'vehicle' && category !== 'ship') return 0;
-  const range = Math.max(0, ...units.map(({ type }) => tables.threatWeights.units[type]?.rangeM ?? 0));
+  const range = rangeOf(units, tables);
   return range > THREAT_M ? range : 0;
 }
 

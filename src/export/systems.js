@@ -5,6 +5,8 @@
  * @typedef {{ id: string, label: string, kind: 'site' | 'shoulder' | 'guns' | 'radar', fireM: number, detectM: number }} System
  */
 
+import { loadTables } from '../core/tables.js';
+
 /** id, name, kind, range of fire and of detection in metres, unit types. A radar that several systems share is also there on its own. */
 const ROWS = [
   ['sa-2', 'SA-2', 'site', 43000, 160000, ['S_75M_Volhov', 'SNR_75V', 'RD_75', 'p-19 s-125 sr']],
@@ -73,6 +75,26 @@ const SYSTEMS = ROWS.map(([id, label, kind, fireM, detectM, types]) => ({
 }));
 const [RADARS, WEAPONS] = [true, false].map((radar) => SYSTEMS.filter(({ system }) => (system.kind === 'radar') === radar));
 const RADAR_TYPES = new Set(RADARS.flatMap(({ types }) => [...types]));
+
+/** The name of a system in a language: a ship has one in each. */
+export const labelIn = (system, lang) => system.names?.[lang] ?? system.label;
+
+const ships = new Map();
+
+/** An armed ship is a system of its own, by its type. */
+function shipSystem(type) {
+  const { rangeM, name } = loadTables().ships.types[type] ?? {};
+  if (!rangeM) return null;
+  const made = { id: `ship-${type}`, label: name.en, names: name, kind: 'ship', fireM: rangeM, detectM: 0 };
+  if (!ships.has(type)) ships.set(type, Object.freeze(made));
+  return ships.get(type);
+}
+
+/** What a group of the mission shoots with: the systems of its units, or its armed ships. The longest reach first. */
+export function systemsOfGroup({ category, units }) {
+  if (category !== 'ship') return systemsOf(units.map(({ type }) => type));
+  return [...new Set(units.map(({ type }) => type))].map(shipSystem).filter(Boolean).sort((a, b) => b.fireM - a.fireM);
+}
 
 /**
  * The systems that a list of unit types makes, the longest reach first. A search radar that belongs to a system that is there goes with it;

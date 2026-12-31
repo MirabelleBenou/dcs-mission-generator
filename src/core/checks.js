@@ -321,8 +321,10 @@ function goneSince({ state }) {
 function tooRecent({ state, tables, ours }) {
   const { vehicles = {}, aircraft = {} } = tables.serviceYears,
     year = Number(clock(state).date.slice(0, 4));
+  const atSea = Object.entries(tables.ships?.types ?? {}).map(([type, { years }]) => [type, years]),
+    ships = Object.fromEntries(atSea);
   const yearsOf = (group, { kind, type }) => {
-    const table = isAircraft(group.category) || isAircraftStatic(kind) ? aircraft : vehicles;
+    const table = isAircraft(group.category) || isAircraftStatic(kind) ? aircraft : group.category === 'ship' ? ships : vehicles;
     return Object.hasOwn(table, type) ? table[type] : null;
   };
   return ours.flatMap((group) => {

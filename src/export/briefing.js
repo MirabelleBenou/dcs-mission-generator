@@ -12,6 +12,7 @@
  * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[], newKey: string,
  *   isForAll: boolean }[] }} Briefing  `newKey`: that of the next line that somebody adds to the section; `isForAll`: both sides read it
  */
+import { labelIn } from './systems.js';
 import { carrierLines } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { executionLines, flightLines, frequencyLines, teamLines, timingLines } from './briefing_flights.js';
@@ -361,8 +362,11 @@ function enemyLines(picture, words) {
 /** What is said of the enemy when nothing is told. */
 export const untoldText = ({ objective }, words) => words.say(objective && !objective.ours ? 'enemy.unknownDefence' : 'enemy.unknown');
 
-const reachText = (words, { label, fireM, kind }) =>
-  kind === 'radar' ? words.say('enemy.sees', { label }) : words.say('enemy.reach', { label, range: words.distance(fireM) });
+function reachText(words, system) {
+  const label = labelIn(system, words.lang);
+  if (system.kind === 'radar') return words.say('enemy.sees', { label });
+  return words.say('enemy.reach', { label, range: words.distance(system.fireM) });
+}
 
 const rangeOf = (words, { kind, fireM, detectM }) => words.distance(kind === 'radar' ? detectM : fireM);
 
@@ -375,7 +379,8 @@ function placesToRead({ objective }, words, places) {
 }
 
 function threatText(picture, words, { system, places }) {
-  const { label, kind } = system,
+  const { kind } = system,
+    label = labelIn(system, words.lang),
     range = rangeOf(words, system);
   if (places.length === 1) {
     const [place] = places;
@@ -388,7 +393,8 @@ function threatText(picture, words, { system, places }) {
 
 /** The same, in columns. @returns {Threat} */
 function threatRow(picture, words, { system, places }) {
-  const { label, kind } = system,
+  const { kind } = system,
+    label = labelIn(system, words.lang),
     n = places.length,
     range = rangeOf(words, system);
   return inColumns(words, {

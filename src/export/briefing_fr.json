@@ -230,6 +230,8 @@
     "enemy.shoulder.many": "Missiles portables {label} sur {n} positions{places}. Portée : {range}.",
     "enemy.radar.one": "Radar de veille {label}{bearing}{at}. Il voit jusqu’à {range}.",
     "enemy.radar.many": "{n} radars de veille {label}{places}. Ils voient jusqu’à {range}.",
+    "enemy.ship.one": "Navire {label}{bearing}{at}. Portée : {range}.",
+    "enemy.ship.many": "{n} groupes navals avec {label}{places}. Portée : {range}.",
     "enemy.places": ", en {list}",
     "enemy.morePlaces.one": "{n} autre position",
     "enemy.morePlaces.many": "{n} autres positions",
@@ -253,6 +255,8 @@
     "threat.shoulder.many": "Missiles portables, {n} positions",
     "threat.radar.one": "Radar de veille",
     "threat.radar.many": "{n} radars de veille",
+    "threat.ship.one": "Navire",
+    "threat.ship.many": "Navires, {n} positions",
     "threat.sees": "voit à {range}",
     "threat.onSite": "Sur l’objectif",
 
