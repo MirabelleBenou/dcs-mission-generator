@@ -150,7 +150,8 @@ export class View {
     this.renderer.addPiece(piece);
     this.renew(piece);
     this.writeNotes();
-    this.redraw();
+    // around the table, the ground is only made ready: nobody sees it yet
+    if (this.camera.mode === 'unit' || touches(piece, this.place.ground.table, (TABLE_M + PIECE_M) / 2)) this.redraw();
   }
 
   lose(piece) {
@@ -316,7 +317,7 @@ export class View {
   /** What one looks at stays in the middle of what they leave. */
   leaveRoom() {
     const { top, bottom } = this.wordsOver(), { classList } = this.element, isBeside = this.unfolded && classList.contains('mg-3d-low');
-    this.camera.leave((bottom - top) / 2, isBeside && !this.card.hidden ? this.card.offsetWidth / 2 : 0);
+    return this.camera.leave((bottom - top) / 2, isBeside && !this.card.hidden ? this.card.offsetWidth / 2 : 0);
   }
 
   /** What was just taken in hand comes up from under the bar, as far as the top leaves room. */
@@ -336,8 +337,9 @@ export class View {
   /** The messages of the page go above the words at the bottom. */
   writeBottom() {
     root.style.setProperty('--mg-3d-height', `${this.bottom.offsetHeight}px`);
-    if (this.camera?.frame) this.leaveRoom();
-    this.redraw();
+    if (!this.camera?.frame) return;
+    if (this.leaveRoom()) this.redraw();
+    else this.writeAround();                                             // the names alone may have more room, or less
   }
 
   // ---- what is done in it

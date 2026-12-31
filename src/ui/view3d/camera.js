@@ -63,12 +63,14 @@ export class Camera {
   /**
    * The words leave another part of the picture: what one looks at is in its middle. What was shown comes along; but once a hand has been
    * there, the ground stays where that hand left it.
+   * @returns {boolean}  is another picture needed?
    */
   leave(lift, aside = 0) {
-    if (Math.abs(lift - this.lift) < 1 && aside === this.aside) return;
+    if (Math.abs(lift - this.lift) < 1 && aside === this.aside) return false;
     const before = this.middle, change = () => Object.assign(this, { lift, aside });
     if (this.byHand && this.mode === 'table' && !this.journey) this.holding(before, change, before);
     else change();
+    return true;
   }
 
   /** @param {number} width @param {number} height @param {number} [aside]  how far to the right of the middle one looks, in pixels */
