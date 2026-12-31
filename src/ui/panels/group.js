@@ -51,7 +51,7 @@ export function groupPanel(app, generator) {
       body: [whyList(reasonsOf(app.store, group))] }),
     ...(isFlight ? [flightSection, supportSection, startSection, loadCard, loadSection, liverySection, radioSection, fittingsSection] : [])
       .map(part => part(app, group)),
-    category !== 'static' && routeSection(app, group),
+    category !== 'static' && routeSection(app, group, generator),
     category !== 'static' && tasksSection(app, group),
     category === 'ship' && shipSection(app, group),
     ['vehicle', 'ship'].includes(category) && group.units.length > 1 && formationSection(app, group),

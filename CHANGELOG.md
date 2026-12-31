@@ -17,13 +17,24 @@ The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The
 Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
 
 - **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator
-  starts from any base, and its columns drive anywhere. On Germany, one road in five that we had was none for DCS: they are gone, with 283
+  starts from any base, and its columns drive anywhere. On Germany, one road in five that we had was none for DCS: they are gone, with 281
   bridges that stood on them.
 - **The way of a column is the one that DCS will take.** Of ten ways that DCS found by itself, eight are the same as ours to 1 %; four of
   them were before. On the two others, in Germany, DCS leaves out a turn and drives 6 % further than we say.
 - One-way roads are only driven one way. Columns start, meet the players and end on roads; they go by tracks when nothing else leads there.
-- 625 viaducts of the game are bridges, with their true length: they can be the objective of a strike. None has been destroyed in DCS yet.
+- 730 viaducts of the game are bridges, with their true length: they can be the objective of a strike. None has been destroyed in DCS yet.
 - Buildings are looked for around the towns where some are known: on Syria, those around Homs.
+Radar aircraft and tankers in the generator:
+
+- "Other AI flights" has two boxes, "Radar aircraft" and "Tanker". The draw puts them on the side of the players, more than 80 km from the
+  known enemy and out of reach of its defences, in a circuit along the front, in place as the mission starts. Each box says which type of
+  the year and of the country comes, or why none does. The tanker has a boom or a basket for the flights of the mission; there are two when
+  both are needed. They go away with the next draw unless somebody holds them, and the enemy's briefing knows nothing of them.
+- When a flight goes beyond its fuel, a button adds a tanker to the same draw: nothing else moves.
+- The route of a plane that a tanker of its side can serve has a box, "Go by the tanker". Once ticked, the route goes along its circuit
+  (points `AAR` and `AAR-2`) with the refuelling task, and the hours follow. The next draw leaves such a flight its tanker.
+- The tool of the flights puts a tanker or a radar aircraft of the AI in a circuit, as the templates do: they used to leave at 1,000 m
+  without one, and two tankers had the same TACAN channel.
 
 Choosing a stand on the plan of the airfield:
 

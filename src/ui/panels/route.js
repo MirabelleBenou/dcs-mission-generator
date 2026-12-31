@@ -1,5 +1,6 @@
 /** The route of a group: its points in a table; on the map they are dragged. */
 import { hasGround } from '../../core/ground.js';
+import { refuelPart } from './fuel.js';
 import { MARCH_FORMATIONS, NEAR_ROAD_M, USUAL, roadLegs } from '../../core/route.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
@@ -12,8 +13,11 @@ import { distanceText, heightField, speedField } from '../units.js';
 const MOST_ALTITUDE_M = 30000;
 const DETOUR = 3;
 
-/** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
-export function routeSection(app, group) {
+/**
+ * @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group
+ * @param {import('./order.js').Generator} generator
+ */
+export function routeSection(app, group, generator) {
   const { route, category } = group, legs = roadLegs(route, app.terrain), long = legs.reduce((sum, { lengthM }) => sum + lengthM, 0);
   const ground = category === 'vehicle', moves = route.length > 1;
   return section({ id: 'group.route', title: t('route.title'), summary: moves ? distanceText(long) : t('route.stays'), body: [
@@ -21,6 +25,7 @@ export function routeSection(app, group) {
       onChange: follow => act(app, 'set_road_mode', { groupId: group.id, follow }, 'op.roads') }),
     moves && pointsTable(app, group, legs),
     addButton(app, moves),
+    ...refuelPart(app, group, generator),
     ...roadNotes(legs, app.terrain),
     note(t(adding(app) ? 'route.adding' : moves ? 'route.help' : 'route.none')),
   ].filter(Boolean) });

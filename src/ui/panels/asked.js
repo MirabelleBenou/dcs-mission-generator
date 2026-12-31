@@ -285,7 +285,9 @@ function askedOf({ type, count, airfieldId, crew }, role) {
 export function engineOrder(asked, state) {
   const { startS } = clock(state), chosen = chosenObjective(state);
   const there = flightsThere(state, asked.side).map(({ id }) => ({ groupId: id })), isAsked = !there.length;
-  const form = isAsked ? { ...asked, flights: withAircraft(asked.flights, settingOf(state, asked), loadTables()) } : asked;
+  const { awacs, tanker, ...rest } = asked, posts = { ...(awacs && { awacs }), ...(tanker && { tanker }) };
+  const form = { ...rest, ...posts,
+    ...(isAsked && { flights: withAircraft(asked.flights, settingOf(state, asked), loadTables()) }) };
   return {
     genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
     sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
@@ -294,7 +296,7 @@ export function engineOrder(asked, state) {
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
     // in close support, our troops are the matter itself
-    extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly && form.genre !== 'support' },
+    extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly && form.genre !== 'support', ...posts },
     // what each card becomes is noted once it is drawn: `withPlaces`
     form: { ...form, flights: form.flights.map(({ placed, ...card }) => card) },
   };

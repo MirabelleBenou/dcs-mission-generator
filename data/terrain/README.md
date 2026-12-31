@@ -73,7 +73,7 @@ On Germany, with `--theatre GermanyCW`, the main roads are `motorway motorway_st
 - **What it costs to drive** is written on each edge: it is a length in metres, whatever the kind of road. DCS takes the shortest way.
 - **The lines run past their nodes**, by 40 m or so: they are cut where they meet, or every way would be a tenth too long.
 - **Not taken**: taxiways, the borders of aprons, and what the file calls `vpp_…`.
-- **Bridges**: one of the first file that no road or railway goes by within 90 m is left out (5 roads and 1 railway on the Caucasus, 283 roads on Germany, 2 on Syria). They had been read where the F10 map draws a road that DCS has not.
+- **Bridges**: one of the first file that no road or railway goes by within 90 m is left out (5 of a road and 1 of a railway on the Caucasus, 281 and 2 on Germany, 2 of a road on Syria). They had been read where the F10 map draws a road that DCS has not.
 
 | | roads | tracks | main roads | roads of DCS that the file of before had |
 |---|---|---|---|---|
