@@ -7,6 +7,7 @@ import { distance } from './geo.js';
 import { followers, isSameMhz, misheard, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
 import { isAircraft } from './kinds.js';
+import { hasStood, neverStood, placesOnDeck, triedOn } from './deck-places.js';
 import { deckTakes, shipInfo } from './hulls.js';
 import { LANDS } from './route.js';
 import { shortRunwayM } from './runways.js';
@@ -106,17 +107,43 @@ export function padNotFriendly({ state, ours }) {
   });
 }
 
-/** A flight on a deck, or coming down on one, that does not take it. A type that our tables do not know may be one that the deck takes. */
+/** The type of each ship of the mission, by the id of its unit. */
+const shipsOf = (state) => new Map(groups(state).filter(({ category }) => category === 'ship')
+  .flatMap(({ units }) => units.map(({ id, type }) => [id, type])));
+
+/**
+ * A flight on a deck, or coming down on one, that does not take it, or where DCS put none of its type when it was tried (`never`); or one
+ * with a number that DCS knows no place for (`number`). A type that our tables do not know may be one that the deck takes.
+ */
 export function wrongDeck({ state, tables }) {
-  const fleet = groups(state).filter(({ category }) => category === 'ship'),
-    ships = new Map(fleet.flatMap(({ units }) => units.map(({ id, type }) => [id, type])));
+  const ships = shipsOf(state);
   if (!ships.size) return [];
   return flightsOf(groups(state)).flatMap((group) => {
     const decks = [...new Set(group.route.map(({ padUnitId }) => ships.get(padUnitId)))].filter((ship) => shipInfo(tables, ship)),
       types = [...new Set(group.units.map(({ type }) => type))].filter((type) => typeInfo(tables, group.category, type));
     const refusing = (type) => decks.filter((ship) => !deckTakes(tables, ship, group.category, type)),
-      wrong = types.flatMap((type) => refusing(type).map((ship) => ({ type, ship })));
-    return wrong.length ? [{ params: { name: group.name, ...wrong[0] }, refs: [groupRef(group)] }] : [];
+      wrong = types.flatMap((type) =>
+        refusing(type).map((ship) => ({ type, ship, ...(neverStood(tables, ship, type) && { why: 'never' }) }))),
+      [first] = wrong.length ? wrong : wrongNumbers(tables, group, ships.get(group.route[0]?.padUnitId));
+    return first ? [{ params: { name: group.name, ...first }, refs: [groupRef(group)] }] : [];
+  });
+}
+
+/** The aircraft whose number is that of no place of the deck, for a type that was seen there: DCS left those out. */
+function wrongNumbers(tables, { category, units }, ship) {
+  const { numbers } = ship ? placesOnDeck(tables, ship, category) : {};
+  return units.filter(({ type, stand }) => numbers && stand !== null && hasStood(tables, ship, type) && !numbers.includes(stand))
+    .map(({ type, stand }) => ({ type, ship, stand, why: 'number' }));
+}
+
+/** Helicopters that somebody put on a deck where nobody saw their type stand: a larger one was left out of some of them. */
+export function untriedDeck({ state, tables, ours }) {
+  const ships = shipsOf(state);
+  return flightsOf(ours).filter(({ category }) => category === 'helicopter').flatMap((group) => {
+    const ship = ships.get(group.route[0]?.padUnitId),
+      { type } = group.units[0] ?? {};
+    if (!shipInfo(tables, ship) || !typeInfo(tables, group.category, type) || triedOn(tables, ship, type)) return [];
+    return [{ params: { name: group.name, type, ship }, refs: [groupRef(group)] }];
   });
 }
 

@@ -12,7 +12,8 @@ import { refusalText } from '../../refusals.js';
 import { keepOpen } from '../../rp.js';
 import { groupTitle } from '../../titles.js';
 import { standsOfFlight } from '../../stand_plan/model.js';
-import { openStandPlan, planName } from '../../stand_plan/window.js';
+import { hasDeckPlan, planName } from '../../stand_plan/places.js';
+import { openStandPlan } from '../../stand_plan/window.js';
 import { sideName } from '../../words.js';
 import { act, tryTo } from '../run.js';
 import { hourField, hourOf } from './hours.js';
@@ -143,6 +144,7 @@ function startBody(app, group) {
       options: [...strange, ...lists.filter(({ options }) => options.length)],
       onChange: base => tryTo(app, 'apply_batch', { label: 'op.start', operations: toBase(group, base) }, 'op.start') }),
     way === 'parking' && first.padUnitId === null && standFields(app, group, set),
+    way === 'parking' && hasDeckPlan(app.store.state, group) && deckFields(app, group),
     way === 'ground' && numberField({ label: t('units.heading'), name: 'start.heading',
       value: Math.round(units[0].headingDeg) % 360, min: 0,
       max: 359, unit: '°', bare: true, onChange: headingDeg => set({ start: first.type, headingDeg }) }),
@@ -198,10 +200,7 @@ function standFields(app, group, set) {
   const byName = new Intl.Collator('en', { numeric: true }).compare;
   const free = answer.stands.filter(({ takenBy }) => takenBy === null || takenBy === group.id).map(({ name }) => name);
   const names = [...new Set(free)].sort(byName), all = units.map(({ stand }) => stand);
-  // focus goes back to the button that opened the plan, which has been written again meanwhile
-  const open = (i, name) => openStandPlan(app, group.id, i, () => document.querySelector(`.mg-panel [name="${name}"]`)?.focus());
-  const whole = el('div', { class: 'mg-standopen' }, button({ label: planName(airbaseName(app.store.state, airbaseId)), icon: 'map',
-    name: 'start.plan', onClick: () => open(0, 'start.plan') }));
+  const open = (i, name) => openPlan(app, group, i, name), whole = planButton(app, group, airbaseName(app.store.state, airbaseId));
   if (units.length > names.length || all.includes(null)) return el('div', {}, note(t('start.stands.none')), whole);
   const field = app.store.terrain.airfields.find(({ id }) => id === airbaseId);
   // the others keep the very stand they are on, when two have one name
@@ -213,6 +212,19 @@ function standFields(app, group, set) {
       onChange: stand => choose(i, stand), options: [...new Set([unit.stand, ...names])].map(value => ({ value, label: value })) }),
     el('button', { type: 'button', class: 'mg-button', name: `start.plan.${i}`, 'aria-label': t('start.stand.plan.of', { n: i + 1 }),
       onclick: () => open(i, `start.plan.${i}`) }, t('start.stand.plan'))))), whole);
+}
+
+/** Opens the plan. Focus goes back to the button that did, which has been written again meanwhile. */
+const openPlan = (app, group, i, name) => openStandPlan(app, group.id, i,
+  () => document.querySelector(`.mg-panel [name="${name}"]`)?.focus());
+const planButton = (app, group, base) => el('div', { class: 'mg-standopen' }, button({ label: planName(base), icon: 'map',
+  name: 'start.plan', onClick: () => openPlan(app, group, 0, 'start.plan') }));
+
+/** The place of each aircraft on its deck, and the plan where they are chosen. */
+function deckFields(app, group) {
+  const { units, route: [{ padUnitId }] } = group, ship = groupOfUnit(app.store.state, padUnitId).units.find(({ id }) => id === padUnitId);
+  const said = units.map(({ stand }, i) => t(stand === null ? 'start.deck.next' : 'start.deck.place', { n: i + 1, stand })).join(' · ');
+  return el('div', {}, note(said), planButton(app, group, ship.name));
 }
 
 /** Where a base of the list stands: the lists are the bases of the side, the neutral ones, the pads and the decks, in this order. */

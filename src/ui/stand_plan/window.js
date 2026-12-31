@@ -1,6 +1,7 @@
 /**
- * The window where the stand of an aircraft is chosen on the plan of its airfield. A tap on a free stand that is big enough gives it to
- * the aircraft, by `set_start`: one gesture, one « Undo », and the others of the flight keep theirs.
+ * The window where the stand of an aircraft is chosen on the plan of its airfield, or its place on the deck of its ship. A tap on a free
+ * stand that is big enough gives it to the aircraft, by `set_start`: one gesture, one « Undo », and the others of the flight keep theirs.
+ * What the two have of their own is in places.js.
  */
 import { loadTables } from '../../core/tables.js';
 import { groupById } from '../../core/views.js';
@@ -8,19 +9,13 @@ import { el, rewrite } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, openWindow } from '../kit.js';
 import { hourOf } from '../panels/equipment/hours.js';
-import { airbaseName } from '../panels/equipment/words.js';
 import { tryTo } from '../panels/run.js';
-import { plansAddress } from '../rp.js';
 import { groupTitle } from '../titles.js';
-import { planOf } from './chart.js';
 import { standMap, standMark } from './map.js';
-import { standsBeside, standsSeen, standsToTake } from './model.js';
+import { placeOf } from './places.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const PARKS = ['parkingCold', 'parkingHot'];
-
-/** « Plan de Rayak », « Plan d’Akrotiri ». @param {string} base */
-export const planName = base => t(/^[AEIOUÀÂÉÈÊÎÔÛ]/i.test(base) ? 'standPlan.ofVowel' : 'standPlan.of', { base });
 
 /** Who else has this stand, and from when. */
 function holderText(store, id) {
@@ -35,7 +30,7 @@ function standText(store, category, { stand, kind, n, holders }) {
   return [t('standPlan.stand', { stand: stand.name }),
     stand.sheltered && t('standPlan.sheltered'),
     (kind === 'own' || kind === 'flight') && t('standPlan.ofAircraft', { n }),
-    kind === 'free' && t('standPlan.free'), why,
+    kind === 'free' && t('standPlan.free'), kind === 'next' && t('deckPlan.next'), why,
     holders.length > 0 && t('standPlan.taken', { names: holders.map(id => holderText(store, id)).join(', ') })]
     .filter(Boolean).join(' · ');
 }
@@ -57,19 +52,19 @@ function legend(category, seen) {
   const has = kind => seen.some(one => one.kind === kind);
   return [item(of('own'), t('standPlan.key.own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
     item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), t('standPlan.key.taken')),
+    has('next') && item(of('next'), t('deckPlan.key.next')),
     has('small') && item(of('small'), t(`standPlan.key.small.${category}`)),
     seen.some(({ stand }) => stand.sheltered) && item(of('free', null, true), t('standPlan.sheltered'))];
 }
 
 /**
  * @param {import('../app.js').App} app
- * @param {number} groupId  a flight that starts on a stand of an airfield
+ * @param {number} groupId  a flight that is parked on an airfield, or on a ship whose deck has a plan
  * @param {number} [first]  the aircraft whose stand is chosen
  * @param {() => void} [onClose]
  */
 export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
-  const { store } = app, flight = () => groupById(store.state, groupId), airbaseId = flight().route[0].airbaseId;
-  const base = airbaseName(store.state, airbaseId), { category } = flight();
+  const { store } = app, flight = () => groupById(store.state, groupId), { category } = flight(), place = placeOf(store, flight());
   let index = first, seen = [], viewed = 'all';
   const status = el('p', { class: 'mg-standsaid', role: 'status' });
   const say = text => { status.textContent = text; };
@@ -77,7 +72,7 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   const hint = () => say(t('standPlan.hint', { n: index + 1 }));
 
   const map = standMap({
-    label: t('standPlan.map'),
+    ...place.map, label: t(`standPlan.map.${place.words}`),
     onLook: one => say(says(one)),
     onCrowded: () => say(t('standPlan.closer')),
     onView: mode => {
@@ -88,9 +83,9 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   });
   const aircraft = el('div', { class: 'mg-standwho', role: 'group', 'aria-label': t('standPlan.aircraft') });
   const tools = el('div', { class: 'mg-standtools' }), key = el('ul', { class: 'mg-standkey' });
-  const credit = el('p', { class: 'mg-note mg-standcredit', hidden: true });
+  const credit = el('p', { class: 'mg-note mg-standcredit', hidden: true }), more = el('p', { class: 'mg-note' });
   const beside = button({ label: t('standPlan.beside'), name: 'standPlan.beside', onClick: () => {
-    const stands = standsBeside(context(), flight(), index);
+    const stands = place.beside(context(), flight(), index);
     if (!stands) return say(t('standPlan.noRoom'));
     if (ask(stands)) say(t('standPlan.placed'));
   } });
@@ -99,7 +94,7 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
 
   /** The one operation; a refusal is said here. */
   function ask(stands) {
-    const why = tryTo(app, 'set_start', { groupId, start: flight().route[0].type, airbaseId, stands }, 'op.start');
+    const why = tryTo(app, 'set_start', { groupId, start: flight().route[0].type, ...place.input, stands }, 'op.start');
     if (why) say(why);
     return !why;
   }
@@ -110,7 +105,7 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
       return say(says(one));
     }
     if (one.kind !== 'free') return say(says(one));
-    const stands = standsToTake(context(), flight(), index, one.stand);
+    const stands = place.take(context(), flight(), index, one.stand);
     if (!stands) return say(t('standPlan.noRoom'));
     if (ask(stands)) say(t('standPlan.took', { stand: one.stand.name, n: index + 1 }));
   }
@@ -134,24 +129,26 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   function draw() {
     const now = flight();
     // the flight has gone, or starts elsewhere: an undo, perhaps
-    if (!now || now.route[0].airbaseId !== airbaseId || !PARKS.includes(now.route[0].type)) return shut();
+    if (!now || !place.isStill(now) || !PARKS.includes(now.route[0].type)) return shut();
     index = Math.min(index, now.units.length - 1);
-    seen = standsSeen(context(), now, index);
+    seen = place.seen(context(), now, index);
     map.update(seen, says);
-    const stands = now.units.map(({ stand }) => stand);
+    const stands = now.units.map(({ stand }) => (stand === null ? '—' : place.nameOf(stand)));
     rewrite(aircraft, now.units.length > 1 ? [el('span', { 'aria-hidden': 'true' }, t('standPlan.who')),
       ...now.units.map((unit, i) => el('button', { type: 'button', class: 'mg-button', name: `standPlan.unit.${i}`,
-        'aria-pressed': String(i === index), 'aria-label': t('standPlan.unit', { n: i + 1, stand: stands[i] ?? '—' }),
-        onclick: () => pick(i) }, `${i + 1} · ${stands[i] ?? '—'}`))] : []);
+        'aria-pressed': String(i === index), 'aria-label': t('standPlan.unit', { n: i + 1, stand: stands[i] }),
+        onclick: () => pick(i) }, `${i + 1} · ${stands[i]}`))] : []);
     beside.hidden = now.units.length < 2;
     beside.disabled = !seen.some(({ kind }) => kind === 'own');
     key.replaceChildren(...legend(category, seen).filter(Boolean));
+    more.textContent = place.more?.(context(), now) ?? '';
+    more.hidden = !more.textContent;
     drawTools();
   }
 
   let unsubscribe = () => {}, shut = () => {};
-  const { element, close } = openWindow({ title: planName(base), wide: true,
-    body: [el('div', { class: 'mg-standbar' }, aircraft, tools), map.element, status, key, credit,
+  const { element, close } = openWindow({ title: place.title, wide: true,
+    body: [el('div', { class: 'mg-standbar' }, aircraft, tools), map.element, status, key, more, credit,
       el('p', { class: 'mg-note mg-standkeys' }, t('standPlan.keys'))],
     actions: [beside, button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
     onClose: () => {
@@ -164,10 +161,10 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   draw();
   hint();
 
-  planOf(plansAddress(), store.state.theatre, airbaseId).then(plan => {
+  place.plan().then(plan => {
     if (!element.isConnected) return;
     if (plan) map.setPlan(plan);
-    credit.textContent = t(plan ? 'standPlan.credit' : 'standPlan.none');
+    credit.textContent = place.credit(plan);
     credit.hidden = false;
   });
 }
