@@ -25,6 +25,18 @@ From what DCS World did with our missions. Corrected, not yet seen again in DCS:
 - The briefing warns of power lines when players fly under 150 m.
 - Tasks of the AI seen done in DCS are no longer marked as never seen; the warning of a crowded deck says what DCS did.
 
+Radar aircraft and tankers. None of it has been seen in DCS yet:
+
+- « Air support » in the window of the templates: one tap on the map puts a radar aircraft or a tanker, already going round along the front;
+  a second one shows the other end of its circuit. The aircraft is one of the year and of the side; it may also leave from an airfield.
+- A section « Circuit » on the card of such a flight, whoever made it: axis, length, height, indicated speed, callsign, frequency, TACAN of
+  the tanker, data link, « Invulnerable », « Invisible to the AI », and an escort in one button. A file that is opened is not written again
+  until you change something.
+- The card of a tanker says which flights of its side can take fuel from it, boom or basket, and which could not stay behind it. Two checks
+  warn of a flight that is told to refuel and has no tanker for it, or none that flies at a speed it holds. This comes from what is known
+  of the aircraft, not from DCS, which does not say it; what we do not know is said.
+- The briefing, the packages, the work file, the layers and the map have them, for their own side only.
+
 ## MG-V0.8.0 — 2026-12-31
 
 - In the 3D view, a finger on a name, the scale or a mark counts as a finger on the view, so two fingers slide and zoom wherever they are;

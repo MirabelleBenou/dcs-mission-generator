@@ -26,6 +26,7 @@ const SEA = at(-340000, 0);
 const fleet = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }, { type: 'PERRY' }] };
 /** The fleet as it is put before a case: its group is then 15, its carrier 142. */
 const AFLOAT = ['add_ships', fleet];
+const tanker = { side: 'blue', country: 'USA', type: 'KC-135', from: at(0, 100000), to: at(0, 160000) };
 const depot = { side: 'red', country: 'USSR', type: 'Warehouse', pos: FREE };
 const site = {
   templateId: 'east-sa6',
@@ -103,6 +104,9 @@ export const WORKS = {
   set_ship: { unitId: 101, frequencyMhz: 310, tacan: { channel: 74, band: 'X' }, icls: { channel: 1 }, acls: {}, link4: null },
   set_rescue: { unitId: 101, on: true },
   turn_into_wind: { groupId: 15 },
+  add_support: { ...tanker, tacan: { channel: 52, band: 'Y' } },
+  set_support: { groupId: 12, headingDeg: 45, altM: 7000, speedKmh: 760, tacan: null, dataLink: false },
+  add_escort: { groupId: 12, count: 2 },
   add_unit: { groupId: 3, skill: 'High' },
   set_flight_type: { groupId: 11, type: 'F-15C' },
   set_unit: { unitId: 111, callsign: 'Uzi21', onboard: '42', livery: 'other', name: 'Lead' },
@@ -292,6 +296,37 @@ export const REFUSED = [
   ['set_rescue', 'OUTSIDE_THEATRE', { unitId: 142, on: true }, [['add_ships', { ...fleet, pos: at(-340000, 399900) }]]],
   ['set_rescue', 'NOT_A_SHIP', { unitId: 41, on: true }],
   ['set_rescue', 'NO_RESCUE_TYPE', { unitId: 101, on: true, type: 'Ka-27' }],
+  ['add_support', 'UNKNOWN_TYPE', { ...tanker, type: 'T-1000' }],
+  ['add_support', 'UNKNOWN_COUNTRY', { ...tanker, country: 'Atlantis' }],
+  ['add_support', 'TYPE_NOT_IN_COUNTRY', { ...tanker, type: 'IL-78M' }],
+  ['add_support', 'COUNTRY_ON_OTHER_SIDE', { ...tanker, side: 'red' }],
+  ['add_support', 'NAME_TAKEN', { ...tanker, name: 'Viper' }],
+  ['add_support', 'OUTSIDE_THEATRE', { ...tanker, to: NOWHERE }],
+  ['add_support', 'NOT_FOUND', { ...tanker, start: 'parkingHot', airbaseId: 999 }],
+  ['add_support', 'NOT_A_SUPPORT', { ...tanker, type: 'F-15C' }],
+  ['add_support', 'NO_BEACON', { ...tanker, type: 'E-3A', tacan: { channel: 5, band: 'Y' } }],
+  ['add_support', 'ENDS_TOO_CLOSE', { ...tanker, to: at(0, 101000) }],
+  ['add_support', 'NEED_AIRBASE', { ...tanker, start: 'runway' }],
+  ['add_support', 'NO_STAND', { ...tanker, start: 'parkingCold', airbaseId: 16 }],
+  ['add_support', 'NO_TERRAIN_DATA', { ...tanker, start: 'parkingCold', airbaseId: 16 }],
+  ['add_support', 'AIRBASE_NOT_FRIENDLY', { ...tanker, start: 'parkingCold', airbaseId: 14 }],
+  ['add_support', 'BAD_CALLSIGN', { ...tanker, callsign: 'Nobody1' }],
+  ['set_support', 'NOT_FOUND', { groupId: 999, altM: 5000 }],
+  ['set_support', 'UNKNOWN_TYPE', { groupId: 12, type: 'T-1000' }],
+  ['set_support', 'TYPE_NOT_IN_COUNTRY', { groupId: 12, type: 'IL-78M' }],
+  ['set_support', 'OUTSIDE_THEATRE', { groupId: 12, from: NOWHERE }],
+  ['set_support', 'NOT_A_SUPPORT', { groupId: 11, altM: 5000 }],
+  ['set_support', 'NO_BEACON', { groupId: 15, tacan: { channel: 5, band: 'Y' } }, [
+    ['add_support', { side: 'red', country: 'USSR', type: 'IL-78M', from: at(0, 100000) }],
+  ]],
+  ['set_support', 'ENDS_TOO_CLOSE', { groupId: 12, from: at(0, 100000), to: at(0, 101000) }],
+  ['set_support', 'NO_CIRCUIT', { groupId: 12, headingDeg: 90 }, [
+    ['set_route', { groupId: 12, points: [at(90000, 0), at(70000, 0), at(70000, 30000)].map((pos) => ({ pos })) }],
+    ['add_task', { groupId: 12, index: 3, task: 'switchWaypoint', params: { toIndex: 1 } }],
+  ]],
+  ['add_escort', 'NOT_FOUND', { groupId: 999 }],
+  ['add_escort', 'NOT_A_SUPPORT', { groupId: 11 }],
+  ['add_escort', 'NO_FIGHTER', { groupId: 12, type: 'Su-27' }],
   ['turn_into_wind', 'NOT_FOUND', { groupId: 999 }],
   ['turn_into_wind', 'NOT_A_SHIP', { groupId: 4 }],
   ['turn_into_wind', 'BAD_GROUND', { groupId: 10 }],

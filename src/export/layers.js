@@ -4,6 +4,7 @@ import { Refusal } from '../core/refusal.js';
 import { idOf } from './dice.js';
 import { layersFor } from './f10.js';
 import { pictureOf } from './picture.js';
+import { supportItem } from './support.js';
 import { hasProjection, toLatLon } from './projection.js';
 import { symbolOf } from './things.js';
 import { membersText, theObjective } from './briefing.js';
@@ -55,12 +56,14 @@ function layerOf(picture, words, seed, source) {
     ...seen.flatMap((group) => groupItem('H', words, group)),
     ...friends.flatMap((group) => groupItem('F', words, group)),
   ];
+  const circuits = picture.support.map((one) => supportItem(one, picture.side, (place) => latLonOf(theatre, place)));
   return {
     id: idOf(seed, 'layer'),
     name: words.text('lines', 'work.layer'),
     visible: true,
     source,
-    items: items.map(({ place, ...item }, i) => ({ id: idOf(seed, `item ${i}`), ...item, ...latLonOf(theatre, place) })),
+    items: [...items.map(({ place, ...item }) => ({ ...item, ...latLonOf(theatre, place) })), ...circuits]
+      .map((item, i) => ({ id: idOf(seed, `item ${i}`), ...item })),
   };
 }
 

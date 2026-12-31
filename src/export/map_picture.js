@@ -7,9 +7,11 @@ import { offset } from '../core/geo.js';
 import { markAt, withLetter } from '../core/letters.js';
 import { mainFlightOf } from '../core/team.js';
 import { membersText, withFewFlights } from './briefing.js';
-import { drawnItems } from './f10.js';
+import { drawingsOf, drawnItems } from './f10.js';
 import { together } from './legs.js';
+import { hasProjection, toLatLon } from './projection.js';
 import { pictureOf } from './picture.js';
+import { supportItem } from './support.js';
 import { placesAtStart, placesOnRoute } from './way_names.js';
 import { wellFormed, wordsOf } from './words.js';
 
@@ -72,7 +74,7 @@ export function mapOf(state, { lang = 'fr', ...options }) {
   const objective = objectiveMarks(picture, page),
     threats = threatMarks(picture, page),
     routes = routeMarks(picture, page),
-    drawings = drawingMarks(ours.flatMap(({ made }) => made), page),
+    drawings = drawingMarks([...circuitsOf(picture), ...ours.flatMap(({ made }) => made)], page),
     places = placeMarks(picture, page);
   const land = [ground(options.terrain, frame), roads(options.terrain, frame)],
     marks = [...land, places, threats, drawings, objective, routes, page.labels.marks(), border(picture, page)];
@@ -112,6 +114,10 @@ const drawn = (marks) => {
   const size = `width="${SIZE_PX}" height="${SIZE_PX}" viewBox="0 0 ${SIZE_PX} ${SIZE_PX}"`;
   return `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${marks.flat().join('')}</svg>`;
 };
+
+/** The circuits of our radar aircraft and tankers, drawn as Mission Plan has them. */
+const circuitsOf = ({ theatre, side, support }) => (hasProjection(theatre) ? support : [])
+  .flatMap((one) => drawingsOf(theatre, supportItem(one, side, (place) => toLatLon(theatre, place))));
 
 /** What no word may cover. */
 const marksOf = ({ objective, threats, friends, bases }) => [
