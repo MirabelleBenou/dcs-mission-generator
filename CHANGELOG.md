@@ -16,6 +16,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
 Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
 
+- The year advises: the AI's aircraft list shows the other types with their reason, a role whose weapons come later can be chosen,
+  and so can a later fighter escort or rescue helicopter. A ship's rescue helicopter is now of its own camp first.
 - **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator
   starts from any base, and its columns drive anywhere. On Germany, one road in five that we had was none for DCS: they are gone, with 281
   bridges that stood on them.

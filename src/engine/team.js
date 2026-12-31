@@ -1,6 +1,6 @@
 /** Who does what when several flights work together: the part of each, and what does not go together, which is said and stops nobody. */
 
-import { roleOptions, tooRecent } from '../core/roles.js';
+import { isShut, roleOptions, tooRecent } from '../core/roles.js';
 import { assignment } from '../core/loadouts.js';
 import { roleOf } from '../core/tasks.js';
 import { GENRES } from './genres.js';
@@ -57,13 +57,15 @@ export function readTeam(order, flights, tables) {
     const { type, asked, group } = flight;
     const whyNot = new Map(roleOptions(type, year, tables).map(({ role, why }) => [role, why]));
     const wanted = asked.role ?? roleInMission(flight);
-    const problem = wanted && !group ? whyNot.get(wanted) : null;
+    const problem = wanted && !group && isShut(whyNot.get(wanted)) ? whyNot.get(wanted) : null;
     // a type before its time still does what it was made for
     const possible = [...whyNot].filter(([, why]) => !why).map(([one]) => one);
     const made = possible.length ? possible : [...whyNot].filter(([, why]) => why.code === 'NOT_YET').map(([one]) => one);
-    const role = wanted && (!problem || (!possible.length && made.includes(wanted))) ? wanted : null;
-    if (role && !problem && flight.category === 'plane') taken.add(role);
-    return { flight, role, wanted, problem, can: (one) => made.includes(one) };
+    const role = wanted && !problem ? wanted : null;
+    if (role && flight.category === 'plane') taken.add(role);
+    // asked for, although its weapons come later: it is flown with the first ones
+    const isEarly = Boolean(role) && whyNot.get(role)?.code === 'NOT_YET';
+    return { flight: { ...flight, ...(isEarly && { isEarly }) }, role, wanted, problem, can: (one) => made.includes(one) };
   }).map(({ flight, role, wanted, problem, can }) => {
     const { type } = flight;
     const teamRole = role ?? bestRole(order, flight, { taken, can });
@@ -106,11 +108,11 @@ export function withSomebodyToLead({ flights, others }) {
 }
 
 /** What a new flight has that is not of that year, its model or else its weapons, and one that nothing arms. */
-function sayOfItsTime({ type, category, group, teamRole }, { year, tables, say }) {
+function sayOfItsTime({ type, category, group, teamRole, isEarly }, { year, tables, say }) {
   if (isUnarmed(tables, type)) say('UNARMED', { type });
   if (group) return;
   const model = tooRecent(type, year, tables);
-  const { loadout } = assignment(tables, { category, type, role: CORE_ROLES[teamRole], year });
+  const { loadout } = assignment(tables, { category, type, role: CORE_ROLES[teamRole], year, anyYear: isEarly });
   if (model) say('AIRCRAFT_TOO_RECENT', { type, year: model });
   else if (loadout?.from > year) say('WEAPONS_TOO_RECENT', { type, year: loadout.from });
 }

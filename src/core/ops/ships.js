@@ -5,7 +5,7 @@ import { asUntouched, findGroup, findUnit, freeName, mapUnits, saveGroup, usedNa
 import { deedOf, entriesOf, withEntries } from '../entries.js';
 import { offset } from '../geo.js';
 import { pointsOf, putRoute, waypoint } from '../route.js';
-import { rescueOf, rescueTypesFor, withStation } from '../rescue.js';
+import { rescueChoicesFor, rescueOf, rescueTypesFor, withStation } from '../rescue.js';
 import { BEACONS, BEACON_IDS } from '../ships.js';
 import { groupById } from '../views.js';
 import { Refusal } from '../refusal.js';
@@ -72,14 +72,16 @@ export const setRescue = defineOp({
     REFUSALS.notFound,
     REFUSALS.outside,
     NOT_A_SHIP,
-    { code: 'NO_RESCUE_TYPE', when: 'this country has no such helicopter in that year, or not that one; `types` gives those that it has' },
+    { code: 'NO_RESCUE_TYPE', when: 'this country has no such helicopter, or none of that year and none is named; '
+      + '`types` gives those that it has' },
   ],
   returns: { groupId: 'id of the helicopter, or null' },
   run(ctx, { unitId, on, type, name = 'Plane guard', byDraw = false }) {
     const { side, country } = shipOf(ctx.state, unitId),
       now = rescueOf(ctx.state, unitId);
-    const types = rescueTypesFor(ctx.state, ctx.tables, unitId),
-      wanted = type ?? types[0];
+    // without a type, one of the year; a later one is for whoever names it
+    const types = rescueChoicesFor(ctx.state, ctx.tables, unitId),
+      wanted = type ?? rescueTypesFor(ctx.state, ctx.tables, unitId)[0];
     if (on && !types.includes(wanted)) throw new Refusal('NO_RESCUE_TYPE', { country, type: type ?? null, types });
     const same = on && now !== null && (type === undefined || groupById(ctx.state, now).units[0].type === type);
     if (same || (!on && now === null)) return { state: ctx.state, changed: [], groupId: now };

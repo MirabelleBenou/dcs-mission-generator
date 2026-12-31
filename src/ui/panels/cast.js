@@ -5,7 +5,7 @@
  * @typedef {import('./cards.js').Card} Card
  * @typedef {{ genre: string, side: 'blue' | 'red', year: number, seed: string }} Setting  what the aircraft are cast for
  */
-import { flightRole, roleOptions, tooRecent } from '../../core/roles.js';
+import { flightRole, mayHave, roleOptions, tooRecent } from '../../core/roles.js';
 import { createRandom, pick } from '../../engine/random.js';
 import { SUPPORTS, isPiloted, isSupport, onlyThose, supportOf } from './cards.js';
 
@@ -172,7 +172,9 @@ export function recast(before, after, tables) {
   const left = onlyThose(flights, card => isPiloted(card) || (castFor(card.role, setting, tables).length > 0 && !isLost(card)));
   // the same draw casts the same aircraft: what it had chosen stays with it
   const isSameCast = ['side', 'year', 'seed'].every(name => before.setting[name] === setting[name]);
-  const stays = card => card.type && (card.cast ? isSameCast : isSameSide) && canFly(card.type, card.role, setting.year, tables);
+  // one that the author chose stays whatever the year: DCS alone says no
+  const stays = card => card.type && (card.cast ? isSameCast && canFly(card.type, card.role, setting.year, tables)
+    : isSameSide && mayHave(card.type, card.role, setting.year, tables));
   const next = left.map((card, i) => (isPiloted(card) ? pilotedNow(card, isEscortedIn(left)(card, i), setting, tables) : card));
   left.forEach((card, i) => {
     if (isPiloted(card) || stays(card)) return;

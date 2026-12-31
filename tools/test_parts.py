@@ -23,6 +23,7 @@ PARTS = ['''
     panels/test_search.py
     panels/test_shared_frequency.py
     panels/test_stand_plan.py
+    panels/test_year_advice.py
     panels/test_tasks.py
     panels/test_theatres.py
     panels/test_training.py

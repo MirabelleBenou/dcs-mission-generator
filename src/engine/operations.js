@@ -341,6 +341,7 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   const role = isAi ? roleOfAi(world.tables, flight) : flight.role;
   const index = push('add_flight', {
     side, country: world.mission.countryOf(side), type: flight.type, count: flight.count, player: !isAi, role,
+    ...(flight.isEarly && { anyYear: true }),
     ...start, ...(isAi && { startS }), name, route: points,
     meta: { source: 'generated', role: 'flight', slot: flight.slot, site: name,
       why: whyRoute(flight, scene.objective, world.order.startS) },

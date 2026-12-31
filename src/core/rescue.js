@@ -27,16 +27,24 @@ const UNKNOWN_HULL_M = [250, 40];
 /** Somebody may have moved a point a little: it is still told as it was. */
 const ON_STATION_M = 50;
 
-/** The helicopters that a country of that year has for it, the usual one first. */
+const OF_THE_EAST = new Set(['Ka-27', 'Mi-8MT']);
+
+/** The helicopters that a country of that year has for it, the usual one first: that of its own camp. */
 export function rescueTypes(tables, country, year) {
+  const isEast = Object.values(tables.countries.sides).some(({ red }) => red.includes(country));
+  const isOfCamp = type => OF_THE_EAST.has(type) === isEast;
   return Object.entries(tables.ships.rescue)
     .filter(([type, from]) => from <= year && countryHas(tables, country, 'helicopter', type))
-    .map(([type]) => type);
+    .map(([type]) => type)
+    .sort((a, b) => isOfCamp(b) - isOfCamp(a));
 }
 
 /** The same for a ship of the mission. */
 export const rescueTypesFor = (state, tables, unitId) =>
   rescueTypes(tables, groupOfUnit(state, unitId)?.country, Number(clock(state).date.slice(0, 4)));
+
+/** Those that its author may choose: of any year. */
+export const rescueChoicesFor = (state, tables, unitId) => rescueTypes(tables, groupOfUnit(state, unitId)?.country, Infinity);
 
 /** The id of the group that guards a ship, or null. */
 export function rescueOf(state, unitId) {

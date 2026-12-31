@@ -3,6 +3,7 @@ import { clientsOf } from '../../../core/refuelling.js';
 import { indicatedKt, postOf, supportOf, supportTypes, trueKmh } from '../../../core/support.js';
 import { freeTacan } from '../../../core/support-place.js';
 import { escortTypes } from '../../../core/ops/support.js';
+import { roleOptions } from '../../../core/roles.js';
 import { loadTables } from '../../../core/tables.js';
 import { groupById } from '../../../core/views.js';
 import { el } from '../../dom.js';
@@ -11,7 +12,7 @@ import { button, field, note, numberField, section, segmented, select, tick } fr
 import { typeName } from '../../names.js';
 import { groupTitle } from '../../titles.js';
 import { distanceText, heightField, heightText, wayField } from '../../units.js';
-import { bearing, bothWays, number } from '../../words.js';
+import { anyTypeName, bearing, bothWays, number } from '../../words.js';
 import { act, tryTo } from '../run.js';
 import { callsignFields } from './callsign.js';
 
@@ -126,10 +127,25 @@ function escortFields(app, group, { escortIds }) {
   const { state } = app.store;
   if (escortIds.length)
     return [el('p', { class: 'mg-note' }, t('support.escort'), ' ', ...escortIds.map(id => link(app, groupById(state, id))))];
-  const [fighter] = escortTypes({ state, tables: loadTables() }, group);
-  if (!fighter) return [note(t('support.escort.none'))];
-  return [button({ label: t('support.escort.add'), icon: 'escort', name: 'support.escort',
-    onClick: () => act(app, 'add_escort', { groupId: group.id, name: t('support.escort.name', { name: group.name }) }, 'op.addEscort') })];
+  const tables = loadTables(), usual = escortTypes({ state, tables }, group).map(one => one.type);
+  const others = escortTypes({ state, tables }, group, { anyYear: true }).map(one => one.type).filter(one => !usual.includes(one));
+  let [type] = [...usual, ...others];
+  if (!type) return [note(t('support.escort.none'))];
+  const year = Number(clock(state).date.slice(0, 4));
+  const reason = one => {
+    const [, model, until] = tables.serviceYears.aircraft[one];
+    if (model > year) return t('order.ship.why.since', { from: model });
+    if (until !== null && until < year) return t('order.ship.why.until', { until });
+    return t('order.role.NOT_YET', roleOptions(one, year, tables).find(option => option.role === 'escort').why.params);
+  };
+  const some = (key, options) => options.length > 0 && { group: t(key), options };
+  const dated = value => t('order.ship.dated', { ship: anyTypeName(value), why: reason(value) });
+  const lists = [some('order.planes', usual.map(value => ({ value, label: anyTypeName(value) }))),
+    some('order.type.others', others.map(value => ({ value, label: dated(value) })))];
+  return [select({ label: t('flight.type'), name: 'support.escort.type', value: type, options: lists.filter(Boolean),
+    onChange: value => { type = value; } }),
+  button({ label: t('support.escort.add'), icon: 'escort', name: 'support.escort', onClick: () =>
+    act(app, 'add_escort', { groupId: group.id, type, name: t('support.escort.name', { name: group.name }) }, 'op.addEscort') })];
 }
 
 const link = ({ session }, group) => el('button', { type: 'button', class: 'mg-link',

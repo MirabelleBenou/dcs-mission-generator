@@ -1643,6 +1643,8 @@
  "order.role.NO_TASK": "not for this aircraft",
  "order.role.NO_WEAPON": "no weapon for it",
  "order.role.NOT_YET": "no weapon before {year}",
+"order.role.early": "Its weapons for this role date from {year}. You can choose it: the flight carries the first ones.",
+"order.type.others": "Other aircraft",
  "order.crew.ai": "AI",
  "order.crew.nobody": "No flight has a player: nobody will be able to take a seat in the mission.",
  "order.farp": "Forward pad if our airfields are too far",

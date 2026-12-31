@@ -7,6 +7,7 @@ import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { clientsOf, fitOf, outOfReach, takesWith } from '../../../src/core/refuelling.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { indicatedKt, supportOf, supportTypes, supports, trueKmh } from '../../../src/core/support.js';
+import { escortTypes } from '../../../src/core/ops/support.js';
 import { supportInput } from '../../../src/core/support-place.js';
 import { groupById, rawGroup, tasksAt } from '../../../src/core/views.js';
 import { handMadeTerrain, smallMission, tables, textsOf } from './helpers.js';
@@ -235,6 +236,16 @@ test('fighters of the year go with it, behind it, and are known as its escort', 
   assert.deepEqual([task.params.targetId, task.params.targets], [groupId, ['planes']]);
   near(distance(group.route[0], groupById(box.state, groupId).route[0]), 3354);
   assert.deepEqual(box.support(groupId).escortIds, [escort]);
+});
+
+test('a fighter of a later year goes along when it is named; without a name, one of the year', async () => {
+  const box = await aMission(), { groupId } = box.puts(TANKER), group = groupById(box.state, groupId);
+  const usual = escortTypes(box.ctx(), group).map((one) => one.type);
+  const later = escortTypes(box.ctx(), group, { anyYear: true }).map((one) => one.type).filter((one) => !usual.includes(one));
+  assert.ok(later.includes('F-16C_50'), later.join());
+  const { groupId: escort } = box.does('add_escort', { groupId, type: 'F-16C_50' });
+  assert.equal(groupById(box.state, escort).units[0].type, 'F-16C_50');
+  assert.equal(groupById(box.state, escort).task, 'Escort');
 });
 
 test('a boom serves a receptacle and a basket a probe; what nobody knows is said as such', () => {
