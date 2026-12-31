@@ -13,6 +13,18 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+Radar aircraft and tankers in the generator:
+
+- "Other AI flights" has two boxes, "Radar aircraft" and "Tanker". The draw puts them on the side of the players, more than 80 km from the
+  known enemy and out of reach of its defences, in a circuit along the front, in place as the mission starts. Each box says which type of
+  the year and of the country comes, or why none does. The tanker has a boom or a basket for the flights of the mission; there are two when
+  both are needed. They go away with the next draw unless somebody holds them, and the enemy's briefing knows nothing of them.
+- When a flight goes beyond its fuel, a button adds a tanker to the same draw: nothing else moves.
+- The route of a plane that a tanker of its side can serve has a box, "Go by the tanker". Once ticked, the route goes along its circuit
+  (points `AAR` and `AAR-2`) with the refuelling task, and the hours follow. The next draw leaves such a flight its tanker.
+- The tool of the flights puts a tanker or a radar aircraft of the AI in a circuit, as the templates do: they used to leave at 1,000 m
+  without one, and two tankers had the same TACAN channel.
+
 Choosing a stand on the plan of the airfield:
 
 - A flight that starts on a parking has a button « Plan » for its airfield and for each aircraft. The plan, from DCS Airfield Charts,
