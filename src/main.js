@@ -4,6 +4,8 @@ import { createApp } from './ui/app.js';
 import { layersOutput, missionPlanOutput, mizOutput, packageOutput, packagesOutput } from './ui/finish.js';
 import { briefingOutput } from './ui/hand_over.js';
 import { blankMap } from './ui/home.js';
+import { followEvent } from './ui/event.js';
+import { handInSection } from './ui/hand_in.js';
 import { embeddedTexts, useLanguage } from './ui/i18n.js';
 import { keepWork } from './ui/keep.js';
 import { followDrawings } from './ui/map/drawings.js';
@@ -32,12 +34,15 @@ import { followTerrain } from './ui/terrain.js';
 import { trainingOutput } from './ui/training.js';
 import { useUnits } from './ui/units.js';
 import { view3d } from './ui/view3d/command.js';
+import { createReadyRoom } from './ui/ready_room.js';
 
 const USUAL_THEATRE = 'Syria';
 const build = globalThis.MG_BUILD;
 const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
 const index = globalThis.MG_DATA['data/terrain/index.json'], others = Object.keys(index).filter(theatre => theatre !== USUAL_THEATRE);
 const bare = Object.keys(loadTables().bareMaps.maps);
+// read before anything else touches the address
+const room = createReadyRoom({ location, history, fetch: (...what) => fetch(...what) });
 
 prepareMap({ theatres: [USUAL_THEATRE, ...others], bare, texts, pictogram: build.pictogram });
 searchBy(pageSearch);
@@ -47,9 +52,11 @@ mapReady().then(async () => {
   const app = createApp({ sayRefusal, pickTarget });
   const terrain = followTerrain(app, { index, bare, usual: USUAL_THEATRE });
   const keeper = keepWork(app), generator = createGenerator(app, terrain);
+  const event = followEvent(app, { room, keeper, generator });
   const shell = buildShell(app, {
     build,
-    status: [terrain, keeper],
+    status: [event, terrain, keeper],
+    handIn: opened => handInSection(opened, room),
     panels: [missionPanel({ keeper, generator }), triggersPanel, settingsPanel, briefingPanel],
     starts: [generator.start, blankMap, openFile(keeper)],
     tools: [chooseTool, unitTool, templateTool, buildingTool, targetTool, flightTool, supportTool],
@@ -70,5 +77,6 @@ mapReady().then(async () => {
   onSymbols(shell.render);
   await keeper.start();
   shell.render();
+  event.arrive();
   globalThis.missionGenerator = app;       // for the console and the tests of the page
 });

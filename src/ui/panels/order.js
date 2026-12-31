@@ -32,6 +32,8 @@ const BUTTON = 'generate';
  * @property {(app: import('../app.js').App) => Node} render
  * @property {(app: import('../app.js').App) => HTMLElement[]} foot
  * @property {() => void} open
+ * @property {() => string} period  that of the order as the form shows it
+ * @property {(changes: Object) => void} prepare  shows the order of the open mission, with this said; nothing is drawn
  * @property {(groupId: number) => void} another   draws one group of the last draw again
  * @property {() => void} fromPad   draws the last order again, its helicopters leaving from a forward pad
  * @property {() => void} withTanker   the same draw with a tanker: nothing else moves
@@ -162,6 +164,12 @@ export function createGenerator(app, terrain) {
       // a training does not say what was asked: there is nothing to draw again
       inFoot: ({ store }) => store && lastForm(store.state) && { label: labelOf(t('order.again')), onClick: again } },
     open,
+    period: () => whole().period,
+    prepare(changes) {
+      open();
+      order = { ...order, ...changes };
+      refresh();
+    },
     render: () => orderForm(app, whole(), set, whyNot(), { asked: training, ask }),
     foot: () => [
       button({ label: t('order.back'), onClick: close }),

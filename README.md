@@ -50,6 +50,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **A front line in Germany**, the inner border of 1985: the generator keeps the enemy on their side of it.
 - **Training mission**: the same flights, day and weather, against another enemy, in a file of its own.
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
+- **Served by a Squadron Ready Room**, prepare the mission of an event (name, map, length and seats are filled in) and give the files back to it.
 - French and English, eight themes.
 
 **Not yet**: Syria, Cold War Germany, the Caucasus and the Persian Gulf are the only maps with their ground: slopes, woods, villages, buildings and roads. Ten others, listed as "Without the ground" (Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator only puts a ship at sea for the flights that are to leave from one.

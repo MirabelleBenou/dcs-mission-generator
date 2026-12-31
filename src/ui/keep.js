@@ -4,6 +4,7 @@
  * second one to change it says so, and writes over the other only if the user wants it. All tabs share the works that are kept: none goes
  * away because it is old before they are read again, nor while a tab has it open.
  */
+import { eventOf } from '../core/meta.js';
 import { draftMiz, openMiz } from '../core/miz.js';
 import { createStore } from '../core/store.js';
 import { loadTables } from '../core/tables.js';
@@ -22,12 +23,14 @@ export const MOST_KEPT = 5;
 const OPEN_HERE = 'mg.work';                    // in sessionStorage: the work of this tab, which a reload brings back
 
 /**
- * @typedef {import('./app.js').Work & { title: string, theatre: string, groups: number, savedAt: number, bytes: Uint8Array }} Kept
+ * @typedef {import('./app.js').Work & { title: string, theatre: string, groups: number,
+ *   event: Object | null, savedAt: number, bytes: Uint8Array }} Kept
  *
  * @typedef {Object} Keeper
  * @property {HTMLElement} element    the line that says that the work is not kept; empty when all is well
  * @property {() => void} render
  * @property {() => Kept[]} works     the last ones, the newest first
+ * @property {() => boolean} worthKeeping  is there an open work that would be a loss?
  * @property {(work: Kept) => Promise<void>} resume
  * @property {(work: Kept) => Promise<void>} remove
  * @property {() => Promise<boolean>} mayLeave   writes what is not written yet; asks if it cannot
@@ -68,7 +71,7 @@ export function keepWork(app) {
     [written, noted] = [state, work];
     try {
       const copy = { ...work, touched: app.isTouched(), title: titleOf(app), theatre: state.theatre, groups: groups(state).length,
-        savedAt: Date.now(), bytes: await draftMiz(app.stateToWrite()) };
+        event: eventOf(state.meta), savedAt: Date.now(), bytes: await draftMiz(app.stateToWrite()) };
       other = await keepUnless('work', work.id, copy, ({ savedAt }) => savedAt !== mine);
       if (other) {
         written = null;
@@ -153,6 +156,7 @@ export function keepWork(app) {
     element,
     render,
     works: () => works,
+    worthKeeping: () => Boolean(worthKeeping()),
     resume,
     async remove({ id }) {
       await forget('work', id);

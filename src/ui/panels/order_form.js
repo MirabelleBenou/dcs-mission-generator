@@ -65,6 +65,9 @@ const trainingPart = (app, order, change, training) => section({ id: 'order.miss
   summary: t('genre.training'), body: [genreChoice(app, order, changes => change(withCast(app.store.state, order, changes)), training),
     ...trainingParts(app, training.asked, training.ask)] });
 
+/** The usual lengths, and the one of the order when it is another: an event may give any. */
+const sessionsWith = own => [...new Set([...SESSIONS, own])].sort((a, b) => a - b);
+
 function missionPart(app, order, change, training) {
   const { genre, side, period, sessionMin } = order, { state } = app.store ?? {};
   // the flights are cast for what these say
@@ -78,7 +81,8 @@ function missionPart(app, order, change, training) {
     choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
     state && dateFor(state, period) !== clock(state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
     segmented({ label: t('order.session'), name: 'order.session', value: String(sessionMin), onChange: value =>
-      change({ sessionMin: Number(value) }), options: SESSIONS.map(value => ({ value: String(value), label: `${value} min` })) }),
+      change({ sessionMin: Number(value) }),
+      options: sessionsWith(sessionMin).map(value => ({ value: String(value), label: `${value} min` })) }),
     GENRES[genre].keepsHours && note(t('order.session.hours')),
   ].filter(Boolean) });
 }
