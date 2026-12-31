@@ -15,6 +15,7 @@
    profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull,
    UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow */
 
+import { PROJECTIONS } from '../export/projection.js';
 import { lendRoute } from './map/profile_lent.js';
 import { sortTheatres } from './map/theatre_list.js';
 
@@ -32,7 +33,7 @@ const OUR_TEXTS = {
   'th.GermanyCW': 'theatre.GermanyCW',
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
-const THEATRE_TEXTS = ['theatre.locked', 'theatre.withGround', 'theatre.withoutGround', 'theatre.unplaced'];
+const THEATRE_TEXTS = ['theatre.locked', 'theatre.withGround', 'theatre.withoutGround'];
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
   infantry: 'GPUCI---', mechanized: 'GPUCIZ--', armour: 'GPUCA---', recon: 'GPUCR---', artillery: 'GPUCF---', airDefence: 'GPUCD---',
@@ -127,6 +128,7 @@ let allTheatres = [];
 let isLocked = false;                                     // a mission is open, and another map could be taken without it
 function keepTheatres(ids) {
   allTheatres = [...RPMM.theatres()];
+  for (const id in PROJECTIONS) TM_PARAMS[id] ??= PROJECTIONS[id];     // Mission Plan has none for Iraq and the Marianas of 1944
   offerTheatres(ids);
   if (!ids.includes(storedTheatre())) localStorage.setItem(THEATRE_KEY, JSON.stringify({ theatre: ids[0] }));
   RPMM.state().theatre = storedTheatre();
@@ -134,10 +136,9 @@ function keepTheatres(ids) {
 
 function sortList(bare) {
   const inner = renderTheatreOptions, textOf = key => I18N[language()][`mg.theatre.${key}`];
-  const unplaced = () => allTheatres.filter(({ id }) => !knowsTheatre(id)).map(({ id }) => ({ id, name: theatreName(id) }));
   renderTheatreOptions = () => {
     inner();
-    sortTheatres(document.getElementById('theatre'), { locked: isLocked, bare, unplaced: unplaced(), textOf });
+    sortTheatres(document.getElementById('theatre'), { locked: isLocked, bare, textOf });
   };
 }
 
@@ -164,9 +165,7 @@ export function setBarUndo(undo) {
 }
 
 /** The list of the Route Planner is its own array: what is in it is what the bar offers. */
-function offerTheatres(ids) {
-  RPMM.theatres().splice(0, Infinity, ...allTheatres.filter(theatre => ids.includes(theatre.id)));
-}
+const offerTheatres = ids => void RPMM.theatres().splice(0, Infinity, ...allTheatres.filter(theatre => ids.includes(theatre.id)));
 
 function storedTheatre() {
   try {

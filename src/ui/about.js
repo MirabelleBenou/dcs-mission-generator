@@ -17,6 +17,7 @@ const COPYRIGHT = 'Copyright (C) 2026 MirabelleBenou';
 /** What the page is made with: its name, its licence, its address, and the key of what it is for. */
 const MADE_WITH = [
   ['pydcs', 'LGPL-3.0-or-later', 'https://github.com/pydcs/dcs', 'about.pydcs'],
+  ['dcs-retribution/pydcs', 'LGPL-3.0', 'https://github.com/dcs-retribution/pydcs', 'about.retribution'],
   ['DCS Airfield Charts', 'MIT', 'https://github.com/MirabelleBenou/dcs-airfield-charts', 'about.charts'],
   ['DCS Olympus', null, 'https://github.com/Pax1601/DCSOlympus', 'about.olympus'],
   ['DCS Real Weather', 'MIT', 'https://github.com/evogelsa/DCS-real-weather', 'about.clouds'],

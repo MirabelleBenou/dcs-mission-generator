@@ -9,6 +9,7 @@
 ![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue) ![Platform](https://img.shields.io/badge/platform-Web-green) ![Offline](https://img.shields.io/badge/offline-except%20map%20backgrounds-yellowgreen) ![Tablet & mobile](https://img.shields.io/badge/tablet%20%26%20mobile-ready-orange) ![Editing](https://img.shields.io/badge/editing-non--destructive-brown)
 
 > The parameters of the map projections, what each pylon can carry and part of the aircraft and building data come from **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later) — many thanks to its authors.
+> Iraq and the Marianas of 1944 come from **[dcs-retribution/pydcs](https://github.com/dcs-retribution/pydcs)** (LGPL-3.0) — thank you too.
 
 🌐 **[Use it online »](https://mirabellebenou.github.io/dcs-mission-generator/)** · 💾 **[Download the offline file »](https://github.com/MirabelleBenou/dcs-mission-generator/releases)**
 
@@ -49,7 +50,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
 - French and English, eight themes.
 
-**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground: slopes, woods, villages, buildings and roads. Nine others, listed as "Without the ground" (Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. Iraq and the Marianas of 1944 do not open: nobody has given us the projection of their coordinates. The generator places no ship, and nothing done at sea has been seen in DCS yet.
+**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground: slopes, woods, villages, buildings and roads. Eleven others, listed as "Without the ground" (Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator places no ship, and nothing done at sea has been seen in DCS yet.
 
 ## 📸 Screenshots
 
@@ -121,7 +122,7 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
-- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[OurAirports](https://ourairports.com)** (public domain): the codes of the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, the airfields, the runways and the parking stands of the maps without their ground (`bare_maps.json`), what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
+- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[OurAirports](https://ourairports.com)** (public domain): the codes of the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, the airfields, the runways and the parking stands of the maps without their ground (`bare_maps.json`), what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)). **[dcs-retribution/pydcs](https://github.com/dcs-retribution/pydcs)** (LGPL-3.0): the projection, airfields, runways, parking stands, first view and bullseyes of Iraq and of the Marianas of 1944.
 - The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus is read too, and **Flappie** for the navigation chart of the Caucasus.
 - **[Natural Earth](https://www.naturalearthdata.com/)** (public domain): the 1:10m coastline, taken from DCS Mission Plan, that says where the open sea is on the maps without their ground, and beyond the map tiles of the others.
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
@@ -137,6 +138,7 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 - Built for the DCS World virtual aviation community
 - **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later), for the DCS data
+- **[dcs-retribution/pydcs](https://github.com/dcs-retribution/pydcs)** (LGPL-3.0), for Iraq and the Marianas of 1944
 - The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles, and **Flappie** for the navigation chart of the Caucasus
 - **Goldwolf** for the front views of the aircraft
 - A companion to **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (briefings, flight packages, route planning), **[DCS Mission Tools](https://github.com/MirabelleBenou/dcs-mission-tools)** (`.miz` editors) and **[DCS Mission Map](https://github.com/MirabelleBenou/dcs-mission-map)** (the route in flight)

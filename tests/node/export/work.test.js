@@ -254,7 +254,7 @@ test('a friendly objective is told where it is, and is to be protected', () => {
 });
 
 test('a map without a projection has a briefing, and no file with a latitude', () => {
-  const m = new Mission({ theatre: 'Iraq' });
+  const m = new Mission({ theatre: 'Nowhere' });
   m.objective({ group: m.building('red', GOAL, 'Workshop A') });
   m.vehicles('red', { x: GOAL.x + 4000, y: GOAL.y }, ['Osa 9A33 ln']);
   for (const write of [exportWork, exportPackages, exportLayers])

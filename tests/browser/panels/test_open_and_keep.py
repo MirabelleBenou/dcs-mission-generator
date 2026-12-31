@@ -221,8 +221,8 @@ def test_a_map_that_cannot_be_drawn_is_refused(online, small_miz):
     mission = online()
     with mission.page.expect_file_chooser() as chooser:
         mission.page.locator('#btn-open').click()
-    chooser.value.set_files(small_miz('Irak', theatre='Iraq'))
-    mission.page.locator('#toast', has_text='Iraq').or_(mission.page.locator('#toast', has_text='Irak')).first.wait_for()
+    chooser.value.set_files(small_miz('Ailleurs', theatre='Nowhere'))
+    mission.page.locator('#toast', has_text='Nowhere').wait_for()
     assert mission.page.evaluate('missionGenerator.store') is None
 
 
