@@ -1,4 +1,6 @@
 """The ground slides under the hand without a jump, the table goes along, and little lies over the view: at the size of a tablet."""
+import math
+
 import pytest
 
 from sight import FIELD
@@ -97,6 +99,54 @@ def test_for_five_kilometres_the_ground_stays_under_two_fingers_and_the_table_ar
         gone += abs(pictures[-1]['table'][0] - before['table'][0]) + abs(pictures[-1]['table'][1] - before['table'][1])
     # the ground has come all the way: its map is there, and nothing is said to be lacking but what always is
     assert view.text('view3d.lack.map') not in view.notes() and view.text('view3d.lack.relief.coarse') not in view.notes()
+
+
+@pytest.mark.parametrize('both', [False, True])
+def test_two_fingers_on_names_slide_and_zoom_as_anywhere(page_with, both):
+    view = page_with(*TABLET, touch=True, script=WATCH)
+    view.open().press('all')
+    slide = Slide(view.still())
+
+    def on(name):
+        box = view.view.locator('.mg-3d-label', has_text=name).bounding_box()
+        return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+    def length(picture, x, z):
+        return math.dist(slide.pixel(picture, x, z), slide.pixel(picture, x + 100, z))
+
+    first = on('Truck')
+    second = on('Tanks') if both else (first[0] - 200, first[1])
+    middle, aside = [(a + b) / 2 for a, b in zip(first, second)], [(a - b) / 2 for a, b in zip(first, second)]
+    view.page.evaluate('pictures.splice(0, pictures.length - 1)')
+    [before] = slide.pictures()
+    held = slide.spot(before, *middle)
+    view.fingers('touchStart', first)
+    view.fingers('touchStart', first, second)
+    for step in range(1, 11):
+        wide, gone = 1 + 0.4 * step / 10, 120 * step / 10
+        end = [[middle[axis] + side * wide * aside[axis] - (gone if axis == 0 else 0) for axis in (0, 1)] for side in (1, -1)]
+        view.fingers('touchMove', *end)
+    view.fingers('touchEnd')
+    after = view.still() and slide.pictures()[-1]
+    assert apart(slide.pixel(after, *held), (middle[0] - 120, middle[1])) <= 2, 'the ground went away from the fingers'
+    assert length(after, *held) / length(before, *held) == pytest.approx(1.4, abs=0.06)     # seen at a slant: as on the bare ground
+    assert view.chosen() is None
+
+
+def test_a_finger_on_a_name_turns_the_view_and_a_tap_on_it_chooses(page_with):
+    view = page_with(*TABLET, touch=True)
+    view.open().press('all')
+    needle, name = view.view.locator('[name="view3d.north"] svg'), view.view.locator('.mg-3d-label', has_text='Truck')
+    before, box = needle.get_attribute('style'), name.bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    view.fingers('touchStart', (x, y))
+    for step in range(1, 6):
+        view.fingers('touchMove', (x - 30 * step, y))
+    view.fingers('touchEnd')
+    assert view.still() and needle.get_attribute('style') != before and view.chosen() is None
+    box = name.bounding_box()
+    name.tap(position={'x': box['width'] / 2, 'y': box['height'] / 2})
+    assert view.still().chosen()['id'] == view.truck
 
 
 def test_a_key_that_is_held_slides_the_ground_without_a_step_back(page_with):

@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- In the 3D view, a finger on a name, the scale or a mark counts as a finger on the view, so two fingers slide and zoom wherever they are;
+  a short tap still chooses.
 - The 3D view slides without a jump: the ground stays under the fingers from one end of the gesture to the other, comes by pieces ahead of
   it, and the table, its frame and its cardinal points go along, always around the middle of what one sees. Turning and coming closer are
   done around that middle too.

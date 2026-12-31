@@ -4761,6 +4761,8 @@ p.mg-label { margin-top: 14px; }
 .mg-3d * { box-sizing: border-box; }
 .mg-3d [hidden] { display: none !important; }
 .mg-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+/* what lies over the view is the view too for two fingers: the browser must not take them for itself */
+.mg-3d :is(.mg-3d-label, .mg-3d-ruler, .mg-3d-sight, .mg-3d-line, .mg-3d-refused) { touch-action: none; }
 .mg-3d canvas:active { cursor: grabbing; }
 .mg-3d canvas.mg-3d-hold { cursor: move; }
 .mg-3d :focus-visible { outline: 2px solid var(--mg-accent) !important; outline-offset: 2px; }
@@ -4863,6 +4865,8 @@ body:has(.mg-3d) #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-3d
 /* as high before the first picture, which fills it, as after */
 .mg-3d-narrow .mg-3d-ruler { align-self: flex-start; max-width: 100%; min-height: 30px; margin: 0; }
 .mg-3d-narrow .mg-3d-card { max-width: none; }
+.mg-3d-narrow .mg-3d-line b { min-width: 6em; }
+.mg-3d-narrow .mg-3d-line > span:not(.mg-side) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* the line of the view already names what is in hand: the bar keeps what one does with it */
 .mapwrap:has(> .mg-3d-narrow .mg-3d-card:not([hidden])) > .mg-tools :is(.mg-tool-name, .mg-tool-text) { display: none; }
@@ -66328,6 +66332,8 @@ const TURN_PX = 24;
 /** Where the ground goes when one goes there. */
 const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const KEY_ZOOMS = { '+': 0.86, '=': 0.86, '-': 1.16 };
+/** What lies over the canvas and is part of the view for a hand: a short tap on it still presses it. The commands are not. */
+const OVER = '.mg-3d-label, .mg-3d-ruler, .mg-3d-sight, .mg-3d-line, .mg-3d-turn, .mg-3d-offer, .mg-3d-refused';
 
 /** Where a finger is, in pixels of the canvas; the corner that stays when a coarser picture is shown larger is the lower left one. */
 function placeOn(canvas, { clientX, clientY }) {
@@ -66340,7 +66346,7 @@ function placeOn(canvas, { clientX, clientY }) {
  * @param {{ camera: () => import('./camera.js').Camera | null, redraw: () => void, glide: (way: number[] | null) => void,
  *   step: (way: number[]) => void,
  *   tap: (at: [number, number]) => void, hold: (at: [number, number]) => Drag | null, hover: (at: [number, number]) => void,
- *   keys?: HTMLElement }} parts  `keys`: what hears the keyboard, when it is not the canvas alone
+ *   keys?: HTMLElement }} parts  `keys`: what holds the canvas and what lies over it; it hears the keyboard and the hands
  *   `glide`: goes on that way, until it is told null; `step`: goes a step further;
  *   `hold`: what a finger that comes down there takes along, null when it turns the view
  * @returns {Hands}
@@ -66367,7 +66373,8 @@ function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, hover, 
     const [a, b] = [...fingers.values()].map(({ at }) => at);
     return { middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], apart: Math.max(8, Math.hypot(a[0] - b[0], a[1] - b[1])) };
   };
-  const listen = (name, fn, element = canvas) => element.addEventListener(name, event => camera()?.frame && fn(event), { passive: false });
+  const isView = ({ target }) => target === canvas || Boolean(target.closest(OVER));
+  const listen = (name, fn, element = keys) => element.addEventListener(name, event => camera()?.frame && fn(event), { passive: false });
 
   /** The two fingers are told one after the other: between them, they seem to come closer. */
   const followPinch = () => {
@@ -66406,13 +66413,14 @@ function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, hover, 
   };
 
   listen('pointerdown', event => {
-    if (fingers.size > 1) return;
-    const drag = !fingers.size && !event.button && !event.shiftKey && hold(placeOf(event));
+    if (fingers.size > 1 || fingers.has(event.pointerId) || !isView(event)) return;     // the handle has taken its finger already
+    const over = event.target !== canvas;
+    const drag = !over && !fingers.size && !event.button && !event.shiftKey && hold(placeOf(event));
     if (drag) return hands.take(event, drag);
     hands.drop();                                      // a second finger: the two of them come closer
-    canvas.setPointerCapture(event.pointerId);
+    if (!over) canvas.setPointerCapture(event.pointerId);             // over it, the canvas only takes the finger once it moves
     if (!fingers.size) moved = 0;
-    fingers.set(event.pointerId, { at: placeOf(event), slides: event.button > 0 || event.shiftKey });
+    fingers.set(event.pointerId, { at: placeOf(event), slides: event.button > 0 || event.shiftKey, over });
     start();
     sliding = null;
     if (fingers.size < 2) {
@@ -66420,16 +66428,18 @@ function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, hover, 
       return;
     }
     moved = Infinity;
+    for (const id of fingers.keys()) canvas.setPointerCapture(id);
     pinch = pinchNow();
     grab(pinch.middle);
   });
 
   listen('pointermove', event => {
     const finger = fingers.get(event.pointerId);
-    if (!finger) return event.pointerType === 'mouse' && hover(placeOf(event));
+    if (!finger) return event.pointerType === 'mouse' && event.target === canvas && hover(placeOf(event));
     const at = placeOf(event), dx = at[0] - finger.at[0], dy = at[1] - finger.at[1];
     finger.at = at;
     moved += Math.hypot(dx, dy);
+    if (finger.over && moved > STILL_PX) canvas.setPointerCapture(event.pointerId);   // no tap any more
     if (held) {
       if (!held.moving && moved <= STILL_PX) return;
       Object.assign(held, { at, moving: true, late: true });
@@ -66450,12 +66460,13 @@ function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, hover, 
       if (name === 'pointercancel') hands.drop();
       if (held?.moving) held.drag.end();
       held = null;
-      if (name === 'pointerup' && moved <= STILL_PX && !finger.slides) tap(finger.at);
+      if (name === 'pointerup' && moved <= STILL_PX && !finger.slides && !finger.over) tap(finger.at);
       redraw();
     });
   }
 
   listen('wheel', event => {
+    if (!isView(event)) return;
     event.preventDefault();
     start();
     const pixels = event.deltaMode ? event.deltaY * 18 : event.deltaY;
@@ -66481,7 +66492,7 @@ function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, hover, 
 
   for (const name of ['keyup', 'focusout']) listen(name, () => glide(null), keys);
 
-  listen('contextmenu', event => event.preventDefault());
+  listen('contextmenu', event => isView(event) && event.preventDefault());
   return hands;
 }
 return { ARROWS, placeOn, listenToHands };
@@ -83860,7 +83871,9 @@ const { button } = $src_ui_kit;
 const { isOpen, keepOpen, mode, setMode } = $src_ui_rp;
 const { redo, stepName, undo } = $src_ui_undo;
 const { padOf } = $src_ui_view3d_pad;
+const { createHint } = $src_ui_map_hint;
 /** The commands of the view, in a corner of it: undo, the mode, the relief, where one looks, the arrows. */
+
 
 
 
@@ -83870,6 +83883,8 @@ const { padOf } = $src_ui_view3d_pad;
 
 const PAD = 'view3d.pad';
 const touch = matchMedia('(pointer: coarse)');                      // two fingers do better than the arrows: they wait for a button
+const NAMED_MS = 2000;
+let eyeNamed = false;                                              // once a session, the eye says its name to a finger
 
 class Commands {
   /** @param {import('./view.js').View} view */
@@ -83879,6 +83894,16 @@ class Commands {
     /** Looks from the unit, and back: the bar takes it while one edits. */
     this.fromUnit = button({ label: t('view3d.fromUnit'), icon: 'eye', iconOnly: true, name: 'view3d.unit', pressed: false,
       onClick: () => view.look(view.camera?.mode === 'unit' ? 'table' : 'unit') });
+    this.fromUnit.addEventListener('pointerdown', event => this.nameEye(event));
+  }
+
+  /** A finger sees no title: the first time, the words of the eye stand above it for a moment. */
+  nameEye({ pointerType, clientX, clientY }) {
+    if (pointerType !== 'touch' || eyeNamed) return;
+    eyeNamed = true;
+    const say = createHint(this.view.element), { left, top } = this.view.element.getBoundingClientRect();
+    say({ x: clientX - left, y: clientY - top, finger: true }, this.fromUnit.title);
+    setTimeout(() => say(null), NAMED_MS);
   }
 
   write() {

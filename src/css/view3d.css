@@ -7,6 +7,8 @@
 .mg-3d * { box-sizing: border-box; }
 .mg-3d [hidden] { display: none !important; }
 .mg-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+/* what lies over the view is the view too for two fingers: the browser must not take them for itself */
+.mg-3d :is(.mg-3d-label, .mg-3d-ruler, .mg-3d-sight, .mg-3d-line, .mg-3d-refused) { touch-action: none; }
 .mg-3d canvas:active { cursor: grabbing; }
 .mg-3d canvas.mg-3d-hold { cursor: move; }
 .mg-3d :focus-visible { outline: 2px solid var(--mg-accent) !important; outline-offset: 2px; }
@@ -109,6 +111,8 @@ body:has(.mg-3d) #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-3d
 /* as high before the first picture, which fills it, as after */
 .mg-3d-narrow .mg-3d-ruler { align-self: flex-start; max-width: 100%; min-height: 30px; margin: 0; }
 .mg-3d-narrow .mg-3d-card { max-width: none; }
+.mg-3d-narrow .mg-3d-line b { min-width: 6em; }
+.mg-3d-narrow .mg-3d-line > span:not(.mg-side) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* the line of the view already names what is in hand: the bar keeps what one does with it */
 .mapwrap:has(> .mg-3d-narrow .mg-3d-card:not([hidden])) > .mg-tools :is(.mg-tool-name, .mg-tool-text) { display: none; }
