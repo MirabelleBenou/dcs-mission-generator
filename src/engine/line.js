@@ -27,7 +27,7 @@ const DEEPER_M = 10000;
  * @param {{ front?: [number, number][], bullseyes: object }} theatre
  * @param {object} terrain
  * @returns {{ depthM: (p: object, side: string) => number, nearestTo: (p: object) => { x: number, y: number }, places: object[],
- *             placesFrom: (base: object) => object[] }|null}
+ *             placesFrom: (base: object) => object[], fightsFrom: (base: object) => object[] }|null}
  */
 export function lineOf({ front, bullseyes }, terrain) {
   if (!front) return null;
@@ -83,11 +83,11 @@ function readLine(front, red, terrain) {
     return { ...nearestOf(square.legs, p), isRed: square.isRed ?? isRedAt(p) };
   };
   // the front of the Baltic counts far out, where the tiles of the map stop: Bornholm, or a carrier, have the coast behind it within reach
-  const counts = (p) => !['water', 'outside'].includes(terrain.ground(p)) || Boolean(terrain.isSeaBeyond?.(p));
+  const isAshore = (p) => !['water', 'outside'].includes(terrain.ground(p));
   const places = legs.flatMap(({ ax, ay, dx, dy }) => {
     const count = Math.max(1, Math.round(Math.hypot(dx, dy) / SAMPLE_M));
     return Array.from({ length: count }, (_, k) => ({ x: ax + dx * k / count, y: ay + dy * k / count }));
-  }).filter(counts);
+  }).map((p) => ({ ...p, isAshore: isAshore(p) })).filter((p) => p.isAshore || terrain.isSeaBeyond?.(p));
   // the line of another country than this terrain
   if (!places.length) return null;
   const byBase = new Map();
@@ -96,6 +96,12 @@ function readLine(front, red, terrain) {
     const key = `${base.x}|${base.y}`;
     if (!byBase.has(key)) byBase.set(key, places.map((p) => ({ ...p, awayM: distance(p, base) })).sort((a, b) => a.awayM - b.awayM));
     return byBase.get(key);
+  };
+  const ashore = new Map();
+  const fightsFrom = (base) => {
+    const all = placesFrom(base);
+    if (!ashore.has(all)) ashore.set(all, all.filter((p) => p.isAshore));
+    return ashore.get(all);
   };
   return {
     /** How far a place is behind the line, on the ground of a side; less than nothing on the ground of the other. */
@@ -109,6 +115,8 @@ function readLine(front, red, terrain) {
     /** From a base to the nearest of these places. */
     landM: (base) => placesFrom(base)[0].awayM,
     placesFrom,
+    /** Those of them where two forces may meet: nobody fights on the ground far out at sea, however near it is to a ship. */
+    fightsFrom,
   };
 }
 
@@ -162,7 +170,8 @@ export const furtherToLineM = (world, base) => (world.line ? behindM(world, base
 export function drawPointAtLine(random, progress, { line, order, players: { reach }, isTooFar }, base) {
   const isFight = order.genre === 'support';
   if (!line || !(isFight || isTooFar)) return null;
-  const places = line.placesFrom(base);
+  const places = isFight ? line.fightsFrom(base) : line.placesFrom(base);
+  if (!places.length) return null;
   const [leastM, mostM] = isTooFar ? [0, Math.max(reach.maxM, places[0].awayM) + NEAREST_STRETCH_M * (1 + 4 * progress)]
     : [reach.minM * 0.7, reach.maxM];
   const [from, to] = [leastM, mostM].map((metres) => countCloser(places, metres));
@@ -173,7 +182,7 @@ export function drawPointAtLine(random, progress, { line, order, players: { reac
 
 /** Where a fight on the line may be, that close to a place that is on it. */
 export function drawPointOfFight(random, { line }, near, withinM) {
-  const places = line.placesFrom(near);
+  const places = line.fightsFrom(near);
   const place = places[Math.floor(random() * Math.max(1, countCloser(places, withinM)))];
   return travel(place, random() * 360, random() * CONTACT_M[1]);
 }

@@ -27,7 +27,7 @@ const DETOURS = { most: 4, perWay: 3, stepsOut: [1.15, 1.4, 1.8] };
 /** What each fault is worth, in metres of detour. */
 const COST_M = {
   late: 10000000, sameWay: 400000, crossing: 300000, underFire: 80000, sharedWay: 600000, offAxisPerDeg: 3000, perMetreUnderFire: 3,
-  perMetreAvoidable: 2, closeToOthers: 60000, perMetreTooDeep: 4,
+  perMetreAvoidable: 2, closeToOthers: 60000, perMetreTooDeep: 4, atSea: 150000,
 };
 
 /**
@@ -40,7 +40,8 @@ const COST_M = {
  *   longestM: what the session allows, detours included; it is only passed when the straight line there and back is longer
  *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses, and `dislikes` says what coming
  *   from a heading costs; closeTo: how often this way passes over others, who are to be kept away from;
- *   home: where the way ends, when that is not where it began: a ship has gone on;
+ *   home: where the way ends, when that is not where it began: a ship has gone on; whoever leaves from one comes over the sea, and may
+ *   have his initial point there when the land has no room for it;
  *   tooDeepM: how much too far behind the front line a place is, where there is one
  * @returns {{ points: { name: string, x: number, y: number }[], ip: { x: number, y: number }, arrivalDeg: number, lengthM: number,
  *   minutes: number, minutesToObjective: number, underFireM: number, avoidableM: number, ipSafe: boolean, exitSafe: boolean,
@@ -59,7 +60,7 @@ export function planRoute(random, need) {
 }
 
 /** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
-function drawLine(random, { base, objective, home = base, terrain, category, arrivalDeg, longestM, closeTo }, isUsual) {
+function drawLine(random, { base, objective, home, terrain, category, arrivalDeg, longestM, closeTo }, isUsual) {
   const leg = distance(base, objective);
   // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
   const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;
@@ -72,9 +73,9 @@ function drawLine(random, { base, objective, home = base, terrain, category, arr
   const there = [beside(base, ip, between(random, 0.35, 0.65), turn * random())];
   // who keeps away from others may leave by any side
   const back = [closeTo ? travel(objective, axis + between(random, -LEAVES_BY_DEG, LEAVES_BY_DEG), between(random, ...LEAVES_M))
-    : beside(objective, home, between(random, 0.2, 0.75), turn * random())];
+    : beside(objective, home ?? base, between(random, 0.2, 0.75), turn * random())];
   if ([ip, ...there, ...back].some((p) => terrain.ground(p) === 'outside')) return null;
-  return category === 'helicopter' && terrain.ground(ip) === 'water' ? null : { there, ip, back };
+  return category === 'helicopter' && !home && terrain.ground(ip) === 'water' ? null : { there, ip, back };
 }
 
 const nearestIp = (category, leg) => Math.min(IP_NEAREST_M[category], leg * 0.35);
@@ -103,7 +104,7 @@ function measure(need, line, toBeat) {
   const offAxisDeg = arrivalDeg === undefined ? 0 : Math.max(0, angleBetween(comesFrom, arrivalDeg) - SPREAD_DEG.onAxis);
   let score = lengthM + Math.abs(distance(ip, objective) - wantedIpM) * 0.5 + offAxisDeg * COST_M.offAxisPerDeg
     + (angleBetween(comesFrom, headingTo(objective, back[0])) < OTHER_WAY_DEG ? COST_M.sameWay : 0)
-    + (need.dislikes ? need.dislikes(comesFrom) : 0)
+    + (need.dislikes ? need.dislikes(comesFrom) : 0) + (need.home && need.terrain.ground(ip) === 'water' ? COST_M.atSea : 0)
     + (flags.inTime ? 0 : COST_M.late) + (flags.ipSafe ? 0 : COST_M.underFire) + (flags.exitSafe ? 0 : COST_M.underFire);
   if (score >= toBeat) return null;
   const fire = underFire(legsOf(need, line), circles, objective);

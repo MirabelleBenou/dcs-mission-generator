@@ -189,7 +189,9 @@ function toldOf(noted, { route, member, key, readyS, engines, until, isAi }) {
   const leaves = leavesS(route, flyingOf(route, speedsAsWritten(route))),
     lack = isAi ? 0 : readyS - leaves, // the players alone have their engines counted when their route leaves them out
     lateS = lack > SAME_S ? Math.round(lack) : 0,
-    takeOffS = Math.round(leaves + lateS);
+    // the hour of the first point is a whole second: one that leaves as soon as its engines are ready may seem to wait for less than one
+    isAsSoon = lack <= 0 && lack > -1,
+    takeOffS = Math.round(isAsSoon && !isAi ? readyS : leaves + lateS);
   const at = Math.round(route[key].etaS + lateS),
     onStationS = Math.max(takeOffS, isSame(at, member.wantedS) ? member.wantedS : at),
     last = route[key + 1] && !LANDS.includes(route[key + 1].type) ? key + 1 : key,

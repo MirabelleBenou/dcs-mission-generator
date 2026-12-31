@@ -7,7 +7,7 @@ import { hasRadar } from '../core/job-roles.js';
 import { LOOP } from '../core/limits.js';
 import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../core/threats.js';
 import { angleBetween } from './geometry.js';
-import { needOf } from './flights.js';
+import { isBackToShip, needOf } from './flights.js';
 import { COME_AFTER, beforeMin, flyingS, wayWith } from './hours.js';
 import { elsewhere, isKept, toldTarget, withOwnWay } from './kept.js';
 import { longestWayM } from '../core/session.js';
@@ -121,19 +121,19 @@ export function oneAfterTheOther(flights, place) {
  * The same way to the side, on the one where less reaches it, and where none of those before it goes; the same way when the map ends there,
  * or the coast begins: `right`, how far to the right, is 0 then.
  */
-function aside({ route, category, kmh }, rank, { circles, terrain }, taken) {
-  const { points } = route;
+function aside(flight, rank, { circles, terrain }, taken) {
+  const { route, category, kmh } = flight, { points } = route;
   const key = points.findIndex((p) => p.name === 'OBJ');
   const metres = Math.ceil(rank / 2) * NEXT.asideM * (rank % 2 ? 1 : -1);
   const isMoved = (i) => i > 0 && i < points.length - 1 && i !== key;
   const isGood = (moved) => moved.every((p) => terrain.ground(p) !== 'outside')
-    && (category === 'plane' || terrain.ground(moved[key - 1]) !== 'water');
+    && (category === 'plane' || isBackToShip(flight) || terrain.ground(moved[key - 1]) !== 'water');
   const costOf = ({ ipSafe, exitSafe, avoidableM }) => (ipSafe ? 0 : 1) + (exitSafe ? 0 : 1) + avoidableM / CONCERNS_M;
   const movedBy = (right) => points.map((p, i) => (
     isMoved(i) ? { ...p, ...offset(p, headingTo(points[i - 1], points[i + 1]), 0, right) } : p));
   // where the other side is the sea, further out on the same one rather than on top of somebody
-  const ways = [metres, -metres, 3 * metres, -3 * metres].map((right) => ({ right, moved: movedBy(right) })).filter(({ moved }) => isGood(moved))
-    .map(({ right, moved }) => {
+  const ways = [metres, -metres, 3 * metres, -3 * metres].map((right) => ({ right, moved: movedBy(right) }))
+    .filter(({ moved }) => isGood(moved)).map(({ right, moved }) => {
       const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60, { x, y } = moved[key - 1];
       const measured = { lengthM: pathLength(moved), minutes: minutesFor(moved), minutesToObjective: minutesFor(moved.slice(0, key + 1)) };
       return { right, route: { ...route, points: moved, ip: { x, y }, arrivalDeg: headingTo(moved[key], moved[key - 1]), ...measured,
