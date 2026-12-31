@@ -71,6 +71,9 @@ export function candidateBases(world, random, given) {
   const { order, players: { flights } } = world;
   const [placed] = flights.filter((f) => f.base).toSorted((a, b) => a.farthestM - b.farthestM);
   if (placed) return [placed.base];
+  // a pad that somebody chose: they start on the ground beside it, when there is room
+  const chosen = flights.find((f) => f.pad), beside = chosen ? roomAt(world, chosen.pad, flights) : null;
+  if (beside) return [beside];
   const target = given || order.objective.near;
   if (!target && world.line) return basesAtLine(world, random);
   const ranked = target ? nearestFirst(world, target, given) : anyOf(world, random);

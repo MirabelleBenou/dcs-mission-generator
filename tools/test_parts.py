@@ -14,7 +14,7 @@ PARTS = ['''
     map/test_offer.py map/test_retouches.py
     map/test_profile.py
     map/test_several.py
-    map/test_categories.py map/test_flights.py map/test_tools.py
+    map/test_categories.py map/test_flights.py map/test_tools.py panels/test_order_ship.py
     map/test_way.py
     panels/test_bare_maps.py panels/test_decks.py panels/test_deck_plan.py
     panels/test_finds.py

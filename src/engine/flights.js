@@ -56,10 +56,14 @@ function roleIn({ genre, date }, { type, category, group }, tables) {
   return roles.find((role) => given(role) === role) ?? roles.at(-1);
 }
 
-function newFlight({ type, count, airfieldId }, side, mission, tables) {
+function newFlight({ type, count, airfieldId, padId }, side, mission, tables) {
   if (!(type in tables.threatWeights.aircraft)) return { code: 'NOT_FLYABLE', params: { type } };
   const { category, cruiseKmh } = aircraftFacts(type, tables);
   const flight = { type, count, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: null };
+  if (padId !== undefined) {
+    const pad = category === 'helicopter' && mission.pads.find((one) => one.id === padId && one.side === side);
+    return pad ? { ...flight, pad } : { code: 'NOT_FOUND', params: { padId } };
+  }
   if (airfieldId === undefined) return flight;
   const airfield = fieldById(mission, airfieldId);
   if (!airfield) return { code: 'NOT_FOUND', params: { airfieldId } };

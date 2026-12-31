@@ -13,7 +13,7 @@ export function shipUnder(state, { route: [start] }) {
   return group?.category === 'ship' ? group.units.find(({ id }) => id === start.padUnitId) : null;
 }
 
-const standsIn = (plan, category) => plan[category].map(([spot, x, y, number]) => ({ id: `${category} ${spot}`, name: spot,
+const standsIn = (plan, category) => plan[category].map(([spot, x, y, number]) => ({ id: `${category} ${spot}`, name: spot, sort: category,
   number: number === null ? null : String(number), x, y, sheltered: false }));
 
 /** The other flights of a sort that start from this ship. */

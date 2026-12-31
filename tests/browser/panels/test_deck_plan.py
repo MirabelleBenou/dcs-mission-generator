@@ -65,7 +65,7 @@ def test_a_touch_gives_a_numbered_place_and_one_without_a_number_says_who_goes_t
     assert held(mission) == ['4', '2']
     assert mission.text('standPlan.took', stand='n° 4', n=1) in said(mission)
     touch(mission, 'helicopter H6')
-    assert mission.texts['deckPlan.next'] in said(mission)
+    assert mission.texts['deckPlan.next.helicopter'] in said(mission)
     assert held(mission) == ['4', '2']
     mission.page.locator('[name="standPlan.beside"]').click()
     assert held(mission) == ['4', '3']

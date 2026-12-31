@@ -26,6 +26,11 @@ function now({ session }) {
   const { side } = usual();
   return { ...START, ...(side && { side }), ...session.tool.get().options };
 }
+/** What is about to be put, or null: `{ side, type, category }`. */
+export function flightInHand(app) {
+  const { side, type, from } = now(app);
+  return type && !from ? { side, type, category: categoryOf(loadTables(), type) } : null;
+}
 const categoryOf = (tables, type) => (tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane');
 
 /** @type {import('../../tools.js').Tool} */

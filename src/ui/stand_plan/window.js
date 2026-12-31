@@ -30,7 +30,7 @@ function standText(store, category, { stand, kind, n, holders }) {
   return [t('standPlan.stand', { stand: stand.name }),
     stand.sheltered && t('standPlan.sheltered'),
     (kind === 'own' || kind === 'flight') && t('standPlan.ofAircraft', { n }),
-    kind === 'free' && t('standPlan.free'), kind === 'next' && t('deckPlan.next'), why,
+    kind === 'free' && t('standPlan.free'), kind === 'next' && t(`deckPlan.next.${category}`), why,
     holders.length > 0 && t('standPlan.taken', { names: holders.map(id => holderText(store, id)).join(', ') })]
     .filter(Boolean).join(' · ');
 }
@@ -52,7 +52,7 @@ function legend(category, seen) {
   const has = kind => seen.some(one => one.kind === kind);
   return [item(of('own'), t('standPlan.key.own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
     item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), t('standPlan.key.taken')),
-    has('next') && item(of('next'), t('deckPlan.key.next')),
+    has('next') && item(of('next'), t(`deckPlan.next.${category}`)),
     has('small') && item(of('small'), t(`standPlan.key.small.${category}`)),
     seen.some(({ stand }) => stand.sheltered) && item(of('free', null, true), t('standPlan.sheltered'))];
 }

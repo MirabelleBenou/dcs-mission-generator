@@ -173,6 +173,8 @@ export function drawnText({ role, code, params: own = {} }, pad) {
     ...(isTooFar && params.base && { base: fromPlace(params.base) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
+    ...(params.ship && { ship: anyTypeName(params.ship) }),
+    ...(params.leastM !== undefined && { least: distanceText(params.leastM), most: distanceText(params.mostM) }),
     ...(params.rangeM !== undefined && { range: distanceText(params.rangeM) }) });
 }
 

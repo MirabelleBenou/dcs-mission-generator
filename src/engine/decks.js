@@ -52,6 +52,13 @@ const flightsOf = (players) => [...(players?.flights ?? []), ...(players?.others
 /** Is this base near enough to a place, for whoever leaves from a ship by the choice of the draw? */
 export const isNearEnough = (base, { category }, place) => !base.isDeck || category === 'plane' || distance(base, place) <= NEAR_SHIP_M;
 
+/** Is a place as far from the ship that the draw has put as this ship was put for? Any other base has no such window. */
+export function isInWindow({ order: { fleet } }, point, airfield) {
+  if (!fleet || airfield?.unitId !== fleet.unitId) return true;
+  const metres = distance(airfield, point), [least, most] = fleet.reachM;
+  return metres >= least && metres <= most;
+}
+
 /** The airfields of the mission, and the decks that the draw offers to one at least of these flights. */
 export const fieldsFor = (world, flights) => [...world.mission.airfields,
   ...world.mission.decks.filter((deck) => flights.some((flight) => isOffered(world, deck, flight)))];

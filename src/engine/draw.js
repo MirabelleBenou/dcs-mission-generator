@@ -140,7 +140,8 @@ function compose(order, context, isAdvising) {
   const refused = [
     ...kept.refused, ...begun.refused, ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late),
     ...bare.players.refused,
-    ...settled.refused, ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights), ...ownHours(flights),
+    ...settled.refused, ...padsMissed(flights), ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights),
+    ...ownHours(flights),
     ...keptApart(flights), ...keptElsewhere(flights), ...beyondFuel(world, flights), ...warnings(world, scene, flights),
   ];
   const notes = kept.noted(written.notes);
@@ -404,6 +405,11 @@ function aboutPad(world, flight, objective) {
   const pad = forwardPad(world, objective, flight.base);
   return pad ? [{ role: 'flight', code: 'FARP_POSSIBLE', params: { distanceM: Math.round(distance(pad, objective)) } }] : [];
 }
+
+/** Whoever was to leave from a pad, and has no room beside it. */
+const padsMissed = (flights) => flights.filter(({ pad, base }) => pad && base.pad?.name !== pad.name)
+  .map(({ type, count, pad, base }) => ({ role: 'flight', code: 'BASE_FULL',
+    params: { type, count, wanted: pad.name, base: base.airfield?.name ?? base.pad?.name ?? '' } }));
 
 /** Whoever has an hour of his own, that the session does not hold, is not waited for. `fits`: it holds him, not those who would wait. */
 const ownHours = (flights) => flights.filter((f) => f.isUnlocked).map(({ group: { name }, opensS, isHomeInTime }) => (

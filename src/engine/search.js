@@ -2,8 +2,7 @@
 
 import { distance } from '../core/geo.js';
 import { isInSession } from './bases.js';
-import { isNearEnough } from './decks.js';
-import { isInWindow } from './fleet.js';
+import { isInWindow, isNearEnough } from './decks.js';
 import { travel } from './geometry.js';
 import { drawPointAtLine, drawPointOfFight, furtherToLineM, isBeyondLine, isFoughtOnLine } from './line.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';

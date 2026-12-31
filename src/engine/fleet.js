@@ -2,7 +2,7 @@
  * The ship that the draw puts for the flights that are to leave from one, alone or with its group. It is looked for before anything else,
  * on the open sea, within reach of ground that the enemy may hold: the draw then finds it like any ship that the author would have put.
  */
-import { distance, normalDeg, offset } from '../core/geo.js';
+import { normalDeg, offset } from '../core/geo.js';
 import { windAtSea } from '../core/deck-wind.js';
 import { placesOnDeck } from '../core/deck-places.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
@@ -10,7 +10,6 @@ import { landOnLeg } from '../core/ground.js';
 import { deckTakes, shipInfo } from '../core/hulls.js';
 import { runOperation } from '../core/ops/registry.js';
 import { rescueTypes } from '../core/rescue.js';
-import { groups } from '../core/views.js';
 import { circleOf, covers } from '../core/threats.js';
 import { deckId } from './decks.js';
 import { angleBetween, travel } from './geometry.js';
@@ -64,8 +63,19 @@ export function fleetsOf({ side, year }, flight, tables) {
   });
 }
 
-/** The ways to begin a draw: with a ship at one place, at another one, and at last without. `ship`: see `Asked`. */
-export function* beginnings(order, cleared, context, { random, worldOf }) {
+/**
+ * The ways to begin a draw, one after the other: with a ship at one place, at another one, and at last without any. When no flight wants a
+ * ship, there is one way.
+ * @param {object} order  a read order; the `ship` of a flight is `{ template, alone?, rescue? }`, the id of a flotilla
+ * @param {ReturnType<typeof import('./clean.js').clearLastDraw>} cleared
+ * @param {{ terrain: object, tables: object }} context
+ * @param {{ random: () => number, worldOf: (order: object, cleared: object) => object }} tools
+ * @returns {Iterable<{ order: object, cleared: object, operations: object[], refused: object[], place?: object }>}  `order`: where each
+ *   flight that has the ship is told to leave from it; `cleared`: its mission, with the ship; `operations`: what puts it there
+ */
+export const beginnings = (order, cleared, context, tools) => begin(order, cleared, context, tools);
+
+function* begin(order, cleared, context, { random, worldOf }) {
   const asked = order.players.flights, wanted = asked.filter(({ ship }) => ship);
   const plain = { order: withFlights(order, asked.map(withoutShip)), cleared, operations: [], refused: [] };
   if (!wanted.length) return yield plain;
@@ -212,17 +222,4 @@ function freeOf(name, names) {
     const one = n > 1 ? `${name} ${n}` : name;
     if (!names.includes(one)) return one;
   }
-}
-
-/** Is the objective where this fleet was to have it? Any other base has no such window. */
-export function isInWindow({ order: { fleet } }, point, airfield) {
-  if (!fleet || airfield?.unitId !== fleet.unitId) return true;
-  const metres = distance(airfield, point), [least, most] = fleet.reachM;
-  return metres >= least && metres <= most;
-}
-
-/** The groups that go away with ships: the helicopter that guards one of them. */
-export function guardsOf(state, unitIds) {
-  const { groups: notes } = state.meta;
-  return groups(state).filter(({ id }) => notes[id]?.rescueOf !== undefined && unitIds.includes(notes[id].rescueOf) && !notes[id].locked);
 }

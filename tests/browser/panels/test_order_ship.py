@@ -1,0 +1,74 @@
+"""« Base » in the order: a ship can be chosen with none in the mission, the draw puts it at sea, and the map shows those that take one."""
+import pytest
+
+SEA = {'x': 20000, 'y': -60000}
+FLEET = 'fleet nato-amphibious-group'
+
+
+def ordered(mission, side='blue', type='Mi-24P', count=4):
+    """The order open on its first flight, with its base unfolded."""
+    mission.with_terrain()
+    mission.start('generate', {'type': type, 'count': count, 'side': side, 'period': 'coldWar'})
+    mission.unfold()
+    return mission
+
+
+def open_base(mission):
+    """Opens the list of the bases, as a finger does; its buttons, by category."""
+    page = mission.page
+    page.locator('.mg-field:has([name="order.base.0"]) button').first.click()
+    page.wait_for_selector('.mg-cats')
+    return {name: page.locator(f'.mg-cats [data-category="{name}"]').last for name in ('field', 'deck', 'pad')}
+
+
+def test_ships_are_offered_without_any_in_the_mission(online):
+    mission = ordered(online(800, 1090, touch=True))
+    buttons = open_base(mission)
+    assert buttons['deck'].is_enabled() and buttons['pad'].is_disabled()
+    box = buttons['deck'].bounding_box()
+    assert box['height'] >= 44 and box['width'] >= 44
+    buttons['deck'].click()
+    shown = mission.options('order.base.0')[mission.text('order.base.fleets')]
+    assert set(shown.values()) == {f'fleet nato-carrier-group{end}' for end in ('', ' alone')} | {FLEET, f'{FLEET} alone'}
+    assert mission.text('order.base.decks') not in mission.options('order.base.0')
+
+
+def test_the_draw_puts_the_ship_and_the_flight_leaves_from_it(online):
+    mission = ordered(online())
+    mission.choose('order.base.0', f'{FLEET} alone')
+    mission.unfold()
+    assert '15 km' in mission.page.locator('.mg-shipbase').inner_text()
+    assert mission.field('order.rescue.0').is_checked()
+    mission.button('order.generate').click()
+    mission.page.wait_for_function("missionGenerator.store?.state.meta.generator?.summary")
+    flight = mission.page.evaluate("""() => {
+      const { state } = missionGenerator.store, { order, summary } = state.meta.generator;
+      const slots = Object.values(state.meta.groups).map(one => one.slot);
+      return { ship: order.form.flights[0].ship, base: summary.base.airfieldId, slots };
+    }""")
+    assert flight['ship'] == {'template': 'nato-amphibious-group', 'alone': True, 'rescue': True}
+    assert flight['base'] < 0 and 'fleet' in flight['slots']
+
+
+def test_a_side_without_such_a_ship_that_year_says_from_when(online):
+    mission = ordered(online(), side='red')
+    [label, *_] = [text for text in mission.options('order.base.0')[mission.text('order.base.fleets')]]
+    assert '1991' in label
+    assert mission.field('order.base.0').locator('option[value^=fleet]').first.is_disabled()
+
+
+@pytest.mark.parametrize('type, rings', [('Mi-24P', 1), ('F-15C', 0)])
+def test_the_ships_that_take_the_aircraft_in_hand_stand_out(online, type, rings):
+    mission = online().with_terrain()
+    mission.start('blank')
+    mission.edit()
+    for i, ship in enumerate(['LHA_Tarawa', 'PERRY']):
+        put = mission.run('add_ships', {'side': 'blue', 'country': 'CJTF Blue', 'pos': {'x': SEA['x'] + 2000 * i, 'y': SEA['y']},
+                                        'units': [{'type': ship}]})
+    mission.page.evaluate('id => missionGenerator.session.show({ kind: "group", id })', put['groupId'])
+    mission.page.evaluate("""type => missionGenerator.session.tool.set('flight', { side: 'blue', type, count: 2, who: 'players' })""", type)
+    mission.page.wait_for_timeout(1000)
+    seen = mission.page.locator('.mg-takes b')
+    assert seen.count() == rings
+    if rings:
+        assert seen.inner_text() == '6+'

@@ -40,14 +40,18 @@ function fieldPlace(store, { route: [{ airbaseId }] }) {
 }
 
 const nameOf = number => t('deckPlan.number', { n: number });
+/** The two sorts have numbers of their own: that of the other one says whose it is. */
+const nameOnDeck = ({ name, number, sort }, category) => (number === null ? name : sort === category ? nameOf(number)
+  : t(`deckPlan.number.${sort}`, { n: number }));
 
 function deckPlace(store, flight) {
-  const { id: padId, name, type } = shipUnder(store.state, flight), drawn = drawnDeck(planOfDeck(loadTables(), type));
+  const { category } = flight, { id: padId, name, type } = shipUnder(store.state, flight);
+  const drawn = drawnDeck(planOfDeck(loadTables(), type));
   return { title: planName(name), words: 'deck', input: { padId },
-    map: { top: t('deckPlan.bow'), nearM: AROUND_M, namesK: 0, opens: 'all' },
+    map: { top: t('deckPlan.bow'), nearM: AROUND_M, namesK: 0, opens: 'all', quiet: ['next'] },
     isStill: ({ route: [start] }) => start.padUnitId === padId, take: numbersToTake, beside: numbersBeside, nameOf,
     seen: (...asked) => placesSeen(...asked).map(({ stand, ...seen }) => ({ ...seen, stand: { ...stand,
-      name: stand.number === null ? stand.name : nameOf(stand.number) } })),
+      name: nameOnDeck(stand, category) } })),
     plan: async () => drawn, credit: () => t('standPlan.credit'),
     more: (ctx, now) => {
       const without = withoutNumber(ctx, now).map(({ group, count }) => `${groupTitle(group)} (${count})`);
