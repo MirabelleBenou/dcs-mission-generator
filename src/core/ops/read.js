@@ -240,9 +240,12 @@ export const findReferences = readOp({
 
 // ---------------------------------------------------------------- what there is to put
 
+const shipsOf = ({ ships }) => Object.entries(ships.types).map(([type, { name, family, years: [from, to] }]) =>
+  ({ type, name, family, flyable: false, from, to, module: null }));
+
 /** The types of a category, in the words of the tables. */
 function typesOf(tables, category, modules) {
-  if (category === 'ship') return [];
+  if (category === 'ship') return shipsOf(tables);
   const isHere = category === 'plane' || category === 'helicopter' ? (info) => info.helicopter === (category === 'helicopter') : () => true;
   const types = category === 'vehicle' ? vehicleTypes(tables, modules) : (category === 'static' ? tables.statics : tables.aircraft).types;
   return Object.entries(types)

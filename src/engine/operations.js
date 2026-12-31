@@ -4,6 +4,7 @@ import { pathLength } from '../core/geo.js';
 import { hasChannelFor } from '../core/radios.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
+import { tieTo } from './decks.js';
 import { fighterPoints } from './force.js';
 import { channelsFor, tuneTeam } from './frequencies.js';
 import { GENRES } from './genres.js';
@@ -13,6 +14,7 @@ import { createNamer, kindOfSlot } from './names.js';
 import { followDraw } from './sentences.js';
 import { deedOf, roleOfAi } from './tasks.js';
 import { pieceOf, templateInput } from './templates.js';
+import { huntedAs } from './together.js';
 import { noteOf, tuningIn, usualMhz } from './tuning.js';
 import {
   whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyPad, whyRoute,
@@ -77,9 +79,10 @@ export function writeOperations(world, scene, drawn, flights) {
   const written = Object.fromEntries(flights.toSorted((a, b) => (b.part === 'main') - (a.part === 'main'))
     .map((flight) => [flight.slot, forFlight(flight, () => writeFlight(context, flight))]));
   const routes = flights.map(({ slot }) => written[slot].noted).filter(Boolean);
-  // the first group of a site is the one that shoots
-  const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
-    : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
+  // the first group of a site is the one that shoots; a hunter goes for the one that has the radar
+  const firstOf = (target) => (target.isObjective ? objective.groupId : `$${slots[target.slot]}.groupIds.0`);
+  const idOf = (target) => target.groupId ?? (target.isAirfield ? `$${context.airfield}.groupId`
+    : withRadar(target, firstOf(target), { operations, tables: world.tables }));
   const refused = isTeam ? [...writeTasks(context, flights, written, idOf), ...lostSupports(flights, written)] : [];
   const given = isTeam ? writeRadios(context, flights, written) : { commonMhz: null, bySlot: {} };
   const together = isTeam ? packageOf(context, flights, written, idOf, given.commonMhz) : null;
@@ -133,6 +136,20 @@ export function noteDraw({ order, tries, refused, summary }, { operations, slots
   const returned = { place_template: 'groupIds', add_flight: 'groupId' };
   const placed = Object.fromEntries(Object.entries(slots).map(([slot, i]) => [slot, `$${i}.${returned[operations[i].op]}`]));
   return { op: 'set_generator', input: { order, tries, slots: placed, refused, summary } };
+}
+
+/**
+ * The group of a site that a hunter goes for, by the first one of the site: that one when it has a radar, else the one that does. The
+ * armour that is the objective may have its radar in the group that guards it: told to hunt the first one, the AI would find no radar.
+ */
+function withRadar({ hunted }, first, { operations, tables }) {
+  const [, index] = /^\$(\d+)\.groupIds\.0$/.exec(hunted ? first : '') ?? [];
+  if (index === undefined) return first;
+  const { groups } = operations[index].input;
+  // each static of a site is a group of its own
+  const pieces = groups.flatMap(({ category, units }) => (category === 'static' ? units.map((unit) => [unit]) : [units]));
+  const ranks = pieces.map((units) => huntedAs(tables, units));
+  return ranks[0] ? first : `$${index}.groupIds.${ranks.indexOf(Math.max(...ranks))}`;
 }
 
 /**
@@ -223,7 +240,7 @@ function writeForce(context, plan) {
 
 function whyOf(world, scene, plan) {
   if (plan.slot === 'decoy') return whyDecoy(world, scene, plan);
-  if (plan.route) return whyColumn(world, scene, plan);
+  if (plan.route || plan.isHalted) return whyColumn(world, scene, plan);
   if (kindOfSlot(plan.slot) === 'second') return whySecond(world, scene, plan);
   return plan.slot === 'friendly' ? whyFriends(world, scene, plan) : whyDefence(world, scene, plan);
 }
@@ -262,7 +279,7 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   if (flight.group && !flight.routable) return { name: flight.group.name, noted: flight.lastNote };
   const points = pointsOf(world, flight, padId);
   // beside a pad, in a row to the east, as `besidePad` found it clear
-  const start = base.airfield ? { start: 'parkingCold', airbaseId: base.airfield.id }
+  const start = base.airfield ? { start: 'parkingCold', ...tieTo(base.airfield) }
     : base.isOnPad ? { start: 'parkingCold', padId } : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
   const isAi = crew === 'ai';
   const deed = isAi && hours ? deedOf(world, flight) : null;
@@ -273,7 +290,7 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   // the base and the hour that somebody chose are his at every draw: the note keeps ours, and never takes his for one of them
   const { startS: lastS, ...lastPlace } = flight.lastNote?.start ?? {};
   const isOurPlace = !flight.group || flight.isStartOurs || flight.isMoved;
-  const place = base.airfield ? { airbaseId: base.airfield.id } : placeOf(base);
+  const place = base.airfield ? tieTo(base.airfield) : placeOf(base);
   const notedS = flight.opensS || isCalled ? lastS : startS;
   const noteFor = (groupId) => ({
     groupId, points: points.map(notedPoint),
@@ -285,7 +302,7 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
     if (flight.isMoved || Math.abs(flight.startsS - startS) > 1) {
       // from the new start, at the new hour, the last route may ask for what nobody can do: this one asks for no hour yet
       push('set_route', { groupId, points: points.map(({ etaS, ...point }) => point), touch: false });
-      const from = flight.isMoved ? startingAs(start, startsAs(flight.group)) : { start: startsAs(flight.group) };
+      const from = flight.isMoved ? startingAs(start, startsAs(flight.group), base.airfield?.isDeck) : { start: startsAs(flight.group) };
       push('set_start', { groupId, ...from, ...(!isCalled && { startS }), touch: false });
     }
     push('set_route', { groupId, points, touch: false });
@@ -309,8 +326,9 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
 const startsAs = ({ route: [{ type }] }) => (type === 'turningPoint' ? 'air' : type);
 const HOT = new Set(['parkingHot', 'groundHot']);
 /** From its new place, a flight starts as somebody chose: with its engines running, or on the runway. The draw itself only starts cold. */
-const startingAs = ({ start: cold, ...place }, chosen) => ({
-  ...place, start: chosen === 'runway' && place.airbaseId !== undefined ? 'runway' : HOT.has(chosen) ? cold.replace('Cold', 'Hot') : cold,
+const startingAs = ({ start: cold, ...place }, chosen, isDeck = false) => ({
+  ...place,
+  start: chosen === 'runway' && (place.airbaseId !== undefined || isDeck) ? 'runway' : HOT.has(chosen) ? cold.replace('Cold', 'Hot') : cold,
 });
 
 /** What is known again of a point: where it is, and at what hour or at what pace one comes to it. */
@@ -336,7 +354,7 @@ function pointsOf(world, flight, padId) {
       // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
       pos: placeOf(p), name: p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
       ...altitudeOf(flight), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
-      ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
+      ...(i === ahead.length - 1 && base.airfield && { type: 'land', ...tieTo(base.airfield) }),
       ...(i === ahead.length - 1 && base.isOnPad && { type: 'land', padId }),
     };
   });

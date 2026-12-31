@@ -7,7 +7,7 @@ import { f10Drawings, f10Warnings, withF10 } from '../export/f10.js';
 import { exportLayers } from '../export/layers.js';
 import { exportPackage, exportPackages } from '../export/packages.js';
 import { dcsMaps, drawOf, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
-import { SIZE_PX } from '../export/map_picture.js';
+import { SIZE_PX, mapOf, theatreMap } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
 import { exportWork } from '../export/work.js';
 import { el } from './dom.js';
@@ -78,7 +78,10 @@ function countsText(state) {
   const all = groups(state), ground = all.filter(({ category }) => category === 'vehicle')
     .reduce((sum, { units }) => sum + units.length, 0);
   const seats = all.reduce((sum, { players }) => sum + players, 0);
-  return [t('finish.ground', { n: ground }), t('count.groups', { n: all.length }), t('finish.seats', { n: seats })].join(', ') + '.';
+  const ships = all.filter(({ category }) => category === 'ship').reduce((sum, { units }) => sum + units.length, 0);
+  const parts = [t('finish.ground', { n: ground }), ships > 0 && t('finish.ships', { n: ships }), t('count.groups', { n: all.length }),
+    t('finish.seats', { n: seats })];
+  return parts.filter(Boolean).join(', ') + '.';
 }
 
 function checksLine(app) {
@@ -86,7 +89,7 @@ function checksLine(app) {
   const unlooked = checks.filter(({ state }) => state === 'notLooked').length;
   if (!wrong.length) {
     if (unlooked === checks.length) return el('p', {}, t('finish.checksNone'));
-    return el('p', { class: 'mg-good' }, `✓ ${t('finish.checksGood')}${unlooked ? ` ${t('finish.checksUnlooked', { n: unlooked })}` : ''}`);
+    return el('p', { class: 'mg-good' }, `✓ ${unlooked ? t('finish.checksUnlooked', { n: unlooked }) : t('finish.checksGood')}`);
   }
   const names = wrong.map(({ code }) => t(`check.${code}`)).join(', ');
   return el('p', {}, `⚠ ${t('finish.checksWrong', { names })}`, wrong.some(({ severity }) => severity === 'blocking')
@@ -170,8 +173,26 @@ function outputCard(app, output) {
 const nameOf = app => datedName({ title: titleOf(app), opened: app.work.fileName }, new Date());
 const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString(),
   version: globalThis.MG_BUILD?.version });
-const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
+export const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
 const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));
+/**
+ * The work file for Mission Plan, with the two maps of its briefing: without them where the browser cannot draw one.
+ * @param {import('./app.js').App} app
+ */
+export async function workOf(app) {
+  const { state } = app.store, given = options(app);
+  const pictureOf = async svg => svg && pngOf(svg, SIZE_PX).then(png => `data:image/png;base64,${png}`, () => null);
+  const [cover, sitac] = [await pictureOf(theatreMap(state, given)), await pictureOf(mapOf(state, given)?.svg)];
+  return exportWork(state, { ...given, maps: { cover, sitac } }).file;
+}
+
+/** @param {import('./app.js').App} app */
+export async function saveWork(app) {
+  const name = `${nameOf(app)}_Mission_Plan.json`;
+  giveJson(name, await workOf(app));
+  done(name);
+}
+
 const giveJson = (name, file) => giveFile(name, `${JSON.stringify(file, null, 1)}\n`, 'application/json');
 const done = name => message(t('finish.given', { name }), { kind: 'done' });
 
@@ -205,11 +226,7 @@ export const missionPlanOutput = {
   id: 'missionPlan',
   icon: 'plan',
   missing: withoutProjection,
-  run(app) {
-    const name = `${nameOf(app)}_Mission_Plan.json`;
-    giveJson(name, exportWorkOf(app).file);
-    done(name);
-  },
+  run: saveWork,
 };
 
 const withoutFlights = app => withoutProjection(app)

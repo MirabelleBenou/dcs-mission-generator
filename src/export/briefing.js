@@ -12,6 +12,8 @@
  * @typedef {{ lang: 'fr' | 'en', intel: string, title: string, sections: { id: string, title: string, lines: Line[], newKey: string,
  *   isForAll: boolean }[] }} Briefing  `newKey`: that of the next line that somebody adds to the section; `isForAll`: both sides read it
  */
+import { labelIn } from './systems.js';
+import { carrierLines } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { executionLines, flightLines, frequencyLines, teamLines, timingLines } from './briefing_flights.js';
 import { weatherLines } from './briefing_weather.js';
@@ -244,13 +246,18 @@ function nearestOf(list, place) {
   return near.length ? near.reduce((a, b) => (distance(b, place) < distance(a, place) ? b : a)) : null;
 }
 
-/** « à 3 km au nord-est de l’objectif », or nothing without an objective. A place told to the kilometre has no hundreds of metres. */
+/**
+ * « à 3 km au nord-est de l’objectif », or nothing without an objective. A place told to the kilometre has no hundreds of metres. Without
+ * intelligence nobody knows how far the objective is: it is counted from the centre of its circle, and that is said.
+ */
 function bearingOf({ intel, objective }, words, place) {
   if (!objective) return '';
   const away = distance(objective.place, place),
-    told = intel === 'exact' ? away : Math.round(away / 1000) * 1000;
-  if (told < (intel === 'exact' ? 100 : NEAR_M)) return words.say('nearObjective');
-  return words.say('fromObjective', { distance: words.distance(told), towards: words.towards(headingTo(objective.place, place)) });
+    told = intel === 'exact' ? away : Math.round(away / 1000) * 1000,
+    isCircle = intel === 'none' && !objective.ours;
+  if (told < (intel === 'exact' ? 100 : NEAR_M)) return words.say(isCircle ? 'nearCircle' : 'nearObjective');
+  const towards = words.towards(headingTo(objective.place, place));
+  return words.say(isCircle ? 'fromCircle' : 'fromObjective', { distance: words.distance(told), towards });
 }
 
 /** « 3 chars et 1 véhicule blindé », or « 2 MiG-21bis ». */
@@ -282,12 +289,13 @@ function contextLines({ theatre, date, startS, objective, airfields, isTraining 
 
 function situationLines(picture, words) {
   const { objective, friends } = picture;
-  if (!objective) return [['situation.objective', words.say('situation.free')]];
+  if (!objective) return [['situation.objective', words.say('situation.free')], ...carrierLines(picture, words)];
   const troops = troopLines(picture, words);
   return [
     ['situation.objective', heldText(picture, words)],
     ...troops,
     ...(troops.length && !friends.length ? [] : friendLines(picture, words, friends)),
+    ...carrierLines(picture, words),
   ];
 }
 
@@ -354,8 +362,11 @@ function enemyLines(picture, words) {
 /** What is said of the enemy when nothing is told. */
 export const untoldText = ({ objective }, words) => words.say(objective && !objective.ours ? 'enemy.unknownDefence' : 'enemy.unknown');
 
-const reachText = (words, { label, fireM, kind }) =>
-  kind === 'radar' ? words.say('enemy.sees', { label }) : words.say('enemy.reach', { label, range: words.distance(fireM) });
+function reachText(words, system) {
+  const label = labelIn(system, words.lang);
+  if (system.kind === 'radar') return words.say('enemy.sees', { label });
+  return words.say('enemy.reach', { label, range: words.distance(system.fireM) });
+}
 
 const rangeOf = (words, { kind, fireM, detectM }) => words.distance(kind === 'radar' ? detectM : fireM);
 
@@ -368,7 +379,8 @@ function placesToRead({ objective }, words, places) {
 }
 
 function threatText(picture, words, { system, places }) {
-  const { label, kind } = system,
+  const { kind } = system,
+    label = labelIn(system, words.lang),
     range = rangeOf(words, system);
   if (places.length === 1) {
     const [place] = places;
@@ -381,7 +393,8 @@ function threatText(picture, words, { system, places }) {
 
 /** The same, in columns. @returns {Threat} */
 function threatRow(picture, words, { system, places }) {
-  const { label, kind } = system,
+  const { kind } = system,
+    label = labelIn(system, words.lang),
     n = places.length,
     range = rangeOf(words, system);
   return inColumns(words, {

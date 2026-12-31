@@ -2,6 +2,7 @@
 import { assign, fromJS, get, isTable, keys, list, relist, setIn } from '../lua.js';
 import { mission } from '../edit.js';
 import { distance, normalDeg, radians } from '../geo.js';
+import { hasGround } from '../ground.js';
 import { KMH } from '../kinds.js';
 import { withRoot } from '../state.js';
 import { weather } from '../views.js';
@@ -110,12 +111,14 @@ function withCentres({ state, tables }, table, centres, before) {
 // ---------------------------------------------------------------- winds, fog
 
 /** How high the base is for which the wind is said: as given, as the terrain has it, or the level of the sea. */
-function altitudeOf({ state, terrain }, { airbaseId, groundM = 0 }) {
-  if (!airbaseId) return groundM;
+function altitudeOf({ state, terrain }, { airbaseId, groundM = null }) {
+  if (!airbaseId) return groundM ?? 0;
   if (!terrain) throw new Refusal('NO_TERRAIN_DATA', { theatre: state.theatre });
   const field = terrain.airfields.find(({ id }) => id === airbaseId);
   if (!field) throw new Refusal('NOT_FOUND', { kind: 'airbase', id: airbaseId });
-  return groundOf(terrain, field) ?? groundM;
+  const metres = groundOf(terrain, field) ?? groundM;
+  if (metres === null && !hasGround(terrain)) throw new Refusal('NO_TERRAIN_DATA', { theatre: state.theatre });
+  return metres ?? 0;
 }
 
 /** The settings that make the wanted wind on the base: that of the ground, and on a high base that of 2000 m too. */
@@ -206,7 +209,7 @@ export const setWeather = defineOp({
       when: 'the base is so high that the wind of 2000 m commands there, and another one is given; the params say which it must be',
     },
     { ...REFUSALS.notFound, when: 'the map has no airfield with the id of `baseWind`' },
-    { code: 'NO_TERRAIN_DATA', when: 'without a terrain, nobody knows how high the airfield of `baseWind` is: give its `groundM`' },
+    { code: 'NO_TERRAIN_DATA', when: 'without the ground, nobody knows how high the airfield of `baseWind` is: give its `groundM`' },
   ],
   returns: { weather: 'the weather now, as in `weather(state)`' },
   run(ctx, wanted) {

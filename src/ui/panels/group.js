@@ -34,6 +34,7 @@ import { routeSection } from './route.js';
 import { keepOwn, newOwn } from './templates/shelf.js';
 import { triggersOfGroup } from './triggers/of_group.js';
 import { timelineOfFlight } from './timeline.js';
+import { shipSection } from './ship.js';
 import { formationSection, unitsSection } from './units.js';
 import { reasonsOf } from '../way_there.js';
 import { whyList } from '../why.js';
@@ -51,13 +52,14 @@ export function groupPanel(app, generator) {
       .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group),
     category !== 'static' && tasksSection(app, group),
-    category === 'vehicle' && group.units.length > 1 && formationSection(app, group),
+    category === 'ship' && shipSection(app, group),
+    ['vehicle', 'ship'].includes(category) && group.units.length > 1 && formationSection(app, group),
     unitsSection(app, group),
     category !== 'static' && conductSection(app, group),
     category !== 'static' && ordersSection(app, group),
     triggersOfGroup(app, group),
     category === 'static' && padSection(app, group),
-    category !== 'ship' && sideSection(app, group),
+    sideSection(app, group),
     actions(app, group, generator));
 }
 
@@ -128,7 +130,7 @@ function actions(app, group, generator) {
       onClick: () => lock(app.session, [group.id], !locked) }),
     button({ label: t('group.copySettings'), icon: 'settings', name: 'group.copySettings',
       onClick: () => giveSettings(app.session, group.id) }),
-    group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
+    button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
     ['vehicle', 'static'].includes(group.category) && button({ label: t('group.toTemplate'), icon: 'template', name: 'group.toTemplate',
       onClick: () => toTemplate(app, group) }),
     button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'group', id: group.id }) }));

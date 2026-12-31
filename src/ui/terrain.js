@@ -1,8 +1,10 @@
 /**
  * The terrain of the open mission: taken from the page when it carries it, else from the device, or downloaded once and checked by its
  * fingerprint, or read from a file chosen by hand. Without it the page still works; a line above the panel says what is missing and what to
- * do about it.
+ * do about it. A map that has no terrain file has its airfields and its stands all the same: they are in the page (bare.js).
  */
+import { loadTables } from '../core/tables.js';
+import { bareTerrain } from '../terrain/bare.js';
 import { openTerrain } from '../terrain/terrain.js';
 import { keep, readKept } from './device.js';
 import { el } from './dom.js';
@@ -31,22 +33,23 @@ class NoTerrain extends Error {
 /**
  * Follows the theatre of the open mission, or the one that the bar shows while there is none, and loads its terrain into `app.terrain`.
  * @param {import('./app.js').App} app
- * @param {{ index: Object<string, { file: string, bytes: number, sha256: string }>, usual: string }} options  `usual`: the theatre to go
- *   back to from one that has no terrain. An offline page offers the theatres that it carries, and no other
+ * @param {{ index: Object<string, { file: string, bytes: number, sha256: string }>, bare: string[], usual: string }} options
+ *   `bare`: the theatres without a terrain file; `usual`: the theatre to go back to from one that is not offered. An offline page offers
+ *   the theatres that it carries, and no other
  * @returns {Follower}
  *
- * @typedef {{ phase: 'none'|'loading'|'reading'|'ready'|'missing'|'unknown', theatre: string, received?: number, total?: number,
- *   why?: string }} Status  'reading': its bytes are here, and it takes a while to open; 'unknown': there is no file for this theatre
+ * @typedef {{ phase: 'none'|'loading'|'reading'|'ready'|'missing'|'bare', theatre: string, received?: number, total?: number,
+ *   why?: string }} Status  'reading': its bytes are here, and it takes a while to open; 'bare': there is no file for this theatre
  * @typedef {Object} Follower
  * @property {HTMLElement} element   the line that says where things stand, empty when all is well
  * @property {() => void} render
  * @property {() => Status} status
  * @property {(fn: (status: Status) => void) => void} onStatus
  */
-export function followTerrain(app, { index, usual }) {
+export function followTerrain(app, { index, bare, usual }) {
   const element = el('div', { class: 'mg-status', role: 'status' });
   const all = Object.keys(index), carried = all.filter(theatre => isEmbedded(index[theatre].file));
-  const ours = carried.length ? carried : all;
+  const ours = carried.length ? carried : [...all, ...bare];
   const listeners = [];
   let status = { phase: 'none', theatre: null }, turn = 0;
 
@@ -62,7 +65,7 @@ export function followTerrain(app, { index, usual }) {
     const mine = ++turn, tellReading = () => mine === turn && say({ phase: 'reading' });
     const open = async bytes => {
       const late = setTimeout(tellReading, PATIENCE_MS);
-      return openTerrain(bytes).finally(() => clearTimeout(late));
+      return openTerrain(bytes, loadTables()).finally(() => clearTimeout(late));
     };
     try {
       const { terrain, newBytes } = await give({ open, tell: progress => mine === turn && say({ phase: 'loading', ...progress }) });
@@ -78,10 +81,11 @@ export function followTerrain(app, { index, usual }) {
 
   function load(theatre) {
     status = { phase: 'none', theatre };
-    if (app.terrain) app.setTerrain(null);
+    const known = index[theatre] ? null : bareTerrain(theatre, loadTables());
+    if (app.terrain || known) app.setTerrain(known);
     if (!index[theatre]) {
       turn++;
-      return say({ phase: 'unknown' });
+      return say({ phase: 'bare' });
     }
     return take(theatre, async page => await fromPage(index[theatre], page) ?? await fromDevice(theatre, index[theatre], page)
       ?? fromNetwork(index[theatre], page));
@@ -171,7 +175,7 @@ async function keepTerrain(theatre, file, bytes) {
 
 function lineOf({ phase, theatre, received, total, why }, entry, { retry, choose }) {
   const name = theatre && theatreName(theatre);
-  if (phase === 'unknown') return [el('p', {}, el('b', {}, t('terrain.unknown.title', { name })), ' ', t('terrain.unknown.text'))];
+  if (phase === 'bare') return [el('p', {}, el('b', {}, t('terrain.bare.title', { name })), ' ', t('terrain.bare.text'))];
   if (phase === 'loading') {
     const text = t('terrain.loading', { name, done: Math.round(received / MB * 10) / 10, total: Math.round(total / MB * 10) / 10 });
     return [el('p', {}, text), el('progress', { max: total, value: received, 'aria-label': text })];

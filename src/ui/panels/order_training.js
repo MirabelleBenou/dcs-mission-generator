@@ -1,4 +1,5 @@
 /** « Entraînement », among the kinds of mission: the flights of the mission that is open, against another enemy. */
+import { hasGround } from '../../core/ground.js';
 import { groups } from '../../core/views.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
@@ -16,7 +17,7 @@ export const canTrain = ({ store, terrain }) => Boolean(store) && trainingOutput
  * @returns {Node[]} what comes under the choice of the kind of mission
  */
 export function trainingParts(app, training, set) {
-  if (!app.terrain) return [note(t('output.training.terrain'))];
+  if (!hasGround(app.terrain)) return [note(t(app.terrain ? 'output.training.noGround' : 'output.training.terrain'))];
   const { [training.around]: keeps } = keepsOf(app), all = groups(app.store.state);
   const flights = keeps.flights.map(id => all.find(group => group.id === id)), byAi = flights.filter(({ players }) => !players);
   return [...trainingFields(app, training, set), training.made && el('div', { role: 'status' }, ...givenLines(training.made)),

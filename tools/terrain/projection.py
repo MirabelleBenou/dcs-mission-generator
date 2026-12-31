@@ -9,6 +9,7 @@ import numpy as np
 
 # theatre: central meridian, false easting, false northing
 THEATRES = {
+    'Caucasus': (33.0, -99517.0, -4998115.0),
     'GermanyCW': (21.0, 35427.62, -6061633.128),
     'Syria': (39.0, 282801.0, -3879866.0),
 }

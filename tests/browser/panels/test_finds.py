@@ -66,7 +66,7 @@ def test_the_list_counts_what_it_shows(online):
 
 def test_what_nobody_could_look_at_is_not_good(online, small_miz):
     mission = online()
-    open_miz(mission, small_miz('Ailleurs', theatre='Caucasus'))
+    open_miz(mission, small_miz('Ailleurs', theatre='Kola'))
     page = mission.page
     head = page.locator('.mg-section', has_text=mission.text('mission.checks')).first
     checks = mission.ask('check_mission')
@@ -74,7 +74,7 @@ def test_what_nobody_could_look_at_is_not_good(online, small_miz):
     mission.unfold()
     assert mission.text('check.unlooked.other', n=len(checks['notLooked'])) in head.inner_text()
     assert page.locator('.mg-unlooked').count() == len(checks['notLooked'])
-    assert mission.text('check.notLooked.noTerrain') in head.inner_text()
+    assert mission.text('check.notLooked.noGround') in head.inner_text()
     good = page.locator('.mg-checks li:not(.mg-unlooked):not(.mg-wrong)').count()
     assert mission.text('check.allGood', good=good) in head.inner_text() or good == 0
 

@@ -6,6 +6,8 @@ const NOWHERE = at(0, 900000),
 const hind = { side: 'red', country: 'USSR', type: 'Mi-24P', count: 2, player: true, start: 'parkingCold', airbaseId: 14 };
 const onPad = { side: 'red', country: 'USSR', type: 'Mi-24P', count: 1, player: true, start: 'parkingCold', padId: 81 };
 const viper = { side: 'blue', country: 'USA', type: 'F-16C_50', count: 1, player: true, start: 'parkingHot', airbaseId: 16 };
+const onDeck = { side: 'blue', country: 'USA', type: 'FA-18C_hornet', count: 1, player: true, start: 'parkingHot', padId: 101 };
+const hornet = [['add_flight', { ...onDeck, route: [{ pos: FREE }] }]];
 const farp = { side: 'red', country: 'USSR', pos: FREE, kind: 'singlePad' };
 const orbit = { groupId: 13, index: 1, task: 'orbit', params: { pattern: 'circle' } };
 const attack = { groupId: 13, index: 1, task: 'attackGroup', params: { targetId: 4 } };
@@ -150,6 +152,8 @@ export const EQUIPMENT_REFUSED = [
   ['set_start', 'AIRBASE_NOT_FRIENDLY', { groupId: 13, start: 'parkingCold', airbaseId: 14 }],
   ['set_start', 'FEW_POINTS', { groupId: 14, start: 'air' }],
   ['set_start', 'HEADING_FROM_ROUTE', { groupId: 11, start: 'runway', headingDeg: 5 }],
+  ['set_unit', 'WRONG_PAD', { unitId: 101, type: 'PERRY' }, hornet],
+  ['set_flight_type', 'WRONG_PAD', { groupId: 15, type: 'F-15C' }, hornet],
   ['set_start', 'WRONG_PAD', { groupId: 11, start: 'parkingCold', padId: 81 }],
   ['set_start', 'NO_ROOM_ON_PAD', { groupId: 15, start: 'parkingCold', padId: 81 }, [['add_flight', hind]]],
 

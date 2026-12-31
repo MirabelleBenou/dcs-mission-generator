@@ -244,12 +244,15 @@ test('a ship, or a battery that a mod brings, close to the players: nobody says 
   const { store, does } = await smallStore({ terrain });
   const near = { ...HINDS, side: 'red', country: 'USSR', pos: at(-60000, -100000), route: [{ pos: at(-40000, -100000) }] };
   does('add_flight', near); // 20 km from the aircraft carrier of the file
+  // our tables know the reach of its weapons: its fire is over the base of the flight
+  assert.equal(one(store.state, 'BASE_UNDER_FIRE').judged, 'toSee');
+  const modded = typeOf(store.state, 10, 'Some-Ship');
   for (const code of OF_THE_FIRE) {
-    const { judged, why, types, ids } = one(store.state, code);
+    const { judged, why, types, ids } = one(modded, code);
     if (judged === 'toSee') continue;
-    assert.deepEqual([code, judged, why, types, ids], [code, 'notLooked', 'unknownType', ['Stennis'], [10]]);
+    assert.deepEqual([code, judged, why, types, ids], [code, 'notLooked', 'unknownType', ['Some-Ship'], [10]]);
   }
-  assert.equal(one(store.state, 'BASE_UNDER_FIRE').judged === 'good', false);
+  assert.equal(one(modded, 'BASE_UNDER_FIRE').judged === 'good', false);
   const other = scene(),
     { groupId } = other.does('add_group', { ...SHILKA, pos: at(195000, 0) });
   other.does('add_flight', HINDS);

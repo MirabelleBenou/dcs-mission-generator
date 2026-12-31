@@ -10,6 +10,9 @@ import { LOOK } from '../looks.js';
 import { ON_ROAD } from '../kinds.js';
 import { withRoot } from '../state.js';
 import { defaultLivery } from '../liveries.js';
+import { hasDeck, requireApart, requireShip, shipInfo } from '../hulls.js';
+import { BEACONS, TUNED, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, shipGroup, usualBeacons } from '../ships.js';
+import { groups, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
 
@@ -91,10 +94,65 @@ export function addVehicles(ctx, state, input) {
   return { state: next, groupId: ids.group, unitIds: built.map((unit) => unit.id) };
 }
 
+/** The channels that the ships of the mission have already, and the frequencies of their data links. */
+export function channelsTaken(state) {
+  const tasks = groups(state).filter(({ category }) => category === 'ship').flatMap(({ id }) => tasksAt(state, id, 0)),
+    of = ([job, { by }]) => [job, tasks.filter(({ task }) => task === job).map(({ params }) => params[by])];
+  return Object.fromEntries(Object.entries(TUNED).map(of));
+}
+
+/** The beacons of new ships, each set as usual for its type, on channels that no other has. */
+function beaconsOf(ctx, state, units) {
+  const taken = channelsTaken(state),
+    tasks = [];
+  for (const { id, type } of units) {
+    const set = freeBeacons(usualBeacons(ctx.tables, type), taken);
+    for (const [kind, { by }] of Object.entries(TUNED)) if (set[kind]) taken[kind].push(set[kind][by]);
+    tasks.push(...Object.entries(set).map(([kind, said]) => BEACONS[kind](said, id)));
+  }
+  return tasks;
+}
+
+/** Adds one group of ships, with the stock of each of those that have a deck. */
+export function addSeaGroup(ctx, state, input) {
+  const { side, country, pos, units, name, route = [], speedKmh = USUAL_SHIP_KMH, layout = 'column', lateActivation, meta } = input,
+    { spacingM = USUAL_SHIP_SPACING_M, beacons = true } = input;
+  requireNoHeading(input);
+  const specs = units.flatMap((spec) => Array(spec.count ?? 1).fill(spec));
+  if (specs.length > MAX_VEHICLES) throw new Refusal('GROUP_FULL', { maximum: MAX_VEHICLES });
+  const ids = nextIds(state, specs.length),
+    { unit: used } = usedNames(state),
+    // a carrier goes by its own name: it is a base, and flights are told of it
+    ownName = ({ type }) => (shipInfo(ctx.tables, type)?.planes ? freeName(usualName(ctx.tables, type), used) : undefined),
+    named = specs.map((spec) => (spec.count > 1 ? undefined : (spec.name ?? ownName(spec)))),
+    names = newNames(state, name, usualName(ctx.tables, specs[0].type), named),
+    headingDeg = route.length ? headingTo(pos, route[0].pos) : (input.headingDeg ?? 0),
+    places = placesOf(layout, specs.length, pos, headingDeg, spacingM);
+  const built = specs.map(({ type, skill, pos: own, headingDeg: turned }, i) => {
+    const { x, y } = own ?? places[i],
+      place = { x, y, headingDeg: turned ?? headingDeg };
+    requireShip(ctx, { type, country }, place, { index: i });
+    return { id: ids.unit + i, name: names.units[i], type, skill, ...place };
+  });
+  requireApart(ctx.tables, built);
+  const tasks = beacons ? beaconsOf(ctx, state, built) : [],
+    group = shipGroup(ctx.tables, { id: ids.group, name: names.name, units: built, speedKmh, tasks, lateActivation }),
+    way = route.map((point) => ({ ...(point.etaS === undefined && { speedKmh }), ...point }));
+  const table = routed(ctx, { category: 'ship', side }, fromJS(group), way),
+    laid = specs.some((spec) => spec.pos) ? {} : { formation: layout, spacingM };
+  const added = insertGroup(ctx, state, { side, country, category: 'ship' }, table, { source: 'placed', role: 'placed', ...laid, ...meta }),
+    next = built.filter(({ type }) => hasDeck(ctx.tables, type)).reduce((now, { id }) => withStock(now, id, side), added);
+  return { state: next, groupId: ids.group, unitIds: built.map((unit) => unit.id) };
+}
+
+/** What a group of ships is called when nobody says: as its first ship, in plain letters. */
+const usualName = (tables, type) => tables.ships.types[type]?.name.en ?? type;
+
 /** The table of a new group with the waypoints that follow its start. */
 export function routed(ctx, group, table, route) {
   if (!route.length) return table;
-  return putRoute(ctx, { ...group, table }, [...pointsOf(table), ...route.map((point) => waypoint(ctx, group, point))]).table;
+  const whole = { ...group, table };
+  return putRoute(ctx, whole, [...pointsOf(table), ...route.map((point) => waypoint(ctx, whole, point))]).table;
 }
 
 /** Adds one static, with its stock when it is a depot or a helicopter pad. */
@@ -166,6 +224,46 @@ export const addGroup = defineOp({
   },
 });
 
+export const addShips = defineOp({
+  name: 'add_ships',
+  summary: 'Puts a group of ships on the sea. A carrier has its usual beacons, on channels that no other ship has, and its stock.',
+  input: fields({
+    side: SIDE,
+    country: NAME,
+    pos: POINT,
+    units: { type: 'array', minItems: 1, items: UNIT_SPEC },
+    'name?': NAME,
+    'headingDeg?': DEGREES,
+    'speedKmh?': { type: 'number', minimum: 0, maximum: 80 },
+    'layout?': { enum: LAYOUT_NAMES },
+    'spacingM?': { type: 'number', minimum: MIN_SPACING_M },
+    'route?': { type: 'array', items: WAYPOINT },
+    'beacons?': YES_NO,
+    'lateActivation?': YES_NO,
+    'meta?': META,
+  }),
+  refuses: [
+    REFUSALS.unknownType,
+    REFUSALS.unknownCountry,
+    REFUSALS.notInCountry,
+    REFUSALS.otherSide,
+    { code: 'BAD_GROUND', when: 'a hull would be on land, or a leg of the route crosses it' },
+    REFUSALS.outside,
+    REFUSALS.nameTaken,
+    REFUSALS.noTime,
+    REFUSALS.speedAndTime,
+    REFUSALS.notForCategory,
+    REFUSALS.headingFromRoute,
+    { code: 'TOO_TIGHT', when: 'two hulls could touch as they turn; `minimum` says how far apart they go' },
+    { code: 'GROUP_FULL', when: 'more than 99 ships' },
+  ],
+  returns: { groupId: 'id of the group', unitIds: 'ids of its ships' },
+  run(ctx, input) {
+    const { state, ...ids } = addSeaGroup(ctx, ctx.state, input);
+    return { state, ...ids, changed: [{ kind: 'group', id: ids.groupId }] };
+  },
+});
+
 export const addStatic = defineOp({
   name: 'add_static',
   summary: 'Puts a building, or any static, on the map.',
@@ -201,12 +299,13 @@ export const addStatic = defineOp({
 
 const PIECE = fields({ type: NAME, pos: POINT, 'headingDeg?': DEGREES, 'skill?': { enum: AI_SKILLS }, 'name?': NAME, 'look?': LOOK });
 const PIECES = fields({
-  category: { enum: ['vehicle', 'static'] },
+  category: { enum: ['vehicle', 'static', 'ship'] },
   units: { type: 'array', minItems: 1, items: PIECE },
   'name?': NAME,
   'country?': NAME,
   'route?': { type: 'array', items: WAYPOINT },
   'orders?': ORDERS,
+  'speedKmh?': { type: 'number', minimum: 0, maximum: 80 },
 });
 
 /**
@@ -222,6 +321,13 @@ function staticPieces(units, name, rest) {
 /** The vehicles of a piece. Refused: NOT_FOR_CATEGORY, for a look: DCS knows how to draw each of them. */
 function vehiclePieces(units) {
   if (units.some((unit) => unit.look)) throw new Refusal('NOT_FOR_CATEGORY', { field: 'look', category: 'vehicle' });
+  return units;
+}
+
+/** The ships of a piece. Refused: NOT_FOR_CATEGORY, for a look or for orders: a ship is told what to do on its route. */
+function shipPieces(units, orders) {
+  const field = orders ? 'orders' : units.some((unit) => unit.look) && 'look';
+  if (field) throw new Refusal('NOT_FOR_CATEGORY', { field, category: 'ship' });
   return units;
 }
 
@@ -251,6 +357,7 @@ export const placeTemplate = defineOp({
     { code: 'NOT_FOR_CATEGORY', when: 'a route, orders or a skill for statics, a look for vehicles' },
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know, and that does not say its `look`: what `UnitView` gives' },
     { code: 'GROUP_FULL', when: 'more than 99 units' },
+    { code: 'TOO_TIGHT', when: 'two ships could touch as they turn' },
   ],
   returns: { groupIds: 'ids of the groups, one for each static', unitIds: 'ids of all the units', threatPoints: 'what the template costs' },
   run(ctx, { templateId, level, side, country, groups, threatPoints = 0, meta }) {
@@ -267,6 +374,12 @@ export const placeTemplate = defineOp({
       unitIds.push(...made.unitIds);
     };
     for (const { category, units, country: own = country, name, ...rest } of groups) {
+      if (rest.speedKmh !== undefined && category !== 'ship') throw new Refusal('NOT_FOR_CATEGORY', { field: 'speedKmh', category });
+      if (category === 'ship') {
+        const pieces = shipPieces(units, rest.orders);
+        put(addSeaGroup, { country: own, ...(name && { name }), pos: units[0].pos, units: pieces, ...rest });
+        continue;
+      }
       if (category === 'vehicle')
         put(addVehicles, { country: own, ...(name && { name }), pos: units[0].pos, units: vehiclePieces(units), ...rest });
       else for (const piece of staticPieces(units, name, rest)) put(addOneStatic, { country: own, ...piece });

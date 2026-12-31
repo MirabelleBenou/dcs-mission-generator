@@ -2,6 +2,7 @@
  * What one changes in the view. The gestures, the refusals, the tools and the steps of undo are those of the map (src/ui/map): the view
  * only says which point of the ground is under the finger, and shows what they answer.
  */
+import { groupById, groupOfUnit } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { createGestures } from '../map/gestures.js';
 import { canTurn } from '../map/handles.js';
@@ -11,6 +12,7 @@ import { mode } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { toDcs, toView } from './ground.js';
 import { createHandles } from './handles.js';
+import { footOf } from './units.js';
 import { RADIANS } from './vectors.js';
 
 const HANDLE_M = 9;
@@ -49,9 +51,16 @@ export class Editing {
     return this.isOn && this.app.session.tool.get().name === 'choose';
   }
 
+  /** Is the chosen flight on the deck of a ship? */
+  isOnDeck() {
+    const { selection, store } = this.app.session, chosen = selection.get();
+    const padId = chosen?.kind === 'group' ? groupById(store.state, chosen.id).route[0]?.padUnitId : null;
+    return Boolean(padId) && groupOfUnit(store.state, padId)?.category === 'ship';
+  }
+
   /** On the map, a parked flight is dragged from base to base: here the others are out of sight. */
   gestures() {
-    const gestures = createGestures(this.app, this.hint, () => gestures.stay(t('view3d.parked')));
+    const gestures = createGestures(this.app, this.hint, () => gestures.stay(t(this.isOnDeck() ? 'view3d.onDeck' : 'view3d.parked')));
     return gestures;
   }
 
@@ -73,14 +82,15 @@ export class Editing {
   }
 
   /** One gesture of the map. The foot of what is held stays as far from the finger as when it was taken. */
-  drag(grip, { x, y, z, flying }, at) {
+  drag(grip, held, at) {
+    const { x, y, z, flying } = held;
     const { view } = this, { camera, centre } = view, gesture = this.gestures().hold(grip, toDcs(centre, { x, z })), editing = this;
     if (!gesture) return null;
     const leaving = done => (...given) => {
       this.isAtEdge = false;
       return done(...given);
     };
-    const foot = camera.toScreen([x, y * camera.stretch, z]), aside = [at[0] - foot[0], at[1] - foot[1]];
+    const foot = camera.toScreen([x, footOf(held, camera.stretch), z]), aside = [at[0] - foot[0], at[1] - foot[1]];
     return {
       move([left, top], finger) {
         const under = [left - aside[0], top - aside[1]], height = flying ? y : null, point = view.pointAt(under, height);

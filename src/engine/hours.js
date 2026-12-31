@@ -52,6 +52,8 @@ export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(fr
   .reduce((sum, p, i) => sum + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
 const startUpS = ({ category, crew, group }) => (
   (crew === 'ai' && HOT_START_MIN[group?.route[0]?.type]) || SESSION[category].startUpMin) * 60;
+/** A way there and back that hardly parts is this much longer than the straight line. */
+const LEAST_LOOP = 1.07;
 /** Home so much after the end of the session is still in time. */
 export const LATE_HOME_MIN = 1;
 
@@ -99,16 +101,21 @@ export function settleHours(flights, need) {
 /**
  * How far a main flight may really go, there and back: it is only known once everybody has his way and H is set. Before, it was reckoned
  * from the longest wait there may be, and may have left no room for a way back that is another one. The way in fills the wait, the way
- * back the rest of the session.
- * @returns {object[]} the flights, those that were short of room with the `longestM` that they have
+ * back the rest of the session. H may also come later than was reckoned: those whom that brings home late have less room, when it is
+ * enough.
+ * @returns {object[]} the flights, those that were short of room, or have too much, with the `longestM` that they have
  */
 export function withRealRoom(flights, sessionMin) {
   return flights.map((flight) => {
-    const { part, category, fixed, hours, kmh, longestM, opensS = 0, route: { points } } = flight;
-    if (part !== 'main' || fixed || !hours || longestM >= 2 * LOOP * distance(points[0], points[flight.route.key])) return flight;
-    const atMin = hours.onStationS / 60;
+    const { part, category, fixed, hours, isUnlocked, kmh, longestM, opensS = 0, route: { points } } = flight;
+    if (part !== 'main' || fixed || !hours) return flight;
+    const straightM = 2 * distance(points[0], points[flight.route.key]), atMin = hours.onStationS / 60;
     const eachMin = Math.min(atMin - (opensS + startUpS(flight)) / 60, sessionMin - SESSION[category].overMin - atMin);
-    return { ...flight, longestM: Math.max(longestM, Math.min(SESSION[category].mostM, 2 * eachMin * kmh * 1000 / 60)) };
+    const realM = Math.min(SESSION[category].mostM, 2 * eachMin * kmh * 1000 / 60);
+    // H came later than was reckoned, and a way with detours brings them home late: one with less of them does not
+    const isLate = hours.endS > sessionMin * 60 && !isUnlocked;
+    if (isLate && realM >= straightM * LEAST_LOOP) return { ...flight, longestM: Math.min(longestM, realM) };
+    return longestM >= LOOP * straightM ? flight : { ...flight, longestM: Math.max(longestM, realM) };
   });
 }
 
@@ -194,7 +201,8 @@ function hourOfTheirsS(flights, goesByH) {
   const main = flights.filter((f) => f.part === 'main');
   if (main.some((f) => !f.fixed)) return 0;
   const there = main.filter((f) => f.fixed.isOver);
-  const others = flights.some(goesByH) ? [] : [main, flights.filter((f) => f.fixed)].find((some) => some.length);
+  // nobody has found a place: there is no hour to go by either
+  const others = flights.some(goesByH) ? [] : [main, flights.filter((f) => f.fixed)].find((some) => some.length) ?? [];
   const set = there.length ? there : others;
   return set.length ? Math.min(...set.map((f) => f.fixed.onStationS)) : 0;
 }

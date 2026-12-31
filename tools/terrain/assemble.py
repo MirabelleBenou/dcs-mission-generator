@@ -13,7 +13,11 @@ import os
 import struct
 import zlib
 
-from theatres import GRIDS
+import numpy as np
+
+from ground import FREE, read_cover, sea_cells
+from packing import unpack_grid
+from theatres import GRIDS, Grid
 
 MAGIC = b'DMGT'
 VERSION = 2
@@ -54,6 +58,21 @@ def assemble(directory, theatre, edition):
     return MAGIC + struct.pack('<HHII', VERSION, 0, len(text), zlib.crc32(text)) + text + b''.join(packed), header
 
 
+def sea_faults(ground, slope, sea):
+    """How many cells of the sea are left free, and how many have a slope: a file must have neither."""
+    return int(np.count_nonzero(sea & (ground == FREE))), int(np.count_nonzero(sea & (slope > 0)))
+
+
+def guard(directory, cover):
+    """Stops before a file whose sea is not one, `cover` being that of zoom 11, whole."""
+    grids = {name: (unpack_grid(data, meta), meta) for name, data, meta, _ in read_sections(directory) if name in ('ground', 'slope')}
+    meta = grids['ground'][1]
+    grid = Grid(meta['north'], meta['west'], meta['rows'], meta['columns'])
+    free, sloped = sea_faults(grids['ground'][0], grids['slope'][0], sea_cells(read_cover(cover)[0], grid))
+    if free or sloped:
+        raise SystemExit(f'the sea of zoom 11: {free} cells left free, {sloped} with a slope; no file is written')
+
+
 def publish(directory, theatre, data):
     """Writes the file under the name of its content, and its entry in index.json."""
     digest = hashlib.sha256(data).hexdigest()
@@ -80,7 +99,10 @@ def main():
     where = p.add_mutually_exclusive_group(required=True)
     where.add_argument('--out', help='the directory of the terrain files; its index.json is updated')
     where.add_argument('--file', help='one file, no index (a test terrain)')
+    p.add_argument('--sea', help='the cover of zoom 11, whole: the file is refused if its sea is free or has a slope')
     a = p.parse_args()
+    if a.sea:
+        guard(a.sections, a.sea)
     data, header = assemble(a.sections, a.theatre, a.edition)
     for s in header['sections']:
         print(f'{s["name"]:10} {s["rawBytes"]:>10} -> {s["bytes"]:>9}')

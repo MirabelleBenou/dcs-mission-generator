@@ -7,7 +7,8 @@ import argparse
 import cv2
 import numpy as np
 
-from theatres import GRIDS
+import flat_map
+from theatres import DRAWN_FLAT, GRIDS
 from tiles import TILE, Tiles
 
 LEAST_M = (22, 11)          # length and width under which a grey spot is too small to be measured
@@ -23,6 +24,13 @@ def grey(image):
     return (abs(red - green) < 16) & (red > 55) & (red < 105) & (green - blue >= 0) & (green - blue < 28) & (red - blue < 40)
 
 
+def grey_mask(square):
+    mask = np.zeros(square.frame.shape, np.uint8)
+    for y, x, image in square.images():
+        mask[y:y + TILE, x:x + TILE] = grey(image)
+    return mask
+
+
 def rectangle(spot):
     """The smallest rectangle round a spot: centre, length, width in pixels, heading in degrees from north."""
     pixels = np.argwhere(spot)[:, ::-1].astype(np.float32)
@@ -35,9 +43,7 @@ def rectangle(spot):
 
 def spots(square):
     """The buildings whose north-west corner is in a square: centre, length, width in pixels of the whole, heading."""
-    mask = np.zeros(square.frame.shape, np.uint8)
-    for y, x, image in square.images():
-        mask[y:y + TILE, x:x + TILE] = grey(image)
+    mask = flat_map.buildings(square) if square.tiles.flat else grey_mask(square)
     count, label, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     left, top = square.offset
     surface = stats[:, cv2.CC_STAT_AREA]
@@ -51,7 +57,7 @@ def spots(square):
 
 def extract(theatre, tiles, zoom):
     """The buildings as whole numbers: x, y, length, width in metres, heading in degrees."""
-    tiles = Tiles(tiles, zoom)
+    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
     frame = tiles.frame
     found = np.array([spot for square in tiles.squares(SIDE) for spot in spots(square)]).reshape(-1, 5)
     places = frame.to_metres(theatre, found[:, :2])

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Makes the tables of data/tables/ that the core reads: countries, vehicles, aircraft, statics, theatres.
+"""Makes the tables of data/tables/ that the core reads: countries, vehicles, aircraft, statics, theatres, airfields.
 
     python3 tools/tables/build_tables.py --mission-tools <clone> --mission-plan <clone> --pydcs <folder> --study <folder> [--check]
 
 <clone> are checkouts of DCS Mission Tools and DCS Mission Plan, where the origin of each value is written; --pydcs is the folder `dcs`
-of pydcs 1.0.0 (LGPL-3.0-or-later), read as text; --study holds the study of the units: annees_service.json (the names) and
-statiques_cibles.json (the buildings).
+of pydcs 1.0.0 (LGPL-3.0-or-later), read as text but for its maps, which need pyproj; --study holds the study of the units:
+annees_service.json (the names) and statiques_cibles.json (the buildings).
 The same input always gives the same bytes; --check fails if the tables in the repository are not those bytes.
 """
 
@@ -213,7 +213,23 @@ def statics(study):
     }
 
 
-def theatres(plan):
+def bare_theatres(plan, pydcs):
+    """The maps without a terrain file: the first view and the bullseyes are those of pydcs, which has them from the editor of DCS."""
+    from build_bare_maps import of_pydcs
+    known, table = read(plan / 'data/parkings.json')['theatres'], {}
+    whole = lambda value: round(value, 2) if value % 1 else int(value)
+    for name, terrain in of_pydcs(pydcs.parent).items():
+        view = terrain.map_view_default
+        table[name] = {
+            'airports': {str(a[0]): a[1] for a in sorted(known[name], key=lambda a: a[0])},
+            'view': {'x': round(view.position.x), 'y': round(view.position.y), 'zoom': view.zoom},
+            'bullseyes': {side: {axis: whole(value) for axis, value in place.items()}
+                          for side, place in (('blue', terrain.bullseye_blue), ('red', terrain.bullseye_red))},
+        }
+    return table
+
+
+def theatres(plan, pydcs):
     known = read(plan / 'data/parkings.json')['theatres']
     table = {}
     for name, ours in our.THEATRES.items():
@@ -227,8 +243,32 @@ def theatres(plan):
         }
     return {
         'note': 'What a new mission needs to know of a map: its airfields by DCS id, the first view and the two bullseyes (an airfield '
-        'of each side). front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red '
+        'of each side; for the maps of bare_maps.json, the view and the bullseyes that pydcs has from the editor). '
+        'front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red '
         'bullseye is red.',
+        'theatres': {**table, **bare_theatres(plan, pydcs)},
+    }
+
+
+def airfields(plan):
+    """What the briefing says of an airfield beside its name: read in Mission Plan, that has it from pydcs and from OurAirports."""
+    facts, codes = read(plan / 'airfield_facts.json')['theatres'], read(plan / 'airfield_icao.json')['theatres']
+    airports = theatres(plan)['theatres']
+    table = {}
+    for name, known in airports.items():
+        by_name = {row[0]: row for row in facts[name]}
+        table[name] = {}
+        for number, airfield in known['airports'].items():
+            _, _, _, runways, radios = by_name[airfield]
+            mhz = [hertz / 1e6 for hertz in radios or []]
+            tower = [next((f for f in mhz if low <= f < high), None) for low, high in ((108, 174), (225, 400))]
+            ways = [re.sub(r'\b(?=\d\D|\d$)', '0', way) for way in runways]
+            row = {'icao': codes.get(name, {}).get(airfield), 'runways': ways, 'towerMhz': tower if any(tower) else None}
+            if any(row.values()):
+                table[name][number] = {key: value for key, value in row.items() if value}
+    return {
+        'note': 'By map, then by DCS id. icao: the code of today (OurAirports, public domain). runways: both ways of each. '
+        'towerMhz: the tower of the DCS mission editor, in VHF then in UHF, both AM; without it, the airfield has none.',
         'theatres': table,
     }
 
@@ -256,7 +296,8 @@ def main():
         'vehicles': vehicles(tools, study),
         'aircraft': aircraft(tools, plan, args.pydcs),
         'statics': statics(study),
-        'theatres': theatres(plan),
+        'theatres': theatres(plan, args.pydcs),
+        'airfields': airfields(plan),
     }
     stale = []
     for name, table in tables.items():

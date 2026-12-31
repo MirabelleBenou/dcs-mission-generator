@@ -13,6 +13,59 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.7.0 — 2026-12-31
+
+- Touch-ups at sea: a start from a ship has its own words, a flight can be put by touching the ship, the family of a template
+  sets the side, copies of ships, wind units and the 3D deck are put right, and armed ships count as threats.
+- **Open in the Briefing Generator**: a button of the "Briefing" tab, and a card of "Save…", open DCS Mission Plan in another tab and hand it the mission. The Briefing Generator opens filled in. If there was work there already, Mission Plan asks what to do with it. When it does not answer, does not take the mission, or when the browser refuses its window, the page says so and gives the file. A page opened from the disk gives the file by hand: Mission Plan listens to no such page.
+- **The briefing for Mission Plan holds much more**: the map of the briefing and one of the region for the cover, the title and the situation of the cover, the code, the runways and the tower of each airfield, the frequencies of the AI flights and of the towers, the channels of each aircraft that mean something, what each flight goes for beside the objective among the targets and in its card, and the callsigns with their board numbers. The work file that is saved holds it too. It says no more of the enemy than the briefing does.
+- **Nine more maps, without their ground**: Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan and South Atlantic are in the list of the bar, under "Without the ground". You start a mission there, place, equip, fly, write the triggers, the weather and the briefing, and export. Their 299 airfields and 12,393 parking stands come from **pydcs**, and are in the page: nothing is downloaded (the page grows by 0.3 MB).
+- **What nobody knows there is said once**, when you choose the map, and in the checks: no slope, no woods, no villages, no roads. The generator, the training mission, the choice of a target on the scenery and the 3D view say it too, and the ground profile is greyed. The open sea, more than 2 km from the coast, is refused to vehicles and buildings, and the land to ships.
+- **A draw always answers**: an order whose session is too short, and whose forward pad finds no place, stopped the generator without a word. It now says both.
+- **A patrol without open ground around**, deep in a forest, takes another road; where there is none, it halts beside the road, or is not placed, and the reasons say so. You can move any patrol of a draw by hand.
+- The columns of a draw no longer drive over a group that stands on their road, be it yours or one of the same draw.
+- The copy of a carrier has its Link 4 on a frequency of its own, as its TACAN and ICLS already had their channels; so has a second carrier.
+- In 3D, two flights on one ship no longer stand in each other, and the aircraft stay on the deck when the relief is ×2.
+- Iraq and the Marianas of 1944 are in the list too, and cannot be taken: the projection of their coordinates is not known.
+- A mission of a map without its ground stays on that map when you close it, as on the others.
+- **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
+- **Flights that work together find an airfield each**: the objective is drawn where every flight has one at hand, and no flight leaves from more than 200 km away when another airfield will do. Where airfields are few, as in the Caucasus, a session of an hour was too short for one team in four; it no longer is.
+- When the others of a team make them wait, the flights over the objective take a shorter way, and are home within the session.
+- An attack that leaves from far away no longer comes over the helicopters: it takes the time to come from another side, even if it is home later, and the page says so.
+- A column that you keep from one draw to the next is met where it was, from the same base. It could be met too late, from an airfield much further away.
+- Three flights of the AI over the same objective each have their own way, one kilometre apart: two of them could share one.
+- An early warning radar stands behind the objective wherever the players come from in the end, as long as the ground there holds it.
+- **The open sea is water everywhere**, on the maps with their terrain too: far from the coast, where the map tiles stop, a ship was refused as if on land, over more than half of the open sea of Germany.
+- **A short-range missile site stands on the way in** that the players really fly: when they turned away from it, it could be left on their flank, where it guarded nothing.
+- **Nobody is placed on a railway** any more: every unit of a draw is at least 15 m from the tracks.
+- **At the edges of a map where DCS only has bare ground** (the Crimea, Turkey and the steppe around the Caucasus), no objective is drawn; if you ask for one there, the page says why, and the 3D view says that no road or house is known.
+- A training around the same place takes another bridge or another runway when there is one within 10 km, and finds a place more often between the sea and the mountains.
+- The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
+- **Ships**: the unit tool puts the 57 ships of DCS, by side and by country, on the water only: the hull of a carrier counts, a route does not cross land, and two ships stay clear of each other. A group of ships has a heading, a route, a speed, a layout, and takes more ships.
+- **A ship moves with what is on it**, one of an opened mission too: the flights on its deck, those that come back to it, and the objects of its deck, which turn with it.
+- **Flotillas**, among the templates: a US carrier group (the carrier of the year, Forrestal before 1990), an amphibious group, fast attack craft, merchant convoys, the Kuznetsov group, a Soviet surface group and a coastal patrol. They sail straight ahead as soon as they are placed.
+- **Leave from a carrier, and land on it**: the start of a flight, "Base…" and the flight tool offer the ships that take this aircraft; cold, hot, from the catapult or the deck. The places of the deck are counted, and it is said when there are fewer than aircraft.
+- **TACAN, ICLS, Link 4, ACLS and the frequency** of a carrier are set when it is placed, on channels that no other ship has, and changed on its sheet.
+- **Rescue helicopter**: a box on the sheet of a ship and beside the template puts a helicopter of the AI 200 m off its starboard quarter, 60 m high, on a route made from that of the ship. Change the route of the ship and it follows.
+- In 3D, the aircraft and the objects of a deck stand on it; on a ship with a bridge amidships they are shown on its pad.
+- In the unit tool, the ships that were not in service in the year of the mission come last, under a title that says why.
+- A ship is duplicated from its sheet, its copy on free TACAN and ICLS channels. It changes sides like another group, with its rescue helicopter.
+- An object of a deck that is put back after its ship moved is put back on the deck.
+- The rescue helicopter is called "Secours en mer" in French, "Plane guard" in English.
+- When no flight goes to the objective, the panel no longer says what the mission is won with; a flight that is not placed is said the same way at the head and under the draw.
+- **Wind on the deck**: the sheet of a ship says the wind down its deck and across it, and turns the ship into the wind.
+- **The briefing** tells each side its own carriers: position, heading, speed, frequency, beacons, rescue helicopter.
+- **The generator** takes a carrier that you placed as a base for the planes that go on its deck, and tries it first when nothing else was asked. It places none.
+- **A flight keeps its deck only while the ship takes its aircraft**: another type for the flight, or for the ship, is refused with the reason, and a button leads to the base of that flight. The checks say it of a mission that you open.
+- **Copy a carrier with its flights**: the copies leave from the new ship, catapult or parking, on the same places, and those that land on it land on the new one.
+- A draw whose players find no room at their base no longer stops the generator when a support is ticked: the mission comes without them, and the page says so.
+- A ship that you delete with flights on it leaves them in the air, tied to nothing, and the page says so; a locked one has to be unlocked first.
+- A rescue helicopter that you put on the deck stays on it when the ship moves, then flies to its station.
+- **Without intelligence, the troops that you support no longer give the objective away**: they are told to the kilometre, and their distance is counted from the centre of the circle, which is drawn from them. The other friendly troops are told to the kilometre too.
+- The briefing and the sheet of a ship say where the rescue helicopter really flies: 1,500 m off the beam when the ship has stopped.
+- A hunt for radars whose target is the gun radar that guards the armour goes for that gun; it was sent after the tanks beside it.
+- When the base that you chose has no room for a flight, the draw says at once from which one it leaves.
+
 ## MG-V0.6.0 — 2026-12-31
 
 - **Flights of players, all of the same rank**: the order has one card for each flight that players will fly, "Flight 1", "Flight 2"…, with its aircraft, its number, its role and its base. None is the main one any more, and there may be none at all.

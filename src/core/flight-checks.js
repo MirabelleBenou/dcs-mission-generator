@@ -7,6 +7,7 @@ import { distance } from './geo.js';
 import { followers, isSameMhz, misheard, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
 import { isAircraft } from './kinds.js';
+import { deckTakes, shipInfo } from './hulls.js';
 import { LANDS } from './route.js';
 import { shortRunwayM } from './runways.js';
 import { TAKEN_M, fits, standOf } from './stands.js';
@@ -102,6 +103,20 @@ export function padNotFriendly({ state, ours }) {
     if (!side || side === group.side) return [];
     if (!mine.has(group) && (!state.archive || sideOf(state.archive, padId) === side)) return [];
     return [{ params: { padId, side: group.side }, refs: [groupRef(group)] }];
+  });
+}
+
+/** A flight on a deck, or coming down on one, that does not take it. A type that our tables do not know may be one that the deck takes. */
+export function wrongDeck({ state, tables }) {
+  const fleet = groups(state).filter(({ category }) => category === 'ship'),
+    ships = new Map(fleet.flatMap(({ units }) => units.map(({ id, type }) => [id, type])));
+  if (!ships.size) return [];
+  return flightsOf(groups(state)).flatMap((group) => {
+    const decks = [...new Set(group.route.map(({ padUnitId }) => ships.get(padUnitId)))].filter((ship) => shipInfo(tables, ship)),
+      types = [...new Set(group.units.map(({ type }) => type))].filter((type) => typeInfo(tables, group.category, type));
+    const refusing = (type) => decks.filter((ship) => !deckTakes(tables, ship, group.category, type)),
+      wrong = types.flatMap((type) => refusing(type).map((ship) => ({ type, ship })));
+    return wrong.length ? [{ params: { name: group.name, ...wrong[0] }, refs: [groupRef(group)] }] : [];
   });
 }
 

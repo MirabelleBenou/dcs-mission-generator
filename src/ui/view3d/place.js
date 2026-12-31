@@ -1,4 +1,5 @@
 /** Everything that does not move in the view, around a point: the ground, its map, its buildings, its woods. */
+import { hasGround } from '../../core/ground.js';
 import { loadTables } from '../../core/tables.js';
 import { pictureOfGround, reliefAround } from '../rp_ground.js';
 import { inOneGo } from './breath.js';
@@ -25,11 +26,12 @@ const SEEN_M = 5000;                            // from a unit, the buildings th
 
 /**
  * @param {{ x: number, y: number }} centre
- * @param {Object|null} terrain
+ * @param {Object|null} known  the terrain; one without its ground tells nothing here
  * @param {import('./breath.js').Breathe} [breathe]  when something moves meanwhile
  * @returns {Promise<ViewPlace>}
  */
-export async function gatherPlace(centre, terrain, breathe = inOneGo) {
+export async function gatherPlace(centre, known, breathe = inOneGo) {
+  const terrain = hasGround(known) ? known : null;
   const [relief, base] = await Promise.all([inTime(reliefAround(centre, AROUND_M)), inTime(pictureOfGround(centre, TABLE_M, MAP_PX))]);
   const ground = new Ground(heightSource({ centre, relief, terrain }));
   await breathe();
@@ -59,10 +61,13 @@ function inTime(promise) {
 
 /**
  * In a town: no building was read out of the fine zones; within them, only the large ones, one out of twenty in Homs (the map of DCS draws
- * the others too small to be read: data/terrain/README.md).
+ * the others too small to be read: data/terrain/README.md). At the edges of some maps, there is not even a road.
  */
 function missingBuildings(terrain, centre) {
-  const missing = terrain.roads.coverage(centre) === 'fine' ? 'homes' : 'buildings';
+  const coverage = terrain.roads.coverage(centre);
+  // at the edge of what is known, a road may still come on the table
+  if (coverage === 'none') return terrain.roads.nearest(centre, TABLE_M) ? null : 'roads';
+  const missing = coverage === 'fine' ? 'homes' : 'buildings';
   for (let x = -TABLE_M / 2; x <= TABLE_M / 2; x += TOWN_STEP_M) {
     for (let z = -TABLE_M / 2; z <= TABLE_M / 2; z += TOWN_STEP_M) {
       if (terrain.ground(toDcs(centre, { x, z })) === 'town') return missing;

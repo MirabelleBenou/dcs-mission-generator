@@ -1,4 +1,9 @@
 {
+  "Caucasus": {
+    "bytes": 4656234,
+    "file": "Caucasus-3af8b75e8520.mgt",
+    "sha256": "3af8b75e85203b61761eb82d720c048434e522c5693b151265fd6357ba12e4b9"
+  },
   "GermanyCW": {
     "bytes": 13439248,
     "file": "GermanyCW-3eea348c3e82.mgt",

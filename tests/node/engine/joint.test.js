@@ -51,10 +51,15 @@ test('Mirages in the sky, Phantoms that open the way of four Hinds, Falcons for 
 });
 
 test('helicopters leave first, and each one is told when to start its engines', () => {
-  const { after } = play(joint(), syria);
-  const [cap, attack, main] = teamIn(after).flights;
-  assert.ok(main.takeOffS < cap.takeOffS && cap.takeOffS < attack.takeOffS);
-  assert.deepEqual([main, attack].map((f) => f.takeOffS - f.startS), [600, 900]);
+  // to an objective that is far for them: nearer, they fly for less than the quarter of an hour that the cover is there before them
+  const isFar = ({ result }) => result.summary.distanceM > 75000;
+  for (let i = 0, isFound = false; !isFound; i++) {
+    const mission = play(joint({ seed: i ? `S1x${i}` : 'S1' }), syria), [cap, attack, main] = teamIn(mission.after).flights;
+    assert.deepEqual([main, attack].map((f) => f.takeOffS - f.startS), [600, 900]);
+    isFound = isFar(mission);
+    if (isFound) assert.ok(main.takeOffS < cap.takeOffS && cap.takeOffS < attack.takeOffS);
+    assert.ok(i < 20, 'no objective is far');
+  }
 });
 
 test('in 1985 the Falcon of the game is too recent: it is said, and the Phantoms can hunt radars instead', () => {

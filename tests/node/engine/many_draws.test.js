@@ -24,15 +24,22 @@ const PRIVATE = process.env.MG_PRIVATE_MISSIONS;
 const FELT_MS = 250;
 /**
  * What a draw of each genre costs, in units of a fixed piece of work that is timed beside it: the machine may be fast or slow, busy or not.
- * Twice that is too much, so that a draw that takes three times longer is seen.
+ * Twice that is too much, so that a draw that takes three times longer is seen. Each map has its own values, for its roads, its airfields
+ * and its woods are not as many: those of Syria are the first that were taken; those of Germany and of the Caucasus are the middle one of
+ * three passes of this test on the machine where 0.7.0 was written, on 31 December 2026: 0.72 to 0.75, 2.94 to 3.05, 1.12 to 1.20 and
+ * 1.05 to 1.09 for the one, 0.54 to 0.56, 1.19 to 1.32, 0.83 to 0.87 and 0.51 to 0.55 for the other. With the front line of Germany, a
+ * close support looks for two forces at home on each side of it that see each other: there are few such places.
  */
-const USUAL_COST = { strike: 0.6, support: 1.3, interdiction: 0.65, airDefence: 0.6 };
+const USUAL_COST = {
+  Syria: { strike: 0.6, support: 1.3, interdiction: 0.65, airDefence: 0.6 },
+  GermanyCW: { strike: 0.74, support: 3, interdiction: 1.13, airDefence: 1.08 },
+  Caucasus: { strike: 0.55, support: 1.23, interdiction: 0.85, airDefence: 0.52 },
+}[THEATRE];
 const TOO_MUCH = 2;
-/** With a front line, a close support looks for two forces at home on each side of it that see each other: there are few such places. */
 const HAS_LINE = Boolean(tables.theatres.theatres[THEATRE].front);
-if (HAS_LINE) USUAL_COST.support = 2.2;
-/** One order in so many may find no place; and more where it wants a fight hundreds of kilometres behind that line. */
-const PLACELESS_IN = HAS_LINE ? 40 : 100;
+/** One order in so many may find no place; and more where it wants a fight hundreds of kilometres behind that line, or
+ * among the woods and the slopes of the Caucasus. */
+const PLACELESS_IN = { Caucasus: 20 }[THEATRE] ?? (HAS_LINE ? 40 : 100);
 const REFERENCE_EVERY = 12;
 /** How many times each dozen is drawn. */
 const TURNS = 3;

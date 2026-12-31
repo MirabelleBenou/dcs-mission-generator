@@ -20,12 +20,17 @@ export const inReach = (world, p, base) => {
   const d = distance(p, base);
   const { minM, maxM } = world.players.reach;
   const furtherM = world.isTooFar ? Math.max(FURTHER_M, furtherToLineM(world, base)) : 0;
-  return d >= minM * 0.7 && d <= maxM + furtherM && isPossible(world, p, base);
+  return d >= minM * 0.7 && d <= maxM + furtherM && isPossible(world, p, base) && isKnown(world, p);
 };
 
-/** A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. */
-export const isPossible = (world, p, base) => world.isTooFar || isInSession(world, p, base);
-export const isAllowed = (world, p, base) => isPossible(world, p, base) && isOnEnemySide(world, p, base);
+/**
+ * A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. `isForTeam`, while it is looked
+ * for: one for which the others of a team have an airfield of their own at hand.
+ */
+export const isPossible = (world, p, base) => world.isTooFar || (isInSession(world, p, base) && (world.isForTeam?.(base, p) ?? true));
+export const isAllowed = (world, p, base) => isPossible(world, p, base) && isOnEnemySide(world, p, base) && isKnown(world, p);
+/** Where a map has no road that we know, there is nothing to attack: at its edges, DCS has bare ground. */
+export const isKnown = ({ terrain }, p) => terrain.roads.coverage(p) !== 'none';
 
 /**
  * Closer to an enemy airfield than to one of ours, when the mission says whose they are; `isAnywhere`: the only ones that the enemy has are

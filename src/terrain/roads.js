@@ -7,6 +7,9 @@ const REACH_M = 4000;
 /** How much further than its nearest road a point may be taken to a road, when its nearest one does not lead to the other point. */
 const DETOUR_M = 600;
 
+/** So many points of the network say where the roads are; this share of them out of the fine zones is only their edge. */
+const [LOOK_AT, STICKS_OUT] = [5000, 0.01];
+
 /** The roads of a theatre: main roads everywhere, every road inside the fine zones. */
 export class Roads {
   /** In steps (steps.js). @param {{ meta: object, data: Uint8Array }} section @param {object} bounds @returns {Generator<void, Roads>} */
@@ -27,14 +30,28 @@ export class Roads {
     this.network = network;
     this.segments = segments;
     this.fineZones = fineZones;
+    this.edges = fineZones.map(edgesByBand);
     this.finder = new RouteFinder(network);
     /** What #project fills in, so that looking at thousands of segments makes no object. */
     this.spot = { x: 0, y: 0, distanceM: 0 };
   }
 
-  /** 'fine' where every road of the game map is known, 'main' where only the main ones are. @returns {'fine' | 'main'} */
+  /**
+   * 'fine' where every road of the game map is known; elsewhere, 'main' where only the main ones are, and 'none' on a map whose edges
+   * have none that we know: DCS has bare ground there, or nothing that could be read.
+   * @returns {'fine' | 'main' | 'none'}
+   */
   coverage(point) {
-    return this.fineZones.some((zone) => inside(zone, point)) ? 'fine' : 'main';
+    if (this.edges.some((bands) => inside(bands, point))) return 'fine';
+    this.around ??= this.#hasRoadsAround() ? 'main' : 'none';
+    return this.around;
+  }
+
+  /** Are there roads out of the fine zones? A few points that stick out of them do not count. */
+  #hasRoadsAround() {
+    const { x, y } = this.network, step = Math.max(1, Math.floor(x.length / LOOK_AT));
+    const points = Array.from({ length: Math.ceil(x.length / step) }, (_, i) => ({ x: x[i * step], y: y[i * step] }));
+    return points.filter((p) => !this.edges.some((bands) => inside(bands, p))).length > points.length * STICKS_OUT;
   }
 
   /**
@@ -138,12 +155,24 @@ export class Roads {
   }
 }
 
-/** Whether a point lies in a ring of [x, y]. */
-function inside(ring, point) {
+/** The edges of a ring, by the bands of y that they cross: a ring of hundreds of points is asked thousands of times in a draw. */
+const BAND_M = 2000;
+function edgesByBand(ring) {
+  const bands = new Map();
+  ring.forEach((a, i) => {
+    const b = ring.at(i - 1), [from, to] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])].map((y) => Math.floor(y / BAND_M));
+    for (let band = from; band <= to; band++) {
+      if (!bands.has(band)) bands.set(band, []);
+      bands.get(band).push([a, b]);
+    }
+  });
+  return bands;
+}
+
+/** Is a point in the ring that has these edges? */
+function inside(bands, point) {
   let odd = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i];
-    const [bx, by] = ring[j];
+  for (const [[ax, ay], [bx, by]] of bands.get(Math.floor(point.y / BAND_M)) ?? []) {
     if (ay > point.y !== by > point.y && point.x < ax + ((point.y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
   }
   return odd;

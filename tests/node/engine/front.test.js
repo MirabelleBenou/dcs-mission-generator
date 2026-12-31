@@ -4,6 +4,8 @@
  * generator that is meant to change the draws takes them again: MG_TAKE_PRINTS=1 node --test tests/node/engine/front.test.js
  * `changedByTracks` are those that the racetracks changed when they began to lean, with the print of before: a team keeps the sky in each.
  * `changedByRunways` are those that the length of the runways changed, with the print of before and the airfield that was too short.
+ * `changedByRadars` are those whose warning radar was too far to the side of the objective, `changedByRails` those with a unit within 15 m
+ * of a railway, both with the print of before. The Caucasus has its prints since the draws count the airfields of a whole team.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -15,11 +17,13 @@ import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { lineOf } from '../../../src/engine/line.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
+import { REFUSALS } from '../../../src/engine/why.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { depthOf, judgeFront } from './judge_front.js';
 import { DATES, EVERYTHING, THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain } from './theatre.js';
 
+const [fr, en] = ['fr', 'en'].map((lang) => JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')));
 const PRINTS = 'tests/fixtures/engine/draws_without_a_line.json';
 const DRAWS_OF_A_GENRE = 36;
 
@@ -55,6 +59,20 @@ test('on a map without a front line, every draw is the one that it was before th
     assert.deepEqual(prints, process.env.MG_TAKE_PRINTS ? prints : taken[THEATRE]);
   });
 
+test(`the ${DRAWS_OF_A_GENRE} orders of each genre get an answer on any map: a mission, or a sentence that says why there is none`, () => {
+  const isWritten = (words, code) => Object.keys(words).some((key) => key === `draw.${code}` || key.startsWith(`draw.${code}.`));
+  const isSaid = ({ role, code }) => Boolean(role) && REFUSALS.includes(code) && [fr, en].every((words) => isWritten(words, code));
+  let pads = 0;
+  for (const genre of Object.keys(GENRES)) for (let i = 0; i < DRAWS_OF_A_GENRE; i++) {
+    const { summary, refused } = draw(orderNumber(genre, i), { terrain, state: blank(), tables });
+    assert.ok(summary || refused.length, `${genre} ${i} says nothing`);
+    assert.deepEqual(refused.filter((one) => !isSaid(one)), [], `${genre} ${i}`);
+    pads += refused.filter(({ role, code }) => role === 'farp' && code === 'NO_PLACE').length;
+  }
+  // Germany has three orders whose pad finds no place while the session is too short: nothing but this map showed them
+  if (THEATRE === 'GermanyCW') assert.ok(pads > 0, 'no order asks for a pad that finds no place');
+});
+
 const ofSyria = { skip: THEATRE !== 'Syria' && 'the prints are those of Syria' };
 
 test('the length of the runways only changed the draws that had one too short for a plane', ofSyria, () => {
@@ -64,6 +82,20 @@ test('the length of the runways only changed the draws that had one too short fo
     const [genre, i] = draws.split(' '), lengthM = longestRunwayM(terrain.airfields.find(({ name }) => name === airfield));
     assert.notEqual(Syria[genre][i], was, draws);
     assert.ok(lengthM > 0 && lengthM < tables.threatWeights.runwayM.usual, `${draws}: ${airfield}, ${lengthM} m`);
+  }
+});
+
+test('radars that stay behind and units off the railways changed four draws', ofSyria, () => {
+  const { Syria, changedByRadars, changedByRails } = JSON.parse(readFileSync(PRINTS, 'utf8'));
+  const [radars, rails] = [changedByRadars, changedByRails].map(Object.entries);
+  assert.deepEqual([radars.length, rails.length], [2, 2]);
+  [...radars, ...rails].forEach(([draws, was]) => {
+    const [genre, i] = draws.split(' ');
+    assert.notEqual(Syria[genre][i], was, draws);
+  });
+  for (const [draws] of radars) {
+    const [genre, i] = draws.split(' '), { summary } = draw(orderNumber(genre, Number(i)), { terrain, state: blank(), tables });
+    assert.ok('earlyWarning' in summary.slots, draws);
   }
 });
 

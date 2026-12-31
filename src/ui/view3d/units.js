@@ -1,8 +1,8 @@
 /** The units of the mission in the view: which ones, where, how high, and what each looks like. No DOM. */
-import { distance, headingTo } from '../../core/geo.js';
+import { distance, headingTo, offset } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { groups } from '../../core/views.js';
-import { TABLE_M, toView } from './ground.js';
+import { TABLE_M, toDcs, toView } from './ground.js';
 import { AIR_MODELS } from './models-air.js';
 import { GROUND_MODELS } from './models-ground.js';
 import { Shape } from './shape.js';
@@ -12,6 +12,11 @@ const MODELS = { ...GROUND_MODELS, ...AIR_MODELS };
 const IN_THE_AIR = ['turningPoint', 'flyOver'];
 const ALL_BARREL = ['gun', 'tube'];            // the box of a gun without a vehicle holds its barrel
 const HEAVY_M = 28;                            // a plane as long as this has engines under its wings
+const DECK = { flatTop: 0.34 * 1.08, ship: 0.32 }; // of the height of the model (models-ground.js)
+const APART_M = 22, ASIDE_M = 12;              // between the aircraft that are shown on a deck, and from its middle line
+const PAD_AFT = 0.36;                          // of the length, behind the middle: the pad of a ship that is no flat top
+const FLAT = { aft: 0.42, ahead: 0.4 };        // of its length: where aircraft are shown on a flat top, from its middle
+const STERN_M = 4;                             // what is left behind the last helicopter of a pad
 
 /**
  * @typedef {Object} ViewUnit
@@ -21,6 +26,7 @@ const HEAVY_M = 28;                            // a plane as long as this has en
  * @property {number} x  @property {number} z
  * @property {number} y        where its wheels are, above the lowest point of the table
  * @property {number} groundY  the ground under it
+ * @property {number} deckM    how far above it the deck is where it stands, 0 on the ground: a relief that is stretched leaves it as it is
  * @property {boolean} flying  it is in the air when the mission starts
  * @property {number} turn     its heading, radians
  * @property {{ key: string, kind: string, vertices: Float32Array, heightM: number, radiusM: number }} shape
@@ -33,8 +39,14 @@ const HEAVY_M = 28;                            // a plane as long as this has en
  *   the same has the same units
  */
 export function unitsOnTable(state, tables, centre, ground, known = new WeakMap()) {
-  return groups(state).flatMap(group => {
-    if (!known.has(group)) known.set(group, unitsOf([group], tables, centre, ground));
+  const all = groups(state), ships = new Map(all.filter(({ category }) => category === 'ship')
+    .flatMap(group => group.units.map(unit => [unit.id, unit])));
+  const ranks = ranksAboard(all, ships);
+  return all.flatMap(group => {
+    // a flight or a thing on a deck goes by its ship too: another type of ship has another deck, and other flights take other places
+    const under = group.units.map(({ id, linkedTo }) => `${ships.get(linkedTo)?.type ?? ''} ${ranks.get(id) ?? ''}`).join();
+    if (known.get(group)?.under !== under)
+      known.set(group, Object.assign(unitsOf([group], tables, centre, ground, ships, ranks), { under }));
     return known.get(group);
   });
 }
@@ -43,16 +55,66 @@ export function unitsOnTable(state, tables, centre, ground, known = new WeakMap(
  * The units of some groups, those that are over the table.
  * @param {import('../../core/views.js').GroupView[]} some @param {Object} tables
  * @param {{ x: number, y: number }} centre @param {import('./ground.js').Ground} ground
+ * @param {Map<number, Object>} [ships]  the ships of the mission by the id of their unit, for what stands on them
+ * @param {Map<number, number>} [ranks]  from ranksAboard
  * @returns {ViewUnit[]}
  */
-export function unitsOf(some, tables, centre, ground) {
-  return some.flatMap(group => group.units.flatMap(view => {
+export function unitsOf(some, tables, centre, ground, ships = new Map(), ranks = new Map()) {
+  return some.flatMap(group => group.units.flatMap((view, rank) => {
     const { x, z } = toView(centre, view);
     if (Math.max(Math.abs(x), Math.abs(z)) >= TABLE_M / 2) return [];
-    const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), y = flying ? heightInAir(group, groundY, ground.baseM) : groundY;
-    return [{ id: view.id, group, view, x, z, y, groundY, flying, turn: headingOf(group, view, flying) * RADIANS,
-      shape: shapeOf(tables, group.category, view) }];
+    const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), ship = flying ? undefined : ships.get(view.linkedTo);
+    const deckM = ship ? deckOf(tables, ship) : 0, y = flying ? heightInAir(group, groundY, ground.baseM) : groundY + deckM;
+    const turn = headingOf(group, view, flying) * RADIANS, shape = shapeOf(tables, group.category, view);
+    const spot = ship ? clearOfTheBridge(tables, centre, ship, { x, z }, ranks.get(view.id) ?? rank) : { x, z };
+    return [{ id: view.id, group, view, ...spot, y, groundY, deckM, flying, turn, shape }];
   }));
+}
+
+/** How high the deck of a ship is above the sea, as its model draws it. */
+function deckOf(tables, ship) {
+  const { kind, heightM } = shapeOf(tables, 'ship', ship);
+  return heightM * DECK[kind === 'flatTop' ? 'flatTop' : 'ship'];
+}
+
+/** How high the foot of a unit is drawn when the heights are stretched: no ship grows with them, and what is on its deck stays there. */
+export const footOf = ({ y, deckM = 0 }, stretch) => y * stretch - deckM * (stretch - 1);
+
+const isAmidships = (unit, ship) => distance(unit, ship) < 1;
+
+/** Which place of the deck each unit takes, of all those that DCS writes at the middle of one ship: two flights share no place. */
+function ranksAboard(all, ships) {
+  const ranks = new Map(), aboard = new Map();
+  for (const unit of all.filter(group => !startsInTheAir(group)).flatMap(({ units }) => units)) {
+    const ship = ships.get(unit.linkedTo);
+    if (!ship || !isAmidships(unit, ship)) continue;
+    const rank = aboard.get(ship.id) ?? 0;
+    ranks.set(unit.id, rank);
+    aboard.set(ship.id, rank + 1);
+  }
+  return ranks;
+}
+
+/**
+ * DCS writes the aircraft of a deck at the middle of the ship: they are shown one behind the other, on the side that has no island, then
+ * ahead of the first, then beside them; or on the pad, aft, where the ship has its bridge amidships. What has a place of its own stays
+ * on it.
+ */
+function clearOfTheBridge(tables, centre, ship, at, rank) {
+  if (!isAmidships(toDcs(centre, at), ship)) return at;
+  const { kind } = shapeOf(tables, 'ship', ship), places = placesOnDeck(kind === 'flatTop', tables.ships.types[ship.type]?.sizeM[0] ?? 0);
+  return toView(centre, offset(ship, ship.headingDeg, ...places[rank % places.length]));
+}
+
+/** The places of a deck, in the order in which they are taken: metres ahead of the middle of the ship, and to the right of it. */
+function placesOnDeck(isFlat, lengthM) {
+  if (!isFlat) {
+    const pad = -PAD_AFT * lengthM;
+    return [[pad, 0], [Math.max(pad - APART_M, STERN_M - lengthM / 2), 0]];
+  }
+  const aft = Array.from({ length: 1 + Math.floor(FLAT.aft * lengthM / APART_M) }, (_, i) => -i * APART_M);
+  const ahead = Array.from({ length: Math.floor(FLAT.ahead * lengthM / APART_M) }, (_, i) => (i + 1) * APART_M);
+  return [-ASIDE_M, ASIDE_M].flatMap(side => [...aft, ...ahead].map(along => [along, side]));
 }
 
 const startsInTheAir = ({ category, route }) => isAircraft(category) && IN_THE_AIR.includes(route[0]?.type);
@@ -87,7 +149,9 @@ const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined)
  * What unit_sizes.json says of a type: its shape, from its own line or that of its family, and the box that DCS gives it, when there is
  * one. Aircraft have their size in their own table.
  */
-export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics }, category, { type, kind }) {
+export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics, ships }, category, { type, kind }) {
+  const floats = category === 'ship' ? own(ships.types, type) : undefined;
+  if (floats && !own(sizes.boxesM, type)) return afloat(floats);
   const line = own(sizes.types, type), flies = own(aircraft.types, type), rolls = own(vehicles.types, type);
   const stands = category === 'static' ? own(statics.types, type) : undefined;
   if (flies && !stands) return flyer(sizes, flies, line);
@@ -98,6 +162,13 @@ export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics }, catego
   const [ahead, behind, right, left, up] = boxM;
   return { ...size, sizeM: line?.sizeM ?? [ahead + behind, right + left, up], boxM };
 }
+
+/** A ship at the size of its hull; its height goes by what it is. */
+function afloat({ family: kind, sizeM: [length, width] }) {
+  const isFlat = FLAT_DECKS.includes(kind);
+  return { shape: isFlat ? 'flatTop' : 'ship', sizeM: [length, width, length * (isFlat ? 0.18 : 0.22)] };
+}
+const FLAT_DECKS = ['aircraftCarrier'];
 
 const family = ({ families, roles, heightsM }, name, kind) => (
   kind === 'Heliports' ? { ...roles.helipad, sizeM: [20, 20, heightsM.helipad] } : families[name] ?? families.truck);

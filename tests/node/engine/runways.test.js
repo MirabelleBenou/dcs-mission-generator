@@ -7,7 +7,12 @@ import { standsFor } from '../../../src/core/stands.js';
 import { groups } from '../../../src/core/views.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { EVERYTHING, blank, orderWith, play, tables } from './mission_kit.js';
-import { terrain } from './theatre.js';
+import { terrain as map, withAirfields } from './theatre.js';
+
+/** Where no runway is short, one in three is: 1,000 m. */
+const hasShort = map.airfields.some((a) => a.runways.length && longestRunwayM(a) < 1200);
+const cut = (a) => ({ ...a, runways: a.runways.map((r) => ({ ...r, lengthM: Math.min(r.lengthM, 1000) })) });
+const terrain = hasShort ? map : withAirfields((a, i) => (i % 3 ? a : cut(a)));
 
 const needOf = (type) => runwayNeedM({ type, category: 'plane' }, tables);
 const lengthOf = (id) => longestRunwayM(terrain.airfields.find((a) => a.id === id));

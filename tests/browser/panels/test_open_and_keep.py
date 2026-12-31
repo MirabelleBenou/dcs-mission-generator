@@ -196,20 +196,24 @@ def test_a_file_that_is_no_mission_is_refused_in_one_sentence(online, small_miz,
     assert mission.page.evaluate('missionGenerator.store') is None
 
 
-def test_a_mission_of_another_theatre_opens_without_a_terrain_and_says_it(online, small_miz):
+def test_a_mission_of_another_theatre_opens_without_its_ground_and_says_it(online, small_miz):
     mission = online().with_terrain()
     page = mission.page
-    open_miz(mission, small_miz('Ailleurs', theatre='Caucasus'))
-    line = page.locator('.mg-status', has_text=mission.text('terrain.unknown.text'))
+    open_miz(mission, small_miz('Ailleurs', theatre='Kola'))
+    line = page.locator('.mg-status', has_text=mission.text('terrain.bare.text'))
     line.wait_for()
-    assert page.evaluate('[RPMM.state().theatre, missionGenerator.terrain]') == ['Caucasus', None]
+    assert page.evaluate('[RPMM.state().theatre, missionGenerator.terrain.isBare]') == ['Kola', True]
     assert mission.run('set_group', {'groupId': 4, 'name': 'Chars'})
     mission.tab('settings')
-    mission.fill('settings.name', 'Au Caucase')
-    assert contents(give(mission).path())['theatre'] == b'Caucasus'
+    mission.fill('settings.name', 'À Kola')
+    assert contents(give(mission).path())['theatre'] == b'Kola'
     mission.tab('mission')
     mission.button('mission.close').click()
-    page.wait_for_function("missionGenerator.terrain && RPMM.state().theatre === 'Syria'")
+    page.wait_for_function('!missionGenerator.store')
+    assert page.evaluate('RPMM.state().theatre') == 'Kola' and line.is_visible(), 'the map stays where it was, as for the others'
+    page.locator('[aria-controls=tbm-list-theatre]').click()
+    page.locator('#tbm-list-theatre').get_by_role('option', name='Syrie').click()
+    page.wait_for_function("missionGenerator.terrain?.theatre === 'Syria'")
     assert not line.is_visible()
 
 

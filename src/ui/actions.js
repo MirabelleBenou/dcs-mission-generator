@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { button, confirmLoss, message, openWindow } from './kit.js';
 import { outOfOrder } from './panels/asked.js';
 import { askNewTarget, attacksOn } from './retarget.js';
-import { refusalText, sayRefusal } from './refusals.js';
+import { refusalText, sayRefusal, warningText } from './refusals.js';
 import { isSiteLocked, isTogether, piecesText, refsTogether, setOf, setTitle } from './sets.js';
 import { askSentences } from './spoken_of.js';
 import { groupOfRef } from './titles.js';
@@ -50,7 +50,7 @@ export async function removeAnd(session, refs, label, after = []) {
   if (!said) return;
   const run = (evenIfReferenced, first = [], options = {}) => session.store.run('apply_batch', { label, ...options,
     operations: [...said.before, ...first, { op: 'delete_objects', input: { refs, evenIfReferenced } }, ...after] }, label);
-  const { state } = session.store, done = result => result.ok && sayOutOfOrder(state, session.store.state);
+  const { state } = session.store, done = result => result.ok && sayWhatFollows(state, session.store.state, result);
   const result = run(false);
   if (result.ok) return void done(result);
   const { code, params } = result.error.params;
@@ -68,6 +68,13 @@ export async function removeAnd(session, refs, label, after = []) {
   }
   const options = { title: t('delete.named.title'), text: t('delete.named.text', { list: text }), verb: t('delete.named.verb') };
   if (await confirmLoss(options)) done(run(true));
+}
+
+/** What became of the flights of a ship that is gone, else what the next draw would bring back. */
+function sayWhatFollows(before, after, { warnings }) {
+  const lost = warnings.filter(({ code }) => code === 'DECK_GONE').map(({ params }) => params.name);
+  if (lost.length) message(`⚠ ${warningText({ code: 'DECK_GONE', params: { name: lost.join(', ') } })}`);
+  else sayOutOfOrder(before, after);
 }
 
 /** A flight that the generator was asked for would come back with the next draw: it is no longer asked for, and that is said. */

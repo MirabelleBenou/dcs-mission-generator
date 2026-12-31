@@ -199,6 +199,17 @@ def read_fine(paths):
     return zones, lines, sources
 
 
+def drawn_wide(paths):
+    """Which lines are drawn as main roads, when every file says it, or None."""
+    with_main = []
+    for path in paths:
+        with np.load(path) as f:
+            if 'main' not in f:
+                return None
+            with_main += f['main'].tolist()
+    return with_main
+
+
 def from_layers(args, grid):
     """The network of the map layers and of the tiles: nodes, edges, fine zones, sources."""
     def on_map(points):
@@ -206,8 +217,11 @@ def from_layers(args, grid):
 
     zones, fine_lines, sources = read_fine(args.fine)
     if args.everywhere:
-        lines = [simplify(line, args.tolerance) for line in fine_lines if on_map(line).all()]
-        nodes, edges = build(lines, follow_main(lines, layer_lines(args.layers, 'routes', args.theatre)))
+        kept = [i for i, line in enumerate(fine_lines) if on_map(line).all()]
+        lines = [simplify(fine_lines[i], args.tolerance) for i in kept]
+        wide = drawn_wide(args.fine)
+        main = [wide[i] for i in kept] if wide else follow_main(lines, layer_lines(args.layers, 'routes', args.theatre))
+        nodes, edges = build(lines, main)
         return nodes, edges, [simplify(zone, ZONE_M) for zone in zones], [edition_of(args.layers), *sources]
     mains = keep_where(layer_lines(args.layers, 'routes', args.theatre), on_map)
     if args.window:

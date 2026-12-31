@@ -1,7 +1,7 @@
 /** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
 import { loadTables } from '../../../core/tables.js';
 import { ON_ROAD } from '../../../core/kinds.js';
-import { groupById, groups } from '../../../core/views.js';
+import { groupById, groupOfUnit, groups } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
 import { endsOf, isOnBase } from '../../bases.js';
 import { el } from '../../dom.js';
@@ -82,7 +82,7 @@ function groupOptions(app, chosen, group) {
     el('b', { class: 'mg-tool-name' }, heldText(session.store.state, held)),
     wholeButton(session, held),
     !addPoints && onMap && severalButton(session),
-    tapText(locked ? t('choose.locked') : textFor(chosen, held, addPoints)),
+    tapText(locked ? t('choose.locked') : textFor(session.store.state, chosen, held, addPoints)),
     locked && button({ label: t('lock.off'), icon: 'lock', name: 'choose-lock', pressed: true,
       onClick: () => lock(session, [group.id], false) }),
     !addPoints && counted && more > 1 && counter(session, group.units.length, more),
@@ -113,7 +113,7 @@ function wholeButton(session, { level, group, inSite }) {
     pressed: whole || top, onClick: () => session.selection.set(whole ? groupRef(state, group.id) : stepBack(session)) });
 }
 
-function textFor({ point }, { level, group }, addPoints) {
+function textFor(state, { point }, { level, group }, addPoints) {
   const { units, route } = group;
   if (addPoints) return t('choose.addPoints');
   if (point !== null) {
@@ -122,7 +122,10 @@ function textFor({ point }, { level, group }, addPoints) {
   }
   const parked = isOnBase(route[0]), onRoute = route.length > 1 && !parked;          // its stand, or its first leg, gives its heading
   if (level === 'unit') return t(canTurn(group) ? 'choose.unit' : onRoute ? 'choose.unit.onRoute' : 'choose.unit.alone');
-  if (level === 'group' && parked) return t('choose.parked');
+  if (level === 'group' && parked) {
+    const padId = group.route[0]?.padUnitId;
+    return t(padId && groupOfUnit(state, padId)?.category === 'ship' ? 'choose.onDeck' : 'choose.parked');
+  }
   const drag = level === 'site' ? t('choose.dragSite') : units.length > 1 && t('choose.dragGroup');
   const turn = onRoute && t(isOnBase(route[1]) ? 'choose.onRoute.tied' : 'choose.onRoute');
   return [drag, turn].filter(Boolean).join(' ') || t('choose.drag');

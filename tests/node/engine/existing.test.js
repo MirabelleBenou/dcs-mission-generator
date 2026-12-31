@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
-import { flatland } from './flatland.js';
+import { flatland, numberOf } from './flatland.js';
 import { EVERYTHING, apply, blank, contents, orderWith, play, tables } from './mission_kit.js';
 
 const ORDER = orderWith({ extras: EVERYTHING, objective: { kind: 'depot' } });
@@ -91,7 +91,8 @@ test('a group or a target that the user chose is the objective: the mission is b
 });
 
 test('a flight just placed gets a route; one with a route, or touched, keeps its own', () => {
-  const hind = { side: 'blue', country: 'CJTF Blue', type: 'Mi-24P', count: 2, player: true, start: 'parkingCold', airbaseId: 9 };
+  const hind = { side: 'blue', country: 'CJTF Blue', type: 'Mi-24P', count: 2, player: true,
+    start: 'parkingCold', airbaseId: numberOf('Vale') };
   const flight = (route) => ({ op: 'add_flight', input: { ...hind, ...route } });
   const before = apply(blank(), [flight(), flight({ route: [{ pos: { x: -50000, y: -20000 } }] })], flatland);
   const [bare, routed] = groups(before);

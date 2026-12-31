@@ -7,7 +7,8 @@ import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { judgeCrews } from './judge_crews.js';
 import { THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { terrain as syria } from './theatre.js';
+import { distance } from '../../../src/core/geo.js';
+import { largeBases, terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
 const HINDS = { type: 'Mi-24P', count: 4 };
@@ -78,6 +79,23 @@ test('hunters go for a radar that guides missiles, never for what sees with its 
   assert.ok(Object.keys(sites).some((type) => /Roland|Hawk|rapier/i.test(type)), JSON.stringify(sites));
 });
 
+test('a hunter goes for the group of a site that has the radar, be it the one that guards the armour', () => {
+  let guards = 0;
+  const hunters = ['FA-18C_hornet', 'F-16C_50', 'F-4E-45MC'].map((type) => byAi(type, 'sead'));
+  for (let i = 0; i < 40 * DRAWS && !guards; i++) {
+    const order = withHinds(hunters, { genre: 'support', difficulty: 'hard', seed: `R${i}`, objective: { kind: 'mechanised' } });
+    const { result, after } = play(order, syria);
+    if (!result.summary || codes(result).includes('NO_RADAR_TO_HUNT')) continue;
+    const { group: main } = after.meta.objective, all = groups(after);
+    for (const { targetId } of teamIn(after).flights.filter(({ role }) => role === 'sead')) {
+      const { units, meta } = all.find(({ id }) => id === targetId);
+      assert.ok(units.some(({ type }) => tables.threatWeights.units[type]?.radarM), `R${i}: ${units.map(({ type }) => type)}`);
+      if (meta.set === main) guards += 1;
+    }
+  }
+  assert.ok(guards > 0, 'one goes for the guns that guard the objective');
+});
+
 test('the patrol is between the objective and the enemy; where missiles leave no such sky, it is said where it is', () => {
   let aside = 0;
   const count = 30 * DRAWS;
@@ -117,8 +135,14 @@ test('the session that is advised is long enough the first time', () => {
   const context = { terrain: syria, state: blank(), tables };
   const others = [byAi('F-15C', 'cap'), { type: 'A-10C_2', count: 2, role: 'strike' }, { type: 'F-86F Sabre', count: 2, role: 'escort' }];
   let advised = 0;
-  for (let i = 0; i < 60 * DRAWS; i++) {
-    const order = withHinds(others, { seed: `S${i}`, sessionMin: 60, genre: Object.keys(GENRES)[i % 4] });
+  // of the draw's own choice, then from one airfield to near another: the hour is not enough for these, whatever the map
+  const pairs = largeBases.flatMap((from) => largeBases.filter((to) => distance(from, to) > 60000 && distance(from, to) < 85000)
+    .map((to) => ({ from, to })));
+  for (let i = 0; i < 60 * DRAWS + 12; i++) {
+    const { from, to } = (i >= 60 * DRAWS && pairs[(i * 7) % pairs.length]) || {};
+    const drawn = withHinds(others, { seed: `S${i}`, sessionMin: 60, genre: Object.keys(GENRES)[i % 4] });
+    const order = to ? { ...drawn, players: { flights: [{ ...HINDS, airfieldId: from.id }, ...others] },
+      objective: { kind: 'any', near: { x: Math.round(to.x), y: Math.round(to.y) + 6000 } } } : drawn;
     const { neededMin } = draw(order, context).refused.find(isShort)?.params ?? {};
     if (!neededMin) continue;
     advised += 1;

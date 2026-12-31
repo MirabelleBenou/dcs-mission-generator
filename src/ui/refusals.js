@@ -8,6 +8,7 @@ import { anyTypeName, hourText, number, sideName, taskName } from './words.js';
 /** How the params that are names of the program are written for the user; the others go in as they are. */
 const WRITTEN = {
   type: anyTypeName,
+  ship: anyTypeName,
   types: types => types.map(anyTypeName).join(', '),
   side: sideName,
   theatre: theatreName,

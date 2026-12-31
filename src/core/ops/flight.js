@@ -6,7 +6,7 @@ import { callsignsOfFlight } from '../callsigns.js';
 import { requireAircraft, requireSeat } from '../fitness.js';
 import { newPoint } from '../route.js';
 import { befriend } from '../stands.js';
-import { STARTS, START_REFUSALS, lateWarnings, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
+import { STARTS, START_REFUSALS, deckWarnings, lateWarnings, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
 import { headingTo } from '../geo.js';
 import { PLAYER_SKILLS } from '../kinds.js';
 import { typeInfo } from '../tables.js';
@@ -165,6 +165,7 @@ export const addFlight = defineOp({
       warnings: [
         ...(base.joined ? [{ code: 'AIRBASE_JOINED_SIDE', params: { airbaseId, side }, refs: [{ kind: 'airbase', id: airbaseId }] }] : []),
         ...warnings,
+        ...deckWarnings(ctx, flight, ref),
         ...lateWarnings(input.startS, player, ref),
         ...liveryWarnings(tables, type, livery, ref),
       ],

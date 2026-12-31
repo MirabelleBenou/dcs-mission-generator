@@ -1,5 +1,6 @@
 /** What the tools that put something on the map share. */
 import { headingTo } from '../../core/geo.js';
+import { hasGround } from '../../core/ground.js';
 import { groupById, groups } from '../../core/views.js';
 import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
@@ -28,24 +29,26 @@ export function facing(state, side, point) {
  * @param {import('../app.js').App} app
  * @param {{ x: number, y: number } | null} pos  null for what has no place of its own: it goes to a base
  * @param {{ op: string, category: string, label: string, inputsAt: (spot: import('./room.js').Spot) => Iterable<Object>,
- *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number } }} order  see room.js
+ *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number }, after?: { op: string, input: Object }[] }} order  see
+ *   room.js; `after`: operations that go with it, in the same step: `refOf` is then given the result of a batch
  * @returns {boolean}
  */
-export function put({ session, store }, pos, { op, inputsAt, refOf, ...order }) {
+export function put({ session, store }, pos, { op, inputsAt, refOf, after = null, ...order }) {
   const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
-    message(t(store.terrain ? 'tool.placed' : 'tool.placed.unseen'), { kind: 'done' });
+    message(t(hasGround(store.terrain) ? 'tool.placed' : store.terrain ? 'tool.placed.noGround' : 'tool.placed.unseen'), { kind: 'done' });
   };
   let result = null;
   for (const input of inputsAt(pos)) {
-    result = store.run(op, input, order.label);
+    result = after ? store.run('apply_batch', { label: order.label, operations: [{ op, input }, ...after] }, order.label)
+      : store.run(op, input, order.label);
     if (result.ok || !GROUND.includes(result.error.code)) break;
   }
   if (result.ok) done(result);
   else {
     const operationsAt = function* (spot) {
-      for (const input of inputsAt(spot)) yield [{ op, input }];
+      for (const input of inputsAt(spot)) yield [{ op, input }, ...(after ?? [])];
     };
     refuseAndOffer(session, result.error, pos, { ...order, operationsAt, done: ([first]) => done(first) });
   }
@@ -69,27 +72,31 @@ export function inARowButton(app) {
 }
 
 /** Blue or red. */
-export const sideField = (app, side) => segmented({ label: t('tool.side'), value: side, onChange: value => setOption(app, 'side', value),
+export const sideField = (app, side) => segmented({ label: t('tool.side'), value: side,
+  // chosen by hand: nothing else changes it after that
+  onChange: value => app.session.tool.set(app.session.tool.get().name, { side: value, sideByHand: true }),
   options: ['blue', 'red'].map(value => ({ value, label: t(`side.${value}`) })) });
 
 /**
  * The types of a list, by family and in the order of their names, as `select` of kit.js takes them.
  * @param {Object<string, Object>} types  as in the tables
  * @param {(info: Object) => string} familyOf  the title under which a type stands
+ * @param {(info: Object, type: string) => string | null} [lastOf]  the title of a type that comes after all the families, or null
  */
-export function typeOptions(types, familyOf) {
-  const byName = new Intl.Collator(language(), { numeric: true }), families = new Map();
+export function typeOptions(types, familyOf, lastOf = () => null) {
+  const byName = new Intl.Collator(language(), { numeric: true }), families = new Map(), last = new Set();
   for (const [type, info] of Object.entries(types)) {
-    const family = familyOf(info);
+    const after = lastOf(info, type), family = after ?? familyOf(info);
+    if (after) last.add(after);
     families.set(family, [...(families.get(family) ?? []), { value: type, label: localName(info.name) ?? type }]);
   }
-  return [...families].sort(([a], [b]) => byName.compare(a, b))
+  return [...families].sort(([a], [b]) => last.has(a) - last.has(b) || byName.compare(a, b))
     .map(([group, list]) => ({ group, options: list.sort((a, b) => byName.compare(a.label, b.label)) }));
 }
 
 /** The type that a tool puts. @param {{ label: string, types: Object, value: string, familyOf: Function }} options  as `typeOptions` */
-export const typeField = (app, { label, types, value, familyOf }) => select({ label, value, options: typeOptions(types, familyOf),
-  search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
+export const typeField = (app, { label, types, value, familyOf, lastOf }) => select({ label, value,
+  options: typeOptions(types, familyOf, lastOf), search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
 
 /** What a tap does, after the choices. */
 export const tapText = text => el('span', { class: 'mg-tool-text' }, text);

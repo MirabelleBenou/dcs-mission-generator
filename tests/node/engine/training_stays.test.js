@@ -11,7 +11,7 @@ import { withDcsTexts } from '../../../src/export/in_dcs.js';
 import { EVERYTHING, apply, blank, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 import { withFileRules } from '../triggers/helpers.js';
 import { flatland } from './flatland.js';
-import { far as FAR, ours, terrain, theirs } from './theatre.js';
+import { clearNear, far as FAR, ours, terrain, theirs } from './theatre.js';
 
 const HINDS = { type: 'Mi-24P', count: 4 };
 const FOUR = [HINDS, { type: 'Mirage-F1CE', count: 2, role: 'cap', crew: 'ai' }, { type: 'F-4E-45MC', count: 2, role: 'strike' },
@@ -82,8 +82,9 @@ test('helicopters that left from a pad of the draw have another one, near the ne
 });
 
 test('what somebody made the objective stays the objective around the same place, and only there', () => {
-  const units = [{ type: 'T-55' }, { type: 'Ural-375' }], pos = roundedOf(objectiveOf(real()));
-  const before = apply(blank(), [{ op: 'add_group', input: { side: 'red', country: 'CJTF Red', pos, name: 'Le dépôt', units } }], terrain);
+  const units = [{ type: 'T-55' }, { type: 'Ural-375' }], pos = clearNear(roundedOf(objectiveOf(real())));
+  const depot = { side: 'red', country: 'CJTF Red', pos, name: 'Le dépôt', units };
+  const before = apply(blank(), [{ op: 'add_group', input: depot }], terrain);
   const { id } = named(before, 'Le dépôt'), mission = real({ objective: { groupId: id }, players: { flights: [HINDS] } }, before);
   const [same, twin] = ['same', 'twin'].map((around) => train(mission, { around }));
   assert.equal(same.state.meta.objective.group, named(same.state, 'Le dépôt').id);
@@ -93,6 +94,18 @@ test('what somebody made the objective stays the objective around the same place
   assert.deepEqual([twin.stays.groups, twin.stays.aim, twin.left.aim], [[], null, { group: 'Le dépôt' }]);
   assert.equal(named(twin.state, 'Le dépôt'), undefined);
   assert.ok(away(objectiveOf(twin.state), objectiveOf(mission)) >= 5000);
+});
+
+test('around the same place, another bridge is taken when there is one as near', () => {
+  // over the river of the made-up map there is one every 10 km, less than that from most places of the ring
+  const bridges = flatland.bridges.flatMap((b) => [b, { ...b, id: b.id + 100, y: b.y + 5000 }]), map = { ...flatland, bridges };
+  const others = Array.from({ length: 12 }, (_, i) => {
+    const { after } = play(orderWith({ seed: `B${i}`, lang: 'fr', objective: { kind: 'bridge' }, players: { flights: [HINDS] } }), map);
+    const { state } = train(after, { terrain: map, around: 'same', random: createRandom('bridge', i) });
+    return away(objectiveOf(state), objectiveOf(after));
+  });
+  const isOther = (metres) => metres > 300 && metres <= 10000;
+  assert.ok(others.filter(isOther).length >= 11, others.map(Math.round).join());
 });
 
 test('one step easier, down to the easiest', () => {

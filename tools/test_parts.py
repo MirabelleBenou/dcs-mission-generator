@@ -16,6 +16,7 @@ PARTS = ['''
     map/test_several.py
     map/test_tools.py
     map/test_way.py
+    panels/test_bare_maps.py panels/test_decks.py
     panels/test_finds.py
     panels/test_looks.py
     panels/test_mission_tabs.py
@@ -24,6 +25,7 @@ PARTS = ['''
     panels/test_tasks.py
     panels/test_theatres.py
     panels/test_training.py
+    test_hand_over.py
     test_offline.py
     test_open_in_mission_plan.py
     test_parts.py

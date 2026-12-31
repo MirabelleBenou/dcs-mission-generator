@@ -59,12 +59,13 @@ layout(location = 3) in vec4 iPlace;   // x, y, z, heading
 layout(location = 4) in vec4 iSize;    // width, height, length; its longest side
 layout(location = 5) in vec3 iColour;
 layout(location = 6) in vec2 iSlope;   // of the ground, to the east and to the south
+layout(location = 7) in float iDeck;   // of its height, what is that of a deck: it is not stretched
 uniform float uKind;
 out vec3 vSpot, vNormal, vColour;
 out vec4 vFace;
 out float vDown;
 void main() {
-  vec3 spot = vec3(iPlace.x, iPlace.y * uStretch, iPlace.z), size = iSize.xyz;
+  vec3 spot = vec3(iPlace.x, iPlace.y * uStretch - iDeck * (uStretch - 1.), iPlace.z), size = iSize.xyz;
   if (uKind == 1.) size *= growth(spot, iSize.w);
   if (uKind == 0. && aPoint.y < 0.) size.y = 9. * uStretch;       // walls go down into a sloping ground
   vec3 point = aPoint * size, normal = aNormal / iSize.xyz;
@@ -218,6 +219,7 @@ export const PIN_VERTEX = `${HEAD}${GROWTH}
 layout(location = 0) in vec4 iPlace;   // x, y, z, the height of the unit
 layout(location = 1) in vec4 iLook;    // colour, longest side
 layout(location = 2) in float iGround;
+layout(location = 3) in float iDeck;   // of its height, what is that of a deck
 uniform vec2 uScreen;
 uniform float uPixel, uPart, uChosenPin;
 out vec2 vAt;
@@ -226,13 +228,13 @@ flat out float vChosen;
 void main() {
   int corner = gl_VertexID;
   vAt = vec2(corner == 0 || corner == 3 || corner == 5 ? -1 : 1, corner == 2 || corner > 3 ? 1 : 0);
-  vec3 spot = vec3(iPlace.x, iPlace.y * uStretch, iPlace.z);
+  vec3 spot = vec3(iPlace.x, iPlace.y * uStretch - iDeck * (uStretch - 1.), iPlace.z);
   if (uPart > 1.5) {
     vec4 end = uView * vec4(spot.x, mix(iGround * uStretch, spot.y, vAt.y), spot.z, 1.);
     end.x += vAt.x * uPixel * 3. / uScreen.x * end.w;
     vChosen = 0.;
     vColour = vec4(iLook.rgb, .8);
-    gl_Position = iPlace.y - iGround < 1. ? vec4(2.) : end;
+    gl_Position = iPlace.y - iDeck - iGround < 1. ? vec4(2.) : end;    // what stands on a deck does not fly
     return;
   }
   float grown = growth(spot, iLook.w), pixels = iLook.w * grown * uFocal / max(distance(uGrowthEye, spot), 1.), tall = 22., radius = 4.6;

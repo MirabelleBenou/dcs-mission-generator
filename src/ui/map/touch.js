@@ -1,4 +1,6 @@
 /** What a finger on a mark does: it chooses. The whole comes first, a step closer comes with the next touch (held.js says which). */
+import { hasDeck } from '../../core/hulls.js';
+import { loadTables } from '../../core/tables.js';
 import { isAircraft } from '../../core/kinds.js';
 import { groupOfUnit } from '../../core/views.js';
 import { groupRef, pointRef, touched, wholeRef } from '../held.js';
@@ -89,6 +91,18 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
     return terrain?.airfields.find(({ id }) => id === base);
   };
 
+  /** The ship under this symbol, one with a deck first, or undefined. */
+  const shipAt = grip => {
+    const [kind, number] = grip.split(' '), { state } = app.session.store, lead = leadOf(sceneNow(), grip);
+    if (kind === 'unit') {
+      const group = groupOfUnit(state, Number(number));
+      return group?.category === 'ship' ? group.units.find(({ id }) => id === Number(number)) : undefined;
+    }
+    const units = (lead ? [lead.thing, ...lead.under] : []).filter(thing => thing.kind === 'group' && thing.view.category === 'ship')
+      .flatMap(thing => thing.view.units);
+    return units.find(({ type }) => hasDeck(loadTables(), type)) ?? units[0];
+  };
+
   return (grip, shift) => {
     const [kind, number] = grip.split(' '), id = Number(number), { session } = app, { state } = session.store, tool = session.tool.get();
     if (kind === 'offer') return void session.offer.get()?.take();
@@ -97,6 +111,9 @@ export function createTouch(app, sceneNow, foldedList, tapGround) {
     // with the flight tool in hand, a flight on its parking hides the base from the finger: it is the base that is meant
     const airfield = mode() === 'edit' && tool.name === 'flight' && airfieldUnder(grip);
     if (airfield) return void tapGround(airfield);
+    // and a ship takes a flight as an airfield does: the tool says so when it does not take the aircraft
+    const ship = mode() === 'edit' && tool.name === 'flight' && shipAt(grip);
+    if (ship) return void tapGround(ship);
     const things = foldedUnder(sceneNow(), grip);
     if (things.length) offer(things);
     else if (kind === 'insert') insertPoint(session, id);

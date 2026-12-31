@@ -1,4 +1,5 @@
 /** The route of a group: its points in a table; on the map they are dragged. */
+import { hasGround } from '../../core/ground.js';
 import { MARCH_FORMATIONS, NEAR_ROAD_M, USUAL, roadLegs } from '../../core/route.js';
 import { act, tryTo } from './run.js';
 import { el } from '../dom.js';
@@ -19,7 +20,7 @@ export function routeSection(app, group) {
     ground && moves && tick({ label: t('route.followRoads'), value: group.followsRoads, name: 'route.roads',
       onChange: follow => act(app, 'set_road_mode', { groupId: group.id, follow }, 'op.roads') }),
     moves && pointsTable(app, group, legs),
-    category !== 'ship' && addButton(app, moves),
+    addButton(app, moves),
     ...roadNotes(legs, app.terrain),
     note(t(adding(app) ? 'route.adding' : moves ? 'route.help' : 'route.none')),
   ].filter(Boolean) });
@@ -41,7 +42,7 @@ function addButton(app, moves) {
 /** What the roads do not say by themselves: no way between two points, points that are far from their road, or a long way round. */
 function roadNotes(legs, terrain) {
   const lost = legs.find(({ kind }) => kind === 'unknown');
-  if (lost) return [note(`⚠ ${t(terrain ? 'route.noRoad' : 'route.noTerrain', { from: lost.from, to: lost.to })}`)];
+  if (lost) return [note(`⚠ ${t(hasGround(terrain) ? 'route.noRoad' : 'route.noTerrain', { from: lost.from, to: lost.to })}`)];
   const straight = ({ points }) => Math.hypot(points.at(-1).x - points[0].x, points.at(-1).y - points[0].y);
   const round = legs.find(leg => leg.kind === 'road' && leg.points.length > 1 && leg.lengthM > DETOUR * Math.max(500, straight(leg)));
   const far = legs.filter(({ kind, offRoadM }) => kind === 'road' && offRoadM[1] >= NEAR_ROAD_M);

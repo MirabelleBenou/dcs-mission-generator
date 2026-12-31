@@ -3,6 +3,7 @@ import { draw } from '../../engine/draw.js';
 import { showDraw } from '../map/map.js';
 import { blankMission } from '../../core/blank.js';
 import { createStore } from '../../core/store.js';
+import { hasGround } from '../../core/ground.js';
 import { loadTables } from '../../core/tables.js';
 import { groupById, groups } from '../../core/views.js';
 import { t } from '../i18n.js';
@@ -80,7 +81,7 @@ export function createGenerator(app, terrain) {
   /** Why nothing can be drawn here, or ''. */
   function whyNot() {
     const { phase, theatre: its } = terrain.status();
-    if (phase === 'unknown') return t('order.cannot.unknown', { name: theatreName(its) });
+    if (phase === 'bare') return t('order.cannot.bare', { name: theatreName(its) });
     return phase === 'missing' ? t('order.cannot.missing') : '';
   }
   const labelOf = usual => {
@@ -89,7 +90,7 @@ export function createGenerator(app, terrain) {
     return phase === 'reading' ? t('order.reading') : t('order.waiting', { percent: total ? Math.floor(received / total * 100) : 0 });
   };
   function whenReady(run) {
-    if (app.terrain) return run();
+    if (hasGround(app.terrain)) return run();
     if (whyNot()) return message(whyNot(), { kind: 'error' });
     wish = run;
     refresh();

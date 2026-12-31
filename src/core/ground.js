@@ -1,5 +1,6 @@
 /**
  * What the ground allows. Without a terrain file nothing is known, so nothing is refused: the checks say that the ground was not looked at.
+ * On a map that has none (src/terrain/bare.js), only the open sea is known, and what is surely land.
  */
 import { along } from './geo.js';
 import { Refusal } from './refusal.js';
@@ -7,6 +8,11 @@ import { Refusal } from './refusal.js';
 const MAX_SLOPE_DEG = { vehicle: 25, static: 15 };
 const ON_ROAD_M = 20; // this close to a road, a vehicle is on it, whatever the class of the ground around
 const WATER_STEP_M = 50;
+const NOT_LAND = ['water', 'outside', 'unknown'];
+const LAND_STEP_M = 200; // a ship goes far, and no island that DCS shows is smaller
+
+/** Is the ground known: its slopes, its woods, its houses, its roads? @param {object | null} terrain */
+export const hasGround = (terrain) => Boolean(terrain) && !terrain.isBare;
 
 /**
  * Why a unit cannot stand here, or null.
@@ -20,11 +26,18 @@ export function groundProblem(terrain, category, point, { road = false, aircraft
   if (!terrain) return null;
   const ground = terrain.ground(point);
   if (ground === 'outside') return ground;
+  if (terrain.isBare) return bareProblem(ground, category, ship);
   if (category === 'ship') return ground === 'water' ? null : 'land';
   if (!(category in MAX_SLOPE_DEG) || (road && terrain.roads.nearest(point, ON_ROAD_M))) return null;
   if (ground === 'water' && ship) return null;
   if (ground !== 'free') return aircraft && ground === 'airfield' ? null : ground;
   return terrain.slopeDeg(point) > MAX_SLOPE_DEG[category] ? 'slope' : null;
+}
+
+/** Where the ground is not known: a ship on the land, or the rest on the open sea; near the coast nobody can tell. */
+function bareProblem(ground, category, ship) {
+  if (category === 'ship') return ground === 'land' ? ground : null;
+  return category in MAX_SLOPE_DEG && ground === 'water' && !ship ? ground : null;
 }
 
 /**
@@ -45,4 +58,9 @@ export function requireInside(terrain, { x, y }) {
 /** The first point of a straight leg that is in the water, or null: DCS drives a column into a lake without a word. */
 export function waterOnLeg(terrain, from, to) {
   return terrain ? (along(from, to, WATER_STEP_M).find((point) => terrain.ground(point) === 'water') ?? null) : null;
+}
+
+/** The first point of a straight leg that is on land, or null: DCS sends a ship across an island without a word. */
+export function landOnLeg(terrain, from, to) {
+  return terrain ? (along(from, to, LAND_STEP_M).find((point) => !NOT_LAND.includes(terrain.ground(point))) ?? null) : null;
 }

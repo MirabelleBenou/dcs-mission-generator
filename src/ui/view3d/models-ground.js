@@ -370,5 +370,18 @@ function ship(shape, { sizeM: [length, width, height] }) {
   shape.post(METAL, length * 0.03, 0, [height * 0.78, height], [0.4, 0.15], { sides: 6 });
 }
 
+/** A carrier: a deck wider than its hull from one end to the other, and an island on its right. */
+function flatTop(shape, { sizeM: [length, width, height] }) {
+  const deck = height * 0.34, half = width / 2, hull = half * 0.52, ahead = length / 2;
+  shape.solid(SIDE_DARK, [[-ahead * 0.94, 0, -hull], [ahead * 0.7, 0, -hull], [ahead * 0.7, 0, hull], [-ahead * 0.94, 0, hull]],
+    [[-ahead, deck, -hull], [ahead * 0.86, deck, -hull], [ahead * 0.86, deck, hull], [-ahead, deck, hull]]);
+  shape.block(SIDE_DARK, [-ahead * 0.96, ahead * 0.35], [deck, deck * 1.08], half, { front: 0, back: 0, sides: 0 });
+  shape.block(SIDE_DARK, [ahead * 0.3, ahead], [deck, deck * 1.08], hull * 1.15, { front: 0, back: 0, sides: 0 });
+  shape.solid(SIDE, [[-length * 0.14, deck, half * 0.62], [length * 0.02, deck, half * 0.62], [length * 0.02, deck, half * 0.94],
+    [-length * 0.14, deck, half * 0.94]], [[-length * 0.13, height * 0.74, half * 0.66], [0, height * 0.74, half * 0.66],
+    [0, height * 0.74, half * 0.92], [-length * 0.13, height * 0.74, half * 0.92]]);
+  shape.post(METAL, -length * 0.06, half * 0.78, [height * 0.74, height], [0.8, 0.3], { sides: 6 });
+}
+
 export const GROUND_MODELS = { tank, carrier, truck, car, howitzer, rockets, launcher, turret, tubes, radar, gun, tube, soldier, building,
-  works, container, tent, bunker, reservoir, dump, pad, mast, ship };
+  works, container, tent, bunker, reservoir, dump, pad, mast, ship, flatTop };

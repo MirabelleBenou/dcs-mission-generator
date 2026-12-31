@@ -19,7 +19,9 @@ export function threatPoints(units, level, tables) {
 
 /** The longest weapon range in a set of units, in metres. */
 export function rangeOf(units, tables) {
-  return units.reduce((longest, u) => Math.max(longest, (tables.threatWeights.units[u.type] || {}).rangeM || 0), 0);
+  const { units: land } = tables.threatWeights,
+    reachOf = ({ type }) => (land[type] || tables.ships?.types[type] || {}).rangeM || 0;
+  return units.reduce((longest, u) => Math.max(longest, reachOf(u)), 0);
 }
 
 /** Two flights count in full, each other aircraft for half: thirty players do not meet four times what eight do in the same place. */

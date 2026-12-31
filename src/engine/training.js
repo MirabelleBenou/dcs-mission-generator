@@ -13,6 +13,7 @@ import { GENRES } from './genres.js';
 import { travel } from './geometry.js';
 import { depthsLike, isBetween, lineOf } from './line.js';
 import { between, pick, seedFrom } from './random.js';
+import { isKnown } from './search.js';
 import { LEVELS } from './templates.js';
 
 const TITLES = { fr: 'Entraînement', en: 'Training' };
@@ -23,10 +24,14 @@ const AROUND = {
   twin: { askedM: [12000, 32000], widerByM: 0, leastM: 5000, goodM: 40000, mostM: 40000 },
 };
 const TRIES = 16;
+/** Between the sea and the mountains, few of the places around have room for anything: as long as nothing was found, it goes on so far. */
+const TRIES_WITHOUT_ANY = 64;
 /** After so many, a twin may be of another kind: there is no second runway around every runway. */
 const SAME_KIND_TRIES = 8;
-/** After so many around the same place, the runway or the bridge that is there is the one. */
+/** After so many around the same place, the runway or the bridge that is there is the one; before, any other that is as near is tried. */
 const OTHER_TARGET_TRIES = 4;
+const OTHERS_WITHIN_M = [AROUND.same.leastM, AROUND.same.goodM];
+const BESIDE_IT = { askedM: [300, 900], widerByM: 0 };
 /** Where a front line parts the two sides, few places are as far behind it as they have to be. */
 const PLACES_TO_TRY = 1500;
 /** After so many, what is on the same side of the line will do, however far from it. */
@@ -72,7 +77,7 @@ export function trainingFrom(state, { terrain, tables, random, around = 'twin', 
   const order = orderOf(state, taken, { easier, lang });
   const front = frontOf(state, order, { terrain, tables });
   let [best, problem] = [null, null];
-  for (let i = 0; i < TRIES && !best?.isGood; i++) {
+  for (let i = 0; i < (best ? TRIES : TRIES_WITHOUT_ANY) && !best?.isGood; i++) {
     const tried = tryOnce(state, { ...taken, order, front }, { terrain, tables, random, around, nth: i });
     if (tried.problem) problem ??= tried.problem;
     else if (!best || tried.isGood) best = tried;
@@ -97,7 +102,10 @@ function tryOnce(state, { state: empty, flights, restore, isKnown, order, front,
   const given = givenObjective(stays, aimId);
   const behindM = front && (nth < OTHER_DEPTH_TRIES ? front.behindM : front.sameSideM);
   const isThere = (p) => !front || isBetween(behindM, front.depthM(p));
-  const near = given ? null : nearby(random, { terrain, isThere }, real, AROUND[around], nth);
+  const others = given || around !== 'same' || nth === 0 || nth >= OTHER_TARGET_TRIES ? []
+    : othersLike(terrain, state.meta.generator.summary).filter((p) => isThere(p) && isBetween(OTHERS_WITHIN_M, distance(p, real)));
+  const near = given ? null : others.length ? nearby(random, { terrain, isThere }, pick(random, others), BESIDE_IT, nth)
+    : nearby(random, { terrain, isThere }, real, AROUND[around], nth);
   if (!given && !near) return { problem: { code: 'NO_PLACE' } };
   const { kind } = order.objective, isLoose = around === 'twin' && nth >= SAME_KIND_TRIES, { kinds } = GENRES[order.genre];
   const objective = given || { ...order.objective, near, ...(front && { behindM }), ...(isLoose && { kind: pick(random, kinds) }) };
@@ -150,16 +158,21 @@ function frontOf(state, { genre, side }, { terrain, tables }) {
 }
 
 /**
- * A place on the ground at that distance from the real one, any way round, and on the same side of a front line; null when the sea or the
- * edge of the map is everywhere.
+ * A place on the ground at that distance from the real one, any way round, and on the same side of a front line; null when the sea, the
+ * edge of the map or its bare ground is everywhere.
  */
 function nearby(random, { terrain, isThere }, { x, y }, { askedM: [least, most], widerByM }, nth) {
   for (let i = 0; i < PLACES_TO_TRY; i++) {
     const place = travel({ x, y }, random() * 360, between(random, least, most + nth * widerByM));
-    if (isThere(place) && !['water', 'outside'].includes(terrain.ground(place))) return { x: Math.round(place.x), y: Math.round(place.y) };
+    const isLand = !['water', 'outside'].includes(terrain.ground(place));
+    if (isThere(place) && isLand && isKnown({ terrain }, place)) return { x: Math.round(place.x), y: Math.round(place.y) };
   }
   return null;
 }
+
+/** What the map has of the same sort, when it is the map that the players struck: its bridges, or its runways. */
+const othersLike = ({ bridges, airfields }, { kind }) => (
+  { bridge: bridges, runway: airfields.flatMap(({ runways }) => runways.slice(0, 1)) }[kind] ?? []);
 
 /** What was asked for the mission, for the flights that are there, and nothing of where. */
 function orderOf(state, { flights }, { easier, lang }) {

@@ -170,6 +170,8 @@
     "at": ", at {mgrs}",
     "fromObjective": " {distance} {towards} of the objective",
     "nearObjective": " less than 1 km from the objective",
+    "fromCircle": " {distance} {towards} of the centre of the circle",
+    "nearCircle": " less than 1 km from the centre of the circle",
 
     "context.training": "Training: the same flights, day and weather as the planned mission, against another enemy.",
     "context.when": "{theatre}{region}, {date}. The mission starts at {time}, local time.",
@@ -186,6 +188,12 @@
     "situation.troops.holds": "They hold a line{bearing}{at}: {counts}.",
     "situation.troops.advances": "They will stop{bearing}{at}: {counts}.",
     "situation.holds": "Without support they would hold for about {minutes} min: this is an estimate.",
+    "situation.carrier.sails": "Our carrier {name} starts{at}, heading {heading} at {knots} knots.",
+    "situation.carrier.waits": "Our carrier {name} is stopped{at}.",
+    "situation.carrier.rescue.beside": "Beside {name}, a {aircraft} stands by to pick up crews, 200 m off the starboard quarter.",
+    "situation.carrier.rescue.circles": "Beside {name}, a {aircraft} stands by to pick up crews: it circles 1,500 m off the starboard beam.",
+    "situation.carrier.rescue.own": "Beside {name}, a {aircraft} stands by to pick up crews.",
+    "situation.carrier.rescue.deck": "It leaves from the deck.",
     "situation.friend": "Friendly force{bearing}{at}: {counts}.",
     "situation.friends.one": "{n} more friendly group within 20 km of the objective.",
     "situation.friends.many": "{n} more friendly groups within 20 km of the objective.",
@@ -202,6 +210,8 @@
     "enemy.shoulder.many": "{label} shoulder-launched missiles in {n} positions{places}. Range: {range}.",
     "enemy.radar.one": "{label} search radar{bearing}{at}. It sees out to {range}.",
     "enemy.radar.many": "{n} {label} search radars{places}. They see out to {range}.",
+    "enemy.ship.one": "{label}{bearing}{at}. Range: {range}.",
+    "enemy.ship.many": "{label} in {n} naval groups{places}. Range: {range}.",
     "enemy.places": ", at {list}",
     "enemy.morePlaces.one": "{n} more position",
     "enemy.morePlaces.many": "{n} more positions",
@@ -225,6 +235,8 @@
     "threat.shoulder.many": "Portable missiles, {n} positions",
     "threat.radar.one": "Search radar",
     "threat.radar.many": "{n} search radars",
+    "threat.ship.one": "Ship",
+    "threat.ship.many": "Ships, {n} positions",
     "threat.sees": "sees {range}",
     "threat.onSite": "On the objective",
 
@@ -276,6 +288,8 @@
     "execution.toDraw": "{flights}: the route remains to be drawn.",
     "execution.fromBase": "take-off {fromBase}",
     "execution.fromPad": "take-off from a helicopter pad",
+    "execution.fromDeck": "take-off from the deck {ofShip}",
+    "execution.fromCatapult": "catapult take-off {ofShip}",
     "execution.fromGround": "take-off from the ground",
     "execution.fromAir": "airborne at the start",
     "execution.out": "{flights}: {start}, heading {heading}°, via {points}.",
@@ -319,6 +333,10 @@
     "flights.one": "{flight}: {aircraft}, {start}.",
     "flights.stands.one": ", stand {list}",
     "flights.stands.many": ", stands {list}",
+    "flights.deck.parking": "on the deck {ofShip}, engines off",
+    "flights.deck.parkingHot": "on the deck {ofShip}, engines running",
+    "flights.deck.catapult": "on the catapult {ofShip}, engines running",
+    "flights.deck.ready": "ready to take off from the deck {ofShip}",
     "flights.parking": "parked {atBase}{stands}, engines off",
     "flights.parkingHot": "parked {atBase}{stands}, engines running",
     "flights.runway": "lined up {atBase}",
@@ -369,6 +387,7 @@
     "timings.enginesIn": "These hours leave at least {minutes} min to start the engines.",
     "timings.engines": "These times do not include engine start.",
 
+    "frequencies.carrier": "{name}: {list}.",
     "frequencies.one": "{flight}: {mhz} MHz {modulation}.",
     "frequencies.none": "No frequency is set.",
 
@@ -379,6 +398,10 @@
     "work.layer": "Objective and threats",
     "work.marker": "OBJECTIVE",
     "work.precision": "To the nearest kilometre",
-    "work.within": "Within {radius}"
+    "work.within": "Within {radius}",
+    "work.tower": "{base} tower",
+    "work.common": "Common frequency",
+    "work.byAi": "{flight} (AI)",
+    "work.crew": "Callsigns: {list}."
   }
 }

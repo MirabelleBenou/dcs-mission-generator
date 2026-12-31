@@ -2,6 +2,8 @@
  * The names on the map (K8): the objective, what is chosen, the points of one flight, the letter and the name of each on its route, the
  * threats, and how many groups are folded. The name of a thing can be touched, like its symbol.
  */
+import { localName } from '../names.js';
+import { rangeOf } from '../../core/budget.js';
 import { isAircraft } from '../../core/kinds.js';
 import { drawnNames, map, toLatLng } from '../rp.js';
 import { offset } from '../../core/geo.js';
@@ -188,8 +190,9 @@ export function labelLayer() {
 }
 
 const textOf = ({ units }, rangeM, tables) => {
-  const { type } = units.find(unit => tables.threatWeights.units[unit.type]?.rangeM === rangeM);
-  return `${systemName(tables, type)} · ${distanceText(rangeM)}`;
+  const { type } = units.find(unit => rangeOf([unit], tables) === rangeM);
+  const ship = tables.ships.types[type];
+  return `${ship ? localName(ship.name) : systemName(tables, type)} · ${distanceText(rangeM)}`;
 };
 
 /** Spots on the circle, from its top, a little further on each side in turn; under the symbol when the circle is out of sight. */

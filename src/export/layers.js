@@ -1,4 +1,5 @@
 /** The objective, the threats and the friends as a layer of the map, for the Route Planner and Mission Map: `dcs-layers-v1`. */
+import { labelIn } from './systems.js';
 import { Refusal } from '../core/refusal.js';
 import { idOf } from './dice.js';
 import { layersFor } from './f10.js';
@@ -12,7 +13,7 @@ const FORMAT = 'dcs-layers-v1';
 const M_PER_NM = 1852;
 const RED = '#c8102e';
 /** The symbols of the three kinds of system to which Mission Plan ties a range. */
-const SYMBOL_OF_KIND = { site: 'samSite', shoulder: 'samSite', guns: 'guns', radar: 'earlyWarning' };
+const SYMBOL_OF_KIND = { site: 'samSite', shoulder: 'samSite', guns: 'guns', radar: 'earlyWarning', ship: 'samSite' };
 
 /** Refuses a map without a projection: nothing there has a latitude. */
 export function requireProjection(theatre) {
@@ -50,7 +51,7 @@ function layerOf(picture, words, seed, source) {
     friends = [...(story?.troops ? [story.troops] : []), ...picture.friends];
   const items = [
     ...(objective ? objectiveItems(words, objective) : []),
-    ...threats.flatMap(({ system, places }) => places.map((place) => threatItem(system, place))),
+    ...threats.flatMap(({ system, places }) => places.map((place) => threatItem(words, system, place))),
     ...seen.flatMap((group) => groupItem('H', words, group)),
     ...friends.flatMap((group) => groupItem('F', words, group)),
   ];
@@ -74,7 +75,9 @@ const symbol = (side, thing, name, place, more) => ({
   ...more,
 });
 
-const threatItem = ({ id, label, kind }, place) => symbol('H', SYMBOL_OF_KIND[kind], label, place, { threat: id });
+/** Mission Plan knows no ship among its systems: that one is a symbol with its name. */
+const threatItem = (words, system, place) => symbol('H', SYMBOL_OF_KIND[system.kind], labelIn(system, words.lang), place,
+  system.kind === 'ship' ? {} : { threat: system.id });
 
 /** The marker, the circle that it is in when its place is not exact, and what defends it. */
 function objectiveItems(words, objective) {
@@ -86,7 +89,7 @@ function objectiveItems(words, objective) {
   return [
     ...(radiusM ? [{ ...circle, showName: true }] : []),
     ...(radiusM > 1000 ? [] : [marker]),
-    ...defences.map((system) => threatItem(system, place)),
+    ...defences.map((system) => threatItem(words, system, place)),
   ];
 }
 

@@ -5,7 +5,7 @@ import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { planRoute } from '../../../src/engine/route.js';
 import { createRandom } from '../../../src/engine/random.js';
-import { flatland } from './flatland.js';
+import { flatland, numberOf } from './flatland.js';
 import { EVERYTHING, apply, blank, orderWith, play, tables } from './mission_kit.js';
 
 const metres = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -38,7 +38,7 @@ test('a site halfway, or two in a row, are flown around, there and back, as long
 });
 
 test('when there is no way around in time, the mission says how far the players fly under fire', () => {
-  const hinds = { flights: [{ type: 'Mi-24P', count: 4, airfieldId: 9 }] };
+  const hinds = { flights: [{ type: 'Mi-24P', count: 4, airfieldId: numberOf('Vale') }] };
   const units = ['Kub 1S91 str', 'Kub 2P25 ln'].map((type) => ({ type }));
   const site = { op: 'add_group', input: { side: 'red', country: 'CJTF Red', units, pos: { x: -33000, y: -38000 } } };
   const before = apply(blank(), [site], { ...flatland, ground: () => 'free' });

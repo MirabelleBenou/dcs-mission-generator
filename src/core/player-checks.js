@@ -31,10 +31,11 @@ export function playerFlights(all) {
 
 const threats = new WeakMap();
 
-/** The types of a group whose weapons nobody knows: our tables have no ship, and none of what a mod brings. */
-function unknownOf({ category, units }, { threatWeights, vehicles }) {
+/** The types of a group whose weapons nobody knows: our tables have nothing of what a mod brings. */
+function unknownOf({ category, units }, { threatWeights, vehicles, ships }) {
   if (isAircraft(category)) return [];
-  const isKnown = (type) => Object.hasOwn(threatWeights.units, type) || (category === 'vehicle' && Object.hasOwn(vehicles.types, type));
+  const ofKind = { vehicle: vehicles, ship: ships }[category]?.types ?? {},
+    isKnown = (type) => Object.hasOwn(threatWeights.units, type) || Object.hasOwn(ofKind, type);
   return [...new Set(units.map(({ type }) => type))].filter((type) => !isKnown(type));
 }
 

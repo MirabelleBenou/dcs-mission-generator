@@ -15,15 +15,17 @@ import numpy as np
 from scipy.spatial import cKDTree
 from skimage.graph import MCP_Geometric
 
+import flat_map
 from graph import components, groups, join_chains
 from lines import length, simplify
-from skeleton import deck_mask, read_roads, road_mask, skeleton, trace
-from theatres import GRIDS
+from skeleton import deck_mask, read_roads, road_colours, road_mask, skeleton, trace
+from theatres import DRAWN_FLAT, GRIDS
 from tiles import TILE, Tiles
 
 SAME_NODE = 2.5
 GAP = 26                    # between two dead ends that face each other
 FACING = 0.86               # cosine of the angle allowed
+CLOSE, AHEAD = 12, 0.2      # on a flat map: pixels, cosine
 TOUCH = 7                   # between a dead end and the side of another road
 DARK_REACH = 95
 DARK_SURE, DARK_LIKELY = 7, 4
@@ -33,6 +35,7 @@ TOLERANCE_M = 7
 DECK_LONGEST = 420          # 2.5 km
 DECK_REACH = 6              # between the end of the road and the deck
 UNDER = 7                   # a road that passes under a bridge is drawn over it, and cuts it
+MAIN_SHARE = 0.6
 SIDE = 40                   # tiles along a side of the squares worked at a time: 1.5 GB of memory
 
 
@@ -57,8 +60,11 @@ def dead_ends(edges):
     return out
 
 
-def close_gaps(edges):
-    """Joins the dead ends that face each other, the nearest first. Gives the edges, and the dead ends left over."""
+def close_gaps(edges, flat=False):
+    """Joins the dead ends that face each other, the nearest first. Gives the edges, and the dead ends left over.
+
+    On a flat map nothing hides a road, and two ends that are close need only be one ahead of the other: its tiles do not meet exactly.
+    """
     ends = dead_ends(edges)
     places = np.array([e[1] for e in ends])
     pairs = []
@@ -68,7 +74,7 @@ def close_gaps(edges):
         if ends[i][3] == ends[j][3] and gap < 4:
             continue
         facing = min(ends[i][2] @ way, -(ends[j][2] @ way)) / (gap or 1)
-        if gap < 5 or facing > FACING:
+        if gap < 5 or facing > FACING or flat and gap <= CLOSE and facing > AHEAD:
             pairs.append((gap, i, j))
     taken, added = set(), []
     for _, i, j in sorted(pairs):
@@ -78,8 +84,11 @@ def close_gaps(edges):
     return edges + added, [e for i, e in enumerate(ends) if i not in taken]
 
 
-def across_decks(edges, deck):
-    """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first."""
+def across_decks(edges, deck, flat=False):
+    """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first.
+
+    On a flat map the decks are wide and clean: where the straight way stays on the deck, it is the way.
+    """
     ends = dead_ends(edges)
     label = cv2.connectedComponents(cv2.dilate(deck, np.ones((UNDER, UNDER), np.uint8)), connectivity=8)[1]
     on = defaultdict(list)
@@ -98,11 +107,22 @@ def across_decks(edges, deck):
                     pairs.append((gap, i, j))
     taken, added = set(), []
     for _, i, j in sorted(set(pairs)):
-        path = None if i in taken or j in taken else _deck_path(deck, ends[i][1], ends[j][1])
+        if i in taken or j in taken:
+            continue
+        path = _straight_path(deck, ends[i][1], ends[j][1]) if flat else None
+        path = _deck_path(deck, ends[i][1], ends[j][1]) if path is None else path
         if path is not None:
             taken |= {i, j}
             added.append((ends[i][0], ends[j][0], path, True))
     return join_chains(edges + added)
+
+
+def _straight_path(deck, start, end):
+    """The straight way between two points, or None when it leaves the deck."""
+    count = max(2, int(np.abs(end - start).max()) + 1)
+    path = np.linspace(start, end, count).round().astype(int)
+    inner = path[DECK_REACH:-DECK_REACH] if len(path) > 4 * DECK_REACH else path[1:-1]
+    return path if len(inner) and deck[inner[:, 1], inner[:, 0]].mean() >= 0.9 else None
 
 
 def _deck_path(deck, start, end):
@@ -262,16 +282,29 @@ def in_metres(edges, frame, theatre, tolerance=TOLERANCE_M):
     return out
 
 
-def road_edges(square):
-    """The roads of a square, in pixels of its frame."""
-    marks, light = read_roads(square.frame, square.images())
-    lines = trace(skeleton(road_mask(marks)))
-    del marks
+def road_edges(square, wide):
+    """The roads of a square, in pixels of its frame. On a flat map, the middle of the main ones is added to `wide`."""
+    flat = square.tiles.flat
+    marks, light = read_roads(square.frame, square.images(), flat_map.road_colours if flat else road_colours)
+    thin = skeleton(flat_map.road_mask(marks, flat_map.decks(square)) if flat else road_mask(marks))
+    if flat:
+        there = np.argwhere(flat_map.wide(marks, thin))[:, ::-1]
+        wide.append(there[square.owns(there)] + square.offset)
+    lines = trace(thin)
+    del marks, thin
     edges = network(lines) if lines else []
     if not edges:
         return edges
-    edges = across_decks(close_gaps(edges)[0], deck_mask(square))
+    edges = across_decks(close_gaps(edges, flat)[0], flat_map.deck_mask(square) if flat else deck_mask(square), flat)
+    if flat:                    # there a road is drawn over the trees
+        return touching(edges, dead_ends(edges))
     return dark_paths(touching(edges, dead_ends(edges)), light)
+
+
+def main_roads(edges, wide):
+    """Which edges are drawn wide on most of their length."""
+    tree = cKDTree(np.concatenate(wide))
+    return [np.mean(tree.query(line, distance_upper_bound=SAME_NODE)[0] <= SAME_NODE) >= MAIN_SHARE for _, _, line, _ in edges]
 
 
 def read_lines(tiles, side, edges_of_square):
@@ -293,9 +326,16 @@ def metres_per_pixel(frame, theatre):
 
 def extract(theatre, tiles, zoom, side=SIDE, tolerance=TOLERANCE_M):
     """The roads of the tiles as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
-    tiles = Tiles(tiles, zoom)
-    edges = prune(read_lines(tiles, side, road_edges), metres_per_pixel(tiles.frame, theatre))
-    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre)
+    return extract_with_main(theatre, tiles, zoom, side, tolerance)[:2]
+
+
+def extract_with_main(theatre, tiles, zoom, side, tolerance):
+    """The same, and on a flat map which lines are main roads."""
+    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
+    wide = []
+    edges = prune(read_lines(tiles, side, lambda square: road_edges(square, wide)), metres_per_pixel(tiles.frame, theatre))
+    main = main_roads(edges, wide) if tiles.flat else None
+    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre), main
 
 
 def tile_parser(description):
@@ -311,14 +351,16 @@ def tile_parser(description):
     return p
 
 
-def write_lines(path, lines, zone, source):
+def write_lines(path, lines, zone, source, main=None):
     print(f'{len(lines)} edges, {sum(map(length, lines)) / 1000:.0f} km')
-    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines], zone=zone, source=source)
+    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines], zone=zone, source=source,
+                        **({} if main is None else {'main': main}))
 
 
 def main():
     a = tile_parser(__doc__).parse_args()
-    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance), a.source)
+    lines, zone, main = extract_with_main(a.theatre, a.tiles, a.zoom, a.side, a.tolerance)
+    write_lines(a.out, lines, zone, a.source, main)
 
 
 if __name__ == '__main__':
