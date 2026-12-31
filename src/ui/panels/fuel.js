@@ -19,6 +19,18 @@ function canAdd(state, side, type) {
 
 const addButton = generator => button({ label: t('draw.addTanker'), icon: 'plus', name: 'draw.addTanker', onClick: generator.withTanker });
 
+/** Do all the flights of this type, on the side of the last draw, go by the tanker? */
+function allGoByTanker(state, side, type) {
+  const goes = groups(state).filter(group => group.side === side && group.units[0]?.type === type);
+  return goes.length > 0 && goes.every(group => refuelIndex(state, group) >= 0);
+}
+
+/** « Beyond its fuel » as it stands now: a flight that was told to go by the tanker since is not told to plan for more fuel. */
+export function fuelTold({ store: { state } }, said) {
+  const { code, params: { type } = {} } = said, { side } = state.meta.generator?.order ?? {};
+  return code === 'BEYOND_FUEL' && allGoByTanker(state, side, type) ? { ...said, params: { ...said.params, what: 'tanker' } } : said;
+}
+
 /**
  * What goes with « beyond its fuel »: a tanker to add, or the box of the one that is there; null when nothing would help.
  * @param {{ code: string, params?: Object }} said @param {import('./order.js').Generator} generator
@@ -29,8 +41,7 @@ export function fuelHelp({ store: { state } }, { code, params: { type } = {} }, 
   const isServed = supports(state, side).some(group => supportKind(state, group) === 'tanker'
     && fitOf(tables, group.units[0].type, type).can);
   if (!isServed) return canAdd(state, side, type) ? addButton(generator) : null;
-  const goes = groups(state).filter(group => group.side === side && group.units[0]?.type === type);
-  return goes.every(group => refuelIndex(state, group) >= 0) ? null : note(t('draw.goByTanker'));
+  return allGoByTanker(state, side, type) ? null : note(t('draw.goByTanker'));
 }
 
 /** The box in the route of a plane that a tanker of its side serves; out of it, the button that adds one to a flight that lacks fuel. */

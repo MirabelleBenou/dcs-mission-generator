@@ -1813,6 +1813,7 @@
  "draw.KEPT_APART": "{type}: the route that you gave it brings it over the objective {minutes} min away from the hour that the others count on.",
  "draw.KEPT_ELSEWHERE": "{type}: the route that you gave it passes {distance} from the objective of this draw. Make your target the objective, or give its route back to the draw.",
  "draw.BEYOND_FUEL": "{type}: about {length} in the air, waiting included, for {range} of fuel. Plan for tanks, a refuelling or another aircraft.",
+ "draw.BEYOND_FUEL.tanker": "{type}: about {length} in the air, waiting included, for {range} of fuel: a top-up from the tanker is planned on the way.",
  "draw.OWN_HOUR": "{name}: its start at +{minutes} min does not fit in the session. It keeps its hour: the others do not wait for it, and its points have none.",
  "draw.OTHER_KIND": "No other objective of this kind within reach: this one is of another kind.",
  "draw.OWN_HOUR.fits": "{name}: alone, its start at +{minutes} min would fit in the session, but not with the others. It keeps its hour, and its points have none: make the session longer, or change that hour.",

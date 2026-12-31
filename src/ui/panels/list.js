@@ -27,7 +27,7 @@ import { baseNameOf } from './order_base.js';
 import { flightTitle } from './order_card.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
-import { fuelHelp } from './fuel.js';
+import { fuelHelp, fuelTold } from './fuel.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
 import { timelineSection } from './timeline.js';
@@ -185,7 +185,7 @@ function sayRefused(app, refused) {
   const unposed = [...unposedFlights(app.store.state)];
   return refused.map(item => {
     const at = item.role === 'flight' ? unposed.findIndex(({ card }) => card.type === item.params?.type) : -1;
-    return at < 0 ? drawnText(item) : unposedText(app, unposed.splice(at, 1)[0]);
+    return at < 0 ? drawnText(fuelTold(app, item)) : unposedText(app, unposed.splice(at, 1)[0]);
   });
 }
 
