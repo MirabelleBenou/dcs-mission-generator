@@ -9,6 +9,7 @@ import { typeName } from '../../names.js';
 import { typeChoices } from '../../panels/order_card.js';
 import { noteTypes, usual } from '../../panels/usual.js';
 import { countryOf, inARowButton, put, setOption, sideField, tapText } from '../place.js';
+import { aircraftCategories } from '../../sorts.js';
 
 /** The aircraft is asked for once; the next flights are of the same. */
 const START = { side: 'blue', type: null, count: 2, from: null };
@@ -30,6 +31,7 @@ export const flightTool = {
     return [
       sideField(app, side),
       select({ label: t('tool.flight.type'), name: 'tool-type', search: true, value: type ?? '',
+        categories: aircraftCategories(),
         onChange: value => setOption(app, 'type', value),
         options: [...(type ? [] : [{ value: '', label: t('tool.flight.choose') }]), ...typeChoices()] }),
       numberField({ label: t('tool.flight.count'), value: count, min: 1, max: MOST, name: 'tool-count',

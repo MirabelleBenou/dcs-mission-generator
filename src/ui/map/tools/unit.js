@@ -4,6 +4,7 @@ import { loadTables, vehicleTypes } from '../../../core/tables.js';
 import { clock } from '../../../core/views.js';
 import { t } from '../../i18n.js';
 import { numberField, select } from '../../kit.js';
+import { SHIP_ORDER, unitCategories } from '../../sorts.js';
 import { USUAL_SHIP_SPACING_M } from '../../../core/ships.js';
 import { countryOf, facing, inARowButton, put, setOption, sideField, tapText, typeField } from '../place.js';
 
@@ -35,7 +36,8 @@ export const unitTool = {
     return [
       sideField(app, side),
       typeField(app, { label: t('tool.unit.type'), types: { ...vehicleTypes(loadTables()), ...loadTables().ships.types }, value: type,
-        familyOf: ({ family }) => t(`family.${family}`), lastOf: outOfService(app) }),
+        familyOf: ({ family }) => t(`family.${family}`), lastOf: outOfService(app), categories: unitCategories(),
+        rankOf: ({ family }) => SHIP_ORDER.indexOf(family) }),
       numberField({ label: t('tool.unit.count'), value: count, min: 1, max: MOST, name: 'tool-count',
         onChange: n => setOption(app, 'count', n) }),
       select({ label: t('tool.unit.layout'), value: layout, name: 'tool-layout', onChange: value => setOption(app, 'layout', value),

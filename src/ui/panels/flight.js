@@ -11,6 +11,7 @@ import { typeName } from '../names.js';
 import { warningText } from '../refusals.js';
 import { undoTo } from '../undo.js';
 import { taskName } from '../words.js';
+import { aircraftCategories } from '../sorts.js';
 
 const MOST = 4;
 const PLAYERS = 'Client';
@@ -22,6 +23,7 @@ export function flightSection(app, group) {
     summary: `${units.length} × ${typeName(loadTables(), category, type)}`, body: [
     el('div', { class: 'mg-two' },
       select({ label: t('flight.type'), value: type, name: 'flight.type', search: true, options: typesLike(category, type),
+        categories: aircraftCategories(),
         onChange: next => changeType(app, group, next) }),
       numberField({ label: t('flight.count'), name: 'flight.count', value: units.length, min: 1, max: MOST, onChange: wanted =>
         resize(app, group, wanted) })),

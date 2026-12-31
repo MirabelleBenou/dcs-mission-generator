@@ -11,6 +11,7 @@ import { anyTypeName, listText } from '../words.js';
 import { SUPPORTS, isPiloted, placesOf, supportOf } from './cards.js';
 import { canFly, castFor, roleFor } from './cast.js';
 import { recentTypes } from './usual.js';
+import { aircraftCategories } from '../sorts.js';
 
 /** « Vol 1 », « Vol 2 »… among those of players; one that the AI flies goes by what it does. */
 export function flightTitle(flights, index) {
@@ -61,6 +62,7 @@ export function flightFields(app, card, { index, setting, change }) {
   const types = typeChoices(isAi ? name => canFly(name, card.role, year, tables) : undefined);
   return {
     type: select({ label: t('flight.type'), name: `order.type.${index}`, search: true, value: (!(isAi && cast) && type) || '',
+      categories: aircraftCategories(),
       options: [{ value: '', label: t('order.any') }, ...types], onChange: value => change({ type: value || null }) }),
     count: numberField({ label: t('flight.count'), name: `order.count.${index}`, value: count, min: 1, max: 4, onChange: value =>
       change({ count: value }) }),

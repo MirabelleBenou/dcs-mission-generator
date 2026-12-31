@@ -11,6 +11,7 @@ import { kilos, massOf } from './carried.js';
 import { isTooHeavy } from './load_fields.js';
 import { FAMILY_NAMES, outcomeOf, weaponsFor } from './pylons.js';
 import { listName, pointName } from './weapon_names.js';
+import { categoryBar, firstCategory } from '../../categories.js';
 
 const massText = kg => (Number.isFinite(kg) ? kilos(kg) : '');
 const byKey = event => moveByKey(event, [...event.currentTarget.querySelectorAll('button:not(:disabled)')]);
@@ -89,19 +90,20 @@ export class Points {
     this.about = el('p', { class: 'mg-note' });
     this.trouble = el('p', { class: 'mg-warned', role: 'status' });
     this.removed = el('div', { class: 'mg-removed', role: 'status' });
-    const families = FAMILY_NAMES.filter(name => this.weapons.some(({ family }) => family === name));
-    const chips = [null, ...families].map(name => el('button', { type: 'button', class: 'mg-family', name: `family.${name ?? 'all'}`,
-      'aria-pressed': String(name === null), onclick: () => {
-        this.family = name;
-        chips.forEach(chip => chip.setAttribute('aria-pressed', String(chip.name === `family.${name ?? 'all'}`)));
+    const categories = FAMILY_NAMES.map(id => ({ id, label: t(`load.family.${id}`),
+      count: this.weapons.filter(({ family }) => family === id).length })).filter(({ count }) => count);
+    this.family = firstCategory('weapons', categories) || null;
+    const families = categories.length > 1 && categoryBar({ key: 'weapons', name: 'family', categories, value: this.family ?? '',
+      label: t('load.window.families'), all: t('load.family.all'), onChange: id => {
+        this.family = id || null;
         rewrite(this.list, this.weaponRows());
-      } }, t(`load.family.${name ?? 'all'}`)));
+      } });
+    if (!families) this.family = null;
     return [el('div', { class: 'mg-point-title' },
       button({ icon: 'back', label: t('load.window.back'), quiet: true, name: 'points.all', onClick: () => this.onPoint(null) }),
       el('h3', {}, t('load.pylon', { station })), go('up', 'load.window.before', -1), go('down', 'load.window.after', 1)),
     this.removed, this.trouble, this.about, search,
-    families.length > 1 && el('div', { class: 'mg-families', role: 'group', 'aria-label': t('load.window.families'), onkeydown: byKey },
-      ...chips)].filter(Boolean);
+    families].filter(Boolean);
   }
 
   /** Enter takes the first weapon that answers; the arrow goes down to it. */
