@@ -20,7 +20,7 @@ From what DCS World did with our missions. Corrected, not yet seen again in DCS:
   be after a turn.
 - A temperature out of the bounds of the season is said, with the value to set, on Syria; on the other maps the page says it does not know
   them.
-- The F/A-18C and the F-16C have their Link 16 (numbers, wingmen, channels) without a trip through the DCS editor.
+- The two types of fighter that use Link 16 have it (numbers, wingmen, channels) without a trip through the DCS editor.
 - The heading of an aircraft is written between -π and π, as the editor writes it.
 - The briefing warns of power lines when players fly under 150 m.
 - Tasks of the AI seen done in DCS are no longer marked as never seen; the warning of a crowded deck says what DCS did.
