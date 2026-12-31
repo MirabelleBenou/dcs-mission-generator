@@ -87,7 +87,9 @@ export function buildShell(app, page) {
   onSave(() => app.store && openFinish(app, page));
   document.addEventListener('keydown', event => undoByKey(app, event));
   app.onChange(what => {
-    if (what !== 'mission') return hand.whenFree(render, content.dataset.shown !== shownNow(app, page) || app.onMap);
+    // the ground comes when it is ready, maybe while an arrow is being turned
+    const isElsewhere = content.dataset.shown !== shownNow(app, page) || app.onMap, isByItself = what === 'terrain';
+    if (what !== 'mission') return hand.whenFree(render, { isElsewhere, isByItself });
     render();
     if (!app.store && CHANGES.includes(mode())) setMode('read');
     if (document.activeElement === document.body) content.querySelector('h2').focus({ preventScroll: true });

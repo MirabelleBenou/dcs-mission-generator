@@ -39,6 +39,7 @@ What the new roads brought to light in the generator, on every map:
   12 minutes left to stop it instead of 21.
 - In the files, the take-off of a flight whose route is told elsewhere was a minute too late from a large airfield.
 - On a phone, the letter of a flight no longer covers the number of flights of its base.
+- An arrow that is being turned stays in hand when the ground of the map arrives at that moment: it stopped where it was.
 
 Placing by hand, the stand plan and the escort:
 
