@@ -9,7 +9,12 @@ import { rulesOf } from './lists.js';
 const BRING_IN = ['a_activate_group', 'a_activate_static', 'a_group_on'];
 
 /** @param {import('../state.js').State} state @returns {Set<number>} their ids */
-export function surprisesOf(state) {
+export const surprisesOf = (state) => namedBy(state, BRING_IN);
+
+function namedBy(state, predicates) {
   const actions = rulesOf(state).flatMap((rule) => list(get(rule, 'actions')));
-  return new Set(actions.filter((action) => BRING_IN.includes(get(action, 'predicate'))).map((action) => get(action, 'group')));
+  return new Set(actions.filter((action) => predicates.includes(get(action, 'predicate'))).map((action) => get(action, 'group')));
 }
+
+/** The groups that a trigger halts, to let them go later: what sets off then is not told. */
+export const heldOf = (state) => namedBy(state, ['a_group_stop']);

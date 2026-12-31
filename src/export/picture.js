@@ -46,11 +46,11 @@
  */
 import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
-import { distance, offset } from '../core/geo.js';
+import { distance, offset, headingTo } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
 import { inRanks, teamOf } from '../core/team.js';
 import { commonOf } from '../core/team-radio.js';
-import { surprisesOf } from '../core/triggers/surprises.js';
+import { heldOf, surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { isOnGround, playerFlights, routeOf } from './flights.js';
 import { carriersOf, withoutGuards } from './carriers.js';
@@ -80,6 +80,7 @@ const FRIENDS_M = 20000;
 const ON_AIRFIELD_M = 5000;
 /** The roles of what the generator places against the players. */
 const ENEMY_ROLES = ['objective', 'close', 'airDefence', 'patrol', 'fighters'];
+const CARRIER = { fr: 'porte-avions', en: 'Aircraft carrier' };
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
 /** The map of DCS also has the names of barracks, hotels and mosques: nobody finds his way by them. */
 const NOT_A_TOWN = new RegExp(
@@ -115,7 +116,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
   const padAt = padsOf(all, side),
-    context = { state, tables, intel, theatre: state.theatre, terrain, padAt, surprises: surprisesIn(state, all) },
+    context = { state, tables, intel, theatre: state.theatre, terrain, padAt, surprises: surprisesIn(state, all), held: heldOf(state) },
     isOurs = isObjectiveOurs(state, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
     story = isOurs ? null : storyOf(state, all, side), // it is told from the side that attacks
     site = siteOf(context, all, side, { ours: isOurs, story }),
@@ -436,7 +437,7 @@ function isTold(context, group) {
   const { intel } = context;
   if (group.players) return false;
   if (intel !== 'known') return intel === 'exact';
-  if (!isOpen(context, group) || moves(group) || group.meta?.role === 'patrol') return false;
+  if (!isOpen(context, group) || group.meta?.role === 'patrol' || (moves(group) && !isToldUnderWay(context, group))) return false;
   return isAircraft(group) ? isFighter(group) : isDefence(group);
 }
 
@@ -456,6 +457,9 @@ function surprisesIn(state, all) {
   return new Set(all.filter((g) => g.lateActivation || called.has(g.id) || together.has(placedAs(g))).map((g) => g.id));
 }
 
+/** What is under way is told when it can be met far from where it starts: armed ships, and missile batteries on the road. */
+const isToldUnderWay = ({ held }, group) =>
+  !held.has(group.id) && (group.category === 'ship' || systemsOfGroup(group).some(({ kind }) => kind === 'site'));
 const isDefence = (group) => group.category !== 'static' && systemsOfGroup(group).length > 0;
 const isFighter = ({ meta, task }) => meta?.role === 'fighters' || FIGHTER_TASKS.includes(task);
 
@@ -464,14 +468,28 @@ function threatsOf(context, told) {
   const threats = new Map();
   for (const group of told) {
     const place = placeOf(context, group);
-    for (const system of systemsOfGroup(group)) {
-      const threat = threats.get(system.id) ?? { system, count: 0, places: [] };
+    for (const found of systemsOfGroup(group)) {
+      const system = asTold(context, found);
+      const threat = threats.get(system.id) ?? { system, count: 0, places: [], courses: [] };
       threat.count += 1;
+      if (moves(group)) addCourse(threat, group);
       if (!threat.places.some((p) => p.x === place.x && p.y === place.y)) threat.places.push({ x: place.x, y: place.y, mgrs: place.mgrs });
       threats.set(system.id, threat);
     }
   }
   return [...threats.values()].sort((a, b) => b.system.fireM - a.system.fireM || b.system.detectM - a.system.detectM);
+}
+
+/** Short of everything, a carrier is told as one: which hull it is, nobody knows. */
+function asTold({ intel, tables }, system) {
+  const isCarrier = system.kind === 'ship' && tables.ships.types[system.id.slice('ship-'.length)]?.family === 'aircraftCarrier';
+  return intel === 'known' && isCarrier ? { ...system, names: CARRIER } : system;
+}
+
+/** The course and the speed of what is under way, as it leaves the place that is told. */
+function addCourse({ courses }, { route: [start, next] }) {
+  const course = { headingDeg: headingTo(start, next), speedKmh: next.speedKmh };
+  if (!courses.some((c) => c.headingDeg === course.headingDeg && c.speedKmh === course.speedKmh)) courses.push(course);
 }
 
 /** The aircraft of some flights, by their usual names. */

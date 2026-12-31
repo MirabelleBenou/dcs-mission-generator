@@ -368,6 +368,8 @@ function reachText(words, system) {
   return words.say('enemy.reach', { label, range: words.distance(system.fireM) });
 }
 
+const KNOT_KMH = 1.852;
+
 const rangeOf = (words, { kind, fireM, detectM }) => words.distance(kind === 'radar' ? detectM : fireM);
 
 /** The places of a system, the nearest to the objective first, as far as they are read; and how many are left. */
@@ -378,7 +380,24 @@ function placesToRead({ objective }, words, places) {
   return left > 0 ? [...names.slice(0, MOST_PLACES), words.say(`enemy.morePlaces.${words.plural(left)}`, { n: left })] : names;
 }
 
-function threatText(picture, words, { system, places }) {
+function threatText(picture, words, threat) {
+  const { system, courses } = threat,
+    text = placedText(picture, words, threat);
+  return courses.length ? `${text} ${underWay(words, system, courses)}` : text;
+}
+
+const underWay = (words, system, courses) => words.say('enemy.underWay', { courses: courseList(words, system, courses) });
+
+function courseList(words, { kind }, courses) {
+  const say = ({ headingDeg, speedKmh }) =>
+    words.say(`enemy.course.${kind === 'ship' ? 'sea' : 'land'}`, {
+      heading: words.heading(headingDeg),
+      speed: Math.round(kind === 'ship' ? speedKmh / KNOT_KMH : speedKmh),
+    });
+  return words.list(courses.map(say));
+}
+
+function placedText(picture, words, { system, places }) {
   const { kind } = system,
     label = labelIn(system, words.lang),
     range = rangeOf(words, system);
@@ -392,14 +411,16 @@ function threatText(picture, words, { system, places }) {
 }
 
 /** The same, in columns. @returns {Threat} */
-function threatRow(picture, words, { system, places }) {
+function threatRow(picture, words, { system, places, courses }) {
   const { kind } = system,
     label = labelIn(system, words.lang),
     n = places.length,
     range = rangeOf(words, system);
   return inColumns(words, {
     label,
-    kind: words.say(`threat.${kind}.${n === 1 ? 'one' : 'many'}`, { n }),
+    kind: [words.say(`threat.${kind}.${n === 1 ? 'one' : 'many'}`, { n }), courses.length ? courseList(words, system, courses) : '']
+      .filter(Boolean)
+      .join(', '),
     range: kind === 'radar' ? words.say('threat.sees', { range }) : range,
     place: words.list(placesToRead(picture, words, places)),
     bearing: n === 1 ? bearingOf(picture, words, places[0]) : '',
