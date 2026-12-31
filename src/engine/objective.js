@@ -21,7 +21,7 @@ import { circleOf, covers, isLongArm } from '../core/threats.js';
 
 const TRIES = { points: 4000, sites: 500 };
 /** Two forces that see each other for certain: among hills and woods, there are few such places too. */
-const TRIES_IN_SIGHT = { points: 12000, sites: 1500 };
+const TRIES_IN_SIGHT = { points: 15000, sites: 1900 };
 /** Two forces at home on each side of a line, that see each other: there are few such places. */
 const TRIES_ON_LINE = { points: 18000, sites: 2200 };
 const SITES_TO_COMPARE = { usual: 8, forAView: 30, onLine: 3 };

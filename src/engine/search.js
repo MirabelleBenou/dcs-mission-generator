@@ -10,6 +10,8 @@ import { between } from './random.js';
 
 /** Around the place that was asked, one ring after another. */
 export const SEARCH_RINGS_M = [FAR_FROM_ASKED_M, 6000, 12000, 20000];
+/** Two forces that see each other for certain are rarer than anything else: further, rather than no mission at all. */
+const RINGS_IN_SIGHT_M = [...SEARCH_RINGS_M, 32000];
 const BASE_CLEARANCE_M = 6000;
 /** How much further than the session allows, when a base has nothing of the enemy within reach. */
 const FURTHER_M = 150000;
@@ -52,8 +54,8 @@ export function isOnEnemySide(world, point, base) {
 
 /** Around the wanted place, wider and wider; or anywhere the players can reach, and further and further when there is nothing there. */
 export function drawPoint(random, progress, world, base) {
-  const { order: { objective: { near } }, players: { reach }, isTooFar } = world;
-  const ringM = SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)];
+  const { order: { genre, objective: { near } }, players: { reach }, isTooFar } = world;
+  const rings = genre === 'support' ? RINGS_IN_SIGHT_M : SEARCH_RINGS_M, ringM = rings[Math.floor(progress * rings.length)];
   if (near && !isFoughtOnLine(world)) return travel(near, random() * 360, random() * ringM);
   const atLine = near ? drawPointOfFight(random, world, near, ringM) : drawPointAtLine(random, progress, world, base);
   if (atLine) return atLine;

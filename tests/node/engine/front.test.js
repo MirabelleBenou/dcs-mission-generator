@@ -7,7 +7,9 @@
  * `changedByRadars` are those whose warning radar was too far to the side of the objective, `changedByRails` those with a unit within 15 m
  * of a railway, both with the print of before. The Caucasus has its prints since the draws count the airfields of a whole team.
  * All were taken again when the draws learned what DCS had made of them, on 31 December 2026: the hours of the engines, of the columns and
- * of the climb, and two forces that see each other for certain. On Syria 126 of the 144 changed, every close support among them.
+ * of the climb, and two forces that see each other for certain. On Syria 126 of the 144 changed and on the Caucasus 123. The 15 orders of
+ * a strike or of an air defence by one or two helicopters alone are what they were, on both maps: nothing that DCS showed is in them. The
+ * others that did not change find no mission, 1 on Syria and 5 on the Caucasus, or strike in a session that has time to spare, 2 and 1.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

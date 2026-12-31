@@ -371,7 +371,8 @@ function checkFlight(g, { tables, before, after, site, order, result, objective,
   if (!target || distance(target, objective) > 50) { say('M8 misses the objective', g); return; }
   if (distance(start, home) > 5000) say('M8 does not come home', g);
   // from the middle of the airfield, whatever the stand
-  const flown = g.route.at(-2).name === 'SHIP' ? g.route.slice(1, -1) : g.route.slice(1); // a ship is not where it was at the start
+  // a ship is not where it was at the start: they come back to the point that says where it is
+  const isToShip = g.route.at(-2).name === 'SHIP', flown = isToShip ? g.route.slice(1, -1) : g.route.slice(1);
   const lengthM = [home, ...flown].reduce((sum, p, i, all) => sum + (i ? distance(p, all[i - 1]) : 0), 0);
   const { overMin, kmh, mostM } = WAY[g.category], startMin = startMinOf(g);
   const allowedM = Math.min(mostM, (order.sessionMin - startMin - overMin) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
@@ -383,7 +384,8 @@ function checkFlight(g, { tables, before, after, site, order, result, objective,
   const lateMin = (groups(before).find((f) => f.id === g.id)?.route[0].etaS ?? 0) / 60, { package: team } = after.meta.generator.summary;
   const backMin = team ? order.sessionMin - overMin - team.atS / 60 - AFTER_OTHERS_MIN : Infinity;
   const roomM = Math.min(allowedM - lateMin * mPerMin, 2 * backMin * mPerMin);
-  const hasRoom = !told.has('TOO_FAR_FOR_SESSION') && roomM > 2 * loop * distance(home, objective);
+  const straightM = distance(home, objective) + distance(objective, isToShip ? flown.at(-1) : home);
+  const hasRoom = !told.has('TOO_FAR_FOR_SESSION') && roomM > loop * straightM;
   if (hasRoom && between(heading(target, initial), heading(target, out)) < 35) say('M8 same way out', g);
   // what moves and is the objective is met there, and not where it starts
   const isMet = (f) => f.meta?.slot === 'objective' && f.meta.site === site && f.route.length > 1;
