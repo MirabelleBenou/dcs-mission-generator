@@ -97,7 +97,7 @@ function onRoad({ terrain }, column, { path, headM }) {
 
 /** Opens the window; what is chosen there is then in hand. @param {{ template?: string, side?: string }} [asked]  to begin with */
 export function chooseTemplate(app, asked = {}) {
-  const { side, template, level, layout } = { ...now(app), ...asked };
-  const onChoose = chosen => app.session.tool.set('template', { ...chosen, side });
-  openTemplates({ template, level, layout, side, year: yearOf(app.store.state), onChoose });
+  const { side, template, level, layout, sideByHand } = { ...now(app), ...asked };
+  const onChoose = chosen => app.session.tool.set('template', chosen);
+  openTemplates({ template, level, layout, side, sideByHand, year: yearOf(app.store.state), onChoose });
 }

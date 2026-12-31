@@ -10,7 +10,10 @@ import { BEACON_IDS, freeBeacons, tacanMhz } from '../ships.js';
 import { channelsTaken } from './add.js';
 import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { citationsOfGroup } from '../references.js';
-import { groupById } from '../views.js';
+import { hasDeck } from '../hulls.js';
+import { rescueOf } from '../rescue.js';
+import { setRescue } from './ships.js';
+import { groupById, groups } from '../views.js';
 import { chooseStands, onStand } from '../stands.js';
 import { withGroupMeta, withRoot } from '../state.js';
 import { isAircraft, placeOf } from '../kinds.js';
@@ -62,7 +65,7 @@ function copyGroup(ctx, state, id, by, nearbyM, copied) {
   const parked = isParked(placement.table),
     next = nextIds(state, view.units.length),
     used = usedNames(state),
-    name = freeName(view.name, used.group);
+    name = category === 'ship' ? numbered(view.name, used.group) : freeName(view.name, used.group);
   const { put: moved, asideM } = parked
     ? { put: besideParked(ctx, state, placement, copied), asideM: 0 }
     : withRoom(by, nearbyM, (shift) => {
@@ -72,7 +75,10 @@ function copyGroup(ctx, state, id, by, nearbyM, copied) {
       });
   const unitIds = view.units.map((unit, i) => [unit.id, next.unit + i]);
   const renamed = mapUnits(moved, (unit, i) => {
-    const unitName = freeName(view.units[i].name === view.name ? name : `${name}-${i + 1}`, used.unit);
+    // a ship that has a name of its own, as a carrier has, keeps it, with its number
+    const own = category === 'ship' && !view.units[i].name.startsWith(`${view.name}-`) && view.units[i].name !== view.name;
+    const made = view.units[i].name === view.name ? name : `${name}-${i + 1}`;
+    const unitName = own ? numbered(view.units[i].name, used.unit) : freeName(made, used.unit);
     used.unit.add(unitName);
     return { unitId: next.unit + i, name: unitName };
   });
@@ -82,9 +88,30 @@ function copyGroup(ctx, state, id, by, nearbyM, copied) {
   if (isAircraft(category)) table = recalled(ctx, state, table, { country, category });
   const { formation, spacingM } = view.meta ?? {},
     notes = { source: 'placed', role: 'placed', ...(formation && { formation, spacingM }) };
-  if (category === 'ship') table = retuned(ctx, state, table, unitIds);
+  if (category === 'ship') table = retuned(ctx, state, ownRadios(ctx, state, table), unitIds);
   const added = insertGroup(ctx, state, { side, country, category }, table, notes);
   return { state: copyStocks(added, view.units, next.unit), id: next.group, unitIds, asideM };
+}
+
+/** « Groupe 2 », then « Groupe 3 »: the next number that nobody has. */
+function numbered(name, used) {
+  const [, stem, digits] = /^(.*?)(?: (\d{1,2}))?$/s.exec(name);
+  let n = Math.max(Number(digits ?? 1), 1) + 1;
+  while (used.has(`${stem} ${n}`)) n++;
+  return `${stem} ${n}`;
+}
+
+/** A copy of a ship with a deck answers on a frequency of its own: the next one that no ship has. */
+function ownRadios(ctx, state, table) {
+  const taken = new Set(groups(state).filter(({ category }) => category === 'ship').flatMap(({ id }) =>
+    list(get(findGroup(state, id).table, 'units')).map((unit) => get(unit, 'frequency'))));
+  return mapUnits(table, (unit) => {
+    let frequency = get(unit, 'frequency');
+    if (!hasDeck(ctx.tables, get(unit, 'type')) || !taken.has(frequency)) return null;
+    while (taken.has(frequency)) frequency += 1e6;
+    taken.add(frequency);
+    return { frequency };
+  });
 }
 
 /** The beacons of copied ships: on their own units, and on channels that no other ship has, their data link on a frequency of its own. */
@@ -166,6 +193,18 @@ const padsFirst = (state, found) => {
   return [...found.filter((ref) => !flies(ref)), ...found.filter(flies)];
 };
 
+/** A ship that had a helicopter to pick up those who fall in the sea: its copy has one too, unless it was copied with it. */
+function guarded(ctx, state, ids) {
+  let next = state;
+  for (const [old, now] of ids.unit) {
+    const guard = rescueOf(next, old);
+    if (guard === null || ids.group.has(guard) || rescueOf(next, now) !== null) continue;
+    const { units: [{ type }], name } = groupById(next, guard);
+    next = setRescue.run({ ...ctx, state: next }, { unitId: now, on: true, type, name: numbered(name, usedNames(next).group) }).state;
+  }
+  return next;
+}
+
 /** The units that were copied, by the id of the one that they come from. The id of a copy that was given up goes to the next one. */
 function padsCopied() {
   const copies = new Map();
@@ -223,6 +262,7 @@ export const duplicateObjects = defineOp({
       }
       left.push(...copied.left);
       state = boardCopies(ctx, follow(copied.state, ids), [...ids.group.values()], [...ids.unit.values()]);
+      state = guarded(ctx, state, ids);
     }
     return { state, changed: created, created, aside, left };
   },

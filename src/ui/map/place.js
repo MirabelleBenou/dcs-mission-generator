@@ -72,7 +72,9 @@ export function inARowButton(app) {
 }
 
 /** Blue or red. */
-export const sideField = (app, side) => segmented({ label: t('tool.side'), value: side, onChange: value => setOption(app, 'side', value),
+export const sideField = (app, side) => segmented({ label: t('tool.side'), value: side,
+  // chosen by hand: nothing else changes it after that
+  onChange: value => app.session.tool.set(app.session.tool.get().name, { side: value, sideByHand: true }),
   options: ['blue', 'red'].map(value => ({ value, label: t(`side.${value}`) })) });
 
 /**
