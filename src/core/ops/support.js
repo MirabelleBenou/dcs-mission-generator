@@ -163,7 +163,8 @@ export const addSupport = defineOp({
       route: [from, to].map((pos) => ({ pos, ...level, altRef: 'MSL' })), ...more });
     run.does(addTask, { groupId, index: 1, task: 'orbit', params: { pattern: 'raceTrack', ...level } });
     run.does(setGroup, { groupId, frequencyMhz: mhz, modulation });
-    const state = withTacan({ ...ctx, state: run.said.state }, groupId, channel);
+    const named = channel && { callsign: sigleOf(groupById(run.said.state, groupId)), ...channel },
+      state = withTacan({ ...ctx, state: run.said.state }, groupId, named);
     return { state, changed, warnings: run.said.warnings, groupId, support: supportOf({ state, tables }, groupById(state, groupId)) };
   },
 });

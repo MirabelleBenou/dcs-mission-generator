@@ -1,6 +1,7 @@
 /** The tables of the Briefing Generator: the radio plan, the airfields and the targets, from the picture of the mission. */
 import { loadTables } from '../core/tables.js';
 import { idOf } from './dice.js';
+import { supportLabel } from './support.js';
 
 /** The Briefing Generator shows this many frequencies on the first page of its long form. */
 const ON_OVERVIEW = 6;
@@ -65,7 +66,7 @@ export function radioPlanOf(picture, words, seed) {
 
 /** That of everybody, those of the players, those of the AI that the briefing tells, the towers in the band of the flights there. */
 function frequenciesOf(picture, words) {
-  const { flights, team, wing } = picture,
+  const { flights, team, wing, support } = picture,
     withThem = (team?.members ?? []).filter(({ crew }) => crew === 'ai'),
     ofAi = new Map([...withThem, ...wing].map((flight) => [flight.id, flight])),
     tuned = (list, labelOf) => list.filter((f) => f.frequencyMhz)
@@ -81,6 +82,7 @@ function frequenciesOf(picture, words) {
     ...(team?.commonMhz ? [{ label: words.say('work.common'), mhz: team.commonMhz, modulation: 'AM' }] : []),
     ...tuned(flights, (name) => name),
     ...tuned([...ofAi.values()], (flight) => words.say('work.byAi', { flight })),
+    ...support.filter(({ mhz }) => mhz !== null).map((one) => ({ label: supportLabel(one, words), mhz: one.mhz, modulation: one.modulation })),
     ...towers,
   ];
 }

@@ -1,9 +1,10 @@
 /** The flights of the players, for HQ, the Flight Configurator and Mission Map: `dcs-flight-package-v2`, all in one or one for each. */
 import { briefingOf, typedTexts } from './briefing.js';
-import { requireProjection } from './layers.js';
+import { latLonOf, requireProjection } from './layers.js';
+import { packedSupport } from './support.js';
 import { targetIn } from './legs.js';
 import { pictureOf } from './picture.js';
-import { clockText } from './words.js';
+import { clockText, wordsOf } from './words.js';
 
 const FORMAT = 'dcs-flight-package-v2';
 const KMH = 3.6;
@@ -44,7 +45,8 @@ function packing(state, { lang = 'fr', createdAt, ...options } = {}) {
   const { picture, warnings, namesIn } = pictureOf(state, options),
     { theatre, date, flights, startS } = picture;
   const table = briefingOf(picture, lang, state.meta.briefing).sections.find(({ id }) => id === 'team'),
-    team = picture.team && table && packedTeam(picture, table);
+    team = picture.team && table && packedTeam(picture, table),
+    support = packedSupport(picture, wordsOf(lang), (place) => latLonOf(theatre, place));
   const packageOf = (some) => ({
     format: FORMAT,
     ...(createdAt && { createdAt }),
@@ -53,6 +55,7 @@ function packing(state, { lang = 'fr', createdAt, ...options } = {}) {
     missionDate: date,
     flights: some.map((flight) => packedFlight(flight, startS)),
     ...(team && { team }),
+    ...(support.length && { support }),
   });
   const typed = typedTexts({ title: '', sections: table ? [table] : [] });
   return { flights, packageOf, warnings: [...warnings, ...flights.flatMap(flightWarnings), ...namesIn(typed)] };
