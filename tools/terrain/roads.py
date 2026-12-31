@@ -219,7 +219,7 @@ def read_fine(paths):
     zones, lines, sources = [], [], []
     for path in paths:
         with np.load(path) as f:
-            zones.append(f['zone'])
+            zones += np.split(f['zone'], np.cumsum(f['zone_counts'])[:-1]) if 'zone_counts' in f else [f['zone']]
             lines += np.split(f['points'], np.cumsum(f['counts'])[:-1])
             sources.append(str(f['source']))
     return zones, lines, sources

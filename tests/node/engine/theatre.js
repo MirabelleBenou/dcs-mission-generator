@@ -16,6 +16,7 @@ export const largeBases = terrain.airfields.filter((a) => a.runways.length && st
 export const { far, theirs, ours } = {
   Syria: { far: { x: 41234, y: 398765 }, theirs: 'Hama', ours: 'Bassel Al-Assad' },
   GermanyCW: { far: { x: -160000, y: -270000 }, theirs: 'Hasselfelde', ours: 'Fulda' },
+  PersianGulf: { far: { x: -300000, y: -60000 }, theirs: 'Al Ain Intl', ours: 'Al Minhad AFB' },
   Caucasus: { far: { x: 60000, y: 900000 }, theirs: 'Sukhumi-Babushara', ours: 'Senaki-Kolkhi' },
 }[THEATRE];
 

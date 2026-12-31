@@ -47,9 +47,13 @@ test('what else a sentence on the objective names of the last draw is what has t
 test('from one bridge to another, the zone of the sentence goes there too', () => {
   const state = play(BRIDGE, syria).after, at = { kind: 'target', id: state.meta.objective.target };
   const written = apply(state, [{ op: 'add_trigger', input: { recipe: 'radioCommand', values: { at, menuText: 'x' } } }], syria);
-  const { after } = play({ ...BRIDGE, seed: 'C' }, syria, written);
+  // nothing says that two seeds give two bridges: the next one is asked for beside another, the nearest that is not next to the first
+  const [first] = state.meta.targets, apart = (b) => Math.hypot(b.x - first.x, b.y - first.y);
+  const other = syria.bridges.filter((b) => apart(b) > 5000).toSorted((a, b) => apart(a) - apart(b))[0];
+  const near = { x: Math.round(other.x), y: Math.round(other.y) };
+  const { after } = play({ ...BRIDGE, seed: 'C', objective: { ...BRIDGE.objective, near } }, syria, written);
   const [bridge] = after.meta.targets, [{ values, zoneId, problems }] = listed(after);
-  assert.ok(Math.hypot(bridge.x - state.meta.targets[0].x, bridge.y - state.meta.targets[0].y) > 1000, 'another bridge');
+  assert.ok(apart(bridge) > 1000, 'another bridge');
   assert.deepEqual([values.at, problems], [{ kind: 'target', id: bridge.id }, []]);
   const { x, y } = zones(after).find(({ id }) => id === zoneId);
   assert.deepEqual([x, y], [bridge.x, bridge.y]);
