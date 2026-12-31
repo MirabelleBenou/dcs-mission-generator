@@ -59,11 +59,12 @@ export function placeDefence(random, world, scene, group) {
   const headingDeg = depthOf(objective) ?? (behind ? normalDeg(approach.arrivalDeg + 180) : approach.arrivalDeg);
   const area = { centre: objective, minM: edge + minM, maxM: edge + maxM + outskirts, headingDeg, spreadDeg };
   const layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
-  // what was refused on the sides is looked for again between them
-  for (const sector of isWide ? [area] : [area, { ...area, spreadDeg: keptDeg }]) for (const layout of layouts) {
+  // what was refused on the sides is looked for again between them; and rather there than nowhere
+  const narrow = { ...area, spreadDeg: keptDeg };
+  for (const [sector, mostDeg] of isWide ? [[area, 180]] : [[area, keptDeg], [narrow, keptDeg], [area, 180]]) for (const layout of layouts) {
     const template = resolve(layout);
     if (template.moving) continue;
-    const accept = (p) => spares(template)(p) && (isWide || angleBetween(headingTo(objective, p), headingDeg) <= keptDeg);
+    const accept = (p) => spares(template)(p) && (mostDeg === 180 || angleBetween(headingTo(objective, p), headingDeg) <= mostDeg);
     const site = findSite(random, world, template, sector, { ...rules, accept });
     if (site) return { ...site, template };
   }
