@@ -84,10 +84,10 @@ def close_gaps(edges, flat=False):
     return edges + added, [e for i, e in enumerate(ends) if i not in taken]
 
 
-def across_decks(edges, deck, flat=False):
+def across_decks(edges, deck, flat=None):
     """Joins the dead ends that face each other at the two ends of a bridge, along its deck, the nearest first.
 
-    On a flat map the decks are wide and clean: where the straight way stays on the deck, it is the way.
+    On a flat map, `flat` being its drawing, the decks are wide and clean: where the straight way stays on the deck, it is the way.
     """
     ends = dead_ends(edges)
     label = cv2.connectedComponents(cv2.dilate(deck, np.ones((UNDER, UNDER), np.uint8)), connectivity=8)[1]
@@ -103,7 +103,7 @@ def across_decks(edges, deck, flat=False):
             for j in group[k + 1:]:
                 way = ends[j][1] - ends[i][1]
                 gap = np.hypot(*way)
-                if 0 < gap <= DECK_LONGEST and min(ends[i][2] @ way, -(ends[j][2] @ way)) / gap > 0.7:
+                if 0 < gap <= DECK_LONGEST and min(ends[i][2] @ way, -(ends[j][2] @ way)) / gap > (flat.turn if flat else 0.7):
                     pairs.append((gap, i, j))
     taken, added = set(), []
     for _, i, j in sorted(set(pairs)):

@@ -31,13 +31,12 @@ NOTE = (
 # the class of pydcs, by the name that a mission file gives to the map
 MAPS = {
     'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola', 'MarianaIslands': 'MarianaIslands', 'Nevada': 'Nevada',
-    'Normandy': 'Normandy', 'PersianGulf': 'PersianGulf', 'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
+    'Normandy': 'Normandy', 'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
 }
 # what Mission Plan kept of the coast of each map: south, west, north, east (tools/gen_coast.py)
 FRAMES = {
     'Falklands': (-56, -68, -48, -54), 'Kola': (64, 14, 71.5, 42), 'MarianaIslands': (12.5, 143, 21, 147.5),
-    'Normandy': (48, -3.5, 51.8, 3.5), 'PersianGulf': (22.5, 50.5, 30.5, 60.5), 'SinaiMap': (27, 29, 32.5, 36.5),
-    'TheChannel': (49.5, -0.5, 51.8, 3.5),
+    'Normandy': (48, -3.5, 51.8, 3.5), 'SinaiMap': (27, 29, 32.5, 36.5), 'TheChannel': (49.5, -0.5, 51.8, 3.5),
 }
 SAME_M = 0.02                       # Mission Plan rounds to a centimetre
 CELL_M = 2000

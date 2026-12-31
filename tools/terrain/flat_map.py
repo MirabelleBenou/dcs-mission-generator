@@ -106,7 +106,7 @@ def _sand_roads(image):
     red, green, blue = channels(image)
     core = near(image, ROAD, 12)
     sure = (red > 85) & (100 * green < 60 * red) & (100 * blue < 40 * red)
-    likely = (red >= 60) & (100 * green < 66 * red) & (100 * blue < 45 * red)
+    likely = (red >= 60) & (100 * green < 66 * red) & (100 * blue < 45 * red) | _faint(image)
     return (sure * np.uint8(SURE) | (likely | sure) * np.uint8(LIKELY) | core * np.uint8(CORE)) * drawn(image)
 
 
@@ -130,6 +130,15 @@ def _sand_marks(image):
     return (red >= 160) & (abs(red - green) < 12) & (red - blue < 30) | (blue - red >= 20) & ~_sand_wet(image)
 
 
+def _faint(image):
+    """The palest pixels of a road of one pixel: some road over the ground around, and nothing else, whatever that ground is."""
+    ground = cv2.medianBlur(image[:, :, :3], AROUND)[:, :, ::-1].astype(np.float32)
+    way = ROAD.astype(np.float32) - ground
+    from_ground = image[:, :, 2::-1].astype(np.float32) - ground
+    share = (from_ground * way).sum(2) / np.maximum((way * way).sum(2), 1)
+    return (share >= FAINT) & (np.abs(from_ground - share[..., None] * way).max(2) <= NEAR)
+
+
 def _nothing(image):
     return np.zeros(image.shape[:2], bool)
 
@@ -148,17 +157,20 @@ class Drawing:
     marks: Callable             # what is drawn on the concrete
     roads: Callable             # SURE, LIKELY and CORE
     coast: bool                 # a line along the sea in the colour of the roads
+    turn: float                 # cosine between a road and the deck that it goes on by: how much it may turn there
+    decked: bool                # every bridge is drawn as a deck: a road between two waters without one is on a pier or a dike
     wires: bool                 # power lines as dark as the buildings
 
 
+AROUND, FAINT = 15, 0.22    # side of the square whose usual colour is the ground; least share of road in a pixel of one
 BLACK = 60                  # the grey of the buildings is above 70
 ROAD, HOUSE, LOW_GROUND = np.array([156, 36, 19]), np.array([88, 86, 73]), np.array([235, 214, 147])
 GREEN = Drawing(village=np.array([198, 131, 0]), water=np.array([126, 186, 197]), concrete=np.array([197, 195, 173]), wood=_green_wood,
                 wet=_green_wet, dark=_green_dark, deck=_green_dark, track=_green_track, marks=_nothing, roads=_green_roads, coast=True,
-                wires=False)
+                turn=0.7, decked=False, wires=False)
 SAND = Drawing(village=np.array([218, 156, 70]), water=np.array([54, 129, 135]), concrete=np.array([148, 144, 132]), wood=_nothing,
                wet=_sand_wet, dark=_sand_dark, deck=_sand_deck, track=_sand_track, marks=_sand_marks, roads=_sand_roads, coast=False,
-               wires=True)
+               turn=0.4, decked=True, wires=True)
 
 
 def drawing_of(theatre):

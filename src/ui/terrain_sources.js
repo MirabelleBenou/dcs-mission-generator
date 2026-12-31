@@ -15,6 +15,7 @@ const KNOWN = [
   [/^Parking stands inside the footprint of a hardened, covered, .+ of the DCS mission editor \(footprints learned from the stands\)$/,
     'shelters', []],
   [/^Airfields, runways and parking stands: pydcs (\S+) \(LGPL-3\.0-or-later\)$/, 'pydcs', ['version']],
+  [/^Names of the places: © OpenStreetMap contributors \(ODbL 1\.0\)$/, 'names', []],
   [/^Open sea: 1:10m coastline of Natural Earth \(public domain\)$/, 'coast', []],
 ];
 

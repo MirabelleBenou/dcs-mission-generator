@@ -32,6 +32,7 @@ BANKS_M = 20
 LONG_M = 200                # from there on, a bridge is drawn as a deck
 AROUND = 20                 # points: a deck of the flat map is wide, and the line wavers on it
 BLEND = 24                  # how far a colour may be from its own: the lines of one pixel are never pure
+BARE = 0.8                  # share of the way drawn as a road on the ground, where every bridge has a deck
 DRAWN = 0.4                 # share of a bridge on which the road is seen: the rest is only a guess of ours
 KINDS = ['road', 'rail']
 LAND, WAY, DECK, RIVER = range(4)
@@ -127,6 +128,8 @@ def extract(theatre, tiles, zoom, paths):
         for i in np.flatnonzero((low < end).all(1) & (high >= square.offset).all(1)):
             kind, line = lines[i]
             for middle, way, pixels, share in crossings_of(line - square.offset, scene, close, drawn, AROUND * bool(tiles.flat)):
+                if tiles.flat and tiles.flat.decked and share > BARE:
+                    continue
                 if square.owns(middle[None])[0] and pixels * scale <= (LONG_M if share > 0.5 else LONGEST_M):
                     found.append((*(middle + square.offset), *way, pixels * scale + BANKS_M, kind))
     found = np.array(found).reshape(-1, 6)

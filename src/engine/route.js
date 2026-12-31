@@ -49,16 +49,21 @@ export function planRoute(random, need) {
   // whatever the detours cost, there is always this one
   let best = measure(need, straightLine(need), Infinity);
   const isAlike = () => best.shared > ALIKE.share && distance(need.base, need.objective) > ALIKE.fromM;
-  for (let i = 0; i < TRIES.usual || (i < TRIES.most && isAlike()); i++) {
-    const line = drawLine(random, need, i < BOW.usualTries);
-    const route = line && measure(need, line, best ? best.score : Infinity);
-    if (route) best = route;
-  }
+  const search = (isOverWater) => {
+    for (let i = 0; i < TRIES.usual || (i < TRIES.most && isAlike()); i++) {
+      const line = drawLine(random, need, { isUsual: i < BOW.usualTries, isOverWater });
+      const route = line && measure(need, line, best ? best.score : Infinity);
+      if (route) best = route;
+    }
+  };
+  search(false);
+  // around an island, or a harbour attacked from the sea, a helicopter has no ground to come over, or only on the wrong side
+  if (need.category === 'helicopter' && best.inTime && best.isOneWay) search(true);
   return described(need, goAround(need, best));
 }
 
 /** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
-function drawLine(random, { base, objective, terrain, category, arrivalDeg, longestM, closeTo }, isUsual) {
+function drawLine(random, { base, objective, terrain, category, arrivalDeg, longestM, closeTo }, { isUsual, isOverWater }) {
   const leg = distance(base, objective);
   // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
   const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;
@@ -73,7 +78,7 @@ function drawLine(random, { base, objective, terrain, category, arrivalDeg, long
   const back = [closeTo ? travel(objective, axis + between(random, -LEAVES_BY_DEG, LEAVES_BY_DEG), between(random, ...LEAVES_M))
     : beside(objective, base, between(random, 0.2, 0.75), turn * random())];
   if ([ip, ...there, ...back].some((p) => terrain.ground(p) === 'outside')) return null;
-  return category === 'helicopter' && terrain.ground(ip) === 'water' ? null : { there, ip, back };
+  return category === 'helicopter' && !isOverWater && terrain.ground(ip) === 'water' ? null : { there, ip, back };
 }
 
 const nearestIp = (category, leg) => Math.min(IP_NEAREST_M[category], leg * 0.35);
@@ -99,9 +104,10 @@ function measure(need, line, toBeat) {
   const flags = { inTime: lengthM <= longestM, ipSafe: isSafe(ip), exitSafe: isSafe(back[0]) };
   const comesFrom = headingTo(objective, ip);
   const wantedIpM = Math.min(IP_WANTED_M[category], Math.max(nearestIp(category, leg), leg * 0.7));
+  const isSameWay = angleBetween(comesFrom, headingTo(objective, back[0])) < OTHER_WAY_DEG;
   const offAxisDeg = arrivalDeg === undefined ? 0 : Math.max(0, angleBetween(comesFrom, arrivalDeg) - SPREAD_DEG.onAxis);
   let score = lengthM + Math.abs(distance(ip, objective) - wantedIpM) * 0.5 + offAxisDeg * COST_M.offAxisPerDeg
-    + (angleBetween(comesFrom, headingTo(objective, back[0])) < OTHER_WAY_DEG ? COST_M.sameWay : 0)
+    + (isSameWay ? COST_M.sameWay : 0)
     + (need.dislikes ? need.dislikes(comesFrom) : 0)
     + (flags.inTime ? 0 : COST_M.late) + (flags.ipSafe ? 0 : COST_M.underFire) + (flags.exitSafe ? 0 : COST_M.underFire);
   if (score >= toBeat) return null;
@@ -110,12 +116,14 @@ function measure(need, line, toBeat) {
   if (score >= toBeat) return null;
   if (need.tooDeepM) score += Math.max(...[...there, ip, ...back].map(need.tooDeepM)) * COST_M.perMetreTooDeep;
   if (score >= toBeat) return null;
-  if (crossFarFromBase(base, wayIn, wayOut)) score += COST_M.crossing;
+  const isCrossed = crossFarFromBase(base, wayIn, wayOut);
+  if (isCrossed) score += COST_M.crossing;
   const shared = sharedWay(wayIn, wayOut);
   score += Math.max(0, shared - SHARED_AT_MOST) * COST_M.sharedWay;
   if (need.closeTo && score < toBeat) score += need.closeTo(wayIn, wayOut) * COST_M.closeToOthers;
   if (score >= toBeat) return null;
-  return { line, score, shared, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
+  return { line, score, shared, isOneWay: isSameWay || isCrossed, lengthM, minutes,
+    minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
 }
 
 /** The legs of a line; the attack is the leg to the objective and the one that leaves it. */

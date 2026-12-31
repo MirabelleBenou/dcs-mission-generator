@@ -253,19 +253,19 @@ def theatres(plan, pydcs):
 def airfields(plan):
     """What the briefing says of an airfield beside its name: read in Mission Plan, that has it from pydcs and from OurAirports."""
     facts, codes = read(plan / 'airfield_facts.json')['theatres'], read(plan / 'airfield_icao.json')['theatres']
-    airports = theatres(plan)['theatres']
+    airports = read(plan / 'data/parkings.json')['theatres']
     table = {}
-    for name, known in airports.items():
+    for name in our.THEATRES:
         by_name = {row[0]: row for row in facts[name]}
         table[name] = {}
-        for number, airfield in known['airports'].items():
+        for number, airfield in sorted((a[0], a[1]) for a in airports[name]):
             _, _, _, runways, radios = by_name[airfield]
             mhz = [hertz / 1e6 for hertz in radios or []]
             tower = [next((f for f in mhz if low <= f < high), None) for low, high in ((108, 174), (225, 400))]
             ways = [re.sub(r'\b(?=\d\D|\d$)', '0', way) for way in runways]
             row = {'icao': codes.get(name, {}).get(airfield), 'runways': ways, 'towerMhz': tower if any(tower) else None}
             if any(row.values()):
-                table[name][number] = {key: value for key, value in row.items() if value}
+                table[name][str(number)] = {key: value for key, value in row.items() if value}
     return {
         'note': 'By map, then by DCS id. icao: the code of today (OurAirports, public domain). runways: both ways of each. '
         'towerMhz: the tower of the DCS mission editor, in VHF then in UHF, both AM; without it, the airfield has none.',

@@ -25,7 +25,6 @@ const KNOWN = {
   MarianaIslands: [8, 264, 'Andersen AFB', 13.581703, 144.931052],
   Nevada: [17, 632, 'Nellis', 36.235224, -115.033001],
   Normandy: [89, 3434, 'Carpiquet', 49.175126, -0.454461],
-  PersianGulf: [29, 1289, 'Al Dhafra AFB', 24.248288, 54.547699],
   SinaiMap: [55, 3383, 'Cairo International Airport', 30.108988, 31.43482],
   TheChannel: [12, 572, 'Manston', 51.34198, 1.346141],
 };
@@ -35,7 +34,6 @@ const PLACES = {
   Kola: { water: [70.5, 40], land: [67.5, 26] },
   MarianaIslands: { water: [17, 144] },
   Normandy: { water: [50.2, -0.8], land: [48.9, 0.5], unknown: [49.36, -0.87] },
-  PersianGulf: { water: [26, 53.5], land: [24, 54.9], unknown: [25.27, 55.29] },
   SinaiMap: { water: [32, 32], land: [29.8, 33.8], unknown: [31.27, 32.3] },
   TheChannel: { water: [50.5, 0.5], land: [50.4, 2.3], unknown: [50.97, 1.85] },
 };
@@ -90,10 +88,10 @@ test('no airfield is in the water, however small its island', () => {
   }
 });
 
-test('a column does not cross the Strait of Hormuz, nor a ship the peninsula', () => {
-  const terrain = terrainOf('PersianGulf'), at = (lat, lon) => pointOf('PersianGulf', [lat, lon]);
-  assert.ok(waterOnLeg(terrain, at(25.3, 55.6), at(27.3, 56.2)) && !waterOnLeg(terrain, at(24.2, 54.8), at(24.1, 55.6)));
-  assert.ok(landOnLeg(terrain, at(25.6, 54.8), at(25.2, 57)) && !landOnLeg(terrain, at(26, 53.5), at(25.7, 54.6)));
+test('a column does not cross the Gulf of Suez, nor a ship the Sinai', () => {
+  const terrain = terrainOf('SinaiMap'), at = (lat, lon) => pointOf('SinaiMap', [lat, lon]);
+  assert.ok(waterOnLeg(terrain, at(28.6, 32.4), at(29.1, 33.6)) && !waterOnLeg(terrain, at(29.8, 33.8), at(30.2, 33.9)));
+  assert.ok(landOnLeg(terrain, at(28.6, 33), at(28.6, 34.65)) && !landOnLeg(terrain, at(32, 32), at(31.9, 31)));
 });
 
 /** A tank and a template near the first airfield that has six stands for helicopters, and a flight that leaves from it. */
@@ -130,12 +128,12 @@ test('on every map, a new mission takes a tank, a template and a flight on its s
 });
 
 test('what the sea shows is wrong is said, though the ground is not known', () => {
-  const { store, terrain } = openedOn('PersianGulf'), coast = pointOf('PersianGulf', [24.2, 54.8]);
+  const { store, terrain } = openedOn('SinaiMap'), coast = pointOf('SinaiMap', [29.8, 33.8]);
   const input = { side: 'red', country: 'USSR', units: [{ type: 'T-55' }] };
-  const refused = store.run('add_group', { ...input, pos: pointOf('PersianGulf', [26, 53.5]) }, 'x');
+  const refused = store.run('add_group', { ...input, pos: pointOf('SinaiMap', [32, 32]) }, 'x');
   assert.deepEqual([refused.error.code, refused.error.params.why], ['BAD_GROUND', 'water']);
   store.setTerrain(null);
-  assert.ok(store.run('add_group', { ...input, pos: pointOf('PersianGulf', [26, 53.5]) }, 'x').ok, 'nobody looks without the table');
+  assert.ok(store.run('add_group', { ...input, pos: pointOf('SinaiMap', [32, 32]) }, 'x').ok, 'nobody looks without the table');
   assert.ok(store.run('add_group', { ...input, pos: coast }, 'x').ok);
   const bad = check(store.state, { terrain, tables }).find(({ code }) => code === 'BAD_GROUND');
   assert.deepEqual([bad.state, bad.params.found.map(({ why }) => why)], ['toSee', ['water']]);
@@ -148,12 +146,12 @@ test('the wind of a base whose height nobody knows is refused, unless it is give
 });
 
 test('a free place is only offered where it is surely dry', () => {
-  const { store } = openedOn('PersianGulf'), input = { side: 'red', country: 'USSR', units: [{ type: 'T-55' }] };
+  const { store } = openedOn('SinaiMap'), input = { side: 'red', country: 'USSR', units: [{ type: 'T-55' }] };
   const operationsAt = function* ({ x, y }) {
     yield [{ op: 'add_group', input: { ...input, pos: { x, y } } }];
   };
-  const roomAt = (lat, lon) => closestRoom(store, pointOf('PersianGulf', [lat, lon]), { label: 'x', category: 'vehicle', operationsAt });
-  assert.ok(roomAt(24.2, 54.8));
-  assert.equal(roomAt(26, 53.5), null, 'the coast is too far');
-  assert.equal(roomAt(25.27, 55.29), null, 'nobody knows, on the coast itself');
+  const roomAt = (lat, lon) => closestRoom(store, pointOf('SinaiMap', [lat, lon]), { label: 'x', category: 'vehicle', operationsAt });
+  assert.ok(roomAt(29.8, 33.8));
+  assert.equal(roomAt(32, 32), null, 'the coast is too far');
+  assert.equal(roomAt(31.27, 32.3), null, 'nobody knows, on the coast itself');
 });

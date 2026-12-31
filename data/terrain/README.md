@@ -22,7 +22,8 @@ Not known: the relief of two corners, south-west and south-east (the slope is 90
 
 - **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the taxiway files (`.rn5`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
 - The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`. So does the reading of the taxiway files (`capture/rn5.py`).
-- **Caucasus** is read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
+- **Caucasus** and **PersianGulf** are read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
+- The names of the places of **PersianGulf** are © OpenStreetMap contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/); so is the section `towns` of that file, which can be taken out and used on its own under that licence. Its airfields, stands and names of runways come from pydcs 1.0.0 (LGPL-3.0-or-later).
 - The parameters of the map projection are those published by [pydcs](https://github.com/pydcs/dcs).
 
 None of this has been checked by driving on it in DCS.
@@ -111,6 +112,26 @@ python3 roads.py  --theatre Caucasus --layers <names> --fine .work/roads.npz --e
 ```
 
 `<names>` is a directory with a `MANIFESTE.json` (the name of the edition) and a `noms.csv` (`nom`, `lat`, `lon`).
+
+### The Persian Gulf
+
+Its tiles come from DCS Olympus too, in a third drawing: the colours of the game's own map, that of Syria, but flat, without any shade of relief. `flat_map.py` has two drawings, `GREEN` for the Caucasus and `SAND` for this one. There is no wood on this map, no line along the coast and no border between countries. Decks and houses are of one grey, ramps and power lines one pixel wide: a line of that grey is a deck only over water, sand or a town, between two roads that face each other.
+
+- **The tiles of zoom 14** are those of the land within 120 km of an airfield, 50,358 of them. The server has none around Bandar-e-Jask, south of a line that goes by steps from 23.5° to 24.2° N in the Emirates, north of 30.6° N, nor in the far east of the map. `fill_tiles.py --sea` adds the open sea from zoom 11 (38,740 tiles), so that the islands and both shores are one piece.
+- **Two fine zones** (`--pieces 500`): both shores with the islands, and Shiraz. Everywhere else `coverage()` is `none`: DCS may well have roads there, nobody has read them. The ground, the water, the towns and the slope come from zoom 11.
+- **The runways** are measured by `extract_runways.py`: pydcs has their names, not their place. Each goes from the white stripes of one threshold to those of the other; the 19 localizers of the game, at ten airfields, agree with their headings to a fifth of a degree. Where aprons touch a runway all along, its width is the usual one, 60 m. Bandar-e-Jask is off the tiles, Tunb Kochak has no stripes, and the third runway that pydcs gives to Abu Dhabi is not on the map: they are left out.
+- **The taxiways** are not known: an airfield is its runways, its stands and the concrete that the map draws.
+- **The names** (`osm_names.py`) are those of OpenStreetMap, from the layer `places` of a Protomaps basemap, in Latin letters and where the tiles have houses within 500 m. Those that the F10 map draws are five pixels high, and could not be read.
+
+```sh
+python3 fill_tiles.py       --theatre PersianGulf --tiles <tiles of zoom 14> --sea <tiles of zoom 11>
+python3 extract_runways.py  --theatre PersianGulf --tiles <tiles of zoom 14> --out .work/airfields.json
+python3 extract_roads.py    --theatre PersianGulf --tiles <tiles of zoom 14> --source "<their name>" --tolerance 2 --pieces 500 --out .work/roads.npz
+python3 extract_railways.py --theatre PersianGulf --tiles <tiles of zoom 14> --source "<their name>" --tolerance 5 --pieces 500 --out .work/rails.npz
+python3 osm_names.py        --theatre PersianGulf --basemap <region.pmtiles> --cover .work/cover.npz --edition persiangulf-20261231 --out <names>
+```
+
+The rest is made as for the Caucasus, without `--taxiways` nor `--shelters`, and with `.work/airfields.json` for airfields.
 
 The test terrain is the same thing through a window: add `--window 28400 50800 -4000 16800` to every section tool, and give `assemble.py` `--file tests/fixtures/terrain/jablah.mgt` instead of `--out`.
 

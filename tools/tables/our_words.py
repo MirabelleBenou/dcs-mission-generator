@@ -343,12 +343,14 @@ FRONT_GERMANY = [
 ]
 
 # By theatre, of a new mission: the airfields that are the bullseye of the blue and of the red side, and the first view of the editor
-# (on Germany the gap of Fulda, about 200 km wide; on the Caucasus the coast of Sukhumi, with the range behind it).
+# (on Germany the gap of Fulda, about 200 km wide; on the Caucasus the coast of Sukhumi, with the range behind it; on the Persian Gulf the
+# strait of Hormuz, with both its shores).
 # `front`, where there is one: the line that parts the two sides.
 THEATRES = {
     'Caucasus': {'bullseyes': ['Kutaisi', 'Maykop-Khanskaya'], 'view': {'x': -205000, 'y': 620000, 'zoom': 1000000}},
     'GermanyCW': {'bullseyes': ['Frankfurt', 'Brandis'], 'view': {'x': -383400, 'y': -750650, 'zoom': 400000},
                   'front': FRONT_GERMANY},
+    'PersianGulf': {'bullseyes': ['Al Dhafra AFB', 'Bandar Abbas Intl'], 'view': {'x': -20000, 'y': -40000, 'zoom': 1000000}},
     'Syria': {'bullseyes': ['Akrotiri', 'Damascus'], 'view': {'x': -20000, 'y': 40000, 'zoom': 1000000}},
 }
 

@@ -100,6 +100,34 @@ def test_a_deck_of_one_pixel_over_the_water_is_one():
     assert flat_map.SAND.deck(image)[4].all() and flat_map.SAND.deck(image).sum() == 9 and not flat_map.SAND.dark(image).any()
 
 
+def test_a_road_paler_than_a_pixel_is_followed_where_nothing_else_is_as_red():
+    """One pixel out of two of a thin road that goes askew is hardly red, on sand as on rock; the edge of a town is not."""
+    for bare in (SAND, ROCK):
+        image = np.full((60, 60, 4), (*bare, 255), np.uint8)
+        image[:, :14, :3] = TOWN
+        image[:, 14, :3] = (np.array(TOWN) + bare) // 2
+        for i in range(5, 55):
+            image[i, 20 + i // 2, :3] = SMALL if i % 2 else np.array(bare) + (np.array(RED) - bare) * 3 // 10
+        marks = flat_map.SAND.roads(image)
+        assert all(marks[i, 20 + i // 2] & flat_map.LIKELY for i in range(5, 55)) and not marks[:, :17].any()
+        thin = flat_map.road_mask(marks, np.zeros((60, 60), np.uint8), False)
+        assert cv2.connectedComponents(thin)[0] == 2, 'one road, in one piece'
+
+
+def test_a_road_on_a_pier_is_no_bridge(monkeypatch, tmp_path, sand):
+    sheet = Map()
+    sheet.image[:] = SAND
+    sheet.road((-900, 1000), (4100, 1000), colour=SEA, width=60)
+    sheet.road((1600, -900), (1600, 3900), colour=RED, width=5)
+    sheet.road((2600, -900), (2600, 3900), colour=RED, width=5)
+    sheet.road((2600, 700), (2600, 1300), colour=HOUSE, width=5)
+    directory = sheet.save(tmp_path / 'tiles')
+    lines = [np.array([[SOUTH + x, WEST - 800.0], [SOUTH + x, WEST + 3800.0]]) for x in (1600, 2600)]
+    extract_roads.write_lines(tmp_path / 'roads.npz', lines, [np.zeros((3, 2))], 'made up')
+    found = extract_bridges.extract('Syria', directory, ZOOM, [tmp_path / 'roads.npz'])
+    assert len(found) == 1 and abs(found[0, 0] - SOUTH - 2600) < 15
+
+
 def airport(name, start, end, x=1600, y=1600):
     return {'id': 1, 'name': name, 'x': SOUTH + x, 'z': WEST + y, 'stands': [],
             'runways': [{'name': f'{start}-{end}', 'start': start, 'end': end}]}
