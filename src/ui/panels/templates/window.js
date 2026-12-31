@@ -17,6 +17,7 @@ import { FAMILIES, PERIODS, filtered, rolesOf, templatesOf, wordsOfTemplates } f
 import { planOf } from './plan.js';
 import { Preview } from './preview.js';
 import { keepOwn, newOwn, ownTemplates, takeIn } from './shelf.js';
+import { categoryBar, firstCategory } from '../../categories.js';
 
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
 const SIDE_OF_FAMILY = { east: 'red', nato: 'blue' };
@@ -106,6 +107,8 @@ class Templates {
 
   filter(change) {
     Object.assign(this.wanted, change);
+    // the roles count the templates of the period
+    if (change.period && this.roles?.isConnected) this.roles.replaceWith(this.roleBar(rolesOf(this.templates())));
     this.drawAll();
   }
 
@@ -162,11 +165,19 @@ class Templates {
       family !== 'own' && segmented({ label: t('templates.period'), hideLabel: true, value: wanted.period, name: 'templates.period',
         onChange: period => this.filter({ period }), options: PERIODS.map(value => (
           { value, label: value === 'year' ? t('templates.period.year', { year: String(year) }) : t(`templates.period.${value}`) })) }),
-      this.templates().length > 0 && el('div', { class: 'mg-template-search' }, el('div', { class: 'mg-field' }, search),
-        roles.length > 1 && select({ label: t('templates.role'), hideLabel: true, value: wanted.role, name: 'templates.role',
-          onChange: role => this.filter({ role }), options: [{ value: '', label: t('templates.role.any') },
-            ...roles.map(value => ({ value, label: t(`role.${value}`) }))] })),
+      this.templates().length > 0 && el('div', { class: 'mg-field' }, search),
+      roles.length > 1 && this.roleBar(roles),
     ]);
+  }
+
+  /** The roles, as buttons: each says how many templates of the period it has. */
+  roleBar(roles) {
+    const inPeriod = filtered(this.templates(), { ...this.wanted, role: '', text: '' }, this.tables);
+    const categories = roles.map(id => ({ id, label: t(`role.${id}`), count: inPeriod.filter(({ role }) => role === id).length }));
+    this.wanted.role = firstCategory('templates', categories, this.wanted.role);
+    this.roles = categoryBar({ key: 'templates', name: 'templates.role', categories, value: this.wanted.role, label: t('templates.role'),
+      all: t('templates.role.any'), onChange: role => this.filter({ role }) });
+    return this.roles;
   }
 
   drawMine() {

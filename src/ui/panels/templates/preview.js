@@ -1,38 +1,81 @@
-/** The group in 3D, on a flat ground: the stage of the view in 3D, without a mission. */
+/**
+ * The group in 3D, on a flat ground or on the sea: the stage of the view in 3D, without a mission. A group that is wider than the table is
+ * drawn closer together, so that the table holds all of it: its units then look as much larger.
+ */
 import { loadTables } from '../../../core/tables.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { SIDE_COLOURS } from '../../map/look.js';
 import { number } from '../../words.js';
+import { typeName } from '../../names.js';
 import { numbersOf, paintBoard, themeOf } from '../../view3d/board.js';
 import { Camera } from '../../view3d/camera.js';
-import { Ground, heightSource } from '../../view3d/ground.js';
+import { Ground, TABLE_M, heightSource } from '../../view3d/ground.js';
+import { createLabels } from '../../view3d/labels.js';
 import { plainGround } from '../../view3d/picture.js';
 import { NO_MARKS, Stage, calm } from '../../view3d/stage.js';
 import { unitsOf } from '../../view3d/units.js';
 
 const HERE = { x: 0, y: 0 };
 const NO_LETTERS = '    ';                     // the front is not the north
+const REACH_M = 0.37 * TABLE_M;                // from the middle of the group to its furthest unit, at most, on the table
+const SEA = '#86a9ad';                         // the water of the view in 3D, without waves
+
+/** The units around the middle of the table, closer together when the table is too small for them; `scale`: by how much. */
+export function onTable(units) {
+  const mean = axis => units.reduce((sum, unit) => sum + unit[axis], 0) / (units.length || 1), [x, y] = [mean('x'), mean('y')];
+  const reach = Math.max(0, ...units.map(unit => Math.hypot(unit.x - x, unit.y - y)));
+  const scale = reach > REACH_M ? REACH_M / reach : 1;
+  return { scale, units: units.map(unit => ({ ...unit, x: (unit.x - x) * scale, y: (unit.y - y) * scale })) };
+}
+
+/** Nothing but water, as a picture of the ground. */
+function seaGround() {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }), pen = canvas.getContext('2d');
+  pen.fillStyle = SEA;
+  pen.fillRect(0, 0, 8, 8);
+  return { picture: canvas, country: numbersOf(SEA) };
+}
 
 /** One for a window, whatever it shows: a device has few contexts to give. */
 export class Preview {
   constructor() {
     this.said = el('p', { class: 'mg-note' });
-    this.stage = new Stage({ marks: () => NO_MARKS, onDrawn: () => this.sayGrowth() });
+    this.stage = new Stage({ marks: () => NO_MARKS, onDrawn: () => this.drawn() });
+    this.labels = createLabels(() => {});
     this.stage.canvas.setAttribute('aria-label', t('templates.in3d.canvas'));
-    this.box = el('div', { class: 'mg-plan-3d' }, this.stage.canvas);
+    this.box = el('div', { class: 'mg-plan-3d' }, this.stage.canvas, this.labels.element);
     this.element = el('div', {}, this.box, this.said);
   }
 
   /** To call once its element is in the page. @param {import('./plan.js').PlanUnit[]} units @param {'blue'|'red'} side */
   show(units, side) {
     if (!this.camera && !this.start()) return;
+    const sea = units.length > 0 && units.every(unit => unit.category === 'ship'), table = onTable(units);
+    this.scale = table.scale;
+    if (sea !== this.sea) this.paint(sea);
     const groups = ['vehicle', 'static', 'ship'].map(category => ({ side, category, route: [],
-      units: units.filter(unit => unit.category === category).map((unit, id) => ({ id, kind: null, ...unit })) }));
+      units: table.units.filter(unit => unit.category === category)
+        .map((unit, id) => ({ kind: null, ...unit, id: `${category} ${id}` })) }));
     this.units = unitsOf(groups, loadTables(), HERE, this.ground);
-    this.stage.renderer.setUnits(this.units, () => numbersOf(SIDE_COLOURS[side]));
+    const colour = SIDE_COLOURS[side];
+    this.stage.renderer.setUnits(this.units, () => numbersOf(colour));
+    // ships are far apart and few: each says its name
+    this.named = sea ? this.units.map(unit => ({ id: unit.id, unit, colour, rank: 0,
+      title: typeName(loadTables(), 'ship', unit.view.type) })) : [];
+    this.labels.write([]);
+    this.labels.write(this.named);
     if (this.units.length) this.camera.seeUnits(this.units);
     this.stage.redraw();
+  }
+
+  /** The table and the country: sand, or the sea. */
+  paint(sea) {
+    this.sea = sea;
+    const { picture, country } = sea ? seaGround() : plainGround(), { renderer } = this.stage, theme = themeOf(this.box);
+    renderer.setPlace({ ground: this.ground, country });
+    for (const [key, grid] of this.ground.pieces) renderer.addPiece({ key, x: grid.x, z: grid.z, grid, picture, buildings: [], trees: [] });
+    renderer.setBoard(paintBoard(theme.css, NO_LETTERS), theme);
   }
 
   start() {
@@ -44,11 +87,6 @@ export class Preview {
       return false;
     }
     this.ground = new Ground(heightSource({ centre: HERE, relief: null, terrain: null }));
-    const { picture, country } = plainGround();
-    const { renderer } = this.stage, theme = themeOf(this.box);
-    renderer.setPlace({ ground: this.ground, country });
-    for (const [key, grid] of this.ground.pieces) renderer.addPiece({ key, x: grid.x, z: grid.z, grid, picture, buildings: [], trees: [] });
-    renderer.setBoard(paintBoard(theme.css, NO_LETTERS), theme);
     this.camera = this.stage.camera = new Camera({ ground: this.ground, calm });
     this.size = new ResizeObserver(() => this.resize());
     this.size.observe(this.box);
@@ -63,9 +101,13 @@ export class Preview {
     this.stage.redraw();
   }
 
-  sayGrowth() {
-    const growth = Math.max(1, ...this.units.map(unit => this.camera.growthOf(unit)));
-    this.said.textContent = growth > 1.05 ? t('view3d.grown', { times: number(Math.round(growth * 10) / 10) }) : t('view3d.realSize');
+  drawn() {
+    const { camera, units, scale } = this;
+    if (this.named.length) this.labels.place(this.named, camera, { chosen: null, isHeld: () => false, isHidden: () => false, covered: [] });
+    // what is closer together looks as much larger
+    const growth = Math.max(1, ...units.map(unit => camera.growthOf(unit))) / scale;
+    const grown = growth > 1.05 ? t('view3d.grown', { times: number(Math.round(growth * 10) / 10) }) : t('view3d.realSize');
+    this.said.textContent = scale < 1 ? `${grown}. ${t('templates.in3d.wide', { km: number(Math.round(TABLE_M / scale / 1000)) })}` : grown;
   }
 
   close() {

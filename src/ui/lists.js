@@ -62,5 +62,5 @@ function noOption(options) {
   return nothingFound(groups.length ? [labels.slice(0, half), groups, labels.slice(half)] : [labels]);
 }
 
-/** How the lists of the page and the places of the map are searched: for `searchBy` of rp.js. */
+/** How the lists of the page and the places of the map are searched: for `searchBy` of rp_lists.js. */
 export const pageSearch = { rank: (query, texts) => rank(query, texts, language()), textOf: optionText, noOption };

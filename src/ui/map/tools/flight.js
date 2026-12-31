@@ -1,17 +1,25 @@
-/** The tool that puts a flight of players: on the parking of a base, or in the air with the first point of its route. */
+/**
+ * The tool that puts a flight, of players or of the AI: on the parking of a base, or in the air with the first point of its route. A flight
+ * of the AI whose base has no room for it, or a runway too short, starts in the air over it.
+ */
 import { distance } from '../../../core/geo.js';
 import { groups } from '../../../core/views.js';
-import { padUnder } from '../../pads.js';
+import { shortRunwayM } from '../../../core/runways.js';
+import { chooseStands } from '../../../core/stands.js';
 import { loadTables } from '../../../core/tables.js';
+import { padUnder } from '../../pads.js';
 import { t } from '../../i18n.js';
-import { message, numberField, select } from '../../kit.js';
+import { message, numberField, segmented, select } from '../../kit.js';
 import { typeName } from '../../names.js';
 import { typeChoices } from '../../panels/order_card.js';
 import { noteTypes, usual } from '../../panels/usual.js';
 import { countryOf, inARowButton, put, setOption, sideField, tapText } from '../place.js';
+import { DRONES, aircraftCategories } from '../../sorts.js';
 
 /** The aircraft is asked for once; the next flights are of the same. */
-const START = { side: 'blue', type: null, count: 2, from: null };
+const START = { side: 'blue', who: 'players', type: null, count: 2, from: null };
+// a drone does not fly as fast as the usual plane
+const OF_A_DRONE = { speedKmh: 250, altM: 5000 };
 const BASE_M = 4000, DECK_M = 1500, SHIP_M = 300;
 const MOST = 4;
 function now({ session }) {
@@ -24,14 +32,18 @@ const categoryOf = (tables, type) => (tables.aircraft.types[type].helicopter ? '
 export const flightTool = {
   id: 'flight',
   icon: 'flight',
-  wording: ({ from, inARow, type }) => `${from?.x} ${from?.y} ${inARow} ${Boolean(type)}`,
+  wording: ({ from, inARow, type, who }) => `${from?.x} ${from?.y} ${inARow} ${Boolean(type)} ${who}`,
   options(app) {
-    const { side, type, count, from } = now(app);
+    const { side, who, type, count, from } = now(app), all = who === 'ai';
     return [
       sideField(app, side),
+      segmented({ label: t('tool.flight.who'), hideLabel: true, name: 'tool-who', value: who,
+        onChange: value => fliesIt(app, value),
+        options: ['players', 'ai'].map(value => ({ value, label: t(`tool.flight.who.${value}`) })) }),
       select({ label: t('tool.flight.type'), name: 'tool-type', search: true, value: type ?? '',
+        categories: aircraftCategories({ all }),
         onChange: value => setOption(app, 'type', value),
-        options: [...(type ? [] : [{ value: '', label: t('tool.flight.choose') }]), ...typeChoices()] }),
+        options: [...(type ? [] : [{ value: '', label: t('tool.flight.choose') }]), ...typeChoices(undefined, { all })] }),
       numberField({ label: t('tool.flight.count'), value: count, min: 1, max: MOST, name: 'tool-count',
         onChange: n => setOption(app, 'count', n) }),
       inARowButton(app),
@@ -49,11 +61,34 @@ export const flightTool = {
     const ship = shipUnder(app.store.state, side, point);
     if (ship) return message(t('tool.flight.noDeck', { ship: ship.name, type: typeName(loadTables(), flight.category, type) }));
     const base = nearestBase(app.store.terrain, point);
+    if (base && now(app).who === 'ai' && !canPark(app, base)) {
+      setOption(app, 'from', { x: base.x, y: base.y });
+      return message(t('tool.flight.inAir', { type: typeName(loadTables(), flight.category, type) }));
+    }
     if (base) return putOnParking(app, base);
     setOption(app, 'from', point);
     return message(t('tool.flight.next'));
   },
 };
+
+/** Players or the AI: a type that the players cannot fly does not stay in their hands. */
+function fliesIt(app, who) {
+  const { type } = now(app), keeps = who === 'ai' || !type || Boolean(loadTables().aircraft.types[type].task);
+  app.session.tool.set('flight', { who, from: null, ...(!keeps && { type: null }) });
+}
+
+/** Has the base stands for this flight, and a runway that is long enough? */
+function canPark(app, airfield) {
+  const { type, count } = now(app), tables = loadTables(), category = categoryOf(tables, type), { state, terrain } = app.store;
+  if (shortRunwayM(airfield, { type, category }, tables)) return false;
+  try {
+    chooseStands({ state, tables, terrain }, airfield.id, category, type, count);
+    return true;
+  } catch (error) {
+    if (error.code !== 'NO_STAND') throw error;
+    return false;
+  }
+}
 
 /** The ship of this side on which the point is, whatever it takes. */
 function shipUnder(state, side, point) {
@@ -67,17 +102,21 @@ function nearestBase(terrain, point) {
 }
 
 const putOnParking = (app, { id }) => putFlight(app, null, () => ({ start: 'parkingCold', airbaseId: id }));
-const putInTheAir = (app, pos, next) => putFlight(app, pos, ({ x, y }) => ({ start: 'air', pos: { x, y }, route: [{ pos: next }] }));
+function putInTheAir(app, pos, next) {
+  const point = { pos: next, ...(DRONES.includes(now(app).type) && OF_A_DRONE) };
+  return putFlight(app, pos, ({ x, y }) => ({ start: 'air', pos: { x, y }, route: [point] }));
+}
 
 function putFlight(app, pos, startAt) {
-  const { side, type, count } = now(app), tables = loadTables(), category = categoryOf(tables, type);
+  const { side, who, type, count } = now(app), tables = loadTables(), category = categoryOf(tables, type), player = who === 'players';
   const country = countryOf(app, tables, { side, category, types: [type] });
   if (!country) return;
   setOption(app, 'from', null);
   const done = put(app, pos, { op: 'add_flight', category, label: 'op.addFlight',
-    inputsAt: spot => [{ side, country, type, count, player: true, ...startAt(spot) }],
+    inputsAt: spot => [{ side, country, type, count, player, ...startAt(spot) }],
     refOf: ({ groupId }) => ({ kind: 'group', id: groupId }) });
   if (!done) return;
-  noteTypes([type]);
+  // those are what the players fly: the order offers them first
+  if (player) noteTypes([type]);
   message(t('tool.flight.route'), { kind: 'done' });
 }

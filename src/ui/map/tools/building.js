@@ -2,6 +2,7 @@
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
 import { countryOf, inARowButton, put, sideField, tapText, typeField } from '../place.js';
+import { buildingCategories } from '../../sorts.js';
 
 const START = { side: 'red', type: '.Command Center' };
 const now = ({ session }) => ({ ...START, ...session.tool.get().options });
@@ -16,7 +17,7 @@ export const buildingTool = {
     const { side, type } = now(app);
     return [
       sideField(app, side),
-      typeField(app, { label: t('tool.building'), types: loadTables().statics.types, value: type,
+      typeField(app, { label: t('tool.building'), types: loadTables().statics.types, value: type, categories: buildingCategories(),
         familyOf: ({ role }) => t(`building.${role}`) }),
       inARowButton(app),
       tapText(t('tool.tapToPlace')),
