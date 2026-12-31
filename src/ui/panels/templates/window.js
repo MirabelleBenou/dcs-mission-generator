@@ -284,6 +284,9 @@ class Templates {
     const { level, layout } = this.chosen, { year, side, tables } = this, item = everyTemplate(tables).find(one => one.id === id);
     const group = resolveTemplate(id, { level, layout, year, side }, tables), { spacingFrom } = item.layouts.find(one => one.id === layout);
     const make = () => this.openOwn(copyOf(resolveTemplate(id, { level, layout, year, side }, tables), newOwn(localName(item.name))));
+    // what is said under the plan: the view in 3D is not seen from above
+    const said = [!this.in3d && t('templates.above'), spacingFrom.every(source => source === 'assumed') && t('templates.assumed')]
+      .filter(Boolean);
     return {
       units: group.units,
       settings: [
@@ -300,7 +303,7 @@ class Templates {
           !isFlotilla(item) && button({ label: t('templates.copy'), icon: 'copy', name: 'templates.copy', onClick: make })),
         note(composition({ category: isFlotilla(item) ? 'ship' : 'vehicle', units: group.units })),
         item.real && note(t('templates.real', { text: localName(item.real) })),
-        note([t('templates.above'), spacingFrom.every(source => source === 'assumed') && t('templates.assumed')].filter(Boolean).join(' ')),
+        said.length > 0 && note(said.join(' ')),
       ],
     };
   }

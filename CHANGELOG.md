@@ -41,6 +41,11 @@ What the new roads brought to light in the generator, on every map:
 - On a phone, the letter of a flight no longer covers the number of flights of its base.
 - An arrow that is being turned stays in hand when the ground of the map arrives at that moment: it stopped where it was.
 
+Words and names:
+
+- Words: a ship is called by its family; the other ships each say why they are one; names in place of DCS identifiers; a name for each
+  sort of a battery in 3D; a long name of map is cut on a narrow window.
+
 Placing by hand, the stand plan and the escort:
 
 - The number and the formation of the unit tool are kept for vehicles and for ships apart: a ship goes by one. An aircraft found by the

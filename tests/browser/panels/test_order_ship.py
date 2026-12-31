@@ -38,7 +38,10 @@ def test_ships_are_offered_without_any_in_the_mission(online):
     other = mission.options('order.base.0')[mission.text('order.base.otherFleets')]
     assert {'fleet east-carrier-group', 'fleet ship:KUZNECOW alone', 'fleet ship:Stennis alone'} <= set(other.values())
     assert not {f'fleet ship:{type_} alone' for type_ in ('Essex', 'PERRY', 'LHA_Tarawa', 'Forrestal')} & set(other.values())
-    assert all(label.endswith(')') and any(c.isdigit() for c in label) for label in other)
+    reasons = [mission.texts[f'order.ship.why.{code}'].split('{')[0] for code in ('since', 'until', 'side', 'nobody')]
+    assert all(label.endswith(')') and any(reason in label for reason in reasons) for label in other)
+    alone = {value: label for label, value in other.items()}
+    assert alone['fleet ship:VINSON alone'].endswith(f"seul ({mission.text('order.ship.why.nobody')})")
 
 
 def test_the_draw_puts_the_ship_and_the_flight_leaves_from_it(online):
@@ -66,7 +69,9 @@ def test_a_ship_of_another_time_can_be_chosen_and_the_page_says_that_it_is(onlin
     assert mission.field('order.base.0').locator(f'option[value="{value}"]').is_enabled()
     mission.choose('order.base.0', value)
     mission.unfold()
-    assert mission.text('order.ship.other') in mission.page.locator('.mg-shipbase').inner_text()
+    why = label[label.rindex(', ') + 2:-1] if ', ' in label else label[label.rindex('(') + 1:-1]
+    note = mission.text('order.ship.other', why=why)
+    assert why.endswith('1991') and note in mission.page.locator('.mg-shipbase').inner_text()
     mission.button('order.generate').click()
     mission.page.wait_for_function("missionGenerator.store?.state.meta.generator?.summary")
     drawn = mission.page.evaluate("missionGenerator.store.state.meta.generator")
