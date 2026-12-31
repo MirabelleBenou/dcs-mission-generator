@@ -26,6 +26,9 @@ The Persian Gulf, the fourth map with its ground:
 - The places of the Persian Gulf are named after OpenStreetMap (ODbL), where DCS has houses: nobody can read the names that its own map
   draws.
 - Around an island, a helicopter comes over the water when there is no ground to come over: it went straight in and home by the same way.
+- On every map, the road or the water between the two forces of a close support is looked for between their vehicles too, and not only
+  between the two places that were drawn.
+- Nothing drawn on this map has been opened in DCS yet.
 
 Radar aircraft and tankers in the generator:
 

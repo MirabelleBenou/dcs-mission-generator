@@ -21,7 +21,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Nobody has flown a mission from the cockpit, and the maps without their ground have not been tried in the game. Keep a copy of your mission before you replace it.
+> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Nobody has flown a mission from the cockpit, and neither the Persian Gulf nor the maps without their ground have been tried in the game. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
@@ -84,7 +84,7 @@ The briefing written from the mission, and a mission on a phone.
 
 **Option B — offline file**
 
-1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (20 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
+1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (20 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB), `dcs_mission_generator_offline_persiangulf.html` (18 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
 2. Open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast
 
 `dcs_mission_generator.html` is the online page; it asks for the terrain the first time. Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.

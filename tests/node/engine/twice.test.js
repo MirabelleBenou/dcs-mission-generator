@@ -118,7 +118,7 @@ function sixThatNeedIt() {
   return found;
 }
 
-/** Those that were found with an engine that had lost the rule, before a test could look for them: of Syria and Germany, of the Caucasus. */
+/** Those that were found with an engine that had lost the rule, before a test could look for them. Those of Syria serve Germany too. */
 const FOUND = {
   Syria: [['D0', ''], ['D2', ''], ['D112', ''], ['D59', 'b'], ['D114', 'b'], ['D123', 'b']],
   Caucasus: ['D0', 'D3', 'D5', 'D9', 'D19', 'D21'].map((seed) => [seed, '']),
