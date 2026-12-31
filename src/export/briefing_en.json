@@ -302,6 +302,7 @@
     "execution.attack": "From {point}, {distance} {towards} of the objective: attack on heading {heading}°.",
     "execution.arrival": "From {point}, {distance} {towards} of the objective: arrival on heading {heading}°.",
     "execution.low": "Close to the ground between {from} and {to}, at {height}.",
+    "execution.wires": "DCS has power lines that this page does not know: down low, watch for the pylons.",
     "execution.first.one": "{flights} goes first, to silence the radars.",
     "execution.first.many": "{flights} go first, to silence the radars.",
     "execution.then.one": "{flights} follows {minutes} min later.",

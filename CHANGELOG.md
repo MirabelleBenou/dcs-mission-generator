@@ -13,6 +13,18 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+From what DCS World did with our missions. Corrected, not yet seen again in DCS:
+
+- Bombing a runway is written as the one script that was seen to drop its bombs: all of them, once. The task says it has not been seen yet.
+- The rescue helicopter has two points at each corner of its ship, one for each heading, at 60 m above the sea; its card says how far it may
+  be after a turn.
+- A temperature out of the bounds of the season is said, with the value to set, on Syria; on the other maps the page says it does not know
+  them.
+- The two types of fighter that use Link 16 have it (numbers, wingmen, channels) without a trip through the DCS editor.
+- The heading of an aircraft is written between -π and π, as the editor writes it.
+- The briefing warns of power lines when players fly under 150 m.
+- Tasks of the AI seen done in DCS are no longer marked as never seen; the warning of a crowded deck says what DCS did.
+
 ## MG-V0.8.0 — 2026-12-31
 
 - In the 3D view, a finger on a name, the scale or a mark counts as a finger on the view, so two fingers slide and zoom wherever they are;

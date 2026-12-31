@@ -151,10 +151,13 @@ test('the helicopter flies beside the ship at its hours, and follows its route w
     const [ship, heli] = [groupOfUnit(box.state, carrier), groupById(box.state, guard)];
     assert.equal(heli.units[0].type, 'UH-60A');
     ship.route.forEach((point, i) => {
-      assert.ok(Math.abs(distance(point, heli.route[i]) - 200) < 1);
-      assert.ok(Math.abs(point.etaS - heli.route[i].etaS) < 0.01, `at point ${i}`);
-      assert.deepEqual([heli.route[i].altM, heli.route[i].altRef], [60, 'AGL']);
+      // beside each point at its hour, and at a corner once more for the heading that goes, seconds later
+      const there = heli.route.slice(0, -1).filter((own) => Math.abs(distance(point, own) - 200) < 1);
+      assert.ok(there.length && there.length < 3, `at point ${i}`);
+      assert.ok(Math.abs(point.etaS - there[0].etaS) < 1, `the hour at point ${i}`);
+      assert.ok(there.every((own) => own.etaS - point.etaS < 10), `the second at point ${i}`);
     });
+    for (const point of heli.route) assert.deepEqual([point.altM, point.altRef], [60, 'MSL']);
     const from = headingTo(ship.units[0], heli.route[0]) - ship.headingDeg;
     assert.equal(Math.round((from + 360) % 360), 135);
     assert.deepEqual(tasksAt(box.state, guard, heli.route.length - 1).map(({ task }) => task), ['orbit']);

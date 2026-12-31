@@ -21,9 +21,9 @@ const STATION = { aheadM: -141, rightM: 141 };
 export const RESCUE_ALT_M = 60;
 /** Beside a ship that has stopped it flies a circle, and further, so as not to pass over the deck. */
 const CIRCLE = { rightM: 1500, speedKmh: 90 };
-/** A ship that turns about has no middle way between two legs. */
-const TURNS_ABOUT_DEG = 150;
 const SAME_PLACE_M = 1;
+/** How fast it goes from one station of a corner to the other. */
+const CROSS_KMH = 150;
 /** Somebody may have moved a point a little: it is still told as it was. */
 const ON_STATION_M = 50;
 
@@ -45,20 +45,19 @@ export function rescueOf(state, unitId) {
   return found ? Number(found[0]) : null;
 }
 
-/** The heading of the station at each point: halfway between the leg that comes and the one that goes. */
-function headingsOf(places, headingDeg) {
-  const legs = places.slice(1).map((place, i) => headingTo(places[i], place));
-  return places.map((_, i) => {
-    const [came, goes] = [legs[i - 1] ?? legs[i] ?? headingDeg, legs[i] ?? legs[i - 1] ?? headingDeg],
-      by = ((goes - came + 540) % 360) - 180;
-    return Math.abs(by) > TURNS_ABOUT_DEG ? goes : normalDeg(came + by / 2);
-  });
+/**
+ * The stations beside one point of the ship: one for the heading that comes and one for the heading that goes. Halfway between the two, the
+ * station of a corner stood 200 m off the beam, and drew the whole leg to it.
+ */
+function stationsAt(place, came, goes) {
+  const [first, second] = [came, goes].map((headingDeg) => offset(place, headingDeg, STATION.aheadM, STATION.rightM));
+  return distance(first, second) < SAME_PLACE_M ? [first] : [first, second];
 }
 
 /**
  * Where the helicopter goes, as points for `waypoint`, and what it does at the end.
  * @returns {{ points: { pos: object, etaS?: number, speedKmh?: number }[], backTo: number | null }}  `backTo`: the ship goes round, and
- *   comes back to this point of its route
+ *   the helicopter comes back to this point of its own route
  */
 export function rescueWay(state, unitId) {
   const ship = groupOfUnit(state, unitId),
@@ -67,20 +66,39 @@ export function rescueWay(state, unitId) {
   const route = ship.route
     .map((point) => ({ ...point, x: point.x + unit.x - first.x, y: point.y + unit.y - first.y }))
     .filter((point, i, all) => !i || distance(point, all[i - 1]) >= SAME_PLACE_M);
-  const headings = headingsOf(route, unit.headingDeg);
   if (route.length < 2) {
     const beside = offset(unit, unit.headingDeg, 0, CIRCLE.rightM);
     return { points: [{ pos: beside, speedKmh: CIRCLE.speedKmh }], backTo: null };
   }
   const last = entriesOf(pointsOf(findGroup(state, ship.id).table).at(-1)).find((entry) => jobOf(entry, 'ship') === 'switchWaypoint'),
-    backTo = last && route.length === ship.route.length ? get(last, 'params', 'action', 'params', 'nWaypointIndx') : null;
-  const points = route.map((point, i) => ({
-    pos: offset(point, headings[i], STATION.aheadM, STATION.rightM),
-    // on a round, the hours hold once only
-    ...(i && !backTo ? { etaS: point.etaS } : { speedKmh: (i ? point : route[1]).speedKmh }),
-  }));
-  if (!backTo) points.push({ pos: offset(route.at(-1), headings.at(-1), 0, CIRCLE.rightM), speedKmh: CIRCLE.speedKmh });
-  return { points, backTo: backTo ?? null };
+    round = last && route.length === ship.route.length ? get(last, 'params', 'action', 'params', 'nWaypointIndx') : null;
+  const legs = route.slice(1).map((place, i) => headingTo(route[i], place)),
+    closing = round ? headingTo(route.at(-1), route[round - 1]) : null;
+  const points = [],
+    firstOf = [];
+  route.forEach((point, i) => {
+    const goes = legs[i] ?? closing ?? legs[i - 1],
+      came = legs[i - 1] ?? goes,
+      places = stationsAt(point, came, goes),
+      speedKmh = (i ? point : route[1]).speedKmh;
+    // the first at the hour of the ship, which keeps the leg that ends there true; the second as soon as a helicopter can get there
+    const crossS = places.length > 1 ? distance(...places) / (CROSS_KMH / KMH) : 0;
+    firstOf.push(points.length);
+    places.forEach((pos, n) => {
+      // on a round, the hours hold once only
+      const isTimed = !round && i > 0;
+      points.push({ pos, ...(isTimed ? { etaS: Math.round(point.etaS + n * crossS) } : { speedKmh }) });
+    });
+  });
+  if (!round) {
+    points.push({ pos: offset(route.at(-1), legs.at(-1), 0, CIRCLE.rightM), speedKmh: CIRCLE.speedKmh });
+    return { points, backTo: null };
+  }
+  const home = route[round - 1],
+    [again] = stationsAt(home, closing, closing);
+  points.push({ pos: again, speedKmh: home.speedKmh || route[1].speedKmh });
+  // back to where it leaves that point, on the heading of the leg that follows
+  return { points, backTo: (firstOf[round] ?? points.length - 1) };
 }
 
 /**
@@ -115,7 +133,7 @@ export function withStation(ctx, state, groupId, unitId) {
     startS = groupOfUnit(state, unitId).route[0].etaS;
   const at = { ...ctx, state },
     onGround = isParked(placement.table) ? [pointsOf(placement.table)[0]] : [],
-    made = way.map(({ pos, ...rest }) => waypoint(at, placement, { pos, altM: RESCUE_ALT_M, altRef: 'AGL', ...rest }));
+    made = way.map(({ pos, ...rest }) => waypoint(at, placement, { pos, altM: RESCUE_ALT_M, altRef: 'MSL', ...rest }));
   const before = onGround.length;
   const goesBack = backTo && command('SwitchWaypoint', { goToWaypointIndex: backTo + before, fromWaypointIndex: way.length + before }),
     end = setIn(made.at(-1), ['task'], listed(goesBack || circle));
