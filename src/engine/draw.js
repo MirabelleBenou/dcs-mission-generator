@@ -335,8 +335,12 @@ const circlesOf = (sites) => sites.filter((s) => s.template && isLongArm(s.templ
 
 const isTooShort = ({ code }) => code === 'TOO_FAR_FOR_SESSION' || code === 'TOO_SHORT_TOGETHER';
 
-/** A longer session has room for an objective further away: the one that is advised is drawn first, until everybody is home in time. */
+/**
+ * A longer session has room for an objective further away: the one that is advised is drawn first, until everybody is home in time. What is
+ * said beside it, of a forward pad, is about no session, and may have no values at all.
+ */
 function withSession(said, order, context) {
+  if (!isTooShort(said)) return said;
   let { neededMin } = said.params;
   for (let i = 0; i < SESSIONS_TO_TRY && neededMin && neededMin <= SESSION_MIN.most; i++) {
     const still = compose({ ...order, sessionMin: neededMin }, context, false).refused.find(isTooShort);

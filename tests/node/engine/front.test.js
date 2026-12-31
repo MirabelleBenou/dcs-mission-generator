@@ -17,11 +17,13 @@ import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { lineOf } from '../../../src/engine/line.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
+import { REFUSALS } from '../../../src/engine/why.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { depthOf, judgeFront } from './judge_front.js';
 import { DATES, EVERYTHING, THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain } from './theatre.js';
 
+const [fr, en] = ['fr', 'en'].map((lang) => JSON.parse(readFileSync(`src/i18n/${lang}.json`, 'utf8')));
 const PRINTS = 'tests/fixtures/engine/draws_without_a_line.json';
 const DRAWS_OF_A_GENRE = 36;
 
@@ -56,6 +58,20 @@ test('on a map without a front line, every draw is the one that it was before th
     if (process.env.MG_TAKE_PRINTS) writeFileSync(PRINTS, `${JSON.stringify({ ...taken, [THEATRE]: prints }, null, 1)}\n`);
     assert.deepEqual(prints, process.env.MG_TAKE_PRINTS ? prints : taken[THEATRE]);
   });
+
+test(`the ${DRAWS_OF_A_GENRE} orders of each genre get an answer on any map: a mission, or a sentence that says why there is none`, () => {
+  const isWritten = (words, code) => Object.keys(words).some((key) => key === `draw.${code}` || key.startsWith(`draw.${code}.`));
+  const isSaid = ({ role, code }) => Boolean(role) && REFUSALS.includes(code) && [fr, en].every((words) => isWritten(words, code));
+  let pads = 0;
+  for (const genre of Object.keys(GENRES)) for (let i = 0; i < DRAWS_OF_A_GENRE; i++) {
+    const { summary, refused } = draw(orderNumber(genre, i), { terrain, state: blank(), tables });
+    assert.ok(summary || refused.length, `${genre} ${i} says nothing`);
+    assert.deepEqual(refused.filter((one) => !isSaid(one)), [], `${genre} ${i}`);
+    pads += refused.filter(({ role, code }) => role === 'farp' && code === 'NO_PLACE').length;
+  }
+  // Germany has three orders whose pad finds no place while the session is too short: nothing but this map showed them
+  if (THEATRE === 'GermanyCW') assert.ok(pads > 0, 'no order asks for a pad that finds no place');
+});
 
 const ofSyria = { skip: THEATRE !== 'Syria' && 'the prints are those of Syria' };
 
