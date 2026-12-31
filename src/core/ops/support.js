@@ -4,7 +4,7 @@ import { asUntouched, findGroup, freeName, saveGroup, usedNames } from '../edit.
 import { command, deedOf, entriesOf, withEntries, withParams } from '../entries.js';
 import { distance, headingTo, offset } from '../geo.js';
 import { loadoutsOf } from '../loadouts.js';
-import { roleOptions } from '../roles.js';
+import { isShut, roleOptions } from '../roles.js';
 import { circuitOf, commandAt, hasTacan, indicatedKt, postOf, supportKind, supportOf } from '../support.js';
 import { USUAL_LENGTH_M, freeMhz, freeTacan, otherEnd, usualLevel } from '../support-place.js';
 import { countryHas, countryInfo, typeInfo } from '../tables.js';
@@ -327,9 +327,9 @@ const BEHIND_M = 3000,
 
 /**
  * The fighters that a side can send along, those of the year: first the types that a draw puts on air patrol, of the country of the flight
- * and then of its allies, the latest model first; then the others, in the same order.
+ * and then of its allies, the latest model first; then the others, in the same order. `anyYear`: those that an author may name too.
  */
-export function escortTypes({ state, tables }, { side, country }) {
+export function escortTypes({ state, tables }, { side, country }, { anyYear = false } = {}) {
   const year = Number(clock(state).date.slice(0, 4)),
     ids = countriesOfSides(state)[side] ?? [],
     usual = tables.countries.sides.coldWar[side] ?? [],
@@ -341,8 +341,9 @@ export function escortTypes({ state, tables }, { side, country }) {
     patrols = Object.values(PATROL_TYPES[side === 'red' ? 'east' : 'nato']).flat();
   const serves = (type) => {
     const [, model, until] = tables.serviceYears.aircraft[type] ?? [];
-    return model !== undefined && model <= year && (until === null || until >= year)
-      && loadoutsOf(tables, type).length > 0 && roleOptions(type, year, tables).some(({ role, why }) => role === 'escort' && !why);
+    return model !== undefined && (anyYear || (model <= year && (until === null || until >= year)))
+      && loadoutsOf(tables, type).length > 0
+      && roleOptions(type, year, tables).some(({ role, why }) => role === 'escort' && (anyYear ? !isShut(why) : !why));
   };
   const fighters = Object.keys(types).filter((type) => !types[type].helicopter && types[type].task === 'CAP' && serves(type))
     .sort((a, b) => tables.serviceYears.aircraft[b][1] - tables.serviceYears.aircraft[a][1]);
@@ -362,14 +363,15 @@ export const addEscort = defineOp({
   refuses: [
     REFUSALS.notFound,
     NOT_SUPPORT,
-    { code: 'NO_FIGHTER', when: 'the side has no such fighter in that year; `types` gives those that it has' },
+    { code: 'NO_FIGHTER', when: 'the side has no such fighter, or none of that year and none is named; `types` gives those that it has' },
   ],
   returns: { groupId: 'id of the fighters' },
   run(ctx, { groupId, type, count = 2, name }) {
     const group = groupById(ctx.state, findGroup(ctx.state, groupId).id);
     if (!supportKind(ctx.state, group)) throw new Refusal('NOT_A_SUPPORT', { groupId, type: group.units[0]?.type ?? null });
-    const types = escortTypes(ctx, group),
-      chosen = type === undefined ? types[0] : types.find((one) => one.type === type);
+    const usual = escortTypes(ctx, group), types = escortTypes(ctx, group, { anyYear: true }),
+      chosen = type === undefined ? usual[0] : types.find((one) => one.type === type),
+      isOfItsTime = usual.some((one) => one.type === chosen?.type);
     if (!chosen) throw new Refusal('NO_FIGHTER', { type: type ?? null, types: types.map((one) => one.type) });
     const [start, next] = group.route,
       { altM, speedKmh, from, to: end } = circuitOf(ctx.state, group) ?? { ...start, from: start, to: next },
@@ -382,7 +384,8 @@ export const addEscort = defineOp({
       pos = places.find(isOnMap) ?? places[0];
     const run = chain(ctx);
     const { groupId: id, changed } = run.does(addFlight, { side: group.side, country: chosen.country, type: chosen.type, count,
-      player: false, start: 'air', role: 'escort', pos, route: [from, to].map((place) => ({ pos: place, altM, altRef: 'MSL', speedKmh })),
+      player: false, start: 'air', role: 'escort', ...(!isOfItsTime && { anyYear: true }),
+      pos, route: [from, to].map((place) => ({ pos: place, altM, altRef: 'MSL', speedKmh })),
       ...(name && { name: freeName(name, usedNames(ctx.state).group) }) });
     run.does(addTask, { groupId: id, index: 0, task: 'escort', params: { targetId: groupId, engageWithinKm: ESCORT_WITHIN_KM,
       targets: ['planes'], offsetM: [-BEHIND_M, 0, BESIDE_M] } });

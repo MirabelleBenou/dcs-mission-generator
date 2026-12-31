@@ -1643,6 +1643,8 @@
  "order.role.NO_TASK": "pas pour cet appareil",
  "order.role.NO_WEAPON": "pas d’arme pour cela",
  "order.role.NOT_YET": "pas d’arme avant {year}",
+"order.role.early": "Ses armes pour ce rôle datent de {year}. Vous pouvez le choisir : le vol emporte les premières.",
+"order.type.others": "Les autres appareils",
  "order.crew.ai": "IA",
  "order.crew.nobody": "Aucun vol n’a de joueur : personne ne pourra prendre place dans la mission.",
  "order.farp": "FARP avancée si nos bases sont trop loin",

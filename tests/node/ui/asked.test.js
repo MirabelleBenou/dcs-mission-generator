@@ -58,10 +58,10 @@ test('each flight says its role and who flies it', () => {
   assert.deepEqual(askedOf(flights(...list)), said, 'and one of which nothing was said, what its card says');
 });
 
-test('a role that the type cannot have in that year is left to the generator, and comes back with the year', () => {
+test('a role whose weapons come later stands; one that DCS does not give the type is left to the generator', () => {
   const late = flights({ type: 'Ka-50', count: 2, role: 'strike' });
-  assert.deepEqual(askedOf(late), [{ type: 'Ka-50', count: 2 }]);
-  assert.deepEqual(askedOf({ ...late, period: 'modern' }), [{ type: 'Ka-50', count: 2, role: 'strike' }]);
+  assert.deepEqual(askedOf(late), [{ type: 'Ka-50', count: 2, role: 'strike' }]);
+  assert.deepEqual(askedOf(flights({ type: 'Ka-50', count: 2, role: 'escort' })), [{ type: 'Ka-50', count: 2 }]);
 });
 
 test('a role is refused with its reason', () => {
@@ -179,7 +179,7 @@ test('what the AI flies follows the side, the year and the number; what somebody
   assert.deepEqual(after(list, west, { ...west, genre: 'interdiction' }), list);
   const { cast, ...first } = list[1], mine = list.with(1, { ...first, type: 'F-4E-45MC', count: 3 });
   assert.deepEqual(after(mine, west, other)[1], mine[1]);
-  assert.equal(after(mine, west, { ...west, year: 1955 })[1].cast, true, 'nobody flew it yet');
+  assert.equal(after(mine, west, { ...west, year: 1955 })[1].type, 'F-4E-45MC', 'nobody flew it yet: the author still may');
   const [, cover, escort] = after(mine, west, east);
   assert.deepEqual([cover.role, cover.count, cover.cast, escort.role], ['cap', 3, true, 'escort']);
   assert.ok(castFor('cap', east, tables).includes(cover.type));
