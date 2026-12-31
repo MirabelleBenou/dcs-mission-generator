@@ -5,7 +5,7 @@ import { freeTacan } from '../../../core/support-place.js';
 import { escortTypes } from '../../../core/ops/support.js';
 import { roleOptions } from '../../../core/roles.js';
 import { loadTables } from '../../../core/tables.js';
-import { groupById } from '../../../core/views.js';
+import { clock, groupById } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, field, note, numberField, section, segmented, select, tick } from '../../kit.js';
