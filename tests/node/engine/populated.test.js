@@ -18,10 +18,10 @@ import { terrain } from './theatre.js';
 
 const COUNT = 12 * Number(process.env.MG_DRAWS || 1);
 /**
- * As many times more columns of the user, for the same demand. A second place on a road is found for 26 of 36 on Syria, 21 on the Caucasus
- * and 33 on Germany, but for one in two on the Persian Gulf (181 of 360): the others end in the sea or in the desert, where no road is.
+ * So many columns of the user for each distance, whatever the map: a second place on a road is found for nine in ten on Syria, but for one
+ * in two on the Caucasus and on the Persian Gulf, where the others end in the sea, in the mountains or in the desert.
  */
-const COLUMNS = THEATRE === 'PersianGulf' ? 2 : 1;
+const ON_A_ROAD = 10 * Number(process.env.MG_DRAWS || 1);
 const SIDES = { blue: { country: 'CJTF Blue', tank: 'M-60', carrier: 'M-113', truck: 'M 818', gun: 'Vulcan', enemy: 'red' },
   red: { country: 'CJTF Red', tank: 'T-55', carrier: 'BTR-60', truck: 'Ural-375', gun: 'ZSU-23-4 Shilka', enemy: 'blue' } };
 
@@ -93,7 +93,8 @@ test('troops of the user around the places of the draw: nobody meets them before
 
 test('a column of the user: the players meet it on its way, or it is said that it gets there first, and nobody is asked to stop it', () => {
   const seen = { stopped: 0, arrived: 0, refused: 0 };
-  for (const [leastM, mostM] of [[5000, 15000], [15000, 30000], [30000, 60000]]) for (let i = 0; i < COUNT * COLUMNS; i++) {
+  const distancesM = [[5000, 15000], [15000, 30000], [30000, 60000]];
+  for (const [leastM, mostM] of distancesM) for (let i = 0, found = 0; found < ON_A_ROAD && i < 10 * ON_A_ROAD; i++) {
     const { order, random, theirs, enemy } = orderOf('interdiction', i);
     const { summary } = drawn(order);
     if (!summary) continue;
@@ -105,6 +106,7 @@ test('a column of the user: the players meet it on its way, or it is said that i
     const column = group(enemy, [theirs.carrier, theirs.truck, theirs.truck], from, road);
     const before = missionWith([column]);
     if (before === blank()) continue;
+    found++;
     const [{ id }] = groups(before);
     const { result, after } = play({ ...order, lang: 'fr', objective: { groupId: id } }, terrain, before);
     if (!result.summary) { seen.refused++; continue; }

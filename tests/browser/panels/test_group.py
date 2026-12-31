@@ -77,6 +77,20 @@ def test_the_heading_by_number_by_arrow_and_by_key(parked):
     assert heading() > 180
 
 
+def test_the_arrow_stays_in_the_hand_that_turns_it_when_the_terrain_comes(parked):
+    tanks = parked.with_terrain()
+    page, dial = tanks.page, tanks.field('group.dial')
+    box = dial.bounding_box()
+    right, bottom = box['x'] + box['width'] - 4, box['y'] + box['height'] - 2
+    page.mouse.move(right, box['y'] + box['height'] / 2)
+    page.mouse.down()
+    page.mouse.move(right, bottom)
+    page.evaluate('missionGenerator.setTerrain(missionGenerator.terrain)')       # as when it has just been read
+    page.mouse.move(box['x'] + box['width'] / 2, bottom, steps=4)
+    page.mouse.up()
+    assert tanks.group(tanks.id)['units'][0]['headingDeg'] == pytest.approx(180, abs=6)
+
+
 def test_the_route(tanks):
     speeds = lambda: [round(point['speedKmh']) for point in tanks.group(tanks.id)['route']]
     tanks.step(lambda: tanks.choose('point.1.pace', 'Vee'), 'op.pace')

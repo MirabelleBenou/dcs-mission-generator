@@ -1,4 +1,6 @@
 """Another base for a flight, on the map: dragged onto an airfield, or « Base… » and a finger on it."""
+import math
+
 import pytest
 
 from checks import OVERFLOW, SMALL_TARGETS
@@ -27,16 +29,26 @@ def scene(online, width=1440, touch=False, height=844, **options):
 
 
 def view(mission, *places):
-    """All these places on the map, away from its edges."""
+    """All these places on the map, away from its edges, and from the tools that cover the bottom of a phone."""
     mission.page.evaluate("""places => {
-      const at = places.map(([x, y]) => { const { lat, lon } = RPMM.dcsToLl('Syria', x, y); return [lat, lon]; });
-      RPMM.map().fitBounds(at, { animate: false, padding: [90, 230], maxZoom: 11 });
+      const at = places.map(([x, y]) => { const { lat, lon } = RPMM.dcsToLl('Syria', x, y); return [lat, lon]; }), map = RPMM.map();
+      const { bottom } = map.getContainer().getBoundingClientRect(), tools = document.querySelector('.mg-tools')?.getBoundingClientRect();
+      const under = tools?.height ? bottom - tools.top + 40 : 0;
+      map.fitBounds(at, { animate: false, paddingTopLeft: [90, 150], paddingBottomRight: [90, Math.max(230, under)], maxZoom: 11 });
     }""", [list(place) for place in places])
     mission.page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
 
 
 def fit(fields, count=4):
     return next(field for field in fields if field['side'] != 'red' and field['free'] >= count)
+
+
+def too_far(fields, now, count=4, engines_s=13 * 60):
+    """The nearest base with these stands from where the flight, that waits for its hour on the ground, cannot be there in time."""
+    start, first = now[0], now[1]
+    flies_s = lambda place: math.dist((place['x'], place['y']), (first['x'], first['y'])) / first['speedKmh'] * 3.6
+    return next(field for field in fields if field['side'] != 'red' and field['free'] >= count
+                and flies_s(field) > first['etaS'] - start['etaS'] - engines_s + 60)
 
 
 def ends(mission, id):
@@ -47,7 +59,7 @@ def ends(mission, id):
 @pytest.mark.parametrize('width, touch', [(1440, False), (390, True)])
 def test_a_flight_is_dragged_from_its_base_to_another_and_its_hours_follow(online, width, touch):
     mission, editor, name, id, now, fields = scene(online, width, touch)
-    page, other = mission.page, fit(fields)
+    page, other = mission.page, too_far(fields, now)                  # its first point keeps its hour as long as it can leave sooner
     old = now[0]['airbaseId']
     view(mission, (now[0]['x'], now[0]['y']), (other['x'], other['y']))
     grip = page.evaluate("""id => [...document.querySelectorAll('.mg-mark[data-grip]')].map(({ dataset }) => dataset.grip)

@@ -8,20 +8,30 @@ measured ones, it is at most 30 m from the middle of the deck, 5 m for most. The
 Where the layers have no rivers, the crossings are those read on the tiles, with the width of the water for a length.
 
     python3 bridges.py --found <bridges.npz> --out <sections>
+
+The road file of the game knows its viaducts, from end to end. They come on top of the bridges of a terrain file made before, whose numbers
+stay; one that was there already is now measured, and one that no road or railway of the game goes by is taken out.
+
+    python3 bridges.py --game <reseau.zip> --onto <….mgt> --out <sections>
 """
 import json
 from collections import defaultdict
 
 import numpy as np
+from scipy.spatial import cKDTree
 
+from assemble import read_section
 from extract_bridges import KINDS as FOUND_KINDS
+from game_roads import VIADUCT, is_rail, is_road, pieces, settled
 from layers import edition_of
 from layers import lines as layer_lines
-from lines import at, crossings
+from lines import at, crossings, length, sample
 from theatres import grid_of, section_parser, write_json_section
 
 SAME_BRIDGE_M = 60
+OF_THE_ROAD_M = 90          # a bridge read on the map is that far from its road, at most
 USUAL_LENGTH_M = {'road': 46, 'rail': 96}
+LONGEST_M = 1500            # past that, a viaduct is a line in the air through a town, and no bridge
 KINDS = {'route': 'road', 'rail': 'rail'}
 
 
@@ -52,6 +62,38 @@ def found_on_tiles(path):
             for (x, y, heading, long), kind in zip(rows[:, :4].tolist(), kinds)], source
 
 
+def with_viaducts(known, path, grid):
+    """The bridges of a file that have their road, and the viaducts of the game's road file: (bridges, source, how many were known)."""
+    out, viaducts, again = [], {}, 0
+    for kind, is_way in (('road', is_road), ('rail', is_rail)):
+        net, lines = settled(path, is_way)
+        ways = cKDTree(np.concatenate([sample(line, OF_THE_ROAD_M / 2)[0] for line in pieces(net, lines, grid)]))
+        out += [dict(b) for b in known if b['kind'] == kind and ways.query([b['x'], b['y']])[0] <= OF_THE_ROAD_M]
+        viaducts[kind] = pieces(net, lines, grid, lambda name: VIADUCT in name)
+    out.sort(key=lambda b: b['id'])
+    last = max((b['id'] for b in known), default=0)
+    for kind, lines in viaducts.items():
+        for line in lines:
+            metres = length(line)
+            if metres > LONGEST_M:
+                continue
+            (x, y), heading = at(line, metres / 2)
+            found = {'x': round(float(x), 1), 'y': round(float(y), 1), 'headingDeg': round(heading % 180, 1),
+                     'lengthM': max(round(metres), USUAL_LENGTH_M[kind]), 'kind': kind, 'measured': True}
+            points = sample(line, SAME_BRIDGE_M / 4)[0]
+            there = [b for b in out if b['kind'] == kind and np.hypot(*(points - [b['x'], b['y']]).T).min() < SAME_BRIDGE_M]
+            again += len(there)
+            if any(b['measured'] for b in there):
+                continue
+            if there:
+                there[0].update(found)
+                out = [b for b in out if not any(b is other for other in there[1:])]
+            else:
+                last += 1
+                out.append({'id': last, **found})
+    return out, net.source, again
+
+
 def bridges(measured, others, grid):
     """All the bridges on the map, from north to south; a crossing already there is not repeated."""
     out, near = [], defaultdict(list)
@@ -70,10 +112,17 @@ def main():
     p.add_argument('--layers', help='an edition of the map layers')
     p.add_argument('--surveyed', help='the bridges measured on the map tiles, mg-ponts-v0')
     p.add_argument('--found', help='the crossings read on the map tiles, from extract_bridges.py')
+    p.add_argument('--game', help='the network read in the road file of the game')
+    p.add_argument('--onto', help='with --game: the terrain file whose bridges stay')
     a = p.parse_args()
-    if bool(a.found) == bool(a.layers and a.surveyed):
-        p.error('give either --found, or --layers and --surveyed')
-    if a.found:
+    if [bool(a.found), bool(a.layers and a.surveyed), bool(a.game and a.onto)].count(True) != 1:
+        p.error('give either --found, or --layers and --surveyed, or --game and --onto')
+    if a.game:
+        known = json.loads(read_section(a.onto, 'bridges')[0])
+        found, source, again = with_viaducts(known, a.game, grid_of(a))
+        sources = [source]
+        print(f'{len(known)} bridges known; {again} of them are viaducts of the game')
+    elif a.found:
         others, source = found_on_tiles(a.found)
         found, sources = bridges([], others, grid_of(a)), [source]
     else:

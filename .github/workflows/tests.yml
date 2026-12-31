@@ -48,7 +48,7 @@ jobs:
         run: MG_THEATRE=GermanyCW node --test $(grep -l "from './theatre.js'" tests/node/engine/*.test.js)
 
       # and all of them on the Caucasus: the made-up map takes the numbers of its airfields. What cannot be asked there says so and is
-      # skipped: a front line, that this map has not, and the prints of Syria; `live_hours` follows one mission of Syria wherever it runs
+      # skipped: a front line, that this map has not, and the prints of Syria
       - name: Generator tests on the Caucasus (Node)
         run: MG_THEATRE=Caucasus node --test 'tests/node/engine/*.test.js'
 

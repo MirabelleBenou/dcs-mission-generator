@@ -57,41 +57,51 @@ export class Roads {
   /**
    * The nearest place on a road. The heading is that of the road, 0 to 180: it has no direction.
    * @param {{ x: number, y: number }} point @param {number} [maxM]
-   * @returns {{ x: number, y: number, distanceM: number, headingDeg: number, main: boolean } | null}
+   * @param {{ tracks?: boolean }} [kinds] `tracks: false`: a track is no road
+   * @returns {{ x: number, y: number, distanceM: number, headingDeg: number, main: boolean, track?: true } | null}
    */
-  nearest(point, maxM = REACH_M) {
-    const k = this.#nearestSegment(point, maxM);
+  nearest(point, maxM = REACH_M, { tracks = true } = {}) {
+    const k = this.#nearestSegment(point, maxM, tracks);
     if (k < 0) return null;
-    const { x, y, main, edgeOf } = this.network;
+    const { x, y, edgeOf } = this.network;
     const degrees = (Math.atan2(y[k] - y[k - 1], x[k] - x[k - 1]) * 180) / Math.PI;
-    return { ...this.#project(point, k), headingDeg: (degrees + 360) % 180, main: main[edgeOf[k]] === 1 };
+    return { ...this.#project(point, k), headingDeg: (degrees + 360) % 180, ...this.#rankOf(edgeOf[k]) };
   }
 
   /**
    * The roads that pass within a radius, each whole from one junction to the next: they may go on past the radius.
    * @param {{ x: number, y: number }} point @param {number} radiusM
-   * @returns {{ main: boolean, points: { x: number, y: number }[] }[]}
+   * @returns {{ main: boolean, track?: true, points: { x: number, y: number }[] }[]}
    */
   near(point, radiusM) {
-    const { x, y, start, edgeOf, main } = this.network;
+    const { x, y, start, edgeOf } = this.network;
     const found = new Set();
     this.segments.near(point, radiusM, (k) => {
       if (!found.has(edgeOf[k]) && this.#project(point, k).distanceM <= radiusM) found.add(edgeOf[k]);
     });
     return [...found].sort((a, b) => a - b).map((e) => ({
-      main: main[e] === 1,
+      ...this.#rankOf(e),
       points: Array.from({ length: start[e + 1] - start[e] }, (_, i) => ({ x: x[start[e] + i], y: y[start[e] + i] })),
     }));
   }
 
+  /** A main road, a road, or a track, which alone says so. */
+  #rankOf(edge) {
+    const { main, track } = this.network;
+    return track[edge] ? { main: false, track: true } : { main: main[edge] === 1 };
+  }
+
   /**
-   * The shortest way by road between two points. Each point joins its nearest road; when these two roads are not connected, both
+   * The shortest way by road between two points, as the game drives it: whatever the rank of the roads, and never against a one-way
+   * road. Each point joins its nearest road; when these two roads are not connected, both
    * points join the connected part that costs least off the road, DETOUR_M further than their nearest road at most.
-   * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b @param {number} [maxOffRoadM]
-   * @returns {{ points: { x: number, y: number }[], lengthM: number, offRoadM: [number, number] } | null} `points` and `lengthM`
-   *   cover the road only; `offRoadM` is the straight distance from each point to it
+   * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b
+   * @param {{ maxOffRoadM?: number, longestM?: number }} [most] `longestM`: a longer way is none. Whoever wants none longer says so: where
+   *   one-way roads leave no way at all, the whole country would be searched for it
+   * @returns {{ points: { x: number, y: number }[], lengthM: number, trackM: number, offRoadM: [number, number] } | null} `points` and
+   *   `lengthM` cover the road only; `trackM` is how much of it is on tracks; `offRoadM` is the straight distance from each point to it
    */
-  path(a, b, maxOffRoadM = REACH_M) {
+  path(a, b, { maxOffRoadM = REACH_M, longestM = Infinity } = {}) {
     const fromA = this.#accesses(a, maxOffRoadM);
     const fromB = this.#accesses(b, maxOffRoadM);
     let best = null;
@@ -100,8 +110,8 @@ export class Roads {
       if (end && (!best || start.distanceM + end.distanceM < best.start.distanceM + best.end.distanceM)) best = { start, end };
     }
     if (!best) return null;
-    const way = this.finder.find(this.#access(a, best.start.k), this.#access(b, best.end.k));
-    return { ...way, offRoadM: [best.start.distanceM, best.end.distanceM] };
+    const way = this.finder.find(this.#access(a, best.start.k), this.#access(b, best.end.k), longestM);
+    return way && { ...way, offRoadM: [best.start.distanceM, best.end.distanceM] };
   }
 
   /** The nearest segment of each connected part, for the parts that are hardly further than the nearest road. */
@@ -127,10 +137,12 @@ export class Roads {
     return { edge: this.network.edgeOf[k], k, alongM: alongTo(this.network, k, x, y), x, y };
   }
 
-  #nearestSegment(point, maxM) {
+  #nearestSegment(point, maxM, withTracks = true) {
+    const { track, edgeOf } = this.network;
     let best = -1;
     let bestM = Infinity;
     this.segments.outward(point, maxM, (k) => {
+      if (!withTracks && track[edgeOf[k]]) return;
       const { distanceM } = this.#project(point, k);
       if (distanceM < bestM) {
         bestM = distanceM;

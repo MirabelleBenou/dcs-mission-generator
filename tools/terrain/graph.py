@@ -70,3 +70,34 @@ def join_chains(edges):
         edges[i] = (a, d, np.concatenate([first, second[1:]]), flag)
         touching[d][touching[d].index(j)] = i
     return list(edges.values())
+
+
+def chains(a, b, kind, one_way):
+    """The edges that follow each other with nothing to choose between them, as lists of (edge, taken backwards).
+
+    Two edges go on when they are alone at a node, of one kind, and lead the same way when they are one-way.
+    """
+    a, b = np.asarray(a), np.asarray(b)
+    ends = np.stack([a, b], 1).ravel()                      # the end 2e is where edge e starts, 2e + 1 where it stops
+    order = np.argsort(ends, kind='stable')
+    count = np.bincount(ends)
+    first = np.cumsum(count)[count == 2] - 2
+    one, other = order[first], order[first + 1]
+    e, f = one // 2, other // 2
+    goes_on = (e != f) & (kind[e] == kind[f]) & (one_way[e] == one_way[f]) & (~one_way[e] | (one % 2 != other % 2))
+    beyond = np.full(2 * len(a), -1)
+    beyond[one[goes_on]], beyond[other[goes_on]] = other[goes_on], one[goes_on]
+    beyond = beyond.tolist()
+    out, seen = [], bytearray(len(a))
+    # from where something starts, then the rings that nothing enters
+    starts = [end for end in range(len(beyond)) if beyond[end] < 0] + list(range(0, len(beyond), 2))
+    for end in starts:
+        if seen[end >> 1]:
+            continue
+        chain = []
+        while end >= 0 and not seen[end >> 1]:
+            seen[end >> 1] = 1
+            chain.append((end >> 1, bool(end & 1)))
+            end = beyond[end ^ 1]
+        out.append(chain)
+    return out

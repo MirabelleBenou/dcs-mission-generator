@@ -3,8 +3,9 @@
  * the AI flies stays here.
  *
  * @typedef {{ name: string, x: number, y: number, altM: number, altRef: 'MSL' | 'AGL', speedKmh: number, etaS: number,
- *   baseId: number | null, isTimed: boolean, isPaced: boolean, isTarget?: boolean, isKey?: boolean }} RoutePoint  `baseId`: it lands there;
- *   `isTimed`: the mission holds its hour; `isPaced`: it holds its speed; `isKey`: see tellRoutes()
+ *   baseId: number | null, leavesId?: number, isTimed: boolean, isPaced: boolean, isTarget?: boolean, isKey?: boolean }} RoutePoint
+ *   `baseId`: it lands there; `leavesId`, of the first one: the airfield that it leaves from; `isTimed`: the mission holds its hour;
+ *   `isPaced`: it holds its speed; `isKey`: see tellRoutes()
  * @typedef {{ number: number, name: string, x: number, y: number }} Stand
  * @typedef {{ name: string, type: string, model: string, known: boolean, onboard: string, livery: string, callsign: string,
  *   rawCallsign: unknown, radios: Record<string, Record<string, number>>, payload: object | null, properties: object | null,
@@ -179,6 +180,8 @@ export const routeOf = ({ route }, nameOfBase) => route.map((point, i) => pointO
 function pointOf(point, i, nameOfBase) {
   const { x, y, altM, altRef, speedKmh, etaS, timeLocked, speedLocked, airbaseId } = point,
     lands = i > 0 && airbaseId !== null ? airbaseId : null,
+    from = i === 0 && airbaseId !== null ? { leavesId: airbaseId } : {},
     usual = airbaseId === null ? `WP${i}` : (nameOfBase(airbaseId) ?? BASE_POINT);
-  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, isTimed: timeLocked, isPaced: speedLocked, baseId: lands };
+  return { name: point.name.trim() || usual, x, y, altM, altRef, speedKmh, etaS, isTimed: timeLocked, isPaced: speedLocked,
+    baseId: lands, ...from };
 }

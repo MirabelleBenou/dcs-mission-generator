@@ -48,8 +48,9 @@ export function placeLabels(labels, taken, size, widthOf = text => text.length *
 }
 
 function boxOf({ x, y, text, align }, widthOf) {
+  if (align === 'corner') return [x, y + 2, x + widthOf(text) + SIDES_PX, y + 20];    // low on the symbol, and below it: .mg-corner
   const width = widthOf(text) + SIDES_PX;
-  const left = { right: x + GAP_PX, left: x - GAP_PX - width, centre: x - width / 2, corner: x }[align];
+  const left = { right: x + GAP_PX, left: x - GAP_PX - width, centre: x - width / 2 }[align];
   return [left, y - HALF_HEIGHT_PX, left + width, y + HALF_HEIGHT_PX];
 }
 

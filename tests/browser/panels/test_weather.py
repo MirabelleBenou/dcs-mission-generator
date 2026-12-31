@@ -12,12 +12,14 @@ KT = 1.852
 
 @pytest.fixture
 def settings(online):
-    """settings(width, …): the page on its settings, with a new mission; `draw`: with a flight of players on a base."""
-    def run(*size, draw=False, **options):
+    """settings(width, …): the page on its settings, with a new mission; `draw`: a flight of players on a base, or on `base`."""
+    def run(*size, draw=False, base=None, **options):
         mission = online(*size, **options)
         if draw:
             mission.start('generate')
             mission.with_terrain().order('TIR-1')
+            if base:
+                mission.choose('order.base.0', mission.field('order.base.0').locator('option', has_text=base).first.get_attribute('value'))
             mission.button('order.generate').click()
             mission.page.wait_for_function('missionGenerator.store')
         else:
@@ -109,7 +111,8 @@ def test_on_a_high_base_the_wind_of_2000_metres_is_set_with_it(settings):
 
 @pytest.mark.parametrize('size', [(390, 844), (1024, 768), (1440, 900)])
 def test_what_the_players_are_told_is_the_wind_of_their_base(settings, size):
-    mission = settings(*size, draw=True, touch=size[0] == 390)
+    # by the sea, where the wind of the base is the lowest layer of the weather: on a high base, the two are not quite the same
+    mission = settings(*size, draw=True, base='Hariri', touch=size[0] == 390)
     click(mission, 'weather.mode=preset')
     step(mission, lambda: mission.fill('wind.0.speed', 22))
     step(mission, lambda: mission.fill('wind.0.from', 240))

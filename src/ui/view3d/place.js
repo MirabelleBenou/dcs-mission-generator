@@ -213,6 +213,8 @@ export class Place {
   }
 }
 
+/** Where the buildings of a map were read, there is always a large one that near. */
+const READ_WITHIN_M = 10000;
 const LACKS = ['relief.coarse', 'relief.flat', 'map', 'roads', 'buildings', 'homes'];
 
 function inTime(promise) {
@@ -224,16 +226,16 @@ function inTime(promise) {
 }
 
 /**
- * In a town: no building was read out of the fine zones; within them, only the large ones, one out of twenty in Homs (the map of DCS draws
- * the others too small to be read: data/terrain/README.md). At the edges of some maps, there is not even a road.
+ * In a town: far from where the map was read closely, no building is known; there, only the large ones, one out of twenty in Homs (the
+ * map of DCS draws the others too small to be read: data/terrain/README.md). At the edges of some maps, there is not even a road.
  */
 function missingBuildings(terrain, middle) {
-  const coverage = terrain.roads.coverage(middle);
   // at the edge of what is known, a road may still come on the table
-  if (coverage === 'none') return terrain.roads.nearest(middle, TABLE_M) ? null : 'roads';
+  if (terrain.roads.coverage(middle) === 'none') return terrain.roads.nearest(middle, TABLE_M) ? null : 'roads';
+  const isRead = () => terrain.buildings.near(middle, READ_WITHIN_M).length > 0;
   for (let x = (TOWN_STEP_M - PIECE_M) / 2; x < PIECE_M / 2; x += TOWN_STEP_M) {
     for (let z = (TOWN_STEP_M - PIECE_M) / 2; z < PIECE_M / 2; z += TOWN_STEP_M) {
-      if (terrain.ground(toDcs(middle, { x, z })) === 'town') return coverage === 'fine' ? 'homes' : 'buildings';
+      if (terrain.ground(toDcs(middle, { x, z })) === 'town') return isRead() ? 'homes' : 'buildings';
     }
   }
   return null;

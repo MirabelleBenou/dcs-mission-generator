@@ -10,6 +10,7 @@ import { mapUnits } from './edit.js';
 import { onPad, requirePad } from './pads.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
 import { Refusal } from './refusal.js';
+import { isWait } from './session.js';
 
 /** km/h and metres for a point that does not say; a helicopter counts its height from the ground. */
 export const USUAL = {
@@ -217,12 +218,10 @@ function oldLeg(before, points, i) {
 /** Is this still the start that DCS wrote? Its hour is always fixed. */
 const isStart = (before, first) => Boolean(before) && sameSpot(before, first) && get(first, 'ETA_locked') === true;
 
-/** How much faster than its hour asks for a flight is, before one says that it waits: roundings, and the turns that DCS counts. */
-const WAITS_FROM = 1.05;
 /** Does the flight wait before this leg, on its stand or on a racetrack? Its hour is fixed, and it flies faster than that. */
 function waitsBefore(from, to) {
-  const took = get(to, 'ETA') - get(from, 'ETA');
-  return get(to, 'ETA_locked') === true && took > 0 && get(to, 'speed') * took > distance(placeOf(from), placeOf(to)) * WAITS_FROM;
+  const took = get(to, 'ETA') - get(from, 'ETA'), speed = get(to, 'speed');
+  return get(to, 'ETA_locked') === true && took > 0 && speed > 0 && isWait(took, distance(placeOf(from), placeOf(to)) / speed);
 }
 /** Was this point, with its speed, one that its flight waited for? It moved, or its hour did: not both. */
 const waitedFor = (before, point) => before.some((old, k) => k > 0 && sameLook(old, point, ['speed'])

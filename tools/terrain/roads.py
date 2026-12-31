@@ -12,18 +12,23 @@ Where the tiles cover the whole map, --everywhere: the layers only say which roa
 
 When the road file of the game itself has been read, it replaces all of this: every road is known everywhere.
 
-    python3 roads.py --game <reseau.zip> --main <kind of road>… --out <sections>
+    python3 roads.py --game <reseau.zip> --main <kind of road>… --track-tolerance 10 --zones-within 10000 --out <sections>
+
+A file made before can say which roads are main ones, where the game has one kind only, and how far the map is more than bare ground:
+
+    python3 roads.py --theatre Caucasus --game <reseau.zip> --main-like <Caucasus-….mgt> --zones-like <Caucasus-….mgt> --out <sections>
 """
 import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
-from game_roads import read_game_roads
+from assemble import read_section
+from game_roads import cut_lines, is_road, is_track, joined, read_game_roads, with_lone_ends
 from graph import build, components
 from layers import edition_of
 from layers import lines as layer_lines
 from lines import crossings, cut, length, sample, simplify
-from packing import deltas, varints
+from packing import deltas, unvarints, varints
 from theatres import grid_of, section_parser, write_section
 
 UNIT_M = 2
@@ -34,6 +39,9 @@ MAIN_SHARE = 0.7
 TIE_REACH_M = 3000          # how far into a zone a main road is followed to find the fine network
 STEP_M = 10
 ZONE_M = 1500               # the edge of the tiles goes by steps of about that much
+# what the file says of an edge: its rank, and, when it is one-way, whether it goes from its first node to its last
+ROAD, MAIN, TRACK = 0, 1, 2
+FORWARDS, BACKWARDS = 4, 8
 
 
 def inside(points, zones):
@@ -165,6 +173,7 @@ def encode(nodes, edges, grid):
         inner = np.round((line[1:-1] - origin) / UNIT_M).astype(np.int64)
         if a > b:
             a, b, inner = b, a, inner[::-1]
+            flag ^= FORWARDS | BACKWARDS if flag > TRACK else 0
         steps = np.diff(np.concatenate([units[a:a + 1], inner]), axis=0)
         rows.append((int(a), int(b), int(flag), len(inner), steps))
     rows.sort(key=lambda r: (r[0], r[1], r[2], r[3], r[4].tolist()))
@@ -173,6 +182,23 @@ def encode(nodes, edges, grid):
                [r[2] for r in rows], [r[3] for r in rows], steps[:, 0], steps[:, 1]]
     return b''.join(varints(c) for c in columns), {
         'originX': grid.south, 'originY': grid.west, 'unitM': UNIT_M, 'nodes': len(nodes), 'edges': len(rows), 'innerPoints': len(steps)}
+
+
+def decode(data, meta):
+    """The nodes and the edges that `encode` wrote."""
+    nodes, edges, inner = meta['nodes'], meta['edges'], meta['innerPoints']
+    values = unvarints(data)
+    columns = np.split(values, np.cumsum([nodes, nodes, edges, edges, edges, edges, inner]))
+    places = np.stack([np.cumsum(columns[0]), np.cumsum(columns[1])], 1)
+    first = np.cumsum(columns[2])
+    steps, counts = np.stack(columns[6:], 1), columns[5]
+    place = np.array([meta['originX'], meta['originY']])
+    out = []
+    parts = np.split(steps, np.cumsum(counts)[:-1])
+    for a, b, flag, part in zip(first.tolist(), (first + columns[3]).tolist(), columns[4].tolist(), parts):
+        units = np.concatenate([places[a:a + 1], places[a] + np.cumsum(part, 0), places[b:b + 1]])
+        out.append((a, b, units * meta['unitM'] + place, flag))
+    return places * meta['unitM'] + place, out
 
 
 def network(mains, zones, fine_lines):
@@ -229,35 +255,92 @@ def from_layers(args, grid):
     return (*network(mains, zones, fine_lines), zones, [edition_of(args.layers), *sources])
 
 
-def from_game(args, grid):
-    """The network of the game's own file: the same, with one fine zone, the whole map."""
-    lines, kinds, source = read_game_roads(args.game)
-    unknown = set(args.main) - set(kinds)
+def ranks_of(net, args):
+    """The rank of each edge: a main road by its kind, a track, or a road."""
+    unknown = set(args.main) - set(net.kinds)
     if unknown:
-        raise SystemExit(f'no road of this kind: {", ".join(sorted(unknown))}; there are {", ".join(sorted(set(kinds)))}')
-    kept = [i for i, line in enumerate(lines) if grid.contains(line[:, 0], line[:, 1]).all()]
-    nodes, edges = build([simplify(lines[i], args.tolerance) for i in kept], [kinds[i] in args.main for i in kept])
-    corners = [[grid.south, grid.west], [grid.north, grid.west], [grid.north, grid.east], [grid.south, grid.east]]
-    return nodes, edges, [np.array(corners)], [source]
+        raise SystemExit(f'no road of this kind: {", ".join(sorted(unknown))}; there are {", ".join(sorted(set(net.kinds)))}')
+    return np.array([MAIN if name in args.main else TRACK if is_track(name) else ROAD for name in net.kinds])[net.kind]
+
+
+def from_game(args, grid):
+    """The network of the game's own file, its nodes and its edges: the ends that only follow each other are joined."""
+    net = with_lone_ends(read_game_roads(args.game).of(is_road))
+    rank, places, lines = ranks_of(net, args), *cut_lines(net)
+    kept = np.array([grid.contains(line[:, 0], line[:, 1]).all() for line in lines])
+    if args.main_like:
+        rank = np.where(kept & (rank == ROAD), alike(lines, main_roads_of(args.main_like)), rank)
+    tolerance = {MAIN: args.tolerance, ROAD: args.tolerance, TRACK: args.track_tolerance or args.tolerance}
+    edges = []
+    for a, b, line, e, backwards in joined(net, lines, rank, kept):
+        way = 0 if not net.one_way[e] else BACKWARDS if backwards else FORWARDS
+        edges.append((a, b, simplify(line, tolerance[rank[e]]), int(rank[e]) | way))
+    used, label = np.unique([e[:2] for e in edges], return_inverse=True)
+    edges = [(a, b, line, flag) for (a, b), (_, _, line, flag) in zip(label.reshape(-1, 2).tolist(), edges)]
+    if args.zones_like:
+        zones = [np.array(zone) for zone in read_section(args.zones_like, 'roads')[1]['fineZones']]
+    elif args.zones_within:
+        zones = around([line for _, _, line, _ in edges], args.zones_within, grid)
+    else:
+        zones = [np.array([[grid.south, grid.west], [grid.north, grid.west], [grid.north, grid.east], [grid.south, grid.east]])]
+    return places[used], edges, zones, [net.source]
+
+
+def main_roads_of(path):
+    """The main roads of a terrain file made before."""
+    data, meta = read_section(path, 'roads')
+    _, edges = decode(data, meta)
+    return [line for _, _, line, flag in edges if flag == MAIN]
+
+
+def around(lines, metres, grid):
+    """The rings of all that lies this near to a road, or between roads: beyond, the map has nothing but bare ground, or the open sea."""
+    side = ZONE_M
+    points = np.concatenate([sample(line, side / 2)[0] for line in lines])
+    margin = int(np.ceil(metres / side))
+    shape = (-(-(grid.north - grid.south) // side) + 2 * margin, -(-(grid.east - grid.west) // side) + 2 * margin)
+    cells = np.zeros(shape, np.uint8)
+    cells[tuple(((points - [grid.south, grid.west]) // side).astype(int).T + margin)] = 1
+    near = cv2.dilate(cells, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * margin + 1, 2 * margin + 1)))
+    rings, _ = cv2.findContours(near, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # OpenCV goes from the middle of a cell to the middle of the next, columns first
+    places = [(ring.reshape(-1, 2)[:, ::-1] - margin + 0.5) * side + [grid.south, grid.west] for ring in rings]
+    inside_grid = [simplify(np.clip(ring, [grid.south, grid.west], [grid.north, grid.east]), min(ZONE_M, metres / 4)) for ring in places]
+    return sorted(inside_grid, key=lambda ring: ring.min(0).tolist())
+
+
+def alike(lines, mains):
+    """`follow_main`, for so many lines that they are asked for all at once."""
+    tree = cKDTree(np.concatenate([sample(line, STEP_M)[0] for line in mains]))
+    parts = [sample(line, 5 * STEP_M)[0] for line in lines]
+    near = tree.query(np.concatenate(parts), distance_upper_bound=SAME_ROAD_M)[0] <= SAME_ROAD_M
+    share = np.add.reduceat(near, np.cumsum([0] + [len(p) for p in parts[:-1]])) / [len(p) for p in parts]
+    return share >= MAIN_SHARE
 
 
 def main():
     p = section_parser(__doc__)
     p.add_argument('--layers', help='an edition of the map layers')
     p.add_argument('--fine', nargs='+', help='the networks read on the tiles, one a zone, from extract_roads.py')
-    p.add_argument('--game', help='the network read in the road file of the game, mg-reseau-v1')
+    p.add_argument('--game', help='the network read in the road file of the game, mg-reseau-v1 or v2')
     p.add_argument('--main', nargs='*', default=[], help='with --game: the kinds of road that are main ones')
     p.add_argument('--everywhere', action='store_true', help='with --fine: it is the network of the whole map')
     p.add_argument('--tolerance', type=float, default=TOLERANCE_M,
                    help='with --everywhere or --game: how far, in metres, a road may be from what was read')
+    p.add_argument('--track-tolerance', type=float, help='with --game: the same for the tracks')
+    p.add_argument('--main-like', help='with --game: a terrain file whose main roads are main ones here too')
+    p.add_argument('--zones-within', type=float, metavar='METRES',
+                   help='with --game: every road is known this near to one, and between them')
+    p.add_argument('--zones-like', help='with --game: a terrain file whose fine zones say how far the map is more than bare ground')
     a = p.parse_args()
     if bool(a.game) == bool(a.layers and a.fine):
         p.error('give either --game, or --layers and --fine')
     grid = grid_of(a)
     nodes, edges, zones, sources = from_game(a, grid) if a.game else from_layers(a, grid)
     parts = np.sort(components(len(nodes), edges)[1])[::-1] / 1000
-    main_km = sum(length(e[2]) for e in edges if e[3]) / 1000
-    print(f'{parts.sum():.0f} km, {main_km:.0f} of main roads; {len(parts)} parts, the largest {parts[:5].round()} km')
+    main_km, track_km = (sum(length(e[2]) for e in edges if e[3] & 3 == rank) / 1000 for rank in (MAIN, TRACK))
+    print(f'{parts.sum():.0f} km, {main_km:.0f} of main roads, {track_km:.0f} of tracks; '
+          f'{len(parts)} parts, the largest {parts[:5].round()} km')
     data, meta = encode(nodes, edges, grid)
     meta['fineZones'] = [zone.round().astype(int).tolist() for zone in zones]
     write_section(a.out, 'roads', data, meta, sources)
