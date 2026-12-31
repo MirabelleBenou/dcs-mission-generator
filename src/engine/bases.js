@@ -3,10 +3,11 @@
 import { distance } from '../core/geo.js';
 import { hasRunwayFor } from '../core/runways.js';
 import { standsFor } from '../core/stands.js';
-import { BASE_MARGIN_M, LOOP } from '../core/limits.js';
+import { BASE_MARGIN_M, LOOP, SESSION } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
 import { forwardPad } from './farp.js';
+import { readyMin } from './hours.js';
 import { isNearLine, reachesBeyond } from './line.js';
 import { besidePad } from './pads.js';
 
@@ -188,21 +189,84 @@ export function neighboursOf({ mission, order }, base, objective, flight) {
     .sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base));
 }
 
+/** Those who keep the sky or hunt radars stay after the others were over the objective, and turn once more before they go home. */
+const STAYS_AFTER_MIN = 9;
+
 /**
  * Where a flight of another part than the main one may leave from: the airfields on our side of the front, out of fire, first the nearest
- * that its sort of aircraft may have.
+ * that its sort of aircraft may have. One that is too near goes before one from which the session is not enough for everybody.
  */
-export function airfieldsNearest(world, { base, objective }, flight) {
-  const { category } = flight;
-  const { mission, order } = world;
-  const isOnOurSide = (a) => a.side === order.side || distance(a, base) < distance(a, objective);
-  const fits = mission.airfields.filter((a) => hasRunwayFor(a, flight, world.tables) && isOpenTo(order.side, a)
-    && isOnOurSide(a) && !isAttacked(a, objective) && isSafe(world, a));
-  return fits.map((place) => {
+export const airfieldsNearest = (world, goal, flight) => rankedFor(world, goal, flight, fieldsFor(world, flight)).map(({ place }) => place);
+
+/** Those that this flight may leave from, wherever it goes. */
+const fieldsFor = (world, flight) => world.mission.airfields.filter((a) => hasRunwayFor(a, flight, world.tables)
+  && isOpenTo(world.order.side, a) && isSafe(world, a));
+
+function rankedFor(world, { base, objective }, flight, fields) {
+  const { side, sessionMin } = world.order;
+  const isOnOurSide = (a) => a.side === side || distance(a, base) < distance(a, objective);
+  const mainHomeMin = Math.max(0, ...world.players.flights.map((f) => SESSION[f.category].overMin + awayMin(f, base, objective)));
+  // the others wait for whoever comes from far; the players among those have to be home as well, and nobody waits for the AI
+  const isInTime = (place) => readyMin(flight, place, objective, sessionMin) + Math.max(mainHomeMin,
+    flight.crew === 'players' ? STAYS_AFTER_MIN + awayMin(flight, place, objective) : 0) <= sessionMin;
+  // no further than those who go over the objective, whatever the session
+  const isEnough = (place) => distance(place, objective) <= FARTHEST_M && isInTime(place);
+  return fields.filter((a) => isOnOurSide(a) && !isAttacked(a, objective)).map((place) => {
     const metres = distance(place, objective);
-    const isTooNear = metres < NEAREST_BASE_M[category];
-    return { place, tier: tierOf(place) + (isTooNear ? TIER.tooNear : 0), score: isTooNear ? -metres : metres };
-  }).sort((a, b) => a.tier - b.tier || a.score - b.score).map(({ place }) => place);
+    const isTooNear = metres < NEAREST_BASE_M[flight.category];
+    // where none is enough, a late hour that somebody gave for one, they are worth what they usually are
+    const tier = tierOf(place) + (isTooNear ? TIER.tooNear : 0) + (isEnough(place) ? 0 : TIER.tooFar);
+    return { place, tier, score: isTooNear ? -metres : metres };
+  }).sort((a, b) => a.tier - b.tier || a.score - b.score);
+}
+
+const awayMin = ({ kmh }, from, to) => distance(from, to) * LOOP / 1000 / kmh * 60;
+
+/**
+ * Where the others of a team leave from, for an objective at some place, before any of them is settled: each where the ones before it left
+ * room, in the order of `settleFlights`. One whose base somebody chose has it.
+ * @returns {(base: object, objective: object) => { flight: object, place: object|null, tier: number }[]} place: null when none has a stand
+ */
+export function teamPlacer(world) {
+  const { flights, others } = world.players;
+  const guests = [...others.filter((f) => !f.serves), ...others.filter((f) => f.serves)]
+    .map((flight) => ({ flight, fields: flight.base ? [] : fieldsFor(world, flight), free: new Map() }));
+  const freeAt = ({ flight, free }, { id }) => {
+    if (!free.has(id)) free.set(id, standsFor(world, id, flight.category, flight.type).filter((s) => s.takenBy === null).length);
+    return free.get(id);
+  };
+  const main = flights.filter((f) => !f.base).reduce((sum, f) => sum + f.count, 0);
+  return (base, objective) => {
+    const taken = new Map([[base.airfield, main]]), takenAt = (place) => taken.get(place) ?? 0;
+    return guests.map((guest) => {
+      const { flight, fields } = guest;
+      if (flight.base) return { flight, place: flight.base, tier: 0 };
+      const found = rankedFor(world, { base, objective }, flight, fields)
+        .find(({ place }) => freeAt(guest, place) >= takenAt(place) + flight.count);
+      if (!found) return { flight, place: null, tier: TIER.tooFar };
+      taken.set(found.place, takenAt(found.place) + flight.count);
+      return { flight, ...found };
+    });
+  };
+}
+
+/** So many places without an airfield for each of a team: the next one will do, wherever the others come from. */
+const PLACES_FOR_A_TEAM = 400;
+
+/**
+ * Has each of the others of a team, for an objective at some place, an airfield that suits it and brings everybody home in time? An hour
+ * that somebody gave to one of them is no matter of place, and does not count. It is a wish: after so many places, any will do.
+ */
+export function teamAtHand(world) {
+  const others = world.players.others.map((f) => ({ ...f, opensS: 0 }));
+  const placed = teamPlacer({ ...world, players: { ...world.players, others } });
+  let refused = 0;
+  const refuse = () => {
+    refused += 1;
+    return false;
+  };
+  return (base, objective) => refused >= PLACES_FOR_A_TEAM || placed(base, objective).every(({ tier }) => tier < TIER.tooNear)
+    || refuse();
 }
 
 /** The base nearest to the objective from which this flight would do its mission in the session, or null. */

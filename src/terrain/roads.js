@@ -7,6 +7,9 @@ const REACH_M = 4000;
 /** How much further than its nearest road a point may be taken to a road, when its nearest one does not lead to the other point. */
 const DETOUR_M = 600;
 
+/** One point of the network out of so many says where the roads are; this share of them out of the fine zones is only their edge. */
+const [LOOK_EVERY, STICKS_OUT] = [20, 0.01];
+
 /** The roads of a theatre: main roads everywhere, every road inside the fine zones. */
 export class Roads {
   /** In steps (steps.js). @param {{ meta: object, data: Uint8Array }} section @param {object} bounds @returns {Generator<void, Roads>} */
@@ -32,9 +35,22 @@ export class Roads {
     this.spot = { x: 0, y: 0, distanceM: 0 };
   }
 
-  /** 'fine' where every road of the game map is known, 'main' where only the main ones are. @returns {'fine' | 'main'} */
+  /**
+   * 'fine' where every road of the game map is known; elsewhere, 'main' where only the main ones are, and 'none' on a map whose edges
+   * have none that we know: DCS has bare ground there, or nothing that could be read.
+   * @returns {'fine' | 'main' | 'none'}
+   */
   coverage(point) {
-    return this.fineZones.some((zone) => inside(zone, point)) ? 'fine' : 'main';
+    if (this.fineZones.some((zone) => inside(zone, point))) return 'fine';
+    this.around ??= this.#hasRoadsAround() ? 'main' : 'none';
+    return this.around;
+  }
+
+  /** Are there roads out of the fine zones? A few points that stick out of them do not count. */
+  #hasRoadsAround() {
+    const { x, y } = this.network, points = Array.from({ length: Math.ceil(x.length / LOOK_EVERY) }, (_, i) => (
+      { x: x[i * LOOK_EVERY], y: y[i * LOOK_EVERY] }));
+    return points.filter((p) => !this.fineZones.some((zone) => inside(zone, p))).length > points.length * STICKS_OUT;
   }
 
   /**

@@ -59,10 +59,12 @@ function inTime(promise) {
 
 /**
  * In a town: no building was read out of the fine zones; within them, only the large ones, one out of twenty in Homs (the map of DCS draws
- * the others too small to be read: data/terrain/README.md).
+ * the others too small to be read: data/terrain/README.md). At the edges of some maps, there is not even a road.
  */
 function missingBuildings(terrain, centre) {
-  const missing = terrain.roads.coverage(centre) === 'fine' ? 'homes' : 'buildings';
+  const coverage = terrain.roads.coverage(centre);
+  if (coverage === 'none') return 'roads';
+  const missing = coverage === 'fine' ? 'homes' : 'buildings';
   for (let x = -TABLE_M / 2; x <= TABLE_M / 2; x += TOWN_STEP_M) {
     for (let z = -TABLE_M / 2; z <= TABLE_M / 2; z += TOWN_STEP_M) {
       if (terrain.ground(toDcs(centre, { x, z })) === 'town') return missing;

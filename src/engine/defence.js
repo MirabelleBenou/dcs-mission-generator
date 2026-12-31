@@ -2,6 +2,7 @@
 
 import { distance, headingTo, normalDeg } from '../core/geo.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
+import { angleBetween } from './geometry.js';
 import { enemyGround } from './line.js';
 import { kindOfSlot } from './names.js';
 import { findSite } from './place.js';
@@ -19,7 +20,8 @@ const AREAS = {
   light: { minM: 250, maxM: 1100, spreadDeg: 90 },
   short: { minM: 1600, maxM: 3800, spreadDeg: 55 },
   medium: { fromCentre: true, minM: 7000, maxM: 15000, behind: true, spreadDeg: 100 },
-  earlyWarning: { fromCentre: true, minM: 9000, maxM: 24000, behind: true, spreadDeg: 60 },
+  // the players may still turn their way in by 50 degrees, once they know what fires: the radar is behind the objective all the same
+  earlyWarning: { fromCentre: true, minM: 9000, maxM: 24000, behind: true, spreadDeg: 60, keptDeg: 55 },
 };
 /** What is a little further forward than the objective is still level with it. */
 const LEVEL_M = 300;
@@ -49,7 +51,7 @@ export function placeDefence(random, world, scene, group) {
     const site = findSite(random, world, ring, here, { ...rules, around: true, accept: spares(ring) });
     if (site) return { ...site, template: ring, ring: true };
   }
-  const { fromCentre, behind, minM, maxM, spreadDeg } = AREAS[sort];
+  const { fromCentre, behind, minM, maxM, spreadDeg, keptDeg = spreadDeg } = AREAS[sort];
   const edge = fromCentre ? 0 : objective.radiusM;
   const outskirts = !fromCentre && world.terrain.ground(objective) === 'town' ? OUTSKIRTS_M : 0;
   const headingDeg = depthOf(objective) ?? (behind ? normalDeg(approach.arrivalDeg + 180) : approach.arrivalDeg);
@@ -57,7 +59,8 @@ export function placeDefence(random, world, scene, group) {
   for (const layout of random() < 0.5 ? ['A', 'B'] : ['B', 'A']) {
     const template = resolve(layout);
     if (template.moving) continue;
-    const site = findSite(random, world, template, area, { ...rules, accept: spares(template) });
+    const accept = (p) => spares(template)(p) && (keptDeg === spreadDeg || angleBetween(headingTo(objective, p), headingDeg) <= keptDeg);
+    const site = findSite(random, world, template, area, { ...rules, accept });
     if (site) return { ...site, template };
   }
   return null;

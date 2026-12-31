@@ -309,7 +309,7 @@ terrain.altitudeM({ x, y })         // metres, to about 10 m, from points 500 m 
 terrain.horizonDeg({ x, y }, headingDeg, { heightM = 10, reachM = 25000 })
                                     // how high the ground stands that way, in degrees: what flies lower is hidden; null as above
 terrain.freeShare({ x, y }, radiusM)            // 0..1
-terrain.roads.coverage(point)                   // 'fine': every road is known; 'main': only the main ones
+terrain.roads.coverage(point)                   // 'fine': every road is known; 'main': only the main ones; 'none': bare ground, no road known
 terrain.roads.nearest(point, maxM = 4000)       // { x, y, distanceM, headingDeg (0..180), main } | null
 terrain.roads.near(point, radiusM)              // [{ main, points: [{ x, y }, …] }]: each road whole, from one junction to the next
 terrain.roads.path(a, b, maxOffRoadM = 4000)    // { points, lengthM, offRoadM: [atA, atB] } | null; points and lengthM: on the road only

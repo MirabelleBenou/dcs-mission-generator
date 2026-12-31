@@ -6,7 +6,7 @@
 
 import { threatPoints } from '../core/budget.js';
 import { distance, headingTo } from '../core/geo.js';
-import { airfieldsNearest } from './bases.js';
+import { teamPlacer } from './bases.js';
 import { samplesOf, travel } from './geometry.js';
 import { sees } from './heights.js';
 import { readyMin } from './hours.js';
@@ -214,9 +214,9 @@ function friendsAdvance(world, random, line, base) {
   return start && { ...line, friends: { ...friends, units: start.units }, advance: { by: 'friends', ...start } };
 }
 
-/** The others of a team have no base yet: each will leave from the nearest that it may have. */
-const othersReadyMin = (world, base, place) => world.players.others.map((f) => (
-  readyMin(f, f.base ?? airfieldsNearest(world, { base, objective: place }, f)[0] ?? base, place, world.order.sessionMin)));
+/** The others of a team have no base yet: each will leave from the nearest that has room for it. */
+const othersReadyMin = (world, base, objective) => teamPlacer(world)(base, objective)
+  .map(({ flight, place }) => readyMin(flight, place ?? base, objective, world.order.sessionMin));
 
 /** Where a force starts, further back than its place on the line, with fields all the way. */
 function startOf(world, random, roll, place, foe, side, base) {

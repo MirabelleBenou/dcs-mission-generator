@@ -10,7 +10,7 @@ import { createRandom } from '../../../src/engine/random.js';
 import { trainingFrom } from '../../../src/engine/training.js';
 import { withFileRules } from '../triggers/helpers.js';
 import { apply, named, orderWith, play, tables } from './mission_kit.js';
-import { terrain } from './theatre.js';
+import { clearNear, terrain } from './theatre.js';
 
 const TEAM = [{ type: 'Mi-24P', count: 4 }, { type: 'Mirage-F1CE', count: 2, role: 'cap', crew: 'ai' },
   { type: 'F-4E-45MC', count: 2, role: 'strike' }];
@@ -68,8 +68,8 @@ function withHis(state) {
   const { x, y } = flights(state)[0];
   const at = (dx) => ({ x: x + dx, y });
   return apply(state, [
-    { op: 'add_group', input: { ...HIS, name: 'Camions', pos: at(3000), units: [{ type: 'Ural-375' }, { type: 'Ural-375' }] } },
-    { op: 'add_farp', input: { ...HIS, name: 'Poste', pos: at(6000), kind: 'farp' } },
+    { op: 'add_group', input: { ...HIS, name: 'Camions', pos: clearNear(at(3000)), units: [{ type: 'Ural-375' }, { type: 'Ural-375' }] } },
+    { op: 'add_farp', input: { ...HIS, name: 'Poste', pos: clearNear(at(6000)), kind: 'farp' } },
     { op: 'add_flight', input: { ...HIS, name: 'Navette', type: 'Mi-8MT', count: 1, player: false, start: 'parkingCold',
       padId: '$1.unitId' } },
     { op: 'add_flight', input: { ...HIS, name: 'Veille', type: 'Mi-24P', count: 2, player: false, role: 'cas', start: 'air',
@@ -112,7 +112,7 @@ test('one that a trigger or a script names by its number keeps it, and is named'
 
 test('a group that somebody placed and made the objective is still the objective under its new number', () => {
   const bare = real({ players: { flights: [TEAM[0]] } }), { x, y } = bare.meta.generator.summary.objective;
-  const depot = { side: 'red', country: 'CJTF Red', name: 'Le dépôt', pos: { x: x + 4000, y }, units: [{ type: 'Ural-375' }] };
+  const depot = { side: 'red', country: 'CJTF Red', name: 'Le dépôt', pos: clearNear({ x: x + 4000, y }), units: [{ type: 'Ural-375' }] };
   const mission = apply(bare, [{ op: 'add_group', input: depot }, { op: 'set_objective', input: { groupId: '$0.groupId' } }], terrain);
   const { state } = train(mission, { around: 'same' }), { id } = named(state, 'Le dépôt');
   assert.notEqual(id, named(mission, 'Le dépôt').id);
