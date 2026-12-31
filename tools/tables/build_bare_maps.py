@@ -1,12 +1,14 @@
 """Makes data/tables/bare_maps.json: the maps of DCS whose ground we do not have, with their airfields, their stands and their sea; and the
 open sea of those that have a terrain file, whose tiles do not go as far.
 
-    python3 -B tools/tables/build_bare_maps.py --pydcs FOLDER --mission-plan CLONE [--check]
+    python3 -B tools/tables/build_bare_maps.py --pydcs FOLDER --retribution FOLDER --mission-plan CLONE [--check]
 
 FOLDER holds the package `dcs` of pydcs 1.0.0 (LGPL-3.0-or-later), which needs pyproj: airfields, runways, stands, first view and bullseyes.
 CLONE is a checkout of DCS Mission Plan: `data/coast.json` (the 1:10m coastline of Natural Earth, public domain; for Syria, the edge of the
 sea of DCS World) and `data/parkings.json`, whose stands of these maps were taken from pydcs too: the two must say the same, or nothing is
 written.
+The second source is for the maps whose projection pydcs does not have: --retribution is a checkout of dcs-retribution/pydcs (LGPL-3.0),
+https://github.com/dcs-retribution/pydcs at commit 4d09061161ab4ad232588a49cc867e3f852b7544. Mission Plan has no stands of these maps.
 Needs numpy and scipy. The same input always gives the same bytes; --check fails if the table in the repository is not those bytes.
 """
 
@@ -29,7 +31,9 @@ NOTE = (
     'before. sea null: no coast on this map, it is all land. seas: the open sea of the maps that have a terrain file, w or s only, with '
     'its `source` when the page has to tell it. '
     'From pydcs 1.0.0 (LGPL-3.0-or-later); the sea, from the 1:10m coastline of Natural Earth (public domain), that of Syria from '
-    'DCS World.'
+    'DCS World. '
+    'Iraq and MarianaIslandsWWII: airfields, runways, stands, view and bullseyes from dcs-retribution/pydcs (LGPL-3.0), commit '
+    '4d09061161ab4ad232588a49cc867e3f852b7544.'
 )
 
 # the class of pydcs, by the name that a mission file gives to the map
@@ -37,6 +41,10 @@ MAPS = {
     'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola', 'MarianaIslands': 'MarianaIslands', 'Nevada': 'Nevada',
     'Normandy': 'Normandy', 'PersianGulf': 'PersianGulf', 'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
 }
+# those of dcs-retribution/pydcs
+RETRIBUTION = {'Iraq': 'Iraq', 'MarianaIslandsWWII': 'MarianaIslandsWWII'}
+# a map that shares the coast of another
+SAME_COAST = {'MarianaIslandsWWII': 'MarianaIslands'}
 # those that have a terrain file
 SEAS = {'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'Syria': 'Syria'}
 # what Mission Plan kept of the coast of each map: south, west, north, east (tools/gen_coast.py)
@@ -44,6 +52,7 @@ FRAMES = {
     'Caucasus': (40, 36, 46.5, 46.5), 'Falklands': (-56, -68, -48, -54), 'GermanyCW': (47.5, 4.5, 56.5, 17.7), 'Kola': (64, 14, 71.5, 42),
     'MarianaIslands': (12.5, 143, 21, 147.5), 'Normandy': (48, -3.5, 51.8, 3.5), 'PersianGulf': (22.5, 50.5, 30.5, 60.5),
     'SinaiMap': (27, 29, 32.5, 36.5), 'TheChannel': (49.5, -0.5, 51.8, 3.5),
+    'Iraq': (28.5, 38, 38, 49), 'MarianaIslandsWWII': (12.5, 143, 21, 147.5),
 }
 SAME_M = 0.02                       # Mission Plan rounds to a centimetre
 CELL_M = 2000
@@ -62,6 +71,18 @@ def of_pydcs(folder, maps=MAPS):
     sys.path.insert(0, str(folder))
     from dcs import terrain
     return {name: getattr(terrain, kind)() for name, kind in maps.items()}
+
+
+def of_retribution(folder, maps=RETRIBUTION):
+    """The same from dcs-retribution/pydcs, whose package is called `dcs` too: the other is set aside meanwhile."""
+    ours = lambda: {key: sys.modules.pop(key) for key in list(sys.modules) if key == 'dcs' or key.startswith('dcs.')}
+    before = ours()
+    try:
+        return of_pydcs(folder, maps)
+    finally:
+        sys.path.remove(str(folder))
+        ours()
+        sys.modules.update(before)
 
 
 def frame_of(name, lines):
@@ -197,19 +218,24 @@ def packed_rows(kinds):
         before = text
 
 
-def table(terrains, seas, plan):
+def table(terrains, others, seas, plan):
     read = lambda name: json.loads((plan / 'data' / name).read_text(encoding='utf-8'))
     theirs, coast = read('parkings.json')['theatres'], read('coast.json')['lines']
     ports = {name: sorted(terrain.airports.values(), key=lambda port: port.id) for name, terrain in terrains.items()}
-    kinds = sorted({kind_of(stand) for some in ports.values() for port in some for stand in port.parking_slots})
+    kinds_in = lambda some: {kind_of(stand) for each in some for port in each for stand in port.parking_slots}
+    kinds = sorted(kinds_in(ports.values()))
+    ports.update({name: sorted(terrain.airports.values(), key=lambda port: port.id) for name, terrain in others.items()})
+    kinds += sorted(kinds_in(ports[name] for name in others) - set(kinds))     # at the end: the stands of the others keep their numbers
     maps = {}
-    for name, terrain in terrains.items():
-        same_as_mission_plan(name, ports[name], theirs[name])
+    for name, terrain in {**terrains, **others}.items():
+        if name not in others:
+            same_as_mission_plan(name, ports[name], theirs[name])
         print('%s: %d airfields, %d stands' % (name, len(ports[name]), sum(len(port.parking_slots) for port in ports[name])))
-        if (name in FRAMES) != (name in coast):
+        its_coast = SAME_COAST.get(name, name)
+        if (name in FRAMES) != (its_coast in coast):
             sys.exit('%s: a frame without a coast, or a coast without its frame' % name)
         maps[name] = {
-            'sea': sea_of(terrain, FRAMES[name], coast[name], ports[name]) if name in FRAMES else None,
+            'sea': sea_of(terrain, FRAMES[name], coast[its_coast], ports[name]) if name in FRAMES else None,
             'airports': {str(port.id): [round(port.position.x, 1), round(port.position.y, 1), [runway.name for runway in port.runways],
                                         packed_stands(port, kinds)] for port in ports[name]},
         }
@@ -235,10 +261,12 @@ def text_of(content):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--pydcs', type=Path, required=True)
+    parser.add_argument('--retribution', type=Path, required=True)
     parser.add_argument('--mission-plan', type=Path, required=True)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    path, text = TABLES / 'bare_maps.json', text_of(table(of_pydcs(args.pydcs), of_pydcs(args.pydcs, SEAS), args.mission_plan))
+    path, text = TABLES / 'bare_maps.json', text_of(table(
+        of_pydcs(args.pydcs), of_retribution(args.retribution), of_pydcs(args.pydcs, SEAS), args.mission_plan))
     if not args.check:
         path.write_text(text, encoding='utf-8')
         print('%s %d bytes' % (path.name, len(text.encode())))

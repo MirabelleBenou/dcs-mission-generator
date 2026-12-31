@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import { distance } from '../../../src/core/geo.js';
+import { loadTables } from '../../../src/core/tables.js';
 import { fromLatLon, hasProjection, mgrsOf, squareOf, toLatLon } from '../../../src/export/projection.js';
+import { bareTerrain } from '../../../src/terrain/bare.js';
 
 /** Points as the code of Mission Plan gives them: theatre, x, y, latitude, longitude, MGRS. */
 const POINTS = JSON.parse(fs.readFileSync(new URL('./mission_plan_points.json', import.meta.url), 'utf8'));
@@ -16,7 +19,26 @@ test('a point has the same latitude, longitude and MGRS as in Mission Plan, on e
     assert.ok(Math.hypot(back.x - x, back.y - y) < 0.1, `${theatre}: and back`);
     assert.equal(mgrsOf(theatre, { x, y }), mgrs);
   }
-  assert.ok(new Set(POINTS.map(([theatre]) => theatre)).size === 12 && !hasProjection('Iraq'));
+  assert.ok(new Set(POINTS.map(([theatre]) => theatre)).size === 12 && !hasProjection('Nowhere'));
+});
+
+/** Public coordinates of real airfields (degrees). DCS does not put its point where they put theirs: 2 km of room. */
+const REAL = [
+  ['Iraq', 'Baghdad International Airport', 33.2625, 44.2346],
+  ['Iraq', 'Balad Airbase', 33.9402, 44.3616],
+  ['Iraq', 'Al-Taquddum Airport', 33.3381, 43.5971],
+  ['MarianaIslandsWWII', 'Isley', 15.119, 145.7294],
+  ['MarianaIslandsWWII', 'Ushi', 15.07, 145.6387],
+  ['MarianaIslandsWWII', 'Agana', 13.4834, 144.796],
+];
+
+test('the airfields of Iraq and of the Marianas of 1944 are where the real ones are', () => {
+  const tables = loadTables();
+  for (const [theatre, name, lat, lon] of REAL) {
+    const airfield = bareTerrain(theatre, tables).airfields.find((one) => one.name === name);
+    const off = distance(airfield, fromLatLon(theatre, { lat, lon }));
+    assert.ok(off < 2000, `${theatre}, ${name}: ${off} m`);
+  }
 });
 
 test('every point of a square of one kilometre is told as the middle of the square', () => {

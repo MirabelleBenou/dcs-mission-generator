@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- **Iraq and the Marianas of 1944** open, without their ground, like the nine others: 31 airfields and 1,909 parking stands, and the open
+  sea. Their projections, airfields and stands come from **dcs-retribution/pydcs** (LGPL-3.0).
 - The briefing tells hostile armed ships and missile batteries that are under way, with their course and speed; a carrier is told as
   an aircraft carrier, without its hull name, short of the « exact » level.
 - The 3D view opened from an overview goes to the objective, else to the largest group, and says so when there is nothing to see.
