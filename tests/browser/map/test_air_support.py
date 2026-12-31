@@ -41,6 +41,7 @@ def route_of(editor, group_id):
 def test_one_tap_puts_a_tanker_and_a_second_one_shows_the_other_end(editor):
     group_id = put(editor, 'tanker')
     first = route_of(editor, group_id)
+    assert 'axe 090°' in editor.message()          # nobody on the other side: to the east
     assert [round(first[1][axis]) for axis in 'xy'] == pytest.approx(FIELD, abs=60)
     # the terrain of the tests is a small one: the circuit is as long as it lets it be
     assert 5000 < ((first[2]['x'] - first[1]['x']) ** 2 + (first[2]['y'] - first[1]['y']) ** 2) ** .5 < 60001

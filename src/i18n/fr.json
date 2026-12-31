@@ -2791,7 +2791,7 @@
  "tool.support.first": "Touchez la carte : un bout du circuit.",
  "tool.support.other": "Touchez l’autre bout, ou gardez ce circuit.",
  "tool.support.done": "Garder ce circuit",
- "tool.support.placed": "Posé, le long du front.",
+ "tool.support.placed": "Posé : un circuit de {length}, axe {axis}°.",
  "tool.support.none": "Aucun pays de ce camp n’a un tel appareil.",
  "op.addSupport": "Appui aérien",
  "op.support": "Circuit",

@@ -11,6 +11,8 @@ import { button, message, segmented, select } from '../../kit.js';
 import { typeName } from '../../names.js';
 import { sayRefusal } from '../../refusals.js';
 import { usual } from '../../panels/usual.js';
+import { distanceText } from '../../units.js';
+import { bearing } from '../../words.js';
 import { setOption, sideField, tapText } from '../place.js';
 
 const IN_THE_AIR = 'air';
@@ -76,7 +78,8 @@ export const supportTool = {
     if (!result.ok) return void sayRefusal(result.error);
     setOption(app, 'placed', result.groupId);
     session.selection.set({ kind: 'group', id: result.groupId });
-    message(t('tool.support.placed'), { kind: 'done' });
+    const { lengthM, headingDeg } = result.support.circuit;
+    message(t('tool.support.placed', { length: distanceText(lengthM), axis: bearing(headingDeg) }), { kind: 'done' });
   },
 };
 

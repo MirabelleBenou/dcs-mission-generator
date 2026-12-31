@@ -2791,7 +2791,7 @@
  "tool.support.first": "Tap the map: one end of the circuit.",
  "tool.support.other": "Tap the other end, or keep this circuit.",
  "tool.support.done": "Keep this circuit",
- "tool.support.placed": "Placed, along the front.",
+ "tool.support.placed": "Placed: a circuit of {length}, axis {axis}°.",
  "tool.support.none": "No country of this side has such an aircraft.",
  "op.addSupport": "Air support",
  "op.support": "Circuit",
