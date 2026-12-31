@@ -3,14 +3,17 @@
  * are those of DCS Mission Plan (projection_block.py and the coordinates of build_route_planner.py): both programs name the same place.
  */
 
-/** By theatre: central meridian (degrees), false easting and false northing (metres). From pydcs (LGPL-3.0), through Mission Plan. */
-const THEATRES = {
+/** By theatre: central meridian (degrees), false easting and false northing (metres). From pydcs (LGPL-3.0), through Mission Plan; Iraq and
+ * MarianaIslandsWWII, from dcs-retribution/pydcs (LGPL-3.0, commit 4d09061). */
+export const PROJECTIONS = {
   Afghanistan: [63, -300150.0, -3759657.0],
   Caucasus: [33, -99516.9999999732, -4998114.999999984],
   Falklands: [-57, 147639.99999997593, 5815417.000000032],
   GermanyCW: [21, 35427.619999985734, -6061633.128000011],
+  Iraq: [45, 72290.00000004497, -3680057.0],
   Kola: [21, -62702.00000000087, -7543624.999999979],
   MarianaIslands: [147, 238417.99999989968, -1491840.000000048],
+  MarianaIslandsWWII: [147, 238417.99999989968, -1491840.000000048],
   Nevada: [-117, -193996.80999964548, -4410028.063999966],
   Normandy: [-3, -195526.00000000204, -5484812.999999951],
   PersianGulf: [57, 75755.99999999645, -2894933.0000000377],
@@ -73,20 +76,20 @@ function inverse({ north, east }, meridian) {
   return { lat: lat / RADIANS, lon: wrapped(meridian + Math.atan2(Math.sinh(eta1), Math.cos(xi1)) / RADIANS) };
 }
 
-/** Does the map have a known projection? Two maps of DCS have none: Iraq and the Marianas of 1944. */
+/** Does the map have a known projection? Every map of DCS that we know has one. */
 export function hasProjection(theatre) {
-  return Object.hasOwn(THEATRES, theatre);
+  return Object.hasOwn(PROJECTIONS, theatre);
 }
 
 /** @param {string} theatre @param {{ x: number, y: number }} point @returns {{ lat: number, lon: number }} degrees */
 export function toLatLon(theatre, { x, y }) {
-  const [meridian, falseEast, falseNorth] = THEATRES[theatre];
+  const [meridian, falseEast, falseNorth] = PROJECTIONS[theatre];
   return inverse({ north: x - falseNorth, east: y - falseEast }, meridian);
 }
 
 /** @param {string} theatre @param {{ lat: number, lon: number }} place @returns {{ x: number, y: number }} metres of the map */
 export function fromLatLon(theatre, place) {
-  const [meridian, falseEast, falseNorth] = THEATRES[theatre],
+  const [meridian, falseEast, falseNorth] = PROJECTIONS[theatre],
     { north, east } = forward(place, meridian);
   return { x: north + falseNorth, y: east + falseEast };
 }

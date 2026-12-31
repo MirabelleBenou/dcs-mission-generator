@@ -10,8 +10,17 @@ def test_it_opens_on_the_chosen_group_with_the_ground_of_dcs_and_the_map_on_it(p
     view.select('group', view.tanks)
     view.open()
     assert f'{int(GROUND_M)} m' in view.card().replace('\xa0', ' ')
-    assert '3 × T-72B' in view.card()
     assert view.text('view3d.lack.map') not in view.notes() and view.text('view3d.lack.relief.coarse') not in view.notes()
+
+
+def test_where_the_panel_is_out_of_sight_one_line_says_what_is_chosen_and_a_touch_says_the_rest(page_with):
+    view = page_with(390, 844, touch=True)
+    view.select('group', view.tanks)
+    view.open()
+    line = view.view.locator('.mg-3d-line')
+    assert 'Tanks' in line.inner_text() and f'{int(GROUND_M)} m' in line.inner_text().replace('\xa0', ' ')
+    assert line.bounding_box()['height'] < 50 and '3 × T-72B' not in line.inner_text()
+    assert '3 × T-72B' in view.card() and view.text('view3d.again.group') in view.card()
 
 
 def test_without_a_network_it_opens_and_says_what_is_missing(page_with):
@@ -39,7 +48,7 @@ def test_what_is_chosen_in_the_view_is_chosen_everywhere_and_the_other_way(page_
     view.select('group', view.truck)
     view.open()
     truck = view.units(view.truck)[0]['id']
-    view.view.locator('.mg-3d-card header button').click()
+    view.forget()
     assert view.chosen() is None
     for ref in ({'kind': 'group', 'id': view.truck}, {'kind': 'unit', 'id': truck}):
         view.still().click()                                      # the view still looks at the truck
@@ -68,7 +77,7 @@ def test_the_whole_comes_first_then_the_group_then_the_unit_and_escape_goes_back
     for step in (alone, whole):
         view.page.keyboard.press('Escape')
         assert view.chosen() == {**step, 'point': None}
-    assert view.text('view3d.again.site') in view.card()
+    assert view.in_hand().endswith('3 groupes')
     view.page.keyboard.press('Escape')
     assert view.chosen() is None and view.view.is_visible()
 
@@ -81,11 +90,10 @@ def test_on_a_phone_what_is_in_hand_is_above_the_card_and_the_scale(page_with):
     whole, scale = view.view.bounding_box(), view.view.locator('.mg-3d-ruler').bounding_box()['y']
     middle = whole['y'] + whole['height'] / 2
     seen = (whole['y'] + scale) / 2 - middle
-    view.view.locator('.mg-3d-card header button').click()
-    view.still().click(dy=seen)
+    view.forget().click(dy=seen)
     assert view.chosen() == truck, 'it was not in the middle of what they leave'
     # what the hand put lower, where they come back, comes up once it is chosen
-    view.view.locator('.mg-3d-card header button').click()
+    view.forget()
     x = whole['width'] / 2
     view.page.mouse.move(x, middle + seen)
     view.page.mouse.down(button='right')
@@ -107,7 +115,7 @@ def test_the_name_of_a_group_gives_it_back_when_one_of_its_units_is_in_hand(page
     name = view.view.locator('.mg-3d-label', has_text='Tanks')
     name.click()
     assert view.chosen() == {'kind': 'group', 'id': view.tanks, 'point': None, 'alone': False}
-    assert not name.is_visible() and view.text('view3d.again.group') in view.still().card()
+    assert not name.is_visible() and view.still().in_hand() == 'Tanks · 3 unités'
 
 
 def test_a_change_made_elsewhere_shows_at_once(page_with):
@@ -118,7 +126,7 @@ def test_a_change_made_elsewhere_shows_at_once(page_with):
     assert view.text('view3d.heading', heading='090°') in view.card()
     drawn = view.still().page.evaluate('window.drawn')
     view.run('delete_objects', refs=[{'kind': 'group', 'id': view.truck}])
-    assert view.text('view3d.touch') in view.card()
+    assert view.text('view3d.touch') in view.notes()
     assert view.still().page.evaluate('window.drawn') > drawn
     view.page.evaluate('missionGenerator.store.undo()')
     view.press('all')
@@ -130,11 +138,11 @@ def test_it_goes_where_the_chosen_thing_is_when_that_is_off_the_table(page_with)
     far = view.run('add_group', side='blue', country='USA', name='Far', pos={'x': FIELD[0] + 4000, 'y': FIELD[1]},
                    units=[{'type': 'M-1 Abrams'}])['groupId']
     view.open()
-    assert view.text('view3d.touch') in view.card()
+    assert view.text('view3d.touch') in view.notes()
     view.select('group', far)
-    view.page.wait_for_function("document.querySelector('.mg-3d-card h3')")
+    view.page.wait_for_function("document.querySelector('.mg-data-3d').textContent")
     view.ready()
-    assert 'Far' in view.card()
+    assert 'Far' in view.in_hand() and f'{int(GROUND_M)} m' in view.card().replace('\xa0', ' ')
 
 
 def test_from_a_unit_it_says_what_one_sees(page_with):
@@ -275,7 +283,7 @@ def test_in_another_language_it_is_written_again(page_with):
     view.select('group', view.tanks)
     view.open()
     view.page.evaluate("setLang('en')")
-    view.page.wait_for_function("document.querySelector('.mg-3d-card').textContent.includes('From the unit')")
-    assert 'Tap again: a single unit.' in view.card()
+    view.page.wait_for_function("document.querySelector('[name=\"view3d.unit\"]').title === 'From the unit'")
+    assert view.in_hand() == 'Tanks · 3 units'
     view.select('unit', view.units(view.tanks)[0]['id'])
     assert 'unit 1 of 3' in view.card()

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Makes the tables of data/tables/ that the core reads: countries, vehicles, aircraft, statics, theatres, airfields.
 
-    python3 tools/tables/build_tables.py --mission-tools <clone> --mission-plan <clone> --pydcs <folder> --study <folder> [--check]
+    python3 tools/tables/build_tables.py --mission-tools <clone> --mission-plan <clone> --pydcs <folder> --study <folder>
+        --retribution <folder> [--check]
 
 <clone> are checkouts of DCS Mission Tools and DCS Mission Plan, where the origin of each value is written; --pydcs is the folder `dcs`
-of pydcs 1.0.0 (LGPL-3.0-or-later), read as text but for its maps, which need pyproj; --study holds the study of the units:
+of pydcs 1.0.0 (LGPL-3.0-or-later), read as text but for its maps, which need pyproj; --retribution is a checkout of
+dcs-retribution/pydcs (see build_bare_maps.py); --study holds the study of the units:
 annees_service.json (the names) and statiques_cibles.json (the buildings).
 The same input always gives the same bytes; --check fails if the tables in the repository are not those bytes.
 """
@@ -213,15 +215,17 @@ def statics(study):
     }
 
 
-def bare_theatres(plan, pydcs):
-    """The maps without a terrain file: the first view and the bullseyes are those of pydcs, which has them from the editor of DCS."""
-    from build_bare_maps import of_pydcs
+def bare_theatres(plan, pydcs, retribution):
+    """The maps without a terrain file: the first view and the bullseyes are those of pydcs, which has them from the editor of DCS;
+    Iraq and the Marianas of 1944, those of dcs-retribution/pydcs."""
+    from build_bare_maps import of_pydcs, of_retribution
     known, table = read(plan / 'data/parkings.json')['theatres'], {}
     whole = lambda value: round(value, 2) if value % 1 else int(value)
-    for name, terrain in of_pydcs(pydcs.parent).items():
+    for name, terrain in {**of_pydcs(pydcs.parent), **of_retribution(retribution)}.items():
         view = terrain.map_view_default
+        ports = [(a[0], a[1]) for a in known[name]] if name in known else [(a.id, a.name) for a in terrain.airports.values()]
         table[name] = {
-            'airports': {str(a[0]): a[1] for a in sorted(known[name], key=lambda a: a[0])},
+            'airports': {str(number): its_name for number, its_name in sorted(ports)},
             'view': {'x': round(view.position.x), 'y': round(view.position.y), 'zoom': view.zoom},
             'bullseyes': {side: {axis: whole(value) for axis, value in place.items()}
                           for side, place in (('blue', terrain.bullseye_blue), ('red', terrain.bullseye_red))},
@@ -229,7 +233,7 @@ def bare_theatres(plan, pydcs):
     return table
 
 
-def theatres(plan, pydcs):
+def theatres(plan, pydcs, retribution):
     known = read(plan / 'data/parkings.json')['theatres']
     table = {}
     for name, ours in our.THEATRES.items():
@@ -243,10 +247,11 @@ def theatres(plan, pydcs):
         }
     return {
         'note': 'What a new mission needs to know of a map: its airfields by DCS id, the first view and the two bullseyes (an airfield '
-        'of each side; for the maps of bare_maps.json, the view and the bullseyes that pydcs has from the editor). '
+        'of each side; for the maps of bare_maps.json, the view and the bullseyes that pydcs has from the editor, '
+        'and for Iraq and MarianaIslandsWWII dcs-retribution/pydcs, commit 4d09061). '
         'front: the line that parts the two sides, where a map has one, from edge to edge; the side of the red '
         'bullseye is red.',
-        'theatres': {**table, **bare_theatres(plan, pydcs)},
+        'theatres': {**table, **bare_theatres(plan, pydcs, retribution)},
     }
 
 
@@ -286,7 +291,8 @@ def text_of(table):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ('--mission-tools', '--mission-plan', '--pydcs', '--study'):
+    options = ('--mission-tools', '--mission-plan', '--pydcs', '--retribution', '--study')
+    for name in options:
         parser.add_argument(name, type=Path, required=True)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
@@ -296,7 +302,7 @@ def main():
         'vehicles': vehicles(tools, study),
         'aircraft': aircraft(tools, plan, args.pydcs),
         'statics': statics(study),
-        'theatres': theatres(plan, args.pydcs),
+        'theatres': theatres(plan, args.pydcs, args.retribution),
         'airfields': airfields(plan),
     }
     stale = []

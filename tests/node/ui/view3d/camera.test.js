@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AHEAD_M, Camera } from '../../../../src/ui/view3d/camera.js';
-import { Ground } from '../../../../src/ui/view3d/ground.js';
+import { Camera } from '../../../../src/ui/view3d/camera.js';
+import { Ground, Piece, TABLE_M, piecesUnder } from '../../../../src/ui/view3d/ground.js';
 import { length, minus } from '../../../../src/ui/view3d/vectors.js';
 
 const near = (a, b, within = 0.01) => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`);
@@ -70,54 +70,95 @@ test('from a unit, the eye is above it and looks along its heading; from a fligh
   }
 });
 
-test('the hand never takes the eye under the ground, nor what it looks at further than the next table', () => {
+test('the hand never takes the eye under the ground, and the table is always around what one looks at', () => {
   const camera = cameraOn();
   for (let i = 0; i < 300; i++) {
     camera[['turn', 'slide'][i % 2]]((i * 37) % 200 - 60, (i * 53) % 160 - 110);
     camera.zoom(i % 3 ? 0.9 : 1.2, [300, 300]);
-    const { eye } = camera.compute(0), { x, z } = camera.orbit;
-    assert.ok(Math.max(Math.abs(x), Math.abs(z)) <= 1500 + AHEAD_M + 1e-6);
-    if (hills.table.holds(eye[0], eye[2])) assert.ok(eye[1] >= hills.heightAt(eye[0], eye[2]) + 1.99);
+    const { eye, target } = camera.compute(0), { table } = hills;
+    assert.deepEqual([table.x, table.z], [target[0], target[2]]);
+    if (table.holds(eye[0], eye[2])) assert.ok(eye[1] >= hills.heightAt(eye[0], eye[2]) + 1.99);
   }
 });
 
-test('what slides stays under the finger, on hills as on flat ground', () => {
+test('what slides stays under the finger, on hills as on flat ground, for five kilometres', () => {
   const flat = new Ground({ heightOf: () => 80, quality: () => 'fine' });
-  for (const [ground, within] of [[flat, 0.01], [hills, 25]]) {
-    const camera = new Camera({ ground, calm: () => true });
-    camera.resize(1000, 600);
-    camera.compute(0);
-    camera.zoom(0.3);
-    const { eye } = camera.compute(0), finger = [620, 400], way = camera.ray(finger), metres = camera.hitGround(way);
-    const spot = eye.map((value, axis) => value + metres * way[axis]);
-    for (let i = 1; i <= 10; i++) {
-      camera.slide(-12, -9, [finger[0] - 12 * i, finger[1] - 9 * i]);
+  for (const ground of [flat, hills]) {
+    for (const closer of [1, 0.3, 0.06]) {
+      const camera = new Camera({ ground, calm: () => true });
+      camera.resize(1000, 600);
       camera.compute(0);
+      camera.zoom(closer);
+      camera.compute(0);
+      for (let gone = 0; gone < 5000;) {
+        const finger = [620, 330], from = camera.orbit.x, way = camera.ray(finger), metres = camera.hitGround(way);
+        const spot = camera.frame.eye.map((value, axis) => value + metres * way[axis]);
+        camera.grab(finger);
+        for (let i = 1; i <= 20; i++) {
+          camera.carry([finger[0] - 12 * i, finger[1] - 3 * i]);
+          camera.compute(0);
+          const [x, y] = camera.toScreen(spot);
+          near(x, finger[0] - 12 * i, 0.1);
+          near(y, finger[1] - 3 * i, 0.1);
+        }
+        gone += Math.abs(camera.orbit.x - from);
+      }
     }
-    const [x, y] = camera.toScreen(spot);
-    near(x, 500, within);
-    near(y, 310, within);
   }
 });
 
-test('the table comes along once one has slid far enough, and nothing moves in the picture', () => {
-  const camera = cameraOn(unitAt(0, 0)), heightOf = (x, z) => 60 + 40 * Math.sin(x / 300) + 20 * Math.cos(z / 200);
-  assert.equal(camera.strayed(), null);
-  camera.seeAll();
-  assert.equal(camera.strayed(), null, 'seen whole, the table stays until a hand slides it');
+test('a piece of ground that comes moves neither the eye nor the table', () => {
+  const heightOf = (x, z) => 60 + 40 * Math.sin(x / 300) + 20 * Math.cos(z / 200), ground = new Ground({ heightOf, quality: () => 'fine' });
+  const camera = new Camera({ ground, calm: () => true });
+  camera.resize(1000, 600);
   camera.compute(0);
-  while (!camera.strayed()) {
-    camera.slide(-40, 0);
+  while (camera.orbit.x < TABLE_M) {
+    camera.slide(-60, 0);
     camera.compute(0);
   }
-  const by = camera.strayed(), spot = [by.x + 100, hills.heightAt(by.x + 100, by.z - 50), by.z - 50], before = camera.toScreen(spot);
-  assert.ok(by.x % 125 === 0 && by.z % 125 === 0 && Math.max(Math.abs(by.x), Math.abs(by.z)) >= 300);
-  const next = new Ground({ heightOf: (x, z) => heightOf(x + by.x, z + by.z), quality: () => 'fine' });
-  camera.changeTable(next, [-by.x, hills.baseM - next.baseM, -by.z]);
+  const { eye, target, matrix } = camera.compute(0), { x, z } = ground.table;
+  const spot = { x: 3375, z: 375 }, piece = new Piece(heightOf, [spot.x, spot.z]), before = ground.heightAt(spot.x + 60, spot.z + 60);
+  piece.lower(ground.baseM);
+  const { key } = piecesUnder(spot.x, spot.z, 1)[0];
+  ground.pieces.set(key, piece);
+  assert.notEqual(ground.heightAt(spot.x + 60, spot.z + 60), before, 'it is there');
+  assert.deepEqual(camera.compute(0).eye, eye);
+  assert.deepEqual(camera.frame.target, target);
+  assert.deepEqual(camera.frame.matrix, matrix);
+  assert.deepEqual([ground.table.x, ground.table.z], [x, z]);
+});
+
+test('words that come over the picture leave the ground where it is, and one goes on turning around the middle of the rest', () => {
+  const camera = cameraOn(unitAt(200, 100)), spotAt = pixel => {
+    const way = camera.ray(pixel), metres = camera.hitGround(way);
+    return camera.frame.eye.map((value, axis) => value + metres * way[axis]);
+  };
+  camera.zoom(0.3);
   camera.compute(0);
-  const after = camera.toScreen([100, next.heightAt(100, -50), -50]);
-  before.forEach((value, i) => near(after[i], value, 0.5));
-  assert.equal(camera.strayed(), null);
+  const middle = spotAt([500, 300]);
+  camera.leave(60);
+  camera.compute(0);
+  [500, 300].forEach((value, i) => near(camera.toScreen(middle)[i], value, 0.1));
+  const { target } = camera.frame;
+  [500, 240].forEach((value, i) => near(camera.toScreen(target)[i], value, 0.1));
+  camera.turn(200, 20);
+  camera.compute(0);
+  [500, 240].forEach((value, i) => near(camera.toScreen(target)[i], value, 0.1));
+});
+
+test('the whole table is in the picture, its middle in the middle of what the words leave', () => {
+  for (const [size, lift] of [[[790, 590], 60], [[390, 690], 90], [[1024, 640], 0], [[740, 300], 20]]) {
+    const camera = cameraOn(null, size);
+    camera.lift = lift;
+    camera.seeAll();
+    const { target } = camera.compute(0), [x, y] = camera.toScreen(target);
+    near(x, size[0] / 2);
+    near(y, size[1] / 2 - lift);
+    for (const [east, south] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const [across, down] = camera.toScreen([target[0] + east * TABLE_M / 2, target[1], target[2] + south * TABLE_M / 2]);
+      assert.ok(across > 0 && across < size[0] && down > 0 && down < size[1], `${size}: ${across} ${down}`);
+    }
+  }
 });
 
 test('coming closer keeps the ground that is under the finger', () => {
@@ -128,8 +169,8 @@ test('coming closer keeps the ground that is under the finger', () => {
     camera.compute(0);
   }
   const [x, y] = camera.toScreen(spot);
-  near(x, finger[0], 12);
-  near(y, finger[1], 12);
+  near(x, finger[0], 0.1);
+  near(y, finger[1], 0.1);
 });
 
 test('a journey starts where the eye is and ends where it goes; a hand stops it', () => {
@@ -144,7 +185,9 @@ test('a journey starts where the eye is and ends where it goes; a hand stops it'
   near(length(minus(camera.compute(9000).eye, after)), 0);
   camera.go(() => camera.seeAll(), 9000, 500);
   camera.settle();
-  near(length(minus(camera.compute(9001).eye, before)), 0);
+  const there = camera.compute(9001).eye;
+  assert.ok(length(minus(there, after)) > 10);
+  near(length(minus(camera.compute(9400).eye, there)), 0);
 });
 
 test('from afar a unit is drawn twice its size at most, and at its size outdoors', () => {

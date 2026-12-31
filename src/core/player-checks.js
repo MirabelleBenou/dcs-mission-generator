@@ -297,9 +297,12 @@ export function tooMuchThreat(ctx) {
     const met = metBy(ctx, enemies, own).filter(({ points }) => points > 0),
       { strangers, flights } = unjudged(ctx, own, enemies, met);
     if (flights.length) return [...flights, ...strangers];
-    const points = Math.round(met.reduce((sum, arms) => sum + arms.points, 0)),
+    const sum = (arms) => Math.round(arms.reduce((total, { points }) => total + points, 0)),
+      points = sum(met.filter(({ group }) => group.category !== 'ship')),
+      atSea = sum(met.filter(({ group }) => group.category === 'ship')),
       budget = threatBudget(typesOf(withTheirs(state, own)), {}, level, tables);
-    return points > budget ? [{ params: { points, budget }, refs: met.map(({ group }) => groupRef(group)) }] : strangers;
+    const params = { points, budget, ...(atSea && { why: 'atSea', atSea }) };
+    return points + atSea > budget ? [{ params, refs: met.map(({ group }) => groupRef(group)) }] : strangers;
   });
 }
 

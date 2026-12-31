@@ -85,6 +85,7 @@ function groupOptions(app, chosen, group) {
     tapText(locked ? t('choose.locked') : textFor(session.store.state, chosen, held, addPoints)),
     locked && button({ label: t('lock.off'), icon: 'lock', name: 'choose-lock', pressed: true,
       onClick: () => lock(session, [group.id], false) }),
+    app.in3d?.fromUnit,
     !addPoints && counted && more > 1 && counter(session, group.units.length, more),
     !addPoints && !locked && onMap && baseButton(app, group, point),
     point > 0 && button({ label: t('choose.removePoint'), name: 'choose-point', onClick: () => removePoint(session, chosen) }),

@@ -38,7 +38,7 @@ def every_screen(page):
 def test_the_page_opens_on_syria_and_says_that_the_background_is_missing(open_page, server, from_server):
     page = open_page(address=server if from_server else None)
     assert page.title() == 'Mission Generator'
-    assert page.evaluate('[RPMM.state().theatre, document.querySelectorAll("#theatre option:enabled").length]') == ['Syria', 12]
+    assert page.evaluate('[RPMM.state().theatre, document.querySelectorAll("#theatre option:enabled").length]') == ['Syria', 14]
     centre = page.evaluate('RPMM.map().getCenter()')
     assert 33 < centre['lat'] < 37.5 and 32 < centre['lng'] < 41
     page.locator('#fallback', has_text='grille seule').wait_for()

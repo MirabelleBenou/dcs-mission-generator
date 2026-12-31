@@ -7,6 +7,8 @@
 .mg-3d * { box-sizing: border-box; }
 .mg-3d [hidden] { display: none !important; }
 .mg-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+/* what lies over the view is the view too for two fingers: the browser must not take them for itself */
+.mg-3d :is(.mg-3d-label, .mg-3d-ruler, .mg-3d-sight, .mg-3d-line, .mg-3d-refused) { touch-action: none; }
 .mg-3d canvas:active { cursor: grabbing; }
 .mg-3d canvas.mg-3d-hold { cursor: move; }
 .mg-3d :focus-visible { outline: 2px solid var(--mg-accent) !important; outline-offset: 2px; }
@@ -58,73 +60,74 @@ body:has(.mg-3d) #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-3d
 .mg-3d-commands > :nth-child(2) { grid-area: 1 / 1; }
 .mg-3d-commands > :nth-child(3) { grid-area: 1 / 2; }
 .mg-3d-commands .mg-button { width: 44px; padding: 0; background: var(--mg-surface); }
-/* the arrows around the compass, in a cross */
+/* the arrows, as on a keyboard */
 .mg-3d-pad { display: grid; grid-template-columns: repeat(3, 44px); grid-column: 1 / -1; gap: 2px; margin-top: 8px; touch-action: none; }
 .mg-3d-pad > :nth-child(1) { grid-column: 2; }
 .mg-3d-pad > :nth-child(2) { grid-column: 1; }
 .mg-3d-pad > :nth-child(2) svg { transform: rotate(-90deg); }
+.mg-3d-pad > :nth-child(3) svg { transform: rotate(180deg); }
 .mg-3d-pad > :nth-child(4) svg { transform: rotate(90deg); }
-.mg-3d-pad > :nth-child(5) { grid-column: 2; }
-.mg-3d-pad > :nth-child(5) svg { transform: rotate(180deg); }
 .mg-3d-commands .mg-button:disabled { opacity: 1; color: var(--mg-text-2); }
 .mg-3d .mg-button[aria-pressed="true"] { border-color: var(--mg-accent); color: var(--mg-accent); }
 .mg-3d-top { position: absolute; top: 12px; left: 12px; display: grid; justify-items: start; gap: 8px; max-width: calc(100% - 176px); }
 :is(.mg-3d-sight, .mg-3d-notes, .mg-3d-ruler, .mg-3d-card) {
-  margin: 0; padding: 7px 11px; border: 1px solid var(--mg-line); border-radius: var(--mg-radius); background: var(--mg-surface);
-  font-size: 13px;
+  margin: 0; border: 1px solid var(--mg-line); border-radius: var(--mg-radius); background: var(--mg-surface); font-size: 13px;
 }
-.mg-3d-notes { color: var(--mg-text-2); }
-.mg-3d-notes:empty { display: none; }
+.mg-3d-sight { padding: 7px 11px; }
+/* what is to be known of the view: an « i », and for a moment its words */
+.mg-3d-about { display: flex; align-items: flex-start; gap: 2px; }
+.mg-3d-about .mg-button { flex: none; width: 44px; padding: 0; background: var(--mg-surface); color: var(--mg-text-2); }
+.mg-3d-notes { max-width: 420px; padding: 7px 11px; color: var(--mg-text-2); }
+.mg-3d-notes.mg-3d-folded { display: none; }
 .mg-3d-bottom {
   position: absolute; right: 12px; bottom: calc(12px + var(--mg-tools-height, 0px)); left: 12px; display: flex;
-  align-items: flex-end; justify-content: space-between;
-  gap: 12px; pointer-events: none;
+  align-items: flex-end; justify-content: space-between; gap: 12px; pointer-events: none;
 }
 .mg-3d-bottom > * { pointer-events: auto; }
-.mg-3d-card { width: min(380px, 100%); padding: 12px 14px; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
-.mg-3d-card header { display: flex; align-items: center; gap: 10px; margin: -8px -10px 0 0; }
-.mg-3d-card h3 { flex: 1; min-width: 0; margin: 0; font: 500 16px/1.25 var(--f-ui); letter-spacing: 0; overflow-wrap: anywhere; }
-.mg-3d-card p { margin: 0 0 3px; }
-.mg-3d-card .mg-quiet { border-color: transparent; color: var(--mg-text-2); }
-.mg-3d-actions { display: grid; margin-top: 10px; }
-.mg-3d-actions .mg-button { min-width: 0; padding: 0 8px; }
-.mg-3d-ruler { flex: none; font-size: 12px; }
-.mg-3d-ruler b { display: block; font-weight: 700; }
-.mg-3d-ruler i { display: block; height: 6px; margin: 3px 0 4px; border: solid currentColor; border-width: 0 1.5px 1.5px; }
+/* what is chosen, on one line */
+.mg-3d-card { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; max-width: 480px; }
+.mg-3d-card .mg-3d-line {
+  display: flex; flex: 1 1 0; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 12px; border: 0; background: none;
+  color: var(--mg-text); font: 500 13px/1.3 var(--f-ui); text-align: left; white-space: nowrap; cursor: pointer;
+}
+.mg-3d-line b { flex: 0 1 auto; overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+.mg-3d-line > span:not(.mg-side) { flex: none; margin-left: auto; color: var(--mg-text-2); font-weight: 400; }
+.mg-3d-line svg { flex: none; }
+.mg-3d-line[aria-expanded="true"] { white-space: normal; }
+.mg-3d-card .mg-quiet { flex: none; border-color: transparent; color: var(--mg-text-2); }
+.mg-3d-more { flex: 1 1 100%; padding: 0 12px 10px; }
+.mg-3d-more p { margin: 0 0 3px; }
+/* the scale, on one line */
+.mg-3d-ruler {
+  display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; margin-left: auto;
+  padding: 5px 10px; font-size: 12px; white-space: nowrap;
+}
+.mg-3d-ruler b { font-weight: 700; }
+.mg-3d-ruler i { flex: none; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px; }
+.mg-3d-ruler span { overflow: hidden; text-overflow: ellipsis; color: var(--mg-text-2); }
 
 /* ---------- a narrow map ---------- */
-.mg-3d-narrow .mg-3d-bottom { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+.mg-3d-narrow .mg-3d-bottom { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
 /* as high before the first picture, which fills it, as after */
-.mg-3d-narrow .mg-3d-ruler { align-self: flex-start; min-height: 62px; }
-.mg-3d-narrow .mg-3d-card { width: auto; }
+.mg-3d-narrow .mg-3d-ruler { align-self: flex-start; max-width: 100%; min-height: 30px; margin: 0; }
+.mg-3d-narrow .mg-3d-card { max-width: none; }
+.mg-3d-narrow .mg-3d-line b { min-width: 6em; }
+.mg-3d-narrow .mg-3d-line > span:not(.mg-side) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* while one edits, the bar says what is in hand: the card keeps what it adds */
-body[data-mg-mode="edit"] :is(.mg-3d-narrow, .mg-3d-low) .mg-3d-card[data-about="nothing"] { display: none; }
-body[data-mg-mode="edit"] :is(.mg-3d-narrow, .mg-3d-low) .mg-3d-card[data-about="unit"] {
-  display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px;
-}
-body[data-mg-mode="edit"] :is(.mg-3d-narrow, .mg-3d-low) .mg-3d-card[data-about="unit"] {
-  & header { display: contents; }
-  & header button { order: 1; }
-  & :is(h3, p:not(.mg-3d-facts)) { display: none; }
-  & .mg-3d-facts { flex: 1; margin: 0; }
-  & .mg-3d-actions { flex: none; margin: 0; }
-}
+/* the line of the view already names what is in hand: the bar keeps what one does with it */
+.mapwrap:has(> .mg-3d-narrow .mg-3d-card:not([hidden])) > .mg-tools :is(.mg-tool-name, .mg-tool-text) { display: none; }
 
-/* ---------- a low one: the words go beside the card, not under it ---------- */
+/* ---------- a low one ---------- */
 /* all the commands in one line, the arrows with them */
 .mg-3d-low .mg-3d-commands { display: flex; direction: rtl; }
 .mg-3d-low .mg-3d-commands > * { direction: ltr; }
 .mg-3d-low .mg-3d-pad { display: flex; margin: 0 12px; }
-.mg-3d-low .mg-3d-top {
-  top: auto; right: 12px; bottom: calc(12px + var(--mg-tools-height, 0px)); left: min(404px, 60%); justify-items: end; max-width: none;
-}
+.mg-3d-low .mg-3d-top { max-width: 40%; }
+.mg-3d-low:has(.mg-3d-pad) .mg-3d-top { top: 62px; }
 .mapwrap:has(> .mg-3d-low) > .mg-tools .mg-tool-text:not(:only-child) { display: none; }
-.mg-3d-low .mg-3d-ruler { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 10px; }
-.mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: calc(54px + var(--mg-tools-height, 0px)); }
-@media (max-width: 800px) { .mg-3d-low:has(.mg-3d-ruler:not([hidden])) .mg-3d-top { bottom: calc(76px + var(--mg-tools-height, 0px)); } }
-.mg-3d-low .mg-3d-card { width: min(380px, calc(60% - 24px)); }
+.mg-3d-low .mg-3d-card { max-width: 60%; }
 
 /* ---------- a device that cannot draw it ---------- */
 .mg-3d-none :is(canvas, .mg-3d-bottom, .mg-3d-commands > :not(:first-child)) { display: none; }
 .mg-3d-none .mg-3d-top { top: 30%; right: 12px; justify-items: center; max-width: none; }
+.mg-3d-none .mg-3d-about .mg-button { display: none; }

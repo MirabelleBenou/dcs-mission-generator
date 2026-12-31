@@ -126,7 +126,7 @@ export class Editing {
     const { view, app } = this, { held, chosen, mates, place } = view;
     if (!this.isChoosing || !chosen || !canTurn(held.group) || isSiteLocked(app.store.state, held.group.id)) return null;
     const thing = held.level === 'unit' ? chosen.view : held.group, { x, z } = toView(place.centre, thing);
-    if (!mates.length) return null;
+    if (!mates.length || !view.camera.ground.table.holds(x, z)) return null;
     const [east, south, radiusM] = view.marks().ring, way = headingWay(thing.headingDeg), aside = [x - east, z - south];
     const along = aside[0] * way[0] + aside[1] * way[1], within = radiusM ** 2 - aside[0] ** 2 - aside[1] ** 2 + along ** 2;
     return { x, z, headingDeg: thing.headingDeg, outM: Math.max(0, Math.sqrt(Math.max(0, within)) - along) };
@@ -150,7 +150,7 @@ export class Editing {
   async showOffer(offer) {
     const { view, app: { session } } = this, { camera } = view;
     if (!offer || !this.isOn) return view.redraw();
-    if (!view.holds(offer.to)) await view.bring(offer.to);
+    if (!view.holds(offer.to)) await view.place.bring(toView(view.centre, offer.to));
     if (session.offer.get() !== offer || !this.isOn) return undefined;
     const spots = [offer.from, offer.to].map(point => {
       const { x, z } = toView(view.centre, point);

@@ -10,10 +10,14 @@ export function aircraftFacts(type, tables, category = 'plane') {
   return tables.threatWeights.aircraft[type] || { weight: DEFAULT_WEIGHT[category], category, cruiseKmh: DEFAULT_CRUISE[category] };
 }
 
+/** What a ship is worth by the reach of its weapons, from the longest: as a missile site of the same reach; less than 4 km, its guns. */
+const SHIP_POINTS = [[50000, 14], [10000, 8], [4000, 6], [1, 1]];
+const shipPoints = (rangeM = 0) => SHIP_POINTS.find(([from]) => rangeM >= from)?.[1] ?? 0;
+
 /** Threat points of a set of units at a level. */
 export function threatPoints(units, level, tables) {
   const { units: weights, skill } = tables.threatWeights;
-  const sum = units.reduce((total, u) => total + (weights[u.type] ? weights[u.type].points : 0), 0);
+  const sum = units.reduce((total, u) => total + (weights[u.type]?.points ?? shipPoints(tables.ships?.types[u.type]?.rangeM)), 0);
   return Math.max(0, Math.ceil(sum * skill[level] - EPSILON));
 }
 

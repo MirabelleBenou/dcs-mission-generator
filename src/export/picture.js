@@ -11,7 +11,8 @@
  *   }} PictureOptions  `attackers`: who goes for an objective that is only a place of the map, when no order says it; `side` if it is not
  *   given. The terrain gives names to places, and the altitude of the base, which commands its wind
  * @typedef {{ code: string, params: object, refs: { kind: string, id: number }[] }} Warning  for whoever makes the mission: never in a file
- * @typedef {{ system: import('./systems.js').System, count: number, places: Place[] }} Threat
+ * @typedef {{ system: import('./systems.js').System, count: number, places: Place[],
+ *   course: { headingDeg: number, speedKmh: number } | null }} Threat  those that stand, together; each group under way, alone
  * @typedef {{ thing: string, counts: Record<string, number>, models: { model: string, count: number }[], place: Place, moves: boolean,
  *   later: boolean, types: string[] }} Seen
  * @typedef {{ thing: string, system: string | null, airfield: string | null, place: Place, radiusM: number, moves: boolean, ours: boolean,
@@ -44,13 +45,13 @@
  *   `exact` alone; `fighters`: the types that may come, for `known` alone; `weather`: the one that everybody reads, as the mission has it,
  *   its lowest wind that of the sea; `onBase`: the same with the wind of the base of the players; `winds`: that of each base they leave
  */
-import { airbaseSides, briefing, clock, groupById, groups, rawGroup, weather } from '../core/views.js';
+import { airbaseSides, briefing, clock, groupById, groups, rawGroup, tasksAt, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
-import { distance, offset } from '../core/geo.js';
+import { distance, offset, headingTo } from '../core/geo.js';
 import { loadTables } from '../core/tables.js';
 import { inRanks, teamOf } from '../core/team.js';
 import { commonOf } from '../core/team-radio.js';
-import { surprisesOf } from '../core/triggers/surprises.js';
+import { heldOf, surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { isOnGround, playerFlights, routeOf } from './flights.js';
 import { carriersOf, withoutGuards } from './carriers.js';
@@ -80,6 +81,7 @@ const FRIENDS_M = 20000;
 const ON_AIRFIELD_M = 5000;
 /** The roles of what the generator places against the players. */
 const ENEMY_ROLES = ['objective', 'close', 'airDefence', 'patrol', 'fighters'];
+const CARRIER = { fr: 'porte-avions', en: 'Aircraft carrier' };
 const FIGHTER_TASKS = ['CAP', 'Intercept', 'Fighter Sweep', 'Escort'];
 /** The map of DCS also has the names of barracks, hotels and mosques: nobody finds his way by them. */
 const NOT_A_TOWN = new RegExp(
@@ -115,7 +117,11 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     side = found ?? 'blue',
     enemy = all.filter((g) => g.side === OTHER_SIDE[side] && !g.dead);
   const padAt = padsOf(all, side),
-    context = { state, tables, intel, theatre: state.theatre, terrain, padAt, surprises: surprisesIn(state, all) },
+    waits = waitingIn(state),
+    context = {
+      ...{ state, tables, intel, theatre: state.theatre, terrain, padAt, waits, held: heldOf(state) },
+      surprises: surprisesIn(state, all),
+    },
     isOurs = isObjectiveOurs(state, all, side, state.meta.generator?.order?.side ?? attackers ?? side),
     story = isOurs ? null : storyOf(state, all, side), // it is told from the side that attacks
     site = siteOf(context, all, side, { ours: isOurs, story }),
@@ -436,7 +442,9 @@ function isTold(context, group) {
   const { intel } = context;
   if (group.players) return false;
   if (intel !== 'known') return intel === 'exact';
-  if (!isOpen(context, group) || moves(group) || group.meta?.role === 'patrol') return false;
+  if (!isOpen(context, group) || group.meta?.role === 'patrol') return false;
+  // what a trigger halts, to let it go later, is not told with a route; else what moves is told if it waits, or if it is met far from there
+  if (moves(group) && (context.held.has(group.id) || (!context.waits(group) && !isToldUnderWay(group)))) return false;
   return isAircraft(group) ? isFighter(group) : isDefence(group);
 }
 
@@ -456,22 +464,50 @@ function surprisesIn(state, all) {
   return new Set(all.filter((g) => g.lateActivation || called.has(g.id) || together.has(placedAs(g))).map((g) => g.id));
 }
 
+/** What is under way is told when it can be met far from where it starts: armed ships, and missile batteries on the road. */
+const isToldUnderWay = (group) => group.category === 'ship' || systemsOfGroup(group).some(({ kind }) => kind === 'site');
+
+/** Does the group stand where it starts, whatever its route? Halted by a trigger, told to hold for ever, or leaving later. */
+function waitingIn(state) {
+  const held = heldOf(state),
+    isForEver = ({ task, enabled, until }) => task === 'hold' && enabled && !Object.keys(until ?? {}).length;
+  return ({ id, route }) => held.has(id) || route[0]?.etaS > 0 || tasksAt(state, id, 0).some(isForEver);
+}
 const isDefence = (group) => group.category !== 'static' && systemsOfGroup(group).length > 0;
 const isFighter = ({ meta, task }) => meta?.role === 'fighters' || FIGHTER_TASKS.includes(task);
 
-/** One entry per system, with each place where it stands. */
+/** One entry per system for those that stand, with each place; one for each group under way, with its own place and course. */
 function threatsOf(context, told) {
   const threats = new Map();
   for (const group of told) {
-    const place = placeOf(context, group);
-    for (const system of systemsOfGroup(group)) {
-      const threat = threats.get(system.id) ?? { system, count: 0, places: [] };
+    const place = placeOf(context, group),
+      course = moves(group) && !context.waits(group) ? courseOf(group) : null;
+    for (const found of systemsOfGroup(group)) {
+      const system = asTold(context, found),
+        key = course ? `${system.id} ${group.id}` : system.id;
+      const threat = threats.get(key) ?? { system, count: 0, places: [], course };
       threat.count += 1;
       if (!threat.places.some((p) => p.x === place.x && p.y === place.y)) threat.places.push({ x: place.x, y: place.y, mgrs: place.mgrs });
-      threats.set(system.id, threat);
+      threats.set(key, threat);
     }
   }
   return [...threats.values()].sort((a, b) => b.system.fireM - a.system.fireM || b.system.detectM - a.system.detectM);
+}
+
+/** Short of everything, a carrier is told as one: which hull it is, nobody knows. */
+function asTold({ intel, tables }, system) {
+  const isCarrier = system.kind === 'ship' && tables.ships.types[system.id.slice('ship-'.length)]?.family === 'aircraftCarrier';
+  return intel === 'known' && isCarrier ? { ...system, names: CARRIER } : system;
+}
+
+/** A shorter leg is a manoeuvre to get out, not yet a course. */
+const COURSE_LEG_M = 500;
+
+/** The course and the speed of what is under way, on its first leg that is long enough to say them. */
+function courseOf({ route }) {
+  const i = route.findIndex((point, k) => k > 0 && distance(route[k - 1], point) >= COURSE_LEG_M),
+    [from, to] = i > 0 ? [route[i - 1], route[i]] : [route[0], route.at(-1)];
+  return { headingDeg: headingTo(from, to), speedKmh: to.speedKmh };
 }
 
 /** The aircraft of some flights, by their usual names. */
@@ -480,13 +516,13 @@ function modelsOf(flights, tables) {
   return [...new Set(models)].map((model) => ({ model, count: models.filter((m) => m === model).length }));
 }
 
-function seenAs({ tables }, group, place) {
+function seenAs({ tables, waits }, group, place) {
   return {
     thing: thingOf(group, tables),
     counts: countsOf([group], tables),
     models: isAircraft(group) ? modelsOf([group], tables) : [],
     place,
-    moves: moves(group),
+    moves: moves(group) && !waits?.(group),
     later: group.lateActivation,
     types: typesOf([group]),
   };

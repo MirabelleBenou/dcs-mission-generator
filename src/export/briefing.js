@@ -343,9 +343,12 @@ function friendLines(picture, words, friends) {
 function enemyLines(picture, words) {
   const { intel, objective, threats, fighters } = picture;
   if (intel === 'none') return [['enemy.unknown', untoldText(picture, words)]];
+  const underWayOf = new Map(); // each group under way has a line of its own, numbered within its system
   const lines = threats.map((threat) => {
-    const row = threatRow(picture, words, threat);
-    return [`enemy.${threat.system.id}`, threatText(picture, words, threat), [row]];
+    const { system: { id }, course } = threat,
+      row = threatRow(picture, words, threat);
+    if (course) underWayOf.set(id, (underWayOf.get(id) ?? 0) + 1);
+    return [course ? `enemy.${id}.${underWayOf.get(id)}` : `enemy.${id}`, threatText(picture, words, threat), [row]];
   });
   if (objective?.defences.length)
     lines.unshift([
@@ -353,7 +356,8 @@ function enemyLines(picture, words) {
       words.say('enemy.onSite', { list: words.list(objective.defences.map((s) => reachText(words, s))) }),
       objective.defences.map((system) => onSiteRow(words, system)),
     ]);
-  if (!lines.length) lines.push(['enemy.quiet', words.say('enemy.quiet')]);
+  // short of everything, only what stands or is met far from its start is told: nothing may be said of what is not fixed
+  if (!lines.length) lines.push(['enemy.quiet', words.say(intel === 'known' ? 'enemy.quietFixed' : 'enemy.quiet')]);
   if (fighters.length) lines.push(['enemy.fighters', words.say('enemy.fighters', { list: words.list(fighters) })]);
   if (intel === 'known') return [...lines, ['enemy.untold', words.say('enemy.untold')]];
   return [...lines, ...seenLines(picture, words)];
@@ -368,6 +372,8 @@ function reachText(words, system) {
   return words.say('enemy.reach', { label, range: words.distance(system.fireM) });
 }
 
+const KNOT_KMH = 1.852;
+
 const rangeOf = (words, { kind, fireM, detectM }) => words.distance(kind === 'radar' ? detectM : fireM);
 
 /** The places of a system, the nearest to the objective first, as far as they are read; and how many are left. */
@@ -378,7 +384,19 @@ function placesToRead({ objective }, words, places) {
   return left > 0 ? [...names.slice(0, MOST_PLACES), words.say(`enemy.morePlaces.${words.plural(left)}`, { n: left })] : names;
 }
 
-function threatText(picture, words, { system, places }) {
+function threatText(picture, words, threat) {
+  const { system, course } = threat,
+    text = placedText(picture, words, threat);
+  return course ? `${text} ${words.say('enemy.underWay', { course: courseText(words, system, course) })}` : text;
+}
+
+const courseText = (words, { kind }, { headingDeg, speedKmh }) =>
+  words.say(`enemy.course.${kind === 'ship' ? 'sea' : 'land'}`, {
+    heading: words.heading(headingDeg),
+    speed: Math.round(kind === 'ship' ? speedKmh / KNOT_KMH : speedKmh),
+  });
+
+function placedText(picture, words, { system, places }) {
   const { kind } = system,
     label = labelIn(system, words.lang),
     range = rangeOf(words, system);
@@ -392,14 +410,16 @@ function threatText(picture, words, { system, places }) {
 }
 
 /** The same, in columns. @returns {Threat} */
-function threatRow(picture, words, { system, places }) {
+function threatRow(picture, words, { system, places, course }) {
   const { kind } = system,
     label = labelIn(system, words.lang),
     n = places.length,
     range = rangeOf(words, system);
   return inColumns(words, {
     label,
-    kind: words.say(`threat.${kind}.${n === 1 ? 'one' : 'many'}`, { n }),
+    kind: [words.say(`threat.${kind}.${n === 1 ? 'one' : 'many'}`, { n }), course ? courseText(words, system, course) : '']
+      .filter(Boolean)
+      .join(', '),
     range: kind === 'radar' ? words.say('threat.sees', { range }) : range,
     place: words.list(placesToRead(picture, words, places)),
     bearing: n === 1 ? bearingOf(picture, words, places[0]) : '',

@@ -44,7 +44,7 @@ export function groupPanel(app, generator) {
   const { state } = app.store, group = groupOfRef(state, app.session.selection.get()), { category } = group;
   const isFlight = category === 'plane' || category === 'helicopter';
   const far = isFlight && stillTooFar(state, () => checksOf(app));
-  return el('div', {}, backRow(app, group), about(group, state), far && farNotice(state, far, generator),
+  return el('div', {}, backRow(app, group), about(group, state, app.in3d?.facts), far && farNotice(state, far, generator),
     isFlight && timelineOfFlight(app, group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(reasonsOf(app.store, group))] }),
@@ -84,13 +84,14 @@ function levelText({ source, level }, drawn) {
   return source === 'generated' && drawn && level !== drawn ? t('group.lighter') : t(`level.${level}`).toLowerCase();
 }
 
-function about(group, { meta: { generator } }) {
+/** `facts`: what the view in 3D knows of its place. */
+function about(group, { meta: { generator } }, facts) {
   const source = { generated: 'group.source.generated', placed: 'group.source.placed' }[group.meta?.source] ?? 'group.source.file';
   const template = group.meta?.template && templateName(group.meta.template);
   const level = group.meta?.level && levelText(group.meta, generator?.order?.difficulty);
   return el('p', { class: 'mg-about' }, sideLabel(group.side), el('span', {}, t(source)),
     template && el('span', {}, level ? t('group.template', { template, level }) : template),
-      el('span', { class: 'mg-data' }, toMgrs(group)));
+      el('span', { class: 'mg-data' }, toMgrs(group)), facts);
 }
 
 // ---- side and country

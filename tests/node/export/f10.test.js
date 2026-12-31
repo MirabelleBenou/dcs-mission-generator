@@ -88,7 +88,7 @@ test('a layer is for whom it says, whatever the side that plays; one that says n
   assert.deepEqual([drawings.map(({ to }) => to), counts, left], [['blue', 'red', 'all'], { blue: 1, red: 1, all: 1, nobody: 4 }, []]);
   const inFile = (side) => layersFor(state, side).map(({ id, ...layer }) => [id, 'to' in layer]);
   assert.deepEqual([inFile('blue'), inFile('red')], [[['0', false], ['2', false]], [['1', false], ['2', false]]]);
-  assert.deepEqual(f10Drawings({ ...state, theatre: 'Iraq' }).drawings, [], 'a map without a projection');
+  assert.deepEqual(f10Drawings({ ...state, theatre: 'Nowhere' }).drawings, [], 'a map without a projection');
 });
 
 const LINE = { type: 'zone', kind: 'lines', color: '#ff0000' };

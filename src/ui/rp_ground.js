@@ -91,6 +91,9 @@ export async function pictureOfGround(centre, sideM, sizePx) {
   }
 }
 
+/** Is the map that is shown drawn anew for each picture? Then one large picture costs less than many small ones. */
+export const isDrawnWhole = () => isPaper(displayLayer());
+
 /** The layers of the map, from the coarsest to the finest, each put together before it is turned: no seam shows. */
 async function drawTiles(canvas, centre, sideM) {
   const pxPerM = canvas.width / sideM, atZero = pixelsAround(centre, 0, sideM / 2).north, context = canvas.getContext('2d');
@@ -119,8 +122,20 @@ async function drawTiles(canvas, centre, sideM) {
   return sheets.some(({ came }) => came);
 }
 
+const tiles = new Map(), MOST_TILES = 96;
+
+/** The last tiles are kept: pictures of ground that are side by side share most of theirs. */
+function tileImage(address) {
+  const image = tiles.get(address) ?? readTile(address);
+  tiles.delete(address);
+  tiles.set(address, image);
+  image.then(came => came ?? tiles.delete(address));
+  if (tiles.size > MOST_TILES) tiles.delete(tiles.keys().next().value);
+  return image;
+}
+
 /** A tile that a page may read again once it is drawn; null when it does not come. */
-async function tileImage(address) {
+async function readTile(address) {
   const image = Object.assign(new Image(), { crossOrigin: 'anonymous', src: address });
   try {
     await image.decode();
