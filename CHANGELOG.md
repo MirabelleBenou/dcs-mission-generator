@@ -14,6 +14,14 @@ Between two releases, the page shows its build number at the foot of the panel â
 ## Unreleased
 
 - **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
+- **Flights that work together find an airfield each**: the objective is drawn where every flight has one at hand, and no flight leaves from more than 200 km away when another airfield will do. Where airfields are few, as in the Caucasus, a session of an hour was too short for one team in four; it no longer is.
+- An attack that leaves from far away no longer comes over the helicopters: it takes the time to come from another side, even if it is home later, and the page says so.
+- A column that you keep from one draw to the next is met where it was, from the same base. It could be met too late, from an airfield much further away.
+- Three flights of the AI over the same objective each have their own way, one kilometre apart: two of them could share one.
+- An early warning radar always stands behind the objective, wherever the players come from in the end.
+- **Nobody is placed on a railway** any more: every unit of a draw is at least 15 m from the tracks.
+- **At the edges of a map where DCS only has bare ground** (the Crimea, Turkey and the steppe around the Caucasus), no objective is drawn; if you ask for one there, the page says why, and the 3D view says that no road or house is known.
+- A training around the same place takes another bridge or another runway when there is one within 10 km, and finds a place more often between the sea and the mountains.
 - The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
 
 ## MG-V0.6.0 â€” 2026-12-31

@@ -105,15 +105,22 @@ const NEXT = { afterS: 60, asideM: 1000 };
 export function oneAfterTheOther(flights, place) {
   const isSet = (f) => f.crew === 'players' || Boolean(f.fixed);
   let rank = flights.some(isSet) ? 1 : 0;
+  const taken = new Set();
   return flights.map((flight) => {
     if (isSet(flight)) return flight;
     const mine = rank++;
-    return mine ? { ...flight, route: aside(flight, mine, place), afterS: mine * NEXT.afterS } : flight;
+    if (!mine) return flight;
+    const { right, route } = aside(flight, mine, place, taken);
+    taken.add(right);
+    return { ...flight, route, afterS: mine * NEXT.afterS };
   });
 }
 
-/** The same way to the side, on the one where less reaches it; the same way when the map ends there, or the coast begins. */
-function aside({ route, category, kmh }, rank, { circles, terrain }) {
+/**
+ * The same way to the side, on the one where less reaches it, and where none of those before it goes; the same way when the map ends there,
+ * or the coast begins: `right`, how far to the right, is 0 then.
+ */
+function aside({ route, category, kmh }, rank, { circles, terrain }, taken) {
   const { points } = route;
   const key = points.findIndex((p) => p.name === 'OBJ');
   const metres = Math.ceil(rank / 2) * NEXT.asideM * (rank % 2 ? 1 : -1);
@@ -121,14 +128,17 @@ function aside({ route, category, kmh }, rank, { circles, terrain }) {
   const isGood = (moved) => moved.every((p) => terrain.ground(p) !== 'outside')
     && (category === 'plane' || terrain.ground(moved[key - 1]) !== 'water');
   const costOf = ({ ipSafe, exitSafe, avoidableM }) => (ipSafe ? 0 : 1) + (exitSafe ? 0 : 1) + avoidableM / CONCERNS_M;
-  return [metres, -metres]
-    .map((right) => points.map((p, i) => (isMoved(i) ? { ...p, ...offset(p, headingTo(points[i - 1], points[i + 1]), 0, right) } : p)))
-    .filter(isGood).map((moved) => {
-      const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60;
-      return { ...route, points: moved, ip: { x: moved[key - 1].x, y: moved[key - 1].y }, arrivalDeg: headingTo(moved[key], moved[key - 1]),
-        lengthM: pathLength(moved), minutes: minutesFor(moved), minutesToObjective: minutesFor(moved.slice(0, key + 1)),
-        ...safetyOf({ points: moved, key }, circles) };
-    }).sort((a, b) => costOf(a) - costOf(b))[0] ?? route;
+  const movedBy = (right) => points.map((p, i) => (
+    isMoved(i) ? { ...p, ...offset(p, headingTo(points[i - 1], points[i + 1]), 0, right) } : p));
+  const ways = [metres, -metres].map((right) => ({ right, moved: movedBy(right) })).filter(({ moved }) => isGood(moved))
+    .map(({ right, moved }) => {
+      const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60, { x, y } = moved[key - 1];
+      const measured = { lengthM: pathLength(moved), minutes: minutesFor(moved), minutesToObjective: minutesFor(moved.slice(0, key + 1)) };
+      return { right, route: { ...route, points: moved, ip: { x, y }, arrivalDeg: headingTo(moved[key], moved[key - 1]), ...measured,
+        ...safetyOf({ points: moved, key }, circles) } };
+    });
+  const isTaken = ({ right }) => Number(taken.has(right));
+  return ways.sort((a, b) => isTaken(a) - isTaken(b) || costOf(a.route) - costOf(b.route))[0] ?? { right: 0, route };
 }
 
 /** The key of a route over a place is that place; what leaves it is the next point. */

@@ -39,7 +39,8 @@ test('nobody whom the draw places on the ground stands on a railway', () => {
 });
 
 test('no objective is drawn where the map has no road that we know, and somebody who asks for one there is told why', () => {
-  const coverage = (p) => (p.x > 60000 ? 'none' : flatland.roads.coverage(p)), map = { ...flatland, roads: { ...flatland.roads, coverage } };
+  const coverage = (p) => (p.x > 60000 ? 'none' : flatland.roads.coverage(p));
+  const map = { ...flatland, roads: { ...flatland.roads, coverage } };
   const asks = (seed, near) => draw(orderWith({ seed, sessionMin: 180, objective: { near } }), { terrain: map, state: blank(), tables });
   for (const seed of SEEDS) {
     for (const { genre, kind } of kindsOf) {

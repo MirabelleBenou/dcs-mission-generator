@@ -51,16 +51,20 @@ export function placeDefence(random, world, scene, group) {
     const site = findSite(random, world, ring, here, { ...rules, around: true, accept: spares(ring) });
     if (site) return { ...site, template: ring, ring: true };
   }
-  const { fromCentre, behind, minM, maxM, spreadDeg, keptDeg = spreadDeg } = AREAS[sort];
+  const { fromCentre, behind, minM, maxM, spreadDeg, keptDeg } = AREAS[sort];
+  // behind friends who face the enemy, it is their line that counts, and not the way of the players
+  const isWide = !keptDeg || Boolean(objective.friends);
   const edge = fromCentre ? 0 : objective.radiusM;
   const outskirts = !fromCentre && world.terrain.ground(objective) === 'town' ? OUTSKIRTS_M : 0;
   const headingDeg = depthOf(objective) ?? (behind ? normalDeg(approach.arrivalDeg + 180) : approach.arrivalDeg);
   const area = { centre: objective, minM: edge + minM, maxM: edge + maxM + outskirts, headingDeg, spreadDeg };
-  for (const layout of random() < 0.5 ? ['A', 'B'] : ['B', 'A']) {
+  const layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
+  // what was refused on the sides is looked for again between them
+  for (const sector of isWide ? [area] : [area, { ...area, spreadDeg: keptDeg }]) for (const layout of layouts) {
     const template = resolve(layout);
     if (template.moving) continue;
-    const accept = (p) => spares(template)(p) && (keptDeg === spreadDeg || angleBetween(headingTo(objective, p), headingDeg) <= keptDeg);
-    const site = findSite(random, world, template, area, { ...rules, accept });
+    const accept = (p) => spares(template)(p) && (isWide || angleBetween(headingTo(objective, p), headingDeg) <= keptDeg);
+    const site = findSite(random, world, template, sector, { ...rules, accept });
     if (site) return { ...site, template };
   }
   return null;
