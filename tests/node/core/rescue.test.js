@@ -41,7 +41,8 @@ function fromHull(p, ship, type) {
 function judged({ ship: { units: [own, ...others], route }, guard }, until = route.at(-1).etaS) {
   const seen = { least: Infinity, most: 0, ahead: 0, behind: 0 }, first = placeAt(route, 0).deg;
   for (let t = 1; t < until; t++) {
-    const lead = placeAt(route, t), p = placeAt(guard.route, t), { ahead, metres } = fromHull(p, lead, own.type), by = rad(lead.deg - first);
+    const lead = placeAt(route, t), p = placeAt(guard.route, t), by = rad(lead.deg - first);
+    const { ahead, metres } = fromHull(p, lead, own.type);
     const near = others.flatMap(({ type, x, y }) => {
       const [dx, dy] = [x - own.x, y - own.y];
       return [[dx, dy], [dx * Math.cos(by) - dy * Math.sin(by), dx * Math.sin(by) + dy * Math.cos(by)]]

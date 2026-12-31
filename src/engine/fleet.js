@@ -2,16 +2,16 @@
  * The ship that the draw puts for the flights that are to leave from one, alone or with its group. It is looked for before anything else,
  * on the open sea, within reach of ground that the enemy may hold: the draw then finds it like any ship that the author would have put.
  */
-import { normalDeg, offset } from '../core/geo.js';
+import { distance, headingTo, normalDeg, offset, turn } from '../core/geo.js';
 import { windAtSea } from '../core/deck-wind.js';
 import { placesOnDeck } from '../core/deck-places.js';
 import { BASE_MARGIN_M } from '../core/limits.js';
-import { landOnLeg } from '../core/ground.js';
 import { deckTakes, shipInfo } from '../core/hulls.js';
 import { runOperation } from '../core/ops/registry.js';
 import { rescueTypes } from '../core/rescue.js';
 import { circleOf, covers } from '../core/threats.js';
 import { deckId } from './decks.js';
+import { coastOf } from './coast.js';
 import { angleBetween, travel } from './geometry.js';
 import { FAMILY_OF } from './kinds.js';
 import { countryOfShip, loneShips } from './lone_ships.js';
@@ -26,12 +26,15 @@ export const FLEET = 'fleet';
 const REACH_M = { helicopter: [20000, 80000], plane: [80000, 250000] };
 /** What the search keeps of it: the objective is then drawn around, and the ship sails. */
 const MARGIN_M = 5000;
-/** Nothing but water that far around it, wherever it sails: `[distance, how many ways it is looked at]`. */
-const OFF_SHORE = [[15000, 24], [10000, 12], [5000, 8]];
+/** Nothing but water that far around every ship of the group, all along its way. */
+const OFF_SHORE_M = 15000;
+/** A first look around a place, before the squares of the map are read one by one: `[distance, how many ways it is looked at]`. */
+const LOOKS = [[OFF_SHORE_M, 24], [10000, 12], [5000, 8]];
 const SEEN_FROM_M = 120000;
-const COAST_STEP_M = 4000;
-/** It sails to and fro along the coast, that far from where it was found. */
-const HALF_LEG_M = { helicopter: 10000, plane: 20000 };
+/** It sails to and fro along the coast, that far from where it was found; less where the sea has no room for it. */
+const HALF_LEG_M = { helicopter: [10000, 6000, 3000], plane: [20000, 12000, 6000] };
+/** It turns back in two corners to starboard, this far from each other: DCS was seen to turn a carrier by 90 degrees, in some 200 m. */
+const BACK_M = 1000;
 const PACE_KMH = { helicopter: 26, plane: 40 };
 /** Off the way of the coast, when the sea is not open along it. */
 const TURNS_DEG = [0, 20, -20, 40, -40, 70, -70];
@@ -117,9 +120,13 @@ function* begin(order, cleared, context, { random, worldOf }) {
   if (!aboard.size) return yield { ...plain, refused };
   if (kept) return yield { ...plain, order: from(kept.unitId), refused };
   const sort = taken.helicopter ? 'helicopter' : 'plane', reachM = REACH_M[sort];
+  const chosenOne = { template, wish, year };
   const run = (state, { op, input }) => runOperation({ state, terrain, tables }, op, input);
-  for (const place of seaPlaces(world, random, sort)) {
-    const operation = { op: 'place_template', input: fleetInput(world, { template, wish, year }, place) };
+  const north = fleetInput(world, chosenOne, { x: 0, y: 0, headingDeg: 0, route: [] });
+  const [{ pos: middle }, ...others] = north.groups.flatMap(({ units }) => units), around = others.map(({ pos }) => (
+    { x: pos.x - middle.x, y: pos.y - middle.y }));
+  for (const place of seaPlaces(world, random, sort, around)) {
+    const operation = { op: 'place_template', input: fleetInput(world, chosenOne, place) };
     const put = attempt(() => run(cleared.state, operation));
     if (!put) continue;
     const [unitId] = put.unitIds, { country } = operation.input;
@@ -151,42 +158,32 @@ function attempt(put) {
   }
 }
 
-/** Is it all water around there? */
-export const isOpenSea = (terrain, point) => terrain.ground(point) === 'water' && OFF_SHORE.every(([metres, ways]) => (
+/** Does it look like the open sea around there? */
+const looksOpen = (terrain, point) => terrain.ground(point) === 'water' && LOOKS.every(([metres, ways]) => (
   Array.from({ length: ways }, (_, i) => terrain.ground(travel(point, i * 360 / ways, metres)))
     .every((ground) => ground === 'water' || ground === 'outside')));
-
-/** The nearest land that is seen from there, by the way to it and how far it is; null when there is none. */
-function coastFrom(terrain, point) {
-  for (let metres = OFF_SHORE[0][0]; metres <= SEEN_FROM_M; metres += COAST_STEP_M) {
-    for (let deg = 0; deg < 360; deg += 15) {
-      const ground = terrain.ground(travel(point, deg, metres));
-      if (ground !== 'water' && ground !== 'outside') return { headingDeg: deg, metres };
-    }
-  }
-  return null;
-}
 
 /**
  * Places at sea, out of fire, from which there is ground of the enemy within reach, or what was asked; each with the way that its ship
  * sails, along the coast, against the wind first when it can.
+ * @param {{ x: number, y: number }[]} around  where the other ships of the group are, from the first one, as it heads north
  * @returns {Generator<{ x: number, y: number, headingDeg: number, route: object[], shoreM: number | null }>}
  */
-function* seaPlaces(world, random, sort) {
+function* seaPlaces(world, random, sort, around) {
   const { terrain, mission, line, players: { reach }, order } = world, [least, most] = REACH_M[sort], given = goalOf(world);
   const farM = Math.max(least + 2 * MARGIN_M, Math.min(most, reach.maxM)) - MARGIN_M;
   const isSafe = (p) => !mission.threats.some((t) => t.rangeM > 0 && covers(circleOf(t), p, BASE_MARGIN_M));
   const isGoal = (goal, from) => terrain.ground(goal) !== 'water' && isKnown(world, goal) && isOnEnemySide(world, goal, from);
   // a fight is on the line; anything else may be around any airfield
   const isFight = Boolean(line) && order.genre === 'support';
-  const around = isFight ? line.fightsFrom(terrain.airfields[0]) : terrain.airfields, withinM = isFight ? CONTACT_M[1] : FROM_AIRFIELD_M;
+  const near = isFight ? line.fightsFrom(terrain.airfields[0]) : terrain.airfields, withinM = isFight ? CONTACT_M[1] : FROM_AIRFIELD_M;
   let found = 0;
   for (let i = 0; i < TRIES && found < PLACES; i++) {
-    const goal = given ?? travel(around[Math.floor(random() * around.length)], random() * 360, random() * withinM);
+    const goal = given ?? travel(near[Math.floor(random() * near.length)], random() * 360, random() * withinM);
     const at = travel(goal, random() * 360, between(random, least + MARGIN_M, farM));
     if (terrain.ground(at) !== 'water' || !isOurs(line, at, order.side) || !(given || isGoal(goal, at))) continue;
-    if (!isSafe(at) || !isOpenSea(terrain, at)) continue;
-    const coast = coastFrom(terrain, at), way = sailingFrom(world, at, coast, sort);
+    if (!isSafe(at) || !looksOpen(terrain, at)) continue;
+    const coast = coastOf(terrain).nearest(at, SEEN_FROM_M), way = sailingFrom(world, at, coast, { sort, around });
     if (!way) continue;
     found += 1;
     yield { ...at, ...way, shoreM: coast && coast.metres, sessionMin: order.sessionMin };
@@ -198,21 +195,32 @@ function goalOf({ state, mission, order: { objective: { near, groupId, targetId 
   return near ?? (groupId !== undefined ? mission.group(groupId) : state.meta.targets.find(({ id }) => id === targetId)) ?? null;
 }
 
-/** To and fro along the coast for the whole session. */
-function sailingFrom({ terrain, state, line, order }, at, coast, sort) {
-  const halfM = HALF_LEG_M[sort], speedKmh = PACE_KMH[sort], wind = windAtSea(state);
-  const along = coast ? coast.headingDeg + 90 : (wind?.fromDeg ?? 0), byWind = (deg) => (wind ? angleBetween(deg, wind.fromDeg) : 0);
-  const isClear = (end) => isOurs(line, end, order.side) && isOpenSea(terrain, end) && !landOnLeg(terrain, at, end);
-  for (const turn of TURNS_DEG) {
-    const [first, other] = [along + turn, along + turn + 180].map(normalDeg).sort((a, b) => byWind(a) - byWind(b));
-    const [ahead, back] = [offset(at, first, halfM), offset(at, other, halfM)];
-    if (!isClear(ahead) || !isClear(back)) continue;
-    const wayM = (order.sessionMin + AFTER_SESSION_MIN) / 60 * speedKmh * 1000;
-    const legs = 1 + Math.ceil(Math.max(0, wayM - halfM) / (2 * halfM));
-    const route = Array.from({ length: legs }, (_, i) => ({ pos: rounded(i % 2 ? back : ahead), speedKmh }));
+/** To and fro along the coast for the whole session: the longest way for which there is room, whichever way it turns. */
+function sailingFrom({ terrain, state, line, order }, at, coast, { sort, around }) {
+  const speedKmh = PACE_KMH[sort], wind = windAtSea(state), wayM = (order.sessionMin + AFTER_SESSION_MIN) / 60 * speedKmh * 1000;
+  const along = coast ? headingTo(at, coast) + 90 : (wind?.fromDeg ?? 0), byWind = (deg) => (wind ? angleBetween(deg, wind.fromDeg) : 0);
+  const isRoom = (lap, headingDeg) => lap.every((place) => isOurs(line, place, order.side) && terrain.ground(place) === 'water')
+    && waysOf(lap, around, headingDeg).every((way) => coastOf(terrain).isClear(way, OFF_SHORE_M));
+  for (const halfM of HALF_LEG_M[sort]) for (const off of TURNS_DEG) {
+    const [first] = [along + off, along + off + 180].map(normalDeg).sort((a, b) => byWind(a) - byWind(b));
+    const [ahead, back] = [halfM, -halfM].map((metres) => offset(at, first, metres));
+    const lap = [ahead, offset(ahead, first, 0, BACK_M), offset(back, first, 0, BACK_M), back];
+    if (!isRoom(lap, first)) continue;
+    const route = [];
+    for (let sailedM = 0, from = at; sailedM < wayM; from = route.at(-1).pos) {
+      route.push({ pos: rounded(lap[route.length % 4]), speedKmh });
+      sailedM += distance(from, route.at(-1).pos);
+    }
     return { headingDeg: first, route };
   }
   return null;
+}
+/** The ways of the ships of a group along a lap: the others keep their bearing, or turn with the first one; nobody has seen it in DCS. */
+function waysOf(lap, around, headingDeg) {
+  const round = [...lap, lap[0]], at = (deg, { x, y }) => turn({ x, y }, { x: 0, y: 0 }, deg);
+  const shifted = (places, by) => places.map(({ x, y }) => ({ x: x + by.x, y: y + by.y }));
+  return [round, ...around.flatMap((place) => [shifted(round, at(headingDeg, place)),
+    ...lap.map((_, i) => shifted(round.slice(i, i + 2), at(headingTo(round[i], round[i + 1]), place)))])];
 }
 const isOurs = (line, p, side) => !line || line.depthM(p, side) >= BEHIND_LINE_M;
 const rounded = ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) });

@@ -69,7 +69,8 @@ function alongside(station, places, side) {
       corner = cornerOf(turnDeg, now, station),
       atS = place.atS + (station.behindM + corner.aheadM) / pace;
     now = corner.side;
-    if (atS < next.atS - SAME_TIME_S && atS > place.atS + SAME_TIME_S) points.push({ ...offset(place, legs[i], corner.aheadM, now * station.besideM), atS, of: i, side: now });
+    if (atS < place.atS + SAME_TIME_S || atS > next.atS - SAME_TIME_S) continue;
+    points.push({ ...offset(place, legs[i], corner.aheadM, now * station.besideM), atS, of: i, side: now });
   }
   return points;
 }

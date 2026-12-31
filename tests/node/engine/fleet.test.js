@@ -5,11 +5,12 @@ import { distance } from '../../../src/core/geo.js';
 import { check } from '../../../src/core/checks.js';
 import { groupById, groups } from '../../../src/core/views.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
-import { fleetsOf, isOpenSea } from '../../../src/engine/fleet.js';
+import { fleetsOf } from '../../../src/engine/fleet.js';
 import { createRandom } from '../../../src/engine/random.js';
 import { trainingFrom } from '../../../src/engine/training.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { THEATRE, blank, contents, orderWith, play, tables } from './mission_kit.js';
+import { offshoreOf } from './offshore.js';
 import { terrain } from './theatre.js';
 
 const AMPHIBIOUS = { template: 'nato-amphibious-group', rescue: true }, CARRIER = { template: 'nato-carrier-group', alone: true };
@@ -32,7 +33,8 @@ for (const [what, flight, [least, most]] of [['helicopters', HINDS, [20, 80]], [
       assert.equal(units.length, flight.count);
       const km = distance(lead, result.summary.objective) / 1000;
       assert.ok(km >= least && km <= most, `${Math.round(km)} km`);
-      fleet.route.forEach((point) => assert.ok(isOpenSea(terrain, point), 'fifteen kilometres of water around it, wherever it goes'));
+      const { coastM } = offshoreOf(terrain, fleet);
+      assert.ok(coastM >= 15000, `fifteen kilometres of water around every ship, wherever it goes: ${Math.round(coastM)} m`);
       assert.ok(fleet.route.at(-1).etaS >= 120 * 60, 'it sails until everybody is home');
       assert.ok(route.at(-1).etaS <= 135 * 60, `${Math.round(route.at(-1).etaS / 60)} min`);
       assert.equal(fleet.meta.slot, 'fleet');
@@ -105,16 +107,21 @@ test('without a ship in that year, or for that aircraft, or without the sea, the
   assert.equal(shipsIn(early.after).length, 0);
   const eagle = play(orderOf([{ type: 'F-15C', count: 2, ship: CARRIER }], 'eagle'), terrain, blank());
   assert.deepEqual([codes(eagle.result).includes('SHIP_REFUSES'), shipsIn(eagle.after).length], [true, 0]);
-  const inland = terrain.airfields.toSorted((a, b) => seaM(b) - seaM(a))[0];
+  const inland = terrain.airfields.map(({ x, y }) => ({ x, y, metres: seaM({ x, y }) })).sort((a, b) => b.metres - a.metres)[0];
   const far = play(orderOf([HINDS], 'inland', { objective: { kind: 'any', near: { x: inland.x, y: inland.y } } }), terrain, blank());
   assert.ok(codes(far.result).includes('NO_SEA_NEAR'), `${codes(far.result)}`);
 });
 
 /** How far the first water of the open sea is, looked at every ten kilometres. */
 function seaM(place) {
-  for (let metres = 0; metres < 400000; metres += 10000) for (let deg = 0; deg < 360; deg += 30) {
-    const at = { x: place.x + Math.cos(deg * Math.PI / 180) * metres, y: place.y + Math.sin(deg * Math.PI / 180) * metres };
-    if (terrain.ground(at) === 'water' && isOpenSea(terrain, at)) return metres;
+  const step = ({ x, y }, deg, metres) => (
+    { x: x + Math.cos(deg * Math.PI / 180) * metres, y: y + Math.sin(deg * Math.PI / 180) * metres });
+  const isWet = (p) => ['water', 'outside'].includes(terrain.ground(p)), ways = Array.from({ length: 12 }, (_, i) => i * 30);
+  for (let metres = 0; metres < 400000; metres += 10000) for (const deg of ways) {
+    const at = step(place, deg, metres);
+    // a look around first: it costs less than every square of the map
+    if (terrain.ground(at) !== 'water' || !ways.every((way) => [5000, 14800].every((far) => isWet(step(at, way, far))))) continue;
+    if (offshoreOf(terrain, { units: [at], route: [at] }, 15000).coastM >= 15000) return metres;
   }
   return Infinity;
 }
