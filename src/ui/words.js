@@ -6,7 +6,7 @@ import { typeName } from './names.js';
 
 /** The name of a type whose category is not known, as in a refusal. @param {string} type */
 export function anyTypeName(type) {
-  const tables = loadTables(), category = ['vehicle', 'static', 'plane', 'helicopter'].find(item => typeInfo(tables, item, type));
+  const tables = loadTables(), category = ['vehicle', 'static', 'plane', 'helicopter', 'ship'].find(item => typeInfo(tables, item, type));
   return typeName(tables, category ?? 'vehicle', type);
 }
 

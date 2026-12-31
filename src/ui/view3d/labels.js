@@ -53,10 +53,11 @@ export function createLabels(choose) {
      * Puts each name over its group, the nearest first.
      * @param {Named[]} named @param {import('./camera.js').Camera} camera
      * @param {{ chosen: import('./units.js').ViewUnit|null, isHeld: (id: number) => boolean, isHidden: (unit: Object) => boolean,
-     *   covered: Room[] }} about  no name for a group that is in hand, and none over the pin of the chosen unit; `covered`: where the view
-     *   says something else
+     *   covered: Room[], heights?: number[] }} about  no name for a group that is in hand, and none over the pin of the chosen unit;
+     *   `covered`: where the view says something else; `heights`: more of them for a view that names units which stand together
      */
-    place(named, camera, { chosen, isHeld, isHidden, covered }) {
+    place(named, camera, about) {
+      const { chosen, isHeld, isHidden, covered, heights = ABOVE_PX } = about;
       const { width, height, outdoors, stretch } = camera.frame, taken = chosen ? [...covered, pinOf(chosen, camera)] : [...covered];
       const spots = named.map(group => {
         const { x, z, shape } = group.unit;
@@ -74,7 +75,7 @@ export function createLabels(choose) {
           button.hidden = false;
           label.width = button.offsetWidth;
         }
-        const room = inside && !isHeld(group.id) && roomFor(label.width, [x, y], width, taken);
+        const room = inside && !isHeld(group.id) && roomFor(label.width, [x, y], width, taken, heights);
         button.hidden = !room;
         if (!room) continue;
         taken.push(room);
@@ -90,11 +91,11 @@ function pinOf(unit, camera) {
   return { left: left - PIN_PX / 2, top: top - 1.5 * PIN_PX, wide: PIN_PX, tall: PIN_PX };
 }
 
-function roomFor(wide, [x, y], width, taken) {
+function roomFor(wide, [x, y], width, taken, heights) {
   const left = clamp(x - wide / 2, EDGE_PX, Math.max(EDGE_PX, width - wide - EDGE_PX));
   const free = top => top > GAP_PX && !taken.some(other => left < other.left + other.wide + GAP_PX && left + wide + GAP_PX > other.left
     && top < other.top + other.tall && top + TALL_PX > other.top);
-  const top = ABOVE_PX.map(above => y - above).find(free);
+  const top = heights.map(above => y - above).find(free);
   return top === undefined ? null : { left, top, wide, tall: TALL_PX };
 }
 

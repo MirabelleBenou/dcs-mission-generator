@@ -9,7 +9,7 @@ import { shortRunwayM } from '../../core/runways.js';
 import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
 import { canUse, decksIn } from '../../engine/decks.js';
-import { fleetsOf, othersOf } from '../../engine/fleet.js';
+import { fleetsOf, othersOf, whyOther } from '../../engine/fleet.js';
 import { loneShip } from '../../engine/lone_ships.js';
 import { isPad } from '../../engine/pads.js';
 import { deckText } from '../bases.js';
@@ -19,7 +19,7 @@ import { note, select, tick } from '../kit.js';
 import { localName } from '../names.js';
 import { groupTitle } from '../titles.js';
 import { distanceText } from '../units.js';
-import { anyTypeName, yearsText } from '../words.js';
+import { anyTypeName } from '../words.js';
 import { redrawnIn } from './asked.js';
 
 const FLEET = 'fleet', PAD = 'pad', ALONE = 'alone';
@@ -44,15 +44,16 @@ export function baseNameOf(app, { airfieldId, padId, ship }) {
 const groupTitleOf = pad => pad && groupTitle(pad.group);
 
 /**
- * « Groupe amphibie américain (LHA-1 Tarawa) », « LHA-1 Tarawa, seul », and with its years « LHA-1 Tarawa, seul (1976–2015) ».
+ * « Groupe amphibie américain (LHA-1 Tarawa) », « LHA-1 Tarawa, seul », and with a reason « LHA-1 Tarawa, seul (depuis 1976) ».
  * @param {string | null} lead  its ship of that year
  */
-function wishName(template, isAlone, lead, years = '') {
+function wishName(template, isAlone, lead, why = '') {
   if (!template) return undefined;
   const ship = localName(shipInfo(loadTables(), lead ?? template.layouts[0].units[0][1]).name);
-  if (isAlone && !lead) return t('order.ship.aloneOf', { fleet: localName(template.name) });
-  if (isAlone) return years ? t('order.ship.dated', { ship: t('order.ship.alone', { ship }), years }) : t('order.ship.alone', { ship });
-  return lead ? t('order.ship.fleet', { fleet: localName(template.name), ship: [ship, years].filter(Boolean).join(', ') })
+  // a ship that has no group is alone, not the first one of a group
+  if (isAlone && !lead && !template.lone) return t('order.ship.aloneOf', { fleet: localName(template.name) });
+  if (isAlone) return why ? t('order.ship.dated', { ship: t('order.ship.alone', { ship }), why }) : t('order.ship.alone', { ship });
+  return lead ? t('order.ship.fleet', { fleet: localName(template.name), ship: [ship, why].filter(Boolean).join(', ') })
     : localName(template.name);
 }
 
@@ -96,12 +97,20 @@ function fleetOptions(setting, type) {
   }));
 }
 
-/** Those of another time or of another side, with their years: their author may have them all the same. */
+/** « depuis 1991 », « aucun pays du camp ne l’a »: why the draw does not take this ship by itself; empty when nothing is true of it. */
+function otherReason({ template, lead }, setting) {
+  return whyOther({ template, lead }, setting, loadTables()).map(({ code, from, until }) => {
+    if (code !== 'years') return t(`order.ship.why.${code}`);
+    return setting.year < from ? t('order.ship.why.since', { from }) : t('order.ship.why.until', { until });
+  }).join(', ');
+}
+
+/** The other ships, each with why it is one: their author may have them all the same. */
 function otherOptions(setting, type) {
   const tables = loadTables(), flight = type ? { type, category: categoryOf(type) } : null;
   return othersOf(setting, flight, tables).map(({ template, lead }) => {
-    const [from, until] = shipInfo(tables, lead).years, isAlone = Boolean(template.lone);
-    return { value: fleetValue(template, isAlone), label: wishName(template, isAlone, lead, yearsText({ from, until })) };
+    const isAlone = Boolean(template.lone), why = otherReason({ template, lead }, setting);
+    return { value: fleetValue(template, isAlone), why, label: wishName(template, isAlone, lead, why) };
   });
 }
 const templateOf = (tables, id) => tables.flotillas.templates.find(one => one.id === id) ?? loneShip(tables, id);
@@ -122,9 +131,10 @@ export function baseField(app, card, { index, setting, change }) {
     .map(deck => deckOption(app, deck, type, count)).sort(byLabel);
   const pads = isRotor ? padsOf(app).filter(({ group }) => group.side === setting.side)
     .map(({ id, group }) => ({ value: `${PAD} ${id}`, label: groupTitle(group) })).sort(byLabel) : [];
-  const value = valueOf(card), others = otherOptions(setting, type);
+  const value = valueOf(card), others = otherOptions(setting, type), chosen = others.find(one => one.value === value);
+  const rest = others.map(({ why, ...one }) => one);
   const lists = [some('order.base.fields', fields), some('order.base.decks', decks),
-    some('order.base.fleets', fleetOptions(setting, type)), some('order.base.otherFleets', others), some('order.base.pads', pads)]
+    some('order.base.fleets', fleetOptions(setting, type)), some('order.base.otherFleets', rest), some('order.base.pads', pads)]
     .filter(Boolean);
   const isThere = !value || lists.some(({ options }) => options.some(one => one.value === value));
   const lost = isThere ? [] : [{ value, label: t('order.base.lost', { base: baseNameOf(app, card) ?? '?' }) }];
@@ -137,5 +147,5 @@ export function baseField(app, card, { index, setting, change }) {
   return el('div', { class: 'mg-shipbase' }, element,
     tick({ label: t('ship.rescue'), name: `order.rescue.${index}`, value: Boolean(ship.rescue),
       onChange: on => change(chosenBase(value, on)) }),
-    others.some(one => one.value === value) && note(t('order.ship.other')), note(t('order.ship.text', { least, most })));
+    chosen?.why && note(t('order.ship.other', { why: chosen.why })), note(t('order.ship.text', { least, most })));
 }

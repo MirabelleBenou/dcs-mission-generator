@@ -5,7 +5,7 @@ import { check } from '../../../src/core/checks.js';
 import { hasStood, neverStood } from '../../../src/core/deck-places.js';
 import { deckTakes, shipInfo } from '../../../src/core/hulls.js';
 import { groups } from '../../../src/core/views.js';
-import { fleetsOf, othersOf } from '../../../src/engine/fleet.js';
+import { fleetsOf, othersOf, whyOther } from '../../../src/engine/fleet.js';
 import { blank, orderWith, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
 
@@ -75,4 +75,19 @@ test('a ship of the other side goes by the joint force, and it is said; that of 
   assert.equal(groups(kuznetsov.after).find(({ category }) => category === 'ship').country, 'CJTF Blue');
   const usual = drawn('Mi-24P', 'nato-amphibious-group', { side: 'blue' });
   assert.ok(!usual.result.refused.some(({ code }) => /SHIP/.test(code)));
+});
+
+test('each other ship says why it is one, and only what is true of it', () => {
+  const why = (side, year, ship) => {
+    const found = othersOf({ side, year }, { type: 'Mi-24P', category: 'helicopter' }, tables).find(({ template }) => template.id === ship);
+    return whyOther(found, { side, year }, tables).map(({ code }) => code);
+  };
+  assert.deepEqual(why('blue', 1986, 'ship:VINSON'), ['nobody']);
+  assert.deepEqual(why('red', 1985, 'ship:KUZNECOW'), ['years']);
+  assert.deepEqual(why('blue', 1986, 'ship:KUZNECOW'), ['years', 'side']);
+  assert.deepEqual(why('red', 1985, 'ship:Forrestal'), ['side']);
+  // a plane is offered no ship alone by the draw: one of the year and of the side has nothing to say
+  const carrier = othersOf({ side: 'blue', year: 1986 }, { type: 'F-14B', category: 'plane' }, tables)
+    .find(({ template }) => template.id === 'ship:CVN_71');
+  assert.deepEqual(whyOther(carrier, { side: 'blue', year: 1986 }, tables), []);
 });
