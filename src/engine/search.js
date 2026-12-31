@@ -62,10 +62,13 @@ export function drawPoint(random, progress, world, base) {
   return travel(base, random() * 360, between(random, reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)));
 }
 
+/** Every 45 degrees, a metre away: asked for at every place that is tried. */
+const AROUND = Array.from({ length: 8 }, (_, i) => travel({ x: 0, y: 0 }, i * 45, 1));
+
 /** Does a ring around a point, up to a radius, touch this sort of ground? */
 export function ringTouches(terrain, point, radiusM, ground) {
   for (let d = Math.min(500, radiusM); d <= radiusM; d += 500) {
-    for (let a = 0; a < 360; a += 45) if (terrain.ground(travel(point, a, d)) === ground) return true;
+    for (const one of AROUND) if (terrain.ground({ x: point.x + d * one.x, y: point.y + d * one.y }) === ground) return true;
   }
   return false;
 }

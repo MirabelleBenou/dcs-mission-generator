@@ -26,6 +26,7 @@ const PLACES_TO_COMPARE = 10;
  * @property {boolean} [around] may surround another site: only its units keep their distance
  * @property {boolean} [wantsView] a radar or a mast: of a few places, the one that sees furthest towards `face`
  * @property {(p: { x: number, y: number }) => boolean} [accept]
+ * @property {boolean} [isSame] the group already stood at this point, and only turns: what was asked of the point is not asked again
  */
 
 /**
@@ -35,9 +36,11 @@ const PLACES_TO_COMPARE = 10;
  */
 export function siteAt(world, resolved, point, rules) {
   const { ground, terrain } = world;
-  if (!rules.around && (terrain.ground(point) !== 'free' || !ground.apart(point, resolved.radiusM))) return null;
-  if (ground.tooCloseToBase(point, rules.side, { marginM: resolved.radiusM, nearOwn: rules.nearOwn })) return null;
-  if (rules.accept && !rules.accept(point)) return null;
+  if (!rules.isSame) {
+    if (!rules.around && (terrain.ground(point) !== 'free' || !ground.apart(point, resolved.radiusM))) return null;
+    if (ground.tooCloseToBase(point, rules.side, { marginM: resolved.radiusM, nearOwn: rules.nearOwn })) return null;
+    if (rules.accept && !rules.accept(point)) return null;
+  }
   const straight = headingTo(point, rules.face);
   for (const turn of TURNS_DEG) {
     const headingDeg = normalDeg(straight + turn);

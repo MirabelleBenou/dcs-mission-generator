@@ -128,7 +128,8 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   const layout = random() < 0.5 && findTemplate(group.templateId, means.tables).layouts.length > 1 ? 'B' : 'A';
   const template = means.resolve(group.templateId, group.level, layout);
   const reachesBase = (p) => isLongArm(template.rangeM) && covers(circleOf({ ...template, ...p }), base, BASE_MARGIN_M);
-  const accept = (p) => isAllowed(world, p, base) && !reachesBase(p);
+  // each point was found possible before a group is tried there
+  const accept = (p) => isOnEnemySide(world, p, base) && isKnown(world, p) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
   const isOnLine = world.order.genre === 'support' && isFoughtOnLine(world);
   const wanted = SITES_TO_COMPARE[isOnLine ? 'onLine' : WANT_A_VIEW.has(kind) && terrain.altitudeM ? 'forAView' : 'usual'];
@@ -138,7 +139,8 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   let tried = 0;
   for (let i = 0; i < tries.points && tried < tries.sites && seen < wanted; i++) {
     const point = drawPoint(random, Math.max(i / tries.points, tried / tries.sites), world, base);
-    if (!isPossible(world, point, base) || terrain.ground(point) !== 'free') continue;
+    // the ground first: what the players can reach takes much longer to say
+    if (terrain.ground(point) !== 'free' || !isPossible(world, point, base)) continue;
     if ((world.line && !isOnEnemySide(world, point, base)) || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
     if (isOnLine && !seesAcross(world, point)) continue;
     if (++tried > tries.sites / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;

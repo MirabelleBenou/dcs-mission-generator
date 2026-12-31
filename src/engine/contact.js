@@ -62,7 +62,7 @@ export function meetFriends(world, random, base) {
     if (!friends || holdsMin(strength.own, strength.foe) < HOLDS_AT_LEAST_MIN) return null;
     for (let i = 0; i < PLACE_TRIES; i++) {
       const at = facing(world, random, site, friends, base);
-      const turned = at && siteAt(world, template, site, { side: world.enemy, face: at });
+      const turned = at && siteAt(world, template, site, { side: world.enemy, face: at, isSame: true });
       if (!turned || !areInSight(terrain, at.units, turned.units)) continue;
       const line = { ...turned, roadM: site.roadM, template, friends: { ...at, template: friends } };
       const moved = isHolding ? enemyAdvances(world, random, line, base) : friendsAdvance(world, random, line, base);

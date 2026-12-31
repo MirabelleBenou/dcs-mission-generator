@@ -51061,6 +51061,8 @@ const { RAIL_CLEARANCE_M, isNearRail } = $src_engine_rails;
 
 
 const CELL_M = 1000;
+/** Airfields are few, and asked about from far: small cells would mean hundreds of empty ones to look in. */
+const AIRFIELD_CELL_M = 10000;
 const ROAD_CLEARANCE_M = 12;
 const KERB_M = 5;
 const GAP_M = 30;
@@ -51083,7 +51085,7 @@ const MAX_SLOPE_DEG = { static: 6, site: 8, radar: 8, support: 12, guard: 12 };
 function createGround(terrain, { airfields, helicopterBases, standing, keptSites }, tables) {
   const points = createPointIndex();
   const sites = [...keptSites];
-  const airfieldIndex = createPointIndex();
+  const airfieldIndex = createPointIndex(AIRFIELD_CELL_M);
   airfields.forEach((a) => airfieldIndex.add(a, 0, a));
   standing.forEach((u) => points.add(u, u.category === 'static' ? STATIC_EXTRA_M : 0));
 
@@ -51137,19 +51139,19 @@ function placeUnits(units, origin, headingDeg) {
   });
 }
 
-/** Points kept by square kilometre, so that a mission of thousands of units costs nothing to ask. */
-function createPointIndex() {
+/** Points kept by square, a kilometre wide usually, so that a mission of thousands of units costs nothing to ask. */
+function createPointIndex(cellM = CELL_M) {
   const cells = new Map();
   const key = (i, j) => i * 100003 + j;
   return {
     add(p, extraM, tag) {
-      const k = key(Math.floor(p.x / CELL_M), Math.floor(p.y / CELL_M));
+      const k = key(Math.floor(p.x / cellM), Math.floor(p.y / cellM));
       if (!cells.has(k)) cells.set(k, []);
       cells.get(k).push({ x: p.x, y: p.y, extraM, tag });
     },
     anyWithin(p, radiusM, wanted = () => true) {
-      const reach = Math.ceil((radiusM + STATIC_EXTRA_M) / CELL_M);
-      const [ci, cj] = [Math.floor(p.x / CELL_M), Math.floor(p.y / CELL_M)];
+      const reach = Math.ceil((radiusM + STATIC_EXTRA_M) / cellM);
+      const [ci, cj] = [Math.floor(p.x / cellM), Math.floor(p.y / cellM)];
       for (let i = ci - reach; i <= ci + reach; i++) {
         for (let j = cj - reach; j <= cj + reach; j++) {
           const cell = cells.get(key(i, j));
@@ -51259,6 +51261,7 @@ const PLACES_TO_COMPARE = 10;
  * @property {boolean} [around] may surround another site: only its units keep their distance
  * @property {boolean} [wantsView] a radar or a mast: of a few places, the one that sees furthest towards `face`
  * @property {(p: { x: number, y: number }) => boolean} [accept]
+ * @property {boolean} [isSame] the group already stood at this point, and only turns: what was asked of the point is not asked again
  */
 
 /**
@@ -51268,9 +51271,11 @@ const PLACES_TO_COMPARE = 10;
  */
 function siteAt(world, resolved, point, rules) {
   const { ground, terrain } = world;
-  if (!rules.around && (terrain.ground(point) !== 'free' || !ground.apart(point, resolved.radiusM))) return null;
-  if (ground.tooCloseToBase(point, rules.side, { marginM: resolved.radiusM, nearOwn: rules.nearOwn })) return null;
-  if (rules.accept && !rules.accept(point)) return null;
+  if (!rules.isSame) {
+    if (!rules.around && (terrain.ground(point) !== 'free' || !ground.apart(point, resolved.radiusM))) return null;
+    if (ground.tooCloseToBase(point, rules.side, { marginM: resolved.radiusM, nearOwn: rules.nearOwn })) return null;
+    if (rules.accept && !rules.accept(point)) return null;
+  }
   const straight = headingTo(point, rules.face);
   for (const turn of TURNS_DEG) {
     const headingDeg = normalDeg(straight + turn);
@@ -62004,10 +62009,13 @@ function drawPoint(random, progress, world, base) {
   return travel(base, random() * 360, between(random, reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)));
 }
 
+/** Every 45 degrees, a metre away: asked for at every place that is tried. */
+const AROUND = Array.from({ length: 8 }, (_, i) => travel({ x: 0, y: 0 }, i * 45, 1));
+
 /** Does a ring around a point, up to a radius, touch this sort of ground? */
 function ringTouches(terrain, point, radiusM, ground) {
   for (let d = Math.min(500, radiusM); d <= radiusM; d += 500) {
-    for (let a = 0; a < 360; a += 45) if (terrain.ground(travel(point, a, d)) === ground) return true;
+    for (const one of AROUND) if (terrain.ground({ x: point.x + d * one.x, y: point.y + d * one.y }) === ground) return true;
   }
   return false;
 }
@@ -77585,7 +77593,7 @@ function meetFriends(world, random, base) {
     if (!friends || holdsMin(strength.own, strength.foe) < HOLDS_AT_LEAST_MIN) return null;
     for (let i = 0; i < PLACE_TRIES; i++) {
       const at = facing(world, random, site, friends, base);
-      const turned = at && siteAt(world, template, site, { side: world.enemy, face: at });
+      const turned = at && siteAt(world, template, site, { side: world.enemy, face: at, isSame: true });
       if (!turned || !areInSight(terrain, at.units, turned.units)) continue;
       const line = { ...turned, roadM: site.roadM, template, friends: { ...at, template: friends } };
       const moved = isHolding ? enemyAdvances(world, random, line, base) : friendsAdvance(world, random, line, base);
@@ -78253,7 +78261,8 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   const layout = random() < 0.5 && findTemplate(group.templateId, means.tables).layouts.length > 1 ? 'B' : 'A';
   const template = means.resolve(group.templateId, group.level, layout);
   const reachesBase = (p) => isLongArm(template.rangeM) && covers(circleOf({ ...template, ...p }), base, BASE_MARGIN_M);
-  const accept = (p) => isAllowed(world, p, base) && !reachesBase(p);
+  // each point was found possible before a group is tried there
+  const accept = (p) => isOnEnemySide(world, p, base) && isKnown(world, p) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
   const isOnLine = world.order.genre === 'support' && isFoughtOnLine(world);
   const wanted = SITES_TO_COMPARE[isOnLine ? 'onLine' : WANT_A_VIEW.has(kind) && terrain.altitudeM ? 'forAView' : 'usual'];
@@ -78263,7 +78272,8 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   let tried = 0;
   for (let i = 0; i < tries.points && tried < tries.sites && seen < wanted; i++) {
     const point = drawPoint(random, Math.max(i / tries.points, tried / tries.sites), world, base);
-    if (!isPossible(world, point, base) || terrain.ground(point) !== 'free') continue;
+    // the ground first: what the players can reach takes much longer to say
+    if (terrain.ground(point) !== 'free' || !isPossible(world, point, base)) continue;
     if ((world.line && !isOnEnemySide(world, point, base)) || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
     if (isOnLine && !seesAcross(world, point)) continue;
     if (++tried > tries.sites / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
