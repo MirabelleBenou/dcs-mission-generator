@@ -115,6 +115,7 @@ meta = {
     role,                                // 'objective' | 'close' | 'airDefence' | 'patrol' | 'friendly' | 'fighters' | 'flight' | 'placed'
     template, level, threatPoints, formation, spacingM,
     slot,                                // which group of the draw it is
+    rescueOf,                            // the unit of the ship that this helicopter guards
     site,                                // the name of its site: the generator keeps or takes away a site as a whole
     set,                                 // the first group of its template
     why: [{ code, params }]              // reasons, as codes: the screen writes the sentence
@@ -149,8 +150,9 @@ An operation that changes a group marks it `touched`. One that adds a group take
 | | operations |
 |---|---|
 | ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
-| put | `add_group`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
+| put | `add_group`, `add_ships`, `add_flight`, `add_static`, `add_farp`, `place_template`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
+| ships | `set_ship`, `set_rescue`, `turn_into_wind` |
 | settings | `set_group`, `copy_settings`, `lock_groups`, `add_unit`, `set_unit`, `set_flight_type`, `set_payload`, `set_radio`, `set_aircraft_options`, `set_task`, `change_side`, `change_sides`, `restore_group` |
 | tasks | `add_task`, `change_task`, `move_task`, `remove_task`, `set_ai_option` |
 | route | `set_start`, `set_route`, `add_waypoint`, `move_waypoint`, `set_waypoint`, `delete_waypoint`, `set_road_mode`, `set_team_hour` |
@@ -260,6 +262,16 @@ run('add_flight', { ...players, type: 'Mi-24P', role: 'strike', route: [{ pos: f
 `ai` is `{ side, country, count, player: false, start: 'parkingCold', airbaseId }`, `home` `{ pos, type: 'land', airbaseId }`. A plane that attacks a group or a unit goes on `cas` or `sead`: on a `strike`, the task « Ground Attack » of DCS, it can only be given places (`bombPoint`, `attackScenery`). A helicopter on a `strike` flies with « CAS »: groups and units, not places.
 
 **A pad.** `add_farp({ side, country, pos, kind: 'farp' | 'singlePad' | 'invisible', … })` puts the pad, its radio, its stock, and beside it the trucks without which DCS neither refuels nor arms (`SERVICE_MISSING` says what this country has not).
+
+**Ships.** `add_ships({ side, country, pos, units: [{ type, count?, name?, pos?, headingDeg? }], headingDeg?, speedKmh?, layout?, spacingM?, route?, beacons? })`; `place_template` takes pieces of `category: 'ship'`.
+
+- `tables.ships` (`ships.json`, from `tools/tables/build_ships.py`): by type, the family, the name, the years, the size of the hull, the speed; `deck` (`catapult`, `arrested`, `ramp`, `flat` or `pad`), its `places`, how many aircraft it carries; `decks`: the planes that go on each; `beacons`: what we set on it; `rescue`: the helicopters, with their first year; `countries`. `src/core/hulls.js` reads it, `src/core/ships.js` writes the group.
+- **On the water**: the middle of the hull and its two ends (`requireHull`), no leg across land (`landOnLeg`), and half the lengths of two hulls between them (`TOO_TIGHT`). Without a terrain nothing is refused.
+- **What is on a ship goes with it** (`src/core/decks.js`), after any operation: the flights that start from it, the points that land on it, the statics tied to it, which turn with it when the file says so (`linkOffset`). A ground group tied to a ship is still `CARRIES_OBJECTS`.
+- **A deck is a `padId`**, that of the unit of the ship, for `add_flight`, `set_start` and a point that lands. `runway` is then the catapult, or the deck. The first aircraft take its places; the others have none, as in the DCS editor, and it is said (`DECK_CROWDED`). `WRONG_PAD` with `why: 'deck'`: this type does not go on this ship.
+- **`set_ship({ unitId, frequencyMhz?, tacan?, icls?, link4?, acls? })`** changes what it is given; null puts a beacon out. They are commands at the first point of the group, each with the `unitId` of its ship; the frequency is that of the unit. `shipRadio(state, unitId)` reads them. `icls`, `link4` and `acls` are tasks of `add_task` too.
+- **`set_rescue({ unitId, on, type? })`** (`src/core/rescue.js`): a helicopter beside the ship, tied to it by `meta.groups[id].rescueOf`. Its route is made again whenever that of the ship changes, whatever somebody did to it in between: at each point, 200 m away on the starboard quarter of the mean of the two legs, at the hour of the ship; then a circle 1,500 m abeam of where the ship stops. A ship that goes round (`switchWaypoint` at its last point) has it go round, at its speed. When the ship goes away, it stays as a flight like any other.
+- **`turn_into_wind({ groupId })`**: one leg of 40 km at most into the wind at sea, at the speed that makes 25 knots of wind down the deck. `windOnDeck(state, group)` of `src/core/deck-wind.js` says what there is; the angle of a deck is not counted.
 
 **The equipment of a type.** `list_equipment({ type, what, country?, task? })`: `payloads`, `weapons`, `liveries`, `callsigns`, `radios`, `options` or `tasks`.
 
@@ -447,6 +459,10 @@ resolveTemplate(id, { level, layout, year, side, country, headingDeg, x, y }, ta
 
 A draw goes through one file per stage: `order`, `clean` (the last draw goes away), `mission` (what is there) and `world` (what the stages read), `bases`, `objective` (with `contact` or `march`, by genre) or `given`, `front`, `story` (what happens and when), `force` (what the budget allows), `airfield`, `defence`, `roads`, `friends`, `fighters`, `flights` and `route`, for a team `team`, `tasks` (what the AI is told, and the task that lets it), `together` (what the others go for, and their ways), `stations` (racetracks and escorts), `kept` (the routes that are not ours) and `hours`, `farp`, `operations` (with `clean`, the only one that knows the names of the operations). What the checks share with the generator is in the core, so that there is one table and one rule: `src/core/limits.js` holds every limit, with its reason; `src/core/threats.js` is the only place that says whether a weapon counts, and how far; `src/core/budget.js` says what an enemy weighs and what players can bear.
 
+**The carriers of the mission** (`src/engine/decks.js`). `mission.decks` holds those that somebody has put, read like airfields without a runway whose id is that of the unit under zero: `airfieldId: -12` in an order is the deck of unit 12, and `summary.base.airfieldId` says the same. They are bases for the planes that their deck takes, never for a helicopter, and come first when nothing else was asked. The line between the sides does not look at them, and the draw puts none.
+
+**The flotillas** are in `data/tables/flotillas.json`, kept by hand, in the form of `templates.json` with the part `ship`: `everyTemplate(tables)` gives both lists, `isFlotilla(template)` tells one. `speedKmh` is its speed, `rescue` that its first ship may have a helicopter. A ship that is not in service yet gives way to an older one (`replaceBefore`), or to nothing. The generator uses none of them.
+
 ## 9 · Checks — `src/core/checks.js`
 
 `check(state, { terrain, tables })` gives `[{ code, state, why, ok, severity, params: { found }, refs }]`: every check, once, with all that it found. It is run after every operation. `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide.
@@ -631,6 +647,7 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
 | `about.js`, `terrain_sources.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain, in the language of the page |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
+| `hand_over.js`, `mission_plan.js` | « Open in the Briefing Generator »: where Mission Plan is, by the address of this page (the folder next to it, or the public one), and the three messages of `formats/README.md` of Mission Plan, heard from the window that was opened and from its origin alone. Every end that is not « received » gives the file |
 | `finish.js`, `told.js` | « Save… »: the four files, named by `datedName` of `files.js` (the mission or the file it comes from, then the day and the hour of the device), and what the players are told of the enemy |
 | `training.js`, `panels/order_training.js` | the training, that « Save… » gives, and the order too, as a kind of mission with its flights of players and those of the AI, once a mission is drawn: around the same objective or elsewhere, as hard or one step easier; what stays in it is said first |
 | `refusals.js`, `why.js` (the reasons of a draw, measured again once something has moved), `cited.js`, `words.js`, `titles.js`, `names.js` | the words for the codes and the values of the core |
@@ -721,6 +738,8 @@ line = { key, text, written, corrected, stale, added?, removed?: [key], gone?, l
 
 **What is drawn on the F10 map** is written when the `.miz` is given (`withF10` of `f10.js`), like the briefing: the open mission does not change. `src/core/f10.js` only writes forms that were seen in real missions: lines, closed shapes, circles, texts. Ovals and boxes are closed shapes. What cannot be written is left out and never holds the file back: `f10Drawings` gives it in `left`, with why (no name for a symbol, too many points, too many drawings, letters that the encoding of the mission has not, damaged), and `f10Warnings` says it. `write_drawings` takes ours away by their value, so the drawings of the file stay to the byte, and one of ours that somebody changed in the DCS editor is his.
 
+**What the Briefing Generator receives.** `work.js` writes the sentences and `work_tables.js` the tables, both from the picture: the airfields (`airfields.json`, by DCS id: code, runways, tower), the frequencies, the channels and the targets. Only the browser can draw, so the caller gives `maps: { cover, sitac }`, the pictures of `theatreMap` and `mapOf`. What no mission knows stays empty: the operation, the squadrons, the names of the crews, the runway in use. A line taken away from the briefing leaves the sentences and not the tables, as in the rest of the files. `formats.test.js` holds every key against the page of Mission Plan.
+
 **The map of the briefing** (`map_picture.js`) is an SVG drawn from the picture, never from the mission nor from the screen, with the drawings that the side sees. `dcsMaps` gives one to each side that plays, when `dcs.map` is noted in `meta.briefing`. The browser turns it into a PNG (`src/ui/png.js`), and `set_briefing_maps` puts it after the pictures of the file: `pictureFileNameB` or `R` lists a key, `mapResource` gives the file of that key, and our file is found again by its name. Words that have no room are left out, the least useful first; twelve flights at most are drawn. `way_names.js` holds the rule of the names of the flights for this map and for the one of the page: each has its letter at its start and its name once, on its way, or its letter alone where there is no room, and the main one alone says its points (`mainFlightOf` of `src/core/team.js`). `mapOf` also gives `outside`, the drawings of the side that are too far away to be on it.
 
 A draw that takes the objective elsewhere leaves the drawings where they are: `farDrawings` of `drawn_places.js` finds those that the user drew, that go to DCS, and that are all farther than 20 km from the place where the players find the objective. The message of the draw names them.
@@ -774,3 +793,5 @@ What the last draw noted (`meta.generator.summary`) gives the briefing its genre
 | `CHANNEL_FM_LEFT`, `CHANNEL_NAME_LEFT` | the `channels` of a `radio` of the `flight` that the mission sets to FM, or names: Mission Plan has no key for either, the `.miz` keeps them |
 
 A map without a projection (Iraq, the Marianas of 1944) has a briefing, and a `Refusal('NO_PROJECTION')` for the three files.
+
+**The carriers** (`src/export/carriers.js`): the briefing of a side tells its own, in the situation and in the frequencies; the helicopter that guards one is told with it, and not among the flights of the AI.

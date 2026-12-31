@@ -63,7 +63,8 @@ function inTime(promise) {
  */
 function missingBuildings(terrain, centre) {
   const coverage = terrain.roads.coverage(centre);
-  if (coverage === 'none') return 'roads';
+  // at the edge of what is known, a road may still come on the table
+  if (coverage === 'none') return terrain.roads.nearest(centre, TABLE_M) ? null : 'roads';
   const missing = coverage === 'fine' ? 'homes' : 'buildings';
   for (let x = -TABLE_M / 2; x <= TABLE_M / 2; x += TOWN_STEP_M) {
     for (let z = -TABLE_M / 2; z <= TABLE_M / 2; z += TOWN_STEP_M) {

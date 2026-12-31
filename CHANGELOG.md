@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **Open in the Briefing Generator**: a button of the "Briefing" tab, and a card of "Saveâ€¦", open DCS Mission Plan in another tab and hand it the mission. The Briefing Generator opens filled in. If there was work there already, Mission Plan asks what to do with it. When it does not answer, does not take the mission, or when the browser refuses its window, the page says so and gives the file. A page opened from the disk gives the file by hand: Mission Plan listens to no such page.
+- **The briefing for Mission Plan holds much more**: the map of the briefing and one of the region for the cover, the title and the situation of the cover, the code, the runways and the tower of each airfield, the frequencies of the AI flights and of the towers, the channels of each aircraft that mean something, what each flight goes for beside the objective among the targets and in its card, and the callsigns with their board numbers. The work file that is saved holds it too. It says no more of the enemy than the briefing does.
 - **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
 - **Flights that work together find an airfield each**: the objective is drawn where every flight has one at hand, and no flight leaves from more than 200 km away when another airfield will do. Where airfields are few, as in the Caucasus, a session of an hour was too short for one team in four; it no longer is.
 - An attack that leaves from far away no longer comes over the helicopters: it takes the time to come from another side, even if it is home later, and the page says so.
@@ -23,6 +25,15 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **At the edges of a map where DCS only has bare ground** (the Crimea, Turkey and the steppe around the Caucasus), no objective is drawn; if you ask for one there, the page says why, and the 3D view says that no road or house is known.
 - A training around the same place takes another bridge or another runway when there is one within 10 km, and finds a place more often between the sea and the mountains.
 - The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
+- **Ships**: the unit tool puts the 57 ships of DCS, by side and by country, on the water only: the hull of a carrier counts, a route does not cross land, and two ships stay clear of each other. A group of ships has a heading, a route, a speed, a layout, and takes more ships.
+- **A ship moves with what is on it**, one of an opened mission too: the flights on its deck, those that come back to it, and the objects of its deck, which turn with it.
+- **Flotillas**, among the templates: a US carrier group (the carrier of the year, Forrestal before 1990), an amphibious group, fast attack craft, merchant convoys, the Kuznetsov group, a Soviet surface group and a coastal patrol. They sail straight ahead as soon as they are placed.
+- **Leave from a carrier, and land on it**: the start of a flight, "Baseâ€¦" and the flight tool offer the ships that take this aircraft; cold, hot, from the catapult or the deck. The places of the deck are counted, and it is said when there are fewer than aircraft.
+- **TACAN, ICLS, Link 4, ACLS and the frequency** of a carrier are set when it is placed, on channels that no other ship has, and changed on its sheet.
+- **Rescue helicopter**: a box on the sheet of a ship and beside the template puts a helicopter of the AI 200 m off its starboard quarter, 60 m high, on a route made from that of the ship. Change the route of the ship and it follows.
+- **Wind on the deck**: the sheet of a ship says the wind down its deck and across it, and turns the ship into the wind.
+- **The briefing** tells each side its own carriers: position, heading, speed, frequency, beacons, rescue helicopter.
+- **The generator** takes a carrier that you placed as a base for the planes that go on its deck, and tries it first when nothing else was asked. It places none.
 
 ## MG-V0.6.0 â€” 2026-12-31
 

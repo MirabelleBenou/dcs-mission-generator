@@ -13,11 +13,16 @@
  *   start: 'parking' | 'parkingHot' | 'runway' | 'ground' | 'groundHot' | 'air', onPad: boolean, pad: string | null,
  *   base: { id: number, name: string | null } | null, landsAt: { id: number, name: string | null } | null, units: FlightUnit[],
  *   landsOnPad: string | null, route: RoutePoint[], lengthM: number, attacks: boolean,
- *   ownChannels: { radio: string, fm: number[], named: number[] }[] }} Flight  `ownChannels`: see channelsOf(); `attacks`: false for one
+ *   ownChannels: { radio: string, fm: number[], named: number[] }[], sets: { type: string, model: string,
+ *   radios: { name: string, channels: { shown: number, mhz: number, modulation: 'AM' | 'FM', isUsual: boolean,
+ *   name?: string }[] }[] }[] }} Flight
+ *   `ownChannels`: see channelsOf(); `sets`: the radios of each of its types, as the first aircraft of that type has them,
+ *   `isUsual` for what DCS puts there by itself; `attacks`: false for one
  *   that has no weapon, or that is there for something else; `route` begins where the flight starts; `pad`, `landsOnPad`: the name of the
  *   one that it leaves, on it or beside it, and of the one where it ends; a base has no name when nothing here knows it; `known`: DCS lets
  *   a player fly this type, and Mission Plan knows it; `model` is its usual name
  */
+import { modulationsAt, radiosOf as knownRadios } from '../core/equipment.js';
 import { asListed } from '../core/letters.js';
 import { radiosOfFlight } from '../core/radios.js';
 import { lengthOf } from './legs.js';
@@ -81,6 +86,7 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
     landsOnPad: route.length > 1 ? padAt(group, group.route.at(-1)) : null,
     units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables)),
     ownChannels: channelsOf(state, tables, group.id),
+    sets: setsOf(state, tables, group.id),
     route,
     lengthM: lengthOf(route),
   };
@@ -102,6 +108,23 @@ function channelsOf(state, tables, id) {
       named: numbers(radio, (one) => one.name),
     }))
     .filter(({ fm, named }) => fm.length || named.length);
+}
+
+function setsOf(state, tables, id) {
+  const seated = radiosOfFlight(state, tables, id).aircraft.filter(({ player, radios }) => player && radios?.length),
+    firsts = new Map(seated.toReversed().map((unit) => [unit.type, unit]));
+  return [...firsts.values()].reverse().map(({ type, radios }) => {
+    const usual = Object.fromEntries(knownRadios(tables, type).map(({ radio, channels }) => [radio, channels]));
+    const channelOf = (radio, { channel, shown, mhz, modulation, name }) => ({
+      ...{ shown, mhz, modulation: modulation ?? modulationsAt(radio, mhz)[0] ?? 'AM', isUsual: usual[radio.radio]?.[channel] === mhz },
+      ...(name && { name }),
+    });
+    const sets = radios.map((radio) => ({
+      name: radio.name ?? String(radio.radio),
+      channels: radio.channels.map((channel) => channelOf(radio, channel)),
+    }));
+    return { type, model: modelOf(tables, type), radios: sets };
+  });
 }
 
 function unitOf(unit, raw, tables) {

@@ -9,6 +9,7 @@ import { radians } from '../geo.js';
 import { requireGround, requireInside } from '../ground.js';
 import { KMH, isAircraft, placeOf } from '../kinds.js';
 import { TARGET_KINDS, lookFor } from '../contacts.js';
+import { BEACONS, tacanMhz } from '../ships.js';
 import { GROUND_FIRE, WEAPON_KINDS, weaponKindsFor, weaponNumber } from '../weapons.js';
 import { engageLike, speaksAsNato } from '../tasks.js';
 import { entriesOf, deedOf } from '../entries.js';
@@ -120,11 +121,8 @@ const OFFSET = { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number
 
 // ---------------------------------------------------------------- the beacons
 
-/** The frequency of a TACAN station, as DCS works it out from its channel. */
-const tacanMhz = (channel, band) => {
-  if (band === 'X') return channel < 64 ? 961 + channel : 1087 + channel;
-  return channel < 64 ? 1087 + channel : 961 + channel;
-};
+/** What a command for the beacon of a ship says: that of the first ship of the group. */
+const onShip = (kind) => ({ placement }, said) => BEACONS[kind](said, get(placement.table, 'units', 1, 'unitId')).params.action.params;
 const SYSTEM = { ship: { X: 3, Y: 3 }, plane: { X: 4, Y: 5 } };
 
 function beacon({ ctx, placement }, { channel, band, callsign = 'TKR' }) {
@@ -380,6 +378,15 @@ export const FORMS = {
     }),
     make: beacon,
   },
+  icls: {
+    params: fields({
+      channel: { type: 'integer', minimum: 1, maximum: 20 },
+      'callsign?': { type: 'string', pattern: '^[A-Za-z0-9]{1,5}$' },
+    }),
+    make: onShip('icls'),
+  },
+  link4: { params: fields({ mhz: { type: 'number', minimum: 225, maximum: 400 } }), make: onShip('link4') },
+  acls: { params: fields({}), make: onShip('acls') },
   switchWaypoint: {
     params: fields({ toIndex: { type: 'integer', minimum: 0 } }),
     make(who, { toIndex }) {
@@ -421,7 +428,7 @@ const WRITES = {
   modulation: ['modulation'],
   channel: ['channel', 'frequency'],
   band: ['modeChannel', 'system', 'frequency'],
-  callsign: ['callsign'],
+  callsign: ['callsign', 'name'], // an ICLS keeps its own under `name`
   toIndex: ['goToWaypointIndex', 'nWaypointIndx'],
   lua: ['command'],
 };

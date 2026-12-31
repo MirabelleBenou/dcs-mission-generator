@@ -153,7 +153,6 @@ export const moveWaypoint = defineOp({
     REFUSALS.outside,
     { code: 'FIRST_POINT_PARKED', when: 'the start is on a stand, a runway or a pad' },
     { code: 'TIED_TO_BASE', when: 'the point is on an airfield: change its type first' },
-    { code: 'CARRIES_OBJECTS', when: 'other groups stand on this ship' },
   ],
   returns: RETURNS,
   run(ctx, { groupId, index, to, snapToRoad = false }) {

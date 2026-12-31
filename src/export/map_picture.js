@@ -18,6 +18,9 @@ const TOP = 50,
   BOTTOM = SIZE_PX - 44;
 const MARGIN = 0.1;
 const LEAST_M = 24000;
+/** The cover shows so many times more of the map, and at least this much. */
+const WIDER = 3;
+const LEAST_WIDE_M = 250000;
 const WATER_CELL_PX = 3;
 const COLOURS = {
   ...{ paper: '#f0e8d6', ink: '#1a1a1a', water: '#b9d3e2', road: '#b39b78', town: '#5d5647' },
@@ -60,7 +63,7 @@ export function mapOf(state, { lang = 'fr', ...options }) {
     words = wordsOf(lang),
     frame = frameOf(picture);
   if (!frame) return null;
-  const drawn = drawnItems(state).filter(({ to, made }) => made.length && (to === picture.side || to === 'all')),
+  const ours = drawnItems(state).filter(({ to, made }) => made.length && (to === picture.side || to === 'all')),
     isOutside = ({ made }) => !made.some((drawing) => isInSight(drawing, frame)),
     page = { frame, words, letters, labels: createLabels() };
   for (const { place, half } of marksOf(picture)) page.labels.keepFree(frame.at(place), half);
@@ -68,14 +71,46 @@ export function mapOf(state, { lang = 'fr', ...options }) {
   const objective = objectiveMarks(picture, page),
     threats = threatMarks(picture, page),
     routes = routeMarks(picture, page),
-    drawings = drawingMarks(drawn.flatMap(({ made }) => made), page),
+    drawings = drawingMarks(ours.flatMap(({ made }) => made), page),
     places = placeMarks(picture, page);
   const land = [ground(options.terrain, frame), roads(options.terrain, frame)],
-    marks = [...land, places, threats, drawings, objective, routes, page.labels.marks(), border(picture, page)].flat().join('');
-  const size = `width="${SIZE_PX}" height="${SIZE_PX}" viewBox="0 0 ${SIZE_PX} ${SIZE_PX}"`;
-  const outside = drawn.filter(isOutside).map(({ name }) => name);
-  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${marks}</svg>`, outside };
+    marks = [...land, places, threats, drawings, objective, routes, page.labels.marks(), border(picture, page)];
+  return { svg: drawn(marks), outside: ours.filter(isOutside).map(({ name }) => name) };
 }
+
+/**
+ * The part of the theatre where the mission takes place, for the cover of a briefing: the box is what `mapOf` shows. Nothing of the enemy
+ * is there, but the place of the objective, as it is told.
+ * @param {import('../core/state.js').State} state
+ * @param {{ lang?: 'fr' | 'en' } & import('./picture.js').PictureOptions} options
+ * @returns {string | null}  an SVG like that of `mapOf`, null when it has none
+ */
+export function theatreMap(state, { lang = 'fr', ...options }) {
+  const { picture } = pictureOf(state, options),
+    near = frameOf(picture);
+  if (!near) return null;
+  const words = wordsOf(lang),
+    frame = frameAround(near.middle, Math.max(near.metres * WIDER, LEAST_WIDE_M)),
+    page = { frame, words, labels: createLabels() };
+  const ends = picture.flights.flatMap(({ base, landsAt, route }) => [
+      { ...route[0], name: base?.name },
+      { ...route.at(-1), name: landsAt?.name },
+    ]),
+    bases = [...new Map(ends.filter(({ name }) => name).map((end) => [end.name, end])).values()];
+  const [x, y] = frame.at({ x: near.middle.x + near.metres / 2, y: near.middle.y - near.metres / 2 }).map(px),
+    side = px(near.metres * frame.perM),
+    box = `<rect x="${x}" y="${y}" width="${side}" height="${side}" fill="none" stroke="${COLOURS.ink}" stroke-width="2"/>`;
+  const objective = objectiveMarks(picture, page),
+    places = placeMarks({ ...picture, bases, friends: [] }, page),
+    title = words.text('theatres', picture.theatre) ?? picture.theatre;
+  const land = [ground(options.terrain, frame), roads(options.terrain, frame)];
+  return drawn([...land, box, places, objective, page.labels.marks(), border({ ...picture, title }, page)]);
+}
+
+const drawn = (marks) => {
+  const size = `width="${SIZE_PX}" height="${SIZE_PX}" viewBox="0 0 ${SIZE_PX} ${SIZE_PX}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${size}>${marks.flat().join('')}</svg>`;
+};
 
 /** What no word may cover. */
 const marksOf = ({ objective, threats, friends, bases }) => [
@@ -95,9 +130,13 @@ function frameOf({ objective, flights, threats }) {
     [south, north] = range('x'),
     [west, east] = range('y');
   const tallPx = BOTTOM - TOP,
-    metres = Math.max(LEAST_M, (north - south) * (1 + 2 * MARGIN) * (SIZE_PX / tallPx), (east - west) * (1 + 2 * MARGIN)),
-    perM = SIZE_PX / metres,
-    middle = { x: (north + south) / 2, y: (west + east) / 2 };
+    metres = Math.max(LEAST_M, (north - south) * (1 + 2 * MARGIN) * (SIZE_PX / tallPx), (east - west) * (1 + 2 * MARGIN));
+  return frameAround({ x: (north + south) / 2, y: (west + east) / 2 }, metres);
+}
+
+function frameAround(middle, metres) {
+  const tallPx = BOTTOM - TOP,
+    perM = SIZE_PX / metres;
   const at = ({ x, y }) => [SIZE_PX / 2 + (y - middle.y) * perM, TOP + tallPx / 2 - (x - middle.x) * perM],
     placeOf = (right, down) => ({ x: middle.x - (down - TOP - tallPx / 2) / perM, y: middle.y + (right - SIZE_PX / 2) / perM });
   return { metres, perM, middle, at, placeOf };

@@ -1,6 +1,6 @@
 /** Which templates the list shows. Pure: the tests run it in Node. */
 import { asTemplate } from '../../../core/templates-own.js';
-import { inUse } from '../../../engine/templates.js';
+import { categoryOfPart, everyTemplate, inUse } from '../../../engine/templates.js';
 import { language, t } from '../../i18n.js';
 import { localName, typeName } from '../../names.js';
 import { found } from '../../search.js';
@@ -20,7 +20,7 @@ const roleOf = ({ role }) => (role ? t(`role.${role}`) : '');
 
 /** « [type, category] », once each. */
 function typesIn({ layouts }) {
-  const types = new Map(layouts.flatMap(({ units }) => units.map(unit => [unit[1], unit[5] === 'static' ? 'static' : 'vehicle'])));
+  const types = new Map(layouts.flatMap(({ units }) => units.map(unit => [unit[1], categoryOfPart(unit[5])])));
   return [...types];
 }
 
@@ -30,7 +30,7 @@ export const wordsOfTemplates = (templates, tables) => [templates.map(nameOf), t
 
 /** @param {'east'|'nato'|'own'} family @param {import('../../../core/templates-own.js').OwnTemplate[]} own  those of the user */
 export const templatesOf = (family, tables, own) => (family === 'own' ? own.map(asTemplate)
-  : tables.templates.templates.filter(template => template.family === family));
+  : everyTemplate(tables).filter(template => template.family === family));
 
 /**
  * @param {Object[]} templates  from templatesOf

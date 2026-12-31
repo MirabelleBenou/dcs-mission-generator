@@ -186,8 +186,8 @@ function routeAll(random, world, goal, forces) {
 }
 
 /**
- * The ways again, once H is known, when those who go over the objective were short of room for a way back of their own: null when they were
- * not, or when H would come later for it, or somebody home.
+ * The ways again, once H is known, when those who go over the objective were short of room for a way back of their own, or are home late
+ * for a way with detours: null when they are neither, or when H would come later for it, or somebody home.
  */
 function roomier(world, goal, { flights }, routeTo) {
   const { sessionMin } = world.order, timed = timeFlights(world, goal, flights), given = withRealRoom(timed, sessionMin);

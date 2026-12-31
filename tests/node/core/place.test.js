@@ -216,15 +216,23 @@ test('move_objects finds a thing by its name when only one has it', async () => 
   refuses('move_objects', { refs: [{ kind: 'group' }], to: { x: 0, y: 0 } }, 'BAD_VALUE');
 });
 
-test('what is tied stays: a flight on its stand, a carrier, what stands on it, a zone that follows', async () => {
+test('what is tied stays: a flight on its stand, a pad, what stands on a carrier, a zone that follows', async () => {
   const { refuses } = await smallStore();
   const by = { byBearingDeg: 0, byDistanceM: 100 };
   refuses('move_objects', { refs: [group(11)], ...by }, 'PARKED');
   refuses('move_objects', { refs: [unit(141)], ...by }, 'PARKED');
-  assert.deepEqual(refuses('move_objects', { refs: [group(10)], ...by }, 'CARRIES_OBJECTS').groups, [9]);
   assert.deepEqual(refuses('move_objects', { refs: [group(8)], ...by }, 'CARRIES_OBJECTS').groups, [14]);
   refuses('move_objects', { refs: [group(9)], ...by }, 'KEPT_AS_IS');
   refuses('move_objects', { refs: [zone(3)], ...by }, 'KEPT_AS_IS');
+});
+
+test('a carrier of the file moves with what is on its deck', async () => {
+  const { store, does } = await smallStore(),
+    before = groupById(store.state, 9);
+  const { changed } = does('move_objects', { refs: [group(10)], byBearingDeg: 0, byDistanceM: 100 });
+  assert.deepEqual(changed, [group(10), group(9)]);
+  const { x, y, units } = groupById(store.state, 9);
+  assert.deepEqual([x, y, units[0].x, units[0].linkedTo], [before.x + 100, before.y, before.x + 100, 101]);
 });
 
 test('move_objects refuses a place where a unit cannot stand, and an order that says nothing or too much', async () => {

@@ -8,7 +8,7 @@ import { footprintOf } from './footprint.js';
 
 const AROUND_M = 20, SMALLEST_M = 30;          // empty ground around the group; half the height of the smallest plan
 const WIDE = 1.15;                             // its width, for a height of 1
-const STEPS = [5, 10, 25, 50, 100, 200, 500, 1000];       // round lengths, in the unit of the Display menu
+const STEPS = [5, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000];       // round lengths, in the unit of the Display menu
 const SVG = 'http://www.w3.org/2000/svg';
 
 /**

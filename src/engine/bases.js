@@ -1,11 +1,10 @@
 /** Where the players fly from, and how far they can go. */
 
 import { distance } from '../core/geo.js';
-import { hasRunwayFor } from '../core/runways.js';
-import { standsFor } from '../core/stands.js';
 import { BASE_MARGIN_M, LOOP, SESSION } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
+import { canUse, fieldsFor, placesFor } from './decks.js';
 import { forwardPad } from './farp.js';
 import { readyMin } from './hours.js';
 import { isNearLine, reachesBeyond } from './line.js';
@@ -53,9 +52,8 @@ export const isInSession = ({ players: { reach, flights } }, point, base) => (fl
 export function hasRoom(world, airfield, flights) {
   let taken = 0;
   return flights.every((f) => {
-    const free = standsFor(world, airfield.id, f.category, f.type).filter((s) => s.takenBy === null).length;
     taken += f.count;
-    return free >= taken;
+    return placesFor(world, airfield, f) >= taken;
   });
 }
 
@@ -127,22 +125,25 @@ const isForRotors = (flights) => flights.length > 0 && flights.every((f) => f.ca
  */
 export function roomAt(world, place, flights, landing = flights.length ? flights : [{ category: world.players.category }]) {
   if (place.runways) {
-    return landing.every((f) => hasRunwayFor(place, f, world.tables)) && hasRoom(world, place, flights) ? asBase(place) : null;
+    return landing.every((f) => canUse(place, f, world.tables)) && hasRoom(world, place, flights) ? asBase(place) : null;
   }
   return besidePad(world.ground, place, flights.reduce((sum, f) => sum + f.count, 0));
 }
 
 const isSafe = ({ mission }, a) => !mission.threats.some((t) => t.rangeM > 0 && covers(circleOf(t), a, BASE_MARGIN_M));
 
-/** Any airfield will do; first those where the map is known best. A better tier goes before all the others. */
+/**
+ * Any airfield will do; first the deck of a carrier for those that it takes, since its author put it there for them, then those where the
+ * map is known best. A better tier goes before all the others.
+ */
 function anyOf(world, random) {
-  const { mission, order, terrain, players: { flights } } = world;
-  const fields = mission.airfields.filter((a) => isOpenTo(order.side, a) && isSafe(world, a));
-  const airfields = fields.filter((a) => a.runways.length);
+  const { order, terrain, players: { flights } } = world;
+  const fields = fieldsFor(world, flights).filter((a) => isOpenTo(order.side, a) && isSafe(world, a));
+  const airfields = fields.filter((a) => a.runways.length || a.isDeck);
   const areFew = world.line && isForRotors(flights)
     && airfields.filter((a) => isNearLine(world, a) && roomAt(world, a, flights)).length < FEW_BASES;
   return (areFew ? fields : airfields).map((place) => {
-    const score = random() - (isCovered(terrain, place) ? 1 : 0);
+    const score = random() - (place.isDeck ? 2 : isCovered(terrain, place) ? 1 : 0);
     // with a front line, those that have it within reach; for a session that is too short for any, the nearest to it
     return isNearLine(world, place) ? { place, tier: tierOf(place), score }
       : { place, tier: tierOf(place) + TIER.tooFar, score: world.line.landM(place) };
@@ -158,7 +159,7 @@ function nearestFirst(world, target, given) {
   const { mission, order, players: { reach, flights, category } } = world;
   const areRotors = isForRotors(flights);
   const leastM = Math.min(reach.minM, NEAREST_BASE_M[category]);
-  const airfields = mission.airfields.filter((a) => (a.runways.length || areRotors) && isOpenTo(order.side, a)
+  const airfields = fieldsFor(world, flights).filter((a) => (a.runways.length || a.isDeck || areRotors) && isOpenTo(order.side, a)
     && !isAttacked(a, given));
   const pads = areRotors ? mission.pads.filter((p) => p.side === order.side) : [];
   return [...airfields, ...pads].filter((a) => isSafe(world, a)).map((place) => {
@@ -181,10 +182,11 @@ const ownFirst = (a, b) => tierOf(a) - tierOf(b);
 export const asBase = (airfield) => ({ x: airfield.x, y: airfield.y, airfield });
 
 /** The other friendly airfields a short flight away, nearest first, from which a flight still does its mission in the session. */
-export function neighboursOf({ mission, order }, base, objective, flight) {
+export function neighboursOf(world, base, objective, flight) {
+  const { order } = world;
   // when even this base is too far, the user wants it so, and it is said: no further, then
   const mostM = Math.max(flight.farthestM, distance(base, objective));
-  return mission.airfields.filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
+  return fieldsFor(world, [flight]).filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
     && distance(a, objective) <= mostM && !isAttacked(a, objective))
     .sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base));
 }
@@ -196,10 +198,10 @@ const STAYS_AFTER_MIN = 9;
  * Where a flight of another part than the main one may leave from: the airfields on our side of the front, out of fire, first the nearest
  * that its sort of aircraft may have. One that is too near goes before one from which the session is not enough for everybody.
  */
-export const airfieldsNearest = (world, goal, flight) => rankedFor(world, goal, flight, fieldsFor(world, flight)).map(({ place }) => place);
+export const airfieldsNearest = (world, goal, flight) => rankedFor(world, goal, flight, usableFor(world, flight)).map(({ place }) => place);
 
 /** Those that this flight may leave from, wherever it goes. */
-const fieldsFor = (world, flight) => world.mission.airfields.filter((a) => hasRunwayFor(a, flight, world.tables)
+const usableFor = (world, flight) => fieldsFor(world, [flight]).filter((a) => canUse(a, flight, world.tables)
   && isOpenTo(world.order.side, a) && isSafe(world, a));
 
 function rankedFor(world, { base, objective }, flight, fields) {
@@ -230,10 +232,10 @@ const awayMin = ({ kmh }, from, to) => distance(from, to) * LOOP / 1000 / kmh * 
 export function teamPlacer(world) {
   const { flights, others } = world.players;
   const guests = [...others.filter((f) => !f.serves), ...others.filter((f) => f.serves)]
-    .map((flight) => ({ flight, fields: flight.base ? [] : fieldsFor(world, flight), free: new Map() }));
-  const freeAt = ({ flight, free }, { id }) => {
-    if (!free.has(id)) free.set(id, standsFor(world, id, flight.category, flight.type).filter((s) => s.takenBy === null).length);
-    return free.get(id);
+    .map((flight) => ({ flight, fields: flight.base ? [] : usableFor(world, flight), free: new Map() }));
+  const freeAt = ({ flight, free }, place) => {
+    if (!free.has(place.id)) free.set(place.id, placesFor(world, place, flight));
+    return free.get(place.id);
   };
   const main = flights.filter((f) => !f.base).reduce((sum, f) => sum + f.count, 0);
   return (base, objective) => {

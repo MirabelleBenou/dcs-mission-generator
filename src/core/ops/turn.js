@@ -4,6 +4,7 @@ import { centre, degrees, distance, headingTo, normalDeg, turn } from '../geo.js
 import { findGroup, findUnit, findZone, mapUnits, putZone, saveGroup } from '../edit.js';
 import { backOnRoads, headingFields, isParked, isTied, pointsOf, putRoute } from '../route.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../layout.js';
+import { USUAL_SHIP_SPACING_M } from '../ships.js';
 import { groupById } from '../views.js';
 import { withGroupMeta, withMeta } from '../state.js';
 import { placeOf } from '../kinds.js';
@@ -168,7 +169,8 @@ export const arrangeUnits = defineOp({
     if (isParked(table)) throw new Refusal('PARKED', ref);
     if (headingDeg !== undefined) requireOwnHeading(ctx.state, groupId, ref);
     const view = groupById(ctx.state, groupId),
-      spacing = spacingM ?? view.meta?.spacingM ?? USUAL_SPACING_M,
+      usual = category === 'ship' ? USUAL_SHIP_SPACING_M : USUAL_SPACING_M,
+      spacing = spacingM ?? view.meta?.spacingM ?? usual,
       heading = headingDeg ?? view.headingDeg;
     const places = placesOf(layout, view.units.length, view.units[0], heading, spacing);
     if (places.some((a, i) => i > 0 && distance(a, places[0]) < MIN_SPACING_M)) throw new Refusal('TOO_TIGHT', { minimum: MIN_SPACING_M });

@@ -19,7 +19,7 @@ export function routeSection(app, group) {
     ground && moves && tick({ label: t('route.followRoads'), value: group.followsRoads, name: 'route.roads',
       onChange: follow => act(app, 'set_road_mode', { groupId: group.id, follow }, 'op.roads') }),
     moves && pointsTable(app, group, legs),
-    category !== 'ship' && addButton(app, moves),
+    addButton(app, moves),
     ...roadNotes(legs, app.terrain),
     note(t(adding(app) ? 'route.adding' : moves ? 'route.help' : 'route.none')),
   ].filter(Boolean) });

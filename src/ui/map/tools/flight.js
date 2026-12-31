@@ -1,5 +1,6 @@
 /** The tool that puts a flight of players: on the parking of a base, or in the air with the first point of its route. */
 import { distance } from '../../../core/geo.js';
+import { padUnder } from '../../pads.js';
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
 import { message, numberField, select } from '../../kit.js';
@@ -9,7 +10,7 @@ import { countryOf, inARowButton, put, setOption, sideField, tapText } from '../
 
 /** The aircraft is asked for once; the next flights are of the same. */
 const START = { side: 'blue', type: null, count: 2, from: null };
-const BASE_M = 4000;
+const BASE_M = 4000, DECK_M = 1500;
 const MOST = 4;
 function now({ session }) {
   const { side } = usual();
@@ -36,9 +37,12 @@ export const flightTool = {
     ];
   },
   tap(app, point) {
-    const { from, type } = now(app);
+    const { from, type, side } = now(app);
     if (!type) return message(t('tool.flight.choose.first'));
     if (from) return putInTheAir(app, from, point);
+    const flight = { side, category: categoryOf(loadTables(), type), units: [{ type }] };
+    const pad = padUnder(app.store.state, flight, point, DECK_M);
+    if (pad) return putFlight(app, null, () => ({ start: 'parkingCold', padId: pad.id }));
     const base = nearestBase(app.store.terrain, point);
     if (base) return putOnParking(app, base);
     setOption(app, 'from', point);

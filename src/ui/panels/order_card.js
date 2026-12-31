@@ -2,6 +2,8 @@
 import { FLIGHT_ROLES, roleOptions, tooRecent } from '../../core/roles.js';
 import { shortRunwayM } from '../../core/runways.js';
 import { loadTables } from '../../core/tables.js';
+import { groups } from '../../core/views.js';
+import { canUse, decksIn } from '../../engine/decks.js';
 import { t } from '../i18n.js';
 import { note, numberField, select } from '../kit.js';
 import { distanceText } from '../units.js';
@@ -31,7 +33,15 @@ export function pilotedText(flights, index, setting) {
 /** « 2 × F-4E, au choix du tirage »: what the AI comes in. */
 export const aiText = ({ type, count, cast }) => [howMany(count, anyTypeName(type)), cast && t('order.any')].filter(Boolean).join(', ');
 
-export const baseName = (app, airfieldId) => app.terrain?.airfields.find(({ id }) => id === airfieldId)?.name;
+/** The carriers that a type can leave from, as the generator reads them; all of them for a card that has no type yet. */
+const decksFor = (app, type) => {
+  const tables = loadTables(), category = type && (tables.aircraft.types[type]?.helicopter ? 'helicopter' : 'plane');
+  return decksIn(app.store ? groups(app.store.state) : [], tables).filter(deck => !type || canUse(deck, { type, category }, tables));
+};
+
+/** An airfield, or a carrier, whose id is under zero. */
+export const baseName = (app, airfieldId) => (airfieldId < 0 ? decksFor(app, null) : app.terrain?.airfields ?? [])
+  .find(({ id }) => id === airfieldId)?.name;
 
 /**
  * The fields of a card, by what each one asks: the caller puts them in its order.
@@ -45,6 +55,7 @@ export function flightFields(app, card, { index, setting, change }) {
   const model = type && tooRecent(type, year, tables);
   const bases = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
     .map(airfield => ({ value: String(airfield.id), label: fieldLabel(airfield, type) }))
+    .concat(decksFor(app, type).map(({ id, name }) => ({ value: String(id), label: name })))
     .sort((a, b) => a.label.localeCompare(b.label));
   // the AI flies what can do the thing that it is asked; players fly what they want
   const types = typeChoices(isAi ? name => canFly(name, card.role, year, tables) : undefined);

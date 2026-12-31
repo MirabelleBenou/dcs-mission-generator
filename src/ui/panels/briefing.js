@@ -4,6 +4,7 @@
  */
 import { linesToKeep, typedCounts, writeBriefing } from '../../export/briefing.js';
 import { el } from '../dom.js';
+import { handOverButton } from '../hand_over.js';
 import { language, t } from '../i18n.js';
 import { button, note } from '../kit.js';
 import { titleOf } from '../titles.js';
@@ -30,6 +31,7 @@ function page(app) {
     el('header', { class: 'mg-heading' }, el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')),
       el('p', {}, t(`told.${app.work.intel}.short`), ' ', t('briefing.help')))),
     warningsList(warnings),
+    handOverButton(app),
     inOtherWords(app, told),
     byHand(state, told),
     noTimeline(app),

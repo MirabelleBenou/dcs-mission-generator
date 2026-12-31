@@ -7,6 +7,7 @@ import {
 } from './vectors.js';
 
 const HALF_M = TABLE_M / 2;
+const BIG_M = 60;                                // from its middle to its end: larger than any vehicle or building
 /** Half the side of the board on which the table lies, with its graduated edge. */
 export const BOARD_M = HALF_M * 1.14;
 export const EYE_OVER_UNIT_M = 3;
@@ -152,7 +153,9 @@ export class Camera {
    */
   seeUnits(units, { top, bottom } = { top: 0, bottom: 0 }, others = []) {
     const middle = axis => units.reduce((sum, one) => sum + one[axis], 0) / units.length, [x, z] = [middle('x'), middle('z')];
-    const reach = Math.max(28, ...[...units, ...others].map(one => Math.hypot(one.x - x, one.z - z))) * 1.06;
+    // a ship is no point: its hull is in sight whole
+    const hullM = ({ shape }) => (shape?.radiusM > BIG_M ? shape.radiusM : 0);
+    const reach = Math.max(28, ...[...units, ...others].map(one => Math.hypot(one.x - x, one.z - z) + hullM(one))) * 1.06;
     const over = units.every(one => one.flying) ? middle('y') - this.ground.heightAt(x, z) : 0;
     this.mode = 'table';
     const { width, height } = this, tilt = clamp(this.orbit.tilt, 0.45, 0.8);

@@ -1,5 +1,6 @@
 /** The bases that a flight can leave from, or come down on: how much room each has for it, and the operations that give it another one. */
 import { distance } from '../core/geo.js';
+import { deckTakes } from '../core/hulls.js';
 import { isAircraft } from '../core/kinds.js';
 import { shortRunwayM } from '../core/runways.js';
 import { roomOnPad } from '../core/starts.js';
@@ -19,7 +20,7 @@ const PARKS = ['parkingCold', 'parkingHot'];
  * @typedef {{ key: string, isPad: boolean, id: number, name: string, side: string, x: number, y: number, free: number | null,
  *   why: 'side' | 'full' | null, isNow: boolean, short?: { lengthM: number, type: string } }} Base  `free`: the places that it has for
  *   this flight, null where nobody counts them; `why` it is refused; `isNow`: the flight has it already; `short`: its runway is, for this
- *   type, which refuses nothing
+ *   type, which refuses nothing; `isDeck`: a ship, with the `places` of its deck that are free
  */
 
 /** Is this point on an airfield or a pad? */
@@ -55,10 +56,16 @@ export function basesFor(store, flight, end) {
   const fields = store.run('list_airbases', { limit: 1000 }).airbases.filter(({ x }) => x !== undefined)
     .map(({ id, name, x, y, side: theirs }) => judged({ key: `base ${id}`, isPad: false, id, name, side: theirs, x, y,
       free: [side, 'neutrals'].includes(theirs) ? roomAt(id) : null, ...shortFor(id) }));
-  const pads = category !== 'helicopter' ? [] : groups(store.state).filter(group => group.category === 'static' && group.side === side)
+  const tables = loadTables(), theirs = groups(store.state).filter(group => group.side === side),
+    roomOn = id => (end === 'end' ? null : roomOnPad({ state: store.state, tables }, id, groupId));
+  const pads = category !== 'helicopter' ? [] : theirs.filter(group => group.category === 'static')
     .flatMap(group => group.units.filter(({ kind }) => kind === PAD).map(({ id, x, y }) => judged({ key: `pad ${id}`, isPad: true, id,
-      name: groupTitle(group), side, x, y, free: end === 'end' ? null : roomOnPad(store.state, id, groupId) })));
-  return [...fields, ...pads];
+      name: groupTitle(group), side, x, y, free: roomOn(id) })));
+  // a deck is never full: those that come after its last place wait for one
+  const decks = theirs.filter(group => group.category === 'ship').flatMap(group => group.units
+    .filter(ship => deckTakes(tables, ship.type, category, type)).map(({ id, name, x, y }) => ({
+      ...judged({ key: `deck ${id}`, isPad: true, id, name, side, x, y, free: null }), isDeck: true, places: roomOn(id) })));
+  return [...fields, ...decks, ...pads];
 }
 
 /** So many bases are tried before one says that none fits. */
@@ -75,8 +82,10 @@ export const closestFit = (bases, refused, canTake = () => true) => bases
   .sort((a, b) => distance(a, refused) - distance(b, refused)).slice(0, TRIED).find(canTake) ?? null;
 
 /** « Hama : 12 places libres », « Hama : 1 place libre, il en faut 4 », « Hama est à l’autre camp ». @param {Base} base */
-export function baseText({ name, free, why, short }, count) {
+export function baseText({ name, free, why, short, isDeck, places }, count) {
   if (why === 'side') return t('base.enemy', { base: name });
+  if (isDeck && places === null) return name;
+  if (isDeck) return t(places < count ? 'base.deckFull' : 'base.free', { base: name, n: places, count });
   if (free === 0) return t('base.full', { base: name });
   const text = free === null ? name : t(why ? 'base.short' : 'base.free', { base: name, n: free, count });
   return short && !why ? t('base.runway', { base: text, length: distanceText(short.lengthM), type: anyTypeName(short.type) }) : text;
@@ -86,9 +95,10 @@ export function baseText({ name, free, why, short }, count) {
  * What gives a flight this base, as the operations of one batch. Its engines stay as they are; one that was in the air is then parked.
  * @param {import('../core/views.js').GroupView} flight @param {End} end @param {{ isPad: boolean, id: number }} base
  */
-export function baseOperations({ id: groupId, route }, end, { isPad, id, x, y }) {
+export function baseOperations({ id: groupId, route }, end, { isPad, isDeck, id, x, y }) {
   const place = isPad ? { padId: id } : { airbaseId: id }, [{ type }] = route, last = route.length - 1, home = route[last];
-  const start = PARKS.includes(type) || (type === 'runway' && !isPad) ? type : type.endsWith('Hot') ? 'parkingHot' : 'parkingCold';
+  const stays = PARKS.includes(type) || (type === 'runway' && (!isPad || isDeck)),
+    start = stays ? type : type.endsWith('Hot') ? 'parkingHot' : 'parkingCold';
   const lands = isOnBase(home) ? { op: 'set_waypoint', input: { groupId, index: last, type: home.type, ...place } }
     : { op: 'add_waypoint', input: { groupId, point: { pos: { x, y }, type: 'land', ...place } } };
   return [end !== 'end' && { op: 'set_start', input: { groupId, start, ...place } }, end !== 'start' && lands].filter(Boolean);

@@ -24,6 +24,7 @@ PARTS = ['''
     panels/test_tasks.py
     panels/test_theatres.py
     panels/test_training.py
+    test_hand_over.py
     test_offline.py
     test_open_in_mission_plan.py
     test_parts.py

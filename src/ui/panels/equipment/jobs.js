@@ -12,7 +12,7 @@ export const FAMILIES = {
   strike: ['attackGroup', 'attackUnit', 'attackScenery', 'bombPoint', 'bombRunway', 'fireAtPoint', 'designate'],
   seek: ['cap', 'sweep', 'cas', 'sead', 'antiShip', 'engageGroup', 'engageInZone', 'engageTargets'],
   fly: ['escort', 'follow', 'orbit', 'land', 'refuel', 'hold'],
-  help: ['tanker', 'awacs', 'fac', 'tacan', 'setFrequency'],
+  help: ['tanker', 'awacs', 'fac', 'tacan', 'icls', 'link4', 'acls', 'setFrequency'],
   troops: ['pickUp', 'dropOff', 'waitForTransport'],
   route: ['switchWaypoint', 'runScript'],
 };
@@ -26,7 +26,7 @@ export const ASKED = {
 
 /** Those that a flight does from its start on, whatever it does next; the others are for the last leg before it goes home. */
 const FROM_THE_START = ['cap', 'sweep', 'cas', 'sead', 'antiShip', 'engageGroup', 'engageInZone', 'engageTargets', 'escort', 'tanker',
-  'awacs', 'fac', 'setFrequency', 'tacan'];
+  'awacs', 'fac', 'setFrequency', 'tacan', 'icls', 'link4', 'acls'];
 const LANDS = ['land', 'landRefuelRearm'];
 
 /** The point that a new task goes to: the one in hand, or the one where it makes sense. An attack starts from the one before the target. */
@@ -63,6 +63,8 @@ export function firstValues(group, job, index, terrain) {
     engageTargets: { targets: enemies },
     setFrequency: { mhz: group.frequencyMhz ?? 127.5, modulation: 'AM' },
     tacan: { channel: 31, band: 'X' },
+    icls: { channel: 1 },
+    link4: { mhz: 336 },
     switchWaypoint: { toIndex: index ? 0 : Math.min(1, group.route.length - 1) },
     runScript: { lua: 'trigger.action.outText("", 10)' },
   }[job] ?? {};

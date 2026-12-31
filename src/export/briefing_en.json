@@ -186,6 +186,9 @@
     "situation.troops.holds": "They hold a line{bearing}{at}: {counts}.",
     "situation.troops.advances": "They will stop{bearing}{at}: {counts}.",
     "situation.holds": "Without support they would hold for about {minutes} min: this is an estimate.",
+    "situation.carrier.sails": "Our carrier {name} starts{at}, heading {heading} at {knots} knots.",
+    "situation.carrier.waits": "Our carrier {name} is stopped{at}.",
+    "situation.carrier.rescue": "Beside {name}, a {aircraft} stands by to pick up crews, 200 m off the starboard quarter.",
     "situation.friend": "Friendly force{bearing}{at}: {counts}.",
     "situation.friends.one": "{n} more friendly group within 20 km of the objective.",
     "situation.friends.many": "{n} more friendly groups within 20 km of the objective.",
@@ -369,6 +372,7 @@
     "timings.enginesIn": "These hours leave at least {minutes} min to start the engines.",
     "timings.engines": "These times do not include engine start.",
 
+    "frequencies.carrier": "{name}: {list}.",
     "frequencies.one": "{flight}: {mhz} MHz {modulation}.",
     "frequencies.none": "No frequency is set.",
 
@@ -379,6 +383,10 @@
     "work.layer": "Objective and threats",
     "work.marker": "OBJECTIVE",
     "work.precision": "To the nearest kilometre",
-    "work.within": "Within {radius}"
+    "work.within": "Within {radius}",
+    "work.tower": "{base} tower",
+    "work.common": "Common frequency",
+    "work.byAi": "{flight} (AI)",
+    "work.crew": "Callsigns: {list}."
   }
 }

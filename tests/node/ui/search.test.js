@@ -1,3 +1,4 @@
+import { everyTemplate } from '../../../src/engine/templates.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
@@ -47,7 +48,7 @@ function listsIn(language) {
 const lists = { fr: listsIn('fr'), en: listsIn('en') };
 const keysOf = (query, list, language) => found(query, lists[language][list], ({ text }) => text, language).map(({ key }) => key);
 const vehicle = (...families) => key => families.includes(vehicles.types[key].family);
-const template = (...roles) => id => roles.includes(tables.templates.templates.find(one => one.id === id).role);
+const template = (...roles) => id => roles.includes(everyTemplate(tables).find(one => one.id === id).role);
 const like = pattern => key => pattern.test(key);
 
 // ---- each family of words finds all that it should; what comes with it that should not is counted

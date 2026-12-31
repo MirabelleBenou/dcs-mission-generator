@@ -5,7 +5,7 @@
  */
 import { assign, fromJS, get, isTable, keys, list, relist, setIn } from './lua.js';
 import { distance, headingTo, radians } from './geo.js';
-import { requireGround, requireInside, waterOnLeg } from './ground.js';
+import { landOnLeg, requireGround, requireInside, waterOnLeg } from './ground.js';
 import { mapUnits } from './edit.js';
 import { onPad, requirePad } from './pads.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from './kinds.js';
@@ -131,7 +131,8 @@ function typeAndBase(ctx, group, { type, airbaseId, padId }, old) {
     return type === undefined ? {} : pointType(type, old);
   }
   if (airbaseId !== undefined && padId !== undefined) throw new Refusal('BAD_VALUE', { field: 'airbaseId', with: 'padId' });
-  const place = padId === undefined ? requireAirbase(ctx, airbaseId) : placeOf(requirePad(ctx.state, padId, group)),
+  const flight = { type: get(group.table, 'units', 1, 'type'), ...group },
+    place = padId === undefined ? requireAirbase(ctx, airbaseId) : placeOf(requirePad(ctx, padId, flight)),
     tie = padId === undefined ? { airdromeId: airbaseId } : onPad(padId);
   return { ...pointType(type ?? 'land', old), ...NO_BASE, ...tie, ...(place && { x: place.x, y: place.y, alt: 0, alt_type: 'BARO' }) };
 }
@@ -267,13 +268,18 @@ function retime(before, points, legs, category) {
   });
 }
 
-/** Did the group cross water already to come to this point? The file had it so: that is no reason to refuse to take a unit away. */
-function wasWet(terrain, before, point) {
+/** What a group cannot cross, by its category: what finds it on a leg, and how the refusal calls it. */
+const ACROSS = { vehicle: { barred: waterOnLeg, why: 'water' }, ship: { barred: landOnLeg, why: 'land' } };
+
+/** Did the group cross that already to come to this point? The file had it so: that is no reason to refuse to take a unit away. */
+function wasBarred(terrain, barred, before, point) {
   const at = before.findIndex((old) => sameSpot(old, point));
-  return at > 0 && Boolean(waterOnLeg(terrain, placeOf(before[at - 1]), placeOf(point)));
+  return at > 0 && Boolean(barred(terrain, placeOf(before[at - 1]), placeOf(point)));
 }
 
-/** Refuses a leg across the water, and a point where the group cannot stand. Only what is new is looked at. */
+/**
+ * Refuses a leg across the water, or across the land for a ship, and a point where the group cannot stand. Only what is new is looked at.
+ */
 function requireRoute({ terrain }, category, before, points) {
   points.forEach((point, i) => {
     const place = placeOf(point),
@@ -281,9 +287,10 @@ function requireRoute({ terrain }, category, before, points) {
       isNew = !before.some((old) => sameSpot(old, point));
     if (isNew && isAircraft(category)) requireInside(terrain, place);
     if (isNew && i && !isAircraft(category) && !road) requireGround(terrain, category, place, {}, { index: i });
-    if (!i || category !== 'vehicle' || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
-    const wet = waterOnLeg(terrain, placeOf(points[i - 1]), place);
-    if (wet && !wasWet(terrain, before, point)) throw new Refusal('BAD_GROUND', { why: 'water', index: i, ...wet });
+    if (!i || !(category in ACROSS) || oldLeg(before, points, i) || (road && get(points[i - 1], 'action') === ON_ROAD)) return;
+    const { barred, why } = ACROSS[category],
+      at = barred(terrain, placeOf(points[i - 1]), place);
+    if (at && !wasBarred(terrain, barred, before, point)) throw new Refusal('BAD_GROUND', { why, index: i, ...at });
   });
 }
 
@@ -367,5 +374,5 @@ export function withHeading(table, category, headingOf) {
 /** An aircraft also carries the opposite angle. */
 export function headingFields(category, headingDeg) {
   const heading = radians(headingDeg);
-  return isAircraft(category) ? { heading, psi: -heading } : { heading };
+  return isAircraft(category) ? { heading, psi: 0 - heading } : { heading };
 }

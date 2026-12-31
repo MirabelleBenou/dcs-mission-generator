@@ -206,6 +206,9 @@
     "situation.troops.holds": "Elles tiennent une ligne{bearing}{at} : {counts}.",
     "situation.troops.advances": "Elles s’arrêteront{bearing}{at} : {counts}.",
     "situation.holds": "Sans appui, elles tiendraient environ {minutes} min : c’est une estimation.",
+    "situation.carrier.sails": "Notre porte-avions {name} est au départ{at}, cap {heading} à {knots} nœuds.",
+    "situation.carrier.waits": "Notre porte-avions {name} est au départ{at}, à l’arrêt.",
+    "situation.carrier.rescue": "Près de {name}, un {aircraft} se tient prêt à repêcher les équipages, à 200 m sur tribord arrière.",
     "situation.friend": "Force amie{bearing}{at} : {counts}.",
     "situation.friends.one": "{n} autre groupe ami à moins de 20 km de l’objectif.",
     "situation.friends.many": "{n} autres groupes amis à moins de 20 km de l’objectif.",
@@ -389,6 +392,7 @@
     "timings.enginesIn": "Ces heures laissent au moins {minutes} min pour la mise en route.",
     "timings.engines": "Ces heures ne comptent pas la mise en route.",
 
+    "frequencies.carrier": "{name} : {list}.",
     "frequencies.one": "{flight} : {mhz} MHz {modulation}.",
     "frequencies.none": "Aucune fréquence n’est fixée.",
 
@@ -399,6 +403,10 @@
     "work.layer": "Objectif et menaces",
     "work.marker": "OBJECTIF",
     "work.precision": "Au kilomètre près",
-    "work.within": "Dans un rayon de {radius}"
+    "work.within": "Dans un rayon de {radius}",
+    "work.tower": "Tour {ofBase}",
+    "work.common": "Fréquence commune",
+    "work.byAi": "{flight} (IA)",
+    "work.crew": "Indicatifs : {list}."
   }
 }
