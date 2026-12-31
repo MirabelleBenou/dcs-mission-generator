@@ -307,6 +307,7 @@
     "execution.then.one": "{flights} follows {minutes} min later.",
     "execution.then.many": "{flights} follow {minutes} min later.",
     "execution.back": "Back {toBase} via {points}. Route: {distance}.",
+    "execution.shipMoves": "The ship sails on: when you come back, it will be {distance} {towards} of where you left it, at point {point}.",
     "execution.backDirect": "Straight back {toBase}. Route: {distance}.",
     "execution.land": "Landing {atBase}. Route: {distance}.",
     "execution.end": "The route ends at {point}. Length: {distance}.",

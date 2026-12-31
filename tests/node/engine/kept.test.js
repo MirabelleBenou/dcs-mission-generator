@@ -69,7 +69,7 @@ test('whoever is to strike and goes elsewhere is told so; an hour that leaves th
   const { after, result } = play({ ...first, players: { flights: [{ groupId: id }, ...FOUR.slice(1)] } }, syria, own);
   assert.ok(codes(result).includes('KEPT_ELSEWHERE'));
   const [mine] = teamIn(after).flights;
-  assert.deepEqual([mine.startS, mine.takeOffS, mine.lateS, mine.atS], [0, 600, 600, undefined]);
+  assert.deepEqual([mine.startS, mine.takeOffS, mine.lateS, mine.atS], [0, 780, 780, undefined]);
   assert.equal(teamOf(after, groups(after)).members.find((m) => m.group.id === id).isOld, false);
 });
 

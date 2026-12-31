@@ -2369,6 +2369,8 @@
  "base.deckFull.other": "{base} : {n} places libres sur le pont pour {count} appareils",
  "base.short.one": "{base} : {n} place libre, il en faut {count}",
  "base.short.other": "{base} : {n} places libres, il en faut {count}",
+ "base.deck.one": "{base}, une place",
+ "base.deck.many": "{base}, {n} places",
  "base.runway": "{base}, piste de {length}, court pour un {type}",
  "base.enemy": "{base} est à l’autre camp",
  "base.drag": "Vers un aérodrome",

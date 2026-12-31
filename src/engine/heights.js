@@ -27,9 +27,9 @@ const ENDS = 2;
 /** Nobody sees through these. */
 const COVER = ['forest', 'town'];
 /**
- * The ground stays so far under the line from eye to eye, all along: the doubt refuses. In the one fight that DCS played for us (31 December
- * 2026), our heights showed a crest 2.3 to 2.7 m above that line, which was forgiven as less than what they are known to: six tanks and
- * seven others stood 2.7 km apart for twelve minutes, and nobody fired.
+ * The ground stays so far under the line from eye to eye, all along: the doubt refuses. In the one fight that DCS played for us (31
+ * December 2026), our heights showed a crest 2.3 to 2.7 m above that line, which was forgiven as less than what they are known to: six
+ * tanks and seven others stood 2.7 km apart for twelve minutes, and nobody fired.
  */
 const UNDER_LINE_M = 3;
 

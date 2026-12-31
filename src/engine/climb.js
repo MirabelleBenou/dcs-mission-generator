@@ -1,4 +1,4 @@
-/** How high the planes of a draw fly, and the pace of those that are still going up there: a plane that is told to go fast does not climb. */
+/** How high the planes of a draw fly, and the pace of those that are still going up: one that is told to go fast does not climb. */
 
 import { distance, pathLength } from '../core/geo.js';
 import { CLIMB } from '../core/limits.js';
@@ -34,12 +34,12 @@ export function withClimb(flight) {
 }
 
 function climbed(points, key, kmh, altM) {
-  const slowMPerS = kmh * CLIMB.paceShare / 3.6, climbM = altM / CLIMB.mPerS * slowMPerS;
+  const slowKmh = Math.min(kmh, Math.max(CLIMB.leastKmh, kmh * CLIMB.paceShare)), climbM = altM / CLIMB.mPerS * slowKmh / 3.6;
   return points.map((p, i) => {
     if (!i || i > key || p.kmh !== undefined) return p;
     const fromM = pathLength(points.slice(0, i)), legM = distance(points[i - 1], p);
     const slowM = Math.min(legM, climbM - fromM);
     if (slowM <= 0) return p;
-    return { ...p, kmh: Math.round(legM / (slowM / CLIMB.paceShare + legM - slowM) * kmh) };
+    return { ...p, kmh: Math.round(legM / (slowM / slowKmh + (legM - slowM) / kmh)) };
   });
 }

@@ -155,7 +155,8 @@ function checkPlace({ name, role, atS, onStationS, group, way, targetId, forId }
   { after, all, circles, told, terrain, tables, order, say }) {
   const { route } = group;
   if (route.some((p) => terrain.ground(p) === 'outside')) say('J3 off the map', name);
-  if (group.category === 'plane') {
+  // a deck is no airfield: whether it takes this type is for the checks of the mission
+  if (group.category === 'plane' && !Number.isInteger(route[0].padUnitId)) {
     const field = terrain.airfields.reduce((a, b) => (distance(b, route[0]) < distance(a, route[0]) ? b : a));
     if (!field.runways.length) say('J13 no runway for a plane', name, field.name);
   }

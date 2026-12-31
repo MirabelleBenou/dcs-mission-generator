@@ -42,7 +42,7 @@ export function beforeMin(flight, sessionMin) {
 
 /** Minutes from the start of the mission until H, for one flight to be in its place by then: it has no route yet. */
 export const readyMin = (flight, from, objective, sessionMin) => beforeMin(flight, sessionMin) + (flight.opensS ?? 0) / 60
-  + comesInMin({ startUpMin: startUpMinOf(flight), kmh: flight.kmh }, from, objective);
+  + comesInMin({ startUpMin: startUpMinOf(flight), kmh: flight.kmh, category: flight.category }, from, objective);
 
 /** The soonest that a team can be over its objective, from the start of the mission. */
 export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
@@ -183,7 +183,9 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
     const heldS = heldFromS(flight, atS), wantedS = station && heldS + station.after * 60;
     const untilS = Math.round(!station ? onStationS + flyingS(flight, key, last)
       : Math.max(onStationS, crew === 'ai' ? wantedS : Math.max(heldS + LEAST_AFTER_S, Math.min(wantedS, latestS))));
-    const takeOffS = crew === 'ai' && opensS > 0 ? opensS + startUpS(flight) : Math.round(onStationS - flyingS(flight, 0, key));
+    // as the route has it: the hour of its first point is a whole second, and the leg to it comes before
+    const firstS = Math.round(onStationS - flyingS(flight, 1, key));
+    const takeOffS = crew === 'ai' && opensS > 0 ? opensS + startUpS(flight) : Math.round(firstS - flyingS(flight, 0, 1));
     const overS = part === 'main' ? SESSION[category].overMin * 60 : 0;
     const endS = Math.round(untilS + homeS + overS + (station ? flyingS(flight, key, last) : 0));
     return {

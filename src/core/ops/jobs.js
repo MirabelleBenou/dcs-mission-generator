@@ -180,7 +180,7 @@ function changedEntry(who, isMoved, entry, { params, until, when, name, enabled,
   if (name !== undefined) next = assign(next, { name: name || undefined });
   if (enabled !== undefined) next = assign(next, { enabled });
   // what DCS had put by itself is now that of the user: it no longer goes away
-  return auto && !staysAuto && (isMoved || next !== entry) ? assign(next, { auto: false }) : next;
+  return auto && (isMoved || next !== entry) ? assign(next, { auto: staysAuto }) : next;
 }
 
 export const changeTask = defineOp({

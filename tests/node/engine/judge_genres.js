@@ -359,7 +359,7 @@ function checkRoad({ all, drawn, column, terrain, tables, order, say, told }) {
 }
 
 /** A whole site, with its guns and its guard, that somebody can silence; whoever hunts radars goes first. */
-function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf, enemy, isAsked, told, refused }) {
+function checkAirDefence({ drawn, all, byId, noted, order, tables, terrain, say, rangeOf, enemy, isAsked, told, refused }) {
   const site = byId(noted.success.groupId);
   const weights = tables.threatWeights;
   if (!rangeOf(site) && !site.units.some((u) => weights.units[u.type]?.radarM)) say('D1 neither missiles nor radar', site);
@@ -403,7 +403,7 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf,
   }
   flightsOf(drawn).filter((g) => g.category === 'helicopter' && !told.has('ROUTE_KEPT')).forEach((g) => {
     const over = g.route.findIndex((p) => p.name === 'OBJ');
-    const isHigh = g.route.slice(over - 1, over + 2).some((p) => p.altM > 50 || p.altRef !== 'AGL');
+    const isHigh = g.route.slice(over - 1, over + 2).some((p) => p.altM > 50 || (p.altRef !== 'AGL' && terrain.ground(p) !== 'water'));
     if (isHigh) say('D6 seen from afar', g);
   });
 }

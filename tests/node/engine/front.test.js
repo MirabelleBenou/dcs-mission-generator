@@ -6,6 +6,8 @@
  * `changedByRunways` are those that the length of the runways changed, with the print of before and the airfield that was too short.
  * `changedByRadars` are those whose warning radar was too far to the side of the objective, `changedByRails` those with a unit within 15 m
  * of a railway, both with the print of before. The Caucasus has its prints since the draws count the airfields of a whole team.
+ * All were taken again when the draws learned what DCS had made of them, on 31 December 2026: the hours of the engines, of the columns and
+ * of the climb, and two forces that see each other for certain. On Syria 126 of the 144 changed, every close support among them.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

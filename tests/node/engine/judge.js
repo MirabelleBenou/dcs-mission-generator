@@ -14,8 +14,8 @@ const WARNING_RADAR = /^(1L13|55G6|P14_SR|FPS-117$)/;
 const SKILL_FACTOR = { Average: 1, Good: 1.2, High: 1.4 };
 const FIGHTER_POINTS = 2;
 /**
- * Minutes on the ground, of a group or of what is told of one: DCS took 7 to 9 for two Mi-24P, 11 to 13 for four, 14 to 16 for two Mi-8MT, and
- * 13 to 14 for two F-4E.
+ * Minutes on the ground, of a group or of what is told of one: DCS took 7 to 9 for two Mi-24P, 11 to 13 for four, 14 to 16 for two Mi-8MT,
+ * and 13 to 14 for two F-4E.
  */
 export function startMinOf({ category, units, type = units[0].type, count = units.length }) {
   if (category === 'plane') return 15;
@@ -31,8 +31,8 @@ const LOOP = 1.07;
 const LOOP_BEYOND_LINE = 1.3;
 /** Of the pace of a type, the least that a leg is written with. */
 const LEAST_PACE = 0.6;
-/** Of the same pace, the most on a first leg that is shorter than this: whoever climbs does not go fast. */
-const [CLIMB_PACE, CLIMBS_FOR_M] = [0.8, 30000];
+/** Of the same pace, the most on a first leg that is shorter than this: whoever climbs does not go fast, nor slower than a jet climbs. */
+const [CLIMB_PACE, CLIMBS_AT_KMH, CLIMBS_FOR_M] = [0.8, 455, 30000];
 /** Who comes over the objective after others knows their hour to these minutes before the draw, and keeps them to come home. */
 const AFTER_OTHERS_MIN = 5;
 const START_UP_MIN = 10;
@@ -355,7 +355,7 @@ function checkPace(g, weights, say) {
   if (!cruiseKmh) return;
   const least = Math.min(...g.route.slice(1).map((p) => p.speedKmh));
   // one that leaves the ground climbs first: DCS sent two F-4E there at full speed, and they never went up
-  const [start, first] = g.route, fastest = CLIMB_PACE * WAY.plane.kmh(cruiseKmh);
+  const [start, first] = g.route, fastest = Math.max(CLIMBS_AT_KMH, CLIMB_PACE * WAY.plane.kmh(cruiseKmh));
   const climbs = g.category === 'plane' && g.players && start.type !== 'turningPoint' && distance(start, first) < CLIMBS_FOR_M;
   if (climbs && first.speedKmh > fastest) say('M8 too fast to climb', g, Math.round(first.speedKmh));
   if (least < LEAST_PACE * WAY[g.category].kmh(cruiseKmh)) say('M8 slower than it flies', g, Math.round(least));
@@ -371,7 +371,8 @@ function checkFlight(g, { tables, before, after, site, order, result, objective,
   if (!target || distance(target, objective) > 50) { say('M8 misses the objective', g); return; }
   if (distance(start, home) > 5000) say('M8 does not come home', g);
   // from the middle of the airfield, whatever the stand
-  const lengthM = [home, ...g.route.slice(1)].reduce((sum, p, i, all) => sum + (i ? distance(p, all[i - 1]) : 0), 0);
+  const flown = g.route.at(-2).name === 'SHIP' ? g.route.slice(1, -1) : g.route.slice(1); // a ship is not where it was at the start
+  const lengthM = [home, ...flown].reduce((sum, p, i, all) => sum + (i ? distance(p, all[i - 1]) : 0), 0);
   const { overMin, kmh, mostM } = WAY[g.category], startMin = startMinOf(g);
   const allowedM = Math.min(mostM, (order.sessionMin - startMin - overMin) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
   if (lengthM > allowedM + 1 && !told.has('TOO_FAR_FOR_SESSION')) say('M3 too far for the session', g, Math.round(lengthM / 1000));

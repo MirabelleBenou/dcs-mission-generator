@@ -20,8 +20,10 @@ import { findTemplate } from './templates.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 
 const TRIES = { points: 4000, sites: 500 };
+/** Two forces that see each other for certain: among hills and woods, there are few such places too. */
+const TRIES_IN_SIGHT = { points: 12000, sites: 1500 };
 /** Two forces at home on each side of a line, that see each other: there are few such places. */
-const TRIES_ON_LINE = { points: 12000, sites: 1500 };
+const TRIES_ON_LINE = { points: 18000, sites: 2200 };
 const SITES_TO_COMPARE = { usual: 8, forAView: 30, onLine: 3 };
 const ROAD_WITHIN_M = 1500;
 /** A plant stands beside a road, as long as there is such a place. */
@@ -129,7 +131,7 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
   const isOnLine = world.order.genre === 'support' && isFoughtOnLine(world);
   const wanted = SITES_TO_COMPARE[isOnLine ? 'onLine' : WANT_A_VIEW.has(kind) && terrain.altitudeM ? 'forAView' : 'usual'];
-  const tries = isOnLine ? TRIES_ON_LINE : TRIES;
+  const tries = isOnLine ? TRIES_ON_LINE : world.order.genre === 'support' ? TRIES_IN_SIGHT : TRIES;
   let best = null;
   let seen = 0;
   let tried = 0;

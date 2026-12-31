@@ -49,7 +49,11 @@ export const neededMin = (pace, lengthM) => (lengthM > SESSION[pace.category].mo
  * changes nothing to what it can do.
  * @param {{ x: number, y: number, airbaseId?: number|null }[]} route
  */
-export const wayLengthM = (route) => Math.round(pathLength(fromMiddle(route)));
+export const wayLengthM = (route) => Math.round(pathLength(fromMiddle(endsAtShip(route) ? route.slice(0, -1) : route)));
+
+/** The point where a ship will be when its flight is back: the landing after it is written where the ship starts, and nobody goes there. */
+export const SHIP_POINT = 'SHIP';
+const endsAtShip = (route) => route.at(-2)?.name === SHIP_POINT && Number.isInteger(route.at(-1).padUnitId);
 
 /** The route from the middle of its airfield, when it comes back there. */
 export function fromMiddle(route) {
@@ -89,6 +93,7 @@ export function timesOf(route) {
 
 /**
  * Minutes from the start of the mission until a flight is over a place that it has no route to yet.
- * @param {{ startUpMin: number, kmh: number }} who
+ * @param {{ startUpMin: number, kmh: number, category: 'plane'|'helicopter' }} who
  */
-export const comesInMin = ({ startUpMin, kmh }, from, to) => startUpMin + distance(from, to) * LOOP / 1000 / kmh * 60;
+export const comesInMin = ({ startUpMin, kmh, category }, from, to) => startUpMin + climbMin({ category })
+  + distance(from, to) * LOOP / 1000 / kmh * 60;

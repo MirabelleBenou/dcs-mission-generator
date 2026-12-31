@@ -2369,6 +2369,8 @@
  "base.deckFull.other": "{base}: {n} free places on the deck for {count} aircraft",
  "base.short.one": "{base}: {n} free stand, it needs {count}",
  "base.short.other": "{base}: {n} free stands, it needs {count}",
+ "base.deck.one": "{base}, one place",
+ "base.deck.many": "{base}, {n} places",
  "base.runway": "{base}, a runway of {length}, short for {type}",
  "base.enemy": "{base} is on the other side",
  "base.drag": "To an airfield",

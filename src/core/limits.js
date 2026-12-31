@@ -59,11 +59,11 @@ export const SESSION = {
 };
 
 /**
- * A plane climbs so many metres a second, and at this share of its pace. In DCS, on 31 December 2026, two F-4E that were told to go at
- * 770 km/h never went above 1,500 m of their 4,500, and four F/A-18C went up at 18 m/s, slower: one mission each. `usualM`: how high a plane
- * flies when nothing else decides.
+ * A plane climbs so many metres a second, and at this share of its pace, unless that is slower than a jet climbs. In DCS, on 31 December
+ * 2026, two F-4E that were told to go at 770 km/h never went above 1,500 m of their 4,500, and four F/A-18C went up at 18 m/s, slower: one
+ * mission each. `usualM`: how high a plane flies when nothing else decides.
  */
-export const CLIMB = { mPerS: 15, paceShare: 0.75, usualM: 4500 };
+export const CLIMB = { mPerS: 15, paceShare: 0.75, leastKmh: 450, usualM: 4500 };
 
 /** A way back that is not the way in makes this much more than the straight line, there and back; a site to go round takes the rest. */
 export const LOOP = 1.15;
