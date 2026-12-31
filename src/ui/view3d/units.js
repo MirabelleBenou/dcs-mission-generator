@@ -68,9 +68,7 @@ export function unitsOf(some, tables, centre, ground, ships = new Map(), ranks =
     const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), ship = flying ? undefined : ships.get(view.linkedTo);
     const deckM = ship ? deckOf(tables, ship) : 0, y = flying ? heightInAir(group, groundY, ground.baseM) : groundY + deckM;
     const aboard = ranks.get(view.id), place = Array.isArray(aboard) ? aboard : null;
-    // a plane stands on the heading that its place has, told from that of the ship
-    const headingDeg = place?.[2] === undefined ? headingOf(group, view, flying) : ship.headingDeg + place[2];
-    const turn = headingDeg * RADIANS, shape = shapeOf(tables, group.category, view);
+    const turn = headingOf(group, view, flying) * RADIANS, shape = shapeOf(tables, group.category, view);
     const spot = !ship ? { x, z } : place ? toView(centre, offset(ship, ship.headingDeg, place[0], place[1]))
       : clearOfTheBridge(tables, centre, ship, { x, z }, aboard ?? rank);
     return [{ id: view.id, group, view, ...spot, y, groundY, deckM, flying, turn, shape }];
@@ -90,8 +88,9 @@ const isAmidships = (unit, ship) => distance(unit, ship) < 1;
 
 /**
  * Which place of the deck each unit takes, of all those that DCS writes at the middle of one ship: two flights share no place. On a ship
- * whose deck has a plan, an aircraft takes the place of its number, else the next free one, in the order of the plan: `[ahead, right,
- * heading?]`. Elsewhere, and when the plan is full, a rank.
+ * whose deck has a plan, a helicopter takes the place of its number, else the next free one, in the order of the plan: `[ahead, right]`.
+ * The others take a rank, or a place that no helicopter of the plan stands near. Planes are not put on their places of the plan, which
+ * are closer to one another than the models can be told apart.
  */
 function ranksAboard(all, ships, tables) {
   const ranks = new Map(), aboard = new Map();
@@ -104,20 +103,21 @@ function ranksAboard(all, ships, tables) {
     }
   }
   for (const [shipId, there] of aboard) {
-    const plan = planOfDeck(tables, ships.get(shipId).type), numbered = new Map(), free = new Map();
-    for (const sort of plan ? ['plane', 'helicopter'] : []) {
-      const left = [...plan[sort]];
-      for (const { unit } of there.filter(one => one.category === sort && one.unit.stand !== null)) {
-        const i = left.findIndex(([, , , number]) => number !== null && String(number) === unit.stand);
-        if (i >= 0) numbered.set(unit.id, left.splice(i, 1)[0]);
-      }
-      free.set(sort, left);
+    const ship = ships.get(shipId), left = [...planOfDeck(tables, ship.type)?.helicopter ?? []], numbered = new Map(), spots = [];
+    const rotors = there.filter(one => one.category === 'helicopter');
+    for (const { unit } of rotors.filter(one => one.unit.stand !== null)) {
+      const i = left.findIndex(([, , , number]) => number !== null && String(number) === unit.stand);
+      if (i >= 0) numbered.set(unit.id, left.splice(i, 1)[0]);
     }
-    let rank = 0;
-    for (const { unit, category } of there) {
-      const place = numbered.get(unit.id) ?? free.get(category)?.shift();
-      ranks.set(unit.id, place ? [place[1], place[2], ...place.slice(4)] : rank++);
+    for (const { unit } of rotors) {
+      const place = numbered.get(unit.id) ?? left.shift();
+      if (!place) continue;
+      spots.push([place[1], place[2]]);
+      ranks.set(unit.id, spots.at(-1));
     }
+    const isClear = ([ahead, right]) => spots.every(([x, y]) => Math.hypot(ahead - x, right - y) > APART_M - 2);
+    const open = spots.length ? deckPlaces(tables, ship).filter(isClear) : [];
+    there.filter(one => !ranks.has(one.unit.id)).forEach(({ unit }, i) => ranks.set(unit.id, open.length ? open[i % open.length] : i));
   }
   return ranks;
 }
@@ -129,9 +129,12 @@ function ranksAboard(all, ships, tables) {
  */
 function clearOfTheBridge(tables, centre, ship, at, rank) {
   if (!isAmidships(toDcs(centre, at), ship)) return at;
-  const { kind } = shapeOf(tables, 'ship', ship), places = placesOnDeck(kind === 'flatTop', tables.ships.types[ship.type]?.sizeM[0] ?? 0);
+  const places = deckPlaces(tables, ship);
   return toView(centre, offset(ship, ship.headingDeg, ...places[rank % places.length]));
 }
+
+const deckPlaces = (tables, ship) => (
+  placesOnDeck(shapeOf(tables, 'ship', ship).kind === 'flatTop', tables.ships.types[ship.type]?.sizeM[0] ?? 0));
 
 /** The places of a deck, in the order in which they are taken: metres ahead of the middle of the ship, and to the right of it. */
 function placesOnDeck(isFlat, lengthM) {

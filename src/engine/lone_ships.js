@@ -24,7 +24,7 @@ export const countryOfShip = (tables, side, type, usual) => (
 
 const flotillaOf = (tables, type) => {
   const { name, family, years, maxKmh } = shipInfo(tables, type);
-  return { id: `${LONE}${type}`, name, role: 'flotilla', family, faces: 'route', fixed: false, years, eras: [], rescue: true, lone: type,
+  return { id: `${LONE}${type}`, name, family, faces: 'route', fixed: false, years, eras: [], rescue: true, lone: type,
     speedKmh: Math.min(PACE_KMH, maxKmh), levels: { normal: { alarm: 0, dispersalS: 0 } },
     layouts: [{ id: 'A', name, moving: false, units: [[0, type, 0, 0, 0, 'ship']] }] };
 };

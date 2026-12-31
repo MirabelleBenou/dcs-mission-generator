@@ -65,7 +65,9 @@ export const setRescue = defineOp({
   summary:
     'Puts a helicopter in the air beside a ship, to pick up those who fall in the sea, or takes it away. It flies the route of the ship, ' +
     'and goes on doing so when that one changes.',
-  input: fields({ unitId: ID, on: YES_NO, 'type?': NAME, 'name?': NAME, 'byDraw?': YES_NO }),
+  input: fields({
+    unitId: ID, on: YES_NO, 'type?': NAME, 'name?': NAME, 'byDraw?': YES_NO,
+  }),
   refuses: [
     REFUSALS.notFound,
     REFUSALS.outside,
@@ -93,7 +95,8 @@ export const setRescue = defineOp({
     const state = withStation(ctx, flight.state, flight.groupId, unitId),
       gone = now === null ? [] : [{ kind: 'group', id: now }];
     // the helicopter of a draw is not one that the user put by hand
-    return { state: byDraw ? asUntouched(ctx.state, state) : state, changed: [{ kind: 'group', id: flight.groupId }, ...gone], warnings: [], groupId: flight.groupId };
+    const changed = [{ kind: 'group', id: flight.groupId }, ...gone];
+    return { state: byDraw ? asUntouched(ctx.state, state) : state, changed, warnings: [], groupId: flight.groupId };
   },
 });
 

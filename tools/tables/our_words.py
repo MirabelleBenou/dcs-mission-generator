@@ -369,5 +369,6 @@ SHOWN_AIRCRAFT = {
     'KC130': 'KC-130',
     'KC135MPRS': 'KC-135 MPRS',
     'WingLoong-I': 'Wing Loong I',
-    **{'Mirage-F1%s' % mark: 'Mirage F1%s' % mark for mark in 'AD AZ B BD BQ C C-200 CG CH CJ CK CR CT CZ DDA ED EDA EH EQ JA M-CE M-EE'.split()},
+    **{'Mirage-F1%s' % mark: 'Mirage F1%s' % mark
+       for mark in 'AD AZ B BD BQ C C-200 CG CH CJ CK CR CT CZ DDA ED EDA EH EQ JA M-CE M-EE'.split()},
 }

@@ -93,7 +93,8 @@ function* begin(order, cleared, context, { random, worldOf }) {
   // one ship for all of them: the first flight says which
   const [{ ship: wish }] = wanted, first = flightOf(wanted[0]);
   // those that a helicopter may ask for hold all the others
-  const chosen = first && fleetsOf({ side: order.side, year }, { category: 'helicopter', type: null }, tables).find(({ template }) => template.id === wish.template);
+  const any = { category: 'helicopter', type: null };
+  const chosen = first && fleetsOf({ side: order.side, year }, any, tables).find(({ template }) => template.id === wish.template);
   if (!chosen || !chosen.lead) {
     if (first) say(first, 'NO_SHIP_THEN', chosen?.why.params ?? { year });
     return yield { ...plain, refused };
@@ -218,7 +219,8 @@ const rounded = ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) });
 
 /** The ship, alone or with its group, as `place_template` takes it. */
 function fleetInput({ mission, tables, order: { side, lang } }, { template, wish, year }, { x, y, headingDeg, route }) {
-  const usual = mission.countryOf(side), country = template.lone ? countryOfShip(tables, side, template.lone, usual) : usual;
+  const usual = mission.countryOf(side);
+  const country = template.lone ? countryOfShip(tables, side, template.lone, usual) : usual;
   const whole = workOut(template, { level: 'normal', year, side, country, headingDeg, x, y }, tables);
   const resolved = wish.alone ? { ...whole, units: whole.units.slice(0, 1) } : whole;
   const said = wish.alone ? shipInfo(tables, whole.units[0].type).name[lang] : template.name[lang];

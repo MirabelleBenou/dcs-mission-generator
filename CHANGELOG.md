@@ -13,6 +13,14 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- Aircraft that no player flies are shown under a readable name (KC-135 MPRS, not KC135MPRS); their type in DCS is still found by a search.
+- In a window wider than tall, the plan of an airfield or of a deck takes all the height.
+- The helicopter that a draw puts beside a ship is no longer listed as put by hand.
+- In 3D, the helicopters of a deck that has a plan stand on its places.
+- A helicopter may ask the draw for other ships, alone, such as HMS Invincible.
+- Once a flight goes by the tanker, the fuel warning says so.
+- A value typed on the card of a tanker is no longer changed by the card being written again.
+
 Leaving from a ship:
 
 - The base of a flight, in the order, has three buttons: airfields, ships, pads. The ships of the mission come first, with the places
