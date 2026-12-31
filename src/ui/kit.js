@@ -68,6 +68,15 @@ export function section({ id, title, body, summary = '', open = true }) {
   return element;
 }
 
+/** Brings a field of the panel into view, and in hand. @param {string} name */
+export function showField(name) {
+  const field = document.querySelector(`.mg-panel [name="${name}"]`);
+  // a list that has a search: its button stands for the field, which is hidden
+  const box = field?.closest('.mg-field'), shown = box?.querySelector('button') ?? field;
+  box?.scrollIntoView({ block: 'center' });
+  shown?.focus({ preventScroll: true });
+}
+
 function fold(element, open) {
   if (open) element.fill();
   element.querySelector('.ui-fold-head').setAttribute('aria-expanded', String(open));

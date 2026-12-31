@@ -6,7 +6,9 @@ import { groupOfUnit, groups } from '../../../core/views.js';
 import { baseOperations, comesHome } from '../../bases.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
-import { button, note, numberField, section, segmented, select } from '../../kit.js';
+import { button, message, note, numberField, section, segmented, select, showField } from '../../kit.js';
+import { refusalText } from '../../refusals.js';
+import { keepOpen } from '../../rp.js';
 import { groupTitle } from '../../titles.js';
 import { sideName } from '../../words.js';
 import { act, tryTo } from '../run.js';
@@ -57,6 +59,31 @@ export function baseOfDraw(app, group) {
   return el('div', { class: 'mg-choices' }, el('button', { type: 'button', class: 'mg-choice', name: 'start.baseOfDraw',
     onclick: back },
   el('span', {}, t('start.baseOfDraw')), el('small', {}, airbaseName(app.store.state, drawn))));
+}
+
+/**
+ * The sentence of a refusal, for the field. When it is a deck that does not take the aircraft of a flight, the page says it too, with a
+ * button that goes to the base of this flight.
+ * @param {{ code: string, params: Object }} error
+ * @returns {string}
+ */
+export function offerBase(app, error) {
+  const text = refusalText(error), { groupId } = error.params ?? {};
+  if (error.code === 'WRONG_PAD' && groupId !== undefined) {
+    message(text, { kind: 'error', action: { label: t('list.unposed.change'), run: () => showBase(app, groupId) } });
+  }
+  return text;
+}
+
+/** The sheet of a flight, with its base in hand. */
+function showBase({ session }, id) {
+  keepOpen('group.start', true);
+  session.selection.set({ kind: 'group', id });
+  setTimeout(() => {
+    const head = document.querySelector('.mg-panel [data-fold="group.start"] .ui-fold-head');
+    if (head?.getAttribute('aria-expanded') === 'false') head.click();
+    showField('start.base');
+  }, 50);
 }
 
 /** Another base for where it starts, and for where it comes back when that was the same one: the map does no other. */

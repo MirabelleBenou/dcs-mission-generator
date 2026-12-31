@@ -4,12 +4,12 @@ import { findGroup, mapUnits, saveGroup } from '../edit.js';
 import { isAircraft, placeOf } from '../kinds.js';
 import { NO_BASE, pointsOf, putRoute, withHeading } from '../route.js';
 import { befriend } from '../stands.js';
-import { STARTS, START_REFUSALS, deckWarnings, isShip, lateWarnings, levelAtStart, placesOf, requireStart, tieOf } from '../starts.js';
+import {
+  NOT_ON_STAND, STARTS, START_REFUSALS, deckWarnings, isShip, lateWarnings, levelAtStart, placesOf, requireStart, tieOf,
+} from '../starts.js';
 import { groupById } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { DEGREES, ID, NAME, POINT, REFUSALS, SECONDS, defineOp, fields } from './define.js';
-
-const NOT_ON_STAND = { parking: undefined, parking_id: undefined };
 
 const PARKS = ['parkingCold', 'parkingHot'],
   ON_GROUND = ['groundCold', 'groundHot'];

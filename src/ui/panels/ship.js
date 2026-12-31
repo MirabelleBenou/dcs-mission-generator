@@ -42,7 +42,7 @@ export function shipSection(app, group) {
 
 function placesText({ store }, { id }, { places, planes, helicopters }) {
   const free = roomOnPad({ state: store.state, tables: loadTables() }, id);
-  return t(planes ? 'ship.places' : 'ship.pad', { free, places, planes, helicopters });
+  return t(planes ? 'ship.places' : 'ship.pad', { n: free, places, planes, helicopters });
 }
 
 /** Each beacon has its box; its settings show while it is lit. */

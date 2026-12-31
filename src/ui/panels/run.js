@@ -8,11 +8,12 @@ import { refusalText, warningText } from '../refusals.js';
  * @param {string} op
  * @param {Object} input
  * @param {string} labelKey  the text that undo and redo show
+ * @param {(error: Object) => string} [refused]  what says the refusal
  * @returns {string} the reason of the refusal, or ''
  */
-export function tryTo({ store }, op, input, labelKey) {
+export function tryTo({ store }, op, input, labelKey, refused = refusalText) {
   const result = store.run(op, input, labelKey);
-  if (!result.ok) return refusalText(result.error);
+  if (!result.ok) return refused(result.error);
   sayWarnings(result.warnings);
   return '';
 }

@@ -10,6 +10,7 @@ import { el } from '../dom.js';
 import { stepBack } from '../held.js';
 import { t } from '../i18n.js';
 import { button, dial, note, numberField, section, select } from '../kit.js';
+import { offerBase } from './equipment/start.js';
 import { isSiteLocked, refsTogether } from '../sets.js';
 import { groupOfRef } from '../titles.js';
 import { typeName } from '../names.js';
@@ -180,7 +181,7 @@ function staticOptions(current) {
 
 function unitSettings(app, group, unit) {
   const { category, units } = group, ref = { kind: 'unit', id: unit.id };
-  const set = (changes, label) => tryTo(app, 'set_unit', { unitId: unit.id, ...changes }, label);
+  const set = (changes, label) => tryTo(app, 'set_unit', { unitId: unit.id, ...changes }, label, error => offerBase(app, error));
   const options = canGrow(category) ? typesFor(group, unit.type) : category === 'static'
     ? staticOptions(unit.type) : null;
   const flies = category === 'plane' || category === 'helicopter';

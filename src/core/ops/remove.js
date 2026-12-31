@@ -2,6 +2,7 @@
 import { assign, get, list, relist, removeIn, renumber, setIn } from '../lua.js';
 import { findUnit, findZone, locate, putZone, saveGroup, takeOutGroup } from '../edit.js';
 import { pointsOf, putRoute } from '../route.js';
+import { leaveDecks } from '../decks.js';
 import { citationsOfStocks, referencesTo } from '../references.js';
 import { withMeta, withRoot } from '../state.js';
 import { withZonesHeld } from '../links.js';
@@ -20,6 +21,13 @@ function withEmptiedGroups(state, found) {
   const kept = found.filter((r) => r.kind !== 'unit' || !emptied.includes(groupIdOfUnit(state, r.id)));
   return [...kept, ...emptied.map((id) => ({ kind: 'group', id }))];
 }
+
+/** The units of the ships that go away. */
+const shipsAmong = (state, found) => found.flatMap(({ kind, id }) => {
+  const { category, table } = kind === 'group' ? locate(state, 'group', id) : kind === 'unit' ? findUnit(state, id) : {};
+  if (category !== 'ship') return [];
+  return kind === 'unit' ? [id] : list(get(table, 'units')).map((unit) => get(unit, 'unitId'));
+});
 
 function dropGroup(state, id) {
   const placement = locate(state, 'group', id),
@@ -123,11 +131,14 @@ export const deleteObjects = defineOp({
     let { state } = ctx;
     for (const kind of Object.keys(drops)) for (const ref of found.filter((r) => r.kind === kind)) state = drops[kind](state, ref.id);
     state = withZonesHeld(ctx.state, state, own);
+    const ashore = leaveDecks(ctx, state, shipsAmong(ctx.state, found));
+    ({ state } = ashore);
     const say = (code, { by, field }) => ({ code, params: { by, name: field }, refs: [] }),
       maybe = references.filter((r) => !r.breaks && r.by.kind !== 'target');
     const warnings = [
       ...maybe.map((r) => say(r.by.kind === 'objective' ? 'OBJECTIVE_GONE' : 'NAME_IN_SCRIPT', r)),
       ...sentencesNaming(ctx.state, ctx.tables, gone).map((r) => say('SENTENCE_NAMES_IT', r)),
+      ...ashore.left.map(({ groupId, name }) => ({ code: 'DECK_GONE', params: { name }, refs: [{ kind: 'group', id: groupId }] })),
     ];
     return { state, changed: found, warnings, deleted: found, broken };
   },

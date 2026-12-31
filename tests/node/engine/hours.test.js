@@ -7,6 +7,7 @@ import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { caught } from '../../../src/engine/net.js';
 import { distance } from '../../../src/core/geo.js';
+import { settleHours } from '../../../src/engine/hours.js';
 import { teamOf } from '../../../src/core/team.js';
 import { THEATRE, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain as syria } from './theatre.js';
@@ -37,6 +38,10 @@ const [MIDDLE, ...OTHERS] = largeBases.toSorted((a, b) => distance(a, middle) - 
 const anotherThan = (airbaseId) => [MIDDLE, ...OTHERS].find((a) => a.id !== airbaseId).id;
 const startsAt = (state, id, startS) => changed(state,
   [{ op: 'set_start', input: { groupId: id, start: byId(state, id).route[0].type, startS } }]);
+
+test('a team where nobody has found a place has no hour to keep: the draw goes on without it', () => {
+  assert.deepEqual(settleHours([], { sessionMin: 90, notBeforeS: 0 }), []);
+});
 
 test('a drawn flight that players take over from the AI starts at 0 again, and is told so', () => {
   for (let i = 0; i < 6 * DRAWS; i++) for (const sessionMin of [60, 90]) for (const slot of ['flight2', 'flight3', 'flight4']) {

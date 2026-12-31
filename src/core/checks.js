@@ -23,6 +23,7 @@ import {
   standShared,
   taskOutOfPlace,
   withoutTarget,
+  wrongDeck,
   wrongStand,
 } from './flight-checks.js';
 import {
@@ -74,6 +75,7 @@ const CHECKS = {
   WRONG_STAND: { blocking: true, needs: ['terrain'], find: wrongStand },
   AIRBASE_NOT_FRIENDLY: { blocking: true, everything: true, find: airbaseNotFriendly },
   PAD_NOT_FRIENDLY: { blocking: true, everything: true, find: padNotFriendly },
+  WRONG_DECK: { everything: true, find: wrongDeck },
   NOT_FLYABLE: { blocking: true, find: notFlyable },
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
