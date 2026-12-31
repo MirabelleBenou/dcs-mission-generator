@@ -28,7 +28,7 @@ export function carriersOf({ state, tables }, all, side, placeOf) {
       headingDeg: next ? headingTo(start, next) : unit.headingDeg,
       knots: next ? Math.round(next.speedKmh / KNOT_KMH) : 0,
       radio: shipRadio(state, unit.id),
-      rescue: guard ? { aircraft: modelOf(tables, guard.units[0].type), ...rescueDoes(state, unit.id) } : null,
+      rescue: guard ? { aircraft: modelOf(tables, guard.units[0].type), ...rescueDoes({ state, tables }, unit.id) } : null,
     };
   });
 }

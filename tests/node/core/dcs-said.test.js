@@ -107,7 +107,13 @@ function placeAt(points, t) {
   return at(a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share);
 }
 
-test('the helicopter has two points at a corner, 200 m off the starboard quarter at each, 60 m above the sea', async () => {
+/** How far a place is from the hull of the Stennis, 333 m long and 77 m wide, there on this heading. */
+function fromHull(there, ship, headingDeg) {
+  const off = distance(ship, there), bearing = (headingTo(ship, there) - headingDeg) * Math.PI / 180;
+  return Math.hypot(Math.max(0, Math.abs(off * Math.cos(bearing)) - 333 / 2), Math.max(0, Math.abs(off * Math.sin(bearing)) - 77 / 2));
+}
+
+test('the helicopter has two points at a corner, 160 m behind the stern and off the side at each, 60 m above the sea', async () => {
   const sea = await box();
   const { groupId, unitIds: [carrier] } = sea.does('add_ships', {
     side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }], speedKmh: 45, route: TURNED,
@@ -119,25 +125,27 @@ test('the helicopter has two points at a corner, 200 m off the starboard quarter
   for (const point of flown) assert.equal(point.altRef, 'MSL');
   for (const point of flown) assert.equal(point.altM, 60);
   const corner = ship[1], [came, goes] = [flown[1], flown[2]];
-  for (const [point, heading] of [[came, headingTo(SEA, CORNER)], [goes, headingTo(CORNER, TURNED[1].pos)]])
-    assert.ok(distance(point, offset(corner, heading, -141, 141)) < 1);
-  assert.ok(came.etaS === Math.round(corner.etaS) && goes.etaS > came.etaS && goes.etaS - came.etaS < 10);
+  const cameDeg = headingTo(SEA, CORNER), goesDeg = headingTo(CORNER, TURNED[1].pos);
+  assert.ok(distance(came, offset(corner, cameDeg, -326.5, 198.5)) < 1);
+  // the ship turns to port: it crosses the wake, on its old line, and is on the inside of the turn, on the line of the new heading
+  assert.ok(distance(goes, offset(corner, goesDeg, -198.5, -198.5)) < 1);
+  assert.ok(Math.abs(headingTo(came, goes) - cameDeg) < 1);
+  assert.ok(came.etaS === Math.round(corner.etaS) && goes.etaS > came.etaS && goes.etaS - came.etaS <= 10);
   // on the first leg it keeps its station, all the way to the corner
   for (let t = 0; t < came.etaS; t += 60) {
     const now = placeAt(ship, t), there = placeAt(flown, t);
-    assert.ok(Math.abs(distance(now, there) - 200) < 15, `${t} s: ${distance(now, there)} m`);
-    const bearing = (headingTo(now, there) - headingTo(SEA, CORNER) + 360) % 360;
-    assert.ok(Math.abs(bearing - 135) < 5, `${t} s: ${bearing}°`);
+    assert.ok(Math.abs(distance(now, there) - 382) < 15, `${t} s: ${distance(now, there)} m`);
+    const bearing = (headingTo(now, there) - cameDeg + 360) % 360;
+    assert.ok(Math.abs(bearing - 149) < 5, `${t} s: ${bearing}°`);
   }
   // after the corner the ship was measured 195 m beside its line, outside the turn, and still 92 m at 2100 s
-  const goesDeg = headingTo(CORNER, TURNED[1].pos), far = [];
+  const far = [];
   for (let t = goes.etaS + 60; t < flown[3].etaS; t += 120) {
-    for (const [beside, side] of [[195, 1], [92, 1], [195, -1]]) {
-      const there = placeAt(flown, t), now = offset(placeAt(ship, t), goesDeg, 0, side * beside);
-      far.push(distance(now, there));
+    for (const [beside, side] of [[195, 1], [92, 1], [195, -1], [0, 1]]) {
+      const now = offset(placeAt(ship, t), goesDeg, 0, side * beside);
+      far.push(fromHull(placeAt(flown, t), now, goesDeg));
     }
   }
-  // what the card of the ship says: between 150 and 400 m
   assert.ok(Math.min(...far) >= 150 && Math.max(...far) < 410, `${Math.min(...far)} to ${Math.max(...far)}`);
 });
 
