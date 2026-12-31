@@ -15,11 +15,13 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 - **Iraq and the Marianas of 1944** open, without their ground, like the nine others: 31 airfields and 1,909 parking stands, and the open
   sea. Their projections, airfields and stands come from **dcs-retribution/pydcs** (LGPL-3.0).
-- The briefing tells hostile armed ships and missile batteries that are under way, with their course and speed; a carrier is told as
-  an aircraft carrier, without its hull name, short of the « exact » level.
+- The briefing tells hostile armed ships and missile batteries that are under way, each on its own line with its place, course and speed;
+  what waits (« hold » for ever, halted by a trigger, leaving later) is never given a course; a carrier is told as an aircraft carrier,
+  without its hull name, short of the « exact » level. At « known », the line of an empty list says « No fixed air defence ».
+- The briefing names the Marianas of 1944 as such.
 - The 3D view opened from an overview goes to the objective, else to the largest group, and says so when there is nothing to see.
 - A flotilla put on the closest free place leaves with its route.
-- Armed ships count in the threat budget.
+- Armed ships count in the check « Threat against budget », apart from what is ashore; a draw spends nothing for them.
 - The time of the way is that to the firing point for a flight that strikes from afar. Plan views show every ship; a few words fixed.
 
 ## MG-V0.7.0 — 2026-12-31

@@ -1231,6 +1231,8 @@
  "check.TOO_MUCH_THREAT": "Menace contre budget",
  "check.TOO_MUCH_THREAT.wrong.one": "{n} point de menace, et les joueurs en portent {budget}.",
  "check.TOO_MUCH_THREAT.wrong.other": "{n} points de menace, et les joueurs en portent {budget}.",
+ "check.TOO_MUCH_THREAT.atSea.one": "{n} point de menace à terre, {atSea} en mer, et les joueurs en portent {budget}.",
+ "check.TOO_MUCH_THREAT.atSea.other": "{n} points de menace à terre, {atSea} en mer, et les joueurs en portent {budget}.",
  "check.NO_ONE_FOR_SAM": "Rôles",
  "check.NO_ONE_FOR_SAM.wrong": "Missiles à moyenne ou longue portée ({names}), et aucun vol ne sait chasser un radar.",
  "check.TOO_FAR": "Distance et durée",

@@ -117,7 +117,7 @@ test('without an objective, nothing is made up', () => {
   const briefing = writeBriefing(m.state);
   assert.equal(briefing.title, 'Mission sans titre');
   assert.deepEqual(linesOf(briefing, 'situation'), ['La mission ne désigne aucun objectif.']);
-  assert.deepEqual(linesOf(briefing, 'enemy')[0], 'Aucune défense antiaérienne n’est signalée.');
+  assert.deepEqual(linesOf(briefing, 'enemy')[0], 'Aucune défense antiaérienne fixe n’est signalée.');
   assert.deepEqual(linesOf(briefing, 'objective'), ['Aucun objectif n’est désigné.']);
   assert.deepEqual(linesOf(briefing, 'execution'), ['Les vols restent à créer dans Mission Plan.']);
   m.vehicles('red', GOAL, ['Osa 9A33 ln']);
