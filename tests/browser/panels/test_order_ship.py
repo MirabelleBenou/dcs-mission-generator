@@ -25,8 +25,9 @@ def test_ships_are_offered_without_any_in_the_mission(online):
     mission = ordered(online(800, 1090, touch=True))
     buttons = open_base(mission)
     assert buttons['deck'].is_enabled() and buttons['pad'].is_disabled()
+    # the browser gives 43.99998 for 44 when the list opens between two pixels
     box = buttons['deck'].bounding_box()
-    assert box['height'] >= 44 and box['width'] >= 44
+    assert round(box['height'], 2) >= 44 and round(box['width'], 2) >= 44
     buttons['deck'].click()
     shown = mission.options('order.base.0')[mission.text('order.base.fleets')]
     assert set(shown.values()) == {f'fleet nato-carrier-group{end}' for end in ('', ' alone')} | {FLEET, f'{FLEET} alone'}
