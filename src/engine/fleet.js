@@ -115,7 +115,7 @@ function* begin(order, cleared, context, { random, worldOf }) {
     if (!put) continue;
     const [unitId] = put.unitIds, { country } = operation.input;
     const guard = wish.rescue && rescueTypes(tables, country, year).length > 0 && { op: 'set_rescue', input: { on: true,
-      name: GUARD_NAME[order.lang] } };
+      name: GUARD_NAME[order.lang], byDraw: true } };
     const guarded = guard && attempt(() => run(put.state, { ...guard, input: { ...guard.input, unitId } }));
     yield { order: from(unitId, reachM), cleared: { ...cleared, state: (guarded || put).state }, refused, place,
       operations: [operation, ...(guarded ? [guard] : [])] };

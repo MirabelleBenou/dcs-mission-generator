@@ -49,6 +49,7 @@ test('alone or with its group, guarded or not: what was asked', () => {
   assert.equal(shipsIn(after)[0].units[0].type, 'LHA_Tarawa');
   assert.ok(shipsIn(after)[0].units.length > 1);
   assert.equal(guardIn(after).meta.rescueOf, shipsIn(after)[0].units[0].id);
+  assert.equal(guardIn(after).meta.touched, false, 'the draw put it: the list shows no pencil');
   const { after: alone } = play(orderOf([HORNETS], 'alone'), terrain, blank());
   assert.equal(shipsIn(alone)[0].units.length, 1);
   assert.equal(guardIn(alone), undefined);
