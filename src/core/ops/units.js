@@ -17,6 +17,8 @@ import { roleOf, withGroundActions, withTask } from '../tasks.js';
 import { typeInfo } from '../tables.js';
 import { defaultLivery, liveryWarnings } from '../liveries.js';
 import { Refusal } from '../refusal.js';
+import { hasDeck, hullOf, requireApart, requireShip } from '../hulls.js';
+import { USUAL_SHIP_SPACING_M, shipUnit } from '../ships.js';
 import { ID, NAME, POINT, REFUSALS, SKILL, TEXT, YES_NO, defineOp, fields } from './define.js';
 import { withStock } from './add.js';
 import { missionOf } from './flight.js';
@@ -38,7 +40,10 @@ const isAlone = (table) => typesOf(table).length === 1;
  * @returns {object} the fields that go with the type
  */
 function fieldsOfType(ctx, { table, category, country }, unit, { type, skill, isWhole = false }) {
-  if (category === 'ship') throw new Refusal('KEPT_AS_IS', { kind: 'unit', id: get(unit, 'unitId'), why: 'ship' });
+  if (category === 'ship') {
+    requireShip(ctx, { type, country }, hullOf(unit));
+    return { livery_id: undefined };
+  }
   if (category === 'static') return { shape_name: undefined, ...requireStatic(ctx, { type }, null) };
   if (category === 'vehicle') {
     requireVehicle(ctx, { type, country, skill }, null);
@@ -132,7 +137,7 @@ export const setUnit = defineOp({
     { code: 'UNKNOWN_SHAPE', when: 'a static whose shape we do not know: DCS would not load the mission' },
     { code: 'MIXED_FLIGHT', when: 'a flight of several aircraft has one type: `set_flight_type` changes them all' },
     { code: 'BAD_CALLSIGN', when: 'the flights of this country do not have such a callsign, or its last figure is not `place`' },
-    { code: 'KEPT_AS_IS', when: 'the type of a ship' },
+    REFUSALS.badGround,
   ],
   returns: { unit: 'the unit now, as in `groups(state)`' },
   run(ctx, { unitId, name, callsign, ...wanted }) {
@@ -147,7 +152,9 @@ export const setUnit = defineOp({
     const { table: made, warnings } = withUnit(ctx, placement, at, changes),
       next = callsign === undefined ? made : calledAs(ctx, placement, made, at[1] - 1, callsign);
     let saved = saveGroup(ctx.state, placement, next);
-    if (hasStock(changes.category) && !get(saved.docs.warehouses?.root, 'warehouses', unitId)) saved = withStock(saved, unitId, side);
+    const isDeck = placement.category === 'ship' && isNew && hasDeck(ctx.tables, type);
+    const needsStock = isDeck || hasStock(changes.category);
+    if (needsStock && !get(saved.docs.warehouses?.root, 'warehouses', unitId)) saved = withStock(saved, unitId, side);
     const named = rename(saved, [...path, ...at], 'unit', ref, viewOf(ctx.state, table, unitId).name, name);
     const state = named.state === saved ? saved : touch(named.state, originOf(ctx.state, placement));
     const now = viewOf(state, table, unitId),
@@ -254,6 +261,18 @@ function newVehicle(ctx, { country }, view, { type, skill, pos, ...own }) {
   return vehicleUnit({ ...own, type, ...place, headingDeg: last.headingDeg, skill: skill ?? last.skill ?? 'Average' });
 }
 
+/** One more ship: the next one of the layout, or behind the last. */
+function newShip(ctx, { country }, { units, meta }, { type, skill, pos, ...own }) {
+  const last = units.at(-1),
+    { headingDeg } = last,
+    { formation, spacingM = USUAL_SHIP_SPACING_M } = meta ?? {};
+  const place = pos ?? (formation ? placesOf(formation, units.length + 1, units[0], headingDeg, spacingM).at(-1)
+    : offset(last, headingDeg, -spacingM));
+  requireShip(ctx, { type, country }, { ...place, headingDeg });
+  requireApart(ctx.tables, [...units, { type, ...place }]);
+  return shipUnit(ctx.tables, { ...own, type, skill, ...place, headingDeg });
+}
+
 /** One more aircraft, like the last one: on the free stand that is closest, or beside it. */
 function newAircraft(ctx, { table, category }, view, { type, skill, pos, id, name }) {
   const units = list(get(table, 'units')),
@@ -297,7 +316,7 @@ export const addUnit = defineOp({
     { code: 'MIXED_FLIGHT', when: 'a flight has one type of aircraft' },
     { code: 'NO_STAND', when: 'no free stand is left for the flight' },
     { code: 'NO_TERRAIN_DATA', when: 'without a terrain, nobody knows where the stands are' },
-    { code: 'KEPT_AS_IS', when: 'a group of ships' },
+    { code: 'TOO_TIGHT', when: 'two ships could touch as they turn' },
   ],
   returns: { unitId: 'id of the unit' },
   run(ctx, { groupId, type, pos, skill, name }) {
@@ -307,13 +326,14 @@ export const addUnit = defineOp({
       view = groupById(state, groupId),
       used = usedNames(state);
     if (view.units.length >= LIMITS[category]) throw new Refusal('GROUP_FULL', { maximum: LIMITS[category] });
-    if (category === 'ship') throw new Refusal('KEPT_AS_IS', { kind: 'group', id: groupId, why: 'ship' });
     if (name !== undefined) checkName('unit', name, used);
     const own = { id: nextIds(state).unit, name: name ?? freeName(`${view.name}-${view.units.length + 1}`, used.unit) },
-      make = isAircraft(category) ? newAircraft : newVehicle,
+      make = isAircraft(category) ? newAircraft : category === 'ship' ? newShip : newVehicle,
       unit = make(ctx, placement, view, { ...own, type: type ?? view.units.at(-1).type, pos, skill });
     const grown = setIn(table, ['units'], append(get(table, 'units'), unit)[0]),
       next = category === 'vehicle' ? withGroundActions(grown, groupId) : grown;
-    return { state: saveGroup(state, placement, next), changed: [{ kind: 'group', id: groupId }], unitId: own.id };
+    const saved = saveGroup(state, placement, next),
+      isDeck = category === 'ship' && hasDeck(ctx.tables, get(unit, 'type') ?? unit.type);
+    return { state: isDeck ? withStock(saved, own.id, placement.side) : saved, changed: [{ kind: 'group', id: groupId }], unitId: own.id };
   },
 });

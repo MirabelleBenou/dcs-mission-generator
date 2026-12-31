@@ -34,6 +34,7 @@ import { routeSection } from './route.js';
 import { keepOwn, newOwn } from './templates/shelf.js';
 import { triggersOfGroup } from './triggers/of_group.js';
 import { timelineOfFlight } from './timeline.js';
+import { shipSection } from './ship.js';
 import { formationSection, unitsSection } from './units.js';
 import { reasonsOf } from '../way_there.js';
 import { whyList } from '../why.js';
@@ -51,7 +52,8 @@ export function groupPanel(app, generator) {
       .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group),
     category !== 'static' && tasksSection(app, group),
-    category === 'vehicle' && group.units.length > 1 && formationSection(app, group),
+    category === 'ship' && shipSection(app, group),
+    ['vehicle', 'ship'].includes(category) && group.units.length > 1 && formationSection(app, group),
     unitsSection(app, group),
     category !== 'static' && conductSection(app, group),
     category !== 'static' && ordersSection(app, group),

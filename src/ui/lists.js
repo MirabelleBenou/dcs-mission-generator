@@ -5,7 +5,7 @@ import { typeName } from './names.js';
 import { examplesIn, found, rank } from './search.js';
 
 const APART = ' ; ';                           // one thing after another: a word never goes from one to the next
-const TYPE_LISTS = [['vehicle', 'vehicles'], ['static', 'statics'], ['plane', 'aircraft']];
+const TYPE_LISTS = [['vehicle', 'vehicles'], ['static', 'statics'], ['plane', 'aircraft'], ['ship', 'ships']];
 
 /** The type of DCS that an option stands for: who knows its editor types it as it is there. */
 function typeOf(value) {
@@ -23,8 +23,9 @@ export const optionText = ({ label, group, value }) => [label, group, typeOf(val
 
 /** What a type is: « Chars », « Dépôts », « Hélicoptères ». */
 function familyOf(category, type) {
-  const { vehicles, statics } = loadTables();
+  const { vehicles, statics, ships } = loadTables();
   if (category === 'plane' || category === 'helicopter') return t(`family.${category}`);
+  if (category === 'ship') return Object.hasOwn(ships.types, type) ? t(`family.${ships.types[type].family}`) : '';
   if (Object.hasOwn(vehicles.types, type)) return t(`family.${vehicles.types[type].family}`);
   return category === 'static' && Object.hasOwn(statics.types, type) ? t(`building.${statics.types[type].role}`) : '';
 }

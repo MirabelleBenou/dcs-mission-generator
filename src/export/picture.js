@@ -53,6 +53,7 @@ import { commonOf } from '../core/team-radio.js';
 import { surprisesOf } from '../core/triggers/surprises.js';
 import { diceOf } from './dice.js';
 import { isOnGround, playerFlights, routeOf } from './flights.js';
+import { carriersOf, withoutGuards } from './carriers.js';
 import { padsOf } from './pads.js';
 import { hasProjection, mgrsOf, squareOf } from './projection.js';
 import { namesInTexts, tellRoutes } from './secrets.js';
@@ -156,7 +157,8 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     objective,
     story: story && toldOf(context, story),
     team: ways.team,
-    wing: wingToldOf(context, all, side, { placed, site }),
+    wing: wingToldOf(context, withoutGuards(all), side, { placed, site }),
+    carriers: carriersOf(context, all, side, (point) => placeOf({ ...context, intel: 'exact' }, point)),
     threats: threatsOf(context, told.filter(isDefence)),
     seen: intel === 'exact' ? told.filter((g) => !isDefence(g)).map((g) => seenAs(context, g, placeOf(context, g))) : [],
     fighters: intel === 'known' ? modelsOf(told.filter(isAircraft), tables).map(({ model }) => model) : [],

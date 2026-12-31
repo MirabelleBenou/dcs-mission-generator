@@ -87,7 +87,9 @@ const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined)
  * What unit_sizes.json says of a type: its shape, from its own line or that of its family, and the box that DCS gives it, when there is
  * one. Aircraft have their size in their own table.
  */
-export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics }, category, { type, kind }) {
+export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics, ships }, category, { type, kind }) {
+  const floats = category === 'ship' ? own(ships.types, type) : undefined;
+  if (floats && !own(sizes.boxesM, type)) return afloat(floats);
   const line = own(sizes.types, type), flies = own(aircraft.types, type), rolls = own(vehicles.types, type);
   const stands = category === 'static' ? own(statics.types, type) : undefined;
   if (flies && !stands) return flyer(sizes, flies, line);
@@ -98,6 +100,13 @@ export function sizeOf({ unitSizes: sizes, vehicles, aircraft, statics }, catego
   const [ahead, behind, right, left, up] = boxM;
   return { ...size, sizeM: line?.sizeM ?? [ahead + behind, right + left, up], boxM };
 }
+
+/** A ship at the size of its hull; its height goes by what it is. */
+function afloat({ family: kind, sizeM: [length, width] }) {
+  const isFlat = FLAT_DECKS.includes(kind);
+  return { shape: isFlat ? 'flatTop' : 'ship', sizeM: [length, width, length * (isFlat ? 0.18 : 0.22)] };
+}
+const FLAT_DECKS = ['aircraftCarrier'];
 
 const family = ({ families, roles, heightsM }, name, kind) => (
   kind === 'Heliports' ? { ...roles.helipad, sizeM: [20, 20, heightsM.helipad] } : families[name] ?? families.truck);

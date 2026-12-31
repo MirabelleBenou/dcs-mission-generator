@@ -3,6 +3,7 @@
 import { distance } from '../core/geo.js';
 import { airbaseSides, countriesOfSides, groups } from '../core/views.js';
 import { siteOf } from './clean.js';
+import { decksIn } from './decks.js';
 import { isPad } from './pads.js';
 import { DEFAULT_COUNTRY } from './templates.js';
 import { CONCERNS_WITHIN_M } from '../core/limits.js';
@@ -30,6 +31,7 @@ export function readMission({ state, kept, last, heldSides, signals }, terrain, 
     /** Every name that starts a site of ours, or could be taken for one. */
     names: [...all.map((g) => g.name), ...kept.map((g) => g.meta.site || g.name)],
     airfields,
+    decks: decksIn(all, tables),
     threats,
     standing: all.flatMap((g) => g.units.map((u) => ({ x: u.x, y: u.y, category: g.category }))),
     keptSites: circlesOfSites(kept),

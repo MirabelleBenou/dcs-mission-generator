@@ -5,6 +5,8 @@ import { problemWith } from '../schema.js';
 import { asUntouched } from '../edit.js';
 import { followObjective } from '../follow.js';
 import { followPads } from '../landings.js';
+import { followShips } from '../decks.js';
+import { followRescues } from '../rescue.js';
 import { requireHeld } from '../locks.js';
 import { holdHours, withRoom } from '../team-hours.js';
 import { requireWritable } from '../foreign.js';
@@ -12,7 +14,8 @@ import { groupById } from '../views.js';
 import { indexOf } from '../walk.js';
 import { Refusal } from '../refusal.js';
 import { NAME, YES_NO, defineOp, fields } from './define.js';
-import { addGroup, addStatic, placeTemplate } from './add.js';
+import { addGroup, addShips, addStatic, placeTemplate } from './add.js';
+import { setRescue, setShip, turnIntoWind } from './ships.js';
 import { addFlight } from './flight.js';
 import { setPayload, setTask } from './payload.js';
 import { addTask, changeTask, moveTask, removeTask, setAiOption } from './jobs.js';
@@ -139,6 +142,7 @@ const registry = new Map(
     checkMission,
     addGroup,
     addFlight,
+    addShips,
     addStatic,
     addFarp,
     placeTemplate,
@@ -165,6 +169,9 @@ const registry = new Map(
     setAiOption,
     setRadio,
     setAircraftOptions,
+    setShip,
+    setRescue,
+    turnIntoWind,
     setStart,
     setRoute,
     addWaypoint,
@@ -196,12 +203,21 @@ const registry = new Map(
 
 const NOTHING = { changed: [], warnings: [] };
 
+/** What goes with the pads and the ships that moved: the flights that use them, what is on a deck, the helicopter that guards it. */
+function aboard(ctx, { state, changed }) {
+  const onPads = followPads(ctx, state, changed);
+  if (!changed) return onPads;
+  const onShips = followShips(ctx, ctx.state, onPads.state),
+    guards = followRescues(ctx, ctx.state, onShips.state);
+  return { state: guards.state, landing: distinct([...onPads.landing, ...onShips.followed, ...guards.followed]) };
+}
+
 /**
- * Whatever an operation did to the objective or to a pad, the flights that were going to it follow. Each operation of a batch has its own.
+ * Whatever an operation did to the objective, to a pad or to a ship, the flights that were going to it follow. Each operation of a batch
+ * has its own.
  */
 function withFollowers(ctx, op, result) {
-  const { state: landed, landing } =
-      result.state === ctx.state ? { ...result, landing: [] } : followPads(ctx, result.state, result.changed),
+  const { state: landed, landing } = result.state === ctx.state ? { ...result, landing: [] } : aboard(ctx, result),
     { state, followed } = followObjective(ctx, ctx.state, landed, result.changed),
     flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));
   if (!followed.length && !landing.length && !op.returns?.followed) return result;

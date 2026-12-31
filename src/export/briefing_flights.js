@@ -1,4 +1,5 @@
 /** The lines of the briefing about the flights of the players: the way, the aircraft, the hours, the frequencies. */
+import { carrierFrequencies } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { baseWindLines } from './briefing_weather.js';
 import { legsOf, together } from './legs.js';
@@ -262,13 +263,15 @@ function hoursOf(words, { route, landsAt, landsOnPad }, startS) {
 
 // ---------------------------------------------------------------- frequencies
 
-export function frequencyLines({ flights, team }, words) {
+export function frequencyLines({ flights, team, carriers }, words) {
   const isSaid = ({ id }) => team?.members.some((member) => member.id === id),
     tuned = flights.filter((f) => f.frequencyMhz && !isSaid(f));
-  if (!tuned.length && team) return [];
+  const ships = carrierFrequencies({ carriers }, words);
+  if (!tuned.length && (team || ships.length)) return ships;
   if (!tuned.length) return [['frequencies.none', words.say('frequencies.none')]];
-  return tuned.map(({ id, name, frequencyMhz, modulation }) => [
+  const told = tuned.map(({ id, name, frequencyMhz, modulation }) => [
     `frequencies.${id}`,
     words.say('frequencies.one', { flight: name, mhz: words.number(frequencyMhz, 3), modulation }),
   ]);
+  return [...told, ...ships];
 }

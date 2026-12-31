@@ -4,6 +4,7 @@ import { pathLength } from '../core/geo.js';
 import { hasChannelFor } from '../core/radios.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
+import { tieTo } from './decks.js';
 import { fighterPoints } from './force.js';
 import { channelsFor, tuneTeam } from './frequencies.js';
 import { GENRES } from './genres.js';
@@ -262,7 +263,7 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   if (flight.group && !flight.routable) return { name: flight.group.name, noted: flight.lastNote };
   const points = pointsOf(world, flight, padId);
   // beside a pad, in a row to the east, as `besidePad` found it clear
-  const start = base.airfield ? { start: 'parkingCold', airbaseId: base.airfield.id }
+  const start = base.airfield ? { start: 'parkingCold', ...tieTo(base.airfield) }
     : base.isOnPad ? { start: 'parkingCold', padId } : { start: 'groundCold', pos: placeOf(base), headingDeg: 0 };
   const isAi = crew === 'ai';
   const deed = isAi && hours ? deedOf(world, flight) : null;
@@ -273,7 +274,7 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
   // the base and the hour that somebody chose are his at every draw: the note keeps ours, and never takes his for one of them
   const { startS: lastS, ...lastPlace } = flight.lastNote?.start ?? {};
   const isOurPlace = !flight.group || flight.isStartOurs || flight.isMoved;
-  const place = base.airfield ? { airbaseId: base.airfield.id } : placeOf(base);
+  const place = base.airfield ? tieTo(base.airfield) : placeOf(base);
   const notedS = flight.opensS || isCalled ? lastS : startS;
   const noteFor = (groupId) => ({
     groupId, points: points.map(notedPoint),
@@ -285,7 +286,7 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
     if (flight.isMoved || Math.abs(flight.startsS - startS) > 1) {
       // from the new start, at the new hour, the last route may ask for what nobody can do: this one asks for no hour yet
       push('set_route', { groupId, points: points.map(({ etaS, ...point }) => point), touch: false });
-      const from = flight.isMoved ? startingAs(start, startsAs(flight.group)) : { start: startsAs(flight.group) };
+      const from = flight.isMoved ? startingAs(start, startsAs(flight.group), base.airfield?.isDeck) : { start: startsAs(flight.group) };
       push('set_start', { groupId, ...from, ...(!isCalled && { startS }), touch: false });
     }
     push('set_route', { groupId, points, touch: false });
@@ -309,8 +310,9 @@ function writeFlight({ world, scene, push, flightNames, padId }, flight) {
 const startsAs = ({ route: [{ type }] }) => (type === 'turningPoint' ? 'air' : type);
 const HOT = new Set(['parkingHot', 'groundHot']);
 /** From its new place, a flight starts as somebody chose: with its engines running, or on the runway. The draw itself only starts cold. */
-const startingAs = ({ start: cold, ...place }, chosen) => ({
-  ...place, start: chosen === 'runway' && place.airbaseId !== undefined ? 'runway' : HOT.has(chosen) ? cold.replace('Cold', 'Hot') : cold,
+const startingAs = ({ start: cold, ...place }, chosen, isDeck = false) => ({
+  ...place,
+  start: chosen === 'runway' && (place.airbaseId !== undefined || isDeck) ? 'runway' : HOT.has(chosen) ? cold.replace('Cold', 'Hot') : cold,
 });
 
 /** What is known again of a point: where it is, and at what hour or at what pace one comes to it. */
@@ -336,7 +338,7 @@ function pointsOf(world, flight, padId) {
       // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
       pos: placeOf(p), name: p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
       ...altitudeOf(flight), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
-      ...(i === ahead.length - 1 && base.airfield && { type: 'land', airbaseId: base.airfield.id }),
+      ...(i === ahead.length - 1 && base.airfield && { type: 'land', ...tieTo(base.airfield) }),
       ...(i === ahead.length - 1 && base.isOnPad && { type: 'land', padId }),
     };
   });

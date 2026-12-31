@@ -1,7 +1,7 @@
 /** The window where a template is chosen: ours, which never change, and those of the user, which are made here. */
 import { loadTables } from '../../../core/tables.js';
 import { copyOf, emptyTemplate, isOwnId, readTemplates } from '../../../core/templates-own.js';
-import { LEVELS, inUse, resolveTemplate, workOut } from '../../../engine/templates.js';
+import { LEVELS, everyTemplate, inUse, isFlotilla, resolveTemplate, workOut } from '../../../engine/templates.js';
 import { el, rewrite } from '../../dom.js';
 import { bytesOf, chooseFile } from '../../files.js';
 import { t } from '../../i18n.js';
@@ -53,7 +53,7 @@ class Templates {
 
   familyOf(id) {
     if (!id) return null;
-    return isOwnId(id) ? 'own' : this.tables.templates.templates.find(template => template.id === id)?.family;
+    return isOwnId(id) ? 'own' : everyTemplate(this.tables).find(template => template.id === id)?.family;
   }
 
   // ---- what there is
@@ -259,7 +259,7 @@ class Templates {
   }
 
   ourDetail(id) {
-    const { level, layout } = this.chosen, { year, side, tables } = this, item = tables.templates.templates.find(one => one.id === id);
+    const { level, layout } = this.chosen, { year, side, tables } = this, item = everyTemplate(tables).find(one => one.id === id);
     const group = resolveTemplate(id, { level, layout, year, side }, tables), { spacingFrom } = item.layouts.find(one => one.id === layout);
     const make = () => this.openOwn(copyOf(resolveTemplate(id, { level, layout, year, side }, tables), newOwn(localName(item.name))));
     return {
@@ -275,8 +275,8 @@ class Templates {
         !inUse(item, year) && el('p', {}, `⚠ ${t('templates.notInUse', { year: String(year) })}`),
         el('div', { class: 'mg-plan-line' },
           el('p', {}, el('b', {}, t('templates.units', { n: group.units.length })), ' ', localName(item.levels[level].asks)),
-          button({ label: t('templates.copy'), icon: 'copy', name: 'templates.copy', onClick: make })),
-        note(composition({ category: 'vehicle', units: group.units })),
+          !isFlotilla(item) && button({ label: t('templates.copy'), icon: 'copy', name: 'templates.copy', onClick: make })),
+        note(composition({ category: isFlotilla(item) ? 'ship' : 'vehicle', units: group.units })),
         item.real && note(t('templates.real', { text: localName(item.real) })),
         note([t('templates.above'), spacingFrom.every(source => source === 'assumed') && t('templates.assumed')].filter(Boolean).join(' ')),
       ],

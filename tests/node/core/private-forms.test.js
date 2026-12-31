@@ -33,7 +33,8 @@ const FILLED_IN = {
   switchWaypoint: ['fromWaypointIndex'],
 };
 /** Real missions hold these tasks: the others were read in the files of the DCS editor, and are still to be seen. */
-const SEEN = ['orbit', 'hold', 'cap', 'cas', 'sead', 'tanker', 'awacs', 'fac', 'setFrequency', 'tacan', 'switchWaypoint', 'engageGroup'];
+const SEEN = ['orbit', 'hold', 'cap', 'cas', 'sead', 'tanker', 'awacs', 'fac', 'icls', 'setFrequency',
+  'tacan', 'switchWaypoint', 'engageGroup'];
 /** An orbit between two points at the last one, a target that is gone, something after what never ends: the author may, and we say no. */
 const REFUSED = ['FEW_POINTS', 'NOT_FOUND', 'NEVER_REACHED'];
 

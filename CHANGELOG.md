@@ -15,6 +15,15 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 - **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
 - The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
+- **Ships**: the unit tool puts the 57 ships of DCS, by side and by country, on the water only: the hull of a carrier counts, a route does not cross land, and two ships stay clear of each other. A group of ships has a heading, a route, a speed, a layout, and takes more ships.
+- **A ship moves with what is on it**, one of an opened mission too: the flights on its deck, those that come back to it, and the objects of its deck, which turn with it.
+- **Flotillas**, among the templates: a US carrier group (the carrier of the year, Forrestal before 1990), an amphibious group, fast attack craft, merchant convoys, the Kuznetsov group, a Soviet surface group and a coastal patrol. They sail straight ahead as soon as they are placed.
+- **Leave from a carrier, and land on it**: the start of a flight, "Base…" and the flight tool offer the ships that take this aircraft; cold, hot, from the catapult or the deck. The places of the deck are counted, and it is said when there are fewer than aircraft.
+- **TACAN, ICLS, Link 4, ACLS and the frequency** of a carrier are set when it is placed, on channels that no other ship has, and changed on its sheet.
+- **Rescue helicopter**: a box on the sheet of a ship and beside the template puts a helicopter of the AI 200 m off its starboard quarter, 60 m high, on a route made from that of the ship. Change the route of the ship and it follows.
+- **Wind on the deck**: the sheet of a ship says the wind down its deck and across it, and turns the ship into the wind.
+- **The briefing** tells each side its own carriers: position, heading, speed, frequency, beacons, rescue helicopter.
+- **The generator** takes a carrier that you placed as a base for the planes that go on its deck, and tries it first when nothing else was asked. It places none.
 
 ## MG-V0.6.0 — 2026-12-31
 

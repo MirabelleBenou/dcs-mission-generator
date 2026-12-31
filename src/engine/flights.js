@@ -5,6 +5,7 @@ import { assignment } from '../core/loadouts.js';
 import { roleOf } from '../core/tasks.js';
 import { aircraftFacts } from '../core/budget.js';
 import { airfieldsNearest, asBase, neighboursOf, roomAt } from './bases.js';
+import { fieldById } from './decks.js';
 import { PAD_PLACES, groundOf } from './farp.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
@@ -59,7 +60,7 @@ function newFlight({ type, count, airfieldId }, side, mission, tables) {
   const { category, cruiseKmh } = aircraftFacts(type, tables);
   const flight = { type, count, category, cruiseKmh, kmh: paceKmh({ category, cruiseKmh }), base: null };
   if (airfieldId === undefined) return flight;
-  const airfield = mission.airfields.find((a) => a.id === airfieldId);
+  const airfield = fieldById(mission, airfieldId);
   if (!airfield) return { code: 'NOT_FOUND', params: { airfieldId } };
   if (airfield.side && airfield.side !== side && !airfield.isByLine) return { code: 'ENEMY_BASE', params: { base: airfield.name } };
   return { ...flight, base: asBase(airfield) };
@@ -68,7 +69,8 @@ function newFlight({ type, count, airfieldId }, side, mission, tables) {
 function flightInMission({ groupId, airfieldId, isRetuned, isChosen }, mission, tables) {
   const group = mission.group(groupId);
   if (!group || !group.units.length) return { code: 'NOT_FOUND', params: { groupId } };
-  const airfield = mission.airfields.reduce((best, a) => (!best || distance(a, group) < distance(best, group) ? a : best), null);
+  const deck = mission.decks.find(({ unitId }) => unitId === group.route[0]?.padUnitId);
+  const airfield = deck ?? mission.airfields.reduce((best, a) => (!best || distance(a, group) < distance(best, group) ? a : best), null);
   const onField = airfield && distance(airfield, group) <= ON_AIRFIELD_M;
   const { type } = group.units[0];
   const { category } = group;
@@ -79,7 +81,7 @@ function flightInMission({ groupId, airfieldId, isRetuned, isChosen }, mission, 
   // of a flight that we placed, only the route and the start hold it where it is: its weapons, its name and its paint go with it
   const isMovable = routable && group.meta?.source === 'generated' && isStartOurs(group, written);
   // it may be asked to stay on its airfield: nothing else tells whether it is there by its own choice
-  const asked = isMovable && airfieldId !== undefined && mission.airfields.find((a) => a.id === airfieldId);
+  const asked = isMovable && airfieldId !== undefined && fieldById(mission, airfieldId);
   const base = isMovable ? (asked ? asBase(asked) : null) : at;
   const startsS = Math.round(group.route[0]?.etaS ?? 0);
   return {
@@ -103,9 +105,13 @@ export function isRouteOurs({ route, meta }, written) {
 const isHourOurs = ({ meta }, written, startsS) => (written?.start?.startS === undefined ? meta?.source === 'generated' && !meta.touched
   : Math.abs(startsS - written.start.startS) <= SAME.seconds);
 
-/** On the airfield that the draw gave it, whatever its stands, or beside the same pad. */
-export const isStartOurs = ({ route: [start], meta }, written) => !meta.touched || (written?.start?.airbaseId !== undefined
-  ? start.airbaseId === written.start.airbaseId : Boolean(written?.start) && distance(start, written.start) < SAME.metres);
+/** On the airfield or the deck that the draw gave it, whatever its stands, or beside the same pad. */
+export const isStartOurs = ({ route: [start], meta }, written) => {
+  if (!meta.touched) return true;
+  const { airbaseId, padId } = written?.start ?? {};
+  if (padId !== undefined) return start.padUnitId === padId;
+  return airbaseId !== undefined ? start.airbaseId === airbaseId : Boolean(written?.start) && distance(start, written.start) < SAME.metres;
+};
 
 /** The core puts a landing at the height and in the middle of its airfield: only the airfield says whose it is. */
 const isSamePoint = (p, ours, start) => (p.type === 'land' ? (isSameBase(p, ours) || isSameBase(p, homeOf(start))) && !isHourTheirs(p, ours)

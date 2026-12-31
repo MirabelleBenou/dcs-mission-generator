@@ -1,6 +1,7 @@
 /** The units of a group: how many, how they stand, and each of them alone. */
 import { AI_SKILLS } from '../../core/ops/define.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../../core/layout.js';
+import { USUAL_SHIP_SPACING_M } from '../../core/ships.js';
 import { countryHas, loadTables, vehicleTypes } from '../../core/tables.js';
 import { remove } from '../actions.js';
 import { copyAllButton, inSight } from './equipment/scope.js';
@@ -15,10 +16,13 @@ import { typeName } from '../names.js';
 import { heightField } from '../units.js';
 
 const SHOWN = 24;
-const MOST_SPACING_M = 500;
+const MOST_SPACING_M = { vehicle: 500, ship: 10000 };
 const SVG = 'http://www.w3.org/2000/svg';
 const FAMILIES = ['tank', 'carrier', 'infantry', 'artillery', 'aaa', 'sam', 'radar', 'command', 'truck', 'civilian', 'building',
   'train', 'other'];
+const SHIPS = ['aircraftCarrier', 'amphibious', 'cruiser', 'destroyer', 'frigate', 'corvette', 'patrol', 'submarine',
+  'auxiliary', 'merchant'];
+const canGrow = category => category === 'vehicle' || category === 'ship';
 
 // ---- how they stand
 
@@ -27,7 +31,8 @@ const headingIsFree = ({ route, category }) => category === 'static' || route.le
 
 /** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group */
 export function formationSection(app, group) {
-  const { formation = null, spacingM = USUAL_SPACING_M } = group.meta ?? {}, length = heightField();
+  const { formation = null, spacingM = group.category === 'ship' ? USUAL_SHIP_SPACING_M : USUAL_SPACING_M } = group.meta ?? {},
+    length = heightField();
   const arrange = changes => tryTo(app, 'arrange_units', { groupId: group.id, layout: formation ?? 'column', spacingM, ...changes },
     'op.arrange');
   const names = el('div', { class: 'mg-layouts', role: 'group', 'aria-label': t('formation.title') }, ...LAYOUT_NAMES.map(layout =>
@@ -38,7 +43,7 @@ export function formationSection(app, group) {
     summary: formation ? t(`layout.${formation}`) : t('formation.free'), body: [names,
       el('div', { class: 'mg-two' },
         numberField({ label: t('formation.spacing', { unit: length.unit }), name: 'group.spacing', bare: true,
-          value: length.shown(spacingM), min: Math.ceil(length.shown(MIN_SPACING_M)), max: length.shown(MOST_SPACING_M),
+          value: length.shown(spacingM), min: Math.ceil(length.shown(MIN_SPACING_M)), max: length.shown(MOST_SPACING_M[group.category]),
           onChange: typed => arrange({ spacingM: Math.max(MIN_SPACING_M, length.kept(typed)) }) }),
         headingIsFree(group) && headingField(app, group, { kind: 'group', id: group.id }, t('formation.heading'))),
       note(t(headingIsFree(group) ? 'formation.help' : 'formation.onRoute'))] });
@@ -90,7 +95,7 @@ export function headingField(app, { headingDeg }, ref, label) {
 export function unitsSection(app, group) {
   const { units, category } = group, chosen = app.session.selection.get(), unit = chosen.kind === 'unit' ? chosen.id : null;
   const shown = units.filter(({ id }, index) => index < SHOWN || id === unit), more = units.length - shown.length;
-  const vehicles = category === 'vehicle';
+  const grows = canGrow(category);
   const line = one => el('button', { type: 'button', name: `unit.${one.id}`, 'aria-expanded': String(one.id === unit),
     onclick: () => (one.id === unit ? app.session.selection.set(stepBack(app.session)) : chooseUnit(app, one)) },
   el('b', {}, String(units.indexOf(one) + 1)), el('span', {}, typeName(loadTables(), category, one.type)),
@@ -100,7 +105,7 @@ export function unitsSection(app, group) {
   bringIntoSight(list, unit);
   // a unit that is in hand is in sight even when the user keeps this section folded
   return section({ id: unit ? 'group.unit' : 'group.units', title: t('units.title'), summary: String(units.length), body: [
-    vehicles && counter(app, group), list, more > 0 && note(t('units.more', { n: more })), vehicles && adder(app, group),
+    grows && counter(app, group), list, more > 0 && note(t('units.more', { n: more })), grows && adder(app, group),
     note(t('units.help'))].filter(Boolean) });
 }
 
@@ -137,10 +142,21 @@ function adder(app, group) {
   const last = group.units.at(-1).type;
   let type = last;
   const list = select({ label: t('units.type'), hideLabel: true, value: last, name: 'units.type', search: true,
-    options: vehicleOptions(group.country, last),
+    options: typesFor(group, last),
     onChange: value => { type = value; } });
   return el('div', { class: 'mg-adder' }, list, button({ label: t('units.add'), icon: 'plus', name: 'units.add', onClick: () =>
     list.refuse(tryTo(app, 'add_unit', { groupId: group.id, type }, 'op.addUnit')) }));
+}
+
+const typesFor = ({ category, country }, current) => (category === 'ship' ? shipOptions : vehicleOptions)(country, current);
+
+/** The ships of a country, from the biggest to the smallest. */
+function shipOptions(country, current) {
+  const tables = loadTables(), { types } = tables.ships, line = type => ({ value: type, label: typeName(tables, 'ship', type) });
+  const theirs = Object.keys(types).filter(type => type === current || countryHas(tables, country, 'ship', type));
+  const options = SHIPS.map(family => ({ group: t(`family.${family}`),
+    options: theirs.filter(type => types[type].family === family).map(line).sort((a, b) => a.label.localeCompare(b.label)) }));
+  return [...(current in types ? [] : [line(current)]), ...options.filter(({ options: some }) => some.length)];
 }
 
 /** The vehicles of a country that every DCS has, by family, by the name that the user reads. */
@@ -165,7 +181,7 @@ function staticOptions(current) {
 function unitSettings(app, group, unit) {
   const { category, units } = group, ref = { kind: 'unit', id: unit.id };
   const set = (changes, label) => tryTo(app, 'set_unit', { unitId: unit.id, ...changes }, label);
-  const options = category === 'vehicle' ? vehicleOptions(group.country, unit.type) : category === 'static'
+  const options = canGrow(category) ? typesFor(group, unit.type) : category === 'static'
     ? staticOptions(unit.type) : null;
   const flies = category === 'plane' || category === 'helicopter';
   return [

@@ -3,17 +3,19 @@ import { normalDeg } from '../../../core/geo.js';
 import { freeName, usedNames } from '../../../core/edit.js';
 import { loadTables } from '../../../core/tables.js';
 import { clock } from '../../../core/views.js';
+import { openLeg } from '../../../core/deck-wind.js';
 import { columnOf, unitsOnPath } from '../../../engine/column.js';
-import { templateInput, workOut } from '../../../engine/templates.js';
+import { isFlotilla, templateInput, workOut } from '../../../engine/templates.js';
 import { t } from '../../i18n.js';
-import { button } from '../../kit.js';
+import { button, tick } from '../../kit.js';
 import { localName } from '../../names.js';
 import { templateById } from '../../panels/templates/shelf.js';
 import { openTemplates } from '../../panels/templates/window.js';
-import { countryOf, facing, inARowButton, put, sideField, tapText } from '../place.js';
+import { countryOf, facing, inARowButton, put, setOption, sideField, tapText } from '../place.js';
 import { roadSpots } from '../room.js';
 
-const START = { side: 'red', template: null, level: 'normal', layout: 'A' };
+const START = { side: 'red', template: null, level: 'normal', layout: 'A', rescue: true };
+const SAILS_M = 80000;                                     // two hours or so for a carrier, when the sea is open
 const TURNS_DEG = [0, ...[15, 30, 45, 60, 90, 120, 150].flatMap(deg => [deg, -deg]), 180];
 const ANYWHERE = { isClear: () => true };                 // what stands there already is looked at in room.js
 const now = ({ session }) => ({ ...START, ...session.tool.get().options });
@@ -37,13 +39,16 @@ export const templateTool = {
     return [
       sideField(app, side),
       button({ label, name: 'tool-template', onClick: () => chooseTemplate(app) }),
+      template?.rescue && tick({ label: t('ship.rescue'), value: now(app).rescue, name: 'tool-rescue',
+        onChange: value => setOption(app, 'rescue', value) }),
       template && inARowButton(app),
-      template && tapText(t('tool.tapToPlace')),
+      template && tapText(t(isFlotilla(template) ? 'tool.tapTheSea' : 'tool.tapToPlace')),
     ];
   },
   tap(app, pos) {
     const { side, level, layout } = now(app), template = inHand(app), tables = loadTables(), { state } = app.store;
     if (!template) return void chooseTemplate(app);
+    if (isFlotilla(template)) return void putFlotilla(app, pos, template);
     const country = countryOf(app, tables, { side, category: 'vehicle', types: [] });
     if (!country) return;
     const ahead = facing(state, side, pos), name = freeName(localName(template.name), usedNames(state).group);
@@ -59,6 +64,29 @@ export const templateTool = {
       refOf: ({ groupIds }) => ({ kind: 'group', id: groupIds[0] }) });
   },
 };
+
+/** Ships leave at once, as far ahead as the water lets them: DCS leaves those that have no route where they are. */
+function putFlotilla(app, pos, template) {
+  const { side, level, layout, rescue } = now(app), tables = loadTables(), { state, terrain } = app.store;
+  const year = yearOf(state), types = workOut(template, { level, layout, year, side }, tables).units.map(({ type }) => type);
+  const country = countryOf(app, tables, { side, category: 'ship', types });
+  if (!country) return;
+  const ahead = facing(state, side, pos), name = freeName(localName(template.name), usedNames(state).group);
+  const inputsAt = function* ({ x, y }) {
+    const towards = headingDeg => workOut(template, { level, layout, year, side, country, x, y, headingDeg }, tables);
+    for (const by of TURNS_DEG) {
+      const headingDeg = normalDeg(ahead + by), end = openLeg(terrain, { x, y }, headingDeg, SAILS_M);
+      if (!end) continue;
+      const resolved = towards(headingDeg);
+      yield templateInput(resolved, { side, name, route: [{ pos: end, speedKmh: resolved.speedKmh }] });
+    }
+    // nowhere to go: it is for the operation to say why
+    yield templateInput(towards(ahead), { side, name });
+  };
+  const guard = [{ op: 'set_rescue', input: { unitId: '$0.unitIds.0', on: true } }], after = template.rescue && rescue ? guard : null;
+  put(app, pos, { op: 'place_template', category: 'ship', label: 'op.placeTemplate', inputsAt, after,
+    refOf: result => ({ kind: 'group', id: (result.results?.[0] ?? result).groupIds[0] }) });
+}
 
 /** The column with its vehicles one behind the other on the road; none when there is water there. */
 function onRoad({ terrain }, column, { path, headM }) {

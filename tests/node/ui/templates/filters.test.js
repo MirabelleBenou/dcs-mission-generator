@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { loadTables } from '../../../../src/core/tables.js';
 import { emptyTemplate } from '../../../../src/core/templates-own.js';
-import { inUse } from '../../../../src/engine/templates.js';
+import { everyTemplate, inUse } from '../../../../src/engine/templates.js';
 import { useLanguage } from '../../../../src/ui/i18n.js';
 import { filtered, rolesOf, templatesOf } from '../../../../src/ui/panels/templates/filters.js';
 import { footprintOf } from '../../../../src/ui/panels/templates/footprint.js';
@@ -17,7 +17,7 @@ const mine = { ...emptyTemplate({ id: 'own-1', name: 'Dépôt à moi' }),
 const idsOf = (family, wanted) => filtered(templatesOf(family, tables, [mine]), { ...any, ...wanted }, tables).map(({ id }) => id);
 
 test('each template is of one side, and in the list of a year when it was in service', () => {
-  const all = tables.templates.templates, listed = [...templatesOf('east', tables, []), ...templatesOf('nato', tables, [])];
+  const all = everyTemplate(tables), listed = [...templatesOf('east', tables, []), ...templatesOf('nato', tables, [])];
   assert.deepEqual(new Set(listed), new Set(all));
   for (const year of [1961, 1985, 2024]) {
     const shown = [...idsOf('east', { year }), ...idsOf('nato', { year })];

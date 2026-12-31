@@ -27,7 +27,7 @@ export class Preview {
   /** To call once its element is in the page. @param {import('./plan.js').PlanUnit[]} units @param {'blue'|'red'} side */
   show(units, side) {
     if (!this.camera && !this.start()) return;
-    const groups = ['vehicle', 'static'].map(category => ({ side, category, route: [],
+    const groups = ['vehicle', 'static', 'ship'].map(category => ({ side, category, route: [],
       units: units.filter(unit => unit.category === category).map((unit, id) => ({ id, kind: null, ...unit })) }));
     this.units = unitsOf(groups, loadTables(), HERE, this.ground);
     this.stage.renderer.setUnits(this.units, () => numbersOf(SIDE_COLOURS[side]));
