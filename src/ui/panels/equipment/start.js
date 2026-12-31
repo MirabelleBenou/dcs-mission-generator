@@ -129,7 +129,8 @@ function startBody(app, group) {
   return [
     segmented({ label: t('start.way'), name: 'start.way', value: way, onChange: toWay,
       // there is no ground on a ship
-      options: WAYS.filter(value => value !== 'ground' || !deck).map(value => ({ value, label: t(`start.way.${value === 'runway' ? runwayOf(app, first) : value}`) })) }),
+      options: WAYS.filter(value => value !== 'ground' || !deck)
+        .map(value => ({ value, label: t(`start.way.${value === 'runway' ? runwayOf(app, first) : value}`) })) }),
     ENGINES[way] && segmented({ label: t('start.engines'), name: 'start.engines', value: hot ? 'hot' : 'cold',
       options: ['cold', 'hot'].map(value => ({ value, label: t(`start.engines.${value}`) })),
       onChange: value => set({ start: ENGINES[way][Number(value === 'hot')] }) }),
