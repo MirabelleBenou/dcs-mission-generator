@@ -22,7 +22,7 @@ import { pieceOf, templateInput } from './templates.js';
 import { huntedAs } from './together.js';
 import { noteOf, tuningIn, usualMhz } from './tuning.js';
 import {
-  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyPad, whyPost,
+  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFleet, whyFriends, whyObjective, whyOnAirfield, whyPad, whyPost,
   whyRoute, whySecond,
 } from './why.js';
 
@@ -74,6 +74,7 @@ export function writeOperations(world, scene, drawn, flights) {
   const now = clock(drawn.before);
   // the equipment is that of the year: the mission takes the date of the order
   if (date !== now.date || startS !== now.startS) push('set_date_time', { date, startS });
+  drawn.fleet?.operations.forEach((one) => writeFleet(context, drawn.fleet, one));
   const airbases = writeFront(context, drawn);
   const { site, friends, ...objective } = writeObjective(context, drawn.airfield);
   push('set_objective', objective);
@@ -107,7 +108,15 @@ export function writeOperations(world, scene, drawn, flights) {
   return { operations, owners: owners.map((slot) => (slot === null ? null : written[slot].name)), slots, refused, notes };
 }
 
-/** The forward pad, with its trucks. @returns {string} the pad, for those who start and land there */
+/**
+ * The ship that flights leave from, with its group, then the helicopter that guards it: before anything else that takes a number, for they
+ * have the ones that it was given when it was tried.
+ */
+function writeFleet(context, { place }, { op, input }) {
+  if (op === 'place_template') context.fleet = context.push(op, { ...input, meta: { ...input.meta, why: whyFleet(context.scene, place) } });
+  else context.push(op, { ...input, unitId: `$${context.fleet}.unitIds.0` });
+}
+
 /** The names of the flights to place, by their slots: those of players first, as the order lists them. Whoever made it finds them again. */
 function namesOf(flights, nameFor) {
   const rankOf = ({ crew, part }) => (crew !== 'ai' ? 0 : part === 'main' ? 1 : 2);
@@ -115,6 +124,7 @@ function namesOf(flights, nameFor) {
     .map(({ slot }) => [slot, nameFor('flight')]));
 }
 
+/** The forward pad, with its trucks. @returns {string} the pad, for those who start and land there */
 function writeFarp({ world, push, nameFor }, scene) {
   const { side } = world.order;
   const { pad } = scene.base;

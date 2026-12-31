@@ -13,7 +13,7 @@ import { isParked, pointsOf, putRoute, waypoint } from './route.js';
 import { shipsThatChanged } from './decks.js';
 import { withGroupMeta } from './state.js';
 import { countryHas } from './tables.js';
-import { clock, groupById, groupOfUnit } from './views.js';
+import { clock, groupById, groupOfUnit, groups } from './views.js';
 import { indexOf } from './walk.js';
 
 /** Two hundred metres away, behind and to the right, sixty metres above the sea. */
@@ -183,3 +183,6 @@ export function followRescues(ctx, before, after) {
 
 /** Does this group guard a ship? */
 export const isRescue = (group) => Boolean(group.meta?.rescueOf);
+
+/** The helicopters that guard one of these ships, but for those that somebody locked: they go away with it. */
+export const guardsOf = (state, unitIds) => groups(state).filter(({ meta }) => unitIds.includes(meta?.rescueOf) && !meta.locked);

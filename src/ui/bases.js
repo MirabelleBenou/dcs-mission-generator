@@ -1,5 +1,6 @@
 /** The bases that a flight can leave from, or come down on: how much room each has for it, and the operations that give it another one. */
 import { distance } from '../core/geo.js';
+import { placesOnDeck } from '../core/deck-places.js';
 import { deckTakes } from '../core/hulls.js';
 import { isAircraft } from '../core/kinds.js';
 import { shortRunwayM } from '../core/runways.js';
@@ -20,7 +21,8 @@ const PARKS = ['parkingCold', 'parkingHot'];
  * @typedef {{ key: string, isPad: boolean, id: number, name: string, side: string, x: number, y: number, free: number | null,
  *   why: 'side' | 'full' | null, isNow: boolean, short?: { lengthM: number, type: string } }} Base  `free`: the places that it has for
  *   this flight, null where nobody counts them; `why` it is refused; `isNow`: the flight has it already; `short`: its runway is, for this
- *   type, which refuses nothing; `isDeck`: a ship, with the `places` of its deck that are free
+ *   type, which refuses nothing; `isDeck`: a ship, with the `places` of its deck that are free, `isAtLeast`
+ *   when there may be more
  */
 
 /** Is this point on an airfield or a pad? */
@@ -57,14 +59,15 @@ export function basesFor(store, flight, end) {
     .map(({ id, name, x, y, side: theirs }) => judged({ key: `base ${id}`, isPad: false, id, name, side: theirs, x, y,
       free: [side, 'neutrals'].includes(theirs) ? roomAt(id) : null, ...shortFor(id) }));
   const tables = loadTables(), theirs = groups(store.state).filter(group => group.side === side),
-    roomOn = id => (end === 'end' ? null : roomOnPad({ state: store.state, tables }, id, groupId));
+    roomOn = id => (end === 'end' ? null : roomOnPad({ state: store.state, tables }, id, { category, groupId }));
   const pads = category !== 'helicopter' ? [] : theirs.filter(group => group.category === 'static')
     .flatMap(group => group.units.filter(({ kind }) => kind === PAD).map(({ id, x, y }) => judged({ key: `pad ${id}`, isPad: true, id,
       name: groupTitle(group), side, x, y, free: roomOn(id) })));
   // a deck is never full: those that come after its last place wait for one
   const decks = theirs.filter(group => group.category === 'ship').flatMap(group => group.units
-    .filter(ship => deckTakes(tables, ship.type, category, type)).map(({ id, name, x, y }) => ({
-      ...judged({ key: `deck ${id}`, isPad: true, id, name, side, x, y, free: null }), isDeck: true, places: roomOn(id) })));
+    .filter(ship => deckTakes(tables, ship.type, category, type)).map(({ id, type: ship, name, x, y }) => ({
+      ...judged({ key: `deck ${id}`, isPad: true, id, name, side, x, y, free: null }), isDeck: true, places: roomOn(id),
+      isAtLeast: placesOnDeck(tables, ship, category).isAtLeast })));
   return [...fields, ...decks, ...pads];
 }
 
@@ -82,14 +85,18 @@ export const closestFit = (bases, refused, canTake = () => true) => bases
   .sort((a, b) => distance(a, refused) - distance(b, refused)).slice(0, TRIED).find(canTake) ?? null;
 
 /** « Hama : 12 places libres », « Hama : 1 place libre, il en faut 4 », « Hama est à l’autre camp ». @param {Base} base */
-export function baseText({ name, free, why, short, isDeck, places }, count) {
+export function baseText({ name, free, why, short, isDeck, places, isAtLeast }, count) {
   if (why === 'side') return t('base.enemy', { base: name });
   if (isDeck && places === null) return name;
-  if (isDeck) return t(places < count ? 'base.deckFull' : 'base.free', { base: name, n: places, count });
+  if (isDeck) return deckText({ name, places, isAtLeast }, count);
   if (free === 0) return t('base.full', { base: name });
   const text = free === null ? name : t(why ? 'base.short' : 'base.free', { base: name, n: free, count });
   return short && !why ? t('base.runway', { base: text, length: distanceText(short.lengthM), type: anyTypeName(short.type) }) : text;
 }
+
+/** « CVN-74 : au moins 6 places libres »: how many DCS was seen to put there, which nobody may have tried to pass. */
+export const deckText = ({ name, places, isAtLeast }, count) => t(places < count ? 'base.deckFull'
+  : isAtLeast && places > 0 ? 'base.freeAtLeast' : 'base.free', { base: name, n: places, count });
 
 /**
  * What gives a flight this base, as the operations of one batch. Its engines stay as they are; one that was in the air is then parked.

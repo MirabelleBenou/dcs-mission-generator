@@ -7,8 +7,9 @@ import { bounded, drawingMatrix, fitTo, panned, scaleBarM, toScreen, zoomed } fr
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HIT_PX = 22, TAP_PX = 6, CROWDED_PX = 14, APART_PX = 40, NEAR_M = 330, WHEEL = 1.15, NAMES_K = 1.2, FAR_K = 0.5, CHAR_PX = 7.5;
-const RADIUS = { own: 11, flight: 10, free: 7, taken: 5, small: 4 };
-const ORDER = ['own', 'flight', 'free', 'taken', 'small'];
+const CLOSE_K = 2.6, SMALL_K = 1;
+const RADIUS = { own: 11, flight: 10, free: 7, taken: 5, next: 5, small: 4 };
+const ORDER = ['own', 'flight', 'free', 'taken', 'next', 'small'];
 const STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 function svg(tag, attributes = {}, ...children) {
@@ -37,15 +38,20 @@ export function standMark({ stand: { sheltered }, kind, n }) {
 
 /**
  * @param {{ label: string, onChoose: (seen: import('./model.js').Seen) => void, onLook: (seen: import('./model.js').Seen) => void,
- *   onView: (mode: string) => void, onCrowded: () => void }} options
+ *   onView: (mode: string) => void, onCrowded: () => void, top?: string, nearM?: number, namesK?: number, opens?: string,
+ *   quiet?: string[] }} options
+ *   `top`: what is at the top of the picture; `nearM`: how far around its stand the view of an aircraft goes; `namesK`: the scale from
+ *   which every name shows, and `quiet` the sorts of stands that wait until it is seen from close; `opens`: the view that it opens on
  */
-export function standMap({ label, onChoose, onLook, onView, onCrowded }) {
+export function standMap({ label, onChoose, onLook, onView, onCrowded, top = 'N', nearM = NEAR_M, namesK = NAMES_K, opens = 'own',
+  quiet = [] }) {
   const paper = svg('rect', { class: 'mg-paper', width: '100%', height: '100%' });
   const chart = svg('g', { class: 'mg-chart' }), marks = svg('g'), over = svg('g', { class: 'mg-over' });
   const element = svg('svg', { class: 'mg-standmap', role: 'group', 'aria-label': label }, paper, chart, marks, over);
   let seen = [], nodes = [], view = null, mode = 'all', plan = null, held = null;
 
-  const stands = () => seen.map(({ stand }) => stand);
+  // all that there is to show: the stands, and the outline of a plan that has one
+  const stands = () => [...seen.map(({ stand }) => stand), ...(plan?.outline ?? [])];
   const own = () => seen.find(({ kind }) => kind === 'own');
   const at = stand => toScreen(view, stand);
 
@@ -53,10 +59,16 @@ export function standMap({ label, onChoose, onLook, onView, onCrowded }) {
   function show(wanted) {
     if (!view || !seen.length) return;
     mode = wanted === 'own' && own() ? 'own' : 'all';
-    const shown = mode === 'own' ? stands().filter(one => distance(one, own().stand) < NEAR_M) : stands();
+    const shown = mode === 'own' ? stands().filter(one => distance(one, own().stand) < nearM) : stands();
     view = bounded(fitTo(view, shown), stands());
     draw();
     onView(mode);
+  }
+
+  /** The whole, unless it is so small there that nothing can be touched. */
+  function openOn() {
+    show(opens);
+    if (mode === 'all' && view?.k < SMALL_K) show('own');
   }
 
   function move(next) {
@@ -75,7 +87,7 @@ export function standMap({ label, onChoose, onLook, onView, onCrowded }) {
     const clear = box => !boxes.some(one => box[0] < one[2] && box[2] > one[0] && box[1] < one[3] && box[3] > one[1]);
     for (const { seen: { stand, kind }, name } of [...nodes].sort((a, b) => ORDER.indexOf(a.seen.kind) - ORDER.indexOf(b.seen.kind))) {
       const { x, y } = at(stand), r = RADIUS[kind], wide = stand.name.length * CHAR_PX;
-      const wanted = kind === 'own' || kind === 'flight' || view.k >= NAMES_K;
+      const wanted = kind === 'own' || kind === 'flight' || view.k >= (quiet.includes(kind) ? CLOSE_K : namesK);
       const places = [[r + 3, 4], [-r - 3 - wide, 4], [-wide / 2, -r - 4], [-wide / 2, r + 13]];
       const found = wanted && places.find(([dx, dy]) => clear([x + dx, y + dy - 11, x + dx + wide, y + dy + 2]));
       name.style.display = found ? '' : 'none';
@@ -92,9 +104,11 @@ export function standMap({ label, onChoose, onLook, onView, onCrowded }) {
     const said = svg('text', { x: px + 20, y: y + 4 });
     said.textContent = `${metres} m`;
     const north = svg('text', { 'text-anchor': 'middle', y: 44 });
-    north.textContent = 'N';
+    north.textContent = top;
+    const fromRight = Math.max(22, top.length * CHAR_PX / 2 + 6);
     over.replaceChildren(
-      svg('g', { class: 'mg-north', transform: `translate(${view.width - 22},8)` }, svg('path', { d: 'M0 28V2M-5 10L0 2L5 10' }), north),
+      svg('g', { class: 'mg-north', transform: `translate(${view.width - fromRight},8)` },
+        svg('path', { d: 'M0 28V2M-5 10L0 2L5 10' }), north),
       svg('g', { class: 'mg-scale' }, svg('path', { d: `M12 ${y - 5}V${y}H${12 + px}V${y - 5}` }), said));
   }
 
@@ -183,7 +197,7 @@ export function standMap({ label, onChoose, onLook, onView, onCrowded }) {
     if (!width || !height || (view?.width === width && view.height === height)) return;
     const first = !view;
     view = { k: 1, east: 0, south: 0, ...view, width, height };
-    if (first) show('own');
+    if (first) openOn();
     else if (mode === 'free') draw();
     else show(mode);
   }).observe(element);
@@ -209,7 +223,7 @@ export function standMap({ label, onChoose, onLook, onView, onCrowded }) {
       draw();
     },
     /** To call when the aircraft changes: the picture goes to its stand. */
-    showOwn: () => show(own() ? 'own' : 'all'),
+    showOwn: () => show(opens === 'own' && own() ? 'own' : 'all'),
   };
 }
 
