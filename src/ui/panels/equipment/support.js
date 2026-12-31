@@ -143,11 +143,12 @@ const lineOf = ({ fit: { can, why }, reach }) => (can === null ? 'unknown' : can
 /** The flights of its side, one line for each answer. */
 function clientLines(app, group) {
   const clients = clientsOf({ state: app.store.state, tables: loadTables() }, group);
-  if (!clients.length) return [note(t('support.clients.none'))];
+  const title = el('p', { class: 'mg-label' }, t('support.clients'));
+  if (!clients.length) return [title, note(t('support.clients.none'))];
   const lines = Object.entries(SIGNS).map(([key, sign]) => ({ key, sign, some: clients.filter(client => lineOf(client) === key) }))
     .filter(({ some }) => some.length);
   return [
-    el('p', { class: 'mg-label' }, t('support.clients')),
+    title,
     el('ul', { class: 'mg-checks', 'data-clients': '' }, ...lines.map(({ key, sign, some }) => el('li', { 'data-clients': key },
       el('i', { 'aria-hidden': 'true' }, sign), el('b', {}, t(`support.clients.${key}`)),
       el('span', {}, some.map(client => clientText(client)).join(' · '))))),

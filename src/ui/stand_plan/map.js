@@ -7,7 +7,7 @@ import { bounded, drawingMatrix, fitTo, panned, scaleBarM, toScreen, zoomed } fr
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HIT_PX = 22, TAP_PX = 6, CROWDED_PX = 14, APART_PX = 40, NEAR_M = 330, WHEEL = 1.15, NAMES_K = 1.2, FAR_K = 0.5, CHAR_PX = 7.5;
-const CLOSE_K = 2.6, SMALL_K = 1;
+const CLOSE_K = 2.6, SMALL_K = 1, FREE_SHOWN = 3;
 const RADIUS = { own: 11, flight: 10, free: 7, taken: 5, next: 5, small: 4 };
 const ORDER = ['own', 'flight', 'free', 'taken', 'next', 'small'];
 const STEP = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
@@ -59,10 +59,17 @@ export function standMap({ label, onChoose, onLook, onView, onCrowded, top = 'N'
   function show(wanted) {
     if (!view || !seen.length) return;
     mode = wanted === 'own' && own() ? 'own' : 'all';
-    const shown = mode === 'own' ? stands().filter(one => distance(one, own().stand) < nearM) : stands();
+    const shown = mode === 'own' ? around(own().stand) : stands();
     view = bounded(fitTo(view, shown), stands());
     draw();
     onView(mode);
+  }
+
+  /** What is near the stand of the aircraft, and as far as it takes to show some free stands that fit it. */
+  function around(mine) {
+    const free = seen.filter(({ kind }) => kind === 'free').map(({ stand }) => stand)
+      .sort((a, b) => distance(a, mine) - distance(b, mine)).slice(0, FREE_SHOWN);
+    return [...new Set([...stands().filter(one => distance(one, mine) < nearM), ...free])];
   }
 
   /** The whole, unless it is so small there that nothing can be touched. */

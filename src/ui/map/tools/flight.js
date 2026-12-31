@@ -4,7 +4,8 @@
  * in its circuit, as the tool of the air support does it.
  */
 import { distance } from '../../../core/geo.js';
-import { groups } from '../../../core/views.js';
+import { groupById, groupOfUnit, groups } from '../../../core/views.js';
+import { triedOn } from '../../../core/deck-places.js';
 import { shortRunwayM } from '../../../core/runways.js';
 import { chooseStands } from '../../../core/stands.js';
 import { postOf } from '../../../core/support.js';
@@ -12,6 +13,7 @@ import { loadTables } from '../../../core/tables.js';
 import { padUnder } from '../../pads.js';
 import { t } from '../../i18n.js';
 import { message, numberField, segmented, select } from '../../kit.js';
+import { warningText } from '../../refusals.js';
 import { typeName } from '../../names.js';
 import { typeChoices } from '../../panels/order_card.js';
 import { noteTypes, usual } from '../../panels/usual.js';
@@ -84,6 +86,15 @@ export const flightTool = {
   },
 };
 
+/** What is said of a helicopter that starts from a ship where nobody saw DCS put its type. */
+function untried({ store: { state } }, groupId) {
+  const tables = loadTables(), flight = groupById(state, groupId), ship = groupOfUnit(state, flight.route[0].padUnitId);
+  if (flight.category !== 'helicopter' || ship?.category !== 'ship') return '';
+  const [shipType, { type }] = [ship.units.find(({ id }) => id === flight.route[0].padUnitId).type, flight.units[0]];
+  if (triedOn(tables, shipType, type)) return '';
+  return t('tool.flight.untried', { type: typeName(tables, 'helicopter', type), ship: typeName(tables, 'ship', shipType) });
+}
+
 /** Players or the AI: a type that the players cannot fly does not stay in their hands. */
 function fliesIt(app, who) {
   const { type } = now(app), keeps = who === 'ai' || !type || Boolean(loadTables().aircraft.types[type].task);
@@ -131,5 +142,7 @@ function putFlight(app, pos, startAt) {
   if (!done) return;
   // those are what the players fly: the order offers them first
   if (player) noteTypes([type]);
-  message(t('tool.flight.route'), { kind: 'done' });
+  const said = [t('tool.flight.route'), ...done.warnings.slice(0, 1).map(one => `⚠ ${warningText(one)}`),
+    untried(app, done.groupId)].filter(Boolean);
+  message(said.join(' '), { kind: 'done' });
 }

@@ -13,6 +13,17 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+Placing by hand, the stand plan and the escort:
+
+- The number and the formation of the unit tool are kept for vehicles and for ships apart: a ship goes by one. An aircraft found by the
+  search goes to the side that usually has it.
+- The stand plan opens with free stands in sight; when none is left, it says so instead of asking for a touch.
+- A ship with a single platform refuses more helicopters than it holds; a helicopter that nobody saw DCS put on a ship is said when placed.
+- The escort of a radar aircraft or of a tanker is chosen first among the fighters that a draw puts on air patrol, of its country and then
+  of its allies.
+- A draw where nobody refuels says it as a note; the years of radar aircraft and tankers are known to the check of the material.
+- "Nothing found" is not shown above suggestions; "who can refuel here" keeps its title when there is nobody.
+
 The Persian Gulf, the fourth map with its ground:
 
 - 6 MB to download once: 51,700 km of roads, 1,200 km of railways, 344 bridges, 73,900 buildings, the towns, the water,
@@ -98,7 +109,7 @@ Smaller things:
 
 Corrected, not yet seen again in DCS:
 
-- **Close support**: the two forces see each other for certain. In the mission that was played, a crest that our heights showed kept them
+- **Close support**: three quarters of the pairs of the two forces see each other, on the relief that the page knows. In the mission that was played, a crest that our heights showed kept them
   from it, and nobody fired for twelve minutes. Every close support draws another place; the search is longer, and goes 32 km from a place
   that is asked, instead of 20.
 - **Columns** are reckoned at nine tenths of the speed that is written, a force across the fields at eight: they were 1 to 4 minutes late at

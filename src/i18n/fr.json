@@ -531,6 +531,7 @@
  "tool.flight.noDeck": "{ship} ne prend pas cet appareil ({type}).",
  "tool.flight.next": "En vol : touchez le premier point de sa route.",
  "tool.flight.route": "Posé. « Points de route » trace sa route.",
+ "tool.flight.untried": "⚠ Personne n’a encore vu DCS poser ce type ({type}) sur ce navire ({ship}) : à essayer avant la séance.",
 
  "refusal.other": "Refusé ({code}).",
  "refusal.BAD_GROUND.water": "Refusé : dans l’eau.",
@@ -624,6 +625,7 @@
  "refusal.WRONG_PAD.side": "Ce plot est à l’autre camp.",
  "refusal.WRONG_PAD.plane": "Un avion ne se sert pas d’un plot d’hélicoptère.",
  "refusal.NO_ROOM_ON_PAD": "Places libres sur ce plot : {room}. Appareils à poser : {wanted}.",
+ "refusal.NO_ROOM_ON_PAD.ship": "Places libres sur ce navire : {room}. Appareils à poser : {wanted}.",
  "refusal.AIRBASE_OR_PAD": "Choisissez une base ou un plot.",
  "refusal.STOCK_UNKNOWN": "Aucune liste ne dit quelles armes contient ce stock : seul l’éditeur de DCS sait la faire.",
  "refusal.ENEMY_TOO_CLOSE": "Un groupe adverse est à {distanceM} m : il prendrait le plot.",
@@ -1836,7 +1838,7 @@
  "draw.NOBODY_HAS_ONE": "{role} : aucun pays de ce camp n’en a, donc rien n’est posé.",
  "draw.NO_SAFE_CIRCUIT": "{role} : aucun circuit du côté des joueurs n’est à plus de {distance} de l’adversaire et hors de portée de ses défenses, donc rien n’est posé.",
  "draw.NO_TANKER_FOR": "{role} : aucun ne sert cet appareil ({type}) dans ce camp cette année-là.",
- "draw.NOBODY_REFUELS": "{role} : aucun vol de la mission ne se ravitaille en vol.",
+ "draw.NOBODY_REFUELS": "{role} : aucun des appareils demandés ne se ravitaille en vol. Pour un vol qui le peut, cochez « Passer au ravitailleur » dans sa route.",
  "draw.addTanker": "Ajouter un ravitailleur",
  "draw.goByTanker": "Un ravitailleur peut le servir : cochez « Passer au ravitailleur » dans la route du vol.",
 
@@ -2919,6 +2921,8 @@
  "standPlan.all": "Tout",
  "standPlan.own": "Sa place",
  "standPlan.hint": "Touchez une place libre pour la donner à l’appareil {n}.",
+ "standPlan.noneFree.airfield": "Aucune place libre ne convient à cet appareil : il n’y en a pas d’autre à toucher.",
+ "standPlan.noneFree.deck": "Aucune place numérotée n’est libre sur ce pont : il n’y en a pas d’autre à toucher.",
  "standPlan.closer": "Places serrées : la vue se rapproche, touchez de nouveau.",
  "standPlan.took": "Place {stand} prise pour l’appareil {n}.",
  "standPlan.placed": "Les autres appareils sont rangés à côté.",
