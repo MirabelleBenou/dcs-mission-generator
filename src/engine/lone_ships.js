@@ -2,8 +2,8 @@
  * The ships that no flotilla is led by, and where a helicopter was seen to stand: the draw may put one alone. Each is told as a flotilla
  * of one ship, so that what puts a flotilla puts it too.
  */
-import { hasStood } from '../core/deck-places.js';
-import { shipInfo } from '../core/hulls.js';
+import { hasStood, triedOn } from '../core/deck-places.js';
+import { deckTakes, shipInfo } from '../core/hulls.js';
 import { countryHas } from '../core/tables.js';
 import { inUse } from './templates.js';
 
@@ -54,4 +54,21 @@ export function loneShips({ side, year }, led, tables) {
     if (!found.has(key) || shipInfo(tables, found.get(key).lone).years[0] < years[0]) found.set(key, one);
   }
   return [...found.values()];
+}
+
+/** Does a country of this side have such a ship? */
+export const isOfSide = (tables, side, type) => ownersOf(tables, side, type).length > 0;
+
+/**
+ * Every ship where this aircraft was seen to stand, of any year and of any side, the oldest first; for a type that nobody tried on it,
+ * where another of its sort was.
+ * @param {{ type: string | null, category: string }} flight
+ */
+export function shipsThatHeld({ type, category }, tables) {
+  const isOfSort = (one) => tables.aircraft.types[one]?.helicopter === (category === 'helicopter');
+  const held = (ship) => Object.keys(tables.decks.tried[ship]).some((one) => isOfSort(one) && hasStood(tables, ship, one));
+  const isGood = (ship) => shipInfo(tables, ship)?.deck && (type === null ? held(ship)
+    : deckTakes(tables, ship, category, type) && (triedOn(tables, ship, type) ? hasStood(tables, ship, type) : held(ship)));
+  return Object.keys(tables.decks.tried).filter(isGood).map((ship) => flotillaOf(tables, ship))
+    .sort((a, b) => a.years[0] - b.years[0] || a.name.en.localeCompare(b.name.en));
 }

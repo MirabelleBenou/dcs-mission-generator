@@ -9,7 +9,7 @@ import { shortRunwayM } from '../../core/runways.js';
 import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
 import { canUse, decksIn } from '../../engine/decks.js';
-import { fleetsOf } from '../../engine/fleet.js';
+import { fleetsOf, othersOf } from '../../engine/fleet.js';
 import { loneShip } from '../../engine/lone_ships.js';
 import { isPad } from '../../engine/pads.js';
 import { deckText } from '../bases.js';
@@ -19,7 +19,7 @@ import { note, select, tick } from '../kit.js';
 import { localName } from '../names.js';
 import { groupTitle } from '../titles.js';
 import { distanceText } from '../units.js';
-import { anyTypeName } from '../words.js';
+import { anyTypeName, yearsText } from '../words.js';
 import { redrawnIn } from './asked.js';
 
 const FLEET = 'fleet', PAD = 'pad', ALONE = 'alone';
@@ -43,12 +43,17 @@ export function baseNameOf(app, { airfieldId, padId, ship }) {
 }
 const groupTitleOf = pad => pad && groupTitle(pad.group);
 
-/** « Groupe amphibie américain (LHA-1 Tarawa) », « LHA-1 Tarawa, seul ». @param {string | null} lead  its ship of that year */
-function wishName(template, isAlone, lead) {
+/**
+ * « Groupe amphibie américain (LHA-1 Tarawa) », « LHA-1 Tarawa, seul », and with its years « LHA-1 Tarawa, seul (1976–2015) ».
+ * @param {string | null} lead  its ship of that year
+ */
+function wishName(template, isAlone, lead, years = '') {
   if (!template) return undefined;
   const ship = localName(shipInfo(loadTables(), lead ?? template.layouts[0].units[0][1]).name);
-  if (isAlone) return lead ? t('order.ship.alone', { ship }) : t('order.ship.aloneOf', { fleet: localName(template.name) });
-  return lead ? t('order.ship.fleet', { fleet: localName(template.name), ship }) : localName(template.name);
+  if (isAlone && !lead) return t('order.ship.aloneOf', { fleet: localName(template.name) });
+  if (isAlone) return years ? t('order.ship.dated', { ship: t('order.ship.alone', { ship }), years }) : t('order.ship.alone', { ship });
+  return lead ? t('order.ship.fleet', { fleet: localName(template.name), ship: [ship, years].filter(Boolean).join(', ') })
+    : localName(template.name);
 }
 
 /** What a value of the list gives to the card: one of the three, and none of the others. */
@@ -77,23 +82,29 @@ function deckOption(app, { id, unitId, name, type: ship }, type, count) {
   return { value: String(id), label: deckText({ name, places, isAtLeast }, count), disabled: places < count };
 }
 
-/** The ships that the draw can put, those that it cannot with why. */
-function fleetOptions({ side, year }, type) {
+const fleetValue = ({ id }, isAlone) => [FLEET, id, isAlone && ALONE].filter(Boolean).join(' ');
+
+/** The ships of the year and of the side that the draw can put; those that do not take this aircraft are greyed, and say it. */
+function fleetOptions(setting, type) {
   const flight = type ? { type, category: categoryOf(type) } : null;
   // a ship that has no group is only offered alone
-  return fleetsOf({ side, year }, flight, loadTables()).flatMap(({ template, lead, why }) => (template.lone ? [true] : [true, false])
-    .map(isAlone => {
+  return fleetsOf(setting, flight, loadTables()).filter(({ lead }) => lead).flatMap(({ template, lead, why }) => (
+    template.lone ? [true] : [true, false]).map(isAlone => {
     const label = wishName(template, isAlone, lead);
-    return { value: [FLEET, template.id, isAlone && ALONE].filter(Boolean).join(' '), disabled: Boolean(why),
-      label: why ? t('order.ship.not', { ship: label, why: whyNot(why) }) : label };
-    }));
+    return { value: fleetValue(template, isAlone), disabled: Boolean(why),
+      label: why ? t('order.ship.not', { ship: label, why: t('order.ship.refuses', { type: anyTypeName(why.params.type) }) }) : label };
+  }));
+}
+
+/** Those of another time or of another side, with their years: their author may have them all the same. */
+function otherOptions(setting, type) {
+  const tables = loadTables(), flight = type ? { type, category: categoryOf(type) } : null;
+  return othersOf(setting, flight, tables).map(({ template, lead }) => {
+    const [from, until] = shipInfo(tables, lead).years, isAlone = Boolean(template.lone);
+    return { value: fleetValue(template, isAlone), label: wishName(template, isAlone, lead, yearsText({ from, until })) };
+  });
 }
 const templateOf = (tables, id) => tables.flotillas.templates.find(one => one.id === id) ?? loneShip(tables, id);
-function whyNot({ code, params }) {
-  if (code === 'SHIP_REFUSES') return t('order.ship.refuses', { type: anyTypeName(params.type) });
-  const { year, from, until } = params;
-  return year < from ? t('order.ship.from', { year: from }) : t('order.ship.until', { year: until });
-}
 
 /**
  * The field of a card.
@@ -111,8 +122,10 @@ export function baseField(app, card, { index, setting, change }) {
     .map(deck => deckOption(app, deck, type, count)).sort(byLabel);
   const pads = isRotor ? padsOf(app).filter(({ group }) => group.side === setting.side)
     .map(({ id, group }) => ({ value: `${PAD} ${id}`, label: groupTitle(group) })).sort(byLabel) : [];
-  const value = valueOf(card), lists = [some('order.base.fields', fields), some('order.base.decks', decks),
-    some('order.base.fleets', fleetOptions(setting, type)), some('order.base.pads', pads)].filter(Boolean);
+  const value = valueOf(card), others = otherOptions(setting, type);
+  const lists = [some('order.base.fields', fields), some('order.base.decks', decks),
+    some('order.base.fleets', fleetOptions(setting, type)), some('order.base.otherFleets', others), some('order.base.pads', pads)]
+    .filter(Boolean);
   const isThere = !value || lists.some(({ options }) => options.some(one => one.value === value));
   const lost = isThere ? [] : [{ value, label: t('order.base.lost', { base: baseNameOf(app, card) ?? '?' }) }];
   const element = select({ label: t('order.base'), name: `order.base.${index}`, search: true, value,
@@ -124,5 +137,5 @@ export function baseField(app, card, { index, setting, change }) {
   return el('div', { class: 'mg-shipbase' }, element,
     tick({ label: t('ship.rescue'), name: `order.rescue.${index}`, value: Boolean(ship.rescue),
       onChange: on => change(chosenBase(value, on)) }),
-    note(t('order.ship.text', { least, most })));
+    others.some(one => one.value === value) && note(t('order.ship.other')), note(t('order.ship.text', { least, most })));
 }

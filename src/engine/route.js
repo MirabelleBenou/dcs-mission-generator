@@ -120,7 +120,8 @@ function measure(need, line, toBeat) {
   if (score >= toBeat) return null;
   const isCrossed = crossFarFromBase(base, wayIn, wayOut);
   if (isCrossed) score += COST_M.crossing;
-  const shared = sharedWay(wayIn, wayOut);
+  // the landing on a ship is written where it is at the start: that last leg is on the map too
+  const shared = sharedWay(wayIn, need.home ? [...wayOut, base] : wayOut);
   score += Math.max(0, shared - SHARED_AT_MOST) * COST_M.sharedWay;
   if (need.closeTo && score < toBeat) score += need.closeTo(wayIn, wayOut) * COST_M.closeToOthers;
   if (score >= toBeat) return null;

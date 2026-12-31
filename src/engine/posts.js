@@ -5,7 +5,7 @@
 
 import { distance, headingTo, lengthInCircle } from '../core/geo.js';
 import { castTankers, fitOf, isRefuelled, levelFor } from '../core/refuelling.js';
-import { circuitOf, supports, typesInService } from '../core/support.js';
+import { circuitOf, supports, typesNearest } from '../core/support.js';
 import { LONG_WAY_FROM_ENEMY_M, SAFE_MARGIN_M } from '../core/limits.js';
 import { distanceToPath, samplesOf, travel } from './geometry.js';
 import { kindOfSlot } from './names.js';
@@ -67,10 +67,15 @@ export function placePosts(random, world, need) {
 /** Which aircraft for this; the one that stays from an earlier draw is counted, whoever changed it. */
 function castOf({ state, tables, order: { side, date } }, flights, kind, kept) {
   const mine = kept.filter((g) => kindOfSlot(g.meta.slot) === kind);
-  const { types, lacks } = typesInService({ state, tables }, { side, kind, year: Number(date.slice(0, 4)) });
+  const year = Number(date.slice(0, 4)), { types, lacks, years } = typesNearest({ state, tables }, { side, kind, year });
   const said = (why, params) => ({ role: kind, code: why, ...(params && { params }) });
-  if (kind === 'awacs') return { wanted: mine.length ? [] : types.slice(0, 1).map((one) => ({ slot: kind, kind, ...one, level: {} })),
-    refused: lacks && !mine.length ? [said(lacks)] : [] };
+  // one of another time is there because its box was ticked, and it is said
+  const strange = (some) => (years ? some.map(({ type }) => said('OF_OTHER_YEARS', { type, from: years[0], until: years[1], year })) : []);
+  if (kind === 'awacs') {
+    const first = mine.length ? [] : types.slice(0, 1);
+    return { wanted: first.map((one) => ({ slot: kind, kind, ...one, level: {} })),
+      refused: lacks && !mine.length ? [said(lacks)] : strange(first) };
+  }
   const flown = [...new Set(flights.toSorted((a, b) => (a.crew === 'ai') - (b.crew === 'ai')).map(({ type }) => type))];
   const unserved = flown.filter((type) => isRefuelled(tables, type) && !mine.some((g) => fitOf(tables, g.units[0].type, type).can));
   if (mine.length && !unserved.length) return { wanted: [], refused: [] };
@@ -79,7 +84,7 @@ function castOf({ state, tables, order: { side, date } }, flights, kind, kept) {
   const taken = new Set(mine.map((g) => g.meta.slot)), slots = [kind, `${kind}2`, `${kind}3`].filter((slot) => !taken.has(slot));
   return {
     wanted: casts.map(({ clients, ...one }, i) => ({ slot: slots[i], kind, ...one, level: levelFor(tables, one.type, clients) })),
-    refused: [...without.map((type) => said('NO_TANKER_FOR', { type })),
+    refused: [...strange(casts), ...without.map((type) => said('NO_TANKER_FOR', { type })),
       ...(flown.length && !flown.some((type) => isRefuelled(tables, type)) ? [said('NOBODY_REFUELS')] : [])],
   };
 }
