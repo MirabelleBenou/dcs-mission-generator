@@ -5,9 +5,12 @@ import { button } from '../kit.js';
 import { isOpen, keepOpen, mode, setMode } from '../rp.js';
 import { redo, stepName, undo } from '../undo.js';
 import { padOf } from './pad.js';
+import { createHint } from '../map/hint.js';
 
 const PAD = 'view3d.pad';
 const touch = matchMedia('(pointer: coarse)');                      // two fingers do better than the arrows: they wait for a button
+const NAMED_MS = 2000;
+let eyeNamed = false;                                              // once a session, the eye says its name to a finger
 
 export class Commands {
   /** @param {import('./view.js').View} view */
@@ -17,6 +20,16 @@ export class Commands {
     /** Looks from the unit, and back: the bar takes it while one edits. */
     this.fromUnit = button({ label: t('view3d.fromUnit'), icon: 'eye', iconOnly: true, name: 'view3d.unit', pressed: false,
       onClick: () => view.look(view.camera?.mode === 'unit' ? 'table' : 'unit') });
+    this.fromUnit.addEventListener('pointerdown', event => this.nameEye(event));
+  }
+
+  /** A finger sees no title: the first time, the words of the eye stand above it for a moment. */
+  nameEye({ pointerType, clientX, clientY }) {
+    if (pointerType !== 'touch' || eyeNamed) return;
+    eyeNamed = true;
+    const say = createHint(this.view.element), { left, top } = this.view.element.getBoundingClientRect();
+    say({ x: clientX - left, y: clientY - top, finger: true }, this.fromUnit.title);
+    setTimeout(() => say(null), NAMED_MS);
   }
 
   write() {

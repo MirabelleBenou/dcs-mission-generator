@@ -11,6 +11,8 @@ const TURN_PX = 24;
 /** Where the ground goes when one goes there. */
 export const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const KEY_ZOOMS = { '+': 0.86, '=': 0.86, '-': 1.16 };
+/** What lies over the canvas and is part of the view for a hand: a short tap on it still presses it. The commands are not. */
+const OVER = '.mg-3d-label, .mg-3d-ruler, .mg-3d-sight, .mg-3d-line, .mg-3d-turn, .mg-3d-offer, .mg-3d-refused';
 
 /** Where a finger is, in pixels of the canvas; the corner that stays when a coarser picture is shown larger is the lower left one. */
 export function placeOn(canvas, { clientX, clientY }) {
@@ -23,7 +25,7 @@ export function placeOn(canvas, { clientX, clientY }) {
  * @param {{ camera: () => import('./camera.js').Camera | null, redraw: () => void, glide: (way: number[] | null) => void,
  *   step: (way: number[]) => void,
  *   tap: (at: [number, number]) => void, hold: (at: [number, number]) => Drag | null, hover: (at: [number, number]) => void,
- *   keys?: HTMLElement }} parts  `keys`: what hears the keyboard, when it is not the canvas alone
+ *   keys?: HTMLElement }} parts  `keys`: what holds the canvas and what lies over it; it hears the keyboard and the hands
  *   `glide`: goes on that way, until it is told null; `step`: goes a step further;
  *   `hold`: what a finger that comes down there takes along, null when it turns the view
  * @returns {Hands}
@@ -50,7 +52,8 @@ export function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, 
     const [a, b] = [...fingers.values()].map(({ at }) => at);
     return { middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], apart: Math.max(8, Math.hypot(a[0] - b[0], a[1] - b[1])) };
   };
-  const listen = (name, fn, element = canvas) => element.addEventListener(name, event => camera()?.frame && fn(event), { passive: false });
+  const isView = ({ target }) => target === canvas || Boolean(target.closest(OVER));
+  const listen = (name, fn, element = keys) => element.addEventListener(name, event => camera()?.frame && fn(event), { passive: false });
 
   /** The two fingers are told one after the other: between them, they seem to come closer. */
   const followPinch = () => {
@@ -89,13 +92,14 @@ export function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, 
   };
 
   listen('pointerdown', event => {
-    if (fingers.size > 1) return;
-    const drag = !fingers.size && !event.button && !event.shiftKey && hold(placeOf(event));
+    if (fingers.size > 1 || fingers.has(event.pointerId) || !isView(event)) return;     // the handle has taken its finger already
+    const over = event.target !== canvas;
+    const drag = !over && !fingers.size && !event.button && !event.shiftKey && hold(placeOf(event));
     if (drag) return hands.take(event, drag);
     hands.drop();                                      // a second finger: the two of them come closer
-    canvas.setPointerCapture(event.pointerId);
+    if (!over) canvas.setPointerCapture(event.pointerId);             // over it, the canvas only takes the finger once it moves
     if (!fingers.size) moved = 0;
-    fingers.set(event.pointerId, { at: placeOf(event), slides: event.button > 0 || event.shiftKey });
+    fingers.set(event.pointerId, { at: placeOf(event), slides: event.button > 0 || event.shiftKey, over });
     start();
     sliding = null;
     if (fingers.size < 2) {
@@ -103,16 +107,18 @@ export function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, 
       return;
     }
     moved = Infinity;
+    for (const id of fingers.keys()) canvas.setPointerCapture(id);
     pinch = pinchNow();
     grab(pinch.middle);
   });
 
   listen('pointermove', event => {
     const finger = fingers.get(event.pointerId);
-    if (!finger) return event.pointerType === 'mouse' && hover(placeOf(event));
+    if (!finger) return event.pointerType === 'mouse' && event.target === canvas && hover(placeOf(event));
     const at = placeOf(event), dx = at[0] - finger.at[0], dy = at[1] - finger.at[1];
     finger.at = at;
     moved += Math.hypot(dx, dy);
+    if (finger.over && moved > STILL_PX) canvas.setPointerCapture(event.pointerId);   // no tap any more
     if (held) {
       if (!held.moving && moved <= STILL_PX) return;
       Object.assign(held, { at, moving: true, late: true });
@@ -133,12 +139,13 @@ export function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, 
       if (name === 'pointercancel') hands.drop();
       if (held?.moving) held.drag.end();
       held = null;
-      if (name === 'pointerup' && moved <= STILL_PX && !finger.slides) tap(finger.at);
+      if (name === 'pointerup' && moved <= STILL_PX && !finger.slides && !finger.over) tap(finger.at);
       redraw();
     });
   }
 
   listen('wheel', event => {
+    if (!isView(event)) return;
     event.preventDefault();
     start();
     const pixels = event.deltaMode ? event.deltaY * 18 : event.deltaY;
@@ -164,6 +171,6 @@ export function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, 
 
   for (const name of ['keyup', 'focusout']) listen(name, () => glide(null), keys);
 
-  listen('contextmenu', event => event.preventDefault());
+  listen('contextmenu', event => isView(event) && event.preventDefault());
   return hands;
 }
