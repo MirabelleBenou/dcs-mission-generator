@@ -1,4 +1,5 @@
 /** The ground profile, « Affichage › Profil du sol »: it shows the way of the chosen group, and follows each of its changes. */
+import { hasGround } from '../../core/ground.js';
 import { display, onDisplay, onLanguage, setRouteCount, showProfile, threatGrid, toDcs, toLatLng } from '../rp.js';
 import { countRoutes, groundTile, groupToShow, routeOf, threatsOn } from './profile_data.js';
 
@@ -17,7 +18,8 @@ export function followProfile(app) {
   const draw = () => {
     planned = false;
     if (!display().profile) return;
-    const { terrain } = app, state = app.store?.state, group = state && groupToShow(state, app.session.selection.get());
+    const terrain = hasGround(app.terrain) ? app.terrain : null, state = app.store?.state;
+    const group = state && groupToShow(state, app.session.selection.get());
     if (tiles?.terrain !== terrain) tiles = terrain && createTiles(terrain);
     const route = group && routeOf(group, terrain, toSpot);
     const threats = group && !route.rolls && display().threats ? threatsOn(state, group) : [];

@@ -1,4 +1,5 @@
 /** Everything that does not move in the view, around a point: the ground, its map, its buildings, its woods. */
+import { hasGround } from '../../core/ground.js';
 import { loadTables } from '../../core/tables.js';
 import { pictureOfGround, reliefAround } from '../rp_ground.js';
 import { inOneGo } from './breath.js';
@@ -25,11 +26,12 @@ const SEEN_M = 5000;                            // from a unit, the buildings th
 
 /**
  * @param {{ x: number, y: number }} centre
- * @param {Object|null} terrain
+ * @param {Object|null} known  the terrain; one without its ground tells nothing here
  * @param {import('./breath.js').Breathe} [breathe]  when something moves meanwhile
  * @returns {Promise<ViewPlace>}
  */
-export async function gatherPlace(centre, terrain, breathe = inOneGo) {
+export async function gatherPlace(centre, known, breathe = inOneGo) {
+  const terrain = hasGround(known) ? known : null;
   const [relief, base] = await Promise.all([inTime(reliefAround(centre, AROUND_M)), inTime(pictureOfGround(centre, TABLE_M, MAP_PX))]);
   const ground = new Ground(heightSource({ centre, relief, terrain }));
   await breathe();

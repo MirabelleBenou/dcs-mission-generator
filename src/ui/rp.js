@@ -16,6 +16,7 @@
    UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow */
 
 import { lendRoute } from './map/profile_lent.js';
+import { sortTheatres } from './map/theatre_list.js';
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -31,6 +32,7 @@ const OUR_TEXTS = {
   'th.GermanyCW': 'theatre.GermanyCW',
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
+const THEATRE_TEXTS = ['theatre.locked', 'theatre.withGround', 'theatre.withoutGround', 'theatre.unplaced'];
 const SIDE_LETTERS = { blue: 'F', red: 'H', neutrals: 'N' };
 const SYMBOLS = {
   infantry: 'GPUCI---', mechanized: 'GPUCIZ--', armour: 'GPUCA---', recon: 'GPUCR---', artillery: 'GPUCF---', airDefence: 'GPUCD---',
@@ -48,15 +50,15 @@ let runOpen = null;
 
 /**
  * Prepares the Route Planner. To call while the page is being read, before it starts.
- * @param {{ theatres: string[], texts: { fr: Object, en: Object }, pictogram: string }} options
- *   theatres: the maps offered while no mission is open, the first one being the default; texts: our dictionaries; pictogram: the image at
- *   the left of the name
+ * @param {{ theatres: string[], bare: string[], texts: { fr: Object, en: Object }, pictogram: string }} options
+ *   theatres, bare: the maps offered while no mission is open, the first one by default, and those without their ground; texts: our
+ *   dictionaries; pictogram: the image at the left of the name
  */
-export function prepareMap({ theatres, texts, pictogram }) {
-  keepTheatres(theatres);
-  sayWhyOneMap();
+export function prepareMap({ theatres, bare, texts, pictogram }) {
+  keepTheatres([...theatres, ...bare]);
+  sortList(bare);
   for (const code of ['fr', 'en']) {
-    I18N[code]['mg.theatre.locked'] = texts[code]['theatre.locked'];
+    for (const key of THEATRE_TEXTS) I18N[code][`mg.${key}`] = texts[code][key];
     for (const [theirs, ours] of Object.entries(OUR_TEXTS)) {
       if (!(theirs in I18N[code])) throw new Error(`the Route Planner no longer has a text ${theirs}`);
       I18N[code][theirs] = texts[code][ours];
@@ -122,7 +124,7 @@ let countRoutes = () => 0;
 export const setRouteCount = count => { countRoutes = count; };
 
 let allTheatres = [];
-
+let isLocked = false;                                     // a mission is open, and another map could be taken without it
 function keepTheatres(ids) {
   allTheatres = [...RPMM.theatres()];
   offerTheatres(ids);
@@ -130,14 +132,12 @@ function keepTheatres(ids) {
   RPMM.state().theatre = storedTheatre();
 }
 
-let isLocked = false;                                     // a mission is open, and another map could be taken without it
-/** With a mission open, the list has its map only: a line under it, that cannot be taken, says why. */
-function sayWhyOneMap() {
-  const inner = renderTheatreOptions;
+function sortList(bare) {
+  const inner = renderTheatreOptions, textOf = key => I18N[language()][`mg.theatre.${key}`];
+  const unplaced = () => allTheatres.filter(({ id }) => !knowsTheatre(id)).map(({ id }) => ({ id, name: theatreName(id) }));
   renderTheatreOptions = () => {
     inner();
-    if (!isLocked) return;
-    document.getElementById('theatre').add(Object.assign(new Option(I18N[language()]['mg.theatre.locked'], ''), { disabled: true }));
+    sortTheatres(document.getElementById('theatre'), { locked: isLocked, bare, unplaced: unplaced(), textOf });
   };
 }
 

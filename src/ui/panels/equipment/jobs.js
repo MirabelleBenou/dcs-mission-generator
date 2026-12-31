@@ -2,6 +2,7 @@
  * What a task needs before it can be given: something to show on the map, or values to start from. The core says who may do what, and
  * refuses the rest.
  */
+import { hasGround } from '../../../core/ground.js';
 import { roleFor, targetKind } from '../../../core/job-roles.js';
 import { JOBS } from '../../../core/jobs.js';
 import { airbaseSides, groups } from '../../../core/views.js';
@@ -45,7 +46,7 @@ const TWENTY_MINUTES = 1200, SEEK_M = 20000, ABOVE_ALL_M = 3000, ABOVE_GROUND_M 
  */
 function orbitHeight({ route, category }, index, terrain) {
   const point = route[index], follows = point.altRef === 'AGL';
-  if (point.altM > 0 && (terrain || !follows)) return {};
+  if (point.altM > 0 && (hasGround(terrain) || !follows)) return {};
   const groundM = terrain?.altitudeM(point) ?? null;
   return { altM: groundM === null ? ABOVE_ALL_M : Math.ceil((groundM + ABOVE_GROUND_M[category]) / 50) * 50 };
 }

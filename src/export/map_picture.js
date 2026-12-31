@@ -160,7 +160,7 @@ const pathOf = (points, closed) => `M${points.map((p) => p.map(px).join(' ')).jo
 
 function ground(terrain, { placeOf }) {
   const paper = `<rect width="${SIZE_PX}" height="${SIZE_PX}" fill="${COLOURS.paper}"/>`;
-  if (!terrain?.ground) return [paper];
+  if (!terrain?.ground || terrain.isBare) return [paper];
   const isWater = (right, down) => right < SIZE_PX && terrain.ground(placeOf(right, down)) === 'water';
   let bars = '';
   for (let down = TOP + WATER_CELL_PX / 2; down < BOTTOM; down += WATER_CELL_PX) {

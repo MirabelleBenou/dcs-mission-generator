@@ -6,6 +6,9 @@ from test_open_and_keep import contents, give
 from user import ANY_ORIGIN
 
 OFFERED, LIST = '#theatre option', '[aria-controls=tbm-list-theatre]'
+# those that can be taken: the maps with their ground, then the others (test_bare_maps.py)
+ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'TheChannel', 'Nevada', 'MarianaIslands', 'Kola', 'SinaiMap',
+       'Afghanistan', 'Falklands']
 NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Syria': 'Syrie'}
 
 
@@ -16,7 +19,8 @@ def any_terrain(route):
 
 
 def offered(page):
-    return page.locator(OFFERED).evaluate_all('all => all.map(one => one.value)')
+    """By name, but for the maps that nobody can take."""
+    return page.locator(OFFERED).evaluate_all('all => all.filter(one => !one.disabled || !one.value).map(one => one.value)')
 
 
 def go_to(mission, theatre):
@@ -29,7 +33,7 @@ def go_to(mission, theatre):
 def test_a_mission_is_drawn_on_the_map_that_the_bar_shows(online):
     mission = online(terrain=any_terrain).with_terrain()
     page = mission.page
-    assert page.evaluate('RPMM.state().theatre') == 'Syria' and sorted(offered(page)) == ['Caucasus', 'GermanyCW', 'Syria']
+    assert page.evaluate('RPMM.state().theatre') == 'Syria' and offered(page) == ALL
     go_to(mission, 'GermanyCW')
     mission.draw('FULDA-1')
     assert page.evaluate('missionGenerator.store.state.theatre') == 'GermanyCW' and offered(page) == ['GermanyCW', '']
@@ -39,7 +43,7 @@ def test_a_mission_is_drawn_on_the_map_that_the_bar_shows(online):
     mission.tab('mission')
     mission.button('mission.close').click()
     page.wait_for_function('!missionGenerator.store')
-    assert sorted(offered(page)) == ['Caucasus', 'GermanyCW', 'Syria'], 'the choice comes back'
+    assert offered(page) == ALL, 'the choice comes back'
     shown = page.evaluate('[RPMM.state().theatre, document.getElementById("theatre").value]')
     assert shown == ['GermanyCW'] * 2, 'the map stays where it was'
 

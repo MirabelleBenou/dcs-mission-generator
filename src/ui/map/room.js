@@ -38,13 +38,15 @@ export function closestRoom(store, point, { label, category, operationsAt, spots
   const { state, terrain } = store;
   if (!terrain) return null;
   const isApart = apartFrom(state, point, apartM, moved), stands = (kind, pos, how) => !groundProblem(terrain, kind, pos, how);
+  // where the ground is not known, near the coast say, nobody can call a place free
+  const isSure = spot => !terrain.isBare || terrain.ground(spot) === (category === 'ship' ? 'water' : 'land');
   // the units of a template, which say where they are
   const fits = ({ input }) => (input.groups ?? []).every(piece => piece.units
     .every(({ pos, look }) => stands(piece.category, pos, { aircraft: Boolean(look), ship: Boolean(look) }) && isApart(pos)));
   const goes = operations => operations.every(fits) && store.run('apply_batch', { label, operations, dryRun: true }, label).ok;
   for (const spots of [spotsFirst(terrain, point), ringsAround(point)]) {
     for (const spot of spots) {
-      if (distance(spot, point) >= withinM) continue;
+      if (distance(spot, point) >= withinM || !isSure(spot)) continue;
       if (!stands(category, spot, { road: spot.isOnRoad }) || !isApart(spot)) continue;
       for (const operations of operationsAt(spot)) if (goes(operations)) return { spot, operations };
     }

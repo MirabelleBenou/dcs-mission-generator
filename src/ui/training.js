@@ -1,5 +1,6 @@
 /** « Un entraînement »: the same flights against another enemy, as a file of its own. The mission that is open does not change. */
 import { distance } from '../core/geo.js';
+import { hasGround } from '../core/ground.js';
 import { saveMiz } from '../core/miz.js';
 import { loadTables } from '../core/tables.js';
 import { briefing } from '../core/views.js';
@@ -23,7 +24,7 @@ export const trainingOutput = {
   place: 'training',
   missing: ({ store: { state: { meta } }, terrain }) => {
     if (!meta.generator?.summary?.objective) return 'output.training.none';
-    return terrain ? undefined : 'output.training.terrain';
+    return hasGround(terrain) ? undefined : terrain ? 'output.training.noGround' : 'output.training.terrain';
   },
   run: openTraining,
 };

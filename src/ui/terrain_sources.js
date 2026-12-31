@@ -14,6 +14,8 @@ const KNOWN = [
   [/^DCS relief tiles, zoom (\d+)$/, 'relief', ['zoom']],
   [/^Parking stands inside the footprint of a hardened, covered, .+ of the DCS mission editor \(footprints learned from the stands\)$/,
     'shelters', []],
+  [/^Airfields, runways and parking stands: pydcs (\S+) \(LGPL-3\.0-or-later\)$/, 'pydcs', ['version']],
+  [/^Open sea: 1:10m coastline of Natural Earth \(public domain\)$/, 'coast', []],
 ];
 
 /** @param {string} text @param {string} [tag] @returns {HTMLElement} */

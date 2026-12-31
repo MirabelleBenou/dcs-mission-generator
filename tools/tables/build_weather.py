@@ -74,10 +74,12 @@ SIMPLE = {
     'rain': {'preset': 'RainyPreset1', 'baseM': 600},
 }
 
-# How many hours the clock of each map is ahead of UTC: the same all year, for DCS has no summer time. Read in DCS (SummerTimeDelta).
+# How many hours the clock of each map is ahead of UTC: the same all year, for DCS has no summer time. Read in DCS (SummerTimeDelta), but
+# for the Falklands, which are from pydcs.
 UTC_OFFSETS = {
     'Afghanistan': 5,
     'Caucasus': 4,
+    'Falklands': -3,
     'GermanyCW': 2,
     'Iraq': 3,
     'Kola': 3,
