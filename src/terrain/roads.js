@@ -96,8 +96,8 @@ export class Roads {
    * road. Each point joins its nearest road; when these two roads are not connected, both
    * points join the connected part that costs least off the road, DETOUR_M further than their nearest road at most.
    * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b @param {number} [maxOffRoadM]
-   * @returns {{ points: { x: number, y: number }[], lengthM: number, offRoadM: [number, number] } | null} `points` and `lengthM`
-   *   cover the road only; `offRoadM` is the straight distance from each point to it
+   * @returns {{ points: { x: number, y: number }[], lengthM: number, trackM: number, offRoadM: [number, number] } | null} `points` and
+   *   `lengthM` cover the road only; `trackM` is how much of it is on tracks; `offRoadM` is the straight distance from each point to it
    */
   path(a, b, maxOffRoadM = REACH_M) {
     const fromA = this.#accesses(a, maxOffRoadM);

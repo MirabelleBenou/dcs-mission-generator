@@ -29,6 +29,7 @@ const ROAD_TO_BUILDINGS_M = 400;
 const TOWN_CLEARANCE_M = 1500;
 const TOWN_NEAR_M = 6000;
 const TOWN_RADIUS_M = 1800;
+const TOWNS_TO_LOOK_AT = 12;
 const BUILDING = { minLengthM: 30, maxLengthM: 160, minWidthM: 14 };
 /** These want to see far: a height is worth more to them than a road or a town. */
 const WANT_A_VIEW = new Set(['earlyWarning', 'radioRelay']);
@@ -179,16 +180,20 @@ function searchBridge(world, random, kind, base) {
   return { x, y, radiusM: lengthM / 2, target: { kind, x, y, headingDeg, lengthM, ...(measured && { widthM: DECK_WIDTH_M }) } };
 }
 
-/** Large buildings are only known where the map was read closely: look around the towns there. */
+/** Large buildings are only known where the map was read closely: look around the towns that have some. */
 function searchBuilding(world, random, kind, base) {
   const { terrain } = world;
   const { near } = world.order.objective;
-  const isRead = (town) => inReach(world, town, base) && isAcross(world, town, base) && terrain.roads.coverage(town) === 'fine';
-  const towns = near ? [] : shuffle(random, terrain.towns.filter(isRead));
+  const isOffered = (town) => inReach(world, town, base) && isAcross(world, town, base);
+  const towns = near ? [] : shuffle(random, terrain.towns.filter(isOffered));
   const centres = near ? [near] : world.line && world.isTooFar ? towns.sort((a, b) => distance(a, base) - distance(b, base)) : towns;
-  for (const centre of centres.slice(0, 12)) {
+  let looked = 0;
+  for (const centre of centres) {
+    if (looked === TOWNS_TO_LOOK_AT) break;
     for (const radius of near ? SEARCH_RINGS_M : [TOWN_RADIUS_M]) {
-      const large = terrain.buildings.near(centre, radius).filter((b) => b.lengthM >= BUILDING.minLengthM
+      const there = terrain.buildings.near(centre, radius);
+      if (there.length) looked++;
+      const large = there.filter((b) => b.lengthM >= BUILDING.minLengthM
         && b.lengthM <= BUILDING.maxLengthM && b.widthM >= BUILDING.minWidthM && isAllowed(world, b, base));
       if (!large.length) continue;
       const b = near ? large[0] : pick(random, large);

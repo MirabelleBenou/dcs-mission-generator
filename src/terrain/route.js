@@ -23,7 +23,7 @@ export class RouteFinder {
   /**
    * The shortest way between two places on the roads; null when none goes there, be it for the roads that go one way only.
    * @param {Access} a @param {Access} b
-   * @returns {{ points: { x: number, y: number }[], lengthM: number } | null}
+   * @returns {{ points: { x: number, y: number }[], lengthM: number, trackM: number } | null} `trackM`: how much of it is on tracks
    */
   find(a, b) {
     const { network } = this;
@@ -32,7 +32,8 @@ export class RouteFinder {
     const direct = a.edge === b.edge && network.way[a.edge] !== against ? Math.abs(a.alongM - b.alongM) : Infinity;
     const { lengthM, last, byFirst } = this.#explore(a, b, direct);
     if (lengthM === Infinity) return null;
-    return { points: last < 0 ? this.#alongEdge(a, b) : this.#retrace(a, b, last, byFirst), lengthM };
+    if (last < 0) return { points: this.#alongEdge(a, b), lengthM, trackM: network.track[a.edge] * lengthM };
+    return { ...this.#retrace(a, b, last, byFirst), lengthM };
   }
 
   /** A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. */
@@ -87,15 +88,18 @@ export class RouteFinder {
 
   #retrace(a, b, last, byFirst) {
     const { network, via } = this;
-    const { from, to, start } = network;
+    const { from, to, start, track, length } = network;
     const edges = [];
     let node = last;
+    let trackM = track[b.edge] * (byFirst ? b.alongM : length[b.edge] - b.alongM);
     while (via[node] >= 0) {
       const e = via[node];
       const forward = to[e] === node;
       edges.push({ e, forward });
+      trackM += track[e] * length[e];
       node = forward ? from[e] : to[e];
     }
+    trackM += track[a.edge] * (via[node] === BY_FIRST ? a.alongM : length[a.edge] - a.alongM);
     const points = [];
     this.#push(points, a.x, a.y);
     if (via[node] === BY_FIRST) this.#copyDown(points, a.k - 1, start[a.edge]);
@@ -107,7 +111,7 @@ export class RouteFinder {
     if (byFirst) this.#copyUp(points, start[b.edge], b.k - 1);
     else this.#copyDown(points, start[b.edge + 1] - 1, b.k);
     this.#push(points, b.x, b.y);
-    return points;
+    return { points, trackM };
   }
 
   #copyUp(points, first, last) {

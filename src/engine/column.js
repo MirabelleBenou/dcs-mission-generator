@@ -7,6 +7,8 @@ import { isNearRail } from './rails.js';
 
 const SNAP_M = 2500;
 const ON_ROAD_M = 30;
+/** The game goes the shortest way, by the tracks as by the roads: a way that has more of them than this is only taken when there is no other. */
+const MOST_ON_TRACKS = 0.25;
 const CLEAR_START_M = 60;
 const MILESTONE_M = 200;
 /** A column that has stopped leaves the road to the others: its vehicles stand so far beside the middle of it. */
@@ -53,10 +55,16 @@ export function unitsBeside({ ground }, template, { points, lengthM }) {
   return null;
 }
 
+/** Are they mostly roads, all these parts of a way? */
+export const isByRoad = (...paths) => {
+  const [trackM, lengthM] = ['trackM', 'lengthM'].map((key) => paths.reduce((sum, path) => sum + path[key], 0));
+  return trackM <= MOST_ON_TRACKS * lengthM;
+};
+
 /** The path with points close enough to miss nothing along it; null when it is too long or leaves the roads. */
 export function readPath(path, longestM) {
   if (!path || path.lengthM > longestM || path.offRoadM.some((m) => m > ON_ROAD_M)) return null;
-  return { points: path.points, lengthM: path.lengthM, milestones: milestonesOf(path) };
+  return { points: path.points, lengthM: path.lengthM, trackM: path.trackM ?? 0, milestones: milestonesOf(path) };
 }
 
 function milestonesOf({ points, lengthM }) {
@@ -65,8 +73,11 @@ function milestonesOf({ points, lengthM }) {
   return Array.from({ length: count + 1 }, (_, i) => alongPath(points, i * lengthM / count, lengths));
 }
 
+/** The nearest road; a track only where there is nothing else. */
+export const roadOf = ({ roads }, point) => roads.nearest(point, SNAP_M, { tracks: false }) ?? roads.nearest(point, SNAP_M);
+
 /** The road nearest to a point drawn in a ring, or in a sector of it. */
 export function roadPoint(random, terrain, around, [minM, maxM], { headingDeg = 180, spreadDeg = 180 } = {}) {
   const heading = headingDeg + between(random, -spreadDeg, spreadDeg);
-  return terrain.roads.nearest(travel(around, heading, between(random, minM, maxM)), SNAP_M);
+  return roadOf(terrain, travel(around, heading, between(random, minM, maxM)));
 }

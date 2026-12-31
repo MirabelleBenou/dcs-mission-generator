@@ -29,7 +29,7 @@ from lines import at, crossings, length, sample
 from theatres import grid_of, section_parser, write_json_section
 
 SAME_BRIDGE_M = 60
-OF_THE_ROAD_M = 100         # a bridge read on the map is that far from its road, at most
+OF_THE_ROAD_M = 90          # a bridge read on the map is that far from its road, at most
 USUAL_LENGTH_M = {'road': 46, 'rail': 96}
 LONGEST_M = 1500            # past that, a viaduct is a line in the air through a town, and no bridge
 KINDS = {'route': 'road', 'rail': 'rail'}

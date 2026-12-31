@@ -1,7 +1,7 @@
 /** Interdiction: a column on its way to the front, with its escort. The players meet it on the road, and it has to go on after that. */
 
 import { distance, headingTo } from '../core/geo.js';
-import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
+import { columnOf, isByRoad, readPath, roadOf, roadPoint, unitsOnPath } from './column.js';
 import { bestLevel, escortFor, leastEscort, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
 import { COLUMN_EXTRA_M, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
@@ -79,7 +79,7 @@ function findWay(world, random, base) {
   for (let i = 0; i < TRIES.points && ways < TRIES.ways; i++) {
     const progress = Math.max(i / TRIES.points, ways / TRIES.ways);
     const isLate = progress > 0.5;
-    const meeting = terrain.roads.nearest(drawPoint(random, progress, world, base), 2500);
+    const meeting = roadOf(terrain, drawPoint(random, progress, world, base));
     if (!meeting || !isMeetable(world, meeting, base, near)) continue;
     if (nearestM(meeting, troops) < ARMED_CLEARANCE_M) {
       isBarred = true;
@@ -99,6 +99,7 @@ function findWay(world, random, base) {
     const before = readPath(terrain.roads.path(from, meeting), fromM.path[1]);
     const after = before && readPath(terrain.roads.path(meeting, to), AFTER_M.path[1]);
     if (!after || before.lengthM < fromM.path[0] || after.lengthM < AFTER_M.path[0] || turnsBack(before, after)) continue;
+    if (!isLate && !isByRoad(before, after)) continue;
     const isBarredAt = (p) => !isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M });
     if ([...before.milestones, ...after.milestones].some(isBarredAt)) continue;
     // the base may be the nearest to the place that was asked: a road that ends further on may still go by it
