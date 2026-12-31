@@ -13,6 +13,7 @@ import { loadTables } from '../../../src/core/tables.js';
 import { groupById } from '../../../src/core/views.js';
 import { fromLatLon, hasProjection } from '../../../src/export/projection.js';
 import { bareTerrain } from '../../../src/terrain/bare.js';
+import { closestRoom } from '../../../src/ui/map/room.js';
 
 const tables = loadTables(), MAPS = Object.keys(tables.bareMaps.maps);
 const terrainOf = (theatre) => bareTerrain(theatre, tables);
@@ -144,4 +145,15 @@ test('the wind of a base whose height nobody knows is refused, unless it is give
   const { store, terrain } = openedOn('Kola'), baseWind = { fromDeg: 270, speedKmh: 20, airbaseId: terrain.airfields[0].id };
   assert.equal(store.run('set_weather', { baseWind }, 'x').error.code, 'NO_TERRAIN_DATA');
   assert.ok(store.run('set_weather', { baseWind: { ...baseWind, groundM: 12 } }, 'x').ok);
+});
+
+test('a free place is only offered where it is surely dry', () => {
+  const { store } = openedOn('PersianGulf'), input = { side: 'red', country: 'USSR', units: [{ type: 'T-55' }] };
+  const operationsAt = function* ({ x, y }) {
+    yield [{ op: 'add_group', input: { ...input, pos: { x, y } } }];
+  };
+  const roomAt = (lat, lon) => closestRoom(store, pointOf('PersianGulf', [lat, lon]), { label: 'x', category: 'vehicle', operationsAt });
+  assert.ok(roomAt(24.2, 54.8));
+  assert.equal(roomAt(26, 53.5), null, 'the coast is too far');
+  assert.equal(roomAt(25.27, 55.29), null, 'nobody knows, on the coast itself');
 });

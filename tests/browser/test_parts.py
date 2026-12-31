@@ -167,4 +167,5 @@ def test_the_theatre_and_the_theme_can_be_read_and_heard(parts):
     set_theme(parts, 'archives-nuit')
     parts.wait_for_function('parts.heard.length')
     assert heard(parts) == ['archives-nuit']
-    assert parts.evaluate('[parts.rp.theatre(), parts.rp.theatres()]') == ['Syria', ['Caucasus', 'GermanyCW', 'Syria']]
+    theatre, offered = parts.evaluate('[parts.rp.theatre(), parts.rp.theatres()]')
+    assert theatre == 'Syria' and offered[:3] == ['Caucasus', 'GermanyCW', 'Syria'] and len(offered) == 12

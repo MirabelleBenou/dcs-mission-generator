@@ -19,5 +19,6 @@ globalThis.parts = {
   kit: { button, confirmLoss, drawFoldAll, message, numberField, openWindow, section, segmented, select, textField },
   rp: { addLayerFile, layers, leaflet, map, mode, onMode, onTap, onTheme, overlay, setMode, setTheatre, showOnMap, symbol, symbolKinds,
     theatre, theatres, theme, toDcs, toLatLng, toMgrs,
-    prepare: () => prepareMap({ theatres: ['Syria'], texts: { fr: embeddedTexts('fr'), en: embeddedTexts('en') }, pictogram: '' }) },
+    prepare: () => prepareMap({ theatres: ['Syria'], bare: [], pictogram: '',
+      texts: { fr: embeddedTexts('fr'), en: embeddedTexts('en') } }) },
 };
