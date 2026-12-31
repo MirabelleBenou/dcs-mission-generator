@@ -1,5 +1,6 @@
 /** What a patrol, a convoy and a march have in common: vehicles one behind the other on a road. */
 
+import { distance } from '../core/geo.js';
 import { groundProblem } from '../core/ground.js';
 import { alongPath, legsM, roundM, travel } from './geometry.js';
 import { between } from './random.js';
@@ -8,6 +9,8 @@ import { isNearRail } from './rails.js';
 const SNAP_M = 2500;
 const ON_ROAD_M = 30;
 const CLEAR_START_M = 60;
+/** Two vehicles, from middle to middle. */
+const APART_M = 8;
 const MILESTONE_M = 200;
 /** A column that has stopped leaves the road to the others: its vehicles stand so far beside the middle of it. */
 const VERGE_M = 20;
@@ -28,7 +31,9 @@ export function unitsOnPath({ terrain, ground }, template, points, headM) {
     return { ...unit, x: roundM(p.x), y: roundM(p.y), headingDeg: p.headingDeg };
   });
   const isClear = (u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water' && !isNearRail(terrain, u);
-  return units.every(isClear) ? units : null;
+  // a road that turns back on itself would put two of them side by side
+  const isApart = (u, i) => units.slice(0, i).every((other) => distance(u, other) >= APART_M);
+  return units.every(isClear) && units.every(isApart) ? units : null;
 }
 
 /** Is there open ground around, where these vehicles could turn, or be moved to, all of them together? */

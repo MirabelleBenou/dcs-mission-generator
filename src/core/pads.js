@@ -1,14 +1,15 @@
 /** What a flight starts from, or comes down on, that is no airfield: the pads, which are statics, and the decks of the ships. */
 import { get, list } from './lua.js';
 import { findUnit } from './edit.js';
-import { deckTakes, shipInfo } from './hulls.js';
+import { neverStood } from './deck-places.js';
+import { deckTakes } from './hulls.js';
 import { Refusal } from './refusal.js';
 
 /** How many helicopters a pad holds. Any other thing of the kind holds one. */
 const ROOM = { FARP: 4 };
 
-/** How many aircraft have a place of their own on a pad, or on the deck of a ship. */
-export const placesOfPad = (tables, category, type) => (category === 'ship' ? (shipInfo(tables, type)?.places ?? 0) : (ROOM[type] ?? 1));
+/** How many helicopters have a place of their own on such a pad. The decks of the ships: deck-places.js. */
+export const placesOfPad = (type) => ROOM[type] ?? 1;
 
 /**
  * The unit of a pad, or of a ship, that such a flight can use.
@@ -21,7 +22,8 @@ export function requirePad({ state, tables }, padId, { category, side, type }) {
     unit = list(get(pad.table, 'units')).find((one) => get(one, 'unitId') === padId);
   const wrong = (why, more) => new Refusal('WRONG_PAD', { padId, why, ...more });
   if (pad.category === 'ship') {
-    if (!deckTakes(tables, get(unit, 'type'), category, type)) throw wrong('deck', { ship: get(unit, 'type'), type });
+    const ship = get(unit, 'type');
+    if (!deckTakes(tables, ship, category, type)) throw wrong(neverStood(tables, ship, type) ? 'never' : 'deck', { ship, type });
   } else {
     if (category !== 'helicopter') throw wrong('plane');
     if (get(unit, 'category') !== 'Heliports') throw wrong('notAPad', { type: get(unit, 'type') });

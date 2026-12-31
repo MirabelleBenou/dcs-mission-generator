@@ -171,7 +171,8 @@ function isSound(item) {
   return item.type !== 'zone' || (Array.isArray(item.points) && item.points.length > 1 && item.points.every(isPlace));
 }
 
-function drawingsOf(theatre, item) {
+/** An item of a layer as drawings of DCS. */
+export function drawingsOf(theatre, item) {
   const at = ([lat, lon]) => fromLatLon(theatre, { lat, lon });
   return SHAPES[item.type](item, { at, pos: item.lat === undefined ? null : at([item.lat, item.lon]), theatre });
 }

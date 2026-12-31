@@ -2,6 +2,7 @@
 
 import { distance } from '../core/geo.js';
 import { isInSession } from './bases.js';
+import { isInWindow, isNearEnough } from './decks.js';
 import { travel } from './geometry.js';
 import { drawPointAtLine, drawPointOfFight, furtherToLineM, isBeyondLine, isFoughtOnLine } from './line.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';
@@ -9,6 +10,8 @@ import { between } from './random.js';
 
 /** Around the place that was asked, one ring after another. */
 export const SEARCH_RINGS_M = [FAR_FROM_ASKED_M, 6000, 12000, 20000];
+/** Two forces that see each other for certain are rarer than anything else: further, rather than no mission at all. */
+const RINGS_IN_SIGHT_M = [...SEARCH_RINGS_M, 32000];
 const BASE_CLEARANCE_M = 6000;
 /** How much further than the session allows, when a base has nothing of the enemy within reach. */
 const FURTHER_M = 150000;
@@ -27,7 +30,11 @@ export const inReach = (world, p, base) => {
  * A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. `isForTeam`, while it is looked
  * for: one for which the others of a team have an airfield of their own at hand.
  */
-export const isPossible = (world, p, base) => world.isTooFar || (isInSession(world, p, base) && (world.isForTeam?.(base, p) ?? true));
+export const isPossible = (world, p, base) => isWithinShip(world, p, base) && isInWindow(world, p, base.airfield)
+  && (world.isTooFar || (isInSession(world, p, base) && (world.isForTeam?.(base, p) ?? true)));
+/** From a ship that nobody chose, helicopters only go to what is near. */
+const isWithinShip = ({ players: { flights, category } }, p, { airfield }) => !airfield || flights.some((f) => f.base)
+  || isNearEnough(airfield, { category }, p);
 export const isAllowed = (world, p, base) => isPossible(world, p, base) && isOnEnemySide(world, p, base) && isKnown(world, p);
 /** Where a map has no road that we know, there is nothing to attack: at its edges, DCS has bare ground. */
 export const isKnown = ({ terrain }, p) => terrain.roads.coverage(p) !== 'none';
@@ -47,8 +54,8 @@ export function isOnEnemySide(world, point, base) {
 
 /** Around the wanted place, wider and wider; or anywhere the players can reach, and further and further when there is nothing there. */
 export function drawPoint(random, progress, world, base) {
-  const { order: { objective: { near } }, players: { reach }, isTooFar } = world;
-  const ringM = SEARCH_RINGS_M[Math.floor(progress * SEARCH_RINGS_M.length)];
+  const { order: { genre, objective: { near } }, players: { reach }, isTooFar } = world;
+  const rings = genre === 'support' ? RINGS_IN_SIGHT_M : SEARCH_RINGS_M, ringM = rings[Math.floor(progress * rings.length)];
   if (near && !isFoughtOnLine(world)) return travel(near, random() * 360, random() * ringM);
   const atLine = near ? drawPointOfFight(random, world, near, ringM) : drawPointAtLine(random, progress, world, base);
   if (atLine) return atLine;

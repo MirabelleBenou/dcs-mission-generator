@@ -23,6 +23,7 @@ import {
   standShared,
   taskOutOfPlace,
   withoutTarget,
+  untriedDeck,
   wrongDeck,
   wrongStand,
 } from './flight-checks.js';
@@ -37,6 +38,7 @@ import {
   tooFar,
   tooMuchThreat,
 } from './player-checks.js';
+import { noTanker, tankerOutOfReach } from './refuelling.js';
 import { FOREIGN_AIRFIELD_M, MAX_GROUND_UNITS } from './limits.js';
 import { isAircraftStatic, staysLike } from './fitness.js';
 import { isOnlyLocked } from './locks.js';
@@ -45,6 +47,7 @@ import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.
 import { ON_ROAD, isAircraft } from './kinds.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
+import { postOf } from './support.js';
 
 /**
  * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
@@ -76,6 +79,7 @@ const CHECKS = {
   AIRBASE_NOT_FRIENDLY: { blocking: true, everything: true, find: airbaseNotFriendly },
   PAD_NOT_FRIENDLY: { blocking: true, everything: true, find: padNotFriendly },
   WRONG_DECK: { everything: true, find: wrongDeck },
+  DECK_UNTRIED: { find: untriedDeck },
   NOT_FLYABLE: { blocking: true, find: notFlyable },
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
@@ -89,6 +93,8 @@ const CHECKS = {
   TASK_OUT_OF_PLACE: { find: taskOutOfPlace },
   TARGET_GONE: { everything: true, find: targetGone },
   WITHOUT_TARGET: { find: withoutTarget },
+  NO_TANKER: { everything: true, find: noTanker },
+  TANKER_OUT_OF_REACH: { everything: true, find: tankerOutOfReach },
   BASE_UNDER_FIRE: { needs: ['ranges', 'players'], find: baseUnderFire },
   ROUTE_UNDER_FIRE: { needs: ['ranges', 'players', 'route'], find: routeUnderFire },
   TOO_MUCH_THREAT: { needs: ['ranges', 'players'], find: tooMuchThreat },
@@ -324,8 +330,10 @@ function tooRecent({ state, tables, ours }) {
   const atSea = Object.entries(tables.ships?.types ?? {}).map(([type, { years }]) => [type, years]),
     ships = Object.fromEntries(atSea);
   const yearsOf = (group, { kind, type }) => {
-    const table = isAircraft(group.category) || isAircraftStatic(kind) ? aircraft : group.category === 'ship' ? ships : vehicles;
-    return Object.hasOwn(table, type) ? table[type] : null;
+    const isFlying = isAircraft(group.category) || isAircraftStatic(kind),
+      table = isFlying ? aircraft : group.category === 'ship' ? ships : vehicles;
+    // radar aircraft and tankers have their years with what else we know of them
+    return Object.hasOwn(table, type) ? table[type] : (isFlying && postOf(tables, type)?.years) || null;
   };
   return ours.flatMap((group) => {
     const dated = group.category === 'static' ? group.units.filter(({ kind }) => isAircraftStatic(kind)) : group.units,

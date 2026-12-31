@@ -1,10 +1,12 @@
 /** Where a group that is on its way will be at an hour, by the roads that we know. */
 
 import { distance, pathLength } from '../core/geo.js';
+import { HELD_SHARE } from '../core/limits.js';
 import { alongPath } from './geometry.js';
 
 /**
- * The drive of a group that is already in the mission: by the roads from one point of its route to the next, or straight.
+ * The drive of a group that is already in the mission: by the roads from one point of its route to the next, or straight, at the speed that
+ * DCS holds of the one that is written.
  * @param {{ roads: object }} terrain
  * @param {{ route: { x: number, y: number, speedKmh: number }[], followsRoads: boolean }} group
  * @returns {{ points: { x: number, y: number }[], end: { x: number, y: number, atS: number },
@@ -16,7 +18,7 @@ export function driveOf({ roads }, { route, followsRoads }) {
   let [from, hour] = [start, 0];
   const legs = stops.map((to) => {
     const points = (followsRoads && roads.path(from, to)?.points) || [from, to];
-    const perS = Math.max(1, to.speedKmh) / 3.6;
+    const perS = Math.max(1, to.speedKmh) / 3.6 * HELD_SHARE[followsRoads ? 'road' : 'fields'];
     const leg = { points, perS, fromS: hour };
     hour += pathLength(points) / perS;
     from = to;

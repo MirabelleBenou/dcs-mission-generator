@@ -55,7 +55,7 @@ test('helicopters leave first, and each one is told when to start its engines', 
   const isFar = ({ result }) => result.summary.distanceM > 75000;
   for (let i = 0, isFound = false; !isFound; i++) {
     const mission = play(joint({ seed: i ? `S1x${i}` : 'S1' }), syria), [cap, attack, main] = teamIn(mission.after).flights;
-    assert.deepEqual([main, attack].map((f) => f.takeOffS - f.startS), [600, 900]);
+    assert.deepEqual([main, attack].map((f) => f.takeOffS - f.startS), [780, 900]);
     isFound = isFar(mission);
     if (isFound) assert.ok(main.takeOffS < cap.takeOffS && cap.takeOffS < attack.takeOffS);
     assert.ok(i < 20, 'no objective is far');

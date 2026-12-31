@@ -23,6 +23,7 @@ import { fittingsSection } from './equipment/fittings.js';
 import { liverySection } from './equipment/livery.js';
 import { loadCard, loadSection } from './equipment/load.js';
 import { radioSection } from './equipment/radio.js';
+import { supportSection } from './equipment/support.js';
 import { startSection } from './equipment/start.js';
 import { padSection } from './equipment/stock.js';
 import { tasksSection } from './equipment/tasks.js';
@@ -48,9 +49,9 @@ export function groupPanel(app, generator) {
     isFlight && timelineOfFlight(app, group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(reasonsOf(app.store, group))] }),
-    ...(isFlight ? [flightSection, startSection, loadCard, loadSection, liverySection, radioSection, fittingsSection] : [])
+    ...(isFlight ? [flightSection, supportSection, startSection, loadCard, loadSection, liverySection, radioSection, fittingsSection] : [])
       .map(part => part(app, group)),
-    category !== 'static' && routeSection(app, group),
+    category !== 'static' && routeSection(app, group, generator),
     category !== 'static' && tasksSection(app, group),
     category === 'ship' && shipSection(app, group),
     ['vehicle', 'ship'].includes(category) && group.units.length > 1 && formationSection(app, group),

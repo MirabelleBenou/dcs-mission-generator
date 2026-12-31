@@ -14,14 +14,15 @@ PARTS = ['''
     map/test_offer.py map/test_retouches.py
     map/test_profile.py
     map/test_several.py
-    map/test_tools.py
+    map/test_categories.py map/test_flights.py map/test_tools.py panels/test_order_ship.py
     map/test_way.py
-    panels/test_bare_maps.py panels/test_decks.py
+    panels/test_bare_maps.py panels/test_decks.py panels/test_deck_plan.py
     panels/test_finds.py
     panels/test_looks.py
     panels/test_mission_tabs.py
     panels/test_search.py
     panels/test_shared_frequency.py
+    panels/test_stand_plan.py
     panels/test_tasks.py
     panels/test_theatres.py
     panels/test_training.py
@@ -29,13 +30,13 @@ PARTS = ['''
     test_offline.py
     test_open_in_mission_plan.py
     test_parts.py
-    view3d/test_preview.py view3d/test_slide.py
+    view3d/test_flotilla.py view3d/test_preview.py view3d/test_slide.py
 ''', '''
     map/test_gestures.py
     map/test_hand.py
     map/test_map.py
     map/test_templates.py
-    map/test_units.py
+    map/test_units.py map/test_by_hand.py
     panels/test_after_the_draw.py
     panels/test_another_base.py
     panels/test_big.py
@@ -51,7 +52,7 @@ PARTS = ['''
     view3d/test_view3d.py view3d/test_overview.py
 ''', '''
     map/test_drawings.py
-    map/test_folded.py
+    map/test_air_support.py map/test_folded.py
     map/test_in_the_way.py
     panels/test_about.py
     panels/test_briefing.py
@@ -60,6 +61,7 @@ PARTS = ['''
     panels/test_live_hours.py
     panels/test_open_and_keep.py
     panels/test_player_flights.py
+    panels/test_posts.py
     panels/test_radio.py
     panels/test_several_panel.py
     panels/test_together.py

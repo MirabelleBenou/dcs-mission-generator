@@ -4,7 +4,7 @@
  */
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
-import { WAY, isSentThere, unchanged } from './judge.js';
+import { WAY, isSentThere, startMinOf, unchanged } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const heading = (a, b) => (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 360) % 360;
@@ -15,7 +15,7 @@ const WORTH = { tank: 20, carrier: 10, infantry: 2 };
 const LOSS_PER_MIN = 0.05;
 const CREW = { Average: 1, Good: 1.2, High: 1.4 };
 /** The eyes of a crew, and how wrong the heights of the map may be. */
-const [EYES_M, HEIGHT_DOUBT_M] = [3, 15];
+const [EYES_M, HEIGHT_DOUBT_M] = [3, 0];
 
 /** @returns {string[]} one line per broken rule. The arguments are those of `judge`. */
 export function judgeGenre({ before, after }, order, result, { terrain, tables }) {
@@ -57,12 +57,13 @@ function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, 
 
 const legS = (a, b) => distance(a, b) / 1000 / b.speedKmh * 3600;
 /** Those that the draw sent there, whoever flies them. */
-const flightsOf = (drawn) => drawn.filter((g) => g.players || g.meta?.role === 'flight');
+/** Those of the order: the helicopter that guards a ship goes with its ship, and over no objective. */
+const flightsOf = (drawn) => drawn.filter((g) => (g.players || g.meta?.role === 'flight') && !g.meta?.rescueOf);
 
 /** The hour of a flight over the objective, from the one that its first point is locked at; DCS leaves the engines out of any other. */
 function hourOver(g) {
   const over = g.route.findIndex((p) => p.name === 'OBJ');
-  const from = g.route[1].etaS + (g.route[1].timeLocked ? 0 : WAY[g.category].startMin * 60);
+  const from = g.route[1].etaS + (g.route[1].timeLocked ? 0 : startMinOf(g) * 60);
   return g.route.slice(2, over + 1).reduce((s, p, i) => s + legS(g.route[i + 1], p), from);
 }
 
@@ -72,7 +73,7 @@ function hourOver(g) {
  */
 function checkHours({ drawn, order, told, tables, result, say }) {
   flightsOf(drawn).forEach((g) => {
-    const { startMin, kmh } = WAY[g.category];
+    const { kmh } = WAY[g.category], startMin = startMinOf(g);
     const [start, first] = g.route;
     // whoever has an hour of his own, that the session does not hold, has none at his points, and it is said
     if (!first.timeLocked && result.refused.some((r) => r.code === 'OWN_HOUR' && r.params.name === g.name)) return;
@@ -126,9 +127,12 @@ function crossesSomething(terrain, a, b) {
 
 const RANGE_M = 3000;
 
+/** What DCS makes of a speed that is written: the columns that it drove held nine tenths of theirs, and tanks across the fields eight. */
+const HELD = { road: 0.9, fields: 0.8 };
+
 /** Where the units of a group are, so many seconds after the start: straight on, whatever the ground. */
 function placesAt(g, atS) {
-  let left = atS;
+  let left = atS * HELD.fields;
   for (let i = 1; i < g.route.length; i++) {
     const [a, b] = [g.route[i - 1], g.route[i]];
     const share = left / legS(a, b);
@@ -144,7 +148,7 @@ const shareOfPairs = (ours, theirs, test) => ours.flatMap((a) => theirs.map((b) 
 
 /** The hour at which half of the vehicles, pair by pair, are in range of one another. */
 function fightFrom(foe, ours) {
-  const lastS = Math.max(0, ...[foe, ours].map((g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0)));
+  const lastS = Math.max(0, ...[foe, ours].map((g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0))) / HELD.fields;
   for (let s = 0; s < lastS; s += 10) {
     if (shareOfPairs(placesAt(foe, s), placesAt(ours, s), (a, b) => distance(a, b) < RANGE_M) >= 0.5) return s;
   }
@@ -247,7 +251,7 @@ const distanceToWay = (p, points) => Math.min(...points.slice(1).map((q, i) => d
 
 /** The whole way of a group on the roads: { points, lengthM, hourAt(metres) }. */
 function roadOf(g, terrain) {
-  const legs = g.route.slice(1).map((p, i) => ({ path: terrain.roads.path(g.route[i], p), speedKmh: p.speedKmh }));
+  const legs = g.route.slice(1).map((p, i) => ({ path: terrain.roads.path(g.route[i], p), speedKmh: p.speedKmh * HELD.road }));
   if (legs.some(({ path }) => !path)) return null;
   const at = (atS) => {
     let left = atS;
@@ -356,7 +360,7 @@ function checkRoad({ all, drawn, column, terrain, tables, order, say, told }) {
 }
 
 /** A whole site, with its guns and its guard, that somebody can silence; whoever hunts radars goes first. */
-function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf, enemy, isAsked, told, refused }) {
+function checkAirDefence({ drawn, all, byId, noted, order, tables, terrain, say, rangeOf, enemy, isAsked, told, refused }) {
   const site = byId(noted.success.groupId);
   const weights = tables.threatWeights;
   if (!rangeOf(site) && !site.units.some((u) => weights.units[u.type]?.radarM)) say('D1 neither missiles nor radar', site);
@@ -400,7 +404,7 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, say, rangeOf,
   }
   flightsOf(drawn).filter((g) => g.category === 'helicopter' && !told.has('ROUTE_KEPT')).forEach((g) => {
     const over = g.route.findIndex((p) => p.name === 'OBJ');
-    const isHigh = g.route.slice(over - 1, over + 2).some((p) => p.altM > 50 || p.altRef !== 'AGL');
+    const isHigh = g.route.slice(over - 1, over + 2).some((p) => p.altM > 50 || (p.altRef !== 'AGL' && terrain.ground(p) !== 'water'));
     if (isHigh) say('D6 seen from afar', g);
   });
 }

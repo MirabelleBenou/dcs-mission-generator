@@ -14,6 +14,7 @@ import { display, map, mode, onDisplay, onLanguage, onMode, onUnits, showOnMap, 
 import { followSecondTaps } from './again.js';
 import { createCard } from './card.js';
 import { contourLayer, contoursOf, contoursOfMany } from './contour.js';
+import { deckLayer } from './decks.js';
 import { placesDrawn } from './drawings.js';
 import { createFoldedList } from './folded.js';
 import { createFrame } from './frame.js';
@@ -74,8 +75,8 @@ export function drawMission(app, tapGround) {
     if (!planned) queueMicrotask(draw);
     planned = true;
   };
-  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), groupLayer(), unitLayer(), labelLayer(), handleLayer(),
-    zoneLayer(), offerLayer());
+  layers.push(threatLayer(), outlineLayer(), routeLayer(redraw), contourLayer(), deckLayer(app), groupLayer(), unitLayer(), labelLayer(),
+    handleLayer(), zoneLayer(), offerLayer());
 
   const chosen = () => { chosenAnew = true; };
   onMode(chosen);

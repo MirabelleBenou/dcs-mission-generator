@@ -16,6 +16,8 @@ export const BASE_MARGIN_M = 4000;
 export const SHORT_ARM_M = 3000;
 /** The initial point and the way out are this far from the edge of a circle: room for a turn. */
 export const SAFE_MARGIN_M = 3000;
+/** A radar aircraft or a tanker stays further than this from everybody of the enemy that is known. */
+export const LONG_WAY_FROM_ENEMY_M = 80000;
 /** Under fire for less than this, a leg only brushes the circle. */
 export const BRUSH_M = 500;
 /** Past this range a site is of medium range at least: a mission holds one at most, and only a flight that hunts radars can bear it. */
@@ -30,10 +32,22 @@ export const FRONT_M = 150000;
 
 /** From the start of the mission to the first wheels in the air: a cold start, the checks, the taxi. */
 export const START_UP_MIN = 10;
+/**
+ * What a cold start of helicopters takes until the last of them has left: more than the usual for some types, and for each one after the
+ * second. Seen in DCS on 31 December 2026: two Mi-24P in 7 to 9 minutes and four in 11 to 13, in four missions; two Mi-8MT in 14 to 16, in
+ * two. Two F-4E took 13 to 14, in one: the fifteen of a plane hold them. No other type, nor four planes, has been seen.
+ */
+export const HELICOPTER_START = { typesMin: { 'Mi-8MT': 16 }, asOne: 2, perMoreMin: 1.5 };
 /** The first shots are fired this long before the players come: they arrive in a fight, not before it, nor once it is over. */
 export const CONTACT_LEAD_MIN = 5;
 /** The way that is flown goes round what the enemy placed since, and nobody starts his engines in ten minutes sharp. */
 export const ROUND_ABOUT_MIN = 4;
+/**
+ * What vehicles hold of the speed that is written, from their start to a place. On the road, the eight columns of three missions held 88 to
+ * 97 % of it until the first shot; across the fields, the tanks of the only fight that was seen took 2,240 s for 1,778: they form up first,
+ * and do not go straight. Seen in DCS on 31 December 2026.
+ */
+export const HELD_SHARE = { road: 0.9, fields: 0.8 };
 /** What a force has to stand without help, whatever the players do. */
 export const HOLDS_AT_LEAST_MIN = 10;
 /**
@@ -45,6 +59,13 @@ export const SESSION = {
   helicopter: { startUpMin: START_UP_MIN, overMin: 15, kmh: 180, mostM: 220000 },
   plane: { startUpMin: 15, overMin: 10, cruiseShare: 0.85, mostM: 700000 },
 };
+
+/**
+ * A plane climbs so many metres a second, and at this share of its pace, unless that is slower than a jet climbs. In DCS, on 31 December
+ * 2026, two F-4E that were told to go at 770 km/h never went above 1,500 m of their 4,500, and four F/A-18C went up at 18 m/s, slower: one
+ * mission each. `usualM`: how high a plane flies when nothing else decides.
+ */
+export const CLIMB = { mPerS: 15, paceShare: 0.75, leastKmh: 450, usualM: 4500 };
 
 /** A way back that is not the way in makes this much more than the straight line, there and back; a site to go round takes the rest. */
 export const LOOP = 1.15;

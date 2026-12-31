@@ -1,0 +1,74 @@
+/**
+ * The place where a plane takes fuel on its way: a point at one end of the circuit of a tanker, with the task of DCS, and one at the other
+ * end, to which the two fly together. The way between them is the time that it takes.
+ */
+import { distance, pathLength } from './geo.js';
+import { fitOf, outOfReach } from './refuelling.js';
+import { circuitOf, supportKind, supports } from './support.js';
+import { teamOf } from './team.js';
+import { groups, tasksAt } from './views.js';
+
+/** What the two points are called, in every language: air to air refuelling. */
+export const REFUEL_POINTS = ['AAR', 'AAR-2'];
+/** Further than this from its circuit, a point is not that of a tanker. */
+const AT_CIRCUIT_M = 3000;
+
+/** The place in its route of the point where a flight is told to take fuel, or -1. */
+export const refuelIndex = (state, { id, category, route }) => (category !== 'plane' ? -1 : route.findIndex((point, index) => (
+  Boolean(point.tasks) && tasksAt(state, id, index).some(({ task, enabled }) => task === 'refuel' && enabled))));
+
+/** The tanker of its side whose circuit begins or ends at the point where a flight takes fuel, or null. */
+export function tankerOf(state, flight) {
+  const point = flight.route[refuelIndex(state, flight)];
+  if (!point) return null;
+  const isAt = (end) => Boolean(end) && distance(end, point) <= AT_CIRCUIT_M;
+  return supports(state, flight.side).find((group) => {
+    const circuit = group.id !== flight.id && supportKind(state, group) === 'tanker' && circuitOf(state, group);
+    return circuit && (isAt(circuit.from) || isAt(circuit.to));
+  }) ?? null;
+}
+
+/** How far along its way a flight takes fuel from a tanker that is there, or null when it takes none. */
+export function filledAtM(state, groupId) {
+  const flight = groups(state).find(({ id }) => id === groupId);
+  return flight && tankerOf(state, flight) ? pathLength(flight.route.slice(0, refuelIndex(state, flight) + 1)) : null;
+}
+
+/** The first point where a flight does its part: it takes fuel before. */
+function partIndex(state, { id, route }) {
+  const { key } = teamOf(state, groups(state))?.members.find(({ group }) => group.id === id) ?? {},
+    far = route.map((point) => distance(route[0], point)),
+    told = route.findIndex((point, i) => i > 0 && Boolean(point.tasks) && tasksAt(state, id, i).some(({ auto }) => !auto)),
+    known = [key ?? -1, told, route.findIndex(({ name }) => name === 'IP'), far.indexOf(Math.max(...far))];
+  return Math.min(...known.filter((index) => index > 0));
+}
+
+/**
+ * Where a flight leaves its way for a tanker, and comes back to it: before it does its part, where the detour is the shortest.
+ * @param {import('./views.js').GroupView} flight  it has a route, and takes fuel nowhere yet
+ * @param {import('./support.js').Circuit} circuit
+ * @returns {{ afterIndex: number, ends: { x: number, y: number }[], detourM: number }}  `ends`: where it joins the tanker and where it
+ *   leaves it; one place alone for a circle
+ */
+export function refuelStop(state, flight, { from, to }) {
+  const { route } = flight,
+    ways = to ? [[from, to], [to, from]] : [[from]];
+  const stops = Array.from({ length: partIndex(state, flight) }, (_, afterIndex) => {
+    const [before, after] = route.slice(afterIndex, afterIndex + 2);
+    return ways.map((ends) => ({ afterIndex, ends, detourM: pathLength([before, ...ends, after]) - distance(before, after) }));
+  }).flat();
+  return stops.reduce((best, stop) => (stop.detourM < best.detourM ? stop : best));
+}
+
+/**
+ * The tanker of its side that serves a flight the best: one that it can follow, then the one that is the least out of its way; or null.
+ * @returns {{ tanker: import('./views.js').GroupView, detourM: number } | null}
+ */
+export function bestTanker({ state, tables }, flight) {
+  const [{ type }] = flight.units,
+    found = supports(state, flight.side).filter((group) => group.id !== flight.id && supportKind(state, group) === 'tanker'
+      && fitOf(tables, group.units[0].type, type).can).map((tanker) => ({ tanker, circuit: circuitOf(state, tanker) }))
+      .filter(({ circuit }) => circuit).map(({ tanker, circuit }) => ({ tanker, detourM: refuelStop(state, flight, circuit).detourM,
+        isFar: outOfReach(tables, type, circuit) !== null }));
+  return found.sort((a, b) => a.isFar - b.isFar || a.detourM - b.detourM)[0] ?? null;
+}

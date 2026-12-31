@@ -13,7 +13,7 @@ import { fromPlace } from './names.js';
 import { redrawnIn } from './panels/asked.js';
 import { objectiveOf } from './titles.js';
 import { distanceText, heightText } from './units.js';
-import { anyTypeName, hourText, spoken } from './words.js';
+import { anyTypeName, hourText, spoken, yearsText } from './words.js';
 
 /** How the values of a reason are written, by their name. */
 const WRITTEN = {
@@ -111,7 +111,8 @@ function facing({ headingDeg }, front) {
 const OF_THE_DRAW = ['ROAD_NEARBY', 'ON_ARRIVAL_AXIS', 'BEHIND_OBJECTIVE', 'AROUND_OBJECTIVE', 'HIGH_GROUND', 'ON_THE_ROAD',
   'ON_AIRFIELD', 'ACROSS_YOUR_AXIS', 'ROUTE_AVOIDS_FIRE', 'ROUTE_UNDER_FIRE', 'RUNWAY_TARGET', 'ALREADY_ON_MAP',
   'FACES_OURS', 'COMES_TO_OURS', 'COMES_TO_THEM', 'ROAD_BETWEEN', 'WATER_BETWEEN', 'ON_ITS_WAY', 'DECOY', 'HIDDEN_BY_GROUND', 'OVER_AT',
-  'OPENS_THE_WAY', 'KEEPS_THE_SKY', 'KEEPS_THE_SKY_OF', 'HUNTS_FROM', 'ON_STATION', 'SILENCED_BEFORE'];
+  'OPENS_THE_WAY', 'KEEPS_THE_SKY', 'KEEPS_THE_SKY_OF', 'HUNTS_FROM', 'ON_STATION', 'SILENCED_BEFORE',
+  'FAR_FROM_ENEMY', 'OUT_OF_THEIR_REACH', 'ALONG_THE_FRONT'];
 
 /**
  * Where the players find the objective, or null. One that drives starts elsewhere: it is as far from there now as it was at the draw.
@@ -173,8 +174,14 @@ export function drawnText({ role, code, params: own = {} }, pad) {
     ...(isTooFar && params.base && { base: fromPlace(params.base) }),
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
+    ...(params.ship && { ship: anyTypeName(params.ship) }),
+    ...(OF_OTHER_YEARS.includes(code) && { years: yearsText(params) }),
+    ...(params.leastM !== undefined && { least: distanceText(params.leastM), most: distanceText(params.mostM) }),
     ...(params.rangeM !== undefined && { range: distanceText(params.rangeM) }) });
 }
+
+/** What is there though it is not of the year of the mission. */
+const OF_OTHER_YEARS = ['OF_OTHER_YEARS', 'SHIP_OF_OTHER_YEARS'];
 
 /** What would make a way fit: a longer session, another base, a pad where no base will do, one of two, or nothing. */
 const wayOut = ({ neededMin, base }, pad) => `.${neededMin ? 'time' : 'never'}${base ? 'OrBase' : pad ? 'OrPad' : ''}`;

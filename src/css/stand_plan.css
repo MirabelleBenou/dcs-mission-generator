@@ -1,0 +1,57 @@
+/* The stands of an airfield on its plan. The picture is paper, light in every theme, with the inks of the map. */
+.mg-window.mg-standplan .ui-panel.ui-wide { width: min(1100px, 100%); }
+.mg-window .mg-standbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; margin-bottom: 6px; }
+.mg-window .mg-standwho, .mg-window .mg-standtools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mg-window .mg-standwho button { min-width: 62px; min-height: 44px; }
+.mg-window .mg-standwho:empty { display: none; }
+.mg-window .mg-standtools .mg-icon-only { min-width: 44px; }
+.mg-standplan .mg-standsaid { margin: 6px 0; min-height: 1.4em; color: var(--mg-text); font-weight: 600; }
+.mg-standmap { display: block; width: 100%; height: clamp(240px, calc(100vh - 470px), 640px); touch-action: none; cursor: grab;
+  user-select: none; -webkit-user-select: none; font-family: var(--f-mono); font-size: 12px; border: 1px solid var(--mg-edge); }
+.mg-standmap .mg-paper { fill: var(--mg-paper); }
+.mg-standmap .mg-chart { opacity: .85; pointer-events: none; }
+.mg-standmap .mg-over { pointer-events: none; }
+.mg-standmap .mg-over path { fill: none; stroke: var(--mg-ink); stroke-width: 1.5; }
+.mg-standmap text { fill: var(--mg-ink); paint-order: stroke; stroke: var(--mg-paper); stroke-width: 3px; stroke-linejoin: round; }
+.mg-stand { cursor: pointer; outline: none; }
+.mg-stand .mg-hit { fill: transparent; }
+.mg-stand .mg-mark { fill: var(--mg-paper); stroke: var(--mg-ink); stroke-width: 2; }
+.mg-stand[data-kind=own] .mg-mark { fill: var(--mg-red); stroke: var(--mg-red); }
+.mg-stand .mg-halo { fill: var(--mg-red); fill-opacity: .2; stroke: var(--mg-red); stroke-width: 2; }
+.mg-stand[data-kind=flight] .mg-mark { fill: var(--mg-ink); }
+.mg-stand[data-kind=taken] .mg-mark, .mg-stand[data-kind=small] .mg-mark {
+  fill: color-mix(in srgb, var(--mg-ink) 38%, var(--mg-paper)); stroke: none; }
+.mg-stand[data-kind=small] .mg-mark { fill: var(--mg-paper); stroke: color-mix(in srgb, var(--mg-ink) 45%, var(--mg-paper));
+  stroke-width: 1.2; }
+.mg-stand[data-kind=next] .mg-mark { stroke-width: 1.5; stroke-dasharray: 3 2; }
+.mg-deck :is(polygon, polyline, circle) { fill: none; stroke: var(--mg-ink); stroke-width: .6; }
+.mg-standmap .mg-deck .mg-deck-hull { fill: color-mix(in srgb, var(--mg-ink) 12%, var(--mg-paper)); stroke-width: 1; }
+.mg-standmap .mg-deck .mg-deck-runway { fill: color-mix(in srgb, var(--mg-ink) 7%, var(--mg-paper)); stroke-width: .4; }
+.mg-standmap .mg-deck .mg-deck-lift { fill: color-mix(in srgb, var(--mg-ink) 22%, var(--mg-paper)); }
+.mg-standmap .mg-deck .mg-deck-island { fill: color-mix(in srgb, var(--mg-ink) 55%, var(--mg-paper)); }
+.mg-deck .mg-deck-tram { stroke-dasharray: 4 2; }
+.mg-deck .mg-deck-catapult { stroke-width: 1.4; }
+.mg-standmap .mg-deck text { font-size: 7px; stroke-width: 1.4px; }
+.mg-standmap .mg-stand .mg-num, .mg-standkey .mg-num { fill: var(--mg-paper); stroke: none; font-size: 11px; font-weight: 700; }
+.mg-standmap .mg-stand:focus-visible .mg-hit { stroke: var(--mg-blue); stroke-width: 3; }
+.mg-standmap[data-far] .mg-stand:is([data-kind=free], [data-kind=taken], [data-kind=small]) .mg-mark { scale: .7; }
+.mg-standkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; color: var(--mg-text-2); }
+.mg-standkey li { display: flex; align-items: center; gap: 4px; }
+.mg-standkey svg { width: 26px; height: 26px; background: var(--mg-paper); border-radius: var(--mg-radius); }
+@media (pointer: coarse) { .mg-standplan .mg-standkeys { display: none; } }
+@media (max-width: 600px) { .mg-standkey { font-size: 12px; gap: 2px 10px; } .mg-standkey svg { width: 18px; height: 18px; } }
+.mg-standline { display: flex; align-items: end; gap: 6px; }
+.mg-standline .mg-field { flex: 1; min-width: 0; }
+.mg-standopen { margin-top: 6px; }
+/* A window wider than tall: the plan takes all the height, and the rest stands on its right, over the buttons. */
+@media (orientation: landscape) and (min-width: 700px) {
+  .mg-window.mg-standplan .ui-panel.ui-wide { position: relative; height: min(900px, calc(100vh - 24px)); max-height: none; }
+  .mg-window.mg-standplan .mg-window-body { flex: 1 1 0; overflow: hidden; }
+  .mg-standsheet { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 280px; gap: 0 14px; height: 100%; }
+  .mg-standsheet > .mg-standmap { grid-area: 1 / 1 / 3 / 2; height: 100%; min-height: 0; }
+  .mg-standsheet > .mg-standbar { grid-area: 1 / 2; flex-direction: column; justify-content: flex-start; }
+  .mg-standbelow { grid-area: 2 / 2; min-height: 0; overflow-y: auto; margin-bottom: 60px; }
+  .mg-standbelow .mg-standkey { flex-direction: column; flex-wrap: nowrap; }
+  .mg-window.mg-standplan .mg-window-actions { position: absolute; right: var(--mg-standpad, 16px); bottom: 14px; width: 280px;
+    margin: 0; }
+}

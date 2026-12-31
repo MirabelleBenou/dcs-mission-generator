@@ -84,21 +84,30 @@ function rulerOf({ left, top, half }, { metres, text }, mark) {
 
 /** A type is named once, where there is room; the line under the plan says them all. */
 function namesOf(units, { left, top, half, mark, tables }) {
-  const letter = half / 13, names = [], inside = box => box.left > left && box.right < left + 2 * WIDE * half && box.top > top;
+  const letter = half / 13, names = [], inside = box => box.left > left && box.right < left + 2 * WIDE * half
+    && box.top > top && box.bottom < top + 2 * half;
   const taken = units.map(({ x, y }) => ({ left: y - mark, right: y + mark, top: -x - mark, bottom: -x + mark }));
   for (const type of new Set(units.map(unit => unit.type))) {
-    const some = units.filter(unit => unit.type === type), text = typeName(tables, some[0].category, type);
+    const some = units.filter(unit => unit.type === type), text = sortName(tables, some);
     const width = text.length * letter * 0.52;
     const box = some.flatMap(({ x, y, category }) => {
       const away = Math.max(mark, footprintOf(tables, category, type).radiusM * 1.15) + mark * 0.4;
-      return [y + away, y - away - width].map(start => (
-        { left: start, right: start + width, top: -x - letter * 0.6, bottom: -x + letter * 0.6 }));
+      // beside the unit, or else under or over it, for a name that is long
+      return [away, away + letter * 1.3].flatMap(far => [[y + far, -x], [y - far - width, -x],
+        [y - width / 2, -x + far + letter * 0.6], [y - width / 2, -x - far - letter * 0.6]])
+        .map(([start, middle]) => ({ left: start, right: start + width, top: middle - letter * 0.6, bottom: middle + letter * 0.6 }));
     }).find(one => inside(one) && !taken.some(other => overlap(one, other)));
     if (!box) continue;
     taken.push(box);
     names.push(shape('text', { x: round(box.left), y: round(box.bottom - letter * 0.25), 'font-size': round(letter) }, text));
   }
   return names;
+}
+
+/** What a sort is called where it is named once for all of its units: « 2 × » says how many they are. */
+export function sortName(tables, some) {
+  const name = typeName(tables, some[0].category, some[0].type);
+  return some.length > 1 ? `${some.length} × ${name}` : name;
 }
 
 const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

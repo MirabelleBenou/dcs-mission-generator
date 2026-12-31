@@ -103,6 +103,9 @@ export const sparesGround = (category, task) => category === 'plane' && Boolean(
 /** What a flight with this task of DCS engages by itself, as the parameters of the action. */
 export const engageLike = (task) => AGAINST[task].params;
 
+/** Does a flight with this task of DCS go for whatever it sees of the ground, with nothing said of how far? */
+export const huntsGround = (task) => task === 'CAS';
+
 /** Does this country call its flights by a name? DCS gives a forward controller to those alone. */
 export function speaksAsNato(tables, country) {
   return Array.isArray(tables.countries.callsigns[countryInfo(tables, country)?.callsigns]?.air);
@@ -152,7 +155,7 @@ function linksOf(group) {
 }
 
 /** The first number that is free. The planes have theirs, everything else shares the others; 0 when all are taken, as in the editor. */
-function freeLink(state, plane, groupId) {
+export function freeLink(state, plane, groupId) {
   const others = indexOf(state.docs.mission.root).all.filter(({ id, category }) => (category === 'plane') === plane && id !== groupId);
   const taken = new Set(others.flatMap(({ table }) => linksOf(table)));
   for (let n = 1; n <= LINKS; n++) if (!taken.has(n)) return n;

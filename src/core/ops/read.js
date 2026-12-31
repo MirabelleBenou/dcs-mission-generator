@@ -322,7 +322,7 @@ export const listStands = readOp({
     REFUSALS.unknownType,
     { code: 'NO_TERRAIN_DATA', when: 'without a terrain, nobody knows where the stands are' },
   ],
-  returns: { stands: 'id, painted name, place, size, and `takenBy`: the id of a group, or null' },
+  returns: { stands: 'id, painted name, place, size, and `takenBy`: the id of a group, or null; where two share a name, `#id` says which' },
   run(ctx, { airbaseId, type, freeOnly = false }) {
     const stands = standsFor(ctx, airbaseId, aircraftCategory(ctx.tables, type), type);
     return { stands: freeOnly ? stands.filter((stand) => stand.takenBy === null) : stands };

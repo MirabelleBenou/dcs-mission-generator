@@ -1,6 +1,6 @@
 /** The weather: one of four simple skies, all the settings of DCS, or centres from which DCS makes it. */
 import { loadTables } from '../../../core/tables.js';
-import { weather } from '../../../core/views.js';
+import { clock, weather } from '../../../core/views.js';
 import { simpleSkyOf } from '../../../core/weather.js';
 import { tryTo } from '../run.js';
 import { t } from '../../i18n.js';
@@ -22,6 +22,7 @@ const shown = { work: null, mode: null };
 export function weatherSection(app) {
   if (shown.work !== app.work.id) Object.assign(shown, { work: app.work.id, mode: null });
   const now = weather(app.store.state), sky = simpleSkyOf(loadTables(), now);
+  const where = { theatre: app.store.state.theatre, date: clock(app.store.state).date };
   const set = input => tryTo(app, 'set_weather', input, 'op.weather');
   const mode = now.dynamic ? 'dynamic' : shown.mode ?? (isSimple(now, sky) ? 'simple' : 'preset');
   const toMode = next => {
@@ -34,8 +35,8 @@ export function weatherSection(app) {
     simple: () => [segmented({ label: t('weather.sky'), hideLabel: true, name: 'weather.sky', value: sky ?? '',
       onChange: value => set({ mode: 'simple', sky: value }), options: SKIES.map(value => ({ value, label: t(`weather.sky.${value}`) })) }),
     note(t('weather.simple', { weather: factsOf(app, now) }))],
-    preset: () => [...cloudFields(now, set), ...windFields(app, now, set), ...airFields(now, set)],
-    dynamic: () => [...centreFields(app, now, set), ...airFields(now, set)],
+    preset: () => [...cloudFields(now, set), ...windFields(app, now, set), ...airFields(now, set, where)],
+    dynamic: () => [...centreFields(app, now, set), ...airFields(now, set, where)],
   }[mode]();
   return section({ id: 'settings.weather', title: t('settings.weather'), summary: summaryOf(app, now, sky), body: [
     segmented({ label: t('settings.weather'), hideLabel: true, name: 'weather.mode', value: mode, onChange: toMode,

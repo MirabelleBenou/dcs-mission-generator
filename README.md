@@ -21,7 +21,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Known not to work yet: bombing a runway drops nothing, a column can be some minutes late, and the rescue helicopter leaves its station after a turn. Nobody has flown a mission from the cockpit, and the maps without their ground have not been tried in the game. Keep a copy of your mission before you replace it.
+> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Nobody has flown a mission from the cockpit, and neither the Persian Gulf nor the maps without their ground have been tried in the game. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
@@ -35,7 +35,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
-- **At sea**: ships and flotillas, flights that leave a carrier and land on it, its beacons and a rescue helicopter.
+- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, on the place chosen on the plan of its deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
@@ -50,7 +50,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
 - French and English, eight themes.
 
-**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground: slopes, woods, villages, buildings and roads. Eleven others, listed as "Without the ground" (Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator places no ship, and nothing done at sea has been seen in DCS yet.
+**Not yet**: Syria, Cold War Germany, the Caucasus and the Persian Gulf are the only maps with their ground: slopes, woods, villages, buildings and roads. Ten others, listed as "Without the ground" (Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator only puts a ship at sea for the flights that are to leave from one.
 
 ## 📸 Screenshots
 
@@ -80,11 +80,11 @@ The briefing written from the mission, and a mission on a phone.
 **Option A — online (nothing to download)**
 
 1. Open **[the hosted version](https://mirabellebenou.github.io/dcs-mission-generator/)**
-2. The terrain of the map that the bar shows, Syria (7 MB), Cold War Germany (13 MB) or the Caucasus (5 MB), is downloaded once, then kept on the device
+2. The terrain of the map that the bar shows, Syria (7 MB), Cold War Germany (13 MB), the Caucasus (5 MB) or the Persian Gulf (6 MB), is downloaded once, then kept on the device
 
 **Option B — offline file**
 
-1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (20 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
+1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (20 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB), `dcs_mission_generator_offline_persiangulf.html` (18 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
 2. Open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast
 
 `dcs_mission_generator.html` is the online page; it asks for the terrain the first time. Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.
@@ -122,8 +122,9 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
-- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[OurAirports](https://ourairports.com)** (public domain): the codes of the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, the airfields, the runways and the parking stands of the maps without their ground (`bare_maps.json`), what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)). **[dcs-retribution/pydcs](https://github.com/dcs-retribution/pydcs)** (LGPL-3.0): the projection, airfields, runways, parking stands, first view and bullseyes of Iraq and of the Marianas of 1944.
-- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus is read too, and **Flappie** for the navigation chart of the Caucasus.
+- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers, the airfields and the plans of the decks. **[OurAirports](https://ourairports.com)** (public domain): the codes of the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, the airfields, the runways and the parking stands of the maps without their ground (`bare_maps.json`), what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)). **[dcs-retribution/pydcs](https://github.com/dcs-retribution/pydcs)** (LGPL-3.0): the projection, airfields, runways, parking stands, first view and bullseyes of Iraq and of the Marianas of 1944.
+- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus and that of the Persian Gulf are read too, and **Flappie** for the navigation chart of the Caucasus.
+- **[OpenStreetMap](https://www.openstreetmap.org/copyright)**, © its contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): the names of the places of the Persian Gulf (the section `towns` of its terrain file, which is under that licence too).
 - **[Natural Earth](https://www.naturalearthdata.com/)** (public domain): the 1:10m coastline, taken from DCS Mission Plan, that says where the open sea is on the maps without their ground, and beyond the map tiles of the others.
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
 - **[VEAF Mission Creation Tools](https://github.com/VEAF/VEAF-Mission-Creation-Tools)** (the VEAF, Virtual European Air Force): the law of the wind of DCS, that they measured in the game and published. The page works out the wind on a base and at each altitude from it.

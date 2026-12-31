@@ -27,7 +27,7 @@ const DETOURS = { most: 4, perWay: 3, stepsOut: [1.15, 1.4, 1.8] };
 /** What each fault is worth, in metres of detour. */
 const COST_M = {
   late: 10000000, sameWay: 400000, crossing: 300000, underFire: 80000, sharedWay: 600000, offAxisPerDeg: 3000, perMetreUnderFire: 3,
-  perMetreAvoidable: 2, closeToOthers: 60000, perMetreTooDeep: 4,
+  perMetreAvoidable: 2, closeToOthers: 60000, perMetreTooDeep: 4, atSea: 150000,
 };
 
 /**
@@ -40,6 +40,8 @@ const COST_M = {
  *   longestM: what the session allows, detours included; it is only passed when the straight line there and back is longer
  *   arrivalDeg: from the objective, the heading that the players come from; without it, the route chooses, and `dislikes` says what coming
  *   from a heading costs; closeTo: how often this way passes over others, who are to be kept away from;
+ *   home: where the way ends, when that is not where it began: a ship has gone on; whoever leaves from one comes over the sea, and may
+ *   have his initial point there when the land has no room for it;
  *   tooDeepM: how much too far behind the front line a place is, where there is one
  * @returns {{ points: { name: string, x: number, y: number }[], ip: { x: number, y: number }, arrivalDeg: number, lengthM: number,
  *   minutes: number, minutesToObjective: number, underFireM: number, avoidableM: number, ipSafe: boolean, exitSafe: boolean,
@@ -49,16 +51,21 @@ export function planRoute(random, need) {
   // whatever the detours cost, there is always this one
   let best = measure(need, straightLine(need), Infinity);
   const isAlike = () => best.shared > ALIKE.share && distance(need.base, need.objective) > ALIKE.fromM;
-  for (let i = 0; i < TRIES.usual || (i < TRIES.most && isAlike()); i++) {
-    const line = drawLine(random, need, i < BOW.usualTries);
-    const route = line && measure(need, line, best ? best.score : Infinity);
-    if (route) best = route;
-  }
+  const search = (isOverWater) => {
+    for (let i = 0; i < TRIES.usual || (i < TRIES.most && isAlike()); i++) {
+      const line = drawLine(random, need, { isUsual: i < BOW.usualTries, isOverWater });
+      const route = line && measure(need, line, best ? best.score : Infinity);
+      if (route) best = route;
+    }
+  };
+  search(false);
+  // around an island, or a harbour attacked from the sea, a helicopter has no ground to come over, or only on the wrong side
+  if (need.category === 'helicopter' && best.inTime && best.isOneWay) search(true);
   return described(need, goAround(need, best));
 }
 
 /** A loop: both ways bow to the right, or both to the left, so that they part and do not cross; the less time is left, the narrower. */
-function drawLine(random, { base, objective, terrain, category, arrivalDeg, longestM, closeTo }, isUsual) {
+function drawLine(random, { base, objective, home, terrain, category, arrivalDeg, longestM, closeTo }, { isUsual, isOverWater }) {
   const leg = distance(base, objective);
   // the widest that a way of this length may bow, as a share of the distance: a triangle on each side of the straight line
   const widest = Math.sqrt(Math.max(0, (longestM / 2 / leg) ** 2 - 1)) / 2;
@@ -71,16 +78,16 @@ function drawLine(random, { base, objective, terrain, category, arrivalDeg, long
   const there = [beside(base, ip, between(random, 0.35, 0.65), turn * random())];
   // who keeps away from others may leave by any side
   const back = [closeTo ? travel(objective, axis + between(random, -LEAVES_BY_DEG, LEAVES_BY_DEG), between(random, ...LEAVES_M))
-    : beside(objective, base, between(random, 0.2, 0.75), turn * random())];
+    : beside(objective, home ?? base, between(random, 0.2, 0.75), turn * random())];
   if ([ip, ...there, ...back].some((p) => terrain.ground(p) === 'outside')) return null;
-  return category === 'helicopter' && terrain.ground(ip) === 'water' ? null : { there, ip, back };
+  return category === 'helicopter' && !home && !isOverWater && terrain.ground(ip) === 'water' ? null : { there, ip, back };
 }
 
 const nearestIp = (category, leg) => Math.min(IP_NEAREST_M[category], leg * 0.35);
 
 /** The edge of the map leaves no choice: the shortest way, with its points. */
-const straightLine = ({ base, objective }) => ({
-  there: [beside(base, objective, 0.4, 0)], ip: beside(base, objective, 0.8, 0), back: [beside(objective, base, 0.4, 0)],
+const straightLine = ({ base, objective, home = base }) => ({
+  there: [beside(base, objective, 0.4, 0)], ip: beside(base, objective, 0.8, 0), back: [beside(objective, home, 0.4, 0)],
 });
 
 /** A point on the way from a to b, stepped to the right. */
@@ -88,10 +95,10 @@ const beside = (a, b, share, rightM) => offset(a, headingTo(a, b), distance(a, b
 
 /** Scores a line. The slow questions come last, and null as soon as it cannot beat the best. */
 function measure(need, line, toBeat) {
-  const { base, objective, circles, category, kmh, longestM, arrivalDeg } = need;
+  const { base, objective, home = base, circles, category, kmh, longestM, arrivalDeg } = need;
   const { there, ip, back } = line;
   const wayIn = [base, ...there, ip, objective];
-  const wayOut = [objective, ...back, base];
+  const wayOut = [objective, ...back, home];
   const lengthM = pathLength(wayIn) + pathLength(wayOut);
   const minutes = lengthM / 1000 / kmh * 60;
   const leg = distance(base, objective);
@@ -99,10 +106,11 @@ function measure(need, line, toBeat) {
   const flags = { inTime: lengthM <= longestM, ipSafe: isSafe(ip), exitSafe: isSafe(back[0]) };
   const comesFrom = headingTo(objective, ip);
   const wantedIpM = Math.min(IP_WANTED_M[category], Math.max(nearestIp(category, leg), leg * 0.7));
+  const isSameWay = angleBetween(comesFrom, headingTo(objective, back[0])) < OTHER_WAY_DEG;
   const offAxisDeg = arrivalDeg === undefined ? 0 : Math.max(0, angleBetween(comesFrom, arrivalDeg) - SPREAD_DEG.onAxis);
   let score = lengthM + Math.abs(distance(ip, objective) - wantedIpM) * 0.5 + offAxisDeg * COST_M.offAxisPerDeg
-    + (angleBetween(comesFrom, headingTo(objective, back[0])) < OTHER_WAY_DEG ? COST_M.sameWay : 0)
-    + (need.dislikes ? need.dislikes(comesFrom) : 0)
+    + (isSameWay ? COST_M.sameWay : 0)
+    + (need.dislikes ? need.dislikes(comesFrom) : 0) + (need.home && need.terrain.ground(ip) === 'water' ? COST_M.atSea : 0)
     + (flags.inTime ? 0 : COST_M.late) + (flags.ipSafe ? 0 : COST_M.underFire) + (flags.exitSafe ? 0 : COST_M.underFire);
   if (score >= toBeat) return null;
   const fire = underFire(legsOf(need, line), circles, objective);
@@ -110,17 +118,20 @@ function measure(need, line, toBeat) {
   if (score >= toBeat) return null;
   if (need.tooDeepM) score += Math.max(...[...there, ip, ...back].map(need.tooDeepM)) * COST_M.perMetreTooDeep;
   if (score >= toBeat) return null;
-  if (crossFarFromBase(base, wayIn, wayOut)) score += COST_M.crossing;
-  const shared = sharedWay(wayIn, wayOut);
+  const isCrossed = crossFarFromBase(base, wayIn, wayOut);
+  if (isCrossed) score += COST_M.crossing;
+  // the landing on a ship is written where it is at the start: that last leg is on the map too
+  const shared = sharedWay(wayIn, need.home ? [...wayOut, base] : wayOut);
   score += Math.max(0, shared - SHARED_AT_MOST) * COST_M.sharedWay;
   if (need.closeTo && score < toBeat) score += need.closeTo(wayIn, wayOut) * COST_M.closeToOthers;
   if (score >= toBeat) return null;
-  return { line, score, shared, lengthM, minutes, minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
+  return { line, score, shared, isOneWay: isSameWay || isCrossed, lengthM, minutes,
+    minutesToObjective: pathLength(wayIn) / 1000 / kmh * 60, ...flags, ...fire };
 }
 
 /** The legs of a line; the attack is the leg to the objective and the one that leaves it. */
-function legsOf({ base, objective }, { there, ip, back }) {
-  const points = [base, ...there, ip, objective, ...back, base];
+function legsOf({ base, objective, home = base }, { there, ip, back }) {
+  const points = [base, ...there, ip, objective, ...back, home];
   const over = there.length + 2;
   return points.slice(1).map((to, i) => ({ from: points[i], to, isAttack: i + 1 === over || i === over }));
 }
@@ -178,8 +189,8 @@ function withPoint({ there, ip, back }, legIndex, point) {
   return afterObjective >= 0 && back.length < DETOURS.perWay ? { there, ip, back: back.toSpliced(afterObjective, 0, point) } : null;
 }
 
-function described({ base, objective }, { line: { there, ip, back }, score, shared, worst, ...told }) {
-  const points = [base, ...there, ip, objective, ...back, base];
+function described({ base, objective, home = base }, { line: { there, ip, back }, score, shared, worst, ...told }) {
+  const points = [base, ...there, ip, objective, ...back, home];
   const names = { 0: 'BASE', [there.length + 1]: 'IP', [there.length + 2]: 'OBJ', [points.length - 1]: 'BASE' };
   return {
     points: points.map(({ x, y }, i) => ({ name: names[i] || `WP${i}`, x, y })),

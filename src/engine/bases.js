@@ -4,7 +4,7 @@ import { distance } from '../core/geo.js';
 import { BASE_MARGIN_M, LOOP, SESSION } from '../core/limits.js';
 import { longestWayM } from '../core/session.js';
 import { circleOf, covers } from '../core/threats.js';
-import { canUse, fieldsFor, placesFor } from './decks.js';
+import { canUse, fieldsFor, isNearEnough, placesFor } from './decks.js';
 import { forwardPad } from './farp.js';
 import { readyMin } from './hours.js';
 import { isNearLine, reachesBeyond } from './line.js';
@@ -71,6 +71,9 @@ export function candidateBases(world, random, given) {
   const { order, players: { flights } } = world;
   const [placed] = flights.filter((f) => f.base).toSorted((a, b) => a.farthestM - b.farthestM);
   if (placed) return [placed.base];
+  // a pad that somebody chose: they start on the ground beside it, when there is room
+  const chosen = flights.find((f) => f.pad), beside = chosen ? roomAt(world, chosen.pad, flights) : null;
+  if (beside) return [beside];
   const target = given || order.objective.near;
   if (!target && world.line) return basesAtLine(world, random);
   const ranked = target ? nearestFirst(world, target, given) : anyOf(world, random);
@@ -160,7 +163,7 @@ function nearestFirst(world, target, given) {
   const areRotors = isForRotors(flights);
   const leastM = Math.min(reach.minM, NEAREST_BASE_M[category]);
   const airfields = fieldsFor(world, flights).filter((a) => (a.runways.length || a.isDeck || areRotors) && isOpenTo(order.side, a)
-    && !isAttacked(a, given));
+    && !isAttacked(a, given) && isNearEnough(a, { category }, target));
   const pads = areRotors ? mission.pads.filter((p) => p.side === order.side) : [];
   return [...airfields, ...pads].filter((a) => isSafe(world, a)).map((place) => {
     const metres = distance(place, target);
@@ -187,7 +190,7 @@ export function neighboursOf(world, base, objective, flight) {
   // when even this base is too far, the user wants it so, and it is said: no further, then
   const mostM = Math.max(flight.farthestM, distance(base, objective));
   return fieldsFor(world, [flight]).filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
-    && distance(a, objective) <= mostM && !isAttacked(a, objective))
+    && distance(a, objective) <= mostM && !isAttacked(a, objective) && isNearEnough(a, flight, objective))
     .sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base));
 }
 
@@ -213,7 +216,8 @@ function rankedFor(world, { base, objective }, flight, fields) {
     flight.crew === 'players' ? STAYS_AFTER_MIN + awayMin(flight, place, objective) : 0) <= sessionMin;
   // no further than those who go over the objective, whatever the session
   const isEnough = (place) => distance(place, objective) <= FARTHEST_M && isInTime(place);
-  return fields.filter((a) => isOnOurSide(a) && !isAttacked(a, objective)).map((place) => {
+  const isOpen = (a) => isOnOurSide(a) && !isAttacked(a, objective) && isNearEnough(a, flight, objective);
+  return fields.filter(isOpen).map((place) => {
     const metres = distance(place, objective);
     const isTooNear = metres < NEAREST_BASE_M[flight.category];
     // where none is enough, a late hour that somebody gave for one, they are worth what they usually are

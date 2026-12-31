@@ -7,6 +7,7 @@ import { followObjective } from '../follow.js';
 import { followPads } from '../landings.js';
 import { followShips } from '../decks.js';
 import { followRescues } from '../rescue.js';
+import { followLinks } from '../datalink.js';
 import { requireHeld } from '../locks.js';
 import { holdHours, withRoom } from '../team-hours.js';
 import { requireWritable } from '../foreign.js';
@@ -20,6 +21,8 @@ import { addFlight } from './flight.js';
 import { setPayload, setTask } from './payload.js';
 import { addTask, changeTask, moveTask, removeTask, setAiOption } from './jobs.js';
 import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
+import { addEscort, addSupport, setSupport } from './support.js';
+import { setRefuelling } from './refuel.js';
 import { setStart } from './start.js';
 import { addFarp } from './farp.js';
 import { setAirbase } from './airbases.js';
@@ -172,6 +175,10 @@ const registry = new Map(
     setShip,
     setRescue,
     turnIntoWind,
+    addSupport,
+    setSupport,
+    addEscort,
+    setRefuelling,
     setStart,
     setRoute,
     addWaypoint,
@@ -217,6 +224,12 @@ function aboard(ctx, { state, changed }) {
  * has its own.
  */
 function withFollowers(ctx, op, result) {
+  const followed = withMoves(ctx, op, result),
+    state = followLinks(ctx.state, followed.state);
+  return state === followed.state ? followed : { ...followed, state };
+}
+
+function withMoves(ctx, op, result) {
   const { state: landed, landing } = result.state === ctx.state ? { ...result, landing: [] } : aboard(ctx, result),
     { state, followed } = followObjective(ctx, ctx.state, landed, result.changed),
     flights = followed.map(({ groupId }) => ({ kind: 'group', id: groupId }));

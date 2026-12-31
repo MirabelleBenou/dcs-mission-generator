@@ -1,10 +1,8 @@
 /**
- * The map. This file and rp_ground.js are the only ones that touch the Route Planner of DCS Mission Plan, which the page is built on: its
- * names are listed below, the build stops if one of them is gone, and no other file uses them. What is exported speaks our own words and
- * units (ARCHITECTURE.md, section 3).
- *
- * The Route Planner runs before this script and starts when the document is ready. Its functions call each other by their global names,
- * so giving one of these names a new function is how the page hears of a change.
+ * The map. This file, rp_ground.js and rp_lists.js are the only ones that touch the Route Planner of DCS Mission Plan, which the page is
+ * built on: its names are listed below, the build stops if one of them is gone, and no other file uses them. What is exported speaks our
+ * own words and units (ARCHITECTURE.md, section 3).  The Route Planner runs before this script and starts when the document is ready. Its
+ * functions call each other by their global names, so giving one of these names a new function is how the page hears of a change.
  */
 
 /* global RPMM, L, I18N, TM_PARAMS, tapMode, llToDcs, setTapMode, addPoint, addRef, setLang, uiThemeWatch, askConfirm, symRender,
@@ -12,12 +10,15 @@
    syncControls, DR, cfFmtNm, cfFiche, decimal, drAfterLayers, drApply, drCopyLayer, drRenderSheet, drSel, drSheetHtml, drUpdateDesc,
    drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
    thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
-   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SR_MIN, SR_ROWS, srItems, srNorm, srSearch, tbmShow, SP, spFull,
-   UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow */
+   profMeta, profNavSig, profRender, profSetH, profSync, profTile, SP, spFull,
+   UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow, PUBLIC_TILES */
 
 import { PROJECTIONS } from '../export/projection.js';
 import { lendRoute } from './map/profile_lent.js';
 import { sortTheatres } from './map/theatre_list.js';
+
+/** Where the host of the suite serves the plans of the airfields. */
+export const plansAddress = () => `${PUBLIC_TILES}plans/`;
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
@@ -85,38 +86,6 @@ function keepWhatWorks() {
   loadDisplay = () => {
     innerLoad();
     Object.assign(DISP, { refs: true, cf: true });          // or the menu would say for ever that something is not as usual
-  };
-}
-
-/**
- * Every list of the page that has a search, and the search of the map, answer by our rule; what answers best is the one that Enter takes.
- * @typedef {{ label: string, group: string|null, value: string }} Option
- * @param {{ rank: (query: string, texts: string[]) => number[], textOf: (option: Option) => string,
- *   noOption: (options: Option[]) => string }} by  `rank`: Infinity for what does not answer; `noOption`: what is said when none does
- */
-export function searchBy({ rank, textOf, noOption }) {
-  const showAll = tbmShow;
-  tbmShow = list => {
-    const query = list.q?.value.trim();
-    if (!query) return showAll(list);
-    const options = [...list.sel.options].map(({ label, value }, i) => ({ label, value, group: list.grp[i] }));
-    const isKept = i => list.lis[i].hasAttribute('data-keep');
-    const ranks = rank(query, options.map(textOf)).map((one, i) => (
-      isKept(i) || options[i].value === '' || (list.cat && options[i].group && options[i].group !== list.cat) ? Infinity : one));
-    list.lis.forEach((line, i) => line.classList.toggle('tbm-off', !isKept(i) && ranks[i] === Infinity));
-    list.heads.forEach(({ li, from, to }) => li.classList.toggle('tbm-off', list.lis.slice(from, to + 1)
-      .every(line => line.classList.contains('tbm-off'))));
-    const best = Math.min(...ranks), n = ranks.filter(one => one < Infinity).length;
-    if (!n) list.empty = noOption(options.filter(({ value }) => value !== ''));
-    return { q: query, n, first: n ? ranks.indexOf(best) : -1 };
-  };
-  srSearch = query => {
-    if (query.trim().length < SR_MIN) return null;
-    const places = srItems(), ranks = rank(query, places.map(({ name }) => name)), typed = srNorm(query).trim();
-    const byName = new Intl.Collator(language()).compare, isAhead = ({ nn }) => Number(!nn.startsWith(typed));
-    const all = places.map((place, i) => ({ ...place, rank: ranks[i] })).filter(place => place.rank < Infinity);
-    if (!all.length) I18N[language()]['sr.none'] = noOption(places.map(({ name }) => ({ label: name, group: null, value: name })));
-    return all.sort((a, b) => a.rank - b.rank || isAhead(a) - isAhead(b) || a.kind - b.kind || byName(a.name, b.name)).slice(0, SR_ROWS);
   };
 }
 

@@ -256,9 +256,21 @@ def names_on(mission):
     return [re.sub(r'^[A-Z] · ', '', text) for text in tags(mission)]
 
 
+def come_closer(mission):
+    """One step closer to the base: from so far that the fighters of the enemy are in view too, a flight only says its letter."""
+    page = mission.page
+    page.wait_for_timeout(400)
+    base = page.locator('#map .mg-tag', has_text='+ 3 groupes').bounding_box()
+    page.mouse.move(base['x'] - 20, base['y'] + base['height'] / 2)
+    page.mouse.wheel(0, -120)
+    page.locator('#map .mg-tag > span', has_text=' · FLT-01').wait_for()
+    page.wait_for_timeout(400)
+
+
 def test_the_letter_of_a_flight_is_the_same_everywhere(online):
     mission = online().with_terrain()
     draw_together(mission)
+    come_closer(mission)
     letters = {name: letter for letter, name in (text.split(' · ') for text in tags(mission) if ' · FLT-' in text)}
     assert sorted(letters.values()) == ['A', 'B', 'C', 'D']
     assert letters[main_flight(mission)] == 'A'                        # that of the players
@@ -282,6 +294,7 @@ def test_one_flight_says_its_points_and_the_route_of_each_other_one_bears_its_na
     mission = online().with_terrain()
     page = mission.page
     draw_together(mission)
+    come_closer(mission)
     flights = {lines(mission).nth(i).locator('b').inner_text() for i in range(4)}
     main = main_flight(mission)
     for chosen in (None, *sorted(flights)):

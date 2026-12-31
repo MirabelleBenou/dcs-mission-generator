@@ -1,7 +1,7 @@
 /** What is of ships alone: their radio and their beacons, the helicopter that guards them, their deck into the wind. */
 import { assign, fromJS, get, setIn } from '../lua.js';
 import { CALM_KMH, openLeg, speedIntoWind, windAtSea } from '../deck-wind.js';
-import { findGroup, findUnit, freeName, mapUnits, saveGroup, usedNames } from '../edit.js';
+import { asUntouched, findGroup, findUnit, freeName, mapUnits, saveGroup, usedNames } from '../edit.js';
 import { deedOf, entriesOf, withEntries } from '../entries.js';
 import { offset } from '../geo.js';
 import { pointsOf, putRoute, waypoint } from '../route.js';
@@ -65,7 +65,9 @@ export const setRescue = defineOp({
   summary:
     'Puts a helicopter in the air beside a ship, to pick up those who fall in the sea, or takes it away. It flies the route of the ship, ' +
     'and goes on doing so when that one changes.',
-  input: fields({ unitId: ID, on: YES_NO, 'type?': NAME, 'name?': NAME }),
+  input: fields({
+    unitId: ID, on: YES_NO, 'type?': NAME, 'name?': NAME, 'byDraw?': YES_NO,
+  }),
   refuses: [
     REFUSALS.notFound,
     REFUSALS.outside,
@@ -73,7 +75,7 @@ export const setRescue = defineOp({
     { code: 'NO_RESCUE_TYPE', when: 'this country has no such helicopter in that year, or not that one; `types` gives those that it has' },
   ],
   returns: { groupId: 'id of the helicopter, or null' },
-  run(ctx, { unitId, on, type, name = 'Plane guard' }) {
+  run(ctx, { unitId, on, type, name = 'Plane guard', byDraw = false }) {
     const { side, country } = shipOf(ctx.state, unitId),
       now = rescueOf(ctx.state, unitId);
     const types = rescueTypesFor(ctx.state, ctx.tables, unitId),
@@ -92,7 +94,9 @@ export const setRescue = defineOp({
     });
     const state = withStation(ctx, flight.state, flight.groupId, unitId),
       gone = now === null ? [] : [{ kind: 'group', id: now }];
-    return { state, changed: [{ kind: 'group', id: flight.groupId }, ...gone], warnings: [], groupId: flight.groupId };
+    // the helicopter of a draw is not one that the user put by hand
+    const changed = [{ kind: 'group', id: flight.groupId }, ...gone];
+    return { state: byDraw ? asUntouched(ctx.state, state) : state, changed, warnings: [], groupId: flight.groupId };
   },
 });
 

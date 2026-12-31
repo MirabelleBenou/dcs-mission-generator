@@ -1,13 +1,14 @@
 /** What the others of a team go for, where each has its place and by which way: around the main flights, never on their axis. */
 
+import { withClimb } from './climb.js';
 import { distance, headingTo, lengthInCircle, offset, pathLength } from '../core/geo.js';
 import { rangeOf } from '../core/budget.js';
 import { hasRadar } from '../core/job-roles.js';
 import { LOOP } from '../core/limits.js';
 import { SILENT_AFTER_S, circleOf, entersAtS, isLongArm, underFire } from '../core/threats.js';
 import { angleBetween } from './geometry.js';
-import { needOf } from './flights.js';
-import { COME_AFTER, beforeMin, wayWith } from './hours.js';
+import { isBackToShip, needOf } from './flights.js';
+import { COME_AFTER, beforeMin, flyingS, wayWith } from './hours.js';
 import { elsewhere, isKept, toldTarget, withOwnWay } from './kept.js';
 import { longestWayM } from '../core/session.js';
 import { canFollow } from './team.js';
@@ -52,7 +53,7 @@ export function routeOthers(random, world, scene, { main, forces, circles }) {
   const context = { world, scene, circles, axisDeg, main, done: [], targets };
   const refused = [];
   const add = (planned) => {
-    context.done.push(planned.flight);
+    context.done.push(withClimb(planned.flight));
     const { flight: { type }, code, params } = planned;
     if (code) refused.push({ role: 'flight', code, params: { type, ...params } });
   };
@@ -120,25 +121,28 @@ export function oneAfterTheOther(flights, place) {
  * The same way to the side, on the one where less reaches it, and where none of those before it goes; the same way when the map ends there,
  * or the coast begins: `right`, how far to the right, is 0 then.
  */
-function aside({ route, category, kmh }, rank, { circles, terrain }, taken) {
-  const { points } = route;
+function aside(flight, rank, { circles, terrain }, taken) {
+  const { route, category, kmh } = flight, { points } = route;
   const key = points.findIndex((p) => p.name === 'OBJ');
   const metres = Math.ceil(rank / 2) * NEXT.asideM * (rank % 2 ? 1 : -1);
   const isMoved = (i) => i > 0 && i < points.length - 1 && i !== key;
   const isGood = (moved) => moved.every((p) => terrain.ground(p) !== 'outside')
-    && (category === 'plane' || terrain.ground(moved[key - 1]) !== 'water');
+    && (category === 'plane' || isBackToShip(flight) || terrain.ground(moved[key - 1]) !== 'water');
   const costOf = ({ ipSafe, exitSafe, avoidableM }) => (ipSafe ? 0 : 1) + (exitSafe ? 0 : 1) + avoidableM / CONCERNS_M;
   const movedBy = (right) => points.map((p, i) => (
     isMoved(i) ? { ...p, ...offset(p, headingTo(points[i - 1], points[i + 1]), 0, right) } : p));
-  const ways = [metres, -metres].map((right) => ({ right, moved: movedBy(right) })).filter(({ moved }) => isGood(moved))
-    .map(({ right, moved }) => {
+  // where the other side is the sea, further out on the same one rather than on top of somebody
+  const ways = [metres, -metres, 3 * metres, -3 * metres].map((right) => ({ right, moved: movedBy(right) }))
+    .filter(({ moved }) => isGood(moved)).map(({ right, moved }) => {
       const minutesFor = (some) => pathLength(some) / 1000 / kmh * 60, { x, y } = moved[key - 1];
       const measured = { lengthM: pathLength(moved), minutes: minutesFor(moved), minutesToObjective: minutesFor(moved.slice(0, key + 1)) };
       return { right, route: { ...route, points: moved, ip: { x, y }, arrivalDeg: headingTo(moved[key], moved[key - 1]), ...measured,
         ...safetyOf({ points: moved, key }, circles) } };
     });
   const isTaken = ({ right }) => Number(taken.has(right));
-  return ways.sort((a, b) => isTaken(a) - isTaken(b) || costOf(a.route) - costOf(b.route))[0] ?? { right: 0, route };
+  const isFar = ({ right }) => Number(Math.abs(right) > Math.abs(metres));
+  const isWorse = (a, b) => isTaken(a) - isTaken(b) || isFar(a) - isFar(b) || costOf(a.route) - costOf(b.route);
+  return ways.sort(isWorse)[0] ?? { right: 0, route };
 }
 
 /** The key of a route over a place is that place; what leaves it is the next point. */
@@ -345,12 +349,12 @@ function axesFor(place, { base }, { axisDeg, scene, done }) {
   return [alone, free, all].find((some) => some.length);
 }
 
-/** Every place of a broken line flown at a pace, with its second from H. */
-function placesOn(points, startS, metresPerS) {
+/** Every place of a broken line flown at a pace, or at that of each of its legs, with its second from H. */
+function placesOn(points, startS, kmh) {
   let s = startS;
   return points.slice(1).flatMap((p, i) => {
     const from = points[i];
-    const metres = distance(from, p);
+    const metres = distance(from, p), metresPerS = (p.kmh ?? kmh) / 3.6;
     const count = Math.max(1, Math.ceil(metres / NEAR.stepM));
     const places = Array.from({ length: count }, (_, k) => (
       { x: from.x + (p.x - from.x) * k / count, y: from.y + (p.y - from.y) * k / count, s: s + metres * k / count / metresPerS }));
@@ -360,17 +364,17 @@ function placesOn(points, startS, metresPerS) {
 }
 
 /** Where a main flight is, from its take-off to its landing. */
-function trackOf({ route: { points, key }, kmh, afterS = 0 }) {
-  const metresPerS = kmh / 3.6;
-  return placesOn(points, afterS - pathLength(points.slice(0, key + 1)) / metresPerS, metresPerS);
+function trackOf({ route, kmh, afterS = 0 }) {
+  return placesOn(route.points, afterS - flyingS({ route, kmh }, 0, route.key), kmh);
 }
 
 /** How many times a plane that dives passes over these places, or a few minutes before or after somebody is there. */
 function passesClose({ wayIn, wayOut, kmh, overS }, places) {
   if (!places.length) return 0;
-  const metresPerS = kmh / 3.6;
-  const target = wayOut[0];
-  const track = [...placesOn(wayIn, overS - pathLength(wayIn) / metresPerS, metresPerS), ...placesOn(wayOut, overS, metresPerS)];
+  const target = wayOut[0], over = wayIn.length - 1;
+  // it climbs first, as its route will say
+  const { route } = withClimb({ category: 'plane', part: 'attack', kmh, route: { points: wayIn, key: over } });
+  const track = [...placesOn(route.points, overS - flyingS({ route, kmh }, 0, over), kmh), ...placesOn(wayOut, overS, kmh)];
   return track.reduce((sum, p) => {
     const metres = distance(p, target);
     if (metres > NEAR.divesWithinM) return sum;

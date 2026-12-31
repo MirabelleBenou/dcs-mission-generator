@@ -94,5 +94,6 @@ test('a long list is cut, and says how many are left', () => {
   for (let i = 0; i < 14; i++) m.flight('blue', `RHINO ${i}`, 'F-4E-45MC', 1, OVER, { player: false, base: 38, task: 'CAP' });
   const lines = linesOf(m.state);
   assert.equal(lines.filter((line) => line.startsWith('RHINO')).length, 12);
-  assert.equal(lines.at(-1), '2 autres vols de l’IA sont dans la mission.');
+  assert.equal(lines.at(-2), '2 autres vols de l’IA sont dans la mission.');
+  assert.match(lines.at(-1), /pylônes\.$/); // the helicopters of the players fly low
 });

@@ -34,7 +34,10 @@ test('an hour leaves 105 km to a helicopter, an hour and a half 195, and no sess
   const hind = { category: 'helicopter', cruiseKmh: 220 };
   assert.deepEqual([60, 90, 120, 360].map((minutes) => longestWayM(hind, minutes)), [105000, 195000, 220000, 220000]);
   assert.equal(longestWayM({ ...hind, cruiseKmh: 300 }, 60), 105000, 'whatever its cruise speed');
-  assert.equal(longestWayM({ category: 'plane', cruiseKmh: 800 }, 60), Math.round(35 * 0.85 * 800 * 1000 / 60));
+  // a plane loses a quarter of the five minutes of its climb
+  assert.equal(longestWayM({ category: 'plane', cruiseKmh: 800 }, 60), Math.round((35 - 5 / 4) * 0.85 * 800 * 1000 / 60));
+  assert.equal(longestWayM({ ...hind, type: 'Mi-24P', count: 4 }, 60), 96000, 'four take three minutes more to leave');
+  assert.equal(longestWayM({ ...hind, type: 'Mi-8MT', count: 2 }, 60), 87000, 'and two Mi-8MT, six');
   assert.equal(longestWayM({ category: 'plane', cruiseKmh: 800 }, 240), 700000);
   assert.deepEqual([105000, 106000, 220000, 221000].map((lengthM) => neededMin(hind, lengthM)), [60, 65, 100, null]);
 });

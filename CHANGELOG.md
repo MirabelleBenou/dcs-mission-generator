@@ -13,6 +13,152 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.9.0 — 2026-12-31
+
+Leave from a ship, choose your stand on the plan, and put any aircraft of DCS on the map.
+
+Placing by hand, the stand plan and the escort:
+
+- The number and the formation of the unit tool are kept for vehicles and for ships apart: a ship goes by one. An aircraft found by the
+  search goes to the side that usually has it.
+- The stand plan opens with free stands in sight; when none is left, it says so instead of asking for a touch.
+- A ship with a single platform refuses more helicopters than it holds; a helicopter that nobody saw DCS put on a ship is said when placed.
+- The escort of a radar aircraft or of a tanker is chosen first among the fighters that a draw puts on air patrol, of its country and then
+  of its allies.
+- A draw where nobody refuels says it as a note; the years of radar aircraft and tankers are known to the check of the material.
+- "Nothing found" is not shown above suggestions; "who can refuel here" keeps its title when there is nobody.
+
+The Persian Gulf, the fourth map with its ground:
+
+- 6 MB to download once: 51,700 km of roads, 1,200 km of railways, 344 bridges, 73,900 buildings, the towns, the water,
+  the slopes, the altitude, and the 1,289 stands of its 29 airfields. The generator draws there in its four genres, for both sides. There
+  is no front line and no wood.
+- Its roads are known within 120 km of an airfield, on both shores, around Shiraz and on the islands. Around Bandar-e-Jask, south of Liwa,
+  north of Kerman and between Shiraz and Lar the page has the ground, the water and the slopes, says that no road is known, and draws no
+  objective.
+- Two of its airfields, Bandar-e-Jask and Tunb Kochak, have their stands but no runway that we could measure: the generator sends no plane
+  there.
+- The places of the Persian Gulf are named after OpenStreetMap (ODbL), where DCS has houses: nobody can read the names that its own map
+  draws.
+- Around an island, a helicopter comes over the water when there is no ground to come over: it went straight in and home by the same way.
+- On every map, the road or the water between the two forces of a close support is looked for between their vehicles too, and not only
+  between the two places that were drawn.
+- Nothing drawn on this map has been opened in DCS yet.
+
+Leaving from a ship:
+
+- The base of a flight, in the order, has three buttons: airfields, ships, pads. The ships of the mission come first, with the places
+  left for this aircraft; then **a ship that the draw puts**: the carrier or the amphibious ship of the year and of the side, alone or
+  with its escort, with or without a rescue helicopter. The draw puts it at sea, behind the front line, out of reach of the defences,
+  20 to 80 km from the objective for helicopters and 80 to 250 km for planes, and it sails to and fro along the coast for the whole
+  session. The briefing tells it, it goes away at the next draw unless it is locked, and a training keeps it. When there is no such sea,
+  the mission is drawn from an airfield and says why.
+- **The year forbids no ship.** Below those of the year and of the side, "Of another time or of another country" has every deck where the
+  aircraft was seen to stand, with its years. The draw puts the one that is chosen, for the side of the players, and says that it is of
+  another time. By itself, it still takes those of the year.
+- **15 km from every coast, on the whole way**, islands included, and for the escorts too: the page reads the map square by square. Where
+  there is less room, the ship goes a shorter way. The distance to the nearest land that the sheet says is measured the same way.
+- **The rescue helicopter keeps 150 m from every hull**, at every second and through every turn, of a ship that the draw puts or of one
+  put by hand. It used to cross the deck each time that the ship turned back. The sheet of the ship says between which distances it
+  flies, and says it when the turns or the ships are too tight. A ship of a draw turns back in two corners. A ship told to go round has
+  its helicopter go round with it.
+- A pad of the mission can be the base of a flight of helicopters.
+- **The plan of the deck**: a flight that starts from a ship has the button « Plan » too, for the ten decks that DCS Airfield Charts has
+  drawn. The bow is up; a touch gives a numbered place to an aircraft; a place without a number is where DCS puts the next ones.
+- With the tool of the flights and an aircraft that goes on ships, those that take it stand out on the map, with the places left.
+- **What DCS did with decks** (31 December 2026) is in the tables. A Mi-24P was never put on an Essex, on a Type 071, nor on any of the
+  nineteen pads of frigates and other ships: it is refused there, by hand and in a draw, and the checks say it of a mission that was
+  opened. A helicopter that nobody tried on a ship can be put there, with a line in the checks; the draw does not do it by itself.
+- The F-14A-135-GR early, the F-14A-95-GR and the F-14B(U) go on the carriers with a catapult, as the two other F-14 do.
+- The way back to a ship keeps away from the way out, up to where the landing is written.
+- The places of a deck are counted as DCS was seen to use them, helicopters and planes apart: six Mi-24P at least on a Tarawa, where the
+  page counted four aircraft of any sort. Their numbers are not the same places either: both sorts now have their own. A number that
+  a deck does not have for a type is said by the checks.
+
+Radar aircraft and tankers in the generator:
+
+- "Other AI flights" has two boxes, "Radar aircraft" and "Tanker". The draw puts them on the side of the players, more than 80 km from the
+  known enemy and out of reach of its defences, in a circuit along the front, in place as the mission starts. Each box says which type of
+  the year and of the country comes; when the year has none, the nearest one does, and it is said. The tanker has a boom or a basket for the flights of the mission; there are two when
+  both are needed. They go away with the next draw unless somebody holds them, and the enemy's briefing knows nothing of them.
+- When a flight goes beyond its fuel, a button adds a tanker to the same draw: nothing else moves.
+- The route of a plane that a tanker of its side can serve has a box, "Go by the tanker". Once ticked, the route goes along its circuit
+  (points `AAR` and `AAR-2`) with the refuelling task, and the hours follow. The next draw leaves such a flight its tanker.
+- The tool of the flights puts a tanker or a radar aircraft of the AI in a circuit, as the templates do: they used to leave at 1,000 m
+  without one, and two tankers had the same TACAN channel.
+
+Choosing a stand on the plan of the airfield:
+
+- A flight that starts on a parking has a button « Plan » for its airfield and for each aircraft. The plan, from DCS Airfield Charts,
+  shows the stands of the aircraft, of its flight, the free ones that fit, and who has the others. A touch takes a stand, in one step of
+  undo; a button parks the rest of the flight beside it. Without a plan or without network, the stands are shown alone.
+- Two stands of an airfield that have the same name can now be told apart.
+
+Choosing quickly, with a finger:
+
+- Buttons of categories stand above the long lists: units, buildings, aircraft, bases, weapons, templates. Vehicles that had only their
+  identifier take the name that DCS gives them.
+- The preview in 3D of a flotilla shows all of it, on the sea, with the names of its ships.
+- The tool of the flights puts a flight of players or of the AI. For the AI it offers every type: tankers, radar aircraft, bombers,
+  transports, drones. A flight that its base has no room for starts in the air.
+- The search of the units says which tool puts an aircraft, and the names that players use find the right type.
+
+Smaller things:
+
+- On a road that turns back on itself, two vehicles of a column could stand 6 m from each other: another road is taken.
+- Aircraft that no player flies are shown under a readable name (KC-135 MPRS, not KC135MPRS); their type in DCS is still found by a search.
+- In a window wider than tall, the plan of an airfield or of a deck takes all the height.
+- The helicopter that a draw puts beside a ship is no longer listed as put by hand.
+- In 3D, the helicopters of a deck that has a plan stand on its places.
+- A helicopter may ask the draw for other ships, alone, such as HMS Invincible.
+- Once a flight goes by the tanker, the fuel warning says so.
+- A value typed on the card of a tanker is no longer changed by the card being written again.
+- Words: a ship is called by its family; the other ships each say why they are one; names in place of DCS identifiers; a name for each
+  sort of a battery in 3D; a long name of map is cut on a narrow window.
+
+### Added
+- **Helicopters leave from ships in the generator.** Any ship with a deck can be chosen as the base of a flight of helicopters, as long as
+  it has a place for each; its places are shown. By itself, the draw takes one only when it is made for helicopters, within 60 km of the
+  objective, and when nobody else uses it. The route is above the sea over water, and brings them back to where the ship will be (point
+  `SHIP`), which the briefing says.
+- The task "close support" of a flight has a distance, as "engage targets" has: how far from its way it goes for what it sees.
+
+### Changed: what DCS World did with our missions on 31 December 2026
+
+Corrected, not yet seen again in DCS:
+
+- **Close support**: three quarters of the pairs of the two forces see each other, on the relief that the page knows. In the mission that was played, a crest that our heights showed kept them
+  from it, and nobody fired for twelve minutes. Every close support draws another place; the search is longer, and goes 32 km from a place
+  that is asked, instead of 20.
+- **Columns** are reckoned at nine tenths of the speed that is written, a force across the fields at eight: they were 1 to 4 minutes late at
+  the meeting, and the tanks 8.
+- **Engines**: four helicopters have 13 minutes before the wheels leave the ground, the type that took the longest 16 for two, instead of 10
+  for all.
+- **Planes** have the time to climb: the legs of their climb are flown slower, and their hours follow.
+- **A support that the AI flies stays with its target**: it hunts nothing further than 2 km from its way.
+- A site of missiles that would look away from the way that is flown is placed again.
+- Bombing a runway is written as the one script that was seen to drop its bombs: all of them, once. The task says it has not been seen yet.
+- The rescue helicopter has two points at each corner of its ship, one for each heading, at 60 m above the sea; its card says how far it may
+  be after a turn.
+- A temperature out of the bounds of the season is said, with the value to set, on Syria; on the other maps the page says it does not know
+  them.
+- The two types of fighter that use Link 16 have it (numbers, wingmen, channels) without a trip through the DCS editor.
+- The heading of an aircraft is written between -π and π, as the editor writes it.
+- The briefing warns of power lines when players fly under 150 m.
+- Tasks of the AI seen done in DCS are no longer marked as never seen; the warning of a crowded deck says what DCS did.
+
+Radar aircraft and tankers. None of it has been seen in DCS yet:
+
+- « Air support » in the window of the templates: one tap on the map puts a radar aircraft or a tanker, already going round along the front;
+  a second one shows the other end of its circuit. The aircraft is one of the year and of the side; it may also leave from an airfield.
+- A section « Circuit » on the card of such a flight, whoever made it: axis, length, height, indicated speed, callsign, frequency, TACAN of
+  the tanker, data link, « Invulnerable », « Invisible to the AI », and an escort in one button. A file that is opened is not written again
+  until you change something.
+- The card of a tanker says which flights of its side can take fuel from it, boom or basket, and which could not stay behind it. Two checks
+  warn of a flight that is told to refuel and has no tanker for it, or none that flies at a speed it holds. This comes from what is known
+  of the aircraft, not from DCS, which does not say it; what we do not know is said.
+- The briefing, the packages, the work file, the layers and the map have them, for their own side only.
+
 ## MG-V0.8.0 — 2026-12-31
 
 - In the 3D view, a finger on a name, the scale or a mark counts as a finger on the view, so two fingers slide and zoom wherever they are;

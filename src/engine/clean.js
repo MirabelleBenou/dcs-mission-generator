@@ -4,6 +4,8 @@
  */
 
 import { runOperation } from '../core/ops/registry.js';
+import { tankerOf } from '../core/refuel-point.js';
+import { guardsOf } from '../core/rescue.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
 import { isRouteOurs, isStartOurs } from './flights.js';
 import { partIn } from './tuning.js';
@@ -29,6 +31,9 @@ export function heldSites(state, isNamed = () => false) {
   const isStaying = (g) => held.has(siteOf(g)) && !isRouteOurs(g, routes.find((r) => r.groupId === g.id));
   const standsOn = drawn.filter((g) => g.route[0]?.padUnitId && isStaying(g)).map((g) => g.route[0].padUnitId);
   drawn.filter((g) => g.units.some(({ id }) => standsOn.includes(id))).forEach((g) => held.add(siteOf(g)));
+  // one whose way goes by a tanker keeps the tanker
+  drawn.filter((g) => g.category === 'plane' && isStaying(g)).map((g) => tankerOf(state, g)).filter((g) => g && isDrawn(g))
+    .forEach((g) => held.add(siteOf(g)));
   return held;
 }
 
@@ -39,7 +44,7 @@ export function heldSites(state, isNamed = () => false) {
  * @param {object} order a read order
  * @param {{ terrain: object, tables: object }} context
  * @returns {{ state: object, removals: { op: string, input: object }[], kept: object[], objective: object, last: object,
- *             heldSides: object[], signals: object[] }}
+ *             fromSunk: object[], heldSides: object[], signals: object[] }}
  *   state: the mission without what goes away; removals: the operations that take it away; kept: the groups of earlier draws that stay;
  *   objective: that of the order, or the last one when its site stays; last: what the last draw noted; heldSides: of the airfields that it
  *   gave to a side, those that stay as they are: somebody changed them, or a flight stays there; signals: the smoke of the sites that stay
@@ -53,8 +58,10 @@ export function clearLastDraw(state, order, { terrain, tables }) {
   const kept = drawn.filter((g) => keptSites.has(siteOf(g)));
   const objective = objectiveOf(state, order, kept);
 
+  const leaving = drawn.filter((g) => !keptSites.has(siteOf(g)));
+  const sunk = leaving.filter((g) => g.category === 'ship').flatMap((g) => g.units.map(({ id }) => id));
   const refs = [
-    ...drawn.filter((g) => !keptSites.has(siteOf(g))).map(({ id }) => ({ kind: 'group', id })),
+    ...[...leaving, ...guardsOf(state, sunk)].map(({ id }) => ({ kind: 'group', id })),
     ...state.meta.targets.filter((t) => t.source === 'generated' && t.id !== objective.targetId).map(({ id }) => ({ kind: 'target', id })),
   ];
   const signals = signalsIn(state, last, tables);
@@ -73,6 +80,8 @@ export function clearLastDraw(state, order, { terrain, tables }) {
   return {
     state: lent.reduce((from, { airbaseId }) => run(from, 'set_airbase', { airbaseId, side: 'neutrals' }), without),
     removals, kept, objective, last,
+    /** The flights whose ship goes away, as they were on it: only what they were says whose their route and their start are. */
+    fromSunk: all.filter((g) => sunk.includes(g.route[0]?.padUnitId)),
     signals: signals.filter((s) => keptSites.has(s.site)),
     heldSides: last.airbases.filter((a) => sides[a.airbaseId] !== undefined && !lent.includes(a)),
   };

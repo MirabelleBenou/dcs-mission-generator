@@ -1,7 +1,8 @@
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 import { draw } from '../../engine/draw.js';
 import { showDraw } from '../map/map.js';
-import { blankMission } from '../../core/blank.js';
+import { kindOfSlot } from '../../engine/names.js';
+import { calledAs } from '../../core/support.js';
 import { createStore } from '../../core/store.js';
 import { hasGround } from '../../core/ground.js';
 import { loadTables } from '../../core/tables.js';
@@ -11,16 +12,16 @@ import { button, message, relabel } from '../kit.js';
 import { localName } from '../names.js';
 import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
-import { theatre, theatreName } from '../rp.js';
+import { theatreName } from '../rp.js';
 import { drawnText } from '../why.js';
-import { USUAL_DATES, engineOrder, flightsThere, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces,
+import { engineOrder, flightsThere, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces,
   withoutPlaces } from './asked.js';
 import { watchDraw } from './drawn.js';
+import { freshMission } from './fresh.js';
 import { orderForm } from './order_form.js';
 import { giveTraining } from '../training.js';
 import { noteTypes, noteUsual, withUsual } from './usual.js';
 
-const DAWN_S = 5 * 3600 + 40 * 60;
 const BUTTON = 'generate';
 
 /**
@@ -33,6 +34,7 @@ const BUTTON = 'generate';
  * @property {() => void} open
  * @property {(groupId: number) => void} another   draws one group of the last draw again
  * @property {() => void} fromPad   draws the last order again, its helicopters leaving from a forward pad
+ * @property {() => void} withTanker   the same draw with a tanker: nothing else moves
  * @property {(difficulty: 'easy' | 'normal' | 'hard') => void} atLevel   the same draw, with less or more to face
  */
 
@@ -125,6 +127,14 @@ export function createGenerator(app, terrain) {
 
   const atLevel = difficulty => whenReady(() => generate({ ...order, ...lastForm(app.store.state), difficulty }));
 
+  const withTanker = () => whenReady(() => {
+    const { tries } = app.store.state.meta.generator, drawn = draws;
+    generate({ ...order, ...lastForm(app.store.state), tanker: true }, tries ?? {});
+    if (draws === drawn) return;
+    const placed = groups(app.store.state).filter(group => isDrawn(group) && kindOfSlot(group.meta.slot ?? '') === 'tanker');
+    message(placed.length ? t('order.tankerAdded', { name: placed.map(calledAs).join(', ') }) : t('order.tankerNone'), { kind: 'done' });
+  });
+
   /** One group of the last draw goes somewhere else; the others stay where they are. */
   function another(groupId) {
     const { tries } = app.store.state.meta.generator, last = lastForm(app.store.state), slot = slotOf(app.store.state, groupId);
@@ -141,6 +151,7 @@ export function createGenerator(app, terrain) {
     another,
     fromPad,
     atLevel,
+    withTanker,
     get isOpen() {
       return isOpen;
     },
@@ -191,8 +202,7 @@ function placed(...asked) {
 /** @returns {string} why nothing was placed, or '' */
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
-  const state = app.store?.state
-    ?? blankMission(tables, { theatre: theatre(), date: partsOf(USUAL_DATES[form.period]), startS: DAWN_S, sides: form.period });
+  const state = app.store?.state ?? freshMission(form.period);
   const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
   const isAsked = !flightsThere(state, form.side).length;
@@ -209,8 +219,6 @@ function place(app, form, tries = {}) {
 
 const composed = ({ side, period, sessionMin, flights, expected, kind }) =>
   ({ ...freshOrder(), side, period, sessionMin, flights, expected, kind });
-
-const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
 
 /** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched its site. */
 export function slotOf(state, groupId) {

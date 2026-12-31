@@ -75,7 +75,7 @@ def countries(tools):
     }
 
 
-def vehicles(tools, study):
+def vehicles(tools, study, pydcs):
     types = read(tools / 'data/country_vehicles.json')['types']
     french = {v['type']: v['nom'] for v in read(study / 'gabarits/annees_service.json')['vehicules']}
     families, modules, table = list_of(types, our.FAMILIES), list_of(types, our.MODULES), {}
@@ -87,8 +87,20 @@ def vehicles(tools, study):
             table[name]['name'] = dict(zip(('fr', 'en'), our.MORE_NAMES[name]))
         if name in modules:
             table[name]['module'] = modules[name]
-    note = 'Families and names are ours; a type without a name goes by the one DCS gives it. module: DCS has the type only with that one.'
+    dcs_names(table, pydcs)
+    note = ('Families are ours, and the names that we give; the others are those of DCS, from pydcs (LGPL-3.0-or-later). module: DCS has '
+            'the type only with that one.')
     return {'note': note, 'types': table}
+
+
+def dcs_names(table, pydcs):
+    """The name of DCS, in pydcs, for the vehicles that have none of ours; without the tags of those who made them, « [CH] »."""
+    sys.path.insert(0, str(pydcs.parent))
+    from dcs.vehicles import vehicle_map
+    for type_, entry in table.items():
+        if 'name' not in entry and type_ in vehicle_map:
+            said = re.sub(r'\s*\[[^\]]*\]', '', vehicle_map[type_].name).strip()
+            entry['name'] = {'fr': said, 'en': said}
 
 
 def radio_bands(plan):
@@ -173,10 +185,16 @@ def aircraft(tools, plan, pydcs):
                     'radios': channels_in_band(mine.get('panel_radio', {}), bands.get(name, {})),
                 }
             )
+        elif name in our.SHOWN_AIRCRAFT:
+            entry['shown'] = our.SHOWN_AIRCRAFT[name]
         table[name] = entry
+    unknown = set(our.SHOWN_AIRCRAFT) - set(table)
+    if unknown:
+        sys.exit('our_words.py: not an aircraft of DCS: %s' % sorted(unknown))
     return {
         'note': 'sizeM: length, width, height. tasks: those that DCS lets the type have, the usual one first. dataLink, beacon: it '
-        'has one. The types that a player can fly have a name, a task, a frequency, the bands of their radios, and the settings and '
+        'has one. shown: the name of a type that no player flies, where that of DCS reads badly. '
+        'The types that a player can fly have a name, a task, a frequency, the bands of their radios, and the settings and '
         'channels of the DCS editor, those out of the bands of their radio brought back into them. From data/ of DCS Mission Plan, '
         'where the sources are named (pydcs, DCS), and from pydcs (LGPL-3.0-or-later).',
         'types': table,
@@ -258,19 +276,19 @@ def theatres(plan, pydcs, retribution):
 def airfields(plan):
     """What the briefing says of an airfield beside its name: read in Mission Plan, that has it from pydcs and from OurAirports."""
     facts, codes = read(plan / 'airfield_facts.json')['theatres'], read(plan / 'airfield_icao.json')['theatres']
-    airports = theatres(plan)['theatres']
+    airports = read(plan / 'data/parkings.json')['theatres']
     table = {}
-    for name, known in airports.items():
+    for name in our.THEATRES:
         by_name = {row[0]: row for row in facts[name]}
         table[name] = {}
-        for number, airfield in known['airports'].items():
+        for number, airfield in sorted((a[0], a[1]) for a in airports[name]):
             _, _, _, runways, radios = by_name[airfield]
             mhz = [hertz / 1e6 for hertz in radios or []]
             tower = [next((f for f in mhz if low <= f < high), None) for low, high in ((108, 174), (225, 400))]
             ways = [re.sub(r'\b(?=\d\D|\d$)', '0', way) for way in runways]
             row = {'icao': codes.get(name, {}).get(airfield), 'runways': ways, 'towerMhz': tower if any(tower) else None}
             if any(row.values()):
-                table[name][number] = {key: value for key, value in row.items() if value}
+                table[name][str(number)] = {key: value for key, value in row.items() if value}
     return {
         'note': 'By map, then by DCS id. icao: the code of today (OurAirports, public domain). runways: both ways of each. '
         'towerMhz: the tower of the DCS mission editor, in VHF then in UHF, both AM; without it, the airfield has none.',
@@ -299,7 +317,7 @@ def main():
     tools, plan, study = args.mission_tools, args.mission_plan, args.study
     tables = {
         'countries': countries(tools),
-        'vehicles': vehicles(tools, study),
+        'vehicles': vehicles(tools, study, args.pydcs),
         'aircraft': aircraft(tools, plan, args.pydcs),
         'statics': statics(study),
         'theatres': theatres(plan, args.pydcs, args.retribution),

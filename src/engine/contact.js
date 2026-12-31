@@ -12,7 +12,7 @@ import { sees } from './heights.js';
 import { readyMin } from './hours.js';
 import { homeGround, isFoughtOnLine } from './line.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
-import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
+import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HELD_SHARE, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
@@ -31,19 +31,21 @@ const PLACE_TRIES = 16;
 /** How much stronger the enemy is. Our crews are those of a normal mission, whatever its own. */
 const STRONGER = { easy: 1.25, normal: 1.4, hard: 1.55 };
 const FRIENDS_LEVEL = 'normal';
-/** How far the force that moves still has to go, how fast it does so across the fields, and from where. */
+/** How far the force that moves still has to go, at what speeds that are written it does so across the fields, and from where. */
 const ADVANCE = { metres: [3000, 9000], usualKmh: 12, kmh: [4, 24], spreadDeg: 60, tries: 24 };
 /** With a front line, from a base that is too far for the session: the fight begins without the players, and it is said. */
 const LONGEST_WAIT_MIN = 45;
 /** Its way there: free ground on each side, no steep slope, and nobody close to its flanks. */
 const LANE = { everyM: 100, halfWidthM: 100, steepestDeg: 20, clearM: 100 };
 /** The two forces see each other when this share of their vehicles do, pair by pair. */
-const SEEN_SHARE = 0.5;
+const SEEN_SHARE = 0.75;
 /** The fight is on when half of the vehicles, pair by pair, are in range of one another. */
 const FIGHT_SHARE = 0.5;
 const FIGHT_STEP_M = 50;
 const HOLDING_SHARE = 0.6;
 const LINE_ROAD_M = 60;
+/** Some water that one meets, and not the corner of a pond: 50 m of it. */
+const WATER = { everyM: 25, inARow: 3 };
 /** The guns of a force that advances wait behind it, not on the line that it goes to. */
 const GUNS_BEHIND_M = 1500;
 
@@ -64,7 +66,7 @@ export function meetFriends(world, random, base) {
       if (!turned || !areInSight(terrain, at.units, turned.units)) continue;
       const line = { ...turned, roadM: site.roadM, template, friends: { ...at, template: friends } };
       const moved = isHolding ? enemyAdvances(world, random, line, base) : friendsAdvance(world, random, line, base);
-      if (moved) return { ...moved, strength };
+      if (moved && keepsApart(world, moved)) return { ...moved, strength };
     }
     return null;
   };
@@ -131,6 +133,18 @@ function friendsAgainst({ means, order, mission }, foes, level) {
   return worth > 0 ? { ...trimmedTo(whole, worth, FRIENDS_LEVEL, tables), threatPoints: 0 } : null;
 }
 
+/** How far to look, and which way, from a place where the enemy may stand: as shares of what `facing` draws. */
+const PROBES = [0, 0.5, 1].flatMap((far) => [0, -0.6, 0.6].map((turn) => ({ far, turn })));
+/**
+ * On a front line, does somebody at this place see any of the ground in front of him, where ours would be? It is asked before a site is
+ * looked for there, which costs much more: hills and woods refuse most of these places.
+ */
+export function seesAcross({ terrain, line }, place) {
+  const heading = headingTo(place, line.nearestTo(place)), [least, most] = APART_M;
+  return PROBES.some(({ far, turn }) => (
+    sees(terrain, place, travel(place, heading + turn * TOWARDS_BASE_DEG, least + (most - least) * far))));
+}
+
 /** A place for the friends in front of the enemy, on the side of the base, with a road or some water between them unless told otherwise. */
 function facing(world, random, site, friends, base, needsLine = true) {
   const { terrain, order, enemy, mission } = world;
@@ -195,6 +209,29 @@ export function lineBetween(terrain, a, b) {
   return between.some((p) => terrain.roads.nearest(p, LINE_ROAD_M)) ? 'road' : null;
 }
 
+/**
+ * Is there still a road or some water between the two where they fight? Their places were drawn before their vehicles were: a pond whose
+ * corner lies between the places may be beside the vehicles. From the middle of the one to that of the other, or to the first vehicle of
+ * whoever comes: he has it at his place. A truck behind them does not count.
+ */
+function keepsApart({ terrain, means: { tables } }, { x, y, units, friends, advance: { by } }) {
+  const forces = [[friends, 'friends'], [{ x, y, units: rolling({ units }, tables).units }, 'enemy']];
+  const middles = forces.map(([force, who]) => middleOf(by === who ? arrived(force.units, force) : force.units));
+  const places = forces.map(([force, who], i) => (by === who ? force : middles[i]));
+  return [middles, places].some((ends) => {
+    const isWet = samplesOf(ends, WATER.everyM).map((p) => terrain.ground(p) === 'water');
+    return isWet.some((_, i) => isWet.slice(i, i + WATER.inARow).filter(Boolean).length === WATER.inARow)
+      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.nearest(p, 2 * LINE_ROAD_M));
+  });
+}
+
+/** A formation keeps its shape on its way, its first vehicle to its place. */
+const arrived = (units, place) => units.map((u) => ({ x: place.x + u.x - units[0].x, y: place.y + u.y - units[0].y }));
+
+const middleOf = (units) => ({
+  x: units.reduce((sum, u) => sum + u.x, 0) / units.length, y: units.reduce((sum, u) => sum + u.y, 0) / units.length,
+});
+
 /** The friends hold, and the enemy comes: its guns wait behind it. */
 function enemyAdvances(world, random, line, base) {
   const { x, y, headingDeg, template, friends } = line;
@@ -226,7 +263,7 @@ function startOf(world, random, roll, place, foe, side, base) {
   const [least, most] = ADVANCE.metres;
   // slower than this, it would be there long before the players
   const waitedMin = world.line && world.isTooFar ? Math.min(minutes, LONGEST_WAIT_MIN) : minutes;
-  const leastToFightM = ADVANCE.kmh[0] / 3.6 * (waitedMin - CONTACT_LEAD_MIN) * 60;
+  const leastToFightM = ADVANCE.kmh[0] * HELD_SHARE.fields / 3.6 * (waitedMin - CONTACT_LEAD_MIN) * 60;
   const wantedM = Math.min(most, Math.max(least, minutes / 60 * ADVANCE.usualKmh * 1000));
   const others = mission.groups.filter((g) => g.side !== side && ['blue', 'red'].includes(g.side) && g.category === 'vehicle');
   for (let i = 0; i < ADVANCE.tries; i++) {
@@ -243,10 +280,9 @@ function startOf(world, random, roll, place, foe, side, base) {
   return null;
 }
 
-/** A formation keeps its shape on its way: once there, a vehicle or two may stand in the edge of a wood, and sees the others from afar. */
+/** Once a formation is there, a vehicle or two may stand in the edge of a wood, and sees the others from afar. */
 function fits(terrain, units, place, foes) {
-  const [lead] = units;
-  const there = units.map((u) => ({ x: place.x + u.x - lead.x, y: place.y + u.y - lead.y }));
+  const there = arrived(units, place);
   const isApart = there.every((p) => foes.every((foe) => distance(p, foe) >= NEAREST_TURNED_M));
   return isApart && there.filter((p) => terrain.ground(p) !== 'free').length <= units.length / 4 && seesEnough(terrain, there, foes);
 }
@@ -271,7 +307,8 @@ export const laneOf = ({ from, to, radiusM }) => ({ line: [from, to], halfWidthM
 export function timeAdvance(objective, arrivalS) {
   const { advance, friends } = objective;
   const [slowest, fastest] = ADVANCE.kmh;
-  const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, advance.fightM / (arrivalS - CONTACT_LEAD_MIN * 60) * 3.6)) * 10) / 10;
+  const heldKmh = advance.fightM / (arrivalS - CONTACT_LEAD_MIN * 60) * 3.6;
+  const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, heldKmh / HELD_SHARE.fields)) * 10) / 10;
   const routeTo = ({ x, y }) => [{ x, y, speedKmh, formation: 'Rank' }];
   return advance.by === 'enemy' ? { ...objective, route: routeTo(objective) }
     : { ...objective, friends: { ...friends, route: routeTo(friends) } };

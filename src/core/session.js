@@ -1,12 +1,12 @@
 /** How far a flight may go in a session. The generator draws by this rule and the checks judge by it: they never contradict each other. */
 
 import { distance, pathLength } from './geo.js';
-import { LOOP, SESSION } from './limits.js';
+import { CLIMB, HELICOPTER_START, LOOP, SESSION } from './limits.js';
 
 const ROUND_MIN = 5;
 
 /**
- * @typedef {{ category: 'plane'|'helicopter', cruiseKmh: number }} Pace
+ * @typedef {{ category: 'plane'|'helicopter', cruiseKmh: number, type?: string, count?: number }} Pace
  */
 
 /**
@@ -14,7 +14,30 @@ const ROUND_MIN = 5;
  * it, its hours are reckoned with it. @param {Pace} pace
  */
 export const paceKmh = ({ category, cruiseKmh }) => Math.round(SESSION[category].kmh ?? SESSION[category].cruiseShare * cruiseKmh);
-const onSiteMin = ({ category }) => SESSION[category].startUpMin + SESSION[category].overMin;
+
+/**
+ * Minutes from a cold start to the wheels of the last aircraft of a flight in the air; those of one or two usual helicopters, or of planes,
+ * when nobody knows who flies.
+ * @param {{ category: 'plane'|'helicopter', type?: string, count?: number }} who
+ */
+export function startUpMinOf({ category, type, count = 1 }) {
+  const { startUpMin } = SESSION[category], { typesMin, asOne, perMoreMin } = HELICOPTER_START;
+  return category === 'plane' ? startUpMin : (typesMin[type] ?? startUpMin) + Math.max(0, count - asOne) * perMoreMin;
+}
+
+/** What a plane loses on the way while it climbs. */
+const climbMin = ({ category }) => (category === 'plane' ? CLIMB.usualM / CLIMB.mPerS / 60 * (1 - CLIMB.paceShare) : 0);
+/**
+ * The pace of a leg on which a plane still climbs, `fromM` after its take-off, to a height that it has not reached; null once it is there.
+ * @param {number} kmh its pace once it is up @param {{ altM: number, legM: number, fromM?: number }} leg
+ */
+export function climbingKmh(kmh, { altM, legM, fromM = 0 }) {
+  const slowKmh = Math.min(kmh, Math.max(CLIMB.leastKmh, kmh * CLIMB.paceShare)),
+    slowM = Math.min(legM, altM / CLIMB.mPerS * slowKmh / 3.6 - fromM);
+  return slowM <= 0 ? null : Math.round(legM / (slowM / slowKmh + (legM - slowM) / kmh));
+}
+
+const onSiteMin = (pace) => startUpMinOf(pace) + SESSION[pace.category].overMin + climbMin(pace);
 
 /**
  * The longest way, there and back, detours included, in metres.
@@ -36,7 +59,11 @@ export const neededMin = (pace, lengthM) => (lengthM > SESSION[pace.category].mo
  * changes nothing to what it can do.
  * @param {{ x: number, y: number, airbaseId?: number|null }[]} route
  */
-export const wayLengthM = (route) => Math.round(pathLength(fromMiddle(route)));
+export const wayLengthM = (route) => Math.round(pathLength(fromMiddle(endsAtShip(route) ? route.slice(0, -1) : route)));
+
+/** The point where a ship will be when its flight is back: the landing after it is written where the ship starts, and nobody goes there. */
+export const SHIP_POINT = 'SHIP';
+const endsAtShip = (route) => route.at(-2)?.name === SHIP_POINT && Number.isInteger(route.at(-1).padUnitId);
 
 /** The route from the middle of its airfield, when it comes back there. */
 export function fromMiddle(route) {
@@ -55,14 +82,16 @@ const AIR_START = 'turningPoint';
  * How long a route takes, in minutes: the one reckoning of it, so that a screen says the same before and after somebody has touched the
  * flight. `flownMin`: every leg at its own speed; what is waited is apart. `groundMin`: from the hour of the start to the wheels up, the
  * engines included; `airMin`: on a racetrack. Nobody waits before a leg that has no fixed hour, and the speed of one that has only an hour
- * is what DCS makes of it: then the next speed says better how fast he flies.
+ * is what DCS makes of it: then the next speed says better how fast he flies. One that is faster than its hour asks for waits, and its
+ * speed is his own: that of a plane that climbs, slower than what follows.
  * @param {import('./views.js').PointView[]} route
  * @returns {{ flownMin: number, groundMin: number, airMin: number }}
  */
 export function timesOf(route) {
   const speedAt = (i) => {
-    const { speedKmh, timeLocked, speedLocked } = route[i];
-    return Math.max(1, speedKmh, timeLocked && !speedLocked ? route[i + 1]?.speedKmh ?? 0 : 0);
+    const { speedKmh, timeLocked, speedLocked, etaS } = route[i], own = Math.max(1, speedKmh);
+    const isOfItsHour = timeLocked && !speedLocked && etaS - route[i - 1].etaS <= distance(route[i - 1], route[i]) * 3.6 / own * WAITS_FROM;
+    return isOfItsHour ? Math.max(own, route[i + 1]?.speedKmh ?? 0) : own;
   };
   const points = fromMiddle(route), waits = { groundMin: 0, airMin: 0 };
   let flownS = 0;
@@ -76,6 +105,7 @@ export function timesOf(route) {
 
 /**
  * Minutes from the start of the mission until a flight is over a place that it has no route to yet.
- * @param {{ startUpMin: number, kmh: number }} who
+ * @param {{ startUpMin: number, kmh: number, category: 'plane'|'helicopter' }} who
  */
-export const comesInMin = ({ startUpMin, kmh }, from, to) => startUpMin + distance(from, to) * LOOP / 1000 / kmh * 60;
+export const comesInMin = ({ startUpMin, kmh, category }, from, to) => startUpMin + climbMin({ category })
+  + distance(from, to) * LOOP / 1000 / kmh * 60;

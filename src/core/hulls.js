@@ -1,5 +1,6 @@
 /** What a type of ship is, from `tables.ships`: its hull, the water that it needs, its deck and who may use it. */
 import { get, list } from './lua.js';
+import { neverStood } from './deck-places.js';
 import { degrees, distance, offset } from './geo.js';
 import { requireGround } from './ground.js';
 import { isAircraft, placeOf } from './kinds.js';
@@ -14,11 +15,14 @@ export const shipInfo = (tables, type) => typeInfo(tables, 'ship', type);
 /** Has this type a deck, or a pad, that some aircraft can use? */
 export const hasDeck = (tables, type) => Boolean(shipInfo(tables, type)?.deck);
 
-/** May this aircraft start from such a ship, and come down on it? A helicopter goes on every deck. */
+/**
+ * May this aircraft start from such a ship, and come down on it? A helicopter goes on every deck but those where DCS put none of its type
+ * when it was tried: it stays in the air behind the ship, for good.
+ */
 export function deckTakes(tables, shipType, category, type) {
   const deck = shipInfo(tables, shipType)?.deck;
   if (!deck || !isAircraft(category)) return false;
-  return category === 'helicopter' || tables.ships.decks[deck].includes(type);
+  return category === 'helicopter' ? !neverStood(tables, shipType, type) : tables.ships.decks[deck].includes(type);
 }
 
 /** Refuses a hull that does not fit in the water, one end after the other: BAD_GROUND, OUTSIDE_THEATRE. */

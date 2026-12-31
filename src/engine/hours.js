@@ -5,7 +5,7 @@
 
 import { distance } from '../core/geo.js';
 import { LOOP, SESSION } from '../core/limits.js';
-import { HOT_START_MIN, comesInMin } from '../core/session.js';
+import { HOT_START_MIN, comesInMin, startUpMinOf } from '../core/session.js';
 import { SILENT_AFTER_S, entersAtS } from '../core/threats.js';
 
 /** Shorter than this, a session leaves nobody the time to wait: the others come nearer to H. */
@@ -42,7 +42,7 @@ export function beforeMin(flight, sessionMin) {
 
 /** Minutes from the start of the mission until H, for one flight to be in its place by then: it has no route yet. */
 export const readyMin = (flight, from, objective, sessionMin) => beforeMin(flight, sessionMin) + (flight.opensS ?? 0) / 60
-  + comesInMin({ startUpMin: SESSION[flight.category].startUpMin, kmh: flight.kmh }, from, objective);
+  + comesInMin({ startUpMin: startUpMinOf(flight), kmh: flight.kmh, category: flight.category }, from, objective);
 
 /** The soonest that a team can be over its objective, from the start of the mission. */
 export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLANE_WAY_MIN + beforeMin({ part: 'cap' }, sessionMin);
@@ -50,8 +50,8 @@ export const soonestTogetherMin = (sessionMin) => SESSION.plane.startUpMin + PLA
 /** Seconds from one place of a route to another, at the pace of the flight, or at that of those that it goes with. */
 export const flyingS = ({ route: { points }, kmh }, from, to) => points.slice(from + 1, to + 1)
   .reduce((sum, p, i) => sum + distance(points[from + i], p) / 1000 / (p.kmh ?? kmh) * HOUR_S, 0);
-const startUpS = ({ category, crew, group }) => (
-  (crew === 'ai' && HOT_START_MIN[group?.route[0]?.type]) || SESSION[category].startUpMin) * 60;
+const startUpS = (flight) => (
+  (flight.crew === 'ai' && HOT_START_MIN[flight.group?.route[0]?.type]) || startUpMinOf(flight)) * 60;
 /** A way there and back that hardly parts is this much longer than the straight line. */
 const LEAST_LOOP = 1.07;
 /** Home so much after the end of the session is still in time. */
@@ -183,7 +183,9 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
     const heldS = heldFromS(flight, atS), wantedS = station && heldS + station.after * 60;
     const untilS = Math.round(!station ? onStationS + flyingS(flight, key, last)
       : Math.max(onStationS, crew === 'ai' ? wantedS : Math.max(heldS + LEAST_AFTER_S, Math.min(wantedS, latestS))));
-    const takeOffS = crew === 'ai' && opensS > 0 ? opensS + startUpS(flight) : Math.round(onStationS - flyingS(flight, 0, key));
+    // as the route has it: the hour of its first point is a whole second, and the leg to it comes before
+    const firstS = Math.round(onStationS - flyingS(flight, 1, key));
+    const takeOffS = crew === 'ai' && opensS > 0 ? opensS + startUpS(flight) : Math.round(firstS - flyingS(flight, 0, 1));
     const overS = part === 'main' ? SESSION[category].overMin * 60 : 0;
     const endS = Math.round(untilS + homeS + overS + (station ? flyingS(flight, key, last) : 0));
     return {

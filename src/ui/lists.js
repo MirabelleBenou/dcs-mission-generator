@@ -15,7 +15,7 @@ function typeOf(value) {
 
 function isUnnamed(value) {
   const tables = loadTables(), type = typeOf(value);
-  return Boolean(type) && !TYPE_LISTS.some(([, list]) => tables[list].types[type]?.name);
+  return Boolean(type) && !TYPE_LISTS.some(([, list]) => tables[list].types[type]?.name ?? tables[list].types[type]?.shown);
 }
 
 /** An option is found by what one reads, by the title above it, and by its type in DCS. */
@@ -62,5 +62,5 @@ function noOption(options) {
   return nothingFound(groups.length ? [labels.slice(0, half), groups, labels.slice(half)] : [labels]);
 }
 
-/** How the lists of the page and the places of the map are searched: for `searchBy` of rp.js. */
+/** How the lists of the page and the places of the map are searched: for `searchBy` of rp_lists.js. */
 export const pageSearch = { rank: (query, texts) => rank(query, texts, language()), textOf: optionText, noOption };

@@ -1,11 +1,14 @@
 /** The lines of the briefing about the flights of the players: the way, the aircraft, the hours, the frequencies. */
+import { SHIP_POINT } from '../core/session.js';
 import { carrierFrequencies } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { baseWindLines } from './briefing_weather.js';
+import { supportFrequencies, supportLines } from './support.js';
 import { legsOf, together } from './legs.js';
 
 const NEAR_BASE_M = 300000;
 const LOW_M = 50;
+const WIRES_M = 150;
 const MOST_WING = 12;
 const ENGINES_OFF = ['parking', 'ground'];
 /** Less than this before the first leg is no time to start anything. */
@@ -18,7 +21,9 @@ const pointsText = (words, points) => words.list(points.map((p) => p.name));
 // ---------------------------------------------------------------- who does what
 
 /** One line for each flight that works with the others, in the order in which they arrive, each followed by its support. */
-export function teamLines({ team, startS }, words) {
+export const teamLines = (picture, words) => [...togetherLines(picture, words), ...supportLines(picture, words)];
+
+function togetherLines({ team, startS }, words) {
   if (!team) return [];
   const { atS, commonMhz, isOld, members } = team,
     // H is told as the hour of those who are over the objective then: when they are late, each has its own and no other
@@ -67,7 +72,8 @@ export function targetText(words, { role, target, aim, atS, isOld }) {
 export function executionLines(picture, words) {
   const { flights } = picture;
   const ways = flights.length ? wayLines(flights, words) : withoutFlights(picture, words);
-  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words)];
+  const wires = flights.some(({ route }) => route.some(isAmongWires)) ? [['execution.wires', words.say('execution.wires')]] : [];
+  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words), ...wires];
 }
 
 function wayLines(flights, words) {
@@ -79,9 +85,21 @@ function wayLines(flights, words) {
     if (legs.attack) lines.push([`execution.${id}.attack`, attackText(words, legs, group.some(({ attacks }) => attacks))]);
     const low = lowText(words, group[0].route);
     if (low) lines.push([`execution.${id}.low`, low]);
-    return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)]];
+    const ship = shipText(words, group[0]);
+    return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)], ...(ship ? [[`execution.${id}.ship`, ship]] : [])];
   });
 }
+
+/** Where the ship will be by then, when the route has a point for it: it has not waited where they left it. */
+function shipText(words, { landsOnPad, route }) {
+  const there = landsOnPad && route.at(-2), start = route[0];
+  if (there?.name !== SHIP_POINT) return null;
+  return words.say('execution.shipMoves', { point: there.name,
+    distance: words.distance(Math.round(distance(start, there) / 1000) * 1000), towards: words.towards(headingTo(start, there)) });
+}
+
+/** Under the height of the pylons, away from where it takes off and lands. */
+const isAmongWires = (p, i) => i > 0 && p.baseId === null && p.altM < WIRES_M;
 
 const isLow = (p) => p.altRef === 'AGL' && p.altM <= LOW_M && p.baseId === null;
 
@@ -275,10 +293,10 @@ function hoursOf(words, { route, landsAt, landsOnPad }, startS) {
 
 // ---------------------------------------------------------------- frequencies
 
-export function frequencyLines({ flights, team, carriers }, words) {
+export function frequencyLines({ flights, team, carriers, support }, words) {
   const isSaid = ({ id }) => team?.members.some((member) => member.id === id),
     tuned = flights.filter((f) => f.frequencyMhz && !isSaid(f));
-  const ships = carrierFrequencies({ carriers }, words);
+  const ships = [...supportFrequencies({ support }, words), ...carrierFrequencies({ carriers }, words)];
   if (!tuned.length && (team || ships.length)) return ships;
   if (!tuned.length) return [['frequencies.none', words.say('frequencies.none')]];
   const told = tuned.map(({ id, name, frequencyMhz, modulation }) => [

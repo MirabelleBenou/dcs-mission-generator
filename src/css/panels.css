@@ -378,3 +378,14 @@ p.mg-label { margin-top: 14px; }
 
 /* a flight that was asked for and has no place */
 .mg-item.mg-unposed { opacity: .65; }
+
+/* The buttons of categories (categories.js): those of the Route Planner; above a list of the page they are a part of the panel */
+.mg-window .mg-cats { position: static; padding: 0; margin: 0; background: transparent; border: 0; color: var(--mg-text); }
+.mg-window .mg-cats .tbm-cat, .mg-window .mg-cats .tbm-cat .c { color: var(--mg-text); }
+.mg-window .mg-cats .tbm-cat { flex: none; border-color: var(--mg-edge); border-radius: var(--mg-radius); }
+.mg-window .mg-cats .tbm-cat[aria-pressed="true"] { border-color: var(--mg-accent); background: var(--mg-chosen); }
+.tbm-cat:disabled { opacity: 0.4; cursor: default; }
+@media (pointer: coarse) { .mg-window .mg-cats .tbm-cat { min-height: 44px; min-width: 44px; } }
+/* where to go for what a list does not hold */
+.mg-elsewhere { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; }
+.mg-elsewhere .tbm-cat { min-height: 44px; }

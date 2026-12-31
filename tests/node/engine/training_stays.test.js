@@ -181,9 +181,13 @@ test('the seed that a training holds does not say where it was drawn from: the c
     let n = 0;
     return () => (n++ < 6 ? same : other)();
   };
-  const [a, b] = ['one', 'two'].map((then) => train(mission, { random: chance(then) }).state);
-  assert.equal(a.meta.generator.order.seed, b.meta.generator.order.seed);
-  assert.ok(away(objectiveOf(a), objectiveOf(b)) > 1000);
+  const [a, ...others] = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+    .map((then) => train(mission, { random: chance(then) }).state);
+  // one that was tried again took another seed; two of the others may meet within a kilometre, by chance: they do not all
+  const alike = others.filter((one) => one.meta.generator.order.seed === a.meta.generator.order.seed);
+  assert.ok(alike.length >= 4, `${alike.length} with the same seed`);
+  const spreadM = Math.max(...alike.map((one) => away(objectiveOf(a), objectiveOf(one))));
+  assert.ok(spreadM > 10000, `the same seed, and places ${Math.round(spreadM)} m apart at the most`);
   assert.match(a.meta.generator.order.seed, /^[2-9A-Z]{4}-[2-9A-Z]{2}$/, 'and nothing says how many times it was tried');
 });
 

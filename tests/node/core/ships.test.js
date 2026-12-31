@@ -151,12 +151,16 @@ test('the helicopter flies beside the ship at its hours, and follows its route w
     const [ship, heli] = [groupOfUnit(box.state, carrier), groupById(box.state, guard)];
     assert.equal(heli.units[0].type, 'UH-60A');
     ship.route.forEach((point, i) => {
-      assert.ok(Math.abs(distance(point, heli.route[i]) - 200) < 1);
-      assert.ok(Math.abs(point.etaS - heli.route[i].etaS) < 0.01, `at point ${i}`);
-      assert.deepEqual([heli.route[i].altM, heli.route[i].altRef], [60, 'AGL']);
+      // on its station at each point at its hour, 160 m behind the stern and off the side; at a corner once more, seconds later
+      const there = heli.route.slice(0, -1).filter((own) => Math.abs(point.etaS - own.etaS) < 1);
+      assert.equal(there.length, 1, `at point ${i}`);
+      assert.ok(Math.abs(distance(point, there[0]) - 382) < 1, `${distance(point, there[0])} m at point ${i}`);
+      const more = heli.route.slice(0, -1).filter((own) => own.etaS - point.etaS >= 1 && own.etaS - point.etaS < 60);
+      assert.equal(more.length, i === 1 ? 1 : 0, `the second at point ${i}`);
     });
+    for (const point of heli.route) assert.deepEqual([point.altM, point.altRef], [60, 'MSL']);
     const from = headingTo(ship.units[0], heli.route[0]) - ship.headingDeg;
-    assert.equal(Math.round((from + 360) % 360), 135);
+    assert.equal(Math.round((from + 360) % 360), 149);
     assert.deepEqual(tasksAt(box.state, guard, heli.route.length - 1).map(({ task }) => task), ['orbit']);
   };
   check();
@@ -352,7 +356,7 @@ test('a rescue helicopter that is put on the deck stays on it when the ship move
       near(first, ship.units[0]);
       assert.equal(heli.route.length, Math.max(route.length, 1) + (route.length ? 3 : 1));
       assert.equal(station.altM, 60);
-      assert.equal(Math.round(distance(station, ship.units[0])), route.length ? 199 : 1500);
+      assert.equal(Math.round(distance(station, ship.units[0])), route.length ? 382 : 1500);
       assert.deepEqual(tasksAt(box.state, guard, heli.route.length - 1).map(({ task }) => task), ['orbit']);
     };
     box.does('set_start', { groupId: guard, start: 'parkingHot', padId: carrier });

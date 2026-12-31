@@ -80,10 +80,10 @@ test('the weaker force is broken later when it is less outweighed; an even one h
   assert.ok(holdsMin(own, own * 1.6) >= 10 && holdsMin(own, own * 6) < 10);
 });
 
-test('two places see each other over flat ground, over a rise that is less than the doubt, and not through a hill', () => {
+test('two places see each other over flat ground, and neither over a rise that we may know badly nor through a hill', () => {
   const over = (heightM) => ({ altitudeM: ({ x }) => (Math.abs(x - 1000) < 200 ? heightM : 0) });
   const [a, b] = [{ x: 0, y: 0 }, { x: 2000, y: 0 }];
-  assert.deepEqual([0, 8, 40].map((heightM) => sees(over(heightM), a, b)), [true, true, false]);
+  assert.deepEqual([-8, 0, 1, 8, 40].map((heightM) => sees(over(heightM), a, b)), [true, true, false, false, false]);
   assert.ok(sees({}, a, b), 'a map without heights hides nothing');
   const behind = (cover) => ({ ...over(0), ground: ({ x }) => (Math.abs(x - 1000) < 60 ? cover : 'free') });
   assert.deepEqual(['forest', 'town', 'water'].map((cover) => sees(behind(cover), a, b)), [false, false, true]);
@@ -113,8 +113,8 @@ test('interdiction: the players meet a column of the user where it will be; one 
   const state = apply(blank(), both, flatland);
   const [rolls, stands] = groups(state);
   const { result: { summary } } = play(genreOf('interdiction', { objective: { groupId: rolls.id } }), flatland, state);
-  const drivenM = summary.meeting.atS * 40 / 3.6;
-  assert.ok(Math.abs(metres(rolls, summary.objective) - drivenM) < 200, 'at 40 km/h from its start');
+  const drivenM = summary.meeting.atS * 0.9 * 40 / 3.6;
+  assert.ok(Math.abs(metres(rolls, summary.objective) - drivenM) < 200, 'at what DCS holds of 40 km/h, from its start');
   assert.deepEqual([summary.end.x, summary.end.y].map(Math.round), [60000, -30000]);
   assert.deepEqual(refusal(genreOf('interdiction', { objective: { groupId: stands.id } }), state),
     { role: 'objective', code: 'NOT_FOR_GENRE', params: { groupId: stands.id } });
@@ -128,7 +128,7 @@ test('interdiction: a column that is at the end of its way before the players is
   assert.equal(summary.success.code, 'DESTROY_OBJECTIVE');
   assert.ok(refused.some((r) => r.code === 'COLUMN_ARRIVES_FIRST'));
   assert.deepEqual([summary.objective.x, summary.objective.y].map(Math.round), [60000, 44000], 'they go where it halts');
-  assert.ok(Math.abs(summary.end.atS - 540) < 2, 'six kilometres at 40 km/h');
+  assert.ok(Math.abs(summary.end.atS - 600) < 2, 'six kilometres at 40 km/h, of which DCS holds nine tenths');
 });
 
 test('interdiction: our troops that stand on every road are not sent the column, and that is said', () => {

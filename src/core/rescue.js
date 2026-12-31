@@ -4,26 +4,26 @@
  * again.
  */
 import { assign, get, setIn } from './lua.js';
-import { distance, headingTo, normalDeg, offset } from './geo.js';
+import { distance, headingTo, offset } from './geo.js';
 import { findGroup, mapUnits, saveGroup } from './edit.js';
 import { command, entriesOf } from './entries.js';
+import { shipInfo } from './hulls.js';
 import { jobOf } from './jobs.js';
 import { KMH } from './kinds.js';
 import { isParked, pointsOf, putRoute, waypoint } from './route.js';
+import { wayBeside } from './rescue-way.js';
 import { shipsThatChanged } from './decks.js';
 import { withGroupMeta } from './state.js';
 import { countryHas } from './tables.js';
-import { clock, groupById, groupOfUnit } from './views.js';
+import { clock, groupById, groupOfUnit, groups } from './views.js';
 import { indexOf } from './walk.js';
 
-/** Two hundred metres away, behind and to the right, sixty metres above the sea. */
-const STATION = { aheadM: -141, rightM: 141 };
 export const RESCUE_ALT_M = 60;
 /** Beside a ship that has stopped it flies a circle, and further, so as not to pass over the deck. */
 const CIRCLE = { rightM: 1500, speedKmh: 90 };
-/** A ship that turns about has no middle way between two legs. */
-const TURNS_ABOUT_DEG = 150;
 const SAME_PLACE_M = 1;
+/** Of a ship that our tables do not know: a large one. */
+const UNKNOWN_HULL_M = [250, 40];
 /** Somebody may have moved a point a little: it is still told as it was. */
 const ON_STATION_M = 50;
 
@@ -45,58 +45,75 @@ export function rescueOf(state, unitId) {
   return found ? Number(found[0]) : null;
 }
 
-/** The heading of the station at each point: halfway between the leg that comes and the one that goes. */
-function headingsOf(places, headingDeg) {
-  const legs = places.slice(1).map((place, i) => headingTo(places[i], place));
-  return places.map((_, i) => {
-    const [came, goes] = [legs[i - 1] ?? legs[i] ?? headingDeg, legs[i] ?? legs[i - 1] ?? headingDeg],
-      by = ((goes - came + 540) % 360) - 180;
-    return Math.abs(by) > TURNS_ABOUT_DEG ? goes : normalDeg(came + by / 2);
+/** Where a ship is sent back to: DCS writes it in the task, or in the command that the task wraps. */
+const wayPointOf = (entry) => get(entry, 'params', 'nWaypointIndx') ?? get(entry, 'params', 'action', 'params', 'nWaypointIndx') ?? null;
+
+/** The hulls of a group as they are seen from one of its ships, that one first. */
+function hullsOf(tables, { units }, unit, headingDeg) {
+  const others = units.filter(({ id }) => id !== unit.id);
+  return [unit, ...others].map((one) => {
+    const [lengthM, widthM] = shipInfo(tables, one.type)?.sizeM ?? UNKNOWN_HULL_M,
+      seen = offset({ x: 0, y: 0 }, -headingDeg, one.x - unit.x, one.y - unit.y);
+    return { aheadM: seen.x, rightM: seen.y, lengthM, widthM };
   });
 }
 
 /**
  * Where the helicopter goes, as points for `waypoint`, and what it does at the end.
- * @returns {{ points: { pos: object, etaS?: number, speedKmh?: number }[], backTo: number | null }}  `backTo`: the ship goes round, and
- *   comes back to this point of its route
+ * @returns {{ points: { pos: object, etaS?: number, speedKmh?: number }[], backTo: number | null, sides: number[], leastM?: number,
+ *   mostM?: number }}  `backTo`: the ship goes round, and the helicopter comes back to this point of its own route; `sides`: those that it
+ *   flies on, 1 to starboard and -1 to port; `leastM`, `mostM`: how near and how far the hull is, by the hours of the mission
  */
-export function rescueWay(state, unitId) {
+export function rescueWay({ state, tables }, unitId) {
   const ship = groupOfUnit(state, unitId),
     unit = ship.units.find(({ id }) => id === unitId),
     [first] = ship.units;
   const route = ship.route
-    .map((point) => ({ ...point, x: point.x + unit.x - first.x, y: point.y + unit.y - first.y }))
+    .map((point) => ({ ...point, x: point.x + unit.x - first.x, y: point.y + unit.y - first.y, atS: point.etaS }))
     .filter((point, i, all) => !i || distance(point, all[i - 1]) >= SAME_PLACE_M);
-  const headings = headingsOf(route, unit.headingDeg);
   if (route.length < 2) {
     const beside = offset(unit, unit.headingDeg, 0, CIRCLE.rightM);
-    return { points: [{ pos: beside, speedKmh: CIRCLE.speedKmh }], backTo: null };
+    return { points: [{ pos: beside, speedKmh: CIRCLE.speedKmh }], backTo: null, sides: [1] };
   }
   const last = entriesOf(pointsOf(findGroup(state, ship.id).table).at(-1)).find((entry) => jobOf(entry, 'ship') === 'switchWaypoint'),
-    backTo = last && route.length === ship.route.length ? get(last, 'params', 'action', 'params', 'nWaypointIndx') : null;
-  const points = route.map((point, i) => ({
-    pos: offset(point, headings[i], STATION.aheadM, STATION.rightM),
+    round = last && route.length === ship.route.length ? wayPointOf(last) : null;
+  const hulls = hullsOf(tables, ship, unit, headingTo(route[0], route[1])),
+    // a ship that goes back from its last point to the one before it, or to itself, goes nowhere else
+    { points: way, backTo, leastM, mostM } = wayBeside(route, hulls, round && round < route.length ? round - 1 : null),
+    sides = [...new Set(way.map(({ side }) => side))];
+  let etaS = Math.round(route[0].atS);
+  const points = way.map(({ x, y, atS }, i) => {
+    const before = way[i - 1];
+    if (!before) return { pos: { x, y }, speedKmh: route[1].speedKmh };
     // on a round, the hours hold once only
-    ...(i && !backTo ? { etaS: point.etaS } : { speedKmh: (i ? point : route[1]).speedKmh }),
-  }));
-  if (!backTo) points.push({ pos: offset(route.at(-1), headings.at(-1), 0, CIRCLE.rightM), speedKmh: CIRCLE.speedKmh });
-  return { points, backTo: backTo ?? null };
+    if (backTo !== null) return { pos: { x, y }, speedKmh: (distance(before, { x, y }) / (atS - before.atS)) * KMH };
+    etaS = Math.max(etaS + 1, Math.round(atS));
+    return { pos: { x, y }, etaS };
+  });
+  // the end of a round is a point like the others: the task there says where to go
+  if (backTo !== null) return { points, backTo: backTo + 1, sides, leastM, mostM };
+  const abeam = way.at(-1).side * CIRCLE.rightM;
+  points.push({ pos: offset(route.at(-1), headingTo(route.at(-2), route.at(-1)), 0, abeam), speedKmh: CIRCLE.speedKmh });
+  return { points, backTo: null, sides, leastM, mostM };
 }
 
 /**
  * What the helicopter of a ship really does, for whoever tells it.
- * @returns {{ way: 'beside' | 'circles' | 'own', isOnDeck: boolean } | null}  `circles`: the ship has stopped, and it turns further away;
+ * @returns {{ way: 'beside' | 'astern' | 'circles' | 'own', isOnDeck: boolean, leastM?: number, mostM?: number } | null}  `beside`: on its
+ *   starboard quarter all the way; `astern`: on one side, then on the other; `circles`: the ship has stopped, and it turns further away;
  *   `own`: somebody gave it another route; null without a helicopter
  */
-export function rescueDoes(state, unitId) {
+export function rescueDoes({ state, tables }, unitId) {
   const id = rescueOf(state, unitId);
   if (id === null) return null;
   const { route } = groupById(state, id),
     isOnDeck = route[0].padUnitId === unitId,
-    { points } = rescueWay(state, unitId),
+    { points, sides, leastM, mostM } = rescueWay({ state, tables }, unitId),
     flown = isParked(findGroup(state, id).table) ? route.slice(1) : route;
   const isStation = flown.length === points.length && points.every(({ pos }, i) => distance(pos, flown[i]) < ON_STATION_M);
-  return { way: !isStation ? 'own' : points.length > 1 ? 'beside' : 'circles', isOnDeck };
+  if (!isStation) return { way: 'own', isOnDeck };
+  if (points.length === 1) return { way: 'circles', isOnDeck };
+  return { way: sides.includes(-1) ? 'astern' : 'beside', isOnDeck, leastM, mostM };
 }
 
 const listed = (deed) => ({ id: 'ComboTask', params: { tasks: { 1: { number: 1, auto: false, enabled: true, ...deed } } } });
@@ -111,11 +128,11 @@ const circle = {
  */
 export function withStation(ctx, state, groupId, unitId) {
   const placement = findGroup(state, groupId),
-    { points: way, backTo } = rescueWay(state, unitId),
+    { points: way, backTo } = rescueWay({ ...ctx, state }, unitId),
     startS = groupOfUnit(state, unitId).route[0].etaS;
   const at = { ...ctx, state },
     onGround = isParked(placement.table) ? [pointsOf(placement.table)[0]] : [],
-    made = way.map(({ pos, ...rest }) => waypoint(at, placement, { pos, altM: RESCUE_ALT_M, altRef: 'AGL', ...rest }));
+    made = way.map(({ pos, ...rest }) => waypoint(at, placement, { pos, altM: RESCUE_ALT_M, altRef: 'MSL', ...rest }));
   const before = onGround.length;
   const goesBack = backTo && command('SwitchWaypoint', { goToWaypointIndex: backTo + before, fromWaypointIndex: way.length + before }),
     end = setIn(made.at(-1), ['task'], listed(goesBack || circle));
@@ -165,3 +182,6 @@ export function followRescues(ctx, before, after) {
 
 /** Does this group guard a ship? */
 export const isRescue = (group) => Boolean(group.meta?.rescueOf);
+
+/** The helicopters that guard one of these ships, but for those that somebody locked: they go away with it. */
+export const guardsOf = (state, unitIds) => groups(state).filter(({ meta }) => unitIds.includes(meta?.rescueOf) && !meta.locked);

@@ -1,5 +1,6 @@
 /** Where and how a flight starts: from a stand, a runway or a pad, on the ground or in the air. */
 import { get, list } from './lua.js';
+import { placesOnDeck, planOfDeck } from './deck-places.js';
 import { offset } from './geo.js';
 import { requireGround, requireInside } from './ground.js';
 import { KMH, placeOf } from './kinds.js';
@@ -22,6 +23,8 @@ export const STARTS = {
 };
 /** The fields of an aircraft that has left its stand. */
 export const NOT_ON_STAND = { parking: undefined, parking_id: undefined };
+/** In `stands`, on a deck: this aircraft has no number, and DCS puts it on the next place. */
+export const NO_NUMBER = 'none';
 const FROM_BASE = ['parkingCold', 'parkingHot', 'runway'],
   FROM_GROUND = ['groundCold', 'groundHot'];
 const ON_THE_GROUND = { alt: 0, alt_type: 'BARO', speed: 0 };
@@ -50,8 +53,7 @@ export function requireStart({ start, airbaseId, padId, stands, pos, count, legs
   if (parksOnPad && airbaseId !== undefined) throw new Refusal('BAD_VALUE', { field: 'airbaseId', with: 'padId' });
   if (FROM_BASE.includes(start) && airbaseId === undefined && !parksOnPad) throw new Refusal('NEED_AIRBASE', { start });
   if (!FROM_BASE.includes(start) && !pos) throw new Refusal('NEED_POSITION', { start });
-  if (stands && (stands.length !== count || parksOnPad))
-    throw new Refusal('BAD_VALUE', { field: 'stands', minItems: count, maxItems: count });
+  if (stands && stands.length !== count) throw new Refusal('BAD_VALUE', { field: 'stands', minItems: count, maxItems: count });
   if (start === 'air' && !legs) throw new Refusal('FEW_POINTS', { minimum: 1 });
   if (headingDeg !== undefined && legs && !FROM_GROUND.includes(start)) throw new Refusal('HEADING_FROM_ROUTE', { start });
 }
@@ -78,45 +80,97 @@ export function tieOf({ start, airbaseId, padId }) {
   return FROM_BASE.includes(start) ? { airdromeId: airbaseId } : {};
 }
 
-/** The places of a pad, or of a deck, that no other flight has. */
-function freeOnPad({ state, tables }, padId, groupId) {
-  const { root } = state.docs.mission,
-    { all, units } = indexOf(root),
-    { category, table } = units.get(padId),
-    pad = list(get(table, 'units')).find((unit) => get(unit, 'unitId') === padId);
-  const taken = all
-    .filter(({ id, table: group }) => id !== groupId && get(group, 'route', 'points', 1, 'helipadId') === padId)
-    .flatMap(({ table: group }) => list(get(group, 'units')).map((one) => String(get(one, 'parking'))));
-  const length = placesOfPad(tables, category, get(pad, 'type'));
-  return Array.from({ length }, (_, i) => String(i + 1)).filter((place) => !taken.includes(place));
+/**
+ * The aircraft that start from a pad or a deck, but for those of one flight. On a deck, helicopters and planes have places of their own:
+ * those of the other sort are not among them.
+ */
+function aboard(state, padId, { category, groupId }) {
+  const { all, units } = indexOf(state.docs.mission.root),
+    isDeck = units.get(padId).category === 'ship';
+  return all
+    .filter(({ id, table, category: its }) =>
+      id !== groupId && get(table, 'route', 'points', 1, 'helipadId') === padId && (!isDeck || its === category))
+    .flatMap(({ table }) => list(get(table, 'units')));
 }
 
-/** How many aircraft a pad or a deck of the mission has places for, beside those of the other flights. */
-export const roomOnPad = (ctx, padId, groupId) => freeOnPad(ctx, padId, groupId).length;
+const typeOf = (state, padId) =>
+  get(list(get(indexOf(state.docs.mission.root).units.get(padId).table, 'units')).find((unit) => get(unit, 'unitId') === padId), 'type');
+
+/** The numbered places of a pad, or of a deck for this category, that no other flight has. */
+export function freeOnPad({ state, tables }, padId, flight) {
+  const type = typeOf(state, padId),
+    numbers = isShip(state, padId) ? placesOnDeck(tables, type, flight.category).numbers
+      : Array.from({ length: placesOfPad(type) }, (_, i) => String(i + 1)),
+    taken = aboard(state, padId, flight).map((one) => String(get(one, 'parking')));
+  return numbers.filter((place) => !taken.includes(place));
+}
+
+/**
+ * How many aircraft of a category a pad or a deck of the mission has room for, beside those of the other flights; on a deck, those that
+ * DCS puts there without a number count.
+ * @param {{ state: object, tables: object }} ctx
+ * @param {{ category: string, groupId?: number }} flight
+ */
+export function roomOnPad(ctx, padId, flight) {
+  if (!isShip(ctx.state, padId)) return freeOnPad(ctx, padId, flight).length;
+  const { most } = placesOnDeck(ctx.tables, typeOf(ctx.state, padId), flight.category);
+  return Math.max(0, most - aboard(ctx.state, padId, flight).length);
+}
 
 /**
  * The places on a pad: DCS numbers them from 1, puts every helicopter in its middle and spreads them itself. Those that another flight has
- * are left out. A deck takes more aircraft than it has places: as in the DCS editor, those that come after have none, and DCS puts them
- * where there is room. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, and BAD_VALUE for a pad, that has no runway.
+ * are left out. A deck takes more aircraft than it has numbers: as in the DCS editor, those that come after have none, and DCS puts them on
+ * the next places. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, STAND_TAKEN, and BAD_VALUE for a pad, that has no runway and no number to
+ * choose.
  */
-function placesOnPad(ctx, { padId, count, groupId, start, ...flight }) {
+function placesOnPad(ctx, { padId, count, groupId, start, stands, ...flight }) {
   const unit = requirePad(ctx, padId, flight),
-    free = freeOnPad(ctx, padId, groupId),
-    isDeck = isShip(ctx.state, padId);
-  if (isDeck) return Array.from({ length: count }, (_, i) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...(free[i] && placed(free[i])) }));
+    free = freeOnPad(ctx, padId, { ...flight, groupId });
+  if (isShip(ctx.state, padId)) {
+    requireRoomOnPlatform(ctx, padId, count, { ...flight, groupId });
+    const numbers = stands ? chosenOnDeck(stands, free, padId) : free;
+    return Array.from({ length: count }, (_, i) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...(numbers[i] && placed(numbers[i])) }));
+  }
+  if (stands) throw new Refusal('BAD_VALUE', { field: 'stands', with: 'padId' });
   if (start === 'runway') throw new Refusal('BAD_VALUE', { field: 'padId', start });
   if (free.length < count) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room: free.length });
   return free.slice(0, count).map((place) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...placed(place) }));
 }
+/**
+ * A ship without a plan has a single platform: unlike a deck, it takes no more than it holds, on it or aboard.
+ */
+function requireRoomOnPlatform(ctx, padId, count, flight) {
+  const type = typeOf(ctx.state, padId);
+  if (planOfDeck(ctx.tables, type)) return;
+  const held = typeInfo(ctx.tables, 'ship', type)?.[flight.category === 'plane' ? 'planes' : 'helicopters'] ?? 0,
+    { most } = placesOnDeck(ctx.tables, type, flight.category),
+    room = Math.max(0, Math.max(most, held) - aboard(ctx.state, padId, flight).length);
+  if (count > room) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room, why: 'ship' });
+}
 const placed = (place) => ({ parking: place, parking_id: place });
+
+/** The numbers that somebody chose, each once and free; null for an aircraft without one. */
+function chosenOnDeck(stands, free, padId) {
+  const numbers = stands.map((stand) => (stand === NO_NUMBER ? null : stand));
+  const lost = numbers.find((one, i) => one !== null && (!free.includes(one) || numbers.indexOf(one) !== i));
+  if (lost !== undefined) throw new Refusal('STAND_TAKEN', { padId, stand: lost });
+  return numbers;
+}
 
 /** Is this unit a ship of the mission? */
 export const isShip = (state, unitId) => indexOf(state.docs.mission.root).units.get(unitId)?.category === 'ship';
 
-/** What there is to say of a flight on a deck: more aircraft than it has places. They start one after the other. */
-export function deckWarnings(ctx, { padId, count, groupId }, ref) {
+/**
+ * What there is to say of a flight on a deck: more aircraft than it has numbers left, or more than DCS put there when it was tried. `most`:
+ * how many that was, `aboard`: with those of the other flights; `why`: DCS left the others out (`seen`), or nobody tried more (`untried`).
+ */
+export function deckWarnings(ctx, { padId, count, groupId, category }, ref) {
   if (padId === undefined || !isShip(ctx.state, padId)) return [];
-  const room = roomOnPad(ctx, padId, groupId);
+  const flight = { category, groupId },
+    { most, isAtLeast } = placesOnDeck(ctx.tables, typeOf(ctx.state, padId), category),
+    all = count + aboard(ctx.state, padId, flight).length,
+    room = freeOnPad(ctx, padId, flight).length;
+  if (all > most) return [{ code: 'DECK_FULL', params: { padId, aboard: all, most, why: isAtLeast ? 'untried' : 'seen' }, refs: [ref] }];
   return room < count ? [{ code: 'DECK_CROWDED', params: { padId, wanted: count, room }, refs: [ref] }] : [];
 }
 

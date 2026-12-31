@@ -13,10 +13,15 @@ import { driveOf } from '../../../src/engine/drive.js';
 import { travel } from '../../../src/engine/geometry.js';
 import { between, createRandom, pick } from '../../../src/engine/random.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
-import { DATES, blank, orderWith, play, tables } from './mission_kit.js';
+import { DATES, THEATRE, blank, orderWith, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
 
 const COUNT = 12 * Number(process.env.MG_DRAWS || 1);
+/**
+ * As many times more columns of the user, for the same demand. A second place on a road is found for 26 of 36 on Syria, 21 on the Caucasus
+ * and 33 on Germany, but for one in two on the Persian Gulf (181 of 360): the others end in the sea or in the desert, where no road is.
+ */
+const COLUMNS = THEATRE === 'PersianGulf' ? 2 : 1;
 const SIDES = { blue: { country: 'CJTF Blue', tank: 'M-60', carrier: 'M-113', truck: 'M 818', gun: 'Vulcan', enemy: 'red' },
   red: { country: 'CJTF Red', tank: 'T-55', carrier: 'BTR-60', truck: 'Ural-375', gun: 'ZSU-23-4 Shilka', enemy: 'blue' } };
 
@@ -88,7 +93,7 @@ test('troops of the user around the places of the draw: nobody meets them before
 
 test('a column of the user: the players meet it on its way, or it is said that it gets there first, and nobody is asked to stop it', () => {
   const seen = { stopped: 0, arrived: 0, refused: 0 };
-  for (const [leastM, mostM] of [[5000, 15000], [15000, 30000], [30000, 60000]]) for (let i = 0; i < COUNT; i++) {
+  for (const [leastM, mostM] of [[5000, 15000], [15000, 30000], [30000, 60000]]) for (let i = 0; i < COUNT * COLUMNS; i++) {
     const { order, random, theirs, enemy } = orderOf('interdiction', i);
     const { summary } = drawn(order);
     if (!summary) continue;

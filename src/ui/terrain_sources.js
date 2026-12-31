@@ -16,6 +16,7 @@ const KNOWN = [
     'shelters', []],
   [/^Airfields, runways and parking stands: pydcs (\S+) \(LGPL-3\.0-or-later\)$/, 'pydcs', ['version']],
   [/^Airfields, runways and parking stands: dcs-retribution\/pydcs, commit (\S+) \(LGPL-3\.0\)$/, 'retribution', ['commit']],
+  [/^Names of the places: © OpenStreetMap contributors \(ODbL 1\.0\)$/, 'names', []],
   [/^Open sea: 1:10m coastline of Natural Earth \(public domain\)$/, 'coast', []],
 ];
 

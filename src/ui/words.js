@@ -6,7 +6,7 @@ import { typeName } from './names.js';
 
 /** The name of a type whose category is not known, as in a refusal. @param {string} type */
 export function anyTypeName(type) {
-  const tables = loadTables(), category = ['vehicle', 'static', 'plane', 'helicopter'].find(item => typeInfo(tables, item, type));
+  const tables = loadTables(), category = ['vehicle', 'static', 'plane', 'helicopter', 'ship'].find(item => typeInfo(tables, item, type));
   return typeName(tables, category ?? 'vehicle', type);
 }
 
@@ -48,3 +48,6 @@ export const firstText = (keys, params) => t(keys.find(hasText) ?? keys.at(-1), 
 export const bearing = deg => String((Math.round(deg) % 360 + 360) % 360).padStart(3, '0');
 /** A wind is said by where it comes from; the other sense stands beside. @param {number} fromDeg @returns {{ from: string, to: string }} */
 export const bothWays = fromDeg => ({ from: bearing(fromDeg), to: bearing(fromDeg + 180) });
+
+/** « depuis 1991 », « 1976–2015 »: the years of a type, `until` null while it still serves. */
+export const yearsText = ({ from, until }) => (until ? `${from}–${until}` : t('years.since', { from }));

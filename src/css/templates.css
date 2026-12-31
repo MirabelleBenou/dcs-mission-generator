@@ -6,9 +6,8 @@
 .mg-templates > * { min-width: 0; }
 .mg-template-filters { display: grid; gap: 8px; }
 .mg-template-filters .mg-field { margin: 0; }
-.mg-template-search { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.mg-template-search .mg-field:only-child { grid-column: 1 / -1; }
 .mg-templates p:empty { display: none; }
+.mg-templates .mg-air { margin-bottom: 14px; }
 .mg-template-said { max-height: 9em; overflow-y: auto; }
 .mg-template-said p { margin: 8px 0 0; overflow-wrap: anywhere; }
 /* the name of a vehicle can be long: it goes to the next line rather than being cut */
@@ -69,3 +68,7 @@
   .mg-template-list { max-height: none; }
   .mg-template-back { display: inline-flex; margin-bottom: 6px; }
 }
+/* on a short screen the buttons of the roles would take all the height of the list: one line, that slides */
+@media (max-height: 700px) and (min-width: 700px) { .mg-window .mg-templates .mg-cats { flex-wrap: nowrap; overflow-x: auto; } }
+/* the names of the ships of a flotilla: they are read, they take no hand */
+.mg-plan-3d .mg-3d-label { min-width: 0; min-height: 0; pointer-events: none; }

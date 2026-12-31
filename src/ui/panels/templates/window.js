@@ -11,11 +11,13 @@ import { localName } from '../../names.js';
 import { refusalText } from '../../refusals.js';
 import { templateName } from '../../titles.js';
 import { composition } from '../../words.js';
+import { airRow } from './air.js';
 import { Editor, giveTemplates, planUnits } from './editor.js';
 import { FAMILIES, PERIODS, filtered, rolesOf, templatesOf, wordsOfTemplates } from './filters.js';
 import { planOf } from './plan.js';
 import { Preview } from './preview.js';
 import { keepOwn, newOwn, ownTemplates, takeIn } from './shelf.js';
+import { categoryBar, firstCategory } from '../../categories.js';
 
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
 const SIDE_OF_FAMILY = { east: 'red', nato: 'blue' };
@@ -25,11 +27,12 @@ const narrow = matchMedia('(max-width: 719.98px)');
  * @typedef {{ template: string|null, level: string, layout: string }} Choice  `template`: the id of one of ours, or of one of the user
  */
 
-/** @param {Choice & { year: number, side: 'blue'|'red', onChoose: (chosen: Choice) => void }} options */
+/** @param {Choice & { year: number, side: 'blue'|'red', onChoose: (chosen: Choice) => void,
+ *   onAir?: (kind: 'awacs'|'tanker') => void }} options  `onAir`: takes a radar aircraft or a tanker instead */
 export const openTemplates = options => new Templates(options);
 
 class Templates {
-  constructor({ template, level, layout, year, side, sideByHand, onChoose }) {
+  constructor({ template, level, layout, year, side, sideByHand, onChoose, onAir }) {
     Object.assign(this, { year, side, sideByHand, onChoose, tables: loadTables(), draft: null, preview: null, in3d: false });
     this.wanted = { period: 'year', year, role: '', text: '' };
     this.chosen = { template, level, layout };
@@ -44,8 +47,9 @@ class Templates {
     this.mine = el('div', { class: 'mg-row' });
     this.detail = el('div', { class: 'mg-template-detail', onkeydown: event => this.family === 'own' && this.editor.undoByKey(event) });
     this.place = button({ label: t('templates.place'), primary: true, onClick: () => this.take() });
+    const air = onAir && airRow(kind => { this.window.close(); onAir(kind); });
     this.window = openWindow({ title: t('templates.title'), wide: true, onClose: () => this.preview?.close(), actions: [this.place],
-      body: [el('div', { class: 'mg-templates' }, el('div', {}, this.filters, this.mine, this.said, this.list), this.detail)] });
+      body: [el('div', { class: 'mg-templates' }, el('div', {}, air, this.filters, this.mine, this.said, this.list), this.detail)] });
     // one that is asked for is shown, even when the year of the mission would leave it out
     if (template && !this.listed().some(({ id }) => id === template)) this.wanted.period = this.templates()
       .find(({ id }) => id === template)?.periods?.[0] ?? 'year';
@@ -103,6 +107,8 @@ class Templates {
 
   filter(change) {
     Object.assign(this.wanted, change);
+    // the roles count the templates of the period
+    if (change.period && this.roles?.isConnected) this.roles.replaceWith(this.roleBar(rolesOf(this.templates())));
     this.drawAll();
   }
 
@@ -159,11 +165,19 @@ class Templates {
       family !== 'own' && segmented({ label: t('templates.period'), hideLabel: true, value: wanted.period, name: 'templates.period',
         onChange: period => this.filter({ period }), options: PERIODS.map(value => (
           { value, label: value === 'year' ? t('templates.period.year', { year: String(year) }) : t(`templates.period.${value}`) })) }),
-      this.templates().length > 0 && el('div', { class: 'mg-template-search' }, el('div', { class: 'mg-field' }, search),
-        roles.length > 1 && select({ label: t('templates.role'), hideLabel: true, value: wanted.role, name: 'templates.role',
-          onChange: role => this.filter({ role }), options: [{ value: '', label: t('templates.role.any') },
-            ...roles.map(value => ({ value, label: t(`role.${value}`) }))] })),
+      this.templates().length > 0 && el('div', { class: 'mg-field' }, search),
+      roles.length > 1 && this.roleBar(roles),
     ]);
+  }
+
+  /** The roles, as buttons: each says how many templates of the period it has. */
+  roleBar(roles) {
+    const inPeriod = filtered(this.templates(), { ...this.wanted, role: '', text: '' }, this.tables);
+    const categories = roles.map(id => ({ id, label: t(`role.${id}`), count: inPeriod.filter(({ role }) => role === id).length }));
+    this.wanted.role = firstCategory('templates', categories, this.wanted.role);
+    this.roles = categoryBar({ key: 'templates', name: 'templates.role', categories, value: this.wanted.role, label: t('templates.role'),
+      all: t('templates.role.any'), onChange: role => this.filter({ role }) });
+    return this.roles;
   }
 
   drawMine() {
@@ -270,6 +284,9 @@ class Templates {
     const { level, layout } = this.chosen, { year, side, tables } = this, item = everyTemplate(tables).find(one => one.id === id);
     const group = resolveTemplate(id, { level, layout, year, side }, tables), { spacingFrom } = item.layouts.find(one => one.id === layout);
     const make = () => this.openOwn(copyOf(resolveTemplate(id, { level, layout, year, side }, tables), newOwn(localName(item.name))));
+    // what is said under the plan: the view in 3D is not seen from above
+    const said = [!this.in3d && t('templates.above'), spacingFrom.every(source => source === 'assumed') && t('templates.assumed')]
+      .filter(Boolean);
     return {
       units: group.units,
       settings: [
@@ -286,7 +303,7 @@ class Templates {
           !isFlotilla(item) && button({ label: t('templates.copy'), icon: 'copy', name: 'templates.copy', onClick: make })),
         note(composition({ category: isFlotilla(item) ? 'ship' : 'vehicle', units: group.units })),
         item.real && note(t('templates.real', { text: localName(item.real) })),
-        note([t('templates.above'), spacingFrom.every(source => source === 'assumed') && t('templates.assumed')].filter(Boolean).join(' ')),
+        said.length > 0 && note(said.join(' ')),
       ],
     };
   }
