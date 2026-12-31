@@ -58,6 +58,6 @@ test('the time of a way counts the climb at its own pace, on whose leg the fligh
   const at = (x, etaS, speedKmh, timeLocked = false) => ({ x, y: 0, etaS, speedKmh, timeLocked, speedLocked: !timeLocked });
   const wayWith = (etaS) => timesOf([at(0, 0, 0, true), at(50000, etaS, 500, true), at(150000, etaS + 600, 600)]);
   assert.deepEqual(wayWith(1260), { flownMin: 16, groundMin: 15, airMin: 0 });
-  // without any wait, its speed is only what its hour made of it
-  assert.deepEqual(wayWith(360), { flownMin: 15, groundMin: 0, airMin: 0 });
+  // one that is as fast as its hour asks has the speed that DCS made of it: the next one says better how it flies, and what it waits
+  assert.deepEqual(wayWith(360), { flownMin: 15, groundMin: 1, airMin: 0 });
 });
