@@ -23,7 +23,8 @@ import { distanceText } from '../units.js';
 import { anyTypeName, composition, hourText, number, spoken } from '../words.js';
 import { flightsThere, lastForm } from './asked.js';
 import { isPiloted, placesOf } from './cards.js';
-import { baseName, flightTitle } from './order_card.js';
+import { baseNameOf } from './order_base.js';
+import { flightTitle } from './order_card.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
 import { fuelHelp } from './fuel.js';
@@ -211,7 +212,7 @@ function unposedFlights(state) {
 function unposedText(app, { flights, index, card }) {
   const { state } = app.store, refused = state.meta.generator.refused?.find(one => one.role === 'flight' && one.params?.type === card.type);
   const { airports = {} } = loadTables().theatres.theatres[state.theatre] ?? {};
-  const base = baseName(app, card.airfieldId) ?? airports[card.airfieldId];
+  const base = baseNameOf(app, card) ?? airports[card.airfieldId];
   const why = refused?.code === 'NO_STAND' || !refused
     ? t(base ? 'list.unposed.full' : 'list.unposed.fullAll', base ? { atBase: spoken().at(base) } : {}) : drawnText(refused);
   return t('list.unposed.text', { flight: flightTitle(flights, index), what: whatOf(card) ?? '', why });

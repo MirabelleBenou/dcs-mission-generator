@@ -2,7 +2,8 @@
  * The flights of an order, in one list: those of the players, all of the same rank, each with those of the AI that serve it, and those of
  * the AI that serve nobody.
  *
- * @typedef {{ type: string | null, count: number, airfieldId: number | null, role?: import('../../core/roles.js').FlightRole, crew?: 'ai',
+ * @typedef {{ type: string | null, count: number, airfieldId: number | null, padId?: number,
+ *   ship?: import('./order_base.js').Wish, role?: import('../../core/roles.js').FlightRole, crew?: 'ai',
  *   for?: number, placed?: number, cast?: true }} Card  `type` null: left to the draw; `role` left out: that of the kind of mission;
  *   `for`: the place in the list of the flight that this one serves; `cast`: its aircraft was drawn, nobody chose it
  */

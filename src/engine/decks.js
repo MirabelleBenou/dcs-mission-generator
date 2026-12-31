@@ -4,6 +4,7 @@
  * under zero. A ship moves: whoever comes back to it finds it further on.
  */
 import { distance } from '../core/geo.js';
+import { hasStood } from '../core/deck-places.js';
 import { deckTakes, hasDeck, shipInfo } from '../core/hulls.js';
 import { hasRunwayFor } from '../core/runways.js';
 import { standsFor } from '../core/stands.js';
@@ -11,8 +12,8 @@ import { roomOnPad } from '../core/starts.js';
 
 /**
  * @typedef {{ id: number, isDeck: true, unitId: number, type: string, name: string, x: number, y: number, side: string,
- *   runways: [], places: number, isForRotors: boolean, route: object[] }} Deck  `places`: how many aircraft have one of their own;
- *   `isForRotors`: made for helicopters, and not only able to take one; `route`: that of its group
+ *   runways: [], isForRotors: boolean, route: object[], isDrawn: boolean }} Deck  `isForRotors`: made for helicopters, and not only able
+ *   to take one; `route`: that of its group; `isDrawn`: a draw put it there
  */
 
 /** Alone, the draw sends helicopters from a ship to what is this near: past it, they would fly over the sea for most of the session. */
@@ -23,10 +24,11 @@ export const deckId = (unitId) => -unitId;
 
 /** @param {import('../core/views.js').GroupView[]} groups @returns {Deck[]} */
 export const decksIn = (groups, tables) => groups.filter(({ category, dead }) => category === 'ship' && !dead)
-  .flatMap(({ units, side, route }) => units.filter(({ type }) => hasDeck(tables, type)).map(({ id, type, name, x, y }) => {
-    const { family, deck, places } = shipInfo(tables, type);
+  .flatMap(({ units, side, route, meta }) => units.filter(({ type }) => hasDeck(tables, type)).map(({ id, type, name, x, y }) => {
+    const { family, deck } = shipInfo(tables, type);
     const isForRotors = family === 'amphibious' || (family === 'aircraftCarrier' && deck === 'flat');
-    return { id: deckId(id), isDeck: true, unitId: id, type, name, x, y, side, runways: [], places, isForRotors, route };
+    return { id: deckId(id), isDeck: true, unitId: id, type, name, x, y, side, runways: [], isForRotors, route,
+      isDrawn: meta?.source === 'generated' };
   }));
 
 /** Can a flight leave from there and come back? */
@@ -34,21 +36,28 @@ export const canUse = (place, flight, tables) => (place.isDeck ? deckTakes(table
   : hasRunwayFor(place, flight, tables));
 
 /**
- * Would the draw send it there by itself? Planes, from any deck that takes them; helicopters, from a ship that is made for them, as long as
- * nobody else uses it nor any plane of the order can. Whoever wants another ship chooses it.
+ * Would the draw send it there by itself? Planes, from any deck that takes them; helicopters, from a ship that is made for them and where
+ * their type was seen in DCS, as long as nobody else uses it nor any plane of the order can. Whoever wants another ship chooses it.
  */
 function isOffered({ mission, tables, players }, deck, flight) {
   if (!canUse(deck, flight, tables)) return false;
   if (flight.category === 'plane') return true;
   const isOnIt = ({ id, category, route }) => ['plane', 'helicopter'].includes(category) && route[0]?.padUnitId === deck.unitId
     && !flightsOf(players).some(({ group }) => group?.id === id);
-  return deck.isForRotors && !mission.groups.some(isOnIt)
+  return deck.isForRotors && hasStood(tables, deck.type, flight.type) && !mission.groups.some(isOnIt)
     && !flightsOf(players).some((one) => one.category === 'plane' && canUse(deck, one, tables));
 }
 const flightsOf = (players) => [...(players?.flights ?? []), ...(players?.others ?? [])];
 
 /** Is this base near enough to a place, for whoever leaves from a ship by the choice of the draw? */
 export const isNearEnough = (base, { category }, place) => !base.isDeck || category === 'plane' || distance(base, place) <= NEAR_SHIP_M;
+
+/** Is a place as far from the ship that the draw has put as this ship was put for? Any other base has no such window. */
+export function isInWindow({ order: { fleet } }, point, airfield) {
+  if (!fleet || airfield?.unitId !== fleet.unitId) return true;
+  const metres = distance(airfield, point), [least, most] = fleet.reachM;
+  return metres >= least && metres <= most;
+}
 
 /** The airfields of the mission, and the decks that the draw offers to one at least of these flights. */
 export const fieldsFor = (world, flights) => [...world.mission.airfields,
@@ -58,7 +67,7 @@ export const fieldsFor = (world, flights) => [...world.mission.airfields,
 export const fieldById = ({ airfields, decks }, id) => (id < 0 ? decks : airfields).find((one) => one.id === id);
 
 /** How many of its places are free for a type. */
-export const placesFor = (world, place, { category, type }) => (place.isDeck ? roomOnPad(world, place.unitId)
+export const placesFor = (world, place, { category, type }) => (place.isDeck ? roomOnPad(world, place.unitId, { category })
   : standsFor(world, place.id, category, type).filter(({ takenBy }) => takenBy === null).length);
 
 /** What ties a point to it, in the words of the core. */

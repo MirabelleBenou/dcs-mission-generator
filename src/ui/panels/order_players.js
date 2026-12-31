@@ -13,7 +13,8 @@ import { isPiloted, placesOf, supportOf, withoutFlight } from './cards.js';
 import { castFor, firstYear, lacksAttack, supportsFor, withAi } from './cast.js';
 import { coversIn, withCast, withFoes } from './cover.js';
 import { heldFields, heldNote } from './held_card.js';
-import { aiText, baseName, flightFields, flightTitle, pilotedText } from './order_card.js';
+import { baseNameOf } from './order_base.js';
+import { aiText, flightFields, flightTitle, pilotedText } from './order_card.js';
 
 const MOST_FLIGHTS = 6;
 const ANY = { type: null, count: 2, airfieldId: null };
@@ -67,7 +68,7 @@ function flightCard(app, order, { index, n, setting, set, change, held }) {
       return [...heldNote(app, held[index]), ...heldFields(isHeld, el('div', { class: 'mg-two' }, type, count), tooRecent,
         !card.type && note(t('order.type.any')), role), supports(app, flights, { index, setting, set, held }),
         section({ id: `${foldOf(n)}.base`, title: t('order.base'), open: false,
-          summary: baseName(app, card.airfieldId) ?? t('order.any'), body: heldFields(isHeld, base) }),
+          summary: baseNameOf(app, card) ?? t('order.any'), body: heldFields(isHeld, base) }),
         button({ label: t('order.removeFlight'), icon: 'trash', quiet: true, name: `order.removeFlight.${index}`, onClick: remove }),
       ].filter(Boolean);
     } });
@@ -75,8 +76,8 @@ function flightCard(app, order, { index, n, setting, set, change, held }) {
 
 /** What is chosen by hand is no longer what was drawn. */
 function chosen({ cast, ...card }, changes) {
-  const { role, ...rest } = { ...card, ...changes };
-  return { ...rest, ...(role && { role }), ...(cast && !('type' in changes) && { cast }) };
+  const { role, padId, ship, ...rest } = { ...card, ...changes };
+  return { ...rest, ...(role && { role }), ...(padId && { padId }), ...(ship && { ship }), ...(cast && !('type' in changes) && { cast }) };
 }
 
 // ---- what the AI does for it
@@ -123,8 +124,9 @@ export function aiFields(app, flights, { index, setting, set, held, isSupport = 
 
 /** An aircraft that is given back to the draw, or that cannot do what is asked now, is cast at once: the card says in what it comes. */
 function aiChosen({ cast, ...card }, changes, setting, tables) {
-  if (changes.type) return { ...card, ...changes };
-  const next = { ...card, ...changes }, isCastAgain = 'type' in changes || 'role' in changes;
+  const { padId, ship, ...rest } = { ...card, ...changes }, next = { ...rest, ...(padId && { padId }), ...(ship && { ship }) };
+  if (changes.type) return next;
+  const isCastAgain = 'type' in changes || 'role' in changes;
   if (!isCastAgain) return { ...next, ...(cast && { cast }) };
   const [drawn] = withAi([], next.role, { setting, tables });
   return drawn ? { ...next, type: drawn.type, cast: true } : card;
@@ -156,7 +158,7 @@ export function foesNote(app, order, { onlyNobody } = {}) {
 function forwardPad(app, order, set) {
   if (!order.flights.some(({ type }) => loadTables().aircraft.types[type]?.helicopter)) return [];
   const isOn = wantsPad(order), based = basedRotors(order.flights);
-  const lineOf = ({ index, airfieldId }) => [flightTitle(order.flights, index), baseName(app, airfieldId)].filter(Boolean).join(', ');
+  const lineOf = ({ index }) => [flightTitle(order.flights, index), baseNameOf(app, order.flights[index])].filter(Boolean).join(', ');
   const list = based.map(lineOf).join(' · ');
   return [tick({ label: t('order.farp'), name: 'order.farp', value: isOn, onChange: on => set(on ? withPad(order) : { farp: false }) }),
     isOn ? note(t('order.farp.on')) : based.length > 0 && note(t('order.farp.based', { list }))];

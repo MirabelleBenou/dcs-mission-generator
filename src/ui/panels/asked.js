@@ -223,7 +223,8 @@ export function heldCards(form, state) {
 /** What is asked for each card, or the flight that was kept from it; then those that no card has any more. */
 function flightsOf(form, state) {
   const kept = flightsKept(state, form.side), roleIn = rolesAsked(form.flights, settingOf(state, form)), groupsOf = heldCards(form, state);
-  return [...form.flights.map((card, i) => ({ ...(groupsOf[i] ? { groupId: groupsOf[i].id } : askedOf(card, roleIn(card))),
+  const askedAs = (card, group) => (group ? { groupId: group.id, ...(card.ship && { ship: card.ship }) } : askedOf(card, roleIn(card)));
+  return [...form.flights.map((card, i) => ({ ...askedAs(card, groupsOf[i]),
     ...(isSupport(card) && { for: card.for }) })),
     ...kept.filter(group => !groupsOf.includes(group)).map(({ id }) => ({ groupId: id }))];
 }
@@ -257,25 +258,29 @@ export function chosenObjective(state) {
 // ---- a forward pad, or a base that was chosen: the helicopters leave from one of them
 
 /** The helicopter flights whose base the user chose, by their place in the list: a pad would then serve nobody. */
-export const basedRotors = flights => flights.map(({ type, airfieldId }, index) => ({ type, airfieldId, index }))
-  .filter(({ type, airfieldId }) => airfieldId && loadTables().aircraft.types[type]?.helicopter);
+export const basedRotors = flights => flights.map(({ type, airfieldId, padId, ship }, index) => ({ type, airfieldId, padId, ship, index }))
+  .filter(({ type, airfieldId, padId, ship }) => (airfieldId || padId || ship) && loadTables().aircraft.types[type]?.helicopter);
+
+/** A card without the base that somebody chose. */
+const withoutBase = ({ padId: _, ship: __, ...flight }) => ({ ...flight, airfieldId: null });
 
 /** Is a pad asked for? A mission that was drawn before the two excluded each other may hold both: the base goes first. */
 export const wantsPad = ({ farp, flights }) => Boolean(farp) && !basedRotors(flights).length;
 
 /** The order for another map: its places and its bases are not there. */
-export const withoutPlaces = order => ({ ...order, near: null, flights: order.flights.map(flight => ({ ...flight, airfieldId: null })) });
+export const withoutPlaces = order => ({ ...order, near: null, flights: order.flights.map(withoutBase) });
 
 /** The order with a pad: the helicopters give their base back to the draw. */
 export function withPad(order) {
   const based = basedRotors(order.flights).map(({ index }) => index);
-  const flights = order.flights.map((flight, i) => (based.includes(i) ? { ...flight, airfieldId: null } : flight));
+  const flights = order.flights.map((flight, i) => (based.includes(i) ? withoutBase(flight) : flight));
   return { ...order, farp: true, flights };
 }
 
 /** A flight as the generator reads it: what nobody chose is left to it. */
-function askedOf({ type, count, airfieldId, crew }, role) {
-  return { type, count, ...(airfieldId && { airfieldId }), ...(role && { role }), ...(crew === 'ai' && { crew }) };
+function askedOf({ type, count, airfieldId, padId, ship, crew }, role) {
+  const base = { ...(airfieldId && { airfieldId }), ...(padId && { padId }), ...(ship && { ship }) };
+  return { type, count, ...base, ...(role && { role }), ...(crew === 'ai' && { crew }) };
 }
 
 /**

@@ -10,6 +10,7 @@ import { withClimb } from './climb.js';
 import { furnishAirfield } from './airfield.js';
 import { forwardPad } from './farp.js';
 import { placeFighters } from './fighters.js';
+import { beginnings } from './fleet.js';
 import { chooseApproach, flownM, isOverFriends, routeFlights, settleFlights } from './flights.js';
 import { chooseForce, fighterPoints, fightersFor, leastEscort } from './force.js';
 import { placeFriends } from './friends.js';
@@ -79,13 +80,9 @@ function compose(order, context, isAdvising) {
   if (read.problem) return nothing('order', read.problem);
   if (!terrain) return nothing('order', { code: 'NO_TERRAIN' });
   const random = (slot, retry = tries[slot] || 0) => createRandom(read.order.seed, slot, retry);
-  const cleared = clearLastDraw(state, read.order, { terrain, tables });
-  // the world without the last draw
-  const bare = createWorld({ ...read.order, objective: cleared.objective }, cleared, { terrain, tables });
-
-  const empty = { ...bare, ground: createGround(terrain, bare.mission, tables) };
-  const chosen = sceneOf(empty, random('objective'));
-  if (chosen.code) return nothing('objective', chosen, bare.players.refused);
+  // the world without the last draw, with the ship that the flights are to leave from, if they are to leave from one
+  const { bare, empty, chosen, begun } = firstThatHolds(read.order, { state, terrain, tables, random });
+  if (chosen.code) return nothing('objective', chosen, [...begun.refused, ...bare.players.refused]);
   const settled = settleFlights(empty, chosen);
   const placed = { ...chosen, flights: settled.flights, others: withSomebodyToLead(settled) };
   placed.bases = [...(settled.flights.length ? settled.flights : [chosen]), ...settled.others].map((f) => f.base);
@@ -137,7 +134,7 @@ function compose(order, context, isAdvising) {
   const first = firstOnItsWay(flights);
   const flown = first ? { ...scene, approach: first.route } : scene;
   const written = writeOperations(world, flown, {
-    ...forces, posts, front, removals: cleared.removals, before: state, namesFrom: context.namesFrom,
+    ...forces, posts, front, removals: begun.cleared.removals, fleet: begun, before: state, namesFrom: context.namesFrom,
   }, flights);
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
@@ -146,10 +143,10 @@ function compose(order, context, isAdvising) {
     : { operations: written.operations, refused: [], moved: (value) => value, noted: (value) => value };
   if (!kept.operations.some(({ op }) => op === 'set_objective')) return nothing('objective', { code: 'NO_PLACE' }, kept.refused);
   const refused = [
-    ...kept.refused, ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late), ...bare.players.refused,
-    ...settled.refused, ...forces.refused, ...withoutPost, ...routed.refused, ...written.refused,
-    ...lateAi(world, flights), ...ownHours(flights), ...keptApart(flights), ...keptElsewhere(flights), ...beyondFuel(world, flights),
-    ...warnings(world, scene, flights),
+    ...kept.refused, ...begun.refused, ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late),
+    ...bare.players.refused, ...settled.refused, ...padsMissed(flights), ...forces.refused, ...withoutPost, ...routed.refused,
+    ...written.refused, ...lateAi(world, flights), ...ownHours(flights), ...keptApart(flights), ...keptElsewhere(flights),
+    ...beyondFuel(world, flights), ...warnings(world, scene, flights),
   ];
   const notes = kept.noted(written.notes);
   const slots = placesOf(kept.moved(asRefs(written.slots)));
@@ -163,6 +160,23 @@ function compose(order, context, isAdvising) {
     refused,
     summary: { ...summary, slots },
   };
+}
+
+/**
+ * The first way to begin that finds an objective: with a ship at sea when the order wants one, at one place or another; the last way is
+ * without any.
+ */
+function firstThatHolds(order, { state, terrain, tables, random }) {
+  const cleared = clearLastDraw(state, order, { terrain, tables }), context = { terrain, tables };
+  const worldOf = (from, without) => createWorld(from, without, context);
+  const wanted = { ...order, objective: cleared.objective };
+  let tried = null;
+  for (const begun of beginnings(wanted, cleared, context, { random: random('fleet'), worldOf })) {
+    const bare = worldOf(begun.order, begun.cleared), empty = { ...bare, ground: createGround(terrain, bare.mission, tables) };
+    tried = { bare, empty, begun, chosen: sceneOf(empty, random('objective')) };
+    if (!tried.chosen.code) break;
+  }
+  return tried;
 }
 
 /** The name of the flight that each support is there for. */
@@ -395,6 +409,11 @@ function aboutPad(world, flight, objective) {
   const pad = forwardPad(world, objective, flight.base);
   return pad ? [{ role: 'flight', code: 'FARP_POSSIBLE', params: { distanceM: Math.round(distance(pad, objective)) } }] : [];
 }
+
+/** Whoever was to leave from a pad, and has no room beside it. */
+const padsMissed = (flights) => flights.filter(({ pad, base }) => pad && base.pad?.name !== pad.name)
+  .map(({ type, count, pad, base }) => ({ role: 'flight', code: 'BASE_FULL',
+    params: { type, count, wanted: pad.name, base: base.airfield?.name ?? base.pad?.name ?? '' } }));
 
 /** Whoever has an hour of his own, that the session does not hold, is not waited for. `fits`: it holds him, not those who would wait. */
 const ownHours = (flights) => flights.filter((f) => f.isUnlocked).map(({ group: { name }, opensS, isHomeInTime }) => (
