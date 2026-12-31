@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.7.0 — 2026-12-31
+
 - Touch-ups at sea: a start from a ship has its own words, a flight can be put by touching the ship, the family of a template
   sets the side, copies of ships, wind units and the 3D deck are put right, and armed ships count as threats.
 - **Open in the Briefing Generator**: a button of the "Briefing" tab, and a card of "Save…", open DCS Mission Plan in another tab and hand it the mission. The Briefing Generator opens filled in. If there was work there already, Mission Plan asks what to do with it. When it does not answer, does not take the mission, or when the browser refuses its window, the page says so and gives the file. A page opened from the disk gives the file by hand: Mission Plan listens to no such page.
