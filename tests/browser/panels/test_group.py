@@ -57,7 +57,7 @@ def test_the_number_and_the_place_of_the_units(tanks):
 
 
 def test_the_heading_by_number_by_arrow_and_by_key(parked):
-    tanks = parked
+    tanks = parked.with_terrain()                 # once it is there, nothing writes the card again between two looks at the arrow
     page, heading = tanks.page, lambda: tanks.group(tanks.id)['units'][0]['headingDeg']
     tanks.step(lambda: tanks.fill('group.heading', 90), 'op.turn')
     assert heading() == pytest.approx(90, abs=.1)
