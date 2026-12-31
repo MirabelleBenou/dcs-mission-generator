@@ -11,6 +11,7 @@ import { mode } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { toDcs, toView } from './ground.js';
 import { createHandles } from './handles.js';
+import { footOf } from './units.js';
 import { RADIANS } from './vectors.js';
 
 const HANDLE_M = 9;
@@ -73,14 +74,15 @@ export class Editing {
   }
 
   /** One gesture of the map. The foot of what is held stays as far from the finger as when it was taken. */
-  drag(grip, { x, y, z, flying }, at) {
+  drag(grip, held, at) {
+    const { x, y, z, flying } = held;
     const { view } = this, { camera, centre } = view, gesture = this.gestures().hold(grip, toDcs(centre, { x, z })), editing = this;
     if (!gesture) return null;
     const leaving = done => (...given) => {
       this.isAtEdge = false;
       return done(...given);
     };
-    const foot = camera.toScreen([x, y * camera.stretch, z]), aside = [at[0] - foot[0], at[1] - foot[1]];
+    const foot = camera.toScreen([x, footOf(held, camera.stretch), z]), aside = [at[0] - foot[0], at[1] - foot[1]];
     return {
       move([left, top], finger) {
         const under = [left - aside[0], top - aside[1]], height = flying ? y : null, point = view.pointAt(under, height);

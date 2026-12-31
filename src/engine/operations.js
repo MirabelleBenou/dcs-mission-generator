@@ -224,7 +224,7 @@ function writeForce(context, plan) {
 
 function whyOf(world, scene, plan) {
   if (plan.slot === 'decoy') return whyDecoy(world, scene, plan);
-  if (plan.route) return whyColumn(world, scene, plan);
+  if (plan.route || plan.isHalted) return whyColumn(world, scene, plan);
   if (kindOfSlot(plan.slot) === 'second') return whySecond(world, scene, plan);
   return plan.slot === 'friendly' ? whyFriends(world, scene, plan) : whyDefence(world, scene, plan);
 }

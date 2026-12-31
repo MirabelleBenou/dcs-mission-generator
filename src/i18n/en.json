@@ -1800,6 +1800,7 @@
  "why.ON_THE_ROAD": "On the road: a way of {length}",
  "why.ON_THE_ROAD.main": "On a main road: a way of {length}",
  "why.BACK_AND_FORTH": "Goes back and forth",
+ "why.HALTED": "Halted beside the road: no open ground around",
  "why.DRIVES_TO_OBJECTIVE": "Drives to the objective",
  "why.ON_AIRFIELD": "On the airfield {ofAirfield}",
  "why.FRIENDLY_LINE": "Friendly line, {distance} from the objective",

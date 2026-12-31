@@ -1800,6 +1800,7 @@
  "why.ON_THE_ROAD": "Sur la route : {length} de trajet",
  "why.ON_THE_ROAD.main": "Sur un grand axe : {length} de trajet",
  "why.BACK_AND_FORTH": "Fait l’aller et retour",
+ "why.HALTED": "À l’arrêt au bord de la route : aucun terrain dégagé alentour",
  "why.DRIVES_TO_OBJECTIVE": "Roule vers l’objectif",
  "why.ON_AIRFIELD": "Sur l’aérodrome {ofAirfield}",
  "why.FRIENDLY_LINE": "Ligne amie, à {distance} de l’objectif",

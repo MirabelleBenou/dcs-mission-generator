@@ -6,7 +6,7 @@ import { distance, headingTo, offset } from '../../../src/core/geo.js';
 import { assign, get, list, setIn, toJS } from '../../../src/core/lua.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { rescueOf } from '../../../src/core/rescue.js';
-import { shipRadio, tacanMhz } from '../../../src/core/ships.js';
+import { freeBeacons, shipRadio, tacanMhz } from '../../../src/core/ships.js';
 import { saveGroup } from '../../../src/core/edit.js';
 import { withMeta } from '../../../src/core/state.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
@@ -67,6 +67,13 @@ test('two carriers of one class do not answer on one channel, and a ship has onl
   assert.equal(tasksAt(box.state, groupId, 0)[0].params.channel, 75);
   const { groupId: silent } = box.does('add_ships', { ...stennis, pos: at(-380000, 0), beacons: false });
   assert.equal(tasksAt(box.state, silent, 0).length, 0);
+});
+
+test('after the last channel comes the first that nobody has', () => {
+  const taken = { tacan: [126, 1, 2], icls: [20], link4: [399.5, 225] };
+  const wanted = { tacan: { channel: 126, band: 'X' }, icls: { channel: 20 }, link4: { mhz: 399.5 }, acls: {} };
+  assert.deepEqual(freeBeacons(wanted, taken), { tacan: { channel: 3, band: 'X' }, icls: { channel: 1 }, link4: { mhz: 226.5 }, acls: {} });
+  assert.equal(freeBeacons({ link4: { mhz: 400 } }, taken).link4.mhz, 226, 'half a megahertz away is not free');
 });
 
 test('a ship stays on the water: its hull, its route, and away from the others', async () => {
@@ -203,6 +210,10 @@ test('a copy of a carrier answers on channels of its own', async () => {
   assert.ok(made.tacan && made.icls, 'the copy has its beacons, on its own unit');
   assert.notEqual(made.tacan.channel, old.tacan.channel);
   assert.notEqual(made.icls.channel, old.icls.channel);
+  assert.equal(old.link4.mhz, 336);
+  assert.equal(made.link4.mhz, 337, 'and its data link on a frequency of its own');
+  const third = run('duplicate_objects', { refs: [{ kind: 'group', id }], to: at(-340000, 40000) }, copy.state), [again] = third.created;
+  assert.equal(shipRadio(third.state, groupById(third.state, again.id).units[0].id).link4.mhz, 338);
   const [start] = list(get(table(copy.state, id), 'route', 'points'));
   const beacon = list(get(start, 'task', 'params', 'tasks')).map(task => get(task, 'params', 'action', 'params'))
     .find(params => get(params, 'bearing') !== undefined);
