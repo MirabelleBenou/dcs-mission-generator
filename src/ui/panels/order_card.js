@@ -34,13 +34,13 @@ export function pilotedText(flights, index, setting) {
 /** « 2 × F-4E, au choix du tirage »: what the AI comes in. */
 export const aiText = ({ type, count, cast }) => [howMany(count, anyTypeName(type)), cast && t('order.any')].filter(Boolean).join(', ');
 
-/** The carriers that a type can leave from, as the generator reads them; all of them for a card that has no type yet. */
+/** The ships that a type can leave from, as the generator reads them; all of them for a card that has no type yet. */
 const decksFor = (app, type) => {
   const tables = loadTables(), category = type && (tables.aircraft.types[type]?.helicopter ? 'helicopter' : 'plane');
   return decksIn(app.store ? groups(app.store.state) : [], tables).filter(deck => !type || canUse(deck, { type, category }, tables));
 };
 
-/** An airfield, or a carrier, whose id is under zero. */
+/** An airfield, or a ship, whose id is under zero. */
 export const baseName = (app, airfieldId) => (airfieldId < 0 ? decksFor(app, null) : app.terrain?.airfields ?? [])
   .find(({ id }) => id === airfieldId)?.name;
 
@@ -56,7 +56,7 @@ export function flightFields(app, card, { index, setting, change }) {
   const model = type && tooRecent(type, year, tables);
   const bases = (app.terrain?.airfields ?? []).filter(({ stands }) => stands.length)
     .map(airfield => ({ value: String(airfield.id), label: fieldLabel(airfield, type) }))
-    .concat(decksFor(app, type).map(({ id, name }) => ({ value: String(id), label: name })))
+    .concat(decksFor(app, type).map(deck => ({ value: String(deck.id), ...deckLabel(deck, type, count) })))
     .sort((a, b) => a.label.localeCompare(b.label));
   // the AI flies what can do the thing that it is asked; players fly what they want
   const types = typeChoices(isAi ? name => canFly(name, card.role, year, tables) : undefined);
@@ -82,6 +82,12 @@ const roleOf = (card, setting) => (card.role === roleFor(card, setting, loadTabl
 function usualRole({ role: _, ...card }, setting) {
   const usual = roleFor(card, setting, loadTables());
   return { value: '', label: usual ? t('order.role.usual', { role: t(`order.role.${usual}`) }) : t('order.role.none') };
+}
+
+/** The name of a ship, with its places for helicopters: one that has too few for the flight is shown, and cannot be chosen. */
+function deckLabel({ name, places }, type, count) {
+  if (!loadTables().aircraft.types[type]?.helicopter) return { label: name };
+  return { label: t(`base.deck.${places > 1 ? 'many' : 'one'}`, { base: name, n: places }), disabled: count > places };
 }
 
 /** The name of an airfield, and its runway when that is short for this type: the user may still have it. */

@@ -7,6 +7,7 @@ import { GENRES } from './genres.js';
 import { metOnTheWay } from './given.js';
 import { readyMin, settleHours, waitForOwnHours } from './hours.js';
 import { CONTACT_LEAD_MIN, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
+import { startUpMinOf } from '../core/session.js';
 import { startMarch } from './march.js';
 
 /** The others come once the hunters have done their work, and before the smoke is gone. */
@@ -122,7 +123,7 @@ export function timeFlights(world, { story }, flights) {
   const { genre, sessionMin } = world.order;
   if (world.players.isTeam) return settleHours(flights, { sessionMin, notBeforeS: story.meeting ? story.meeting.atS : 0 });
   if (!GENRES[genre].keepsHours) return flights;
-  const naturalS = ({ category, route, opensS = 0 }) => Math.round(opensS + (SESSION[category].startUpMin + route.minutesToObjective) * 60);
+  const naturalS = (flight) => Math.round((flight.opensS ?? 0) + (startUpMinOf(flight) + flight.route.minutesToObjective) * 60);
   const hunters = flights.filter((f) => f.role === 'sead');
   const isFirst = (f) => !hunters.length || hunters.includes(f);
   const homeS = ({ overS, category, route }) => overS + (route.minutes - route.minutesToObjective + SESSION[category].overMin) * 60;

@@ -6,6 +6,7 @@ import { clock } from '../core/views.js';
 import { baseInSession, candidateBases } from './bases.js';
 import { placeDefence, placeSecond } from './defence.js';
 import { clearLastDraw } from './clean.js';
+import { withClimb } from './climb.js';
 import { furnishAirfield } from './airfield.js';
 import { forwardPad } from './farp.js';
 import { placeFighters } from './fighters.js';
@@ -16,8 +17,8 @@ import { drawFront, withFront } from './front.js';
 import { GENRES } from './genres.js';
 import { givenScene } from './given.js';
 import { createGround } from './ground.js';
-import { BRUSH_M, FAR_FROM_ASKED_M, FUEL_ON_THE_WAY, SESSION } from '../core/limits.js';
-import { longestWayM, neededMin } from '../core/session.js';
+import { BRUSH_M, FAR_FROM_ASKED_M, FUEL_ON_THE_WAY } from '../core/limits.js';
+import { longestWayM, neededMin, startUpMinOf } from '../core/session.js';
 import { laneOf } from './contact.js';
 import { acrossLine } from './line.js';
 import { isKept, withOwnWay } from './kept.js';
@@ -180,11 +181,11 @@ function routeAll(random, world, goal, forces) {
   const circles = everyCircle(world, goal, forces);
   const all = [...goal.flights, ...goal.others];
   const main = routeFlights(random, world, { ...goal, flights: all.filter((f) => f.part === 'main') }, circles);
-  if (!world.players.isTeam) return { flights: main, refused: [] };
+  if (!world.players.isTeam) return { flights: main.map(withClimb), refused: [] };
   const ways = main.map((f) => (isKept(f) ? withOwnWay(world, f, goal.objective, circles) : f));
   const target = { ...goal.objective, isObjective: true };
   const over = oneAfterTheOther(ways, { circles, terrain: world.terrain }).map((f) => (
-    f.fixed ? { ...f, target: ownTarget(world, f, target) } : { ...f, target, route: overPlace(f.route) }));
+    f.fixed ? { ...f, target: ownTarget(world, f, target) } : withClimb({ ...f, target, route: overPlace(f.route) })));
   const around = { ...goal, others: all.filter((f) => f.part !== 'main') };
   const { flights, refused } = routeOthers(random, world, around, { main: over, forces, circles });
   return { flights: [...over, ...flights].sort((a, b) => a.slot.localeCompare(b.slot)), refused };
@@ -473,7 +474,7 @@ function warnings(world, { bases, objective, isAnywhere, story: { contact, meeti
   ];
 }
 
-const leastStartUp = (flights) => Math.min(...flights.map(({ category }) => SESSION[category].startUpMin));
+const leastStartUp = (flights) => Math.min(...flights.map(startUpMinOf));
 
 function summarize(world, scene, forces, flights) {
   const { objective, base, kind, story } = scene;

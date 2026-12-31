@@ -1,4 +1,5 @@
 /** The lines of the briefing about the flights of the players: the way, the aircraft, the hours, the frequencies. */
+import { SHIP_POINT } from '../core/session.js';
 import { carrierFrequencies } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { baseWindLines } from './briefing_weather.js';
@@ -84,8 +85,17 @@ function wayLines(flights, words) {
     if (legs.attack) lines.push([`execution.${id}.attack`, attackText(words, legs, group.some(({ attacks }) => attacks))]);
     const low = lowText(words, group[0].route);
     if (low) lines.push([`execution.${id}.low`, low]);
-    return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)]];
+    const ship = shipText(words, group[0]);
+    return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)], ...(ship ? [[`execution.${id}.ship`, ship]] : [])];
   });
+}
+
+/** Where the ship will be by then, when the route has a point for it: it has not waited where they left it. */
+function shipText(words, { landsOnPad, route }) {
+  const there = landsOnPad && route.at(-2), start = route[0];
+  if (there?.name !== SHIP_POINT) return null;
+  return words.say('execution.shipMoves', { point: there.name,
+    distance: words.distance(Math.round(distance(start, there) / 1000) * 1000), towards: words.towards(headingTo(start, there)) });
 }
 
 /** Under the height of the pylons, away from where it takes off and lands. */

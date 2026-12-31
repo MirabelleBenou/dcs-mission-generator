@@ -327,7 +327,8 @@ export function tooFar({ state, tables, flights }) {
         unknown = unknownAircraft(flight, tables),
         rangeKm = Math.min(...flight.units.map(({ type }) => aircraft[type]?.rangeKm ?? Infinity)),
         lengthM = wayLengthM(flight.route),
-        pace = aircraftFacts(flight.units[0].type, tables, flight.category);
+        { type } = flight.units[0],
+        pace = { ...aircraftFacts(type, tables, flight.category), type, count: flight.units.length };
       const refs = [groupRef(flight)],
         said = (why, params) => [{ params: { why, name: flight.name, ...params }, refs }];
       if (lengthM > rangeKm * 1000 * FUEL_ON_THE_WAY) return said('fuel', { lengthM, rangeM: rangeKm * 1000 });

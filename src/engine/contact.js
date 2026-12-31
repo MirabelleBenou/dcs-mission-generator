@@ -12,7 +12,7 @@ import { sees } from './heights.js';
 import { readyMin } from './hours.js';
 import { homeGround, isFoughtOnLine } from './line.js';
 import { DEFENCES, FAMILY_OF, OBJECTIVES } from './kinds.js';
-import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
+import { CONTACT_LEAD_MIN, FOREIGN_AIRFIELD_M, HELD_SHARE, HOLDS_AT_LEAST_MIN, ROUND_ABOUT_MIN } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
 import { siteAt } from './place.js';
 import { between } from './random.js';
@@ -31,14 +31,14 @@ const PLACE_TRIES = 16;
 /** How much stronger the enemy is. Our crews are those of a normal mission, whatever its own. */
 const STRONGER = { easy: 1.25, normal: 1.4, hard: 1.55 };
 const FRIENDS_LEVEL = 'normal';
-/** How far the force that moves still has to go, how fast it does so across the fields, and from where. */
+/** How far the force that moves still has to go, at what speeds that are written it does so across the fields, and from where. */
 const ADVANCE = { metres: [3000, 9000], usualKmh: 12, kmh: [4, 24], spreadDeg: 60, tries: 24 };
 /** With a front line, from a base that is too far for the session: the fight begins without the players, and it is said. */
 const LONGEST_WAIT_MIN = 45;
 /** Its way there: free ground on each side, no steep slope, and nobody close to its flanks. */
 const LANE = { everyM: 100, halfWidthM: 100, steepestDeg: 20, clearM: 100 };
 /** The two forces see each other when this share of their vehicles do, pair by pair. */
-const SEEN_SHARE = 0.5;
+const SEEN_SHARE = 0.75;
 /** The fight is on when half of the vehicles, pair by pair, are in range of one another. */
 const FIGHT_SHARE = 0.5;
 const FIGHT_STEP_M = 50;
@@ -129,6 +129,18 @@ function friendsAgainst({ means, order, mission }, foes, level) {
   const whole = { ...force, units, level: FRIENDS_LEVEL, skill: resolve(id, FRIENDS_LEVEL).skill, moving: true };
   const worth = strengthOf(foes, level, tables) / STRONGER[means.difficulty];
   return worth > 0 ? { ...trimmedTo(whole, worth, FRIENDS_LEVEL, tables), threatPoints: 0 } : null;
+}
+
+/** How far to look, and which way, from a place where the enemy may stand: as shares of what `facing` draws. */
+const PROBES = [0, 0.5, 1].flatMap((far) => [0, -0.6, 0.6].map((turn) => ({ far, turn })));
+/**
+ * On a front line, does somebody at this place see any of the ground in front of him, where ours would be? It is asked before a site is
+ * looked for there, which costs much more: hills and woods refuse most of these places.
+ */
+export function seesAcross({ terrain, line }, place) {
+  const heading = headingTo(place, line.nearestTo(place)), [least, most] = APART_M;
+  return PROBES.some(({ far, turn }) => (
+    sees(terrain, place, travel(place, heading + turn * TOWARDS_BASE_DEG, least + (most - least) * far))));
 }
 
 /** A place for the friends in front of the enemy, on the side of the base, with a road or some water between them unless told otherwise. */
@@ -226,7 +238,7 @@ function startOf(world, random, roll, place, foe, side, base) {
   const [least, most] = ADVANCE.metres;
   // slower than this, it would be there long before the players
   const waitedMin = world.line && world.isTooFar ? Math.min(minutes, LONGEST_WAIT_MIN) : minutes;
-  const leastToFightM = ADVANCE.kmh[0] / 3.6 * (waitedMin - CONTACT_LEAD_MIN) * 60;
+  const leastToFightM = ADVANCE.kmh[0] * HELD_SHARE.fields / 3.6 * (waitedMin - CONTACT_LEAD_MIN) * 60;
   const wantedM = Math.min(most, Math.max(least, minutes / 60 * ADVANCE.usualKmh * 1000));
   const others = mission.groups.filter((g) => g.side !== side && ['blue', 'red'].includes(g.side) && g.category === 'vehicle');
   for (let i = 0; i < ADVANCE.tries; i++) {
@@ -271,7 +283,8 @@ export const laneOf = ({ from, to, radiusM }) => ({ line: [from, to], halfWidthM
 export function timeAdvance(objective, arrivalS) {
   const { advance, friends } = objective;
   const [slowest, fastest] = ADVANCE.kmh;
-  const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, advance.fightM / (arrivalS - CONTACT_LEAD_MIN * 60) * 3.6)) * 10) / 10;
+  const heldKmh = advance.fightM / (arrivalS - CONTACT_LEAD_MIN * 60) * 3.6;
+  const speedKmh = Math.round(Math.min(fastest, Math.max(slowest, heldKmh / HELD_SHARE.fields)) * 10) / 10;
   const routeTo = ({ x, y }) => [{ x, y, speedKmh, formation: 'Rank' }];
   return advance.by === 'enemy' ? { ...objective, route: routeTo(objective) }
     : { ...objective, friends: { ...friends, route: routeTo(friends) } };

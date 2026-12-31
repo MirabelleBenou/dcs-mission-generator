@@ -1,8 +1,7 @@
 /** The way of a flight whose route is its author's: nobody changes it, and the others are told of it as it is flown. */
 
 import { distance, headingTo } from '../core/geo.js';
-import { SESSION } from '../core/limits.js';
-import { wayLengthM } from '../core/session.js';
+import { startUpMinOf, wayLengthM } from '../core/session.js';
 import { tasksAt } from '../core/views.js';
 import { safetyOf } from './route.js';
 
@@ -48,7 +47,7 @@ export function elsewhere({ fixed, part, route }) {
  */
 export function withOwnWay(world, flight, objective, circles) {
   const { state } = world;
-  const { group: { id, route: own }, part, crew, category } = flight;
+  const { group: { id, route: own }, part, crew, category, type, count } = flight;
   if (own.length < 2) return flight;
   const points = own.map(({ x, y, name, speedKmh }, i) => ({ name: name || `WP${i}`, x, y, kmh: Math.max(1, speedKmh) }));
   const turns = own.findIndex((_, i) => i > 0 && tasksAt(state, id, i).some(({ task }) => task === 'orbit'));
@@ -67,7 +66,7 @@ export function withOwnWay(world, flight, objective, circles) {
   const last = Math.min(key + 1, points.length - 1);
   const lengthM = wayLengthM(own);
   const [here, next] = [points[key], points[last]];
-  const hours = hoursOf(own, { key, last, crew, category, tasks: tasksAt(state, id, key) });
+  const hours = hoursOf(own, { key, last, crew, category, type, count, tasks: tasksAt(state, id, key) });
   return {
     ...flight, fixed: { isOver: away[key] <= OVER_M, awayM: Math.min(...away), ...hours },
     route: {
@@ -79,12 +78,12 @@ export function withOwnWay(world, flight, objective, circles) {
   };
 }
 
-function hoursOf(own, { key, last, crew, category, tasks }) {
+function hoursOf(own, { key, last, crew, category, type, count, tasks }) {
   const [start, first] = own;
   const flyingS = distance(start, first) / 1000 / Math.max(1, first.speedKmh) * 3600;
   // whoever has an hour at his first point waits for it on the ground
   const leavesS = Math.round(first.timeLocked ? Math.max(start.etaS, first.etaS - flyingS) : start.etaS);
-  const startUpS = SESSION[category].startUpMin * 60;
+  const startUpS = startUpMinOf({ category, type, count }) * 60;
   const lateS = crew === 'players' && ENGINES_OFF.has(start.type) ? Math.max(0, Math.round(start.etaS) + startUpS - leavesS) : 0;
   const takeOffS = leavesS + lateS;
   const startS = crew === 'ai' ? Math.min(takeOffS, start.etaS) : Math.max(start.etaS, takeOffS - startUpS);

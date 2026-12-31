@@ -127,6 +127,8 @@ const kinds = (p) => ({ targets: kindsOf(list(get(p, 'targetTypes'))) });
 const radio = (p) =>
   get(p, 'frequency') === undefined ? {} : { mhz: get(p, 'frequency') / 1e6, modulation: get(p, 'modulation') === 1 ? 'FM' : 'AM' };
 const toPoint = (name) => (p) => ({ toIndex: get(p, name) - 1 });
+/** How far from its way a flight goes for what it sees, when that is said. */
+const howFar = (p) => (get(p, 'maxDistEnabled') === true ? { maxDistanceKm: get(p, 'maxDist') / 1000 } : {});
 
 /** By the name of DCS. */
 const READ = {
@@ -159,7 +161,7 @@ const READ = {
   EngageTargetsInZone: (p) => ({ ...pos(p), radiusM: get(p, 'zoneRadius'), ...kinds(p), priority: get(p, 'priority') }),
   EngageTargets: (p) => ({
     ...kinds(p),
-    maxDistanceKm: get(p, 'maxDistEnabled') === true ? get(p, 'maxDist') / 1000 : undefined,
+    ...howFar(p),
     priority: get(p, 'priority'),
   }),
   FAC: (p) => ({ laserCode: get(p, 'laserCode'), ...radio(p) }),
@@ -194,7 +196,7 @@ export function entryView(entry, category) {
     { id, params } = deedOf(entry);
   return Object.freeze({
     task: job,
-    params: job && READ[id] && !JOBS[job].key ? Object.freeze(said(READ[id](params))) : {},
+    params: job && READ[id] && !JOBS[job].key ? Object.freeze(said(READ[id](params))) : job === 'cas' ? Object.freeze(howFar(params)) : {},
     option: known?.option ?? null,
     value: known?.value ?? null,
     dcs: id === 'Option' ? `Option ${get(params, 'name')}` : String(id ?? ''),

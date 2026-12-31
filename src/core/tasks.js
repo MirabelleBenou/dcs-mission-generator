@@ -103,6 +103,9 @@ export const sparesGround = (category, task) => category === 'plane' && Boolean(
 /** What a flight with this task of DCS engages by itself, as the parameters of the action. */
 export const engageLike = (task) => AGAINST[task].params;
 
+/** Does a flight with this task of DCS go for whatever it sees of the ground, with nothing said of how far? */
+export const huntsGround = (task) => task === 'CAS';
+
 /** Does this country call its flights by a name? DCS gives a forward controller to those alone. */
 export function speaksAsNato(tables, country) {
   return Array.isArray(tables.countries.callsigns[countryInfo(tables, country)?.callsigns]?.air);

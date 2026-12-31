@@ -10,9 +10,8 @@ import { asUntouched, findGroup, saveGroup } from './edit.js';
 import { ENTRIES, deedOf, entriesOf, withConditions } from './entries.js';
 import { distance } from './geo.js';
 import { KMH, isAircraft } from './kinds.js';
-import { SESSION } from './limits.js';
 import { LANDS, pointsOf, putRoute } from './route.js';
-import { HOT_START_MIN, fromMiddle } from './session.js';
+import { HOT_START_MIN, fromMiddle, startUpMinOf } from './session.js';
 import { withMeta } from './state.js';
 import { teamOf } from './team.js';
 import { groupById, groups, tasksAt } from './views.js';
@@ -38,8 +37,8 @@ const noteOf = (state, id) => {
 };
 
 /** From the hour of its start to the wheels up. @param {import('./views.js').GroupView} flight */
-function enginesS({ category, route: [{ type }] }) {
-  return (COLD.includes(type) ? SESSION[category].startUpMin : (HOT_START_MIN[type] ?? 0)) * 60;
+function enginesS({ category, units, route: [{ type }] }) {
+  return (COLD.includes(type) ? startUpMinOf({ category, type: units[0].type, count: units.length }) : (HOT_START_MIN[type] ?? 0)) * 60;
 }
 
 /** The hours that we wrote at the points of a flight. */
@@ -190,7 +189,9 @@ function toldOf(noted, { route, member, key, readyS, engines, until, isAi }) {
   const leaves = leavesS(route, flyingOf(route, speedsAsWritten(route))),
     lack = isAi ? 0 : readyS - leaves, // the players alone have their engines counted when their route leaves them out
     lateS = lack > SAME_S ? Math.round(lack) : 0,
-    takeOffS = Math.round(leaves + lateS);
+    // the hour of the first point is a whole second: one that leaves as soon as its engines are ready may seem to wait for less than one
+    isAsSoon = lack <= 0 && lack > -1,
+    takeOffS = Math.round(isAsSoon && !isAi ? readyS : leaves + lateS);
   const at = Math.round(route[key].etaS + lateS),
     onStationS = Math.max(takeOffS, isSame(at, member.wantedS) ? member.wantedS : at),
     last = route[key + 1] && !LANDS.includes(route[key + 1].type) ? key + 1 : key,

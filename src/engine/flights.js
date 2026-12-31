@@ -5,7 +5,7 @@ import { assignment } from '../core/loadouts.js';
 import { roleOf } from '../core/tasks.js';
 import { aircraftFacts } from '../core/budget.js';
 import { airfieldsNearest, asBase, neighboursOf, roomAt } from './bases.js';
-import { fieldById } from './decks.js';
+import { fieldById, whereAt } from './decks.js';
 import { PAD_PLACES, groundOf } from './farp.js';
 import { GENRES } from './genres.js';
 import { angleBetween } from './geometry.js';
@@ -13,7 +13,8 @@ import { elsewhere, isKept, withOwnWay } from './kept.js';
 import { deeperThan } from './line.js';
 import { rowFrom } from './pads.js';
 import { planRoute } from './route.js';
-import { paceKmh, wayLengthM } from '../core/session.js';
+import { SESSION } from '../core/limits.js';
+import { comesInMin, paceKmh, startUpMinOf, wayLengthM } from '../core/session.js';
 
 const ON_AIRFIELD_M = 5000;
 /** A route read back from the mission may differ from what was written by a rounding. */
@@ -235,11 +236,22 @@ export function routeFlights(random, world, scene, circles) {
 }
 
 /** The way is counted from the middle of the airfield, as the session counts it. */
-export const needOf = (world, objective, circles, { base, category, kmh, longestM }) => {
-  const { x, y } = base.airfield || base;
+export const needOf = (world, objective, circles, flight) => {
+  const { base, category, kmh, longestM } = flight, { x, y } = base.airfield || base;
   return { base: { x, y }, objective, circles, category, kmh, longestM, terrain: world.terrain,
+    ...(isBackToShip(flight) && { home: shipAt(flight, objective) }),
     dislikes: dislikesOf(world, objective, category), ...(category === 'helicopter' && { tooDeepM: deeperThan(world, objective) }) };
 };
+
+/** Helicopters come back to their ship where it is by then: a deck goes 20 to 50 km in an hour. */
+export const isBackToShip = ({ base, category }) => Boolean(base.airfield?.isDeck) && category === 'helicopter';
+
+/** About where the ship is when they come back from there, before anybody has a route. */
+function shipAt(flight, objective) {
+  const { base: { airfield: deck }, kmh, category } = flight, startUpMin = startUpMinOf(flight);
+  const thereMin = comesInMin({ startUpMin, kmh, category }, deck, objective);
+  return whereAt(deck, (2 * thereMin - startUpMin + SESSION[category].overMin) * 60);
+}
 
 /** What a flight will really fly: the route that we drew, or its own when we leave it as it is. */
 export const flownM = ({ group, routable, route }) => (group && !routable ? wayLengthM(group.route) : Math.round(route.lengthM));

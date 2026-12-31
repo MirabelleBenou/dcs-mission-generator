@@ -130,7 +130,8 @@ for (const [name, gestureOf] of Object.entries(GESTURES)) {
 
 test('a point that is moved, without another draw: whoever tells the hour of its flight tells the same, late or not', () => {
   const { after } = play(with4({ seed: 'O1' }), syria), noted = teamOf(after, groups(after)).members;
-  for (const km of [3, 40]) {
+  // three kilometres would lie across the way of this mission, that would be as long as before
+  for (const km of [6, 40]) {
     const store = createStore(after, { terrain: syria, tables }), [{ id, route }] = inSlot(after, 'flight1'), { x, y } = route[1];
     const input = { groupId: id, index: 1, to: { x: x + km * 1000, y: y + km * 500 } };
     assert.ok(store.run('move_waypoint', input, 'user').ok);
