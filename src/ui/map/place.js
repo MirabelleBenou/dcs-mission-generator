@@ -1,5 +1,6 @@
 /** What the tools that put something on the map share. */
 import { headingTo } from '../../core/geo.js';
+import { hasGround } from '../../core/ground.js';
 import { groupById, groups } from '../../core/views.js';
 import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
@@ -36,7 +37,7 @@ export function put({ session, store }, pos, { op, inputsAt, refOf, after = null
   const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
-    message(t(store.terrain ? 'tool.placed' : 'tool.placed.unseen'), { kind: 'done' });
+    message(t(hasGround(store.terrain) ? 'tool.placed' : store.terrain ? 'tool.placed.noGround' : 'tool.placed.unseen'), { kind: 'done' });
   };
   let result = null;
   for (const input of inputsAt(pos)) {

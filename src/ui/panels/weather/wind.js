@@ -2,6 +2,7 @@
  * The winds. DCS takes its setting « at 10 m » for the level of the sea, so over a base it blows harder than what one sets. Here one says
  * the wind that one wants on the base, and the core works out the setting; or one gives the settings, as in DCS.
  */
+import { hasGround } from '../../../core/ground.js';
 import { baseOfPlayers, groundOf, windWarnings } from '../../../core/weather-base.js';
 import { settingFor, windAt } from '../../../core/wind.js';
 import { el, icon } from '../../dom.js';
@@ -26,7 +27,8 @@ function baseOf({ store: { state }, terrain, work, ...rest }) {
   const ofPlayers = baseOfPlayers(state, terrain, sideOfPlayers({ store: { state }, work, ...rest })), fields = terrain?.airfields ?? [];
   const field = fields.find(({ id }) => id === (ofPlayers ? ofPlayers.airbaseId : Number(shown.field)));
   if (ofPlayers) return { groundM: ofPlayers.groundM, name: field?.name ?? t('weather.theirBase'), ofPlayers: true };
-  return field ? { groundM: groundOf(terrain, field), name: field.name } : { groundM: terrain ? 0 : null, name: t('weather.sea') };
+  if (field) return { groundM: groundOf(terrain, field), name: field.name };
+  return { groundM: hasGround(terrain) ? 0 : null, name: t('weather.sea') };
 }
 
 /** The wind that blows at 10 m on the base, or its setting when nobody knows how high that is: `{ fromDeg, knots }`. */

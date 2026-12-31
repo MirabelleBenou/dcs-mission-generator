@@ -3,6 +3,7 @@ import { assign, get, list } from '../lua.js';
 import { findGroup, mapUnits, originOf, saveGroup, touch } from '../edit.js';
 import { setText } from '../dictionary.js';
 import { LANDS, MARCH_FORMATIONS, NO_BASE, USUAL, isParked, pointFields, pointsOf, putRoute, roadLegs, waypoint } from '../route.js';
+import { hasGround } from '../ground.js';
 import { namesWaypoints } from '../references.js';
 import { groupById } from '../views.js';
 import { KMH, ON_ROAD, isAircraft, placeOf } from '../kinds.js';
@@ -62,7 +63,7 @@ function saveRoute(ctx, { placement, points: before }, points, extra = {}) {
 
 /** A column « On Road » that finds no way does not start, and DCS says nothing. */
 function roadWarnings({ terrain }, points, legs, ref) {
-  if (!terrain) return [];
+  if (!hasGround(terrain)) return [];
   const lost = legs
     .filter((leg) => leg.kind === 'unknown')
     .map((leg) => ({ code: 'NO_ROAD_PATH', params: { from: leg.from, to: leg.to }, refs: [ref] }));

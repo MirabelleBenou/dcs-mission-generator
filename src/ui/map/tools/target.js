@@ -1,5 +1,6 @@
 /** The tool that marks as a target something that is already on the map of DCS. Nothing is built. */
 import { distance } from '../../../core/geo.js';
+import { hasGround } from '../../../core/ground.js';
 import { t } from '../../i18n.js';
 import { message, segmented } from '../../kit.js';
 import { distanceText } from '../../units.js';
@@ -27,7 +28,7 @@ export const targetTool = {
   tap({ store, session }, point) {
     const { terrain } = store, kind = now({ session }), found = sceneryNear(terrain, kind, point);
     if (found) return mark(session, kind, found);
-    if (!terrain) return void message(t('tool.needsTerrain'), { kind: 'error' });
+    if (!hasGround(terrain)) return void message(t(terrain ? 'tool.target.noGround' : 'tool.needsTerrain'), { kind: 'error' });
     const why = t(`tool.target.none.${kind}`, { distance: distanceText(REACH_M[kind]) });
     const further = sceneryNear(terrain, kind, point, ROOM_M);
     if (further) offerPlace(session, { from: point, to: further.pos, why, isTarget: true, take: () => mark(session, kind, further) });

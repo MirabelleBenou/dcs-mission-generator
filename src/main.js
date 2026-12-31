@@ -1,4 +1,5 @@
 /** The page: puts the parts together. A new panel, tool, start or output is a module of src/ui and one line here. */
+import { loadTables } from './core/tables.js';
 import { createApp } from './ui/app.js';
 import { layersOutput, missionPlanOutput, mizOutput, packageOutput, packagesOutput } from './ui/finish.js';
 import { blankMap } from './ui/home.js';
@@ -33,14 +34,15 @@ const USUAL_THEATRE = 'Syria';
 const build = globalThis.MG_BUILD;
 const texts = { fr: embeddedTexts('fr'), en: embeddedTexts('en') };
 const index = globalThis.MG_DATA['data/terrain/index.json'], others = Object.keys(index).filter(theatre => theatre !== USUAL_THEATRE);
+const bare = Object.keys(loadTables().bareMaps.maps);
 
-prepareMap({ theatres: [USUAL_THEATRE, ...others], texts, pictogram: build.pictogram });
+prepareMap({ theatres: [USUAL_THEATRE, ...others], bare, texts, pictogram: build.pictogram });
 searchBy(pageSearch);
 mapReady().then(async () => {
   useLanguage(language(), texts[language()]);
   useUnits(units());
   const app = createApp({ sayRefusal, pickTarget });
-  const terrain = followTerrain(app, { index, usual: USUAL_THEATRE });
+  const terrain = followTerrain(app, { index, bare, usual: USUAL_THEATRE });
   const keeper = keepWork(app), generator = createGenerator(app, terrain);
   const shell = buildShell(app, {
     build,

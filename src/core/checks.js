@@ -3,7 +3,7 @@
  * that was opened is never judged on what nobody touched.
  */
 import { distance } from './geo.js';
-import { groundProblem, waterOnLeg } from './ground.js';
+import { groundProblem, waterOnLeg, hasGround } from './ground.js';
 import { roadLegs } from './route.js';
 import { brokenCitations } from './references.js';
 import {
@@ -48,9 +48,9 @@ import { typeInfo } from './tables.js';
 /**
  * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
  *   params: { found: object[] }, refs: { kind: string, id: number }[] }} Check
- *   `notLooked`: nobody could look, and `why` says what lacked: `noTerrain`, `noTable`, `untouched` (a mission that was opened, where
- *   nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, or `unknownType`: `params.types` then names the types
- *   that the tables do not know. `ok` is true for `good` alone.
+ *   `notLooked`: nobody could look, and `why` says what lacked: `noTerrain`, `noGround`, `noTable`, `untouched` (a mission that was opened,
+ *   where nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, or `unknownType`: `params.types` then names the
+ *   types that the tables do not know. `ok` is true for `good` alone.
  *   `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide
  */
 
@@ -62,7 +62,8 @@ const groupRef = ({ id }) => ({ kind: 'group', id });
 /**
  * Each check gives what is wrong: a list of `{ params, refs }`, and what the tables do not know of what it looked at: `{ unknown, refs }`,
  * a list of types. `needs`: what it cannot do without, in the order in which its lack is said;
- * without `everything`, it looks only at what was put or touched here.
+ * without `everything`, it looks only at what was put or touched here. `sees`: what it sees little without: what it then finds is wrong,
+ * but nothing is good.
  */
 const CHECKS = {
   TWO_WITH_ONE_ID: { blocking: true, find: twoWithOneId },
@@ -76,7 +77,7 @@ const CHECKS = {
   NOT_FLYABLE: { blocking: true, find: notFlyable },
   BAD_FREQUENCY: { blocking: true, find: badFrequency },
   LANDS_NOWHERE: { find: landsNowhere },
-  RUNWAY_SHORT: { needs: ['terrain', 'ranges'], find: runwayShort },
+  RUNWAY_SHORT: { needs: ['terrain', 'ground', 'ranges'], find: runwayShort },
   CHANNEL_APART: { find: channelApart },
   MODULATION_APART: { everything: true, find: modulationApart },
   NO_COMMON_FREQUENCY: { find: noCommonFrequency },
@@ -93,9 +94,9 @@ const CHECKS = {
   TOO_FAR: { needs: ['ranges', 'players', 'route'], find: tooFar },
   OBJECTIVE_OFF_ROUTE: { needs: ['objective', 'players', 'route'], find: objectiveOffRoute },
   HELICOPTER_WIND: { needs: ['players', 'steadyWeather'], find: helicopterWind },
-  BAD_GROUND: { needs: ['terrain'], find: badGround },
-  WATER_ON_ROUTE: { needs: ['terrain'], find: waterOnRoute },
-  NO_ROAD_PATH: { needs: ['terrain'], find: noRoadPath },
+  BAD_GROUND: { needs: ['terrain'], sees: 'ground', find: badGround },
+  WATER_ON_ROUTE: { needs: ['terrain'], sees: 'ground', find: waterOnRoute },
+  NO_ROAD_PATH: { needs: ['terrain', 'ground'], find: noRoadPath },
   NEAR_AIRFIELD: { needs: ['terrain'], find: nearAirfield },
   SAME_PLACE: { find: samePlace },
   NAMED_BUT_GONE: { everything: true, find: namedButGone },
@@ -109,6 +110,7 @@ const CHECKS = {
 /** What a check may need, and what is said when it is not there. `first`: said even of a mission where nothing was changed. */
 const NEEDS = {
   terrain: { why: 'noTerrain', first: true, has: ({ terrain }) => Boolean(terrain) },
+  ground: { why: 'noGround', first: true, has: ({ terrain }) => hasGround(terrain) },
   years: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.serviceYears) },
   ranges: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.threatWeights && tables.templates) },
   objective: { why: 'noObjective', has: ({ state }) => objectivePlace(state) !== null },
@@ -144,7 +146,8 @@ export function check(state, { terrain, tables, untold = null }) {
       found = items.filter(({ unknown }) => !unknown),
       types = [...new Set(items.flatMap(({ unknown = [] }) => unknown))];
     // what is wrong is said first; without it, nothing is good as long as there is a type that the tables do not know
-    const why = lack ?? (types.length && !found.length ? 'unknownType' : null),
+    const isHalfBlind = row.sees && !NEEDS[row.sees].has(ctx),
+      why = lack ?? (found.length ? null : types.length ? 'unknownType' : isHalfBlind ? NEEDS[row.sees].why : null),
       judged = why ? 'notLooked' : found.length ? 'toSee' : 'good',
       about = found.length ? found : items;
     const severity = row.blocking ? 'blocking' : 'warning';

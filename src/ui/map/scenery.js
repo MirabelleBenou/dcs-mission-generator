@@ -1,5 +1,6 @@
 /** What is already on the map of DCS and can be marked as a target. Pure: the tests run it in Node. */
 import { distance, offset } from '../../core/geo.js';
+import { hasGround } from '../../core/ground.js';
 
 /** How far from the finger we look, in metres. */
 export const REACH_M = { bridge: 2500, building: 400, runway: 4000 };
@@ -17,7 +18,7 @@ export const SCENERY_KINDS = ['bridge', 'building', 'runway', 'free'];
  */
 export function sceneryNear(terrain, kind, point, reachM = REACH_M[kind]) {
   if (kind === 'free') return { pos: { x: point.x, y: point.y }, headingDeg: 0, lengthM: FREE_M, widthM: FREE_M };
-  if (!terrain) return null;
+  if (!hasGround(terrain)) return null;
   if (kind === 'building') return asTarget(terrain.buildings.near(point, reachM)[0]);
   if (kind === 'bridge') return asTarget(closest(terrain.bridges, point, reachM), { widthM: BRIDGE_WIDTH_M });
   const runways = terrain.airfields.flatMap(({ id, runways: all }) => all.map(runway => ({ ...runway, airfieldId: id })));
