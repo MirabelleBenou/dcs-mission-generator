@@ -40,19 +40,42 @@ const parkedIn = memo(({ category, all }) => {
     .flatMap(({ id, table }) => list(get(table, 'units')).map((unit) => ({ x: get(unit, 'x'), y: get(unit, 'y'), groupId: id })));
 });
 
+/** The aircraft that stand on the ground at the start, but for those of the group `movingId`, which is leaving. */
+function parkedBut(state, movingId) {
+  return indexOf(state.docs.mission.root)
+    .pieces.flatMap(parkedIn)
+    .filter(({ groupId }) => groupId !== movingId);
+}
+
+const isOn = (stand) => (aircraft) => distance(aircraft, stand) < TAKEN_M;
+
+/**
+ * Who is on each stand of an airfield, at any hour, but for the group `movingId`: a Map from the id of a stand to the ids of its groups.
+ * @param {{ state: object, terrain: object }} ctx
+ */
+export function holdersOf({ state, terrain }, airbaseId, movingId) {
+  const near = parkedBut(state, movingId);
+  const groupsOn = (stand) => [...new Set(near.filter(isOn(stand)).map((aircraft) => aircraft.groupId))];
+  return new Map(findAirfield(terrain, airbaseId).stands.map((stand) => [stand.id, groupsOn(stand)]));
+}
+
+/**
+ * How `set_start` is told of this stand: its name, or `#id` where several stands of the airfield have that name.
+ * @param {{ stands: object[] }} field
+ */
+export const standRef = ({ stands }, { id, name }) => (stands.some((other) => other.name === name && other.id !== id) ? `#${id}` : name);
+
 /**
  * The stands of an airfield that a type fits on: `{ ...stand, takenBy }`, `takenBy` being the id of a group or null. Those of the group
  * `movingId` are free: it is leaving them.
  * @param {{ state: object, terrain: object, tables: object }} ctx
  */
 export function standsFor({ state, terrain, tables }, airbaseId, category, type, movingId) {
-  const near = indexOf(state.docs.mission.root)
-      .pieces.flatMap(parkedIn)
-      .filter(({ groupId }) => groupId !== movingId),
+  const near = parkedBut(state, movingId),
     sizeM = typeInfo(tables, category, type)?.sizeM;
   return findAirfield(terrain, airbaseId)
     .stands.filter((stand) => fits(stand, category, sizeM))
-    .map((stand) => ({ ...stand, takenBy: near.find((aircraft) => distance(aircraft, stand) < TAKEN_M)?.groupId ?? null }));
+    .map((stand) => ({ ...stand, takenBy: near.find(isOn(stand))?.groupId ?? null }));
 }
 
 /**
@@ -73,10 +96,15 @@ export function chooseStands(ctx, airbaseId, category, type, count, { names, fro
   return chosen;
 }
 
-/** The stand with this name. Several may have it in one airfield: the first that is free, fits, and is not among those already chosen. */
-function namedStand(field, usable, name, chosen) {
-  if (!field.stands.some((stand) => stand.name === name)) throw new Refusal('NOT_FOUND', { kind: 'stand', name });
-  const fitting = usable.filter((stand) => stand.name === name);
+/**
+ * The stand with this name. Several may have it in one airfield: the first that is free, fits, and is not among those already chosen.
+ * `#id` says which one.
+ */
+function namedStand(field, usable, asked, chosen) {
+  const isAsked = (stand) => stand.name === asked || `#${stand.id}` === asked,
+    name = field.stands.find(isAsked)?.name;
+  if (name === undefined) throw new Refusal('NOT_FOUND', { kind: 'stand', name: asked });
+  const fitting = usable.filter(isAsked);
   if (!fitting.length) throw new Refusal('WRONG_STAND', { stand: name });
   const stand = fitting.find((one) => one.takenBy === null && !chosen.includes(one));
   if (!stand) throw new Refusal('STAND_TAKEN', { stand: name, groupId: fitting[0].takenBy });

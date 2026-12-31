@@ -11,11 +11,14 @@
    drawLayers, readNum, cfLayer, cfItemShown, persistLayers, TOWNS, DSP, dspBuild, DSP_ROWS, loadDisplay, workSave, PROF, THR, THR_BY_ID,
    thrBuildGrid, thrTile, profAfterData, profCell, profCompute, profCorridor, profCursorAt, profFailed, profGrids, profGuard, profLegRead,
    profMeta, profNavSig, profRender, profSetH, profSync, profTile, SP, spFull,
-   UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow */
+   UIMORE, uiBarMoreClose, uiBarMoreFill, uiBarMoreRow, PUBLIC_TILES */
 
 import { PROJECTIONS } from '../export/projection.js';
 import { lendRoute } from './map/profile_lent.js';
 import { sortTheatres } from './map/theatre_list.js';
+
+/** Where the host of the suite serves the plans of the airfields. */
+export const plansAddress = () => `${PUBLIC_TILES}plans/`;
 
 const THEATRE_KEY = 'mp_theatre_v1';
 const FOLDS_KEY = 'folds_v1';
