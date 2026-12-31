@@ -33,6 +33,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 - A column that you keep from one draw to the next is met where it was, from the same base. It could be met too late, from an airfield much further away.
 - Three flights of the AI over the same objective each have their own way, one kilometre apart: two of them could share one.
 - An early warning radar stands behind the objective wherever the players come from in the end, as long as the ground there holds it.
+- **The open sea is water everywhere**, on the maps with their terrain too: far from the coast, where the map tiles stop, a ship was refused as if on land, over more than half of the open sea of Germany.
+- **A short-range missile site stands on the way in** that the players really fly: when they turned away from it, it could be left on their flank, where it guarded nothing.
 - **Nobody is placed on a railway** any more: every unit of a draw is at least 15 m from the tracks.
 - **At the edges of a map where DCS only has bare ground** (the Crimea, Turkey and the steppe around the Caucasus), no objective is drawn; if you ask for one there, the page says why, and the 3D view says that no road or house is known.
 - A training around the same place takes another bridge or another runway when there is one within 10 km, and finds a place more often between the sea and the mountains.

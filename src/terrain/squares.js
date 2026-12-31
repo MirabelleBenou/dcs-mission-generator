@@ -1,4 +1,7 @@
-/** The sea of a map without a terrain file, in squares: what is surely open water, what is surely land, and the rest. */
+/**
+ * The sea in squares, for a map without a terrain file and for what lies beyond the tiles of the others: what is surely open water, what is
+ * surely land, and the rest.
+ */
 
 export const SQUARES = { w: 'water', l: 'land', s: 'unknown' };
 const RUN = /([0-9A-Z]+)([wls])/g;

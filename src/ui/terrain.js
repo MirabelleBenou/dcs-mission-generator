@@ -65,7 +65,7 @@ export function followTerrain(app, { index, bare, usual }) {
     const mine = ++turn, tellReading = () => mine === turn && say({ phase: 'reading' });
     const open = async bytes => {
       const late = setTimeout(tellReading, PATIENCE_MS);
-      return openTerrain(bytes).finally(() => clearTimeout(late));
+      return openTerrain(bytes, loadTables()).finally(() => clearTimeout(late));
     };
     try {
       const { terrain, newBytes } = await give({ open, tell: progress => mine === turn && say({ phase: 'loading', ...progress }) });
