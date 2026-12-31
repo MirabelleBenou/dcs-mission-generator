@@ -75,10 +75,12 @@ def lay(classes, frame, theatre, out, grid):
     size = CELL_M // FINE
     part = around(frame, theatre)
     first_row, first_column = (grid.north - part.north) // size, (part.west - grid.west) // size
-    under = out[first_row:first_row + part.rows * FINE, first_column:first_column + part.columns * FINE]
-    y = part.west + (np.arange(under.shape[1]) + 0.5) * size
+    # the margin of a square can stick out north or west of the whole: a negative start would count from the far end
+    top, left = max(0, first_row), max(0, first_column)
+    under = out[top:first_row + part.rows * FINE, left:first_column + part.columns * FINE]
+    y = grid.west + (left + np.arange(under.shape[1]) + 0.5) * size
     for row in range(0, under.shape[0], BAND):
-        x = part.north - (np.arange(row, min(row + BAND, under.shape[0])) + 0.5) * size
+        x = grid.north - (top + np.arange(row, min(row + BAND, under.shape[0])) + 0.5) * size
         column, line = to_pixels(theatre, *np.meshgrid(x, y, indexing='ij'), frame.zoom)
         column = np.floor(column).astype(int) - frame.left * TILE
         line = np.floor(line).astype(int) - frame.top * TILE
