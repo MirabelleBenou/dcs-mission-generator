@@ -3,6 +3,7 @@ import { SHIP_POINT } from '../core/session.js';
 import { carrierFrequencies } from './carriers.js';
 import { distance, headingTo } from '../core/geo.js';
 import { baseWindLines } from './briefing_weather.js';
+import { supportFrequencies, supportLines } from './support.js';
 import { legsOf, together } from './legs.js';
 
 const NEAR_BASE_M = 300000;
@@ -20,7 +21,9 @@ const pointsText = (words, points) => words.list(points.map((p) => p.name));
 // ---------------------------------------------------------------- who does what
 
 /** One line for each flight that works with the others, in the order in which they arrive, each followed by its support. */
-export function teamLines({ team, startS }, words) {
+export const teamLines = (picture, words) => [...togetherLines(picture, words), ...supportLines(picture, words)];
+
+function togetherLines({ team, startS }, words) {
   if (!team) return [];
   const { atS, commonMhz, isOld, members } = team,
     // H is told as the hour of those who are over the objective then: when they are late, each has its own and no other
@@ -290,10 +293,10 @@ function hoursOf(words, { route, landsAt, landsOnPad }, startS) {
 
 // ---------------------------------------------------------------- frequencies
 
-export function frequencyLines({ flights, team, carriers }, words) {
+export function frequencyLines({ flights, team, carriers, support }, words) {
   const isSaid = ({ id }) => team?.members.some((member) => member.id === id),
     tuned = flights.filter((f) => f.frequencyMhz && !isSaid(f));
-  const ships = carrierFrequencies({ carriers }, words);
+  const ships = [...supportFrequencies({ support }, words), ...carrierFrequencies({ carriers }, words)];
   if (!tuned.length && (team || ships.length)) return ships;
   if (!tuned.length) return [['frequencies.none', words.say('frequencies.none')]];
   const told = tuned.map(({ id, name, frequencyMhz, modulation }) => [

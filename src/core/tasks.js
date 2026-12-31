@@ -155,7 +155,7 @@ function linksOf(group) {
 }
 
 /** The first number that is free. The planes have theirs, everything else shares the others; 0 when all are taken, as in the editor. */
-function freeLink(state, plane, groupId) {
+export function freeLink(state, plane, groupId) {
   const others = indexOf(state.docs.mission.root).all.filter(({ id, category }) => (category === 'plane') === plane && id !== groupId);
   const taken = new Set(others.flatMap(({ table }) => linksOf(table)));
   for (let n = 1; n <= LINKS; n++) if (!taken.has(n)) return n;

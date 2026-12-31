@@ -14,6 +14,7 @@ import { isOpen, keepOpen, mode, onMode, onTap } from './rp.js';
  * @property {(app: import('./app.js').App) => (Node|false|null)[]|null} options  what to choose before the tap; without any, the sentence.
  * @property {(app: import('./app.js').App) => void} [take]  when the tool is picked in the bar
  * @property {boolean} [in3d]  the view in 3D has it too
+ * @property {string} [under]  the tool of the bar that leads to it: it has no button of its own, and that one is marked while it is in hand
  * @property {(options: Object) => *} [wording]  what changes these words among its own options: the fields show their value by themselves,
  *   and are not written again while the user goes through them
  */
@@ -30,6 +31,8 @@ export function editingBar(app, tools) {
   const element = el('div', { class: 'mg-tools', hidden: true });
   const inHand = () => tools.find(({ id }) => id === app.session.tool.get().name);
 
+  const isMarked = tool => tool === inHand() || tool.id === inHand().under;
+
   const choose = tool => {
     if (tool !== inHand() && tool.id !== 'choose') {
       app.session.selection.set(null);
@@ -39,14 +42,14 @@ export function editingBar(app, tools) {
     element.querySelector('[aria-checked=true]').focus();
     tool.take?.(app);
   };
-  const toolButton = tool => el('button', { type: 'button', role: 'radio', 'aria-checked': String(tool === inHand()),
-    tabindex: tool === inHand() ? 0 : -1, onclick: () => choose(tool) }, icon(tool.icon), t(`tool.${tool.id}`));
+  const toolButton = tool => el('button', { type: 'button', role: 'radio', 'aria-checked': String(isMarked(tool)),
+    tabindex: isMarked(tool) ? 0 : -1, onclick: () => choose(tool) }, icon(tool.icon), t(`tool.${tool.id}`));
   const fold = open => {
     keepOpen(FOLD, open);
     render();
   };
 
-  const atHand = () => (app.view3d ? tools.filter(({ in3d }) => in3d) : tools);
+  const atHand = () => tools.filter(({ in3d, under }) => !under && (in3d || !app.view3d));
 
   let last = [];
   const render = () => {

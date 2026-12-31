@@ -151,3 +151,11 @@ export function squareOf(theatre, point) {
     centre = inverse({ north, east: middle(utm.east) - FALSE_EAST }, meridianOf(utm.zone));
   return { ...fromLatLon(theatre, centre), mgrs: nameOf(utm, place.lat, 2) };
 }
+
+/** The true heading of the way from a place to another one, both in degrees. */
+export function headingFrom(from, to) {
+  const [lat, next, east] = [from.lat, to.lat, to.lon - from.lon].map((deg) => (deg * Math.PI) / 180);
+  const across = Math.sin(east) * Math.cos(next),
+    ahead = Math.cos(lat) * Math.sin(next) - Math.sin(lat) * Math.cos(next) * Math.cos(east);
+  return ((Math.atan2(across, ahead) * 180) / Math.PI + 360) % 360;
+}

@@ -37,6 +37,7 @@ import {
   tooFar,
   tooMuchThreat,
 } from './player-checks.js';
+import { noTanker, tankerOutOfReach } from './refuelling.js';
 import { FOREIGN_AIRFIELD_M, MAX_GROUND_UNITS } from './limits.js';
 import { isAircraftStatic, staysLike } from './fitness.js';
 import { isOnlyLocked } from './locks.js';
@@ -89,6 +90,8 @@ const CHECKS = {
   TASK_OUT_OF_PLACE: { find: taskOutOfPlace },
   TARGET_GONE: { everything: true, find: targetGone },
   WITHOUT_TARGET: { find: withoutTarget },
+  NO_TANKER: { everything: true, find: noTanker },
+  TANKER_OUT_OF_REACH: { everything: true, find: tankerOutOfReach },
   BASE_UNDER_FIRE: { needs: ['ranges', 'players'], find: baseUnderFire },
   ROUTE_UNDER_FIRE: { needs: ['ranges', 'players', 'route'], find: routeUnderFire },
   TOO_MUCH_THREAT: { needs: ['ranges', 'players'], find: tooMuchThreat },
