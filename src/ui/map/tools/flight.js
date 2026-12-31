@@ -1,16 +1,18 @@
 /** The tool that puts a flight of players: on the parking of a base, or in the air with the first point of its route. */
 import { distance } from '../../../core/geo.js';
+import { groups } from '../../../core/views.js';
 import { padUnder } from '../../pads.js';
 import { loadTables } from '../../../core/tables.js';
 import { t } from '../../i18n.js';
 import { message, numberField, select } from '../../kit.js';
+import { typeName } from '../../names.js';
 import { typeChoices } from '../../panels/order_card.js';
 import { noteTypes, usual } from '../../panels/usual.js';
 import { countryOf, inARowButton, put, setOption, sideField, tapText } from '../place.js';
 
 /** The aircraft is asked for once; the next flights are of the same. */
 const START = { side: 'blue', type: null, count: 2, from: null };
-const BASE_M = 4000, DECK_M = 1500;
+const BASE_M = 4000, DECK_M = 1500, SHIP_M = 300;
 const MOST = 4;
 function now({ session }) {
   const { side } = usual();
@@ -43,12 +45,21 @@ export const flightTool = {
     const flight = { side, category: categoryOf(loadTables(), type), units: [{ type }] };
     const pad = padUnder(app.store.state, flight, point, DECK_M);
     if (pad) return putFlight(app, null, () => ({ start: 'parkingCold', padId: pad.id }));
+    // on the ship itself: it says that it does not take this aircraft, and nothing is put
+    const ship = shipUnder(app.store.state, side, point);
+    if (ship) return message(t('tool.flight.noDeck', { ship: ship.name, type: typeName(loadTables(), flight.category, type) }));
     const base = nearestBase(app.store.terrain, point);
     if (base) return putOnParking(app, base);
     setOption(app, 'from', point);
     return message(t('tool.flight.next'));
   },
 };
+
+/** The ship of this side on which the point is, whatever it takes. */
+function shipUnder(state, side, point) {
+  return groups(state).filter(group => group.category === 'ship' && group.side === side).flatMap(group => group.units)
+    .find(unit => distance(unit, point) <= SHIP_M) ?? null;
+}
 
 function nearestBase(terrain, point) {
   const near = (terrain?.airfields ?? []).map(field => ({ field, far: distance(field, point) })).sort((a, b) => a.far - b.far)[0];

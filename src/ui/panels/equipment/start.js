@@ -34,13 +34,28 @@ export function startSection(app, group) {
     body: () => startBody(app, group) });
 }
 
-function summaryOf({ store }, { route: [{ type, airbaseId, padUnitId, etaS }], units }) {
+/** The deck that a flight starts from: 'catapult' for planes on a ship that has some, else 'deck'; null on land. */
+function deckOf({ store }, { category, route: [{ padUnitId }] }) {
+  const ship = padUnitId === null ? null : groupOfUnit(store.state, padUnitId);
+  if (ship?.category !== 'ship') return null;
+  const { type } = ship.units.find(({ id }) => id === padUnitId);
+  return category === 'plane' && shipInfo(loadTables(), type)?.deck === 'catapult' ? 'catapult' : 'deck';
+}
+
+/** A start from a ship has its own words. */
+function deckStart(type, deck) {
+  return t(`flight.start.deck.${type === 'runway' ? (deck === 'catapult' ? 'catapult' : 'ready') : type}`);
+}
+
+function summaryOf(app, group) {
+  const { store } = app, { route: [{ type, airbaseId, padUnitId, etaS }], units } = group;
   const { state } = store;
   const way = wayOf(type), base = loadTables().theatres.theatres[state.theatre]?.airports[airbaseId];
-  const isDeck = padUnitId !== null && groupOfUnit(state, padUnitId)?.category === 'ship';
-  const where = isDeck ? t('flight.deck') : padUnitId !== null ? t('flight.pad') : base;
+  const deck = deckOf(app, group);
+  const where = deck ? null : padUnitId !== null ? t('flight.pad') : base;
   const stands = [...new Set(units.map(({ stand }) => stand).filter(Boolean))];
-  return [t(`flight.start.${way === 'air' ? 'air' : type}`), where,
+  const how = deck && way !== 'air' && way !== 'ground' ? deckStart(type, deck) : t(`flight.start.${way === 'air' ? 'air' : type}`);
+  return [how, where,
     way === 'parking' && padUnitId === null && stands.length > 0
       && t('start.stands.short', { n: stands.length, stands: stands.join(', ') }),
     etaS > 0 && t('start.at', { hour: hourOf(store, etaS) })]
@@ -96,6 +111,7 @@ function toBase(group, value) {
 function startBody(app, group) {
   const { route: [first], units, category } = group, way = wayOf(first.type), bases = basesFor(app, group), now = baseOf(first);
   const set = input => tryTo(app, 'set_start', { groupId: group.id, ...input }, 'op.start');
+  const deck = deckOf(app, group);
   const hot = first.type.endsWith('Hot'), startOf = next => ENGINES[next]?.[Number(hot)] ?? next;
   const toWay = next => {
     if (next === way) return '';
@@ -112,7 +128,8 @@ function startBody(app, group) {
   const strange = now && !offered.some(({ value }) => value === now) ? [{ value: now, label: t('start.base.kept') }] : [];
   return [
     segmented({ label: t('start.way'), name: 'start.way', value: way, onChange: toWay,
-      options: WAYS.map(value => ({ value, label: t(`start.way.${value === 'runway' ? runwayOf(app, first) : value}`) })) }),
+      // there is no ground on a ship
+      options: WAYS.filter(value => value !== 'ground' || !deck).map(value => ({ value, label: t(`start.way.${value === 'runway' ? runwayOf(app, first) : value}`) })) }),
     ENGINES[way] && segmented({ label: t('start.engines'), name: 'start.engines', value: hot ? 'hot' : 'cold',
       options: ['cold', 'hot'].map(value => ({ value, label: t(`start.engines.${value}`) })),
       onChange: value => set({ start: ENGINES[way][Number(value === 'hot')] }) }),
@@ -126,7 +143,7 @@ function startBody(app, group) {
     !now && button({ label: t('start.place'), icon: 'map', name: 'start.place', onClick: () => pickOnMap(app, {
       text: t(category === 'helicopter' && way === 'ground' ? 'pick.start.ground' : 'pick.start'),
       onTouch: ({ point }) => set({ start: way === 'air' ? 'air' : first.type, pos: { x: point.x, y: point.y } }) }) }),
-    note(t(`start.text.${way}`)),
+    note(t(deck && way === 'runway' ? `start.text.${runwayOf(app, first)}` : `start.text.${way}`)),
     ...hourFields(app, group, set),
   ];
 }

@@ -18,6 +18,7 @@ import { Preview } from './preview.js';
 import { keepOwn, newOwn, ownTemplates, takeIn } from './shelf.js';
 
 const FAMILY_OF_SIDE = { red: 'east', blue: 'nato' };
+const SIDE_OF_FAMILY = { east: 'red', nato: 'blue' };
 const narrow = matchMedia('(max-width: 719.98px)');
 
 /**
@@ -28,11 +29,12 @@ const narrow = matchMedia('(max-width: 719.98px)');
 export const openTemplates = options => new Templates(options);
 
 class Templates {
-  constructor({ template, level, layout, year, side, onChoose }) {
-    Object.assign(this, { year, side, onChoose, tables: loadTables(), draft: null, preview: null, in3d: false });
+  constructor({ template, level, layout, year, side, sideByHand, onChoose }) {
+    Object.assign(this, { year, side, sideByHand, onChoose, tables: loadTables(), draft: null, preview: null, in3d: false });
     this.wanted = { period: 'year', year, role: '', text: '' };
     this.chosen = { template, level, layout };
     this.family = this.familyOf(template) ?? FAMILY_OF_SIDE[side];
+    if (template) this.serve(this.family);
     this.editor = new Editor({ side, onChange: own => this.changed(own), onOpen: own => this.openOwn(own),
       onGone: () => this.show('own') });
     this.filters = el('div', { class: 'mg-template-filters' });
@@ -77,11 +79,17 @@ class Templates {
   take() {
     const { template, level, layout } = this.chosen;
     this.window.close();
-    this.onChoose({ template, level, layout });
+    this.onChoose({ template, level, layout, side: this.side });
+  }
+
+  /** A family is that of a side: unless the author chose the side, it goes with the family. */
+  serve(family) {
+    if (!this.sideByHand) this.side = SIDE_OF_FAMILY[family] ?? this.side;
   }
 
   show(family) {
     this.family = family;
+    this.serve(family);
     if (!rolesOf(this.templates()).includes(this.wanted.role)) this.wanted.role = '';
     this.drawFilters();
     this.drawAll();

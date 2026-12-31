@@ -150,7 +150,11 @@ function withoutFlights({ objective, bases }, words) {
   return [...lines, ['execution.base', words.say('execution.nearestBase', { base: base.name, distance: words.distance(away) })]];
 }
 
-function startText(words, { start, onPad, pad, base }) {
+function startText(words, { start, onPad, pad, base, deck }) {
+  if (deck && pad) {
+    const key = start === 'runway' && deck === 'catapult' ? 'execution.fromCatapult' : 'execution.fromDeck';
+    return words.say(key, { ofShip: words.of(pad) });
+  }
   if (pad) return words.say('execution.fromBase', { fromBase: words.from(pad) });
   if (onPad) return words.say('execution.fromPad');
   if (base) return words.say('execution.fromBase', { fromBase: words.from(base.name) });
@@ -206,7 +210,15 @@ function aircraftText(words, units) {
   return words.list(types.map((type) => `${names.filter((n) => n === type).length} ${type}`));
 }
 
-function parkedText(words, { start, onPad, pad, base, units }) {
+/** A start from a ship, in its own words. */
+function deckText(words, { start, deck, pad }) {
+  const way = start === 'runway' ? (deck === 'catapult' ? 'catapult' : 'ready') : start;
+  return words.say(`flights.deck.${way}`, { ofShip: words.of(pad) });
+}
+
+function parkedText(words, flight) {
+  const { start, onPad, pad, base, units } = flight;
+  if (flight.deck && pad) return deckText(words, flight);
   const isHot = start === 'parkingHot';
   if (pad && !onPad) return words.say(start === 'groundHot' ? 'flights.besidePadHot' : 'flights.besidePad', { pad, ofPad: words.of(pad) });
   if (pad) return words.say(isHot ? 'flights.padOfHot' : 'flights.padOf', { ofPad: words.of(pad) });

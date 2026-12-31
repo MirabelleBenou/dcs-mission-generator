@@ -2,6 +2,7 @@
  * What one changes in the view. The gestures, the refusals, the tools and the steps of undo are those of the map (src/ui/map): the view
  * only says which point of the ground is under the finger, and shows what they answer.
  */
+import { groupById, groupOfUnit } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { createGestures } from '../map/gestures.js';
 import { canTurn } from '../map/handles.js';
@@ -50,9 +51,16 @@ export class Editing {
     return this.isOn && this.app.session.tool.get().name === 'choose';
   }
 
+  /** Is the chosen flight on the deck of a ship? */
+  isOnDeck() {
+    const { selection, store } = this.app.session, chosen = selection.get();
+    const padId = chosen?.kind === 'group' ? groupById(store.state, chosen.id).route[0]?.padUnitId : null;
+    return Boolean(padId) && groupOfUnit(store.state, padId)?.category === 'ship';
+  }
+
   /** On the map, a parked flight is dragged from base to base: here the others are out of sight. */
   gestures() {
-    const gestures = createGestures(this.app, this.hint, () => gestures.stay(t('view3d.parked')));
+    const gestures = createGestures(this.app, this.hint, () => gestures.stay(t(this.isOnDeck() ? 'view3d.onDeck' : 'view3d.parked')));
     return gestures;
   }
 

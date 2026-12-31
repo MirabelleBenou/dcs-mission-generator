@@ -11,7 +11,6 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, note, numberField, section, select, tick } from '../kit.js';
 import { typeName } from '../names.js';
-import { speedText } from '../units.js';
 
 const LAST = { tacan: 126, icls: 20 };
 const ANY = { tacan: { channel: 74, band: 'X', callsign: 'CVN' }, icls: { channel: 1 }, link4: { mhz: 336 }, acls: {} };
@@ -30,7 +29,7 @@ export function shipSection(app, group) {
   const summary = [radio.tacan && `TACAN ${radio.tacan.channel}${radio.tacan.band}`, radio.icls && `ICLS ${radio.icls.channel}`]
     .filter(Boolean).join(', ');
   return section({ id: 'group.ship', title: t('ship.title'), summary, body: [
-    group.units.length > 1 && note(t('ship.which', { name: ship.name, type: typeName(tables, 'ship', ship.type) })),
+    group.units.length > 1 && note(whichText(ship.name, typeName(tables, 'ship', ship.type))),
     info?.deck && note(placesText(app, ship, info)),
     radio.towerMhz !== null && numberField({ label: t('ship.tower'), name: 'ship.tower', value: radio.towerMhz, min: 20, max: 400,
       step: 0.5, unit: 'MHz', onChange: frequencyMhz => set({ frequencyMhz }) }),
@@ -39,6 +38,9 @@ export function shipSection(app, group) {
     ...windFields(app, group),
   ].filter(Boolean) });
 }
+
+/** « CV-59 Forrestal » once, when the ship bears the name of its type. */
+const whichText = (name, type) => (name === type || name.startsWith(`${type} `) ? name : t('ship.which', { name, type }));
 
 function placesText({ store }, { id }, { places, planes, helicopters }) {
   const free = roomOnPad({ state: store.state, tables: loadTables() }, id);
@@ -83,16 +85,19 @@ function rescueFields(app, { id: unitId }) {
   ].filter(Boolean);
 }
 
+/** The wind is in knots, as under « Réglages », and the speeds that add up with it are too. */
+const knotsText = kmh => `${Math.round(kmh / 1.852)}\u00a0kt`;
+
 /** The wind on the deck, and what puts the ship into it. */
 function windFields(app, group) {
   const now = windOnDeck(app.store.state, group);
   if (!now) return [note(t('ship.wind.dynamic'))];
   const { headingDeg, speedKmh, wind, alongKmh, acrossKmh, isIntoWind } = now, across = Math.abs(acrossKmh);
-  const side = across < 2 ? '' : t(acrossKmh > 0 ? 'ship.wind.right' : 'ship.wind.left', { speed: speedText(across) });
+  const side = across < 2 ? '' : t(acrossKmh > 0 ? 'ship.wind.right' : 'ship.wind.left', { speed: knotsText(across) });
   return [
-    note(t(wind.speedKmh < CALM_KMH ? 'ship.wind.calm' : 'ship.wind', { heading: degreesText(headingDeg), speed: speedText(speedKmh),
+    note(t(wind.speedKmh < CALM_KMH ? 'ship.wind.calm' : 'ship.wind', { heading: degreesText(headingDeg), speed: knotsText(speedKmh),
       from: degreesText(wind.fromDeg),
-      wind: speedText(wind.speedKmh), along: speedText(alongKmh) }) + side),
+      wind: knotsText(wind.speedKmh), along: knotsText(alongKmh) }) + side),
     button({ label: t(isIntoWind ? 'ship.wind.again' : 'ship.wind.turn'), icon: 'settings', name: 'ship.wind',
       onClick: () => act(app, 'turn_into_wind', { groupId: group.id }, 'op.intoWind') }),
   ];

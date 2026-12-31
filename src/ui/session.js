@@ -49,6 +49,8 @@ export function createSession({ store, sayRefusal = () => {}, pickTarget }) {
   for (const { subscribe } of [chosen, many, tool, store]) subscribe(() => offer(null));
 
   const handTool = (name, options) => {
+    // a flight whose first point was waiting for the next one does not wait once its tool is left
+    if (name !== 'flight' && optionsOf.flight.from) optionsOf.flight = Object.freeze({ ...optionsOf.flight, from: null });
     optionsOf[name] = Object.freeze({ ...optionsOf[name], ...options });
     tool.set(Object.freeze({ name, options: optionsOf[name] }));
   };

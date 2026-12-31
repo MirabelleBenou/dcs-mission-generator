@@ -234,7 +234,7 @@ void main() {
     end.x += vAt.x * uPixel * 3. / uScreen.x * end.w;
     vChosen = 0.;
     vColour = vec4(iLook.rgb, .8);
-    gl_Position = iPlace.y - iGround < 1. ? vec4(2.) : end;
+    gl_Position = iPlace.y - iDeck - iGround < 1. ? vec4(2.) : end;    // what stands on a deck does not fly
     return;
   }
   float grown = growth(spot, iLook.w), pixels = iLook.w * grown * uFocal / max(distance(uGrowthEye, spot), 1.), tall = 22., radius = 4.6;

@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- Touch-ups at sea: a start from a ship has its own words, a flight can be put by touching the ship, the family of a template
+  sets the side, and copies of ships, the wind units and the 3D deck are put right.
 - **Open in the Briefing Generator**: a button of the "Briefing" tab, and a card of "Saveâ€¦", open DCS Mission Plan in another tab and hand it the mission. The Briefing Generator opens filled in. If there was work there already, Mission Plan asks what to do with it. When it does not answer, does not take the mission, or when the browser refuses its window, the page says so and gives the file. A page opened from the disk gives the file by hand: Mission Plan listens to no such page.
 - **The briefing for Mission Plan holds much more**: the map of the briefing and one of the region for the cover, the title and the situation of the cover, the code, the runways and the tower of each airfield, the frequencies of the AI flights and of the towers, the channels of each aircraft that mean something, what each flight goes for beside the objective among the targets and in its card, and the callsigns with their board numbers. The work file that is saved holds it too. It says no more of the enemy than the briefing does.
 - **Nine more maps, without their ground**: Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan and South Atlantic are in the list of the bar, under "Without the ground". You start a mission there, place, equip, fly, write the triggers, the weather and the briefing, and export. Their 299 airfields and 12,393 parking stands come from **pydcs**, and are in the page: nothing is downloaded (the page grows by 0.3 MB).
