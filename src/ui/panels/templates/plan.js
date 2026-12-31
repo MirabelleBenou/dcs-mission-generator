@@ -7,6 +7,7 @@ import { heightField } from '../../units.js';
 import { footprintOf } from './footprint.js';
 
 const AROUND_M = 20, SMALLEST_M = 30;          // empty ground around the group; half the height of the smallest plan
+const OUTER_MARK = 0.1;                        // the share of half a plan that the marks of the list take
 const WIDE = 1.15;                             // its width, for a height of 1
 const STEPS = [5, 10, 25, 50, 100, 200, 500, 1000, 2000, 5000];       // round lengths, in the unit of the Display menu
 const SVG = 'http://www.w3.org/2000/svg';
@@ -42,7 +43,8 @@ function frameOf(units, tables) {
   const edges = units.map(unit => [unit.y - reach(unit), unit.y + reach(unit), -unit.x - reach(unit), -unit.x + reach(unit)]);
   const [west, east, north, south] = units.length ? [0, 1, 2, 3].map(i => Math[i % 2 ? 'max' : 'min'](...edges.map(edge => edge[i])))
     : [0, 0, 0, 0];
-  const half = Math.max(SMALLEST_M, (south - north) / 2 + AROUND_M, ((east - west) / 2 + AROUND_M) / WIDE);
+  // the ring and the front of an outer mark stand beyond what it covers, by a share of the plan
+  const half = Math.max(SMALLEST_M, (south - north) / 2 + AROUND_M, ((east - west) / 2 + AROUND_M) / WIDE) / (1 - OUTER_MARK);
   return { left: (west + east) / 2 - WIDE * half, top: (north + south) / 2 - half, half };
 }
 

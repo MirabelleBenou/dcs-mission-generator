@@ -13,6 +13,13 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- The briefing tells hostile armed ships and missile batteries that are under way, with their course and speed; a carrier is told as
+  an aircraft carrier, without its hull name, short of the « exact » level.
+- The 3D view opened from an overview goes to the objective, else to the largest group, and says so when there is nothing to see.
+- A flotilla put on the closest free place leaves with its route.
+- Armed ships count in the threat budget.
+- The time of the way is that to the firing point for a flight that strikes from afar. Plan views show every ship; a few words fixed.
+
 ## MG-V0.7.0 — 2026-12-31
 
 - Touch-ups at sea: a start from a ship has its own words, a flight can be put by touching the ship, the family of a template

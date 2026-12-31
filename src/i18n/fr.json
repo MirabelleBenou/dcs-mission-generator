@@ -366,7 +366,7 @@
  "handOver.byHand": "Mission Plan est ouvert dans un autre onglet, mais il ne peut pas prendre la mission de cette page.",
  "handOver.byFile": "Enregistrez le fichier. Dans Mission Plan, « Ouvrir… » le prend.",
  "handOver.elsewhere": "Le fichier est sous « Sauvegarder… », « Le travail Mission Plan ».",
- "handOver.save": "Enregistrer le fichier",
+ "handOver.save": "Sauvegarder le fichier",
  "handOver.link": "Ouvrir Mission Plan",
  "output.miz.save": "Sauvegarder la mission (.miz)",
  "output.miz.text": "Le .miz est pour DCS, et se rouvre ici. L’éditeur de DCS efface nos notes quand il l’enregistre : les verrous, le tirage, les corrections du briefing.",
@@ -2173,6 +2173,7 @@
  "view3d.looking": "Regard au {heading}",
  "view3d.overUnit": "{up} au-dessus de l’unité",
 
+ "view3d.nothing": "Rien à voir ici : touchez un groupe, puis 3D.",
  "view3d.realSize": "Unités à leur taille",
  "view3d.grown": "Unités grossies ×{times}",
  "view3d.supposed": "supposés : {what}",

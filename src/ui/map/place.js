@@ -29,11 +29,12 @@ export function facing(state, side, point) {
  * @param {import('../app.js').App} app
  * @param {{ x: number, y: number } | null} pos  null for what has no place of its own: it goes to a base
  * @param {{ op: string, category: string, label: string, inputsAt: (spot: import('./room.js').Spot) => Iterable<Object>,
- *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number }, after?: { op: string, input: Object }[] }} order  see
- *   room.js; `after`: operations that go with it, in the same step: `refOf` is then given the result of a batch
+ *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number }, after?: { op: string, input: Object }[],
+ *   isWhole?: (input: Object) => boolean }} order  see room.js; `after`: operations that go with it, in the same step: `refOf` is then
+ *   given the result of a batch; `isWhole`: a place that is offered takes such an input when one does anywhere around
  * @returns {boolean}
  */
-export function put({ session, store }, pos, { op, inputsAt, refOf, after = null, ...order }) {
+export function put({ session, store }, pos, { op, inputsAt, refOf, after = null, isWhole = null, ...order }) {
   const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
@@ -47,10 +48,9 @@ export function put({ session, store }, pos, { op, inputsAt, refOf, after = null
   }
   if (result.ok) done(result);
   else {
-    const operationsAt = function* (spot) {
-      for (const input of inputsAt(spot)) yield [{ op, input }, ...(after ?? [])];
-    };
-    refuseAndOffer(session, result.error, pos, { ...order, operationsAt, done: ([first]) => done(first) });
+    const stepsAt = (spot, isWanted) => [...inputsAt(spot)].filter(isWanted).map(input => [{ op, input }, ...(after ?? [])]);
+    const operationsAt = spot => stepsAt(spot, () => true), wholeAt = isWhole && (spot => stepsAt(spot, isWhole));
+    refuseAndOffer(session, result.error, pos, { ...order, operationsAt, wholeAt, done: ([first]) => done(first) });
   }
   return result.ok;
 }
