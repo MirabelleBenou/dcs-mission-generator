@@ -10,6 +10,8 @@
  * of the climb, and two forces that see each other for certain. On Syria 126 of the 144 changed and on the Caucasus 123. The 15 orders of
  * a strike or of an air defence by one or two helicopters alone are what they were, on both maps: nothing that DCS showed is in them. The
  * others that did not change find no mission, 1 on Syria and 5 on the Caucasus, or strike in a session that has time to spare, 2 and 1.
+ * The Persian Gulf has its prints since it has its ground. One close support of Syria changed that day (7): the road that was between the
+ * places of the two forces was not between their vehicles. None of the Caucasus did.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

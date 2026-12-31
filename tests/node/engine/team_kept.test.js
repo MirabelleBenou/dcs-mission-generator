@@ -100,7 +100,8 @@ test('an airfield given to the enemy too far from a flight that stays costs a se
   const code = tables.theatres.theatres[THEATRE].front ? 'AIRFIELDS_ACROSS_THE_LINE' : 'ENEMY_BASES_TOO_FAR';
   for (const [i, genre] of [...GENRES, ...GENRES].entries()) {
     const order = orderOf(FOUR, { seed: `X${i}`, genre }), first = play(order, syria).after, { objective } = first.meta.generator.summary;
-    const far = syria.airfields.filter((a) => a.runways.length).toSorted((a, b) => metres(b, objective) - metres(a, objective))[i];
+    // one of the two farthest that the map has: where it has few, the eighth is no longer far
+    const far = syria.airfields.filter((a) => a.runways.length).toSorted((a, b) => metres(b, objective) - metres(a, objective))[i % 2];
     const [{ id }] = inSlot(first, 'flight1');
     const held = apply(first, [{ op: 'set_airbase', input: { airbaseId: far.id, side: 'red' } },
       { op: 'lock_groups', input: { groupIds: [id], locked: true } }], syria);
