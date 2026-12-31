@@ -706,7 +706,7 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 
 | file of `src/ui/` | what it holds |
 |---|---|
-| `hand.js` | what the user is doing while the page is written again: a panel waits until he has reached the next field, or finished the word that he types; then the field in hand, its caret, its place on the screen and the texts that were refused are found again in the new one. A field needs a `name`, or a label of its own. An hour or a day is heard when it is left (`whenTyped` of `kit.js`) |
+| `hand.js` | what the user is doing while the page is written again: a panel waits until he has reached the next field, or finished the word that he types, and when the terrain comes until he lets go of what he holds; then the field in hand, its caret, its place on the screen and the texts that were refused are found again in the new one. A field needs a `name`, or a label of its own. An hour or a day is heard when it is left (`whenTyped` of `kit.js`) |
 | `sets.js` | what was put as one thing and stands in several groups, by the `site` of a draw or the `set` of a template: one line, moved and taken away whole unless one of its groups is in hand by itself |
 | `sortable.js`, `pads.js` | a list whose lines are put in another order, by a finger, the mouse or buttons; the pad under a point, and a flight that comes down on it |
 | `held.js` | what is in hand, and how it is taken (above) |
