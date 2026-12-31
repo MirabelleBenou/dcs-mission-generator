@@ -1,7 +1,7 @@
 /** What DCS did with drawn missions, on 31 December 2026: each measure is held here as it was taken, on the map where it was. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startUpMinOf } from '../../../src/core/session.js';
+import { startUpMinOf, timesOf } from '../../../src/core/session.js';
 import { tasksAt } from '../../../src/core/views.js';
 import { withClimb } from '../../../src/engine/climb.js';
 import { draw } from '../../../src/engine/draw.js';
@@ -52,4 +52,12 @@ test('a support that the AI flies has its target, and hunts nothing far from its
   const huntOf = (slot) => tasks(slot, 0).find(({ task }) => task === 'cas');
   assert.deepEqual([huntOf('flight1').params, huntOf('flight2').params, huntOf('flight2').auto], [{}, { maxDistanceKm: 2 }, true]);
   assert.ok([1, 2, 3].some((i) => tasks('flight2', i).some(({ task }) => task === 'attackGroup')));
+});
+
+test('the time of a way counts the climb at its own pace, on whose leg the flight waits for its hour', () => {
+  const at = (x, etaS, speedKmh, timeLocked = false) => ({ x, y: 0, etaS, speedKmh, timeLocked, speedLocked: !timeLocked });
+  const wayWith = (etaS) => timesOf([at(0, 0, 0, true), at(50000, etaS, 500, true), at(150000, etaS + 600, 600)]);
+  assert.deepEqual(wayWith(1260), { flownMin: 16, groundMin: 15, airMin: 0 });
+  // without any wait, its speed is only what its hour made of it
+  assert.deepEqual(wayWith(360), { flownMin: 15, groundMin: 0, airMin: 0 });
 });

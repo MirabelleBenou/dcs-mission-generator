@@ -72,14 +72,16 @@ const AIR_START = 'turningPoint';
  * How long a route takes, in minutes: the one reckoning of it, so that a screen says the same before and after somebody has touched the
  * flight. `flownMin`: every leg at its own speed; what is waited is apart. `groundMin`: from the hour of the start to the wheels up, the
  * engines included; `airMin`: on a racetrack. Nobody waits before a leg that has no fixed hour, and the speed of one that has only an hour
- * is what DCS makes of it: then the next speed says better how fast he flies.
+ * is what DCS makes of it: then the next speed says better how fast he flies. One that is faster than its hour asks for waits, and its
+ * speed is his own: that of a plane that climbs, slower than what follows.
  * @param {import('./views.js').PointView[]} route
  * @returns {{ flownMin: number, groundMin: number, airMin: number }}
  */
 export function timesOf(route) {
   const speedAt = (i) => {
-    const { speedKmh, timeLocked, speedLocked } = route[i];
-    return Math.max(1, speedKmh, timeLocked && !speedLocked ? route[i + 1]?.speedKmh ?? 0 : 0);
+    const { speedKmh, timeLocked, speedLocked, etaS } = route[i], own = Math.max(1, speedKmh);
+    const isOfItsHour = timeLocked && !speedLocked && etaS - route[i - 1].etaS <= distance(route[i - 1], route[i]) * 3.6 / own * WAITS_FROM;
+    return isOfItsHour ? Math.max(own, route[i + 1]?.speedKmh ?? 0) : own;
   };
   const points = fromMiddle(route), waits = { groundMin: 0, airMin: 0 };
   let flownS = 0;
