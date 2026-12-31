@@ -157,7 +157,9 @@ test('a radar aircraft and a tanker go with a ship in one draw, and the next one
   const { after, result } = play(orderOf([HORNETS], 'all three', both), terrain, blank());
   assert.equal(pilotsIn(after)[0].route[0].padUnitId, shipsIn(after)[0].units[0].id, `${codes(result)}`);
   const slots = (state) => groups(state).map(({ meta }) => meta?.slot ?? '').filter((slot) => /^(awacs|tanker|fleet)/.test(slot)).sort();
-  assert.ok(['awacs', 'fleet', 'tanker'].every((slot) => slots(after).some((one) => one.startsWith(slot))), `${slots(after)} ${codes(result)}`);
+  for (const wanted of ['awacs', 'fleet', 'tanker']) {
+    assert.ok(slots(after).some((slot) => slot.startsWith(wanted)), `${wanted}: ${slots(after)} ${codes(result)}`);
+  }
   assert.deepEqual(contents(play(orderOf([HORNETS], 'all three', both), terrain, after).after), contents(after));
   assert.deepEqual(slots(play(orderOf([{ type: 'FA-18C_hornet', count: 2 }], 'none'), terrain, after).after), []);
 });
