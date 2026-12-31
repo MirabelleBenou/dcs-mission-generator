@@ -10,6 +10,7 @@ import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
 import { canUse, decksIn } from '../../engine/decks.js';
 import { fleetsOf } from '../../engine/fleet.js';
+import { loneShip } from '../../engine/lone_ships.js';
 import { isPad } from '../../engine/pads.js';
 import { deckText } from '../bases.js';
 import { el } from '../dom.js';
@@ -36,7 +37,7 @@ const padsOf = app => groupsOf(app).filter(isPad).map(group => ({ id: group.unit
 
 /** What the base of a card is called; undefined when the draw chooses it, or when it is not there any more. */
 export function baseNameOf(app, { airfieldId, padId, ship }) {
-  if (ship) return wishName(loadTables().flotillas.templates.find(({ id }) => id === ship.template), ship.alone, null);
+  if (ship) return wishName(templateOf(loadTables(), ship.template), ship.alone || ship.template.startsWith('ship:'), null);
   if (padId) return groupTitleOf(padsOf(app).find(({ id }) => id === padId));
   return (airfieldId < 0 ? decksIn(groupsOf(app), loadTables()) : app.terrain?.airfields ?? []).find(({ id }) => id === airfieldId)?.name;
 }
@@ -79,12 +80,15 @@ function deckOption(app, { id, unitId, name, type: ship }, type, count) {
 /** The ships that the draw can put, those that it cannot with why. */
 function fleetOptions({ side, year }, type) {
   const flight = type ? { type, category: categoryOf(type) } : null;
-  return fleetsOf({ side, year }, flight, loadTables()).flatMap(({ template, lead, why }) => [true, false].map(isAlone => {
+  // a ship that has no group is only offered alone
+  return fleetsOf({ side, year }, flight, loadTables()).flatMap(({ template, lead, why }) => (template.lone ? [true] : [true, false])
+    .map(isAlone => {
     const label = wishName(template, isAlone, lead);
     return { value: [FLEET, template.id, isAlone && ALONE].filter(Boolean).join(' '), disabled: Boolean(why),
       label: why ? t('order.ship.not', { ship: label, why: whyNot(why) }) : label };
-  }));
+    }));
 }
+const templateOf = (tables, id) => tables.flotillas.templates.find(one => one.id === id) ?? loneShip(tables, id);
 function whyNot({ code, params }) {
   if (code === 'SHIP_REFUSES') return t('order.ship.refuses', { type: anyTypeName(params.type) });
   const { year, from, until } = params;

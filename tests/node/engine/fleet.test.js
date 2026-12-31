@@ -164,3 +164,20 @@ test('a radar aircraft and a tanker go with a ship in one draw, and the next one
   assert.deepEqual(contents(play(orderOf([HORNETS], 'all three', both), terrain, after).after), contents(after));
   assert.deepEqual(slots(play(orderOf([{ type: 'FA-18C_hornet', count: 2 }], 'none'), terrain, after).after), []);
 });
+
+test('helicopters are offered the other ships where one was seen to stand, and the draw puts the one asked for alone', () => {
+  const offered = (year, category) => fleetsOf({ side: 'blue', year }, { type: category === 'plane' ? 'FA-18C_hornet' : 'Mi-24P',
+    category }, tables).filter(({ why }) => !why).map(({ template }) => template.lone).filter(Boolean);
+  assert.ok(offered(1984, 'helicopter').includes('hms_invincible'));
+  assert.ok(!offered(1975, 'helicopter').includes('hms_invincible'));
+  assert.ok(!offered(1984, 'helicopter').some((type) => /KUZNECOW|CV_1143_5|Essex/.test(type)));
+  assert.deepEqual(offered(1984, 'plane'), []);
+  const wish = { template: 'ship:hms_invincible', alone: true, rescue: true };
+  const { after, result } = play(orderOf([{ ...HINDS, ship: wish }], 'lone', { date: '1984-05-12', period: 'coldWar' }), terrain,
+    blank());
+  const [ship, ...others] = shipsIn(after);
+  assert.equal(others.length, 0);
+  assert.deepEqual(ship.units.map(({ type }) => type), ['hms_invincible']);
+  assert.equal(pilotsIn(after)[0].route[0].padUnitId, ship.units[0].id);
+  assert.ok(!codes(result).some((code) => /SHIP|SEA/.test(code)), `${codes(result)}`);
+});

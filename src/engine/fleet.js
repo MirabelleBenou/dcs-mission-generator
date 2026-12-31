@@ -14,6 +14,7 @@ import { circleOf, covers } from '../core/threats.js';
 import { deckId } from './decks.js';
 import { angleBetween, travel } from './geometry.js';
 import { FAMILY_OF } from './kinds.js';
+import { countryOfShip, loneShips } from './lone_ships.js';
 import { CONTACT_M } from './line.js';
 import { between } from './random.js';
 import { isKnown, isOnEnemySide } from './search.js';
@@ -45,7 +46,8 @@ const PLACES = 4;
 const GUARD_NAME = { fr: 'Secours en mer', en: 'Plane guard' };
 
 /**
- * What the draw can put for a side in a year: each group of the tables that has a deck, whole, and its first ship alone.
+ * What the draw can put for a side in a year: each group of the tables that has a deck, whole, and its first ship alone; and for a
+ * helicopter, the other ships where one was seen to stand, alone.
  * @typedef {{ template: object, lead: string | null, why: { code: string, params: object } | null }} Fleet  `lead`: its ship with a deck in
  *   that year; `why`: it cannot serve this flight: NO_SHIP_THEN (`year`), SHIP_REFUSES (`ship`, `type`)
  * @param {{ side: string, year: number }} setting
@@ -54,14 +56,19 @@ const GUARD_NAME = { fr: 'Secours en mer', en: 'Plane guard' };
  */
 export function fleetsOf({ side, year }, flight, tables) {
   const carriers = tables.flotillas.templates.filter((one) => isFlotilla(one) && one.rescue && one.family === FAMILY_OF[side]);
-  return carriers.map((template) => {
-    const [[, first]] = template.layouts[0].units, lead = inUse(template, year) ? typeInYear(first, year, template.eras, tables) : null;
+  const led = carriers.filter((one) => inUse(one, year)).map((one) => leadOf(one, year, tables));
+  const alone = flight?.category !== 'helicopter' ? [] : loneShips({ side, year }, led, tables);
+  return [...carriers, ...alone].map((template) => {
+    const lead = inUse(template, year) ? leadOf(template, year, tables) : null;
     const refuses = lead && flight && !deckTakes(tables, lead, flight.category, flight.type);
     const why = lead ? refuses && { code: 'SHIP_REFUSES', params: { ship: lead, type: flight.type } }
       : { code: 'NO_SHIP_THEN', params: { year, from: template.years[0], until: template.years[1] } };
     return { template, lead, why: why || null };
   });
 }
+
+/** The ship that goes first, as that year has it. */
+const leadOf = ({ layouts: [{ units: [[, first]] }], eras }, year, tables) => typeInYear(first, year, eras, tables);
 
 /**
  * The ways to begin a draw, one after the other: with a ship at one place, at another one, and at last without any. When no flight wants a
@@ -85,7 +92,8 @@ function* begin(order, cleared, context, { random, worldOf }) {
   const refused = [], say = ({ type, count }, code, params) => refused.push({ role: 'flight', code, params: { type, count, ...params } });
   // one ship for all of them: the first flight says which
   const [{ ship: wish }] = wanted, first = flightOf(wanted[0]);
-  const chosen = first && fleetsOf({ side: order.side, year }, null, tables).find(({ template }) => template.id === wish.template);
+  // those that a helicopter may ask for hold all the others
+  const chosen = first && fleetsOf({ side: order.side, year }, { category: 'helicopter', type: null }, tables).find(({ template }) => template.id === wish.template);
   if (!chosen || !chosen.lead) {
     if (first) say(first, 'NO_SHIP_THEN', chosen?.why.params ?? { year });
     return yield { ...plain, refused };
@@ -210,7 +218,8 @@ const rounded = ({ x, y }) => ({ x: Math.round(x), y: Math.round(y) });
 
 /** The ship, alone or with its group, as `place_template` takes it. */
 function fleetInput({ mission, tables, order: { side, lang } }, { template, wish, year }, { x, y, headingDeg, route }) {
-  const country = mission.countryOf(side), whole = workOut(template, { level: 'normal', year, side, country, headingDeg, x, y }, tables);
+  const usual = mission.countryOf(side), country = template.lone ? countryOfShip(tables, side, template.lone, usual) : usual;
+  const whole = workOut(template, { level: 'normal', year, side, country, headingDeg, x, y }, tables);
   const resolved = wish.alone ? { ...whole, units: whole.units.slice(0, 1) } : whole;
   const said = wish.alone ? shipInfo(tables, whole.units[0].type).name[lang] : template.name[lang];
   const name = freeOf(said, mission.names);
