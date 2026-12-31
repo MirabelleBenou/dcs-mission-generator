@@ -2,6 +2,7 @@
 
 import { distance, pathLength } from '../core/geo.js';
 import { CLIMB } from '../core/limits.js';
+import { climbingKmh } from '../core/session.js';
 
 /** The planes of a team, by what they do: those who strike under those who watch. Two that do the same are this far apart. */
 const PART_ALTITUDE_M = { attack: 4500, escort: 5500, sead: 6400, cap: 7600 };
@@ -34,12 +35,9 @@ export function withClimb(flight) {
 }
 
 function climbed(points, key, kmh, altM) {
-  const slowKmh = Math.min(kmh, Math.max(CLIMB.leastKmh, kmh * CLIMB.paceShare)), climbM = altM / CLIMB.mPerS * slowKmh / 3.6;
   return points.map((p, i) => {
     if (!i || i > key || p.kmh !== undefined) return p;
-    const fromM = pathLength(points.slice(0, i)), legM = distance(points[i - 1], p);
-    const slowM = Math.min(legM, climbM - fromM);
-    if (slowM <= 0) return p;
-    return { ...p, kmh: Math.round(legM / (slowM / slowKmh + (legM - slowM) / kmh)) };
+    const slowKmh = climbingKmh(kmh, { altM, legM: distance(points[i - 1], p), fromM: pathLength(points.slice(0, i)) });
+    return slowKmh === null ? p : { ...p, kmh: slowKmh };
   });
 }

@@ -63,6 +63,9 @@ export const REASONS = {
   ON_STATION_AT: ['fromS', 'untilS'],
   SILENCED_BEFORE: ['distanceM'],
   FORWARD_PAD: ['distanceM'],
+  FAR_FROM_ENEMY: ['distanceM'],
+  OUT_OF_THEIR_REACH: [],
+  ALONG_THE_FRONT: [],
 };
 
 /** Why something was not placed, or what the players should know before they fly. */
@@ -77,7 +80,7 @@ export const REFUSALS = [
   'COLUMN_ARRIVES_FIRST', 'COLUMN_MEETS_FRIENDS', 'FRIENDS_ON_THE_WAY',
   'GAVE_WAY', 'ROLE_NOT_POSSIBLE', 'AIRCRAFT_TOO_RECENT', 'ESCORT_AS_CAP', 'NOBODY_TO_COVER', 'NOBODY_STRIKES', 'NO_RADAR_TO_HUNT',
   'NO_FREE_SKY', 'SKY_BEHIND', 'SKY_FURTHER', 'TOO_SHORT_TOGETHER', 'AI_HOME_LATE', 'OWN_HOUR', 'FLIGHT_WITHOUT', 'DRAW_WITHOUT',
-  'KEPT_APART', 'KEPT_ELSEWHERE', 'BEYOND_FUEL',
+  'KEPT_APART', 'KEPT_ELSEWHERE', 'BEYOND_FUEL', 'NOBODY_HAS_ONE', 'NO_SAFE_CIRCUIT', 'NO_TANKER_FOR', 'NOBODY_REFUELS',
   'AI_CANNOT_STRIKE', 'AI_CANNOT_ATTACK', 'UNARMED',
   'WEAPONS_TOO_RECENT', 'OTHER_PACE', 'FARP_POSSIBLE', 'OTHER_KIND',
 ];
@@ -224,6 +227,10 @@ export const whyPad = (world, { base, objective }) => [
 ];
 
 export const whyFighters = (scene, flight) => [because('ACROSS_YOUR_AXIS', { distanceM: round(distance(scene.objective, flight.centre)) })];
+
+/** Why a radar aircraft or a tanker goes round there. */
+export const whyPost = ({ distanceM }) => [because('FAR_FROM_ENEMY', { distanceM: round(distanceM) }), because('OUT_OF_THEIR_REACH'),
+  because('ALONG_THE_FRONT')];
 
 /** @param {number} startS the hour at which the mission starts */
 export function whyRoute(flight, objective, startS) {

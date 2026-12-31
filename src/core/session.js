@@ -27,6 +27,16 @@ export function startUpMinOf({ category, type, count = 1 }) {
 
 /** What a plane loses on the way while it climbs. */
 const climbMin = ({ category }) => (category === 'plane' ? CLIMB.usualM / CLIMB.mPerS / 60 * (1 - CLIMB.paceShare) : 0);
+/**
+ * The pace of a leg on which a plane still climbs, `fromM` after its take-off, to a height that it has not reached; null once it is there.
+ * @param {number} kmh its pace once it is up @param {{ altM: number, legM: number, fromM?: number }} leg
+ */
+export function climbingKmh(kmh, { altM, legM, fromM = 0 }) {
+  const slowKmh = Math.min(kmh, Math.max(CLIMB.leastKmh, kmh * CLIMB.paceShare)),
+    slowM = Math.min(legM, altM / CLIMB.mPerS * slowKmh / 3.6 - fromM);
+  return slowM <= 0 ? null : Math.round(legM / (slowM / slowKmh + (legM - slowM) / kmh));
+}
+
 const onSiteMin = (pace) => startUpMinOf(pace) + SESSION[pace.category].overMin + climbMin(pace);
 
 /**

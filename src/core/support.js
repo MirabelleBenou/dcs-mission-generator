@@ -71,13 +71,12 @@ function isUsualIn({ countries: { sides } }, { of }, country) {
 
 /**
  * The aircraft that a side can have for this, with the country that owns each: first those that such a country usually has, and among them
- * those of the year.
+ * those of the year, which is that of the mission unless another one is said.
  * @returns {{ type: string, country: string, isUsual: boolean, inYear: boolean }[]}
  */
-export function supportTypes({ state, tables }, { side, kind, country }) {
+export function supportTypes({ state, tables }, { side, kind, country, year = Number(clock(state).date.slice(0, 4)) }) {
   const ids = countriesOfSides(state)[side] ?? [],
     all = groups(state).filter((group) => group.side === side),
-    year = Number(clock(state).date.slice(0, 4)),
     usual = tables.countries.sides.coldWar[side] ?? [],
     isNation = (name) => !name.startsWith('CJTF'), // that one has every type there is
     rank = (name) => (isNation(name) ? (usual.includes(name) ? usual.indexOf(name) : usual.length) : usual.length + 1),
@@ -94,6 +93,16 @@ export function supportTypes({ state, tables }, { side, kind, country }) {
   });
   const order = ({ isUsual, inYear }) => (isUsual ? 0 : 2) + (inYear ? 0 : 1);
   return found.sort((a, b) => order(a) - order(b));
+}
+
+/**
+ * Those alone that nobody has to be surprised by: of such a country, and of the year. The generator takes no other.
+ * @returns {{ types: ReturnType<typeof supportTypes>, lacks: 'NOBODY_HAS_ONE' | 'NOT_IN_SERVICE' | null }}  `lacks`: why there is none
+ */
+export function typesInService(ctx, wanted) {
+  const usual = supportTypes(ctx, wanted).filter(({ isUsual }) => isUsual),
+    types = usual.filter(({ inYear }) => inYear);
+  return { types, lacks: types.length ? null : usual.length ? 'NOT_IN_SERVICE' : 'NOBODY_HAS_ONE' };
 }
 
 // ---------------------------------------------------------------- what is there

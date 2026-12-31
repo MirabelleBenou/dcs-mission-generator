@@ -16,6 +16,8 @@ export const BASE_MARGIN_M = 4000;
 export const SHORT_ARM_M = 3000;
 /** The initial point and the way out are this far from the edge of a circle: room for a turn. */
 export const SAFE_MARGIN_M = 3000;
+/** A radar aircraft or a tanker stays further than this from everybody of the enemy that is known. */
+export const LONG_WAY_FROM_ENEMY_M = 80000;
 /** Under fire for less than this, a leg only brushes the circle. */
 export const BRUSH_M = 500;
 /** Past this range a site is of medium range at least: a mission holds one at most, and only a flight that hunts radars can bear it. */

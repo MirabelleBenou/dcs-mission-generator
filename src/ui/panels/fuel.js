@@ -1,0 +1,50 @@
+/** A plane and the tanker of its side: the way out when a flight goes beyond its fuel, and the box that sends one by the tanker. */
+import { castTankers, fitOf, isRefuelled } from '../../core/refuelling.js';
+import { bestTanker, refuelIndex, tankerOf } from '../../core/refuel-point.js';
+import { calledAs, supportKind, supports, typesInService } from '../../core/support.js';
+import { loadTables } from '../../core/tables.js';
+import { groups } from '../../core/views.js';
+import { t } from '../i18n.js';
+import { button, note, tick } from '../kit.js';
+import { distanceText } from '../units.js';
+import { lastForm } from './asked.js';
+import { act } from './run.js';
+
+/** Can the last draw be made again with a tanker that serves this type? A training does not say what was asked. */
+function canAdd(state, side, type) {
+  if (!lastForm(state) || state.meta.generator.order.side !== side) return false;
+  const tables = loadTables(), { types } = typesInService({ state, tables }, { side, kind: 'tanker' });
+  return castTankers(tables, types, [type]).casts.length > 0;
+}
+
+const addButton = generator => button({ label: t('draw.addTanker'), icon: 'plus', name: 'draw.addTanker', onClick: generator.withTanker });
+
+/**
+ * What goes with « beyond its fuel »: a tanker to add, or the box of the one that is there; null when nothing would help.
+ * @param {{ code: string, params?: Object }} said @param {import('./order.js').Generator} generator
+ */
+export function fuelHelp({ store: { state } }, { code, params: { type } = {} }, generator) {
+  const tables = loadTables(), { side } = state.meta.generator?.order ?? {};
+  if (code !== 'BEYOND_FUEL' || !isRefuelled(tables, type)) return null;
+  const isServed = supports(state, side).some(group => supportKind(state, group) === 'tanker'
+    && fitOf(tables, group.units[0].type, type).can);
+  if (!isServed) return canAdd(state, side, type) ? addButton(generator) : null;
+  const goes = groups(state).filter(group => group.side === side && group.units[0]?.type === type);
+  return goes.every(group => refuelIndex(state, group) >= 0) ? null : note(t('draw.goByTanker'));
+}
+
+/** The box in the route of a plane that a tanker of its side serves; out of it, the button that adds one to a flight that lacks fuel. */
+export function refuelPart(app, group, generator) {
+  const { state } = app.store, tables = loadTables(), { id: groupId, category, route, side, units: [{ type } = {}] } = group;
+  if (category !== 'plane' || route.length < 2 || !isRefuelled(tables, type) || supportKind(state, group)) return [];
+  const isOn = refuelIndex(state, group) >= 0, best = isOn ? null : bestTanker({ state, tables }, group);
+  if (!isOn && !best) {
+    const isShort = state.meta.generator?.refused?.some(({ code, params }) => code === 'BEYOND_FUEL' && params?.type === type);
+    return isShort && canAdd(state, side, type) ? [addButton(generator)] : [];
+  }
+  const tanker = isOn ? tankerOf(state, group) : best.tanker;
+  const text = !tanker ? t('route.refuel.gone') : isOn ? t('route.refuel.on', { tanker: calledAs(tanker) })
+    : t('route.refuel.off', { tanker: calledAs(tanker), length: distanceText(best.detourM) });
+  return [tick({ label: t('route.refuel'), name: 'route.refuel', value: isOn, onChange: on => act(app, 'set_refuelling',
+    { groupId, tankerId: on ? tanker.id : null }, 'op.refuel') || app.show(app.panel) }), note(text)];
+}

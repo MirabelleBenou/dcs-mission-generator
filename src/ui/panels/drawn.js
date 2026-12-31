@@ -2,6 +2,7 @@
 import { farDrawings } from '../../export/drawn_places.js';
 import { firstNames } from '../../export/f10.js';
 import { groups } from '../../core/views.js';
+import { kindOfSlot } from '../../engine/names.js';
 import { loadTables } from '../../core/tables.js';
 import { sentencesAfterDraw } from '../../core/triggers/after_draw.js';
 import { t } from '../i18n.js';
@@ -51,12 +52,14 @@ function basesIn(state) {
   return [...new Set(names)].filter(Boolean).join(', ');
 }
 
-/** Our flights alone, as on the timeline. « Posé : 24 véhicules, 3 vols. » */
+/** Our flights alone, as on the timeline, then those that serve them all. « Posé : 24 véhicules, 3 vols, 1 ravitailleur. » */
 function placed(state) {
   const isFresh = redrawnIn(state), drawn = groups(state).filter(isDrawn), fresh = drawn.filter(isFresh);
   const ground = fresh.filter(({ category }) => category === 'vehicle').reduce((sum, { units }) => sum + units.length, 0);
   const flights = fresh.filter(({ meta }) => meta.role === 'flight').length;
-  const count = [ground && t('finish.ground', { n: ground }), flights && t('count.flights', { n: flights })].filter(Boolean).join(', ');
+  const [radars, tankers] = ['awacs', 'tanker'].map(kind => fresh.filter(({ meta: { slot = '' } }) => kindOfSlot(slot) === kind).length);
+  const count = [ground && t('finish.ground', { n: ground }), flights && t('count.flights', { n: flights }),
+    radars && t('count.awacs', { n: radars }), tankers && t('count.tankers', { n: tankers })].filter(Boolean).join(', ');
   return [count && t('order.placed', { count })];
 }
 
