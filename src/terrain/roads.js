@@ -30,6 +30,7 @@ export class Roads {
     this.network = network;
     this.segments = segments;
     this.fineZones = fineZones;
+    this.edges = fineZones.map(edgesByBand);
     this.finder = new RouteFinder(network);
     /** What #project fills in, so that looking at thousands of segments makes no object. */
     this.spot = { x: 0, y: 0, distanceM: 0 };
@@ -41,7 +42,7 @@ export class Roads {
    * @returns {'fine' | 'main' | 'none'}
    */
   coverage(point) {
-    if (this.fineZones.some((zone) => inside(zone, point))) return 'fine';
+    if (this.edges.some((bands) => inside(bands, point))) return 'fine';
     this.around ??= this.#hasRoadsAround() ? 'main' : 'none';
     return this.around;
   }
@@ -50,7 +51,7 @@ export class Roads {
   #hasRoadsAround() {
     const { x, y } = this.network, step = Math.max(1, Math.floor(x.length / LOOK_AT));
     const points = Array.from({ length: Math.ceil(x.length / step) }, (_, i) => ({ x: x[i * step], y: y[i * step] }));
-    return points.filter((p) => !this.fineZones.some((zone) => inside(zone, p))).length > points.length * STICKS_OUT;
+    return points.filter((p) => !this.edges.some((bands) => inside(bands, p))).length > points.length * STICKS_OUT;
   }
 
   /**
@@ -154,12 +155,24 @@ export class Roads {
   }
 }
 
-/** Whether a point lies in a ring of [x, y]. */
-function inside(ring, point) {
+/** The edges of a ring, by the bands of y that they cross: a ring of hundreds of points is asked thousands of times in a draw. */
+const BAND_M = 2000;
+function edgesByBand(ring) {
+  const bands = new Map();
+  ring.forEach((a, i) => {
+    const b = ring.at(i - 1), [from, to] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])].map((y) => Math.floor(y / BAND_M));
+    for (let band = from; band <= to; band++) {
+      if (!bands.has(band)) bands.set(band, []);
+      bands.get(band).push([a, b]);
+    }
+  });
+  return bands;
+}
+
+/** Is a point in the ring that has these edges? */
+function inside(bands, point) {
   let odd = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, ay] = ring[i];
-    const [bx, by] = ring[j];
+  for (const [[ax, ay], [bx, by]] of bands.get(Math.floor(point.y / BAND_M)) ?? []) {
     if (ay > point.y !== by > point.y && point.x < ax + ((point.y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
   }
   return odd;
