@@ -61,7 +61,8 @@ export function placeDefence(random, world, scene, group) {
   const layouts = random() < 0.5 ? ['A', 'B'] : ['B', 'A'];
   // what was refused on the sides is looked for again between them; and rather there than nowhere
   const narrow = { ...area, spreadDeg: keptDeg };
-  for (const [sector, mostDeg] of isWide ? [[area, 180]] : [[area, keptDeg], [narrow, keptDeg], [area, 180]]) for (const layout of layouts) {
+  const sectors = isWide ? [[area, 180]] : [[area, keptDeg], [narrow, keptDeg], [area, 180]];
+  for (const [sector, mostDeg] of sectors) for (const layout of layouts) {
     const template = resolve(layout);
     if (template.moving) continue;
     const accept = (p) => spares(template)(p) && (mostDeg === 180 || angleBetween(headingTo(objective, p), headingDeg) <= mostDeg);
