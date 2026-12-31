@@ -1,7 +1,7 @@
 /** Interdiction: a column on its way to the front, with its escort. The players meet it on the road, and it has to go on after that. */
 
 import { distance, headingTo } from '../core/geo.js';
-import { columnOf, isByRoad, readPath, roadOf, roadPoint, unitsOnPath } from './column.js';
+import { columnOf, isByRoad, roadOf, roadPath, roadPoint, unitsOnPath } from './column.js';
 import { bestLevel, escortFor, leastEscort, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
 import { COLUMN_EXTRA_M, HELD_SHARE, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
@@ -96,8 +96,8 @@ function findWay(world, random, base) {
     const to = from && drawEnd(random, terrain, meeting, AFTER_M.drawn, away + 180, isCloser);
     if (!to) continue;
     ways++;
-    const before = readPath(terrain.roads.path(from, meeting), fromM.path[1]);
-    const after = before && readPath(terrain.roads.path(meeting, to), AFTER_M.path[1]);
+    const before = roadPath(terrain, from, meeting, fromM.path[1]);
+    const after = before && roadPath(terrain, meeting, to, AFTER_M.path[1]);
     if (!after || before.lengthM < fromM.path[0] || after.lengthM < AFTER_M.path[0] || turnsBack(before, after)) continue;
     if (!isLate && !isByRoad(before, after)) continue;
     const isBarredAt = (p) => !isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M });
@@ -194,7 +194,7 @@ export function startMarch(world, objective, arrivalS, base) {
 
 /** From any place on it, DCS looks for the way again: it has to find the same one, or every hour is wrong; and it cuts across the bends. */
 const isWayOfDcs = ({ roads }, stops, lengthsM) => lengthsM.every((metres, i) => {
-  const path = roads.path(stops[i], stops[i + 1]);
+  const path = roads.path(stops[i], stops[i + 1], { longestM: metres + SAME_WAY_M });
   return path && Math.abs(path.lengthM - metres) < SAME_WAY_M && path.lengthM < WINDING_AT_MOST * distance(stops[i], stops[i + 1]);
 });
 
@@ -223,7 +223,7 @@ export function placeDecoy(random, world, scene, group) {
     const from = roadPoint(random, terrain, head, DECOY_M.from);
     const to = from && roadPoint(random, terrain, march.end, DECOY_M.to);
     if (!to || angleBetween(headingTo(from, to), towards) > 70 || distance(to, bases[0]) < BASE_CLEARANCE_M) continue;
-    const path = readPath(terrain.roads.path(from, to), DECOY_M.path[1]);
+    const path = roadPath(terrain, from, to, DECOY_M.path[1]);
     if (!path || path.lengthM < DECOY_M.path[0] || path.lengthM > WINDING_AT_MOST * distance(from, to)) continue;
     if (path.milestones.some((p) => !isTheirs(p) || distance(p, march.meeting) < DECOY_M.apart
       || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;

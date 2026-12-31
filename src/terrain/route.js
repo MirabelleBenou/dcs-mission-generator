@@ -21,23 +21,24 @@ export class RouteFinder {
   }
 
   /**
-   * The shortest way between two places on the roads; null when none goes there, be it for the roads that go one way only.
-   * @param {Access} a @param {Access} b
+   * The shortest way between two places on the roads; null when none goes there, be it for the roads that go one way only, or none that is
+   * no longer than `longestM`.
+   * @param {Access} a @param {Access} b @param {number} [longestM]
    * @returns {{ points: { x: number, y: number }[], lengthM: number, trackM: number } | null} `trackM`: how much of it is on tracks
    */
-  find(a, b) {
+  find(a, b, longestM = Infinity) {
     const { network } = this;
     if (network.part[network.from[a.edge]] !== network.part[network.from[b.edge]]) return null;
     const against = a.alongM < b.alongM ? BACKWARDS : a.alongM > b.alongM ? FORWARDS : null;
     const direct = a.edge === b.edge && network.way[a.edge] !== against ? Math.abs(a.alongM - b.alongM) : Infinity;
-    const { lengthM, last, byFirst } = this.#explore(a, b, direct);
-    if (lengthM === Infinity) return null;
+    const { lengthM, last, byFirst } = this.#explore(a, b, direct, longestM);
+    if (lengthM === Infinity || lengthM > longestM) return null;
     if (last < 0) return { points: this.#alongEdge(a, b), lengthM, trackM: network.track[a.edge] * lengthM };
     return { ...this.#retrace(a, b, last, byFirst), lengthM };
   }
 
   /** A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. */
-  #explore(a, b, direct) {
+  #explore(a, b, direct, longestM) {
     const { network, cost, via, stamp, heap } = this;
     const { from, to, length, way, first, touching, nodeX, nodeY } = network;
     const seen = (this.search += 2);
@@ -61,7 +62,7 @@ export class RouteFinder {
     heap.clear();
     if (way[a.edge] !== FORWARDS) reach(from[a.edge], a.alongM, BY_FIRST);
     if (way[a.edge] !== BACKWARDS) reach(to[a.edge], length[a.edge] - a.alongM, BY_LAST);
-    while (heap.size && heap.least() < best) {
+    while (heap.size && heap.least() < best && heap.least() <= longestM) {
       const node = heap.pop();
       if (stamp[node] === done) continue;
       stamp[node] = done;

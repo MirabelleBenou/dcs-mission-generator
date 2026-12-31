@@ -69,8 +69,9 @@ export const isByRoad = (...paths) => {
   return trackM <= MOST_ON_TRACKS * lengthM;
 };
 
-/** The path with points close enough to miss nothing along it; null when it is too long or leaves the roads. */
-export function readPath(path, longestM) {
+/** The way by road between two places, with points close enough to miss nothing along it; null when it is too long or leaves the roads. */
+export function roadPath({ roads }, from, to, longestM) {
+  const path = roads.path(from, to, { longestM });
   if (!path || path.lengthM > longestM || path.offRoadM.some((m) => m > ON_ROAD_M)) return null;
   return { points: path.points, lengthM: path.lengthM, trackM: path.trackM ?? 0, milestones: milestonesOf(path) };
 }

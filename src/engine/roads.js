@@ -1,7 +1,7 @@
 /** Patrols and convoys: columns that start on a road and stay on it. */
 
 import { distance, headingTo } from '../core/geo.js';
-import { columnOf, hasRoomAround, isByRoad, readPath, roadOf, roadPoint, unitsBeside, unitsOnPath } from './column.js';
+import { columnOf, hasRoomAround, isByRoad, roadOf, roadPath, roadPoint, unitsBeside, unitsOnPath } from './column.js';
 import { angleBetween, roundM, startOfPath } from './geometry.js';
 import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M } from '../core/limits.js';
 import { enemyGround } from './line.js';
@@ -55,7 +55,7 @@ export function placeColumn(random, world, scene, group) {
     const to = from && (i % 3 < 2 && goal ? goal : roadPoint(random, terrain, objective, spec.toM));
     if (!to || isTheirs(from) || distance(from, to) < spec.lengthM[0] || distance(from, to) > spec.lengthM[1]) continue;
     if (bases.some((b) => distance(b, from) < BASE_CLEARANCE_M)) continue;
-    const path = readPath(terrain.roads.path(from, to), Math.min(spec.lengthM[1], distance(from, to) * MAX_DETOUR));
+    const path = roadPath(terrain, from, to, Math.min(spec.lengthM[1], distance(from, to) * MAX_DETOUR));
     if (path && i < tries / 2 && !isByRoad(path)) continue;
     const way = path && (sort === 'convoy' ? cutNearest(path, objective) : path);
     if (!way || way.milestones.some((p) => isTheirs(p) || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;

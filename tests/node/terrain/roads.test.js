@@ -51,7 +51,7 @@ test('a path is the shortest one, joins the two points and follows the roads', (
     const a = drawPoint(terrain, random);
     const b = i % 4 ? drawPoint(terrain, random) : { x: a.x + 300 * random(), y: a.y + 300 * random() };
     const [atA, atB] = [nearestByHand(roads.network, a), nearestByHand(roads.network, b)];
-    const path = roads.path(a, b, 30000);
+    const path = roads.path(a, b, { maxOffRoadM: 30000 });
     if (!path || Math.abs(path.offRoadM[0] - atA.distanceM) > 1e-6 || Math.abs(path.offRoadM[1] - atB.distanceM) > 1e-6) continue;
     found++;
     assert.ok(Math.abs(path.lengthM - shortestByHand(roads.network, atA, atB)) < 1e-6);
@@ -67,7 +67,7 @@ test('a path back is as long as the path there', () => {
   const random = randomFrom(5);
   for (let i = 0; i < 100; i++) {
     const [a, b] = [drawPoint(terrain, random), drawPoint(terrain, random)];
-    const [there, back] = [roads.path(a, b, 30000), roads.path(b, a, 30000)];
+    const [there, back] = [roads.path(a, b, { maxOffRoadM: 30000 }), roads.path(b, a, { maxOffRoadM: 30000 })];
     assert.equal(there === null, back === null);
     if (there) assert.ok(Math.abs(there.lengthM - back.lengthM) < 1e-6);
   }
@@ -78,11 +78,22 @@ test('no path when a point has no road in reach, or when the roads do not meet',
   const away = { x: terrain.bounds.maxX, y: terrain.bounds.minY };
   const far = nearestByHand(roads.network, away).distanceM;
   const onRoad = { x: network.nodeX[0], y: network.nodeY[0] };
-  assert.equal(roads.path(away, onRoad, far - 1), null);
+  assert.equal(roads.path(away, onRoad, { maxOffRoadM: far - 1 }), null);
   const apart = network.part.findIndex((part) => part !== network.part[0]);
   assert.ok(apart > 0, 'the test terrain has two separate networks');
   const other = { x: network.nodeX[apart], y: network.nodeY[apart] };
-  assert.equal(roads.path(onRoad, other, 1), null);
+  assert.equal(roads.path(onRoad, other, { maxOffRoadM: 1 }), null);
+});
+
+test('a way that is longer than what is wanted is none, and one that is not stays the same', () => {
+  const random = randomFrom(9);
+  let [a, b, whole] = [];
+  while (!(whole?.lengthM > 1000)) {
+    [a, b] = [drawPoint(terrain, random), drawPoint(terrain, random)];
+    whole = roads.path(a, b, { maxOffRoadM: 30000 });
+  }
+  assert.deepEqual(roads.path(a, b, { maxOffRoadM: 30000, longestM: whole.lengthM }), whole);
+  assert.equal(roads.path(a, b, { maxOffRoadM: 30000, longestM: whole.lengthM - 1 }), null);
 });
 
 test('the same point twice makes a path of no length', () => {

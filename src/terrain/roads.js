@@ -95,11 +95,13 @@ export class Roads {
    * The shortest way by road between two points, as the game drives it: whatever the rank of the roads, and never against a one-way
    * road. Each point joins its nearest road; when these two roads are not connected, both
    * points join the connected part that costs least off the road, DETOUR_M further than their nearest road at most.
-   * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b @param {number} [maxOffRoadM]
+   * @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b
+   * @param {{ maxOffRoadM?: number, longestM?: number }} [most] `longestM`: a longer way is none. Whoever wants none longer says so: where
+   *   one-way roads leave no way at all, the whole country would be searched for it
    * @returns {{ points: { x: number, y: number }[], lengthM: number, trackM: number, offRoadM: [number, number] } | null} `points` and
    *   `lengthM` cover the road only; `trackM` is how much of it is on tracks; `offRoadM` is the straight distance from each point to it
    */
-  path(a, b, maxOffRoadM = REACH_M) {
+  path(a, b, { maxOffRoadM = REACH_M, longestM = Infinity } = {}) {
     const fromA = this.#accesses(a, maxOffRoadM);
     const fromB = this.#accesses(b, maxOffRoadM);
     let best = null;
@@ -108,7 +110,7 @@ export class Roads {
       if (end && (!best || start.distanceM + end.distanceM < best.start.distanceM + best.end.distanceM)) best = { start, end };
     }
     if (!best) return null;
-    const way = this.finder.find(this.#access(a, best.start.k), this.#access(b, best.end.k));
+    const way = this.finder.find(this.#access(a, best.start.k), this.#access(b, best.end.k), longestM);
     return way && { ...way, offRoadM: [best.start.distanceM, best.end.distanceM] };
   }
 

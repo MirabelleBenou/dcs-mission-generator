@@ -23,7 +23,22 @@ Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps 
   them were before. On the two others, in Germany, DCS leaves out a turn and drives 6 % further than we say.
 - One-way roads are only driven one way. Columns start, meet the players and end on roads; they go by tracks when nothing else leads there.
 - 730 viaducts of the game are bridges, with their true length: they can be the objective of a strike. None has been destroyed in DCS yet.
-- Buildings are looked for around the towns where some are known: on Syria, those around Homs.
+- Buildings are looked for around the towns where some are known: on Syria, those around Homs. When a building or a bridge is asked and no
+  base is, one from where there is one is looked for among all the airfields, and no longer among twelve.
+- Looking for the way of a column stops at the longest one that will do: a strike in the north of Germany took two seconds and a half.
+
+What the new roads brought to light in the generator, on every map:
+
+- **Planes keep clear of the helicopters at the hour when they do come.** An attack of the AI that somebody makes start later met the
+  helicopters on their way home, once in ten: its way was drawn for the usual hour.
+- A flight whose route is yours sets the hour of the others: a patrol that is a minute short no longer puts all of them back, and more than
+  a minute between them is said. It was three.
+- From a base that is very far (780 km for a helicopter), or from a runway, the hours of a flight follow each change: they stopped at the
+  first one, and were up to a quarter of a minute wrong.
+- A column that you kept is met as soon as the way that was drawn allows: the players could wait for ten minutes on the ground, and have
+  12 minutes left to stop it instead of 21.
+- In the files, the take-off of a flight whose route is told elsewhere was a minute too late from a large airfield.
+- On a phone, the letter of a flight no longer covers the number of flights of its base.
 
 Placing by hand, the stand plan and the escort:
 
