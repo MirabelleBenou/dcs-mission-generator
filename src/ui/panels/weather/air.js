@@ -1,15 +1,31 @@
 /** The air: its warmth, its pressure, its gusts, and what hides the ground. DCS has fog or dust, not both. */
+import { temperatureBounds } from '../../../core/temperature.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
-import { button, message, numberField, segmented, tick } from '../../kit.js';
+import { button, message, note, numberField, segmented, tick } from '../../kit.js';
 
 const USUAL_FOG = { visibilityM: 1500, thicknessM: 150 };
 const USUAL_DUST = { visibilityM: 1000 };
 const MOST_MOMENTS = 9;
 const LATER_S = 3600, DAY_S = 86400;
 
-/** @param {import('../../../core/weather.js').Weather} now @param {(input: Object) => string} set */
-export function airFields(now, set) {
+/** What DCS will do with this temperature: the bound to set where it is known and passed, a sentence where nobody knows it. */
+function boundsFields({ theatre, date }, temperatureC, set) {
+  const bounds = temperatureBounds(theatre, date);
+  if (!bounds) return [note(t('weather.temperature.unread'))];
+  const { minimum, maximum } = bounds, celsius = Math.min(Math.max(temperatureC, minimum), maximum);
+  if (celsius === temperatureC) return [];
+  return [note(t('weather.temperature.outside', { minimum, maximum, celsius })),
+    button({ label: t('weather.temperature.set', { celsius }), name: 'weather.temperature.set',
+      onClick: () => set({ temperatureC: celsius }) })];
+}
+
+/**
+ * @param {import('../../../core/weather.js').Weather} now
+ * @param {(input: Object) => string} set
+ * @param {{ theatre: string, date: string }} where
+ */
+export function airFields(now, set, where) {
   const { temperatureC, qnhHpa, turbulence, fog, autoFog, dust } = now, foggy = Boolean(fog || autoFog);
   const instead = (input, other) => {
     const refused = set(input);
@@ -22,6 +38,7 @@ export function airFields(now, set) {
         change: value => set({ temperatureC: value }) }),
       cell({ key: 'qnh', value: Math.round(qnhHpa), min: 900, max: 1080, unit: 'hPa', change: value => set({ qnhHpa: value }) }),
       cell({ key: 'turbulence', value: Math.round(turbulence), min: 0, max: 60, change: value => set({ turbulence: value }) })),
+    ...boundsFields(where, temperatureC, set),
     tick({ label: t('weather.fog'), name: 'weather.fog', value: foggy,
       onChange: on => instead(on ? { fog: USUAL_FOG, dust: null } : { fog: null, autoFog: false }, on && dust) }),
     ...(foggy ? fogFields({ fog, autoFog }, set) : []),

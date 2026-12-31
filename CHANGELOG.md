@@ -14,16 +14,34 @@ Between two releases, the page shows its build number at the foot of the panel �
 ## Unreleased
 
 ### Added
-- **Helicopters leave from ships in the generator.** Any ship with a deck can be chosen as the base of a flight of helicopters, as long as it has a place for each; its places are shown. By itself, the draw takes one only when it is made for helicopters, within 60 km of the objective, and when nobody else uses it. The route is above the sea over water, and brings them back to where the ship will be (point `SHIP`), which the briefing says.
+- **Helicopters leave from ships in the generator.** Any ship with a deck can be chosen as the base of a flight of helicopters, as long as
+  it has a place for each; its places are shown. By itself, the draw takes one only when it is made for helicopters, within 60 km of the
+  objective, and when nobody else uses it. The route is above the sea over water, and brings them back to where the ship will be (point
+  `SHIP`), which the briefing says.
 - The task "close support" of a flight has a distance, as "engage targets" has: how far from its way it goes for what it sees.
 
-### Changed: what DCS made of our missions on 31 December 2026
-- **Close support**: the two forces see each other for certain. In the mission that was played, a crest that our heights showed kept them from it, and nobody fired for twelve minutes. Every close support draws another place; the search is longer.
-- **Columns** are reckoned at nine tenths of the speed that is written, a force across the fields at eight: they were 1 to 4 minutes late at the meeting, and the tanks 8.
-- **Engines**: four helicopters have 13 minutes before the wheels leave the ground, two Mi-8MT 16, instead of 10 for all.
-- **Planes** have the time to climb: the legs of their climb are flown slower, and their hours follow. To be seen again in DCS.
+### Changed: what DCS World did with our missions on 31 December 2026
+
+Corrected, not yet seen again in DCS:
+
+- **Close support**: the two forces see each other for certain. In the mission that was played, a crest that our heights showed kept them
+  from it, and nobody fired for twelve minutes. Every close support draws another place; the search is longer.
+- **Columns** are reckoned at nine tenths of the speed that is written, a force across the fields at eight: they were 1 to 4 minutes late at
+  the meeting, and the tanks 8.
+- **Engines**: four helicopters have 13 minutes before the wheels leave the ground, the type that took the longest 16 for two, instead of 10
+  for all.
+- **Planes** have the time to climb: the legs of their climb are flown slower, and their hours follow.
 - **A support that the AI flies stays with its target**: it hunts nothing further than 2 km from its way.
 - A site of missiles that would look away from the way that is flown is placed again.
+- Bombing a runway is written as the one script that was seen to drop its bombs: all of them, once. The task says it has not been seen yet.
+- The rescue helicopter has two points at each corner of its ship, one for each heading, at 60 m above the sea; its card says how far it may
+  be after a turn.
+- A temperature out of the bounds of the season is said, with the value to set, on Syria; on the other maps the page says it does not know
+  them.
+- The two types of fighter that use Link 16 have it (numbers, wingmen, channels) without a trip through the DCS editor.
+- The heading of an aircraft is written between -π and π, as the editor writes it.
+- The briefing warns of power lines when players fly under 150 m.
+- Tasks of the AI seen done in DCS are no longer marked as never seen; the warning of a crowded deck says what DCS did.
 
 ## MG-V0.8.0 — 2026-12-31
 

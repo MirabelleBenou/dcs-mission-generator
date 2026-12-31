@@ -21,7 +21,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Known not to work yet: bombing a runway drops nothing, a column can be some minutes late, and the rescue helicopter leaves its station after a turn. Nobody has flown a mission from the cockpit, and the maps without their ground have not been tried in the game. Keep a copy of your mission before you replace it.
+> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Corrected, not yet seen again in DCS: columns that came some minutes late, two forces that did not see each other in a close support, helicopters and planes that had too little time to start or to climb, a support of the AI that left its target for others, bombing a runway, the station of the rescue helicopter, the Link 16 of the flights that have it, and a warning for a temperature out of season. Nobody has flown a mission from the cockpit, and the maps without their ground have not been tried in the game. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
@@ -35,7 +35,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
-- **At sea**: ships and flotillas, flights that leave a carrier and land on it, its beacons and a rescue helicopter.
+- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, its beacons and a rescue helicopter.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.

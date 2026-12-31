@@ -322,6 +322,7 @@
     "execution.attack": "Depuis {point}, à {distance} {towards} de l’objectif : attaque au cap {heading}°.",
     "execution.arrival": "Depuis {point}, à {distance} {towards} de l’objectif : arrivée au cap {heading}°.",
     "execution.low": "Au ras du sol entre {from} et {to}, à {height}.",
+    "execution.wires": "DCS place des lignes électriques que cette page ne connaît pas : à basse hauteur, regardez les pylônes.",
     "execution.first.one": "{flights} passe en premier, pour faire taire les radars.",
     "execution.first.many": "{flights} passent en premier, pour faire taire les radars.",
     "execution.then.one": "{flights} suit {minutes} min plus tard.",

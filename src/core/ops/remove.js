@@ -121,8 +121,11 @@ export const deleteObjects = defineOp({
     const gone = [...found, ...zonesOfTargets],
       own = ownZones(ctx.state, ctx.tables);
     // the zone of a sentence of ours is no reason to refuse: it goes on with the group, or the sentence says that it is gone
+    // nor is the Link 16 of the flight that the aircraft leaves: its team is made again
+    const leaves = (groupId) => gone.some((r) => r.kind === 'unit' && findUnit(ctx.state, r.id).id === groupId);
     const references = referencesTo(ctx.state, gone).filter(
-        ({ by, field }) => field !== 'linkUnit' || by.kind !== 'zone' || !own.has(by.id),
+        ({ by, field }) =>
+          (field !== 'linkUnit' || by.kind !== 'zone' || !own.has(by.id)) && (field !== 'missionUnitId' || !leaves(by.id)),
       ),
       broken = references.filter((r) => r.breaks);
     if (broken.length && !evenIfReferenced) throw new Refusal('STILL_REFERENCED', { references });

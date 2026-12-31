@@ -92,7 +92,7 @@ def test_a_whole_sentence_is_one_gesture(front):
     assert (point, task, params['groupId']) == (0, 'Escort', mission.other)
     assert mission.summary('group.tasks') == 'Escorter Partenaire'
     card = mission.page.locator('.mg-task', has=mission.page.locator('[aria-expanded=true]'))
-    assert mission.text('task.unseen') in card.inner_text()                                 # and no DCS has shown it yet
+    assert mission.text('task.unseen') not in card.inner_text()                             # DCS was seen to do it
 
 
 @pytest.mark.parametrize('width, height, finger', [(1440, 900, False), (390, 844, True)])

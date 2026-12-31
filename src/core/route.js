@@ -374,5 +374,8 @@ export function withHeading(table, category, headingOf) {
 /** An aircraft also carries the opposite angle. */
 export function headingFields(category, headingDeg) {
   const heading = radians(headingDeg);
-  return isAircraft(category) ? { heading, psi: 0 - heading } : { heading };
+  if (!isAircraft(category)) return { heading };
+  // the editor keeps an aircraft between -π and π, and leaves ships and vehicles as they are
+  const around = heading > Math.PI ? heading - 2 * Math.PI : heading;
+  return { heading: around, psi: 0 - around };
 }
