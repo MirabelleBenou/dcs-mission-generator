@@ -30,7 +30,9 @@ Developed with the help of Claude AI (I'm not a dev!)
 ## ✈️ What it does
 
 - **Open a `.miz`**, edit it, save it: triggers, scripts and what the tool cannot edit are kept, and listed.
-- **Place** ground groups, 38 templates (SAM sites, columns, depots…), buildings and player flights, on a stand or in the air.
+- **38 templates** (SAM sites, columns, depots, flotillas…), with three levels and several layouts: see one from above or in 3D before you place it, or start your own from it.
+- **Triggers in sentences**: an ambush, a reaction to losses, the end of the mission. Touch an underlined word to change it; some are suggested for the mission at hand, a zone shows on the map and can be dragged, and each one opens in the DCS editor.
+- **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
@@ -40,7 +42,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
 - **Tasks in sentences** ("Escort …", "Attack …") shown on the map; the screen says which have not been seen in a real mission.
-- **Triggers in sentences**, your own `.lua` scripts, and marks on map targets such as a bridge, a building or a runway.
+- **Your own `.lua` scripts**, and marks on map targets such as a bridge, a building or a runway.
 - **Date, hour, weather** (simple, DCS preset or dynamic, with the wind on the base) and the side of each country.
 - **Briefing** written from the mission: correct a line, add one, take one away.
 - **Draw** lines, zones and texts for the F10 map of DCS, for the side you choose.
@@ -57,6 +59,14 @@ Developed with the help of Claude AI (I'm not a dev!)
 <img src="docs/screenshots/order.jpg" alt="The order of a mission: one card for each flight of players, with its aircraft, number and role, and the boxes for its AI support" width="49%"> <img src="docs/screenshots/loadout.jpg" alt="The loadout window of a flight of jets: front view of the aircraft with its pylons, the list of what hangs under each one and the mass at take-off" width="49%">
 
 The order, one card for each flight, and the loadout window. The front views of the aircraft are drawings by **Goldwolf**.
+
+<img src="docs/screenshots/triggers.jpg" alt="The Triggers tab: an ambush and the end of the mission written as sentences, the distance of the ambush open to be changed, and its zone drawn on the map around the objective" width="49%"> <img src="docs/screenshots/templates.jpg" alt="The templates window on a long-range SAM battery: the choice of level and layout, and a view in 3D of its launchers, radars and trucks with their names" width="49%">
+
+Triggers as sentences, and a template seen in 3D before it goes on the map.
+
+<img src="docs/screenshots/stand_plan.jpg" alt="The plan of an airfield with its runway, taxiways and shelters, and the four aircraft of a flight numbered on their parking stands" width="99%">
+
+The plan of an airfield: touch a free stand to give it to an aircraft.
 
 <img src="docs/screenshots/briefing.jpg" alt="The briefing tab beside the map: who does what, with the take-off times and frequencies of each flight, then the execution" width="72%"> <img src="docs/screenshots/phone.jpg" alt="A generated mission on a phone: the flights and their support in a list, with a bar of tabs at the bottom" width="25%">
 
