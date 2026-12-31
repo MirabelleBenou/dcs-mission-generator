@@ -37,14 +37,14 @@ function bodyOf(app, group, support) {
     select({ label: t('flight.type'), name: 'support.type', value: type, options: typesFor(app, group, support),
       onChange: next => set({ type: next }) }),
     ...circuitFields(circuit, set),
-    ...levelFields(type, circuit, set),
+    ...levelFields(type, circuit, set, () => asNow(app, group).circuit),
     ...callsignFields(app, group, 'support.callsign'),
     el('div', { class: 'mg-two' },
       numberField({ label: t('support.frequency'), name: 'support.mhz', value: mhz ?? '', min: .1, max: 1000, bare: true, unit: 'MHz',
         onChange: frequencyMhz => tell({ frequencyMhz }) }),
       segmented({ label: t('support.modulation'), name: 'support.modulation', value: modulation,
         options: ['AM', 'FM'].map(value => ({ value, label: value })), onChange: value => tell({ modulation: value }) })),
-    ...tacanFields(app.store.state, support, set),
+    ...tacanFields(app.store.state, support, set, () => asNow(app, group).tacan),
     dataLink !== null && tick({ label: t('support.dataLink'), name: 'support.dataLink', value: dataLink,
       onChange: on => set({ dataLink: on }) }),
     linkNumber !== null && note(t('support.linkNumber', { number: linkNumber })),
@@ -54,6 +54,12 @@ function bodyOf(app, group, support) {
     ...(kind === 'tanker' ? clientLines(app, group) : []),
   ].filter(Boolean);
 }
+
+/**
+ * The support as the mission has it now. A field that is typed in holds the card back: what it says is heard by a card whose height or
+ * channel may no longer be those of the mission.
+ */
+const asNow = ({ store: { state } }, { id }) => supportOf({ state, tables: loadTables() }, groupById(state, id));
 
 /** Those of its country, the usual ones of the year first; the one it is comes along, whatever it is. */
 function typesFor(app, { side, country }, { kind, type }) {
@@ -80,7 +86,7 @@ function circuitFields(circuit, set) {
 }
 
 /** The height, and the speed that the crews read: another height keeps it, and what the file holds follows. */
-function levelFields(type, circuit, set) {
+function levelFields(type, circuit, set, now) {
   if (!circuit) return [];
   const { altM, speedKmh } = circuit, { shown, kept, unit } = heightField(), post = postOf(loadTables(), type);
   const knots = Math.round(indicatedKt(speedKmh, altM)), step = unit === 'ft' ? 1000 : 500;
@@ -88,22 +94,22 @@ function levelFields(type, circuit, set) {
   return [
     el('div', { class: 'mg-two' },
       numberField({ label: t('support.height'), name: 'support.height', value: shown(altM), min: shown(500), max: shown(13000), step, unit,
-        onChange: typed => set({ altM: kept(typed), speedKmh: trueKmh(indicatedKt(speedKmh, altM), kept(typed)) }) }),
+        onChange: typed => set({ altM: kept(typed), speedKmh: trueKmh(indicatedKt(now().speedKmh, now().altM), kept(typed)) }) }),
       numberField({ label: t('support.speed'), name: 'support.speed', value: knots, min: FIRST_KT, max: LAST_KT, step: 5, unit: 'kt',
-        onChange: typed => set({ speedKmh: trueKmh(typed, altM) }) })),
+        onChange: typed => set({ speedKmh: trueKmh(typed, now().altM) }) })),
     note([isBeyond && `⚠ ${t('support.beyond')}`,
       post && t('support.holds', { low: post.hold[0], high: post.hold[1], top: heightText(post.topM) }),
       t('support.true', { knots: Math.round(speedKmh / KMH_PER_KT) })].filter(Boolean).join(' ')),
   ];
 }
 
-function tacanFields(state, { kind, tacan, hasTacan, type }, set) {
+function tacanFields(state, { kind, tacan, hasTacan, type }, set, now) {
   if (kind !== 'tanker') return [];
   if (!hasTacan) return [note(t('support.noTacan', { type: typeName(loadTables(), 'plane', type) }))];
   const lit = tick({ label: t('support.tacan'), name: 'support.tacan', value: Boolean(tacan),
     onChange: on => set({ tacan: on ? freeTacan({ state, tables: loadTables() }) : null }) });
   if (!tacan) return [lit];
-  const change = changes => set({ tacan: { ...tacan, ...changes } });
+  const change = changes => set({ tacan: { ...now(), ...changes } });
   const control = el('input', { type: 'text', name: 'support.tacan.callsign', maxlength: '5', autocomplete: 'off' });
   control.value = tacan.callsign ?? '';
   const sigle = field({ label: t('support.sigle'), control });
