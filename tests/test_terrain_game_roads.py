@@ -7,7 +7,7 @@ import pytest
 
 from common import ROOT
 from test_terrain_tools import (  # noqa: F401
-    GRID, SOUTH, WEST, assemble, at, bridges, graph, inputs, lines, make, np, railways, roads, run, small)
+    GRID, SOUTH, WEST, assemble, at, bridges, graph, inputs, lines, make, np, railways, roads, run, small, theatres)
 
 
 def game_roads(path, complete=True):
@@ -110,6 +110,17 @@ def test_the_lines_of_the_game_are_cut_where_they_meet_and_go_onto_a_file(monkey
     assert viaduct['y'] - WEST == pytest.approx(2200, abs=20) and viaduct['lengthM'] == pytest.approx(200, abs=10)
     assert [[(p['x'] - SOUTH, p['y'] - WEST) for p in line] for line in t['railways']] == [[(400, 100), (400, 1600)]]
     assert t['sources'][-1].startswith('DCS World road file Square.rn4') and 'made up' in t['sources']
+
+
+def test_the_zone_of_the_roads_goes_round_them_and_has_no_hole():
+    ring = [np.array([at(200, 200), at(200, 3000), at(3000, 3000), at(3000, 200), at(200, 200)], float)]
+    zone, = roads.around(ring, 1, GRID)
+    assert zone.min(0).tolist() == [SOUTH, WEST] and zone.max(0).tolist() == [GRID.north, GRID.east], 'never past the edge of the map'
+    assert roads.inside(np.array([at(1600, 1600)], float), [zone]).all()
+    wide = theatres.Grid(north=60000, west=0, rows=600, columns=600)
+    two = roads.around([np.array([[10000, 10000], [10000, 14000]]), np.array([[45000, 45000], [48000, 45000]])], 5000, wide)
+    asked = np.array([[10000, 12000], [13000, 12000], [46000, 47000], [30000, 30000], [22000, 12000]], float)
+    assert roads.inside(asked, two).tolist() == [True, True, True, False, False]
 
 
 def test_edges_that_only_follow_each_other_are_one():

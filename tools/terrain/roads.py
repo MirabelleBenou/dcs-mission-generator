@@ -12,7 +12,7 @@ Where the tiles cover the whole map, --everywhere: the layers only say which roa
 
 When the road file of the game itself has been read, it replaces all of this: every road is known everywhere.
 
-    python3 roads.py --game <reseau.zip> --main <kind of road>… --track-tolerance 10 --out <sections>
+    python3 roads.py --game <reseau.zip> --main <kind of road>… --track-tolerance 10 --zones-within 10000 --out <sections>
 
 A file made before can say which roads are main ones, where the game has one kind only, and how far the map is more than bare ground:
 
@@ -277,8 +277,12 @@ def from_game(args, grid):
         edges.append((a, b, simplify(line, tolerance[rank[e]]), int(rank[e]) | way))
     used, label = np.unique([e[:2] for e in edges], return_inverse=True)
     edges = [(a, b, line, flag) for (a, b), (_, _, line, flag) in zip(label.reshape(-1, 2).tolist(), edges)]
-    corners = [[grid.south, grid.west], [grid.north, grid.west], [grid.north, grid.east], [grid.south, grid.east]]
-    zones = fine_zones_of(args.zones_like) if args.zones_like else [np.array(corners)]
+    if args.zones_like:
+        zones = [np.array(zone) for zone in read_section(args.zones_like, 'roads')[1]['fineZones']]
+    elif args.zones_within:
+        zones = around([line for _, _, line, _ in edges], args.zones_within, grid)
+    else:
+        zones = [np.array([[grid.south, grid.west], [grid.north, grid.west], [grid.north, grid.east], [grid.south, grid.east]])]
     return places[used], edges, zones, [net.source]
 
 
@@ -289,8 +293,20 @@ def main_roads_of(path):
     return [line for _, _, line, flag in edges if flag == MAIN]
 
 
-def fine_zones_of(path):
-    return [np.array(zone) for zone in read_section(path, 'roads')[1]['fineZones']]
+def around(lines, metres, grid):
+    """The rings of all that lies this near to a road, or between roads: beyond, the map has nothing but bare ground, or the open sea."""
+    side = ZONE_M
+    points = np.concatenate([sample(line, side / 2)[0] for line in lines])
+    margin = int(np.ceil(metres / side))
+    shape = (-(-(grid.north - grid.south) // side) + 2 * margin, -(-(grid.east - grid.west) // side) + 2 * margin)
+    cells = np.zeros(shape, np.uint8)
+    cells[tuple(((points - [grid.south, grid.west]) // side).astype(int).T + margin)] = 1
+    near = cv2.dilate(cells, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * margin + 1, 2 * margin + 1)))
+    rings, _ = cv2.findContours(near, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # OpenCV goes from the middle of a cell to the middle of the next, columns first
+    places = [(ring.reshape(-1, 2)[:, ::-1] - margin + 0.5) * side + [grid.south, grid.west] for ring in rings]
+    inside_grid = [simplify(np.clip(ring, [grid.south, grid.west], [grid.north, grid.east]), min(ZONE_M, metres / 4)) for ring in places]
+    return sorted(inside_grid, key=lambda ring: ring.min(0).tolist())
 
 
 def alike(lines, mains):
@@ -313,6 +329,8 @@ def main():
                    help='with --everywhere or --game: how far, in metres, a road may be from what was read')
     p.add_argument('--track-tolerance', type=float, help='with --game: the same for the tracks')
     p.add_argument('--main-like', help='with --game: a terrain file whose main roads are main ones here too')
+    p.add_argument('--zones-within', type=float, metavar='METRES',
+                   help='with --game: every road is known this near to one, and between them')
     p.add_argument('--zones-like', help='with --game: a terrain file whose fine zones say how far the map is more than bare ground')
     a = p.parse_args()
     if bool(a.game) == bool(a.layers and a.fine):

@@ -332,9 +332,11 @@ terrain.horizonDeg({ x, y }, headingDeg, { heightM = 10, reachM = 25000 })
                                     // how high the ground stands that way, in degrees: what flies lower is hidden; null as above
 terrain.freeShare({ x, y }, radiusM)            // 0..1
 terrain.roads.coverage(point)                   // 'fine': every road is known; 'main': only the main ones; 'none': bare ground, no road known
-terrain.roads.nearest(point, maxM = 4000)       // { x, y, distanceM, headingDeg (0..180), main } | null
-terrain.roads.near(point, radiusM)              // [{ main, points: [{ x, y }, …] }]: each road whole, from one junction to the next
-terrain.roads.path(a, b, maxOffRoadM = 4000)    // { points, lengthM, offRoadM: [atA, atB] } | null; points and lengthM: on the road only
+terrain.roads.nearest(point, maxM = 4000, { tracks = true })
+                                                // { x, y, distanceM, headingDeg (0..180), main, track? } | null; tracks: false, never a track
+terrain.roads.near(point, radiusM)              // [{ main, track?, points: [{ x, y }, …] }]: each road whole, from one junction to the next
+terrain.roads.path(a, b, maxOffRoadM = 4000)    // { points, lengthM, trackM, offRoadM: [atA, atB] } | null; points, lengthM and trackM: on
+                                                // the road only; trackM: how much of it is on tracks
 terrain.bridges                                 // [{ id, x, y, headingDeg, lengthM, kind: 'road' | 'rail', measured }]
 terrain.railways                                // [[{ x, y }, …], …]
 terrain.buildings.near(point, radiusM)          // [{ x, y, lengthM, widthM, headingDeg, distanceM }], the nearest first
@@ -344,7 +346,9 @@ terrain.airfields                               // [{ id, name, x, y, runways, s
 terrain.towns                                   // [{ name, x, y }], every named place, spelled as in the game
 ```
 
-`measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. No ground is below the sea in our relief: the valley of the Jordan is flat and at 0. A town, for `ground`, is also any cell with a known building, and in the fine zones what the F10 map paints as a village; an airfield, also any cell with a taxiway. The horizon tells nine masks of more than 3° out of ten; nearer than 500 m it sees nothing. The side of an airfield is a matter of the mission, not of the terrain.
+**The roads are those that DCS drives its columns on**, read in the road file of the game, on the three maps that have a terrain file. A road has one of three ranks: a main road (`main: true`), a road, or a track (`track: true`, which no other has). DCS goes the shortest way in metres whatever the rank, and never against a one-way road (the ramps of the motorways): so does `path`, and `lengthM` from `a` to `b` may not be that from `b` to `a`. Nobody but DCS chooses the way of a column « on road »: the engine chooses its ends, on roads and not on tracks as long as there are some, and leaves the ways with more than a quarter of tracks for want of another. `tests/fixtures/terrain/ways_of_dcs.json` holds ten ways that DCS found by itself; eight are ours to 1 % and 10 m, and on two of Germany DCS leaves out two turns to a motorway that its file, as we read it, does not forbid. A file made before the tracks opens as ever: it has none, and no one-way road.
+
+`measured: true` on a bridge: its deck was measured on the map, or it is a viaduct of the road file, from end to end. `measured: false`: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. No ground is below the sea in our relief: the valley of the Jordan is flat and at 0. A town, for `ground`, is also any cell with a known building, and in the fine zones what the F10 map paints as a village; an airfield, also any cell with a taxiway. The horizon tells nine masks of more than 3° out of ten; nearer than 500 m it sees nothing. The side of an airfield is a matter of the mission, not of the terrain. Whether the buildings of a place are known is for `buildings.near` to say, and no longer for the roads: on Syria they were read around Homs alone.
 
 **It opens in steps** (`steps.js`): what reads a section is a generator that stops after each piece, and `inSteps` gives the page its turn every 12 ms. Whoever adds a section reads it in the same way: whole, Germany held a computer for almost a second and a phone for more than three.
 

@@ -10,6 +10,9 @@
  * of the climb, and two forces that see each other for certain. On Syria 126 of the 144 changed and on the Caucasus 123. The 15 orders of
  * a strike or of an air defence by one or two helicopters alone are what they were, on both maps: nothing that DCS showed is in them. The
  * others that did not change find no mission, 1 on Syria and 5 on the Caucasus, or strike in a session that has time to spare, 2 and 1.
+ * And again the same day, with the roads of the game's own road file: all 144 of Syria, where a base may now be anywhere and no longer
+ * around Homs alone, and 138 on the Caucasus. The roads did it: on the files of before, the same code changes one draw of Syria, that
+ * looks for a building, and none of the Caucasus.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

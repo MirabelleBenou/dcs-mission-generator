@@ -7,7 +7,7 @@ import { isNearRail } from './rails.js';
 
 const SNAP_M = 2500;
 const ON_ROAD_M = 30;
-/** The game goes the shortest way, by the tracks as by the roads: a way that has more of them than this is only taken when there is no other. */
+/** The game goes the shortest way, by the tracks as by the roads: a way with more tracks than this is only taken for want of another. */
 const MOST_ON_TRACKS = 0.25;
 const CLEAR_START_M = 60;
 const MILESTONE_M = 200;

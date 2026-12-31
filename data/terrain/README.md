@@ -1,6 +1,6 @@
 # Terrain files
 
-One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.json`: theatre → file, sha256, size. `src/terrain/` reads them; `tools/terrain/` makes them. They are never embedded in the page.
+One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.json`: theatre → file, sha256, size. `src/terrain/` reads them; `tools/terrain/` makes them. They are never embedded in the page. The files that `index.json` no longer names stay: the pages of older releases still ask for them.
 
 ## What is inside
 
@@ -9,23 +9,23 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, taxiway files, buildings; in the fine zones, the woods and villages of the F10 map tiles, zoom 14 |
 | `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10 |
 | `altitude` | the altitude every 500 m, to the nearest 10 m | relief tiles, zoom 10 |
-| `roads` | the main roads of the whole theatre; every road inside the fine zones | map layers; F10 map tiles, zoom 14 |
-| `railways` | the railways | map layers |
-| `bridges` | the crossings of roads and railways with rivers; some decks measured one by one | map layers; F10 map tiles, zooms 15 and 16 |
+| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`) |
+| `railways` | the railways | the road file of the game |
+| `bridges` | the viaducts, from end to end; the crossings of roads and railways with rivers; some decks measured one by one | the road file of the game; map layers; F10 map tiles, zooms 14 to 16 |
 | `buildings` | footprint and heading of the buildings drawn on the map, inside the fine zones | F10 map tiles, zoom 14 |
 | `airfields` | airfields, runways, parking stands | read in the mission editor |
 | `towns` | the named places | map layers |
 
-Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m, the main roads that the game itself does not draw through some cities, bridges on small roads. On Syria the fine zone is 150 × 180 km around Homs.
+Not known: the relief of two corners, south-west and south-east (the slope is 90° there); the ground below the sea (it is at 0 in the relief tiles, so the valley of the Jordan is said flat); isolated trees and houses smaller than 22 × 11 m, and the turns that DCS forbids at some junctions. On Syria the woods, the villages and the buildings of the F10 map were read on 150 × 180 km around Homs only.
 
 ## Sources and licences
 
-- **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the taxiway files (`.rn5`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
+- **DCS World**, Eagle Dynamics SA: the F10 map files (`Syria.sup5`, `Syria.gn4`, `towns.lua`), the road files (`.rn4`), the taxiway files (`.rn5`), the F10 map tiles, the relief, the airfields and stands. Facts measured in the game, **for non-commercial use only**. No file of the game is included.
 - The map layers and the airfields come from [DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts) (MIT): `layers/` and `render/data/`. So does the reading of the taxiway files (`capture/rn5.py`).
 - **Caucasus** is read on the F10 map tiles that the [DCS Olympus](https://github.com/Pax1601/DCSOlympus) team made and shares with the community. Thank you!
 - The parameters of the map projection are those published by [pydcs](https://github.com/pydcs/dcs).
 
-None of this has been checked by driving on it in DCS.
+The roads were checked against ten ways that DCS found by itself for a column (`tests/fixtures/terrain/ways_of_dcs.json`): eight are the same to 1 % and 10 m. The rest has not been checked by driving on it in DCS.
 
 ## Making a file again
 
@@ -56,6 +56,30 @@ python3 airfields.py --airfields <game/Syria.json> --shelters <abris/Syria.json>
 python3 towns.py     --layers <edition> --out .work/sections
 python3 assemble.py  --sections .work/sections --edition syria-20261228 --out ../../data/terrain
 ```
+
+### The roads of the game
+
+The sections above give a first file. Its roads, its railways and its bridges are then made again from the road file of the game, `roads/<theatre>.rn4`, and the other sections are taken from the first file, byte for byte. The road file is 0.2 to 3 GB: a script reads it on the machine where DCS is installed and hands over a zip of columns of numbers (`game_roads.py` says which). It is not in this repository, nor is any file of the game.
+
+```sh
+python3 roads.py    --game <Syria.zip> --main motorway motorway_slope viaduct_motorway motorway30 motorway30_tunnel motorway35 motorway50 --tolerance 5 --zones-within 10000 --out .work/game
+python3 railways.py --game <Syria.zip> --out .work/game
+python3 bridges.py  --game <Syria.zip> --onto <the first file> --out .work/game
+python3 assemble.py --sections .work/game --onto <the first file> --edition syria-20261231-roads --out ../../data/terrain
+```
+
+On Germany, with `--theatre GermanyCW`, the main roads are `motorway motorway_steep viaduct_motorway`. On the Caucasus the game has one kind of road: `--main-like <the first file> --zones-like <the first file>` instead of `--main` and `--zones-within`, and the bridges have no viaduct.
+
+- **What it costs to drive** is written on each edge: it is a length in metres, whatever the kind of road. DCS takes the shortest way.
+- **The lines run past their nodes**, by 40 m or so: they are cut where they meet, or every way would be a tenth too long.
+- **Not taken**: taxiways, the borders of aprons, and what the file calls `vpp_…`.
+- **Bridges**: one of the first file that no road or railway goes by within 90 m is left out (5 roads and 1 railway on the Caucasus, 283 roads on Germany, 2 on Syria). They had been read where the F10 map draws a road that DCS has not.
+
+| | roads | tracks | main roads | roads of DCS that the file of before had |
+|---|---|---|---|---|
+| Syria | 115,600 km | 280,400 km | 11,600 km | 21 % |
+| Germany | 267,300 km | 147,600 km | 28,000 km | 98 % |
+| Caucasus | 21,100 km | none | 600 km | 89 % |
 
 ### A theatre whose tiles cover everything
 

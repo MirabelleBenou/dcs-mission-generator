@@ -13,6 +13,18 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
+Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
+
+- **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator
+  starts from any base, and its columns drive anywhere. On Germany, one road in five that we had was none for DCS: they are gone, with 283
+  bridges that stood on them.
+- **The way of a column is the one that DCS will take.** Of ten ways that DCS found by itself, eight are the same as ours to 1 %; four of
+  them were before. On the two others, in Germany, DCS leaves out a turn and drives 6 % further than we say.
+- One-way roads are only driven one way. Columns start, meet the players and end on roads; they go by tracks when nothing else leads there.
+- 625 viaducts of the game are bridges, with their true length: they can be the objective of a strike. None has been destroyed in DCS yet.
+- Buildings are looked for around the towns where some are known: on Syria, those around Homs.
+
 Choosing a stand on the plan of the airfield:
 
 - A flight that starts on a parking has a button « Plan » for its airfield and for each aircraft. The plan, from DCS Airfield Charts,
