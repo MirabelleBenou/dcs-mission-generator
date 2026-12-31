@@ -26,8 +26,12 @@ const SIGHT_STEP_M = 100;
 const ENDS = 2;
 /** Nobody sees through these. */
 const COVER = ['forest', 'town'];
-/** The heights are known to about ten metres: a rise smaller than that is not a wall. */
-const DOUBT_M = 10;
+/**
+ * The ground stays so far under the line from eye to eye, all along: the doubt refuses. In the one fight that DCS played for us (31 December
+ * 2026), our heights showed a crest 2.3 to 2.7 m above that line, which was forgiven as less than what they are known to: six tanks and
+ * seven others stood 2.7 km apart for twelve minutes, and nobody fired.
+ */
+const UNDER_LINE_M = 3;
 
 /** Do two places on the ground see each other, as far as the heights, the woods and the houses that we know can tell? */
 export function sees(terrain, a, b) {
@@ -43,7 +47,7 @@ export function sees(terrain, a, b) {
   for (let i = 1; i < count; i++) {
     const share = i / count;
     const ground = terrain.altitudeM({ x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share }) ?? from;
-    if (ground > from + (to - from) * share + EYE_M + DOUBT_M) return false;
+    if (ground > from + (to - from) * share + EYE_M - UNDER_LINE_M) return false;
   }
   return true;
 }

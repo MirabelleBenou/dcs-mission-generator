@@ -1,12 +1,12 @@
 /** How far a flight may go in a session. The generator draws by this rule and the checks judge by it: they never contradict each other. */
 
 import { distance, pathLength } from './geo.js';
-import { LOOP, SESSION } from './limits.js';
+import { CLIMB, HELICOPTER_START, LOOP, SESSION } from './limits.js';
 
 const ROUND_MIN = 5;
 
 /**
- * @typedef {{ category: 'plane'|'helicopter', cruiseKmh: number }} Pace
+ * @typedef {{ category: 'plane'|'helicopter', cruiseKmh: number, type?: string, count?: number }} Pace
  */
 
 /**
@@ -14,7 +14,20 @@ const ROUND_MIN = 5;
  * it, its hours are reckoned with it. @param {Pace} pace
  */
 export const paceKmh = ({ category, cruiseKmh }) => Math.round(SESSION[category].kmh ?? SESSION[category].cruiseShare * cruiseKmh);
-const onSiteMin = ({ category }) => SESSION[category].startUpMin + SESSION[category].overMin;
+
+/**
+ * Minutes from a cold start to the wheels of the last aircraft of a flight in the air; those of one or two usual helicopters, or of planes,
+ * when nobody knows who flies.
+ * @param {{ category: 'plane'|'helicopter', type?: string, count?: number }} who
+ */
+export function startUpMinOf({ category, type, count = 1 }) {
+  const { startUpMin } = SESSION[category], { typesMin, asOne, perMoreMin } = HELICOPTER_START;
+  return category === 'plane' ? startUpMin : (typesMin[type] ?? startUpMin) + Math.max(0, count - asOne) * perMoreMin;
+}
+
+/** What a plane loses on the way while it climbs. */
+const climbMin = ({ category }) => (category === 'plane' ? CLIMB.usualM / CLIMB.mPerS / 60 * (1 - CLIMB.paceShare) : 0);
+const onSiteMin = (pace) => startUpMinOf(pace) + SESSION[pace.category].overMin + climbMin(pace);
 
 /**
  * The longest way, there and back, detours included, in metres.

@@ -13,16 +13,26 @@ const SHORT_SAM = /^(Osa 9A33|Tor 9A331|Roland ADS|rapier_fsa_launcher)/;
 const WARNING_RADAR = /^(1L13|55G6|P14_SR|FPS-117$)/;
 const SKILL_FACTOR = { Average: 1, Good: 1.2, High: 1.4 };
 const FIGHTER_POINTS = 2;
-/** By kind of aircraft: the minutes on the ground and over the objective, then the speed from end to end, and the most in any case. */
+/**
+ * Minutes on the ground, of a group or of what is told of one: DCS took 7 to 9 for two Mi-24P, 11 to 13 for four, 14 to 16 for two Mi-8MT, and
+ * 13 to 14 for two F-4E.
+ */
+export function startMinOf({ category, units, type = units[0].type, count = units.length }) {
+  if (category === 'plane') return 15;
+  return (type === 'Mi-8MT' ? 16 : 10) + (count > 2 ? (count - 2) * 1.5 : 0);
+}
+/** By kind of aircraft: the minutes over the objective, then the speed from end to end, and the most in any case. */
 export const WAY = {
-  helicopter: { startMin: 10, overMin: 15, kmh: () => 180, mostM: 220000 },
-  plane: { startMin: 15, overMin: 10, kmh: (cruise) => cruise * 0.85, mostM: 700000 },
+  helicopter: { overMin: 15, kmh: () => 180, mostM: 220000 },
+  plane: { overMin: 10, kmh: (cruise) => cruise * 0.85, mostM: 700000 },
 };
 /** With less room than this, there is no time for a way back that is another one. */
 const LOOP = 1.07;
 const LOOP_BEYOND_LINE = 1.3;
 /** Of the pace of a type, the least that a leg is written with. */
 const LEAST_PACE = 0.6;
+/** Of the same pace, the most on a first leg that is shorter than this: whoever climbs does not go fast. */
+const [CLIMB_PACE, CLIMBS_FOR_M] = [0.8, 30000];
 /** Who comes over the objective after others knows their hour to these minutes before the draw, and keeps them to come home. */
 const AFTER_OTHERS_MIN = 5;
 const START_UP_MIN = 10;
@@ -243,8 +253,7 @@ function checkColumn(g, drawn, { order, objective, terrain, weights }, say) {
   [firstFlight(drawn)].filter(Boolean).forEach((f) => {
     const over = f.route.findIndex((p) => p.name === 'OBJ');
     const metres = f.route.slice(1, over + 1).reduce((sum, p, i) => sum + distance(p, f.route[i]), 0);
-    const { startMin, kmh } = WAY[f.category];
-    const arrival = startMin + metres / 1000 / kmh(weights.aircraft[f.units[0].type].cruiseKmh) * 60;
+    const arrival = startMinOf(f) + metres / 1000 / WAY[f.category].kmh(weights.aircraft[f.units[0].type].cruiseKmh) * 60;
     // the players may have to go round what was placed after the convoy
     if (minutes < arrival - ROUND_ABOUT_MIN) say('M6 convoy already parked', g, `${Math.round(minutes)} ${Math.round(arrival)}`);
   });
@@ -345,6 +354,10 @@ function checkPace(g, weights, say) {
   const { cruiseKmh } = weights.aircraft[g.units[0].type] ?? {};
   if (!cruiseKmh) return;
   const least = Math.min(...g.route.slice(1).map((p) => p.speedKmh));
+  // one that leaves the ground climbs first: DCS sent two F-4E there at full speed, and they never went up
+  const [start, first] = g.route, fastest = CLIMB_PACE * WAY.plane.kmh(cruiseKmh);
+  const climbs = g.category === 'plane' && g.players && start.type !== 'turningPoint' && distance(start, first) < CLIMBS_FOR_M;
+  if (climbs && first.speedKmh > fastest) say('M8 too fast to climb', g, Math.round(first.speedKmh));
   if (least < LEAST_PACE * WAY[g.category].kmh(cruiseKmh)) say('M8 slower than it flies', g, Math.round(least));
 }
 
@@ -359,7 +372,7 @@ function checkFlight(g, { tables, before, after, site, order, result, objective,
   if (distance(start, home) > 5000) say('M8 does not come home', g);
   // from the middle of the airfield, whatever the stand
   const lengthM = [home, ...g.route.slice(1)].reduce((sum, p, i, all) => sum + (i ? distance(p, all[i - 1]) : 0), 0);
-  const { startMin, overMin, kmh, mostM } = WAY[g.category];
+  const { overMin, kmh, mostM } = WAY[g.category], startMin = startMinOf(g);
   const allowedM = Math.min(mostM, (order.sessionMin - startMin - overMin) * kmh(weights.aircraft[g.units[0].type].cruiseKmh) * 1000 / 60);
   if (lengthM > allowedM + 1 && !told.has('TOO_FAR_FOR_SESSION')) say('M3 too far for the session', g, Math.round(lengthM / 1000));
   // beyond a front line, the first ground of the enemy may be as far as a team can go that waits for its last flight

@@ -10,9 +10,8 @@ import { asUntouched, findGroup, saveGroup } from './edit.js';
 import { ENTRIES, deedOf, entriesOf, withConditions } from './entries.js';
 import { distance } from './geo.js';
 import { KMH, isAircraft } from './kinds.js';
-import { SESSION } from './limits.js';
 import { LANDS, pointsOf, putRoute } from './route.js';
-import { HOT_START_MIN, fromMiddle } from './session.js';
+import { HOT_START_MIN, fromMiddle, startUpMinOf } from './session.js';
 import { withMeta } from './state.js';
 import { teamOf } from './team.js';
 import { groupById, groups, tasksAt } from './views.js';
@@ -38,8 +37,8 @@ const noteOf = (state, id) => {
 };
 
 /** From the hour of its start to the wheels up. @param {import('./views.js').GroupView} flight */
-function enginesS({ category, route: [{ type }] }) {
-  return (COLD.includes(type) ? SESSION[category].startUpMin : (HOT_START_MIN[type] ?? 0)) * 60;
+function enginesS({ category, units, route: [{ type }] }) {
+  return (COLD.includes(type) ? startUpMinOf({ category, type: units[0].type, count: units.length }) : (HOT_START_MIN[type] ?? 0)) * 60;
 }
 
 /** The hours that we wrote at the points of a flight. */

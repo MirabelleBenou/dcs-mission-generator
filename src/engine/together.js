@@ -1,5 +1,6 @@
 /** What the others of a team go for, where each has its place and by which way: around the main flights, never on their axis. */
 
+import { withClimb } from './climb.js';
 import { distance, headingTo, lengthInCircle, offset, pathLength } from '../core/geo.js';
 import { rangeOf } from '../core/budget.js';
 import { hasRadar } from '../core/job-roles.js';
@@ -52,7 +53,7 @@ export function routeOthers(random, world, scene, { main, forces, circles }) {
   const context = { world, scene, circles, axisDeg, main, done: [], targets };
   const refused = [];
   const add = (planned) => {
-    context.done.push(planned.flight);
+    context.done.push(withClimb(planned.flight));
     const { flight: { type }, code, params } = planned;
     if (code) refused.push({ role: 'flight', code, params: { type, ...params } });
   };

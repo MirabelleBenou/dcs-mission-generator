@@ -168,7 +168,7 @@ export const addTask = defineOp({
 });
 
 /** The entry with what changes, and the rest as it is. */
-function changedEntry(who, isMoved, entry, { params, until, when, name, enabled }) {
+function changedEntry(who, isMoved, entry, { params, until, when, name, enabled, auto: staysAuto = false }) {
   const { task, params: now, auto } = entryView(entry, who.placement.category);
   if (params && !task) throw new Refusal('BAD_VALUE', { field: 'params', task: null });
   if (until && (!task || COMMANDS.includes(task))) throw new Refusal('BAD_VALUE', { field: 'until', task });
@@ -180,7 +180,7 @@ function changedEntry(who, isMoved, entry, { params, until, when, name, enabled 
   if (name !== undefined) next = assign(next, { name: name || undefined });
   if (enabled !== undefined) next = assign(next, { enabled });
   // what DCS had put by itself is now that of the user: it no longer goes away
-  return auto && (isMoved || next !== entry) ? assign(next, { auto: false }) : next;
+  return auto && !staysAuto && (isMoved || next !== entry) ? assign(next, { auto: false }) : next;
 }
 
 export const changeTask = defineOp({
@@ -197,6 +197,7 @@ export const changeTask = defineOp({
     'when?': orNull(WHEN),
     'name?': TITLE,
     'enabled?': YES_NO,
+    'auto?': { ...YES_NO, description: 'true: it stays what DCS gives with the task of the flight, and goes away with it' },
   }),
   refuses: addTask.refuses.filter(({ code }) => code !== 'TASK_NOT_FOR_ROLE'),
   returns: { taskIndex: 'the place of the task now', tasks: `${TASKS}; that of \`toIndex\` if there is one` },

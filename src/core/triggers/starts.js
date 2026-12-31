@@ -13,7 +13,8 @@
  */
 import { distance } from '../geo.js';
 import { rangeOf } from '../budget.js';
-import { MEDIUM_RANGE_M, SESSION, START_UP_MIN } from '../limits.js';
+import { MEDIUM_RANGE_M, SESSION } from '../limits.js';
+import { startUpMinOf } from '../session.js';
 import { flownWay, meetingPlace } from '../player-checks.js';
 import { teamOf } from '../team.js';
 import { freeName, usedNames } from '../edit.js';
@@ -133,8 +134,10 @@ function clearOf({ all, side }, middle, usualM) {
 }
 
 /** The hours of a flight that somebody put may leave no time to start the engines; those of a draw do. This is what they lack. */
-const startUpS = ({ route }) =>
-  route[0].type === 'parkingCold' && route.length > 1 ? Math.max(0, START_UP_MIN * 60 - flownWay(route)[0].etaS) : 0;
+const startUpS = ({ category, units, route }) =>
+  route[0].type === 'parkingCold' && route.length > 1
+    ? Math.max(0, startUpMinOf({ category, type: units[0].type, count: units.length }) * 60 - flownWay(route)[0].etaS)
+    : 0;
 
 /** When the first players are over the objective, in seconds from the start; undefined when nobody goes there. */
 function arrivalS({ players, team, metAt }) {

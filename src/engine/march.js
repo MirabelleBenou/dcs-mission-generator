@@ -4,7 +4,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
 import { bestLevel, escortFor, leastEscort, objectiveGroups } from './force.js';
 import { alongPath, angleBetween, roundM, travel } from './geometry.js';
-import { COLUMN_EXTRA_M, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
+import { COLUMN_EXTRA_M, HELD_SHARE, ROUND_ABOUT_MIN, SESSION } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
 import { enemyGround } from './line.js';
 import { drawPoint, inReach, isAllowed, ringTouches } from './search.js';
@@ -137,9 +137,9 @@ function drawEnd(random, terrain, meeting, metres, headingDeg, accept = () => tr
   return null;
 }
 
-/** Where the first vehicle is on the way at the start of the mission, and where nobody has stopped it. */
+/** Where the first vehicle is on the way at the start of the mission, and where nobody has stopped it: at what it holds of its speed. */
 function drive({ meetM, lengthM }, arrivalS, speedKmh) {
-  const perS = speedKmh / 3.6;
+  const perS = speedKmh * HELD_SHARE.road / 3.6;
   return { headM: meetM - perS * arrivalS, endM: Math.min(lengthM, meetM + perS * GOES_ON_MIN.most * 60), perS };
 }
 
@@ -230,7 +230,7 @@ export function placeDecoy(random, world, scene, group) {
     if (![mission.standing, placed].every((those) => isFreeRoad(path.points, those)) || !isClearOfTroops(path.points, troops)) continue;
     const units = unitsOnPath(world, template, path.points, columnM);
     if (!units) continue;
-    const speedKmh = Math.round(Math.min(45, Math.max(20, (path.lengthM - columnM) / march.end.atS * 3.6)));
+    const speedKmh = Math.round(Math.min(45, Math.max(20, (path.lengthM - columnM) / march.end.atS * 3.6 / HELD_SHARE.road)));
     return {
       ...placedAt(units), headingDeg: units[0].headingDeg, radiusM: columnM / 2, template, lengthM: path.lengthM, road: path.points,
       route: [{ ...pointAt(path, path.lengthM), speedKmh }],

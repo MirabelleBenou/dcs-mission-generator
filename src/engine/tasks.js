@@ -2,7 +2,8 @@
 
 import { hasRadar, roleFor, taskServing } from '../core/job-roles.js';
 import { assignment } from '../core/loadouts.js';
-import { taskOf } from '../core/tasks.js';
+import { huntsGround, taskOf } from '../core/tasks.js';
+import { tasksAt } from '../core/views.js';
 
 /**
  * @typedef {object} Deed
@@ -10,6 +11,7 @@ import { taskOf } from '../core/tasks.js';
  *   DCS and is not to be written; null when there is nothing to tell
  * @property {string|null} task  the one of DCS that the flight must take first; null when its own will do
  * @property {string|null} code  what is said when nothing would do
+ * @property {number} [huntIndex]  among the actions of its first point, the free hunt that comes with its task, to be kept near its way
  */
 
 /** Nothing in our tables says that this type may carry a weapon. */
@@ -51,6 +53,13 @@ function wantedOf(tables, { part, category, target }) {
   return [{ job: 'attackGroup', kind }, ...(isPlane && !drives(target) ? [{ job: 'bombPoint' }] : [])];
 }
 
+/** The free hunt of the task that a flight will have: DCS gives it first, unless somebody wrote his own, which is his. */
+function huntOf(state, group, task) {
+  const own = group ? tasksAt(state, group.id, 0).findIndex((entry) => entry.task === 'engageTargets') : -1;
+  const isTheirs = own >= 0 && tasksAt(state, group.id, 0)[own].auto !== true;
+  return huntsGround(task) && !isTheirs ? { huntIndex: Math.max(0, own) } : {};
+}
+
 /**
  * @param {import('./world.js').World} world
  * @param {object} flight one of a team that the AI flies, with its part and its target
@@ -72,6 +81,7 @@ export function deedOf({ tables, state, mission, order }, flight) {
     return group ? roleFor(tables, state, group, job, kind) : taskServing(tables, drawn, job, kind);
   };
   const found = wanted.map((one) => ({ job: one.job, task: serving(one) })).find(({ task }) => task !== undefined);
+  if (found?.job === 'attackGroup') return { ...nothing, ...found, ...huntOf(state, group, found.task ?? (group ?? drawn).task) };
   if (found || flight.part === 'cap') return { ...nothing, ...found };
   return { ...nothing, code: flight.target && isPlace(flight.target) ? 'AI_CANNOT_STRIKE' : 'AI_CANNOT_ATTACK' };
 }

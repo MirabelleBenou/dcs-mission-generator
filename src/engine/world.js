@@ -6,8 +6,7 @@ import { readFlights } from './flights.js';
 import { withLine } from './front.js';
 import { FAMILY_OF } from './kinds.js';
 import { lineOf } from './line.js';
-import { SESSION } from '../core/limits.js';
-import { longestWayM, paceKmh } from '../core/session.js';
+import { longestWayM, paceKmh, startUpMinOf } from '../core/session.js';
 import { soonestTogetherMin } from './hours.js';
 import { readMission } from './mission.js';
 import { readTeam, strikesGround } from './team.js';
@@ -88,7 +87,7 @@ export function createWorld(order, cleared, { terrain, tables }) {
       aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
       huntsOnly: team.flights.some((f) => f.part === 'sead'),
       reach: reachOf(paces, leftMin, category, waitsUntilMin),
-      startUpMin: Math.max(...paces.map((f) => SESSION[f.category].startUpMin + (f.opensS ?? 0) / 60)),
+      startUpMin: Math.max(...paces.map((f) => startUpMinOf(f) + (f.opensS ?? 0) / 60)),
       canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },
