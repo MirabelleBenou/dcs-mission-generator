@@ -21,6 +21,7 @@ import { addFlight } from './flight.js';
 import { setPayload, setTask } from './payload.js';
 import { addTask, changeTask, moveTask, removeTask, setAiOption } from './jobs.js';
 import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
+import { addEscort, addSupport, setSupport } from './support.js';
 import { setStart } from './start.js';
 import { addFarp } from './farp.js';
 import { setAirbase } from './airbases.js';
@@ -173,6 +174,9 @@ const registry = new Map(
     setShip,
     setRescue,
     turnIntoWind,
+    addSupport,
+    setSupport,
+    addEscort,
     setStart,
     setRoute,
     addWaypoint,
