@@ -1,7 +1,9 @@
 /** The point where a plane takes fuel from a tanker on its way: put with its task, and taken away. */
+import { distance } from '../geo.js';
 import { fitOf } from '../refuelling.js';
 import { REFUEL_POINTS, refuelIndex, refuelStop } from '../refuel-point.js';
 import { Refusal } from '../refusal.js';
+import { climbingKmh } from '../session.js';
 import { circuitOf, supportKind } from '../support.js';
 import { groupById, tasksAt } from '../views.js';
 import { findGroup } from '../edit.js';
@@ -65,9 +67,13 @@ function putPoints({ tables }, does, { flight, tankerId, state }) {
       : flight.route.length < 2 ? 'route' : null;
   if (wrong) throw new Refusal('TANKER_NOT_FOR_IT', { type, tanker: tanker.units[0].type, why: wrong });
   const { afterIndex, ends } = refuelStop(state, flight, circuit),
-    ownKmh = Math.max(...flight.route.slice(1).map(({ speedKmh }) => speedKmh));
+    [start, ...ahead] = flight.route,
+    ownKmh = Math.max(...ahead.map(({ speedKmh }) => speedKmh)),
+    // straight from its airfield, it climbs on the way
+    isClimbing = afterIndex === 0 && start.type !== 'turningPoint',
+    toKmh = (isClimbing && climbingKmh(ownKmh, { altM: circuit.altM, legM: distance(start, ends[0]) })) || ownKmh;
   ends.forEach((pos, i) => does(addWaypoint, { groupId: flight.id, afterIndex: afterIndex + i, point: { pos, name: REFUEL_POINTS[i],
-    altM: circuit.altM, altRef: 'MSL', speedKmh: i ? circuit.speedKmh : ownKmh } }));
+    altM: circuit.altM, altRef: 'MSL', speedKmh: i ? circuit.speedKmh : toKmh } }));
   const index = afterIndex + 1;
   does(addTask, { groupId: flight.id, index, task: 'refuel', params: {} });
   return index;

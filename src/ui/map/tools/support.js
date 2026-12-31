@@ -20,10 +20,10 @@ const START = { kind: 'tanker', type: null, base: IN_THE_AIR, placed: null };
 const now = ({ session }) => ({ side: usual().side ?? 'blue', ...START, ...session.tool.get().options });
 const contextOf = ({ store }) => ({ state: store.state, tables: loadTables(), terrain: store.terrain });
 
-/** The aircraft that was just put, while the other end of its circuit may still be shown; null once it is gone. */
+/** The aircraft that was just put, while the other end of its circuit may still be shown; null once it is gone, or for another type. */
 function placedOf(app) {
-  const { placed } = now(app), group = placed !== null && groupById(app.store.state, placed);
-  return group && supportKind(app.store.state, group) ? group : null;
+  const { placed, type } = now(app), group = placed !== null && groupById(app.store.state, placed);
+  return group && supportKind(app.store.state, group) && (!type || group.units[0].type === type) ? group : null;
 }
 
 /** The type in hand, as long as the side can have it for this; else the first of those that suit. */

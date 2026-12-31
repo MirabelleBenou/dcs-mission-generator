@@ -153,3 +153,53 @@ def test_one_with_a_crew_of_the_ai_from_the_tool_of_the_flights_has_the_same_car
     assert page.locator('[name="support.length"]').input_value() == '60'
     assert names_in(card(editor)) == usual
     assert not page.evaluate(OVERFLOW)
+
+
+def in_hand(editor, type_):
+    """The tool of the flights, for the AI, with this type."""
+    editor.tool('flight', flown=None)
+    editor.page.evaluate("type => missionGenerator.session.tool.set('flight', { who: 'ai', type })", type_)
+
+
+def test_the_tool_of_the_flights_puts_one_as_the_templates_do(editor):
+    like = editor.group(put(editor, 'tanker'))
+    editor.undo()
+    editor.page.evaluate('missionGenerator.session.selection.set(null)')
+    in_hand(editor, 'KC-135')
+    assert editor.page.locator('.mg-tool-options [name="tool-count"]').count() == 0          # one aircraft, in its circuit
+    editor.tap(FIELD)
+    [group_id] = [group['id'] for group in editor.groups()]
+    first = editor.group(group_id)
+    for one in (like, first):
+        one.pop('id')
+        [unit] = one['units']
+        unit.pop('id')
+    assert first == like and first['route'][1]['altM'] == 6700
+    assert editor.tool_in_hand() == 'flight'
+    editor.tap(OTHER_END)
+    then = route_of(editor, group_id)
+    assert [round(then[2][axis]) for axis in 'xy'] == pytest.approx(OTHER_END, abs=60)
+    assert editor.tool_in_hand() == 'choose' and editor.chosen()[:2] == ('group', group_id)
+
+
+def test_two_tankers_of_that_tool_have_a_channel_and_a_frequency_each(seated):
+    for place in (FIELD, NEARBY):
+        in_hand(seated, 'KC-135')
+        seated.look(place, 10)
+        seated.tap(place)
+        seated.button('tool.support.done').click()
+        assert seated.tool_in_hand() == 'choose'
+    found = []
+    for group in seated.groups():
+        seated.choose('group', group['id'])
+        section = card(seated)
+        found.append([section.locator(f'[name="support.{name}"]').input_value() for name in ('tacan.channel', 'mhz')])
+    (channel, mhz), (other, else_mhz) = found
+    assert (channel, other) == ('51', '52') and mhz != else_mhz
+
+
+def test_a_flight_of_players_in_such_a_type_is_no_support(editor):
+    in_hand(editor, 'KC-135')
+    editor.page.locator('[name="tool-who=players"]').click()
+    options = editor.page.evaluate('missionGenerator.session.tool.get().options')
+    assert options['who'] == 'players' and options['type'] is None

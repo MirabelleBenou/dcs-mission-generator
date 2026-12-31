@@ -3,6 +3,7 @@ import { castTankers, isRefuelled } from '../../core/refuelling.js';
 import { LONG_WAY_FROM_ENEMY_M } from '../../core/limits.js';
 import { typesInService } from '../../core/support.js';
 import { loadTables } from '../../core/tables.js';
+import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { note, tick } from '../kit.js';
 import { typeName } from '../names.js';
@@ -20,10 +21,10 @@ export const postsText = order => KINDS.filter(kind => order[kind]).map(kind => 
 /** @param {import('../app.js').App} app @param {Object} order @param {(changes: Object) => void} change */
 export function postFields(app, order, change) {
   const { state = null } = app.store ?? {};
-  return [...KINDS.flatMap(kind => [
-    tick({ label: t(`order.${kind}`), name: `order.${kind}`, value: Boolean(order[kind]), onChange: on => change({ [kind]: on }) }),
-    note(comesAs(state, order, kind))]), note(t('order.posts.text',
-    { distance: distanceText(LONG_WAY_FROM_ENEMY_M) }))];
+  const boxFor = kind => tick({ name: `order.${kind}`, value: Boolean(order[kind]), onChange: on => change({ [kind]: on }),
+    label: el('span', {}, el('b', {}, t(`order.${kind}`)), el('small', {}, comesAs(state, order, kind))) });
+  return [el('div', { class: 'mg-supports', role: 'group', 'aria-label': t('support.group') }, el('h4', {}, t('support.group')),
+    ...KINDS.map(boxFor), note(t('order.posts.text', { distance: distanceText(LONG_WAY_FROM_ENEMY_M) })))];
 }
 
 /** The aircraft that the draw would take, and what it would say. */

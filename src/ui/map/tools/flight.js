@@ -39,7 +39,7 @@ export const flightTool = {
   icon: 'flight',
   wording: ({ from, inARow, type, who, placed }) => [from?.x, from?.y, inARow, Boolean(type), who, placed, kindOf({ who, type })].join(' '),
   options(app) {
-    const { side, who, type, count, from } = now(app), all = who === 'ai', serves = kindOf(now(app)), again = otherEndFields(app);
+    const { side, who, type, count, from } = now(app), all = who === 'ai', serves = kindOf(now(app)), again = serves && otherEndFields(app);
     if (again) return again;
     return [
       sideField(app, side),
