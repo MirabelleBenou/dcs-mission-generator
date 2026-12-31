@@ -5,7 +5,7 @@ import { callsignNames } from '../callsigns.js';
 import { deedOf, entriesOf, withEntries, withParams } from '../entries.js';
 import { jobOf } from '../jobs.js';
 import { pointsOf } from '../route.js';
-import { airbaseSides, groupById, groupOfUnit, groups } from '../views.js';
+import { airbaseSides, clock, groupById, groupOfUnit, groups } from '../views.js';
 import { countryHas, countryInfo } from '../tables.js';
 import { defaultLivery } from '../liveries.js';
 import { withRoot } from '../state.js';
@@ -13,6 +13,9 @@ import { indexOf } from '../walk.js';
 import { isAircraft } from '../kinds.js';
 import { sentencesOf } from '../triggers/ours.js';
 import { Refusal } from '../refusal.js';
+import { rescueOf, rescueTypes } from '../rescue.js';
+import { deleteObjects } from './remove.js';
+import { setRescue } from './ships.js';
 import { ID, NAME, REFUSALS, defineOp, fields } from './define.js';
 import { recalled } from './copy.js';
 import { ALL_OR_NOTHING, LEFT, eachOf } from './place.js';
@@ -48,6 +51,42 @@ function giveTo(ctx, state, groupId, country) {
   }
   const next = touch(insertGroup(ctx, without, { side, country, category }, moved, notes), originOf(state, placement));
   return { state: withStockSide(next, table, side), warnings };
+}
+
+/**
+ * The helicopters that guard the ships of a group go to their country with them. A country that has none of their type gets its own
+ * in their place, or none: it is said.
+ */
+function withGuards(ctx, before, given, groupId, country) {
+  const done = { state: given, moved: [], changed: [], warnings: [] };
+  const { category, table } = findGroup(before, groupId);
+  if (category !== 'ship' || given === before) return done;
+  for (const unit of list(get(table, 'units'))) {
+    const unitId = get(unit, 'unitId'),
+      guard = rescueOf(before, unitId);
+    if (guard === null) continue;
+    try {
+      const { state, warnings } = giveTo(ctx, done.state, guard, country);
+      done.state = state;
+      done.moved.push(guard);
+      done.changed.push(groupRef(guard));
+      done.warnings.push(...warnings);
+    } catch (error) {
+      if (!(error instanceof Refusal) || error.code !== 'TYPE_NOT_IN_COUNTRY') throw error;
+      const year = Number(clock(before).date.slice(0, 4)),
+        [type] = rescueTypes(ctx.tables, country, year),
+        { name } = groupById(before, guard);
+      done.state = deleteObjects.run({ ...ctx, state: done.state }, { refs: [groupRef(guard)], evenIfReferenced: true }).state;
+      if (type) {
+        const made = setRescue.run({ ...ctx, state: done.state }, { unitId, on: true, type, name });
+        done.state = made.state;
+        done.changed.push(groupRef(made.groupId));
+      }
+      done.changed.push(groupRef(guard));
+      done.warnings.push({ code: type ? 'RESCUE_REPLACED' : 'RESCUE_GONE', params: { country }, refs: [] });
+    }
+  }
+  return done;
 }
 
 /** An aircraft that wore the usual colours of its country takes those of the other; a livery that was chosen stays. */
@@ -263,10 +302,12 @@ export const changeSide = defineOp({
   returns: { side: 'the side of the group now', ...SETTLED },
   run(ctx, { groupId, country }) {
     const { state: given, warnings: own } = giveTo(ctx, ctx.state, groupId, country),
-      { state, changed, warnings, ...settled } = settle(ctx, ctx.state, given, [groupId]);
+      crews = withGuards(ctx, ctx.state, given, groupId, country),
+      { state, changed, warnings, ...settled } = settle(ctx, ctx.state, crews.state, [groupId, ...crews.moved]);
     const said = { side: sideOfGroup(state, groupId), ...settled };
     if (state === ctx.state) return said;
-    return { ...said, state, changed: [groupRef(groupId), ...changed], warnings: [...warnings, ...own] };
+    const all = [groupRef(groupId), ...crews.changed, ...changed];
+    return { ...said, state, changed: all, warnings: [...warnings, ...own, ...crews.warnings] };
   },
 });
 

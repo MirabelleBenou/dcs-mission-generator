@@ -167,14 +167,24 @@ function drawSection(app, { story, way, far }, generator) {
     summary: joined(levelSummary(state), t('order.seed.short', { seed: order.seed })), body: [
       levelRow(state, generator),
       summary && note(t('list.budget', { n: summary.threatPoints + (summary.alreadyThere ?? 0), budget: summary.budget })),
-      story && outcome(app, story),
+      // nothing is won by those who cover nobody
+      story && !all.some(item => item.code === 'NOBODY_TO_COVER') && outcome(app, story),
       why.length > 0 && whyList(why),
-      refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...refused.map(item => el('li', {}, drawnText(item)))),
+      refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...sayRefused(app, refused).map(text => el('li', {}, text))),
       summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { n: summary.unspent.points })),
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }
 
 // ---- what was asked and has no place
+
+/** What the draw refused; a flight that stands nowhere is said as at the head, with the same base. */
+function sayRefused(app, refused) {
+  const unposed = [...unposedFlights(app.store.state)];
+  return refused.map(item => {
+    const at = item.role === 'flight' ? unposed.findIndex(({ card }) => card.type === item.params?.type) : -1;
+    return at < 0 ? drawnText(item) : unposedText(app, unposed.splice(at, 1)[0]);
+  });
+}
 
 const unposedNotices = (app, generator) => unposedFlights(app.store.state).map(one => el('div', { class: 'mg-notice', role: 'alert' },
   el('b', {}, unposedText(app, one)),

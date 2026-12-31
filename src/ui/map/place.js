@@ -79,20 +79,22 @@ export const sideField = (app, side) => segmented({ label: t('tool.side'), value
  * The types of a list, by family and in the order of their names, as `select` of kit.js takes them.
  * @param {Object<string, Object>} types  as in the tables
  * @param {(info: Object) => string} familyOf  the title under which a type stands
+ * @param {(info: Object, type: string) => string | null} [lastOf]  the title of a type that comes after all the families, or null
  */
-export function typeOptions(types, familyOf) {
-  const byName = new Intl.Collator(language(), { numeric: true }), families = new Map();
+export function typeOptions(types, familyOf, lastOf = () => null) {
+  const byName = new Intl.Collator(language(), { numeric: true }), families = new Map(), last = new Set();
   for (const [type, info] of Object.entries(types)) {
-    const family = familyOf(info);
+    const after = lastOf(info, type), family = after ?? familyOf(info);
+    if (after) last.add(after);
     families.set(family, [...(families.get(family) ?? []), { value: type, label: localName(info.name) ?? type }]);
   }
-  return [...families].sort(([a], [b]) => byName.compare(a, b))
+  return [...families].sort(([a], [b]) => last.has(a) - last.has(b) || byName.compare(a, b))
     .map(([group, list]) => ({ group, options: list.sort((a, b) => byName.compare(a.label, b.label)) }));
 }
 
 /** The type that a tool puts. @param {{ label: string, types: Object, value: string, familyOf: Function }} options  as `typeOptions` */
-export const typeField = (app, { label, types, value, familyOf }) => select({ label, value, options: typeOptions(types, familyOf),
-  search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
+export const typeField = (app, { label, types, value, familyOf, lastOf }) => select({ label, value,
+  options: typeOptions(types, familyOf, lastOf), search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
 
 /** What a tap does, after the choices. */
 export const tapText = text => el('span', { class: 'mg-tool-text' }, text);

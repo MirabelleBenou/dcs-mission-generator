@@ -65,7 +65,7 @@ export const setRescue = defineOp({
   summary:
     'Puts a helicopter in the air beside a ship, to pick up those who fall in the sea, or takes it away. It flies the route of the ship, ' +
     'and goes on doing so when that one changes.',
-  input: fields({ unitId: ID, on: YES_NO, 'type?': NAME }),
+  input: fields({ unitId: ID, on: YES_NO, 'type?': NAME, 'name?': NAME }),
   refuses: [
     REFUSALS.notFound,
     REFUSALS.outside,
@@ -73,7 +73,7 @@ export const setRescue = defineOp({
     { code: 'NO_RESCUE_TYPE', when: 'this country has no such helicopter in that year, or not that one; `types` gives those that it has' },
   ],
   returns: { groupId: 'id of the helicopter, or null' },
-  run(ctx, { unitId, on, type }) {
+  run(ctx, { unitId, on, type, name = 'Plane guard' }) {
     const { side, country } = shipOf(ctx.state, unitId),
       now = rescueOf(ctx.state, unitId);
     const types = rescueTypesFor(ctx.state, ctx.tables, unitId),
@@ -88,7 +88,7 @@ export const setRescue = defineOp({
       beside = offset({ x, y }, 90, 1);
     const flight = addFlight.run({ ...ctx, state: without }, {
       side, country, type: wanted, count: 1, player: false, start: 'air', role: 'transport', pos: { x, y }, route: [{ pos: beside }],
-      name: freeName('Plane guard', usedNames(without).group), meta: { source: 'placed', role: 'flight', rescueOf: unitId },
+      name: freeName(name, usedNames(without).group), meta: { source: 'placed', role: 'flight', rescueOf: unitId },
     });
     const state = withStation(ctx, flight.state, flight.groupId, unitId),
       gone = now === null ? [] : [{ kind: 'group', id: now }];

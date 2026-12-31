@@ -34,6 +34,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
+- **At sea**: ships and flotillas, flights that leave a carrier and land on it, its beacons and a rescue helicopter.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
@@ -48,7 +49,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
 - French and English, eight themes.
 
-**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground: slopes, woods, villages, buildings and roads. Nine others, listed as "Without the ground" (Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. Iraq and the Marianas of 1944 do not open: nobody has given us the projection of their coordinates.
+**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground: slopes, woods, villages, buildings and roads. Nine others, listed as "Without the ground" (Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. Iraq and the Marianas of 1944 do not open: nobody has given us the projection of their coordinates. The generator places no ship, and nothing done at sea has been seen in DCS yet.
 
 ## 📸 Screenshots
 
