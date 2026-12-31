@@ -42,16 +42,18 @@ class Grid:
 
 
 # The map without its margins. On Syria the relief climbs from sea level along the northern and southern edges: that skirt is left out.
-# On Germany it is the part whose tiles go down to zoom 14; the rest of the rectangle is not known.
+# On Germany it is the part whose tiles go down to zoom 14; the rest of the rectangle is not known. On the Persian Gulf it holds every
+# airfield, and the sea as far as the Gulf of Oman.
 GRIDS = {
     'Caucasus': Grid(north=270400, west=-140800, rows=8400, columns=11568),
     'GermanyCW': Grid(north=212000, west=-1049600, rows=8544, columns=7984),
+    'PersianGulf': Grid(north=520000, west=-490000, rows=8512, columns=8320),
     'Syria': Grid(north=470000, west=-580000, rows=9504, columns=11984),
 }
 
 
 # Whose F10 tiles are drawn as flat_map.py says, and not as the shaded map of the game.
-DRAWN_FLAT = {'Caucasus'}
+DRAWN_FLAT = {'Caucasus', 'PersianGulf'}
 
 
 def section_parser(description):

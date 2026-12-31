@@ -13,7 +13,7 @@ import numpy as np
 import flat_map
 from ground import AIRFIELD, FINE, FOREST, TOWN, UNSEEN, WATER, read_cover
 from projection import to_pixels
-from theatres import CELL_M, DRAWN_FLAT, GRIDS
+from theatres import CELL_M, GRIDS
 from tiles import TILE, Tiles, drawn
 
 # Blue, green, red: these have no shade of relief. On Syria the water comes from the map layers.
@@ -42,12 +42,12 @@ def covered(image, flat):
 
 def extract(theatre, tiles, zoom):
     """The cover, and the part of the grid of the theatre it stands on."""
-    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
+    tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
     grid = around(tiles.frame, theatre)
 
     def read(image):
         if tiles.flat:
-            return np.where(drawn(image), flat_map.covered(image, CLASSES), UNSEEN)
+            return np.where(drawn(image), flat_map.covered(image, CLASSES, tiles.flat), UNSEEN)
         return covered(image, FLAT[theatre])
 
     out = np.full((grid.rows * FINE, grid.columns * FINE), UNSEEN, np.uint8)

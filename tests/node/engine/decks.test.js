@@ -7,8 +7,9 @@ import { deckId } from '../../../src/engine/decks.js';
 import { THEATRE, blank, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain } from './theatre.js';
 
-/** Off the coast, where the sea is open to the north: the eastern Mediterranean, the Baltic. */
-const SEA = { Syria: { x: 20000, y: -60000 }, GermanyCW: { x: 60000, y: -378000 }, Caucasus: { x: -150000, y: 370000 } }[THEATRE];
+/** Off the coast, where the sea is open to the north: the eastern Mediterranean, the Baltic, the Black Sea, the Gulf of Oman. */
+const SEA = { Syria: { x: 20000, y: -60000 }, GermanyCW: { x: 60000, y: -378000 }, Caucasus: { x: -150000, y: 370000 },
+  PersianGulf: { x: -107000, y: 66000 } }[THEATRE];
 const carrier = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }], route: [{ pos: { x: SEA.x + 40000, y: SEA.y } }] };
 const atSea = () => {
   const { state, unitIds: [ship] } = runOperation({ state: blank(), terrain, tables }, 'add_ships', carrier);

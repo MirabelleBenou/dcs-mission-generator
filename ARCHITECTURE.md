@@ -341,9 +341,9 @@ terrain.bridges                                 // [{ id, x, y, headingDeg, leng
 terrain.railways                                // [[{ x, y }, …], …]
 terrain.buildings.near(point, radiusM)          // [{ x, y, lengthM, widthM, headingDeg, distanceM }], the nearest first
 terrain.airfields                               // [{ id, name, x, y, runways, stands }]
-  // runways: [{ name, ends: ['17L', '35R'], x, y, headingDeg (of the first end), lengthM, widthM }]
+  // runways: [{ name, ends: ['17L', '35R'], x, y, headingDeg (of the first end), lengthM, widthM }]; empty where none could be measured
   // stands:  [{ id, name, x, y, plane, helicopter, sheltered, lengthM, widthM, heightM }], id as in a mission file
-terrain.towns                                   // [{ name, x, y }], every named place, spelled as in the game
+terrain.towns                                   // [{ name, x, y }], every named place, spelled as in the game (Persian Gulf: as in OpenStreetMap)
 ```
 
 `measured: false` on a bridge: it stands where a road or a railway crosses a river, 30 m off at most, and its length is the usual one. `'outside'` is off the map. In two corners of the south the relief is not known: the slope is 90 there. No ground is below the sea in our relief: the valley of the Jordan is flat and at 0. A town, for `ground`, is also any cell with a known building, and in the fine zones what the F10 map paints as a village; an airfield, also any cell with a taxiway. The horizon tells nine masks of more than 3° out of ten; nearer than 500 m it sees nothing. The side of an airfield is a matter of the mission, not of the terrain.

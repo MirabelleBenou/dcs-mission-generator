@@ -15,6 +15,12 @@ def edition_of(layers):
         return json.load(f)['edition']
 
 
+def source_of(layers):
+    """Whom its names come from, when its manifest says it, as a list."""
+    with open(os.path.join(layers, 'MANIFESTE.json'), encoding='utf-8') as f:
+        return [source for source in [json.load(f).get('names')] if source]
+
+
 def features(layers, name):
     """Yields (properties, rings): each ring or line is a list of [longitude, latitude]. Nothing when the edition has not this layer."""
     path = os.path.join(layers, name + '.geojson.gz')

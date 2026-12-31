@@ -103,7 +103,7 @@ def main():
         lines, zone, source = np.split(f['points'], np.cumsum(f['counts'])[:-1]), f['zone'], str(f['source'])
     lines = without_borders(lines, a.theatre, Tiles(a.tiles, a.zoom))
     edges = prune(build(lines, [True] * len(lines))[1], 1)
-    write_lines(a.out, [e[2] for e in edges], zone, source)
+    write_lines(a.out, [e[2] for e in edges], [zone], source)
 
 
 if __name__ == '__main__':

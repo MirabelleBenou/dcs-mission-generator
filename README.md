@@ -50,7 +50,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
 - French and English, eight themes.
 
-**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground: slopes, woods, villages, buildings and roads. Eleven others, listed as "Without the ground" (Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator places no ship, and nothing done at sea has been seen in DCS yet.
+**Not yet**: Syria, Cold War Germany, the Caucasus and the Persian Gulf are the only maps with their ground: slopes, woods, villages, buildings and roads. Ten others, listed as "Without the ground" (Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic, Iraq, Marianas 1944), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. The generator places no ship, and nothing done at sea has been seen in DCS yet.
 
 ## 📸 Screenshots
 
@@ -80,7 +80,7 @@ The briefing written from the mission, and a mission on a phone.
 **Option A — online (nothing to download)**
 
 1. Open **[the hosted version](https://mirabellebenou.github.io/dcs-mission-generator/)**
-2. The terrain of the map that the bar shows, Syria (7 MB), Cold War Germany (13 MB) or the Caucasus (5 MB), is downloaded once, then kept on the device
+2. The terrain of the map that the bar shows, Syria (7 MB), Cold War Germany (13 MB), the Caucasus (5 MB) or the Persian Gulf (6 MB), is downloaded once, then kept on the device
 
 **Option B — offline file**
 
@@ -123,7 +123,8 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
 - **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[OurAirports](https://ourairports.com)** (public domain): the codes of the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, the airfields, the runways and the parking stands of the maps without their ground (`bare_maps.json`), what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)). **[dcs-retribution/pydcs](https://github.com/dcs-retribution/pydcs)** (LGPL-3.0): the projection, airfields, runways, parking stands, first view and bullseyes of Iraq and of the Marianas of 1944.
-- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus is read too, and **Flappie** for the navigation chart of the Caucasus.
+- The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus and that of the Persian Gulf are read too, and **Flappie** for the navigation chart of the Caucasus.
+- **[OpenStreetMap](https://www.openstreetmap.org/copyright)**, © its contributors, under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): the names of the places of the Persian Gulf (the section `towns` of its terrain file, which is under that licence too).
 - **[Natural Earth](https://www.naturalearthdata.com/)** (public domain): the 1:10m coastline, taken from DCS Mission Plan, that says where the open sea is on the maps without their ground, and beyond the map tiles of the others.
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
 - **[VEAF Mission Creation Tools](https://github.com/VEAF/VEAF-Mission-Creation-Tools)** (the VEAF, Virtual European Air Force): the law of the wind of DCS, that they measured in the game and published. The page works out the wind on a base and at each altitude from it.

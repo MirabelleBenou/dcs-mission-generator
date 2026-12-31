@@ -39,7 +39,7 @@ NOTE = (
 # the class of pydcs, by the name that a mission file gives to the map
 MAPS = {
     'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola', 'MarianaIslands': 'MarianaIslands', 'Nevada': 'Nevada',
-    'Normandy': 'Normandy', 'PersianGulf': 'PersianGulf', 'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
+    'Normandy': 'Normandy', 'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
 }
 # those of dcs-retribution/pydcs
 RETRIBUTION = {'Iraq': 'Iraq', 'MarianaIslandsWWII': 'MarianaIslandsWWII'}
@@ -50,7 +50,7 @@ SEAS = {'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'Syria': 'Syria'}
 # what Mission Plan kept of the coast of each map: south, west, north, east (tools/gen_coast.py)
 FRAMES = {
     'Caucasus': (40, 36, 46.5, 46.5), 'Falklands': (-56, -68, -48, -54), 'GermanyCW': (47.5, 4.5, 56.5, 17.7), 'Kola': (64, 14, 71.5, 42),
-    'MarianaIslands': (12.5, 143, 21, 147.5), 'Normandy': (48, -3.5, 51.8, 3.5), 'PersianGulf': (22.5, 50.5, 30.5, 60.5),
+    'MarianaIslands': (12.5, 143, 21, 147.5), 'Normandy': (48, -3.5, 51.8, 3.5),
     'SinaiMap': (27, 29, 32.5, 36.5), 'TheChannel': (49.5, -0.5, 51.8, 3.5),
     'Iraq': (28.5, 38, 38, 49), 'MarianaIslandsWWII': (12.5, 143, 21, 147.5),
 }

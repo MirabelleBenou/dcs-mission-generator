@@ -1,19 +1,25 @@
-"""The F10 map as DCS Olympus draws it: flat colours without any shade of relief, sharp lines.
+"""The F10 map drawn flat, without any shade of relief, in sharp lines: that of the tiles of DCS Olympus, in one of two drawings.
 
-The ground goes from green to yellow, then white, with the altitude. The woods are of one green, darker than any ground. Roads are brown,
-railways black, buildings and the decks of the bridges nearly black. Zoom 13 has the same colours, but dark streams and paler roads. A pixel
-at the edge of two colours is a blend of both.
+GREEN, the Caucasus: the ground goes from green to yellow, then white, with the altitude. The woods are of one green, darker than any
+ground. Roads are brown, railways black, buildings and the decks of the bridges nearly black. Zoom 13 has the same colours, but dark
+streams and paler roads.
+
+SAND, the Persian Gulf: the colours of the game's own map, that of Syria. The ground goes from sand to brown, then white. There is no wood.
+Roads are red, railways black, buildings and decks of one grey, power lines of the same grey but thinner than a pixel.
+
+A pixel at the edge of two colours is a blend of both.
 """
+from collections.abc import Callable
+from dataclasses import dataclass
+
 import cv2
 import numpy as np
 
+from theatres import DRAWN_FLAT
 from tiles import TILE, drawn
 
-# Red, green, blue.
-VILLAGE = np.array([198, 131, 0])
-WATER = np.array([126, 186, 197])
-CONCRETE = np.array([197, 195, 173])
 NEAR = 8
+# Of the green drawing.
 # with the contours drawn on it; the lowest ground is (98, 153, 104)
 WOOD_LOW, WOOD_HIGH = np.array([78, 126, 78]), np.array([102, 146, 100])
 SURE, LIKELY, CORE = 1, 2, 4
@@ -23,6 +29,7 @@ PALE = 104                  # the thinnest lines are nowhere pure
 BUILDING = 7                # pixels: no railway is that wide, even that of a tile made from zoom 13
 RAIL_LEAST = 60             # pixels from one end to the other: shorter, it is a bridge or a building
 WIDEST_LINE = 13
+WIRE_LEAST = 14             # pixels, 120 m: a house as long is wider than two pixels
 COAST, COAST_LEAST = 3, 40    # pixels: across its pure colour, and from one end to the other
 WIDTH_AROUND = 15           # side of the square in which the width of a road is measured
 WIDE = 1.7                  # pixels of full colour across a main road
@@ -38,17 +45,21 @@ def near(image, colour, by=NEAR):
     return np.abs(image[:, :, 2::-1].astype(np.int16) - colour).max(2) <= by
 
 
-def wet(image):
+def _green_wet(image):
     """The water, and what is mostly water: a stream is two pixels wide."""
     red, green, blue = channels(image)
     # at zoom 13 the streams are dark blue
     return (blue >= 130) & (blue - red >= 30) & (green - blue <= 18) | (blue - red >= 40) & (blue >= green)
 
 
-def dark(image, most=DARK):
+def _green_dark(image, most=DARK):
     """The railways, the decks and the buildings."""
     red, _, blue = channels(image)
     return (image[:, :, :3].max(2) <= most) & (blue - red < 30) & drawn(image)
+
+
+def _green_track(image):
+    return _green_dark(image, PALE)
 
 
 def is_enlarged(image):
@@ -56,7 +67,7 @@ def is_enlarged(image):
     return bool((image[::2] == image[1::2]).all() and (image[:, ::2] == image[:, 1::2]).all())
 
 
-def road_colours(image):
+def _green_roads(image):
     """Marks the pure pixels of the roads, which are surely one, and those that are likely one: half of a blend with the ground."""
     red, green, blue = channels(image)
     brown = (green - blue >= NOT_RED) & drawn(image)
@@ -68,27 +79,130 @@ def road_colours(image):
     return (sure * np.uint8(SURE) | likely * np.uint8(LIKELY) | core * np.uint8(CORE)) * brown
 
 
-def covered(image, classes):
-    """The class of each pixel, 0 for the bare ground; `classes` gives the values of wood, town, water and airfield."""
+def _green_wood(image):
     colours = image[:, :, 2::-1].astype(np.int16)
-    out = np.where(((colours >= WOOD_LOW) & (colours <= WOOD_HIGH)).all(2), classes['wood'], 0).astype(np.uint8)
-    for name, colour in (('town', VILLAGE), ('airfield', CONCRETE)):
+    return ((colours >= WOOD_LOW) & (colours <= WOOD_HIGH)).all(2)
+
+
+def _sand_wet(image):
+    """The water, and what is mostly water, over sand or rock. The names are of a darker blue, without green."""
+    red, green, blue = channels(image)
+    return (blue - red >= 10) & (green - red >= 30)
+
+
+def _sand_dark(image):
+    """The railways, the decks and the buildings; the grey is as told by extract_buildings.py on the shaded map."""
+    red, green, blue = channels(image)
+    grey = (abs(red - green) < 14) & (red > 55) & (red < 108) & (green - blue >= 0) & (green - blue < 28)
+    return grey & drawn(image) | _sand_track(image)
+
+
+def _sand_track(image):
+    return (image[:, :, :3].max(2) <= BLACK) & drawn(image)
+
+
+def _sand_roads(image):
+    """Marks the pixels of the roads: pure ones, surely one, and likely one. No other colour of this map has so much more red than green."""
+    red, green, blue = channels(image)
+    core = near(image, ROAD, 12)
+    sure = (red > 85) & (100 * green < 60 * red) & (100 * blue < 40 * red)
+    likely = (red >= 60) & (100 * green < 66 * red) & (100 * blue < 45 * red) | _faint(image)
+    return (sure * np.uint8(SURE) | (likely | sure) * np.uint8(LIKELY) | core * np.uint8(CORE)) * drawn(image)
+
+
+def _blend(image, ground, colour, least, by=8):
+    """What is a mix of two colours, with at least that share of the second."""
+    s = image[:, :, 2::-1].astype(np.float32)
+    way = (np.array(colour) - ground).astype(np.float32)
+    share = (s - np.float32(ground)) @ way / (way @ way)
+    return (share >= least) & (np.abs(s - np.float32(ground) - share[..., None] * way).max(2) <= by)
+
+
+def _sand_deck(image):
+    """The decks too thin to have their own colour: that of a ramp is one pixel wide."""
+    over = [_blend(image, ground, HOUSE, 0.35) for ground in (SAND.water, SAND.village, LOW_GROUND)]
+    return _sand_dark(image) | np.logical_or.reduce(over) & drawn(image)
+
+
+def _sand_marks(image):
+    """The white lines and the blue numbers of the airfields."""
+    red, green, blue = channels(image)
+    return (red >= 160) & (abs(red - green) < 12) & (red - blue < 30) | (blue - red >= 20) & ~_sand_wet(image)
+
+
+def _faint(image):
+    """The palest pixels of a road of one pixel: some road over the ground around, and nothing else, whatever that ground is."""
+    ground = cv2.medianBlur(image[:, :, :3], AROUND)[:, :, ::-1].astype(np.float32)
+    way = ROAD.astype(np.float32) - ground
+    from_ground = image[:, :, 2::-1].astype(np.float32) - ground
+    share = (from_ground * way).sum(2) / np.maximum((way * way).sum(2), 1)
+    return (share >= FAINT) & (np.abs(from_ground - share[..., None] * way).max(2) <= NEAR)
+
+
+def _nothing(image):
+    return np.zeros(image.shape[:2], bool)
+
+
+@dataclass(frozen=True)
+class Drawing:
+    """The colours of a map: red, green, blue, or what tells which pixels of a tile are something."""
+    village: np.ndarray
+    water: np.ndarray
+    concrete: np.ndarray
+    wood: Callable
+    wet: Callable
+    dark: Callable              # railways, decks, buildings
+    deck: Callable              # the same, and decks too thin to be as dark
+    track: Callable             # railways, and what is as dark as they are
+    marks: Callable             # what is drawn on the concrete
+    roads: Callable             # SURE, LIKELY and CORE
+    coast: bool                 # a line along the sea in the colour of the roads
+    turn: float                 # cosine between a road and the deck that it goes on by: how much it may turn there
+    decked: bool                # every bridge is drawn as a deck: a road between two waters without one is on a pier or a dike
+    wires: bool                 # power lines as dark as the buildings
+
+
+AROUND, FAINT = 15, 0.22    # side of the square whose usual colour is the ground; least share of road in a pixel of one
+BLACK = 60                  # the grey of the buildings is above 70
+ROAD, HOUSE, LOW_GROUND = np.array([156, 36, 19]), np.array([88, 86, 73]), np.array([235, 214, 147])
+GREEN = Drawing(village=np.array([198, 131, 0]), water=np.array([126, 186, 197]), concrete=np.array([197, 195, 173]), wood=_green_wood,
+                wet=_green_wet, dark=_green_dark, deck=_green_dark, track=_green_track, marks=_nothing, roads=_green_roads, coast=True,
+                turn=0.7, decked=False, wires=False)
+SAND = Drawing(village=np.array([218, 156, 70]), water=np.array([54, 129, 135]), concrete=np.array([148, 144, 132]), wood=_nothing,
+               wet=_sand_wet, dark=_sand_dark, deck=_sand_deck, track=_sand_track, marks=_sand_marks, roads=_sand_roads, coast=False,
+               turn=0.4, decked=True, wires=True)
+
+
+def drawing_of(theatre):
+    """How the tiles of a theatre are drawn, or None when they have the shades of the relief."""
+    return (SAND if theatre == 'PersianGulf' else GREEN) if theatre in DRAWN_FLAT else None
+
+
+def covered(image, classes, drawing=GREEN):
+    """The class of each pixel, 0 for the bare ground; `classes` gives the values of wood, town, water and airfield."""
+    out = np.where(drawing.wood(image), classes['wood'], 0).astype(np.uint8)
+    for name, colour in (('town', drawing.village), ('airfield', drawing.concrete)):
         out[near(image, colour)] = classes[name]
-    out[wet(image)] = classes['water']
+    out[drawing.wet(image)] = classes['water']
     # what is drawn over a wood, a village or the water does not cut it
-    over = (road_colours(image) > 0) | dark(image)
+    over = (drawing.roads(image) > 0) | drawing.dark(image)
     for name in ('wood', 'town', 'water'):
         closed = cv2.morphologyEx((out == classes[name]).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
         out[over & (out == 0) & (closed > 0)] = classes[name]
+    marks = drawing.marks(image)
+    if marks.any():
+        closed = cv2.morphologyEx((out == classes['airfield']).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        out[(marks | over) & (out == 0) & (closed > 0)] = classes['airfield']
     return out
 
 
-def dark_mask(square):
-    """What is dark on a square, and its railways: the long thin lines, where no building is that long."""
+def dark_mask(square, decks=False):
+    """What is dark on a square, with the thin decks if asked, and its railways: the long thin lines, where no building is that long."""
+    what = square.tiles.flat.deck if decks else square.tiles.flat.dark
     every, lines = np.zeros(square.frame.shape, np.uint8), np.zeros(square.frame.shape, np.uint8)
     for y, x, image in square.images():
-        every[y:y + TILE, x:x + TILE] = dark(image)
-        lines[y:y + TILE, x:x + TILE] = dark(image, PALE)
+        every[y:y + TILE, x:x + TILE] = what(image)
+        lines[y:y + TILE, x:x + TILE] = square.tiles.flat.track(image)
     lines &= ~cv2.morphologyEx(lines, cv2.MORPH_OPEN, np.ones((BUILDING, BUILDING), np.uint8))
     count, label, stats, _ = cv2.connectedComponentsWithStats(lines, connectivity=8)
     long = stats[:, 2:4].max(1) >= RAIL_LEAST
@@ -103,7 +217,7 @@ def rail_mask(square):
 
 def deck_mask(square, rails=False):
     """The thin dark ribbons. A road never goes along a railway to its other end."""
-    every, lines = dark_mask(square)
+    every, lines = dark_mask(square, decks=True)
     found = every if rails else every & ~lines
     return found & ~cv2.morphologyEx(found, cv2.MORPH_OPEN, np.ones((WIDEST_LINE, WIDEST_LINE), np.uint8)) & 1
 
@@ -112,15 +226,26 @@ def houses_and_decks(square):
     """What is dark and is no railway: the buildings, and apart from them what is beside the water, the decks of the bridges."""
     every, rails = dark_mask(square)
     every &= ~cv2.dilate(rails, np.ones((3, 3), np.uint8))
+    if square.tiles.flat.wires:
+        every &= ~wires(every)
     water = np.zeros(square.frame.shape, np.uint8)
     for y, x, image in square.images():
-        water[y:y + TILE, x:x + TILE] = wet(image)
+        water[y:y + TILE, x:x + TILE] = square.tiles.flat.wet(image)
     count, label = cv2.connectedComponents(every, connectivity=8)
     wetted = np.zeros(count, np.uint8)
     wetted[label[cv2.dilate(water, np.ones((3, 3), np.uint8)) > 0]] = 1
     wetted[0] = 0
     decks = wetted[label]
     return every & ~decks & 1, decks
+
+
+def wires(dark):
+    """The power lines: what is one or two pixels wide, and long."""
+    thin = dark & ~cv2.morphologyEx(dark, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) & 1
+    count, label, stats, _ = cv2.connectedComponentsWithStats(thin, connectivity=8)
+    long = stats[:, 2:4].max(1) >= WIRE_LEAST
+    long[0] = False
+    return long[label].astype(np.uint8)
 
 
 def buildings(square):
@@ -131,10 +256,11 @@ def decks(square):
     return houses_and_decks(square)[1]
 
 
-def road_mask(marks, decks):
-    """The sure pixels and the likely ones that touch them through others, with the bridges and without the coast."""
+def road_mask(marks, decks, with_coast=True):
+    """The sure pixels and the likely ones that touch them through others, with the bridges and without the coast, if the map draws it."""
     every = (marks & LIKELY > 0).astype(np.uint8)
-    every &= ~cv2.dilate(coast(marks), np.ones((5, 5), np.uint8))
+    if with_coast:
+        every &= ~cv2.dilate(coast(marks), np.ones((5, 5), np.uint8))
     every |= decks
     count, label = cv2.connectedComponents(every, connectivity=8)
     kept = np.zeros(count, bool)

@@ -32,6 +32,7 @@ BANKS_M = 20
 LONG_M = 200                # from there on, a bridge is drawn as a deck
 AROUND = 20                 # points: a deck of the flat map is wide, and the line wavers on it
 BLEND = 24                  # how far a colour may be from its own: the lines of one pixel are never pure
+BARE = 0.8                  # share of the way drawn as a road on the ground, where every bridge has a deck
 DRAWN = 0.4                 # share of a bridge on which the road is seen: the rest is only a guess of ours
 KINDS = ['road', 'rail']
 LAND, WAY, DECK, RIVER = range(4)
@@ -44,8 +45,8 @@ def scene_of(square, water):
     for y, x, image in square.images():
         colours = image[:, :, :3].astype(np.int16)
         if flat:
-            scene = np.where(flat_map.road_colours(image) > 0, WAY, LAND)
-            scene[flat_map.dark(image)] = DECK
+            scene = np.where(flat.roads(image) > 0, WAY, LAND)
+            scene[flat.deck(image)] = DECK
         else:
             scene = np.where((road_colours(image) > 0) | (colours.max(2) < 45), WAY, LAND)
             for deck in DECKS:
@@ -110,11 +111,11 @@ def read_lines(path, theatre, frame):
 
 def extract(theatre, tiles, zoom, paths):
     """The bridges as rows of x, y, heading in degrees, length in metres, place in KINDS."""
-    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
+    tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
     lines = [(kind, line) for kind, path in enumerate(paths) for line in read_lines(path, theatre, tiles.frame)]
     low, high = np.array([line.min(0) for _, line in lines]), np.array([line.max(0) for _, line in lines])
     scale = metres_per_pixel(tiles.frame, theatre)
-    water = tuple(flat_map.WATER[::-1]) if tiles.flat else FLAT[theatre][WATER]
+    water = tuple(tiles.flat.water[::-1]) if tiles.flat else FLAT[theatre][WATER]
     found = []
     for square in tiles.squares(SIDE):
         scene = scene_of(square, water)
@@ -126,7 +127,9 @@ def extract(theatre, tiles, zoom, paths):
         end = square.offset + square.frame.shape[::-1]
         for i in np.flatnonzero((low < end).all(1) & (high >= square.offset).all(1)):
             kind, line = lines[i]
-            for middle, way, pixels, share in crossings_of(line - square.offset, scene, close, drawn, AROUND * tiles.flat):
+            for middle, way, pixels, share in crossings_of(line - square.offset, scene, close, drawn, AROUND * bool(tiles.flat)):
+                if tiles.flat and tiles.flat.decked and share > BARE:
+                    continue
                 if square.owns(middle[None])[0] and pixels * scale <= (LONG_M if share > 0.5 else LONGEST_M):
                     found.append((*(middle + square.offset), *way, pixels * scale + BANKS_M, kind))
     found = np.array(found).reshape(-1, 6)
