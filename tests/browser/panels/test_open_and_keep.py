@@ -209,7 +209,11 @@ def test_a_mission_of_another_theatre_opens_without_its_ground_and_says_it(onlin
     assert contents(give(mission).path())['theatre'] == b'Kola'
     mission.tab('mission')
     mission.button('mission.close').click()
-    page.wait_for_function("missionGenerator.terrain?.theatre === 'Syria' && RPMM.state().theatre === 'Syria'")
+    page.wait_for_function('!missionGenerator.store')
+    assert page.evaluate('RPMM.state().theatre') == 'Kola' and line.is_visible(), 'the map stays where it was, as for the others'
+    page.locator('[aria-controls=tbm-list-theatre]').click()
+    page.locator('#tbm-list-theatre').get_by_role('option', name='Syrie').click()
+    page.wait_for_function("missionGenerator.terrain?.theatre === 'Syria'")
     assert not line.is_visible()
 
 

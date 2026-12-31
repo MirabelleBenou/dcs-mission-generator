@@ -13,6 +13,10 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- **Nine more maps, without their ground**: Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan and South Atlantic are in the list of the bar, under "Without the ground". You start a mission there, place, equip, fly, write the triggers, the weather and the briefing, and export. Their 299 airfields and 12,393 parking stands come from **pydcs**, and are in the page: nothing is downloaded (the page grows by 0.3 MB).
+- **What nobody knows there is said once**, when you choose the map, and in the checks: no slope, no woods, no villages, no roads. The generator, the training mission, the choice of a target on the scenery and the 3D view say it too, and the ground profile is greyed. The open sea, more than 2 km from the coast, is refused to vehicles and buildings, and the land to ships.
+- Iraq and the Marianas of 1944 are in the list too, and cannot be taken: the projection of their coordinates is not known.
+- A mission of a map without its ground stays on that map when you close it, as on the others.
 - **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
 - The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
 - **Ships**: the unit tool puts the 57 ships of DCS, by side and by country, on the water only: the hull of a carrier counts, a route does not cross land, and two ships stay clear of each other. A group of ships has a heading, a route, a speed, a layout, and takes more ships.

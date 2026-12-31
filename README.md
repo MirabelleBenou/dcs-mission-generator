@@ -48,7 +48,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
 - French and English, eight themes.
 
-**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground, their roads and their stands (a mission of another map opens without them).
+**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground: slopes, woods, villages, buildings and roads. Nine others, listed as "Without the ground" (Persian Gulf, Normandy, The Channel, Nevada, Marianas, Kola, Sinai, Afghanistan, South Atlantic), have their airfields and their parking stands: you place, fly, write and export there as anywhere, but the page only knows the open sea, more than 2 km from the coast, and the generator does not work. Iraq and the Marianas of 1944 do not open: nobody has given us the projection of their coordinates.
 
 ## 📸 Screenshots
 
@@ -120,8 +120,9 @@ The code is under the **GNU AGPL-3.0-or-later** (see [LICENSE](LICENSE)). **The 
 
 - **DCS World**, © Eagle Dynamics SA: the terrain files of `data/terrain/` (ground, slope, roads, bridges, buildings, airfields and stands) are measured on the maps of the game, **for non-commercial use only**; so are the names and the characteristics of its units. No file of the game is included. [`data/terrain/README.md`](data/terrain/README.md) says where each layer comes from.
 - **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (AGPL-3.0-or-later): the map is its Route Planner, with the libraries that it embeds (Leaflet, MapLibre GL, milsymbol, JSZip and others, credited there); the tables of aircraft and radios come from it too.
-- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
+- **[DCS Airfield Charts](https://github.com/MirabelleBenou/dcs-airfield-charts)** (MIT): the map layers and the airfields. **[pydcs](https://github.com/pydcs/dcs)** (LGPL-3.0-or-later): the parameters of the map projections, the airfields, the runways and the parking stands of the maps without their ground (`bare_maps.json`), what each pylon can carry, the aircraft of a dynamic spawn, and part of what is known of the aircraft and of the buildings (`pylons.json`, `dynamic_spawn.json`, `aircraft.json` and `statics.json` of `data/tables/`, see [`COPYING.LESSER`](data/tables/COPYING.LESSER)).
 - The **[DCS Olympus](https://github.com/Pax1601/DCSOlympus)** team for the DCS map tiles of the maps other than Syria and Cold War Germany, on which the terrain of the Caucasus is read too, and **Flappie** for the navigation chart of the Caucasus.
+- **[Natural Earth](https://www.naturalearthdata.com/)** (public domain): the 1:10m coastline, taken from DCS Mission Plan, that says where the open sea is on the maps without their ground.
 - **[DCS Real Weather](https://github.com/evogelsa/DCS-real-weather)** (MIT, evogelsa): how much each layer of a cloud preset covers, and how high it is (`data/tables/weather.json`). The skies are drawn by the page from these layers; none is a picture of the game.
 - **[VEAF Mission Creation Tools](https://github.com/VEAF/VEAF-Mission-Creation-Tools)** (the VEAF, Virtual European Air Force): the law of the wind of DCS, that they measured in the game and published. The page works out the wind on a base and at each altitude from it.
 - "About", at the foot of the panel or behind the small "i" of the map, says all this in the page; the credits of the map background are on the map.

@@ -27,6 +27,7 @@ src/i18n/fr.json, en.json    every text shown to the user
 assets/                      the insignia and the pictogram, and the licences of the fonts and of the front views (and these, packed)
 src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
+data/tables/bare_maps.json   the maps without a terrain file: airfields, stands and open sea (tools/tables/build_bare_maps.py; section 7)
 data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline pages of a release, one a theatre
 tools/                       makers of data/, release and housekeeping scripts
 tests/node/                  node --test: core, terrain, engine, export
@@ -340,6 +341,10 @@ terrain.towns                                   // [{ name, x, y }], every named
 
 The page takes its terrain from the page itself when it carries it (the offline page), else from the device, else downloads it, checks its sha256 against `data/terrain/index.json` (embedded), and keeps it on the device. Without a terrain file, everything still works except what needs the ground: those checks say so. Tests use `tests/fixtures/terrain/jablah.mgt`, 22 × 21 km of coast.
 
+**A map without its ground** (`bareTerrain(theatre, tables)` of `src/terrain/bare.js`) answers like a Terrain, so that whoever only needs an airfield or a stand has nothing to know. What nobody knows is null, or empty: `slopeDeg`, `altitudeM`, `horizonDeg`, `freeShare`, `bounds`, `roads`, `buildings`, `bridges`, `railways`, `towns`. `isBare` is true; its runways only have `name` and `ends`; and `ground` says `'water'` (surely the open sea), `'land'` (surely land, a lake included) or `'unknown'` (nearer to the coast than 2 km, or beyond our coastline). Whoever needs the ground asks `hasGround(terrain)` of `src/core/ground.js`, false as well when `terrain` is null, and never `if (terrain)`. A check that sees a part of what it looks for (`sees: 'ground'` in `checks.js`) says what is wrong and never that all is well. A map of `bare_maps.json` needs its projection (`src/export/projection.js` and that of the Route Planner), its line in `theatres.json` and its clock in `weather.json`; a map that gets a terrain file leaves `bare_maps.json`.
+
+`tools/tables/build_bare_maps.py` makes the table from pydcs 1.0.0 (LGPL) and stops if an airfield or a stand is not where Mission Plan has it. The sea is worked out on squares of 500 m from the coastline of Natural Earth: the parts of the map that the coast separates are land or water in turn, from the one that has the most airfields; it is kept on squares of 2 km, and never within 5 km of an airfield, for the small islands are not in the coastline.
+
 ## 8 · The generator — `src/engine/`
 
 ```js
@@ -469,7 +474,7 @@ A draw goes through one file per stage: `order`, `clean` (the last draw goes awa
 
 - `good`: somebody looked, and found nothing;
 - `toSee`: `params.found` says what, one item for each finding, and `refs` the things that it is about;
-- `notLooked`: nobody could look. `why` says what lacked: `noTerrain`, `noTable`, `untouched` (a mission that was opened, where nothing was changed yet), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, `unknownType`. The sentence is `check.notLooked.<why>`.
+- `notLooked`: nobody could look. `why` says what lacked: `noTerrain`, `noGround` (a map without its ground, section 7), `noTable`, `untouched` (a mission that was opened, where nothing was changed yet), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, `unknownType`. The sentence is `check.notLooked.<why>`.
 
 What our tables know is judged; what they do not know is never good. `unknownType` says that a check found nothing wrong, and met types that it could not judge: `params.types` names them, for the sentence `check.notLooked.unknownType.named`, and `refs` their groups. No ship has a range in our tables, nor has a type that a mod brings; many types have no year.
 
@@ -643,6 +648,7 @@ A task of the core with a new param needs a brick in `task_fields.js`, and in `j
 | `sortable.js`, `pads.js` | a list whose lines are put in another order, by a finger, the mouse or buttons; the pad under a point, and a flight that comes down on it |
 | `held.js` | what is in hand, and how it is taken (above) |
 | `keep.js` | the work keeps itself on the device a moment after each change, and comes back when the page opens again; a tab never writes over what another one wrote without asking, and the oldest works go away only once they are read again, never while a tab has them open |
+| `map/theatre_list.js` | the list of the maps in families: with their ground, without it, and those where nobody can place a point |
 | `about.js`, `terrain_sources.js` | the legal notices that the licences ask every interface to keep, and the sources of the terrain, in the language of the page |
 | `terrain.js`, `device.js`, `sha256.js` | the terrain, from the page, the device, the network or a file; the database of the browser |
 | `finish.js`, `told.js` | « Save… »: the four files, named by `datedName` of `files.js` (the mission or the file it comes from, then the day and the hour of the device), and what the players are told of the enemy |
