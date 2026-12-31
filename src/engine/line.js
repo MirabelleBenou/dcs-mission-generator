@@ -61,10 +61,13 @@ function readLine(front, red, terrain) {
   /** Does the straight way from here to the red bullseye cross the line an even number of times? A corner belongs to one of its legs. */
   const isRedAt = ({ x, y }) => {
     const wx = red.x - x, wy = red.y - y;
-    return legs.filter(({ ax, ay, dx, dy, isRedLeft }) => {
+    let isEven = true;
+    // thousands of times for one draw: no list is made
+    for (const { ax, ay, dx, dy, isRedLeft } of legs) {
       const px = x - ax, py = y - ay, turn = wy * px - wx * py;
-      return turn > 0 !== turn - wy * dx + wx * dy > 0 && dx * py - dy * px > 0 !== isRedLeft;
-    }).length % 2 === 0;
+      if (turn > 0 !== turn - wy * dx + wx * dy > 0 && dx * py - dy * px > 0 !== isRedLeft) isEven = !isEven;
+    }
+    return isEven;
   };
   /** A search asks for thousands of places: each square of the map knows the legs that may be the nearest there, and whose ground it is. */
   const squares = new Map();

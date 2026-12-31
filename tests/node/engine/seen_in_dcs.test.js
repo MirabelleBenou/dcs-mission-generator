@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { startUpMinOf, timesOf } from '../../../src/core/session.js';
 import { tasksAt } from '../../../src/core/views.js';
 import { withClimb } from '../../../src/engine/climb.js';
+import { seesAcross } from '../../../src/engine/contact.js';
 import { draw } from '../../../src/engine/draw.js';
 import { driveOf } from '../../../src/engine/drive.js';
 import { sees } from '../../../src/engine/heights.js';
@@ -60,4 +61,10 @@ test('the time of a way counts the climb at its own pace, on whose leg the fligh
   assert.deepEqual(wayWith(1260), { flownMin: 16, groundMin: 15, airMin: 0 });
   // one that is as fast as its hour asks has the speed that DCS made of it: the next one says better how it flies, and what it waits
   assert.deepEqual(wayWith(360), { flownMin: 15, groundMin: 1, airMin: 0 });
+});
+
+test('on a front line, a place that a crest shuts in is left before anything is looked for there', () => {
+  const line = { nearestTo: ({ x, y }) => ({ x: x + 5000, y }) }, place = { x: 0, y: 0 };
+  const shut = (crestM) => ({ altitudeM: ({ x, y }) => (Math.abs(Math.hypot(x, y) - 700) < 100 ? crestM : 0) });
+  assert.deepEqual([0, 5].map((crestM) => seesAcross({ terrain: shut(crestM), line }, place)), [true, false]);
 });

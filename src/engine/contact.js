@@ -131,6 +131,18 @@ function friendsAgainst({ means, order, mission }, foes, level) {
   return worth > 0 ? { ...trimmedTo(whole, worth, FRIENDS_LEVEL, tables), threatPoints: 0 } : null;
 }
 
+/** How far to look, and which way, from a place where the enemy may stand: as shares of what `facing` draws. */
+const PROBES = [0, 0.5, 1].flatMap((far) => [0, -0.6, 0.6].map((turn) => ({ far, turn })));
+/**
+ * On a front line, does somebody at this place see any of the ground in front of him, where ours would be? It is asked before a site is
+ * looked for there, which costs much more: hills and woods refuse most of these places.
+ */
+export function seesAcross({ terrain, line }, place) {
+  const heading = headingTo(place, line.nearestTo(place)), [least, most] = APART_M;
+  return PROBES.some(({ far, turn }) => (
+    sees(terrain, place, travel(place, heading + turn * TOWARDS_BASE_DEG, least + (most - least) * far))));
+}
+
 /** A place for the friends in front of the enemy, on the side of the base, with a road or some water between them unless told otherwise. */
 function facing(world, random, site, friends, base, needsLine = true) {
   const { terrain, order, enemy, mission } = world;

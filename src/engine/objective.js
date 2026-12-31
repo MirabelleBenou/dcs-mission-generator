@@ -2,7 +2,7 @@
 
 import { distance, headingTo } from '../core/geo.js';
 import { airfieldDefencePoints, runwayOf } from './airfield.js';
-import { meetFriends, withReach } from './contact.js';
+import { meetFriends, seesAcross, withReach } from './contact.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
 import { isInSession, teamAtHand } from './bases.js';
 import { GENRES } from './genres.js';
@@ -24,7 +24,7 @@ const TRIES = { points: 4000, sites: 500 };
 const TRIES_IN_SIGHT = { points: 15000, sites: 1900 };
 /** Two forces at home on each side of a line, that see each other: there are few such places. */
 const TRIES_ON_LINE = { points: 18000, sites: 2200 };
-const SITES_TO_COMPARE = { usual: 8, forAView: 30, onLine: 3 };
+const SITES_TO_COMPARE = { usual: 8, forAView: 30, onLine: 2 };
 const ROAD_WITHIN_M = 1500;
 /** A plant stands beside a road, as long as there is such a place. */
 const ROAD_TO_BUILDINGS_M = 400;
@@ -139,6 +139,7 @@ function searchPlace(world, random, { kind, group, base, complete }) {
     const point = drawPoint(random, Math.max(i / tries.points, tried / tries.sites), world, base);
     if (!isPossible(world, point, base) || terrain.ground(point) !== 'free') continue;
     if ((world.line && !isOnEnemySide(world, point, base)) || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
+    if (isOnLine && !seesAcross(world, point)) continue;
     if (++tried > tries.sites / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
     const placed = siteAt(world, template, point, rules);
     const site = placed && complete(placed, template);
