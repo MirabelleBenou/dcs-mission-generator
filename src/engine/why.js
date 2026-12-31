@@ -32,6 +32,7 @@ export const REASONS = {
   FACES_PLAYERS: ['headingDeg'],
   ON_THE_ROAD: ['lengthM', 'network'],
   BACK_AND_FORTH: [],
+  HALTED: [],
   DRIVES_TO_OBJECTIVE: [],
   ON_AIRFIELD: ['airfield'],
   FRIENDLY_LINE: ['distanceM'],
@@ -202,6 +203,7 @@ export function whyDefence(world, scene, plan) {
 }
 
 export function whyColumn(world, scene, plan) {
+  if (plan.isHalted) return [because('HALTED'), ...nearPlace(world.terrain, plan), fromObjective(scene.objective, plan)];
   return [
     because('ON_THE_ROAD', { lengthM: round(plan.lengthM), network: world.terrain.roads.coverage(plan) }),
     ...nearPlace(world.terrain, plan),

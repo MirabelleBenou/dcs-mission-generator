@@ -1,11 +1,12 @@
 /** Patrols and convoys: columns that start on a road and stay on it. */
 
 import { distance, headingTo } from '../core/geo.js';
-import { columnOf, readPath, roadPoint, unitsOnPath } from './column.js';
+import { columnOf, hasRoomAround, readPath, roadPoint, unitsBeside, unitsOnPath } from './column.js';
 import { angleBetween, roundM, startOfPath } from './geometry.js';
 import { ARRIVAL_SPREAD_DEG, COLUMN_EXTRA_M } from '../core/limits.js';
 import { enemyGround } from './line.js';
 import { kindOfSlot } from './names.js';
+import { isFreeRoad } from './troops.js';
 
 const TRIES = 150;
 /** With a front line, no road that crosses it will do. */
@@ -29,12 +30,14 @@ const CONVOY_KMH = { most: 40, good: 25, least: 15 };
 const STILL_DRIVING_MIN = 15;
 
 /**
- * A column on the road network: a patrol goes back and forth until the session ends, a convoy drives to the objective.
+ * A column on the road network: a patrol goes back and forth until the session ends, a convoy drives to the objective. It drives over
+ * nobody, be he there already or placed before it. A patrol needs open ground around: where none of its ways has any, it stays beside the
+ * first of them that has a verge, `isHalted`; and where there is no verge either, it is not placed.
  * @returns {object|null}
  */
 export function placeColumn(random, world, scene, group) {
-  const { terrain, ground, means, enemy } = world;
-  const { objective, bases, approach } = scene;
+  const { terrain, ground, means, enemy, mission } = world;
+  const { objective, bases, approach, placed = [] } = scene;
   const sort = kindOfSlot(group.slot);
   const towardsBase = headingTo(objective, bases[0]);
   const { friends } = objective;
@@ -47,6 +50,7 @@ export function placeColumn(random, world, scene, group) {
   const drivesMin = world.players.startUpMin + approach.minutesToObjective + STILL_DRIVING_MIN;
   const goal = sort === 'convoy' ? terrain.roads.nearest(objective, SNAP_M) : null;
   const tries = world.line ? TRIES_AT_LINE : TRIES;
+  const closedIn = [];
   for (let i = 0; i < tries; i++) {
     const from = roadPoint(random, terrain, objective, spec.fromM);
     const to = from && (i % 3 < 2 && goal ? goal : roadPoint(random, terrain, objective, spec.toM));
@@ -58,14 +62,25 @@ export function placeColumn(random, world, scene, group) {
     const drivenM = way.lengthM - columnM;
     const speedKmh = sort === 'patrol' ? PATROL_KMH : convoySpeed(drivenM, drivesMin, i < tries / 2);
     if (!speedKmh || drivenM < spec.lengthM[0] / 2) continue;
+    if (!isFreeRoad(way.points, mission.standing) || !isFreeRoad(way.points, placed)) continue;
     const units = unitsOnPath(world, template, way.points, columnM);
     if (!units) continue;
+    if (sort === 'patrol' && !hasRoomAround(terrain, units)) {
+      closedIn.push(way);
+      continue;
+    }
     const [head] = units;
     const legs = sort === 'patrol' ? Math.ceil(world.order.sessionMin / 60 * speedKmh * 1000 / drivenM) : 1;
     return {
       x: head.x, y: head.y, headingDeg: head.headingDeg, units, radiusM: columnM / 2, template, lengthM: way.lengthM,
       route: routeOf(head, way.points[way.points.length - 1], legs, speedKmh),
     };
+  }
+  for (const way of closedIn) {
+    const units = unitsBeside(world, template, way);
+    if (!units) continue;
+    const [{ x, y, headingDeg }] = units;
+    return { x, y, headingDeg, units, radiusM: columnM / 2, template, isHalted: true };
   }
   return null;
 }

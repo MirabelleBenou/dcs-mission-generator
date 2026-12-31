@@ -211,7 +211,7 @@ const DECOY_SHARES_AT_MOST = 0.3;
 /** A second column, on another road, that comes to the same front at about the same hour. @returns {object|null} */
 export function placeDecoy(random, world, scene, group) {
   const { terrain, ground, means, enemy, mission } = world;
-  const { objective: { march, road }, bases } = scene;
+  const { objective: { march, road }, bases, placed = [] } = scene;
   const troops = armedPlaces(mission, world.order.side, world.tables);
   const [head] = scene.objective.units ?? [scene.objective];
   const isTheirs = enemyGround(world, scene.objective);
@@ -227,7 +227,7 @@ export function placeDecoy(random, world, scene, group) {
     if (path.milestones.some((p) => !isTheirs(p) || distance(p, march.meeting) < DECOY_M.apart
       || ground.tooCloseToBase(p, enemy, { marginM: COLUMN_EXTRA_M }))) continue;
     if (road && sharedShare(path.milestones, road, DECOY_M.beside) > DECOY_SHARES_AT_MOST) continue;
-    if (!isFreeRoad(path.points, mission.standing) || !isClearOfTroops(path.points, troops)) continue;
+    if (![mission.standing, placed].every((those) => isFreeRoad(path.points, those)) || !isClearOfTroops(path.points, troops)) continue;
     const units = unitsOnPath(world, template, path.points, columnM);
     if (!units) continue;
     const speedKmh = Math.round(Math.min(45, Math.max(20, (path.lengthM - columnM) / march.end.atS * 3.6)));

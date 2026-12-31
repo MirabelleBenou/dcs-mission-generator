@@ -224,6 +224,12 @@ function checkMissiles(foes, order, { rangeOf, weights, loadouts }, say) {
 
 /** A patrol drives until the session ends; a convoy is still on the road when the players come, and stops where it is closest. */
 function checkColumn(g, drawn, { order, objective, terrain, weights }, say) {
+  if (g.route.length < 2) {
+    // one that has nowhere to turn stays beside a road: it says so, and it does
+    if (!g.meta.why.some(({ code }) => code === 'HALTED')) say('M6 stands still, and not told', g);
+    if (g.units.some((u) => !terrain.roads.nearest(u, 40))) say('M6 halted off the road', g);
+    return;
+  }
   const [start, end] = g.route;
   const { points, lengthM } = terrain.roads.path(start, end);
   const minutes = lengthM * (g.route.length - 1) / 1000 / end.speedKmh * 60;

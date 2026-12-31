@@ -302,21 +302,29 @@ function placeSlots(world, scene, wanted, airfield, random, tries) {
     }
     if (objective.road) ground.keepLane(objective.road, ROAD_SIDE_M);
     if (airfield) ground.occupy({ ...objective, units: airfield.units });
-    plans.forEach((plan, other) => { if (plan && other !== slot) ground.occupy(plan); });
+    plans.forEach((plan, other) => { if (plan && other !== slot) settle(ground, plan); });
     return ground;
   };
+  // once it is there, nobody stands on the road of a second column either
+  const settle = (ground, plan) => {
+    ground.occupy(plan);
+    if (plan.road) ground.keepLane(plan.road, ROAD_SIDE_M);
+  };
+  const unitsIn = (plan) => [plan, ...(plan.guard || [])].flatMap(({ units = [] }) => units);
   const place = (group, retry, ground) => {
     const placer = PLACERS[kindOfSlot(group.slot)] || placeDefence;
     // where columns of the enemy drive, nobody of ours stands
     const roads = [objective, ...plans.values()].flatMap((other) => (other?.road ? [other.road] : []));
-    const plan = placer(random(group.slot, retry), { ...world, ground }, { ...scene, roads }, group);
+    const standing = [...plans].filter(([slot, other]) => other && slot !== group.slot && !other.route).map(([, other]) => other);
+    const placed = [...standing, ...(airfield ? [airfield] : [])].flatMap(unitsIn);
+    const plan = placer(random(group.slot, retry), { ...world, ground }, { ...scene, roads, placed }, group);
     plans.set(group.slot, plan && { ...group, ...plan });
     return plans.get(group.slot);
   };
   const ground = groundWithout(null);
   wanted.forEach((group) => {
     const plan = place(group, 0, ground);
-    if (plan) ground.occupy(plan);
+    if (plan) settle(ground, plan);
   });
   wanted.filter(({ slot }) => tries[slot]).forEach((group) => place(group, tries[group.slot], groundWithout(group.slot)));
   return plans;

@@ -1,5 +1,6 @@
 /** What a patrol, a convoy and a march have in common: vehicles one behind the other on a road. */
 
+import { groundProblem } from '../core/ground.js';
 import { alongPath, legsM, roundM, travel } from './geometry.js';
 import { between } from './random.js';
 import { isNearRail } from './rails.js';
@@ -8,6 +9,10 @@ const SNAP_M = 2500;
 const ON_ROAD_M = 30;
 const CLEAR_START_M = 60;
 const MILESTONE_M = 200;
+/** A column that has stopped leaves the road to the others: its vehicles stand so far beside the middle of it. */
+const VERGE_M = 20;
+/** Where a hand may want to take a patrol: so far, any way round. In the depth of a forest there is no such place. */
+const AROUND = { metres: [1500, 2500, 800], everyDeg: 15 };
 
 /** How far each vehicle of a moving layout is behind the first, and the length of them all. */
 export function columnOf({ units }) {
@@ -24,6 +29,28 @@ export function unitsOnPath({ terrain, ground }, template, points, headM) {
   });
   const isClear = (u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water' && !isNearRail(terrain, u);
   return units.every(isClear) ? units : null;
+}
+
+/** Is there open ground around, where these vehicles could turn, or be moved to, all of them together? */
+export function hasRoomAround(terrain, units) {
+  const isOpen = (p) => groundProblem(terrain, 'vehicle', p) === null;
+  const holds = (metres, deg) => units.every((u) => isOpen(travel(u, deg, metres)));
+  return AROUND.metres.some((metres) => Array.from({ length: 360 / AROUND.everyDeg }, (_, i) => i * AROUND.everyDeg)
+    .some((deg) => holds(metres, deg)));
+}
+
+/** The vehicles at a halt beside a path, all on one side of it, the first place that holds them; null when there is none. */
+export function unitsBeside({ ground }, template, { points, lengthM }) {
+  const { behindM, lengthM: columnM } = columnOf(template);
+  const lengths = legsM(points);
+  for (let headM = columnM; headM <= lengthM; headM += MILESTONE_M) for (const side of [90, -90]) {
+    const units = template.units.map((unit, i) => {
+      const { headingDeg, ...p } = alongPath(points, headM - behindM[i], lengths), { x, y } = travel(p, headingDeg + side, VERGE_M);
+      return { ...unit, x: roundM(x), y: roundM(y), headingDeg };
+    });
+    if (ground.holds(units)) return units;
+  }
+  return null;
 }
 
 /** The path with points close enough to miss nothing along it; null when it is too long or leaves the roads. */
