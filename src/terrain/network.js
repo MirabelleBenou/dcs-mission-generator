@@ -2,11 +2,16 @@ import { ColumnReader } from './columns.js';
 import { byPieces } from './steps.js';
 
 const NODES_A_STEP = 1 << 13;
+/** What a file says of an edge: its rank in the two low bits, then the way it goes. The files made before the third rank say 0 or 1. */
+const [MAIN, TRACK, WAY_SHIFT] = [1, 2, 2];
+/** An edge with one way only: from its first node to its last, or the other way round. */
+export const [FORWARDS, BACKWARDS] = [1, 2];
 
 /**
  * The road network as flat arrays. Edge `e` joins `from[e]` and `to[e]`; its line is made of the points `start[e]` to
  * `start[e + 1] - 1` of `x` and `y`, both ends included. The edges that touch node `n` are `touching[first[n]]` to
- * `touching[first[n + 1] - 1]`. `part[n]` numbers the connected part a node belongs to.
+ * `touching[first[n + 1] - 1]`. `part[n]` numbers the connected part a node belongs to. `main[e]` and `track[e]` are 1 or 0; `way[e]` is 0
+ * when the edge goes both ways, else FORWARDS or BACKWARDS.
  * Read in steps (steps.js).
  * @param {{ meta: object, data: Uint8Array }} section
  */
@@ -18,7 +23,10 @@ export const readNetwork = function* ({ meta, data }) {
   const from = yield* columns.running(edges);
   const to = yield* columns.values(edges);
   for (let e = 0; e < edges; e++) to[e] += from[e];
-  const main = new Uint8Array(yield* columns.values(edges));
+  const flags = yield* columns.values(edges);
+  const main = Uint8Array.from(flags, (flag) => Number((flag & 3) === MAIN));
+  const track = Uint8Array.from(flags, (flag) => Number((flag & 3) === TRACK));
+  const way = Uint8Array.from(flags, (flag) => flag >> WAY_SHIFT);
   const inner = yield* columns.values(edges);
   const stepX = yield* columns.values(innerPoints);
   const stepY = yield* columns.values(innerPoints);
@@ -47,7 +55,7 @@ export const readNetwork = function* ({ meta, data }) {
       start[e + 1] = at;
     }
   });
-  const network = { nodes, edges, nodeX, nodeY, from, to, main, x, y, start, edgeOf, length };
+  const network = { nodes, edges, nodeX, nodeY, from, to, main, track, way, x, y, start, edgeOf, length };
   yield* byPieces(edges, (first, end) => {
     for (let e = first; e < end; e++) {
       let metres = 0;

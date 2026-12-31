@@ -49,6 +49,16 @@ def varints(values):
     return out.tobytes()
 
 
+def unvarints(data):
+    """The integers that varints wrote."""
+    raw = np.frombuffer(data, np.uint8)
+    last = np.flatnonzero(raw < 128)
+    first = np.concatenate([[0], last[:-1] + 1])
+    place = np.arange(len(raw)) - np.repeat(first, last - first + 1)
+    values = np.add.reduceat((raw & 127).astype(np.uint64) << (7 * place).astype(np.uint64), first)
+    return (values >> np.uint64(1)).astype(np.int64) ^ -(values & np.uint64(1)).astype(np.int64)
+
+
 def deltas(values):
     """Each value less the one before; the first is kept."""
     return np.diff(np.asarray(values, np.int64), prepend=0)

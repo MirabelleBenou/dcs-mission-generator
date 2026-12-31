@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { BACKWARDS, FORWARDS } from '../../../src/terrain/network.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 
 const root = new URL('../../../', import.meta.url);
@@ -63,23 +64,27 @@ function along(network, edge, k, place) {
   return metres;
 }
 
-/** The shortest way from one place to another by correcting costs until none changes: slow, and right by construction. */
+/** The shortest way from one place to another by correcting costs until none changes: slow, and right by construction. Never against a
+ * one-way road. */
 export function shortestByHand(network, a, b) {
-  const { nodes, edges, from, to, length } = network;
+  const { nodes, edges, from, to, length, way } = network;
+  const [goesOn, comesBack] = [(e) => way[e] !== BACKWARDS, (e) => way[e] !== FORWARDS];
   const cost = new Float64Array(nodes).fill(Infinity);
-  cost[from[a.edge]] = a.alongM;
-  cost[to[a.edge]] = Math.min(cost[to[a.edge]], length[a.edge] - a.alongM);
+  if (comesBack(a.edge)) cost[from[a.edge]] = a.alongM;
+  if (goesOn(a.edge)) cost[to[a.edge]] = Math.min(cost[to[a.edge]], length[a.edge] - a.alongM);
   for (let changed = true; changed;) {
     changed = false;
     for (let e = 0; e < edges; e++) {
-      for (const [p, q] of [[from[e], to[e]], [to[e], from[e]]]) {
-        if (cost[p] + length[e] < cost[q]) {
+      for (const [p, q, isOpen] of [[from[e], to[e], goesOn(e)], [to[e], from[e], comesBack(e)]]) {
+        if (isOpen && cost[p] + length[e] < cost[q]) {
           cost[q] = cost[p] + length[e];
           changed = true;
         }
       }
     }
   }
-  const direct = a.edge === b.edge ? Math.abs(a.alongM - b.alongM) : Infinity;
-  return Math.min(direct, cost[from[b.edge]] + b.alongM, cost[to[b.edge]] + length[b.edge] - b.alongM);
+  const isAhead = b.alongM === a.alongM || (b.alongM > a.alongM ? goesOn : comesBack)(a.edge);
+  const direct = a.edge === b.edge && isAhead ? Math.abs(a.alongM - b.alongM) : Infinity;
+  return Math.min(direct, goesOn(b.edge) ? cost[from[b.edge]] + b.alongM : Infinity,
+    comesBack(b.edge) ? cost[to[b.edge]] + length[b.edge] - b.alongM : Infinity);
 }

@@ -5,6 +5,10 @@ then the sections one after the other, each compressed alone (deflate, no wrappe
 
     python3 assemble.py --sections <sections> --theatre Syria --edition syria-20261226 --out data/terrain
     python3 assemble.py --sections <sections> --theatre Syria --edition syria-20261226 --file tests/fixtures/terrain/homs.mgt
+
+When only some sections are made again, the others are taken from a file made before, byte for byte:
+
+    python3 assemble.py --sections <sections> --onto <Syria-….mgt> --theatre Syria --edition syria-20261231 --out data/terrain
 """
 import argparse
 import hashlib
@@ -29,9 +33,9 @@ def deflate(data):
     return packer.compress(data) + packer.flush()
 
 
-def read_sections(directory):
+def read_sections(directory, wanted=SECTIONS):
     """Yields (name, raw bytes, meta, sources) in the order of the file."""
-    for name in SECTIONS:
+    for name in wanted:
         with open(os.path.join(directory, name + '.raw'), 'rb') as f:
             data = f.read()
         with open(os.path.join(directory, name + '.json'), encoding='utf-8') as f:
@@ -39,14 +43,21 @@ def read_sections(directory):
         yield name, data, about['meta'], about['sources']
 
 
-def assemble(directory, theatre, edition):
-    """The bytes of a terrain file, and the header alone."""
-    sections, packed, sources = [], [], []
-    for name, data, meta, origin in read_sections(directory):
-        body = deflate(data)
+def assemble(directory, theatre, edition, onto=None):
+    """The bytes of a terrain file, and the header alone. `onto`: the file that has the sections which the directory has not."""
+    before, bodies = open_file(onto) if onto else ({'sections': [], 'sources': []}, {})
+    made = {name: rest for name, *rest in read_sections(directory, [s for s in SECTIONS if not onto or has(directory, s)])}
+    sections, packed, sources = [], [], list(before['sources'])
+    for name in SECTIONS:
+        if name in made:
+            data, meta, origin = made[name]
+            body = deflate(data)
+            sources += [s for s in origin if s not in sources]
+            sections.append({'name': name, 'bytes': len(body), 'rawBytes': len(data), 'crc32': zlib.crc32(body), **meta})
+        else:
+            body = bodies[name]
+            sections.append(next(s for s in before['sections'] if s['name'] == name))
         packed.append(body)
-        sources += [s for s in origin if s not in sources]
-        sections.append({'name': name, 'bytes': len(body), 'rawBytes': len(data), 'crc32': zlib.crc32(body), **meta})
     ground = sections[0]
     north, west, cell = ground['north'], ground['west'], ground['cellM']
     header = {
@@ -56,6 +67,29 @@ def assemble(directory, theatre, edition):
     }
     text = json.dumps(header, ensure_ascii=False, separators=(',', ':')).encode()
     return MAGIC + struct.pack('<HHII', VERSION, 0, len(text), zlib.crc32(text)) + text + b''.join(packed), header
+
+
+def has(directory, name):
+    return os.path.exists(os.path.join(directory, name + '.raw'))
+
+
+def open_file(path):
+    """The header of a terrain file, and the bytes of each of its sections as they are written."""
+    with open(path, 'rb') as f:
+        data = f.read()
+    size, = struct.unpack_from('<I', data, 8)
+    at = 16 + size
+    header, bodies = json.loads(data[16:at]), {}
+    for section in header['sections']:
+        bodies[section['name']] = data[at:at + section['bytes']]
+        at += section['bytes']
+    return header, bodies
+
+
+def read_section(path, name):
+    """One section of a terrain file: its raw bytes, and what the header says of it."""
+    header, bodies = open_file(path)
+    return zlib.decompress(bodies[name], -zlib.MAX_WBITS), next(s for s in header['sections'] if s['name'] == name)
 
 
 def sea_faults(ground, slope, sea):
@@ -99,11 +133,12 @@ def main():
     where = p.add_mutually_exclusive_group(required=True)
     where.add_argument('--out', help='the directory of the terrain files; its index.json is updated')
     where.add_argument('--file', help='one file, no index (a test terrain)')
+    p.add_argument('--onto', help='a terrain file whose sections stay, but for those that the directory has')
     p.add_argument('--sea', help='the cover of zoom 11, whole: the file is refused if its sea is free or has a slope')
     a = p.parse_args()
     if a.sea:
         guard(a.sections, a.sea)
-    data, header = assemble(a.sections, a.theatre, a.edition)
+    data, header = assemble(a.sections, a.theatre, a.edition, a.onto)
     for s in header['sections']:
         print(f'{s["name"]:10} {s["rawBytes"]:>10} -> {s["bytes"]:>9}')
     if a.out:

@@ -1,4 +1,7 @@
-import { gap } from './network.js';
+import { BACKWARDS, FORWARDS, gap } from './network.js';
+
+/** What `via` says of the nodes where a search starts: the way there goes by the first end of the edge, or by its last one. */
+const [BY_FIRST, BY_LAST] = [-1, -2];
 
 /**
  * A place on a road: edge `edge`, `alongM` metres from its first end, between the points `k - 1` and `k` of the network.
@@ -18,26 +21,29 @@ export class RouteFinder {
   }
 
   /**
-   * The shortest way between two places on the roads.
+   * The shortest way between two places on the roads; null when none goes there, be it for the roads that go one way only.
    * @param {Access} a @param {Access} b
    * @returns {{ points: { x: number, y: number }[], lengthM: number } | null}
    */
   find(a, b) {
     const { network } = this;
     if (network.part[network.from[a.edge]] !== network.part[network.from[b.edge]]) return null;
-    const direct = a.edge === b.edge ? Math.abs(a.alongM - b.alongM) : Infinity;
-    const { lengthM, last } = this.#explore(a, b, direct);
-    return { points: last < 0 ? this.#alongEdge(a, b) : this.#retrace(a, b, last), lengthM };
+    const against = a.alongM < b.alongM ? BACKWARDS : a.alongM > b.alongM ? FORWARDS : null;
+    const direct = a.edge === b.edge && network.way[a.edge] !== against ? Math.abs(a.alongM - b.alongM) : Infinity;
+    const { lengthM, last, byFirst } = this.#explore(a, b, direct);
+    if (lengthM === Infinity) return null;
+    return { points: last < 0 ? this.#alongEdge(a, b) : this.#retrace(a, b, last, byFirst), lengthM };
   }
 
   /** A*, the straight line to `b` as the estimate: never more than the road, so the first way found cannot be beaten. */
   #explore(a, b, direct) {
     const { network, cost, via, stamp, heap } = this;
-    const { from, to, length, first, touching, nodeX, nodeY } = network;
+    const { from, to, length, way, first, touching, nodeX, nodeY } = network;
     const seen = (this.search += 2);
     const done = seen + 1;
     let best = direct;
     let last = -1;
+    let byFirst = false;
     const reach = (node, metres, edge) => {
       if (stamp[node] === done || (stamp[node] === seen && cost[node] <= metres)) return;
       stamp[node] = seen;
@@ -45,27 +51,29 @@ export class RouteFinder {
       via[node] = edge;
       heap.push(metres + Math.hypot(nodeX[node] - b.x, nodeY[node] - b.y), node);
     };
-    const finish = (node, metres) => {
+    const finish = (node, metres, isByFirst) => {
       if (metres >= best) return;
       best = metres;
       last = node;
+      byFirst = isByFirst;
     };
     heap.clear();
-    reach(from[a.edge], a.alongM, -1);
-    reach(to[a.edge], length[a.edge] - a.alongM, -1);
+    if (way[a.edge] !== FORWARDS) reach(from[a.edge], a.alongM, BY_FIRST);
+    if (way[a.edge] !== BACKWARDS) reach(to[a.edge], length[a.edge] - a.alongM, BY_LAST);
     while (heap.size && heap.least() < best) {
       const node = heap.pop();
       if (stamp[node] === done) continue;
       stamp[node] = done;
       const metres = cost[node];
-      if (node === from[b.edge]) finish(node, metres + b.alongM);
-      if (node === to[b.edge]) finish(node, metres + length[b.edge] - b.alongM);
+      if (node === from[b.edge] && way[b.edge] !== BACKWARDS) finish(node, metres + b.alongM, true);
+      if (node === to[b.edge] && way[b.edge] !== FORWARDS) finish(node, metres + length[b.edge] - b.alongM, false);
       for (let k = first[node]; k < first[node + 1]; k++) {
         const e = touching[k];
-        reach(from[e] === node ? to[e] : from[e], metres + length[e], e);
+        const isForwards = from[e] === node;
+        if (way[e] !== (isForwards ? BACKWARDS : FORWARDS)) reach(isForwards ? to[e] : from[e], metres + length[e], e);
       }
     }
-    return { lengthM: best, last };
+    return { lengthM: best, last, byFirst };
   }
 
   #alongEdge(a, b) {
@@ -77,7 +85,7 @@ export class RouteFinder {
     return points;
   }
 
-  #retrace(a, b, last) {
+  #retrace(a, b, last, byFirst) {
     const { network, via } = this;
     const { from, to, start } = network;
     const edges = [];
@@ -90,23 +98,16 @@ export class RouteFinder {
     }
     const points = [];
     this.#push(points, a.x, a.y);
-    if (this.#byFirstEnd(a, node)) this.#copyDown(points, a.k - 1, start[a.edge]);
+    if (via[node] === BY_FIRST) this.#copyDown(points, a.k - 1, start[a.edge]);
     else this.#copyUp(points, a.k, start[a.edge + 1] - 1);
     for (const { e, forward } of edges.reverse()) {
       if (forward) this.#copyUp(points, start[e], start[e + 1] - 1);
       else this.#copyDown(points, start[e + 1] - 1, start[e]);
     }
-    if (this.#byFirstEnd(b, last)) this.#copyUp(points, start[b.edge], b.k - 1);
+    if (byFirst) this.#copyUp(points, start[b.edge], b.k - 1);
     else this.#copyDown(points, start[b.edge + 1] - 1, b.k);
     this.#push(points, b.x, b.y);
     return points;
-  }
-
-  /** Whether the way between a place and a node goes by the first end of its edge. On a loop both ends are that node: the shorter side. */
-  #byFirstEnd(place, node) {
-    const { from, to, length } = this.network;
-    if (from[place.edge] !== to[place.edge]) return from[place.edge] === node;
-    return place.alongM <= length[place.edge] - place.alongM;
   }
 
   #copyUp(points, first, last) {
