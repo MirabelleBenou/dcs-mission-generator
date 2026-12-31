@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { airbaseSides, groups } from '../../../src/core/views.js';
+import { draw } from '../../../src/engine/draw.js';
+import { driveOf } from '../../../src/engine/drive.js';
 import { GENRES } from '../../../src/engine/genres.js';
+import { distanceToPath } from '../../../src/engine/geometry.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { unchanged } from './judge.js';
-import { THEATRE, apply, blank, contents, inSlot, orderWith, play, tables } from './mission_kit.js';
+import { THEATRE, apply, blank, contents, inSlot, orderWith, play, tables, withRole } from './mission_kit.js';
 import { largeBases, terrain as syria } from './theatre.js';
 
 const DRAWS = 25 * Number(process.env.MG_DRAWS || 1);
@@ -88,15 +91,48 @@ for (const genre of Object.keys(GENRES)) test(`${genre}, drawn twice: same order
   console.log(`# ${genre} ${JSON.stringify(seen)}`);
 });
 
+const CONVOY = { genre: 'interdiction', difficulty: 'hard', objective: { kind: 'convoy' }, extras: { friendly: true },
+  players: { flights: [{ type: 'Mi-24P', count: 4 }, { type: 'Mi-24P', count: 4 }] } };
+/** As close as this to the road of a column, the judge says that it meets our troops. */
+const MEETS_M = 4600;
+const lock = ({ id }) => ({ op: 'set_group', input: { groupId: id, locked: true } });
+
+/**
+ * Would the next draw be wrong without the rule? It is made with that second column standing where it starts: nothing tells its road.
+ * It is what the engine draws once the line that reads the roads of these columns is out of `friends.js`.
+ */
+function needsTheRule(seed) {
+  const order = orderWith({ ...CONVOY, seed }), first = play(order, syria).after, [decoy] = inSlot(first, 'decoy');
+  if (!decoy) return false;
+  const stops = decoy.route.slice(1).map(() => ({ op: 'delete_waypoint', input: { groupId: decoy.id, index: 1 } }));
+  const still = apply(first, [...stops, lock(decoy)], syria), { operations } = draw(order, { terrain: syria, state: still, tables });
+  const { points } = driveOf(syria, decoy);
+  return withRole(apply(still, operations, syria), 'friendly').some((g) => distanceToPath(g, points) < MEETS_M);
+}
+
+/** The first six of D0, D1, D2… that need the rule: they are chosen on any map by what they would be without it, and by nothing else. */
+function sixThatNeedIt() {
+  const found = [];
+  for (let i = 0; i < 200 && found.length < 6; i++) if (needsTheRule(`D${i}`)) found.push([`D${i}`, '']);
+  assert.equal(found.length, 6);
+  return found;
+}
+
+/** Those that were found with an engine that had lost the rule, before a test could look for them. Those of Syria serve Germany too. */
+const FOUND = {
+  Syria: [['D0', ''], ['D2', ''], ['D112', ''], ['D59', 'b'], ['D114', 'b'], ['D123', 'b']],
+  Caucasus: ['D0', 'D3', 'D5', 'D9', 'D19', 'D21'].map((seed) => [seed, '']),
+};
+FOUND.GermanyCW = FOUND.Syria;
+
 test('our troops stay away from the road of a second column that somebody kept', () => {
-  const players = { flights: [{ type: 'Mi-24P', count: 4 }, { type: 'Mi-24P', count: 4 }] }, extras = { friendly: true };
-  // the judge measures how far they are from every column: without this rule, these six are wrong, each on its map
-  const six = THEATRE === 'Caucasus' ? ['D0', 'D3', 'D5', 'D9', 'D19', 'D21'].map((seed) => [seed, ''])
-    : [['D0', ''], ['D2', ''], ['D112', ''], ['D59', 'b'], ['D114', 'b'], ['D123', 'b']];
-  for (const [seed, then] of six) {
-    const order = orderWith({ genre: 'interdiction', difficulty: 'hard', seed, objective: { kind: 'convoy' }, extras, players });
-    const first = play(order, syria).after, [decoy] = inSlot(first, 'decoy');
-    const kept = apply(first, [{ op: 'set_group', input: { groupId: decoy.id, locked: true } }], syria);
+  // where a front line parts the sides, that column is beyond it and our troops are not: none of the first 200 needs the rule
+  const six = tables.theatres.theatres[THEATRE].front ? [] : sixThatNeedIt();
+  if (six.length) console.log(`# ${six.map(([seed]) => seed)}`);
+  // the judge measures how far they are from every column
+  for (const [seed, then] of [...six, ...(FOUND[THEATRE] ?? [])]) {
+    const order = orderWith({ ...CONVOY, seed }), first = play(order, syria).after, [decoy] = inSlot(first, 'decoy');
+    const kept = apply(first, [lock(decoy)], syria);
     const { after } = play({ ...order, seed: seed + then }, syria, kept);
     assert.ok(groups(after).some((g) => g.id === decoy.id));
   }

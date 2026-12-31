@@ -9,7 +9,7 @@ OFFERED, LIST = '#theatre option', '[aria-controls=tbm-list-theatre]'
 # those that can be taken: the maps with their ground, then the others (test_bare_maps.py)
 ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'TheChannel', 'Nevada', 'MarianaIslands', 'MarianaIslandsWWII',
        'Kola', 'SinaiMap', 'Iraq', 'Afghanistan', 'Falklands']
-NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Syria': 'Syrie'}
+NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
 
 
 def any_terrain(route):

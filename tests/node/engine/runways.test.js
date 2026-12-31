@@ -9,8 +9,12 @@ import { GENRES } from '../../../src/engine/genres.js';
 import { EVERYTHING, blank, orderWith, play, tables } from './mission_kit.js';
 import { terrain as map, withAirfields } from './theatre.js';
 
+/** Where the test asks for a mission, so that a short runway is the nearest one. */
+const besideIt = ({ x, y }) => ({ x: Math.round(x) + 9000, y: Math.round(y) + 45000 });
+/** That of the Persian Gulf is alone on its island, with no land within 50 km: nothing can be asked beside it. */
+const isShort = (a) => a.runways.length && longestRunwayM(a) < 1200 && !['water', 'outside'].includes(map.ground(besideIt(a)));
 /** Where no runway is short, one in three is: 1,000 m. */
-const hasShort = map.airfields.some((a) => a.runways.length && longestRunwayM(a) < 1200);
+const hasShort = map.airfields.some(isShort);
 const cut = (a) => ({ ...a, runways: a.runways.map((r) => ({ ...r, lengthM: Math.min(r.lengthM, 1000) })) });
 const terrain = hasShort ? map : withAirfields((a, i) => (i % 3 ? a : cut(a)));
 
@@ -34,10 +38,10 @@ test('no plane of a draw leaves from a runway too short for it, players and AI, 
   const crews = [[{ type: 'F-5E-3', count: 2 }], [{ type: 'Su-25', count: 2 }, ai('F-4E-45MC', 'cap')],
     [{ type: 'Mi-24P', count: 4 }, ai('F-5E-3', 'cap'), ai('F-4E-45MC', 'sead')]];
   // beside the shortest runways, where the nearest base is one of them
-  const small = terrain.airfields.filter((a) => a.runways.length && longestRunwayM(a) < 1200);
+  const small = terrain.airfields.filter(isShort);
   let seen = 0;
   for (const genre of Object.keys(GENRES)) for (let i = 0; i < 9; i++) {
-    const { x, y } = small[i * 5 % small.length], objective = i % 3 ? { near: { x: Math.round(x) + 9000, y: Math.round(y) + 45000 } } : {};
+    const objective = i % 3 ? { near: besideIt(small[i * 5 % small.length]) } : {};
     const order = orderWith({ genre, seed: `runway${i}`, side: i % 2 ? 'red' : 'blue', players: { flights: crews[i % 3] }, objective,
       extras: EVERYTHING });
     const { after, result } = play(order, terrain);

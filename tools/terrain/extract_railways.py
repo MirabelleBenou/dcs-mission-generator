@@ -6,7 +6,6 @@ from extract_roads import (across_decks, close_gaps, dead_ends, in_metres, metre
                            touching, write_lines)
 import flat_map
 from skeleton import deck_mask, rail_mask, skeleton, trace
-from theatres import DRAWN_FLAT
 from tiles import Tiles
 
 STUB_M = 400
@@ -24,16 +23,16 @@ def rail_edges(square):
     return touching(edges, dead_ends(edges))
 
 
-def extract(theatre, tiles, zoom, side, tolerance):
+def extract(theatre, tiles, zoom, side, tolerance, pieces=None):
     """The railways as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
-    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
+    tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
     edges = prune(read_lines(tiles, side, rail_edges), metres_per_pixel(tiles.frame, theatre), STUB_M, ISLAND_M)
-    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre)
+    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outlines(theatre, pieces)
 
 
 def main():
     a = tile_parser(__doc__).parse_args()
-    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance), a.source)
+    write_lines(a.out, *extract(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces), a.source)
 
 
 if __name__ == '__main__':

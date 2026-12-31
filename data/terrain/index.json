@@ -9,6 +9,11 @@
     "file": "GermanyCW-3eea348c3e82.mgt",
     "sha256": "3eea348c3e8226e9c6f379a2e27c1d3f4b07c22ae34d6793b8895ae5045e5b96"
   },
+  "PersianGulf": {
+    "bytes": 6064294,
+    "file": "PersianGulf-766428f95ec5.mgt",
+    "sha256": "766428f95ec5859d7a4e4ad5c92388a742ed52c732466074b36aa5a3fc211d6e"
+  },
   "Syria": {
     "bytes": 7400706,
     "file": "Syria-2508adc67819.mgt",

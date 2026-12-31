@@ -166,11 +166,13 @@ test('the next draw, and a training, keep to each flight its support', () => {
 const BOMBERS = ['F-100D', 'F-4E-45MC', 'Mi-24P', 'A-10A'], FAR = Array.from({ length: 8 }, (_, i) => i);
 const middleOf = ({ x: a, y: b }, { x, y }) => ({ x: (a + x) / 2, y: (b + y) / 2 });
 const apartM = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-/** A flight with its cover and its hunter; `hold` does something to it, or to them; then another draw, that everybody judges. */
-function drawnAgain(i, hold) {
+/** A flight with its cover and its hunter; `hold` does something to it, or to them; then another draw, that everybody judges: with
+ *  `isThere`, it is asked for the place of the first one. */
+function drawnAgain(i, hold, isThere = false) {
   const first = drawn(orderOf({ side: 'blue', seed: `V${i}` }, [[card(BOMBERS[i % 4]), 'cap', 'sead']])).after, team = teamIn(first);
   const cover = team.find(({ role }) => role === 'cap'), held = apply(first, hold(cover), terrain);
-  const { after, result } = drawn({ ...lastForm(held), seed: `V${i}b` }, held), again = teamIn(after);
+  const { x, y } = first.meta.generator.summary.objective, near = isThere ? { x: Math.round(x), y: Math.round(y) } : null;
+  const { after, result } = drawn({ ...lastForm(held), seed: `V${i}b`, near }, held), again = teamIn(after);
   return { after, result, first: cover, cover: again.find(({ role }) => role === 'cap'), flown: again.find(({ group }) => group.players) };
 }
 const locked = ({ id }) => [{ op: 'lock_groups', input: { groupIds: [id], locked: true } }];
@@ -218,9 +220,10 @@ test('a cover that is there after its flight is told so, and a station far from 
   const why = there.group.meta.why.find(({ code }) => code.startsWith('ON_STATION'));
   assert.deepEqual(why, { code: 'ON_STATION_AT', params: { fromS: startS + there.onStationS, untilS: startS + there.untilS } });
   assert.ok(teamIn(again).every((one) => one.group.meta.why.every(({ params }) => !(params?.before < 0 || params?.after < 0))));
-  // these start an hour after everybody, and stay where they are: too late, or for nobody any more when the objective is no longer there
+  // these start an hour after everybody, and stay where they are: too late, or for nobody any more when the objective is no longer there.
+  // One in two is asked for the same place: on a map as wide as the Persian Gulf, no two draws are near each other by chance
   const said = FAR.map((i) => {
-    const { result, first } = drawnAgain(i, ({ group }) => [...later(group.id, 3600), ...locked(group)]);
+    const { result, first } = drawnAgain(i, ({ group }) => [...later(group.id, 3600), ...locked(group)], i % 2 === 0);
     return result.refused.find(({ code, params }) => ['SUPPORT_LATE', 'SUPPORT_KEPT'].includes(code) && params.name === first.group.name);
   });
   assert.ok(said.every(Boolean) && said.some(({ code, params }) => code === 'SUPPORT_LATE' && params.minutes > 30), JSON.stringify(said));

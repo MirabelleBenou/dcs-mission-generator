@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 import flat_map
-from theatres import DRAWN_FLAT, GRIDS
+from theatres import GRIDS
 from tiles import TILE, Tiles
 
 LEAST_M = (22, 11)          # length and width under which a grey spot is too small to be measured
@@ -57,7 +57,7 @@ def spots(square):
 
 def extract(theatre, tiles, zoom):
     """The buildings as whole numbers: x, y, length, width in metres, heading in degrees."""
-    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
+    tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
     frame = tiles.frame
     found = np.array([spot for square in tiles.squares(SIDE) for spot in spots(square)]).reshape(-1, 5)
     places = frame.to_metres(theatre, found[:, :2])

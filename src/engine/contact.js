@@ -44,6 +44,8 @@ const FIGHT_SHARE = 0.5;
 const FIGHT_STEP_M = 50;
 const HOLDING_SHARE = 0.6;
 const LINE_ROAD_M = 60;
+/** Some water that one meets, and not the corner of a pond: 50 m of it. */
+const WATER = { everyM: 25, inARow: 3 };
 /** The guns of a force that advances wait behind it, not on the line that it goes to. */
 const GUNS_BEHIND_M = 1500;
 
@@ -64,7 +66,7 @@ export function meetFriends(world, random, base) {
       if (!turned || !areInSight(terrain, at.units, turned.units)) continue;
       const line = { ...turned, roadM: site.roadM, template, friends: { ...at, template: friends } };
       const moved = isHolding ? enemyAdvances(world, random, line, base) : friendsAdvance(world, random, line, base);
-      if (moved) return { ...moved, strength };
+      if (moved && keepsApart(world, moved)) return { ...moved, strength };
     }
     return null;
   };
@@ -207,6 +209,29 @@ export function lineBetween(terrain, a, b) {
   return between.some((p) => terrain.roads.nearest(p, LINE_ROAD_M)) ? 'road' : null;
 }
 
+/**
+ * Is there still a road or some water between the two where they fight? Their places were drawn before their vehicles were: a pond whose
+ * corner lies between the places may be beside the vehicles. From the middle of the one to that of the other, or to the first vehicle of
+ * whoever comes: he has it at his place. A truck behind them does not count.
+ */
+function keepsApart({ terrain, means: { tables } }, { x, y, units, friends, advance: { by } }) {
+  const forces = [[friends, 'friends'], [{ x, y, units: rolling({ units }, tables).units }, 'enemy']];
+  const middles = forces.map(([force, who]) => middleOf(by === who ? arrived(force.units, force) : force.units));
+  const places = forces.map(([force, who], i) => (by === who ? force : middles[i]));
+  return [middles, places].some((ends) => {
+    const isWet = samplesOf(ends, WATER.everyM).map((p) => terrain.ground(p) === 'water');
+    return isWet.some((_, i) => isWet.slice(i, i + WATER.inARow).filter(Boolean).length === WATER.inARow)
+      || samplesOf(ends, LANE.everyM).some((p) => terrain.roads.nearest(p, 2 * LINE_ROAD_M));
+  });
+}
+
+/** A formation keeps its shape on its way, its first vehicle to its place. */
+const arrived = (units, place) => units.map((u) => ({ x: place.x + u.x - units[0].x, y: place.y + u.y - units[0].y }));
+
+const middleOf = (units) => ({
+  x: units.reduce((sum, u) => sum + u.x, 0) / units.length, y: units.reduce((sum, u) => sum + u.y, 0) / units.length,
+});
+
 /** The friends hold, and the enemy comes: its guns wait behind it. */
 function enemyAdvances(world, random, line, base) {
   const { x, y, headingDeg, template, friends } = line;
@@ -255,10 +280,9 @@ function startOf(world, random, roll, place, foe, side, base) {
   return null;
 }
 
-/** A formation keeps its shape on its way: once there, a vehicle or two may stand in the edge of a wood, and sees the others from afar. */
+/** Once a formation is there, a vehicle or two may stand in the edge of a wood, and sees the others from afar. */
 function fits(terrain, units, place, foes) {
-  const [lead] = units;
-  const there = units.map((u) => ({ x: place.x + u.x - lead.x, y: place.y + u.y - lead.y }));
+  const there = arrived(units, place);
   const isApart = there.every((p) => foes.every((foe) => distance(p, foe) >= NEAREST_TURNED_M));
   return isApart && there.filter((p) => terrain.ground(p) !== 'free').length <= units.length / 4 && seesEnough(terrain, there, foes);
 }

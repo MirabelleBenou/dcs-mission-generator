@@ -183,7 +183,7 @@ def main():
     p = section_parser(__doc__)
     p.add_argument('--layers', required=True, help='an edition of the map layers')
     p.add_argument('--airfields', required=True, help='the airfields read in the game, dcs-airfields-v1')
-    p.add_argument('--taxiways', required=True, help='the directory of the .rn5 files of the theatre')
+    p.add_argument('--taxiways', help='the directory of the .rn5 files of the theatre; without it, only the concrete drawn on the tiles')
     p.add_argument('--buildings', required=True, help='the buildings, from extract_buildings.py')
     p.add_argument('--cover', nargs='*', default=[], help='the woods and the villages of the tiles, one a zone, from extract_cover.py')
     p.add_argument('--sea', help='the cover of zoom 11, whole: no cell that it says wholly under water is left free')
@@ -194,10 +194,11 @@ def main():
     # the sea cover is as large as the theatre: only its cells are kept, before the other covers are read
     sea = sea_cells(read_cover(a.sea)[0], grid_of(a)) if a.sea else None
     covers = [read_cover(path) for path in a.cover]
-    cells = ground(a.theatre, grid_of(a), a.layers, airfields['airdromes'], read_taxiways(a.taxiways),
+    cells = ground(a.theatre, grid_of(a), a.layers, airfields['airdromes'], read_taxiways(a.taxiways) if a.taxiways else [],
                    np.load(a.buildings)['buildings'], [cover for cover, _ in covers], a.free_share, sea)
     data, meta = pack_grid(cells, grid_of(a))
-    sources = [edition_of(a.layers), airfields['source'], 'DCS World taxiway files (.rn5)', *dict.fromkeys(s for _, s in covers)]
+    sources = [edition_of(a.layers), airfields['source'], *(['DCS World taxiway files (.rn5)'] if a.taxiways else []),
+               *dict.fromkeys(s for _, s in covers)]
     write_section(a.out, 'ground', data, {**meta, 'classes': CLASSES}, sources)
 
 

@@ -13,6 +13,23 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+The Persian Gulf, the fourth map with its ground:
+
+- 6 MB to download once: 51,700 km of roads, 1,200 km of railways, 344 bridges, 73,900 buildings, the towns, the water,
+  the slopes, the altitude, and the 1,289 stands of its 29 airfields. The generator draws there in its four genres, for both sides. There
+  is no front line and no wood.
+- Its roads are known within 120 km of an airfield, on both shores, around Shiraz and on the islands. Around Bandar-e-Jask, south of Liwa,
+  north of Kerman and between Shiraz and Lar the page has the ground, the water and the slopes, says that no road is known, and draws no
+  objective.
+- Two of its airfields, Bandar-e-Jask and Tunb Kochak, have their stands but no runway that we could measure: the generator sends no plane
+  there.
+- The places of the Persian Gulf are named after OpenStreetMap (ODbL), where DCS has houses: nobody can read the names that its own map
+  draws.
+- Around an island, a helicopter comes over the water when there is no ground to come over: it went straight in and home by the same way.
+- On every map, the road or the water between the two forces of a close support is looked for between their vehicles too, and not only
+  between the two places that were drawn.
+- Nothing drawn on this map has been opened in DCS yet.
+
 Leaving from a ship:
 
 - The base of a flight, in the order, has three buttons: airfields, ships, pads. The ships of the mission come first, with the places

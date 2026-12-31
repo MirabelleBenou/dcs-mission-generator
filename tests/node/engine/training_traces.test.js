@@ -179,8 +179,12 @@ test('a flight that lost its card, and that the notes do not know, counts as an 
 });
 
 test('a target that somebody placed after the draw does not say whether there was another before it', () => {
+  // the runway that has the most others around it: one alone on its island has no land within 32 km, and no training elsewhere
+  const ways = terrain.airfields.filter(({ runways }) => runways.length);
+  const others = (at) => ways.filter((a) => a !== at && Math.hypot(a.x - at.x, a.y - at.y) <= 40000).length;
+  const [{ x: atX, y: atY }] = ways.toSorted((a, b) => others(b) - others(a)), near = { x: Math.round(atX), y: Math.round(atY) };
   const numbers = ['runway', 'depot'].map((kind) => {
-    const mission = real({ ...ALONE, objective: { kind } }), { x, y } = flights(mission)[0];
+    const mission = real({ ...ALONE, objective: { kind, near } }), { x, y } = flights(mission)[0];
     const his = apply(mission, [{ op: 'add_target', input: { kind: 'building', pos: { x: x + 9000, y }, name: 'La grange' } }], terrain);
     return [his, train(his).state].map(({ meta }) => meta.targets.find(({ source }) => source !== 'generated').id);
   });
