@@ -1,5 +1,6 @@
 /** What a patrol, a convoy and a march have in common: vehicles one behind the other on a road. */
 
+import { distance } from '../core/geo.js';
 import { groundProblem } from '../core/ground.js';
 import { alongPath, legsM, roundM, travel } from './geometry.js';
 import { between } from './random.js';
@@ -10,6 +11,8 @@ const ON_ROAD_M = 30;
 /** The game goes the shortest way, by the tracks as by the roads: a way with more tracks than this is only taken for want of another. */
 const MOST_ON_TRACKS = 0.25;
 const CLEAR_START_M = 60;
+/** On a road that turns back beside itself, two vehicles of a column may be as close as that. */
+const ONE_ON_ANOTHER_M = 10;
 const MILESTONE_M = 200;
 /** A column that has stopped leaves the road to the others: its vehicles stand so far beside the middle of it. */
 const VERGE_M = 20;
@@ -22,7 +25,10 @@ export function columnOf({ units }) {
   return { behindM, lengthM: Math.max(...behindM) };
 }
 
-/** The vehicles on a path, the first one at a distance along it; null when somebody is in the way, the water, or a railway. */
+/**
+ * The vehicles on a path, the first one at a distance along it; null when somebody is in the way, the water, a railway, or one of them:
+ * on a road with two carriageways, a path may turn back from one to the other.
+ */
 export function unitsOnPath({ terrain, ground }, template, points, headM) {
   const { behindM } = columnOf(template);
   const units = template.units.map((unit, i) => {
@@ -30,7 +36,8 @@ export function unitsOnPath({ terrain, ground }, template, points, headM) {
     return { ...unit, x: roundM(p.x), y: roundM(p.y), headingDeg: p.headingDeg };
   });
   const isClear = (u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water' && !isNearRail(terrain, u);
-  return units.every(isClear) ? units : null;
+  const isApart = (u, i) => units.slice(i + 1).every((other) => distance(u, other) > ONE_ON_ANOTHER_M);
+  return units.every(isApart) && units.every(isClear) ? units : null;
 }
 
 /** Is there open ground around, where these vehicles could turn, or be moved to, all of them together? */

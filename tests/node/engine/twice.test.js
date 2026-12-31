@@ -101,36 +101,36 @@ const lock = ({ id }) => ({ op: 'set_group', input: { groupId: id, locked: true 
  * Would the next draw be wrong without the rule? It is made with that second column standing where it starts: nothing tells its road.
  * It is what the engine draws once the line that reads the roads of these columns is out of `friends.js`.
  */
-function needsTheRule(seed) {
+function needsTheRule(seed, then) {
   const order = orderWith({ ...CONVOY, seed }), first = play(order, syria).after, [decoy] = inSlot(first, 'decoy');
   if (!decoy) return false;
   const stops = decoy.route.slice(1).map(() => ({ op: 'delete_waypoint', input: { groupId: decoy.id, index: 1 } }));
-  const still = apply(first, [...stops, lock(decoy)], syria), { operations } = draw(order, { terrain: syria, state: still, tables });
+  const still = apply(first, [...stops, lock(decoy)], syria);
+  const { operations } = draw({ ...order, seed: seed + then }, { terrain: syria, state: still, tables });
   const { points } = driveOf(syria, decoy);
   return withRole(apply(still, operations, syria), 'friendly').some((g) => distanceToPath(g, points) < MEETS_M);
 }
 
-/** The first six of D0, D1, D2… that need the rule: they are chosen on any map by what they would be without it, and by nothing else. */
-function sixThatNeedIt() {
+/** The first six of D0, D1, D2… that have what is asked: they are chosen on any map by the mission that they start from. */
+function firstSix(isRight) {
   const found = [];
-  for (let i = 0; i < 200 && found.length < 6; i++) if (needsTheRule(`D${i}`)) found.push([`D${i}`, '']);
+  for (let i = 0; i < 200 && found.length < 6; i++) if (isRight(`D${i}`)) found.push(`D${i}`);
   assert.equal(found.length, 6);
   return found;
 }
 
-/** Those that were found with an engine that had lost the rule, before a test could look for them. Those of Syria serve Germany too. */
-const FOUND = {
-  Syria: [['D0', ''], ['D2', ''], ['D112', ''], ['D59', 'b'], ['D114', 'b'], ['D123', 'b']],
-  Caucasus: ['D0', 'D3', 'D5', 'D9', 'D19', 'D21'].map((seed) => [seed, '']),
-};
-FOUND.GermanyCW = FOUND.Syria;
+const secondColumnOf = (seed) => inSlot(play(orderWith({ ...CONVOY, seed }), syria).after, 'decoy')[0];
+
+/** The first three of 600 that need the rule when the next draw has another seed, `b`: too few to look for them each time. */
+const WITH_ANOTHER_SEED = { Syria: ['D10', 'D294', 'D367'], Caucasus: ['D321', 'D453'], PersianGulf: ['D76', 'D77', 'D446'] };
 
 test('our troops stay away from the road of a second column that somebody kept', () => {
-  // where a front line parts the sides, that column is beyond it and our troops are not: none of the first 200 needs the rule
-  const six = tables.theatres.theatres[THEATRE].front ? [] : sixThatNeedIt();
-  if (six.length) console.log(`# ${six.map(([seed]) => seed)}`);
+  // where a front line parts the sides, that column is beyond it and our troops are not: nobody needs the rule, any of them will do
+  const hasFront = Boolean(tables.theatres.theatres[THEATRE].front);
+  const six = firstSix((seed) => (hasFront ? Boolean(secondColumnOf(seed)) : needsTheRule(seed, '')));
+  console.log(`# ${six}`);
   // the judge measures how far they are from every column
-  for (const [seed, then] of [...six, ...(FOUND[THEATRE] ?? [])]) {
+  for (const [seed, then] of [...six.map((one) => [one, '']), ...(WITH_ANOTHER_SEED[THEATRE] ?? []).map((one) => [one, 'b'])]) {
     const order = orderWith({ ...CONVOY, seed }), first = play(order, syria).after, [decoy] = inSlot(first, 'decoy');
     const kept = apply(first, [lock(decoy)], syria);
     const { after } = play({ ...order, seed: seed + then }, syria, kept);

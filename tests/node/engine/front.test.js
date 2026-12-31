@@ -21,9 +21,11 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { longestRunwayM } from '../../../src/core/runways.js';
+import { headingTo } from '../../../src/core/geo.js';
 import { airbaseSides } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
+import { angleBetween } from '../../../src/engine/geometry.js';
 import { lineOf } from '../../../src/engine/line.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { REFUSALS } from '../../../src/engine/why.js';
@@ -102,9 +104,20 @@ test('radars that stay behind and units off the railways changed four draws', of
     const [genre, i] = draws.split(' ');
     assert.notEqual(Syria[genre][i], was, draws);
   });
-  for (const [draws] of radars) {
-    const [genre, i] = draws.split(' '), { summary } = draw(orderNumber(genre, Number(i)), { terrain, state: blank(), tables });
-    assert.ok('earlyWarning' in summary.slots, draws);
+});
+
+/** The way in may still turn by 50 degrees once the radar is placed, 55 at most from the axis that it had then. */
+const LEAST_BEHIND_DEG = 180 - 55 - 50;
+
+test('the radar that gives the warning is behind the objective, as it is seen from the way in', ofSyria, () => {
+  // the first two strikes that have one: the two draws that it had changed have none any more, on the roads of the game
+  const drawn = Array.from({ length: DRAWS_OF_A_GENRE }, (_, i) => draw(orderNumber('strike', i), { terrain, state: blank(), tables }));
+  const two = drawn.filter(({ summary }) => summary && 'earlyWarning' in summary.slots).slice(0, 2);
+  assert.equal(two.length, 2);
+  for (const { operations, summary: { objective, arrivalDeg } } of two) {
+    const [radar] = inSlot(apply(blank(), operations, terrain), 'earlyWarning');
+    const offDeg = angleBetween(headingTo(objective, radar), arrivalDeg);
+    assert.ok(offDeg >= LEAST_BEHIND_DEG, `${radar.name}: ${Math.round(offDeg)} degrees from the way in`);
   }
 });
 

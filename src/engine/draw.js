@@ -34,7 +34,7 @@ import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
-import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
+import { expectedS, firstOver, meetFurther, meetSooner, settleStory, timeFlights, waitForFlights } from './story.js';
 import { filledAtM } from '../core/refuel-point.js';
 import { strikesGround, withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, withoutTheirFlight } from './together.js';
@@ -99,6 +99,7 @@ function compose(order, context, isAdvising) {
   const ground = createGround(terrain, world.mission, tables);
   let planned = settleStory({ ...world, ground }, withApproach(placed));
   if (!planned) return nothing('objective', { code: 'NO_ROAD' }, bare.players.refused);
+  const firstMeetingS = planned.story.meeting?.atS;
   // the place where a column of the user is met, before anything is placed around it
   for (let i = 0; i < MEETINGS_TO_TRY; i++) {
     const further = meetFurther(world, planned, [{ overS: expectedS(world, planned) }]);
@@ -115,12 +116,16 @@ function compose(order, context, isAdvising) {
       [met, routed] = [further, routeTo(further)];
     }
     if (world.players.isTeam) {
-      const { goal: roomy, routed: again } = roomier(world, met, routed, routeTo) ?? { goal: met, routed };
-      routed = clearAtTheirHour(world, roomy, again, routeTo) ?? again;
+      const { goal: roomy, routed: wide } = roomier(world, met, routed, routeTo) ?? { goal: met, routed };
+      routed = clearAtTheirHour(world, roomy, wide, routeTo) ?? wide;
     }
     return { forces, met, routed };
   };
-  const { forces, met, routed } = onTheWayIn(planned, defended);
+  const drawn = onTheWayIn(planned, defended);
+  // everything is placed again around a place that is another one
+  const sooner = meetSooner(world, drawn.met, drawn.routed.flights, firstMeetingS);
+  const again = sooner && onTheWayIn(withApproach(sooner), defended);
+  const { forces, met, routed } = again && again.met.story.meeting.atS < drawn.met.story.meeting.atS ? again : drawn;
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
   const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
@@ -232,9 +237,9 @@ function roomier(world, goal, { flights }, routeTo) {
 }
 
 /**
- * The ways again, once H is known, when planes that open the way or helicopters over the objective do not come at the hour that the others
- * count on, because they start later or because their hour is an author's: the way of the planes keeps clear of the helicopters at the hours
- * when both are there. Null when everybody comes at his usual hour.
+ * The ways again, once H is known, when planes that open the way or helicopters over the objective do not come at the hour that the
+ * others count on, because they start later or because their hour is an author's: the way of the planes keeps clear of the helicopters at
+ * the hours when both are there. Null when everybody comes at his usual hour.
  */
 function clearAtTheirHour(world, goal, { flights }, routeTo) {
   const timed = timeFlights(world, goal, flights), isApart = (s) => Math.abs(s) > APART_S;

@@ -364,7 +364,7 @@ function placesOn(points, startS, kmh) {
   });
 }
 
-/** Where a main flight is, from its take-off to its landing. `apartS`: so long after the hour that the others count on, once it is known. */
+/** Where a main flight is, from its take-off to its landing; `apartS`: so long after the hour that the others count on, once known. */
 function trackOf({ route, kmh, afterS = 0, apartS = 0 }) {
   return placesOn(route.points, afterS + apartS - flyingS({ route, kmh }, 0, route.key), kmh);
 }
