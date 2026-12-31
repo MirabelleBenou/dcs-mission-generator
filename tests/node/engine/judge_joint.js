@@ -4,7 +4,7 @@
  */
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { teamOf } from '../../../src/core/team.js';
-import { WAY } from './judge.js';
+import { WAY, startMinOf } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const MIN = 60;
@@ -72,7 +72,7 @@ export function judgeJoint({ before, after }, order, result, { terrain, tables }
 }
 
 /** Its hours, from the one that its first waypoint is locked at: { x, y, heightM, s } at every kilometre, and the hour at each point. */
-export function wayOf({ route, units }, { role, lateS = 0 }, kmh, terrain) {
+export function wayOf({ route, units, category }, { role, lateS = 0 }, kmh, terrain) {
   const [start, first] = route;
   const fieldM = terrain.altitudeM?.(start) ?? 0;
   /** A plane climbs from its airfield, and comes down to it; a helicopter follows the ground. */
@@ -81,8 +81,9 @@ export function wayOf({ route, units }, { role, lateS = 0 }, kmh, terrain) {
     if (p.altRef === 'AGL' || from.altRef === 'AGL') return (terrain.altitudeM?.(here) ?? 0) + first.altM;
     return fieldM + Math.min(first.altM - fieldM, distance(here, start) * CLIMBS);
   };
-  // an escort flies at the pace of the others between its first point and its last but one
-  const metresPerS = (i) => (role === 'escort' && i > 1 && i < route.length - 1 ? route[i].speedKmh : kmh) / 3.6;
+  // an escort flies at the pace of the others between its first point and its last but one, and a plane climbs at three quarters of its own
+  const isClimb = (i) => category === 'plane' && route[i].speedKmh >= 0.74 * kmh && route[i].speedKmh < kmh;
+  const metresPerS = (i) => ((role === 'escort' && i > 1 && i < route.length - 1) || isClimb(i) ? route[i].speedKmh : kmh) / 3.6;
   // a route without hours is counted from its start, and the engines are not in it
   const fromS = first.etaS + lateS;
   const at = [fromS - distance(start, first) / metresPerS(1), fromS];
@@ -120,7 +121,7 @@ function stationOf({ at }, hour) {
 function checkClock(member, { team, after, order, told, say }) {
   const { name, role, crew, atS, targetId, startS, takeOffS, onStationS, untilS, group, way, kmh } = member;
   const { route, category } = group;
-  const { overMin } = WAY[category], startMin = (crew === 'ai' && AI_IS_HOT_MIN[route[0].type]) || WAY[category].startMin;
+  const { overMin } = WAY[category], startMin = (crew === 'ai' && AI_IS_HOT_MIN[route[0].type]) || startMinOf(group);
   if (startS < 0 || startS > takeOffS || takeOffS > onStationS || onStationS > untilS) say('J2 hours out of order', name);
   if (takeOffS - startS < startMin * MIN - 1) say('J2 no time to start', name, takeOffS - startS);
   // the AI leaves as soon as it has started: with an hour that somebody gave, that may be long before it has to
@@ -154,7 +155,8 @@ function checkPlace({ name, role, atS, onStationS, group, way, targetId, forId }
   { after, all, circles, told, terrain, tables, order, say }) {
   const { route } = group;
   if (route.some((p) => terrain.ground(p) === 'outside')) say('J3 off the map', name);
-  if (group.category === 'plane') {
+  // a deck is no airfield: whether it takes this type is for the checks of the mission
+  if (group.category === 'plane' && !Number.isInteger(route[0].padUnitId)) {
     const field = terrain.airfields.reduce((a, b) => (distance(b, route[0]) < distance(a, route[0]) ? b : a));
     if (!field.runways.length) say('J13 no runway for a plane', name, field.name);
   }

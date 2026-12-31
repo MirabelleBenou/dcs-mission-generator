@@ -1,10 +1,14 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
-import { pathLength } from '../core/geo.js';
+import { distance } from '../core/geo.js';
+import { SESSION } from '../core/limits.js';
 import { hasChannelFor } from '../core/radios.js';
+import { SHIP_POINT, startUpMinOf } from '../core/session.js';
 import { startValues } from '../core/triggers/recipes.js';
 import { airbaseSides, clock } from '../core/views.js';
-import { tieTo } from './decks.js';
+import { altitudeOf } from './climb.js';
+import { tieTo, whereAt } from './decks.js';
+import { isBackToShip } from './flights.js';
 import { fighterPoints } from './force.js';
 import { channelsFor, tuneTeam } from './frequencies.js';
 import { GENRES } from './genres.js';
@@ -25,15 +29,18 @@ import {
 const ROLE_OF = { close: 'close', patrol: 'patrol', convoy: 'patrol', decoy: 'patrol', friendly: 'friendly', second: 'objective' };
 /** What a group that comes with an objective is, in the name of its site. */
 const GUARD_NAMES = { close: 'GRD', guns: 'AD', escort: 'AD' };
+/** Helicopters find their ship again at a point of their own, once it has gone so far. */
+const SHIP_MOVED_M = 2000;
 /** Alarm states of DCS. */
 const [AUTOMATIC, RED] = [0, 2];
 /** Between the initial point and the way out, helicopters stay under the radar of the site that they come for. */
 const UNDER_RADAR_M = 30;
-/** The planes of a team, by what they do: those who strike under those who watch. Two that do the same are this far apart. */
-const PART_ALTITUDE_M = { attack: 4500, escort: 5500, sead: 6400, cap: 7600 };
-const [BETWEEN_FLIGHTS_M, HEIGHTS] = [400, 3];
 const ESCORT_WITHIN_KM = 60;
-const CRUISE_ALTITUDE = { helicopter: { altM: 100, altRef: 'AGL' }, plane: { altM: 4500, altRef: 'MSL' } };
+/**
+ * The AI that has a target written for it takes nothing else further from its way than this. In DCS, on 31 December 2026, two Mi-24P went
+ * for a patrol 2.6 km beside their way and died there, before they came to the guns that were theirs; another one, for a radar 18 km away.
+ */
+const HUNTS_WITHIN_KM = 2;
 
 /**
  * @param {import('./world.js').World} world
@@ -348,31 +355,36 @@ function pointsOf(world, flight, padId) {
     // the racetrack is flown once more to its end, then home
     return isOnStation(flight) && i + 1 === route.last ? Math.round(hours.untilS + flyingS(flight, route.key, route.last)) : undefined;
   };
-  return ahead.map((p, i) => {
+  const isOnSea = (p) => isBackToShip(flight) && world.terrain.ground(p) === 'water';
+  const points = ahead.map((p, i) => {
     const etaS = etaOf(i);
     return {
       // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
       pos: placeOf(p), name: p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
-      ...altitudeOf(flight), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
+      ...altitudeOf(flight), ...(isOnSea(p) && { altRef: 'MSL' }), ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
       ...(i === ahead.length - 1 && base.airfield && { type: 'land', ...tieTo(base.airfield) }),
       ...(i === ahead.length - 1 && base.isOnPad && { type: 'land', padId }),
     };
   });
+  const ship = isBackToShip(flight) ? shipAtReturn(flight) : null;
+  // the landing is tied to the ship, and written where it is at the start: the point before it says where to look for it
+  return ship ? points.toSpliced(-1, 0, { pos: placeOf(ship), name: SHIP_POINT, speedKmh: kmh, ...altitudeOf(flight), altRef: 'MSL' })
+    : points;
+}
+
+/** Where the ship of a flight is when that one is back; null when it has hardly moved. */
+function shipAtReturn(flight) {
+  const { base: { airfield: deck }, category, hours, overS, route: { minutes, minutesToObjective } } = flight;
+  const atS = overS ?? (startUpMinOf(flight) + minutesToObjective) * 60;
+  const place = whereAt(deck, hours?.endS ?? atS + (SESSION[category].overMin + minutes - minutesToObjective) * 60);
+  return distance(place, deck) < SHIP_MOVED_M ? null : place;
 }
 
 const isOnStation = ({ part }) => part === 'cap' || part === 'sead';
 
-/** Those who fly together do not fly at the same height: past the third of a part, the next ones take the heights between the first. */
-function altitudeOf({ category, part, rank = 0 }) {
-  const usual = CRUISE_ALTITUDE[category];
-  const above = (rank % HEIGHTS) * BETWEEN_FLIGHTS_M + Math.floor(rank / HEIGHTS) * BETWEEN_FLIGHTS_M / 2;
-  return category === 'plane' && PART_ALTITUDE_M[part] ? { ...usual, altM: PART_ALTITUDE_M[part] + above } : usual;
-}
-
 /** A flight waits on the ground, not over the enemy: it is at its first point at the hour that brings it over the objective on time. */
-function hourOfFirst({ overS, route: { points }, kmh }) {
-  const over = points.findIndex((p) => p.name === 'OBJ');
-  return Math.round(overS - pathLength(points.slice(1, over + 1)) / 1000 / kmh * 3600);
+function hourOfFirst(flight) {
+  return Math.round(flight.overS - flyingS(flight, 1, flight.route.points.findIndex((p) => p.name === 'OBJ')));
 }
 
 /**
@@ -400,6 +412,10 @@ function writeTasks({ push, forFlight }, flights, written, idOf) {
     }
     if (job === 'bombPoint') tell(route.key - 1, job, { pos: placeOf(target) });
     if (job === 'attackGroup') tell(route.key - 1, job, { targetId: idOf(target) });
+    if (deed?.huntIndex !== undefined) {
+      const params = { maxDistanceKm: HUNTS_WITHIN_KM };
+      push('change_task', { groupId, index: 0, taskIndex: deed.huntIndex, params, auto: true, touch: false });
+    }
     if (deed?.code) refused.push({ role: 'flight', code: deed.code, params: { type } });
   }));
   return refused;

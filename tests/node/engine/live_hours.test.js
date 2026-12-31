@@ -50,6 +50,8 @@ function assertFlown({ name, route }, waitsBefore) {
     assert.ok(isWait ? took >= needed - 2 : Math.abs(took - needed) <= 2, `${name}, leg ${i + 1}: ${took} s for ${needed}`);
   });
 }
+/** The engines of four Mi-24P, as DCS showed them. */
+const ENGINES_S = 13 * 60;
 
 test('a flight of a team keeps its hour over the objective, and leaves the sooner for a longer way', () => {
   const store = open(), before = hoursIn(drawn, ATTACK);
@@ -95,7 +97,7 @@ test('one that cannot leave soon enough is late, by as much as is said; the othe
   assert.equal(late.onStationS, planned + late.gapS);
   assert.equal(late.atS, late.onStationS);
   assert.equal(team.atS, planned, 'H is still what the others were set by');
-  assert.equal(late.takeOffS, 600, 'it leaves as soon as its engines are ready');
+  assert.equal(late.takeOffS, ENGINES_S, 'it leaves as soon as its engines are ready');
   const found = check(store.state, { terrain: syria, tables }).find(({ code }) => code === 'LATE_FOR_TEAM').params.found;
   assert.deepEqual(found.map(({ why, minutes }) => [why, minutes]), [['late', Math.round(late.gapS / 60)]]);
 
@@ -125,7 +127,7 @@ test('a base from which it cannot be there in time is given all the same, and th
     assert.ok(result.ok, `${base.name}: ${JSON.stringify(result.error)}`);
     const { gapS, takeOffS } = hoursIn(store.state, MAIN), { route } = flightIn(store.state, MAIN);
     assert.deepEqual([route[0].airbaseId, route.at(-1).airbaseId], [base.id, base.id]);
-    assert.ok(gapS === 0 || (gapS > 0 && Math.abs(takeOffS - 600) <= 1), `${base.name}: ${gapS} s late, off at ${takeOffS}`);
+    assert.ok(gapS === 0 || (gapS > 0 && Math.abs(takeOffS - ENGINES_S) <= 1), `${base.name}: ${gapS} s late, off at ${takeOffS}`);
     assertFlown(flightIn(store.state, MAIN), [1]);
     if (gapS >= 60) late++;
   }
@@ -187,7 +189,7 @@ test('an hour that somebody fixed holds, and the departure goes with it', () => 
   const store = open();
   putBack(store);
   const over = memberIn(store.state, MAIN).key, { onStationS: planned, takeOffS } = hoursIn(store.state, MAIN), his = planned + 300;
-  const waitS = takeOffS - 600;
+  const waitS = takeOffS - ENGINES_S;
   assert.ok(waitS >= 600, `it waits ${waitS} s on the ground`);
   does(store, MAIN, 'set_waypoint', { index: over, etaS: his });
   assert.deepEqual([hoursIn(store.state, MAIN).onStationS, hoursIn(store.state, MAIN).gapS], [his, 300]);
@@ -197,11 +199,11 @@ test('an hour that somebody fixed holds, and the departure goes with it', () => 
   assert.ok(Math.abs(route[over].speedKmh - 180) < 2, 'the leg to it is flown as before');
   assertFlown(flightIn(store.state, MAIN), [1]);
   // much too soon for a helicopter: it holds all the same, and the checks say so
-  const soon = planned - waitS - 200;
+  const soon = planned - waitS - 100;
   does(store, MAIN, 'set_waypoint', { index: over, etaS: soon });
   const found = check(store.state, { terrain: syria, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').params.found[0];
   assert.equal(flightIn(store.state, MAIN).route[over].etaS, soon);
-  assert.equal(hoursIn(store.state, MAIN).takeOffS, 600, 'it leaves as soon as it can');
+  assert.equal(hoursIn(store.state, MAIN).takeOffS, ENGINES_S, 'it leaves as soon as it can');
   assert.equal(found.index, over);
   assert.ok(store.run(found.fix.op, found.fix.input, 'fix').ok);
   assert.equal(check(store.state, { terrain: syria, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').state, 'good');
@@ -250,7 +252,7 @@ test('alone, a flight keeps its departure, and its arrival moves', () => {
   const alone = play({ ...order, genre: 'airDefence', players: { flights: [HINDS] } }, syria).after, store = open(alone);
   const [was] = inSlot(alone, MAIN), leaves = ({ route: [start, first] }) => first.etaS - distance(start, first) / first.speedKmh * 3.6;
   assert.equal(was.route[1].timeLocked, true);
-  does(store, MAIN, 'move_waypoint', byKm(1, 15, 10));
+  does(store, MAIN, 'move_waypoint', byKm(1, -20, 7));
   const now = flightIn(store.state, MAIN);
   assert.ok(Math.abs(leaves(now) - leaves(was)) <= 5, `${leaves(was)} then ${leaves(now)}`);
   assert.ok(Math.abs(now.route.at(-1).etaS - was.route.at(-1).etaS) > 60);

@@ -48,13 +48,14 @@ def test_the_bars_follow_a_point_that_the_mouse_drags(online):
     page.evaluate("ref => missionGenerator.session.show({ kind: 'group', id: ref, way: true })", id)
     mission.select('group', id)
     page.locator('.mg-mark[data-grip="point 1"]').wait_for()
-    (x, y), (to_x, to_y) = spot_of(mission, id, 1), spot_of(mission, id, 1, 3000, 4000)
+    (x, y), (to_x, to_y) = spot_of(mission, id, 1), spot_of(mission, id, 1, 8000, 0)       # across its way, that is longer for it
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move((x + to_x) / 2, (y + to_y) / 2)
     page.mouse.move(to_x, to_y)
     page.wait_for_function('([name, before]) => [...document.querySelectorAll(".mg-time-line")].some(line => '
                            'line.querySelector("b").textContent === name && line.title !== before)', arg=[name, before])
+    page.wait_for_timeout(500)                                        # it had changed half way there already
     during = hours_of(mission, name)
     page.mouse.up()
     after = hours_of(mission, name)

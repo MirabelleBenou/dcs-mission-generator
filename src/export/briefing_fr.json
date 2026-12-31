@@ -341,6 +341,7 @@
     "execution.then.one": "{flights} suit {minutes} min plus tard.",
     "execution.then.many": "{flights} suivent {minutes} min plus tard.",
     "execution.back": "Retour {toBase} par {points}. Route : {distance}.",
+    "execution.shipMoves": "Le navire avance : à votre retour, il sera à {distance} {towards} de l’endroit où vous l’avez quitté, au point {point}.",
     "execution.backDirect": "Retour direct {toBase}. Route : {distance}.",
     "execution.land": "Arrivée {atBase}. Route : {distance}.",
     "execution.end": "La route s’arrête à {point}. Longueur : {distance}.",

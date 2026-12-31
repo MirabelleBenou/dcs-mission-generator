@@ -191,6 +191,8 @@ function otherPoint({ placement, index }, toIndex) {
   if (toIndex >= count || toIndex === index) throw new Refusal('BAD_VALUE', { field: 'params.toIndex', maximum: count - 1, except: index });
   return toIndex + 1;
 }
+/** How far from the way of a flight a target may be. */
+const FROM_ITS_WAY = { type: 'number', minimum: 1, maximum: LONG_WAY_M / 1000 };
 
 /**
  * By the name of what is to be done: `params`, the schema of what the API asks, and `make(who, params)`, the parameters of DCS. `who` is
@@ -335,11 +337,7 @@ export const FORMS = {
     make: (who, { pos, radiusM, targets, priority = 0 }) => ({ ...onMap(who, pos), zoneRadius: radiusM, ...lookFor(targets), priority }),
   },
   engageTargets: {
-    params: fields({
-      targets: TARGETS,
-      'maxDistanceKm?': { type: 'number', minimum: 1, maximum: LONG_WAY_M / 1000 },
-      'priority?': PRIORITY,
-    }),
+    params: fields({ targets: TARGETS, 'maxDistanceKm?': FROM_ITS_WAY, 'priority?': PRIORITY }),
     make: (who, { targets, maxDistanceKm, priority = 0 }) => ({
       maxDistEnabled: maxDistanceKm !== undefined,
       maxDist: (maxDistanceKm ?? 15) * 1000,
@@ -349,7 +347,11 @@ export const FORMS = {
   },
   cap: { params: fields({}), make: () => engageLike('CAP') },
   sweep: { params: fields({}), make: () => engageLike('Fighter Sweep') },
-  cas: { params: fields({}), make: () => engageLike('CAS') },
+  // the editor gives this one no distance: the flight goes for whatever it sees
+  cas: {
+    params: fields({ 'maxDistanceKm?': FROM_ITS_WAY }),
+    make: (who, { maxDistanceKm: km }) => ({ ...engageLike('CAS'), ...(km && { maxDistEnabled: true, maxDist: km * 1000 }) }),
+  },
   sead: { params: fields({}), make: () => engageLike('SEAD') },
   antiShip: { params: fields({}), make: () => engageLike('Antiship Strike') },
   tanker: { params: fields({}), make: () => ({}) },
