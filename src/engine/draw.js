@@ -37,6 +37,7 @@ import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, wi
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
 import { whyObjective } from './why.js';
+import { firstOnItsWay, onTheWayIn } from './way-in.js';
 import { createWorld } from './world.js';
 
 /** The stage that places each sort of group; every other one is a defence. */
@@ -104,15 +105,19 @@ function compose(order, context, isAdvising) {
     if (!further) break;
     planned = withApproach(further);
   }
-  const forces = placeForces(world, planned, random, tries);
-  const routeTo = (goal) => routeAll((slot = 'route') => random(slot, tries.route || 0), world, goal, forces);
-  let [met, routed] = [planned, routeTo(planned)];
-  for (let i = 0; i < MEETINGS_TO_TRY; i++) {
-    const further = meetFurther(world, met, timeFlights(world, met, routed.flights));
-    if (!further) break;
-    [met, routed] = [further, routeTo(further)];
-  }
-  if (world.players.isTeam) routed = roomier(world, met, routed, routeTo) ?? routed;
+  const defended = (goal, leftOut) => {
+    const forces = placeForces(world, goal, random, { tries, leftOut });
+    const routeTo = (other) => routeAll((slot = 'route') => random(slot, tries.route || 0), world, other, forces);
+    let [met, routed] = [goal, routeTo(goal)];
+    for (let i = 0; i < MEETINGS_TO_TRY; i++) {
+      const further = meetFurther(world, met, timeFlights(world, met, routed.flights));
+      if (!further) break;
+      [met, routed] = [further, routeTo(further)];
+    }
+    if (world.players.isTeam) routed = roomier(world, met, routed, routeTo) ?? routed;
+    return { forces, met, routed };
+  };
+  const { forces, met, routed } = onTheWayIn(planned, defended);
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
   const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
@@ -123,7 +128,7 @@ function compose(order, context, isAdvising) {
 
   // the reasons speak of the axis that is flown
   const main = flights.filter((f) => f.part === 'main');
-  const first = main.find((f) => !f.fixed || f.fixed.isOver);
+  const first = firstOnItsWay(flights);
   const flown = first ? { ...scene, approach: first.route } : scene;
   const written = writeOperations(world, flown, {
     ...forces, front, removals: cleared.removals, before: state, namesFrom: context.namesFrom,
@@ -219,8 +224,8 @@ function sceneOf(world, random) {
   return chooseScene(world, random, candidateBases(world, random));
 }
 
-/** Everything on the ground and in the air but the players. Each group has its own stream of numbers. */
-function placeForces(world, scene, random, tries) {
+/** Everything on the ground and in the air but the players. Each group has its own stream of numbers; those of `leftOut` find no place. */
+function placeForces(world, scene, random, { tries, leftOut }) {
   const { objective, approach } = scene;
   const { mission, players, order, means } = world;
   const filled = mission.filledAround(objective);
@@ -241,7 +246,7 @@ function placeForces(world, scene, random, tries) {
     baseM: Math.min(...scene.bases.map((b) => distance(b, objective))),
   }, means);
   const wanted = [...force.groups, ...(order.extras.friendly && !filled.has('friendly') ? [{ slot: 'friendly' }] : [])];
-  const plans = placeSlots(world, scene, wanted, airfield, random, tries);
+  const plans = placeSlots(world, scene, wanted, airfield, random, { tries, leftOut });
   const comeLater = players.isTeam ? met || force.fighters : 0;
   const fighters = force.fighters && !comeLater ? placeFighters(random('fighters'), world, scene, force.fighters) : null;
 
@@ -289,7 +294,7 @@ function rangesOver(mission, objective, airfield) {
  * The groups asked again are placed last, around the others: that is what keeps the others still.
  * @returns {Map<string, object|null>} a plan per slot, or null where nothing fits
  */
-function placeSlots(world, scene, wanted, airfield, random, tries) {
+function placeSlots(world, scene, wanted, airfield, random, { tries, leftOut }) {
   const { objective } = scene;
   const plans = new Map();
   const groundWithout = (slot) => {
@@ -317,7 +322,8 @@ function placeSlots(world, scene, wanted, airfield, random, tries) {
     const roads = [objective, ...plans.values()].flatMap((other) => (other?.road ? [other.road] : []));
     const standing = [...plans].filter(([slot, other]) => other && slot !== group.slot && !other.route).map(([, other]) => other);
     const placed = [...standing, ...(airfield ? [airfield] : [])].flatMap(unitsIn);
-    const plan = placer(random(group.slot, retry), { ...world, ground }, { ...scene, roads, placed }, group);
+    const its = { ...scene, roads, placed };
+    const plan = leftOut.includes(group.slot) ? null : placer(random(group.slot, retry), { ...world, ground }, its, group);
     plans.set(group.slot, plan && { ...group, ...plan });
     return plans.get(group.slot);
   };
