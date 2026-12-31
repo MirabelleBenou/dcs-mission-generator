@@ -41,9 +41,8 @@ Leaving from a ship:
 - **The year forbids no ship.** Below those of the year and of the side, "Of another time or of another country" has every deck where the
   aircraft was seen to stand, with its years. The draw puts the one that is chosen, for the side of the players, and says that it is of
   another time. By itself, it still takes those of the year.
-- **15 km from every coast, on the whole way**, islands included, and for the escorts too: the page reads the map square by square. It
-  used to look at three circles around three places, and an escort could cross a small island. Where there is less room, the ship goes a
-  shorter way. The distance to the nearest land that the sheet says is the true one.
+- **15 km from every coast, on the whole way**, islands included, and for the escorts too: the page reads the map square by square. Where
+  there is less room, the ship goes a shorter way. The distance to the nearest land that the sheet says is measured the same way.
 - **The rescue helicopter keeps 150 m from every hull**, at every second and through every turn, of a ship that the draw puts or of one
   put by hand. It used to cross the deck each time that the ship turned back. The sheet of the ship says between which distances it
   flies, and says it when the turns or the ships are too tight. A ship of a draw turns back in two corners. A ship told to go round has
@@ -56,16 +55,16 @@ Leaving from a ship:
   nineteen pads of frigates and other ships: it is refused there, by hand and in a draw, and the checks say it of a mission that was
   opened. A helicopter that nobody tried on a ship can be put there, with a line in the checks; the draw does not do it by itself.
 - The F-14A-135-GR early, the F-14A-95-GR and the F-14B(U) go on the carriers with a catapult, as the two other F-14 do.
-- From a ship, the way back counts the last leg to where the landing is written: two flights in a thousand came home by the way they went.
+- The way back to a ship keeps away from the way out, up to where the landing is written.
 - The places of a deck are counted as DCS was seen to use them, helicopters and planes apart: six Mi-24P at least on a Tarawa, where the
   page counted four aircraft of any sort. Their numbers are not the same places either: both sorts now have their own. A number that
   a deck does not have for a type is said by the checks.
 
 Radar aircraft and tankers in the generator:
 
-- "Other AI flights" has two boxes, "Radar aircraft" and "Tanker". When the year has none, the nearest type comes, and it is said. The draw puts them on the side of the players, more than 80 km from the
+- "Other AI flights" has two boxes, "Radar aircraft" and "Tanker". The draw puts them on the side of the players, more than 80 km from the
   known enemy and out of reach of its defences, in a circuit along the front, in place as the mission starts. Each box says which type of
-  the year and of the country comes, or why none does. The tanker has a boom or a basket for the flights of the mission; there are two when
+  the year and of the country comes; when the year has none, the nearest one does, and it is said. The tanker has a boom or a basket for the flights of the mission; there are two when
   both are needed. They go away with the next draw unless somebody holds them, and the enemy's briefing knows nothing of them.
 - When a flight goes beyond its fuel, a button adds a tanker to the same draw: nothing else moves.
 - The route of a plane that a tanker of its side can serve has a box, "Go by the tanker". Once ticked, the route goes along its circuit
