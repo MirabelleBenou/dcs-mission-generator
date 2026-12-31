@@ -9,7 +9,9 @@
  * @property {string} panel          the panel shown: 'mission', 'triggers', 'settings' or 'briefing'
  * @property {boolean} onMap         on a narrow screen, the map is shown instead of the panel
  * @property {boolean} view3d        the view in 3D lies over the map
- * @property {(open: boolean) => void} setView3d
+ * @property {{ facts: HTMLElement, fromUnit: HTMLElement } | null} in3d  what the view in 3D lends as long as it is open, and keeps up to
+ *   date: a line about what is chosen, for its panel, and the button that looks from there, for the bar
+ * @property {(lent: Object|null) => void} setView3d  null: it is closed
  * @property {(store: Object, work?: Partial<Work>) => void} openMission
  * @property {(changes: Partial<Work>) => void} setWork
  * @property {() => boolean} isTouched   was the open mission changed since its file was opened?
@@ -55,6 +57,7 @@ export function createApp({ sayRefusal, pickTarget } = {}) {
     panel: 'mission',
     onMap: false,
     view3d: false,
+    in3d: null,
     openMission(store, { id = newId(), fileName = '', file = fileBriefing(store.state), touched = false, intel = file.intel ?? 'known',
       lang = file.lang, side = file.side, ownBriefing = null, layersFor } = {}) {
       app.store = store;
@@ -91,8 +94,8 @@ export function createApp({ sayRefusal, pickTarget } = {}) {
       app.work = { ...app.work, ...changes };
       tell('view');
     },
-    setView3d(open) {
-      app.view3d = open;
+    setView3d(lent) {
+      Object.assign(app, { view3d: lent !== null, in3d: lent });
       tell('view');
     },
     show(view) {

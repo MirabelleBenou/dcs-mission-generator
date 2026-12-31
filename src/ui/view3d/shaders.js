@@ -37,6 +37,12 @@ vec4 seen(vec3 light, vec3 spot) {
 }
 `;
 
+// the table is a square of the ground, that goes with the eye: x and z of its middle, half its side; nothing is cut from a unit
+const TABLE = `
+uniform vec3 uTable;
+bool isOff(vec2 at) { return max(abs(at.x - uTable.x), abs(at.y - uTable.y)) > uTable.z; }
+`;
+
 // a unit is drawn larger from afar, up to a limit
 const GROWTH = `
 uniform mat4 uView;
@@ -51,7 +57,7 @@ float growth(vec3 spot, float size) {
 
 export const KINDS = { building: 0, unit: 1, tree: 2 };
 
-export const THING_VERTEX = `${HEAD}${GROWTH}
+export const THING_VERTEX = `${HEAD}${GROWTH}${TABLE}
 layout(location = 0) in vec3 aPoint;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec4 aFace;    // across and up the face, kind of paint, shade
@@ -65,6 +71,10 @@ out vec3 vSpot, vNormal, vColour;
 out vec4 vFace;
 out float vDown;
 void main() {
+  if (isOff(iPlace.xz)) {
+    gl_Position = vec4(2.);
+    return;
+  }
   vec3 spot = vec3(iPlace.x, iPlace.y * uStretch - iDeck * (uStretch - 1.), iPlace.z), size = iSize.xyz;
   if (uKind == 1.) size *= growth(spot, iSize.w);
   if (uKind == 0. && aPoint.y < 0.) size.y = 9. * uStretch;       // walls go down into a sloping ground
@@ -121,9 +131,10 @@ void main() {
   gl_Position = uView * vec4(vSpot, 1.);
 }`;
 
-export const GROUND_FRAGMENT = `${HEAD}${LIGHT}
+const groundFragment = (more, cut) => `${HEAD}${LIGHT}${more}
 in vec3 vSpot, vNormal;
 uniform sampler2D uPicture;
+uniform vec2 uMiddle;                    // of the picture
 uniform float uHalf, uPictured;          // the side of the picture; 0 when the country has none yet
 uniform vec4 uChosen, uRange;          // x, z, radius; how many dashes, 0 for no circle
 uniform vec3 uAccent, uRangeColour, uCountry;
@@ -141,8 +152,8 @@ float noise(vec2 at) {
 float ring(float away, float pixels) { return 1. - smoothstep(pixels - .5, pixels + .5, abs(away) / max(fwidth(away), 1e-4)); }
 void main() {
   vec3 normal = normalize(vNormal);
-  vec2 at = vSpot.xz;
-  vec3 colour = uPictured > .5 ? texture(uPicture, at / (2. * uHalf) + .5).rgb : uCountry;
+  vec2 at = vSpot.xz;${cut}
+  vec3 colour = uPictured > .5 ? texture(uPicture, (at - uMiddle) / (2. * uHalf) + .5).rgb : uCountry;
   float width = max(length(fwidth(at)), 1e-3);
   if (width < .5) colour *= 1. + .24 * noise(at / .45) * (1. - smoothstep(.1, .5, width));
   if (width < 2.6) colour *= 1. + .13 * noise(at / 2.7) * (1. - smoothstep(.5, 2.6, width));
@@ -157,18 +168,24 @@ void main() {
   oColour = seen(light, vSpot);
 }`;
 
-// ---- the board: the sides of the table, and the frame it lies on
+export const GROUND_FRAGMENT = groundFragment('', '');
+/** For what the edge of the table cuts: the rest does without the question, that costs a device of the size of a hand a lot. */
+export const CUT_GROUND_FRAGMENT = groundFragment(TABLE, '\n  if (isOff(at)) discard;');
+
+// ---- the board: the sides of the table, and the frame it lies on: both go with it
 
 export const BOARD_VERTEX = `${HEAD}
 layout(location = 0) in vec3 aPoint;
 layout(location = 1) in vec2 aEdge;    // 1 at the foot of a side, 0 at its top
 uniform mat4 uView;
-uniform float uStretch, uDeep, uFrame;
+uniform vec3 uTable;
+uniform float uStretch, uFloor, uFrame;
 out vec3 vSpot;
 out float vDown;
 void main() {
-  float top = aPoint.y * uStretch, y = uFrame > .5 || aEdge.x > .5 ? -uDeep : top;
+  float top = aPoint.y * uStretch, y = uFrame > .5 || aEdge.x > .5 ? uFloor : top;
   vSpot = vec3(aPoint.x, y, aPoint.z);
+  if (uFrame > .5) vSpot.xz += uTable.xy;
   vDown = top - y;
   gl_Position = uView * vec4(vSpot, 1.);
 }`;
@@ -177,12 +194,14 @@ export const BOARD_FRAGMENT = `${HEAD}${LIGHT}
 in vec3 vSpot;
 in float vDown;
 uniform sampler2D uPicture;
+uniform vec3 uTable;
 uniform float uFrame, uHalf;
 out vec4 oColour;
 void main() {
   vec3 colour;
-  if (uFrame > .5) colour = texture(uPicture, vSpot.xz / (2. * uHalf) + .5).rgb * (.62 + .38 * sunOn(vSpot, vec3(0., 1., 0.)));
-  else {
+  if (uFrame > .5) {
+    colour = texture(uPicture, (vSpot.xz - uTable.xy) / (2. * uHalf) + .5).rgb * (.62 + .38 * sunOn(vSpot, vec3(0., 1., 0.)));
+  } else {
     vec3 normal = normalize(cross(dFdx(vSpot), dFdy(vSpot)));
     if (dot(normal, uEye - vSpot) < 0.) normal = -normal;
     float rim = 1. - smoothstep(1.2, 2.2, vDown / max(fwidth(vDown), 1e-3));
@@ -215,7 +234,7 @@ void main() {
 
 export const PIN_PARTS = { stem: 0, head: 1, plumb: 2 };
 
-export const PIN_VERTEX = `${HEAD}${GROWTH}
+export const PIN_VERTEX = `${HEAD}${GROWTH}${TABLE}
 layout(location = 0) in vec4 iPlace;   // x, y, z, the height of the unit
 layout(location = 1) in vec4 iLook;    // colour, longest side
 layout(location = 2) in float iGround;
@@ -226,6 +245,10 @@ out vec2 vAt;
 out vec4 vColour;
 flat out float vChosen;
 void main() {
+  if (isOff(iPlace.xz)) {
+    gl_Position = vec4(2.);
+    return;
+  }
   int corner = gl_VertexID;
   vAt = vec2(corner == 0 || corner == 3 || corner == 5 ? -1 : 1, corner == 2 || corner > 3 ? 1 : 0);
   vec3 spot = vec3(iPlace.x, iPlace.y * uStretch - iDeck * (uStretch - 1.), iPlace.z);

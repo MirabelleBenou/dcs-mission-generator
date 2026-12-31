@@ -2,7 +2,7 @@
 import { distance, headingTo, offset } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { groups } from '../../core/views.js';
-import { TABLE_M, toDcs, toView } from './ground.js';
+import { toDcs, toView } from './ground.js';
 import { AIR_MODELS } from './models-air.js';
 import { GROUND_MODELS } from './models-ground.js';
 import { Shape } from './shape.js';
@@ -24,7 +24,7 @@ const STERN_M = 4;                             // what is left behind the last h
  * @property {import('../../core/views.js').GroupView} group
  * @property {import('../../core/views.js').UnitView} view
  * @property {number} x  @property {number} z
- * @property {number} y        where its wheels are, above the lowest point of the table
+ * @property {number} y        where its wheels are, above the lowest point of the first table
  * @property {number} groundY  the ground under it
  * @property {number} deckM    how far above it the deck is where it stands, 0 on the ground: a relief that is stretched leaves it as it is
  * @property {boolean} flying  it is in the air when the mission starts
@@ -33,9 +33,9 @@ const STERN_M = 4;                             // what is left behind the last h
  */
 
 /**
- * The units of the mission that stand or fly over the table.
+ * The units of the mission that stand or fly over the pieces of ground that have come.
  * @param {import('../../core/state.js').State} state
- * @param {WeakMap<Object, ViewUnit[]>} [known]  those of the groups that were seen before on this table: a view of the core that is
+ * @param {WeakMap<Object, ViewUnit[]>} [known]  those of the groups that were seen before on this ground: a view of the core that is
  *   the same has the same units
  */
 export function unitsOnTable(state, tables, centre, ground, known = new WeakMap()) {
@@ -52,7 +52,7 @@ export function unitsOnTable(state, tables, centre, ground, known = new WeakMap(
 }
 
 /**
- * The units of some groups, those that are over the table.
+ * The units of some groups, those that are over a piece of the ground.
  * @param {import('../../core/views.js').GroupView[]} some @param {Object} tables
  * @param {{ x: number, y: number }} centre @param {import('./ground.js').Ground} ground
  * @param {Map<number, Object>} [ships]  the ships of the mission by the id of their unit, for what stands on them
@@ -62,7 +62,7 @@ export function unitsOnTable(state, tables, centre, ground, known = new WeakMap(
 export function unitsOf(some, tables, centre, ground, ships = new Map(), ranks = new Map()) {
   return some.flatMap(group => group.units.flatMap((view, rank) => {
     const { x, z } = toView(centre, view);
-    if (Math.max(Math.abs(x), Math.abs(z)) >= TABLE_M / 2) return [];
+    if (!ground.pieceAt(x, z)) return [];
     const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), ship = flying ? undefined : ships.get(view.linkedTo);
     const deckM = ship ? deckOf(tables, ship) : 0, y = flying ? heightInAir(group, groundY, ground.baseM) : groundY + deckM;
     const turn = headingOf(group, view, flying) * RADIANS, shape = shapeOf(tables, group.category, view);

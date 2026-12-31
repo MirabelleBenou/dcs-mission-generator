@@ -1,7 +1,7 @@
 /** The woods of the view: where they are is read on the map, how high and how close the trees stand is supposed. No DOM. */
 
 const CLOSEST_M = 13;                          // from one tree to the next
-const MOST_TREES = 7000;
+const MOST_TREES = 7000, MOST_ON_PIECE = 1400;
 
 /**
  * @typedef {{ x: number, z: number, radiusM: number, heightM: number, tint: number }} Tree  `tint`, 0 to 1, tells one tree from the next
@@ -11,10 +11,11 @@ const MOST_TREES = 7000;
  * Trees at uneven distances, always the same for the same woods.
  * @param {(x: number, z: number) => boolean} isWood
  * @param {number} sideM
+ * @param {number} [apart]  from one tree to the next @param {number} [seed]
  * @returns {Tree[]}
  */
-export function plantTrees(isWood, sideM) {
-  const apart = Math.max(CLOSEST_M, Math.sqrt(woodArea(isWood, sideM) / MOST_TREES)), draw = numbers(), trees = [];
+export function plantTrees(isWood, sideM, apart = apartIn(woodArea(isWood, sideM)), seed = 7) {
+  const draw = numbers(seed), trees = [];
   for (let south = 0; south < sideM; south += apart) {
     for (let east = 0; east < sideM; east += apart) {
       const x = east + draw() * 0.7 * apart - sideM / 2, z = south + draw() * 0.7 * apart - sideM / 2;
@@ -26,7 +27,16 @@ export function plantTrees(isWood, sideM) {
   return trees;
 }
 
-function woodArea(isWood, sideM) {
+/** How far the trees stand from one another when so much ground is wooded: a device draws only so many of them. */
+export const apartIn = (areaM2, most = MOST_TREES) => Math.max(CLOSEST_M, Math.sqrt(areaM2 / most));
+
+/** The trees of a piece of the ground, as far apart as on the first table unless it is all one wood. */
+export function plantPiece({ isWood, woodM2, x, z, key }, sideM, apart) {
+  return plantTrees(isWood, sideM, Math.max(apart, apartIn(woodM2, MOST_ON_PIECE)), 7 + key % 9973)
+    .map(tree => ({ ...tree, x: tree.x + x, z: tree.z + z }));
+}
+
+export function woodArea(isWood, sideM) {
   const every = 20;
   let cells = 0;
   for (let z = every / 2; z < sideM; z += every) {
@@ -54,8 +64,8 @@ export function hitTree(trees, ground, from, direction, maxM) {
 }
 
 /** Numbers from 0 to 1, always the same ones. */
-function numbers() {
-  let last = 7;
+function numbers(seed) {
+  let last = seed;
   return () => {
     last = last * 16807 % 2147483647;
     return last / 2147483647;

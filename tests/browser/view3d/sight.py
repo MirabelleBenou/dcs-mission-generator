@@ -124,14 +124,37 @@ class Page:
         return self
 
     def press(self, name):
-        self.view.locator(f'[name="view3d.{name}"]').click()
+        """A command of the view; the bar has the one that looks from the unit while one edits."""
+        self.page.locator(f'[name="view3d.{name}"]').click()
         return self.still()
 
     def card(self):
+        """What is said of what is chosen: its line in the view, unfolded, or what the panel has when it is beside the view."""
+        line = self.view.locator('.mg-3d-line')
+        if not line.is_visible():
+            return self.page.locator('#mg-panel').inner_text() if self.chosen() else ''
+        if line.get_attribute('aria-expanded') == 'false':
+            line.click()
         return self.view.locator('.mg-3d-card').inner_text()
 
+    def forget(self):
+        """Nothing is chosen any more, by the button that is there for it."""
+        if self.card() and self.view.locator('.mg-3d-line').is_visible():
+            self.view.locator('[name="view3d.forget"]').click()
+        else:
+            self.page.locator('#mg-panel .mg-back button').first.click()
+        return self.still()
+
+    def in_hand(self):
+        """What the editing bar says is in hand."""
+        return self.page.locator('.mg-tool-name').inner_text()
+
     def notes(self):
-        return self.view.locator('.mg-3d-notes').inner_text()
+        """What is to be known of the view, folded under its « i » or not."""
+        notes = self.view.locator('.mg-3d-notes')
+        if not notes.is_visible() and self.view.locator('[name="view3d.notes"]').is_visible():
+            self.view.locator('[name="view3d.notes"]').click()
+        return notes.inner_text()
 
     def sight(self):
         return self.view.locator('.mg-3d-sight').inner_text()

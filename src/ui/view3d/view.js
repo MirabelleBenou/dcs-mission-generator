@@ -3,27 +3,26 @@
  * unless something changes.
  */
 import { loadTables } from '../../core/tables.js';
-import { groupById } from '../../core/views.js';
+import { groupById, groups } from '../../core/views.js';
 import { el, rewrite } from '../dom.js';
 import { heldBy, heldName, stepBack, touched } from '../held.js';
 import { t } from '../i18n.js';
-import { mode, setMode } from '../rp.js';
-import { redo, stepName, undo } from '../undo.js';
-import { button } from '../kit.js';
+import { mode } from '../rp.js';
 import { SIDE_COLOURS } from '../map/look.js';
 import { threatRange } from '../map/things.js';
 import { setOf } from '../sets.js';
-import { groupOfRef, groupTitle } from '../titles.js';
+import { groupOfRef } from '../titles.js';
 import { hitBuilding } from './buildings.js';
 import { numbersOf, paintBoard, themeOf } from './board.js';
-import { breather } from './breath.js';
 import { Camera, NARROW_PX } from './camera.js';
-import { cardOf, createRuler, say, sightText } from './card.js';
+import { cardOf, createRuler, factsText, say, sightText } from './card.js';
+import { Commands } from './commands.js';
 import { Editing } from './edit.js';
-import { TABLE_M, toDcs, toView } from './ground.js';
-import { createLabels } from './labels.js';
-import { padOf } from './pad.js';
-import { gatherCountry, gatherPlace } from './place.js';
+import { PIECE_M, TABLE_M, toDcs, toView, touches } from './ground.js';
+import { createLabels, namedGroups } from './labels.js';
+import { landmarkOf } from './landmark.js';
+import { createNotes } from './notes.js';
+import { Place } from './place.js';
 import { hiddenBy } from './sight.js';
 import { NO_MARKS, Stage, calm } from './stage.js';
 import { clearTrees } from './trees.js';
@@ -31,9 +30,10 @@ import { footOf, unitsOnTable } from './units.js';
 import { clamp } from './vectors.js';
 
 const FINGER_PX = 24;
-const LOW_PX = 420, CARD_PX = 404;             // a phone on its side; what the card takes of its width
+const LOW_PX = 420;                            // a phone on its side
 const NEAR_M = 6000;                           // the ground of another place comes under the same eye
 const EDGE_M = 100;                            // nearer to the edge, what is chosen is as good as off the table
+const CROWN_M = 20;                            // a unit so close to a piece may stand under one of its trees
 const SIDES = Object.fromEntries(Object.entries(SIDE_COLOURS).map(([side, colour]) => [side, numbersOf(colour)]));
 
 export class View {
@@ -44,7 +44,7 @@ export class View {
    */
   constructor(app, tapGround, onClose) {
     Object.assign(this, { app, onClose, place: null, camera: null, units: [], named: [], held: null, mates: [], chosen: null,
-      tapped: null, building: null, turn: 0, next: null });
+      tapped: null, building: null, turn: 0, trees: new Map(), measured: null, unfolded: false });
     this.stage = new Stage({ marks: () => this.marks(), onDrawn: () => this.writeAround(), tap: at => this.tap(at),
       hold: at => this.editing.hold(at), hover: at => this.hover(at) });
     this.canvas = this.stage.canvas;
@@ -52,12 +52,15 @@ export class View {
     this.labels = createLabels(id => this.chooseGroup(id));
     this.ruler = createRuler();
     this.sight = el('p', { class: 'mg-3d-sight', hidden: true }, el('b'), el('span'));
-    this.notes = el('p', { class: 'mg-3d-notes', role: 'status' });
-    this.card = el('section', { class: 'mg-3d-card', 'aria-live': 'polite' });
-    this.commands = el('div', { class: 'mg-3d-commands' });
+    this.notes = createNotes();
+    this.card = el('section', { class: 'mg-3d-card', 'aria-live': 'polite', hidden: true });
+    this.facts = el('span', { class: 'mg-data-3d' });
+    this.commands = new Commands(this);
+    /** What the panel and the bar show of it. */
+    this.lent = { facts: this.facts, fromUnit: this.commands.fromUnit };
     this.editing = new Editing(this, tapGround);
     this.element.append(this.labels.element, this.editing.handles.element,
-      el('div', { class: 'mg-3d-top' }, this.sight, this.notes), this.commands,
+      el('div', { class: 'mg-3d-top' }, this.sight, this.notes.element), this.commands.element,
       this.bottom = el('div', { class: 'mg-3d-bottom' }, this.card, this.ruler.element));
   }
 
@@ -72,13 +75,19 @@ export class View {
     this.canvas.focus({ preventScroll: true });
     if (!this.stage.start()) return this.giveUp();
     this.renderer = this.stage.renderer;
-    this.size = new ResizeObserver(() => this.resize());
-    this.size.observe(this.element);
-    this.bar = new ResizeObserver(() => this.camera?.frame && this.uncover());          // it grows once something is in hand
-    this.bar.observe(document.querySelector('.mg-tools'));
-    this.low = new ResizeObserver(() => root.style.setProperty('--mg-3d-height', `${this.bottom.offsetHeight}px`));    // for the messages
-    this.low.observe(this.bottom);
-    this.leave = [store.subscribe(() => this.followState()), session.selection.subscribe(() => this.followChoice()),
+    const watch = (run, ...elements) => {
+      const observer = new ResizeObserver(() => {
+        this.measured = null;
+        run();
+      });
+      elements.forEach(element => observer.observe(element));
+      return () => observer.disconnect();
+    };
+    this.leave = [watch(() => this.resize(), this.element),
+      watch(() => this.uncover(), document.querySelector('.mg-tools')),                    // it grows once something is in hand
+      watch(() => this.writeBottom(), this.bottom, this.ruler.element, this.commands.element, this.notes.element, this.sight),
+      watch(() => this.writeCard(), this.facts),                                            // the panel shows it, or no longer does
+      store.subscribe(() => this.followState()), session.selection.subscribe(() => this.followChoice()),
       session.onShow(() => this.goToChosen()), session.offer.subscribe(offer => this.camera && this.editing.showOffer(offer)),
       session.tool.subscribe(() => this.redraw())];
     return this.load(centre);
@@ -87,15 +96,14 @@ export class View {
   /** The device cannot draw it: a sentence, and the way back. */
   giveUp() {
     this.element.classList.add('mg-3d-none');
-    this.notes.textContent = t('view3d.noWebgl');
+    this.notes.write([t('view3d.noWebgl')], true);
   }
 
   close() {
     this.turn++;
     this.stage.close();
-    this.size?.disconnect();
-    this.bar?.disconnect();
-    this.low?.disconnect();
+    this.place?.close();
+    this.notes.stop();
     root.style.removeProperty('--mg-3d-height');
     this.leave?.forEach(stop => stop());
     this.element.remove();
@@ -108,57 +116,69 @@ export class View {
   /** Gathers the ground around a point, then shows the table, and what is chosen on it. */
   async load(centre) {
     const mine = ++this.turn;
-    this.centre = centre;
-    this.next = null;
-    this.notes.textContent = t('view3d.loading');
-    const place = await gatherPlace(centre, this.app.terrain);
-    if (mine !== this.turn) return;
-    Object.assign(this, { place, camera: new Camera({ ground: place.ground, calm }), units: [], trees: null, building: null,
-      next: null, known: new WeakMap() });
+    this.wanted = centre;
+    this.notes.write([t('view3d.loading')], true);
+    const { renderer } = this, isMine = run => piece => mine === this.turn && run(piece);
+    const told = { prepare: (piece, breathe) => renderer.prepare(piece, breathe), come: isMine(piece => this.come(piece)),
+      gone: isMine(piece => this.lose(piece)), around: isMine(() => this.changeCountry()) };
+    const place = await new Place(centre, this.app.terrain, told).gather();
+    if (mine !== this.turn) return void place.close();
+    this.place?.close();
+    const pieces = [...place.pieces.values()], mean = i => pieces.reduce((sum, one) => sum + one.country[i], 0) / pieces.length;
+    const country = [0, 1, 2].map(mean);
+    Object.assign(this, { place, camera: new Camera({ ground: place.ground, calm }), units: [], trees: new Map(), building: null,
+      known: new WeakMap(), hides: null, country: null });
     this.stage.camera = this.camera;
-    this.renderer.setPlace(place);
+    renderer.setPlace({ ground: place.ground, country });
+    pieces.forEach(piece => renderer.addPiece(piece));
     this.paintBoard();
     this.resize();
     this.camera.compute(performance.now());
-    this.writeCommands();
-    this.writeNotes();
+    this.commands.write();
     this.followState();
     this.goToChosen();
-  }
-
-  /** One slides, and the table comes along: the next one is made while one still looks at this one. */
-  comeAlong() {
-    const by = !this.next && this.camera.strayed();
-    if (by) this.bring(toDcs(this.place.centre, by));
-  }
-
-  /** Changes the table without anything that moves: under the same eye, the ground around another point. */
-  async bring(centre) {
-    const mine = this.turn, breathe = breather(), next = this.next = { place: null, centre };
-    const isWanted = () => mine === this.turn && next === this.next, place = await gatherPlace(centre, this.app.terrain, breathe);
-    if (isWanted()) await this.renderer.prepare(place, breathe);
-    if (!isWanted()) return;
-    next.place = place;
-    this.changeTable();
-  }
-
-  /** Puts the next table there, if it is ready; what a hand holds stays on the one where it was taken. */
-  changeTable() {
-    const { place: old, next, camera, building, app: { store } } = this;
-    if (!next?.place || store.gesturing) return;
-    const { centre, ground, buildings } = next.place, { x, z } = toView(centre, old.centre);
-    Object.assign(this, { place: next.place, centre, next: null, trees: null, country: null, known: new WeakMap() });
-    camera.changeTable(ground, [x, old.ground.baseM - ground.baseM, z]);
-    camera.compute(performance.now());
-    this.renderer.setPlace(next.place);
-    this.building = building && (buildings.find(one => Math.hypot(one.x - building.x - x, one.z - building.z - z) < 1) ?? null);
     this.writeNotes();
-    this.followState(false);
+  }
+
+  /** The middle of the view, in the frame of DCS. */
+  get centre() {
+    return this.place.centre;
+  }
+
+  /** A piece of ground has come, with what stands on it. */
+  come(piece) {
+    this.renderer.addPiece(piece);
+    this.renew(piece);
+    this.writeNotes();
+    this.redraw();
+  }
+
+  lose(piece) {
+    this.renderer.dropPiece(piece);
+    this.trees.delete(piece.key);
+    this.renew(piece);
+  }
+
+  /** The units over a piece that has come or gone. */
+  renew(piece) {
+    const isOver = unit => touches(toView(this.centre, unit), piece, PIECE_M / 2 + 1);
+    const over = groups(this.app.store.state).filter(({ units }) => units.some(isOver));
+    over.forEach(group => this.known.delete(group));
+    this.hides = null;
+    if (over.length) this.followState(false);
+  }
+
+  changeCountry() {
+    this.renderer.setAround();
+    this.country = null;
+    this.redraw();
   }
 
   /** The terrain has come, or gone, even while the view was loading without it. */
   reload() {
-    if (this.renderer) this.load(this.centre);
+    if (!this.renderer) return;
+    const table = this.place?.ground.table;
+    this.load(this.place && this.wanted === this.centre ? toDcs(this.centre, table) : this.wanted);
   }
 
   /** The units again, if what is on the table is not the same. @param {boolean} [goes]  the view goes after what has left the table */
@@ -167,13 +187,13 @@ export class View {
     if (!place || !app.store) return;
     const { state, gesturing } = app.store, isPutDown = this.wasHeld && !gesturing;
     this.wasHeld = gesturing;
-    if (this.next?.place && !gesturing) return void this.changeTable();               // it was waiting for the hand
     const now = unitsOnTable(state, loadTables(), place.centre, place.ground, this.known);
     const same = now.length === units.length && now.every((one, i) => one === units[i]);
-    if (!same || !this.trees) this.renderer.setUnits(now, side => SIDES[side]);
-    if (!this.trees || (!gesturing && (!same || this.treesLate))) this.clear(now);
+    const isFirst = this.shownOn !== place;
+    if (!same || isFirst) this.renderer.setUnits(now, side => SIDES[side]);
+    if (isFirst || (!gesturing && (!same || this.treesLate))) this.clear(now);
     this.treesLate = gesturing && (!same || this.treesLate);
-    this.writeSteps();
+    this.commands.writeSteps();
     // the view waits for the hand before it goes after what was dragged to the edge
     if (same && this.units === units && this.shownOn === place && !isPutDown) return;
     this.shownOn = place;
@@ -184,9 +204,14 @@ export class View {
 
   /** The trees leave room for the units: those of the way are not felled at each step, only where a hand puts something down. */
   clear(units) {
-    const { place, trees: before } = this, trees = clearTrees(place.trees, units);
-    if (before?.length !== trees.length || trees.some((tree, i) => tree !== before[i])) this.renderer.setTrees(trees);
-    this.trees = trees;
+    for (const piece of this.place.pieces.values()) {
+      const reach = unit => PIECE_M / 2 + CROWN_M + unit.shape.radiusM * 1.2;
+      const before = this.trees.get(piece.key) ?? piece.trees;
+      const trees = clearTrees(piece.trees, units.filter(unit => !unit.flying && touches(unit, piece, reach(unit))));
+      this.trees.set(piece.key, trees);
+      if (before.length !== trees.length || trees.some((tree, i) => tree !== before[i])) this.renderer.setTrees(piece, trees);
+    }
+    this.hides = null;
   }
 
   /** What is chosen in the page is chosen here; when it is not on the table, the view goes there. */
@@ -199,6 +224,7 @@ export class View {
     this.chosen = this.mates.find(({ id }) => id === (held.unitId ?? this.chosen?.id)) ?? this.mates[0] ?? null;
     if (this.chosen) this.building = null;
     this.camera.unit = this.chosen;
+    if (this.chosen && this.camera.mode === 'unit') this.camera.seeFrom();
     if (!this.chosen && this.camera.mode !== 'table') this.camera.go(() => this.camera.seeAll(), performance.now());
     this.writeCard();
     this.redraw();
@@ -206,16 +232,22 @@ export class View {
     if (goes && spot && !this.holds(spot)) this.goAfter(spot);
   }
 
-  /** From near, the ground around it comes under the same eye, which then goes there if it must; from far, another place is shown. */
+  /** From near, the eye goes over the ground to it, once that is there; from far, another place is shown. */
   async goAfter(spot) {
-    const { store, session } = this.app, far = (one, other) => Math.hypot(one.x - other.x, one.y - other.y);
-    if (store.gesturing || (this.next && far(this.next.centre, spot) < EDGE_M)) return;
-    if (far(this.centre, spot) > NEAR_M) return void this.load(spot);
+    const { store, session } = this.app, { place, turn } = this, at = toView(this.centre, spot), { table } = place.ground;
+    if (store.gesturing) return;
+    if (Math.hypot(at.x - table.x, at.z - table.z) > NEAR_M) return void this.load(spot);
     const chosen = session.selection.get();
-    await this.bring(spot);
-    // left where it is, an eye that is far from the middle would call the former table back, and what is chosen would be off it
-    const isAside = this.mates.some(one => !this.isInPicture(one)) || this.camera.strayed();
-    if (chosen === session.selection.get() && isAside) this.goToChosen();
+    await place.bring(at);
+    if (turn !== this.turn || chosen !== session.selection.get()) return;
+    if (this.mates.length) this.goToChosen();
+    else this.go(() => this.camera.seeSpot(at.x, at.z));
+  }
+
+  /** Back to what is chosen, else to the objective of the mission. */
+  recentre() {
+    const { session, store: { state } } = this.app, ref = session.selection.get();
+    this.goAfter((ref && this.spotOf(ref)) ?? landmarkOf(state) ?? this.centre);
   }
 
   /** Is this point of the view in the picture, clear of its edges and of what is written over it? */
@@ -235,9 +267,9 @@ export class View {
     const metres = height === null ? camera.hitGround(way) : (height * stretch - eye[1]) / way[1];
     const [x, z] = [0, 2].map(axis => eye[axis] + way[axis] * metres);
     if (!(metres > 0)) return null;
-    if (camera.ground.table.holds(x, z)) return toDcs(centre, { x, z });
-    const within = value => clamp(value, 1 - TABLE_M / 2, TABLE_M / 2 - 1);
-    return isHeld ? toDcs(centre, { x: within(x), z: within(z) }) : null;
+    const { table } = camera.ground, within = (value, middle) => clamp(value, middle + 1 - TABLE_M / 2, middle + TABLE_M / 2 - 1);
+    if (table.holds(x, z)) return toDcs(centre, { x, z });
+    return isHeld ? toDcs(centre, { x: within(x, table.x), z: within(z, table.z) }) : null;
   }
 
   /** Where the chosen thing is, in the frame of DCS. */
@@ -248,8 +280,7 @@ export class View {
   }
 
   holds(spot) {
-    const { x, z } = toView(this.place.centre, spot);
-    return Math.max(Math.abs(x), Math.abs(z)) < TABLE_M / 2 - EDGE_M;
+    return touches(toView(this.centre, spot), this.place.ground.table, TABLE_M / 2 - EDGE_M);
   }
 
   goToChosen() {
@@ -258,32 +289,55 @@ export class View {
   }
 
   /**
-   * What is over the picture, from its top and from its bottom, in pixels: the editing bar, and on a phone the words; on its side, the card
-   * is beside what one looks at.
+   * What is over the picture, from its top and from its bottom, in pixels: the editing bar, and where there is little room the words. What
+   * one unfolds lies over it for a moment, and moves nothing.
    */
   wordsOver() {
-    const { element, commands, notes, card } = this, ruler = this.ruler.element, low = element.classList.contains('mg-3d-low');
-    if (!low && !element.classList.contains('mg-3d-narrow')) return { top: 0, bottom: this.barOver() };
-    const all = element.getBoundingClientRect(), boxes = parts => parts.map(part => part.getBoundingClientRect()).filter(isThere);
-    return { top: Math.max(0, ...boxes([low ? commands : notes]).map(({ bottom }) => bottom - all.top)),
-      bottom: Math.max(this.barOver(), ...boxes([ruler, low ? notes : card]).map(({ top }) => all.bottom - top)) };
+    return this.measure().over;
   }
 
-  /** How high the editing bar stands. */
-  barOver() {
-    const bar = document.querySelector('.mg-tools').getBoundingClientRect(), { bottom } = this.element.getBoundingClientRect();
-    return isThere(bar) ? bottom - bar.top : 0;
+  /** Where the words and the commands are: read once, until one of them changes. */
+  measure() {
+    if (this.measured) return this.measured;
+    const { element, card, sight, ruler: { element: ruler }, commands: { element: commands } } = this;
+    const low = element.classList.contains('mg-3d-low');
+    const boxOf = part => part.getBoundingClientRect(), all = boxOf(element), bar = boxOf(document.querySelector('.mg-tools'));
+    const isSmall = low || element.classList.contains('mg-3d-narrow');
+    const under = [bar, ...(isSmall ? [ruler, card.firstElementChild ?? card].map(boxOf) : [])];
+    const over = { top: low ? boxOf(commands).bottom - all.top : 0,
+      bottom: Math.max(0, ...under.filter(isThere).map(({ top }) => all.bottom - top)) };
+    // the names keep out of there
+    const covered = [sight, this.notes.element, commands, card, ruler].map(boxOf).filter(isThere)
+      .map(box => ({ left: box.left - all.left, top: box.top - all.top, wide: box.width, tall: box.height }));
+    this.measured = { over, covered };
+    return this.measured;
   }
 
-  /** What was just taken in hand comes up from under the card, as far as the top leaves room. */
+  /** What one looks at stays in the middle of what they leave. */
+  leaveRoom() {
+    const { top, bottom } = this.wordsOver(), { classList } = this.element, isBeside = this.unfolded && classList.contains('mg-3d-low');
+    this.camera.leave((bottom - top) / 2, isBeside && !this.card.hidden ? this.card.offsetWidth / 2 : 0);
+  }
+
+  /** What was just taken in hand comes up from under the bar, as far as the top leaves room. */
   uncover() {
+    if (!this.camera?.frame) return;
+    this.leaveRoom();
     const { camera, held, chosen, mates, element } = this, { top, bottom } = this.wordsOver();
+    this.redraw();
     if (!bottom || !chosen || camera.mode !== 'table') return;
     const heights = (held?.level === 'unit' ? [chosen] : mates)
       .map(unit => camera.toScreen([unit.x, footOf(unit, camera.stretch), unit.z])[1]);
     if (Math.max(...heights) > element.clientHeight) return;                              // it is not looked at
     const under = Math.max(...heights) + FINGER_PX - (element.clientHeight - bottom), room = Math.min(...heights) - 2 * FINGER_PX - top;
-    if (Math.min(under, room) > 0) this.go(() => { camera.orbit.lift += Math.min(under, room); }, 300);
+    if (Math.min(under, room) > 0) this.go(() => camera.slide(0, -Math.min(under, room)), 300);
+  }
+
+  /** The messages of the page go above the words at the bottom. */
+  writeBottom() {
+    root.style.setProperty('--mg-3d-height', `${this.bottom.offsetHeight}px`);
+    if (this.camera?.frame) this.leaveRoom();
+    this.redraw();
   }
 
   // ---- what is done in it
@@ -313,7 +367,8 @@ export class View {
       return this.uncover();
     }
     if (camera.mode !== 'table' || this.editing.put(at)) return;
-    const way = camera.ray(at), { eye, stretch } = camera.frame, onTable = place.buildings.filter(building => building.onTable);
+    const way = camera.ray(at), { eye, stretch } = camera.frame;
+    const onTable = place.buildings.filter(({ x, z }) => camera.ground.table.holds(x, z));
     this.choose(mode() === 'edit' ? stepBack(session) : null);
     this.building = this.held ? null : hitBuilding(onTable, eye, way, camera.hitGround(way), stretch).building;
     this.writeCard();
@@ -329,7 +384,7 @@ export class View {
     const { camera, chosen } = this;
     let [best, least] = [null, FINGER_PX];
     for (const unit of this.units) {
-      if (camera.mode === 'unit' && unit === chosen) continue;
+      if (camera.mode === 'unit' ? unit === chosen : !camera.ground.table.holds(unit.x, unit.z)) continue;
       const grown = camera.growthOf(unit), sizePx = 2 * unit.shape.radiusM * grown * camera.frame.focalPx / camera.distanceTo(unit);
       const away = (share, up) => {
         const height = footOf(unit, camera.stretch) + unit.shape.heightM * grown * share;
@@ -347,7 +402,7 @@ export class View {
   go(change, ms) {
     this.stage.go(change, ms);
     this.writeCard();
-    this.writeCommands();
+    this.commands.write();
   }
 
   look(mode) {
@@ -359,19 +414,22 @@ export class View {
 
   /** From the table, nobody sees the country around it: its map is only asked for when somebody looks further. */
   async fetchCountry() {
-    const { turn, place } = this;
-    if (this.country === place) return;
-    this.country = place;
-    const picture = await gatherCountry(place.centre);
-    if (!picture || turn !== this.turn) return;
-    this.renderer.setCountry(picture);
+    const { place } = this, { x, z } = this.chosen, { around } = place.ground, { asked } = this;
+    if (asked?.around === around && Math.hypot(asked.x - x, asked.z - z) < NEAR_M / 4) return;
+    this.asked = { around, x, z };
+    const country = await place.gatherCountry({ x, z });
+    if (place !== this.place || around !== place.ground.around) return;
+    Object.assign(this, { country, hides: null });
+    this.renderer.setCountry(country);
     this.redraw();
   }
 
   /** What hides a unit from where the eye is going to be. */
   hiddenBy(unit) {
     const { camera, place, trees } = this;
-    return hiddenBy(camera.aim(unit), camera.pose().eye, { ground: place.ground, buildings: place.buildings, trees });
+    this.hides ??= { ground: place.ground, buildings: [...place.buildings, ...(this.country?.buildings ?? [])],
+      trees: [...place.pieces.keys()].flatMap(key => trees.get(key) ?? []) };
+    return hiddenBy(camera.aim(unit), camera.pose().eye, this.hides);
   }
 
   /** One thing at a time: the eye comes back to the table, one step back in what is in hand, then the view goes away. */
@@ -406,7 +464,11 @@ export class View {
     const low = height < LOW_PX && !narrow;
     classList.toggle('mg-3d-low', low);
     if (!width || !height || !this.camera) return;
-    this.camera.resize(width, height, low ? Math.min(CARD_PX, width * 0.6) / 2 : 0);          // beside the card, not under it
+    this.writeCard();                                                    // the panel may be beside it now, or no longer
+    this.measured = null;
+    const { top, bottom } = this.wordsOver();
+    this.camera.lift = (bottom - top) / 2;
+    this.camera.resize(width, height);
     this.redraw();
     if (classList.value !== before && this.camera.mode === 'table') this.goToChosen();                // the words are elsewhere
   }
@@ -438,7 +500,7 @@ export class View {
   write() {
     this.element.setAttribute('aria-label', t('view3d.title'));
     this.canvas.setAttribute('aria-label', t('view3d.canvas'));
-    this.writeCommands();
+    this.commands.write();
     this.writeCard();
     if (!this.place) return;
     this.named = namedGroups(this.units);
@@ -447,80 +509,63 @@ export class View {
     this.redraw();
   }
 
-  writeCommands() {
-    const { camera } = this, stretched = camera?.wantedStretch > 1;
-    const command = (id, picture, onClick) => button({ label: t(`view3d.${id}`), icon: picture, iconOnly: true, name: `view3d.${id}`,
-      disabled: !camera, onClick });
-    const north = command('north', 'north', () => this.go(() => camera.faceNorth()));
-    const all = command('all', 'overview', () => this.go(() => camera.seeAll()));
-    const exaggerate = () => {
-      camera.wantedStretch = stretched ? 1 : 2;
-    };
-    const stretch = button({ label: stretched ? '×2' : '×1', name: 'view3d.stretch', pressed: stretched,
-      disabled: camera?.mode !== 'table', onClick: () => this.go(exaggerate, 450) });
-    for (const name of ['title', 'aria-label']) stretch.setAttribute(name, t('view3d.stretch'));
-    const close = button({ label: t('view3d.close'), icon: 'close', iconOnly: true, name: 'view3d.close', onClick: () => this.close() });
-    const edits = mode() === 'edit', { store } = this.app;
-    const edit = button({ label: t('mode.edit'), icon: 'choose', iconOnly: true, name: 'view3d.edit', pressed: edits,
-      onClick: () => setMode(edits ? 'read' : 'edit') });
-    const step = (id, can, run) => button({ label: t(id), icon: id, iconOnly: true, name: `view3d.${id}`, disabled: !store?.[can],
-      onClick: () => run(this.app) });
-    this.steps = { undo: step('undo', 'canUndo', undo), redo: step('redo', 'canRedo', redo) };
-    this.needle = north.querySelector('svg');
-    rewrite(this.commands, [close, this.steps.undo, this.steps.redo, edit, stretch, all, padOf(this.stage, north, !camera)]);
-    this.writeSteps();
-  }
-
-  /** What « Undo » and « Redo » would do now. */
-  writeSteps() {
-    const { store } = this.app;
-    for (const [id, step] of Object.entries(this.steps ?? {})) {
-      const label = store[`${id}Label`], name = label ? t(`${id}.named`, { action: stepName(label) }) : t(id);
-      step.disabled = !label;
-      for (const attribute of ['title', 'aria-label']) step.setAttribute(attribute, name);
-    }
-  }
-
   /** One reads the mission, or one changes it: the mode is that of the map. */
   followMode() {
-    this.writeCommands();
+    this.commands.write();
     this.writeCard();
     this.redraw();
   }
 
+  /** One line, unless the panel already says who it is: then the panel has what only the view knows. */
   writeCard() {
     const { camera, chosen: unit, building, place } = this;
-    const shown = { unit, building, many: this.holdsMany() && this.many(), mode: camera?.mode ?? 'table',
-      baseM: place?.ground.baseM };
-    this.card.dataset.about = unit ? 'unit' : building ? 'building' : 'nothing';
-    rewrite(this.card, cardOf(shown, { look: mode => this.look(mode), close: () => this.forget() }));
+    const shown = { unit, building, many: this.holdsMany() && this.many(), baseM: place?.ground.baseM };
+    say(this.facts, camera ? factsText(shown) : '');
+    const isKnown = unit && this.facts.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true });
+    const about = unit ? 'unit' : building ? 'building' : 'nothing';
+    if (about !== this.card.dataset.about) this.unfolded = false;
+    this.card.dataset.about = about;
+    this.card.hidden = about === 'nothing' || Boolean(isKnown);
+    rewrite(this.card, cardOf(shown, this.unfolded, { close: () => this.forget(), fold: () => {
+      this.unfolded = !this.unfolded;
+      this.writeCard();
+    } }));
+    this.measured = null;
+    this.commands.writeFromUnit();
+    if (camera?.frame) this.leaveRoom();
+    if (place) this.writeNotes();
   }
 
   writeNotes() {
-    this.notes.textContent = this.place.lacks.map(what => t(`view3d.lack.${what}`)).join(' ');
+    const { chosen, building, place } = this;
+    this.notes.write([!chosen && !building && t('view3d.touch'), ...place.lacks.map(what => t(`view3d.lack.${what}`))].filter(Boolean));
   }
 
   /** What follows the eye: the names, the compass, the scale, and what is in sight. */
   writeAround() {
-    this.comeAlong();
-    const { camera, place, units, chosen } = this, sight = chosen && sightText(camera);
-    this.needle.style.transform = `rotate(${camera.northDeg}deg)`;
+    const { camera, place, units, chosen } = this, { table } = camera.frame, { ground } = place, isOutside = camera.mode === 'unit';
+    place.follow(table);
+    const under = table.map(value => Math.floor((value - TABLE_M / 2) / PIECE_M)).join();
+    if (under !== this.under3d) this.writeNotes();                                   // other pieces lack other things
+    this.under3d = under;
+    const named = this.named.filter(({ unit: { x, z } }) => isOutside || ground.table.holds(x, z)), sight = chosen && sightText(camera);
+    this.commands.needle.style.transform = `rotate(${camera.northDeg}deg)`;
     this.sight.hidden = !sight;
     if (sight) [...this.sight.children].forEach((child, i) => say(child, i ? ` · ${sight[i]}` : sight[i]));
     this.editing.write(this.wordsOver().bottom);
-    this.labels.write(this.named);
+    this.labels.write(named);
     // what is in hand has its card and needs no name; with a unit in hand, the name of its group gives the whole back
-    this.labels.place(this.named, camera, { chosen, isHeld: id => this.held?.level !== 'unit' && this.held?.group.id === id,
-      isHidden: unit => this.hiddenBy(unit) !== null, covered: this.covered() });
+    this.labels.place(named, camera, { chosen, isHeld: id => this.held?.level !== 'unit' && this.held?.group.id === id,
+      isHidden: unit => this.hiddenBy(unit) !== null, covered: this.measure().covered });
     this.ruler.show(camera, { growth: Math.max(1, ...units.map(unit => camera.growthOf(unit))),
-      supposed: [place.buildings.some(building => building.onTable) && 'heights', this.trees.length > 0 && 'trees'].filter(Boolean) });
+      supposed: this.supposed() });
   }
 
-  /** Where the words and the commands are: the names keep out of there. */
-  covered() {
-    const { left, top } = this.element.getBoundingClientRect();
-    return [this.sight, this.notes, this.commands, this.card, this.ruler.element].map(element => element.getBoundingClientRect())
-      .filter(isThere).map(box => ({ left: box.left - left, top: box.top - top, wide: box.width, tall: box.height }));
+  /** What of the table is only supposed. */
+  supposed() {
+    const { place: { pieces, ground: { table } } } = this;
+    const all = [...pieces.values()].filter(one => touches(one, table, (TABLE_M + PIECE_M) / 2));
+    return [['heights', 'buildings'], ['trees', 'trees']].filter(([, what]) => all.some(piece => piece[what].length)).map(([id]) => id);
   }
 
   paintBoard() {
@@ -547,16 +592,4 @@ function circleAround(units, radiusOf) {
     return (Math.min(...all) + Math.max(...all)) / 2;
   });
   return [x, z, Math.max(...units.map(unit => Math.hypot(unit.x - x, unit.z - z) + radiusOf(unit)))];
-}
-
-/** The groups that are named: a site of several groups goes by its main one, and buildings give way to units. */
-function namedGroups(units) {
-  const byGroup = new Map();
-  for (const unit of units) byGroup.set(unit.group, [...(byGroup.get(unit.group) ?? []), unit]);
-  return [...byGroup].filter(([group]) => !group.meta?.set).map(([group, mates]) => {
-    const mean = axis => mates.reduce((sum, unit) => sum + unit[axis], 0) / mates.length, [x, z] = [mean('x'), mean('z')];
-    const far = unit => Math.hypot(unit.x - x, unit.z - z);
-    return { id: group.id, title: groupTitle(group), colour: SIDE_COLOURS[group.side], rank: group.category === 'static' ? 1 : 0,
-      units: mates, unit: mates.reduce((best, unit) => (far(unit) < far(best) ? unit : best)) };
-  });
 }

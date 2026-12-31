@@ -46,8 +46,8 @@ export class Preview {
     this.ground = new Ground(heightSource({ centre: HERE, relief: null, terrain: null }));
     const { picture, country } = plainGround();
     const { renderer } = this.stage, theme = themeOf(this.box);
-    renderer.setPlace({ ground: this.ground, buildings: [], picture, country });
-    renderer.setTrees([]);
+    renderer.setPlace({ ground: this.ground, country });
+    for (const [key, grid] of this.ground.pieces) renderer.addPiece({ key, x: grid.x, z: grid.z, grid, picture, buildings: [], trees: [] });
     renderer.setBoard(paintBoard(theme.css, NO_LETTERS), theme);
     this.camera = this.stage.camera = new Camera({ ground: this.ground, calm });
     this.size = new ResizeObserver(() => this.resize());

@@ -29,7 +29,7 @@ PARTS = ['''
     test_offline.py
     test_open_in_mission_plan.py
     test_parts.py
-    view3d/test_preview.py
+    view3d/test_preview.py view3d/test_slide.py
 ''', '''
     map/test_gestures.py
     map/test_hand.py

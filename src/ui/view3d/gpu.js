@@ -92,6 +92,11 @@ class Gpu {
         if (indices) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, from * 4);
         else gl.drawArraysInstanced(gl.TRIANGLES, 0, counts.corners, counts.instances || 1);
       },
+      /** Other numbers in the first list, as many as before. @param {Float32Array} numbers */
+      rewrite(numbers) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0]);
+        gl.bufferData(gl.ARRAY_BUFFER, numbers, gl.STREAM_DRAW);
+      },
       free() {
         gl.deleteVertexArray(array);
         buffers.forEach(buffer => gl.deleteBuffer(buffer));

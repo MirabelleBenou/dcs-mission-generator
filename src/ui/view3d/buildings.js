@@ -1,5 +1,5 @@
 /** The buildings of the map of DCS in the view: where they stand is read on the map, how high they are is supposed. No DOM. */
-import { TABLE_M, toView } from './ground.js';
+import { toDcs, toView } from './ground.js';
 import { RADIANS, minus } from './vectors.js';
 
 /** Two sheltered stands of an airfield that are closer than this are under one roof. */
@@ -12,7 +12,6 @@ const SHELTER_ENDS_M = 20, SHELTER_WIDTH_M = 32, SHELTER_ROOF_M = 3;
  * @property {number} turn  the heading of its length, radians
  * @property {number} lengthM  @property {number} widthM  @property {number} heightM
  * @property {boolean} shelter  of aircraft, from the stands of an airfield
- * @property {boolean} onTable
  */
 
 /**
@@ -26,21 +25,32 @@ export function supposedHeightM(scenery, lengthM, widthM) {
 }
 
 /**
- * The buildings around the centre of the view, and the shelters of its airfields, as far as `reachM`.
+ * The buildings around a point of the view, and the shelters of its airfields, as far as `reachM`.
  * @param {Object|null} terrain @param {Object[]} scenery  of unit_sizes.json
+ * @param {{ x: number, y: number }} centre  of the view @param {(x: number, z: number) => number} heightAt
+ * @param {{ x: number, z: number }} spot
  * @returns {Building[]}
  */
-export function buildingsAround(terrain, scenery, centre, ground, reachM) {
+export function buildingsAround(terrain, scenery, centre, heightAt, spot, reachM) {
   if (!terrain) return [];
-  const known = terrain.buildings.near(centre, reachM)
+  const point = toDcs(centre, spot), close = ({ x, y }) => Math.hypot(x - point.x, y - point.y) < reachM;
+  const known = terrain.buildings.near(point, reachM)
     .map(building => ({ ...building, heightM: supposedHeightM(scenery, building.lengthM, building.widthM), shelter: false }));
-  const close = ({ x, y }) => Math.hypot(x - centre.x, y - centre.y) < reachM;
-  const shelters = terrain.airfields.flatMap(({ stands }) => sheltersOf(stands.filter(stand => stand.sheltered && close(stand))));
-  const free = shelters.filter(shelter => terrain.buildings.near(shelter, 0).length === 0);
-  return [...known, ...free].map(({ x, y, headingDeg, lengthM, widthM, heightM, shelter }) => {
-    const place = toView(centre, { x, y }), onTable = Math.max(Math.abs(place.x), Math.abs(place.z)) < TABLE_M / 2;
-    return { ...place, y: ground.heightAt(place.x, place.z), turn: headingDeg * RADIANS, lengthM, widthM, heightM, shelter, onTable };
+  return [...known, ...freeShelters(terrain).filter(close)].map(({ x, y, headingDeg, lengthM, widthM, heightM, shelter }) => {
+    const place = toView(centre, { x, y });
+    return { ...place, y: heightAt(place.x, place.z), turn: headingDeg * RADIANS, lengthM, widthM, heightM, shelter };
   });
+}
+
+const sheltersIn = new WeakMap();
+
+/** The shelters of all the airfields where the map has no building, worked out once: two stands are under one roof wherever one looks. */
+function freeShelters(terrain) {
+  if (!sheltersIn.has(terrain)) {
+    sheltersIn.set(terrain, terrain.airfields.flatMap(({ stands }) => sheltersOf(stands.filter(({ sheltered }) => sheltered)))
+      .filter(shelter => terrain.buildings.near(shelter, 0).length === 0));
+  }
+  return sheltersIn.get(terrain);
 }
 
 /** Shelters are not on the map: they are worked out from the stands under them, by twos when they touch. */
