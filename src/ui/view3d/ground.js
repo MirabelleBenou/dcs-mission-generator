@@ -146,12 +146,6 @@ export class Ground {
     return under.length ? [Math.min(...under.map(({ low }) => low)), Math.max(...under.map(({ high }) => high))] : [0, 0];
   }
 
-  /** The height of the highest point of the table above the lowest. */
-  get reliefM() {
-    const [low, high] = this.range;
-    return high - low;
-  }
-
   /** How much the ground rises to the east and to the south, metre for metre. */
   slopeAt(x, z) {
     const reach = 3, rise = (dx, dz) => (this.heightAt(x + dx, z + dz) - this.heightAt(x - dx, z - dz)) / (2 * reach);

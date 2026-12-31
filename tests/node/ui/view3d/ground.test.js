@@ -28,7 +28,8 @@ test('the ground has the heights of the relief, above the lowest point of the ta
   const ground = new Ground(heightSource({ centre, relief: reliefOf(slope), terrain: null }));
   assert.equal(ground.quality, 'fine');
   near(ground.baseM, 500 - 150 - 75, 0.01);
-  near(ground.reliefM, 450, 0.01);
+  near(ground.range[0], 0, 0.01);
+  near(ground.range[1], 450, 0.01);
   for (const [x, z] of [[0, 0], [-1400, 900], [710, -333], [3000, 0], [-6000, 5000]]) {
     near(ground.heightAt(x, z) + ground.baseM, slope(toDcs(centre, { x, z })), 0.05);
   }
@@ -44,7 +45,7 @@ test('without tiles the altitudes of the terrain file do, and the view says so; 
   assert.equal(rough.baseM, 420);
   const flat = new Ground(heightSource({ centre, relief: null, terrain: null }));
   assert.equal(flat.quality, 'flat');
-  assert.equal(flat.reliefM, 0);
+  assert.deepEqual(flat.range, [0, 0]);
 });
 
 test('a hole in the tiles is the sea, unless the terrain file knows a ground there', () => {
