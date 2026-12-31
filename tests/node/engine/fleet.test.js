@@ -6,6 +6,9 @@ import { check } from '../../../src/core/checks.js';
 import { groupById, groups } from '../../../src/core/views.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { fleetsOf, isOpenSea } from '../../../src/engine/fleet.js';
+import { createRandom } from '../../../src/engine/random.js';
+import { trainingFrom } from '../../../src/engine/training.js';
+import { writeBriefing } from '../../../src/export/briefing.js';
 import { THEATRE, blank, contents, orderWith, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
 
@@ -129,4 +132,22 @@ test('what can be asked for follows the side, the year and the aircraft', () => 
 test(`the order refuses a ship that is not one, on ${THEATRE}`, () => {
   const { result } = play(orderOf([{ ...HINDS, ship: 'Tarawa' }], 'bad'), terrain, blank());
   assert.deepEqual(result.refused[0].params, { field: 'players.flights.ship' });
+});
+
+test('a training keeps the ship that the flights leave from', () => {
+  const { after } = play(orderOf([HINDS], 'school'), terrain, blank()), [was] = shipsIn(after);
+  const { state, refused } = trainingFrom(after, { terrain, tables, around: 'twin', random: createRandom('chance') });
+  assert.ok(state, JSON.stringify(refused));
+  const [fleet, ...more] = shipsIn(state);
+  assert.deepEqual([more.length, fleet.x, fleet.y], [0, was.x, was.y]);
+  pilotsIn(state).forEach(({ route }) => assert.deepEqual([route[0].padUnitId, route.at(-1).padUnitId],
+    [fleet.units[0].id, fleet.units[0].id]));
+});
+
+test('the briefing of its side tells the ship, where it is and who guards it', () => {
+  const { after } = play(orderOf([HINDS], 'told'), terrain, blank());
+  const { sections } = writeBriefing(after, { lang: 'fr', side: 'blue' });
+  const said = sections.flatMap(({ lines }) => lines.map(({ text }) => text)).join(' ').replace(/\s/g, ' ');
+  assert.match(said, /LHA-1 Tarawa est au départ/);
+  assert.match(said, /repêcher les équipages/);
 });

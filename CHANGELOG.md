@@ -13,6 +13,25 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+Leaving from a ship:
+
+- The base of a flight, in the order, has three buttons: airfields, ships, pads. The ships of the mission come first, with the places
+  left for this aircraft; then **a ship that the draw puts**: the carrier or the amphibious ship of the year and of the side, alone or
+  with its escort, with or without a rescue helicopter. The draw puts it at sea, 15 km at least from the coast, behind the front line,
+  out of reach of the defences, 20 to 80 km from the objective for helicopters and 80 to 250 km for planes, and it sails to and fro
+  along the coast for the whole session. The briefing tells it, it goes away at the next draw unless it is locked, and a training keeps
+  it. When there is no such ship that year, or no such sea, the mission is drawn from an airfield and says why.
+- A pad of the mission can be the base of a flight of helicopters.
+- **The plan of the deck**: a flight that starts from a ship has the button « Plan » too, for the ten decks that DCS Airfield Charts has
+  drawn. The bow is up; a touch gives a numbered place to an aircraft; a place without a number is where DCS puts the next ones.
+- With the tool of the flights and an aircraft that goes on ships, those that take it stand out on the map, with the places left.
+- **What DCS did with decks** (31 December 2026) is in the tables. A Mi-24P was never put on an Essex, on a Type 071, nor on any of the
+  nineteen pads of frigates and other ships: it is refused there, by hand and in a draw, and the checks say it of a mission that was
+  opened. A helicopter that nobody tried on a ship can be put there, with a line in the checks; the draw does not do it by itself.
+- The places of a deck are counted as DCS was seen to use them, helicopters and planes apart: six Mi-24P at least on a Tarawa, where the
+  page counted four aircraft of any sort. Their numbers are not the same places either: both sorts now have their own. A number that
+  a deck does not have for a type is said by the checks.
+
 Choosing a stand on the plan of the airfield:
 
 - A flight that starts on a parking has a button « Plan » for its airfield and for each aircraft. The plan, from DCS Airfield Charts,
