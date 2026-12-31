@@ -1,25 +1,21 @@
-/** Four arrows that move the view, around the compass: a touch goes a step further, and as long as one holds, it goes on. */
+/** Four arrows that move the view: a touch goes a step further, and as long as one holds, it goes on. */
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button } from '../kit.js';
 import { ARROWS } from './hands.js';
 
-const HOLD_MS = 260, STEP_PX = 110, STEP_MS = 220;
+const HOLD_MS = 260;
 const PLACES = { up: 'ArrowUp', left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown' };
 
 /**
- * @param {import('./stage.js').Stage} stage @param {HTMLElement} middle  what stands between the arrows @param {boolean} disabled
+ * @param {import('./stage.js').Stage} stage @param {boolean} disabled
  * @returns {HTMLElement}
  */
-export function padOf(stage, middle, disabled) {
+export function padOf(stage, disabled) {
   const arrow = place => {
     const way = ARROWS[PLACES[place]], name = `view3d.${place}`;
     let hold = 0;
-    const step = () => {
-      const { camera } = stage, [dx, dy] = way;
-      camera.settle();
-      stage.go(() => camera.slide(dx * STEP_PX, dy * STEP_PX), STEP_MS);
-    };
+    const step = () => stage.step(way);
     const release = () => {
       clearTimeout(hold);
       stage.glide(null);
@@ -36,6 +32,6 @@ export function padOf(stage, middle, disabled) {
     element.addEventListener('contextmenu', event => event.preventDefault());
     return element;
   };
-  return el('div', { class: 'mg-3d-pad', role: 'group', 'aria-label': t('view3d.pad') }, arrow('up'), arrow('left'), middle, arrow('right'),
-    arrow('down'));
+  return el('div', { class: 'mg-3d-pad', role: 'group', 'aria-label': t('view3d.pad') }, arrow('up'), arrow('left'), arrow('down'),
+    arrow('right'));
 }

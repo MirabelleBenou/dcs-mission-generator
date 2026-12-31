@@ -1,10 +1,10 @@
 /**
  * Where the view is looked at from: around the table, or from a unit. No DOM: the clock and the size of the picture are given.
  */
-import { AROUND_M, AROUND_STEP_M, TABLE_M } from './ground.js';
+import { AROUND_M, TABLE_M } from './ground.js';
 import { footOf } from './units.js';
 import {
-  RADIANS, add, between, clamp, cross, length, looking, minus, mix, multiply, perspective, times, towards, unit,
+  RADIANS, add, between, clamp, cross, dot, length, looking, minus, mix, multiply, perspective, times, towards, unit,
 } from './vectors.js';
 
 const HALF_M = TABLE_M / 2;
@@ -15,13 +15,13 @@ export const EYE_OVER_UNIT_M = 3;
 export const NARROW_PX = 620;
 
 const CLEAR_AIR_M = 2800;                      // beyond, on the ground, what is seen melts into the haze
-/** How far off the table one may slide, as long as the next one is on its way. */
-export const AHEAD_M = 1000;
-const CLOSE = 0.6 * TABLE_M;                   // from nearer than that, one looks at a part of the table, not at the whole of it
-const STRAYED_M = { close: 700, wide: 350 };   // from the middle of the table, or from where it was last looked at whole
+const FURTHEST_M = 100000;                     // from where the view was opened: beyond, the device counts too coarsely
 const LEAST_DOWN = 0.05, MOST_SHARE = 2.5;     // a finger near the horizon holds the ground no further than that many times the middle
 const LEVEL_SHARE = 0.5;                       // of the distance of the eye, over which it takes the height of the ground it slides over
 const LEAST_FREE = 0.25;                       // of the height of the picture, whatever the words cover
+const NEAREST_M = 22, FURTHEST_EYE_M = TABLE_M * 3.2;
+const ALMOST_ALL = 0.92;                       // of how far the eye is to see the last corner of the board
+const ALMOST_M = 0.002, TRIES = 5;             // how close to the finger the ground that it holds is brought, and in how many times
 
 /**
  * @typedef {'table' | 'unit'} Mode
@@ -38,6 +38,7 @@ const LEAST_FREE = 0.25;                       // of the height of the picture, 
  * @property {number} stretch    how much the heights are exaggerated
  * @property {number} width @property {number} height
  * @property {number} lift       how far above the middle of the picture one looks, in pixels
+ * @property {[number, number]} table  x and z of the middle of the ground that is shown: it goes with the eye
  */
 
 export class Camera {
@@ -49,13 +50,27 @@ export class Camera {
     this.mode = 'table';
     this.unit = null;                          // the ViewUnit that the other mode is about
     this.width = this.height = 1;
-    this.aside = 0;
-    this.orbit = { x: 0, z: 0, rise: 0, over: 0, heading: 0, tilt: 0.7, distanceM: TABLE_M, lift: 0 };
-    this.slid = { x: 0, z: 0 };                // how far the hand has slid it since the table is where it is
+    this.aside = this.lift = 0;                // from the middle of the picture to the middle of what the words leave of it, in pixels
+    this.orbit = { x: 0, z: 0, y: ground.heightAt(0, 0), over: 0, heading: 0, tilt: 0.7, distanceM: TABLE_M };
+    this.byHand = false;                       // a hand has moved or touched what is seen since the eye went somewhere by itself
+    this.held = null;                          // the point of the ground that a hand holds, at its height
     this.look = { heading: 0, above: 0, fovDeg: 52 };
     this.wantedStretch = this.stretch = 1;
     this.journey = null;
     this.frame = null;
+  }
+
+  /**
+   * The words leave another part of the picture: what one looks at is in its middle. What was shown comes along; but once a hand has been
+   * there, the ground stays where that hand left it.
+   * @returns {boolean}  is another picture needed?
+   */
+  leave(lift, aside = 0) {
+    if (Math.abs(lift - this.lift) < 1 && aside === this.aside) return false;
+    const before = this.middle, change = () => Object.assign(this, { lift, aside });
+    if (this.byHand && this.mode === 'table' && !this.journey) this.holding(before, change, before);
+    else change();
+    return true;
   }
 
   /** @param {number} width @param {number} height @param {number} [aside]  how far to the right of the middle one looks, in pixels */
@@ -83,9 +98,9 @@ export class Camera {
   }
 
   fromAbove() {
-    const { x, z, rise, heading, tilt, distanceM, lift } = this.orbit, target = [x, (this.ground.heightAt(x, z) + rise) * this.stretch, z];
+    const { x, y, z, heading, tilt, distanceM } = this.orbit, target = [x, y * this.stretch, z];
     const eye = this.overGround(minus(target, times(towards(heading, -tilt), distanceM)), 2);
-    return { eye, target, fovDeg: this.tableFovDeg, outdoors: 0, hazeM: CLEAR_AIR_M, lift };
+    return { eye, target, fovDeg: this.tableFovDeg, outdoors: 0, hazeM: CLEAR_AIR_M, lift: this.lift };
   }
 
   fromUnit() {
@@ -102,16 +117,23 @@ export class Camera {
 
   /** Works out the picture of this instant. @param {number} now  milliseconds @returns {Frame} */
   compute(now) {
-    let pose = this.pose();
-    if (this.journey) pose = this.travel(now);
-    const { width, height } = this, way = minus(pose.target, pose.eye), distanceM = length(way), direction = unit(way);
-    const tangent = Math.tan(pose.fovDeg * RADIANS / 2), right = unit(cross(direction, [0, 1, 0]));
+    const pose = this.journey ? this.travel(now) : this.pose(), { width, height, orbit, ground } = this;
+    const { distanceM, direction, right, up, tangent, focalPx } = this.sightOf(pose);
+    const table = pose.outdoors === 0 ? [pose.target[0], pose.target[2]] : [orbit.x, orbit.z];
     const near = pose.outdoors === 0 ? Math.max(0.5, distanceM * 0.03) : 0.4;
     const far = (pose.outdoors > 0 ? AROUND_M : 4 * TABLE_M) + distanceM;
-    this.frame = { ...pose, width, height, distanceM, direction, right, up: cross(right, direction), tangent, stretch: this.stretch,
-      focalPx: height / 2 / tangent, matrix: multiply(perspective(tangent, width / height, near, far, 2 * this.aside / width,
-        2 * pose.lift / height), looking(pose.eye, direction)) };
+    [ground.table.x, ground.table.z] = table;
+    const matrix = multiply(perspective(tangent, width / height, near, far, 2 * this.aside / width, 2 * pose.lift / height),
+      looking(pose.eye, direction));
+    this.frame = { ...pose, width, height, distanceM, direction, right, up, tangent, stretch: this.stretch, table, focalPx, matrix };
     return this.frame;
+  }
+
+  /** Which way a pose looks, and how large it sees. */
+  sightOf({ eye, target, fovDeg }) {
+    const way = minus(target, eye), direction = unit(way), right = unit(cross(direction, [0, 1, 0]));
+    const tangent = Math.tan(fovDeg * RADIANS / 2);
+    return { distanceM: length(way), direction, right, up: cross(right, direction), tangent, focalPx: this.height / 2 / tangent };
   }
 
   travel(now) {
@@ -126,6 +148,7 @@ export class Camera {
   /** Changes something, and goes there in a moment. @param {() => void} change @param {number} now @param {number} [ms] */
   go(change, now, ms = 650) {
     const from = this.journey ? this.frame : this.pose(), { stretch } = this;
+    this.journey = null;
     change();
     this.journey = this.calm() ? null : { from, start: now, ms, stretch };
     if (!this.journey) this.stretch = this.wantedStretch;
@@ -139,13 +162,20 @@ export class Camera {
 
   // ---- where it may go
 
-  /** The whole table, set for the shape of the picture. */
+  /** The whole table around what one looks at, with its board: as large as fits in what the words leave of the picture. */
   seeAll() {
-    const { width, height } = this, narrow = width < NARROW_PX;
-    const far = Math.max(2.62, (narrow ? 1.17 : 1.27) * height / width / Math.tan(this.tableFovDeg * RADIANS / 2));
-    this.mode = 'table';
-    this.orbit = { x: narrow ? -0.05 * BOARD_M : 0, z: BOARD_M * (narrow ? 0.31 : 1.28 / far), rise: 0, over: 0,
-      distanceM: BOARD_M * far, tilt: narrow ? 1.02 : 0.76, heading: narrow ? -0.1 : -0.38, lift: 0 };
+    const { width, height, lift, orbit, ground } = this, narrow = width < NARROW_PX;
+    Object.assign(orbit, { y: ground.heightAt(orbit.x, orbit.z), over: 0, tilt: narrow ? 1.02 : 0.76, heading: narrow ? -0.1 : -0.38 });
+    Object.assign(this, { mode: 'table', byHand: false });
+    const { direction, right, up, focalPx } = this.sightOf({ eye: [0, 0, 0], target: towards(orbit.heading, -orbit.tilt),
+      fovDeg: this.tableFovDeg });
+    const across = width / 2 - Math.abs(this.aside), down = Math.max(LEAST_FREE * height, height / 2 - Math.abs(lift));
+    // how far the eye is for a corner to come to the edge
+    const distances = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([east, south]) => {
+      const corner = [east * BOARD_M, 0, south * BOARD_M], [aside, over] = [dot(corner, right), dot(corner, up)].map(Math.abs);
+      return focalPx * Math.max(aside / across, over / down) - dot(corner, direction);
+    });
+    orbit.distanceM = clamp(ALMOST_ALL * Math.max(...distances), NEAREST_M, FURTHEST_EYE_M);
   }
 
   /**
@@ -163,20 +193,33 @@ export class Camera {
     const { width, height } = this, tilt = clamp(this.orbit.tilt, 0.45, 0.8);
     // the ground is seen at an angle: less high than wide
     const free = Math.min(1, width / height, Math.max(LEAST_FREE, 1 - (top + bottom) / height) * 0.9 / Math.sin(tilt));
-    this.orbit = { x, z, rise: over, over, heading: this.orbit.heading, tilt, lift: (bottom - top) / 2,
-      distanceM: clamp(reach * 1.1 / Math.tan(this.tableFovDeg * RADIANS / 2) / free, 30, TABLE_M * 2.6) };
+    Object.assign(this, { lift: (bottom - top) / 2, byHand: false });
+    this.orbit = { x, z, y: this.ground.heightAt(x, z) + over, over, heading: this.orbit.heading, tilt,
+      distanceM: clamp(reach * 1.1 / Math.tan(this.tableFovDeg * RADIANS / 2) / free, 30, FURTHEST_EYE_M) };
+  }
+
+  /** A point of the ground, from as far as now. */
+  seeSpot(x, z) {
+    Object.assign(this, { mode: 'table', byHand: false });
+    Object.assign(this.orbit, { x, z, y: this.ground.heightAt(x, z), over: 0 });
+  }
+
+  /** The table waits under the unit from which one looks. */
+  seeFrom() {
+    const { x, y, z, groundY } = this.unit;
+    Object.assign(this.orbit, { x, z, y, over: y - groundY });
   }
 
   seeFromUnit() {
     const { turn, y, groundY } = this.unit;
     this.mode = 'unit';
+    this.seeFrom();
     this.wantedStretch = 1;
     this.look = { heading: turn, above: -0.1 - Math.atan((y - groundY) / 4000), fovDeg: this.width < this.height ? 62 : 50 };
   }
 
   seeTable() {
-    const { unit: from } = this, rise = from && from.y - from.groundY;
-    if (from) Object.assign(this.orbit, { x: from.x, z: from.z, rise, over: rise });
+    if (this.unit) this.seeFrom();
     this.mode = 'table';
   }
 
@@ -188,6 +231,7 @@ export class Camera {
   // ---- by hand, in pixels
 
   turn(dx, dy) {
+    this.byHand = true;
     if (this.mode === 'unit') {
       this.look.heading -= dx / this.frame.focalPx;
       this.look.above = clamp(this.look.above + dy / this.frame.focalPx, -1.3, 0.9);
@@ -197,77 +241,85 @@ export class Camera {
     }
   }
 
+  /** A hand takes the ground that is under this pixel, or what is at the height of the middle where there is none. */
+  grab(at) {
+    this.byHand = true;
+    const { eye, target, stretch } = this.frame, way = this.ray(at), metres = this.hitGround(way);
+    const [x, y, z] = metres < Infinity ? add(eye, times(way, metres)) : this.onLevel(this.frame, at, target[1]);
+    this.held = { x, y: y / stretch, z, farM: Math.hypot(x - eye[0], y - eye[1], z - eye[2]) };
+  }
+
+  /** What the hand holds comes under this pixel: the eye goes along, and takes the height of the ground it slides over little by little. */
+  carry(at) {
+    if (this.mode !== 'table' || !this.held) return;
+    const { orbit, ground } = this, { x, z } = orbit;
+    this.bringUnder(at);
+    const level = ground.heightAt(orbit.x, orbit.z) + orbit.over, gone = Math.hypot(orbit.x - x, orbit.z - z);
+    orbit.y = mix(level, orbit.y, Math.exp(-gone / (LEVEL_SHARE * orbit.distanceM)));
+    this.bringUnder(at);
+  }
+
+  /** The eye keeps its height. In more than one time, as it goes over a hill when it must. */
+  bringUnder(at) {
+    const { orbit, held, stretch } = this;
+    for (let i = 0; i < TRIES; i++) {
+      const pose = this.fromAbove(), [x, , z] = this.onLevel({ ...pose, ...this.sightOf(pose) }, at, held.y * stretch, held.farM);
+      const [east, south] = [held.x - x, held.z - z];
+      orbit.x = clamp(orbit.x + east, -FURTHEST_M, FURTHEST_M);
+      orbit.z = clamp(orbit.z + south, -FURTHEST_M, FURTHEST_M);
+      if (Math.hypot(east, south) < ALMOST_M) return;
+    }
+  }
+
+  /** Holds the ground under a pixel while something changes, then brings it under another. */
+  holding(from, change, to) {
+    const { held } = this;
+    if (!this.journey) this.compute(0);                      // the last picture may be older than the last step
+    this.grab(from);
+    change();
+    this.carry(to);
+    this.held = held;
+  }
+
   /**
    * The ground goes along with the hand: what was under it stays there.
    * @param {number} dx @param {number} dy @param {[number, number]} [at]  the pixel where the hand is now
    */
   slide(dx, dy, at = this.middle) {
-    if (this.mode !== 'table') return this.turn(dx, dy);
-    const from = this.onLevel([at[0] - dx, at[1] - dy]), to = this.onLevel(at);
-    return this.slideBy(from[0] - to[0], from[2] - to[2]);
-  }
-
-  /** By metres, to the east and to the south. The eye takes the height of the ground little by little: it does not jump at each bump. */
-  slideBy(east, south) {
-    const { orbit, ground, slid } = this, { x, z } = orbit, most = HALF_M + AHEAD_M, before = ground.heightAt(x, z);
-    orbit.x = clamp(x + east, -most, most);
-    orbit.z = clamp(z + south, -most, most);
-    slid.x += orbit.x - x;
-    slid.z += orbit.z - z;
-    const kept = Math.exp(-Math.hypot(east, south) / (LEVEL_SHARE * orbit.distanceM));
-    orbit.rise = orbit.over + (orbit.rise - orbit.over + before - ground.heightAt(orbit.x, orbit.z)) * kept;
+    if (this.mode !== 'table') this.turn(dx, dy);
+    else this.holding([at[0] - dx, at[1] - dy], () => {}, at);
   }
 
   /** The pixel of what one looks at. */
   get middle() {
-    const { width, height, aside, orbit } = this;
-    return [width / 2 + aside, height / 2 - orbit.lift];
+    const { width, height, aside, lift } = this;
+    return [width / 2 + aside, height / 2 - lift];
   }
 
-  /** The point under a pixel, at the height of what one looks at. */
-  onLevel(at) {
-    const { eye, target, distanceM } = this.frame, way = this.ray(at), down = Math.min(way[1], -LEAST_DOWN);
-    return add(eye, times(way, Math.min((target[1] - eye[1]) / down, MOST_SHARE * distanceM)));
+  /** The point under a pixel at a height, from a pose and its sight; near the horizon, not much further than what a hand took there. */
+  onLevel(sight, at, y, farM = 0) {
+    const { eye, distanceM } = sight, way = this.ray(at, sight), most = Math.max(MOST_SHARE * distanceM, 2 * farM);
+    const metres = Math.abs(way[1]) < LEAST_DOWN && !farM ? most : (y - eye[1]) / way[1];
+    return add(eye, times(way, metres > 0 ? Math.min(metres, most) : most));
   }
 
-  /**
-   * Has one slid so far that the table should come along? Then how far to the east and to the south its middle goes. From close, it comes
-   * under what one looks at; from afar, one goes on seeing it as before.
-   * @returns {{ x: number, z: number } | null}
-   */
-  strayed() {
-    const { orbit, slid } = this, close = orbit.distanceM < CLOSE, by = close ? orbit : slid;
-    if (this.mode !== 'table' || (!slid.x && !slid.z)) return null;
-    if (Math.max(Math.abs(by.x), Math.abs(by.z)) < STRAYED_M[close ? 'close' : 'wide']) return null;
-    // on the same points of the grids, the ground has the same heights
-    const [x, z] = [by.x, by.z].map(metres => Math.round(metres / AROUND_STEP_M) * AROUND_STEP_M);
-    return { x, z };
-  }
-
-  /**
-   * Another table takes the place of this one, under an eye that does not move.
-   * @param {import('./ground.js').Ground} ground @param {number[]} by  where the middle of the old one is in the frame of the new one
-   */
-  changeTable(ground, by) {
-    const { orbit, journey, stretch } = this, up = [by[0], by[1] * stretch, by[2]];
-    this.ground = ground;
-    orbit.x += by[0];
-    orbit.z += by[2];
-    this.slid = { x: this.slid.x + by[0], z: this.slid.z + by[2] };
-    if (journey) journey.from = { ...journey.from, eye: add(journey.from.eye, up), target: add(journey.from.target, up) };
-  }
-
-  /** @param {number} factor  under 1, closer @param {[number, number]} [at]  the pixel that stays where it is */
+  /** @param {number} factor  under 1, closer @param {[number, number]} [at]  when one comes closer, the pixel that stays where it is */
   zoom(factor, at) {
     if (this.mode === 'unit') this.look.fovDeg = clamp(this.look.fovDeg * factor, 6, 75);
-    else {
-      const { orbit } = this, distanceM = clamp(orbit.distanceM * factor, 22, TABLE_M * 2.8), closer = 1 - distanceM / orbit.distanceM;
-      orbit.distanceM = distanceM;
-      const way = at && closer > 0 ? this.ray(at) : null, metres = way ? this.hitGround(way) : Infinity;
-      if (metres === Infinity) return;
-      orbit.x += (this.frame.eye[0] + way[0] * metres - orbit.x) * closer;
-      orbit.z += (this.frame.eye[2] + way[2] * metres - orbit.z) * closer;
-    }
+    else if (at && factor < 1) this.holding(at, () => this.come(factor), at);
+    else this.come(factor);
+  }
+
+  come(factor) {
+    this.byHand = true;
+    this.orbit.distanceM = clamp(this.orbit.distanceM * factor, NEAREST_M, FURTHEST_EYE_M);
+  }
+
+  /** Two fingers: the ground that was between them stays there. @param {number} factor @param {[number, number]} at */
+  pinch(factor, at) {
+    if (this.mode === 'unit') return void this.zoom(factor);
+    this.come(factor);
+    this.carry(at);
   }
 
   // ---- between the picture and the ground
@@ -278,14 +330,14 @@ export class Camera {
     return [(row(0) / ahead + 1) * width / 2, (1 - row(1) / ahead) * height / 2, ahead];
   }
 
-  /** The direction of a pixel. */
-  ray([px, py]) {
-    const { width, height, focalPx, direction, right, up, lift } = this.frame;
+  /** The direction of a pixel, in this picture or from another pose. */
+  ray([px, py], { focalPx, direction, right, up, lift } = this.frame) {
+    const { width, height } = this;
     return unit(add(direction, add(times(right, (px - width / 2 - this.aside) / focalPx), times(up, (height / 2 - lift - py) / focalPx))));
   }
 
   hitGround(way) {
-    const { ground, stretch, frame } = this, reach = this.mode === 'table' ? ground.table : ground.around;
+    const { ground, stretch, frame } = this, reach = this.mode === 'table' ? ground.table : null;
     return ground.hit(frame.eye, way, 4 * TABLE_M, stretch, reach);
   }
 

@@ -51,7 +51,10 @@ export function editingBar(app, tools) {
   let last = [];
   const render = () => {
     element.hidden = mode() !== 'edit' || !app.session;
-    if (element.hidden) return;
+    if (element.hidden) {
+      last = [];                                             // what the view in 3D lends it is elsewhere meanwhile
+      return;
+    }
     const open = isOpen(FOLD, true), tool = inHand(), { selection, many, store } = app.session, { options } = app.session.tool.get();
     const shown = [app.session, tool, open, language(), selection.get(), many.get(), store.state, app.view3d,
       tool.wording?.(options)];

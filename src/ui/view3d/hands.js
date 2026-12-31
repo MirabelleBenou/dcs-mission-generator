@@ -7,17 +7,25 @@ import { clamp } from './vectors.js';
 
 const STILL_PX = 7;                            // a finger that moved less than that is a tap
 const WHEEL_REST_MS = 160;
-const TURN_PX = 24, SLIDE_PX = 48;
+const TURN_PX = 24;
 /** Where the ground goes when one goes there. */
 export const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const KEY_ZOOMS = { '+': 0.86, '=': 0.86, '-': 1.16 };
 
+/** Where a finger is, in pixels of the canvas; the corner that stays when a coarser picture is shown larger is the lower left one. */
+export function placeOn(canvas, { clientX, clientY }) {
+  const { left, bottom } = canvas.getBoundingClientRect();
+  return [clientX - left, clientY - bottom + canvas.clientHeight];
+}
+
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {{ camera: () => import('./camera.js').Camera | null, redraw: () => void, glide: (way: number[] | null) => void,
+ *   step: (way: number[]) => void,
  *   tap: (at: [number, number]) => void, hold: (at: [number, number]) => Drag | null, hover: (at: [number, number]) => void,
  *   keys?: HTMLElement }} parts  `keys`: what hears the keyboard, when it is not the canvas alone
- *   `glide`: goes on that way, until it is told null; `hold`: what a finger that comes down there takes along, null when it turns the view
+ *   `glide`: goes on that way, until it is told null; `step`: goes a step further;
+ *   `hold`: what a finger that comes down there takes along, null when it turns the view
  * @returns {Hands}
  *
  * @typedef {{ move: (at: [number, number], finger: boolean) => void, end: () => void, cancel: () => void }} Drag  `finger`: not a mouse
@@ -29,14 +37,11 @@ const KEY_ZOOMS = { '+': 0.86, '=': 0.86, '-': 1.16 };
  * @property {() => boolean} drop      what is held goes back to where it was; false when nothing had moved
  * @property {() => void} stop
  */
-export function listenToHands(canvas, { camera, redraw, glide, tap, hold, hover, keys = canvas }) {
+export function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, hover, keys = canvas }) {
   const fingers = new Map(), hands = { busy: false, stop: () => clearTimeout(rest) };
-  let moved = 0, pinch = null, rest = 0, held = null;
+  let moved = 0, pinch = null, rest = 0, held = null, sliding = null;
 
-  const placeOf = ({ clientX, clientY }) => {
-    const { left, top } = canvas.getBoundingClientRect();
-    return [clientX - left, clientY - top];
-  };
+  const placeOf = event => placeOn(canvas, event);
   const start = () => {
     hands.busy = true;
     camera().settle();
@@ -51,11 +56,18 @@ export function listenToHands(canvas, { camera, redraw, glide, tap, hold, hover,
   const followPinch = () => {
     const before = pinch;
     pinch = pinchNow();
-    camera().zoom(before.apart / pinch.apart, pinch.middle);
-    camera().slide(pinch.middle[0] - before.middle[0], pinch.middle[1] - before.middle[1], pinch.middle);
+    camera().pinch(before.apart / pinch.apart, pinch.middle);
+    if (camera().mode === 'unit') camera().turn(pinch.middle[0] - before.middle[0], pinch.middle[1] - before.middle[1]);
+  };
+  /** From here on, what is under the hand goes with it. Asked of the eye as it is now: it may have moved since the last picture. */
+  const grab = at => {
+    camera().compute(performance.now());
+    camera().grab(at);
   };
   hands.follow = () => {
     if (pinch?.late && fingers.size > 1) followPinch();
+    if (sliding) camera().carry(sliding);
+    sliding = null;
     if (!held?.late) return;
     held.late = false;
     held.drag.move(held.at, held.finger);
@@ -85,9 +97,14 @@ export function listenToHands(canvas, { camera, redraw, glide, tap, hold, hover,
     if (!fingers.size) moved = 0;
     fingers.set(event.pointerId, { at: placeOf(event), slides: event.button > 0 || event.shiftKey });
     start();
-    if (fingers.size < 2) return;
+    sliding = null;
+    if (fingers.size < 2) {
+      if (fingers.get(event.pointerId).slides) grab(placeOf(event));
+      return;
+    }
     moved = Infinity;
     pinch = pinchNow();
+    grab(pinch.middle);
   });
 
   listen('pointermove', event => {
@@ -100,7 +117,8 @@ export function listenToHands(canvas, { camera, redraw, glide, tap, hold, hover,
       if (!held.moving && moved <= STILL_PX) return;
       Object.assign(held, { at, moving: true, late: true });
     } else if (fingers.size > 1) pinch.late = true;
-    else if ((finger.slides || moved > STILL_PX) && !finger.holds) camera()[finger.slides ? 'slide' : 'turn'](dx, dy, at);
+    else if (finger.slides && camera().mode === 'table') sliding = at;
+    else if ((finger.slides || moved > STILL_PX) && !finger.holds) camera().turn(dx, dy);
     redraw();
   });
 
@@ -108,7 +126,9 @@ export function listenToHands(canvas, { camera, redraw, glide, tap, hold, hover,
     listen(name, event => {
       const finger = fingers.get(event.pointerId);
       hands.follow();
-      if (!fingers.delete(event.pointerId) || fingers.size) return;
+      if (!fingers.delete(event.pointerId)) return;
+      for (const other of fingers.values()) other.holds = true;         // two fingers never leave at once: the last one turns nothing
+      if (fingers.size) return;
       hands.busy = false;
       if (name === 'pointercancel') hands.drop();
       if (held?.moving) held.drag.end();
@@ -135,9 +155,9 @@ export function listenToHands(canvas, { camera, redraw, glide, tap, hold, hover,
     const { key, shiftKey, ctrlKey, metaKey, altKey, repeat } = event;
     if (ctrlKey || metaKey || altKey || !(key in ARROWS || key in KEY_ZOOMS)) return;
     event.preventDefault();
+    if (key in ARROWS && !shiftKey) return repeat ? glide(ARROWS[key]) : step(ARROWS[key]);
     camera().settle();
-    if (key in ARROWS && !shiftKey && repeat) return glide(ARROWS[key]);
-    if (key in ARROWS) camera()[shiftKey ? 'turn' : 'slide'](...ARROWS[key].map(way => way * (shiftKey ? TURN_PX : SLIDE_PX)));
+    if (key in ARROWS) camera().turn(...ARROWS[key].map(way => way * TURN_PX));
     else camera().zoom(KEY_ZOOMS[key]);
     redraw();
   }, keys);

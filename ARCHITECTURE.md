@@ -516,7 +516,7 @@ Those of the flights are in `src/core/flight-checks.js`. `RUNWAY_SHORT` (`base`,
 |---|---|
 | `src/main.js` | the lists of panels, tools, starts, outputs and commands on the map: **the only file where a part is plugged in** |
 | `src/ui/session.js` | `app.session`: what the map and the panels share about the open mission (below) |
-| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'offer', 'terrain', 'view'; nothing during a gesture. `view3d`, `setView3d(open)`: the view in 3D lies over the map |
+| `src/ui/app.js` | what the parts share: `app.store`, `app.session`, `app.work` (`{ id, fileName, intel, side }`: what is known of the open work and is not in the mission), `app.terrain`, `openMission(store, work)`, `closeMission()`, `setWork(changes)`, `setTerrain(terrain)`, `show(view)`, `onChange(fn)`: 'mission', 'state', 'selection', 'tool', 'offer', 'terrain', 'view'; nothing during a gesture. `view3d`, `in3d`, `setView3d(lent)`: the view in 3D lies over the map, and what it lends the panel and the bar |
 | `src/ui/shell.js` | the frame: tabs, panel, foot, commands on the map |
 | `src/ui/kit.js` | the bricks: button, card, section, text, number, slider, choice, list, window, confirmation, message. The `body` of a section may be a function: it is called when the section first opens |
 | `src/ui/i18n.js` | `t('key', { n })` |
@@ -585,23 +585,32 @@ The tools: `'choose'`, `'unit'`, `'template'`, `'building'`, `'target'`, `'fligh
 
 **The view in 3D** — `src/ui/view3d/`. It lies over the map and shows three kilometres around the chosen thing, or around the middle of the map: the relief of DCS, the map that is shown, the buildings, the units. When what is chosen is not on its table, it goes there. WebGL 2, without a library; no picture is drawn while nothing moves, and closing it gives the context back.
 
-*One logic, two views.* The view changes the mission by the gestures, the tools and the bar of the map, and adds only the point of the ground that is under the finger (`view.pointAt`): `edit.js` gives it to `createGestures` of `src/ui/map/gestures.js`, which runs the operation, says the refusals and makes one step of undo, and to `tapGround`, which is the tool in hand. What decides of a move belongs there, never here. `app.view3d` says that the view is open: the bar then keeps the tools that have `in3d`, without what only the map shows (routes, bases, several groups), and the map waits for the end of a gesture to be drawn. The mode is that of the map: in « Read », a drag turns the view. What is dragged past the end of the table stays on its edge, `view3d.edge` says so beside the hand, and once it is put down the table and the eye go after it.
+*One logic, two views.* The view changes the mission by the gestures, the tools and the bar of the map, and adds only the point of the ground that is under the finger (`view.pointAt`): `edit.js` gives it to `createGestures` of `src/ui/map/gestures.js`, which runs the operation, says the refusals and makes one step of undo, and to `tapGround`, which is the tool in hand. What decides of a move belongs there, never here. `app.view3d` says that the view is open: the bar then keeps the tools that have `in3d`, without what only the map shows (routes, bases, several groups), and the map waits for the end of a gesture to be drawn. The mode is that of the map: in « Read », a drag turns the view. What is dragged past the end of the table stays on its edge, `view3d.edge` says so beside the hand, and once it is put down the eye goes after it, and the table with the eye.
 
-*The ground goes on.* `camera.strayed()` says when a hand has slid far enough; the view then gathers the next table (`bring`) while one goes on sliding on this one, in pieces of 8 ms (`breath.js`), has its meshes and its picture made ahead (`renderer.prepare`), and puts it under an eye that does not move (`changeTable`): its centre is a whole number of steps of the grids away, so that the same points have the same heights. Nothing is changed under a gesture. While something moves on a slow device, `stage.js` asks for fewer pixels, and the renderer for less detail (`quick`); only the parts of the table that are in sight are drawn, and the shadows of what does not move are kept.
+*The ground stays, the table goes.* The frame of the view is fixed for as long as it is open: x and z are metres from where it was opened (`place.centre`), and only the camera moves. The ground is made of pieces of 750 m (`Place` in `place.js`), each with its heights, its picture, its buildings, its trees and its meshes. `place.follow` is told at each picture where the table is: it asks for the pieces that are going to be needed, 250 m around and one kilometre ahead, works on them 8 ms at a time (`breath.js`), and lets go of those that are far behind. What comes is added and changes nothing of what is there, neither the eye nor the heights: a piece takes its slopes from the points beyond its edges, and its picture goes a little beyond them, so that no seam shows. Where no piece is yet, the country in large steps is drawn; it is asked for again every 2.5 km.
+
+The table is a square of that ground around what one looks at: `camera.compute` puts it there (`ground.table`), the shaders cut the ground along it and leave out the things beyond it (`uTable`), and its sides are written again at each picture (`sideNumbers`). What counts is what is on it: `ground.table.holds`.
+
+*What a hand holds stays under it.* `camera.grab(pixel)` takes a point of the ground, `camera.carry(pixel)` brings it under another pixel, whatever the relief: fingers, mouse and arrows all go by there. `camera.lift` is the middle of what the words and the bar leave of the picture: one turns and comes closer around it, and the table is there. When a bar grows, `camera.leave` moves that middle; once a hand has been there (`byHand`), the ground stays where it is.
+
+*Little lies over it.* The view lends the page two live elements (`app.in3d`): the line of facts, that the panel of the group takes in, and the button that looks from the unit, that the editing bar takes in. While the panel shows that line, the view has no card of its own.
+
+While something moves on a slow device, `stage.js` asks for fewer pixels, and the renderer for less detail (`quick`); only the pieces that are in sight are drawn, and the shadows of what does not move are kept.
 
 | file | what it holds |
 |---|---|
 | `command.js`, `view.js` | the command on the map; the view: what it follows, what is done in it |
 | `edit.js`, `handles.js` | what one changes in it, with the gestures and the tools of the map; the handle that turns, the place that is offered |
-| `place.js` | what does not move: gathers the ground, its map, its buildings, its woods, and says what is lacking |
-| `ground.js`, `buildings.js`, `trees.js`, `units.js` | each of them in the frame of the view: x east, y up, z south, metres from its centre; pure |
+| `place.js` | what does not move: gathers the ground, its map, its buildings, its woods, piece by piece ahead of the table, and says what is lacking |
+| `ground.js`, `buildings.js`, `trees.js`, `units.js` | each of them in the frame of the view: x east, y up, z south, metres from where it was opened; pure |
 | `sight.js` | is a unit in sight, and what hides it; pure |
 | `camera.js`, `vectors.js` | around the table, from a unit; pure |
 | `shape.js`, `models-ground.js`, `models-air.js` | the brush, and the volumes made with it; pure |
 | `picture.js`, `board.js` | the canvases that lie on the table and around it |
 | `stage.js` | the canvas, what draws on it, the eye and the hands, and when a picture is drawn: the window of the templates uses it too |
 | `renderer.js`, `meshes.js`, `shaders.js`, `gpu.js` | one picture: what is drawn, from which numbers, by which programs, through WebGL |
-| `hands.js`, `pad.js`, `labels.js`, `card.js` | the finger, the mouse and the keys; the arrows on the screen; the names; the words |
+| `hands.js`, `pad.js`, `labels.js`, `card.js`, `notes.js` | the finger, the mouse and the keys; the arrows on the screen; the names; the line of what is chosen and the scale; what is said for a moment, then kept under an « i » |
+| `commands.js`, `landmark.js` | the buttons in the corner; where one goes when nothing is chosen |
 | `breath.js` | long work in short pieces |
 
 `rp_ground.js` gives it `reliefAround(centre, sideM)`, the altitudes of the relief tiles, and `pictureOfGround(centre, sideM, sizePx)`, the map that is shown as a picture with the north of DCS up; both answer null without a network. The view then takes `terrain.altitudeM`, or a flat ground, and says so.

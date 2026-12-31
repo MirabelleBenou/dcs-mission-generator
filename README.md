@@ -21,7 +21,7 @@
 
 The **mission editor** and generator for DCS World: take the `.miz` back, and what you did not touch comes out as it was. It works entirely in the browser — **online for those who don't want to download**, or as **one offline HTML file** for each map with its terrain. Nothing is installed and your missions are never uploaded.
 
-> **A young tool.** The missions of its first version open and play in DCS World 2.9.32; the flights that work together, the tasks of the AI, the full weather, the drawings, the loadouts composed in the page and the map of the briefing have not been seen in the game yet, nothing on Cold War Germany or the Caucasus has been flown, and nobody has flown a mission from the cockpit. Keep a copy of your mission before you replace it.
+> **A young tool.** Its missions open and play in DCS World 2.9.32, on Syria, Cold War Germany and the Caucasus. Seen there: planes that leave from a carrier and land on it, eighteen of the nineteen tasks of the AI that were tried, columns that keep to their roads, the wind and the fog as they were set, and the DCS editor that opens and saves them. Known not to work yet: bombing a runway drops nothing, a column can be some minutes late, and the rescue helicopter leaves its station after a turn. Nobody has flown a mission from the cockpit, and the maps without their ground have not been tried in the game. Keep a copy of your mission before you replace it.
 
 Developed with the help of Claude AI (I'm not a dev!)
 
