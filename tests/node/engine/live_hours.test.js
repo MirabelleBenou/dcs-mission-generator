@@ -2,25 +2,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check } from '../../../src/core/checks.js';
-import { distance } from '../../../src/core/geo.js';
+import { distance, pathLength } from '../../../src/core/geo.js';
+import { fromMiddle } from '../../../src/core/session.js';
 import { createStore } from '../../../src/core/store.js';
 import { teamOf } from '../../../src/core/team.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { baseOperations, basesFor, closestFit } from '../../../src/ui/bases.js';
-import { apply, inSlot, orderWith, play, tables } from './mission_kit.js';
-import { syria } from './syria.js';
+import { apply, firstMission, inSlot, orderWith, play, tables } from './mission_kit.js';
+import { terrain } from './theatre.js';
 
 const byAi = (type, role) => ({ type, count: 2, crew: 'ai', role });
 const HINDS = { type: 'Mi-24P', count: 4 };
 const FLIGHTS = [HINDS, byAi('F-4E-45MC', 'strike'), byAi('Mirage-F1CE', 'cap')];
-const order = orderWith({ seed: 'W1', period: 'coldWar', sessionMin: 90, players: { flights: FLIGHTS } });
 const [MAIN, ATTACK, COVER] = ['flight1', 'flight2', 'flight3'];
-const { after: drawn } = play(order, syria);
+/** The engines of four Mi-24P, as DCS showed them. */
+const ENGINES_S = 13 * 60;
+/** What a point 2 km aside takes of a helicopter, and a little more. */
+const TO_SPARE_S = 90;
+/** The first mission whose helicopters have that time to spare on the ground: many leave as soon as their engines are ready. */
+const { order, after: drawn } = firstMission((i) => (
+  orderWith({ seed: i ? `W1x${i}` : 'W1', period: 'coldWar', sessionMin: 90, players: { flights: FLIGHTS } })), terrain,
+({ after }) => memberIn(after, MAIN).takeOffS - ENGINES_S >= TO_SPARE_S);
 
-const open = (state = drawn) => createStore(state, { terrain: syria, tables });
-const flightIn = (state, slot) => inSlot(state, slot)[0];
-const memberIn = (state, slot) => teamOf(state, groups(state)).members.find(({ group }) => group.id === flightIn(state, slot).id);
+const open = (state = drawn) => createStore(state, { terrain, tables });
+function flightIn(state, slot) { return inSlot(state, slot)[0]; }
+function memberIn(state, slot) { return teamOf(state, groups(state)).members.find(({ group }) => group.id === flightIn(state, slot).id); }
 const hoursIn = (state, slot) => {
   const { startS, takeOffS, onStationS, untilS, gapS } = memberIn(state, slot);
   return { startS, takeOffS, onStationS, untilS, gapS };
@@ -32,8 +39,15 @@ function does(store, slot, op, input) {
   assert.ok(result.ok, `${op}: ${JSON.stringify(result.error)}`);
   return result;
 }
-const byKm = (index, north, east) => ({ route }) => (
-  { index, to: { x: route[index].x + north * 1000, y: route[index].y + east * 1000 } });
+/** Puts a point so many kilometres aside, on the side where that makes the way the longest. */
+const aside = (index, km) => ({ route }) => {
+  const { x, y } = route[index], bearings = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4);
+  const places = bearings.map((a) => ({ x: x + km * 1000 * Math.cos(a), y: y + km * 1000 * Math.sin(a) }));
+  const wayBy = (place) => pathLength(route.with(index, place));
+  return { index, to: places.reduce((longest, place) => (wayBy(place) > wayBy(longest) ? place : longest)) };
+};
+/** The points before which a flight waits: on the ground, and until the end of its racetrack for one that has one. */
+const waitsOf = (state, slot) => (slot === COVER ? [1, memberIn(state, slot).key + 1] : [1]);
 
 /** The whole team ten minutes later, as the screen does it: one of them starts later, and H is put at his hour. */
 function putBack(store) {
@@ -50,12 +64,10 @@ function assertFlown({ name, route }, waitsBefore) {
     assert.ok(isWait ? took >= needed - 2 : Math.abs(took - needed) <= 2, `${name}, leg ${i + 1}: ${took} s for ${needed}`);
   });
 }
-/** The engines of four Mi-24P, as DCS showed them. */
-const ENGINES_S = 13 * 60;
 
 test('a flight of a team keeps its hour over the objective, and leaves the sooner for a longer way', () => {
   const store = open(), before = hoursIn(drawn, ATTACK);
-  does(store, ATTACK, 'move_waypoint', byKm(1, 30, 20));
+  does(store, ATTACK, 'move_waypoint', aside(1, 36));
   const now = hoursIn(store.state, ATTACK), flight = flightIn(store.state, ATTACK);
   assert.equal(now.onStationS, before.onStationS);
   assert.ok(now.takeOffS < before.takeOffS - 120, `${before.takeOffS} then ${now.takeOffS}`);
@@ -91,14 +103,14 @@ for (const [name, [op, input]] of Object.entries(GESTURES)) {
 
 test('one that cannot leave soon enough is late, by as much as is said; the others may be put back with it', () => {
   const store = open(), planned = hoursIn(drawn, MAIN).onStationS;
-  does(store, MAIN, 'move_waypoint', byKm(1, 40, 10));
+  does(store, MAIN, 'move_waypoint', aside(1, 41));
   const late = memberIn(store.state, MAIN), team = teamOf(store.state, groups(store.state));
   assert.ok(late.gapS > 300 && late.isMain && !late.isOld);
   assert.equal(late.onStationS, planned + late.gapS);
   assert.equal(late.atS, late.onStationS);
   assert.equal(team.atS, planned, 'H is still what the others were set by');
   assert.equal(late.takeOffS, ENGINES_S, 'it leaves as soon as its engines are ready');
-  const found = check(store.state, { terrain: syria, tables }).find(({ code }) => code === 'LATE_FOR_TEAM').params.found;
+  const found = check(store.state, { terrain, tables }).find(({ code }) => code === 'LATE_FOR_TEAM').params.found;
   assert.deepEqual(found.map(({ why, minutes }) => [why, minutes]), [['late', Math.round(late.gapS / 60)]]);
 
   const { byS } = store.run(found[0].fix.op, found[0].fix.input, 'fix');
@@ -112,7 +124,7 @@ test('one that cannot leave soon enough is late, by as much as is said; the othe
       assert.deepEqual([gapS, onStationS], [0, was.onStationS + byS], slot);
       assert.ok(Math.abs(untilS - was.untilS - byS) <= 1, `${slot} stays as long as before`);
     }
-    assertFlown(flightIn(store.state, slot), slot === COVER ? [1, 2] : [1]);
+    assertFlown(flightIn(store.state, slot), waitsOf(store.state, slot));
   }
   store.undo();
   store.undo();
@@ -131,7 +143,9 @@ test('a base from which it cannot be there in time is given all the same, and th
     assertFlown(flightIn(store.state, MAIN), [1]);
     if (gapS >= 60) late++;
   }
-  assert.ok(bases.length > 20 && late > 10, `${late} of ${bases.length}`);
+  // more than 20 bases, 10 of them too far, where the map has the airfields for it
+  const least = Math.min(20, terrain.airfields.length / 3);
+  assert.ok(bases.length > least && late > least / 2, `${late} of ${bases.length}`);
 });
 
 test('what is proposed instead of a base is never that one, and one that the flight can have', () => {
@@ -148,7 +162,7 @@ test('the hour asked for the first point is the one that it has, however soon', 
   let asked = 0;
   const team = [HINDS, byAi('Mirage-F1CE', 'cap'), byAi('F-4E-45MC', 'strike'), byAi('F-16C_50', 'sead')];
   for (const [seed, genre, sessionMin] of [['C2', 'interdiction', 120], ['C7', 'airDefence', 90]]) {
-    const { after } = play(orderWith({ seed, genre, period: 'modern', sessionMin, players: { flights: team } }), syria);
+    const { after } = play(orderWith({ seed, genre, period: 'modern', sessionMin, players: { flights: team } }), terrain);
     for (const { group, crew } of teamOf(after, groups(after)).members.filter((member) => member.crew === 'ai')) {
       for (let etaS = 60; etaS < group.route[1].etaS - 30; etaS += 60) {
         const store = open(after), { ok } = store.run('set_waypoint', { groupId: group.id, index: 1, etaS }, 'user');
@@ -170,8 +184,8 @@ test('an hour fixed at any point of a route, the landing too, is still there aft
     let { state } = store;
     for (const seed of ['W1a', 'W1b', 'W1c']) {
       const flights = [MAIN, ATTACK, COVER].map((slot, i) => ({ ...FLIGHTS[i], groupId: flightIn(state, slot).id }));
-      const { operations } = draw({ ...order, seed, players: { flights } }, { terrain: syria, state, tables, tries: {} });
-      state = apply(state, operations, syria);
+      const { operations } = draw({ ...order, seed, players: { flights } }, { terrain, state, tables, tries: {} });
+      state = apply(state, operations, terrain);
       const { etaS, timeLocked } = flightIn(state, MAIN).route[index];
       assert.deepEqual([etaS, timeLocked], [his, true], `point ${index}, ${seed}`);
     }
@@ -180,8 +194,9 @@ test('an hour fixed at any point of a route, the landing too, is still there aft
 
 test('brought back near its first way, a late flight is on time again', () => {
   const store = open();
-  does(store, MAIN, 'move_waypoint', byKm(1, 40, 10));
-  does(store, MAIN, 'move_waypoint', byKm(1, -40, -10));
+  const { x, y } = flightIn(drawn, MAIN).route[1];
+  does(store, MAIN, 'move_waypoint', aside(1, 41));
+  does(store, MAIN, 'move_waypoint', { index: 1, to: { x, y } });
   assert.deepEqual(hoursIn(store.state, MAIN), hoursIn(drawn, MAIN));
 });
 
@@ -193,20 +208,21 @@ test('an hour that somebody fixed holds, and the departure goes with it', () => 
   assert.ok(waitS >= 600, `it waits ${waitS} s on the ground`);
   does(store, MAIN, 'set_waypoint', { index: over, etaS: his });
   assert.deepEqual([hoursIn(store.state, MAIN).onStationS, hoursIn(store.state, MAIN).gapS], [his, 300]);
-  does(store, MAIN, 'move_waypoint', byKm(1, 8, 8));
+  does(store, MAIN, 'move_waypoint', aside(1, 11));
   const { route } = flightIn(store.state, MAIN);
   assert.equal(route[over].etaS, his);
   assert.ok(Math.abs(route[over].speedKmh - 180) < 2, 'the leg to it is flown as before');
   assertFlown(flightIn(store.state, MAIN), [1]);
-  // much too soon for a helicopter: it holds all the same, and the checks say so
-  const soon = planned - waitS - 100;
+  // much too soon for a helicopter: it holds all the same, and the checks say so. The core takes what is flown at less than 400 km/h
+  const legS = distance(route[over - 1], route[over]) / 1000 / 180 * 3600, now = hoursIn(store.state, MAIN);
+  const soon = Math.round(now.onStationS - (now.takeOffS - ENGINES_S) - legS + legS * 180 / 350);
   does(store, MAIN, 'set_waypoint', { index: over, etaS: soon });
-  const found = check(store.state, { terrain: syria, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').params.found[0];
+  const found = check(store.state, { terrain, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').params.found[0];
   assert.equal(flightIn(store.state, MAIN).route[over].etaS, soon);
   assert.equal(hoursIn(store.state, MAIN).takeOffS, ENGINES_S, 'it leaves as soon as it can');
   assert.equal(found.index, over);
   assert.ok(store.run(found.fix.op, found.fix.input, 'fix').ok);
-  assert.equal(check(store.state, { terrain: syria, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').state, 'good');
+  assert.equal(check(store.state, { terrain, tables }).find(({ code }) => code === 'TOO_FAST_FOR_HOUR').state, 'good');
 });
 
 test('a flight may start after the hour that the draw had given to its first point', () => {
@@ -216,7 +232,7 @@ test('a flight may start after the hour that the draw had given to its first poi
     const { takeOffS, onStationS, gapS } = hoursIn(store.state, slot);
     assert.ok(takeOffS >= startS + 600 && onStationS > takeOffS && gapS > 0, `${slot}: ${takeOffS} ${onStationS} ${gapS}`);
     assert.equal(flightIn(store.state, slot).route[0].etaS, startS);
-    assertFlown(flightIn(store.state, slot), slot === COVER ? [1, 2] : [1]);
+    assertFlown(flightIn(store.state, slot), waitsOf(store.state, slot));
   }
 });
 
@@ -235,11 +251,11 @@ test('sooner than its first point allowed, an hour makes the flight leave sooner
 
 test('a patrol keeps its racetrack until the same hour, wherever that is', () => {
   const store = open();
-  does(store, COVER, 'move_waypoint', byKm(1, 10, 0));
+  does(store, COVER, 'move_waypoint', aside(1, 10));
   const { untilS, gapS } = hoursIn(store.state, COVER);
   assert.equal(untilS, hoursIn(drawn, COVER).untilS);
   assert.ok(gapS < 60, `${gapS} s: it had no time to spare`);
-  assertFlown(flightIn(store.state, COVER), [1, 2]);
+  assertFlown(flightIn(store.state, COVER), waitsOf(store.state, COVER));
 });
 
 test('one that no longer goes over the objective has no hour there', () => {
@@ -249,10 +265,13 @@ test('one that no longer goes over the objective has no hour there', () => {
 });
 
 test('alone, a flight keeps its departure, and its arrival moves', () => {
-  const alone = play({ ...order, genre: 'airDefence', players: { flights: [HINDS] } }, syria).after, store = open(alone);
-  const [was] = inSlot(alone, MAIN), leaves = ({ route: [start, first] }) => first.etaS - distance(start, first) / first.speedKmh * 3.6;
+  const alone = play({ ...order, genre: 'airDefence', players: { flights: [HINDS] } }, terrain).after, store = open(alone);
+  const [was] = inSlot(alone, MAIN), leaves = ({ route }) => {
+    const [start, first] = fromMiddle(route); // as the draw and the cards count it
+    return first.etaS - distance(start, first) / first.speedKmh * 3.6;
+  };
   assert.equal(was.route[1].timeLocked, true);
-  does(store, MAIN, 'move_waypoint', byKm(1, -20, 7));
+  does(store, MAIN, 'move_waypoint', aside(1, 21));
   const now = flightIn(store.state, MAIN);
   assert.ok(Math.abs(leaves(now) - leaves(was)) <= 5, `${leaves(was)} then ${leaves(now)}`);
   assert.ok(Math.abs(now.route.at(-1).etaS - was.route.at(-1).etaS) > 60);
@@ -272,8 +291,8 @@ test('from another base, the route stays that of the draw, its hour too, and bot
   assert.ok(takeOffS >= 900);
   assertFlown(flightIn(store.state, ATTACK), [1]);
   const flights = order.players.flights.map((flight, i) => ({ ...flight, groupId: flightIn(store.state, `flight${i + 1}`).id }));
-  const { operations } = draw({ ...order, seed: 'W2', players: { flights } }, { terrain: syria, state: store.state, tables, tries: {} });
-  const next = apply(store.state, operations, syria);
+  const { operations } = draw({ ...order, seed: 'W2', players: { flights } }, { terrain, state: store.state, tables, tries: {} });
+  const next = apply(store.state, operations, terrain);
   assert.equal(flightIn(next, ATTACK).route[0].airbaseId, chosen);
   assert.equal(memberIn(next, ATTACK).isOld, false);
   assert.equal(memberIn(next, ATTACK).gapS, 0, 'they are all set together again');
@@ -287,14 +306,14 @@ test('a flight that comes back to its new base still has the route of the draw, 
   does(store, ATTACK, 'set_waypoint', { index, type: 'land', airbaseId });
   const flights = order.players.flights.map((flight, i) => ({ ...flight, groupId: flightIn(store.state, `flight${i + 1}`).id }));
   const { operations, refused } = draw({ ...order, seed: 'W3', players: { flights } },
-    { terrain: syria, state: store.state, tables, tries: {} });
+    { terrain, state: store.state, tables, tries: {} });
   assert.ok(!refused.some(({ code }) => code === 'ROUTE_KEPT'), 'its way is drawn again');
-  const next = flightIn(apply(store.state, operations, syria), ATTACK);
+  const next = flightIn(apply(store.state, operations, terrain), ATTACK);
   assert.deepEqual([next.route[0].airbaseId, next.route.at(-1).airbaseId], [airbaseId, airbaseId]);
 });
 
 test('whoever puts by batch counts his hours himself', () => {
   const store = open(), { route } = flightIn(drawn, ATTACK);
-  does(store, ATTACK, 'move_waypoint', (flight) => ({ ...byKm(1, 30, 20)(flight), touch: false }));
+  does(store, ATTACK, 'move_waypoint', (flight) => ({ ...aside(1, 36)(flight), touch: false }));
   assert.equal(flightIn(store.state, ATTACK).route[1].etaS, route[1].etaS);
 });

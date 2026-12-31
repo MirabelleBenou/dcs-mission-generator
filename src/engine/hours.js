@@ -149,10 +149,21 @@ function hoursBy(flights, { sessionMin, notBeforeS }, isCounted) {
   };
   const readyS = (f) => (f.opensS ?? 0) + startUpS(f) + flyingS(f, 0, f.route.key);
   const goesByH = (f) => !f.fixed && !ledOf(f)?.fixed && !(servedBy(f) && hasOwnHour(servedBy(f)));
-  const soonestS = Math.max(notBeforeS, ...flights.filter((f) => goesByH(f) && isCounted(f)).map((f) => readyS(f) - comesS(f, 0)));
-  const atS = Math.max(Math.ceil(soonestS / 60) * 60, hourOfTheirsS(flights, goesByH));
+  const theirsS = hourOfTheirsS(flights, goesByH);
+  /**
+   * Nobody moves the hour of an author: one that waits on station is there a little later than usual rather than have all the others come
+   * later than those that they are there for.
+   */
+  const waitsLess = (f) => {
+    if (!theirsS || !STATION[f.part] || !goesByH(f)) return false;
+    const served = servedBy(f), latestS = theirsS - STATION[f.part].before.short * 60;
+    return readyS(f) <= (served ? Math.min(latestS, servedS(served, theirsS) - LEAST_BEFORE_S) : latestS);
+  };
+  const setsH = (f) => goesByH(f) && isCounted(f) && !waitsLess(f);
+  const soonestS = Math.max(notBeforeS, ...flights.filter(setsH).map((f) => readyS(f) - comesS(f, 0)));
+  const atS = Math.max(Math.ceil(soonestS / 60) * 60, theirsS);
   const inPlaceS = (flight) => {
-    const usualS = goesByH(flight) ? comesS(flight, atS) : Math.max(readyS(flight), comesS(flight, atS));
+    const usualS = goesByH(flight) && !waitsLess(flight) ? comesS(flight, atS) : Math.max(readyS(flight), comesS(flight, atS));
     // hunters may have gone sooner: who holds the sky over them does so too, as far as it can
     const served = flight.part === 'cap' && servedBy(flight);
     if (served?.part === 'sead') return Math.min(usualS, Math.max(readyS(flight), inPlaceS(served) - LEAST_BEFORE_S));

@@ -76,6 +76,10 @@ export const HOT_START_MIN = { parkingHot: 5, groundHot: 2, runway: 1 };
 
 /** How much longer than its leg an aircraft may take before one says that it waits: roundings, and the turns that DCS counts. */
 const WAITS_FROM = 1.05;
+/** On a leg of an hour or more, engines that start are less than that share of it; no turn takes so long. */
+const NO_TURN_S = 45;
+/** Does a flight that has its hour wait before a leg? @param {number} tookS from hour to hour @param {number} fliesS at its speed */
+export const isWait = (tookS, fliesS) => tookS > fliesS * WAITS_FROM || tookS > fliesS + NO_TURN_S;
 const AIR_START = 'turningPoint';
 
 /**
@@ -90,7 +94,8 @@ const AIR_START = 'turningPoint';
 export function timesOf(route) {
   const speedAt = (i) => {
     const { speedKmh, timeLocked, speedLocked, etaS } = route[i], own = Math.max(1, speedKmh);
-    const isOfItsHour = timeLocked && !speedLocked && etaS - route[i - 1].etaS <= distance(route[i - 1], route[i]) * 3.6 / own * WAITS_FROM;
+    const isOfItsHour = timeLocked && !speedLocked
+      && !isWait(etaS - route[i - 1].etaS, distance(route[i - 1], route[i]) * 3.6 / own);
     return isOfItsHour ? Math.max(own, route[i + 1]?.speedKmh ?? 0) : own;
   };
   const points = fromMiddle(route), waits = { groundMin: 0, airMin: 0 };
@@ -98,7 +103,7 @@ export function timesOf(route) {
   points.slice(1).forEach((to, i) => {
     const secondsPerM = 3.6 / speedAt(i + 1), took = to.etaS - route[i].etaS, flies = distance(route[i], to) * secondsPerM;
     flownS += distance(points[i], to) * secondsPerM;
-    if (to.timeLocked && took > flies * WAITS_FROM) waits[i || route[0].type === AIR_START ? 'airMin' : 'groundMin'] += (took - flies) / 60;
+    if (to.timeLocked && isWait(took, flies)) waits[i || route[0].type === AIR_START ? 'airMin' : 'groundMin'] += (took - flies) / 60;
   });
   return { flownMin: Math.round(flownS / 60), groundMin: Math.round(waits.groundMin), airMin: Math.round(waits.airMin) };
 }

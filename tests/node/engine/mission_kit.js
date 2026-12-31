@@ -50,6 +50,19 @@ export function play(order, terrain, before = blank(), tries = {}) {
   return { result, before, after };
 }
 
+/**
+ * The first mission, in the order of the draws, that has the situation that a test starts from: { order, result, before, after }.
+ * @param {(i: number) => object} orderOf the order of each draw
+ * @param {(mission: object) => boolean} hasIt what the mission has as the test starts, and never what the test asks of it
+ */
+export function firstMission(orderOf, terrain, hasIt, among = 20) {
+  for (let i = 0; i < among; i++) {
+    const order = orderOf(i), mission = play(order, terrain);
+    if (mission.result.summary && hasIt(mission)) return { order, ...mission };
+  }
+  throw new Error('no mission of these has what the test starts from');
+}
+
 /** What every judge has against a mission that was drawn. */
 export const judged = (mission, order, result, terrain) => [judge, judgeGenre, judgeJoint, judgeCrews, judgeSupport, judgeFront]
   .flatMap((reads) => reads(mission, order, result, { terrain, tables }));

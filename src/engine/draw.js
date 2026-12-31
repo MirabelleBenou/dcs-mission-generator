@@ -445,9 +445,10 @@ function beyondFuel({ tables, state }, flights) {
     .map(({ type, lengthM, rangeM }) => ({ role: 'flight', code: 'BEYOND_FUEL', params: { type, lengthM, rangeM } }));
 }
 
-const APART_MIN = 3;
+/** H is a full minute, the first one when the others can be there: only more than that is too much. */
+const APART_S = 60;
 /** Who has the route of his author is not where the others count on him, by so much: nobody else can move his hours. */
-const keptApart = (flights) => flights.filter((f) => f.fixed?.isOver && Math.abs(f.hours?.apartS ?? 0) >= APART_MIN * 60)
+const keptApart = (flights) => flights.filter((f) => f.fixed?.isOver && Math.abs(f.hours?.apartS ?? 0) > APART_S)
   .map(({ type, hours }) => ({ role: 'flight', code: 'KEPT_APART', params: { type, minutes: Math.round(Math.abs(hours.apartS) / 60) } }));
 
 /** Whoever is to strike, and whose author sends him elsewhere: the draw has its own objective. */
