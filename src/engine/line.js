@@ -82,11 +82,12 @@ function readLine(front, red, terrain) {
     const square = squareOf(p);
     return { ...nearestOf(square.legs, p), isRed: square.isRed ?? isRedAt(p) };
   };
-  const isLand = (p) => !['water', 'outside'].includes(terrain.ground(p));
+  // the front of the Baltic counts far out, where the tiles of the map stop: Bornholm, or a carrier, have the coast behind it within reach
+  const counts = (p) => !['water', 'outside'].includes(terrain.ground(p)) || Boolean(terrain.isSeaBeyond?.(p));
   const places = legs.flatMap(({ ax, ay, dx, dy }) => {
     const count = Math.max(1, Math.round(Math.hypot(dx, dy) / SAMPLE_M));
     return Array.from({ length: count }, (_, k) => ({ x: ax + dx * k / count, y: ay + dy * k / count }));
-  }).filter(isLand);
+  }).filter(counts);
   // the line of another country than this terrain
   if (!places.length) return null;
   const byBase = new Map();
@@ -103,7 +104,7 @@ function readLine(front, red, terrain) {
       return isRed === (side === 'red') ? metres : -metres;
     },
     nearestTo: lookFrom,
-    /** All along it, but at sea and off the map. */
+    /** All along it, but at sea and off the map; and yet far out at sea, where the tiles of the map stop. */
     places,
     /** From a base to the nearest of these places. */
     landM: (base) => placesFrom(base)[0].awayM,

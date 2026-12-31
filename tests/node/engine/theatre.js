@@ -7,7 +7,7 @@ import { THEATRE, blank, tables } from './mission_kit.js';
 const FOLDER = 'data/terrain/';
 const { file } = JSON.parse(readFileSync(`${FOLDER}index.json`, 'utf8'))[THEATRE];
 
-export const terrain = await openTerrain(new Uint8Array(readFileSync(FOLDER + file)));
+export const terrain = await openTerrain(new Uint8Array(readFileSync(FOLDER + file)), tables);
 const standsOf = ({ id }, category, type) => standsFor({ state: blank(), terrain, tables }, id, category, type).length;
 /** The airfields where any flight of the tests finds its stands. */
 export const largeBases = terrain.airfields.filter((a) => a.runways.length && standsOf(a, 'helicopter', 'Mi-24P') >= 12

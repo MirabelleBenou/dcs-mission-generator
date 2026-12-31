@@ -3,6 +3,7 @@ import { Buildings } from './buildings.js';
 import { readTerrainFile } from './format.js';
 import { BlockGrid } from './grid.js';
 import { Roads } from './roads.js';
+import { SQUARES, readSquares } from './squares.js';
 import { byPieces, inSteps } from './steps.js';
 
 /** How far a horizon is looked for: beyond, on this map, a height hardly stands out. */
@@ -14,11 +15,12 @@ const STEEPEST_DEG = 90;
  * Opens a terrain file, in steps that let the page answer. Rejects with a TerrainFileError when it is not one, is cut short, damaged, or of
  * another version.
  * @param {Uint8Array} bytes
+ * @param {{ bareMaps: { seas: object } }} [tables]  with them, the open sea goes on where the tiles of the map stop
  * @returns {Promise<Terrain>}
  */
-export async function openTerrain(bytes) {
+export async function openTerrain(bytes, tables) {
   const file = await readTerrainFile(bytes);
-  return new Terrain(file, await inSteps(partsOf(file)));
+  return new Terrain(file, await inSteps(partsOf(file)), tables?.bareMaps.seas[file.header.theatre]);
 }
 
 /** What takes time in a file. */
@@ -42,13 +44,14 @@ class Terrain {
   #slope;
   #altitude;
   #free;
+  #sea;
 
-  constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns }) {
+  constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns }, sea) {
     const { header } = file;
     this.theatre = header.theatre;
     this.edition = header.edition;
     this.credits = header.credits;
-    this.sources = freeze(header.sources);
+    this.sources = freeze([...header.sources, ...(sea?.source ? [sea.source] : [])]);
     this.bounds = freeze(header.bounds);
     this.#ground = new BlockGrid(file.section('ground'));
     this.#slope = new BlockGrid(file.section('slope'));
@@ -56,6 +59,7 @@ class Terrain {
     this.groundClasses = freeze(file.section('ground').meta.classes);
     this.slopeStepsDeg = freeze(file.section('slope').meta.stepsDeg);
     this.#free = this.groundClasses.indexOf('free');
+    this.#sea = sea ? readSquares(sea) : null;
     Object.assign(this, { roads, buildings, railways, bridges, airfields, towns });
   }
 
@@ -66,7 +70,19 @@ class Terrain {
    */
   ground(point) {
     const value = this.#ground.at(point);
-    return value < 0 ? 'outside' : this.groundClasses[value];
+    if (value < 0) return 'outside';
+    return this.isSeaBeyond(point) ? 'water' : this.groundClasses[value];
+  }
+
+  /**
+   * Where the tiles of the map stop, its file says free ground whose slope nobody knows, even far out at sea. There, and only there, the
+   * coastline tells: 2 km and more from the coast it is the open sea, as flat as the sea of the file, and at 0.
+   * @param {{ x: number, y: number }} point
+   * @returns {boolean} is it a sea that only the coastline knows?
+   */
+  isSeaBeyond(point) {
+    return this.#sea !== null && this.#slope.at(point) === this.slopeStepsDeg.length && this.#ground.at(point) === this.#free
+      && this.#sea.at(point) === SQUARES.w;
   }
 
   /**
@@ -75,7 +91,7 @@ class Terrain {
    * @returns {number}
    */
   slopeDeg(point) {
-    return this.slopeStepsDeg[this.#slope.at(point)] ?? STEEPEST_DEG;
+    return this.slopeStepsDeg[this.isSeaBeyond(point) ? 0 : this.#slope.at(point)] ?? STEEPEST_DEG;
   }
 
   /**
@@ -84,7 +100,8 @@ class Terrain {
    * @returns {number | null} metres; null off the map, or where the relief is not known
    */
   altitudeM(point) {
-    return this.#onMap(point) ? orNull(this.#altitude.at(point.x, point.y)) : null;
+    if (!this.#onMap(point)) return null;
+    return this.isSeaBeyond(point) ? 0 : orNull(this.#altitude.at(point.x, point.y));
   }
 
   /**
@@ -92,7 +109,7 @@ class Terrain {
    * @param {{ x: number, y: number }} point
    * @param {number} headingDeg
    * @param {{ heightM?: number, reachM?: number }} [eye] the height of the eye above the ground, and how far it looks
-   * @returns {number | null} degrees, below 0 when the view plunges; null where altitudeM is
+   * @returns {number | null} degrees, below 0 when the view plunges; null off the map, or where the relief is not known
    */
   horizonDeg(point, headingDeg, { heightM = 10, reachM = HORIZON_REACH_M } = {}) {
     return this.#onMap(point) ? orNull(this.#altitude.horizonDeg(point, headingDeg, heightM, reachM)) : null;
@@ -104,7 +121,7 @@ class Terrain {
 
   /** The share of the ground that is free around a point, 0 to 1. @param {{ x: number, y: number }} point @param {number} radiusM */
   freeShare(point, radiusM) {
-    return this.#ground.share(point, radiusM, this.#free);
+    return this.isSeaBeyond(point) ? 0 : this.#ground.share(point, radiusM, this.#free);
   }
 }
 
