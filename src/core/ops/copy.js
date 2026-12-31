@@ -82,7 +82,7 @@ function copyGroup(ctx, state, id, by, nearbyM) {
   return { state: copyStocks(added, view.units, next.unit), id: next.group, unitIds, asideM };
 }
 
-/** The beacons of copied ships: on their own units, and on channels that no other ship has. */
+/** The beacons of copied ships: on their own units, and on channels that no other ship has, their data link on a frequency of its own. */
 function retuned(ctx, state, table, unitIds) {
   const copies = new Map(unitIds),
     taken = channelsTaken(state);
@@ -93,7 +93,11 @@ function retuned(ctx, state, table, unitIds) {
         unitId = copies.get(get(params, 'unitId'));
       if (!kind) return entry;
       let changes = unitId === undefined ? {} : { unitId };
-      if (kind === 'tacan' || kind === 'icls') {
+      if (kind === 'link4') {
+        const { link4 } = freeBeacons({ link4: { mhz: get(params, 'frequency') / 1e6 } }, taken);
+        taken.link4.push(link4.mhz);
+        changes = { ...changes, frequency: Math.round(link4.mhz * 1e6) };
+      } else if (kind === 'tacan' || kind === 'icls') {
         const { [kind]: said } = freeBeacons({ [kind]: { channel: get(params, 'channel') } }, taken);
         taken[kind].push(said.channel);
         const frequency = kind === 'tacan' && { frequency: tacanMhz(said.channel, get(params, 'modeChannel')) * 1e6 };

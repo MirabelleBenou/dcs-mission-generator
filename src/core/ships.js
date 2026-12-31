@@ -82,20 +82,24 @@ export function usualBeacons(tables, type) {
   };
 }
 
-const LAST_CHANNEL = { tacan: 126, icls: 20 };
+/** What each beacon is set on, from the first to the last: channels, and megahertz for the data link. */
+export const TUNED = { tacan: { by: 'channel', first: 1, last: 126 }, icls: { by: 'channel', first: 1, last: 20 },
+  link4: { by: 'mhz', first: 225, last: 399 } };
 
 /**
  * The beacons of a new ship, on channels that no other of the mission has: two carriers of one class would answer on the same one.
- * @param {{ tacan: number[], icls: number[] }} taken
+ * @param {{ tacan: number[], icls: number[], link4: number[] }} taken
  */
 export function freeBeacons(beacons, taken) {
-  const free = (kind, channel) => {
-    let next = channel;
-    while (taken[kind].includes(next) && next < channel + LAST_CHANNEL[kind]) next += 1;
-    return next > LAST_CHANNEL[kind] ? next - LAST_CHANNEL[kind] : next;
+  const free = (kind, wanted) => {
+    const { first, last } = TUNED[kind], count = last - first + 1;
+    const isFree = (value) => !taken[kind].some((other) => Math.abs(other - value) < 1);
+    // after the last one comes the first
+    const others = Array.from({ length: count - 1 }, (_, i) => first + (wanted - first + i + 1) % count);
+    return [wanted, ...others].find(isFree) ?? wanted;
   };
-  const set = (kind) => [kind, { ...beacons[kind], channel: free(kind, beacons[kind].channel) }];
-  return { ...beacons, ...Object.fromEntries(['tacan', 'icls'].filter((kind) => beacons[kind]).map(set)) };
+  const set = ([kind, { by }]) => [kind, { ...beacons[kind], [by]: free(kind, beacons[kind][by]) }];
+  return { ...beacons, ...Object.fromEntries(Object.entries(TUNED).filter(([kind]) => beacons[kind]).map(set)) };
 }
 
 /**

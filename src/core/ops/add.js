@@ -11,7 +11,7 @@ import { ON_ROAD } from '../kinds.js';
 import { withRoot } from '../state.js';
 import { defaultLivery } from '../liveries.js';
 import { hasDeck, requireApart, requireShip, shipInfo } from '../hulls.js';
-import { BEACONS, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, shipGroup, usualBeacons } from '../ships.js';
+import { BEACONS, TUNED, USUAL_SHIP_KMH, USUAL_SHIP_SPACING_M, freeBeacons, shipGroup, usualBeacons } from '../ships.js';
 import { groups, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
 import { AI_SKILLS, DEGREES, META, NAME, ORDERS, POINT, REFUSALS, SIDE, WAYPOINT, YES_NO, defineOp, fields } from './define.js';
@@ -94,11 +94,11 @@ export function addVehicles(ctx, state, input) {
   return { state: next, groupId: ids.group, unitIds: built.map((unit) => unit.id) };
 }
 
-/** The channels that the ships of the mission have already. */
+/** The channels that the ships of the mission have already, and the frequencies of their data links. */
 export function channelsTaken(state) {
   const tasks = groups(state).filter(({ category }) => category === 'ship').flatMap(({ id }) => tasksAt(state, id, 0)),
-    of = (job) => tasks.filter(({ task }) => task === job).map(({ params }) => params.channel);
-  return { tacan: of('tacan'), icls: of('icls') };
+    of = ([job, { by }]) => [job, tasks.filter(({ task }) => task === job).map(({ params }) => params[by])];
+  return Object.fromEntries(Object.entries(TUNED).map(of));
 }
 
 /** The beacons of new ships, each set as usual for its type, on channels that no other has. */
@@ -107,7 +107,7 @@ function beaconsOf(ctx, state, units) {
     tasks = [];
   for (const { id, type } of units) {
     const set = freeBeacons(usualBeacons(ctx.tables, type), taken);
-    for (const kind of ['tacan', 'icls']) if (set[kind]) taken[kind].push(set[kind].channel);
+    for (const [kind, { by }] of Object.entries(TUNED)) if (set[kind]) taken[kind].push(set[kind][by]);
     tasks.push(...Object.entries(set).map(([kind, said]) => BEACONS[kind](said, id)));
   }
   return tasks;
