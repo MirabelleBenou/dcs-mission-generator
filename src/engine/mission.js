@@ -25,7 +25,9 @@ export function readMission({ state, kept, last, heldSides, signals }, terrain, 
   const changedSites = new Set(all.filter((g) => g.meta && g.meta.touched).map(siteOf));
   const threats = all.filter((g) => g.side === enemy && !g.dead && g.category !== 'static')
     .map((g) => threatOf(g, Boolean(g.meta) && !changedSites.has(siteOf(g)), tables)).filter((t) => t.points > 0 || t.rangeM > 0);
-  const near = threats.map((t) => ({ ...circleOf(t), points: t.points }));
+  // ships that the author put at sea take nothing from what is left to place on the ground: the check of the budget counts them apart
+  const atSea = new Set(all.filter((g) => g.category === 'ship').map((g) => g.id));
+  const near = threats.filter((t) => !atSea.has(t.id)).map((t) => ({ ...circleOf(t), points: t.points }));
   return {
     groups: all,
     /** Every name that starts a site of ours, or could be taken for one. */

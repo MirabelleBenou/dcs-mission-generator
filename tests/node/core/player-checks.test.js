@@ -328,3 +328,13 @@ test('a check that nobody could make is never good, and says what lacked', async
   const without = states(store.state, { land: terrain, t: others });
   assert.deepEqual([without.TOO_MUCH_THREAT, without.TOO_RECENT, without.BAD_GROUND], ['noTable', 'noTable', 'good']);
 });
+
+test('the check of the budget counts the ships apart from what is ashore', () => {
+  const { does, said } = scene(handMadeTerrain()),
+    sea = { x: -340000, y: 0 };
+  does('add_flight', { ...HINDS, route: [{ pos: sea }] });
+  does('add_ships', { side: 'red', country: 'Russia', pos: sea, units: [{ type: 'MOSCOW' }] });
+  const [found] = said('TOO_MUCH_THREAT').params.found;
+  assert.deepEqual([found.why, found.points], ['atSea', 0]);
+  assert.ok(found.atSea > found.budget);
+});

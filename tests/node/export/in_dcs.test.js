@@ -53,7 +53,7 @@ test('the side that protects the objective does not find its own defence among t
   const m = twoSides(), enemyOf = task => task.match(/ENNEMI\n(.*)/)[1];
   m.objective({ group: m.vehicles('red', { x: GOAL.x + 200, y: GOAL.y }, ['Osa 9A33 ln']) });
   const taskAt = async intel => briefing(await given(m.state, { intel })).redTask;
-  assert.equal(enemyOf(await taskAt('known')), 'Aucune défense antiaérienne n’est signalée.');
+  assert.equal(enemyOf(await taskAt('known')), 'Aucune défense antiaérienne fixe n’est signalée.');
   assert.equal(enemyOf(await taskAt('none')), 'L’adversaire n’est pas renseigné.');
 });
 
