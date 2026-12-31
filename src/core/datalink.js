@@ -1,6 +1,6 @@
 /**
- * Link 16 of the F/A-18C and of the F-16C, written as the DCS editor writes it: without it, a mission that did not go through the editor
- * has none. Only what an operation made or changed is touched; the settings that a flight has already are kept.
+ * Link 16 of the F/A-18C and of the F-16C, and the number of those that serve them, written as the DCS editor writes it: without it, a
+ * mission that did not go through the editor has none. Only what an operation made or changed is touched; the settings that a flight has already are kept.
  */
 import { assign, fromJS, get, isTable, list, setIn } from './lua.js';
 import { indexOf } from './walk.js';
@@ -9,10 +9,16 @@ import { withRoot } from './state.js';
 const NUMBER_BASE = 0o200;
 const HORNET = { settings: { FF1_Channel: 2, FF2_Channel: 3, transmitPower: 0, VOCB_Channel: 5, VOCA_Channel: 4, AIC_Channel: 1 } };
 const VIPER = { settings: { transmitPower: 3, specialChannel: 1, fighterChannel: 1, missionChannel: 1 }, extra: { TDOA: true } };
-const LINKED = { 'FA-18C_hornet': HORNET, 'F-16C_50': VIPER };
+/** Those that serve the others have a number on it and a name to be read there, and no network of their own: read in real missions and in pydcs. */
+const NUMBER_ONLY = {};
+const LINKED = {
+  ...{ 'FA-18C_hornet': HORNET, 'F-16C_50': VIPER },
+  ...{ 'E-3A': NUMBER_ONLY, 'E-2C': NUMBER_ONLY, 'KC-135': NUMBER_ONLY, 'S-3B Tanker': NUMBER_ONLY },
+};
 
 const linkedUnits = (table) => list(get(table, 'units')).filter((unit) => Object.hasOwn(LINKED, get(unit, 'type')));
-const numberOf = (unit) => get(unit, 'AddPropAircraft', 'STN_L16');
+/** The number of an aircraft on Link 16, or undefined. */
+export const numberOf = (unit) => get(unit, 'AddPropAircraft', 'STN_L16');
 
 /** The number that the editor gives: 200 in octal, more the id of the unit; the next free one if somebody has it. */
 function freeNumber(unitId, taken) {
@@ -66,7 +72,7 @@ function linkedFlight(table, was, taken) {
       isNew = !old || get(old, 'type') !== get(unit, 'type'),
       isRenamed = !isNew && get(old, 'callsign', 'name') !== get(unit, 'callsign', 'name');
     // a file that never had a link keeps its units as they are
-    const hasLink = numberOf(unit) !== undefined && isTable(get(unit, 'datalinks'));
+    const hasLink = numberOf(unit) !== undefined && (kind === NUMBER_ONLY || isTable(get(unit, 'datalinks')));
     if (!isNew && !(hasLink && (isRenamed || isRegrouped))) return;
     let number = numberOf(unit);
     if (isNew) {
@@ -75,6 +81,10 @@ function linkedFlight(table, was, taken) {
     }
     const said = isNew || isRenamed ? voiceOf(unit) : {},
       props = assign(get(unit, 'AddPropAircraft') ?? fromJS({}), { STN_L16: number, ...said });
+    if (kind === NUMBER_ONLY) {
+      next = setIn(next, ['units', i + 1], assign(unit, { AddPropAircraft: props }));
+      return;
+    }
     const datalinks = isNew || isRegrouped ? linkOf(unit, kind, { mates, gone, isNew, isLead: i === 0 }) : get(unit, 'datalinks');
     next = setIn(next, ['units', i + 1], assign(unit, { AddPropAircraft: props, datalinks }));
   });

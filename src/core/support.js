@@ -8,13 +8,16 @@
  *   lengthM: number | null, altM: number, speedKmh: number }} Circuit  `index`: the point of the route where it begins; `loop`: no orbit,
  *   but a route that comes back to one of its points; `to` is null for a circle, and for a loop of more than two points
  * @typedef {{ kind: SupportKind, type: string, circuit: Circuit | null, mhz: number | null, modulation: 'AM' | 'FM', callsign: string,
- *   tacan: { channel: number, band: 'X' | 'Y', callsign?: string } | null, hasTacan: boolean, dataLink: boolean | null, immortal: boolean,
- *   invisible: boolean, escortIds: number[] }} Support  `dataLink`: null for a type that has none
+ *   tacan: { channel: number, band: 'X' | 'Y', callsign?: string } | null, hasTacan: boolean, dataLink: boolean | null,
+ *   linkNumber: string | null, immortal: boolean,
+ *   invisible: boolean, escortIds: number[] }} Support  `dataLink`: null for a type that has none;
+ *   `linkNumber`: that of Link 16, for a type that the DCS editor gives one
  */
 import { deedOf, entriesOf } from './entries.js';
 import { distance, headingTo } from './geo.js';
 import { KMH } from './kinds.js';
 import { get, list } from './lua.js';
+import { numberOf } from './datalink.js';
 import { countryHas, countryInfo, typeInfo } from './tables.js';
 import { clock, countriesOfSides, groups, tasksAt } from './views.js';
 import { indexOf } from './walk.js';
@@ -168,6 +171,7 @@ export function supportOf({ state, tables }, group) {
   const kind = supportKind(state, group);
   if (!kind) return null;
   const [{ type }] = group.units,
+    { table } = indexOf(state.docs.mission.root).groups.get(group.id),
     beacon = toldOf(state, group.id, 'ActivateBeacon'),
     link = toldOf(state, group.id, 'EPLRS'),
     called = get(beacon, 'callsign');
@@ -176,10 +180,11 @@ export function supportOf({ state, tables }, group) {
     type,
     circuit: circuitOf(state, group),
     mhz: group.frequencyMhz,
-    modulation: get(indexOf(state.docs.mission.root).groups.get(group.id).table, 'modulation') === 1 ? 'FM' : 'AM',
+    modulation: get(table, 'modulation') === 1 ? 'FM' : 'AM',
     callsign: calledAs(group),
     tacan: beacon && { channel: get(beacon, 'channel'), band: get(beacon, 'modeChannel'), ...(called && { callsign: called }) },
     hasTacan: hasTacan(tables, type),
+    linkNumber: numberOf(get(table, 'units', 1)) ?? null,
     dataLink: typeInfo(tables, 'plane', type)?.dataLink || link ? get(link, 'value') === true : null,
     immortal: group.orders.immortal === true,
     invisible: group.orders.invisible === true,

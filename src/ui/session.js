@@ -5,7 +5,7 @@
  * @typedef {{ kind: 'group' | 'unit' | 'target' | 'zone', id: number, point: number | null, alone: boolean }} Selection
  *   `point`: the place in `GroupView.route` of the chosen waypoint of a group, or null; `alone`: this group without the rest of its site
  *   (held.js says what is in hand)
- * @typedef {'choose' | 'unit' | 'template' | 'building' | 'target' | 'flight'} ToolName
+ * @typedef {'choose' | 'unit' | 'template' | 'building' | 'target' | 'flight' | 'support'} ToolName
  * @typedef {{ from: { x: number, y: number }, to: { x: number, y: number }, isTarget: boolean, take: () => void }} Offer  `take` puts the
  *   thing there
  *

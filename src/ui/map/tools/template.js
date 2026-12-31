@@ -13,6 +13,7 @@ import { templateById } from '../../panels/templates/shelf.js';
 import { openTemplates } from '../../panels/templates/window.js';
 import { countryOf, facing, inARowButton, put, setOption, sideField, tapText } from '../place.js';
 import { roadSpots } from '../room.js';
+import { takeSupport } from './support.js';
 
 const START = { side: 'red', template: null, level: 'normal', layout: 'A', rescue: true };
 const SAILS_M = 80000;                                     // two hours or so for a carrier, when the sea is open
@@ -100,5 +101,5 @@ function onRoad({ terrain }, column, { path, headM }) {
 export function chooseTemplate(app, asked = {}) {
   const { side, template, level, layout, sideByHand } = { ...now(app), ...asked };
   const onChoose = chosen => app.session.tool.set('template', chosen);
-  openTemplates({ template, level, layout, side, sideByHand, year: yearOf(app.store.state), onChoose });
+  openTemplates({ template, level, layout, side, sideByHand, year: yearOf(app.store.state), onChoose, onAir: kind => takeSupport(app, kind) });
 }

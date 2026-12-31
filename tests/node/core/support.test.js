@@ -161,6 +161,16 @@ test('the data link is switched where it is told, and told where it was not', as
   assert.deepEqual([box.support(groupId).dataLink, entries()], [true, 1]);
 });
 
+test('those that real missions have on Link 16 have a number there, and no network', async () => {
+  const box = await aMission(), { groupId } = box.puts({ ...TANKER, kind: 'awacs' }), unit = () => rawGroup(box.state, groupId).units[0];
+  const { AddPropAircraft: { STN_L16, ...voice }, datalinks, callsign } = unit();
+  assert.match(STN_L16, /^[0-7]{5}$/);
+  assert.equal(box.support(groupId).linkNumber, STN_L16);
+  assert.equal(datalinks, undefined);
+  assert.deepEqual(voice, { VoiceCallsignLabel: `${callsign.name[0]}${callsign.name.at(-3)}`.toUpperCase(), VoiceCallsignNumber: '11' });
+  assert.equal(box.puts({ ...TANKER, type: 'KC130' }).support.linkNumber, null);
+});
+
 test('a flight of the file is read as it is: nothing is written before somebody changes it', async () => {
   const box = await aMission(), before = textsOf(box.state);
   assert.deepEqual(supports(box.state).map(({ id }) => id), [12]);

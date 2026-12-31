@@ -11,6 +11,7 @@ import { localName } from '../../names.js';
 import { refusalText } from '../../refusals.js';
 import { templateName } from '../../titles.js';
 import { composition } from '../../words.js';
+import { airRow } from './air.js';
 import { Editor, giveTemplates, planUnits } from './editor.js';
 import { FAMILIES, PERIODS, filtered, rolesOf, templatesOf, wordsOfTemplates } from './filters.js';
 import { planOf } from './plan.js';
@@ -25,11 +26,12 @@ const narrow = matchMedia('(max-width: 719.98px)');
  * @typedef {{ template: string|null, level: string, layout: string }} Choice  `template`: the id of one of ours, or of one of the user
  */
 
-/** @param {Choice & { year: number, side: 'blue'|'red', onChoose: (chosen: Choice) => void }} options */
+/** @param {Choice & { year: number, side: 'blue'|'red', onChoose: (chosen: Choice) => void,
+ *   onAir?: (kind: 'awacs'|'tanker') => void }} options  `onAir`: takes a radar aircraft or a tanker instead */
 export const openTemplates = options => new Templates(options);
 
 class Templates {
-  constructor({ template, level, layout, year, side, sideByHand, onChoose }) {
+  constructor({ template, level, layout, year, side, sideByHand, onChoose, onAir }) {
     Object.assign(this, { year, side, sideByHand, onChoose, tables: loadTables(), draft: null, preview: null, in3d: false });
     this.wanted = { period: 'year', year, role: '', text: '' };
     this.chosen = { template, level, layout };
@@ -44,8 +46,9 @@ class Templates {
     this.mine = el('div', { class: 'mg-row' });
     this.detail = el('div', { class: 'mg-template-detail', onkeydown: event => this.family === 'own' && this.editor.undoByKey(event) });
     this.place = button({ label: t('templates.place'), primary: true, onClick: () => this.take() });
+    const air = onAir && airRow(kind => { this.window.close(); onAir(kind); });
     this.window = openWindow({ title: t('templates.title'), wide: true, onClose: () => this.preview?.close(), actions: [this.place],
-      body: [el('div', { class: 'mg-templates' }, el('div', {}, this.filters, this.mine, this.said, this.list), this.detail)] });
+      body: [el('div', { class: 'mg-templates' }, el('div', {}, air, this.filters, this.mine, this.said, this.list), this.detail)] });
     // one that is asked for is shown, even when the year of the mission would leave it out
     if (template && !this.listed().some(({ id }) => id === template)) this.wanted.period = this.templates()
       .find(({ id }) => id === template)?.periods?.[0] ?? 'year';
