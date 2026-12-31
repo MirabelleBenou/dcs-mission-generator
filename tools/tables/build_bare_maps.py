@@ -46,11 +46,11 @@ RETRIBUTION = {'Iraq': 'Iraq', 'MarianaIslandsWWII': 'MarianaIslandsWWII'}
 # a map that shares the coast of another
 SAME_COAST = {'MarianaIslandsWWII': 'MarianaIslands'}
 # those that have a terrain file
-SEAS = {'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'Syria': 'Syria'}
+SEAS = {'Caucasus': 'Caucasus', 'GermanyCW': 'Germany', 'PersianGulf': 'PersianGulf', 'Syria': 'Syria'}
 # what Mission Plan kept of the coast of each map: south, west, north, east (tools/gen_coast.py)
 FRAMES = {
     'Caucasus': (40, 36, 46.5, 46.5), 'Falklands': (-56, -68, -48, -54), 'GermanyCW': (47.5, 4.5, 56.5, 17.7), 'Kola': (64, 14, 71.5, 42),
-    'MarianaIslands': (12.5, 143, 21, 147.5), 'Normandy': (48, -3.5, 51.8, 3.5),
+    'MarianaIslands': (12.5, 143, 21, 147.5), 'Normandy': (48, -3.5, 51.8, 3.5), 'PersianGulf': (22.5, 50.5, 30.5, 60.5),
     'SinaiMap': (27, 29, 32.5, 36.5), 'TheChannel': (49.5, -0.5, 51.8, 3.5),
     'Iraq': (28.5, 38, 38, 49), 'MarianaIslandsWWII': (12.5, 143, 21, 147.5),
 }
