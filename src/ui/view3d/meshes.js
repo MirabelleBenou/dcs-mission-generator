@@ -4,14 +4,16 @@ import { unit } from './vectors.js';
 
 /** What each instance of a thing has: x, y, z, heading; width, height, length, longest side; colour; slope of the ground. */
 const PLACE_ATTRIBUTES = [[3, 4], [4, 4], [5, 3], [6, 2]];
+/** The same for units, and the deck that they stand on: without it, WebGL reads 0. */
+export const UNIT_ATTRIBUTES = [...PLACE_ATTRIBUTES, [7, 1]];
 const VERTEX_ATTRIBUTES = [[0, 3], [1, 3], [2, 4]];
 const GROUND_ATTRIBUTES = [[0, 3], [1, 2]];
 
 const WALL = [0.94, 0.905, 0.83], SHELTER = [0.8, 0.79, 0.72];
 const ROOF_SHADE = 1.02;
 
-export const things = (vertices, places) => [{ numbers: vertices, attributes: VERTEX_ATTRIBUTES },
-  { numbers: places, attributes: PLACE_ATTRIBUTES, perInstance: true }];
+export const things = (vertices, places, attributes = PLACE_ATTRIBUTES) => [{ numbers: vertices, attributes: VERTEX_ATTRIBUTES },
+  { numbers: places, attributes, perInstance: true }];
 
 /** A cube of one metre, that each building stretches. Its foot is at -1: the shader takes it under the ground. */
 export function buildingBox() {
@@ -64,13 +66,13 @@ export function treePlaces(trees, ground) {
 }
 
 /** @param {import('./units.js').ViewUnit[]} units  of one shape */
-export const unitPlaces = (units, ground, colourOf) => units.flatMap(({ x, y, z, turn, flying, shape, group }) => [x, y, z, turn, 1, 1, 1,
-  2 * shape.radiusM, ...colourOf(group.side), ...(flying ? [0, 0] : ground.slopeAt(x, z))]);
+export const unitPlaces = (units, ground, colourOf) => units.flatMap(({ x, y, z, deckM, turn, flying, shape, group }) => [
+  x, y, z, turn, 1, 1, 1, 2 * shape.radiusM, ...colourOf(group.side), ...(flying ? [0, 0] : ground.slopeAt(x, z)), deckM]);
 
 /** What a pin needs: the place and the height of its unit, its colour, the ground under it. */
-export const pins = (units, colourOf) => [{ perInstance: true, attributes: [[0, 4], [1, 4], [2, 1]],
-  numbers: units.flatMap(({ x, y, z, groundY, shape, group }) => [x, y, z, shape.heightM, ...colourOf(group.side), 2 * shape.radiusM,
-    groundY]) }];
+export const pins = (units, colourOf) => [{ perInstance: true, attributes: [[0, 4], [1, 4], [2, 1], [3, 1]],
+  numbers: units.flatMap(({ x, y, z, groundY, deckM, shape, group }) => [x, y, z, shape.heightM, ...colourOf(group.side), 2 * shape.radiusM,
+    groundY, deckM]) }];
 
 /**
  * The mesh of a grid of heights, without the squares that `hidden` says.

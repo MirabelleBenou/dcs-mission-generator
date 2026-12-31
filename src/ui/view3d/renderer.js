@@ -7,7 +7,7 @@ import { openGpu } from './gpu.js';
 import { AROUND_M, TABLE_M } from './ground.js';
 import {
   buildingBox, buildingPlaces, farCrown, groundMesh, isInSight, pins, square, tableMesh, tableSides, things, treeCrown, treePlaces,
-  treesByParts, unitPlaces,
+  UNIT_ATTRIBUTES, treesByParts, unitPlaces,
 } from './meshes.js';
 import {
   BOARD_FRAGMENT, BOARD_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, KINDS, NOTHING_FRAGMENT, PIN_FRAGMENT, PIN_PARTS, PIN_VERTEX, SKY_FRAGMENT,
@@ -92,8 +92,8 @@ class Renderer {
   }
 
   /** Many things of one shape, or nothing at all. */
-  many(vertices, places) {
-    return places.length ? this.gpu.mesh(things(vertices, places)) : NOTHING;
+  many(vertices, places, attributes) {
+    return places.length ? this.gpu.mesh(things(vertices, places, attributes)) : NOTHING;
   }
 
   /** What draws a place: a name, how it is made, and the shadow maps that show it. @param {Place} place */
@@ -181,7 +181,8 @@ class Renderer {
     for (const shape of new Set(units.map(one => one.shape))) {
       const mine = units.filter(one => one.shape === shape), old = before.get(shape);
       const isSame = old?.ground === ground && old.units.length === mine.length && old.units.every((one, i) => one === mine[i]);
-      now.set(shape, isSame ? old : { units: mine, ground, part: this.many(shape.vertices, unitPlaces(mine, ground, colourOf)) });
+      now.set(shape, isSame ? old : { units: mine, ground,
+        part: this.many(shape.vertices, unitPlaces(mine, ground, colourOf), UNIT_ATTRIBUTES) });
     }
     for (const [shape, old] of before) if (now.get(shape) !== old) old.part.free();
     this.unitParts = now;

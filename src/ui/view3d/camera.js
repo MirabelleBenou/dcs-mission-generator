@@ -2,6 +2,7 @@
  * Where the view is looked at from: around the table, or from a unit. No DOM: the clock and the size of the picture are given.
  */
 import { AROUND_M, AROUND_STEP_M, TABLE_M } from './ground.js';
+import { footOf } from './units.js';
 import {
   RADIANS, add, between, clamp, cross, length, looking, minus, mix, multiply, perspective, times, towards, unit,
 } from './vectors.js';
@@ -71,8 +72,9 @@ export class Camera {
   }
 
   /** The point of the chosen unit that is looked for: the top of a vehicle, the shoulders of a man. */
-  aim({ x, y, z, shape } = this.unit) {
-    return [x, y * this.stretch + Math.max(1.2, shape.heightM * 0.7), z];
+  aim(unit = this.unit) {
+    const { x, z, shape } = unit;
+    return [x, footOf(unit, this.stretch) + Math.max(1.2, shape.heightM * 0.7), z];
   }
 
   /** @returns {{ eye: number[], target: number[], fovDeg: number, outdoors: number, hazeM: number, lift: number }} */
@@ -88,7 +90,7 @@ export class Camera {
 
   fromUnit() {
     const { x, y, z, groundY, shape } = this.unit, { heading, above, fovDeg } = this.look;
-    const eye = [x, y * this.stretch + shape.heightM + EYE_OVER_UNIT_M, z];
+    const eye = [x, footOf(this.unit, this.stretch) + shape.heightM + EYE_OVER_UNIT_M, z];
     const hazeM = CLEAR_AIR_M + 3 * (y - groundY);
     return { eye, target: add(eye, times(towards(heading, above), 100)), fovDeg, outdoors: 1, hazeM, lift: 0 };
   }
@@ -293,8 +295,8 @@ export class Camera {
   }
 
   /** How far a unit is from the eye. */
-  distanceTo({ x, y, z }) {
-    return length(minus(this.frame.eye, [x, y * this.stretch, z]));
+  distanceTo(unit) {
+    return length(minus(this.frame.eye, [unit.x, footOf(unit, this.stretch), unit.z]));
   }
 
   /** How many times its size a unit is drawn: from afar, twice at most, or nobody would see it. */

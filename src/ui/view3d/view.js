@@ -27,7 +27,7 @@ import { gatherCountry, gatherPlace } from './place.js';
 import { hiddenBy } from './sight.js';
 import { NO_MARKS, Stage, calm } from './stage.js';
 import { clearTrees } from './trees.js';
-import { unitsOnTable } from './units.js';
+import { footOf, unitsOnTable } from './units.js';
 import { clamp } from './vectors.js';
 
 const FINGER_PX = 24;
@@ -219,8 +219,9 @@ export class View {
   }
 
   /** Is this point of the view in the picture, clear of its edges and of what is written over it? */
-  isInPicture({ x, y, z }) {
-    const { camera } = this, { top, bottom } = this.wordsOver(), [left, down, ahead] = camera.toScreen([x, y * camera.stretch, z]);
+  isInPicture(unit) {
+    const { camera } = this, { top, bottom } = this.wordsOver();
+    const [left, down, ahead] = camera.toScreen([unit.x, footOf(unit, camera.stretch), unit.z]);
     const isBetween = (value, least, most) => value > least + FINGER_PX && value < most - FINGER_PX;
     return ahead > 0 && isBetween(left, 0, camera.width) && isBetween(down, top, camera.height - bottom);
   }
@@ -278,7 +279,8 @@ export class View {
   uncover() {
     const { camera, held, chosen, mates, element } = this, { top, bottom } = this.wordsOver();
     if (!bottom || !chosen || camera.mode !== 'table') return;
-    const heights = (held?.level === 'unit' ? [chosen] : mates).map(({ x, y, z }) => camera.toScreen([x, y * camera.stretch, z])[1]);
+    const heights = (held?.level === 'unit' ? [chosen] : mates)
+      .map(unit => camera.toScreen([unit.x, footOf(unit, camera.stretch), unit.z])[1]);
     if (Math.max(...heights) > element.clientHeight) return;                              // it is not looked at
     const under = Math.max(...heights) + FINGER_PX - (element.clientHeight - bottom), room = Math.min(...heights) - 2 * FINGER_PX - top;
     if (Math.min(under, room) > 0) this.go(() => { camera.orbit.lift += Math.min(under, room); }, 300);
@@ -330,7 +332,7 @@ export class View {
       if (camera.mode === 'unit' && unit === chosen) continue;
       const grown = camera.growthOf(unit), sizePx = 2 * unit.shape.radiusM * grown * camera.frame.focalPx / camera.distanceTo(unit);
       const away = (share, up) => {
-        const height = unit.y * camera.stretch + unit.shape.heightM * grown * share;
+        const height = footOf(unit, camera.stretch) + unit.shape.heightM * grown * share;
         const [x, y, ahead] = camera.toScreen([unit.x, height, unit.z]);
         return ahead > 0 ? Math.hypot(x - px, y - up - py) : Infinity;
       };

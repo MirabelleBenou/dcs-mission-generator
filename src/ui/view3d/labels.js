@@ -1,6 +1,7 @@
 /** The names of the groups above the table: each on its own, or not at all when there is no room. */
 import { el } from '../dom.js';
 import { distanceText } from '../units.js';
+import { footOf } from './units.js';
 import { clamp } from './vectors.js';
 
 const ABOVE_PX = [56, 84, 112];                // how far over its group a name may be
@@ -56,8 +57,8 @@ export function createLabels(choose) {
     place(named, camera, { chosen, isHeld, isHidden, covered }) {
       const { width, height, outdoors, stretch } = camera.frame, taken = chosen ? [...covered, pinOf(chosen, camera)] : [...covered];
       const spots = named.map(group => {
-        const { x, y, z, shape } = group.unit;
-        return { group, at: camera.toScreen([x, y * stretch + shape.heightM * 1.5, z]) };
+        const { x, z, shape } = group.unit;
+        return { group, at: camera.toScreen([x, footOf(group.unit, stretch) + shape.heightM * 1.5, z]) };
       });
       spots.sort((a, b) => a.group.rank - b.group.rank || a.at[2] - b.at[2]);
       for (const { group, at: [x, y, ahead] } of spots) {
@@ -82,8 +83,8 @@ export function createLabels(choose) {
   };
 }
 
-function pinOf({ x, y, z, shape }, camera) {
-  const [left, top] = camera.toScreen([x, y * camera.frame.stretch + shape.heightM, z]);
+function pinOf(unit, camera) {
+  const { x, z, shape } = unit, [left, top] = camera.toScreen([x, footOf(unit, camera.frame.stretch) + shape.heightM, z]);
   return { left: left - PIN_PX / 2, top: top - 1.5 * PIN_PX, wide: PIN_PX, tall: PIN_PX };
 }
 
