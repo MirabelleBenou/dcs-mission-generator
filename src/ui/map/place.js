@@ -97,7 +97,8 @@ export function typeOptions(types, familyOf, lastOf = () => null, rankOf = () =>
 }
 
 /** The type that a tool puts. @param {{ label: string, types: Object, value: string, familyOf: Function }} options  as `typeOptions` */
-export const typeField = (app, { label, types, value, familyOf, lastOf, rankOf, categories }) => select({ label, value, categories,
+export const typeField = (app, { label, types, value, familyOf, lastOf, rankOf, categories, elsewhere }) => select({ label, value,
+  categories, elsewhere,
   options: typeOptions(types, familyOf, lastOf, rankOf), search: true, name: 'tool-type', onChange: type => setOption(app, 'type', type) });
 
 /** What a tap does, after the choices. */

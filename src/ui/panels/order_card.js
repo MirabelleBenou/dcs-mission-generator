@@ -91,10 +91,14 @@ function fieldLabel(airfield, type) {
   return lengthM ? t('base.runway', { base: airfield.name, length: distanceText(lengthM), type: anyTypeName(type) }) : airfield.name;
 }
 
-/** Everything that a player can fly, for a list; the last ones that were used on the device come first. */
-export function typeChoices(isGood = () => true) {
-  const { types } = loadTables().aircraft, flown = Object.keys(types).filter(name => types[name].task && isGood(name));
-  const recent = recentTypes().filter(isGood);
+/**
+ * Everything that a player can fly, for a list; the last ones that were used on the device come first.
+ * @param {(type: string) => boolean} [isGood]
+ * @param {{ all?: boolean }} [also]  `all`: the types that only the AI flies too
+ */
+export function typeChoices(isGood = () => true, { all = false } = {}) {
+  const { types } = loadTables().aircraft, canBe = name => Boolean(all || types[name]?.task) && isGood(name);
+  const flown = Object.keys(types).filter(canBe), recent = recentTypes().filter(canBe);
   const optionsOf = names => names.map(name => ({ value: name, label: anyTypeName(name) }));
   return [...(recent.length ? [{ group: t('order.recent'), options: optionsOf(recent) }] : []),
     ...[['order.planes', false], ['order.helicopters', true]].map(([key, helicopter]) => ({ group: t(key),

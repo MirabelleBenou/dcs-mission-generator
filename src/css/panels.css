@@ -386,3 +386,6 @@ p.mg-label { margin-top: 14px; }
 .mg-window .mg-cats .tbm-cat[aria-pressed="true"] { border-color: var(--mg-accent); background: var(--mg-chosen); }
 .tbm-cat:disabled { opacity: 0.4; cursor: default; }
 @media (pointer: coarse) { .mg-window .mg-cats .tbm-cat { min-height: 44px; min-width: 44px; } }
+/* where to go for what a list does not hold */
+.mg-elsewhere { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; }
+.mg-elsewhere .tbm-cat { min-height: 44px; }

@@ -67,3 +67,7 @@
   .mg-template-list { max-height: none; }
   .mg-template-back { display: inline-flex; margin-bottom: 6px; }
 }
+/* on a short screen the buttons of the roles would take all the height of the list: one line, that slides */
+@media (max-height: 700px) and (min-width: 700px) { .mg-window .mg-templates .mg-cats { flex-wrap: nowrap; overflow-x: auto; } }
+/* the names of the ships of a flotilla: they are read, they take no hand */
+.mg-plan-3d .mg-3d-label { min-width: 0; min-height: 0; pointer-events: none; }

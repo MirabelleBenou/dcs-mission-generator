@@ -2,14 +2,19 @@
 import { LAYOUT_NAMES } from '../../../core/layout.js';
 import { loadTables, vehicleTypes } from '../../../core/tables.js';
 import { clock } from '../../../core/views.js';
-import { t } from '../../i18n.js';
+import { rank } from '../../search.js';
+import { countryFor } from '../../countries.js';
+import { language, t } from '../../i18n.js';
 import { numberField, select } from '../../kit.js';
 import { SHIP_ORDER, unitCategories } from '../../sorts.js';
+import { optionText } from '../../lists.js';
 import { USUAL_SHIP_SPACING_M } from '../../../core/ships.js';
 import { countryOf, facing, inARowButton, put, setOption, sideField, tapText, typeField } from '../place.js';
+import { anyTypeName } from '../../words.js';
 
 const START = { side: 'red', type: 'T-72B', count: 4, layout: 'column' };
 const MOST = 99;
+const WAYS = 4;                                                  // aircraft offered at once, at most
 const now = ({ session }) => ({ ...START, ...session.tool.get().options });
 
 const isShip = type => Object.hasOwn(loadTables().ships.types, type);
@@ -25,6 +30,24 @@ function outOfService({ store }) {
   };
 }
 
+/**
+ * The aircraft that a word names, each with the way to the tool that puts them. A word that only begins one says so when no unit answers.
+ * @param {import('../../app.js').App} app
+ */
+function toFlight({ session, store }, side, query, found) {
+  if (query.length < 2) return [];
+  const tables = loadTables(), types = Object.keys(tables.aircraft.types);
+  const ranks = rank(query, types.map(type => optionText({ label: anyTypeName(type), value: type, group: null })), language());
+  const most = found ? 0 : 1;                                     // the ranks of search.js: typed whole, then a beginning
+  return types.map((type, i) => ({ type, rank: ranks[i] })).filter(one => one.rank <= most).sort((a, b) => a.rank - b.rank).slice(0, WAYS)
+    .map(({ type }) => ({ label: t('tool.unit.aircraft', { type: anyTypeName(type) }), run: () => {
+      const { helicopter, task } = tables.aircraft.types[type], category = helicopter ? 'helicopter' : 'plane';
+      const owner = [side, side === 'red' ? 'blue' : 'red'].find(one => countryFor(store.state, tables,
+        { side: one, category, types: [type] }));
+      session.tool.set('flight', { who: task ? 'players' : 'ai', type, from: null, ...(owner && { side: owner, sideByHand: true }) });
+    } }));
+}
+
 /** @type {import('../../tools.js').Tool} */
 export const unitTool = {
   id: 'unit',
@@ -37,7 +60,8 @@ export const unitTool = {
       sideField(app, side),
       typeField(app, { label: t('tool.unit.type'), types: { ...vehicleTypes(loadTables()), ...loadTables().ships.types }, value: type,
         familyOf: ({ family }) => t(`family.${family}`), lastOf: outOfService(app), categories: unitCategories(),
-        rankOf: ({ family }) => SHIP_ORDER.indexOf(family) }),
+        rankOf: ({ family }) => SHIP_ORDER.indexOf(family),
+        elsewhere: (query, found) => toFlight(app, side, query, found) }),
       numberField({ label: t('tool.unit.count'), value: count, min: 1, max: MOST, name: 'tool-count',
         onChange: n => setOption(app, 'count', n) }),
       select({ label: t('tool.unit.layout'), value: layout, name: 'tool-layout', onChange: value => setOption(app, 'layout', value),

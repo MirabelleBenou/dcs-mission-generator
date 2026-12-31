@@ -2753,5 +2753,15 @@
   "cats.aircraft.other": "Other",
   "cats.bases.field": "Airfields",
   "cats.bases.deck": "Ships",
-  "cats.bases.pad": "Pads"
+  "cats.bases.pad": "Pads",
+  "templates.in3d.wide": "The table stands for {km} km on each side.",
+  "tool.flight.who": "Who flies it",
+  "tool.flight.who.players": "Players",
+  "tool.flight.who.ai": "AI",
+  "tool.flight.inAir": "No room on the parking, or too short a runway, for this aircraft ({type}): it starts in the air. Tap the first point of its route.",
+  "tool.unit.aircraft": "{type}: this is an aircraft, tool “Flight”",
+  "cats.aircraft.bomber": "Bombers",
+  "cats.aircraft.tanker": "Tankers",
+  "cats.aircraft.awacs": "Radar aircraft",
+  "cats.aircraft.drone": "Drones"
 }

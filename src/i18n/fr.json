@@ -2753,5 +2753,15 @@
   "cats.aircraft.other": "Autres",
   "cats.bases.field": "Aérodromes",
   "cats.bases.deck": "Navires",
-  "cats.bases.pad": "Plots"
+  "cats.bases.pad": "Plots",
+  "templates.in3d.wide": "La table représente {km} km de côté.",
+  "tool.flight.who": "Qui le pilote",
+  "tool.flight.who.players": "Joueurs",
+  "tool.flight.who.ai": "IA",
+  "tool.flight.inAir": "Pas de place au parking, ou piste trop courte, pour cet appareil ({type}) : départ en l’air. Touchez le premier point de sa route.",
+  "tool.unit.aircraft": "{type} : c’est un appareil, outil « Vol »",
+  "cats.aircraft.bomber": "Bombardiers",
+  "cats.aircraft.tanker": "Ravitailleurs",
+  "cats.aircraft.awacs": "Radars volants",
+  "cats.aircraft.drone": "Drones"
 }
