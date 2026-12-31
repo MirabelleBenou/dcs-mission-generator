@@ -1,7 +1,7 @@
 """The tool « Flight », for players or for the AI, and what the tool « Unit » says of an aircraft."""
 import math
+import zipfile
 
-import dcs
 import pytest
 
 from editor import FIELD, TEXTS
@@ -63,12 +63,18 @@ def test_the_search_of_the_units_leads_to_the_tool_of_the_flights(desk):
 
 
 def saved(desk):
-    """The mission as it is saved, read by pydcs."""
+    """The file of the mission as it is saved."""
     desk.page.locator('.mg-foot .mg-primary').click()
     with desk.page.expect_download() as got:
         desk.page.locator('.mg-window').get_by_role('button', name=TEXTS['output.miz.save']).click()
+    return got.value.path()
+
+
+def by_pydcs(path):
+    """Its flights, read by pydcs; the test is left there on a machine that has not got it."""
+    dcs = pytest.importorskip('dcs')
     mission = dcs.mission.Mission()
-    mission.load_file(got.value.path())
+    mission.load_file(path)
     return [group for coalition in mission.coalition.values() for country in coalition.countries.values()
             for group in country.plane_group + country.helicopter_group]
 
@@ -87,6 +93,9 @@ def test_every_kind_of_aircraft_of_the_ai_is_put_saved_and_read_again(desk):
     groups = desk.groups()
     assert len(groups) == len(AIRCRAFT)
     assert [group['units'][0]['type'] for group in sorted(groups, key=lambda g: g['id'])] == AIRCRAFT
-    read = saved(desk)
+    path = saved(desk)
+    text = zipfile.ZipFile(path).read('mission').decode()
+    assert all(f'["type"] = "{type_}"' in text for type_ in AIRCRAFT)
+    read = by_pydcs(path)
     assert sorted(group.units[0].type for group in read) == sorted(AIRCRAFT)
     assert all(unit.skill.value == 'High' for group in read for unit in group.units)
