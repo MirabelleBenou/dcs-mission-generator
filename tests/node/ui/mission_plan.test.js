@@ -9,7 +9,7 @@ test('Mission Plan is in the folder next to ours, wherever the two are', () => {
   for (const [ours, theirs] of [
     ['https://mirabellebenou.github.io/dcs-mission-generator/', 'https://mirabellebenou.github.io/dcs-mission-plan/'],
     ['https://tools.test/mission-generator/index.html?a=1#b', 'https://tools.test/mission-plan/'],
-    ['http://127.0.0.1:8080/mission-generator/old/my-mission-generator-2/', 'http://127.0.0.1:8080/mission-generator/old/my-mission-plan-2/'],
+    ['http://127.0.0.1:80/mission-generator/a/my-mission-generator-2/', 'http://127.0.0.1/mission-generator/a/my-mission-plan-2/'],
     ['https://tools.test/dcs-mission-generator/dist/dcs_mission_generator.html', 'https://tools.test/dcs-mission-plan/'],
   ])
     assert.deepEqual(from(ours), { address: theirs, isNear: true });

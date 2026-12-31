@@ -245,7 +245,8 @@ def airfields(plan):
             _, _, _, runways, radios = by_name[airfield]
             mhz = [hertz / 1e6 for hertz in radios or []]
             tower = [next((f for f in mhz if low <= f < high), None) for low, high in ((108, 174), (225, 400))]
-            row = {'icao': codes.get(name, {}).get(airfield), 'runways': runways, 'towerMhz': tower if any(tower) else None}
+            ways = [re.sub(r'\b(?=\d\D|\d$)', '0', way) for way in runways]
+            row = {'icao': codes.get(name, {}).get(airfield), 'runways': ways, 'towerMhz': tower if any(tower) else None}
             if any(row.values()):
                 table[name][number] = {key: value for key, value in row.items() if value}
     return {

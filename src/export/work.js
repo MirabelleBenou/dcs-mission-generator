@@ -22,13 +22,14 @@ const FAR_M = 6000;
  * The file has only what we know: Mission Plan makes the datacards from the flights, and clears what is not there. The settings of whoever
  * opens it (units, headings) stay as they are.
  * @param {import('../core/state.js').State} state
- * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string, version?: string, mapImage?: string }
+ * @param {{ lang?: 'fr' | 'en', seed?: string, createdAt?: string, version?: string,
+ *   maps?: { cover?: string, sitac?: string } }
  *   & import('./picture.js').PictureOptions} [options]
- *   `seed` makes the ids, `createdAt` is an ISO date, left out when it is not given, `version` that of this page; `mapImage`: the map of
- *   the briefing (`mapOf`) as the address of a picture, that only a browser can draw
+ *   `seed` makes the ids, `createdAt` is an ISO date, left out when it is not given, `version` that of this page; `maps`: those of
+ *   the briefing (`theatreMap` and `mapOf`), as the addresses of pictures, that only a browser can draw
  * @returns {{ file: object, warnings: import('./picture.js').Warning[] }}
  */
-export function exportWork(state, { lang = 'fr', seed = '', createdAt, version = 'MG', mapImage = '', ...options } = {}) {
+export function exportWork(state, { lang = 'fr', seed = '', createdAt, version = 'MG', maps = {}, ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings, namesIn } = pictureOf(state, options),
     words = wordsOf(lang),
@@ -38,7 +39,7 @@ export function exportWork(state, { lang = 'fr', seed = '', createdAt, version =
     radio = radioPlanOf(picture, words, seed);
   const keys = {
     mp_theatre_v1: { theatre },
-    briefing_state_v2: briefingKey(picture, briefing, words, { radio, mapImage, corrections: state.meta.briefing }),
+    briefing_state_v2: briefingKey(picture, briefing, words, { radio, maps, corrections: state.meta.briefing }),
     route_layers_v1: layersKey(state, picture, words, seed),
     ...(flights.length && {
       flight_set_v1: { format: 'dcs-flight-set-v1', theatre, flights },
@@ -165,18 +166,22 @@ const textOf = ({ sections }, id, keep = () => true) =>
  * aircraft. What is not said here takes its usual value there: the operation, the squadrons and the names of the crews, that no mission
  * knows, and the classification.
  */
-function briefingKey(picture, briefing, words, { radio, mapImage, corrections }) {
+function briefingKey(picture, briefing, words, { radio, maps, corrections }) {
   const { title } = briefing,
     { date, startS } = picture,
     read = readableBriefingOf(picture, words.lang, corrections);
   return {
     meta: { operation: '', mission: title, date, time: clockText(startS).slice(0, 5), format: 'simple' },
-    cover: { title: picture.title, narrative: ['context', 'situation'].flatMap((id) => textOf(read, id)).join('\n') },
+    cover: {
+      title: picture.title,
+      narrative: ['context', 'situation'].flatMap((id) => textOf(read, id)).join('\n'),
+      ...(maps.cover && { mapImage: maps.cover }),
+    },
     sitac: {
       date: date.split('-').reverse().join('-'),
       points: [...['context', 'situation', 'enemy', 'weather'].flatMap((id) => textOf(read, id)), ...typedElsewhere(read)],
       metar: metarOf({ ...picture, weather: picture.onBase }),
-      ...(mapImage && { mapImage }),
+      ...(maps.sitac && { mapImage: maps.sitac }),
     },
     mission: {
       objectives: ['objective', 'team', 'execution', 'timings'].flatMap((id) => textOf(read, id)),

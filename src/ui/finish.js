@@ -7,7 +7,7 @@ import { f10Drawings, f10Warnings, withF10 } from '../export/f10.js';
 import { exportLayers } from '../export/layers.js';
 import { exportPackage, exportPackages } from '../export/packages.js';
 import { dcsMaps, drawOf, withDcsTexts, withLevel, withMaps } from '../export/in_dcs.js';
-import { SIZE_PX, mapOf } from '../export/map_picture.js';
+import { SIZE_PX, mapOf, theatreMap } from '../export/map_picture.js';
 import { hasProjection } from '../export/projection.js';
 import { exportWork } from '../export/work.js';
 import { el } from './dom.js';
@@ -173,13 +173,14 @@ const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Da
 export const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
 const exportWorkOf = app => (withoutProjection(app) ? null : exportWork(app.store.state, options(app)));
 /**
- * The work file for Mission Plan, with the map of its briefing: without it where the browser cannot draw one.
+ * The work file for Mission Plan, with the two maps of its briefing: without them where the browser cannot draw one.
  * @param {import('./app.js').App} app
  */
 export async function workOf(app) {
-  const { state } = app.store, given = options(app), svg = mapOf(state, given)?.svg;
-  const mapImage = svg ? await pngOf(svg, SIZE_PX).then(png => `data:image/png;base64,${png}`, () => '') : '';
-  return exportWork(state, { ...given, mapImage }).file;
+  const { state } = app.store, given = options(app);
+  const pictureOf = async svg => svg && pngOf(svg, SIZE_PX).then(png => `data:image/png;base64,${png}`, () => null);
+  const [cover, sitac] = [await pictureOf(theatreMap(state, given)), await pictureOf(mapOf(state, given)?.svg)];
+  return exportWork(state, { ...given, maps: { cover, sitac } }).file;
 }
 
 /** @param {import('./app.js').App} app */

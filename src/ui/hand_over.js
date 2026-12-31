@@ -45,15 +45,14 @@ const FAILED = ['blocked', 'silent', 'refused', 'byHand'];
 function stateWindow(app, address) {
   const text = el('p', { role: 'status' }), more = el('div', {});
   let isClosed = false;
-  const save = button({ label: t('handOver.save'), icon: 'file', name: 'handOver.save', onClick: () => saveWork(app) });
-  save.hidden = true;
+  const save = () => button({ label: t('handOver.save'), icon: 'file', primary: true, name: 'handOver.save',
+    onClick: () => saveWork(app) });
   const { close } = openWindow({ title: t('handOver.open'), body: [text, more], onClose: () => { isClosed = true; },
-    actions: [save, button({ label: t('kit.close'), onClick: () => close() })] });
+    actions: [button({ label: t('kit.close'), onClick: () => close() })] });
   const says = state => {
     const hasFailed = FAILED.includes(state);
     text.textContent = t(`handOver.${state}`);
-    save.hidden = !hasFailed;
-    more.replaceChildren(...(hasFailed ? [note(t('handOver.byFile')), state === 'blocked' && linkTo(address)].filter(Boolean)
+    more.replaceChildren(...(hasFailed ? [note(t('handOver.byFile')), save(), state === 'blocked' && linkTo(address)].filter(Boolean)
       : [note(t(state === 'received' ? 'handOver.asks' : 'handOver.wait'))]));
     if (isClosed && hasFailed) message(`${text.textContent} ${t('handOver.elsewhere')}`);
     else if (isClosed) message(text.textContent, { kind: 'done' });
