@@ -7,8 +7,8 @@ const REACH_M = 4000;
 /** How much further than its nearest road a point may be taken to a road, when its nearest one does not lead to the other point. */
 const DETOUR_M = 600;
 
-/** One point of the network out of so many says where the roads are; this share of them out of the fine zones is only their edge. */
-const [LOOK_EVERY, STICKS_OUT] = [20, 0.01];
+/** So many points of the network say where the roads are; this share of them out of the fine zones is only their edge. */
+const [LOOK_AT, STICKS_OUT] = [5000, 0.01];
 
 /** The roads of a theatre: main roads everywhere, every road inside the fine zones. */
 export class Roads {
@@ -48,8 +48,8 @@ export class Roads {
 
   /** Are there roads out of the fine zones? A few points that stick out of them do not count. */
   #hasRoadsAround() {
-    const { x, y } = this.network, points = Array.from({ length: Math.ceil(x.length / LOOK_EVERY) }, (_, i) => (
-      { x: x[i * LOOK_EVERY], y: y[i * LOOK_EVERY] }));
+    const { x, y } = this.network, step = Math.max(1, Math.floor(x.length / LOOK_AT));
+    const points = Array.from({ length: Math.ceil(x.length / step) }, (_, i) => ({ x: x[i * step], y: y[i * step] }));
     return points.filter((p) => !this.fineZones.some((zone) => inside(zone, p))).length > points.length * STICKS_OUT;
   }
 
