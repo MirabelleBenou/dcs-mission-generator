@@ -30,7 +30,9 @@ def test_ships_are_offered_without_any_in_the_mission(online):
     assert round(box['height'], 2) >= 44 and round(box['width'], 2) >= 44
     buttons['deck'].click()
     shown = mission.options('order.base.0')[mission.text('order.base.fleets')]
-    assert set(shown.values()) == {f'fleet nato-carrier-group{end}' for end in ('', ' alone')} | {FLEET, f'{FLEET} alone'}
+    # for a helicopter, also the other ships where one was seen to stand, alone
+    others = {f'fleet ship:{type_} alone' for type_ in ('CVN_71', 'ara_vdm', 'hms_invincible')}
+    assert set(shown.values()) == {f'fleet nato-carrier-group{end}' for end in ('', ' alone')} | {FLEET, f'{FLEET} alone'} | others
     assert mission.text('order.base.decks') not in mission.options('order.base.0')
 
 

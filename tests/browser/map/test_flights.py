@@ -1,4 +1,6 @@
 """The tool « Flight », for players or for the AI, and what the tool « Unit » says of an aircraft."""
+import json
+from pathlib import Path
 import math
 import zipfile
 
@@ -79,11 +81,17 @@ def by_pydcs(path):
             for group in country.plane_group + country.helicopter_group]
 
 
+def shown_as(type_):
+    """What the list reads for a type that no player flies: its own name when that of DCS reads badly."""
+    table = Path(__file__).parents[3] / 'data' / 'tables' / 'aircraft.json'
+    return json.loads(table.read_text(encoding='utf-8'))['types'][type_].get('shown', type_)
+
+
 def test_every_kind_of_aircraft_of_the_ai_is_put_saved_and_read_again(desk):
     for i, type_ in enumerate(AIRCRAFT):
         desk.page.evaluate("missionGenerator.session.tool.set('flight', { who: 'ai', type: null })")
         open_list(desk).locator('.tbm-q').fill(type_)
-        desk.page.locator('.tbm-panel .tbm-opt:not(.tbm-off)').get_by_text(type_, exact=True).first.click()
+        desk.page.locator('.tbm-panel .tbm-opt:not(.tbm-off)').get_by_text(shown_as(type_), exact=True).first.click()
         # around the airfield, each away from the flights that are there already
         angle = math.tau * i / len(AIRCRAFT)
         place = (AIRFIELD[0] + 2800 * math.cos(angle), AIRFIELD[1] + 2800 * math.sin(angle))
