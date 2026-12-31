@@ -19,11 +19,12 @@ Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps 
 - **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator
   starts from any base, and its columns drive anywhere. On Germany, one road in five that we had was none for DCS: they are gone, with 281
   bridges that stood on them.
-- **The way of a column is the one that DCS will take.** Of ten ways that DCS found by itself, eight are the same as ours to 1 %; four of
+- **The way of a column is the one that DCS will take.** Of ten ways that DCS found by itself, eight are the same as ours to 1 %; six of
   them were before. On the two others, in Germany, DCS leaves out a turn and drives 6 % further than we say.
 - One-way roads are only driven one way. Columns start, meet the players and end on roads; they go by tracks when nothing else leads there.
 - 730 viaducts of the game are bridges, with their true length: they can be the objective of a strike. None has been destroyed in DCS yet.
 - Buildings are looked for around the towns where some are known: on Syria, those around Homs.
+
 Radar aircraft and tankers in the generator:
 
 - "Other AI flights" has two boxes, "Radar aircraft" and "Tanker". The draw puts them on the side of the players, more than 80 km from the

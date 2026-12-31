@@ -5,7 +5,8 @@ const NODES_A_STEP = 1 << 13;
 /** What a file says of an edge: its rank in the two low bits, then the way it goes. The files made before the third rank say 0 or 1. */
 const [MAIN, TRACK, WAY_SHIFT] = [1, 2, 2];
 /** An edge with one way only: from its first node to its last, or the other way round. */
-export const [FORWARDS, BACKWARDS] = [1, 2];
+export const FORWARDS = 1;
+export const BACKWARDS = 2;
 
 /**
  * The road network as flat arrays. Edge `e` joins `from[e]` and `to[e]`; its line is made of the points `start[e]` to
