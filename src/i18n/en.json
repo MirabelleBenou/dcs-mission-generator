@@ -704,7 +704,7 @@
  "terrain.retry": "Try again",
  "terrain.choose": "Open a file…",
  "theatre.GermanyCW": "Germany",
- "theatre.locked": "Close the mission to change the map",
+ "theatre.locked": "Close the mission first",
  "theatre.withGround": "With the ground",
  "theatre.withoutGround": "Without the ground",
  "theatre.unplaced": "Not yet: position not known",
@@ -2173,6 +2173,7 @@
  "view3d.looking": "Looking {heading}",
  "view3d.overUnit": "{up} above the unit",
 
+ "view3d.nothing": "Nothing to see here: tap a group, then 3D.",
  "view3d.realSize": "Units at their size",
  "view3d.grown": "Units grown ×{times}",
  "view3d.supposed": "supposed: {what}",

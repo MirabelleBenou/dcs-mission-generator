@@ -86,6 +86,7 @@ function putFlotilla(app, pos, template) {
   const guardOf = { unitId: '$0.unitIds.0', on: true, name: t('ship.rescue.name') };
   const guard = [{ op: 'set_rescue', input: guardOf }], after = template.rescue && rescue ? guard : null;
   put(app, pos, { op: 'place_template', category: 'ship', label: 'op.placeTemplate', inputsAt, after,
+    isWhole: input => input.groups.every(piece => piece.route),       // a place offered is one that it can leave
     refOf: result => ({ kind: 'group', id: (result.results?.[0] ?? result).groupIds[0] }) });
 }
 

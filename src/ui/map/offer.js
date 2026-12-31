@@ -25,7 +25,9 @@ const STROKES = [{ color: PAPER, weight: 7, opacity: .85 }, { color: INK, weight
  */
 export function refuseAndOffer(session, error, pos, { why = refusalText(error), done = () => {}, ...order }) {
   const { code } = error.code === 'OPERATION_FAILED' ? error.params : error;
-  const room = pos && PLACES.includes(code) && closestRoom(session.store, pos, order);
+  const { wholeAt } = order;
+  const room = pos && PLACES.includes(code) && ((wholeAt && closestRoom(session.store, pos, { ...order, operationsAt: wholeAt }))
+    || closestRoom(session.store, pos, order));
   if (!room) return void message(why, { kind: 'error' });
   offerPlace(session, { from: pos, to: room.spot, why, take() {
     const result = session.run('apply_batch', { label: order.label, operations: room.operations }, order.label);

@@ -32,9 +32,22 @@ export function wayThere(state, all, objective) {
   const there = first.route.findIndex(point => distance(point, objective) < 3000);
   // a flight that does not go there has a zone of its own, where it turns: the time is to it
   const zone = there < 0 ? first.route.findIndex((_, i) => i > 0 && tasksAt(state, first.id, i).some(({ task }) => task === 'orbit')) : -1;
-  const to = Math.max(there, zone);
+  // one that strikes from afar: to where it fires from
+  const to = there < 0 && zone < 0 ? firingPoint(state, first, objective) : Math.max(there, zone);
   return { distanceM: distance(first, objective), isZone: zone > 0, minutes: to > 0 ? timesOf(first.route.slice(0, to + 1)).flownMin : null,
     base: loadTables().theatres.theatres[state.theatre]?.airports[first.route[0]?.airbaseId] };
+}
+
+/** A point of attack this close to the objective is one that fires at it. */
+const FIRES_WITHIN_M = 40000;
+const STRIKES = ['attackGroup', 'attackUnit', 'attackScenery', 'bombPoint', 'bombRunway', 'fireAtPoint', 'engageGroup',
+  'engageInZone', 'engageTargets'];
+
+/** The first point where a flight attacks, else its closest one to the objective; -1 when neither is within reach of it. */
+function firingPoint(state, { id, route }, objective) {
+  const near = i => distance(route[i], objective) <= FIRES_WITHIN_M, points = route.map((_, i) => i).slice(1).filter(near);
+  const armed = points.find(i => tasksAt(state, id, i).some(({ task }) => STRIKES.includes(task)));
+  return armed ?? points.sort((a, b) => distance(route[a], objective) - distance(route[b], objective))[0] ?? -1;
 }
 
 /** The draw counted from the middle of the airfield, before anything was placed: on the screen, one way has one length. */
