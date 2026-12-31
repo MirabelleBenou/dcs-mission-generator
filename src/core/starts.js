@@ -20,6 +20,8 @@ export const STARTS = {
   groundHot: { type: 'TakeOffGroundHot', action: 'From Ground Area Hot' },
   air: { type: 'Turning Point', action: 'Turning Point' },
 };
+/** The fields of an aircraft that has left its stand. */
+export const NOT_ON_STAND = { parking: undefined, parking_id: undefined };
 const FROM_BASE = ['parkingCold', 'parkingHot', 'runway'],
   FROM_GROUND = ['groundCold', 'groundHot'];
 const ON_THE_GROUND = { alt: 0, alt_type: 'BARO', speed: 0 };

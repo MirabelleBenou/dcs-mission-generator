@@ -1,14 +1,14 @@
 /** A flight: its aircraft, who flies it and what it is for. Where it starts and what it has are in equipment/. */
 import { callsignSection } from './equipment/callsign.js';
 import { loadForRole } from './equipment/load.js';
-import { baseOfDraw } from './equipment/start.js';
+import { baseOfDraw, offerBase } from './equipment/start.js';
 import { tryTo } from './run.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { message, note, numberField, section, select } from '../kit.js';
 import { loadTables, typeInfo } from '../../core/tables.js';
 import { typeName } from '../names.js';
-import { refusalText, warningText } from '../refusals.js';
+import { warningText } from '../refusals.js';
 import { undoTo } from '../undo.js';
 import { taskName } from '../words.js';
 
@@ -34,9 +34,10 @@ export function flightSection(app, group) {
 }
 
 /** All its aircraft at once. What the old type had goes away, and the page says it, with the way back. */
-function changeType({ store }, { id, category, units }, type) {
+function changeType(app, { id, category, units }, type) {
+  const { store } = app;
   const before = store.state, result = store.run('set_flight_type', { groupId: id, type }, 'op.type');
-  if (!result.ok) return refusalText(result.error);
+  if (!result.ok) return offerBase(app, result.error);
   const said = t('flight.changed', { flight: `${units.length} × ${typeName(loadTables(), category, type)}` });
   message([said, ...result.warnings.map(warningText)].join(' '), { kind: 'done', action: undoTo(store, before) });
   return '';

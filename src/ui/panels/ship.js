@@ -1,7 +1,7 @@
 /** What a ship has of its own: its deck, its radio and its beacons, the helicopter that guards it, the wind on its deck. */
 import { CALM_KMH, windOnDeck } from '../../core/deck-wind.js';
 import { hasDeck, shipInfo } from '../../core/hulls.js';
-import { rescueOf, rescueTypesFor } from '../../core/rescue.js';
+import { rescueDoes, rescueOf, rescueTypesFor } from '../../core/rescue.js';
 import { shipRadio, usualBeacons } from '../../core/ships.js';
 import { roomOnPad } from '../../core/starts.js';
 import { loadTables } from '../../core/tables.js';
@@ -42,7 +42,7 @@ export function shipSection(app, group) {
 
 function placesText({ store }, { id }, { places, planes, helicopters }) {
   const free = roomOnPad({ state: store.state, tables: loadTables() }, id);
-  return t(planes ? 'ship.places' : 'ship.pad', { free, places, planes, helicopters });
+  return t(planes ? 'ship.places' : 'ship.pad', { n: free, places, planes, helicopters });
 }
 
 /** Each beacon has its box; its settings show while it is lit. */
@@ -79,7 +79,7 @@ function rescueFields(app, { id: unitId }) {
     guard !== null && types.length > 1 && select({ label: t('ship.rescue.type'), name: 'ship.rescue.type', value: type,
       options: [...new Set([type, ...types])].map(value => ({ value, label: typeName(loadTables(), 'helicopter', value) })),
       onChange: value => tryTo(app, 'set_rescue', { unitId, on: true, type: value, name: groupById(state, guard).name }, 'op.rescue') }),
-    guard !== null && note(t('ship.rescue.help')),
+    guard !== null && note(t(`ship.rescue.help.${rescueDoes(state, unitId).way}`)),
   ].filter(Boolean);
 }
 

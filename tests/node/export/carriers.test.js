@@ -9,7 +9,7 @@ import { smallMission } from '../core/helpers.js';
 import { assertSound } from './checks.js';
 
 const tables = loadTables();
-async function withCarrier() {
+async function withCarrier({ route = [{ pos: { x: 20000, y: -20000 } }], isOnDeck = false } = {}) {
   let state = await smallMission();
   const does = (name, input) => {
     const result = runOperation({ state, terrain: null, tables }, name, input);
@@ -17,8 +17,9 @@ async function withCarrier() {
     return result;
   };
   const { unitIds: [ship] } = does('add_ships', { side: 'blue', country: 'USA', pos: { x: 20000, y: -60000 }, speedKmh: 46,
-    units: [{ type: 'CVN_73' }], route: [{ pos: { x: 20000, y: -20000 } }] });
-  does('set_rescue', { unitId: ship, on: true });
+    units: [{ type: 'CVN_73' }], route });
+  const { groupId } = does('set_rescue', { unitId: ship, on: true });
+  if (isOnDeck) does('set_start', { groupId, start: 'parkingHot', padId: ship });
   return state;
 }
 const textOf = ({ sections }, id) => sections.find((section) => section.id === id).lines
@@ -40,4 +41,11 @@ test('the other side reads nothing of it, and every line is sound', async () => 
     const red = JSON.stringify(writeBriefing(state, { lang, side: 'red' }));
     assert.ok(!/George Washington|73X/.test(red));
   }
+});
+
+test('the rescue helicopter is told where it really flies: beside a ship that sails, further from one that has stopped', async () => {
+  const told = async (more) => textOf(writeBriefing(await withCarrier(more), { lang: 'fr', side: 'blue' }), 'situation');
+  assert.match(await told(), /équipages, à 200 m sur tribord arrière\.$/m);
+  assert.match(await told({ route: [] }), /équipages : il tourne à 1 500 m par le travers tribord\.$/m);
+  assert.match(await told({ route: [], isOnDeck: true }), /par le travers tribord\. Il part du pont\.$/m);
 });

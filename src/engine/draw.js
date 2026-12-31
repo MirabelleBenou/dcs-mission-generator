@@ -201,10 +201,10 @@ function roomier(world, goal, { flights }, routeTo) {
   return isLater ? null : next;
 }
 
-/** The fighters that come for a team: around H, and nobody waits for them all the mission long. */
+/** The fighters that come for a team: around H, and nobody waits for them all the mission long. Without any flight, there is no H. */
 function callFighters(random, world, scene, forces, flights) {
   const atS = firstOver(flights);
-  const stay = { fromS: atS - FIGHTERS_AROUND_S, untilS: atS + FIGHTERS_AROUND_S };
+  const stay = flights.length ? { fromS: atS - FIGHTERS_AROUND_S, untilS: atS + FIGHTERS_AROUND_S } : undefined;
   forces.fighters = placeFighters(random, world, scene, forces.comeLater, stay);
   if (forces.fighters) forces.points += fighterPoints(forces.comeLater);
   else {

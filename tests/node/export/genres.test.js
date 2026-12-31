@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { withMeta } from '../../../src/core/state.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { dcsTexts } from '../../../src/export/in_dcs.js';
+import { distance } from '../../../src/core/geo.js';
+import { pictureOf } from '../../../src/export/picture.js';
 import { exportLayers } from '../../../src/export/layers.js';
 import { toldHour } from '../../../src/export/story.js';
 import { GOAL, HOME, Mission, PLACES, ROUTE } from './missions.js';
@@ -19,15 +21,15 @@ function noted(mission, summary) {
 }
 
 /** Tanks come to ours, which wait 2 km to the south-west; the players are there 5 min after the first shots. */
-function support({ start = near(4000, 1000), friends = near(-1500, -1500), genre = 'support', red = false } = {}) {
+function support({ start = near(4000, 1000), friends = near(-1500, -1500), foeAt = GOAL, genre = 'support', red = false } = {}) {
   const m = new Mission(),
-    foe = m.vehicles('red', start, ['T-55', 'T-55', 'T-55', 'T-55'], { name: 'Zebra', meta: drawnAs('objective'), route: [GOAL] }),
+    foe = m.vehicles('red', start, ['T-55', 'T-55', 'T-55', 'T-55'], { name: 'Zebra', meta: drawnAs('objective'), route: [foeAt] }),
     ours = m.vehicles('blue', friends, ['M-60', 'M-60', 'M-60'], { name: 'Lion', meta: drawnAs('friendly') });
   m.objective({ group: foe }).flight('blue', 'HIND 1', 'Mi-24P', 2, ROUTE, { base: 28 });
   if (red) m.flight('red', 'FISHBED', 'MiG-21Bis', 1, ROUTE, { base: 28 });
   return noted(m, {
     genre,
-    objective: { ...GOAL },
+    objective: { x: foeAt.x, y: foeAt.y },
     start: near(4000, 1000),
     contact: { stance: 'holds', ...near(-1500, -1500), atS: 720, holdsMin: 17 },
     signals: [{ sentenceId: 1, on: 'friends', colour: 'green', menuText: 'Demander le fumigène' }],
@@ -95,6 +97,29 @@ test('close support, in both languages', () => {
   assert.deepEqual(read(support(), 'objective', { lang: 'en' }).slice(0, 2), [
     'Support our troops against the tanks, at 37S CV 45 57.', 'It is a success if the attack is broken and our troops still hold.',
   ]);
+});
+
+test('without intelligence, what is told of the troops does not give the objective back', () => {
+  // the enemy 2 km to one side of our troops, or to the other: nobody can tell which
+  const both = [GOAL, near(-3000, -3000), near(-3400, -500)].map((foeAt) => support({ foeAt }));
+  const told = both.map((state) => pictureOf(state, { terrain: PLACES, intel: 'none' }).picture);
+  for (const { objective, story } of told) {
+    assert.deepEqual([objective.place, story.troops.place], [told[0].objective.place, told[0].story.troops.place]);
+    assert.match(story.troops.place.mgrs, /^\d+[A-Z] [A-Z]{2} \d{2} \d{2}$/);
+  }
+  const readAll = (state) => ['situation', 'objective'].map((id) => read(state, id, { intel: 'none' }).join('\n')),
+    sides = both.map(readAll);
+  sides.forEach((lines) => assert.deepEqual(lines, sides[0]));
+  assert.match(sides[0][0], /Elles tiennent une ligne à 1 km [^.]* du centre du cercle, en 37S CV 4\d 5\d : 3 chars\./);
+  // the circle holds it, and what is told of our troops is true
+  const { objective: { place, radiusM }, story: { troops } } = told[0],
+    exact = both.map((state) => pictureOf(state, { terrain: PLACES, intel: 'exact' }).picture);
+  for (const { objective } of exact) {
+    assert.ok(distance(objective.place, place) < radiusM);
+  }
+  assert.ok(distance(troops.place, near(-1500, -1500)) < 750);
+  const known = read(both[0], 'situation', { intel: 'known' });
+  assert.match(known[1], /de l’objectif, en 37S CV 440 564/, 'the other levels say it as they did');
 });
 
 test('an interdiction tells where the column passes and where it must not be, to the kilometre and to five minutes', () => {

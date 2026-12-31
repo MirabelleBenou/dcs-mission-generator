@@ -3,10 +3,12 @@ import { assign, get, list, setIn } from './lua.js';
 import { findGroup, mapUnits, saveGroup } from './edit.js';
 import { normalDeg, radians, turn } from './geo.js';
 import { isAircraft, placeOf } from './kinds.js';
-import { headingFields, pointsOf, putRoute } from './route.js';
-import { hullOf } from './hulls.js';
+import { NO_BASE, headingFields, pointsOf, putRoute } from './route.js';
+import { deckTakes, hullOf, unitOf } from './hulls.js';
 import { indexOf } from './walk.js';
+import { NOT_ON_STAND, STARTS, levelAtStart, placesOf } from './starts.js';
 import { withOrigin } from './state.js';
+import { groups } from './views.js';
 import { Refusal } from './refusal.js';
 
 /** The groups of ships that are not what they were, those of before beside them. */
@@ -98,4 +100,89 @@ export function followShips(ctx, before, after) {
     state = originFollows(saveGroup(state, placement, moved(table)), id, shipOf, moved);
   }
   return { state, followed: aboard.map(({ id }) => ({ kind: 'group', id })) };
+}
+
+const TURNING_POINT = { ...NO_BASE, ...STARTS.air };
+
+/**
+ * The flights of ships that went away: they start in the air where the deck was, and what came down on it turns there. Tied to nothing, DCS
+ * would not know where to put them.
+ * @param {{ terrain: object | null, tables: object }} ctx
+ * @param {object} state  without the ships
+ * @param {number[]} unitIds  those of the ships
+ * @returns {{ state: object, left: { groupId: number, name: string }[] }}
+ */
+export function leaveDecks(ctx, state, unitIds) {
+  const gone = new Set(unitIds),
+    isTiedThere = ({ category, route }) => isAircraft(category) && route.some((p) => gone.has(p.padUnitId)),
+    left = unitIds.length ? groups(state).filter(isTiedThere) : [];
+  let next = state;
+  for (const { id, category, route, units, headingDeg } of left) {
+    const placement = findGroup(next, id),
+      level = levelAtStart(ctx, { category, start: 'air', level: route.find((p) => p.padUnitId === null && p.airbaseId === null) }),
+      { speed: _, ...height } = level;
+    const isIn = gone.has(route[0].padUnitId),
+      places = isIn && placesOf(ctx, { category, type: units[0].type, count: units.length, start: 'air', pos: route[0], headingDeg });
+    const table = isIn ? mapUnits(placement.table, (unit, i) => ({ ...NOT_ON_STAND, ...places[i], ...level })) : placement.table;
+    const points = pointsOf(table).map((point, i) => (
+      gone.has(padOf(point)) ? assign(point, { ...TURNING_POINT, ...(i ? height : level) }) : point));
+    next = saveGroup(next, placement, putRoute({ ...ctx, state: next }, { table, category }, points).table);
+  }
+  return { state: next, left: left.map(({ id, name }) => ({ groupId: id, name })) };
+}
+
+/** The unit that a point is tied to, a pad or a ship, or undefined. */
+export const padOf = (point) => get(point, 'helipadId');
+
+/**
+ * Refuses another type for a flight whose route starts from a deck, or comes down on one, that does not take it: WRONG_PAD, `why` deck.
+ * @param {{ state: object, tables: object }} ctx
+ * @param {{ category: string, table: object }} flight
+ */
+export function requireDecks({ state, tables }, { category, table }, type) {
+  const { units } = indexOf(state.docs.mission.root);
+  for (const padId of new Set(pointsOf(table).map(padOf))) {
+    const pad = units.get(padId);
+    if (pad?.category !== 'ship') continue;
+    const ship = get(unitOf(pad.table, padId), 'type');
+    if (deckTakes(tables, ship, category, type)) continue;
+    throw new Refusal('WRONG_PAD', { padId, why: 'deck', ship, type, groupId: get(table, 'groupId') });
+  }
+}
+
+/** Refuses another type for a ship that has a flight on its deck, or coming to it, that this one does not take: WRONG_PAD, `why` aboard. */
+export function requireAboard({ state, tables }, padId, was, ship) {
+  for (const { category, table } of indexOf(state.docs.mission.root).all) {
+    if (!isAircraft(category) || !pointsOf(table).some((point) => padOf(point) === padId)) continue;
+    const takes = (one, unit) => deckTakes(tables, one, category, get(unit, 'type'));
+    const lost = list(get(table, 'units')).find((unit) => takes(was, unit) && !takes(ship, unit));
+    if (lost) throw new Refusal('WRONG_PAD', { padId, why: 'aboard', ship, type: get(lost, 'type'), groupId: get(table, 'groupId') });
+  }
+}
+
+/**
+ * The copies of the flights of a ship, or of a pad, that was copied with them: they start from the copy, and come back to it.
+ * @param {{ terrain: object | null, tables: object }} ctx
+ * @param {object} state  where the copies are tied to one another already
+ * @param {number[]} groupIds  those of the copies
+ * @param {number[]} unitIds  those of their units
+ */
+export function boardCopies(ctx, state, groupIds, unitIds) {
+  const { units } = indexOf(state.docs.mission.root),
+    pads = new Map(unitIds.filter((id) => !isAircraft(units.get(id).category)).map((id) => [id, placeOf(unitOf(units.get(id).table, id))]));
+  const placeFor = (point) => pads.get(padOf(point));
+  let next = state;
+  for (const id of groupIds) {
+    const placement = findGroup(next, id),
+      { table, category } = placement,
+      points = pointsOf(table);
+    if (!isAircraft(category) || !points.some(placeFor)) continue;
+    const from = placeOf(points[0]),
+      to = placeFor(points[0]) ?? from;
+    const placed = mapUnits(table, (unit) => ({ x: get(unit, 'x') + to.x - from.x, y: get(unit, 'y') + to.y - from.y }));
+    const { table: routed } = putRoute({ ...ctx, state: next }, { table: placed, category },
+      points.map((point) => (placeFor(point) ? assign(point, placeFor(point)) : point)));
+    next = saveGroup(next, placement, routed);
+  }
+  return next;
 }

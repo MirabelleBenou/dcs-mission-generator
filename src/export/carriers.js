@@ -1,6 +1,6 @@
 /** The carriers of a side, for its briefing alone: where each is as the mission starts, where it goes, how one finds it. */
 import { shipInfo } from '../core/hulls.js';
-import { isRescue, rescueOf } from '../core/rescue.js';
+import { isRescue, rescueDoes, rescueOf } from '../core/rescue.js';
 import { shipRadio } from '../core/ships.js';
 import { headingTo } from '../core/geo.js';
 import { modelOf } from './things.js';
@@ -12,7 +12,8 @@ const MOST = 3;
  * @param {{ state: object, tables: object }} context
  * @param {import('../core/views.js').GroupView[]} all
  * @param {(point: { x: number, y: number }) => object} placeOf  where it is, in the words of the briefing: to the metre, it is ours
- * @returns {{ name: string, place: object, headingDeg: number, knots: number, radio: object, rescue: string | null }[]}
+ * @returns {{ name: string, place: object, headingDeg: number, knots: number, radio: object,
+ *   rescue: { aircraft: string, way: 'beside' | 'circles' | 'own', isOnDeck: boolean } | null }[]}
  */
 export function carriersOf({ state, tables }, all, side, placeOf) {
   const ours = all.filter((group) => group.category === 'ship' && group.side === side && !group.dead);
@@ -27,7 +28,7 @@ export function carriersOf({ state, tables }, all, side, placeOf) {
       headingDeg: next ? headingTo(start, next) : unit.headingDeg,
       knots: next ? Math.round(next.speedKmh / KNOT_KMH) : 0,
       radio: shipRadio(state, unit.id),
-      rescue: guard ? modelOf(tables, guard.units[0].type) : null,
+      rescue: guard ? { aircraft: modelOf(tables, guard.units[0].type), ...rescueDoes(state, unit.id) } : null,
     };
   });
 }
@@ -43,10 +44,14 @@ export function carrierLines({ carriers = [] }, words) {
       key = `situation.carrier.${i + 1}`;
     return [
       [key, words.say(`situation.carrier.${moves}`, { name, at, heading: words.heading(headingDeg), knots })],
-      ...(rescue ? [[`${key}.rescue`, words.say('situation.carrier.rescue', { name, aircraft: rescue })]] : []),
+      ...(rescue ? [[`${key}.rescue`, rescueText(words, name, rescue)]] : []),
     ];
   });
 }
+
+const rescueText = (words, name, { aircraft, way, isOnDeck }) => [
+  words.say(`situation.carrier.rescue.${way}`, { name, aircraft }), isOnDeck && words.say('situation.carrier.rescue.deck'),
+].filter(Boolean).join(' ');
 
 /** Its frequency and its beacons, in one line. */
 export const carrierFrequencies = ({ carriers = [] }, words) =>

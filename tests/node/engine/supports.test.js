@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lettersOf } from '../../../src/core/letters.js';
+import { standsFor } from '../../../src/core/stands.js';
 import { inRanks, teamOf } from '../../../src/core/team.js';
 import { clock, groups } from '../../../src/core/views.js';
 import { trainingFrom } from '../../../src/engine/training.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { exportPackage } from '../../../src/export/packages.js';
+import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
@@ -16,7 +18,7 @@ import { castFor, roleFor, supportsFor, withAi } from '../../../src/ui/panels/ca
 import { withFoes } from '../../../src/ui/panels/cover.js';
 import { withUsual } from '../../../src/ui/panels/usual.js';
 import { judgeSupport } from './judge_support.js';
-import { apply, blank, play, tables } from './mission_kit.js';
+import { apply, blank, judged, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
 
 /** MG_DRAWS: how many times this many orders. The brief of the lot asked for four hundred on each map: 10. */
@@ -113,6 +115,30 @@ test('the support of a flight that finds no place goes with it, and it is said',
   const { result, after } = play(lost, terrain);
   assert.deepEqual(result.refused.filter(({ code }) => code === 'SUPPORT_GONE').map(({ params }) => params.served), ['B-52H', 'B-52H']);
   assert.deepEqual(teamIn(after).map(({ role }) => role).sort(), ['cap', 'escort', 'strike']);
+});
+
+test('a base that is chosen and too small: the flight leaves from another one, or not at all, and it is said', () => {
+  const type = 'F-16C_50', roomAt = ({ id }) => standsFor({ state: blank(), terrain, tables }, id, 'plane', type).length;
+  const small = terrain.airfields.filter((field) => field.runways.length).toSorted((a, b) => roomAt(a) - roomAt(b)).slice(0, 6);
+  let full = 0;
+  for (const field of small) for (const roles of [[], ['cap'], ['sead'], ['escort']]) {
+    // as many flights of four as it takes to fill it; the first one has the support
+    const { id, name } = field, wanted = Array.from({ length: Math.min(5, Math.floor(roomAt(field) / 4) + 1) }, (_, i) => (
+      [card(type, { count: 4, airfieldId: id }), ...(i ? [] : roles)]));
+    const form = orderOf({ side: 'blue', period: 'modern', seed: name }, wanted), order = engineOrder(form, blank());
+    const result = draw(order, { terrain, state: blank(), tables, tries: {} }), said = result.refused;
+    assert.ok(result.summary, `${name}: ${JSON.stringify(said)}`);
+    const after = apply(blank(), result.operations, terrain), flights = groups(after).filter(({ players }) => players > 0);
+    // with nobody to come for, the fighters of the enemy are there as in any mission
+    assert.deepEqual(judged({ before: blank(), after }, order, result, terrain).filter((one) => /fighters/.test(one)), [], name);
+    const codes = said.map(({ code }) => code), elsewhere = flights.filter(({ route }) => route[0].airbaseId !== id);
+    const isSaid = (...some) => assert.ok(some.some((code) => codes.includes(code)), `${name}: ${codes}`);
+    if (elsewhere.length) assert.ok(said.some(({ code, params }) => code === 'BASE_FULL' && params.wanted === name), `${name}: ${codes}`);
+    if (flights.length < wanted.length) isSaid('NO_STAND', 'BASE_ACROSS_THE_LINE');
+    if (!flights.length && roles.length) isSaid('SUPPORT_GONE', 'NOBODY_TO_COVER');
+    full += Number(flights.length < wanted.length || elsewhere.length > 0);
+  }
+  assert.ok(full > 0, 'one of them had no room');
 });
 
 test('an order says whom a flight serves by its place: not itself, not one that serves another, nobody that is not there', () => {

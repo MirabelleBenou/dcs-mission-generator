@@ -201,7 +201,8 @@ function hourOfTheirsS(flights, goesByH) {
   const main = flights.filter((f) => f.part === 'main');
   if (main.some((f) => !f.fixed)) return 0;
   const there = main.filter((f) => f.fixed.isOver);
-  const others = flights.some(goesByH) ? [] : [main, flights.filter((f) => f.fixed)].find((some) => some.length);
+  // nobody has found a place: there is no hour to go by either
+  const others = flights.some(goesByH) ? [] : [main, flights.filter((f) => f.fixed)].find((some) => some.length) ?? [];
   const set = there.length ? there : others;
   return set.length ? Math.min(...set.map((f) => f.fixed.onStationS)) : 0;
 }

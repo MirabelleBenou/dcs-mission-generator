@@ -67,6 +67,12 @@ const OTHER_SIDE = { blue: 'red', red: 'blue' };
 const CIRCLE_M = 5000;
 /** The centre of the circle is off by this much, then moved to the middle of its square: the objective is never at it, nor outside. */
 const OFF_CENTRE_M = [1500, 3500];
+/**
+ * In close support, the circle is drawn from the troops, one square of a kilometre away from theirs. The objective is some 2 km from them,
+ * no further than this from the square that is told.
+ */
+const FROM_TROOPS_M = 1000,
+  NEAR_TROOPS_M = 3500;
 /** The groups of the objective stand around the one that is designated. */
 const SITE_M = 3000;
 const FRIENDS_M = 20000;
@@ -127,7 +133,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
   );
   if (!found) warnings.push({ code: 'SIDE_ASSUMED', params: { side }, refs: [] });
   warnOtherFlights(enemy, warnings);
-  const objective = site && objectiveOf(context, site),
+  const objective = site && objectiveOf(context, site, story),
     team = teamToldOf(context, all, side, { placed, site }),
     secrets = {
       groups: intel === 'exact' ? [] : enemy,
@@ -331,6 +337,23 @@ function circleAround(context, point) {
   return placeOf(context, offset(point, dice() * 360, least + dice() * (most - least)));
 }
 
+/** Our own troops are told where they are, for nobody is to fire at them; without intelligence, to the kilometre. */
+const placeOfOurs = (context, point) => (context.intel === 'none' ? placeOf(context, point) : named(context.theatre, point, 3));
+
+/** Where those that the players help fight: at the end of their way. */
+const placeOfTroops = (context, { friends }) => placeOfOurs(context, friends.route.at(-1) ?? friends);
+
+/**
+ * The centre of the circle of the objective. Close to troops that are told, a circle drawn from the objective would give it back: it is so
+ * far from the ones, and so far from the other. This one is drawn from what is told of the troops, and adds nothing to it.
+ */
+function circleOf(context, site, story) {
+  const troops = story?.friends ? placeOfTroops(context, story) : null;
+  if (!troops || distance(troops, site) > NEAR_TROOPS_M) return circleAround(context, site);
+  const dice = diceOf(`${troops.x.toFixed(2)} ${troops.y.toFixed(2)}`);
+  return placeOf(context, offset(troops, dice() * 360, FROM_TROOPS_M));
+}
+
 // ---------------------------------------------------------------- the objective
 
 /** Is the objective one that this side holds? A group says it; a place of the map belongs to who does not attack it. */
@@ -360,11 +383,11 @@ function siteOf(context, all, side, { ours, story }) {
   return { x, y, main: group ?? null, target: group ? null : target, groups: [...(group ? [group] : []), ...around], ours };
 }
 
-function objectiveOf(context, { x, y, main, target, groups: parts, ours }) {
+function objectiveOf(context, { x, y, main, target, groups: parts, ours }, story) {
   const { intel, tables } = context,
     types = typesOf(parts),
     systems = systemsOf(types);
-  const hidden = intel === 'none' ? circleAround(context, { x, y }) : placeOf(context, { x, y }),
+  const hidden = intel === 'none' ? circleOf(context, { x, y }, story) : placeOf(context, { x, y }),
     place = ours ? named(context.theatre, { x, y }, 5) : hidden;
   // the name of an airfield is a position
   const airfield = target?.airfieldId && intel !== 'none' ? nameOfBase(context, target.airfieldId) : null,
@@ -385,8 +408,9 @@ function objectiveOf(context, { x, y, main, target, groups: parts, ours }) {
 }
 
 /** The hour and the end of a column are not said without intelligence; those of our own troops always are. */
-function toldOf(context, { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin }) {
-  const { state, intel, tables, theatre } = context,
+function toldOf(context, story) {
+  const { genre, friends, stance, atS, holdsMin, end, signal, stops, waves, startUpMin } = story;
+  const { state, intel, tables } = context,
     hour = (seconds) => toldHour({ genre }, seconds, { startS: clock(state).startS, intel }),
     isTold = genre !== 'interdiction' || intel !== 'none';
   return {
@@ -394,7 +418,7 @@ function toldOf(context, { genre, friends, stance, atS, holdsMin, end, signal, s
     stance,
     atS: atS === null || !isTold ? null : hour(atS),
     holdsMin,
-    troops: friends && { ...seenAs({ tables }, friends, named(theatre, friends.route.at(-1) ?? friends, 3)), moves: stance === 'advances' },
+    troops: friends && { ...seenAs({ tables }, friends, placeOfTroops(context, story)), moves: stance === 'advances' },
     end: end && isTold ? { place: placeOf(context, end), atS: hour(end.atS) } : null,
     signal: signal && { colour: signal.colour, menuText: signal.menuText },
     stops,
@@ -489,5 +513,5 @@ function friendsOf(context, all, side, objective) {
   return all
     .filter((g) => g.side === side && g.category === 'vehicle' && !g.lateActivation && distance(g, objective.place) < FRIENDS_M)
     .sort((a, b) => distance(a, objective.place) - distance(b, objective.place))
-    .map((g) => ({ id: g.id, seen: seenAs(context, g, named(context.theatre, g, 3)) }));
+    .map((g) => ({ id: g.id, seen: seenAs(context, g, placeOfOurs(context, g)) }));
 }

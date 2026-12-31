@@ -7,7 +7,7 @@ import { toldHour } from '../../export/story.js';
 import { el, icon } from '../dom.js';
 import { t } from '../i18n.js';
 import { foundGroups, nothingFound, wordsOfGroups } from '../lists.js';
-import { button, card, note, notice, section } from '../kit.js';
+import { button, card, note, notice, section, showField } from '../kit.js';
 import { letterOf, lettersIn } from '../letters.js';
 import { warningText } from '../refusals.js';
 import { isInSight, keepOpen, mode, setMode, showOnMap } from '../rp.js';
@@ -220,13 +220,7 @@ function changeBase(app, generator, { index, n }) {
   keepOpen(`order.flight.${n}`, true);
   keepOpen(`order.flight.${n}.base`, true);
   generator.open();
-  setTimeout(() => {
-    const field = document.querySelector(`.mg-panel [name="order.base.${index}"]`);
-    // the list of the bases has a search: its button stands for the field, which is hidden
-    const box = field?.closest('.mg-field'), shown = box?.querySelector('button') ?? field;
-    box?.scrollIntoView({ block: 'center' });
-    shown?.focus({ preventScroll: true });
-  }, 50);
+  setTimeout(() => showField(`order.base.${index}`), 50);
 }
 
 // ---- the numbers
