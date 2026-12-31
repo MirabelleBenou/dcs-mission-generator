@@ -69,7 +69,7 @@ export function executionLines(picture, words) {
   const { flights } = picture;
   const ways = flights.length ? wayLines(flights, words) : withoutFlights(picture, words);
   const wires = flights.some(({ route }) => route.some(isAmongWires)) ? [['execution.wires', words.say('execution.wires')]] : [];
-  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wires, ...wingLines(picture, words)];
+  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words), ...wires];
 }
 
 function wayLines(flights, words) {
