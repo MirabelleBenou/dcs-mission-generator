@@ -1,6 +1,6 @@
 /** Radar aircraft and tankers: put in their circuit in one go, and changed there; the fighters that protect them. */
 import { fromJS, get, list, relist, setIn } from '../lua.js';
-import { findGroup, freeName, saveGroup, usedNames } from '../edit.js';
+import { asUntouched, findGroup, freeName, saveGroup, usedNames } from '../edit.js';
 import { command, deedOf, entriesOf, withEntries, withParams } from '../entries.js';
 import { distance, headingTo, offset } from '../geo.js';
 import { loadoutsOf } from '../loadouts.js';
@@ -166,7 +166,9 @@ export const addSupport = defineOp({
     run.does(addTask, { groupId, index: 1, task: 'orbit', params: { pattern: 'raceTrack', ...level } });
     run.does(setGroup, { groupId, frequencyMhz: mhz, modulation });
     const named = channel && { callsign: sigleOf(groupById(run.said.state, groupId)), ...channel },
-      state = withTacan({ ...ctx, state: run.said.state }, groupId, named);
+      made = withTacan({ ...ctx, state: run.said.state }, groupId, named),
+      // what it took to make it is no hand on it: the next draw takes that of a draw away
+      state = more.meta?.source === 'generated' ? asUntouched(ctx.state, made) : made;
     return { state, changed, warnings: run.said.warnings, groupId, support: supportOf({ state, tables }, groupById(state, groupId)) };
   },
 });

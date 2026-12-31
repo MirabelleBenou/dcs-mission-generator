@@ -1,0 +1,18 @@
+/** The mission that a draw is made on when none is open: of the map that is shown, at dawn of a usual day of the period. */
+import { blankMission } from '../../core/blank.js';
+import { loadTables } from '../../core/tables.js';
+import { theatre } from '../rp.js';
+import { USUAL_DATES } from './asked.js';
+
+const DAWN_S = 5 * 3600 + 40 * 60;
+const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
+let last = null;
+
+/** @param {'coldWar' | 'modern'} period */
+export function freshMission(period) {
+  const key = `${theatre()} ${period}`;
+  // a state never changes: the form asks for it each time that it is drawn
+  if (last?.key !== key) last = { key, state: blankMission(loadTables(), { theatre: theatre(), date: partsOf(USUAL_DATES[period]),
+    startS: DAWN_S, sides: period }) };
+  return last.state;
+}

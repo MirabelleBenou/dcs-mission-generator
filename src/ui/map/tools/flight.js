@@ -1,11 +1,13 @@
 /**
  * The tool that puts a flight, of players or of the AI: on the parking of a base, or in the air with the first point of its route. A flight
- * of the AI whose base has no room for it, or a runway too short, starts in the air over it.
+ * of the AI whose base has no room for it, or a runway too short, starts in the air over it. A tanker or a radar aircraft of the AI is put
+ * in its circuit, as the tool of the air support does it.
  */
 import { distance } from '../../../core/geo.js';
 import { groups } from '../../../core/views.js';
 import { shortRunwayM } from '../../../core/runways.js';
 import { chooseStands } from '../../../core/stands.js';
+import { postOf } from '../../../core/support.js';
 import { loadTables } from '../../../core/tables.js';
 import { padUnder } from '../../pads.js';
 import { t } from '../../i18n.js';
@@ -15,6 +17,7 @@ import { typeChoices } from '../../panels/order_card.js';
 import { noteTypes, usual } from '../../panels/usual.js';
 import { countryOf, inARowButton, put, setOption, sideField, tapText } from '../place.js';
 import { DRONES, aircraftCategories } from '../../sorts.js';
+import { otherEndFields, startField, tapCircuit } from './support.js';
 
 /** The aircraft is asked for once; the next flights are of the same. */
 const START = { side: 'blue', who: 'players', type: null, count: 2, from: null };
@@ -26,15 +29,18 @@ function now({ session }) {
   const { side } = usual();
   return { ...START, ...(side && { side }), ...session.tool.get().options };
 }
+/** What it serves the others as, or undefined: a flight of players does what they want. */
+const kindOf = ({ who, type }) => (who === 'ai' && type ? postOf(loadTables(), type)?.role : undefined);
 const categoryOf = (tables, type) => (tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane');
 
 /** @type {import('../../tools.js').Tool} */
 export const flightTool = {
   id: 'flight',
   icon: 'flight',
-  wording: ({ from, inARow, type, who }) => `${from?.x} ${from?.y} ${inARow} ${Boolean(type)} ${who}`,
+  wording: ({ from, inARow, type, who, placed }) => [from?.x, from?.y, inARow, Boolean(type), who, placed, kindOf({ who, type })].join(' '),
   options(app) {
-    const { side, who, type, count, from } = now(app), all = who === 'ai';
+    const { side, who, type, count, from } = now(app), all = who === 'ai', serves = kindOf(now(app)), again = otherEndFields(app);
+    if (again) return again;
     return [
       sideField(app, side),
       segmented({ label: t('tool.flight.who'), hideLabel: true, name: 'tool-who', value: who,
@@ -44,15 +50,17 @@ export const flightTool = {
         categories: aircraftCategories({ all }),
         onChange: value => setOption(app, 'type', value),
         options: [...(type ? [] : [{ value: '', label: t('tool.flight.choose') }]), ...typeChoices(undefined, { all })] }),
-      numberField({ label: t('tool.flight.count'), value: count, min: 1, max: MOST, name: 'tool-count',
+      serves ? startField(app) : numberField({ label: t('tool.flight.count'), value: count, min: 1, max: MOST, name: 'tool-count',
         onChange: n => setOption(app, 'count', n) }),
       inARowButton(app),
-      tapText(t(!type ? 'tool.flight.choose.first' : from ? 'tool.flight.next' : 'tool.flight.first')),
+      tapText(t(serves ? 'tool.support.first' : !type ? 'tool.flight.choose.first' : from ? 'tool.flight.next' : 'tool.flight.first')),
     ];
   },
   tap(app, point) {
     const { from, type, side } = now(app);
     if (!type) return message(t('tool.flight.choose.first'));
+    const serves = kindOf(now(app));
+    if (serves) return tapCircuit(app, point, serves);
     if (from) return putInTheAir(app, from, point);
     const flight = { side, category: categoryOf(loadTables(), type), units: [{ type }] };
     const pad = padUnder(app.store.state, flight, point, DECK_M);
