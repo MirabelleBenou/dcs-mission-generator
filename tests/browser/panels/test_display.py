@@ -68,7 +68,8 @@ def test_the_drawing_of_the_symbols_is_never_to_be_scrolled_for(online, height):
 
 
 def test_every_symbol_of_the_map_and_of_the_list_is_a_silhouette_as_soon_as_it_is_asked_for(online):
-    page = online().with_terrain().draw('TIR-1').page
+    # a mission with more than three symbols: some have an objective, a flight and little else
+    page = online().with_terrain().draw_until(lambda mission: len(mission.page.evaluate(SEEN)['symbols']) > 3).page
     seen = lambda: page.evaluate(SEEN)
     before = seen()
     page.locator('#btn-display').click()
