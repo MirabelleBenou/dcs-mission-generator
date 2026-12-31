@@ -383,6 +383,10 @@
     "work.layer": "Objective and threats",
     "work.marker": "OBJECTIVE",
     "work.precision": "To the nearest kilometre",
-    "work.within": "Within {radius}"
+    "work.within": "Within {radius}",
+    "work.tower": "{base} tower",
+    "work.common": "Common frequency",
+    "work.byAi": "{flight} (AI)",
+    "work.crew": "Callsigns: {list}."
   }
 }
