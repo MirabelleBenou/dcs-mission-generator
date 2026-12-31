@@ -27,6 +27,8 @@ Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps 
 - 730 viaducts of the game are bridges, with their true length: they can be the objective of a strike. None has been destroyed in DCS yet.
 - Buildings are looked for around the towns where some are known: on Syria, those around Homs. When a building or a bridge is asked and no
   base is, one from where there is one is looked for among all the airfields, and no longer among twelve.
+- On Syria, the woods, the villages and the buildings are still those of 150 × 180 km around Homs: further away the generator knows the
+  roads, the slope and the water, and may put a group in a village that it does not see. Look at the places in DCS.
 - Looking for the way of a column stops at the longest one that will do: a strike in the north of Germany took two seconds and a half.
 
 What the new roads brought to light in the generator, on every map:
