@@ -148,8 +148,8 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
 
   let unsubscribe = () => {}, shut = () => {};
   const { element, close } = openWindow({ title: place.title, wide: true,
-    body: [el('div', { class: 'mg-standbar' }, aircraft, tools), map.element, status, key, more, credit,
-      el('p', { class: 'mg-note mg-standkeys' }, t('standPlan.keys'))],
+    body: [el('div', { class: 'mg-standsheet' }, el('div', { class: 'mg-standbar' }, aircraft, tools), map.element,
+      el('div', { class: 'mg-standbelow' }, status, key, more, credit, el('p', { class: 'mg-note mg-standkeys' }, t('standPlan.keys'))))],
     actions: [beside, button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
     onClose: () => {
       unsubscribe();

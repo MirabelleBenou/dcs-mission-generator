@@ -4,10 +4,13 @@ import { wordsOf } from '../export/words.js';
 import { language, t } from './i18n.js';
 
 /** What a table calls something: one name, or one for each language. */
-export const localName = name => (typeof name === 'object' ? name[language()] : name);
+export const localName = name => (name && typeof name === 'object' ? name[language()] : name);
 
 /** The name of a type of vehicle, building or aircraft; that of DCS when we have none, without the marks of a program. */
-export const typeName = (tables, category, type) => localName(typeInfo(tables, category, type)?.name) ?? plain(type);
+export const typeName = (tables, category, type) => readName(typeInfo(tables, category, type)) ?? plain(type);
+
+/** The name an entry of a table gives to be read: `shown` is that of an aircraft that no player flies. */
+export const readName = info => localName(info?.name ?? info?.shown);
 
 const plain = type => type.replace(/^\./, '').replaceAll('_', ' ').trim();
 

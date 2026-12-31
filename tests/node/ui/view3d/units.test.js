@@ -98,3 +98,21 @@ test('every type that a template places has a shape chosen for it', () => {
   const men = type => tables.vehicles.types[type]?.family === 'infantry', stands = type => Object.hasOwn(tables.statics.types, type);
   assert.deepEqual(placed.filter(type => !Object.hasOwn(types, type) && !men(type) && !stands(type)), []);
 });
+
+test('on a deck that has a plan, the aircraft stand on its places: that of their number, else the next ones', () => {
+  let state = run(blank, 'add_ships', { side: 'blue', country: 'USA', pos: at(0, 0), headingDeg: 90, units: [{ type: 'LHA_Tarawa' }] });
+  const [{ id: ship }] = groups(state)[0].units, [{ x, y }] = groups(state)[0].units;
+  state = run(state, 'add_flight', { side: 'blue', country: 'USA', type: 'UH-1H', count: 2, player: false, start: 'parkingCold',
+    padId: ship });
+  const plan = tables.decks.plans.find(({ types }) => types.includes('LHA_Tarawa')).helicopter;
+  const flight = () => groups(state).find(({ category }) => category === 'helicopter');
+  // heading east: what is ahead of the ship is east of its point, what is to starboard is south of it
+  const seen = shown(state).filter(unit => unit.group.category === 'helicopter');
+  assert.equal(seen.length, 2);
+  flight().units.forEach(({ id, stand }, i) => {
+    const [, ahead, right] = plan.find(([, , , number]) => String(number) === stand) ?? plan[i];
+    const unit = seen.find(one => one.id === id);
+    near(unit.x - (y - centre.y), ahead, 0.1);
+    near(unit.z - (centre.x - x), right, 0.1);
+  });
+});

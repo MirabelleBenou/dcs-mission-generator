@@ -1813,6 +1813,7 @@
  "draw.KEPT_APART": "{type} : la route que vous lui avez donnée le mène sur l’objectif avec {minutes} min d’écart sur l’heure prévue avec les autres.",
  "draw.KEPT_ELSEWHERE": "{type} : la route que vous lui avez donnée passe à {distance} de l’objectif de ce tirage. Désignez votre cible comme objectif, ou rendez sa route au tirage.",
  "draw.BEYOND_FUEL": "{type} : environ {length} de vol, attente comprise, pour {range} de carburant. Prévoyez des réservoirs, un ravitaillement ou un autre appareil.",
+ "draw.BEYOND_FUEL.tanker": "{type} : environ {length} de vol, attente comprise, pour {range} de carburant : le plein au ravitailleur est prévu en route.",
  "draw.OWN_HOUR": "{name} : son départ à +{minutes} min ne tient pas dans la séance. Il garde son heure : les autres ne l’attendent pas, et ses points n’ont pas d’heure.",
  "draw.OTHER_KIND": "Aucun autre objectif de ce genre à portée : celui-ci est d’un autre genre.",
  "draw.OWN_HOUR.fits": "{name} : seul, son départ à +{minutes} min tiendrait dans la séance, mais pas avec les autres. Il garde son heure, et ses points n’en ont pas : allongez la séance, ou changez cette heure.",

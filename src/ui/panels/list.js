@@ -27,7 +27,7 @@ import { baseNameOf } from './order_base.js';
 import { flightTitle } from './order_card.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
-import { fuelHelp } from './fuel.js';
+import { fuelHelp, fuelTold } from './fuel.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
 import { timelineSection } from './timeline.js';
@@ -185,7 +185,7 @@ function sayRefused(app, refused) {
   const unposed = [...unposedFlights(app.store.state)];
   return refused.map(item => {
     const at = item.role === 'flight' ? unposed.findIndex(({ card }) => card.type === item.params?.type) : -1;
-    return at < 0 ? drawnText(item) : unposedText(app, unposed.splice(at, 1)[0]);
+    return at < 0 ? drawnText(fuelTold(app, item)) : unposedText(app, unposed.splice(at, 1)[0]);
   });
 }
 
@@ -265,7 +265,7 @@ function flights(app, ours, theirs, row, unposed) {
 
 function rolePart(app, role, ours, context) {
   const { state } = app.store, sets = new Set(ours.filter(group => !inFlights(group)).map(({ id }) => setOf(state, id)));
-  const here = [...sets].filter(({ main }) => roleOf(main) === role), rows = here.map(set => setRow(app, set, context));
+  const here = [...sets].filter(({ main }) => roleOf(listedWith(state, main)) === role), rows = here.map(set => setRow(app, set, context));
   const targets = state.meta.targets.filter(target => targetRole(state, target) === role).map(target => targetRow(app, target));
   return (targets.length > 0 || rows.length > 0) && part(app, { name: role, title: t(`list.role.${role}`),
     list: here.flatMap(({ members }) => members) }, [...targets, ...rows]);
@@ -276,6 +276,9 @@ const inFlights = group => isFlight(group) && (group.players > 0 || isAiOfDraw(g
 const isAiOfDraw = group => isFlight(group) && !group.players && group.meta?.role === 'flight';
 
 const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed');
+/** The group whose part a group is listed in: the helicopter that the draw put beside a ship goes with the ship. */
+const listedWith = (state, group) => (group.meta?.rescueOf && group.meta.touched === false
+  ? groups(state).find(({ units }) => units.some(({ id }) => id === group.meta.rescueOf)) ?? group : group);
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
 
 /** A kind of group: its name, all of them at one touch, and the padlock of them all. */

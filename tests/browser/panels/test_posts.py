@@ -107,6 +107,16 @@ def test_a_flight_beyond_its_fuel_gets_a_tanker_in_one_touch_and_goes_by_it_when
     names = [point['name'] for point in mission.group(flight['id'])['route']]
     assert names.index('AAR-2') == names.index('AAR') + 1 < names.index('IP')
     assert mission.field('route.refuel').is_checked()
+    # the list no longer asks for tanks or another aircraft: it says what is planned
+    now = page.evaluate('missionGenerator.store.state.meta.generator')
+    mission.run('set_generator', {**now, 'refused': [said]})
+    mission.select_nothing()
+    mission.unfold()
+    warnings = page.locator('.mg-list .mg-warnings').inner_text()
+    planned = mission.texts['draw.BEYOND_FUEL.tanker'].rsplit('{range}', 1)[1]
+    assert planned in warnings and mission.texts['draw.goByTanker'] not in warnings
+    mission.select('group', flight['id'])
+    mission.unfold()
     mission.field('route.refuel').click()
     back = mission.group(flight['id'])['route']
     # the hours are worked out again: the same, but for the last digit of a sum

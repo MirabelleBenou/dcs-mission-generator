@@ -77,6 +77,16 @@ Choosing quickly, with a finger:
   transports, drones. A flight that its base has no room for starts in the air.
 - The search of the units says which tool puts an aircraft, and the names that players use find the right type.
 
+Smaller things:
+
+- Aircraft that no player flies are shown under a readable name (KC-135 MPRS, not KC135MPRS); their type in DCS is still found by a search.
+- In a window wider than tall, the plan of an airfield or of a deck takes all the height.
+- The helicopter that a draw puts beside a ship is no longer listed as put by hand.
+- In 3D, the helicopters of a deck that has a plan stand on its places.
+- A helicopter may ask the draw for other ships, alone, such as HMS Invincible.
+- Once a flight goes by the tanker, the fuel warning says so.
+- A value typed on the card of a tanker is no longer changed by the card being written again.
+
 ### Added
 - **Helicopters leave from ships in the generator.** Any ship with a deck can be chosen as the base of a flight of helicopters, as long as
   it has a place for each; its places are shown. By itself, the draw takes one only when it is made for helicopters, within 60 km of the
