@@ -1,7 +1,7 @@
 /** A plane and the tanker of its side: the way out when a flight goes beyond its fuel, and the box that sends one by the tanker. */
 import { castTankers, fitOf, isRefuelled } from '../../core/refuelling.js';
 import { bestTanker, refuelIndex, tankerOf } from '../../core/refuel-point.js';
-import { calledAs, supportKind, supports, typesInService } from '../../core/support.js';
+import { calledAs, supportKind, supports, typesNearest } from '../../core/support.js';
 import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
 import { t } from '../i18n.js';
@@ -13,7 +13,7 @@ import { act } from './run.js';
 /** Can the last draw be made again with a tanker that serves this type? A training does not say what was asked. */
 function canAdd(state, side, type) {
   if (!lastForm(state) || state.meta.generator.order.side !== side) return false;
-  const tables = loadTables(), { types } = typesInService({ state, tables }, { side, kind: 'tanker' });
+  const tables = loadTables(), { types } = typesNearest({ state, tables }, { side, kind: 'tanker' });
   return castTankers(tables, types, [type]).casts.length > 0;
 }
 

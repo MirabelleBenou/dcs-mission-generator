@@ -1,7 +1,7 @@
 /** The two boxes of « Autres vols de l’IA »: a radar aircraft and a tanker. Each says which one would come, or why there is none. */
 import { castTankers, isRefuelled } from '../../core/refuelling.js';
 import { LONG_WAY_FROM_ENEMY_M } from '../../core/limits.js';
-import { typesInService } from '../../core/support.js';
+import { typesNearest } from '../../core/support.js';
 import { loadTables } from '../../core/tables.js';
 import { el } from '../dom.js';
 import { t } from '../i18n.js';
@@ -9,6 +9,7 @@ import { note, tick } from '../kit.js';
 import { typeName } from '../names.js';
 import { distanceText } from '../units.js';
 import { drawnText } from '../why.js';
+import { yearsText } from '../words.js';
 import { flightsThere, settingOf, yearFor } from './asked.js';
 import { withAircraft } from './cast.js';
 import { freshMission } from './fresh.js';
@@ -30,14 +31,16 @@ export function postFields(app, order, change) {
 /** The aircraft that the draw would take, and what it would say. */
 function comesAs(state, order, kind) {
   const tables = loadTables(), { side, period } = order, ctx = { state: state ?? freshMission(period), tables };
-  const { types, lacks } = typesInService(ctx, { side, kind, year: yearFor(state, period) });
+  const { types, lacks, years } = typesNearest(ctx, { side, kind, year: yearFor(state, period) });
   const said = why => drawnText({ role: kind, ...why });
   if (lacks) return said({ code: lacks });
   const named = some => some.map(({ type }) => typeName(tables, 'plane', type)).join(', ');
-  if (kind === 'awacs') return `${named(types.slice(0, 1))}.`;
+  const comes = some => (years ? t('order.posts.otherYears', { types: named(some), years: yearsText({ from: years[0], until: years[1] }) })
+    : `${named(some)}.`);
+  if (kind === 'awacs') return comes(types.slice(0, 1));
   const there = state ? flightsThere(state, side).map(({ units: [{ type }] }) => type) : [];
   const flown = there.length ? there : withAircraft(order.flights, settingOf(state, order), tables).map(({ type }) => type).filter(Boolean);
   const { casts, without } = castTankers(tables, types, flown);
-  return [casts.length > 0 && `${named(casts)}.`, ...without.map(type => said({ code: 'NO_TANKER_FOR', params: { type } })),
+  return [casts.length > 0 && comes(casts), ...without.map(type => said({ code: 'NO_TANKER_FOR', params: { type } })),
     flown.length > 0 && !flown.some(type => isRefuelled(tables, type)) && said({ code: 'NOBODY_REFUELS' })].filter(Boolean).join(' ');
 }

@@ -77,7 +77,8 @@ def test_a_box_says_that_a_year_has_none_and_whom_no_tanker_serves(online):
     mission.unfold()
     mission.in_panel('list.changeOrder').click()
     mission.unfold()
-    assert note_of(mission, 'order.awacs') == 'Radar volant : pas en service cette année-là.'
+    said = note_of(mission, 'order.awacs')
+    assert said.startswith('A-50, d’une autre époque (depuis 19'), said
 
 
 def test_a_flight_beyond_its_fuel_gets_a_tanker_in_one_touch_and_goes_by_it_when_asked(online):

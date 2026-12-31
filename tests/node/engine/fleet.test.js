@@ -100,11 +100,13 @@ test('two flights share the ship as long as it has room; one that finds none is 
   assert.equal(from.filter((padId) => padId === shipsIn(full)[0].units[0].id).length, 1);
 });
 
-test('without a ship in that year, or for that aircraft, or without the sea, the mission is there and says why', () => {
-  const kuznetsov = { template: 'east-carrier-group' }, red = { side: 'red', period: 'coldWar', date: '1985-06-15' };
-  const early = play(orderOf([{ ...HINDS, ship: kuznetsov }], 'early', red), terrain, blank());
-  assert.ok(codes(early.result).includes('NO_SHIP_THEN') && early.result.summary);
-  assert.equal(shipsIn(early.after).length, 0);
+test('without a ship that we know, or for that aircraft, or without the sea, the mission is there and says why', () => {
+  const unknown = play(orderOf([{ ...HINDS, ship: { template: 'ship:Titanic', alone: true } }], 'unknown'), terrain, blank());
+  assert.ok(codes(unknown.result).includes('NO_SHIP_THEN') && unknown.result.summary);
+  assert.equal(shipsIn(unknown.after).length, 0);
+  // no year opens a deck where DCS put none of these helicopters
+  const essex = play(orderOf([{ ...HINDS, ship: { template: 'ship:Essex', alone: true } }], 'essex'), terrain, blank());
+  assert.deepEqual([codes(essex.result).includes('SHIP_REFUSES'), shipsIn(essex.after).length], [true, 0]);
   const eagle = play(orderOf([{ type: 'F-15C', count: 2, ship: CARRIER }], 'eagle'), terrain, blank());
   assert.deepEqual([codes(eagle.result).includes('SHIP_REFUSES'), shipsIn(eagle.after).length], [true, 0]);
   const inland = terrain.airfields.map(({ x, y }) => ({ x, y, metres: seaM({ x, y }) })).sort((a, b) => b.metres - a.metres)[0];

@@ -89,7 +89,8 @@ DECK_OF = {
 }
 JUMP = ['AV8BNA']
 DECKS = {
-    'catapult': ['F-14A-135-GR', 'F-14B', 'F/A-18A', 'F/A-18C', 'FA-18C_hornet', 'S-3B', 'S-3B Tanker', 'E-2C', 'A6E', *JUMP],
+    'catapult': ['F-14A-135-GR', 'F-14A-135-GR-Early', 'F-14A-95-GR', 'F-14B', 'F-14BU', 'F/A-18A', 'F/A-18C', 'FA-18C_hornet', 'S-3B',
+                 'S-3B Tanker', 'E-2C', 'A6E', *JUMP],
     'arrested': ['F4U-1D', 'F4U-1D_CW', *JUMP],
     'ramp': ['Su-33', *JUMP],
     'flat': JUMP,

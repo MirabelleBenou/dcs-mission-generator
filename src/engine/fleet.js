@@ -14,7 +14,7 @@ import { deckId } from './decks.js';
 import { coastOf } from './coast.js';
 import { angleBetween, travel } from './geometry.js';
 import { FAMILY_OF } from './kinds.js';
-import { countryOfShip, loneShips } from './lone_ships.js';
+import { countryOfShip, isOfSide, loneShip, loneShips, shipsThatHeld } from './lone_ships.js';
 import { CONTACT_M } from './line.js';
 import { between } from './random.js';
 import { isKnown, isOnEnemySide } from './search.js';
@@ -70,6 +70,41 @@ export function fleetsOf({ side, year }, flight, tables) {
   });
 }
 
+/**
+ * What else its author can choose, since DCS lets him: the ships and the groups of another time or of another side, wherever this aircraft
+ * was seen to stand. The draw takes none of them by itself.
+ * @returns {Fleet[]}  each with the `lead` that it has in the nearest year of its own
+ */
+export function othersOf({ side, year }, flight, tables) {
+  const offered = fleetsOf({ side, year }, flight, tables).filter(({ lead }) => lead), leads = new Set(offered.map(({ lead }) => lead));
+  const any = flight ?? { type: null, category: 'helicopter' }, isNew = ({ id }) => !offered.some(({ template }) => template.id === id);
+  const isTheirs = ({ family }) => Number(family !== FAMILY_OF[side]);
+  const groups = tables.flotillas.templates.filter((one) => isFlotilla(one) && one.rescue && isNew(one))
+    .sort((a, b) => isTheirs(a) - isTheirs(b))
+    .map((template) => ({ template, lead: leadOf(template, nearestYear(template, year), tables), why: null }))
+    .filter(({ lead }) => deckTakes(tables, lead, any.category, any.type));
+  const ships = shipsThatHeld(any, tables).filter((one) => isNew(one) && !leads.has(one.lone));
+  return [...groups, ...ships.map((template) => ({ template, lead: template.lone, why: null }))];
+}
+
+/** The year in which a group or a ship is taken: that of the mission, or the nearest one of its own. */
+const nearestYear = ({ years: [from, until] }, year) => Math.max(from, Math.min(year, until ?? year));
+
+/** What a wish names, with its ship, whatever the year and the side; null when our tables do not have it. */
+function wishedFleet({ template: id }, year, tables) {
+  const template = tables.flotillas.templates.find((one) => one.id === id && isFlotilla(one) && one.rescue) ?? loneShip(tables, id);
+  if (!template) return null;
+  const shipYear = nearestYear(template, year);
+  return { template, year: shipYear, lead: leadOf(template, shipYear, tables) };
+}
+
+/** What is said of a ship that is not of that year, or that no country of the side has: it is there because its author chose it. */
+function strangeness({ template, lead }, { side, year }, tables) {
+  const [from, until] = template.lone ? template.years : shipInfo(tables, lead).years, isTimely = inUse(template, year);
+  return [!isTimely && ['SHIP_OF_OTHER_YEARS', { ship: lead, from, until, year }],
+    !isOfSide(tables, side, lead) && ['SHIP_OF_OTHER_SIDE', { ship: lead }]].filter(Boolean);
+}
+
 /** The ship that goes first, as that year has it. */
 const leadOf = ({ layouts: [{ units: [[, first]] }], eras }, year, tables) => typeInYear(first, year, eras, tables);
 
@@ -95,11 +130,9 @@ function* begin(order, cleared, context, { random, worldOf }) {
   const refused = [], say = ({ type, count }, code, params) => refused.push({ role: 'flight', code, params: { type, count, ...params } });
   // one ship for all of them: the first flight says which
   const [{ ship: wish }] = wanted, first = flightOf(wanted[0]);
-  // those that a helicopter may ask for hold all the others
-  const any = { category: 'helicopter', type: null };
-  const chosen = first && fleetsOf({ side: order.side, year }, any, tables).find(({ template }) => template.id === wish.template);
-  if (!chosen || !chosen.lead) {
-    if (first) say(first, 'NO_SHIP_THEN', chosen?.why.params ?? { year });
+  const chosen = first && wishedFleet(wish, year, tables);
+  if (!chosen) {
+    if (first) say(first, 'NO_SHIP_THEN', { year });
     return yield { ...plain, refused };
   }
   const { template, lead } = chosen, aboard = new Set(), taken = { plane: 0, helicopter: 0 };
@@ -118,9 +151,10 @@ function* begin(order, cleared, context, { random, worldOf }) {
   const from = (unitId, reach) => withFlights(order, asked.map((one) => (aboard.has(one)
     ? { ...withoutShip(one), airfieldId: deckId(unitId) } : withoutShip(one))), reach && { fleet: { unitId, reachM: reach } });
   if (!aboard.size) return yield { ...plain, refused };
+  strangeness(chosen, { side: order.side, year }, tables).forEach(([code, params]) => refused.push({ role: 'flight', code, params }));
   if (kept) return yield { ...plain, order: from(kept.unitId), refused };
   const sort = taken.helicopter ? 'helicopter' : 'plane', reachM = REACH_M[sort];
-  const chosenOne = { template, wish, year };
+  const chosenOne = { template, wish, year: chosen.year };
   const run = (state, { op, input }) => runOperation({ state, terrain, tables }, op, input);
   const north = fleetInput(world, chosenOne, { x: 0, y: 0, headingDeg: 0, route: [] });
   const [{ pos: middle }, ...others] = north.groups.flatMap(({ units }) => units), around = others.map(({ pos }) => (
