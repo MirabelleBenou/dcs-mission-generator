@@ -90,6 +90,7 @@ The game has no map file for the Caucasus that we can read. Its F10 map comes fr
 - **Zoom 14 is there only where something is built.** `fill_tiles.py` makes the other tiles from those of zoom 13, that are everywhere on the detailed part of the map: 95,000 tiles in all.
 - **Around the detailed part** (the Crimea, Turkey, the steppe of the north), DCS has bare ground, without roads or houses. It is read at zoom 11: free ground and water, with their slope. `coverage()` is `fine` on the detailed part only, and `none` around it: the generator places no objective there, and the page says so.
 - **A cell is free only when all of it is bare** (`--free-share 1`), where Syria and Germany ask for three quarters; a cell that holds a house, even a small one, or a stream, is not free.
+- **The sea** is read again at zoom 11, whole: a cell that it says wholly under water is never free and has no slope, and `assemble.py --sea .work/sea.npz` refuses a file where one is.
 - **The main roads** are those drawn wider than the others; `extract_roads.py` writes which ones.
 - **The bridges**: every one of the 1,307 but one stands on a dark deck that the map draws over the water, and every deck looked at (71) has its bridge.
 - The names of the places are those of `towns.json` of DCS Mission Plan.
@@ -98,13 +99,14 @@ The game has no map file for the Caucasus that we can read. Its F10 map comes fr
 python3 fill_tiles.py    --tiles <tiles of zoom 14> --below <tiles of zoom 13>
 python3 extract_cover.py --theatre Caucasus --tiles <tiles of zoom 14> --source "<their name>" --out .work/cover.npz
 python3 extract_cover.py --theatre Caucasus --tiles <tiles of zoom 11> --zoom 11 --source "<their name>" --besides .work/cover.npz --out .work/around.npz
+python3 extract_cover.py --theatre Caucasus --tiles <tiles of zoom 11> --zoom 11 --source "<their name>" --out .work/sea.npz
 ```
 
 then the other `extract_….py` as for Germany, and the sections as for Germany, but for these:
 
 ```sh
-python3 ground.py --theatre Caucasus --layers <names> --airfields <game/Caucasus.json> --taxiways <AirfieldsTaxiways> --buildings .work/buildings.npz --cover .work/cover.npz .work/around.npz --free-share 1 --out .work/sections
-python3 slope.py  --theatre Caucasus --elevation .work/elevation.npy --source "DCS relief tiles, zoom 10" --cover .work/cover.npz .work/around.npz --out .work/sections
+python3 ground.py --theatre Caucasus --layers <names> --airfields <game/Caucasus.json> --taxiways <AirfieldsTaxiways> --buildings .work/buildings.npz --cover .work/cover.npz .work/around.npz --free-share 1 --sea .work/sea.npz --out .work/sections
+python3 slope.py  --theatre Caucasus --elevation .work/elevation.npy --source "DCS relief tiles, zoom 10" --cover .work/cover.npz .work/around.npz --sea .work/sea.npz --out .work/sections
 python3 roads.py  --theatre Caucasus --layers <names> --fine .work/roads.npz --everywhere --tolerance 5 --out .work/sections
 ```
 

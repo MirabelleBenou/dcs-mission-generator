@@ -140,8 +140,19 @@ def classify(fine, free_share=FREE_SHARE):
     return out
 
 
-def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE):
-    """The class of every cell of the grid."""
+def sea_cells(cover, grid):
+    """The cells of the grid that a cover says wholly under water; the cover is that of zoom 11, not cut by --besides."""
+    out = np.empty((grid.rows, grid.columns), bool)
+    for row in range(0, grid.rows, BAND):
+        rows = min(BAND, grid.rows - row)
+        fine = np.zeros((rows * FINE, grid.columns * FINE), np.uint8)
+        add_cover(fine, grid, row * FINE, cover)
+        out[row:row + rows] = (fine == WATER).reshape(rows, FINE, grid.columns, FINE).all((1, 3))
+    return out
+
+
+def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE, sea=None):
+    """The class of every cell of the grid; `sea`, the cells that are wholly under water, from sea_cells."""
     drawn = [(FOREST, polygon_edges(layers, 'forets', theatre)), (TOWN, polygon_edges(layers, 'agglomerations', theatre)),
              (WATER, polygon_edges(layers, 'eau', theatre))]
     fields = airfield_edges(airfields)
@@ -158,6 +169,8 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_s
     for first in range(0, len(buildings), MANY):
         out[cells_of(building_points(buildings[first:first + MANY]), grid) & (out == FREE)] = TOWN
     out[cells_of(taxiway_points(taxiways), grid)] = AIRFIELD
+    if sea is not None:
+        out[sea & (out == FREE)] = WATER
     return out
 
 
@@ -173,13 +186,16 @@ def main():
     p.add_argument('--taxiways', required=True, help='the directory of the .rn5 files of the theatre')
     p.add_argument('--buildings', required=True, help='the buildings, from extract_buildings.py')
     p.add_argument('--cover', nargs='*', default=[], help='the woods and the villages of the tiles, one a zone, from extract_cover.py')
+    p.add_argument('--sea', help='the cover of zoom 11, whole: no cell that it says wholly under water is left free')
     p.add_argument('--free-share', type=float, default=FREE_SHARE, help='share of a cell that must be bare for it to be free')
     a = p.parse_args()
     with open(a.airfields, encoding='utf-8') as f:
         airfields = json.load(f)
+    # the sea cover is as large as the theatre: only its cells are kept, before the other covers are read
+    sea = sea_cells(read_cover(a.sea)[0], grid_of(a)) if a.sea else None
     covers = [read_cover(path) for path in a.cover]
     cells = ground(a.theatre, grid_of(a), a.layers, airfields['airdromes'], read_taxiways(a.taxiways),
-                   np.load(a.buildings)['buildings'], [cover for cover, _ in covers], a.free_share)
+                   np.load(a.buildings)['buildings'], [cover for cover, _ in covers], a.free_share, sea)
     data, meta = pack_grid(cells, grid_of(a))
     sources = [edition_of(a.layers), airfields['source'], 'DCS World taxiway files (.rn5)', *dict.fromkeys(s for _, s in covers)]
     write_section(a.out, 'ground', data, {**meta, 'classes': CLASSES}, sources)

@@ -22,6 +22,17 @@ def pack_grid(cells, grid):
     return index.tobytes() + pairs.tobytes(), meta
 
 
+def unpack_grid(data, meta):
+    """The grid that pack_grid wrote."""
+    rows, columns = meta['rows'], meta['columns']
+    across, down = columns // BLOCK, rows // BLOCK
+    raw = np.frombuffer(data, np.uint8)
+    index, pairs = raw[:across * down], raw[across * down:]
+    blocks = np.repeat(index[:, None], BLOCK * BLOCK, 1)
+    blocks[index == MIXED] = np.stack([pairs & 15, pairs >> 4], 1).reshape(-1, BLOCK * BLOCK)
+    return blocks.reshape(down, across, BLOCK, BLOCK).transpose(0, 2, 1, 3).reshape(rows, columns)
+
+
 def varints(values):
     """Signed integers as zigzag varints: seven bits a byte, low bits first."""
     v = np.asarray(values, np.int64).ravel()
