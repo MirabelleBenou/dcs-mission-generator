@@ -226,3 +226,13 @@ def test_one_finger_drags_two_pinch_and_neither_takes_a_stand(new_flight):
     was = scale()
     gesture([(x - 40, y), (x + 40, y)], [(x - 100, y), (x + 100, y)], [(x - 190, y), (x + 190, y)])
     assert scale() != was and held(mission) == before
+
+
+def test_in_a_window_wider_than_tall_the_plan_takes_the_height_and_the_rest_stands_beside(new_flight):
+    mission = new_flight(1280, 650, count=4)
+    Host(mission, spare(mission))
+    window = open_plan(mission)
+    plan = mission.page.locator('.mg-standmap').bounding_box()
+    assert plan['height'] >= 500
+    for part in ('.mg-standbar', '.mg-standsaid', '.mg-standkey', '.mg-window-actions'):
+        assert window.locator(part).bounding_box()['x'] >= plan['x'] + plan['width'], part
