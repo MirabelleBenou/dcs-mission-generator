@@ -1,6 +1,7 @@
 /** Where and how a flight starts: airfield, stands, pad, engines, on the ground or in the air. */
 import { distance } from '../../../core/geo.js';
 import { deckTakes, shipInfo } from '../../../core/hulls.js';
+import { standRef } from '../../../core/stands.js';
 import { loadTables } from '../../../core/tables.js';
 import { groupOfUnit, groups } from '../../../core/views.js';
 import { baseOperations, comesHome } from '../../bases.js';
@@ -10,6 +11,8 @@ import { button, message, note, numberField, section, segmented, select, showFie
 import { refusalText } from '../../refusals.js';
 import { keepOpen } from '../../rp.js';
 import { groupTitle } from '../../titles.js';
+import { standsOfFlight } from '../../stand_plan/model.js';
+import { openStandPlan, planName } from '../../stand_plan/window.js';
 import { sideName } from '../../words.js';
 import { act, tryTo } from '../run.js';
 import { hourField, hourOf } from './hours.js';
@@ -188,21 +191,29 @@ function basesFor({ store }, flight) {
 
 const FAR_AWAY_M = 1e7;      // an airfield of the side comes before a neutral one, wherever it is
 
-/** The stand of each aircraft: those that it fits on and that nobody has. */
+/** The stand of each aircraft: those that it fits on and that nobody has. The plan of the airfield shows them. */
 function standFields(app, group, set) {
   const { units, route: [{ type, airbaseId }] } = group, answer = app.store.run('list_stands', { airbaseId, type: units[0].type });
   if (!answer.ok) return note(t('refusal.NO_TERRAIN_DATA'));
   const byName = new Intl.Collator('en', { numeric: true }).compare;
   const free = answer.stands.filter(({ takenBy }) => takenBy === null || takenBy === group.id).map(({ name }) => name);
   const names = [...new Set(free)].sort(byName), all = units.map(({ stand }) => stand);
-  if (units.length > names.length || all.includes(null)) return note(t('start.stands.none'));
-  return el('div', { class: 'mg-two' }, ...units.map((unit, i) => select({ label: t('start.stand', { n: i + 1 }), search: true,
-    name: `start.stand.${i}`, value: unit.stand, onChange: stand => set({ start: type, airbaseId, stands: swapped(all, i, stand) }),
-    options: [...new Set([unit.stand, ...names])].map(value => ({ value, label: value })) })));
+  // focus goes back to the button that opened the plan, which has been written again meanwhile
+  const open = (i, name) => openStandPlan(app, group.id, i, () => document.querySelector(`.mg-panel [name="${name}"]`)?.focus());
+  const whole = el('div', { class: 'mg-standopen' }, button({ label: planName(airbaseName(app.store.state, airbaseId)), icon: 'map',
+    name: 'start.plan', onClick: () => open(0, 'start.plan') }));
+  if (units.length > names.length || all.includes(null)) return el('div', {}, note(t('start.stands.none')), whole);
+  const field = app.store.terrain.airfields.find(({ id }) => id === airbaseId);
+  // the others keep the very stand they are on, when two have one name
+  const kept = standsOfFlight(app.store.terrain, group).map((stand, i) => (stand ? standRef(field, stand) : all[i]));
+  const choose = (i, stand) => set({ start: type, airbaseId,
+    stands: all.map((name, k) => (k === i ? stand : name === stand ? kept[i] : kept[k])) });
+  return el('div', {}, el('div', { class: 'mg-two' }, ...units.map((unit, i) => el('div', { class: 'mg-standline' },
+    select({ label: t('start.stand', { n: i + 1 }), search: true, name: `start.stand.${i}`, value: unit.stand,
+      onChange: stand => choose(i, stand), options: [...new Set([unit.stand, ...names])].map(value => ({ value, label: value })) }),
+    el('button', { type: 'button', class: 'mg-button', name: `start.plan.${i}`, 'aria-label': t('start.stand.plan.of', { n: i + 1 }),
+      onclick: () => open(i, `start.plan.${i}`) }, t('start.stand.plan'))))), whole);
 }
-
-/** An aircraft that takes the stand of another one of its flight gives it its own. */
-const swapped = (all, i, stand) => all.map((name, k) => (k === i ? stand : name === stand ? all[i] : name));
 
 /** Where a base of the list stands: the lists are the bases of the side, the neutral ones, the pads and the decks, in this order. */
 function kindOfBase(lists, value) {

@@ -229,7 +229,7 @@ set_weather({
 - `set_ai_option({ groupId, option, value, index? })`: how it behaves from that point on; `null` takes the option away. `optionsFor(category)` of `src/core/options.js` gives the options with their values, for a screen.
 - The forms are in `src/core/ops/job-forms.js`, with every field that the DCS editor fills in. `tests/node/core/private-forms.test.js` writes again every task of the real missions of this machine, and compares the two key by key.
 
-**Where a flight starts.** `set_start({ groupId, start, airbaseId | padId, stands?, pos?, headingDeg? })`: `parkingCold`, `parkingHot`, `runway`, `groundCold`, `groundHot` or `air`. Without a place, only the engines change. `add_flight` asks the same (`src/core/starts.js`), and takes `padId`, `seat` (`Client`, or `Player` for one aircraft alone) and `livery`.
+**Where a flight starts.** `set_start({ groupId, start, airbaseId | padId, stands?, pos?, headingDeg? })`: `parkingCold`, `parkingHot`, `runway`, `groundCold`, `groundHot` or `air`. Without a place, only the engines change. A stand is named in `stands` as it is painted; where several of an airfield have one name, `#id` says which (`standRef` of `src/core/stands.js`). `add_flight` asks the same (`src/core/starts.js`), and takes `padId`, `seat` (`Client`, or `Player` for one aircraft alone) and `livery`.
 
 **Where it comes down.** A waypoint of type `land` or `landRefuelRearm` takes `airbaseId`, or `padId` for a helicopter: it is then tied to the pad as the DCS editor ties it, and stays on it when the pad moves (`src/core/landings.js`). `landRefuelRearm` stops for ten minutes, as in the editor.
 
@@ -520,7 +520,7 @@ Those of the flights are in `src/core/flight-checks.js`. `RUNWAY_SHORT` (`base`,
 
 ## 10 · The page
 
-`src/ui/rp.js` wraps the Route Planner, with `src/ui/rp_ground.js` for the ground that the view in 3D reads and `src/ui/rp_lists.js` for its lists (search, buttons of categories); no other file names one of its globals. The `/* global */` comment of each lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
+`src/ui/rp.js` wraps the Route Planner, with `src/ui/rp_ground.js` for the ground that the view in 3D reads and `src/ui/rp_lists.js` for its lists (search, buttons of categories); no other file names one of its globals. `src/ui/stand_plan/` is the window where a stand is chosen on the plan of its airfield: `chart.js` reads the plans of DCS Airfield Charts from the host of the suite (`dcs-plans-v1`, only when the window opens, and only shapes and drawing attributes are copied from the SVG), `view.js` and `model.js` are pure, `map.js` draws and hears the fingers and the keyboard. The `/* global */` comment of each lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
 
 | file | what it holds |
 |---|---|

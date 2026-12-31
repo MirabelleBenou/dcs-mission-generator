@@ -13,6 +13,13 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+Choosing a stand on the plan of the airfield:
+
+- A flight that starts on a parking has a button « Plan » for its airfield and for each aircraft. The plan, from DCS Airfield Charts,
+  shows the stands of the aircraft, of its flight, the free ones that fit, and who has the others. A touch takes a stand, in one step of
+  undo; a button parks the rest of the flight beside it. Without a plan or without network, the stands are shown alone.
+- Two stands of an airfield that have the same name can now be told apart.
+
 Choosing quickly, with a finger:
 
 - Buttons of categories stand above the long lists: units, buildings, aircraft, bases, weapons, templates. Vehicles that had only their
