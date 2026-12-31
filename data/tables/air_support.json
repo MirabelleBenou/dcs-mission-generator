@@ -4,7 +4,7 @@
   "The aircraft that serve the others: radar aircraft and tankers, and who can take fuel from which. Kept by hand.",
   "Read: the roles, the beacon and the data link of each type are in aircraft.json (pydcs); maxKmh is `max_speed` of pydcs 1.0.0. The DCS editor lets a flight refuel when its type is « Refuelable », and looks neither at the boom nor at the basket; that list is not in its files that we could read.",
   "Known, not read: what each tanker holds out (gives) and what each type takes it with (takes), the speeds and the heights, the years. They come from what is commonly known of DCS World and of the aircraft, rounded; none was measured in DCS.",
-  "posts: of: who usually has it, for DCS gives most of them to nearly every country: the countries that speak as NATO does, those that do not, or one country. altM and knots are what we start from; hold: the least and the most that it holds; topM: how high; unsure: what we do not know that it gives. knots: indicated. takes: a type that is not there is not known. holds: the indicated speeds at which a type can stay behind a tanker, and how high; without a line, nobody says."
+  "posts: of: who usually has it, for DCS gives most of them to nearly every country: the countries of the red side, those of the others, or one country. altM and knots are what we start from; hold: the least and the most that it holds; topM: how high; unsure: what we do not know that it gives. knots: indicated. takes: a type that is not there is not known. holds: the indicated speeds at which a type can stay behind a tanker, and how high; without a line, nobody says."
  ],
  "posts": {
   "E-3A": {"role": "awacs", "of": "west", "years": [1977, null], "altM": 9100, "knots": 220, "hold": [190, 300], "topM": 10600, "maxKmh": 860},

@@ -16,7 +16,6 @@ import { distance, headingTo } from './geo.js';
 import { KMH } from './kinds.js';
 import { get, list } from './lua.js';
 import { countryHas, countryInfo, typeInfo } from './tables.js';
-import { speaksAsNato } from './tasks.js';
 import { clock, countriesOfSides, groups, tasksAt } from './views.js';
 import { indexOf } from './walk.js';
 
@@ -62,8 +61,10 @@ export function hasTacan(tables, type) {
 }
 
 /** Is it one that such a country usually has? DCS gives most of them to nearly every one. */
-const isUsualIn = (tables, { of }, country) => (of === 'west' ? speaksAsNato(tables, country)
-  : of === 'east' ? !speaksAsNato(tables, country) : of === country);
+function isUsualIn({ countries: { sides } }, { of }, country) {
+  const isEastern = [sides.coldWar.red, sides.modern.red].some((names) => names.includes(country));
+  return of === 'west' ? !isEastern : of === 'east' ? isEastern : of === country;
+}
 
 /**
  * The aircraft that a side can have for this, with the country that owns each: first those that such a country usually has, and among them
