@@ -47,6 +47,7 @@ export function readOrder(order, clock) {
   if (!players.flights.every((f) => isOneOf(f.role, FLIGHT_ROLES))) return bad('players.flights.role');
   if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
   if (!players.flights.every((f, i) => isServed(f.for, i, players.flights))) return bad('players.flights.for');
+  if (!players.flights.every(({ ship }) => ship === undefined || typeof ship?.template === 'string')) return bad('players.flights.ship');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {

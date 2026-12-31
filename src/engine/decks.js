@@ -12,8 +12,8 @@ import { roomOnPad } from '../core/starts.js';
 
 /**
  * @typedef {{ id: number, isDeck: true, unitId: number, type: string, name: string, x: number, y: number, side: string,
- *   runways: [], isForRotors: boolean, route: object[] }} Deck  `isForRotors`: made for helicopters, and not only able to take one;
- *   `route`: that of its group
+ *   runways: [], isForRotors: boolean, route: object[], isDrawn: boolean }} Deck  `isForRotors`: made for helicopters, and not only able
+ *   to take one; `route`: that of its group; `isDrawn`: a draw put it there
  */
 
 /** Alone, the draw sends helicopters from a ship to what is this near: past it, they would fly over the sea for most of the session. */
@@ -24,10 +24,11 @@ export const deckId = (unitId) => -unitId;
 
 /** @param {import('../core/views.js').GroupView[]} groups @returns {Deck[]} */
 export const decksIn = (groups, tables) => groups.filter(({ category, dead }) => category === 'ship' && !dead)
-  .flatMap(({ units, side, route }) => units.filter(({ type }) => hasDeck(tables, type)).map(({ id, type, name, x, y }) => {
+  .flatMap(({ units, side, route, meta }) => units.filter(({ type }) => hasDeck(tables, type)).map(({ id, type, name, x, y }) => {
     const { family, deck } = shipInfo(tables, type);
     const isForRotors = family === 'amphibious' || (family === 'aircraftCarrier' && deck === 'flat');
-    return { id: deckId(id), isDeck: true, unitId: id, type, name, x, y, side, runways: [], isForRotors, route };
+    return { id: deckId(id), isDeck: true, unitId: id, type, name, x, y, side, runways: [], isForRotors, route,
+      isDrawn: meta?.source === 'generated' };
   }));
 
 /** Can a flight leave from there and come back? */
