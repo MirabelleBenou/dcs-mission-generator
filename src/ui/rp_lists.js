@@ -44,8 +44,9 @@ export function searchBy({ rank, textOf, noOption }) {
     list.lis.forEach((line, i) => line.classList.toggle('tbm-off', !isKept(i) && ranks[i] === Infinity));
     hideHeads(list);
     const best = Math.min(...ranks), n = ranks.filter(one => one < Infinity).length;
-    if (!n) list.empty = noOption(options.filter(({ value }) => value !== ''));
-    offerElsewhere(list, query, n);
+    // nothing is said to be missing when a way elsewhere answers
+    const ways = offerElsewhere(list, query, n);
+    if (!n) list.empty = ways ? '' : noOption(options.filter(({ value }) => value !== ''));
     return { q: query, n, first: n ? ranks.indexOf(best) : -1 };
   };
   srSearch = query => {
@@ -60,7 +61,7 @@ export function searchBy({ rank, textOf, noOption }) {
 
 /** What is typed is somewhere else than in this list: a button for each way there, above its lines. */
 function offerElsewhere(list, query, found) {
-  if (!list.sel.elsewhere || !list.panel) return;
+  if (!list.sel.elsewhere || !list.panel) return 0;
   list.ways?.remove();
   const ways = query ? list.sel.elsewhere(query, found) : [];
   list.ways = ways.length ? el('div', { class: 'mg-elsewhere' }, ...ways.map(({ label, run }) => el('button', { type: 'button',
@@ -69,6 +70,7 @@ function offerElsewhere(list, query, found) {
       run();
     } }, label))) : null;
   if (list.ways) list.panel.insertBefore(list.ways, list.list);
+  return ways.length;
 }
 
 /** The buttons of categories in an open list that has them (`categories` of `select`), under its search. */

@@ -122,3 +122,15 @@ def test_a_flight_beyond_its_fuel_gets_a_tanker_in_one_touch_and_goes_by_it_when
     # the hours are worked out again: the same, but for the last digit of a sum
     assert [point.pop('etaS') for point in back] == pytest.approx([point.pop('etaS') for point in flight['route']])
     assert back == flight['route']
+
+
+def test_a_draw_where_nobody_refuels_says_it_as_a_note(online):
+    mission = online().with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    mission.field('order.tanker').check()
+    drawn(mission)
+    mission.tab('mission')
+    said = 'aucun des appareils demandés ne se ravitaille'
+    assert mission.page.locator('.mg-panel .mg-note', has_text=said).count() == 1
+    assert mission.page.locator('.mg-panel .mg-warnings li', has_text=said).count() == 0

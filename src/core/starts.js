@@ -1,6 +1,6 @@
 /** Where and how a flight starts: from a stand, a runway or a pad, on the ground or in the air. */
 import { get, list } from './lua.js';
-import { placesOnDeck } from './deck-places.js';
+import { placesOnDeck, planOfDeck } from './deck-places.js';
 import { offset } from './geo.js';
 import { requireGround, requireInside } from './ground.js';
 import { KMH, placeOf } from './kinds.js';
@@ -127,6 +127,7 @@ function placesOnPad(ctx, { padId, count, groupId, start, stands, ...flight }) {
   const unit = requirePad(ctx, padId, flight),
     free = freeOnPad(ctx, padId, { ...flight, groupId });
   if (isShip(ctx.state, padId)) {
+    requireRoomOnPlatform(ctx, padId, count, { ...flight, groupId });
     const numbers = stands ? chosenOnDeck(stands, free, padId) : free;
     return Array.from({ length: count }, (_, i) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...(numbers[i] && placed(numbers[i])) }));
   }
@@ -134,6 +135,17 @@ function placesOnPad(ctx, { padId, count, groupId, start, stands, ...flight }) {
   if (start === 'runway') throw new Refusal('BAD_VALUE', { field: 'padId', start });
   if (free.length < count) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room: free.length });
   return free.slice(0, count).map((place) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...placed(place) }));
+}
+/**
+ * A ship without a plan has a single platform: unlike a deck, it takes no more than it holds, on it or aboard.
+ */
+function requireRoomOnPlatform(ctx, padId, count, flight) {
+  const type = typeOf(ctx.state, padId);
+  if (planOfDeck(ctx.tables, type)) return;
+  const held = typeInfo(ctx.tables, 'ship', type)?.[flight.category === 'plane' ? 'planes' : 'helicopters'] ?? 0,
+    { most } = placesOnDeck(ctx.tables, type, flight.category),
+    room = Math.max(0, Math.max(most, held) - aboard(ctx.state, padId, flight).length);
+  if (count > room) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room, why: 'ship' });
 }
 const placed = (place) => ({ parking: place, parking_id: place });
 
