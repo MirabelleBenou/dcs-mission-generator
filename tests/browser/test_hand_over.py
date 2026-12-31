@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from checks import OVERFLOW, SMALL_TARGETS
+from checks import CONTRAST, OVERFLOW, SMALL_TARGETS, THEMES, set_theme
 from common import ROOT
 
 sys.path.insert(0, str(Path(__file__).parent / 'panels'))
@@ -101,6 +101,8 @@ def briefing_in(work):
 def test_mission_plan_opens_is_given_the_work_and_says_so(side_by_side, width, height, language):
     mission = side_by_side(STAND_IN % ('{ ok: true }', 'true'), width=width, height=height, language=language)
     page = mission.page
+    left = lambda at: page.locator(at).first.bounding_box()['x']
+    assert left('.mg-panel [name=handOver]') == left('.mg-briefing h3')
     if width < 700:
         assert page.evaluate(OVERFLOW) == [] and page.evaluate(SMALL_TARGETS) == []
     key = page.evaluate("""() => {
@@ -154,6 +156,9 @@ def test_a_window_that_the_browser_refuses_gives_the_file_and_the_address(side_b
     says(mission, 'blocked')
     assert mission.page.locator('[name="handOver.save"]').is_visible()
     assert mission.page.locator('.mg-window').get_by_role('link').get_attribute('href') == THEIRS
+    for theme in THEMES:
+        set_theme(mission.page, theme)
+        assert mission.page.evaluate(CONTRAST) == [], theme
 
 
 def test_a_page_of_the_disk_opens_the_public_one_and_gives_the_file(side_by_side):

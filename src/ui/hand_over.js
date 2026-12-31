@@ -68,7 +68,7 @@ const linkTo = address => el('p', {}, el('a', { href: address, target: '_blank',
 export function handOverButton(app) {
   const missing = withoutProjection(app);
   if (missing) return null;
-  return el('div', { class: 'mg-row' }, button({ label: t('handOver.open'), icon: 'plan', name: 'handOver',
+  return el('div', { class: 'mg-hand-over' }, button({ label: t('handOver.open'), icon: 'plan', name: 'handOver',
     onClick: () => openInBriefing(app) }));
 }
 
