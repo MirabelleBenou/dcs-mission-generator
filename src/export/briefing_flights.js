@@ -6,6 +6,7 @@ import { legsOf, together } from './legs.js';
 
 const NEAR_BASE_M = 300000;
 const LOW_M = 50;
+const WIRES_M = 150;
 const MOST_WING = 12;
 const ENGINES_OFF = ['parking', 'ground'];
 /** Less than this before the first leg is no time to start anything. */
@@ -67,7 +68,8 @@ export function targetText(words, { role, target, aim, atS, isOld }) {
 export function executionLines(picture, words) {
   const { flights } = picture;
   const ways = flights.length ? wayLines(flights, words) : withoutFlights(picture, words);
-  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words)];
+  const wires = flights.some(({ route }) => route.some(isAmongWires)) ? [['execution.wires', words.say('execution.wires')]] : [];
+  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words), ...wires];
 }
 
 function wayLines(flights, words) {
@@ -82,6 +84,9 @@ function wayLines(flights, words) {
     return [...lines, [`execution.${id}.back`, backText(words, group[0], legs)]];
   });
 }
+
+/** Under the height of the pylons, away from where it takes off and lands. */
+const isAmongWires = (p, i) => i > 0 && p.baseId === null && p.altM < WIRES_M;
 
 const isLow = (p) => p.altRef === 'AGL' && p.altM <= LOW_M && p.baseId === null;
 

@@ -228,7 +228,9 @@ export const FORMS = {
       if (terrain) findAirfield(terrain, p.airbaseId);
       else if (side === undefined) throw new Refusal('NOT_FOUND', { kind: 'airbase', id: p.airbaseId });
       requireOther(who, side, 'airbaseId', p.airbaseId);
-      return { runwayId: p.airbaseId, ...aim(who, { groupAttack: true, ...p }, 'runway') };
+      // the fields of the one script that was seen to drop its bombs on a runway: all of them, once, and no kind of weapon unless asked
+      const { weaponType, ...how } = aim(who, { groupAttack: true, ...p }, 'runway', true);
+      return { runwayId: p.airbaseId, ...how, expend: 'All', ...((p.weapon ?? 'auto') !== 'auto' && { weaponType }) };
     },
   },
   orbit: {

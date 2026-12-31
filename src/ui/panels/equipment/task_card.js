@@ -52,7 +52,7 @@ function settings(app, group, place) {
     conditions(app, entry, again),
     // only a file has tasks that are switched off: one that is not to be done is otherwise taken away
     !entry.enabled && tick({ label: t('task.enabled'), name: 'task.enabled', value: false, onChange: on => { again({ enabled: on }); } }),
-    !isSeen(task) && note(t('task.unseen.text')),
+    !isSeen(task) && note(t(task === 'bombRunway' ? 'task.unseen.runway.text' : 'task.unseen.text')),
     order, remove,
   ];
 }
