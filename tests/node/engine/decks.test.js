@@ -8,7 +8,7 @@ import { THEATRE, blank, orderWith, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';
 
 /** Off the coast, where the sea is open to the north: the eastern Mediterranean, the Baltic. */
-const SEA = { Syria: { x: 20000, y: -60000 }, GermanyCW: { x: 60000, y: -378000 } }[THEATRE];
+const SEA = { Syria: { x: 20000, y: -60000 }, GermanyCW: { x: 60000, y: -378000 }, Caucasus: { x: -150000, y: 370000 } }[THEATRE];
 const carrier = { side: 'blue', country: 'USA', pos: SEA, units: [{ type: 'Stennis' }], route: [{ pos: { x: SEA.x + 40000, y: SEA.y } }] };
 const atSea = () => {
   const { state, unitIds: [ship] } = runOperation({ state: blank(), terrain, tables }, 'add_ships', carrier);

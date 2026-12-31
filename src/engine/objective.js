@@ -4,7 +4,7 @@ import { distance, headingTo } from '../core/geo.js';
 import { airfieldDefencePoints, runwayOf } from './airfield.js';
 import { meetFriends, withReach } from './contact.js';
 import { bestLevel, chooseAirfieldLevel, objectiveGroups } from './force.js';
-import { isInSession } from './bases.js';
+import { isInSession, teamAtHand } from './bases.js';
 import { GENRES } from './genres.js';
 import { travel } from './geometry.js';
 import { placeUnits } from './ground.js';
@@ -14,7 +14,7 @@ import { searchMarch } from './march.js';
 import { siteAt, viewScore } from './place.js';
 import { pick } from './random.js';
 import {
-  SEARCH_RINGS_M, drawPoint, hasSide, inReach, isAllowed, isOnEnemySide, isPossible, ringTouches, shuffle,
+  SEARCH_RINGS_M, drawPoint, hasSide, inReach, isAllowed, isKnown, isOnEnemySide, isPossible, ringTouches, shuffle,
 } from './search.js';
 import { findTemplate } from './templates.js';
 import { circleOf, covers, isLongArm } from '../core/threats.js';
@@ -67,11 +67,15 @@ export function chooseScene(world, random, bases) {
     }
     return failure || { code: 'NO_PLACE' };
   };
-  const scene = tryAll(world, mayReach);
+  // where airfields are few, the others of a team may have none but at the other end of the map: another place, as long as there is one
+  const forTeam = near || !world.players.others.length ? null : tryAll({ ...world, isForTeam: teamAtHand(world) }, mayReach);
+  const scene = forTeam && !forTeam.code ? forTeam : tryAll(world, mayReach);
   // a base that no session joins with the place that was asked, or with the side of the enemy: the mission is made, and that is said
   // and where a line parts them, there may be nothing of the sort close enough to it for any base
   const isAsked = near || world.line || world.players.flights.some((f) => f.base);
   const further = scene.code && isAsked ? tryAll({ ...world, isTooFar: true }, () => true, world.line ? [bases] : tiers) : scene;
+  // at the edges of some maps DCS has bare ground: that is why nothing holds there, and it is what is said
+  if (further.code && near && !isKnown(world, near)) return { code: 'NO_ROADS_HERE' };
   if (!further.code || near || world.line || !hasSide(world.mission, world.enemy)) return further;
   // the airfields that somebody gave the enemy are too far from a base that somebody chose: the mission is on this side of them
   const nearer = tryAll({ ...world, isAnywhere: true }, () => true);

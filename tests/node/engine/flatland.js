@@ -1,7 +1,13 @@
 /**
  * An invented country of 400 by 400 km that answers like a terrain file: a sea in the west, a river, a square road network, towns, woods
- * and twelve airfields. Every rule of the generator can be tried here, and each of its answers is easy to work out by hand.
+ * and twelve airfields. Every rule of the generator can be tried here, and each of its answers is easy to work out by hand. The mission is
+ * one of the theatre of the tests: its airfields lend their numbers to these, in their order (1 to 12 over Syria).
  */
+import { readFileSync } from 'node:fs';
+
+const THEATRE = process.env.MG_THEATRE || 'Syria';
+const { airports } = JSON.parse(readFileSync('data/tables/theatres.json', 'utf8')).theatres[THEATRE];
+const NUMBERS = Object.keys(airports).map(Number).sort((a, b) => a - b);
 
 const HALF_M = 200000;
 const ROAD_STEP_M = 10000;
@@ -26,7 +32,10 @@ const AIRFIELDS = [
   ['North', 150000, -60000], ['Hill', 120000, 40000], ['Lake', 100000, 130000], ['Mill', 60000, -100000], ['Oak', 55000, 65000],
   ['Port', 5000, -120000], ['Mid', -5000, 5000], ['East', 0, 150000], ['Vale', -60000, -65000], ['Moor', -70000, 60000],
   ['South', -140000, -30000], ['Dune', -135000, 115000],
-].map(([name, x, y], i) => airfieldAt(i + 1, name, x, y));
+].map(([name, x, y], i) => airfieldAt(NUMBERS[i], name, x, y));
+/** The number of one of them, and one that none of them has. */
+export const numberOf = (name) => AIRFIELDS.find((a) => a.name === name).id;
+export const SPARE = NUMBERS[AIRFIELDS.length];
 
 const steps = (step) => Array.from({ length: 2 * Math.floor(HALF_M / step) + 1 }, (_, i) => -HALF_M + i * step);
 const TOWNS = steps(TOWN_STEP_M).flatMap((x) => steps(TOWN_STEP_M).filter((y) => y > COAST_Y + 5000)
@@ -81,7 +90,7 @@ const buildingsNear = (point, radiusM) => TOWNS.filter((t) => distance(t, point)
 const coverage = (p) => (distance(p, { x: 0, y: 0 }) < FINE_WITHIN_M ? 'fine' : 'main');
 
 export const flatland = {
-  theatre: 'Syria',
+  theatre: THEATRE,
   bounds: { minX: -HALF_M, maxX: HALF_M, minY: -HALF_M, maxY: HALF_M },
   ground,
   slopeDeg: () => 1,

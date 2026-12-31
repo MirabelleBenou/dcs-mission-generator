@@ -4,6 +4,8 @@
  * generator that is meant to change the draws takes them again: MG_TAKE_PRINTS=1 node --test tests/node/engine/front.test.js
  * `changedByTracks` are those that the racetracks changed when they began to lean, with the print of before: a team keeps the sky in each.
  * `changedByRunways` are those that the length of the runways changed, with the print of before and the airfield that was too short.
+ * `changedByRadars` are those whose warning radar was too far to the side of the objective, `changedByRails` those with a unit within 15 m
+ * of a railway, both with the print of before. The Caucasus has its prints since the draws count the airfields of a whole team.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -64,6 +66,20 @@ test('the length of the runways only changed the draws that had one too short fo
     const [genre, i] = draws.split(' '), lengthM = longestRunwayM(terrain.airfields.find(({ name }) => name === airfield));
     assert.notEqual(Syria[genre][i], was, draws);
     assert.ok(lengthM > 0 && lengthM < tables.threatWeights.runwayM.usual, `${draws}: ${airfield}, ${lengthM} m`);
+  }
+});
+
+test('radars that stay behind and units off the railways changed four draws', ofSyria, () => {
+  const { Syria, changedByRadars, changedByRails } = JSON.parse(readFileSync(PRINTS, 'utf8'));
+  const [radars, rails] = [changedByRadars, changedByRails].map(Object.entries);
+  assert.deepEqual([radars.length, rails.length], [2, 2]);
+  [...radars, ...rails].forEach(([draws, was]) => {
+    const [genre, i] = draws.split(' ');
+    assert.notEqual(Syria[genre][i], was, draws);
+  });
+  for (const [draws] of radars) {
+    const [genre, i] = draws.split(' '), { summary } = draw(orderNumber(genre, Number(i)), { terrain, state: blank(), tables });
+    assert.ok('earlyWarning' in summary.slots, draws);
   }
 });
 

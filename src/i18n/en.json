@@ -1684,6 +1684,7 @@
  "draw.NO_BUILDING": "No known building within reach.",
  "draw.NO_AIRFIELD": "No enemy airfield within reach.",
  "draw.NO_ROAD": "{role}: no valid stretch of road, so not placed.",
+ "draw.NO_ROADS_HERE": "{role}: DCS only has bare ground there, with no road or house that we know of. Pick a place inside the detailed part of the map.",
  "draw.NO_STAND": "{count} × {type}: not enough free stands on the airfields.",
  "draw.SUPPORT_GONE": "{count} × {type}: this support does not come, since the flight that it served ({served}) found no place.",
  "draw.NOT_FOUND": "{role}: what the draw was to be about is no longer in the mission.",
@@ -2123,6 +2124,7 @@
  "view3d.lack.relief.flat": "Unknown relief: the ground is flat.",
  "view3d.lack.map": "Simplified map.",
  "view3d.lack.buildings": "Buildings not recorded here.",
+ "view3d.lack.roads": "Bare ground: no known road or house here.",
  "view3d.lack.homes": "Most blocks and houses are not recorded.",
 
  "view3d.touch": "Tap a group to choose it; again, for a single unit.",

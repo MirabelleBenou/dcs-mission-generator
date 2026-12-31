@@ -97,22 +97,33 @@ function givenContact(world, random, objective, base) {
  */
 function givenMarch(world, random, objective) {
   const { group, given } = objective;
-  const { last } = world.mission;
   const drive = driveOf(world.terrain, group);
   if (group.category !== 'vehicle' || !drive) return notForGenre(objective);
+  const metAt = (meeting, base) => (
+    { ...metOnTheWay({ radiusM: objective.radiusM, given, group, road: drive.points }, drive, meeting), base });
+  const asBefore = lastMeeting(world, random, objective, drive);
+  if (asBefore) return metAt(world.mission.last.meeting, asBefore);
   const bases = candidateBases(world, random, objective).concat(candidateBases(world, random, { ...objective, ...drive.end }));
   if (!bases.length) return { code: 'NO_BASE' };
   const chances = bases.map((base) => {
     const meeting = meetSoonest(world, drive, base);
     return { base, meeting, leftS: drive.end.atS - meeting.atS };
   }).filter(({ base, meeting }, i, all) => all.length === 1 || isInSession(world, meeting, base) || i === 0);
-  const best = chances.find(({ leftS }) => leftS >= SESSION.helicopter.overMin * 60)
+  const { base, meeting } = chances.find(({ leftS }) => leftS >= SESSION.helicopter.overMin * 60)
     || chances.reduce((most, one) => (one.leftS > most.leftS ? one : most));
-  // the players keep the hour of the last draw, as long as nobody gave the column another way or another pace
-  const isSame = world.order.objective.isKept && last.meeting && distance(drive.at(last.meeting.atS), last.meeting) < SAME_PLACE_M
-    && bases[0].airfield?.id === last.baseId;
-  const { base, meeting } = isSame ? { base: bases[0], meeting: last.meeting } : best;
-  return { ...metOnTheWay({ radiusM: objective.radiusM, given, group, road: drive.points }, drive, meeting), base };
+  return metAt(meeting, base);
+}
+
+/**
+ * The players keep the hour and the base of the last draw, as long as nobody gave the column another way or another pace, and as the
+ * session allows that base: from where they met it, for it may have started from much further.
+ * @returns {object|null} that base
+ */
+function lastMeeting(world, random, objective, drive) {
+  const { mission: { last }, order } = world;
+  if (!order.objective.isKept || !last.meeting || distance(drive.at(last.meeting.atS), last.meeting) >= SAME_PLACE_M) return null;
+  const { x, y } = last.meeting, [base] = candidateBases(world, random, { ...objective, x, y });
+  return base && base.airfield?.id === last.baseId ? base : null;
 }
 
 /** The objective where the players meet it: on its way, or at the end of it when they have no time to stop it before. */

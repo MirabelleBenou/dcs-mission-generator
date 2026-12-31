@@ -5,13 +5,17 @@ import { standsFor } from '../../../src/core/stands.js';
 import { draw } from '../../../src/engine/draw.js';
 import { groups } from '../../../src/core/views.js';
 import { apply, blank, orderWith, tables } from './mission_kit.js';
-import { terrain } from './theatre.js';
+import { terrain as map, withAirfields } from './theatre.js';
 
 const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];
 
 test('an escort whose flight has no stand keeps the sky, and the draw says which flight is left out', () => {
   let alone = 0;
-  const stands = ({ id }) => standsFor({ state: blank(), terrain, tables }, id, 'plane', 'F-16C_50').length;
+  const standsOn = (terrain, { id }) => standsFor({ state: blank(), terrain, tables }, id, 'plane', 'F-16C_50').length;
+  // where every airfield has room for the four, one in three keeps two stands
+  const isLarge = map.airfields.filter((one) => standsOn(map, one) < 4).length < 2;
+  const terrain = isLarge ? withAirfields((a, i) => (i % 3 ? a : { ...a, stands: a.stands.filter((s) => s.plane).slice(0, 2) })) : map;
+  const stands = (one) => standsOn(terrain, one);
   terrain.airfields.filter((one) => stands(one) < 4).forEach(({ id: airfieldId }, i) => {
     const main = { type: 'F-16C_50', count: 4, airfieldId };
     const order = orderWith({ seed: `alone${i}`, genre: GENRES[i % 4], period: 'modern', sessionMin: 90,

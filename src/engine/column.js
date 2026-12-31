@@ -2,6 +2,7 @@
 
 import { alongPath, legsM, roundM, travel } from './geometry.js';
 import { between } from './random.js';
+import { isNearRail } from './rails.js';
 
 const SNAP_M = 2500;
 const ON_ROAD_M = 30;
@@ -14,14 +15,15 @@ export function columnOf({ units }) {
   return { behindM, lengthM: Math.max(...behindM) };
 }
 
-/** The vehicles on a path, the first one at a distance along it; null when somebody is in the way, or the water. */
+/** The vehicles on a path, the first one at a distance along it; null when somebody is in the way, the water, or a railway. */
 export function unitsOnPath({ terrain, ground }, template, points, headM) {
   const { behindM } = columnOf(template);
   const units = template.units.map((unit, i) => {
     const p = alongPath(points, headM - behindM[i]);
     return { ...unit, x: roundM(p.x), y: roundM(p.y), headingDeg: p.headingDeg };
   });
-  return units.every((u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water') ? units : null;
+  const isClear = (u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water' && !isNearRail(terrain, u);
+  return units.every(isClear) ? units : null;
 }
 
 /** The path with points close enough to miss nothing along it; null when it is too long or leaves the roads. */

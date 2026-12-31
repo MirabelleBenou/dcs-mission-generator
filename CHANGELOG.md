@@ -20,6 +20,15 @@ Between two releases, the page shows its build number at the foot of the panel â
 - Iraq and the Marianas of 1944 are in the list too, and cannot be taken: the projection of their coordinates is not known.
 - A mission of a map without its ground stays on that map when you close it, as on the others.
 - **The Caucasus**, the third map with its terrain (5 MB): 19,000 km of roads, 4,300 km of railways, 1,307 bridges, 113,000 buildings, the woods, the villages, the water, the slopes and the 900 stands of its 21 airfields. The generator draws there in its four genres, for both sides. There is no front line.
+- **Flights that work together find an airfield each**: the objective is drawn where every flight has one at hand, and no flight leaves from more than 200 km away when another airfield will do. Where airfields are few, as in the Caucasus, a session of an hour was too short for one team in four; it no longer is.
+- When the others of a team make them wait, the flights over the objective take a shorter way, and are home within the session.
+- An attack that leaves from far away no longer comes over the helicopters: it takes the time to come from another side, even if it is home later, and the page says so.
+- A column that you keep from one draw to the next is met where it was, from the same base. It could be met too late, from an airfield much further away.
+- Three flights of the AI over the same objective each have their own way, one kilometre apart: two of them could share one.
+- An early warning radar stands behind the objective wherever the players come from in the end, as long as the ground there holds it.
+- **Nobody is placed on a railway** any more: every unit of a draw is at least 15 m from the tracks.
+- **At the edges of a map where DCS only has bare ground** (the Crimea, Turkey and the steppe around the Caucasus), no objective is drawn; if you ask for one there, the page says why, and the 3D view says that no road or house is known.
+- A training around the same place takes another bridge or another runway when there is one within 10 km, and finds a place more often between the sea and the mountains.
 - The terrain of the Caucasus is read on the map tiles of **DCS Olympus**: its team is thanked in the README and in "About".
 - **Ships**: the unit tool puts the 57 ships of DCS, by side and by country, on the water only: the hull of a carrier counts, a route does not cross land, and two ships stay clear of each other. A group of ships has a heading, a route, a speed, a layout, and takes more ships.
 - **A ship moves with what is on it**, one of an opened mission too: the flights on its deck, those that come back to it, and the objects of its deck, which turn with it.

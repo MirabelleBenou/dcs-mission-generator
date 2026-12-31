@@ -8,7 +8,7 @@ import { check } from '../../../src/core/checks.js';
 import { longestWayM, neededMin } from '../../../src/core/session.js';
 import { airbaseSides, groups } from '../../../src/core/views.js';
 import { createRandom, pick } from '../../../src/engine/random.js';
-import { flatland } from './flatland.js';
+import { SPARE, flatland, numberOf } from './flatland.js';
 import { THEATRE, apply, blank, orderWith, play, tables } from './mission_kit.js';
 import { largeBases, terrain as syria } from './theatre.js';
 
@@ -90,7 +90,7 @@ test('no way is longer than the session allows, unless both its ends were asked:
 });
 
 test('a base and a place that are too far apart: the mission is made, and what it would take is said first, as the check says it', () => {
-  const hinds = { flights: [{ ...HINDS, airfieldId: 5 }] };
+  const hinds = { flights: [{ ...HINDS, airfieldId: numberOf('Oak') }] };
   const order = (near, changes = {}) => orderWith({ sessionMin: 60, players: hinds, objective: { kind: 'depot', near }, ...changes });
   const [oak, far] = [{ x: 55000, y: 65000 }, { x: -20000, y: 45000 }];
   const { result, after } = play(order(far), flatland);
@@ -112,7 +112,7 @@ test('a base and a place that are too far apart: the mission is made, and what i
 
 test('a place alone: the nearest base that will do, a helicopter field or a pad of the players included, but never for a plane', () => {
   const near = { x: 27000, y: 34000 };
-  const field = { id: 90, name: 'H90', x: 12000, y: 22000, runways: [],
+  const field = { id: SPARE, name: 'H90', x: 12000, y: 22000, runways: [],
     stands: [1, 2].map((id) => ({ id, name: `${id}`, x: 12000 + 40 * id, y: 22000, helicopter: true, plane: false })) };
   const terrain = { ...flatland, airfields: [...flatland.airfields, field] };
   const from = (flights, state = blank()) => play(orderWith({ objective: { kind: 'depot', near }, players: { flights } }), terrain, state);
