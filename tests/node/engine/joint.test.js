@@ -5,6 +5,7 @@ import { check } from '../../../src/core/checks.js';
 import { hasFrequency } from '../../../src/core/fitness.js';
 import { get } from '../../../src/core/lua.js';
 import { FLIGHT_ROLES } from '../../../src/core/roles.js';
+import { standsFor } from '../../../src/core/stands.js';
 import { groups, tasksAt } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { draw } from '../../../src/engine/draw.js';
@@ -13,7 +14,7 @@ import { createRandom, pick } from '../../../src/engine/random.js';
 import { LEVELS } from '../../../src/engine/templates.js';
 import { flatland } from './flatland.js';
 import { judgeJoint } from './judge_joint.js';
-import { DATES, apply, blank, inSlot, orderWith, play, tables } from './mission_kit.js';
+import { DATES, apply, blank, firstMission, inSlot, orderWith, play, tables } from './mission_kit.js';
 import { terrain as syria } from './theatre.js';
 
 const SAID_BY_THE_DRAW = { ROUTE_UNDER_FIRE: 'WAY_UNDER_FIRE', BASE_UNDER_FIRE: 'BASE_UNDER_THREAT' };
@@ -179,12 +180,22 @@ test('what does not go together is said, and the mission is drawn all the same',
   assert.ok(said([MIRAGES, byAi(HINDS)], { objective: { kind: 'bridge' } }).includes('AI_CANNOT_STRIKE'));
 });
 
+/** Has the airfield of the fighters stands for all those of the team who are there, and for two more, whatever their type? */
+function hasRoomForTwoMore({ after }) {
+  const team = ['flight1', 'flight2', 'flight3', 'flight4'].flatMap((slot) => inSlot(after, slot)), { airbaseId } = team[0].route[0];
+  const guests = team.filter(({ route: [{ airbaseId: theirs }] }) => theirs === airbaseId);
+  const wanted = guests.reduce((sum, { units }) => sum + units.length, 2);
+  return guests.every(({ category, units: [{ type }] }) => (
+    standsFor({ state: blank(), terrain: syria, tables }, airbaseId, category, type).length >= wanted));
+}
+
 test('another number of fighters, or another crew, leaves everybody else where they were', () => {
-  const placesOf = (flights) => {
-    const { after } = play(joint({ players: { flights } }), syria);
-    return (slot) => inSlot(after, slot)[0].route.map(({ x, y }) => [Math.round(x), Math.round(y)]);
-  };
-  const before = placesOf([MIRAGES, PHANTOMS, HINDS, FALCONS]);
+  const order = (seed, flights) => joint({ seed, players: { flights } });
+  // where the fighters have room for two more: an airfield that is full sends the next flight to another one, and its way changes
+  const first = firstMission((i) => order(i ? `S1n${i}` : 'S1', [MIRAGES, PHANTOMS, HINDS, FALCONS]), syria, hasRoomForTwoMore);
+  const placesIn = ({ after }) => (slot) => inSlot(after, slot)[0].route.map(({ x, y }) => [Math.round(x), Math.round(y)]);
+  const placesOf = (flights) => placesIn(play(order(first.order.seed, flights), syria));
+  const before = placesIn(first);
   const after = placesOf([byAi(MIRAGES), PHANTOMS, HINDS, FALCONS]);
   ['flight1', 'flight2', 'flight3', 'flight4', 'fighters'].forEach((slot) => assert.deepEqual(after(slot), before(slot), slot));
   const more = placesOf([{ ...MIRAGES, count: 4 }, PHANTOMS, HINDS, FALCONS]);

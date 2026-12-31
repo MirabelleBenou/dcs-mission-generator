@@ -114,7 +114,10 @@ function compose(order, context, isAdvising) {
       if (!further) break;
       [met, routed] = [further, routeTo(further)];
     }
-    if (world.players.isTeam) routed = roomier(world, met, routed, routeTo) ?? routed;
+    if (world.players.isTeam) {
+      const { goal: roomy, routed: again } = roomier(world, met, routed, routeTo) ?? { goal: met, routed };
+      routed = clearAtTheirHour(world, roomy, again, routeTo) ?? again;
+    }
     return { forces, met, routed };
   };
   const { forces, met, routed } = onTheWayIn(planned, defended);
@@ -214,17 +217,36 @@ function routeAll(random, world, goal, forces) {
 /**
  * The ways again, once H is known, when those who go over the objective were short of room for a way back of their own, or are home late
  * for a way with detours: null when they are neither, or when H would come later for it, or somebody home.
+ * @returns {{ goal: object, routed: object } | null} `goal`: what these ways were asked for
  */
 function roomier(world, goal, { flights }, routeTo) {
   const { sessionMin } = world.order, timed = timeFlights(world, goal, flights), given = withRealRoom(timed, sessionMin);
   const roomOf = ({ slot }) => given.find((f) => f.slot === slot).longestM;
   if (given.every((f, i) => f.longestM === flights[i].longestM)) return null;
-  const next = routeTo({ ...goal, flights: goal.flights.map((f) => ({ ...f, longestM: roomOf(f) })) });
+  const roomy = { ...goal, flights: goal.flights.map((f) => ({ ...f, longestM: roomOf(f) })) }, next = routeTo(roomy);
   const isLater = timeFlights(world, goal, next.flights).some(({ slot, part, hours }) => {
     const was = timed.find((f) => f.slot === slot).hours;
     return hours.objectiveS > was.objectiveS || (part === 'main' && hours.endS > Math.max(was.endS, sessionMin * 60));
   });
-  return isLater ? null : next;
+  return isLater ? null : { goal: roomy, routed: next };
+}
+
+/**
+ * The ways again, once H is known, when planes that open the way or helicopters over the objective do not come at the hour that the others
+ * count on, because they start later or because their hour is an author's: the way of the planes keeps clear of the helicopters at the hours
+ * when both are there. Null when everybody comes at his usual hour.
+ */
+function clearAtTheirHour(world, goal, { flights }, routeTo) {
+  const timed = timeFlights(world, goal, flights), isApart = (s) => Math.abs(s) > APART_S;
+  const known = new Map(timed.flatMap(({ slot, part, isBehind, hours, afterS = 0 }) => {
+    const late = part === 'main' ? hours.onStationS - hours.objectiveS - afterS : 0;
+    if (isApart(late)) return [[slot, { apartS: late }]];
+    return part === 'attack' && isBehind ? [[slot, { leavesS: hours.takeOffS - hours.objectiveS }]] : [];
+  }));
+  const hasRotors = timed.some((f) => f.part === 'main' && f.category === 'helicopter');
+  if (!known.size || !hasRotors || !timed.some((f) => f.part === 'attack' && !f.fixed)) return null;
+  const at = (list) => list.map((f) => ({ ...f, ...known.get(f.slot) }));
+  return routeTo({ ...goal, flights: at(goal.flights), others: at(goal.others) });
 }
 
 /** The fighters that come for a team: around H, and nobody waits for them all the mission long. Without any flight, there is no H. */

@@ -228,7 +228,8 @@ const ROUTES = {
     const free = targets.opening.filter(({ slot }) => !taken.includes(slot)).slice(0, TARGETS_TO_TRY);
     const tracks = main.filter((f) => f.category === 'helicopter').flatMap((rotor) => trackOf(rotor)
       .filter((p) => distance(p, rotor.base) > NEAR.exceptBaseM && distance(p, scene.objective) < NEAR.withinM));
-    const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS: -beforeMin(flight, sessionMin) * 60 }, tracks);
+    const { leavesS } = flight, overS = -beforeMin(flight, sessionMin) * 60;
+    const closeTo = (wayIn, wayOut) => passesClose({ wayIn, wayOut, kmh, overS, leavesS }, tracks);
     const inSessionM = longestWayM(flight, sessionMin);
     const wantedIn = (longestOf) => [...free, targets.objective].map((target) => {
       const place = { x: target.x, y: target.y, ...(scene.objective.friends && { friends: scene.objective.friends }) };
@@ -363,18 +364,22 @@ function placesOn(points, startS, kmh) {
   });
 }
 
-/** Where a main flight is, from its take-off to its landing. */
-function trackOf({ route, kmh, afterS = 0 }) {
-  return placesOn(route.points, afterS - flyingS({ route, kmh }, 0, route.key), kmh);
+/** Where a main flight is, from its take-off to its landing. `apartS`: so long after the hour that the others count on, once it is known. */
+function trackOf({ route, kmh, afterS = 0, apartS = 0 }) {
+  return placesOn(route.points, afterS + apartS - flyingS({ route, kmh }, 0, route.key), kmh);
 }
 
-/** How many times a plane that dives passes over these places, or a few minutes before or after somebody is there. */
-function passesClose({ wayIn, wayOut, kmh, overS }, places) {
+/**
+ * How many times a plane that dives passes over these places, or a few minutes before or after somebody is there. It is over its target at
+ * `overS` from H, or takes off at `leavesS` when it is not there in time.
+ */
+function passesClose({ wayIn, wayOut, kmh, overS, leavesS }, places) {
   if (!places.length) return 0;
   const target = wayOut[0], over = wayIn.length - 1;
   // it climbs first, as its route will say
   const { route } = withClimb({ category: 'plane', part: 'attack', kmh, route: { points: wayIn, key: over } });
-  const track = [...placesOn(route.points, overS - flyingS({ route, kmh }, 0, over), kmh), ...placesOn(wayOut, overS, kmh)];
+  const flownS = flyingS({ route, kmh }, 0, over), startS = leavesS ?? overS - flownS;
+  const track = [...placesOn(route.points, startS, kmh), ...placesOn(wayOut, startS + flownS, kmh)];
   return track.reduce((sum, p) => {
     const metres = distance(p, target);
     if (metres > NEAR.divesWithinM) return sum;
