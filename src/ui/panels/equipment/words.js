@@ -8,8 +8,10 @@ import { groupTitle } from '../../titles.js';
 import { distanceText, heightText } from '../../units.js';
 import { anyTypeName, firstText, hourText, number } from '../../words.js';
 
-/** Those that real missions hold as we write them; the others come from the files of the DCS editor, and no DCS has shown them yet. */
-const SEEN = ['orbit', 'hold', 'cap', 'cas', 'sead', 'tanker', 'awacs', 'fac', 'setFrequency', 'tacan', 'switchWaypoint', 'engageGroup'];
+/** Those that real missions hold as we write them, or that DCS was seen to do; the others come from the files of the DCS editor. */
+const SEEN = ['orbit', 'hold', 'cap', 'cas', 'sead', 'tanker', 'awacs', 'fac', 'setFrequency', 'tacan', 'switchWaypoint', 'engageGroup',
+  'attackGroup', 'attackUnit', 'attackScenery', 'bombPoint', 'engageInZone', 'escort', 'follow', 'land', 'refuel', 'pickUp', 'dropOff',
+  'waitForTransport', 'fireAtPoint'];
 export const isSeen = job => SEEN.includes(job);
 
 export const optionText = option => t(`conduct.${option}`);
@@ -85,6 +87,6 @@ export function detailsOf(state, { task, name, auto, enabled, until, when }) {
     (until?.other || when?.other) && t('task.otherCondition'),
     !enabled && t('task.off'),
     auto && t('task.auto'),
-    task && !isSeen(task) && t('task.unseen'),
+    task && !isSeen(task) && t(task === 'bombRunway' ? 'task.unseen.runway' : 'task.unseen'),
   ].filter(Boolean);
 }

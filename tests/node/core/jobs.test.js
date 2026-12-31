@@ -98,7 +98,7 @@ const FORMS = {
     13,
     'Runway Attack',
     { airbaseId: 14 },
-    { id: 'BombingRunway', params: { runwayId: 14, weaponType: 1073741822, ...high, groupAttack: true } },
+    { id: 'BombingRunway', params: { runwayId: 14, ...high, expend: 'All', attackQtyLimit: true, groupAttack: true } },
   ],
   orbit: [
     13,
