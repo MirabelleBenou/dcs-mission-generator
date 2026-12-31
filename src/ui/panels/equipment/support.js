@@ -45,7 +45,8 @@ function bodyOf(app, group, support) {
       segmented({ label: t('support.modulation'), name: 'support.modulation', value: modulation,
         options: ['AM', 'FM'].map(value => ({ value, label: value })), onChange: value => tell({ modulation: value }) })),
     ...tacanFields(app.store.state, support, set),
-    dataLink !== null && tick({ label: t('support.dataLink'), name: 'support.dataLink', value: dataLink, onChange: on => set({ dataLink: on }) }),
+    dataLink !== null && tick({ label: t('support.dataLink'), name: 'support.dataLink', value: dataLink,
+      onChange: on => set({ dataLink: on }) }),
     linkNumber !== null && note(t('support.linkNumber', { number: linkNumber })),
     ...Object.entries({ immortal, invisible }).map(([name, value]) => tick({ label: t(`support.${name}`), name: `support.${name}`, value,
       onChange: on => tell({ orders: { [name]: on } }) })),
@@ -70,8 +71,8 @@ function circuitFields(circuit, set) {
     t('support.toOval'), name: 'support.toOval', onClick: () => set({ lengthM: 60000 }) })];
   return [
     el('div', { class: 'mg-two' },
-      numberField({ label: t('support.axis'), name: 'support.axis', value: Math.round(headingDeg) % 360, min: 0, max: 359, step: 10, unit: '°',
-        says: bearing, onChange: deg => set({ headingDeg: deg }) }),
+      numberField({ label: t('support.axis'), name: 'support.axis', value: Math.round(headingDeg) % 360, min: 0, max: 359, step: 10,
+        unit: '°', says: bearing, onChange: deg => set({ headingDeg: deg }) }),
       numberField({ label: t('support.length'), name: 'support.length', value: shown(lengthM), min: Math.ceil(SHORTEST_M / kept(1)),
         max: Math.floor(LONGEST_M / kept(1)), step: 5, unit, onChange: typed => set({ lengthM: kept(typed) }) })),
     note(t('support.oval', { ...bothWays(headingDeg), length: distanceText(lengthM) })),
@@ -90,7 +91,8 @@ function levelFields(type, circuit, set) {
         onChange: typed => set({ altM: kept(typed), speedKmh: trueKmh(indicatedKt(speedKmh, altM), kept(typed)) }) }),
       numberField({ label: t('support.speed'), name: 'support.speed', value: knots, min: FIRST_KT, max: LAST_KT, step: 5, unit: 'kt',
         onChange: typed => set({ speedKmh: trueKmh(typed, altM) }) })),
-    note([isBeyond && `⚠ ${t('support.beyond')}`, post && t('support.holds', { low: post.hold[0], high: post.hold[1], top: heightText(post.topM) }),
+    note([isBeyond && `⚠ ${t('support.beyond')}`,
+      post && t('support.holds', { low: post.hold[0], high: post.hold[1], top: heightText(post.topM) }),
       t('support.true', { knots: Math.round(speedKmh / KMH_PER_KT) })].filter(Boolean).join(' ')),
   ];
 }
@@ -116,7 +118,8 @@ function tacanFields(state, { kind, tacan, hasTacan, type }, set) {
 /** Who goes with it, or the button that puts two fighters behind it. */
 function escortFields(app, group, { escortIds }) {
   const { state } = app.store;
-  if (escortIds.length) return [el('p', { class: 'mg-note' }, t('support.escort'), ' ', ...escortIds.map(id => link(app, groupById(state, id))))];
+  if (escortIds.length)
+    return [el('p', { class: 'mg-note' }, t('support.escort'), ' ', ...escortIds.map(id => link(app, groupById(state, id))))];
   const [fighter] = escortTypes({ state, tables: loadTables() }, group);
   if (!fighter) return [note(t('support.escort.none'))];
   return [button({ label: t('support.escort.add'), icon: 'escort', name: 'support.escort',
@@ -141,7 +144,7 @@ function clientLines(app, group) {
     el('p', { class: 'mg-label' }, t('support.clients')),
     el('ul', { class: 'mg-checks', 'data-clients': '' }, ...lines.map(({ key, sign, some }) => el('li', { 'data-clients': key },
       el('i', { 'aria-hidden': 'true' }, sign), el('b', {}, t(`support.clients.${key}`)),
-      el('span', {}, some.map(client => clientText(client)).join(' ; '))))),
+      el('span', {}, some.map(client => clientText(client)).join(' · '))))),
     note(t('support.clients.source')),
   ];
 }

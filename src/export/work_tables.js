@@ -82,7 +82,8 @@ function frequenciesOf(picture, words) {
     ...(team?.commonMhz ? [{ label: words.say('work.common'), mhz: team.commonMhz, modulation: 'AM' }] : []),
     ...tuned(flights, (name) => name),
     ...tuned([...ofAi.values()], (flight) => words.say('work.byAi', { flight })),
-    ...support.filter(({ mhz }) => mhz !== null).map((one) => ({ label: supportLabel(one, words), mhz: one.mhz, modulation: one.modulation })),
+    ...support.filter(({ mhz }) => mhz !== null)
+      .map((one) => ({ label: supportLabel(one, words), mhz: one.mhz, modulation: one.modulation })),
     ...towers,
   ];
 }

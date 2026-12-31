@@ -45,7 +45,8 @@ export function supportsToldOf(context, all, side, placeOf) {
 // ---------------------------------------------------------------- the briefing
 
 /** What each one does, and where: one line for each, after those that work together. */
-export const supportLines = ({ support = [], startS }, words) => support.map((one) => [`team.support.${one.id}`, textOf(one, words, startS)]);
+export const supportLines = ({ support = [], startS }, words) =>
+  support.map((one) => [`team.support.${one.id}`, textOf(one, words, startS)]);
 
 function textOf({ called, aircraft, kind, gives, altM, knots, atS, escorts, circuit }, words, startS) {
   const { from, to, headingDeg, lengthM } = circuit,

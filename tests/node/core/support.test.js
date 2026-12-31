@@ -64,7 +64,8 @@ test('one place is enough: a tanker of the year goes round along the front, with
   near(distance(group.route[0], from), 5000);
   assert.deepEqual([support.tacan.channel, support.tacan.band], [51, 'Y']);
   assert.match(support.tacan.callsign, /^[A-Z]{3}$/);
-  assert.deepEqual([support.mhz, support.modulation, support.dataLink, support.immortal, support.invisible], [270, 'AM', true, false, false]);
+  assert.deepEqual([support.mhz, support.modulation, support.dataLink, support.immortal, support.invisible],
+    [270, 'AM', true, false, false]);
   assert.deepEqual(tasksAt(box.state, groupId, 0).map(({ dcs }) => dcs), ['Tanker', 'ActivateBeacon', 'EPLRS', 'Option 35']);
   const second = box.puts({ ...TANKER, type: 'KC130' }).support;
   assert.deepEqual([second.tacan.channel, second.mhz, second.dataLink], [52, 271, null]);
@@ -133,7 +134,8 @@ test('a new axis or a new length keeps the middle, and the start of the flight g
 test('its height and its speed are those of the orbit, of its points and of the aircraft', async () => {
   const box = await aMission(), { groupId } = box.puts(TANKER);
   box.does('set_support', { groupId, altM: 5000, speedKmh: 600 });
-  const { circuit } = box.support(groupId), { route } = groupById(box.state, groupId), [unit] = Object.values(rawGroup(box.state, groupId).units);
+  const { circuit } = box.support(groupId), { route } = groupById(box.state, groupId),
+    [unit] = Object.values(rawGroup(box.state, groupId).units);
   assert.deepEqual([circuit.altM, Math.round(circuit.speedKmh)], [5000, 600]);
   assert.deepEqual(route.map(({ altM, speedKmh }) => [altM, Math.round(speedKmh)]), Array(3).fill([5000, 600]));
   assert.deepEqual([unit.alt, Math.round(unit.speed * 3.6)], [5000, 600]);
@@ -272,7 +274,8 @@ test('a flight told to take fuel wants a tanker that suits it, and that it can s
   const { groupId: id } = box.does('add_flight', VIPERS);
   assert.ok(box.found('NO_TANKER').ok);
   box.does('add_task', { groupId: id, index: 1, task: 'refuel' });
-  assert.deepEqual(box.found('NO_TANKER').params.found, [{ name: groupById(box.state, id).name, type: 'F-16C_50', why: 'none', takes: 'boom' }]);
+  assert.deepEqual(box.found('NO_TANKER').params.found,
+    [{ name: groupById(box.state, id).name, type: 'F-16C_50', why: 'none', takes: 'boom' }]);
   box.puts({ ...TANKER, type: 'KC130' });
   assert.equal(box.found('NO_TANKER').params.found[0].why, 'other');
   const { groupId } = box.puts(TANKER);

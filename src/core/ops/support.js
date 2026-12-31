@@ -29,7 +29,8 @@ const STARTS = ['air', 'parkingCold', 'parkingHot', 'runway'];
 const LENGTH = { type: 'number', minimum: SHORTEST_M, maximum: LONGEST_M };
 const SPEED = { type: 'number', minimum: 100, maximum: 1500 };
 const TACAN = { ...FORMS.tacan.params, type: ['object', 'null'] };
-const NOT_SUPPORT = { code: 'NOT_A_SUPPORT', when: 'the flight is neither a radar aircraft nor a tanker; for a type, `types` gives those that are' };
+const NOT_SUPPORT = { code: 'NOT_A_SUPPORT', 
+  when: 'the flight is neither a radar aircraft nor a tanker; for a type, `types` gives those that are' };
 const NO_TACAN = { code: 'NO_BEACON', when: 'the aircraft has no beacon for others to find it' };
 const CLOSE_ENDS = { code: 'ENDS_TOO_CLOSE', when: 'the two ends of the circuit are closer than `minimumM`' };
 
@@ -93,7 +94,8 @@ function withTacan(ctx, groupId, said) {
 /** The data link: switched on or off where it is told, else told at the start. */
 function withLink({ state }, groupId, on) {
   const found = commandAt(state, groupId, 'EPLRS');
-  if (found) return savedEntries(state, groupId, found.index, (entries) => entries.with(found.at, withParams(entries[found.at], { value: on })));
+  const switched = (entries) => entries.with(found.at, withParams(entries[found.at], { value: on }));
+  if (found) return savedEntries(state, groupId, found.index, switched);
   if (!on) return state;
   const made = command('EPLRS', { value: true, groupId: freeLink(state, true, groupId) });
   return savedEntries(state, groupId, 0, (entries) => [...entries, fromJS({ number: 1, auto: false, enabled: true, ...made })]);
@@ -221,8 +223,8 @@ export const setSupport = defineOp({
   name: 'set_support',
   touches: true,
   summary:
-    'Changes the circuit of a radar aircraft or of a tanker, its type, its TACAN or its data link; what is not given stays. A new axis or ' +
-    'length keeps the middle of the circuit; a circle that is given a length becomes an oval.',
+    'Changes the circuit of a radar aircraft or of a tanker, its type, its TACAN or its data link; what is not given stays. A new axis ' +
+    'or length keeps the middle of the circuit; a circle that is given a length becomes an oval.',
   input: fields({
     groupId: ID,
     'type?': NAME,
@@ -364,8 +366,8 @@ export const addEscort = defineOp({
         .map(([ahead, right]) => offset(lead, heading, ahead, right)),
       pos = places.find(isOnMap) ?? places[0];
     const run = chain(ctx);
-    const { groupId: id, changed } = run.does(addFlight, { side: group.side, country: chosen.country, type: chosen.type, count, player: false,
-      start: 'air', role: 'escort', pos, route: [from, to].map((place) => ({ pos: place, altM, altRef: 'MSL', speedKmh })),
+    const { groupId: id, changed } = run.does(addFlight, { side: group.side, country: chosen.country, type: chosen.type, count,
+      player: false, start: 'air', role: 'escort', pos, route: [from, to].map((place) => ({ pos: place, altM, altRef: 'MSL', speedKmh })),
       ...(name && { name: freeName(name, usedNames(ctx.state).group) }) });
     run.does(addTask, { groupId: id, index: 0, task: 'escort', params: { targetId: groupId, engageWithinKm: ESCORT_WITHIN_KM,
       targets: ['planes'], offsetM: [-BEHIND_M, 0, BESIDE_M] } });

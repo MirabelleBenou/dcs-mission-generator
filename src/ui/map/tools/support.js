@@ -50,7 +50,8 @@ export const supportTool = {
     return [
       sideField(app, side),
       segmented({ label: t('support.group'), hideLabel: true, name: 'tool-kind', value: kind,
-        options: ['awacs', 'tanker'].map(value => ({ value, label: t(`support.${value}`) })), onChange: value => setOption(app, 'kind', value) }),
+        options: ['awacs', 'tanker'].map(value => ({ value, label: t(`support.${value}`) })),
+        onChange: value => setOption(app, 'kind', value) }),
       select({ label: t('flight.type'), name: 'tool-type', value: typeOf(app, types), options: lists,
         onChange: value => setOption(app, 'type', value) }),
       select({ label: t('tool.support.from'), name: 'tool-base', value: base, search: true, options: basesOf(app, side),

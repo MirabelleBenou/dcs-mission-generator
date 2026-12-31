@@ -34,7 +34,8 @@ export function callsignFields(app, { units, country }, id = 'callsign') {
   // the first aircraft names them all: the core gives each its place
   const call = ({ name, number }) => set(units[0], { callsign: `${name}${number}1` }, 'op.callsign');
   const now = flight ?? { name: names[0], number: 1 };
-  if (!names.length) return [perAircraft(units, 'own', id, ({ callsign }) => callsign, (unit, callsign) => set(unit, { callsign }, 'op.callsign'))];
+  if (!names.length) return [perAircraft(units, 'own', id, ({ callsign }) => callsign,
+    (unit, callsign) => set(unit, { callsign }, 'op.callsign'))];
   return [el('div', { class: 'mg-two' },
     select({ label: t('callsign.name'), name: `${id}.name`, search: true, value: now.name,
       options: [...new Set([now.name, ...names])].map(name => ({ value: name, label: name })), onChange: name =>

@@ -1,6 +1,7 @@
 /**
  * Link 16 of the F/A-18C and of the F-16C, and the number of those that serve them, written as the DCS editor writes it: without it, a
- * mission that did not go through the editor has none. Only what an operation made or changed is touched; the settings that a flight has already are kept.
+ * mission that did not go through the editor has none. Only what an operation made or changed is touched; the settings that a flight has
+ * already are kept.
  */
 import { assign, fromJS, get, isTable, list, setIn } from './lua.js';
 import { indexOf } from './walk.js';
@@ -9,7 +10,7 @@ import { withRoot } from './state.js';
 const NUMBER_BASE = 0o200;
 const HORNET = { settings: { FF1_Channel: 2, FF2_Channel: 3, transmitPower: 0, VOCB_Channel: 5, VOCA_Channel: 4, AIC_Channel: 1 } };
 const VIPER = { settings: { transmitPower: 3, specialChannel: 1, fighterChannel: 1, missionChannel: 1 }, extra: { TDOA: true } };
-/** Those that serve the others have a number on it and a name to be read there, and no network of their own: read in real missions and in pydcs. */
+/** Those that serve the others have a number on it and a name to be read there, no network of their own: so do real missions, and pydcs. */
 const NUMBER_ONLY = {};
 const LINKED = {
   ...{ 'FA-18C_hornet': HORNET, 'F-16C_50': VIPER },

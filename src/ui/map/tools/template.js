@@ -101,5 +101,6 @@ function onRoad({ terrain }, column, { path, headM }) {
 export function chooseTemplate(app, asked = {}) {
   const { side, template, level, layout, sideByHand } = { ...now(app), ...asked };
   const onChoose = chosen => app.session.tool.set('template', chosen);
-  openTemplates({ template, level, layout, side, sideByHand, year: yearOf(app.store.state), onChoose, onAir: kind => takeSupport(app, kind) });
+  openTemplates({ template, level, layout, side, sideByHand, year: yearOf(app.store.state), onChoose,
+    onAir: kind => takeSupport(app, kind) });
 }

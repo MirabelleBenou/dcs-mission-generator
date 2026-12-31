@@ -113,7 +113,8 @@ export const supports = (state, side = null) =>
   groups(state).filter((group) => (side === null || group.side === side) && supportKind(state, group));
 
 function ofEnds(from, to) {
-  return to ? { from, to, headingDeg: headingTo(from, to), lengthM: distance(from, to) } : { from, to: null, headingDeg: null, lengthM: null };
+  if (!to) return { from, to: null, headingDeg: null, lengthM: null };
+  return { from, to, headingDeg: headingTo(from, to), lengthM: distance(from, to) };
 }
 const spot = ({ x, y }) => ({ x, y });
 
@@ -131,8 +132,9 @@ export function circuitOf(state, { id, route }) {
   const last = told.findLastIndex((entries, i) => entries.some(({ task, params }) => task === 'switchWaypoint' && params.toIndex < i));
   if (last < 0) return null;
   const { toIndex } = told[last].find(({ task }) => task === 'switchWaypoint').params,
-    { altM, speedKmh } = route[toIndex];
-  return { pattern: 'loop', index: toIndex, ...ofEnds(spot(route[toIndex]), toIndex + 1 === last ? spot(route[last]) : null), altM, speedKmh };
+    { altM, speedKmh } = route[toIndex],
+    end = toIndex + 1 === last ? spot(route[last]) : null;
+  return { pattern: 'loop', index: toIndex, ...ofEnds(spot(route[toIndex]), end), altM, speedKmh };
 }
 
 const pointsOf = (state, id) => list(get(indexOf(state.docs.mission.root).groups.get(id).table, 'route', 'points'));

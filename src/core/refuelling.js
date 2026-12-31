@@ -4,8 +4,8 @@
  *
  * @typedef {'boom' | 'basket'} Fuelling
  * @typedef {{ can: boolean | null, why: 'other' | 'never' | 'type' | 'tanker' | null }} Fit  `can`: null when nobody knows, `why` then says
- *   what is not known: how the `type` takes fuel, or whether the `tanker` gives it that way; when it cannot, the tanker gives it the `other`
- *   way, or the type `never` takes any
+ *   what is not known: how the `type` takes fuel, or whether the `tanker` gives it that way; when it cannot, the tanker gives it the
+ *   `other` way, or the type `never` takes any
  */
 import { isAircraft } from './kinds.js';
 import { circuitOf, indicatedKt, postOf, supportKind, supports } from './support.js';
@@ -52,8 +52,9 @@ export function clientsOf({ state, tables }, tanker) {
     .filter((group) => isFlight(group) && !supportKind(state, group))
     .map((group) => {
       const [{ type }] = group.units,
-        fit = fitOf(tables, tankerType, type);
-      return { group, fit, takes: takesWith(tables, type), reach: fit.can === false || !circuit ? null : outOfReach(tables, type, circuit) };
+        fit = fitOf(tables, tankerType, type),
+        reach = fit.can === false || !circuit ? null : outOfReach(tables, type, circuit);
+      return { group, fit, takes: takesWith(tables, type), reach };
     });
 }
 

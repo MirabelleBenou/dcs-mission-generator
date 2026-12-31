@@ -64,7 +64,8 @@ test('the texts are sound in every language, and the other side reads nothing of
 test('the package and the work file have them, with their circuit as an orbit of the layer', async () => {
   const { state } = await supported(), { file } = exportPackage(state, { side: 'blue' });
   const [tanker, radar] = file.support;
-  assert.deepEqual([tanker.callsign, tanker.role, tanker.gives, tanker.frequency, tanker.modulation, tanker.altitudeM, tanker.indicatedKnots],
+  assert.deepEqual(
+    [tanker.callsign, tanker.role, tanker.gives, tanker.frequency, tanker.modulation, tanker.altitudeM, tanker.indicatedKnots],
     ['Texaco 1', 'tanker', ['boom'], 270, 'AM', 6700, 285]);
   assert.deepEqual([tanker.tacan, radar.tacan], [{ channel: 51, band: 'Y', callsign: 'TEX' }, null]);
   assert.ok(Number.isFinite(tanker.circuit.from.lat) && Number.isFinite(tanker.circuit.to.lon));
@@ -73,7 +74,8 @@ test('the package and the work file have them, with their circuit as an orbit of
   const [{ points }] = drawingsOf(state.theatre, orbits[0]), y = points.map((point) => point.y);
   assert.ok(Math.min(...y) < 0 && Math.max(...y) > 60000 && Math.max(...y) < 80000, 'the orbit goes round the two ends');
   const { keys } = exportWork(state, { side: 'blue' }).file, { radioPlan } = JSON.parse(keys.briefing_state_v2);
-  assert.ok(radioPlan.items.some(({ label, frequency }) => plain(label) === 'Texaco 1, ravitailleur, TACAN 51Y TEX' && frequency === '270.000'));
+  assert.ok(radioPlan.items.some(({ label, frequency }) =>
+    plain(label) === 'Texaco 1, ravitailleur, TACAN 51Y TEX' && frequency === '270.000'));
 });
 
 test('the map of the briefing draws the circuit for its side alone', async () => {
