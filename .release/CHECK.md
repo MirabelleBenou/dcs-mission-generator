@@ -1,0 +1,8 @@
+- OK, manifest: MG-V0.8.0, at d76c23187ceb896711a36b304c89f3e2b114b02c
+- OK, commit: only .release/ is added to the commit, which is the head of main
+- OK, version: SUITE_VERSION = 0.8.0, DEV_BUILD = 0
+- OK, changelog: CHANGELOG.md has "## MG-V0.8.0 — 2026-12-31"
+- OK, notes: notes.md says what is new and how versions are numbered
+- OK, tag: MG-V0.8.0 is free
+- OK, tests: the action Tests is green: https://github.com/MirabelleBenou/dcs-mission-generator/actions/runs/52941435104
+- OK, build: built: dcs_mission_generator.html, 9912670 bytes, SHA-256 8768279b01fd90682c734f87100517e0fcddbbd5de2092c7ed930f3114230d05; dcs_mission_generator_offline_caucasus.html, 16121056 bytes, SHA-256 95d81f757260b760319e9c2ba7a581beef9941da09e7b7f3fddd0e30b8a9dad0; dcs_mission_generator_offline_germanycw.html, 27831745 bytes, SHA-256 bddb3156f4b17265582dcdfb4e67aea1837d4c8f93278d048c0ba37336eee1bc; dcs_mission_generator_offline_syria.html, 19780349 bytes, SHA-256 52250252569d097c19a8c35269d991cc380e9219e9ccac4d061245b30c43cff9
