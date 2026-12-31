@@ -52,6 +52,7 @@ export class Camera {
     this.width = this.height = 1;
     this.aside = this.lift = 0;                // from the middle of the picture to the middle of what the words leave of it, in pixels
     this.orbit = { x: 0, z: 0, y: ground.heightAt(0, 0), over: 0, heading: 0, tilt: 0.7, distanceM: TABLE_M };
+    this.byHand = false;                       // a hand has moved or touched what is seen since the eye went somewhere by itself
     this.held = null;                          // the point of the ground that a hand holds, at its height
     this.look = { heading: 0, above: 0, fovDeg: 52 };
     this.wantedStretch = this.stretch = 1;
@@ -59,11 +60,14 @@ export class Camera {
     this.frame = null;
   }
 
-  /** The words leave another part of the picture: what one looks at is in its middle, and the ground stays where it is. */
+  /**
+   * The words leave another part of the picture: what one looks at is in its middle. What was shown comes along; but once a hand has been
+   * there, the ground stays where that hand left it.
+   */
   leave(lift, aside = 0) {
     if (Math.abs(lift - this.lift) < 1 && aside === this.aside) return;
     const before = this.middle, change = () => Object.assign(this, { lift, aside });
-    if (this.mode === 'table' && this.frame && !this.journey) this.holding(before, change, before);
+    if (this.byHand && this.mode === 'table' && !this.journey) this.holding(before, change, before);
     else change();
   }
 
@@ -160,7 +164,7 @@ export class Camera {
   seeAll() {
     const { width, height, lift, orbit, ground } = this, narrow = width < NARROW_PX;
     Object.assign(orbit, { y: ground.heightAt(orbit.x, orbit.z), over: 0, tilt: narrow ? 1.02 : 0.76, heading: narrow ? -0.1 : -0.38 });
-    this.mode = 'table';
+    Object.assign(this, { mode: 'table', byHand: false });
     const { direction, right, up, focalPx } = this.sightOf({ eye: [0, 0, 0], target: towards(orbit.heading, -orbit.tilt),
       fovDeg: this.tableFovDeg });
     const across = width / 2 - Math.abs(this.aside), down = Math.max(LEAST_FREE * height, height / 2 - Math.abs(lift));
@@ -187,14 +191,14 @@ export class Camera {
     const { width, height } = this, tilt = clamp(this.orbit.tilt, 0.45, 0.8);
     // the ground is seen at an angle: less high than wide
     const free = Math.min(1, width / height, Math.max(LEAST_FREE, 1 - (top + bottom) / height) * 0.9 / Math.sin(tilt));
-    this.lift = (bottom - top) / 2;
+    Object.assign(this, { lift: (bottom - top) / 2, byHand: false });
     this.orbit = { x, z, y: this.ground.heightAt(x, z) + over, over, heading: this.orbit.heading, tilt,
       distanceM: clamp(reach * 1.1 / Math.tan(this.tableFovDeg * RADIANS / 2) / free, 30, FURTHEST_EYE_M) };
   }
 
   /** A point of the ground, from as far as now. */
   seeSpot(x, z) {
-    this.mode = 'table';
+    Object.assign(this, { mode: 'table', byHand: false });
     Object.assign(this.orbit, { x, z, y: this.ground.heightAt(x, z), over: 0 });
   }
 
@@ -225,6 +229,7 @@ export class Camera {
   // ---- by hand, in pixels
 
   turn(dx, dy) {
+    this.byHand = true;
     if (this.mode === 'unit') {
       this.look.heading -= dx / this.frame.focalPx;
       this.look.above = clamp(this.look.above + dy / this.frame.focalPx, -1.3, 0.9);
@@ -236,6 +241,7 @@ export class Camera {
 
   /** A hand takes the ground that is under this pixel, or what is at the height of the middle where there is none. */
   grab(at) {
+    this.byHand = true;
     const { eye, target, stretch } = this.frame, way = this.ray(at), metres = this.hitGround(way);
     const [x, y, z] = metres < Infinity ? add(eye, times(way, metres)) : this.onLevel(this.frame, at, target[1]);
     this.held = { x, y: y / stretch, z, farM: Math.hypot(x - eye[0], y - eye[1], z - eye[2]) };
@@ -303,6 +309,7 @@ export class Camera {
   }
 
   come(factor) {
+    this.byHand = true;
     this.orbit.distanceM = clamp(this.orbit.distanceM * factor, NEAREST_M, FURTHEST_EYE_M);
   }
 

@@ -358,6 +358,7 @@ export class View {
    */
   tap(at) {
     const { camera, place, app: { session } } = this, unit = this.unitAt(at), now = session.selection.get();
+    camera.byHand = true;                                      // what grows in the bar does not take the ground away from the finger
     if (unit) {
       if (session.tool.get().name !== 'choose') session.tool.set('choose');
       this.chosen = unit;                                      // from there one looks, even when its whole group is in hand
@@ -446,6 +447,7 @@ export class View {
   }
 
   forget() {
+    this.camera.byHand = true;
     this.building = null;
     this.choose(null);
     this.writeCard();
@@ -527,6 +529,7 @@ export class View {
     this.card.dataset.about = about;
     this.card.hidden = about === 'nothing' || Boolean(isKnown);
     rewrite(this.card, cardOf(shown, this.unfolded, { close: () => this.forget(), fold: () => {
+      camera.byHand = true;
       this.unfolded = !this.unfolded;
       this.writeCard();
     } }));

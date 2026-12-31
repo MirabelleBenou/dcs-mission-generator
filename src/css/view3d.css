@@ -110,6 +110,9 @@ body:has(.mg-3d) #toast { bottom: calc(var(--mg-tools-height, 0px) + var(--mg-3d
 .mg-3d-narrow .mg-3d-ruler { align-self: flex-start; max-width: 100%; min-height: 30px; margin: 0; }
 .mg-3d-narrow .mg-3d-card { max-width: none; }
 
+/* the line of the view already names what is in hand: the bar keeps what one does with it */
+.mapwrap:has(> .mg-3d-narrow .mg-3d-card:not([hidden])) > .mg-tools :is(.mg-tool-name, .mg-tool-text) { display: none; }
+
 /* ---------- a low one ---------- */
 /* all the commands in one line, the arrows with them */
 .mg-3d-low .mg-3d-commands { display: flex; direction: rtl; }

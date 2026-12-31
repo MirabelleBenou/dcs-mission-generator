@@ -12,6 +12,12 @@ const TURN_PX = 24;
 export const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 const KEY_ZOOMS = { '+': 0.86, '=': 0.86, '-': 1.16 };
 
+/** Where a finger is, in pixels of the canvas; the corner that stays when a coarser picture is shown larger is the lower left one. */
+export function placeOn(canvas, { clientX, clientY }) {
+  const { left, bottom } = canvas.getBoundingClientRect();
+  return [clientX - left, clientY - bottom + canvas.clientHeight];
+}
+
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {{ camera: () => import('./camera.js').Camera | null, redraw: () => void, glide: (way: number[] | null) => void,
@@ -35,10 +41,7 @@ export function listenToHands(canvas, { camera, redraw, glide, step, tap, hold, 
   const fingers = new Map(), hands = { busy: false, stop: () => clearTimeout(rest) };
   let moved = 0, pinch = null, rest = 0, held = null, sliding = null;
 
-  const placeOf = ({ clientX, clientY }) => {
-    const { left, top } = canvas.getBoundingClientRect();
-    return [clientX - left, clientY - top];
-  };
+  const placeOf = event => placeOn(canvas, event);
   const start = () => {
     hands.busy = true;
     camera().settle();

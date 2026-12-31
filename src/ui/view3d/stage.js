@@ -1,11 +1,11 @@
 /** What shows a scene in 3D: a canvas, what draws on it, the eye and the hands. No picture is drawn unless something asks for it. */
 import { el } from '../dom.js';
-import { listenToHands } from './hands.js';
+import { listenToHands, placeOn } from './hands.js';
 import { createRenderer } from './renderer.js';
 
 const STEP_PX = 110, STEP_MS = 220;
 const GLIDE_PX = 620, LONGEST_MS = 100;                  // in a second; after a longer pause, it does not jump
-const COARSE = [0.55, 0.4], SLOW_MS = 38, QUICK_MS = 24; // on a slow device, fewer pixels as long as something moves
+const SHARES = [1, 0.55, 0.4], SLOW_MS = 38, QUICK_MS = 24; // on a slow device, fewer pixels as long as something moves
 const calmly = matchMedia('(prefers-reduced-motion: reduce)');
 
 /** No circle around a unit, none for a range, no unit chosen. */
@@ -23,9 +23,9 @@ export class Stage {
    *   others: see hands.js
    */
   constructor({ marks, onDrawn = nothing, tap = nothing, hold = nothing, hover = nothing, keys }) {
-    Object.assign(this, { marks, onDrawn, tap, hold, hover, keys, camera: null, renderer: null, planned: 0, share: 1, lastShare: 1,
+    Object.assign(this, { marks, onDrawn, tap, hold, hover, keys, camera: null, renderer: null, planned: 0, share: 1, coarse: 0,
       pace: 0, last: 0, gone: false, gliding: null });
-    this.canvas = el('canvas', { tabindex: 0, role: 'application' });
+    this.canvas = el('canvas', { tabindex: 0, role: 'application', style: 'transform-origin: 0 100%' });
   }
 
   /** To call once the canvas is in the page. @returns {boolean}  false when the device cannot draw it */
@@ -76,9 +76,8 @@ export class Stage {
   }
 
   /** Where a finger is, in pixels of the canvas. @param {PointerEvent} event @returns {[number, number]} */
-  placeOf({ clientX, clientY }) {
-    const { left, top } = this.canvas.getBoundingClientRect();
-    return [clientX - left, clientY - top];
+  placeOf(event) {
+    return placeOn(this.canvas, event);
   }
 
   draw(now) {
@@ -87,27 +86,29 @@ export class Stage {
     if (this.gliding) this.goOn(now);
     const { camera, canvas, hands } = this, { width, height } = camera;
     const moving = hands.busy || this.gliding !== null || camera.journey !== null;
-    const pixel = Math.min(2, devicePixelRatio || 1) * this.shareOfPixels(moving, now);
+    const pixel = Math.min(2, devicePixelRatio || 1), share = this.shareOfPixels(moving, now);
     const [across, down] = [width, height].map(size => Math.max(1, Math.round(size * pixel)));
     if (canvas.width !== across || canvas.height !== down) Object.assign(canvas, { width: across, height: down });
-    this.renderer.draw(camera.compute(now), { ...this.marks(), pixel, quick: this.share < 1 });
+    // fewer pixels are drawn in a corner that is then shown larger: another size of canvas would make one wait in the middle of a gesture
+    const size = [across, down].map(whole => Math.max(1, Math.round(whole * share)));
+    canvas.style.transform = share < 1 ? `scale(${across / size[0]}, ${down / size[1]})` : '';
+    this.renderer.draw(camera.compute(now), { ...this.marks(), size, pixel: pixel * share, quick: share < 1 });
     this.onDrawn();
     if (this.gliding || camera.journey || (this.share < 1 && !hands.busy)) this.redraw();
   }
 
+  /** Fewer pixels while something moves slowly; more of them again only the next time. */
   shareOfPixels(moving, now) {
-    const took = now - this.last;
-    this.last = now;
-    if (moving && !this.wasMoving) this.share = this.lastShare;         // what was slow the last time is slow again
-    this.wasMoving = moving;
-    if (!moving) this.share = 1;
-    else if (took < 400) {
+    const took = now - this.last, isStart = moving && !this.wasMoving;
+    Object.assign(this, { last: now, wasMoving: moving });
+    if (isStart && this.pace < QUICK_MS) this.coarse = Math.max(0, this.coarse - 1);
+    else if (moving && !isStart && took < 400) {
       this.pace += (took - this.pace) * 0.2;
-      const next = COARSE.find(share => share < this.share);
-      if (this.pace > SLOW_MS && next) Object.assign(this, { share: next, pace: (SLOW_MS + QUICK_MS) / 2 });
-      else if (this.pace < QUICK_MS) this.share = 1;
-      this.lastShare = this.share;
+      if (this.pace > SLOW_MS && this.coarse < SHARES.length - 1) {
+        Object.assign(this, { coarse: this.coarse + 1, pace: (SLOW_MS + QUICK_MS) / 2 });
+      }
     }
+    this.share = moving ? SHARES[this.coarse] : 1;
     return this.share;
   }
 

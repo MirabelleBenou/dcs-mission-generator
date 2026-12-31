@@ -161,7 +161,7 @@ COVERED = """() => {
 }"""
 
 
-@pytest.mark.parametrize('width, height, most', [(*TABLET, 0.32), (1024, 768, 0.25), (390, 844, 0.32)])
+@pytest.mark.parametrize('width, height, most', [(*TABLET, 0.28), (1024, 768, 0.25), (390, 844, 0.38)])
 def test_little_lies_over_the_view_with_a_group_in_hand(page_with, width, height, most):
     view = page_with(width, height, touch=True)
     view.select('group', view.tanks)

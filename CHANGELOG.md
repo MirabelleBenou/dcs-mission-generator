@@ -13,6 +13,12 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+- The 3D view slides without a jump: the ground stays under the fingers from one end of the gesture to the other, comes by pieces ahead of
+  it, and the table, its frame and its cardinal points go along, always around the middle of what one sees. Turning and coming closer are
+  done around that middle too.
+- The 3D view shows more of the ground: the panel says what is chosen, with its altitude and range, and the view no longer says it again;
+  where there is no panel, one line does, that a touch unfolds. « From the unit » is in the editing bar, the scale is on one line, the
+  sentences fold under an « i », and on a touch screen the arrows wait for a button. New: « Centre again ».
 - The briefing tells hostile armed ships and missile batteries that are under way, with their course and speed; a carrier is told as
   an aircraft carrier, without its hull name, short of the « exact » level.
 - The 3D view opened from an overview goes to the objective, else to the largest group, and says so when there is nothing to see.

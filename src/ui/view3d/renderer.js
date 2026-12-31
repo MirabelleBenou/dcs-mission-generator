@@ -224,14 +224,15 @@ class Renderer {
 
   /**
    * @param {import('./camera.js').Frame} frame
-   * @param {{ chosen: number, ring: number[], range: number[], rangeColour: number[], pixel: number,
+   * @param {{ chosen: number, ring: number[], range: number[], rangeColour: number[], size: number[], pixel: number,
    *   quick: boolean }} marks  `chosen`: the place of the
-   *   chosen unit in the list, or -1; `ring`, `range`: x, z, radius, and 0 for none; `pixel`: how many of the canvas make one of the page;
+   *   chosen unit in the list, or -1; `ring`, `range`: x, z, radius, and 0 for none; `size`: of the corner of the canvas that is drawn;
+   *   `pixel`: how many of its pixels make one of the page;
    *   `quick`: less detail, for a slow device where something moves
    */
   draw(frame, marks) {
     if (this.lost) return;
-    const { gpu, parts, programs, shadows, given } = this, { gl } = gpu, { width, height } = gl.canvas, { outdoors } = frame;
+    const { gpu, parts, programs, shadows, given } = this, { gl } = gpu, [width, height] = marks.size, { outdoors } = frame;
     gl.enable(gl.DEPTH_TEST);
     this.drawShadows(frame);
     gl.viewport(0, 0, width, height);
@@ -320,12 +321,12 @@ class Renderer {
   }
 
   /** A pin that something hides is drawn too, fainter. */
-  drawPins(frame, { chosen, pixel }, uTable) {
+  drawPins(frame, { chosen, pixel, size }, uTable) {
     const { parts, programs, given, gpu: { gl } } = this;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    programs.pin.use(growthOf(frame), { uView: frame.matrix, uStretch: frame.stretch, uScreen: [gl.canvas.width, gl.canvas.height],
+    programs.pin.use(growthOf(frame), { uView: frame.matrix, uStretch: frame.stretch, uScreen: size,
       uPixel: pixel, uChosenPin: chosen, uAccent: given.colours.accent, uTable });
     for (const [order, uFaint] of [[gl.GREATER, FAINT], [gl.LEQUAL, 1]]) {
       gl.depthFunc(order);
