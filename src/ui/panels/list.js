@@ -27,12 +27,13 @@ import { baseNameOf } from './order_base.js';
 import { flightTitle } from './order_card.js';
 import { checksOf, checksSection } from './checks.js';
 import { farNotice, isPad, stillTooFar } from './far.js';
+import { fuelHelp } from './fuel.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
 import { timelineSection } from './timeline.js';
 import { asFlown, toldBy, wayThere, whereMet } from '../way_there.js';
 
-const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'placed'];
+const ROLES = ['objective', 'close', 'airDefence', 'fighters', 'patrol', 'friendly', 'support', 'placed'];
 const KINDS = { vehicle: 'vehicle', static: 'static', plane: 'air', helicopter: 'air', ship: 'ship' };
 const SIDES = ['red', 'blue', 'neutrals'];
 const SHOWN = 30;
@@ -171,7 +172,8 @@ function drawSection(app, { story, way, far }, generator) {
       // nothing is won by those who cover nobody
       story && !all.some(item => item.code === 'NOBODY_TO_COVER') && outcome(app, story),
       why.length > 0 && whyList(why),
-      refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...sayRefused(app, refused).map(text => el('li', {}, text))),
+      refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...sayRefused(app, refused).map((text, i) => el('li', {}, text,
+        fuelHelp(app, refused[i], generator)))),
       summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { n: summary.unspent.points })),
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }

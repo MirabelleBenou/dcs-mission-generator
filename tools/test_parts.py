@@ -61,6 +61,7 @@ PARTS = ['''
     panels/test_live_hours.py
     panels/test_open_and_keep.py
     panels/test_player_flights.py
+    panels/test_posts.py
     panels/test_radio.py
     panels/test_several_panel.py
     panels/test_together.py

@@ -8,7 +8,7 @@
  *   `other` way, or the type `never` takes any
  */
 import { isAircraft } from './kinds.js';
-import { circuitOf, indicatedKt, postOf, supportKind, supports } from './support.js';
+import { circuitOf, indicatedKt, postOf, supportKind, supports, trueKmh } from './support.js';
 import { groups, tasksAt } from './views.js';
 
 /** How a type takes fuel in flight: `boom`, `basket`, `none`, or null when we do not know. @param {string} type */
@@ -56,6 +56,50 @@ export function clientsOf({ state, tables }, tanker) {
         reach = fit.can === false || !circuit ? null : outOfReach(tables, type, circuit);
       return { group, fit, takes: takesWith(tables, type), reach };
     });
+}
+
+// ---------------------------------------------------------------- the tankers that some aircraft need
+
+/** Does this type take fuel in flight, as far as we know? */
+export const isRefuelled = (tables, type) => ['boom', 'basket'].includes(takesWith(tables, type));
+
+/**
+ * The tankers for these aircraft, among those that a side has: one when it gives fuel to all of them, else one for each way of taking it.
+ * With nobody to serve, the first one will do.
+ * @template {{ type: string }} T
+ * @param {T[]} tankers  as `supportTypes` gives them @param {string[]} types  of the aircraft
+ * @returns {{ casts: (T & { clients: string[] })[], without: string[] }}  `without`: those that none of these tankers serves
+ */
+export function castTankers(tables, tankers, types) {
+  const takers = [...new Set(types)].filter((type) => isRefuelled(tables, type)),
+    castFor = (clients) => {
+      const tanker = tankers.find((one) => clients.every((type) => fitOf(tables, one.type, type).can));
+      return tanker && { ...tanker, clients };
+    };
+  const one = castFor(takers);
+  if (one || !takers.length) return { casts: one ? [one] : [], without: [] };
+  const ways = [...new Set(takers.map((type) => takesWith(tables, type)))],
+    clientsBy = ways.map((way) => takers.filter((type) => takesWith(tables, type) === way)),
+    parts = clientsBy.map((clients) => ({ clients, cast: castFor(clients) }));
+  return { casts: parts.flatMap(({ cast }) => cast ?? []), without: parts.flatMap(({ clients, cast }) => (cast ? [] : clients)) };
+}
+
+/**
+ * The height and the speed at which a tanker is of use to these aircraft; nothing when its usual ones will do. When no speed suits them
+ * all, the first ones count.
+ * @returns {{ altM?: number, speedKmh?: number }}
+ */
+export function levelFor(tables, tankerType, types) {
+  const { holds } = tables.airSupport,
+    { altM: usualM, knots: usualKt, hold, topM } = postOf(tables, tankerType);
+  const [low, high, mostM] = types.filter((type) => Object.hasOwn(holds, type)).map((type) => holds[type])
+    .reduce((held, [least, most, top]) => {
+      const both = [Math.max(held[0], least), Math.min(held[1], most), Math.min(held[2], top)];
+      return both[0] > both[1] ? held : both;
+    }, [...hold, topM]);
+  const knots = Math.min(high, Math.max(low, usualKt)),
+    altM = Math.min(usualM, mostM);
+  return knots === usualKt && altM === usualM ? {} : { altM, speedKmh: Math.round(trueKmh(knots, altM)) };
 }
 
 // ---------------------------------------------------------------- the checks

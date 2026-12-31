@@ -29,11 +29,13 @@ import { placeDecoy } from './march.js';
 import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
 import { noteDraw, writeOperations } from './operations.js';
+import { placePosts } from './posts.js';
 import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
 import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
+import { filledAtM } from '../core/refuel-point.js';
 import { strikesGround, withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, withoutTheirFlight } from './together.js';
 import { ARMED_CLEARANCE_M, armedPlaces, placesNear } from './troops.js';
@@ -123,13 +125,16 @@ function compose(order, context, isAdvising) {
   const flights = world.players.isTeam
     ? withoutTheirFlight(world, scene.objective, pastTheHunters(timed, everyCircle(world, scene, forces))) : timed;
   if (forces.comeLater) callFighters(random('fighters'), world, scene, forces, flights);
+  // once everybody of the enemy has his place
+  const { posts, refused: withoutPost } = placePosts(random, world,
+    { scene, forces, flights, tries, circles: everyCircle(world, scene, forces) });
 
   // the reasons speak of the axis that is flown
   const main = flights.filter((f) => f.part === 'main');
   const first = firstOnItsWay(flights);
   const flown = first ? { ...scene, approach: first.route } : scene;
   const written = writeOperations(world, flown, {
-    ...forces, front, removals: begun.cleared.removals, fleet: begun, before: state, namesFrom: context.namesFrom,
+    ...forces, posts, front, removals: begun.cleared.removals, fleet: begun, before: state, namesFrom: context.namesFrom,
   }, flights);
   const far = tooFar(empty, scene, main);
   const late = far.length ? far : tooShort(world, flights);
@@ -139,10 +144,9 @@ function compose(order, context, isAdvising) {
   if (!kept.operations.some(({ op }) => op === 'set_objective')) return nothing('objective', { code: 'NO_PLACE' }, kept.refused);
   const refused = [
     ...kept.refused, ...begun.refused, ...(isAdvising ? late.map((one) => withSession(one, order, context)) : late),
-    ...bare.players.refused,
-    ...settled.refused, ...padsMissed(flights), ...forces.refused, ...routed.refused, ...written.refused, ...lateAi(world, flights),
-    ...ownHours(flights),
-    ...keptApart(flights), ...keptElsewhere(flights), ...beyondFuel(world, flights), ...warnings(world, scene, flights),
+    ...bare.players.refused, ...settled.refused, ...padsMissed(flights), ...forces.refused, ...withoutPost, ...routed.refused,
+    ...written.refused, ...lateAi(world, flights), ...ownHours(flights), ...keptApart(flights), ...keptElsewhere(flights),
+    ...beyondFuel(world, flights), ...warnings(world, scene, flights),
   ];
   const notes = kept.noted(written.notes);
   const slots = placesOf(kept.moved(asRefs(written.slots)));
@@ -425,14 +429,16 @@ const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.c
 
 /**
  * More than a type flies on what it carries, the time on its racetrack counted; or more way than leaves something for that time, when no
- * hour is told. One sentence for each type.
+ * hour is told. One sentence for each type. Whoever goes by a tanker on a route of his own fills up there.
  */
-function beyondFuel({ tables }, flights) {
+function beyondFuel({ tables, state }, flights) {
   const long = flights.map((flight) => {
     const { type, category, hours, kmh } = flight;
     const rangeM = (aircraftFacts(type, tables, category).rangeKm ?? Infinity) * 1000;
-    const wayM = flownM(flight);
-    const lengthM = Math.round(Math.max(wayM, hours ? (hours.endS - hours.takeOffS) / 3600 * kmh * 1000 : 0));
+    const filledM = flight.group && !flight.routable ? filledAtM(state, flight.group.id) : null;
+    const sinceFull = (metres) => (filledM === null ? metres : Math.max(filledM, metres - filledM));
+    const wayM = sinceFull(flownM(flight));
+    const lengthM = Math.round(Math.max(wayM, sinceFull(hours ? (hours.endS - hours.takeOffS) / 3600 * kmh * 1000 : 0)));
     return { type, lengthM, rangeM, isTooLong: lengthM > rangeM || wayM > rangeM * FUEL_ON_THE_WAY };
   }).filter(({ isTooLong }) => isTooLong).sort((a, b) => b.lengthM - a.lengthM);
   return long.filter(({ type }, i) => long.findIndex((one) => one.type === type) === i)

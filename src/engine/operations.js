@@ -1,6 +1,7 @@
 /** Writes what was drawn as operations of the core. With the stage that clears the last draw, the only file that knows their fields. */
 
 import { distance } from '../core/geo.js';
+import { supportInput } from '../core/support-place.js';
 import { SESSION } from '../core/limits.js';
 import { hasChannelFor } from '../core/radios.js';
 import { SHIP_POINT, startUpMinOf } from '../core/session.js';
@@ -21,7 +22,7 @@ import { pieceOf, templateInput } from './templates.js';
 import { huntedAs } from './together.js';
 import { noteOf, tuningIn, usualMhz } from './tuning.js';
 import {
-  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFleet, whyFriends, whyObjective, whyOnAirfield, whyPad,
+  whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFleet, whyFriends, whyObjective, whyOnAirfield, whyPad, whyPost,
   whyRoute, whySecond,
 } from './why.js';
 
@@ -45,7 +46,7 @@ const HUNTS_WITHIN_KM = 2;
 /**
  * @param {import('./world.js').World} world
  * @param {object} scene
- * @param {object} drawn { removals, before, front, airfield, groups, fighters, namesFrom }: namesFrom, the first number of the sites
+ * @param {object} drawn { removals, before, front, airfield, groups, fighters, posts, namesFrom }: namesFrom, the first number of the sites
  * @param {object[]} flights each with its route
  * @returns {{ operations: { op: string, input: object }[], owners: (string|null)[], slots: Object<string, number>, refused: object[],
  *   notes: object }} the operations in the order they must run (`$3.groupId` is what the fourth one returns), the flight that each one is
@@ -97,6 +98,8 @@ export function writeOperations(world, scene, drawn, flights) {
   // the briefing finds each flight of a team by its slot
   if (together) flights.forEach(({ slot }) => { if (written[slot].index !== undefined) slots[slot] = written[slot].index; });
   followDraw({ ...drawn, tables: world.tables }, objective, operations).forEach(({ op, input }) => push(op, input));
+  // last, when every frequency is given: each takes one that nobody has
+  drawn.posts.forEach((post) => { slots[post.slot] = writePost(context, post); });
   // a column that is there before the players is no longer to be stopped
   const code = scene.objective.march?.isStopped ? 'DESTROY_OBJECTIVE' : GENRES[world.order.genre].success;
   const success = { code, ...objective, ...(friends !== undefined && { friendsId: friends }) };
@@ -150,7 +153,7 @@ function writeSignal({ world, scene, push }, { site, friends, enemy }) {
  * There, a slot is its groups: a place in the batch means nothing once the batch has run.
  */
 export function noteDraw({ order, tries, refused, summary }, { operations, slots }) {
-  const returned = { place_template: 'groupIds', add_flight: 'groupId' };
+  const returned = { place_template: 'groupIds', add_flight: 'groupId', add_support: 'groupId' };
   const placed = Object.fromEntries(Object.entries(slots).map(([slot, i]) => [slot, `$${i}.${returned[operations[i].op]}`]));
   return { op: 'set_generator', input: { order, tries, slots: placed, refused, summary } };
 }
@@ -283,6 +286,13 @@ function writeFighters({ world, scene, push, nameFor }, flight) {
     route: flight.route.map((p) => ({ pos: placeOf(p), altM: p.altM, altRef: 'MSL', speedKmh: p.speedKmh })),
     meta: { ...notes, why: whyFighters(scene, flight) },
   });
+}
+
+/** A radar aircraft or a tanker: what the draw does not say of it is what the tool of the map would take. */
+function writePost({ world: { state, tables, terrain, order: { side } }, push, nameFor }, post) {
+  const { slot, kind, type, country, from, to, level } = post, name = nameFor(slot);
+  return push('add_support', supportInput({ state, tables, terrain }, { side, kind, type, country, from: placeOf(from), to: placeOf(to),
+    ...level, name, meta: { source: 'generated', role: 'support', slot, site: name, why: whyPost(post) } }));
 }
 
 /**

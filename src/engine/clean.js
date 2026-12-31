@@ -4,6 +4,7 @@
  */
 
 import { runOperation } from '../core/ops/registry.js';
+import { tankerOf } from '../core/refuel-point.js';
 import { guardsOf } from '../core/rescue.js';
 import { airbaseSides, groups, startsFrom } from '../core/views.js';
 import { isRouteOurs, isStartOurs } from './flights.js';
@@ -30,6 +31,9 @@ export function heldSites(state, isNamed = () => false) {
   const isStaying = (g) => held.has(siteOf(g)) && !isRouteOurs(g, routes.find((r) => r.groupId === g.id));
   const standsOn = drawn.filter((g) => g.route[0]?.padUnitId && isStaying(g)).map((g) => g.route[0].padUnitId);
   drawn.filter((g) => g.units.some(({ id }) => standsOn.includes(id))).forEach((g) => held.add(siteOf(g)));
+  // one whose way goes by a tanker keeps the tanker
+  drawn.filter((g) => g.category === 'plane' && isStaying(g)).map((g) => tankerOf(state, g)).filter((g) => g && isDrawn(g))
+    .forEach((g) => held.add(siteOf(g)));
   return held;
 }
 
