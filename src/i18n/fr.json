@@ -2104,6 +2104,7 @@
  "source.files": "Fichiers de la carte F10 de DCS {version} ({files})",
  "source.editor": "Éditeur de mission de DCS World {version} (Eagle Dynamics) : aérodromes, pistes, radios de tour, balises et places de parking ; usage non commercial",
  "source.taxiways": "Voies de circulation de DCS World (.rn5)",
+ "source.gameRoads": "Fichier des routes de DCS World ({file}, sha256 {sha256})",
  "source.pydcs": "Aérodromes, pistes et places de parking : pydcs {version} (LGPL-3.0-or-later)",
  "source.retribution": "Aérodromes, pistes et places de parking : dcs-retribution/pydcs, commit {commit} (LGPL-3.0)",
  "source.coast": "Large : trait de côte de Natural Earth au 1:10 000 000 (domaine public)",
