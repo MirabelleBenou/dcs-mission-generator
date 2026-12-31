@@ -31,6 +31,11 @@ function now({ session }) {
 }
 /** What it serves the others as, or undefined: a flight of players does what they want. */
 const kindOf = ({ who, type }) => (who === 'ai' && type ? postOf(loadTables(), type)?.role : undefined);
+/** What is about to be put on a base, or null: `{ side, type, category }`. What serves the others goes in its circuit. */
+export function flightInHand(app) {
+  const { side, type, from } = now(app);
+  return type && !from && !kindOf(now(app)) ? { side, type, category: categoryOf(loadTables(), type) } : null;
+}
 const categoryOf = (tables, type) => (tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane');
 
 /** @type {import('../../tools.js').Tool} */

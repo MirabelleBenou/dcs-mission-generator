@@ -57,7 +57,8 @@ function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, 
 
 const legS = (a, b) => distance(a, b) / 1000 / b.speedKmh * 3600;
 /** Those that the draw sent there, whoever flies them. */
-const flightsOf = (drawn) => drawn.filter((g) => g.players || g.meta?.role === 'flight');
+/** Those of the order: the helicopter that guards a ship goes with its ship, and over no objective. */
+const flightsOf = (drawn) => drawn.filter((g) => (g.players || g.meta?.role === 'flight') && !g.meta?.rescueOf);
 
 /** The hour of a flight over the objective, from the one that its first point is locked at; DCS leaves the engines out of any other. */
 function hourOver(g) {

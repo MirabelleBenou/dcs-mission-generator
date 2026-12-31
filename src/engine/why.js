@@ -36,6 +36,8 @@ export const REASONS = {
   DRIVES_TO_OBJECTIVE: [],
   ON_AIRFIELD: ['airfield'],
   FRIENDLY_LINE: ['distanceM'],
+  SHIP_FOR_FLIGHTS: ['distanceM'],
+  OFF_SHORE: ['distanceM'],
   ACROSS_YOUR_AXIS: ['distanceM'],
   ROUTE: ['lengthM', 'minutes'],
   ROUTE_AVOIDS_FIRE: [],
@@ -225,6 +227,10 @@ export const whyFriends = (world, scene, plan) => [
 export const whyPad = (world, { base, objective }) => [
   because('FORWARD_PAD', { distanceM: round(distance(objective, base)) }), ...nearPlace(world.terrain, base),
 ];
+
+/** @param {{ x: number, y: number, shoreM: number | null }} place  where it was found: `shoreM`, how far the nearest land is */
+export const whyFleet = ({ objective }, place) => [because('SHIP_FOR_FLIGHTS', { distanceM: round(distance(objective, place)) }),
+  ...(place.shoreM === null ? [] : [because('OFF_SHORE', { distanceM: round(place.shoreM) })]), because('BACK_AND_FORTH')];
 
 export const whyFighters = (scene, flight) => [because('ACROSS_YOUR_AXIS', { distanceM: round(distance(scene.objective, flight.centre)) })];
 

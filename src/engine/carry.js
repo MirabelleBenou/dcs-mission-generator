@@ -23,6 +23,7 @@ import { scriptsOf, textOfUserScript } from '../core/triggers/user-scripts.js';
 import { airbaseSides, clock, drawings, groups, startsFrom, tasksAt, zones } from '../core/views.js';
 import { indexOf } from '../core/walk.js';
 import { deckId } from './decks.js';
+import { FLEET } from './fleet.js';
 import { newNumbers, renumbered, withUsualCallsigns, withoutCallsigns } from './numbers.js';
 import { partIn, quietRadio, tuningIn, usualMhz, usualRadios } from './tuning.js';
 
@@ -81,7 +82,10 @@ export function carried(state, { terrain, tables, around }) {
   const all = groups(state), aim = aimOf(state, all), isAimLeft = around === 'twin' && aim !== null;
   const ours = all.filter((g) => isAircraft(g) && g.side === order.side
     && (g.players > 0 || (isDrawn(g) && g.meta.role === 'flight')));
-  const drawn = all.filter((g) => isDrawn(g) && !ours.includes(g)), leaving = [...drawn, ...(isAimLeft ? aim.groups : [])];
+  // the ship that flights leave from is where they are: it goes with them
+  const isTheirs = (g) => g.meta?.slot === FLEET && g.units.some(({ id }) => ours.some(({ route }) => route[0]?.padUnitId === id));
+  const drawn = all.filter((g) => isDrawn(g) && !ours.includes(g) && !isTheirs(g));
+  const leaving = [...drawn, ...(isAimLeft ? aim.groups : [])];
   const targets = state.meta.targets.filter((t) => t.source === 'generated' || (isAimLeft && t === aim.target));
   const gone = namesOf(state, leaving);
   const scripts = scriptsOf(state, tables);
@@ -269,7 +273,8 @@ function assembled(bare, { flights: known, firstId, tables }) {
   const later = groups(bare).filter(isLater).map(({ id }) => id).sort((a, b) => a - b);
   const quiet = withNotes(withRoot(bare, 'mission', next), scriptNotes(bare));
   const ids = newNumbers(quiet, [...bareOf.keys(), ...later], scriptTexts(bare));
-  const flights = known.map((flight) => ({ ...flight, groupId: ids.group.get(flight.wasId) ?? flight.wasId }));
+  const shipOf = ({ airfieldId }) => (airfieldId < 0 ? { airfieldId: deckId(ids.unit.get(-airfieldId) ?? -airfieldId) } : null);
+  const flights = known.map((flight) => ({ ...flight, ...shipOf(flight), groupId: ids.group.get(flight.wasId) ?? flight.wasId }));
   indexOf(next).all.forEach(({ path, table }) => { next = setIn(next, path, renumbered(table, ids)); });
   // nobody chose the callsigns of a flight that is as the draw left it: they count from the first again
   const usual = flights.filter((flight) => flight.isUsual).map((flight) => ({ ...flight, ...placements.get(flight.wasId) }));
@@ -352,7 +357,9 @@ function withNotesOf(state, bare, { flights, ids }) {
   const were = new Set(flights.map((f) => f.wasId));
   const nowOf = (id) => ids.group.get(id) ?? id;
   const notes = Object.fromEntries(Object.entries(known).filter(([id]) => there.has(nowOf(Number(id))) && !were.has(Number(id)))
-    .map(([id, meta]) => [nowOf(Number(id)), Object.freeze({ ...pick(meta, OF_THE_NOTES), ...(meta.set && { set: nowOf(meta.set) }) })]));
+    .map(([id, meta]) => [nowOf(Number(id)), Object.freeze({ ...pick(meta, OF_THE_NOTES), ...(meta.set && { set: nowOf(meta.set) }),
+      // its ship is no longer that of a draw, or the next one would take it away
+      ...(meta.slot === FLEET && { source: 'placed' }) })]));
   flights.forEach((flight, i) => {
     // one that can go elsewhere is as the draw left it; the others stay where their author put them
     if (flight.isDrawn || flight.isFromPad) notes[flight.groupId] = drawnNotes(state, flight, i);

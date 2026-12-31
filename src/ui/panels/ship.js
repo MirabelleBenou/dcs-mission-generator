@@ -1,5 +1,6 @@
 /** What a ship has of its own: its deck, its radio and its beacons, the helicopter that guards it, the wind on its deck. */
 import { CALM_KMH, windOnDeck } from '../../core/deck-wind.js';
+import { neverStood, placesOnDeck } from '../../core/deck-places.js';
 import { hasDeck, shipInfo } from '../../core/hulls.js';
 import { rescueDoes, rescueOf, rescueTypesFor } from '../../core/rescue.js';
 import { shipRadio, usualBeacons } from '../../core/ships.js';
@@ -11,6 +12,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, note, numberField, section, select, tick } from '../kit.js';
 import { typeName } from '../names.js';
+import { anyTypeName } from '../words.js';
 
 const LAST = { tacan: 126, icls: 20 };
 const ANY = { tacan: { channel: 74, band: 'X', callsign: 'CVN' }, icls: { channel: 1 }, link4: { mhz: 336 }, acls: {} };
@@ -30,7 +32,7 @@ export function shipSection(app, group) {
     .filter(Boolean).join(', ');
   return section({ id: 'group.ship', title: t('ship.title'), summary, body: [
     group.units.length > 1 && note(whichText(ship.name, typeName(tables, 'ship', ship.type))),
-    info?.deck && note(placesText(app, ship, info)),
+    info?.deck && note(placesText(app, ship, info)), info?.deck && neverText(ship),
     radio.towerMhz !== null && numberField({ label: t('ship.tower'), name: 'ship.tower', value: radio.towerMhz, min: 20, max: 400,
       step: 0.5, unit: 'MHz', onChange: frequencyMhz => set({ frequencyMhz }) }),
     ...(info?.planes ? beaconFields(radio, { ...ANY, ...usualBeacons(tables, ship.type) }, set) : []),
@@ -42,9 +44,19 @@ export function shipSection(app, group) {
 /** « CV-59 Forrestal » once, when the ship bears the name of its type. */
 const whichText = (name, type) => (name === type || name.startsWith(`${type} `) ? name : t('ship.which', { name, type }));
 
-function placesText({ store }, { id }, { places, planes, helicopters }) {
-  const free = roomOnPad({ state: store.state, tables: loadTables() }, id);
-  return t(planes ? 'ship.places' : 'ship.pad', { n: free, places, planes, helicopters });
+/** How many of each sort can still start from its deck, as DCS was seen to put them there. */
+function placesText({ store }, { id, type }, { planes, helicopters }) {
+  const tables = loadTables(), free = category => {
+    const n = roomOnPad({ state: store.state, tables }, id, { category });
+    return n > 0 && placesOnDeck(tables, type, category).isAtLeast ? t('ship.places.atLeast', { n }) : String(n);
+  };
+  return t(planes ? 'ship.places' : 'ship.pad', { n: free('plane'), m: free('helicopter'), planes, helicopters });
+}
+
+/** What was tried there, and that DCS never put on it. */
+function neverText({ type }) {
+  const tables = loadTables(), never = Object.keys(tables.decks.tried[type] ?? {}).filter(one => neverStood(tables, type, one));
+  return never.length > 0 && note(t('ship.never', { type: never.map(anyTypeName).join(', ') }));
 }
 
 /** Each beacon has its box; its settings show while it is lit. */

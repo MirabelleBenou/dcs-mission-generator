@@ -4,6 +4,7 @@ import { findGroup, mapUnits, saveGroup } from './edit.js';
 import { normalDeg, radians, turn } from './geo.js';
 import { isAircraft, placeOf } from './kinds.js';
 import { NO_BASE, headingFields, pointsOf, putRoute } from './route.js';
+import { neverStood } from './deck-places.js';
 import { deckTakes, hullOf, unitOf } from './hulls.js';
 import { indexOf } from './walk.js';
 import { NOT_ON_STAND, STARTS, levelAtStart, placesOf } from './starts.js';
@@ -135,7 +136,8 @@ export function leaveDecks(ctx, state, unitIds) {
 export const padOf = (point) => get(point, 'helipadId');
 
 /**
- * Refuses another type for a flight whose route starts from a deck, or comes down on one, that does not take it: WRONG_PAD, `why` deck.
+ * Refuses another type for a flight whose route starts from a deck, or comes down on one, that does not take it: WRONG_PAD, `why` deck, or
+ * never.
  * @param {{ state: object, tables: object }} ctx
  * @param {{ category: string, table: object }} flight
  */
@@ -146,7 +148,8 @@ export function requireDecks({ state, tables }, { category, table }, type) {
     if (pad?.category !== 'ship') continue;
     const ship = get(unitOf(pad.table, padId), 'type');
     if (deckTakes(tables, ship, category, type)) continue;
-    throw new Refusal('WRONG_PAD', { padId, why: 'deck', ship, type, groupId: get(table, 'groupId') });
+    const why = neverStood(tables, ship, type) ? 'never' : 'deck';
+    throw new Refusal('WRONG_PAD', { padId, why, ship, type, groupId: get(table, 'groupId') });
   }
 }
 

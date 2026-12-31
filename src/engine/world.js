@@ -86,7 +86,7 @@ export function createWorld(order, cleared, { terrain, tables }) {
       others: team.flights.filter((f) => !first.includes(f)), refused: [...refused, ...team.refused],
       aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
       huntsOnly: team.flights.some((f) => f.part === 'sead'),
-      reach: reachOf(paces, leftMin, category, waitsUntilMin),
+      reach: withinFleet(order, reachOf(paces, leftMin, category, waitsUntilMin)),
       startUpMin: Math.max(...paces.map((f) => startUpMinOf(f) + (f.opensS ?? 0) / 60)),
       canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
@@ -94,6 +94,10 @@ export function createWorld(order, cleared, { terrain, tables }) {
     budgetAt: (point) => Math.max(0, budget - mission.threatPointsAround(point)),
   };
 }
+
+/** From a ship of the draw, the objective is no further than the ship was placed for. */
+const withinFleet = ({ fleet }, reach) => (fleet ? { ...reach, minM: Math.max(reach.minM, fleet.reachM[0]),
+  maxM: Math.min(reach.maxM, fleet.reachM[1]) } : reach);
 
 /** Those who come last wait for the others: the objective is close enough for them to be back in time, unless no place would be left. */
 const isRoomLeft = (flights, sessionMin, soonestMin) => flights.every((f) => (

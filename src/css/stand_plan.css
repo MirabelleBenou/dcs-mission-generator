@@ -23,6 +23,15 @@
   fill: color-mix(in srgb, var(--mg-ink) 38%, var(--mg-paper)); stroke: none; }
 .mg-stand[data-kind=small] .mg-mark { fill: var(--mg-paper); stroke: color-mix(in srgb, var(--mg-ink) 45%, var(--mg-paper));
   stroke-width: 1.2; }
+.mg-stand[data-kind=next] .mg-mark { stroke-width: 1.5; stroke-dasharray: 3 2; }
+.mg-deck :is(polygon, polyline, circle) { fill: none; stroke: var(--mg-ink); stroke-width: .6; }
+.mg-standmap .mg-deck .mg-deck-hull { fill: color-mix(in srgb, var(--mg-ink) 12%, var(--mg-paper)); stroke-width: 1; }
+.mg-standmap .mg-deck .mg-deck-runway { fill: color-mix(in srgb, var(--mg-ink) 7%, var(--mg-paper)); stroke-width: .4; }
+.mg-standmap .mg-deck .mg-deck-lift { fill: color-mix(in srgb, var(--mg-ink) 22%, var(--mg-paper)); }
+.mg-standmap .mg-deck .mg-deck-island { fill: color-mix(in srgb, var(--mg-ink) 55%, var(--mg-paper)); }
+.mg-deck .mg-deck-tram { stroke-dasharray: 4 2; }
+.mg-deck .mg-deck-catapult { stroke-width: 1.4; }
+.mg-standmap .mg-deck text { font-size: 7px; stroke-width: 1.4px; }
 .mg-standmap .mg-stand .mg-num, .mg-standkey .mg-num { fill: var(--mg-paper); stroke: none; font-size: 11px; font-weight: 700; }
 .mg-standmap .mg-stand:focus-visible .mg-hit { stroke: var(--mg-blue); stroke-width: 3; }
 .mg-standmap[data-far] .mg-stand:is([data-kind=free], [data-kind=taken], [data-kind=small]) .mg-mark { scale: .7; }
