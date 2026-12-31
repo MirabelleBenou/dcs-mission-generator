@@ -301,3 +301,11 @@ button.mg-card[aria-pressed="true"] { border-color: var(--mg-accent) !important;
 @media (max-width: 719.98px), (max-height: 480px) {
   body:not([data-mg-mode="edit"], [data-mg-mode="draw"]) .mg-commands > :is([name="undo"], [name="redo"]) { display: none; }
 }
+
+/* On a narrow window, a long name of map is cut, and the logo and the flag keep their room */
+@media (max-width: 899px) {
+  body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] { max-width: 92px; overflow: hidden; }
+  body .toolbar .tbm-trigger[aria-controls="tbm-list-theatre"] .tbm-lbl {
+    display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+}

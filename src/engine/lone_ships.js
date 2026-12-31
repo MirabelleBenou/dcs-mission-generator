@@ -56,6 +56,10 @@ export function loneShips({ side, year }, led, tables) {
   return [...found.values()];
 }
 
+/** Does any country have it, in the editor of DCS? */
+export const isOfAnyone = (tables, type) => Object.keys(tables.ships.countries)
+  .some(country => hasNavy(tables, country) && countryHas(tables, country, 'ship', type));
+
 /** Does a country of this side have such a ship? */
 export const isOfSide = (tables, side, type) => ownersOf(tables, side, type).length > 0;
 

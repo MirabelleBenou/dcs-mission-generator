@@ -34,8 +34,9 @@ export function checksSection(app, checks) {
 }
 
 /** « Nos tables ne connaissent pas : … »: what lacked, by its name when the check says it. */
-export const whyNotLooked = (why, params = {}) =>
-  firstText([params.types && `check.notLooked.${why}.named`, `check.notLooked.${why}`].filter(Boolean), written(params));
+export const whyNotLooked = (why, params = {}, code = '') =>
+  firstText([params.types && `check.notLooked.${why}.named.${code}`, params.types && `check.notLooked.${why}.named`,
+    `check.notLooked.${why}`].filter(Boolean), written(params));
 
 /** What a check found wrong: the first thing, and how many others. @param {{ code: string, params: Object }} check */
 export function wrongText({ code, params }) {
@@ -52,7 +53,7 @@ function line(app, { code, state, why, params, refs }) {
   if (state === 'good') return el('li', {}, sign('good', '✓'), title);
   if (state === 'notLooked') {
     return el('li', { class: 'mg-unlooked' }, sign('notLooked', '–'), title,
-      el('span', {}, whyNotLooked(why, params)));
+      el('span', {}, whyNotLooked(why, params, code)));
   }
   const [first = {}] = params.found ?? [];
   return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, el('span', {}, wrongText({ code, params })),

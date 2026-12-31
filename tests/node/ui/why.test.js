@@ -10,6 +10,7 @@ import { distance } from '../../../src/core/geo.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 import { useLanguage } from '../../../src/ui/i18n.js';
 import { checksSummary, whyNotLooked } from '../../../src/ui/panels/checks.js';
+import { written } from '../../../src/ui/refusals.js';
 import { targetName } from '../../../src/ui/names.js';
 import { objectiveOf } from '../../../src/ui/titles.js';
 import { reasonsNow, whyText } from '../../../src/ui/why.js';
@@ -128,6 +129,11 @@ test('a number says one or several, and a type that nobody knows says its name',
   assert.equal(checksSummary([good, good, toSee]), '2 bons, 1 à voir');
   assert.match(whyNotLooked('unknownType', { types: ['T-55'] }), /T-55\.$/);
   assert.equal(whyNotLooked('noPlayers'), 'Aucun vol de joueurs.');
+  const since = whyNotLooked('unknownType', { types: ['UH-60A'] }, 'TOO_RECENT').replace(/\u202f/g, ' ');
+  assert.equal(since, 'Nous ne savons pas depuis quand sert : UH-60A.');
+  // a ship is called by its name, not by that of DCS
+  assert.equal(written({ ship: 'KUZNECOW', types: ['KUZNECOW'] }).ship, 'Amiral Kouznetsov');
+  assert.equal(written({ ship: 'KUZNECOW', types: ['KUZNECOW'] }).types, 'Amiral Kouznetsov');
 });
 
 test('the way of a flight takes as long before and after somebody has touched it, and what is waited is said apart', () => {

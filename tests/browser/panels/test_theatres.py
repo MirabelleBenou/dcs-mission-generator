@@ -66,3 +66,19 @@ def test_the_order_forgets_the_places_of_the_other_map(online, field, value):
     go_to(mission, 'GermanyCW')
     mission.unfold()
     assert mission.field(field).input_value() == ''
+
+
+def test_on_a_narrow_window_the_long_name_of_a_map_is_cut_and_nothing_touches(online):
+    page = online(800, 1090, touch=True).page
+    page.locator('header.toolbar').get_by_text('Syrie').first.click()
+    page.get_by_text('Persique').last.click()
+    page.wait_for_selector('header.toolbar [data-w]:has-text("Persique")')
+    page.wait_for_timeout(1500)
+    edges = page.evaluate("""() => {
+      const of = one => document.querySelector(`header.toolbar ${one}`).getBoundingClientRect();
+      const map = '[aria-controls="tbm-list-theatre"]', name = document.querySelector(`header.toolbar ${map} .tbm-lbl`);
+      return { logo: of('.mg-pictogram').right, title: of('.tb-brand').left, set: of('[aria-controls="tbm-list-theme"]').right,
+        flag: of('#btn-lang').left, width: of(map).width, isCut: name.scrollWidth > name.clientWidth };
+    }""")
+    assert edges['title'] - edges['logo'] >= 4 and edges['flag'] - edges['set'] >= 4, edges
+    assert edges['isCut'] and edges['width'] >= 44, edges

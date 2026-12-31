@@ -49,3 +49,13 @@ test('the rescue helicopter is told where it really flies: beside a ship that sa
   assert.match(await told({ route: [] }), /équipages : il tourne à 1 500 m par le travers tribord\.$/m);
   assert.match(await told({ route: [], isOnDeck: true }), /par le travers tribord\. Il part du pont\.$/m);
 });
+
+test('a ship is called by its family: a carrier, a helicopter carrier, an amphibious ship', async () => {
+  for (const [type, fr, en] of [['CVN_73', 'porte-avions', 'carrier'], ['LHA_Tarawa', 'porte-hélicoptères', 'helicopter carrier']]) {
+    const { state } = runOperation({ state: await smallMission(), terrain: null, tables }, 'add_ships',
+      { side: 'blue', country: 'USA', pos: { x: 20000, y: -60000 }, units: [{ type }] });
+    for (const [lang, said] of [['fr', `Notre ${fr} `], ['en', `Our ${en} `]]) {
+      assert.ok(textOf(writeBriefing(state, { lang, side: 'blue' }), 'situation').includes(said), `${type}, ${lang}`);
+    }
+  }
+});

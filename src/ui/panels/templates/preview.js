@@ -15,10 +15,13 @@ import { createLabels } from '../../view3d/labels.js';
 import { plainGround } from '../../view3d/picture.js';
 import { NO_MARKS, Stage, calm } from '../../view3d/stage.js';
 import { unitsOf } from '../../view3d/units.js';
+import { sortName } from './plan.js';
 
 const HERE = { x: 0, y: 0 };
 const NO_LETTERS = '    ';                     // the front is not the north
 const REACH_M = 0.37 * TABLE_M;                // from the middle of the group to its furthest unit, at most, on the table
+// the units of a battery stand together: their names go up in a stair, then under them
+const HEIGHTS_PX = [56, 84, 112, 140, 168, -16, -46, -76, -106];
 const SEA = '#86a9ad';                         // the water of the view in 3D, without waves
 
 /** The units around the middle of the table, closer together when the table is too small for them; `scale`: by how much. */
@@ -27,6 +30,22 @@ export function onTable(units) {
   const reach = Math.max(0, ...units.map(unit => Math.hypot(unit.x - x, unit.y - y)));
   const scale = reach > REACH_M ? REACH_M / reach : 1;
   return { scale, units: units.map(unit => ({ ...unit, x: (unit.x - x) * scale, y: (unit.y - y) * scale })) };
+}
+
+/**
+ * The names above the table. Ships are far apart and few: each says its name. On the ground, each sort is named once, over the unit that
+ * stands closest to the middle of its sort, as in the view from above.
+ */
+function namesOf(shown, units, sea) {
+  const tables = loadTables();
+  if (sea) return shown.map(unit => ({ unit, title: typeName(tables, 'ship', unit.view.type) }));
+  return [...new Set(units.map(unit => unit.type))].map(type => {
+    const some = shown.filter(unit => unit.view.type === type);
+    const mean = axis => some.reduce((sum, unit) => sum + unit[axis], 0) / some.length;
+    const [x, z] = [mean('x'), mean('z')], far = unit => Math.hypot(unit.x - x, unit.z - z);
+    return { unit: some.reduce((best, unit) => (far(unit) < far(best) ? unit : best), some[0]),
+      title: sortName(tables, units.filter(unit => unit.type === type)) };
+  }).filter(({ unit }) => unit);
 }
 
 /** Nothing but water, as a picture of the ground. */
@@ -60,9 +79,7 @@ export class Preview {
     this.units = unitsOf(groups, loadTables(), HERE, this.ground);
     const colour = SIDE_COLOURS[side];
     this.stage.renderer.setUnits(this.units, () => numbersOf(colour));
-    // ships are far apart and few: each says its name
-    this.named = sea ? this.units.map(unit => ({ id: unit.id, unit, colour, rank: 0,
-      title: typeName(loadTables(), 'ship', unit.view.type) })) : [];
+    this.named = namesOf(this.units, table.units, sea).map(one => ({ ...one, id: one.unit.id, colour, rank: 0 }));
     this.labels.write([]);
     this.labels.write(this.named);
     if (this.units.length) this.camera.seeUnits(this.units);
@@ -103,7 +120,8 @@ export class Preview {
 
   drawn() {
     const { camera, units, scale } = this;
-    if (this.named.length) this.labels.place(this.named, camera, { chosen: null, isHeld: () => false, isHidden: () => false, covered: [] });
+    if (this.named.length) this.labels.place(this.named, camera,
+      { chosen: null, isHeld: () => false, isHidden: () => false, covered: [], heights: HEIGHTS_PX });
     // what is closer together looks as much larger
     const growth = Math.max(1, ...units.map(unit => camera.growthOf(unit))) / scale;
     const grown = growth > 1.05 ? t('view3d.grown', { times: number(Math.round(growth * 10) / 10) }) : t('view3d.realSize');

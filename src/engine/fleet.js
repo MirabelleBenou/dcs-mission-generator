@@ -14,7 +14,7 @@ import { deckId } from './decks.js';
 import { coastOf } from './coast.js';
 import { angleBetween, travel } from './geometry.js';
 import { FAMILY_OF } from './kinds.js';
-import { countryOfShip, isOfSide, loneShip, loneShips, shipsThatHeld } from './lone_ships.js';
+import { countryOfShip, isOfAnyone, isOfSide, loneShip, loneShips, shipsThatHeld } from './lone_ships.js';
 import { CONTACT_M } from './line.js';
 import { between } from './random.js';
 import { isKnown, isOnEnemySide } from './search.js';
@@ -100,9 +100,20 @@ function wishedFleet({ template: id }, year, tables) {
 
 /** What is said of a ship that is not of that year, or that no country of the side has: it is there because its author chose it. */
 function strangeness({ template, lead }, { side, year }, tables) {
-  const [from, until] = template.lone ? template.years : shipInfo(tables, lead).years, isTimely = inUse(template, year);
-  return [!isTimely && ['SHIP_OF_OTHER_YEARS', { ship: lead, from, until, year }],
-    !isOfSide(tables, side, lead) && ['SHIP_OF_OTHER_SIDE', { ship: lead }]].filter(Boolean);
+  return whyOther({ template, lead }, { side, year }, tables).map(({ code, from, until }) => (code === 'years'
+    ? ['SHIP_OF_OTHER_YEARS', { ship: lead, from, until, year }]
+    : ['SHIP_OF_OTHER_SIDE', { ship: lead, ...(code === 'nobody' && { what: 'nobody' }) }]));
+}
+
+/**
+ * Why a ship is not of the mission, and only what is true of it: not of that year (`years`), no country of the side has it (`side`), no
+ * country at all has it (`nobody`). Empty when it is of the year and of the side.
+ * @returns {{ code: 'years' | 'side' | 'nobody', from?: number, until?: number | null }[]}
+ */
+export function whyOther({ template, lead }, { side, year }, tables) {
+  const [from, until] = template.lone ? template.years : shipInfo(tables, lead).years;
+  return [!inUse(template, year) && { code: 'years', from, until },
+    !isOfSide(tables, side, lead) && { code: isOfAnyone(tables, lead) ? 'side' : 'nobody' }].filter(Boolean);
 }
 
 /** The ship that goes first, as that year has it. */

@@ -13,6 +13,9 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+- Words: a ship is called by its family; the other ships each say why they are one; names in place of DCS identifiers; a name for each
+  sort of a battery in 3D; a long name of map is cut on a narrow window.
+
 Placing by hand, the stand plan and the escort:
 
 - The number and the formation of the unit tool are kept for vehicles and for ships apart: a ship goes by one. An aircraft found by the

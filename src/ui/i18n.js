@@ -39,5 +39,5 @@ export function t(key, params = {}) {
 
 const pluralForm = n => (typeof n === 'number' && new Intl.PluralRules(current).select(n) === 'one' ? 'one' : 'other');
 /** Years, ranks and marks: a number that counts nothing has no space between its thousands. */
-const NO_QUANTITY = ['year', 'model', 'from', 'to', 'id', 'index'];
+const NO_QUANTITY = ['year', 'model', 'from', 'to', 'until', 'id', 'index'];
 const written = (name, value) => (typeof value === 'number' && !NO_QUANTITY.includes(name) ? value.toLocaleString(current) : String(value));
