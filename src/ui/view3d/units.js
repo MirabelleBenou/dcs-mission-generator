@@ -13,6 +13,7 @@ const IN_THE_AIR = ['turningPoint', 'flyOver'];
 const ALL_BARREL = ['gun', 'tube'];            // the box of a gun without a vehicle holds its barrel
 const HEAVY_M = 28;                            // a plane as long as this has engines under its wings
 const DECK = { flatTop: 0.34 * 1.08, ship: 0.32 }; // of the height of the model (models-ground.js)
+const APART_M = 22, PORT_M = 12;               // between the aircraft of a flight that are shown on a deck, and aside
 const PAD_AFT = 0.36;                          // of the length, behind the middle: the pad of a ship that is no flat top
 
 /**
@@ -54,13 +55,13 @@ export function unitsOnTable(state, tables, centre, ground, known = new WeakMap(
  * @returns {ViewUnit[]}
  */
 export function unitsOf(some, tables, centre, ground, ships = new Map()) {
-  return some.flatMap(group => group.units.flatMap(view => {
+  return some.flatMap(group => group.units.flatMap((view, rank) => {
     const { x, z } = toView(centre, view);
     if (Math.max(Math.abs(x), Math.abs(z)) >= TABLE_M / 2) return [];
     const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), ship = flying ? undefined : ships.get(view.linkedTo);
     const y = flying ? heightInAir(group, groundY, ground.baseM) : groundY + (ship ? deckM(tables, ship) : 0);
     const turn = headingOf(group, view, flying) * RADIANS, shape = shapeOf(tables, group.category, view);
-    const spot = ship ? clearOfTheBridge(tables, centre, ship, { x, z }) : { x, z };
+    const spot = ship ? clearOfTheBridge(tables, centre, ship, { x, z }, rank) : { x, z };
     return [{ id: view.id, group, view, ...spot, y, groundY, flying, turn, shape }];
   }));
 }
@@ -72,14 +73,14 @@ function deckM(tables, ship) {
 }
 
 /**
- * DCS writes the aircraft of a deck at the middle of the ship: where a ship has its bridge there, they are shown on the pad, aft. What
- * has a place of its own stays on it.
+ * DCS writes the aircraft of a deck at the middle of the ship: they are shown one behind the other, on the side that has no island, or on
+ * the pad, aft, where the ship has its bridge amidships. What has a place of its own stays on it.
  */
-function clearOfTheBridge(tables, centre, ship, at) {
+function clearOfTheBridge(tables, centre, ship, at, rank) {
   const middle = toView(centre, ship), { kind } = shapeOf(tables, 'ship', ship);
-  if (kind === 'flatTop' || Math.hypot(at.x - middle.x, at.z - middle.z) >= 1) return at;
-  const aft = -PAD_AFT * (tables.ships.types[ship.type]?.sizeM[0] ?? 0);
-  return toView(centre, offset(ship, ship.headingDeg, aft));
+  if (Math.hypot(at.x - middle.x, at.z - middle.z) >= 1) return at;
+  const isFlat = kind === 'flatTop', aft = isFlat ? 0 : PAD_AFT * (tables.ships.types[ship.type]?.sizeM[0] ?? 0);
+  return toView(centre, offset(ship, ship.headingDeg, -aft - rank * APART_M, isFlat ? -PORT_M : 0));
 }
 
 const startsInTheAir = ({ category, route }) => isAircraft(category) && IN_THE_AIR.includes(route[0]?.type);

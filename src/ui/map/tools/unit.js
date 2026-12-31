@@ -1,6 +1,7 @@
 /** The tool that puts a ground group. */
 import { LAYOUT_NAMES } from '../../../core/layout.js';
 import { loadTables, vehicleTypes } from '../../../core/tables.js';
+import { clock } from '../../../core/views.js';
 import { t } from '../../i18n.js';
 import { numberField, select } from '../../kit.js';
 import { USUAL_SHIP_SPACING_M } from '../../../core/ships.js';
@@ -11,6 +12,17 @@ const MOST = 99;
 const now = ({ session }) => ({ ...START, ...session.tool.get().options });
 
 const isShip = type => Object.hasOwn(loadTables().ships.types, type);
+
+/** The ships that were not in service in the year of the mission come after all the others, and say why. */
+function outOfService({ store }) {
+  const year = Number(clock(store.state).date.slice(0, 4)), { types } = loadTables().ships;
+  return (info, type) => {
+    if (!Object.hasOwn(types, type)) return null;
+    const [from, to] = info.years;
+    if (year < from) return t('tool.ship.notYet');
+    return to !== null && year > to ? t('tool.ship.noLonger') : null;
+  };
+}
 
 /** @type {import('../../tools.js').Tool} */
 export const unitTool = {
@@ -23,7 +35,7 @@ export const unitTool = {
     return [
       sideField(app, side),
       typeField(app, { label: t('tool.unit.type'), types: { ...vehicleTypes(loadTables()), ...loadTables().ships.types }, value: type,
-        familyOf: ({ family }) => t(`family.${family}`) }),
+        familyOf: ({ family }) => t(`family.${family}`), lastOf: outOfService(app) }),
       numberField({ label: t('tool.unit.count'), value: count, min: 1, max: MOST, name: 'tool-count',
         onChange: n => setOption(app, 'count', n) }),
       select({ label: t('tool.unit.layout'), value: layout, name: 'tool-layout', onChange: value => setOption(app, 'layout', value),

@@ -34,6 +34,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
+- **At sea**: ships and flotillas, flights that leave a carrier and land on it, its beacons and a rescue helicopter.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.
@@ -48,7 +49,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Export** the `.miz`, a work file for DCS Mission Plan, flight packages and map layers.
 - French and English, eight themes.
 
-**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground, their roads and their stands (a mission of another map opens without them).
+**Not yet**: Syria, Cold War Germany and the Caucasus are the only maps with their ground, their roads and their stands (a mission of another map opens without them). The generator places no ship, and nothing done at sea has been seen in DCS yet.
 
 ## 📸 Screenshots
 

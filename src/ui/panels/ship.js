@@ -75,10 +75,10 @@ function rescueFields(app, { id: unitId }) {
   const type = guard === null ? types[0] : groupById(state, guard).units[0].type;
   return [
     tick({ label: t('ship.rescue'), value: guard !== null, name: 'ship.rescue',
-      onChange: on => act(app, 'set_rescue', { unitId, on }, 'op.rescue') }),
+      onChange: on => act(app, 'set_rescue', { unitId, on, name: t('ship.rescue.name') }, 'op.rescue') }),
     guard !== null && types.length > 1 && select({ label: t('ship.rescue.type'), name: 'ship.rescue.type', value: type,
       options: [...new Set([type, ...types])].map(value => ({ value, label: typeName(loadTables(), 'helicopter', value) })),
-      onChange: value => tryTo(app, 'set_rescue', { unitId, on: true, type: value }, 'op.rescue') }),
+      onChange: value => tryTo(app, 'set_rescue', { unitId, on: true, type: value, name: groupById(state, guard).name }, 'op.rescue') }),
     guard !== null && note(t('ship.rescue.help')),
   ].filter(Boolean);
 }

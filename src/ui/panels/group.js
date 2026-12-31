@@ -59,7 +59,7 @@ export function groupPanel(app, generator) {
     category !== 'static' && ordersSection(app, group),
     triggersOfGroup(app, group),
     category === 'static' && padSection(app, group),
-    category !== 'ship' && sideSection(app, group),
+    sideSection(app, group),
     actions(app, group, generator));
 }
 
@@ -130,7 +130,7 @@ function actions(app, group, generator) {
       onClick: () => lock(app.session, [group.id], !locked) }),
     button({ label: t('group.copySettings'), icon: 'settings', name: 'group.copySettings',
       onClick: () => giveSettings(app.session, group.id) }),
-    group.category !== 'ship' && button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
+    button({ label: t('group.duplicate'), icon: 'copy', onClick: () => duplicate(app.session, group.id) }),
     ['vehicle', 'static'].includes(group.category) && button({ label: t('group.toTemplate'), icon: 'template', name: 'group.toTemplate',
       onClick: () => toTemplate(app, group) }),
     button({ label: t('group.delete'), icon: 'trash', onClick: () => remove(app.session, { kind: 'group', id: group.id }) }));

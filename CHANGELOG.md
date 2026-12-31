@@ -23,6 +23,12 @@ Between two releases, the page shows its build number at the foot of the panel â
 - **Leave from a carrier, and land on it**: the start of a flight, "Baseâ€¦" and the flight tool offer the ships that take this aircraft; cold, hot, from the catapult or the deck. The places of the deck are counted, and it is said when there are fewer than aircraft.
 - **TACAN, ICLS, Link 4, ACLS and the frequency** of a carrier are set when it is placed, on channels that no other ship has, and changed on its sheet.
 - **Rescue helicopter**: a box on the sheet of a ship and beside the template puts a helicopter of the AI 200 m off its starboard quarter, 60 m high, on a route made from that of the ship. Change the route of the ship and it follows.
+- In 3D, the aircraft and the objects of a deck stand on it; on a ship with a bridge amidships they are shown on its pad.
+- In the unit tool, the ships that were not in service in the year of the mission come last, under a title that says why.
+- A ship is duplicated from its sheet, its copy on free TACAN and ICLS channels. It changes sides like another group, with its rescue helicopter.
+- An object of a deck that is put back after its ship moved is put back on the deck.
+- The rescue helicopter is called "Secours en mer" in French, "Plane guard" in English.
+- When no flight goes to the objective, the panel no longer says what the mission is won with; a flight that is not placed is said the same way at the head and under the draw.
 - **Wind on the deck**: the sheet of a ship says the wind down its deck and across it, and turns the ship into the wind.
 - **The briefing** tells each side its own carriers: position, heading, speed, frequency, beacons, rescue helicopter.
 - **The generator** takes a carrier that you placed as a base for the planes that go on its deck, and tries it first when nothing else was asked. It places none.

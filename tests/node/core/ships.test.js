@@ -10,7 +10,7 @@ import { shipRadio, tacanMhz } from '../../../src/core/ships.js';
 import { saveGroup } from '../../../src/core/edit.js';
 import { withMeta } from '../../../src/core/state.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
-import { groupById, groupOfUnit, tasksAt } from '../../../src/core/views.js';
+import { groupById, groupOfUnit, groups, tasksAt } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
 import { handMadeTerrain, smallMission, tables } from './helpers.js';
 
@@ -211,7 +211,11 @@ test('a copy of a carrier answers on channels of its own', async () => {
 
 test('a thing of the deck that is put back stays on the deck, where the ship is now', async () => {
   let state = await smallMission();
-  const run = (name, input) => { const result = runOperation({ state, terrain, tables }, name, input); state = result.state; return result; };
+  const run = (name, input) => {
+    const result = runOperation({ state, terrain, tables }, name, input);
+    state = result.state;
+    return result;
+  };
   const { groupId, unitIds: [padId] } = run('add_ships', stennis);
   const made = run('add_static', { side: 'blue', country: 'USA', type: 'FARP Tent', pos: at(-260000, 0) });
   // a thing tied to the deck, as a mission of the editor has it
@@ -226,4 +230,24 @@ test('a thing of the deck that is put back stays on the deck, where the ship is 
   near(place(), at(-336950, 20));
   run('restore_group', { groupId: made.groupId });
   near(place(), at(-336950, 20));
+});
+
+test('a ship that changes sides takes its rescue helicopter along, or says what became of it', async () => {
+  let state = await smallMission();
+  const run = (name, input) => {
+    const result = runOperation({ state, terrain, tables }, name, input);
+    state = result.state;
+    return result;
+  };
+  const { groupId, unitIds: [unitId] } = run('add_ships', { ...stennis, units: [{ type: 'Ship_Tilde_Supply' }] });
+  run('set_rescue', { unitId, on: true, name: 'Secours en mer' });
+  assert.equal(groupById(state, rescueOf(state, unitId)).name, 'Secours en mer');
+  run('set_country_side', { country: 'Russia', side: 'red' });
+  const changed = run('change_side', { groupId, country: 'Russia' });
+  assert.equal(changed.side, 'red');
+  // Russia has no helicopter of the American kind: its own takes the place, under the same name, or none, and it is said
+  const guard = rescueOf(state, unitId);
+  assert.ok(changed.warnings.some(({ code }) => code.startsWith('RESCUE_')));
+  if (guard !== null) assert.equal(groupById(state, guard).side, 'red');
+  assert.ok(!groups(state).some(group => group.side === 'blue' && group.name === 'Secours en mer'));
 });

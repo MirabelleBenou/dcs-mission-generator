@@ -83,7 +83,8 @@ function putFlotilla(app, pos, template) {
     // nowhere to go: it is for the operation to say why
     yield templateInput(towards(ahead), { side, name });
   };
-  const guard = [{ op: 'set_rescue', input: { unitId: '$0.unitIds.0', on: true } }], after = template.rescue && rescue ? guard : null;
+  const guardOf = { unitId: '$0.unitIds.0', on: true, name: t('ship.rescue.name') };
+  const guard = [{ op: 'set_rescue', input: guardOf }], after = template.rescue && rescue ? guard : null;
   put(app, pos, { op: 'place_template', category: 'ship', label: 'op.placeTemplate', inputsAt, after,
     refOf: result => ({ kind: 'group', id: (result.results?.[0] ?? result).groupIds[0] }) });
 }
