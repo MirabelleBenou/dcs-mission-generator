@@ -103,13 +103,6 @@
   width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius);
   background: var(--mg-field); color: var(--mg-text); font: inherit;
 }
-.mg-families { display: flex; flex-wrap: wrap; gap: 6px; }
-.mg-window .mg-family {
-  min-height: 32px; padding: 2px 10px; border: 1px solid var(--mg-edge); border-radius: var(--mg-radius); background: transparent;
-  color: var(--mg-text); font: inherit; font-size: 12px; cursor: pointer;
-}
-@media (pointer: coarse) { .mg-window .mg-family { min-height: 44px; } }
-.mg-window .mg-family[aria-pressed="true"] { border-color: var(--mg-accent); background: var(--mg-chosen); }
 .mg-point-list { flex: 1 1 auto; min-height: 0; margin-top: 8px; overflow-y: auto; border-top: 1px solid var(--mg-line); }
 .mg-point-list h4 {
   position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 8px 4px; background: var(--mg-surface); color: var(--mg-text-2);
@@ -169,8 +162,7 @@
   .mg-load-top > .mg-field { flex: 1 1 100%; }
   .mg-points { display: block; }
   .mg-point-title { position: sticky; top: 0; z-index: 2; background: var(--mg-surface); }
-  .mg-families { flex-wrap: nowrap; overflow-x: auto; }
-  .mg-family { flex: none; }
+  .mg-point-head .mg-cats { flex-wrap: nowrap; overflow-x: auto; }
   .mg-point-list { overflow: visible; }
   .mg-point-list h4 { top: 44px; }
   .mg-one-point .mg-load-rest > .mg-points { margin: 0; }

@@ -14,7 +14,7 @@ PARTS = ['''
     map/test_offer.py map/test_retouches.py
     map/test_profile.py
     map/test_several.py
-    map/test_tools.py
+    map/test_categories.py map/test_flights.py map/test_tools.py
     map/test_way.py
     panels/test_bare_maps.py panels/test_decks.py
     panels/test_finds.py
@@ -29,7 +29,7 @@ PARTS = ['''
     test_offline.py
     test_open_in_mission_plan.py
     test_parts.py
-    view3d/test_preview.py view3d/test_slide.py
+    view3d/test_flotilla.py view3d/test_preview.py view3d/test_slide.py
 ''', '''
     map/test_gestures.py
     map/test_hand.py

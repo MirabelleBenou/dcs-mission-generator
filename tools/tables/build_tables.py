@@ -75,7 +75,7 @@ def countries(tools):
     }
 
 
-def vehicles(tools, study):
+def vehicles(tools, study, pydcs):
     types = read(tools / 'data/country_vehicles.json')['types']
     french = {v['type']: v['nom'] for v in read(study / 'gabarits/annees_service.json')['vehicules']}
     families, modules, table = list_of(types, our.FAMILIES), list_of(types, our.MODULES), {}
@@ -87,8 +87,20 @@ def vehicles(tools, study):
             table[name]['name'] = dict(zip(('fr', 'en'), our.MORE_NAMES[name]))
         if name in modules:
             table[name]['module'] = modules[name]
-    note = 'Families and names are ours; a type without a name goes by the one DCS gives it. module: DCS has the type only with that one.'
+    dcs_names(table, pydcs)
+    note = ('Families are ours, and the names that we give; the others are those of DCS, from pydcs (LGPL-3.0-or-later). module: DCS has '
+            'the type only with that one.')
     return {'note': note, 'types': table}
+
+
+def dcs_names(table, pydcs):
+    """The name of DCS, in pydcs, for the vehicles that have none of ours; without the tags of those who made them, « [CH] »."""
+    sys.path.insert(0, str(pydcs.parent))
+    from dcs.vehicles import vehicle_map
+    for type_, entry in table.items():
+        if 'name' not in entry and type_ in vehicle_map:
+            said = re.sub(r'\s*\[[^\]]*\]', '', vehicle_map[type_].name).strip()
+            entry['name'] = {'fr': said, 'en': said}
 
 
 def radio_bands(plan):
@@ -299,7 +311,7 @@ def main():
     tools, plan, study = args.mission_tools, args.mission_plan, args.study
     tables = {
         'countries': countries(tools),
-        'vehicles': vehicles(tools, study),
+        'vehicles': vehicles(tools, study, args.pydcs),
         'aircraft': aircraft(tools, plan, args.pydcs),
         'statics': statics(study),
         'theatres': theatres(plan, args.pydcs, args.retribution),

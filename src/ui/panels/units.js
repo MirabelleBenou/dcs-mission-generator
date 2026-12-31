@@ -15,6 +15,7 @@ import { isSiteLocked, refsTogether } from '../sets.js';
 import { groupOfRef } from '../titles.js';
 import { typeName } from '../names.js';
 import { heightField } from '../units.js';
+import { buildingCategories, unitCategories } from '../sorts.js';
 
 const SHOWN = 24;
 const MOST_SPACING_M = { vehicle: 500, ship: 10000 };
@@ -143,7 +144,7 @@ function adder(app, group) {
   const last = group.units.at(-1).type;
   let type = last;
   const list = select({ label: t('units.type'), hideLabel: true, value: last, name: 'units.type', search: true,
-    options: typesFor(group, last),
+    options: typesFor(group, last), categories: unitCategories(),
     onChange: value => { type = value; } });
   return el('div', { class: 'mg-adder' }, list, button({ label: t('units.add'), icon: 'plus', name: 'units.add', onClick: () =>
     list.refuse(tryTo(app, 'add_unit', { groupId: group.id, type }, 'op.addUnit')) }));
@@ -186,8 +187,8 @@ function unitSettings(app, group, unit) {
     ? staticOptions(unit.type) : null;
   const flies = category === 'plane' || category === 'helicopter';
   return [
-    options && select({ label: t('units.type'), value: unit.type, name: 'unit.type', search: true, options, onChange: type =>
-      set({ type }, 'op.type') }),
+    options && select({ label: t('units.type'), value: unit.type, name: 'unit.type', search: true, options,
+      categories: category === 'static' ? buildingCategories() : unitCategories(), onChange: type => set({ type }, 'op.type') }),
     !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),
     category === 'vehicle' && skillList(unit, skill => set({ skill }, 'op.skill')),
     flies && unit.stand && note(t('units.stand', { stand: unit.stand })),

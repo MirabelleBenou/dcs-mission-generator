@@ -15,6 +15,7 @@ import { composition } from '../../words.js';
 import { listenToPlan, placeText } from './hands.js';
 import { planOf } from './plan.js';
 import { areKept, forgetOwn, keepOwn, newOwn } from './shelf.js';
+import { unitCategories } from '../../sorts.js';
 
 const FIRST_TYPE = 'vehicle T-72B';
 
@@ -204,6 +205,7 @@ export class Editor {
       ...named('static', typeOptions(tables.statics.types, ({ role }) => t(`building.${role}`)))];
     return el('div', { class: 'mg-template-add' },
       select({ label: t('templates.add.type'), name: 'templates.type', value: this.adding, options, search: true,
+        categories: unitCategories({ buildings: true }),
         onChange: value => { this.adding = value; } }),
       button({ label: t('templates.add'), icon: 'plus', name: 'templates.add', onClick: () => this.add() }));
   }

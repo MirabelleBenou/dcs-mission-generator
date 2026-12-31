@@ -77,7 +77,7 @@ const FAMILY_CASES = [
   ['fr', 'soldat', 'units', key => vehicle('infantry')(key) || /Igla manpad$|Soldier stinger/.test(key), 0],
   ['fr', 'MANPADS', 'units', like(/Igla|[Ss]tinger|manpad/), 0],
   ['fr', 'PC', 'units', key => vehicle('command')(key) || /\bcp$|CC 9S/.test(key), 0],
-  ['fr', 'jeep', 'units', like(/HMMWV|Hummer|Land_Rover|UAZ|Willys/), 0],
+  ['fr', 'jeep', 'units', like(/HMMWV|Hummer|Land_Rover|UAZ|Willys|Kubelwagen/), 0],
   ['en', 'howitzer', 'templates', template('artillery'), 0],
   // the Russian names, in any spelling
   ['fr', 'Chilka', 'units', like(/Shilka/), 0],
@@ -97,7 +97,7 @@ const FAMILY_CASES = [
   ['fr', 'SA-6', 'units', like(/^Kub /), 0],
   ['en', 'Dvina', 'units', like(/S_75M|SNR_75/), 2],           // the lorry of its missiles, and its trailer
   ['en', 'SA-10', 'units', like(/^S-300/), 0],
-  ['en', 'Tor', 'units', like(/^Tor /), 0],                    // CHAP_TorM2 writes it in one word
+  ['en', 'Tor', 'units', like(/^Tor |^CHAP_TorM2$/), 0],         // CHAP_TorM2 is found by the name of DCS
   ['fr', 'Hind', 'aircraft', like(/^Mi-24/), 0],
   ['fr', 'Fishbed', 'aircraft', like(/^MiG-21/), 0],
   ['en', 'Phantom', 'aircraft', like(/^F-4E/), 0],

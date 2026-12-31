@@ -135,6 +135,8 @@ function startBody(app, group) {
       options: ['cold', 'hot'].map(value => ({ value, label: t(`start.engines.${value}`) })),
       onChange: value => set({ start: ENGINES[way][Number(value === 'hot')] }) }),
     now && select({ label: t('start.base'), name: 'start.base', search: true, value: now,
+      categories: { key: 'bases', list: ['field', 'deck', 'pad'].map(id => ({ id, label: t(`cats.bases.${id}`) })),
+        of: value => kindOfBase(lists, value) },
       options: [...strange, ...lists.filter(({ options }) => options.length)],
       onChange: base => tryTo(app, 'apply_batch', { label: 'op.start', operations: toBase(group, base) }, 'op.start') }),
     way === 'parking' && first.padUnitId === null && standFields(app, group, set),
@@ -201,3 +203,9 @@ function standFields(app, group, set) {
 
 /** An aircraft that takes the stand of another one of its flight gives it its own. */
 const swapped = (all, i, stand) => all.map((name, k) => (k === i ? stand : name === stand ? all[i] : name));
+
+/** Where a base of the list stands: the lists are the bases of the side, the neutral ones, the pads and the decks, in this order. */
+function kindOfBase(lists, value) {
+  const at = lists.findIndex(({ options }) => options.some(one => one.value === value));
+  return ['field', 'field', 'pad', 'deck'][at] ?? '';
+}

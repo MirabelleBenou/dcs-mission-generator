@@ -13,6 +13,15 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+Choosing quickly, with a finger:
+
+- Buttons of categories stand above the long lists: units, buildings, aircraft, bases, weapons, templates. Vehicles that had only their
+  identifier take the name that DCS gives them.
+- The preview in 3D of a flotilla shows all of it, on the sea, with the names of its ships.
+- The tool of the flights puts a flight of players or of the AI. For the AI it offers every type: tankers, radar aircraft, bombers,
+  transports, drones. A flight that its base has no room for starts in the air.
+- The search of the units says which tool puts an aircraft, and the names that players use find the right type.
+
 ### Added
 - **Helicopters leave from ships in the generator.** Any ship with a deck can be chosen as the base of a flight of helicopters, as long as
   it has a place for each; its places are shown. By itself, the draw takes one only when it is made for helicopters, within 60 km of the

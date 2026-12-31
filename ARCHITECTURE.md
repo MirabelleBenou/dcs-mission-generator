@@ -21,7 +21,7 @@ src/core/                    Lua, zip, .miz, state, operations, views, checks
 src/terrain/                 reading a terrain file; ground, roads, bridges, buildings, airfields
 src/engine/                  the generator: templates, threat budget, objective, placement
 src/export/                  Mission Plan work file, flight packages, layers, briefing (and its sentences, briefing_fr.json, briefing_en.json)
-src/ui/                      the screen; src/ui/rp.js and src/ui/rp_ground.js are the only files that touch the Route Planner
+src/ui/                      the screen; src/ui/rp.js, rp_ground.js and rp_lists.js are the only files that touch the Route Planner
 src/page.css, src/css/       the frame and the bricks; then one sheet per part, added after it in the order of their names
 src/i18n/fr.json, en.json    every text shown to the user
 assets/                      the insignia and the pictogram, and the licences of the fonts and of the front views (and these, packed)
@@ -527,7 +527,7 @@ Those of the flights are in `src/core/flight-checks.js`. `RUNWAY_SHORT` (`base`,
 
 ## 10 · The page
 
-`src/ui/rp.js` wraps the Route Planner, with `src/ui/rp_ground.js` for the ground that the view in 3D reads; no other file names one of its globals. The `/* global */` comment of each lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
+`src/ui/rp.js` wraps the Route Planner, with `src/ui/rp_ground.js` for the ground that the view in 3D reads and `src/ui/rp_lists.js` for its lists (search, buttons of categories); no other file names one of its globals. The `/* global */` comment of each lists the names it uses: the build fails if one is missing from the pinned commit, or if it uses one that is not listed. `build_mission_generator.py` changes the text of the Route Planner by a closed list of named retouches, each found exactly once.
 
 | file | what it holds |
 |---|---|
