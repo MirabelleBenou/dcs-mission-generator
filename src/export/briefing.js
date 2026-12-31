@@ -245,13 +245,18 @@ function nearestOf(list, place) {
   return near.length ? near.reduce((a, b) => (distance(b, place) < distance(a, place) ? b : a)) : null;
 }
 
-/** « à 3 km au nord-est de l’objectif », or nothing without an objective. A place told to the kilometre has no hundreds of metres. */
+/**
+ * « à 3 km au nord-est de l’objectif », or nothing without an objective. A place told to the kilometre has no hundreds of metres. Without
+ * intelligence nobody knows how far the objective is: it is counted from the centre of its circle, and that is said.
+ */
 function bearingOf({ intel, objective }, words, place) {
   if (!objective) return '';
   const away = distance(objective.place, place),
-    told = intel === 'exact' ? away : Math.round(away / 1000) * 1000;
-  if (told < (intel === 'exact' ? 100 : NEAR_M)) return words.say('nearObjective');
-  return words.say('fromObjective', { distance: words.distance(told), towards: words.towards(headingTo(objective.place, place)) });
+    told = intel === 'exact' ? away : Math.round(away / 1000) * 1000,
+    isCircle = intel === 'none' && !objective.ours;
+  if (told < (intel === 'exact' ? 100 : NEAR_M)) return words.say(isCircle ? 'nearCircle' : 'nearObjective');
+  const towards = words.towards(headingTo(objective.place, place));
+  return words.say(isCircle ? 'fromCircle' : 'fromObjective', { distance: words.distance(told), towards });
 }
 
 /** « 3 chars et 1 véhicule blindé », or « 2 MiG-21bis ». */

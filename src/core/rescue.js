@@ -13,7 +13,7 @@ import { isParked, pointsOf, putRoute, waypoint } from './route.js';
 import { shipsThatChanged } from './decks.js';
 import { withGroupMeta } from './state.js';
 import { countryHas } from './tables.js';
-import { clock, groupOfUnit } from './views.js';
+import { clock, groupById, groupOfUnit } from './views.js';
 import { indexOf } from './walk.js';
 
 /** Two hundred metres away, behind and to the right, sixty metres above the sea. */
@@ -24,6 +24,8 @@ const CIRCLE = { rightM: 1500, speedKmh: 90 };
 /** A ship that turns about has no middle way between two legs. */
 const TURNS_ABOUT_DEG = 150;
 const SAME_PLACE_M = 1;
+/** Somebody may have moved a point a little: it is still told as it was. */
+const ON_STATION_M = 50;
 
 /** The helicopters that a country of that year has for it, the usual one first. */
 export function rescueTypes(tables, country, year) {
@@ -79,6 +81,22 @@ export function rescueWay(state, unitId) {
   }));
   if (!backTo) points.push({ pos: offset(route.at(-1), headings.at(-1), 0, CIRCLE.rightM), speedKmh: CIRCLE.speedKmh });
   return { points, backTo: backTo ?? null };
+}
+
+/**
+ * What the helicopter of a ship really does, for whoever tells it.
+ * @returns {{ way: 'beside' | 'circles' | 'own', isOnDeck: boolean } | null}  `circles`: the ship has stopped, and it turns further away;
+ *   `own`: somebody gave it another route; null without a helicopter
+ */
+export function rescueDoes(state, unitId) {
+  const id = rescueOf(state, unitId);
+  if (id === null) return null;
+  const { route } = groupById(state, id),
+    isOnDeck = route[0].padUnitId === unitId,
+    { points } = rescueWay(state, unitId),
+    flown = isParked(findGroup(state, id).table) ? route.slice(1) : route;
+  const isStation = flown.length === points.length && points.every(({ pos }, i) => distance(pos, flown[i]) < ON_STATION_M);
+  return { way: !isStation ? 'own' : points.length > 1 ? 'beside' : 'circles', isOnDeck };
 }
 
 const listed = (deed) => ({ id: 'ComboTask', params: { tasks: { 1: { number: 1, auto: false, enabled: true, ...deed } } } });
