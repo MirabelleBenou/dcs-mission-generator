@@ -9,7 +9,7 @@ One file per theatre, `<theatre>-<first 12 hex of its sha256>.mgt`, and `index.j
 | `ground` | one class per 100 m cell: free, water, forest, town, airfield | map layers, airfields, taxiway files, buildings; in the fine zones, the woods and villages of the F10 map tiles, zoom 14 |
 | `slope` | one class per 100 m cell, measured over 200 m; limits at 3, 6, 10, 15 and 25° | relief tiles, zoom 10 |
 | `altitude` | the altitude every 500 m, to the nearest 10 m | relief tiles, zoom 10 |
-| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`) |
+| `roads` | every road and track that DCS drives on, with their rank and the one-way ones | the road file of the game (`.rn4`); on the Persian Gulf, the F10 map: no track, no one-way road |
 | `railways` | the railways | the road file of the game |
 | `bridges` | the viaducts, from end to end; the crossings of roads and railways with rivers; some decks measured one by one | the road file of the game; map layers; F10 map tiles, zooms 14 to 16 |
 | `buildings` | footprint and heading of the buildings drawn on the map, inside the fine zones | F10 map tiles, zoom 14 |

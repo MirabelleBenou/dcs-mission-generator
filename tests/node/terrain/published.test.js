@@ -55,10 +55,12 @@ for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
   });
 
   test(`${file} knows its tracks and its one-way roads, and nobody drives against one`, async () => {
-    const { roads } = await openTerrain(data), { network } = roads;
+    const { roads, sources } = await openTerrain(data), { network } = roads;
     const count = (values, wanted) => values.reduce((sum, value) => sum + Number(value === wanted), 0);
-    // in the Caucasus, the game has one kind of road, and goes both ways on each
-    if (theatre === 'Caucasus') return assert.deepEqual([count(network.track, 1), count(network.way, 0)], [0, network.edges]);
+    // roads that were read on the drawn map, for want of the road file of the game, say neither; and in the Caucasus that file has one kind
+    // of road, and goes both ways on each
+    const isOfTheGame = sources.some((source) => source.startsWith('DCS World road file'));
+    if (!isOfTheGame || theatre === 'Caucasus') return assert.deepEqual([count(network.track, 1), count(network.way, 0)], [0, network.edges]);
     assert.ok(count(network.track, 1) > network.edges / 10 && count(network.main, 1) > 1000);
     const at = (k) => ({ x: network.x[k], y: network.y[k] });
     let driven = 0;
