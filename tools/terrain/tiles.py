@@ -58,9 +58,9 @@ class Square:
 
 
 class Tiles:
-    """All the tiles of a zoom in a directory; `flat` when they are drawn as flat_map.py says."""
+    """All the tiles of a zoom in a directory; `flat`, the drawing of flat_map.py that they follow, if they do."""
 
-    def __init__(self, directory, zoom, flat=False):
+    def __init__(self, directory, zoom, flat=None):
         names = [re.fullmatch(rf'{zoom}_(\d+)_(\d+)\.png', n) for n in os.listdir(directory)]
         self.names = {(int(m[1]), int(m[2])): m[0] for m in names if m}
         self.directory, self.flat = directory, flat
@@ -88,17 +88,31 @@ class Tiles:
 
     def outline(self, theatre):
         """The edge of the part of the map that has tiles, in DCS metres. Its largest piece, when there are several."""
+        return self.outlines(theatre)[0]
+
+    def outlines(self, theatre, least=None):
+        """The edge of each piece of the map that has at least so many tiles, the largest first; without a number, only the largest."""
         there = np.zeros((self.frame.down + 2, self.frame.across + 2), np.uint8)
         for column, row in self.names:
             there[row - self.frame.top + 1, column - self.frame.left + 1] = 1
         if there.sum() == self.frame.down * self.frame.across:
-            return self.frame.outline(theatre)
+            return [self.frame.outline(theatre)]
         # four pixels a tile, so that the line that goes through the middle of the pixels falls next to the corners of the tiles
         found, _ = cv2.findContours(np.kron(there, np.ones((4, 4), np.uint8)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        ring = max(found, key=cv2.contourArea)[:, 0]
+        found = sorted(found, key=cv2.contourArea, reverse=True)
+        found = found[:1] + [ring for ring in found[1:] if least and pixels_in(ring) >= least * 16]
+        return [self._corners(theatre, ring[:, 0]) for ring in found]
+
+    def _corners(self, theatre, ring):
+        """A ring of quarters of tiles, in DCS metres."""
         corners = np.round(ring / 4).astype(int) - 1 + [self.frame.left, self.frame.top]
         kept = np.any(corners != np.roll(corners, 1, 0), 1)
         return from_pixels(theatre, *(corners[kept].T * TILE), self.frame.zoom)
+
+
+def pixels_in(ring):
+    """How many pixels a contour holds, its own among them."""
+    return cv2.contourArea(ring) + cv2.arcLength(ring, True) / 2 + 1
 
 
 def drawn(image):

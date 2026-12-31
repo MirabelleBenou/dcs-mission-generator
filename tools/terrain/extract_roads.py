@@ -19,7 +19,7 @@ import flat_map
 from graph import components, groups, join_chains
 from lines import length, simplify
 from skeleton import deck_mask, read_roads, road_colours, road_mask, skeleton, trace
-from theatres import DRAWN_FLAT, GRIDS
+from theatres import GRIDS
 from tiles import TILE, Tiles
 
 SAME_NODE = 2.5
@@ -285,8 +285,8 @@ def in_metres(edges, frame, theatre, tolerance=TOLERANCE_M):
 def road_edges(square, wide):
     """The roads of a square, in pixels of its frame. On a flat map, the middle of the main ones is added to `wide`."""
     flat = square.tiles.flat
-    marks, light = read_roads(square.frame, square.images(), flat_map.road_colours if flat else road_colours)
-    thin = skeleton(flat_map.road_mask(marks, flat_map.decks(square)) if flat else road_mask(marks))
+    marks, light = read_roads(square.frame, square.images(), flat.roads if flat else road_colours)
+    thin = skeleton(flat_map.road_mask(marks, flat_map.decks(square), flat.coast) if flat else road_mask(marks))
     if flat:
         there = np.argwhere(flat_map.wide(marks, thin))[:, ::-1]
         wide.append(there[square.owns(there)] + square.offset)
@@ -326,16 +326,17 @@ def metres_per_pixel(frame, theatre):
 
 def extract(theatre, tiles, zoom, side=SIDE, tolerance=TOLERANCE_M):
     """The roads of the tiles as lines in DCS metres that meet at their ends, and the edge of the zone they cover."""
-    return extract_with_main(theatre, tiles, zoom, side, tolerance)[:2]
+    lines, zones, _ = extract_with_main(theatre, tiles, zoom, side, tolerance)
+    return lines, zones[0]
 
 
-def extract_with_main(theatre, tiles, zoom, side, tolerance):
+def extract_with_main(theatre, tiles, zoom, side, tolerance, pieces=None):
     """The same, and on a flat map which lines are main roads."""
-    tiles = Tiles(tiles, zoom, theatre in DRAWN_FLAT)
+    tiles = Tiles(tiles, zoom, flat_map.drawing_of(theatre))
     wide = []
     edges = prune(read_lines(tiles, side, lambda square: road_edges(square, wide)), metres_per_pixel(tiles.frame, theatre))
     main = main_roads(edges, wide) if tiles.flat else None
-    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outline(theatre), main
+    return in_metres(edges, tiles.frame, theatre, tolerance), tiles.outlines(theatre, pieces), main
 
 
 def tile_parser(description):
@@ -347,20 +348,24 @@ def tile_parser(description):
     p.add_argument('--source', required=True, help='the name of the tiles, for the header')
     p.add_argument('--side', type=int, default=SIDE, help='tiles along a side of the squares worked at a time')
     p.add_argument('--tolerance', type=float, default=TOLERANCE_M, help='how far, in metres, a line may be from what was read')
+    p.add_argument('--pieces', type=int, metavar='TILES',
+                   help='the tiles make several pieces: each of at least so many tiles is a zone; without it, only the largest')
     p.add_argument('--out', required=True)
     return p
 
 
-def write_lines(path, lines, zone, source, main=None):
+def write_lines(path, lines, zones, source, main=None):
+    """The lines, and the zones they were read in, one after the other."""
     print(f'{len(lines)} edges, {sum(map(length, lines)) / 1000:.0f} km')
-    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines], zone=zone, source=source,
+    np.savez_compressed(path, points=np.concatenate(lines).round(2), counts=[len(line) for line in lines],
+                        zone=np.concatenate(zones), zone_counts=[len(zone) for zone in zones], source=source,
                         **({} if main is None else {'main': main}))
 
 
 def main():
     a = tile_parser(__doc__).parse_args()
-    lines, zone, main = extract_with_main(a.theatre, a.tiles, a.zoom, a.side, a.tolerance)
-    write_lines(a.out, lines, zone, a.source, main)
+    lines, zones, main = extract_with_main(a.theatre, a.tiles, a.zoom, a.side, a.tolerance, a.pieces)
+    write_lines(a.out, lines, zones, a.source, main)
 
 
 if __name__ == '__main__':
