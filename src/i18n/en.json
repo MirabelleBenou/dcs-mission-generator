@@ -1699,6 +1699,7 @@
  "draw.NO_ROAD": "{role}: no valid stretch of road, so not placed.",
  "draw.NO_ROADS_HERE": "{role}: DCS only has bare ground there, with no road or house that we know of. Pick a place inside the detailed part of the map.",
  "draw.NO_STAND": "{count} × {type}: not enough free stands on the airfields.",
+ "draw.BASE_FULL": "{count} × {type}: not enough free stands at the chosen airfield ({wanted}), start from {base}.",
  "draw.SUPPORT_GONE": "{count} × {type}: this support does not come, since the flight that it served ({served}) found no place.",
  "draw.NOT_FOUND": "{role}: what the draw was to be about is no longer in the mission.",
  "draw.TARGET_FRIENDLY": "The chosen objective is on the side of the players.",

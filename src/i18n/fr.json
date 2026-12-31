@@ -1699,6 +1699,7 @@
  "draw.NO_ROAD": "{role} : pas de tronçon de route valable, donc rien n’est posé.",
  "draw.NO_ROADS_HERE": "{role} : à cet endroit, DCS n’a qu’un sol nu, sans route ni maison connues. Choisissez un lieu à l’intérieur de la carte détaillée.",
  "draw.NO_STAND": "{count} × {type} : pas assez de places libres sur les bases.",
+ "draw.BASE_FULL": "{count} × {type} : pas assez de places libres à la base choisie ({wanted}), départ de {base}.",
  "draw.SUPPORT_GONE": "{count} × {type} : ce soutien ne vient pas, car le vol qu’il servait ({served}) n’a pas trouvé sa place.",
  "draw.NOT_FOUND": "{role} : ce que le tirage devait viser n’est plus dans la mission.",
  "draw.TARGET_FRIENDLY": "L’objectif désigné est du camp des joueurs.",

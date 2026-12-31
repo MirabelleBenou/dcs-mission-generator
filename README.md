@@ -83,7 +83,7 @@ The briefing written from the mission, and a mission on a phone.
 
 **Option B — offline file**
 
-1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (18 MB), `dcs_mission_generator_offline_germanycw.html` (26 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
+1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (20 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
 2. Open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast
 
 `dcs_mission_generator.html` is the online page; it asks for the terrain the first time. Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.

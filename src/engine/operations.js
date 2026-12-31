@@ -14,6 +14,7 @@ import { createNamer, kindOfSlot } from './names.js';
 import { followDraw } from './sentences.js';
 import { deedOf, roleOfAi } from './tasks.js';
 import { pieceOf, templateInput } from './templates.js';
+import { huntedAs } from './together.js';
 import { noteOf, tuningIn, usualMhz } from './tuning.js';
 import {
   whyColumn, whyContact, whyDecoy, whyDefence, whyEscort, whyFighters, whyFriends, whyObjective, whyOnAirfield, whyPad, whyRoute,
@@ -78,9 +79,10 @@ export function writeOperations(world, scene, drawn, flights) {
   const written = Object.fromEntries(flights.toSorted((a, b) => (b.part === 'main') - (a.part === 'main'))
     .map((flight) => [flight.slot, forFlight(flight, () => writeFlight(context, flight))]));
   const routes = flights.map(({ slot }) => written[slot].noted).filter(Boolean);
-  // the first group of a site is the one that shoots
-  const idOf = (target) => target.groupId ?? (target.isObjective ? objective.groupId
-    : target.isAirfield ? `$${context.airfield}.groupId` : `$${slots[target.slot]}.groupIds.0`);
+  // the first group of a site is the one that shoots; a hunter goes for the one that has the radar
+  const firstOf = (target) => (target.isObjective ? objective.groupId : `$${slots[target.slot]}.groupIds.0`);
+  const idOf = (target) => target.groupId ?? (target.isAirfield ? `$${context.airfield}.groupId`
+    : withRadar(target, firstOf(target), { operations, tables: world.tables }));
   const refused = isTeam ? [...writeTasks(context, flights, written, idOf), ...lostSupports(flights, written)] : [];
   const given = isTeam ? writeRadios(context, flights, written) : { commonMhz: null, bySlot: {} };
   const together = isTeam ? packageOf(context, flights, written, idOf, given.commonMhz) : null;
@@ -134,6 +136,20 @@ export function noteDraw({ order, tries, refused, summary }, { operations, slots
   const returned = { place_template: 'groupIds', add_flight: 'groupId' };
   const placed = Object.fromEntries(Object.entries(slots).map(([slot, i]) => [slot, `$${i}.${returned[operations[i].op]}`]));
   return { op: 'set_generator', input: { order, tries, slots: placed, refused, summary } };
+}
+
+/**
+ * The group of a site that a hunter goes for, by the first one of the site: that one when it has a radar, else the one that does. The
+ * armour that is the objective may have its radar in the group that guards it: told to hunt the first one, the AI would find no radar.
+ */
+function withRadar({ hunted }, first, { operations, tables }) {
+  const [, index] = /^\$(\d+)\.groupIds\.0$/.exec(hunted ? first : '') ?? [];
+  if (index === undefined) return first;
+  const { groups } = operations[index].input;
+  // each static of a site is a group of its own
+  const pieces = groups.flatMap(({ category, units }) => (category === 'static' ? units.map((unit) => [unit]) : [units]));
+  const ranks = pieces.map((units) => huntedAs(tables, units));
+  return ranks[0] ? first : `$${index}.groupIds.${ranks.indexOf(Math.max(...ranks))}`;
 }
 
 /**

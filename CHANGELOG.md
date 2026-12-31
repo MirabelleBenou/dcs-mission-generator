@@ -57,6 +57,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 - A rescue helicopter that you put on the deck stays on it when the ship moves, then flies to its station.
 - **Without intelligence, the troops that you support no longer give the objective away**: they are told to the kilometre, and their distance is counted from the centre of the circle, which is drawn from them. The other friendly troops are told to the kilometre too.
 - The briefing and the sheet of a ship say where the rescue helicopter really flies: 1,500 m off the beam when the ship has stopped.
+- A hunt for radars whose target is the gun radar that guards the armour goes for that gun; it was sent after the tanks beside it.
+- When the base that you chose has no room for a flight, the draw says at once from which one it leaves.
 
 ## MG-V0.6.0 â€” 2026-12-31
 

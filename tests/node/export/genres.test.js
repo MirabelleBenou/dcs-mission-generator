@@ -118,7 +118,8 @@ test('without intelligence, what is told of the troops does not give the objecti
     assert.ok(distance(objective.place, place) < radiusM);
   }
   assert.ok(distance(troops.place, near(-1500, -1500)) < 750);
-  assert.match(read(both[0], 'situation', { intel: 'known' })[1], /de l’objectif, en 37S CV 440 564/, 'the other levels say it as they did');
+  const known = read(both[0], 'situation', { intel: 'known' });
+  assert.match(known[1], /de l’objectif, en 37S CV 440 564/, 'the other levels say it as they did');
 });
 
 test('an interdiction tells where the column passes and where it must not be, to the kilometre and to five minutes', () => {

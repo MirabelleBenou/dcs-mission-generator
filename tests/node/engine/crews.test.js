@@ -79,6 +79,23 @@ test('hunters go for a radar that guides missiles, never for what sees with its 
   assert.ok(Object.keys(sites).some((type) => /Roland|Hawk|rapier/i.test(type)), JSON.stringify(sites));
 });
 
+test('a hunter goes for the group of a site that has the radar, be it the one that guards the armour', () => {
+  let guards = 0;
+  const hunters = ['FA-18C_hornet', 'F-16C_50', 'F-4E-45MC'].map((type) => byAi(type, 'sead'));
+  for (let i = 0; i < 40 * DRAWS && !guards; i++) {
+    const order = withHinds(hunters, { genre: 'support', difficulty: 'hard', seed: `R${i}`, objective: { kind: 'mechanised' } });
+    const { result, after } = play(order, syria);
+    if (!result.summary || codes(result).includes('NO_RADAR_TO_HUNT')) continue;
+    const { group: main } = after.meta.objective, all = groups(after);
+    for (const { targetId } of teamIn(after).flights.filter(({ role }) => role === 'sead')) {
+      const { units, meta } = all.find(({ id }) => id === targetId);
+      assert.ok(units.some(({ type }) => tables.threatWeights.units[type]?.radarM), `R${i}: ${units.map(({ type }) => type)}`);
+      if (meta.set === main) guards += 1;
+    }
+  }
+  assert.ok(guards > 0, 'one goes for the guns that guard the objective');
+});
+
 test('the patrol is between the objective and the enemy; where missiles leave no such sky, it is said where it is', () => {
   let aside = 0;
   const count = 30 * DRAWS;

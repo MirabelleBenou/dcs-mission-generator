@@ -379,13 +379,15 @@ function passesClose({ wayIn, wayOut, kmh, overS }, places) {
   }, 0);
 }
 
+/** What a hunter of radars finds in a group: missiles before guns, guns before what only sees; 0 without any radar. */
+export const huntedAs = (tables, units) => Math.max(0, ...units.map(({ type }) => (AIMED_BY_RADAR.test(type) ? HUNTED.guns
+  : !hasRadar(tables, type) ? 0 : tables.vehicles.types[type].family === 'radar' ? HUNTED.watch : HUNTED.missiles)));
+
 /** What there is to strike and to hunt, by the ways that are drawn: the groups of this draw, and those that were there. */
 function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
   const { objective } = scene;
   // it may be a place or a group, and may drive: what the AI is told of it depends on that
   const place = { ...objective, slot: 'objective', isObjective: true };
-  const huntedAs = (units) => Math.max(0, ...units.map(({ type }) => (AIMED_BY_RADAR.test(type) ? HUNTED.guns
-    : !hasRadar(tables, type) ? 0 : tables.vehicles.types[type].family === 'radar' ? HUNTED.watch : HUNTED.missiles)));
   const drawn = groups.filter((plan) => plan.slot !== 'friendly' && plan.template);
   const own = objective.group?.units ?? objective.units ?? [];
   const others = mission.threats.filter((t) => t.id !== objective.group?.id);
@@ -396,7 +398,7 @@ function targetsOf({ mission, tables }, scene, { groups, airfield }, ways) {
     ...drawn.map((plan) => ({ ...plan, rangeM: plan.template.rangeM })),
     ...others.map((t) => ({ ...t, units: mission.group(t.id).units, groupId: t.id })),
   ].map(({ x, y, slot, groupId, isObjective, isAirfield, radiusM, rangeM, units }) => (
-    { x, y, slot, groupId, isObjective, isAirfield, units, rangeM, hunted: huntedAs(units),
+    { x, y, slot, groupId, isObjective, isAirfield, units, rangeM, hunted: huntedAs(tables, units),
       reachM: isLongArm(rangeM) ? circleOf({ x, y, radiusM, rangeM }).reachM : 0 })).filter(({ hunted }) => hunted);
   const legs = ways.flatMap((points) => points.slice(1).map((to, i) => [points[i], to]));
   const covers = (site) => distance(site, objective) < site.reachM || legs.some(([a, b]) => lengthInCircle(a, b, site, site.reachM) > 0);

@@ -158,6 +158,11 @@ export function settleFlights(world, scene) {
       refused.push({ role: 'flight', code: 'NO_STAND', params: { type: flight.type, count: flight.count } });
       return;
     }
+    // the base that its author chose has no room for it: he reads it at once, and not in the reasons alone
+    if (flight.base && place !== first && first?.name && place.name) {
+      const { type, count } = flight;
+      refused.push({ role: 'flight', code: 'BASE_FULL', params: { type, count, wanted: first.name, base: place.name } });
+    }
     const base = roomIn(place);
     if (base.pad) world.ground.occupy({ ...base, radiusM: 0, units: rowFrom(base, flight.count) });
     settled.push({ ...flight, base, ...(flight.group && { isMoved: true }), ...(first && place !== first && { wantedBase: wanted }) });
