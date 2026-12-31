@@ -254,21 +254,22 @@ export const setSupport = defineOp({
     run.leadOf = (from, to) => leadOf(ctx, from, to);
     const now = () => ({ ...ctx, state: run.said.state }),
       old = supportOf(ctx, group);
-    let level = { altM, speedKmh };
+    let level = { ...(altM !== undefined && { altM }), ...(speedKmh !== undefined && { speedKmh }) };
     if (type !== undefined && type !== old.type) {
       if (typeInfo(tables, 'plane', type) && !postOf(tables, type))
         throw new Refusal('NOT_A_SUPPORT', { type, types: Object.keys(tables.airSupport.posts) });
       run.does(setFlightType, { groupId, type });
       // it keeps its channel, unless the new type has no beacon to put on it
       if (old.tacan) run.said.state = withTacan(now(), groupId, hasTacan(tables, type) ? old.tacan : null);
-      if (old.circuit && !holds(postOf(tables, type), old.circuit)) {
-        const usual = usualLevel(tables, type);
-        level = { altM: altM ?? usual.altM, speedKmh: speedKmh ?? usual.speedKmh };
-      }
+      if (old.circuit) level = levelHeld(tables, type, old.circuit, level);
     }
     const isMoved = Object.keys(where).length > 0,
-      isLevelled = Object.values(level).some((value) => value !== undefined);
-    if ((isMoved || isLevelled) && !old.circuit) goRound(run, group);
+      isLevelled = () => Object.values(level).some((value) => value !== undefined);
+    if ((isMoved || isLevelled()) && !old.circuit) {
+      goRound(run, group);
+      const { circuit } = supportOf(now(), groupById(run.said.state, groupId));
+      level = levelHeld(tables, type ?? old.type, circuit, level);
+    }
     if (isMoved) {
       const circuit = old.circuit ?? circuitOf(run.said.state, groupById(run.said.state, groupId));
       if (circuit.pattern === 'loop' && !circuit.to) throw new Refusal('NO_CIRCUIT', { groupId });
@@ -279,7 +280,7 @@ export const setSupport = defineOp({
         run.does(changeTask, { groupId, index: circuit.index, taskIndex: orbitAt(run.said.state, groupId, circuit.index),
           params: { pattern: 'raceTrack' } });
     }
-    if (isLevelled) setLevel(run, groupId, level);
+    if (isLevelled()) setLevel(run, groupId, level);
     if (tacan !== undefined) run.said.state = withTacan(now(), groupId, tacan);
     if (dataLink !== undefined) run.said.state = withLink(now(), groupId, dataLink);
     const { state, warnings } = run.said,
@@ -292,6 +293,12 @@ export const setSupport = defineOp({
 function holds({ hold: [low, high], topM, maxKmh }, { altM, speedKmh }) {
   const knots = indicatedKt(speedKmh, altM);
   return altM <= topM && speedKmh <= maxKmh && knots >= low && knots <= high;
+}
+
+/** What is asked of its height and of its speed; what is not is the usual of the type, when it does not hold those of the circuit. */
+function levelHeld(tables, type, circuit, asked) {
+  const post = postOf(tables, type);
+  return !post || holds(post, circuit) ? asked : { ...usualLevel(tables, type), ...asked };
 }
 
 /** The height and the speed of the orbit and of its points; a flight that is put in the air there starts with them. */

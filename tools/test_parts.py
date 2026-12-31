@@ -51,7 +51,7 @@ PARTS = ['''
     view3d/test_view3d.py view3d/test_overview.py
 ''', '''
     map/test_drawings.py
-    map/test_folded.py
+    map/test_air_support.py map/test_folded.py
     map/test_in_the_way.py
     panels/test_about.py
     panels/test_briefing.py

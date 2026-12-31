@@ -35,7 +35,7 @@
 import { groupById, groupOfUnit, zones } from '../core/views.js';
 
 const NONE = Object.freeze([]);
-export const TOOL_NAMES = ['choose', 'unit', 'template', 'building', 'target', 'flight'];
+export const TOOL_NAMES = ['choose', 'unit', 'template', 'building', 'target', 'flight', 'support'];
 
 /**
  * @param {{ store: Object, sayRefusal?: (error: { code: string, params: Object }) => void, pickTarget?: Session['pickTarget'] }} parts

@@ -10,6 +10,7 @@ import { groupById, groups } from './views.js';
 const OTHER_SIDE = { blue: 'red', red: 'blue' };
 /** The length of a circuit that nobody measured: some 32 nautical miles, five minutes or so for each leg. */
 export const USUAL_LENGTH_M = 60000;
+const SHORTER = [1, 2 / 3, 1 / 2, 1 / 3, 1 / 5, 1 / 10];
 
 const isOnMap = (terrain, place) => !terrain || terrain.ground(place) !== 'outside';
 
@@ -26,13 +27,13 @@ function foeOf(state, side) {
 
 /**
  * The other end of a circuit, from the first one: along the front, which is across the way to the other side; to the east when there is
- * nobody. Of the two ways, the one that stays on the map, else the one that keeps away from the other side.
+ * nobody. Of the two ways, the first one that stays on the map; near its edge, a shorter circuit does.
  * @returns {{ x: number, y: number }}
  */
 export function otherEnd({ state, terrain }, { side, from, lengthM = USUAL_LENGTH_M }) {
   const foe = foeOf(state, side),
     across = foe && distance(from, foe) > 1 ? normalDeg(headingTo(from, foe) + 90) : 90,
-    ends = [across, normalDeg(across + 180)].map((heading) => offset(from, heading, lengthM));
+    ends = SHORTER.flatMap((share) => [across, normalDeg(across + 180)].map((heading) => offset(from, heading, lengthM * share)));
   return ends.find((end) => isOnMap(terrain, end)) ?? ends[0];
 }
 

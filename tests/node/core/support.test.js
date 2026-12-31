@@ -194,6 +194,25 @@ test('a tanker that only passes is given a circuit where its route ends', async 
   near(circuit.lengthM, 60000);
 });
 
+test('one that the tool of the flights puts, with a crew of the AI, is told as the one that is put in one go', async () => {
+  const box = await aMission();
+  for (const [type, kind] of [['KC-135', 'tanker'], ['IL-78M', 'tanker'], ['E-3A', 'awacs'], ['E-2C', 'awacs']]) {
+    const { groupId } = box.does('add_flight', { side: 'blue', country: 'CJTF Blue', type, count: 1, player: false, start: 'air',
+      pos: at(50000, 100000), route: [{ pos: at(50000, 130000) }] });
+    const { groupId: whole } = box.does('add_support', supportInput(box.ctx(), { ...TANKER, kind, type, country: 'CJTF Blue' }));
+    const was = box.support(groupId), as = box.support(whole);
+    assert.deepEqual([was.kind, was.type, was.circuit], [kind, type, null]);
+    assert.deepEqual([was.hasTacan, was.dataLink, Boolean(was.tacan)], [as.hasTacan, as.dataLink, Boolean(as.tacan)], type);
+    box.does('set_support', { groupId, lengthM: 60000, headingDeg: 90 });
+    const { circuit } = box.support(groupId);
+    assert.deepEqual(Object.keys(box.support(groupId)), Object.keys(as));
+    assert.deepEqual([circuit.pattern, Object.keys(circuit)], ['raceTrack', Object.keys(as.circuit)]);
+    near(circuit.lengthM, 60000);
+    const { hold: [low, high], topM } = tables.airSupport.posts[type], knots = indicatedKt(circuit.speedKmh, circuit.altM);
+    assert.ok(circuit.altM <= topM && knots >= low - 1 && knots <= high + 1, `${type}: ${knots} kt at ${circuit.altM} m`);
+  }
+});
+
 test('a route that comes back to one of its points is a circuit too, as real missions have it', async () => {
   const box = await aMission();
   box.does('set_route', { groupId: 12, points: [at(90000, 0), at(90000, 60000)].map((pos) => ({ pos, altM: 7000, speedKmh: 700 })) });
