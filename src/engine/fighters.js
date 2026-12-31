@@ -3,6 +3,7 @@
 import { distance } from '../core/geo.js';
 import { roundM, travel } from './geometry.js';
 import { START_UP_MIN } from '../core/limits.js';
+import { PATROL_TYPES } from '../core/patrols.js';
 import { enemyGround } from './line.js';
 import { between } from './random.js';
 
@@ -22,12 +23,6 @@ const RUN_IN_M = (START_UP_MIN + 1) * METRES_PER_MIN;
 const RUN_IN_STEP_M = 10000;
 const COMES_FROM_M = 80000;
 
-/** Newest first; the first already in service flies. */
-const TYPES = {
-  east: { coldWar: ['MiG-21Bis', 'MiG-19P', 'MiG-15bis'], modern: ['MiG-29A', 'MiG-21Bis'] },
-  nato: { coldWar: ['F-5E-3', 'F-100D', 'F-86F Sabre'], modern: ['F-16C_50', 'F-5E-3'] },
-};
-
 /**
  * A flight that comes from far behind, then goes back and forth across the axis of the players: until the session ends, or during a few
  * minutes when somebody of ours is there to meet it.
@@ -38,7 +33,7 @@ export function placeFighters(random, world, scene, count, stay = null) {
   const { means, terrain, order } = world;
   const { objective, bases, approach } = scene;
   const service = means.tables.serviceYears.aircraft;
-  const type = TYPES[means.family][means.period].find((t) => service[t][0] <= means.year);
+  const type = PATROL_TYPES[means.family][means.period].find((t) => service[t][0] <= means.year);
   if (!type) return null;
   const axis = approach.arrivalDeg;
   const isTheirs = enemyGround(world, objective);

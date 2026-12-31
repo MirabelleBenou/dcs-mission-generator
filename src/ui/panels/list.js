@@ -160,10 +160,14 @@ function outcome({ store: { state }, work: { intel } }, story) {
   return notice({ title: t('success.title'), text: said.join(' ') });
 }
 
+/** What the draw says of the mission and that is nothing missing: a note, not a warning. */
+const NOTED = ['NOBODY_REFUELS'];
+
 /** What the last draw says of itself, but for what was said above: what it is won with, its budget, why there, what found no place. */
 function drawSection(app, { story, way, far }, generator) {
   const { store, store: { state } } = app, { order, refused: all = [], summary } = state.meta.generator;
-  const refused = all.filter(item => item !== far && !isPad(item));
+  const [refused, noted] = [false, true].map(isNote => all.filter(item => item !== far && !isPad(item)
+    && NOTED.includes(item.code) === isNote));
   const why = reasonsNow(store, null, summary?.objective?.why ?? []).map(reason => asFlown(reason, way));
   return section({ id: 'mission.draw', title: t('list.draw'), open: refused.length > 0,
     summary: joined(levelSummary(state), t('order.seed.short', { seed: order.seed })), body: [
@@ -174,6 +178,7 @@ function drawSection(app, { story, way, far }, generator) {
       why.length > 0 && whyList(why),
       refused.length > 0 && el('ul', { class: 'mg-warnings' }, ...sayRefused(app, refused).map((text, i) => el('li', {}, text,
         fuelHelp(app, refused[i], generator)))),
+      ...noted.map(item => note(drawnText(item))),
       summary?.unspent?.points > 0 && note(t(`unspent.${summary.unspent.code}`, { n: summary.unspent.points })),
       button({ label: t('list.changeOrder'), onClick: generator.open })].filter(Boolean) });
 }

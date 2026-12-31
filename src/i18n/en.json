@@ -531,6 +531,7 @@
  "tool.flight.noDeck": "{ship} does not take this aircraft ({type}).",
  "tool.flight.next": "In the air: tap the first point of its route.",
  "tool.flight.route": "Placed. “Waypoints” draws its route.",
+ "tool.flight.untried": "⚠ Nobody has seen DCS put this type ({type}) on this ship ({ship}) yet: try it before the session.",
 
  "refusal.other": "Refused ({code}).",
  "refusal.BAD_GROUND.water": "Refused: in the water.",
@@ -624,6 +625,7 @@
  "refusal.WRONG_PAD.side": "This pad belongs to the other side.",
  "refusal.WRONG_PAD.plane": "A plane does not use a helicopter pad.",
  "refusal.NO_ROOM_ON_PAD": "Places left on this pad: {room}. Aircraft to put: {wanted}.",
+ "refusal.NO_ROOM_ON_PAD.ship": "Places left on this ship: {room}. Aircraft to put: {wanted}.",
  "refusal.AIRBASE_OR_PAD": "Choose an airfield or a pad.",
  "refusal.STOCK_UNKNOWN": "No list says which weapons this stock holds: only the DCS editor can make one.",
  "refusal.ENEMY_TOO_CLOSE": "An enemy group is {distanceM} m away: it would take the pad.",
@@ -1844,7 +1846,7 @@
  "draw.NOBODY_HAS_ONE": "{role}: no country of this side has one, so not placed.",
  "draw.NO_SAFE_CIRCUIT": "{role}: no circuit on the side of the players is more than {distance} from the enemy and out of reach of its defences, so not placed.",
  "draw.NO_TANKER_FOR": "{role}: none serves this aircraft ({type}) on this side that year.",
- "draw.NOBODY_REFUELS": "{role}: no flight of the mission refuels in flight.",
+ "draw.NOBODY_REFUELS": "{role}: none of the aircraft asked for refuels in flight. For a flight that can, tick “Go by the tanker” in its route.",
  "draw.addTanker": "Add a tanker",
  "draw.goByTanker": "A tanker can serve it: tick “Go by the tanker” in the route of the flight.",
 
@@ -2927,6 +2929,8 @@
  "standPlan.all": "All",
  "standPlan.own": "Its stand",
  "standPlan.hint": "Touch a free stand to give it to aircraft {n}.",
+ "standPlan.noneFree.airfield": "No free stand suits this aircraft: there is no other to touch.",
+ "standPlan.noneFree.deck": "No numbered place is free on this deck: there is no other to touch.",
  "standPlan.closer": "Stands are close together: the view zooms in, touch again.",
  "standPlan.took": "Stand {stand} taken for aircraft {n}.",
  "standPlan.placed": "The other aircraft are parked beside it.",

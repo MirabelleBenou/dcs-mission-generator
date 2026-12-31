@@ -8,6 +8,7 @@ import { roleOptions } from '../roles.js';
 import { circuitOf, commandAt, hasTacan, indicatedKt, postOf, supportKind, supportOf } from '../support.js';
 import { USUAL_LENGTH_M, freeMhz, freeTacan, otherEnd, usualLevel } from '../support-place.js';
 import { countryHas, countryInfo, typeInfo } from '../tables.js';
+import { PATROL_TYPES } from '../patrols.js';
 import { freeLink } from '../tasks.js';
 import { clock, countriesOfSides, groupById, tasksAt } from '../views.js';
 import { Refusal } from '../refusal.js';
@@ -324,12 +325,20 @@ const BEHIND_M = 3000,
   BESIDE_M = 1500,
   ESCORT_WITHIN_KM = 60;
 
-/** The fighters that a side can send along: of the country of the flight if it has some, those of the year, the latest model first. */
+/**
+ * The fighters that a side can send along, those of the year: first the types that a draw puts on air patrol, of the country of the flight
+ * and then of its allies, the latest model first; then the others, in the same order.
+ */
 export function escortTypes({ state, tables }, { side, country }) {
   const year = Number(clock(state).date.slice(0, 4)),
     ids = countriesOfSides(state)[side] ?? [],
-    others = Object.keys(tables.countries.countries).filter((name) => name !== country && ids.includes(countryInfo(tables, name).id));
-  const { types } = tables.aircraft;
+    usual = tables.countries.sides.coldWar[side] ?? [],
+    rank = (name) => (usual.includes(name) ? usual.indexOf(name) : usual.length),
+    others = Object.keys(tables.countries.countries)
+      .filter((name) => name !== country && !name.startsWith('CJTF') && ids.includes(countryInfo(tables, name).id))
+      .sort((a, b) => rank(a) - rank(b));
+  const { types } = tables.aircraft,
+    patrols = Object.values(PATROL_TYPES[side === 'red' ? 'east' : 'nato']).flat();
   const serves = (type) => {
     const [, model, until] = tables.serviceYears.aircraft[type] ?? [];
     return model !== undefined && model <= year && (until === null || until >= year)
@@ -337,9 +346,13 @@ export function escortTypes({ state, tables }, { side, country }) {
   };
   const fighters = Object.keys(types).filter((type) => !types[type].helicopter && types[type].task === 'CAP' && serves(type))
     .sort((a, b) => tables.serviceYears.aircraft[b][1] - tables.serviceYears.aircraft[a][1]);
-  const of = (name) => fighters.filter((type) => countryHas(tables, name, 'plane', type)).map((type) => ({ type, country: name }));
-  const own = of(country);
-  return own.length ? own : others.filter((name) => !name.startsWith('CJTF')).flatMap(of);
+  const of = (some, names) => some.flatMap((type) =>
+    names.filter((name) => countryHas(tables, name, 'plane', type)).map((name) => ({ type, country: name })));
+  const found = [true, false].flatMap((isPatrol) => {
+    const some = fighters.filter((type) => patrols.includes(type) === isPatrol);
+    return [...of(some, [country]), ...of(some, others)];
+  });
+  return found.filter((one, i) => found.findIndex(({ type }) => type === one.type) === i);
 }
 
 export const addEscort = defineOp({
