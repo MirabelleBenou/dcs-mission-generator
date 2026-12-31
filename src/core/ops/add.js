@@ -95,7 +95,7 @@ export function addVehicles(ctx, state, input) {
 }
 
 /** The channels that the ships of the mission have already. */
-function channelsTaken(state) {
+export function channelsTaken(state) {
   const tasks = groups(state).filter(({ category }) => category === 'ship').flatMap(({ id }) => tasksAt(state, id, 0)),
     of = (job) => tasks.filter(({ task }) => task === job).map(({ params }) => params.channel);
   return { tacan: of('tacan'), icls: of('icls') };

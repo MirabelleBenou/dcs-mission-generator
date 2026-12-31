@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { windOnDeck } from '../../../src/core/deck-wind.js';
 import { distance, headingTo, offset } from '../../../src/core/geo.js';
-import { get, list, toJS } from '../../../src/core/lua.js';
+import { assign, get, list, setIn, toJS } from '../../../src/core/lua.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
 import { rescueOf } from '../../../src/core/rescue.js';
+import { shipRadio, tacanMhz } from '../../../src/core/ships.js';
+import { saveGroup } from '../../../src/core/edit.js';
+import { withMeta } from '../../../src/core/state.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groupById, groupOfUnit, tasksAt } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
@@ -189,4 +192,38 @@ test('set_ship changes one beacon and leaves the others, and comes back from the
   assert.equal(rescueOf(again, carrier), guard);
   assert.equal(list(get(table(again, groupId), 'units')).length, 2);
   assert.equal(get(list(get(table(again, groupId), 'units'))[0], 'frequency'), 310000000);
+});
+
+test('a copy of a carrier answers on channels of its own', async () => {
+  const before = runOperation({ state: await smallMission(), terrain, tables }, 'add_ships', stennis);
+  const run = (name, input, state = before.state) => runOperation({ state, terrain, tables }, name, input);
+  const copy = run('duplicate_objects', { refs: [{ kind: 'group', id: before.groupId }], to: at(-340000, 20000) });
+  const [{ id }] = copy.created, [one, two] = [before.groupId, id].map(groupId => groupById(copy.state, groupId).units[0].id);
+  const [old, made] = [one, two].map(unit => shipRadio(copy.state, unit));
+  assert.ok(made.tacan && made.icls, 'the copy has its beacons, on its own unit');
+  assert.notEqual(made.tacan.channel, old.tacan.channel);
+  assert.notEqual(made.icls.channel, old.icls.channel);
+  const [start] = list(get(table(copy.state, id), 'route', 'points'));
+  const beacon = list(get(start, 'task', 'params', 'tasks')).map(task => get(task, 'params', 'action', 'params'))
+    .find(params => get(params, 'bearing') !== undefined);
+  assert.equal(get(beacon, 'frequency'), tacanMhz(made.tacan.channel, made.tacan.band) * 1e6);
+});
+
+test('a thing of the deck that is put back stays on the deck, where the ship is now', async () => {
+  let state = await smallMission();
+  const run = (name, input) => { const result = runOperation({ state, terrain, tables }, name, input); state = result.state; return result; };
+  const { groupId, unitIds: [padId] } = run('add_ships', stennis);
+  const made = run('add_static', { side: 'blue', country: 'USA', type: 'FARP Tent', pos: at(-260000, 0) });
+  // a thing tied to the deck, as a mission of the editor has it
+  const group = indexOf(state.docs.mission.root).groups.get(made.groupId), here = { x: -339950, y: 20 };
+  const [start] = list(get(group.table, 'route', 'points'));
+  const tied = assign(setIn(group.table, ['units', 1], assign(get(group.table, 'units', 1), here)), here);
+  state = saveGroup(state, group, setIn(tied, ['route', 'points', 1], assign(start, { ...here, linkUnit: padId })));
+  state = await openMiz(await saveMiz(withMeta(state, { groups: {} }))); // as a mission that comes from a file
+  run('set_unit', { unitId: groupById(state, made.groupId).units[0].id, name: 'Tente du pont' });
+  const place = () => groupById(state, made.groupId).units[0];
+  run('move_objects', { refs: [{ kind: 'group', id: groupId }], byBearingDeg: 0, byDistanceM: 3000 });
+  near(place(), at(-336950, 20));
+  run('restore_group', { groupId: made.groupId });
+  near(place(), at(-336950, 20));
 });

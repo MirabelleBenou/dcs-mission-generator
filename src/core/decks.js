@@ -6,6 +6,8 @@ import { isAircraft, placeOf } from './kinds.js';
 import { headingFields, pointsOf, putRoute } from './route.js';
 import { hullOf } from './hulls.js';
 import { indexOf } from './walk.js';
+import { withOrigin } from './state.js';
+import { Refusal } from './refusal.js';
 
 /** The groups of ships that are not what they were, those of before beside them. */
 export function shipsThatChanged(before, after) {
@@ -60,6 +62,20 @@ function flightOn(ctx, { table, category }, shipOf) {
 }
 
 /**
+ * What `restore_group` would put back goes with the ship too: a thing comes back to its place on the deck, not to where the deck was.
+ */
+function originFollows(state, id, shipOf, moved) {
+  const origin = state.origins?.[id];
+  if (!origin || !shipOf(pointsOf(origin.table)[0])) return state;
+  try {
+    return withOrigin(state, id, Object.freeze({ ...origin, table: moved(origin.table) }));
+  } catch (error) {
+    if (error instanceof Refusal) return state; // an hour that no longer holds: it stays as it was
+    throw error;
+  }
+}
+
+/**
  * The state where all that was on a ship still is. Refused: UNREACHABLE_TIME, when the ship goes too far for an hour that was fixed.
  * @param {{ terrain: object | null, tables: object }} ctx
  * @param {object} before  the state before the operation
@@ -76,8 +92,10 @@ export function followShips(ctx, before, after) {
   for (const { id } of aboard) {
     const placement = findGroup(state, id),
       { table, category } = placement;
-    const next = category === 'static' ? staticOn(shipOf(pointsOf(table)[0]), table) : flightOn({ ...ctx, state }, placement, shipOf);
-    state = saveGroup(state, placement, next);
+    const moved = (from) => (category === 'static'
+      ? staticOn(shipOf(pointsOf(from)[0]), from)
+      : flightOn({ ...ctx, state }, { table: from, category }, shipOf));
+    state = originFollows(saveGroup(state, placement, moved(table)), id, shipOf, moved);
   }
   return { state, followed: aboard.map(({ id }) => ({ kind: 'group', id })) };
 }

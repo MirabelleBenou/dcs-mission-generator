@@ -1,5 +1,5 @@
 /** The units of the mission in the view: which ones, where, how high, and what each looks like. No DOM. */
-import { distance, headingTo } from '../../core/geo.js';
+import { distance, headingTo, offset } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { groups } from '../../core/views.js';
 import { TABLE_M, toView } from './ground.js';
@@ -12,6 +12,8 @@ const MODELS = { ...GROUND_MODELS, ...AIR_MODELS };
 const IN_THE_AIR = ['turningPoint', 'flyOver'];
 const ALL_BARREL = ['gun', 'tube'];            // the box of a gun without a vehicle holds its barrel
 const HEAVY_M = 28;                            // a plane as long as this has engines under its wings
+const DECK = { flatTop: 0.34 * 1.08, ship: 0.32 }; // of the height of the model (models-ground.js)
+const PAD_AFT = 0.36;                          // of the length, behind the middle: the pad of a ship that is no flat top
 
 /**
  * @typedef {Object} ViewUnit
@@ -33,8 +35,13 @@ const HEAVY_M = 28;                            // a plane as long as this has en
  *   the same has the same units
  */
 export function unitsOnTable(state, tables, centre, ground, known = new WeakMap()) {
-  return groups(state).flatMap(group => {
-    if (!known.has(group)) known.set(group, unitsOf([group], tables, centre, ground));
+  const all = groups(state), ships = new Map(all.filter(({ category }) => category === 'ship')
+    .flatMap(group => group.units.map(unit => [unit.id, unit])));
+  return all.flatMap(group => {
+    // a flight or a thing on a deck goes by its ship too: another type of ship has another deck
+    const under = group.units.map(unit => ships.get(unit.linkedTo)?.type ?? '').join();
+    if (known.get(group)?.under !== under)
+      known.set(group, Object.assign(unitsOf([group], tables, centre, ground, ships), { under }));
     return known.get(group);
   });
 }
@@ -43,16 +50,36 @@ export function unitsOnTable(state, tables, centre, ground, known = new WeakMap(
  * The units of some groups, those that are over the table.
  * @param {import('../../core/views.js').GroupView[]} some @param {Object} tables
  * @param {{ x: number, y: number }} centre @param {import('./ground.js').Ground} ground
+ * @param {Map<number, Object>} [ships]  the ships of the mission by the id of their unit, for what stands on them
  * @returns {ViewUnit[]}
  */
-export function unitsOf(some, tables, centre, ground) {
+export function unitsOf(some, tables, centre, ground, ships = new Map()) {
   return some.flatMap(group => group.units.flatMap(view => {
     const { x, z } = toView(centre, view);
     if (Math.max(Math.abs(x), Math.abs(z)) >= TABLE_M / 2) return [];
-    const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), y = flying ? heightInAir(group, groundY, ground.baseM) : groundY;
-    return [{ id: view.id, group, view, x, z, y, groundY, flying, turn: headingOf(group, view, flying) * RADIANS,
-      shape: shapeOf(tables, group.category, view) }];
+    const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), ship = flying ? undefined : ships.get(view.linkedTo);
+    const y = flying ? heightInAir(group, groundY, ground.baseM) : groundY + (ship ? deckM(tables, ship) : 0);
+    const turn = headingOf(group, view, flying) * RADIANS, shape = shapeOf(tables, group.category, view);
+    const spot = ship ? clearOfTheBridge(tables, centre, ship, { x, z }) : { x, z };
+    return [{ id: view.id, group, view, ...spot, y, groundY, flying, turn, shape }];
   }));
+}
+
+/** How high the deck of a ship is above the sea, as its model draws it. */
+function deckM(tables, ship) {
+  const { kind, heightM } = shapeOf(tables, 'ship', ship);
+  return heightM * DECK[kind === 'flatTop' ? 'flatTop' : 'ship'];
+}
+
+/**
+ * DCS writes the aircraft of a deck at the middle of the ship: where a ship has its bridge there, they are shown on the pad, aft. What
+ * has a place of its own stays on it.
+ */
+function clearOfTheBridge(tables, centre, ship, at) {
+  const middle = toView(centre, ship), { kind } = shapeOf(tables, 'ship', ship);
+  if (kind === 'flatTop' || Math.hypot(at.x - middle.x, at.z - middle.z) >= 1) return at;
+  const aft = -PAD_AFT * (tables.ships.types[ship.type]?.sizeM[0] ?? 0);
+  return toView(centre, offset(ship, ship.headingDeg, aft));
 }
 
 const startsInTheAir = ({ category, route }) => isAircraft(category) && IN_THE_AIR.includes(route[0]?.type);

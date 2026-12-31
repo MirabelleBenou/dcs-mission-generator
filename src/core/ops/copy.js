@@ -4,6 +4,9 @@ import { findGroup, findZone, freeName, insertGroup, mapUnits, nextIds, putZone,
 import { callsignsOfFlight } from '../callsigns.js';
 import { withCarriers } from '../citations.js';
 import { withNamesInFull } from '../dictionary.js';
+import { deedOf, entriesOf, withEntries, withParams } from '../entries.js';
+import { BEACON_IDS, freeBeacons, tacanMhz } from '../ships.js';
+import { channelsTaken } from './add.js';
 import { isParked, pointsOf, putRoute, shiftGroup } from '../route.js';
 import { citationsOfGroup } from '../references.js';
 import { groupById } from '../views.js';
@@ -74,8 +77,31 @@ function copyGroup(ctx, state, id, by, nearbyM) {
   if (isAircraft(category)) table = recalled(ctx, state, table, { country, category });
   const { formation, spacingM } = view.meta ?? {},
     notes = { source: 'placed', role: 'placed', ...(formation && { formation, spacingM }) };
+  if (category === 'ship') table = retuned(ctx, state, table, unitIds);
   const added = insertGroup(ctx, state, { side, country, category }, table, notes);
   return { state: copyStocks(added, view.units, next.unit), id: next.group, unitIds, asideM };
+}
+
+/** The beacons of copied ships: on their own units, and on channels that no other ship has. */
+function retuned(ctx, state, table, unitIds) {
+  const copies = new Map(unitIds),
+    taken = channelsTaken(state);
+  const [start] = pointsOf(table),
+    entries = entriesOf(start).map((entry) => {
+      const { id, params } = deedOf(entry),
+        kind = Object.keys(BEACON_IDS).find((name) => BEACON_IDS[name] === id),
+        unitId = copies.get(get(params, 'unitId'));
+      if (!kind) return entry;
+      let changes = unitId === undefined ? {} : { unitId };
+      if (kind === 'tacan' || kind === 'icls') {
+        const { [kind]: said } = freeBeacons({ [kind]: { channel: get(params, 'channel') } }, taken);
+        taken[kind].push(said.channel);
+        const frequency = kind === 'tacan' && { frequency: tacanMhz(said.channel, get(params, 'modeChannel')) * 1e6 };
+        changes = { ...changes, channel: said.channel, ...frequency };
+      }
+      return withParams(entry, changes);
+    });
+  return entries.length ? setIn(table, ['route', 'points', 1], withEntries(start, entries, get(table, 'groupId'))) : table;
 }
 
 /** A depot and a pad come with their stock. */
