@@ -15,7 +15,7 @@ function typeOf(value) {
 
 function isUnnamed(value) {
   const tables = loadTables(), type = typeOf(value);
-  return Boolean(type) && !TYPE_LISTS.some(([, list]) => tables[list].types[type]?.name);
+  return Boolean(type) && !TYPE_LISTS.some(([, list]) => tables[list].types[type]?.name ?? tables[list].types[type]?.shown);
 }
 
 /** An option is found by what one reads, by the title above it, and by its type in DCS. */

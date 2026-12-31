@@ -354,3 +354,20 @@ THEATRES = {
 
 # Types that a country has in DCS and that no table describes: the one whose fuel, countermeasures and tasks they take.
 FLIES_LIKE = {'F-16C': 'F-16C bl.50', 'FULCRUM-LAB': 'MiG-29 Fulcrum', 'MB-339A/PAN': 'MB-339APAN'}
+
+# The aircraft that no player flies and whose type in DCS reads as an identifier: the name the page shows instead.
+SHOWN_AIRCRAFT = {
+    'A6E': 'A-6E',
+    'CHAP_TigerUHT': 'Tiger UHT',
+    'F-16C bl.50': 'F-16C Block 50',
+    'F-16C bl.52d': 'F-16C Block 52D',
+    'F4U-1D_CW': 'F4U-1D CW',
+    'Falcon_Gyrocopter': 'Falcon Gyrocopter',
+    'IL-76MD': 'Il-76MD',
+    'IL-78M': 'Il-78M',
+    'Ju-88A4': 'Ju 88 A-4',
+    'KC130': 'KC-130',
+    'KC135MPRS': 'KC-135 MPRS',
+    'WingLoong-I': 'Wing Loong I',
+    **{'Mirage-F1%s' % mark: 'Mirage F1%s' % mark for mark in 'AD AZ B BD BQ C C-200 CG CH CJ CK CR CT CZ DDA ED EDA EH EQ JA M-CE M-EE'.split()},
+}

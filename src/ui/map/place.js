@@ -6,7 +6,7 @@ import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
 import { button, message, segmented, select } from '../kit.js';
-import { localName } from '../names.js';
+import { readName } from '../names.js';
 import { refuseAndOffer } from './offer.js';
 
 const OTHER = { blue: 'red', red: 'blue' };
@@ -90,7 +90,7 @@ export function typeOptions(types, familyOf, lastOf = () => null, rankOf = () =>
     const after = lastOf(info, type), family = after ?? familyOf(info);
     if (after) last.add(after);
     else ranks.set(family, rankOf(info));
-    families.set(family, [...(families.get(family) ?? []), { value: type, label: localName(info.name) ?? type }]);
+    families.set(family, [...(families.get(family) ?? []), { value: type, label: readName(info) ?? type }]);
   }
   return [...families].sort(([a], [b]) => last.has(a) - last.has(b) || (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0) || byName.compare(a, b))
     .map(([group, list]) => ({ group, options: list.sort((a, b) => byName.compare(a.label, b.label)) }));
