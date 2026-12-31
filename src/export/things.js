@@ -75,7 +75,10 @@ export const symbolOf = (thing) => SYMBOLS[thing] ?? null;
 export const isAircraft = ({ category }) => category === 'plane' || category === 'helicopter';
 
 /** The usual name of an aircraft: « Mi-8MTV2 » for the type `Mi-8MT`. Which module it comes from is nothing to a pilot. */
-export const modelOf = (tables, type) => (tables.aircraft.types[type]?.name ?? type).replace(/ \(FC\)$/, '');
+export const modelOf = (tables, type) => {
+  const { name, shown } = tables.aircraft.types[type] ?? {};
+  return (name ?? shown ?? type).replace(/ \(FC\)$/, '');
+};
 
 /** Does a ground group go somewhere, or a ship? */
 export function moves({ category, route }) {

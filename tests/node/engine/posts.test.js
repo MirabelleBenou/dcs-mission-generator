@@ -5,7 +5,7 @@ import { distance } from '../../../src/core/geo.js';
 import { castTankers, clientsOf, levelFor, outOfReach, takesWith } from '../../../src/core/refuelling.js';
 import { bestTanker, refuelIndex, tankerOf } from '../../../src/core/refuel-point.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
-import { circuitOf, supportOf, typesInService } from '../../../src/core/support.js';
+import { circuitOf, supportOf, typesInService, typesNearest } from '../../../src/core/support.js';
 import { teamOf } from '../../../src/core/team.js';
 import { circleOf, threatOf } from '../../../src/core/threats.js';
 import { airbaseSides, groupById, groups } from '../../../src/core/views.js';
@@ -91,11 +91,19 @@ test('the tanker is the one of those who fly: boom, basket, or two when nobody d
   assert.deepEqual([rotors.types, rotors.said], [['KC-135'], ['tanker NOBODY_REFUELS']]);
 });
 
-test('a year or a side that has none gets none, and says so', () => {
+test('a year that has none gets the nearest ones, a side that has none gets none, and both are said', () => {
   const at = (year, side) => play(orderWith({ side, seed: 'years', date: `${year}-06-15`, extras: BOTH }), terrain);
   const early = at(1970, 'red');
-  assert.deepEqual(withRole(early.after, 'support'), []);
-  assert.deepEqual(codesOf(early.result), ['awacs NOT_IN_SERVICE', 'tanker NOT_IN_SERVICE']);
+  assert.deepEqual([typesIn(early.after, 'awacs'), typesIn(early.after, 'tanker')], [['A-50'], ['IL-78M']]);
+  const told = codesOf(early.result).filter((said) => !said.endsWith('NOBODY_REFUELS'));
+  assert.deepEqual(told, ['awacs OF_OTHER_YEARS', 'tanker OF_OTHER_YEARS']);
+  const { years, ...nearest } = typesNearest({ state: blank(), tables }, { side: 'red', kind: 'awacs', year: 1970 });
+  assert.ok(years[0] > 1970 && nearest.lacks === null);
+  // what the year has is what it was
+  for (const kind of ['awacs', 'tanker']) for (const [side, year] of [['blue', 1985], ['red', 2008], ['blue', 1962]]) {
+    const wanted = { side, kind, year }, ctx = { state: blank(), tables }, inYear = typesInService(ctx, wanted);
+    if (!inYear.lacks) assert.deepEqual(typesNearest(ctx, wanted), { ...inYear, years: null });
+  }
   assert.deepEqual(typesIn(at(1970, 'blue').after, 'tanker'), ['KC-135']);
   assert.deepEqual(typesIn(at(1975, 'blue').after, 'awacs'), ['E-2C']);
   assert.equal(typesInService({ state: blank(), tables }, { side: 'nobody', kind: 'awacs', year: 1985 }).lacks, 'NOBODY_HAS_ONE');

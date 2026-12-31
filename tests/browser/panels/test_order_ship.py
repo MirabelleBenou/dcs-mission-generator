@@ -30,8 +30,15 @@ def test_ships_are_offered_without_any_in_the_mission(online):
     assert round(box['height'], 2) >= 44 and round(box['width'], 2) >= 44
     buttons['deck'].click()
     shown = mission.options('order.base.0')[mission.text('order.base.fleets')]
-    assert set(shown.values()) == {f'fleet nato-carrier-group{end}' for end in ('', ' alone')} | {FLEET, f'{FLEET} alone'}
+    # for a helicopter, also the other ships where one was seen to stand, alone
+    others = {f'fleet ship:{type_} alone' for type_ in ('CVN_71', 'ara_vdm', 'hms_invincible')}
+    assert set(shown.values()) == {f'fleet nato-carrier-group{end}' for end in ('', ' alone')} | {FLEET, f'{FLEET} alone'} | others
     assert mission.text('order.base.decks') not in mission.options('order.base.0')
+    # then those of another time or of another side, with their years; never a deck where DCS put none of these helicopters
+    other = mission.options('order.base.0')[mission.text('order.base.otherFleets')]
+    assert {'fleet east-carrier-group', 'fleet ship:KUZNECOW alone', 'fleet ship:Stennis alone'} <= set(other.values())
+    assert not {f'fleet ship:{type_} alone' for type_ in ('Essex', 'PERRY', 'LHA_Tarawa', 'Forrestal')} & set(other.values())
+    assert all(label.endswith(')') and any(c.isdigit() for c in label) for label in other)
 
 
 def test_the_draw_puts_the_ship_and_the_flight_leaves_from_it(online):
@@ -51,11 +58,20 @@ def test_the_draw_puts_the_ship_and_the_flight_leaves_from_it(online):
     assert flight['base'] < 0 and 'fleet' in flight['slots']
 
 
-def test_a_side_without_such_a_ship_that_year_says_from_when(online):
+def test_a_ship_of_another_time_can_be_chosen_and_the_page_says_that_it_is(online):
     mission = ordered(online(), side='red')
-    [label, *_] = [text for text in mission.options('order.base.0')[mission.text('order.base.fleets')]]
-    assert '1991' in label
-    assert mission.field('order.base.0').locator('option[value^=fleet]').first.is_disabled()
+    assert mission.text('order.base.fleets') not in mission.options('order.base.0')
+    [(label, value), *_] = mission.options('order.base.0')[mission.text('order.base.otherFleets')].items()
+    assert value == 'fleet east-carrier-group' and '1991' in label
+    assert mission.field('order.base.0').locator(f'option[value="{value}"]').is_enabled()
+    mission.choose('order.base.0', value)
+    mission.unfold()
+    assert mission.text('order.ship.other') in mission.page.locator('.mg-shipbase').inner_text()
+    mission.button('order.generate').click()
+    mission.page.wait_for_function("missionGenerator.store?.state.meta.generator?.summary")
+    drawn = mission.page.evaluate("missionGenerator.store.state.meta.generator")
+    assert drawn['summary']['base']['airfieldId'] < 0
+    assert 'SHIP_OF_OTHER_YEARS' in [one['code'] for one in drawn['refused']]
 
 
 @pytest.mark.parametrize('type, rings', [('Mi-24P', 1), ('F-15C', 0)])

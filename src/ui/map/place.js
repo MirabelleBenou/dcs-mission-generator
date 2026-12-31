@@ -6,7 +6,8 @@ import { countryFor } from '../countries.js';
 import { el } from '../dom.js';
 import { language, t } from '../i18n.js';
 import { button, message, segmented, select } from '../kit.js';
-import { localName } from '../names.js';
+import { warningText } from '../refusals.js';
+import { readName } from '../names.js';
 import { refuseAndOffer } from './offer.js';
 
 const OTHER = { blue: 'red', red: 'blue' };
@@ -32,13 +33,14 @@ export function facing(state, side, point) {
  *   spotsFirst?: Function, refOf: (result: Object) => { kind: string, id: number }, after?: { op: string, input: Object }[],
  *   isWhole?: (input: Object) => boolean }} order  see room.js; `after`: operations that go with it, in the same step: `refOf` is then
  *   given the result of a batch; `isWhole`: a place that is offered takes such an input when one does anywhere around
- * @returns {boolean}
+ * @returns {Object | null}  what the operation answered, when it was done
  */
 export function put({ session, store }, pos, { op, inputsAt, refOf, after = null, isWhole = null, ...order }) {
   const done = result => {
     if (!session.tool.get().options.inARow) session.tool.set('choose');
     session.selection.set(refOf(result));
-    message(t(hasGround(store.terrain) ? 'tool.placed' : store.terrain ? 'tool.placed.noGround' : 'tool.placed.unseen'), { kind: 'done' });
+    const said = t(hasGround(store.terrain) ? 'tool.placed' : store.terrain ? 'tool.placed.noGround' : 'tool.placed.unseen');
+    message([said, ...(result.warnings?.slice(0, 1) ?? []).map(one => `⚠ ${warningText(one)}`)].join(' '), { kind: 'done' });
   };
   let result = null;
   for (const input of inputsAt(pos)) {
@@ -52,7 +54,7 @@ export function put({ session, store }, pos, { op, inputsAt, refOf, after = null
     const operationsAt = spot => stepsAt(spot, () => true), wholeAt = isWhole && (spot => stepsAt(spot, isWhole));
     refuseAndOffer(session, result.error, pos, { ...order, operationsAt, wholeAt, done: ([first]) => done(first) });
   }
-  return result.ok;
+  return result.ok ? result : null;
 }
 
 /** The country of a side that owns these types; says so when there is none. */
@@ -90,7 +92,7 @@ export function typeOptions(types, familyOf, lastOf = () => null, rankOf = () =>
     const after = lastOf(info, type), family = after ?? familyOf(info);
     if (after) last.add(after);
     else ranks.set(family, rankOf(info));
-    families.set(family, [...(families.get(family) ?? []), { value: type, label: localName(info.name) ?? type }]);
+    families.set(family, [...(families.get(family) ?? []), { value: type, label: readName(info) ?? type }]);
   }
   return [...families].sort(([a], [b]) => last.has(a) - last.has(b) || (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0) || byName.compare(a, b))
     .map(([group, list]) => ({ group, options: list.sort((a, b) => byName.compare(a.label, b.label)) }));

@@ -60,7 +60,8 @@ for (const [theatre, { file, sha256, bytes }] of Object.entries(index)) {
     // roads that were read on the drawn map, for want of the road file of the game, say neither; and in the Caucasus that file has one kind
     // of road, and goes both ways on each
     const isOfTheGame = sources.some((source) => source.startsWith('DCS World road file'));
-    if (!isOfTheGame || theatre === 'Caucasus') return assert.deepEqual([count(network.track, 1), count(network.way, 0)], [0, network.edges]);
+    const isPlain = !isOfTheGame || theatre === 'Caucasus';
+    if (isPlain) return assert.deepEqual([count(network.track, 1), count(network.way, 0)], [0, network.edges]);
     assert.ok(count(network.track, 1) > network.edges / 10 && count(network.main, 1) > 1000);
     const at = (k) => ({ x: network.x[k], y: network.y[k] });
     let driven = 0;

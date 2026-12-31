@@ -94,6 +94,27 @@ def test_its_card_changes_the_circuit_and_how_it_is_found(seated):
     assert not page.evaluate(OVERFLOW)
 
 
+def test_a_speed_typed_before_the_card_is_written_again_goes_by_the_new_height(seated):
+    editor, page = seated, seated.page
+    group_id = put(editor, 'tanker')
+    editor.button('tool.support.done').click()
+    card(editor)
+    fill(editor, 'support.height', 7000)
+    # in one go: the speed is being typed when the height is heard, so the card waits, and the speed is heard by the old one
+    page.evaluate("""() => {
+      const [height, speed] = ['support.height', 'support.speed'].map(name => document.querySelector(`[name="${name}"]`));
+      speed.focus();
+      speed.value = '250';
+      speed.dispatchEvent(new Event('input', { bubbles: true }));
+      height.value = '5000';
+      height.dispatchEvent(new Event('change', { bubbles: true }));
+      speed.dispatchEvent(new Event('change', { bubbles: true }));
+      speed.blur();
+    }""")
+    assert {point['altM'] for point in route_of(editor, group_id)} == {5000}
+    assert page.locator('[name="support.speed"]').input_value() == '250'
+
+
 def test_the_card_says_whom_a_tanker_serves(seated):
     editor, page = seated, seated.page
     for type_, name in (('F-16C_50', 'Vipere'), ('FA-18C_hornet', 'Frelon'), ('A-10C_2', 'Phaco'), ('MiG-21Bis', 'Poisson')):

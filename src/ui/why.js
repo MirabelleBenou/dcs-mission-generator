@@ -13,7 +13,7 @@ import { fromPlace } from './names.js';
 import { redrawnIn } from './panels/asked.js';
 import { objectiveOf } from './titles.js';
 import { distanceText, heightText } from './units.js';
-import { anyTypeName, hourText, spoken } from './words.js';
+import { anyTypeName, hourText, spoken, yearsText } from './words.js';
 
 /** How the values of a reason are written, by their name. */
 const WRITTEN = {
@@ -175,9 +175,13 @@ export function drawnText({ role, code, params: own = {} }, pad) {
     ...(params.distanceM !== undefined && { distance: distanceText(params.distanceM) }),
     ...(params.lengthM !== undefined && { length: distanceText(params.lengthM) }),
     ...(params.ship && { ship: anyTypeName(params.ship) }),
+    ...(OF_OTHER_YEARS.includes(code) && { years: yearsText(params) }),
     ...(params.leastM !== undefined && { least: distanceText(params.leastM), most: distanceText(params.mostM) }),
     ...(params.rangeM !== undefined && { range: distanceText(params.rangeM) }) });
 }
+
+/** What is there though it is not of the year of the mission. */
+const OF_OTHER_YEARS = ['OF_OTHER_YEARS', 'SHIP_OF_OTHER_YEARS'];
 
 /** What would make a way fit: a longer session, another base, a pad where no base will do, one of two, or nothing. */
 const wayOut = ({ neededMin, base }, pad) => `.${neededMin ? 'time' : 'never'}${base ? 'OrBase' : pad ? 'OrPad' : ''}`;

@@ -77,7 +77,8 @@ def test_a_box_says_that_a_year_has_none_and_whom_no_tanker_serves(online):
     mission.unfold()
     mission.in_panel('list.changeOrder').click()
     mission.unfold()
-    assert note_of(mission, 'order.awacs') == 'Radar volant : pas en service cette année-là.'
+    said = note_of(mission, 'order.awacs')
+    assert said.startswith('A-50, d’une autre époque (depuis 19'), said
 
 
 def test_a_flight_beyond_its_fuel_gets_a_tanker_in_one_touch_and_goes_by_it_when_asked(online):
@@ -107,8 +108,30 @@ def test_a_flight_beyond_its_fuel_gets_a_tanker_in_one_touch_and_goes_by_it_when
     names = [point['name'] for point in mission.group(flight['id'])['route']]
     assert names.index('AAR-2') == names.index('AAR') + 1 < names.index('IP')
     assert mission.field('route.refuel').is_checked()
+    # the list no longer asks for tanks or another aircraft: it says what is planned
+    now = page.evaluate('missionGenerator.store.state.meta.generator')
+    mission.run('set_generator', {**now, 'refused': [said]})
+    mission.select_nothing()
+    mission.unfold()
+    warnings = page.locator('.mg-list .mg-warnings').inner_text()
+    planned = mission.texts['draw.BEYOND_FUEL.tanker'].rsplit('{range}', 1)[1]
+    assert planned in warnings and mission.texts['draw.goByTanker'] not in warnings
+    mission.select('group', flight['id'])
+    mission.unfold()
     mission.field('route.refuel').click()
     back = mission.group(flight['id'])['route']
     # the hours are worked out again: the same, but for the last digit of a sum
     assert [point.pop('etaS') for point in back] == pytest.approx([point.pop('etaS') for point in flight['route']])
     assert back == flight['route']
+
+
+def test_a_draw_where_nobody_refuels_says_it_as_a_note(online):
+    mission = online().with_terrain()
+    mission.start('generate')
+    mission.unfold()
+    mission.field('order.tanker').check()
+    drawn(mission)
+    mission.tab('mission')
+    said = 'aucun des appareils demandés ne se ravitaille'
+    assert mission.page.locator('.mg-panel .mg-note', has_text=said).count() == 1
+    assert mission.page.locator('.mg-panel .mg-warnings li', has_text=said).count() == 0

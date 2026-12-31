@@ -47,6 +47,7 @@ import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.
 import { ON_ROAD, isAircraft } from './kinds.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
+import { postOf } from './support.js';
 
 /**
  * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
@@ -329,8 +330,10 @@ function tooRecent({ state, tables, ours }) {
   const atSea = Object.entries(tables.ships?.types ?? {}).map(([type, { years }]) => [type, years]),
     ships = Object.fromEntries(atSea);
   const yearsOf = (group, { kind, type }) => {
-    const table = isAircraft(group.category) || isAircraftStatic(kind) ? aircraft : group.category === 'ship' ? ships : vehicles;
-    return Object.hasOwn(table, type) ? table[type] : null;
+    const isFlying = isAircraft(group.category) || isAircraftStatic(kind),
+      table = isFlying ? aircraft : group.category === 'ship' ? ships : vehicles;
+    // radar aircraft and tankers have their years with what else we know of them
+    return Object.hasOwn(table, type) ? table[type] : (isFlying && postOf(tables, type)?.years) || null;
   };
   return ours.flatMap((group) => {
     const dated = group.category === 'static' ? group.units.filter(({ kind }) => isAircraftStatic(kind)) : group.units,

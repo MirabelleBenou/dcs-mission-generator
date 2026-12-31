@@ -1,6 +1,6 @@
 {
 "note": "Types, aircraft carried, places of the deck, ranges and countries from pydcs. Names, years of service, sizes (length, width, metres) and speeds are ours, rounded from public figures. deck: catapult, arrested, ramp, flat or pad; decks: the planes that DCS lets on each, a helicopter goes on all of them. beacons: ours, by the number of the hull; DCS gives none by itself.",
-"decks": {"catapult": ["F-14A-135-GR", "F-14B", "F/A-18A", "F/A-18C", "FA-18C_hornet", "S-3B", "S-3B Tanker", "E-2C", "A6E", "AV8BNA"], "arrested": ["F4U-1D", "F4U-1D_CW", "AV8BNA"], "ramp": ["Su-33", "AV8BNA"], "flat": ["AV8BNA"], "pad": []},
+"decks": {"catapult": ["F-14A-135-GR", "F-14A-135-GR-Early", "F-14A-95-GR", "F-14B", "F-14BU", "F/A-18A", "F/A-18C", "FA-18C_hornet", "S-3B", "S-3B Tanker", "E-2C", "A6E", "AV8BNA"], "arrested": ["F4U-1D", "F4U-1D_CW", "AV8BNA"], "ramp": ["Su-33", "AV8BNA"], "flat": ["AV8BNA"], "pad": []},
 "rescue": {"UH-60A": 1979, "SH-60B": 1984, "UH-1H": 1959, "Ka-27": 1982, "Mi-8MT": 1967},
 "types": {
 "ALBATROS": {"family": "corvette", "name": {"fr": "Corvette Grisha", "en": "Grisha corvette"}, "years": [1970, null], "sizeM": [71, 10], "maxKmh": 63, "rangeM": 16000},

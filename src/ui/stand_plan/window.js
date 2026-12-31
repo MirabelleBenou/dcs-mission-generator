@@ -51,7 +51,7 @@ function legend(category, seen) {
   const of = (kind, n = null, sheltered = false) => ({ stand: { sheltered }, kind, n });
   const has = kind => seen.some(one => one.kind === kind);
   return [item(of('own'), t('standPlan.key.own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
-    item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), t('standPlan.key.taken')),
+    has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), t('standPlan.key.taken')),
     has('next') && item(of('next'), t(`deckPlan.next.${category}`)),
     has('small') && item(of('small'), t(`standPlan.key.small.${category}`)),
     seen.some(({ stand }) => stand.sheltered) && item(of('free', null, true), t('standPlan.sheltered'))];
@@ -69,7 +69,8 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
   const status = el('p', { class: 'mg-standsaid', role: 'status' });
   const say = text => { status.textContent = text; };
   const says = one => standText(store, category, one);
-  const hint = () => say(t('standPlan.hint', { n: index + 1 }));
+  const hint = () => say(seen.some(({ kind }) => kind === 'free') ? t('standPlan.hint', { n: index + 1 })
+    : t(`standPlan.noneFree.${place.words}`));
 
   const map = standMap({
     ...place.map, label: t(`standPlan.map.${place.words}`),
@@ -148,8 +149,8 @@ export function openStandPlan(app, groupId, first = 0, onClose = () => {}) {
 
   let unsubscribe = () => {}, shut = () => {};
   const { element, close } = openWindow({ title: place.title, wide: true,
-    body: [el('div', { class: 'mg-standbar' }, aircraft, tools), map.element, status, key, more, credit,
-      el('p', { class: 'mg-note mg-standkeys' }, t('standPlan.keys'))],
+    body: [el('div', { class: 'mg-standsheet' }, el('div', { class: 'mg-standbar' }, aircraft, tools), map.element,
+      el('div', { class: 'mg-standbelow' }, status, key, more, credit, el('p', { class: 'mg-note mg-standkeys' }, t('standPlan.keys'))))],
     actions: [beside, button({ label: t('standPlan.done'), name: 'standPlan.done', primary: true, onClick: () => close() })],
     onClose: () => {
       unsubscribe();

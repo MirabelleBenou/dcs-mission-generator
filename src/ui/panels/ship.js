@@ -3,6 +3,7 @@ import { CALM_KMH, windOnDeck } from '../../core/deck-wind.js';
 import { neverStood, placesOnDeck } from '../../core/deck-places.js';
 import { hasDeck, shipInfo } from '../../core/hulls.js';
 import { rescueDoes, rescueOf, rescueTypesFor } from '../../core/rescue.js';
+import { RESCUE_LEAST_M } from '../../core/rescue-way.js';
 import { shipRadio, usualBeacons } from '../../core/ships.js';
 import { roomOnPad } from '../../core/starts.js';
 import { loadTables } from '../../core/tables.js';
@@ -12,6 +13,7 @@ import { el } from '../dom.js';
 import { t } from '../i18n.js';
 import { button, field, note, numberField, section, select, tick } from '../kit.js';
 import { typeName } from '../names.js';
+import { distanceText } from '../units.js';
 import { anyTypeName } from '../words.js';
 
 const LAST = { tacan: 126, icls: 20 };
@@ -82,6 +84,12 @@ function callsignField(tacan, set) {
   return shown;
 }
 
+/** Where it flies, and that it comes too near when it does. */
+function rescueTexts({ way, leastM, mostM }) {
+  const least = distanceText(leastM ?? 0), help = t(`ship.rescue.help.${way}`, { least, most: distanceText(mostM ?? 0) });
+  return [help, leastM < RESCUE_LEAST_M && t('ship.rescue.tight', { least })].filter(Boolean);
+}
+
 /** « Hélicoptère de secours », and which one when the country has several. */
 function rescueFields(app, { id: unitId }) {
   const { state } = app.store, types = rescueTypesFor(state, loadTables(), unitId), guard = rescueOf(state, unitId);
@@ -93,7 +101,7 @@ function rescueFields(app, { id: unitId }) {
     guard !== null && types.length > 1 && select({ label: t('ship.rescue.type'), name: 'ship.rescue.type', value: type,
       options: [...new Set([type, ...types])].map(value => ({ value, label: typeName(loadTables(), 'helicopter', value) })),
       onChange: value => tryTo(app, 'set_rescue', { unitId, on: true, type: value, name: groupById(state, guard).name }, 'op.rescue') }),
-    guard !== null && note(t(`ship.rescue.help.${rescueDoes(state, unitId).way}`)),
+    ...(guard === null ? [] : rescueTexts(rescueDoes({ state, tables: loadTables() }, unitId)).map(text => note(text))),
   ].filter(Boolean);
 }
 

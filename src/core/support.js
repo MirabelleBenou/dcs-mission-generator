@@ -105,6 +105,20 @@ export function typesInService(ctx, wanted) {
   return { types, lacks: types.length ? null : usual.length ? 'NOT_IN_SERVICE' : 'NOBODY_HAS_ONE' };
 }
 
+/**
+ * The same for whoever asks for one all the same: when the year has none, those of the nearest year. DCS lets anybody put them.
+ * @returns {ReturnType<typeof typesInService> & { years: [number, number | null] | null }}  `years`: theirs, when they are of another time
+ */
+export function typesNearest(ctx, wanted) {
+  const found = typesInService(ctx, wanted);
+  if (found.lacks !== 'NOT_IN_SERVICE') return { ...found, years: null };
+  const yearsOf = ({ type }) => postOf(ctx.tables, type).years,
+    gapOf = (one) => Math.max(yearsOf(one)[0] - wanted.year, wanted.year - (yearsOf(one)[1] ?? wanted.year)),
+    usual = supportTypes(ctx, wanted).filter(({ isUsual }) => isUsual).sort((a, b) => gapOf(a) - gapOf(b)),
+    types = usual.filter((one) => gapOf(one) === gapOf(usual[0]));
+  return { types, lacks: null, years: yearsOf(types[0]) };
+}
+
 // ---------------------------------------------------------------- what is there
 
 const isPlane = ({ category }) => category === 'plane';

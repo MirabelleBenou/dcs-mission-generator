@@ -11,8 +11,8 @@ const ON_ROAD_M = 30;
 /** The game goes the shortest way, by the tracks as by the roads: a way with more tracks than this is only taken for want of another. */
 const MOST_ON_TRACKS = 0.25;
 const CLEAR_START_M = 60;
-/** On a road that turns back beside itself, two vehicles of a column may be as close as that. */
-const ONE_ON_ANOTHER_M = 10;
+/** Two vehicles, from middle to middle. */
+const APART_M = 8;
 const MILESTONE_M = 200;
 /** A column that has stopped leaves the road to the others: its vehicles stand so far beside the middle of it. */
 const VERGE_M = 20;
@@ -36,8 +36,9 @@ export function unitsOnPath({ terrain, ground }, template, points, headM) {
     return { ...unit, x: roundM(p.x), y: roundM(p.y), headingDeg: p.headingDeg };
   });
   const isClear = (u) => ground.isClear(u, CLEAR_START_M) && terrain.ground(u) !== 'water' && !isNearRail(terrain, u);
-  const isApart = (u, i) => units.slice(i + 1).every((other) => distance(u, other) > ONE_ON_ANOTHER_M);
-  return units.every(isApart) && units.every(isClear) ? units : null;
+  // a road that turns back on itself would put two of them side by side
+  const isApart = (u, i) => units.slice(0, i).every((other) => distance(u, other) >= APART_M);
+  return units.every(isClear) && units.every(isApart) ? units : null;
 }
 
 /** Is there open ground around, where these vehicles could turn, or be moved to, all of them together? */

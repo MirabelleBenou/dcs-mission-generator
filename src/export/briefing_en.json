@@ -191,6 +191,7 @@
     "situation.carrier.sails": "Our carrier {name} starts{at}, heading {heading} at {knots} knots.",
     "situation.carrier.waits": "Our carrier {name} is stopped{at}.",
     "situation.carrier.rescue.beside": "Beside {name}, a {aircraft} stands by to pick up crews, 200 m off the starboard quarter.",
+    "situation.carrier.rescue.astern": "Beside {name}, a {aircraft} stands by to pick up crews, 200 m astern.",
     "situation.carrier.rescue.circles": "Beside {name}, a {aircraft} stands by to pick up crews: it circles 1,500 m off the starboard beam.",
     "situation.carrier.rescue.own": "Beside {name}, a {aircraft} stands by to pick up crews.",
     "situation.carrier.rescue.deck": "It leaves from the deck.",

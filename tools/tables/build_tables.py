@@ -185,10 +185,16 @@ def aircraft(tools, plan, pydcs):
                     'radios': channels_in_band(mine.get('panel_radio', {}), bands.get(name, {})),
                 }
             )
+        elif name in our.SHOWN_AIRCRAFT:
+            entry['shown'] = our.SHOWN_AIRCRAFT[name]
         table[name] = entry
+    unknown = set(our.SHOWN_AIRCRAFT) - set(table)
+    if unknown:
+        sys.exit('our_words.py: not an aircraft of DCS: %s' % sorted(unknown))
     return {
         'note': 'sizeM: length, width, height. tasks: those that DCS lets the type have, the usual one first. dataLink, beacon: it '
-        'has one. The types that a player can fly have a name, a task, a frequency, the bands of their radios, and the settings and '
+        'has one. shown: the name of a type that no player flies, where that of DCS reads badly. '
+        'The types that a player can fly have a name, a task, a frequency, the bands of their radios, and the settings and '
         'channels of the DCS editor, those out of the bands of their radio brought back into them. From data/ of DCS Mission Plan, '
         'where the sources are named (pydcs, DCS), and from pydcs (LGPL-3.0-or-later).',
         'types': table,
