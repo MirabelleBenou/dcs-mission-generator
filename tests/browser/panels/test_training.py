@@ -125,3 +125,17 @@ def test_a_frequency_that_somebody_chose_is_said_to_stay(online):
     mission.run('set_group', {'groupId': flight['id'], 'frequencyMhz': 271.3})
     window = open_training(mission)
     assert flight['name'] in window.locator('.mg-notice', has_text=mission.texts['training.chosen']).inner_text()
+
+
+def test_a_training_of_a_mission_made_elsewhere_leaves_out_the_objective_that_its_author_had_put(online, small_miz):
+    mission = online().with_terrain()
+    page = mission.page
+    open_miz(mission, small_miz())
+    target = next(group for group in groups(mission) if group['name'] == 'Target')
+    mission.run('set_objective', {'groupId': target['id']})
+    page.locator('.mg-foot [name=generate]').click()
+    mission.field('order.side=blue').click()
+    mission.button('order.generate').click()
+    page.wait_for_function(f'{STATE}.meta.generator')
+    window = open_training(mission)
+    assert mission.text('training.aim.left', name='Target') in window.inner_text()

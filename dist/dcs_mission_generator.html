@@ -26499,7 +26499,7 @@ e)}finally{URL.revokeObjectURL(e)}}else globalThis.eval(n)}var dC=class{construc
 
 <script data-profile-add="js">
 globalThis.MG_BUILD = Object.freeze({
- "version": "MG-V0.11.0+1",
+ "version": "MG-V0.11.1+1",
  "devMark": "data-dev-build",
  "inDcs": "opened",
  "pictogram": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIiB3aWR0aD0iMzYwIiBoZWlnaHQ9IjM2MCI+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTc4IiBmaWxsPSIjQzlBNjRBIi8+CjxjaXJjbGUgY3g9IjE4MCIgY3k9IjE4MCIgcj0iMTUyIiBmaWxsPSIjMjYzODVGIi8+CjxnIGZpbGw9IiNDOUE2NEEiPjxwYXRoIGQ9Ik0xMzQuMCwxNjkuMCBRODYuNywxNDMuNiAzOS41LDE3MS4zIFE4Ni43LDE4OS4yIDEzNC4wLDE5OS40IFoiLz48cGF0aCBkPSJNMTM0LjAsMTk1LjAgUTEwMS4xLDE4My44IDY4LjIsMjE0LjYgUTEwMS4xLDIxOS44IDEzNC4wLDIxOS4wIFoiLz48cGF0aCBkPSJNMjI2LjAsMTY5LjAgUTI3My4zLDE0My42IDMyMC41LDE3MS4zIFEyNzMuMywxODkuMiAyMjYuMCwxOTkuNCBaIi8+PHBhdGggZD0iTTIyNi4wLDE5NS4wIFEyNTguOSwxODMuOCAyOTEuOCwyMTQuNiBRMjU4LjksMjE5LjggMjI2LjAsMjE5LjAgWiIvPjwvZz4KPHBhdGggZD0iTTE4MC4wMCw5Ni4wMCBMMTk4LjgxLDE1MC4xMSBMMjU2LjA4LDE1MS4yOCBMMjEwLjQzLDE4NS44OSBMMjI3LjAyLDI0MC43MiBMMTgwLjAwLDIwOC4wMCBMMTMyLjk4LDI0MC43MiBMMTQ5LjU3LDE4NS44OSBMMTAzLjkyLDE1MS4yOCBMMTYxLjE5LDE1MC4xMSBaIiBmaWxsPSIjQzlBNjRBIiBzdHJva2U9IiMyNjM4NUYiIHN0cm9rZS13aWR0aD0iMTAiIHBhaW50LW9yZGVyPSJzdHJva2UiLz4KPC9zdmc+Cg==",
@@ -55402,8 +55402,12 @@ function isRouteOurs({ route, meta }, written) {
 const isHourOurs = ({ meta }, written, startsS) => (written?.start?.startS === undefined ? meta?.source === 'generated' && !meta.touched
   : Math.abs(startsS - written.start.startS) <= SAME.seconds);
 
-/** On the airfield or the deck that the draw gave it, whatever its stands, or beside the same pad. */
+/**
+ * On the airfield or the deck that the draw gave it, whatever its stands, or beside the same pad. A flight that no draw placed stands where
+ * its author put it, be it in a file of his or by hand here.
+ */
 const isStartOurs = ({ route: [start], meta }, written) => {
+  if (meta?.source !== 'generated') return false;
   if (!meta.touched) return true;
   const { airbaseId, padId } = written?.start ?? {};
   if (padId !== undefined) return start.padUnitId === padId;
@@ -93125,7 +93129,7 @@ const placesOfScripts = (state, tables) => sentencesOf(state, tables).filter(({ 
 /** What the players of the training must not read. */
 function namesOf(state, drawn) {
   const { summary } = state.meta.generator;
-  const sites = drawn.map((g) => g.meta.site).filter(Boolean);
+  const sites = drawn.map((g) => g.meta?.site).filter(Boolean);
   const units = drawn.flatMap((g) => g.units.map((u) => u.name));
   return [...new Set([...drawn.map((g) => g.name), ...units, ...sites, ...(summary?.signals ?? []).map((s) => s.site)])].filter(Boolean);
 }
@@ -93649,6 +93653,11 @@ const trainingOutput = {
 };
 
 function openTraining(app) {
+  try {
+    keepsOf(app);
+  } catch (error) {
+    return sayBroken(error);
+  }
   const wanted = { around: 'twin', easier: false };
   const body = el('div', { class: 'mg-finish' }), said = el('div', { role: 'status' });
   const change = changes => {
@@ -93666,6 +93675,12 @@ function openTraining(app) {
   render();
   const { close } = openWindow({ title: t('training.title'), body: [body],
     actions: [button({ label: t('kit.close'), onClick: () => close() }), give] });
+}
+
+/** An error of the page, and not of who asked: a button that does nothing, without a word, helps nobody. */
+function sayBroken(error) {
+  console.error(error);
+  message(t('order.broke'), { kind: 'error' });
 }
 
 /** What the trainings of a mission keep and leave, worked out once for each state of it. */
@@ -93731,10 +93746,8 @@ async function giveTraining(app, wanted) {
     const metres = distance(state.meta.generator.summary.objective, app.store.state.meta.generator.summary.objective);
     return { told: t('training.given', { name, distance: distanceText(metres) }), refused };
   } catch (error) {
-    if (typeof error.code !== 'string') {
-      console.error(error);
-      message(t('order.broke'), { kind: 'error' });
-    } else if (error.isOfDraw) message(drawnText(error), { kind: 'error' });
+    if (typeof error.code !== 'string') sayBroken(error);
+    else if (error.isOfDraw) message(drawnText(error), { kind: 'error' });
     else sayRefusal(error);
     return null;
   }
@@ -93752,7 +93765,7 @@ function trainingToGive(app, { around, easier, random = chance }) {
   if (!written.ok) throw Object.assign(new Error(written.error.code), written.error);
   return { state: written.state, refused: made.refused };
 }
-return { trainingOutput, keepsOf, trainingFields, givenLines, giveTraining, trainingToGive };
+return { trainingOutput, sayBroken, keepsOf, trainingFields, givenLines, giveTraining, trainingToGive };
 })();
 
 /* src/ui/panels/order_training.js */
@@ -94016,7 +94029,7 @@ const { batchOf } = $src_ui_panels_batch;
 const { watchDraw } = $src_ui_panels_drawn;
 const { freshMission } = $src_ui_panels_fresh;
 const { orderForm } = $src_ui_panels_order_form;
-const { giveTraining } = $src_ui_training;
+const { giveTraining, sayBroken } = $src_ui_training;
 const { noteTypes, noteUsual, withUsual } = $src_ui_panels_usual;
 /** « Generate… »: when the generator draws, and what its draw does to the mission. The form is in order_form.js. */
 
@@ -94074,16 +94087,16 @@ function createGenerator(app, terrain) {
     noteUsual(before, { ...before, ...changes });
     refresh();
   };
-  const open = () => {
+  const open = () => attempt(() => {
     [isOpen, training] = [true, null];
     if (app.store) order = orderFor(app.store.state, order);
     app.session?.selection.set(null);
     refresh();
-  };
-  const ask = changes => {
+  });
+  const ask = changes => attempt(() => {
     training = changes && { around: 'twin', easier: false, ...training, made: undefined, ...changes };
     refresh();
-  };
+  });
   const train = async () => {
     const made = await giveTraining(app, training);
     if (made && training) ask({ made });
@@ -94123,9 +94136,9 @@ function createGenerator(app, terrain) {
     return phase === 'reading' ? t('order.reading') : t('order.waiting', { percent: total ? Math.floor(received / total * 100) : 0 });
   };
   function whenReady(run) {
-    if (hasGround(app.terrain)) return run();
+    if (hasGround(app.terrain)) return attempt(run);
     if (whyNot()) return message(whyNot(), { kind: 'error' });
-    wish = run;
+    wish = () => attempt(run);
     refresh();
   }
   terrain.onStatus(({ phase, theatre: its }) => {
@@ -94139,8 +94152,27 @@ function createGenerator(app, terrain) {
 
   // ---- drawing
 
+  /**
+   * Whole, or not at all. What breaks on the way, be it once the mission was drawn, is said in a sentence, and the mission and the form are
+   * as they were.
+   */
+  function attempt(run) {
+    const { store } = app, before = store?.state, form = { order, isOpen, training, draws };
+    try {
+      run();
+    } catch (error) {
+      try {
+        putBack(app, store, before);
+        ({ order, isOpen, training, draws } = form);
+        refresh();
+      } finally {
+        sayBroken(error);
+      }
+    }
+  }
+
   function generate(asked, tries) {
-    const chooseAgain = keepChosen(app), say = watchDraw(app), why = placed(app, asked, tries);
+    const chooseAgain = keepChosen(app), say = watchDraw(app), why = place(app, asked, tries);
     if (why) return message(why, { kind: 'error' });
     chooseAgain();
     say({ isBrief: Boolean(tries) });
@@ -94229,14 +94261,10 @@ function keepChosen({ store, session }) {
 
 // ---- on a blank mission if there is none, one step of undo; the draw has tried itself what it gives
 
-/** What breaks on the way is said too: a button that does nothing, without a word, helps nobody. */
-function placed(...asked) {
-  try {
-    return place(...asked);
-  } catch (error) {
-    console.error(error);
-    return t('order.broke');
-  }
+/** The mission that was open before a draw broke, as it was; none, when the draw was to make the first one. */
+function putBack(app, store, before) {
+  if (app.store !== store) app.closeMission();
+  else while (store?.canUndo && store.state !== before) store.undo();
 }
 
 /** @returns {string} why nothing was placed, or '' */
