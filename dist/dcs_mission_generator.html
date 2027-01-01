@@ -55407,7 +55407,7 @@ function createGround(terrain, { airfields, helicopterBases, standing, keptSites
     && !isNearRail(terrain, unit, Math.max(RAIL_CLEARANCE_M, roadGapOf(unit)));
 
   return {
-    /** May these units stand here: this ground, its neighbours, no railway, no road, no line by a pad? The roads come last, they are slow */
+    /** May these units stand here: the ground, the neighbours, no rail, no road, no line by a pad? The roads come last: they are slow */
     holds: (units) => units.every(isFree) && !units.some((u) => terrain.roads.nearest(u, roadGapOf(u))),
 
     /** No neighbour close to this point, whatever the ground. */
