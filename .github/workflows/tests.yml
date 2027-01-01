@@ -68,6 +68,21 @@ jobs:
       - name: Generator tests on the Persian Gulf (Node)
         run: MG_THEATRE=PersianGulf node --test 'tests/node/engine/*.test.js'
 
+  node-nevada:
+    name: Generator tests on Nevada (Node)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # what cannot be asked there says so and is skipped: everything that wants a sea
+      - name: Generator tests on Nevada (Node)
+        run: MG_THEATRE=Nevada node --test 'tests/node/engine/*.test.js'
+
   build:
     name: Build and tests without the browser
     runs-on: ubuntu-24.04

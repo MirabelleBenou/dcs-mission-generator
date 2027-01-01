@@ -94,7 +94,9 @@ test('a hidden site is not shown by the route of a flight that kept it as its ta
   assert.ok(seen > 2);
 });
 
-test('an airfield given to the enemy too far from a flight that stays costs a sentence, and not the mission', () => {
+/** Nevada is 450 km from one end to the other: its planes reach the middle of it from any airfield, and none is too far. */
+const isWide = { skip: THEATRE === 'Nevada' && 'every airfield of Nevada is within reach' };
+test('an airfield given to the enemy too far from a flight that stays costs a sentence, and not the mission', isWide, () => {
   let said = 0;
   // where a front line parts the sides, the objective is beyond it all the same, and only the airfield is told
   const code = tables.theatres.theatres[THEATRE].front ? 'AIRFIELDS_ACROSS_THE_LINE' : 'ENEMY_BASES_TOO_FAR';

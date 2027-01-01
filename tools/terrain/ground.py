@@ -140,6 +140,16 @@ def classify(fine, free_share=FREE_SHARE):
     return out
 
 
+def far_from(airfields, grid, metres):
+    """The cells further than this from all the airfields: what has the colour of the concrete there is a rock, or a dry lake."""
+    out = np.ones((grid.rows, grid.columns), bool)
+    x = (grid.north - (np.arange(grid.rows) + 0.5) * CELL_M)[:, None]
+    y = (grid.west + (np.arange(grid.columns) + 0.5) * CELL_M)[None]
+    for a in airfields:
+        out &= np.hypot(x - a['x'], y - a['z']) > metres
+    return out
+
+
 def sea_cells(cover, grid):
     """The cells of the grid that a cover says wholly under water; the cover is that of zoom 11, not cut by --besides."""
     out = np.empty((grid.rows, grid.columns), bool)
@@ -151,11 +161,13 @@ def sea_cells(cover, grid):
     return out
 
 
-def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE, sea=None):
-    """The class of every cell of the grid; `sea`, the cells that are wholly under water, from sea_cells."""
+def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE, sea=None, concrete_m=None):
+    """The class of every cell of the grid; `sea`, the cells that are wholly under water, from sea_cells; `concrete_m`, how far from an
+    airfield what has the colour of the concrete is some."""
     drawn = [(FOREST, polygon_edges(layers, 'forets', theatre)), (TOWN, polygon_edges(layers, 'agglomerations', theatre)),
              (WATER, polygon_edges(layers, 'eau', theatre))]
     fields = airfield_edges(airfields)
+    far = far_from(airfields, grid, concrete_m) if concrete_m else None
     out = np.empty((grid.rows, grid.columns), np.uint8)
     for row in range(0, grid.rows, BAND):
         rows = min(BAND, grid.rows - row)
@@ -164,6 +176,8 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_s
             fine[fill(edges, grid, row * FINE, rows * FINE)] = value
         for cover in covers:
             add_cover(fine, grid, row * FINE, cover)
+        if far is not None:
+            fine[(fine == AIRFIELD) & np.kron(far[row:row + rows], np.ones((FINE, FINE), bool))] = FREE
         fine[fill(fields, grid, row * FINE, rows * FINE)] = AIRFIELD
         out[row:row + rows] = classify(fine, free_share)
     for first in range(0, len(buildings), MANY):
@@ -188,6 +202,8 @@ def main():
     p.add_argument('--cover', nargs='*', default=[], help='the woods and the villages of the tiles, one a zone, from extract_cover.py')
     p.add_argument('--sea', help='the cover of zoom 11, whole: no cell that it says wholly under water is left free')
     p.add_argument('--free-share', type=float, default=FREE_SHARE, help='share of a cell that must be bare for it to be free')
+    p.add_argument('--concrete-within', type=int, metavar='METRES',
+                   help='further from all the airfields, what has the colour of the concrete is bare ground')
     a = p.parse_args()
     with open(a.airfields, encoding='utf-8') as f:
         airfields = json.load(f)
@@ -195,7 +211,7 @@ def main():
     sea = sea_cells(read_cover(a.sea)[0], grid_of(a)) if a.sea else None
     covers = [read_cover(path) for path in a.cover]
     cells = ground(a.theatre, grid_of(a), a.layers, airfields['airdromes'], read_taxiways(a.taxiways) if a.taxiways else [],
-                   np.load(a.buildings)['buildings'], [cover for cover, _ in covers], a.free_share, sea)
+                   np.load(a.buildings)['buildings'], [cover for cover, _ in covers], a.free_share, sea, a.concrete_within)
     data, meta = pack_grid(cells, grid_of(a))
     sources = [edition_of(a.layers), airfields['source'], *(['DCS World taxiway files (.rn5)'] if a.taxiways else []),
                *dict.fromkeys(s for _, s in covers)]

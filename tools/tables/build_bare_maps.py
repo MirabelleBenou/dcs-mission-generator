@@ -38,7 +38,7 @@ NOTE = (
 
 # the class of pydcs, by the name that a mission file gives to the map
 MAPS = {
-    'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola', 'MarianaIslands': 'MarianaIslands', 'Nevada': 'Nevada',
+    'Afghanistan': 'Afghanistan', 'Falklands': 'Falklands', 'Kola': 'Kola', 'MarianaIslands': 'MarianaIslands',
     'Normandy': 'Normandy', 'SinaiMap': 'Sinai', 'TheChannel': 'TheChannel',
 }
 # those of dcs-retribution/pydcs

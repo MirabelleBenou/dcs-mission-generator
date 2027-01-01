@@ -7,7 +7,7 @@ import { deckTakes, shipInfo } from '../../../src/core/hulls.js';
 import { groups } from '../../../src/core/views.js';
 import { fleetsOf, othersOf, whyOther } from '../../../src/engine/fleet.js';
 import { blank, orderWith, play, tables } from './mission_kit.js';
-import { terrain } from './theatre.js';
+import { seaTest, terrain } from './theatre.js';
 
 const categoryOf = (type) => (tables.aircraft.types[type].helicopter ? 'helicopter' : 'plane');
 const offered = (setting, type) => othersOf(setting, { type, category: categoryOf(type) }, tables);
@@ -69,7 +69,7 @@ for (const side of ['blue', 'red']) {
   });
 }
 
-test('a ship of the other side goes by the joint force, and it is said; that of an ally does not', () => {
+seaTest('a ship of the other side goes by the joint force, and it is said; that of an ally does not', () => {
   const kuznetsov = drawn('Mi-24P', 'east-carrier-group', { side: 'blue' }), codes = kuznetsov.result.refused.map(({ code }) => code);
   assert.ok(codes.includes('SHIP_OF_OTHER_SIDE') && codes.includes('SHIP_OF_OTHER_YEARS'), `${codes}`);
   assert.equal(groups(kuznetsov.after).find(({ category }) => category === 'ship').country, 'CJTF Blue');

@@ -20,6 +20,8 @@ const FLIGHTS = {
   planes: [{ type: 'F-16C_50', count: 2 }],
   both: [HINDS, { type: 'F-4E-45MC', count: 2 }],
 };
+/** Nobody leaves from an airfield that the objective is so near to, and helicopters from none of those at less than 15 km. */
+const TOO_NEAR_KM = { helicopters: 15, planes: 5, both: 15 };
 /** The longest way of a flight, from the middle of its airfield, by the numbers of the user: 35 minutes at 180 km/h in an hour. */
 const MOST_KM = {
   'Mi-24P': { 60: 105, 90: 195, 120: 220 }, 'F-16C_50': { 60: 421, 90: 700, 120: 700 }, 'F-4E-45MC': { 60: 397, 90: 700, 120: 700 },
@@ -65,12 +67,13 @@ test('no way is longer than the session allows, unless both its ends were asked:
       assert.equal(isChecked(after, syria), isSaid(result), `the check and the draw differ: ${JSON.stringify(order)}`);
       if (isSaid(result) && asks === 'both') continue;
       if (isSaid(result)) {
-        // at the edge of the map, no airfield is near enough to the objective, but the one that is attacked; or nothing to the one asked
+        // at the edge of the map, no airfield is near enough to the objective, but the one that is attacked, or one so close to it that
+        // nobody leaves from there; or nothing to the one asked
         const { objective } = result.summary;
         // where a front line parts the sides, the airfields beyond it are nobody's to leave from
         const sides = airbaseSides(after), isOpen = (a) => !tables.theatres.theatres[after.theatre].front || sides[a.id] === side;
         const nearestKm = Math.min(...syria.airfields.filter((a) => a.runways.length && isOpen(a)).map((a) => metres(a, objective) / 1000)
-          .filter((km) => km > 5));
+          .filter((km) => km > TOO_NEAR_KM[kind]));
         const isAlone = place ? nearestKm > MOST_KM[flights[0].type][sessionMin] * 0.4 : asks === 'base';
         assert.ok(isAlone, `${Math.round(nearestKm)} km: ${JSON.stringify(order)}`);
         kept.said++;

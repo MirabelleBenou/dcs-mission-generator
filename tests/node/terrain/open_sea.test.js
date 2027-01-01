@@ -32,8 +32,8 @@ async function both(theatre) {
   return known.get(theatre);
 }
 
-test('every map with a terrain file has its open sea', () => {
-  assert.deepEqual(Object.keys(seas).sort(), Object.keys(index).sort());
+test('every map with a terrain file has its open sea, but Nevada, that has no coast', () => {
+  assert.deepEqual([...Object.keys(seas), 'Nevada'].sort(), Object.keys(index).sort());
   assert.ok(Object.keys(seas).every((theatre) => !Object.hasOwn(tables.bareMaps.maps, theatre)));
 });
 

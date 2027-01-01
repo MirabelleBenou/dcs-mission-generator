@@ -7,9 +7,9 @@ from user import ANY_ORIGIN
 
 OFFERED, LIST = '#theatre option', '[aria-controls=tbm-list-theatre]'
 # those that can be taken: the maps with their ground, then the others (test_bare_maps.py)
-ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Normandy', 'TheChannel', 'Nevada', 'MarianaIslands', 'MarianaIslandsWWII',
+ALL = ['Caucasus', 'GermanyCW', 'Syria', 'PersianGulf', 'Nevada', 'Normandy', 'TheChannel', 'MarianaIslands', 'MarianaIslandsWWII',
        'Kola', 'SinaiMap', 'Iraq', 'Afghanistan', 'Falklands']
-NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
+NAMES = {'Caucasus': 'Caucase', 'GermanyCW': 'Allemagne', 'Nevada': 'Nevada', 'PersianGulf': 'Golfe Persique', 'Syria': 'Syrie'}
 
 
 def any_terrain(route):
@@ -46,6 +46,20 @@ def test_a_mission_is_drawn_on_the_map_that_the_bar_shows(online):
     assert offered(page) == ALL, 'the choice comes back'
     shown = page.evaluate('[RPMM.state().theatre, document.getElementById("theatre").value]')
     assert shown == ['GermanyCW'] * 2, 'the map stays where it was'
+
+
+def test_a_relief_read_on_contour_lines_is_said_under_the_name_of_the_map_and_at_a_close_support(online):
+    mission = online(terrain=any_terrain).with_terrain()
+    said = mission.page.locator('.mg-status', has_text=mission.text('terrain.drawnHeights'))
+    assert said.count() == 0, 'not on Syria'
+    go_to(mission, 'Nevada')
+    said.wait_for()
+    mission.start('generate')
+    mission.field('order.genre=support').click()
+    mission.order('SIGHT-1')
+    mission.page.locator('[name=generate]:visible').click()
+    mission.page.wait_for_function('missionGenerator.store')
+    assert 'MAY_NOT_SEE' in mission.page.evaluate('missionGenerator.store.state.meta.generator.refused.map(one => one.code)')
 
 
 def test_an_empty_map_is_that_of_the_bar_on_a_phone_too(online):

@@ -24,7 +24,6 @@ const KNOWN = {
   Falklands: [26, 277, 'Mount Pleasant', -51.820679, -58.457737],
   Kola: [37, 1161, 'Bodo', 67.269203, 14.365363],
   MarianaIslands: [8, 264, 'Andersen AFB', 13.581703, 144.931052],
-  Nevada: [17, 632, 'Nellis', 36.235224, -115.033001],
   Normandy: [89, 3434, 'Carpiquet', 49.175126, -0.454461],
   SinaiMap: [55, 3383, 'Cairo International Airport', 30.108988, 31.43482],
   TheChannel: [12, 572, 'Manston', 51.34198, 1.346141],
@@ -82,7 +81,7 @@ test('the open sea takes ships and refuses the rest, the land does the opposite,
       assert.deepEqual(whys, expected[ground], `${theatre}, ${ground}`);
     }
   }
-  for (const theatre of ['Nevada', 'Afghanistan']) assert.equal(terrainOf(theatre).ground({ x: 0, y: 0 }), 'land', 'no coast there');
+  assert.equal(terrainOf('Afghanistan').ground({ x: 0, y: 0 }), 'land', 'no coast there');
   assert.equal(terrainOf('Kola').ground({ x: 5e6, y: 5e6 }), 'unknown', 'nothing is refused far away');
 });
 

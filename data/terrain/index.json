@@ -9,6 +9,11 @@
     "file": "GermanyCW-4fcb8f3897da.mgt",
     "sha256": "4fcb8f3897da434252d525cf6df3da30a94fd74a1e48230993667a0ce68a57b0"
   },
+  "Nevada": {
+    "bytes": 3587084,
+    "file": "Nevada-378511093427.mgt",
+    "sha256": "3785110934273c8ce176552d7549a6be9570a38007463ec5555d89ebf9a8762a"
+  },
   "PersianGulf": {
     "bytes": 6064294,
     "file": "PersianGulf-766428f95ec5.mgt",

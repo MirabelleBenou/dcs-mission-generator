@@ -1,5 +1,6 @@
 /** The form of « Generate… »: the order given to the generator. The mission comes first; everything has a value to start from. */
 import { GENRES } from '../../engine/genres.js';
+import { FIRST_YEAR } from '../../engine/order.js';
 import { clock, groups } from '../../core/views.js';
 import { isTown } from '../../export/picture.js';
 import { el, icon } from '../dom.js';
@@ -69,19 +70,30 @@ const trainingPart = (app, order, change, training) => section({ id: 'order.miss
 /** The usual lengths, and the one of the order when it is another: an event may give any. */
 const sessionsWith = own => [...new Set([...SESSIONS, own])].sort((a, b) => a - b);
 
+/** Another day for the mission: refused in words, or the flights are cast again for its year. */
+function moveTo(app, order, change, date) {
+  const refused = app.store ? tryTo(app, 'set_date_time', { date }, 'op.date') : '';
+  if (!refused) change(withCast(app.store?.state, order, { date, period: periodOfDate(date) }));
+  return refused;
+}
+
 /** The day of the mission, ahead of all: its year chooses the equipment. With a mission open, it is its own, as under « Réglages ». */
 function dateChoice(app, order, change) {
   const control = el('input', { type: 'date', name: 'order.date', required: true });
   control.value = dateFor(app.store?.state, order.period, order.date);
   const cell = field({ label: t('order.date'), control });
-  const give = date => {
-    const refused = app.store ? tryTo(app, 'set_date_time', { date }, 'op.date') : '';
-    if (!refused) change(withCast(app.store?.state, order, { date, period: periodOfDate(date) }));
-    return refused;
-  };
-  whenTyped(control, isWhole => cell.refuse(isWhole && control.value ? give(control.value)
+  whenTyped(control, isWhole => cell.refuse(isWhole && control.value ? moveTo(app, order, change, control.value)
     : t(isWhole ? 'settings.empty' : 'settings.incomplete')));
   return cell;
+}
+
+/** A mission dated before anything that the generator can field: the year that it starts from is one touch away. */
+function tooEarly(app, order, change) {
+  const [year, ...day] = dateFor(app.store?.state, order.period, order.date).split('-'), first = { first: FIRST_YEAR };
+  if (Number(year) >= FIRST_YEAR) return null;
+  const move = () => moveTo(app, order, change, `${FIRST_YEAR}-${day.join('-').replace('02-29', '02-28')}`);
+  return el('div', {}, notice({ title: t('order.tooEarly', { year }), text: t('order.tooEarly.text', first) }),
+    el('div', { class: 'mg-row' }, button({ label: t('order.tooEarly.move', first), name: 'order.tooEarly', onClick: move })));
 }
 
 function missionPart(app, order, change, training) {
@@ -93,6 +105,7 @@ function missionPart(app, order, change, training) {
   const summary = [t(`genre.${genre}`), sideName(side).toLowerCase(), t(`period.${period}`).toLowerCase(), `${sessionMin} min`];
   return section({ id: 'order.mission', title: t('order.mission'), summary: summary.join(', '), body: [
     dateChoice(app, order, change),
+    tooEarly(app, order, change),
     genreChoice(app, order, set, training),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
     choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),

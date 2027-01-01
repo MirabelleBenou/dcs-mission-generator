@@ -1,5 +1,6 @@
 /** A real map, opened once for all the tests that need it: Syria, or the theatre that MG_THEATRE names. What they ask holds on any. */
 import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
 import { standsFor } from '../../../src/core/stands.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
 import { THEATRE, blank, tables } from './mission_kit.js';
@@ -17,8 +18,12 @@ export const { far, theirs, ours } = {
   Syria: { far: { x: 41234, y: 398765 }, theirs: 'Hama', ours: 'Bassel Al-Assad' },
   GermanyCW: { far: { x: -160000, y: -270000 }, theirs: 'Hasselfelde', ours: 'Fulda' },
   PersianGulf: { far: { x: -300000, y: -60000 }, theirs: 'Al Ain Intl', ours: 'Al Minhad AFB' },
+  Nevada: { far: { x: -150000, y: 60000 }, theirs: 'Groom Lake', ours: 'Creech' },
   Caucasus: { far: { x: 60000, y: 900000 }, theirs: 'Sukhumi-Babushara', ours: 'Senaki-Kolkhi' },
 }[THEATRE];
+
+/** What has to have a sea cannot be asked of a map that has none: the test says so, and is skipped. */
+export const seaTest = (name, run) => test(name, { skip: THEATRE === 'Nevada' && `${THEATRE} has no sea` }, run);
 
 /** The same map, with its airfields changed one by one: for what they all have on one map, and only some on another. */
 export function withAirfields(change) {
