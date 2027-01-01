@@ -1516,6 +1516,8 @@
  "route.refuel": "Go by the tanker",
  "route.refuel.off": "{tanker} can serve it: {length} more. The hours follow.",
  "route.refuel.on": "It refuels from {tanker}, from point AAR to point AAR-2: the way between them is the time counted for it.",
+ "route.refuel.met": "The tanker passes point AAR as the flight comes to it.",
+ "route.refuel.chased": "The tanker will be elsewhere on its circuit when the flight comes: in DCS, joining it and coming back took 10 to 16 min more than these hours.",
  "route.refuel.gone": "The tanker is no longer there.",
 
  "pace.OffRoad": "Off road",
@@ -2425,6 +2427,7 @@
  "load.others": "Other loadouts",
  "load.none": "No ready loadout for this aircraft: choose station by station.",
  "load.from": "from {year}",
+ "load.notAboard": "DCS counted no {weapon} aboard this {type} when we tried it",
  "load.unarmed.text": "no weapon, the stations stay empty",
  "load.role.strike": "strike",
  "load.role.cas": "close support",

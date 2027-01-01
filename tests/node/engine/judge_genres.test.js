@@ -1,6 +1,7 @@
 /** The judge of the genres must see what is wrong too. Each case spoils a good mission in one way. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { runOperation } from '../../../src/core/ops/registry.js';
 import { flatland } from './flatland.js';
 import { judgeGenre } from './judge_genres.js';
 import { apply, inSlot, named, orderWith, play, tables } from './mission_kit.js';
@@ -41,7 +42,7 @@ test('what is won, and with what', () => {
   says(verdict({ noted: { success: { ...success, friendsId: 999 } } }), 'S1 nobody to help');
 });
 
-test('close support: too far, behind a hill, too weak, too late, or without its smoke', () => {
+test('close support: too far, behind a hill, too weak, awake too soon or too late, or without its smoke', () => {
   const { verdict, moved, find, rerouted, after } = goodOne('support', { seed: 'S1' });
   const [foe, ours] = [find('OBJ-01'), find('FRD-01')];
   const [comes, waits] = foe.route.length > 1 ? [foe, ours] : [ours, foe];
@@ -53,8 +54,17 @@ test('close support: too far, behind a hill, too weak, too late, or without its 
   const fewer = (group) => apply(after, [{ op: 'delete_objects', input: {
     refs: group.units.slice(2).map(({ id }) => ({ kind: 'unit', id })), evenIfReferenced: true } }], ANYWHERE);
   says(verdict({ state: fewer(foe) }), 'S4 not a stronger enemy');
-  says(verdict({ state: fewer(ours) }), 'S5 gone before ten minutes');
-  says(verdict({ state: rerouted(comes, (p) => ({ ...p, speedKmh: 90 })) }), 'S6 the players miss the fight');
+  const { sentences } = runOperation({ state: after, terrain: null, tables }, 'list_triggers', {});
+  const sentenceId = sentences.find(({ recipe }) => recipe === 'fightWaits').id;
+  says(verdict({ state: apply(after, [{ op: 'delete_trigger', input: { sentenceId } }], ANYWHERE) }), 'S5 they do not wait');
+  const wakesAt = (distanceM) => apply(after, [{ op: 'set_trigger', input: { sentenceId, values: { distanceM } } }], ANYWHERE);
+  says(verdict({ state: wakesAt(90000) }), 'S6 awake from the start');
+  says(verdict({ state: wakesAt(40000) }), 'S6 another hour is told');
+  const [near, contact] = [comes.route[1], after.meta.generator.summary.contact];
+  const beside = apply(after, [{ op: 'move_objects', input: { refs: [{ kind: 'group', id: comes.id }], to: { x: near.x, y: near.y } } }], ANYWHERE);
+  says(verdict({ state: beside }), 'S6 in range from the start');
+  says(verdict({ state: rerouted(comes, (p) => ({ ...p, speedKmh: 90 })) }), 'S6 no time');
+  says(verdict({ state: rerouted(comes, (p) => ({ ...p, speedKmh: 2 })), noted: { contact: { ...contact, atS: 9000 } } }), 'S6 the players miss');
   says(verdict({ state: apply(after, [{ op: 'delete_trigger', input: { sentenceId: 1 } }], ANYWHERE) }), 'S8 smoke');
 });
 

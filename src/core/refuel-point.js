@@ -3,7 +3,10 @@
  * end, to which the two fly together. The way between them is the time that it takes.
  */
 import { distance, pathLength } from './geo.js';
+import { KMH } from './kinds.js';
 import { fitOf, outOfReach } from './refuelling.js';
+import { startUpMinOf } from './session.js';
+import { leftFrom } from './starts.js';
 import { circuitOf, supportKind, supports } from './support.js';
 import { teamOf } from './team.js';
 import { groups, tasksAt } from './views.js';
@@ -12,6 +15,12 @@ import { groups, tasksAt } from './views.js';
 export const REFUEL_POINTS = ['AAR', 'AAR-2'];
 /** Further than this from its circuit, a point is not that of a tanker. */
 const AT_CIRCUIT_M = 3000;
+
+/** What DCS takes to turn round at an end of a circuit, in seconds: an E-3A and three tankers, on 1 January 2027, whatever their speed. */
+export const TURN_S = 123;
+/** This near, in seconds, a flight finds the tanker there: it has no more than a few kilometres to make up. */
+const MET_WITHIN_S = 90;
+const COLD = ['parkingCold', 'groundCold'];
 
 /** The place in its route of the point where a flight is told to take fuel, or -1. */
 export const refuelIndex = (state, { id, category, route }) => (category !== 'plane' ? -1 : route.findIndex((point, index) => (
@@ -26,6 +35,51 @@ export function tankerOf(state, flight) {
     const circuit = group.id !== flight.id && supportKind(state, group) === 'tanker' && circuitOf(state, group);
     return circuit && (isAt(circuit.from) || isAt(circuit.to));
   }) ?? null;
+}
+
+/**
+ * When a tanker passes the end of its circuit where a flight joins it, and when that flight is there, all in seconds from the start of the
+ * mission. Null for a flight that takes fuel nowhere, and for a tanker that turns in a circle or that waits to be called.
+ * @param {{ state: object, terrain?: object | null }} ctx
+ * @returns {{ comesS: number, firstS: number, lapS: number, startS: number } | null}  `comesS`: the flight, its engines counted; `firstS`:
+ *   the tanker for the first time, since its own start at `startS`; `lapS`: its round
+ */
+export function meetingAt({ state, terrain = null }, flight, tanker) {
+  const circuit = circuitOf(state, tanker),
+    index = refuelIndex(state, flight),
+    [start, first] = flight.route;
+  if (!circuit?.to || circuit.pattern !== 'raceTrack' || index < 0 || tanker.lateActivation) return null;
+  const perS = circuit.speedKmh / KMH,
+    legS = circuit.lengthM / perS,
+    isAtEnd = distance(flight.route[index], circuit.to) < distance(flight.route[index], circuit.from);
+  const engines = COLD.includes(start.type)
+    ? startUpMinOf({ category: flight.category, type: flight.units[0].type, count: flight.units.length }, leftFrom({ state, terrain }, start)) * 60
+    : 0;
+  const leavesS = first.timeLocked ? Math.max(start.etaS, first.etaS - (distance(start, first) / Math.max(1, first.speedKmh)) * KMH) : start.etaS,
+    lackS = Math.max(0, start.etaS + engines - leavesS);
+  return {
+    comesS: flight.route[index].etaS + lackS,
+    firstS: distance(tanker.route[0], circuit.from) / perS + (isAtEnd ? legS + TURN_S : 0),
+    lapS: 2 * (legS + TURN_S),
+    startS: tanker.route[0].etaS,
+  };
+}
+
+/** Is the tanker at the point where a flight joins it as this one comes? Null when nothing tells. */
+export function isMetThere(ctx, flight) {
+  const tanker = tankerOf(ctx.state, flight),
+    meeting = tanker && meetingAt(ctx, flight, tanker);
+  if (!meeting) return null;
+  const { comesS, firstS, lapS, startS } = meeting,
+    sinceS = comesS - startS - firstS,
+    offS = ((sinceS % lapS) + lapS) % lapS;
+  return sinceS > -MET_WITHIN_S && Math.min(offS, lapS - offS) <= MET_WITHIN_S;
+}
+
+/** The hour at which a tanker starts to be at the end of its circuit as a flight comes: less than a round after the mission does. */
+export function startToMeet({ comesS, firstS, lapS }) {
+  const sinceS = comesS - firstS;
+  return sinceS < 0 ? 0 : Math.round(sinceS % lapS);
 }
 
 /** How far along its way a flight takes fuel from a tanker that is there, or null when it takes none. */

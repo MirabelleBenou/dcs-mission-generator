@@ -1516,6 +1516,8 @@
  "route.refuel": "Passer au ravitailleur",
  "route.refuel.off": "{tanker} peut le servir : {length} de plus. Les heures suivent.",
  "route.refuel.on": "Il se ravitaille auprès de {tanker}, du point AAR au point AAR-2 : le trajet entre les deux est le temps compté pour le plein.",
+ "route.refuel.met": "Le ravitailleur passe au point AAR quand le vol y arrive.",
+ "route.refuel.chased": "Le ravitailleur sera ailleurs sur son circuit quand le vol arrivera : dans DCS, le rejoindre puis revenir a pris 10 à 16 min de plus que ces heures.",
  "route.refuel.gone": "Le ravitailleur n’est plus à cet endroit.",
 
  "pace.OffRoad": "Hors route",
@@ -2425,6 +2427,7 @@
  "load.others": "Autres emports",
  "load.none": "Pas d’emport tout fait pour cet appareil : choisissez pylône par pylône.",
  "load.from": "à partir de {year}",
+ "load.notAboard": "DCS n’a compté aucun {weapon} à bord de ce {type} dans notre essai",
  "load.unarmed.text": "aucune arme, les pylônes restent vides",
  "load.role.strike": "frappe",
  "load.role.cas": "appui",

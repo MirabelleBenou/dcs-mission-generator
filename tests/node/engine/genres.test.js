@@ -6,7 +6,7 @@ import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { sees } from '../../../src/engine/heights.js';
-import { holdsMin, strengthOf } from '../../../src/engine/strength.js';
+import { opensAtM, reachM, standsAgainst, strengthOf } from '../../../src/engine/strength.js';
 import { flatland } from './flatland.js';
 import { EVERYTHING, apply, blank, contents, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 
@@ -35,13 +35,16 @@ test('each genre has its own objectives: a bridge is no close support, and a gen
   assert.equal(refusal(genreOf('intercept')).code, 'GENRE_NOT_YET');
 });
 
+/** Before the missiles that tanks fire, ours may go to theirs. */
+const OF_1970 = { date: '1970-06-15' };
+
 test('close support: the enemy comes to ours or ours go to it, and the smoke marks the one that does not move', () => {
-  const stances = seeds(12).map((seed) => {
-    const { result: { summary: { contact, success } }, after } = play(genreOf('support', { seed }), flatland);
+  const stances = seeds(12).flatMap((seed) => [{ seed }, { seed, ...OF_1970 }]).map((changes) => {
+    const { result: { summary: { contact, success } }, after } = play(genreOf('support', changes), flatland);
     const [foe, ours] = [named(after, 'OBJ-01'), named(after, 'FRD-01')];
     const [comes, waits] = contact.stance === 'holds' ? [foe, ours] : [ours, foe];
     assert.ok(comes.route.length > 1 && waits.route.length < 2, contact.stance);
-    const [{ values }] = smokeIn(after);
+    const [{ values }] = smokeIn(after).filter(({ recipe }) => recipe === 'radioCommand');
     assert.deepEqual([values.at.id, values.colour], [waits.id, waits === ours ? 'green' : 'red']);
     assert.equal(success.code, 'FRIENDS_HOLD');
     assert.deepEqual([after.meta.generator.summary.success.groupId, after.meta.generator.summary.success.friendsId], [foe.id, ours.id]);
@@ -50,13 +53,51 @@ test('close support: the enemy comes to ours or ours go to it, and the smoke mar
   assert.deepEqual([...new Set(stances)].sort(), ['advances', 'holds']);
 });
 
-test('close support: the fight begins five minutes before the players come, and nobody waits for it on the ground', () => {
+test('close support: the first shot comes two minutes after the players, and nobody waits for it on the ground', () => {
   seeds(8).forEach((seed) => {
     const { result: { summary: { contact, flights: [flight], startUpMin } } } = play(genreOf('support', { seed }), flatland);
-    const lead = (flight.overS - contact.atS) / 60;
-    assert.ok(lead >= 5 && lead < 9, `${lead} min`);
-    assert.ok(flight.overS / 60 < startUpMin + flight.minutes / 2 + 7, 'half of its route, the engines, and a few minutes');
+    const after = (contact.atS - flight.overS) / 60;
+    assert.ok(after > 1 && after < 4, `${after} min`);
+    assert.ok(flight.overS / 60 < startUpMin + flight.minutes / 2 + 3, 'half of its route, the engines, and a few minutes');
   });
+});
+
+test('close support: both forces sleep out of range until a flight is near, whatever the hour at which it comes', () => {
+  seeds(8).flatMap((seed) => [{ seed }, { seed, ...OF_1970 }]).forEach((changes) => {
+    const { result: { summary: { contact, objective } }, after } = play(genreOf('support', changes), flatland);
+    const sentences = smokeIn(after).filter(({ recipe }) => recipe === 'fightWaits');
+    const [foe, ours] = [named(after, 'OBJ-01'), named(after, 'FRD-01')];
+    assert.equal(sentences.length, 1);
+    const [{ values, problems }] = sentences, [stands, comes] = contact.stance === 'holds' ? [ours, foe] : [foe, ours];
+    assert.deepEqual([values.groupId, values.otherId, values.flights, problems], [stands.id, comes.id, undefined, []]);
+    const apart = Math.min(...foe.units.flatMap((a) => ours.units.map((b) => metres(a, b))));
+    assert.ok(apart > Math.max(...[foe, ours].map(({ units }) => reachM(units, tables))), `${apart} m: out of range of any weapon`);
+    assert.ok(values.distanceM >= 4000 && values.distanceM < metres(objective, inSlot(after, 'flight1')[0]), `${values.distanceM} m`);
+    assert.ok(!inSlot(after, 'flight1')[0].route.some((p) => p.type !== 'turningPoint' && metres(p, stands) < values.distanceM));
+  });
+});
+
+test('close support: the flights of a team that open the way do not wake the fight, those who go over the objective do', () => {
+  const flights = [PHANTOMS, { ...PHANTOMS, role: 'cap', crew: 'ai' }, { ...PHANTOMS, role: 'escort', crew: 'ai' }];
+  seeds(3).forEach((seed) => {
+    const { after, result } = play(genreOf('support', { seed, players: { flights } }), flatland);
+    if (!result.summary?.contact) return;
+    const [{ values }] = smokeIn(after).filter(({ recipe }) => recipe === 'fightWaits');
+    assert.deepEqual(values.flights, inSlot(after, 'flight1').map(({ id }) => id));
+  });
+});
+
+test('ours never go to weapons that reach further than theirs', () => {
+  const stances = seeds(20).flatMap((seed) => ['blue', 'red'].map((side) => {
+    const { result: { summary }, after } = play(genreOf('support', { seed, side }), flatland);
+    const [foe, ours] = [named(after, 'OBJ-01'), named(after, 'FRD-01')];
+    if (summary.contact.stance === 'holds') return 'holds';
+    assert.ok(reachM(foe.units, tables) <= Math.min(...ours.units.map((u) => reachM([u], tables))), `${seed} ${side}`);
+    return 'advances';
+  }));
+  assert.ok(stances.includes('holds'));
+  const [bmp, bradley] = ['BMP-2', 'M-2 Bradley'].map((type) => [{ type }]);
+  assert.deepEqual([opensAtM(bmp, bradley, tables), opensAtM(bradley, bmp, tables)], [4000, 2500], 'as DCS opened fire');
 });
 
 test('the smoke is asked for in the language of the order', () => {
@@ -71,13 +112,12 @@ test('close support has no battery of medium range, even in a hard mission with 
   });
 });
 
-test('the weaker force is broken later when it is less outweighed; an even one holds as long as it is asked', () => {
+test('a force is helped as long as it is not outweighed too much', () => {
   const four = Array.from({ length: 4 }, () => ({ type: 'T-55' }));
   const own = strengthOf(four, 'normal', tables);
   assert.ok(strengthOf(four, 'hard', tables) > own, 'better crews are worth more');
   assert.equal(strengthOf([{ type: 'Ural-375' }], 'hard', tables), 0, 'a truck fights nobody');
-  assert.ok(holdsMin(own, own * 1.2) > holdsMin(own, own * 1.6));
-  assert.ok(holdsMin(own, own * 1.6) >= 10 && holdsMin(own, own * 6) < 10);
+  assert.deepEqual([1.2, 1.6, 6].map((times) => standsAgainst(own, own * times)), [true, true, false]);
 });
 
 test('two places see each other over flat ground, and neither over a rise that we may know badly nor through a hill', () => {
@@ -113,7 +153,7 @@ test('interdiction: the players meet a column of the user where it will be; one 
   const state = apply(blank(), both, flatland);
   const [rolls, stands] = groups(state);
   const { result: { summary } } = play(genreOf('interdiction', { objective: { groupId: rolls.id } }), flatland, state);
-  const drivenM = summary.meeting.atS * 0.9 * 40 / 3.6;
+  const drivenM = summary.meeting.atS * 0.95 * 40 / 3.6;
   assert.ok(Math.abs(metres(rolls, summary.objective) - drivenM) < 200, 'at what DCS holds of 40 km/h, from its start');
   assert.deepEqual([summary.end.x, summary.end.y].map(Math.round), [60000, -30000]);
   assert.deepEqual(refusal(genreOf('interdiction', { objective: { groupId: stands.id } }), state),
@@ -128,7 +168,7 @@ test('interdiction: a column that is at the end of its way before the players is
   assert.equal(summary.success.code, 'DESTROY_OBJECTIVE');
   assert.ok(refused.some((r) => r.code === 'COLUMN_ARRIVES_FIRST'));
   assert.deepEqual([summary.objective.x, summary.objective.y].map(Math.round), [60000, 44000], 'they go where it halts');
-  assert.ok(Math.abs(summary.end.atS - 600) < 2, 'six kilometres at 40 km/h, of which DCS holds nine tenths');
+  assert.ok(Math.abs(summary.end.atS - 568) < 2, 'six kilometres at 40 km/h, of which DCS holds 95 % in Syria');
 });
 
 test('interdiction: our troops that stand on every road are not sent the column, and that is said', () => {
@@ -221,14 +261,17 @@ test('helicopters come to a site close to the ground, and to nothing else', () =
   assert.deepEqual(heights('interdiction'), [100, 100, 100, 100]);
 });
 
-test('a strike gives no hour: the players leave when they are ready', () => {
-  const { after, result } = play(genreOf('strike', { objective: { kind: 'depot' } }), flatland);
-  assert.equal(inSlot(after, 'flight1')[0].route[1].timeLocked, false);
-  assert.equal(result.summary.startUpMin, undefined);
+test('the hours of a strike count the engines, each flight for itself: nobody waits for the others', () => {
+  const players = { flights: [{ type: 'Mi-8MT', count: 2 }, HINDS] };
+  const { after, result } = play(genreOf('strike', { objective: { kind: 'depot' }, players }), flatland);
+  const [slow, quick] = ['flight1', 'flight2'].map((slot) => inSlot(after, slot)[0].route);
+  const engines = ([start, first]) => first.etaS - metres(start, first) / first.speedKmh * 3.6;
+  assert.ok(slow[1].timeLocked && quick[1].timeLocked && engines(quick) >= result.summary.startUpMin * 60 - 60);
+  assert.ok(engines(slow) > engines(quick) + 60, 'two Mi-8MT take longer than four Mi-24P');
   assert.equal(result.summary.success.code, 'DESTROY_OBJECTIVE');
 });
 
-test('ours are a site of their own; locked, they keep the enemy, the smoke, the hour and the place; let go, all of it goes', () => {
+test('ours are a site of their own; locked, they keep the enemy, the smoke and the place, and wait for the flights of the new draw; let go, all of it goes', () => {
   const order = genreOf('support', { extras: EVERYTHING });
   const { after, result } = play(order, flatland);
   const locked = apply(after, [lock(named(after, 'FRD-01'))], flatland);
@@ -238,11 +281,12 @@ test('ours are a site of their own; locked, they keep the enemy, the smoke, the 
   const isOfContact = (g) => ['OBJ-01', 'FRD-01'].includes(g.meta?.site);
   const site = (state) => contents(state).filter(isOfContact).map(({ name, units }) => ({ name, units }));
   assert.deepEqual(site(kept.after), site(after));
-  const inMetres = ({ contact }) => ({ ...contact, x: Math.round(contact.x), y: Math.round(contact.y) });
+  const inMetres = ({ contact: { x, y, stance, ratio, waits: { drivesS } } }) => (
+    { stance, ratio, x: Math.round(x), y: Math.round(y), drivesS });
   assert.deepEqual(inMetres(kept.result.summary), inMetres(result.summary));
-  assert.deepEqual(smokeIn(kept.after).length, 1);
+  assert.deepEqual(smokeIn(kept.after).map(({ recipe }) => recipe).sort(), ['fightWaits', 'radioCommand']);
   const let_go = play({ ...order, seed: 'other' }, flatland, after);
-  assert.equal(smokeIn(let_go.after).length, 1, 'that of the new contact');
+  assert.equal(smokeIn(let_go.after).length, 2, 'those of the new contact');
   assert.deepEqual(smokeIn(play(genreOf('strike', { objective: { kind: 'depot' } }), flatland, after).after), []);
 });
 

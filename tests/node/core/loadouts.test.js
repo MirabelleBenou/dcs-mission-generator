@@ -235,3 +235,12 @@ test('the rules refuse nothing that is flown in real missions', { skip }, async 
   }
   t.diagnostic(`${aircraft} aircraft`);
 });
+
+test('a loadout whose weapon DCS did not count aboard comes after any other of its year, and is still there to choose', () => {
+  const sead = (year) => defaultLoadout(tables, 'F-4E-45MC', 'sead', year).id;
+  assert.deepEqual([1970, 1972, 1985].map(sead), ['sead-1969', 'sead-1972', 'sead-1972']);
+  const all = loadoutsOf(tables, 'F-4E-45MC').filter(({ roles }) => roles.includes('sead'));
+  assert.deepEqual(all.map(({ notAboard }) => notAboard?.weapon), ['Shrike', undefined]);
+  const only = { ...tables, loadouts: { ...tables.loadouts, types: { 'F-4E-45MC': all.toReversed().map((one) => ({ ...one, from: 1969 })) } } };
+  assert.equal(defaultLoadout(only, 'F-4E-45MC', 'sead', 1970).id, 'sead-1972', 'of two of the same year, the one that DCS carries');
+});

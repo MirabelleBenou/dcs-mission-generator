@@ -97,6 +97,28 @@ const STORIES = [
       [20, 'a_group_resume', CONVOY],
     ],
   ],
+  [
+    'fightWaits',
+    {},
+    { until: 90, events: [{ at: 20, inside: [HELICOPTER] }] },
+    [
+      [2, 'a_group_off', TARGET],
+      [2, 'a_group_off', CONVOY],
+      [20, 'a_group_on', TARGET],
+      [20, 'a_group_on', CONVOY],
+    ],
+  ],
+  [
+    'fightWaits',
+    { flights: [11, 14] },
+    { until: 90, events: [{ at: 20, inside: [HELICOPTER] }, { at: 30, inside: ['group 14'] }] },
+    [
+      [2, 'a_group_off', TARGET],
+      [2, 'a_group_off', CONVOY],
+      [30, 'a_group_on', TARGET],
+      [30, 'a_group_on', CONVOY],
+    ],
+  ],
   ['flightLanded', {}, { events: [{ at: 6, landed: ['112'] }] }, [[6, 'a_out_text_delay_s', 'blue', 'Aboard.', 15, false, 0]]],
   ['messageAtStart', {}, {}, [[2, 'a_out_text_delay_s', 'blue', 'Good hunting.', 20, false, 0]]],
   [

@@ -31,6 +31,7 @@ export const EXAMPLES = {
   reinforceMaybe: { spawnId: CONVOY },
   reactToLosses: { groupId: TARGET, spawnId: CONVOY },
   convoyLeaves: { groupId: CONVOY },
+  fightWaits: { groupId: TARGET, otherId: CONVOY },
   flightLanded: { flightId: VIPER, around: { kind: 'group', id: HAWK }, text: 'Aboard.' },
   radioCommand: { menuText: 'Smoke', at: { kind: 'group', id: TARGET } },
   threatSwitchedOff: { menuText: 'Cut it', groupId: TARGET },

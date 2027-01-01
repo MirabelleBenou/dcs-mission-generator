@@ -151,11 +151,15 @@ test('the helicopter has two points at a corner, 160 m behind the stern and off 
 
 // ---------------------------------------------------------------- the air, the wires
 
-test('the bounds of Syria are those DCS read, by season; the other maps have none', () => {
+test('the bounds are those that DCS gave, by map and by season; a map that nobody has read has none', () => {
   assert.deepEqual(temperatureBounds('Syria', '1970-12-31'), { minimum: 5, maximum: 30 });
   assert.deepEqual(temperatureBounds('Syria', '1970-07-01'), { minimum: 20, maximum: 50 });
   assert.deepEqual(temperatureBounds('Syria', '1970-04-01'), { minimum: 10, maximum: 40 });
-  assert.equal(temperatureBounds('Caucasus', '1970-04-01'), null);
+  assert.deepEqual(temperatureBounds('Caucasus', '1985-01-15'), { minimum: -12.4, maximum: 10.4 });
+  assert.deepEqual(temperatureBounds('Caucasus', '1970-04-01'), { minimum: -3.1, maximum: 23.2 });
+  assert.deepEqual(['12-01', '03-31', '06-15', '11-30'].map((day) => temperatureBounds('GermanyCW', `1985-${day}`)),
+    [{ minimum: -30, maximum: 20 }, { minimum: -15, maximum: 30 }, { minimum: 0, maximum: 40 }, { minimum: -15, maximum: 30 }]);
+  assert.equal(temperatureBounds('PersianGulf', '1970-04-01'), null);
   for (let month = 1; month <= 12; month++) {
     const { minimum, maximum } = temperatureBounds('Syria', `1970-${String(month).padStart(2, '0')}-01`);
     assert.ok(minimum <= 20 && maximum >= 20, 'the 20 °C of a new mission stays within them');

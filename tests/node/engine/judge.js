@@ -21,6 +21,15 @@ export function startMinOf({ category, units, type = units[0].type, count = unit
   if (category === 'plane') return 15;
   return (type === 'Mi-8MT' ? 16 : 10) + (count > 2 ? (count - 2) * 1.5 : 0);
 }
+/** The same once one knows where it leaves from: six minutes on a ship, fourteen at least where the longest runway has 2,600 m. */
+export function startMinAt(group, { after, terrain }) {
+  const { category, units: [{ type }], route: [{ padUnitId, airbaseId }] } = group, usual = startMinOf(group);
+  if (category === 'plane') return usual;
+  const isAboard = padUnitId && groups(after).some((g) => g.category === 'ship' && g.units.some(({ id }) => id === padUnitId));
+  if (isAboard) return type === 'Mi-8MT' ? 16 : 6;
+  const field = terrain.airfields.find(({ id }) => id === airbaseId);
+  return field?.runways.some(({ lengthM }) => lengthM >= 2600) ? Math.max(14, usual) : usual;
+}
 /** By kind of aircraft: the minutes over the objective, then the speed from end to end, and the most in any case. */
 export const WAY = {
   helicopter: { overMin: 15, kmh: () => 180, mostM: 220000 },

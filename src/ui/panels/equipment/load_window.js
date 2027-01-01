@@ -12,7 +12,7 @@ import { button, note, openWindow, segmented, select, tick } from '../../kit.js'
 import { refusalText } from '../../refusals.js';
 import { redo, undo } from '../../undo.js';
 import { composition, listText } from '../../words.js';
-import { kilos, loadsOf, readyMade, weaponsText } from './carried.js';
+import { kilos, loadsOf, notAboardText, readyMade, weaponsText } from './carried.js';
 import { copyToOthers, LEAST_FUEL } from './copy.js';
 import { Craft } from './craft.js';
 import { countFields, fuelField, giver, massScale } from './load_fields.js';
@@ -180,6 +180,7 @@ class LoadWindow {
           this.draw();
         } }),
       this.fromField(),
+      readyMade(type, load)?.notAboard && note(`${notAboardText(readyMade(type, load))}.`),
       hasTwins && tick({ label: t('load.window.symmetric'), name: 'load.symmetric', value: isSymmetric, onChange: on => {
         isSymmetric = on;
         this.drawPoints();
