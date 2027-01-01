@@ -1,5 +1,6 @@
 /** What a group is told along its route: a list of sentences, point by point, and one list to add another. */
 import { roleFor, targetKind } from '../../../core/job-roles.js';
+import { strangeTo } from '../../../core/jobs.js';
 import { loadTables } from '../../../core/tables.js';
 import { groupById, tasksAt } from '../../../core/views.js';
 import { el } from '../../dom.js';
@@ -51,7 +52,8 @@ const placeAfter = (place, from, to) => {
 function adder(app, group) {
   const { state } = app.store, tables = loadTables();
   const roleOf = (job, params) => roleFor(tables, state, group, job, params ? targetKind(tables, state, params) : null);
-  const can = (job, params) => roleOf(job, params) !== undefined;
+  const types = group.units.map(({ type }) => type);
+  const can = (job, params) => roleOf(job, params) !== undefined && strangeTo(tables, job, types) === undefined;
   const line = ({ job, params }) => {
     const role = roleOf(job, params), text = params ? sentenceOf(state, group, { task: job, params }) : t(`job.${job}.ask`);
     const words = isSeen(job) ? text : t('tasks.unseen', { task: text });

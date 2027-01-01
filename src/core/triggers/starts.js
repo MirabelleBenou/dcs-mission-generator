@@ -318,6 +318,9 @@ const STARTS = {
   },
 };
 
+/** The sentences that start from a thing of the map, and not from the list of the triggers: what one has to choose there. */
+export const FROM_THE_MAP = { troopsCarried: 'troops', loadDelivered: 'load' };
+
 const CUT = { fr: 'Couper :', en: 'Switch off:' };
 const ROAD_OF = { fr: 'la route de', en: 'the road of' };
 
@@ -331,6 +334,7 @@ const isTooLate = (fields, values) => Object.entries(fields).some(([name, { type
  * @returns {Start}
  */
 export function startOf(ctx, recipe, wish) {
+  if (FROM_THE_MAP[recipe]) return { lacks: FROM_THE_MAP[recipe] };
   const scene = sceneOf(ctx, wish),
     { language, toldAs = () => null, calls, fromTab = false } = wish;
   const called = calls ? scene.all.find(({ id }) => id === calls) : CALLED_FIRST[recipe] && scene.middle && calledBy(scene, recipe);

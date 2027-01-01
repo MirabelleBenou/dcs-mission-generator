@@ -9,7 +9,7 @@ import { taskParams } from '../../../src/core/ops/jobs.js';
 import { createStore } from '../../../src/core/store.js';
 import { tasksAt } from '../../../src/core/views.js';
 import { indexOf } from '../../../src/core/walk.js';
-import { handMadeTerrain, smallStore, tables, textsOf } from './helpers.js';
+import { ON_FOOT, handMadeTerrain, smallStore, tables, textsOf } from './helpers.js';
 
 const at = (x, y) => ({ x, y });
 const FIRST = { groupId: 13, index: 0, taskIndex: 0 };
@@ -155,7 +155,8 @@ test('each param that changes, or is left out, gives what add_task gives with it
   for (const [job, [groupId, role, needed, others]] of Object.entries(CHANGES)) {
     const { store, does } = await smallStore(),
       point = { groupId, index: 0 };
-    for (const id of [3, 5]) does('add_task', { groupId: id, index: 0, task: 'waitForTransport' });
+    if (needed.groupIds || job === 'waitForTransport') for (const step of ON_FOOT) does(...step);
+    if (needed.groupIds) for (const id of [3, 5]) does('add_task', { groupId: id, index: 0, task: 'waitForTransport' });
     does('add_waypoint', { groupId: 13, point: { pos: at(5000, 5000) } });
     if (role) does('set_task', { groupId, task: role });
     const make = (params) => {

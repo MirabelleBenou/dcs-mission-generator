@@ -359,7 +359,7 @@ def waiting(mission):
     page = mission.page
     known = [item['id'] for item in mission.ask('list_objects', kind='group', limit=50)['items'] if item['name'] == 'Attend']
     return known[0] if known else mission.ask('add_group', side='blue', country='CJTF Blue', name='Attend', pos={'x': 43400, 'y': 7600},
-                                              units=[{'type': 'M-113', 'count': 1}])['groupId']
+                                              units=[{'type': 'Soldier M4', 'count': 1}])['groupId']
 
 
 def test_what_the_file_says_and_we_do_not_know_is_shown_and_kept(online, small_miz):

@@ -17,6 +17,7 @@ export function pickBlank(app, { blank, set, done }) {
   const { type, categories } = blank;
   const take = touch => {
     const { state } = app.store, refs = refsUnder(state, touch);
+    if (type === 'point') return set({ x: Math.round(touch.point.x), y: Math.round(touch.point.y) });
     if (type === 'group') {
       const group = refs.find(({ kind, id }) => kind === 'group' && categories.includes(groupById(state, id).category));
       return group ? set(group.id) : t(refs.length ? 'triggers.pick.otherKind' : 'triggers.pick.none');

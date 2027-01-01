@@ -94,6 +94,8 @@
 "a_dec_flag":{"args":[{"field":"flag","type":"flag","default":"1"},{"field":"value","type":"number","default":10}],"fr":"retirer {value} au drapeau {flag}","en":"take {value} from flag {flag}"},
 "a_activate_group":{"args":[{"field":"group","type":"group"}],"fr":"faire apparaître {group}","en":"make {group} appear"},
 "a_activate_static":{"args":[{"field":"group","type":"group"}],"fr":"faire apparaître {group}","en":"make {group} appear"},
+"a_set_internal_cargo":{"args":[{"field":"cargo_mass","type":"kilograms","default":100}],"fr":"charger la soute du joueur de {cargo_mass}","en":"load the cabin of the player with {cargo_mass}"},
+"a_set_internal_cargo_unit":{"args":[{"field":"unit","type":"unit"},{"field":"cargo_mass","type":"kilograms","default":600}],"fr":"charger la soute de {unit} de {cargo_mass}","en":"load the cabin of {unit} with {cargo_mass}"},
 "a_deactivate_group":{"args":[{"field":"group","type":"group"}],"fr":"faire disparaître {group}","en":"make {group} disappear"},
 "a_group_on":{"args":[{"field":"group","type":"group"}],"fr":"réveiller {group}","en":"wake {group}"},
 "a_group_off":{"args":[{"field":"group","type":"group"}],"fr":"endormir {group}","en":"put {group} to sleep"},

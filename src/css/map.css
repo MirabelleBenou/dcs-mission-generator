@@ -216,6 +216,7 @@ body[data-mg-mode="edit"]:not(.mg-placing) :is(.mg-mark, .mg-tag, .mg-contour-ha
 }
 .mg-tool-options .mg-segmented button { flex: 1 0 auto; min-width: 44px; padding: 0 14px; white-space: nowrap; }
 .mg-tool-options .mg-stepper { width: 148px; }
+.mg-tool-options .mg-stepper:has(.mg-unit) { width: 196px; }
 .mg-tool-options .mg-field:has(select) { flex: 0 1 210px; min-width: 130px; }
 /* one step back is always in the same place */
 .mg-tool-options > [name="choose-together"] { order: -3; min-width: 124px; }

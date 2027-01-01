@@ -5,10 +5,22 @@ import { problemsOf } from '../core/triggers/check.js';
 import { sentencesOf } from '../core/triggers/ours.js';
 import { refsOfValues } from '../core/triggers/recipes.js';
 import { startOf } from '../core/triggers/starts.js';
+import { isInfantry } from '../core/transport.js';
 import { groupById } from '../core/views.js';
 
 /** Where the operation that places something says its first group. */
 const FIRST_GROUP = { place_template: 'groupIds.0', add_group: 'groupId', add_flight: 'groupId' };
+
+/** The groups that a sentence cannot do without: whom it calls, whom it carries, and who carries them. */
+const NEEDED = ['spawnId', 'troops'];
+const needs = ({ recipe }, field) => NEEDED.includes(field) || (recipe === 'troopsCarried' && field === 'flightId');
+
+/** Can what an operation places stand for a group in this blank? Only infantry climbs aboard, and only a helicopter takes it. */
+function mayStand(tables, { op, input }, field, recipe) {
+  const units = input.units ?? input.groups?.[0]?.units ?? [];
+  if (field === 'troops') return op !== 'add_flight' && units.length > 0 && isInfantry(tables, { category: 'vehicle', units });
+  return recipe !== 'troopsCarried' || field !== 'flightId' || tables.aircraft.types[input.type]?.helicopter === true;
+}
 
 /**
  * A sentence that was about the objective of the last draw is about that of this one, and one that makes a group of that draw appear calls
@@ -22,18 +34,28 @@ const FIRST_GROUP = { place_template: 'groupIds.0', add_group: 'groupId', add_fl
  * @returns {{ op: 'set_trigger', input: object }[]}
  */
 export function followDraw({ before, removals, tables }, { groupId, targetId }, operations) {
-  const gone = removals.flatMap(({ input }) => input.refs ?? []), removed = removals.map(({ input }) => input.sentenceId);
-  const isGone = ({ kind, id }) => gone.some((ref) => ref.kind === kind && ref.id === id);
+  const away = removals.flatMap(({ input }) => input.refs ?? []), removed = removals.map(({ input }) => input.sentenceId);
+  const isGone = ({ kind, id }) => away.some((ref) => ref.kind === kind && ref.id === id);
   const wasObjective = ({ kind, id }) => id === before.meta.objective?.[kind];
   const sentences = sentencesOf(before, tables).filter(({ id }) => !removed.includes(id))
-    .map(({ id, values }) => ({ id, lost: refsOfValues(values).filter(isGone) }))
-    .filter(({ lost }) => lost.some((ref) => ref.field === 'spawnId' || wasObjective(ref)));
+    .map(({ id, recipe, values }) => ({ id, recipe, values, lost: refsOfValues(values).filter(isGone) }))
+    .filter((sentence) => sentence.lost.some((ref) => needs(sentence, ref.field) || wasObjective(ref)));
   const named = sentences.flatMap(({ lost }) => lost).filter((ref) => ref.kind === 'group' && !wasObjective(ref));
   const equivalents = equivalentsOf([...new Set(named.map(({ id }) => id))].map((id) => groupById(before, id)), operations);
+  const standIn = (ref, recipe) => {
+    const found = equivalents.get(ref.id), at = Number(/^\$(\d+)/.exec(found)?.[1]);
+    return found && mayStand(tables, operations[at], ref.field, recipe) ? found : undefined;
+  };
   const objective = groupId !== undefined ? { kind: 'group', id: groupId } : { kind: 'target', id: targetId };
-  const nextOf = (ref) => (wasObjective(ref) ? objective : { kind: 'group', id: equivalents.get(ref.id) });
-  return sentences.flatMap(({ id: sentenceId, lost }) => {
-    const found = lost.map((ref) => [ref.field, asValue(ref.field, nextOf(ref))]);
+  const nextOf = (ref, recipe) => (wasObjective(ref) && ref.field !== 'troops' ? objective : { kind: 'group', id: standIn(ref, recipe) });
+  return sentences.flatMap(({ id: sentenceId, recipe, values, lost }) => {
+    const found = lost.filter(({ field }) => field !== 'troops').map((ref) => [ref.field, asValue(ref.field, nextOf(ref, recipe))]);
+    const gone = new Map(lost.filter(({ field }) => field === 'troops').map((ref) => [ref.id, nextOf(ref, recipe).id]));
+    if (gone.size) {
+      // those who have nobody in their place are carried no more, as long as somebody is
+      const troops = values.troops.flatMap((id) => (gone.has(id) ? gone.get(id) ?? [] : [id]));
+      found.push(['troops', troops.length ? troops : undefined]);
+    }
     // a sentence that still names something gone is refused by the core: it follows whole, or not at all
     if (found.some(([, value]) => value === undefined)) return [];
     return [{ op: 'set_trigger', input: { sentenceId, values: Object.fromEntries(found) } }];

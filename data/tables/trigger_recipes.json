@@ -1,5 +1,5 @@
 {
-"note":"The twelve sentences of the assistant: their blanks, what each one takes and starts with, and what one must know. Distances are in metres and times in seconds; shownIn says what the screen shows. What each sentence writes in the mission is in src/core/triggers/sentences.js.",
+"note":"The sentences of the assistant: their blanks, what each one takes and starts with, and what one must know. A field that is `aside` has no blank: it is a setting under the sentence. In a text, `{men}`, `{kg}` and `{s}` become the men of a load, their mass and the wait. Distances are in metres and times in seconds; shownIn says what the screen shows. What each sentence writes in the mission is in src/core/triggers/sentences.js.",
 "traps":{
 "EMPTY_SEATS_COUNT_AS_DEAD":{"fr":"Un groupe de joueurs sans personne à bord compte pour détruit : à réserver aux groupes de l’IA.","en":"A player group with nobody aboard counts as destroyed: keep this for AI groups."},
 "WATCHES_THE_SIDE":{"fr":"La phrase regarde les aéronefs du camp, IA comprise, pas un vol : elle marche aussi pour des vols ajoutés plus tard.","en":"The sentence watches the aircraft of the side, AI included, not one flight: it also works for flights added later."},
@@ -14,7 +14,12 @@
 "WHOLE_SIDE_SEES_IT":{"fr":"Tout le camp voit la commande, et elle reste au menu après usage.","en":"The whole side sees the command, and it stays in the menu once used."},
 "LATECOMERS_MISS_IT":{"fr":"Un joueur qui arrive plus tard ne voit pas le message.","en":"A player who joins later does not see the message."},
 "WAKES_BUT_MAY_NOT_FIRE":{"fr":"Dans DCS, elle s’est réveillée comme prévu ; on ne l’a pas encore vue tirer : essayez-la avant la soirée.","en":"In DCS it woke as it should; nobody has seen it fire yet: try it before the evening."},
-"ENDS_FOR_THE_SERVER":{"fr":"Sur un serveur, la fin passe à la mission suivante de sa liste : à ne poser que si vous le voulez.","en":"On a server, the end moves on to the next mission of its list: use it only if you want that."}
+"ENDS_FOR_THE_SERVER":{"fr":"Sur un serveur, la fin passe à la mission suivante de sa liste : à ne poser que si vous le voulez.","en":"On a server, the end moves on to the next mission of its list: use it only if you want that."},
+"ONLY_AT_THE_DROP":{"fr":"Les hommes ne descendent qu’à la dépose : se reposer au départ ne les rend pas.","en":"The men only get off at the drop-off: landing again where they came from does not give them back."},
+"LOW_HOVER_COUNTS":{"fr":"« Posé » veut dire : à moins de 5 m du sol, presque arrêté. Un stationnaire très bas compte aussi.","en":"“Landed” means: less than 5 m above the ground, almost still. A very low hover counts too."},
+"MEN_ARE_LOST":{"fr":"Un appareil détruit emporte ses hommes. Sans doute aussi celui dont le joueur quitte sa place en vol.","en":"An aircraft that is destroyed takes its men with it. So does, most likely, one whose player leaves his seat in flight."},
+"NO_DYNAMIC_SEATS":{"fr":"La phrase connaît les appareils du vol, pas ceux d’une apparition dynamique.","en":"The sentence knows the aircraft of the flight, not those of a dynamic spawn."},
+"CHOSEN_IN_THE_RADIO_MENU":{"fr":"En vol, la charge se choisit au menu radio de DCS : la page n’y écrit rien.","en":"In flight, the load is chosen in the radio menu of DCS: the page writes nothing there."}
 },
 "recipes":{
 "groupDestroyed":{"title":{"fr":"Un groupe est détruit","en":"A group is destroyed"},"fr":"À la destruction de {target}, afficher {text} et compter {points} points.","en":"When {target} is destroyed, show {text} and count {points} points.","traps":["EMPTY_SEATS_COUNT_AS_DEAD"],"fields":{
@@ -80,6 +85,36 @@
 "afterS":{"type":"seconds","shownIn":"min","min":1,"max":86400,"default":600},
 "text":{"type":"text","start":{"fr":"Mission accomplie.","en":"Mission accomplished."}},
 "delayS":{"type":"seconds","shownIn":"s","min":0,"max":100,"default":60},
+"side":{"type":"side"}}},
+"troopsCarried":{"unseen":true,"title":{"fr":"Emmener des troupes","en":"Carry troops"},"fr":"{flightId} emmène {troops} jusqu’à {to}. Une fois {enough} à terre, afficher {text} et compter {points} points.","en":"{flightId} carries {troops} to {to}. With {enough} on the ground, show {text} and count {points} points.","traps":["ONLY_AT_THE_DROP","LOW_HOVER_COUNTS","MEN_ARE_LOST","NO_DYNAMIC_SEATS"],"fields":{
+"flightId":{"type":"group","categories":["helicopter"]},
+"troops":{"type":"groups","categories":["vehicle"],"most":12},
+"to":{"type":"point"},
+"enough":{"type":"number","min":1,"max":12,"optional":true,"none":{"fr":"tous les groupes","en":"all the groups"},"counts":{"fr":["groupe","groupes"],"en":["group","groups"]}},
+"text":{"type":"text","optional":true,"start":{"fr":"Les troupes sont à terre. Mission remplie.","en":"The troops are on the ground. Mission accomplished."}},
+"points":{"type":"number","min":0,"max":10000,"default":100},
+"from":{"type":"point","optional":true,"aside":true},
+"radiusM":{"type":"metres","shownIn":"m","min":70,"max":500,"default":150,"aside":true},
+"manKg":{"type":"number","unit":"kg","min":50,"max":200,"default":100,"aside":true},
+"boardS":{"type":"seconds","shownIn":"s","min":5,"max":300,"default":20,"aside":true},
+"leaveS":{"type":"seconds","shownIn":"s","min":5,"max":300,"default":15,"aside":true},
+"boarding":{"type":"text","optional":true,"aside":true,"start":{"fr":"Les hommes montent. Restez posé {s} secondes.","en":"The men are climbing aboard. Stay on the ground for {s} seconds."}},
+"aboard":{"type":"text","optional":true,"aside":true,"start":{"fr":"{men} hommes à bord, {kg} kg. Ils descendront à la dépose.","en":"{men} men aboard, {kg} kg. They will get off at the drop-off."}},
+"leaving":{"type":"text","optional":true,"aside":true,"start":{"fr":"Les hommes descendent. Restez posé {s} secondes.","en":"The men are getting off. Stay on the ground for {s} seconds."}},
+"delivered":{"type":"text","optional":true,"aside":true,"start":{"fr":"Les hommes sont à terre.","en":"The men are on the ground."}},
+"nobodyLeft":{"type":"text","optional":true,"aside":true,"start":{"fr":"Plus personne n’attend à la prise.","en":"Nobody is waiting at the pick-up any more."}},
+"lost":{"type":"text","optional":true,"aside":true,"start":{"fr":"Un appareil est perdu avec ses hommes.","en":"An aircraft is lost with its men."}},
+"failed":{"type":"text","optional":true,"aside":true,"start":{"fr":"Trop d’hommes perdus : le transport ne peut plus réussir.","en":"Too many men lost: the transport can no longer succeed."}},
+"fromMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Prise","en":"Pick-up"}},
+"toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Dépose","en":"Drop-off"}},
+"side":{"type":"side"}}},
+"loadDelivered":{"unseen":true,"title":{"fr":"Une charge est livrée","en":"A load is delivered"},"fr":"Quand la charge {loadId} est décrochée à moins de {distanceM} de {to}, afficher {text} et compter {points} points.","en":"When the load {loadId} is unhooked within {distanceM} of {to}, show {text} and count {points} points.","traps":["CHOSEN_IN_THE_RADIO_MENU"],"fields":{
+"loadId":{"type":"group","categories":["static"]},
+"distanceM":{"type":"metres","shownIn":"m","min":20,"max":2000,"default":100},
+"to":{"type":"point"},
+"text":{"type":"text","optional":true,"start":{"fr":"La charge est livrée.","en":"The load is delivered."}},
+"points":{"type":"number","min":0,"max":10000,"default":100},
+"toMark":{"type":"text","optional":true,"aside":true,"start":{"fr":"Livraison","en":"Delivery"}},
 "side":{"type":"side"}}}
 }
 }

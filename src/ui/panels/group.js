@@ -17,7 +17,9 @@ import { toMgrs } from '../rp.js';
 import { isSiteLocked } from '../sets.js';
 import { giveSettings, lock } from '../several.js';
 import { sideLabel } from '../side.js';
+import { carriedSection, carrySection } from './carry.js';
 import { checksOf } from './checks.js';
+import { crateSection } from './crate.js';
 import { conductSection } from './equipment/conduct.js';
 import { fittingsSection } from './equipment/fittings.js';
 import { liverySection } from './equipment/livery.js';
@@ -49,13 +51,16 @@ export function groupPanel(app, generator) {
     isFlight && timelineOfFlight(app, group),
     group.meta?.why?.length > 0 && section({ id: 'group.why', title: t(isFlight ? 'group.whyRoute' : 'group.why'),
       body: [whyList(reasonsOf(app.store, group))] }),
-    ...(isFlight ? [flightSection, supportSection, startSection, loadCard, loadSection, liverySection, radioSection, fittingsSection] : [])
+    ...(isFlight ? [flightSection, carriedSection, supportSection, startSection, loadCard, loadSection, liverySection, radioSection,
+      fittingsSection] : [])
       .map(part => part(app, group)),
     category !== 'static' && routeSection(app, group, generator),
     category !== 'static' && tasksSection(app, group),
     category === 'ship' && shipSection(app, group),
     ['vehicle', 'ship'].includes(category) && group.units.length > 1 && formationSection(app, group),
     unitsSection(app, group),
+    category === 'vehicle' && carrySection(app, group),
+    category === 'static' && crateSection(app, group),
     category !== 'static' && conductSection(app, group),
     category !== 'static' && ordersSection(app, group),
     triggersOfGroup(app, group),

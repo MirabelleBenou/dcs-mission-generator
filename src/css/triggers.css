@@ -71,3 +71,8 @@
 .mg-script .mg-field { margin: 4px 0 0 8px; }
 .mg-held { position: relative; z-index: 2; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
 .mg-makes-room { border-color: var(--mg-accent); }
+
+/* ---------- the settings of a sentence: its card is narrower than the panel ---------- */
+@media (max-width: 479.98px) {
+  .mg-said-body .mg-two { grid-template-columns: 1fr; }
+}
