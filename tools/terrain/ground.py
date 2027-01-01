@@ -163,6 +163,16 @@ def sea_cells(cover, grid, finer=1):
     return out
 
 
+def unseen_cells(cover, grid):
+    """How many fine cells of the grid no tile of a cover shows: what nobody has read is not bare ground."""
+    drawn, north, west = cover
+    top, left = (north - grid.north) * FINE // CELL_M, (grid.west - west) * FINE // CELL_M
+    rows = slice(max(0, top), max(0, top + grid.rows * FINE))
+    columns = slice(max(0, left), max(0, left + grid.columns * FINE))
+    seen = sum(np.count_nonzero(drawn[rows][first:first + BAND, columns] != UNSEEN) for first in range(0, grid.rows * FINE, BAND))
+    return grid.rows * grid.columns * FINE ** 2 - seen
+
+
 def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE, sea=None, concrete_m=None):
     """The class of every cell of the grid; `sea`, the cells that are wholly under water, from sea_cells; `concrete_m`, how far from an
     airfield what has the colour of the concrete is some."""

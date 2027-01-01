@@ -31,7 +31,8 @@ const OUR_TEXTS = {
   'dsp.sym': 'display.drawnSymbols', 'dsp.threats.tip': 'display.threats.tip', 'dsp.profile.tip': 'profile.tip',
   'prof.empty': 'profile.empty',
   // the whole name takes the list of the theatres out of the bar of a phone
-  'th.GermanyCW': 'theatre.GermanyCW',
+  'th.GermanyCW': 'theatre.GermanyCW', 'th.MarianaIslands': 'theatre.MarianaIslands',
+  'th.MarianaIslandsWWII': 'theatre.MarianaIslandsWWII',
   'dr.confirmDel.text': 'drawing.delete', 'confirm.layer.text': 'drawing.deleteLayer', 'confirm.layers.text': 'drawing.deleteLayers',
 };
 const THEATRE_TEXTS = ['theatre.locked', 'theatre.withGround', 'theatre.withoutGround'];
