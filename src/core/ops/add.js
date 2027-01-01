@@ -312,8 +312,8 @@ const MASS = { type: 'number', minimum: 1 },
 export const addStatic = defineOp({
   name: 'add_static',
   summary:
-    'Puts a building, or any static, on the map at `pos`, or on the deck of a ship with `onShip`: so many metres ahead of its point and to ' +
-    'starboard, turned from its heading. It is then tied to the ship, which takes it along.',
+    'Puts a building, or any static, on the map at `pos`, or on the deck of a ship with `onShip`: so many metres ahead of its point ' +
+    'and to starboard, turned from its heading. It is then tied to the ship, which takes it along.',
   input: fields({
     side: SIDE,
     country: NAME,

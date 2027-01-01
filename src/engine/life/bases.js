@@ -63,7 +63,8 @@ export function basesFor(asked, { state, terrain, tables, level }) {
     base.players += group.players;
     base.side ??= group.side;
   }
-  const taken = chosenOf(asked, [...new Set(known.values())], known, level, tables), context = { members, tables, theatre: state.theatre, year };
+  const taken = chosenOf(asked, [...new Set(known.values())], known, level, tables);
+  const context = { members, tables, theatre: state.theatre, year };
   const bases = taken.map((base) => ({ ...base, side: base.side ?? asked.side ?? null }))
     .filter(({ side }) => side === 'blue' || side === 'red').map((base) => ({ ...base, country: countryOf(base, context) }));
   if (bases.length) return { bases, told: [] };

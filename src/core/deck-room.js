@@ -11,6 +11,7 @@ import { isAircraft } from './kinds.js';
 import { get } from './lua.js';
 import { stockView } from './stocks.js';
 import { typeInfo } from './tables.js';
+import { LANDS } from './route.js';
 import { groupOfUnit, groups } from './views.js';
 import { Refusal } from './refusal.js';
 
@@ -18,7 +19,8 @@ import { Refusal } from './refusal.js';
  * @typedef {{ type: string, x: number, y: number, headingDeg: number }} Piece
  * @typedef {{ spot: string, x: number, y: number, reachM: number, why: 'leaves' | 'returns' | 'mayCome', groupIds: number[] }} Reached
  *   a place where an aircraft is expected, or may be; `groupIds`: the flights that it is kept for
- * @typedef {{ code: 'outside' | 'island' | 'lift' | 'catapult' | 'runway' | 'flight' | 'static', groupIds: number[], spot?: string }} Problem
+ * @typedef {{ code: 'outside' | 'island' | 'lift' | 'catapult' | 'runway' | 'flight' | 'static', groupIds: number[],
+ *   spot?: string }} Problem
  */
 
 /** Two things that stand side by side. */
@@ -61,9 +63,9 @@ const closest = (some, others) => Math.min(...some.flatMap((one) => others.map((
  * may come during the game, and nobody knows where they appear.
  */
 function usersOf(state, ship, tables) {
-  const all = groups(state).filter(({ category }) => isAircraft(category)), lands = ({ type }) => type === 'land' || type === 'landRefuelRearm';
+  const all = groups(state).filter(({ category }) => isAircraft(category));
   const leaving = deckOrder(all, ship, tables), leavingIds = new Set(leaving.map(({ group }) => group.id));
-  const endsElsewhere = ({ route }) => route.slice(1).some((point) => lands(point) && point.padUnitId !== ship.id);
+  const endsElsewhere = ({ route }) => route.slice(1).some(({ type, padUnitId }) => LANDS.includes(type) && padUnitId !== ship.id);
   const returning = all.filter((group) => group.route.slice(1).some(({ padUnitId }) => padUnitId === ship.id)
     || (leavingIds.has(group.id) && !endsElsewhere(group)));
   const { warehouses } = state.docs, stock = warehouses && stockView(get(warehouses.root, 'warehouses', ship.id));
@@ -83,7 +85,8 @@ function reachedOn({ leaving, returning, isOpen }, plan, ship, tables) {
     return { spot, x, y, reachM: reachOf(units), why, groupIds: [...new Set(some.map(({ id }) => id))] };
   };
   return ['helicopter', 'plane'].flatMap((category) => {
-    const ours = leaving.filter(({ group }) => group.category === category), back = returning.filter((group) => group.category === category);
+    const ours = leaving.filter(({ group }) => group.category === category);
+    const back = returning.filter((group) => group.category === category);
     const everywhere = (why, some) => plan[category].map(([spot]) => at(category, spot, why, some.flatMap(({ units }) => units), some));
     if (isOpen) return everywhere('mayCome', []);
     const spots = ours.filter(({ place }) => place).map(({ place, unit, group }) => at(category, place.spot, 'leaves', [unit], [group]));
@@ -93,8 +96,8 @@ function reachedOn({ leaving, returning, isOpen }, plan, ship, tables) {
     const stay = ours.filter(({ group, place }) => !back.includes(group) && order.includes(place?.spot)).length;
     const count = back.length ? back.reduce((sum, { units }) => sum + units.length, 0) + stay : 0;
     const units = back.flatMap((group) => group.units);
-    const landed = count > order.length ? everywhere('returns', back) : order.slice(0, count).map((spot) => at(category, spot, 'returns', units,
-      back));
+    const landed = count > order.length ? everywhere('returns', back)
+      : order.slice(0, count).map((spot) => at(category, spot, 'returns', units, back));
     return [...spots, ...landed, ...(unknown.length ? everywhere('leaves', unknown) : [])];
   });
 }

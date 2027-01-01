@@ -231,7 +231,8 @@ export const REFUSED = [
   ['add_static', 'OUTSIDE_THEATRE', { ...depot, pos: NOWHERE }],
   ['add_static', 'NAME_TAKEN', { ...depot, name: 'Depot' }],
   ['add_static', 'NEED_ONE_TARGET', { ...depot, onShip: { shipId: 142, aheadM: 45, rightM: 14 } }, [AFLOAT]],
-  ['add_static', 'NO_DECK_THERE', { side: 'blue', country: 'USA', type: 'UH-1H', onShip: { shipId: 142, aheadM: 45, rightM: 60 } }, [AFLOAT]],
+  ['add_static', 'NO_DECK_THERE', { side: 'blue', country: 'USA', type: 'UH-1H', onShip: { shipId: 142, aheadM: 45, rightM: 60 } },
+    [AFLOAT]],
 
   ['place_template', 'UNKNOWN_TYPE', withPiece({ type: 'T-1000' })],
   ['place_template', 'UNKNOWN_COUNTRY', { ...site, country: 'Atlantis' }],

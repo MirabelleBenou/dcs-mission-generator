@@ -26,7 +26,8 @@ function lifeByShip(state) {
  * @returns {number[]} ids of groups
  */
 export function inTheWayAboard(before, after, changed, tables) {
-  const { groups } = indexOf(after.docs.mission.root), isStatic = ({ kind, id }) => kind === 'group' && groups.get(id)?.category === 'static';
+  const { groups } = indexOf(after.docs.mission.root);
+  const isStatic = ({ kind, id }) => kind === 'group' && groups.get(id)?.category === 'static';
   if (changed.every(isStatic)) return [];
   return [...lifeByShip(after)].flatMap(([shipId, tied]) => {
     const ship = shipOn(after, shipId), was = shipOn(before, shipId), ids = tied.map(([id]) => id).filter((id) => makesWay(after, id));

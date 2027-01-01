@@ -7,6 +7,7 @@ import { deckOrder, unseen } from '../../core/deck-order.js';
 import { planOfDeck } from '../../core/deck-places.js';
 import { staticsOn } from '../../core/deck-room.js';
 import { groupOfUnit, groups } from '../../core/views.js';
+import { thereAlready } from './on_deck.js';
 
 /** The ship that a flight starts from, or null. @returns {import('../../core/views.js').UnitView | null} */
 export function shipUnder(state, { route: [start] }) {
@@ -45,10 +46,8 @@ export function placesSeen(ctx, flight, index) {
     return { stand: { id: `${category} ${spot}`, name: spot, sheltered: false, x, y }, kind, n: of === null ? null : of + 1,
       holders: there && of === null ? [there.group.id] : [] };
   });
-  const standing = staticsOn(ctx.state, ship).map(({ group, x, y }) => ({ stand: { id: `static ${group.id}`, name: '', sheltered: false, x, y },
-    kind: 'static', n: null, holders: [group.id] }));
   return [...seen(flight.category), ...seen(flight.category === 'plane' ? 'helicopter' : 'plane').filter(({ kind }) => kind !== 'next'),
-    ...standing];
+    ...thereAlready(staticsOn(ctx.state, ship))];
 }
 
 /**

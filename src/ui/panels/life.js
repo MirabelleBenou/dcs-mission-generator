@@ -198,8 +198,10 @@ function settingsOf(app, asked, set) {
   const pads = PADS(state).map(({ id, group }) => ({ value: `pad ${id}`, label: groupTitle(group) }));
   const ships = SHIPS(state).map(({ id, name }) => ({ value: `ship ${id}`, label: name }));
   const all = [...fields, ...pads, ...ships], nameOf = key => all.find(({ value }) => value === key)?.label ?? key;
-  const refOf = key => (key.startsWith('pad ') ? { padId: Number(key.slice(4)) } : key.startsWith('ship ') ? { shipId: Number(key.slice(5)) }
-    : { airbaseId: Number(key) });
+  const refOf = key => {
+    const [kind, id] = key.split(' ');
+    return id ? { [`${kind}Id`]: Number(id) } : { airbaseId: Number(key) };
+  };
   const taken = chosen.map(keyOf), free = all.filter(({ value }) => !taken.includes(value));
   return [
     segmented({ label: t('life.where'), name: 'life.where', value: asked.where, onChange: where => set({ where }),
@@ -221,7 +223,8 @@ function settingsOf(app, asked, set) {
 function pickBase(app) {
   const { state, terrain } = app.store, asked = askedIn(app);
   const places = [...(terrain?.airfields ?? []).map(field => ({ ref: { airbaseId: field.id }, x: field.x, y: field.y })),
-    ...PADS(state).map(({ id, x, y }) => ({ ref: { padId: id }, x, y })), ...SHIPS(state).map(({ id, x, y }) => ({ ref: { shipId: id }, x, y }))];
+    ...PADS(state).map(({ id, x, y }) => ({ ref: { padId: id }, x, y })),
+    ...SHIPS(state).map(({ id, x, y }) => ({ ref: { shipId: id }, x, y }))];
   pickOnMap(app, { text: t('life.pick.text'), onTouch: ({ point }) => {
     const near = places.map(place => ({ place, metres: distance(place, point) })).sort((a, b) => a.metres - b.metres)[0];
     if (!near || near.metres > NEAR_M) return t('life.pick.none');

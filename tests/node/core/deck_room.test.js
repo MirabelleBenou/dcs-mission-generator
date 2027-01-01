@@ -19,7 +19,8 @@ async function atSea(type = 'LHA_Tarawa', more = {}) {
   const box = await smallStore({ terrain });
   const { groupId, unitIds: [shipId] } = box.does('add_ships', { ...US, country: 'USA', pos: SEA, units: [{ type }], ...more });
   const ship = () => shipOn(box.store.state, shipId), room = () => deckRoom(box.store.state, ship(), tables);
-  const put = (what, aheadM, rightM, turnDeg = 270) => box.does('add_static', { ...US, type: what, onShip: { shipId, aheadM, rightM, turnDeg } });
+  const put = (what, aheadM, rightM, turnDeg = 270) => (
+    box.does('add_static', { ...US, type: what, onShip: { shipId, aheadM, rightM, turnDeg } }));
   return { ...box, groupId, shipId, ship, room, put };
 }
 
@@ -39,9 +40,10 @@ test('a static of a deck is written as the DCS editor writes it: three numbers o
     ['CV_1143_5', 'Su-33', [-224307.81552563, -416955.02234867, 1.0006223273236], [-224372.08262813, -417021.68096069, 0.41845157372132],
       [-90.80369282861, 18.119613375316, 5.7010145535773]]];
   for (const [type, what, [x, y, heading], [itsX, itsY, its], [ahead, right, angle]] of SEEN) {
-    const { store, does } = await smallStore({ terrain: null }), all = { side: 'blue', country: type === 'CV_1143_5' ? 'CJTF Blue' : 'USA' };
+    const { store, does } = await smallStore({ terrain: null }), all = { side: 'blue', country: 'CJTF Blue' };
     const { unitIds: [shipId] } = does('add_ships', { ...all, pos: { x, y }, units: [{ type }], headingDeg: degrees(heading) });
-    const { groupId } = does('add_static', { ...all, type: what, onShip: { shipId, aheadM: ahead, rightM: right, turnDeg: degrees(angle) } });
+    const onShip = { shipId, aheadM: ahead, rightM: right, turnDeg: degrees(angle) };
+    const { groupId } = does('add_static', { ...all, type: what, onShip });
     const { table } = findGroup(store.state, groupId), unit = get(table, 'units', 1), point = get(table, 'route', 'points', 1);
     for (const one of [table, unit, point]) {
       close(get(one, 'x'), itsX, 0.001, `${what} x`);
@@ -85,7 +87,8 @@ test('it goes with its ship, turns with it, comes back from the file, and one un
 });
 
 test('only on a deck: not in the sea, not on a ship whose deck nobody knows, not on what is no ship', async () => {
-  const { refuses, shipId, does } = await atSea(), at = (id, aheadM, rightM) => ({ ...US, type: 'UH-1H', onShip: { shipId: id, aheadM, rightM } });
+  const { refuses, shipId, does } = await atSea();
+  const at = (id, aheadM, rightM) => ({ ...US, type: 'UH-1H', onShip: { shipId: id, aheadM, rightM } });
   assert.equal(refuses('add_static', at(shipId, 0, 40), 'NO_DECK_THERE').why, 'outside');
   assert.equal(refuses('add_static', at(21, 0, 0), 'NO_DECK_THERE').why, 'ship');
   const { unitIds: [frigate] } = does('add_ships', { ...US, pos: { x: SEA.x, y: 9000 }, units: [{ type: 'PERRY' }] });
@@ -94,7 +97,8 @@ test('only on a deck: not in the sea, not on a ship whose deck nobody knows, not
 });
 
 test('what would hinder a flight is put all the same, and it is said; the check says it too, whichever came last', async () => {
-  const { store, does, put, shipId } = await atSea(), found = () => check(store.state, { terrain, tables }).find((one) => one.code === 'DECK_IN_THE_WAY');
+  const { store, does, put, shipId } = await atSea();
+  const found = () => check(store.state, { terrain, tables }).find((one) => one.code === 'DECK_IN_THE_WAY');
   assert.deepEqual(put('UH-1H', 60, 14).warnings, []);
   const { groupId } = does('add_flight', { ...HUEY, padId: shipId, name: 'Ride' });
   assert.ok(!found().ok && found().params.found.length === 1, JSON.stringify(found()));
@@ -106,7 +110,8 @@ test('what would hinder a flight is put all the same, and it is said; the check 
 });
 
 test('a place is kept for who leaves, for who comes back, and further for a bigger one', async () => {
-  const { does, room, shipId } = await atSea(), reached = () => Object.fromEntries(room().reached.map(({ spot, reachM, why }) => [`${spot} ${why}`, reachM]));
+  const { does, room, shipId } = await atSea();
+  const reached = () => Object.fromEntries(room().reached.map(({ spot, reachM, why }) => [`${spot} ${why}`, reachM]));
   assert.deepEqual([room().sort, room().reached.length], ['none', 0]);
   does('add_flight', { ...HUEY, padId: shipId });
   assert.deepEqual(Object.keys(reached()), ['H1 leaves', 'H2 leaves', 'H3 returns', 'H4 returns']);
@@ -125,7 +130,7 @@ test('where players may appear during the game, every place is kept', async () =
   assert.equal(room().reached.length, room().plan.plane.length + room().plan.helicopter.length);
 });
 
-test('the table of the life of the decks names places that are there, and keeps off the lifts, the catapults and the landing area', async () => {
+test('the table of the life of the decks names places that are there, off the lifts, the catapults and the landing area', async () => {
   for (const { types: [type], places, aircraft, gear = [], men = [] } of tables.lifeDecks.decks) {
     const { does, store } = await smallStore({ terrain });
     const { unitIds: [shipId] } = does('add_ships', { side: 'blue', country: 'CJTF Blue', pos: SEA, units: [{ type }] });
@@ -139,7 +144,8 @@ test('the table of the life of the decks names places that are there, and keeps 
         assert.ok(fits, `${type}, ${sort}: nothing stands on ${spot}`);
       }
     }
-    for (const [x, y, headingDeg] of gear) assert.deepEqual(problemsOf({ type: 'AS32-p25', x, y, headingDeg }, []), [], `${type} ${x}`);
-    for (const [x, y, headingDeg] of men) assert.deepEqual(problemsOf({ type: 'us carrier tech', x, y, headingDeg }, []), [], `${type} ${x}`);
+    for (const [what, list] of [['AS32-p25', gear], ['us carrier tech', men]]) {
+      for (const [x, y, headingDeg] of list) assert.deepEqual(problemsOf({ type: what, x, y, headingDeg }, []), [], `${type} ${x}`);
+    }
   }
 });

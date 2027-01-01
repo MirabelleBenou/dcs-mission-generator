@@ -67,10 +67,12 @@ function yearAboard(tables, type, year) {
 /** What flies from the ship first, then what was aboard such a ship that year. `few`: one that is never many, or nothing. */
 function castOf({ tables, year }, random, { base, deck, flights }) {
   const own = [...flights].sort((a, b) => b.players - a.players).map((flight) => flownAs(tables, flight)).filter(Boolean);
-  const types = new Map(own.map((one) => [one.type, one])), has = ({ type }) => countryHas(tables, base.country, categoryOf(tables, type), type);
+  const types = new Map(own.map((one) => [one.type, one]));
+  const has = ({ type }) => countryHas(tables, base.country, categoryOf(tables, type), type);
   const cast = [...types.values()].slice(0, 1);
   // nobody knows better than the nearest years what an old ship had aboard
-  const awayFrom = ([, from, until]) => Math.max(from - year, year - (until ?? Infinity), 0), least = Math.min(...deck.aircraft.map(awayFrom));
+  const awayFrom = ([, from, until]) => Math.max(from - year, year - (until ?? Infinity), 0);
+  const least = Math.min(...deck.aircraft.map(awayFrom));
   const known = deck.aircraft.filter((one) => awayFrom(one) === least && !types.has(one[0]))
     .map(([type, , , often]) => ({ type, isRare: often === 'few' })).filter(has);
   const others = known.filter(({ isRare }) => !isRare), rare = known.filter(({ isRare }) => isRare);

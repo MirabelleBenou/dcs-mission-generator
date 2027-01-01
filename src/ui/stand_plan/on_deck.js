@@ -37,6 +37,10 @@ function placesFor({ tables }, ship, plan, type) {
     .map((one) => ({ ...one, headingDeg: ours.get(one.spot) ?? one.headingDeg }));
 }
 
+/** The marks of what stands on a deck. @param {ReturnType<typeof import('../../core/deck-room.js').staticsOn>} statics */
+export const thereAlready = (statics) => statics.map(({ group, x, y }) => ({ kind: 'static', n: null, holders: [group.id],
+  stand: { id: `static ${group.id}`, name: '', sheltered: false, x, y } }));
+
 /**
  * The places of a deck for a thing: free, or `small` with its `problems`; and what stands there already, `taken`.
  * @param {{ state: object, tables: object }} ctx @param {import('../../core/views.js').UnitView} ship @param {string} type
@@ -44,12 +48,10 @@ function placesFor({ tables }, ship, plan, type) {
  */
 export function placesToPut(ctx, ship, type) {
   const room = deckRoom(ctx.state, ship, ctx.tables);
-  const there = room.statics.map(({ group, x, y }) => ({ stand: { id: `static ${group.id}`, name: '', sheltered: false, x, y }, kind: 'static',
-    n: null, holders: [group.id] }));
   const open = placesFor(ctx, ship, room.plan, type).filter((place) => room.statics.every((one) => distance(one, place) >= 1));
   return [...open.map((place) => {
-    const problems = room.problemsOf({ type, ...place });
-    return { stand: { id: place.spot, name: place.spot, sheltered: false, x: place.x, y: place.y }, kind: problems.length ? 'small' : 'free',
-      n: null, holders: [], place, problems };
-  }), ...there];
+    const problems = room.problemsOf({ type, ...place }), { spot, x, y } = place;
+    return { stand: { id: spot, name: spot, sheltered: false, x, y }, kind: problems.length ? 'small' : 'free', n: null, holders: [], place,
+      problems };
+  }), ...thereAlready(room.statics)];
 }

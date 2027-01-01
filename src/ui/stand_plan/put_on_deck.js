@@ -34,7 +34,7 @@ const pieceOf = key => {
 
 /** Why a thing would not stand well at a place, in words. */
 function problemText(store, { code, spot, groupIds }) {
-  const names = groupIds.map(id => `« ${groupTitle(groupById(store.state, id))} »`).join(', ');
+  const names = groupIds.map(id => t('onDeck.quoted', { name: groupTitle(groupById(store.state, id)) })).join(', ');
   const key = code === 'flight' && !names ? 'onDeck.why.mayCome' : `onDeck.why.${code}`;
   return t(key, { names, spot });
 }
@@ -42,7 +42,7 @@ function problemText(store, { code, spot, groupIds }) {
 function saidOf(store, one) {
   if (one.kind === 'static') return t('onDeck.there', { name: groupTitle(groupById(store.state, one.holders[0])) });
   const spot = t('onDeck.place', { spot: one.stand.name });
-  return one.kind === 'free' ? `${spot} · ${t('onDeck.free')}` : `${spot} · ${one.problems.map(why => problemText(store, why)).join(' ; ')}`;
+  return `${spot} · ${one.kind === 'free' ? t('onDeck.free') : one.problems.map(why => problemText(store, why)).join(', ')}`;
 }
 
 function legend(seen) {

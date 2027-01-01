@@ -6,7 +6,8 @@ const pointsOf = (path) => path.map(([x, y]) => ({ x, y }));
 export const discAt = ({ x, y }, reachM) => ({ points: [{ x, y }], isFull: false, reachM });
 /** A box around its middle. @param {number[]} sizeM  its length, along the heading, and its width */
 export const boxAt = (middle, headingDeg, [length, width]) => ({
-  points: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([ahead, right]) => offset(middle, headingDeg, (ahead * length) / 2, (right * width) / 2)),
+  points: [[0.5, 0.5], [0.5, -0.5], [-0.5, -0.5], [-0.5, 0.5]]
+    .map(([ahead, right]) => offset(middle, headingDeg, ahead * length, right * width)),
   isFull: true,
   reachM: 0,
 });
