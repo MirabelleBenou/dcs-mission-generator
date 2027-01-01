@@ -247,7 +247,7 @@ DRAWINGS = {'Caucasus': GREEN, 'Nevada': DESERT, 'Normandy': MEADOW, 'PersianGul
 
 def drawing_of(theatre):
     """How the tiles of a theatre are drawn, or None when they have the shades of the relief."""
-    return DRAWINGS[theatre] if theatre in DRAWN_FLAT else None
+    return DRAWINGS.get(theatre, GREEN) if theatre in DRAWN_FLAT else None
 
 
 def covered(image, classes, drawing=GREEN):
