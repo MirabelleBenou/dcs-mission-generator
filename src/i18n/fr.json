@@ -3038,5 +3038,17 @@
  "ready.hand.replace": "Remplacer",
  "ready.hand.replace.travail": "Vous avez déjà remis un travail à cette mission : « {name} ».",
  "ready.hand.replace.mission": "Vous avez déjà remis une mission : « {name} ».",
- "ready.hand.replace.paquet": "Vous avez déjà remis ces vols : {list}."
+ "ready.hand.replace.paquet": "Vous avez déjà remis ces vols : {list}.",
+  "truck.title": "Camions de la FARP",
+  "truck.fuel": "Carburant",
+  "truck.ammunition": "Munitions",
+  "truck.power": "Courant électrique",
+  "truck.command": "Commandement",
+  "truck.none": "Aucun",
+  "truck.usual": "D’usage en {year}",
+  "truck.others": "Les autres",
+  "truck.why.country": "ce pays ne l’a pas",
+  "truck.other": "Ce camion n’est pas d’usage ici : {why}.",
+  "op.trucks": "Camions",
+  "refusal.NOT_A_PAD": "Ce groupe n’est pas un plot d’hélicoptère."
 }

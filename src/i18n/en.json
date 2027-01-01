@@ -3038,5 +3038,17 @@
  "ready.hand.replace": "Replace",
  "ready.hand.replace.travail": "You have already given a work to this mission: “{name}”.",
  "ready.hand.replace.mission": "You have already given a mission: “{name}”.",
- "ready.hand.replace.paquet": "You have already given these flights: {list}."
+ "ready.hand.replace.paquet": "You have already given these flights: {list}.",
+  "truck.title": "Trucks of the FARP",
+  "truck.fuel": "Fuel",
+  "truck.ammunition": "Ammunition",
+  "truck.power": "Ground power",
+  "truck.command": "Command",
+  "truck.none": "None",
+  "truck.usual": "Usual in {year}",
+  "truck.others": "The others",
+  "truck.why.country": "this country does not have it",
+  "truck.other": "This truck is not a usual one here: {why}.",
+  "op.trucks": "Trucks",
+  "refusal.NOT_A_PAD": "This group is not a pad for helicopters."
 }

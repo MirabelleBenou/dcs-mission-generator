@@ -24,7 +24,7 @@ import { listEquipment, setAircraftOptions, setRadio } from './equipment.js';
 import { addEscort, addSupport, setSupport } from './support.js';
 import { setRefuelling } from './refuel.js';
 import { setStart } from './start.js';
-import { addFarp } from './farp.js';
+import { addFarp, setPadTrucks } from './farp.js';
 import { setAirbase } from './airbases.js';
 import { duplicateObjects } from './copy.js';
 import { moveObjects } from './place.js';
@@ -148,6 +148,7 @@ const registry = new Map(
     addShips,
     addStatic,
     addFarp,
+    setPadTrucks,
     placeTemplate,
     duplicateObjects,
     moveObjects,
