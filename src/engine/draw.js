@@ -31,6 +31,7 @@ import { kindOfSlot, missionName } from './names.js';
 import { chooseScene } from './objective.js';
 import { ofItsYear, whyNoObjective } from './nothing.js';
 import { noteDraw, writeOperations } from './operations.js';
+import { withoutOurs } from './our_troops.js';
 import { placePosts } from './posts.js';
 import { SESSION_MIN, readOrder } from './order.js';
 import { createRandom } from './random.js';
@@ -71,7 +72,7 @@ const SESSIONS_TO_TRY = 8;
  * @returns {{ operations: { op: string, input: object }[], name: { fr: string, en: string }|null,
  *             refused: { role: string, code: string, params?: object }[], summary: object }}
  */
-export const draw = (order, context) => withLife(compose(order, context, true), order, context);
+export const draw = (order, context) => withLife(withoutOurs(compose(order, context, true), order, context), order, context);
 
 /** @param {boolean} isAdvising is the session that it takes looked for, when this one is too short? */
 function compose(order, context, isAdvising) {

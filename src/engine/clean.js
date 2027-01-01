@@ -127,7 +127,7 @@ export function clearLastDraw(before, order, { terrain, tables }) {
  * What a fight that goes on waiting waits for once some of its flights are gone: those that are still there, or any aircraft of the side.
  * @returns {object[]} the values to change, or nothing when everybody is there
  */
-function stillWaitedFor({ flights = [], others = [] }, isThere) {
+export function stillWaitedFor({ flights = [], others = [] }, isThere) {
   const [now, later] = [flights, others].map((ids) => ids.filter(isThere));
   if (now.length === flights.length && later.length === others.length) return [];
   const isLater = now.length > 0 && later.length > 0, left = now.length ? now : later;

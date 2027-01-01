@@ -86,7 +86,9 @@ function isSomethingThere({ meta }, all, side) {
 const NOTHING = { place: null, friends: null, stance: null, atS: null, isUrgent: false, end: null, signal: null, stops: false };
 
 const TOLD = {
-  strike: () => ({}),
+  // an enemy that is on its way to where the players find it: the force that it was to fight was taken out
+  strike: ({ start, objective }, group) => (group && isPlace(start) && isAt(lastOf(group), objective) && isAt(group, start)
+    ? { place: { x: objective.x, y: objective.y } } : {}),
   transport({ lift }, group, all, side, state) {
     // it is told from the side that the men are of
     if (!group || group.side !== side || !isPlace(lift?.drop) || !Number.isFinite(lift.byS)) return null;

@@ -22,6 +22,8 @@ const PERIODS = {
 };
 const FLIGHT_SIZE = 4;
 const CREWS = ['players', 'ai'];
+/** How large the two forces of a close support may be; `none`: ours are not there. */
+export const FORCE_SIZES = ['small', 'medium', 'large'];
 const MOST_PLAYERS = 100;
 
 /**
@@ -53,11 +55,14 @@ export function readOrder(order, clock) {
   if (!players.flights.every((f) => isOneOf(f.crew, CREWS))) return bad('players.flights.crew');
   if (!players.flights.every((f, i) => isServed(f.for, i, players.flights))) return bad('players.flights.for');
   if (!players.flights.every(({ ship }) => ship === undefined || typeof ship?.template === 'string')) return bad('players.flights.ship');
+  const { enemy: theirs, friends: ours } = order.forces ?? {};
+  if (!isOneOf(theirs, FORCE_SIZES)) return bad('forces.enemy');
+  if (!isOneOf(ours, [...FORCE_SIZES, 'none'])) return bad('forces.friends');
   if (order.life && problemWith(LIFE_ORDER, order.life)) return bad('life');
   const { expected } = players;
   if (expected !== undefined && !(Number.isInteger(expected) && expected >= 1 && expected <= MOST_PLAYERS)) return bad('players.expected');
   return {
-    order: { genre, lang, period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players,
+    order: { genre, lang, period, side, difficulty, sessionMin, date, startS, seed: String(seed), objective, players, forces: { ...order.forces },
       extras: { fighters: false, patrols: false, friendly: false, ...extras } },
   };
 }
