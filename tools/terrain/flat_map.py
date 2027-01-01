@@ -322,6 +322,7 @@ class Drawing:
     decked: bool                # every bridge is drawn as a deck: a road between two waters without one is on a pier or a dike
     wires: bool                 # power lines as dark as the buildings
     contours: Callable          # the contour lines, where nothing is drawn over them
+    wide: float = WIDE          # pixels of full colour across a main road
     abutments: Callable = None  # the ends of the bridges that have no deck, where the map has some
     ink: Callable = _nothing    # the names, where they have a colour that something else has
     heights: tuple = ()         # the colour of the bare ground by altitude: metres, red, green, blue
@@ -329,6 +330,7 @@ class Drawing:
 
 AROUND, FAINT = 15, 0.22    # side of the square whose usual colour is the ground; least share of road in a pixel of one
 ORANGE, CREAM, PALE_FIELD = np.array([209, 85, 1]), np.array([252, 243, 168]), np.array([170, 172, 119])
+ISLE_WIDE = 4.5             # at zoom 16
 SAND_LEAST = 7              # pixels: no road of 1944 is that wide
 GOLD = 98                   # red less blue: the roads and the bare earth have 90 at most, and so do all their blends
 BLACK = 60                  # the grey of the buildings is above 70
@@ -361,7 +363,7 @@ DESERT = replace(SAND, wood=_desert_trees, dark=_desert_dark, deck=_desert_deck,
 # no altitude can be read on the two maps of islands: one colour for each sort of ground, and no contour line
 ISLE = Drawing(village=np.array([169, 171, 118]), water=np.array([25, 108, 126]), concrete=np.array([157, 161, 151]), wood=_island_wood,
                wet=_island_wet, dark=_island_dark, deck=_island_dark, track=_nothing, marks=_nothing, roads=_island_roads, coast=False,
-               turn=0.7, decked=False, wires=False, contours=_nothing, ink=_island_ink, abutments=_nothing)
+               turn=0.7, decked=False, wires=False, contours=_nothing, ink=_island_ink, abutments=_nothing, wide=ISLE_WIDE)
 # in 1944 the yards have the brown of the bare earth: only the houses tell a village
 OLD_ISLE = replace(ISLE, village=np.array([255, 0, 255]), track=_sugar_rails, roads=_old_island_roads)
 DRAWINGS = {'Caucasus': GREEN, 'MarianaIslands': ISLE, 'MarianaIslandsWWII': OLD_ISLE, 'Nevada': DESERT, 'Normandy': MEADOW,
@@ -492,11 +494,11 @@ def small(square, out, classes):
     return [(classes[name], np.argwhere(found)[:, ::-1]) for name, found in (('town', houses), ('water', streams & 1))]
 
 
-def wide(marks, thin):
-    """Which pixels of a skeleton are in the middle of a main road, drawn wider than the others."""
+def wide(marks, thin, least):
+    """Which pixels of a skeleton are in the middle of a main road, drawn wider than the others: `least` pixels of full colour."""
     size = (WIDTH_AROUND, WIDTH_AROUND)
     surface = cv2.boxFilter((marks & CORE > 0).astype(np.float32), -1, size, normalize=False)
     straight = cv2.filter2D(thin, cv2.CV_8U, np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], np.uint8)) > 0
     steps = np.where(straight, 1, np.float32(np.sqrt(2))) * (thin > 0)
     along = cv2.boxFilter(steps, -1, size, normalize=False)
-    return (thin > 0) & (surface > WIDE * along)
+    return (thin > 0) & (surface > least * along)

@@ -316,7 +316,7 @@ def road_edges(square, wide, spans):
     marks, light = read_roads(square.frame, square.images(), flat.roads if flat else road_colours)
     thin = skeleton(flat_map.road_mask(marks, flat_map.decks(square), flat.coast) if flat else road_mask(marks))
     if flat:
-        there = np.argwhere(flat_map.wide(marks, thin))[:, ::-1]
+        there = np.argwhere(flat_map.wide(marks, thin, flat.wide))[:, ::-1]
         wide.append(there[square.owns(there)] + square.offset)
     lines = trace(thin)
     del marks, thin
