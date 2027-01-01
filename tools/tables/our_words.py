@@ -318,7 +318,7 @@ CRATES = [
     ['barrels_cargo', 'barrels_cargo', 100, {'fr': 'Tonneaux', 'en': 'Barrels'}, [2, 2], 480, True],
     ['m117_cargo', 'm117_cargo', 100, {'fr': 'Bombes M117', 'en': 'M117 bombs'}, [2, 2], 840, True],
     ['container_cargo', 'bw_container_cargo', 100, {'fr': 'Conteneur à élinguer', 'en': 'Container to sling'}, [3, 2], 1200, True],
-    ['fueltank_cargo', 'fueltank_cargo', 100, {'fr': 'Citerne à élinguer', 'en': 'Tank to sling'}, [4, 2], 2400, True],
+    ['fueltank_cargo', 'fueltank_cargo', 100, {'fr': 'Réservoir à élinguer', 'en': 'Tank to sling'}, [4, 2], 2400, True],
     ['oiltank_cargo', 'oiltank_cargo', 100, {'fr': 'Cuve d’huile', 'en': 'Oil tank'}, [4, 2], 2300, False],
     ['iso_container_small', 'iso_container_small_cargo', 100, {'fr': 'Petit conteneur ISO', 'en': 'Small ISO container'}, [3, 2.4], 3000,
      True],

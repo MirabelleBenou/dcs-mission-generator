@@ -51,7 +51,7 @@
 "barrels_cargo":{"category":"Cargos","shape":"barrels_cargo","rate":100,"role":"crate","name":{"fr":"Tonneaux","en":"Barrels"},"sizeM":[2,2],"sizeKnown":false,"life":null,"massKg":480,"massSeen":true},
 "m117_cargo":{"category":"Cargos","shape":"m117_cargo","rate":100,"role":"crate","name":{"fr":"Bombes M117","en":"M117 bombs"},"sizeM":[2,2],"sizeKnown":false,"life":null,"massKg":840,"massSeen":true},
 "container_cargo":{"category":"Cargos","shape":"bw_container_cargo","rate":100,"role":"crate","name":{"fr":"Conteneur à élinguer","en":"Container to sling"},"sizeM":[3,2],"sizeKnown":false,"life":null,"massKg":1200,"massSeen":true},
-"fueltank_cargo":{"category":"Cargos","shape":"fueltank_cargo","rate":100,"role":"crate","name":{"fr":"Citerne à élinguer","en":"Tank to sling"},"sizeM":[4,2],"sizeKnown":false,"life":null,"massKg":2400,"massSeen":true},
+"fueltank_cargo":{"category":"Cargos","shape":"fueltank_cargo","rate":100,"role":"crate","name":{"fr":"Réservoir à élinguer","en":"Tank to sling"},"sizeM":[4,2],"sizeKnown":false,"life":null,"massKg":2400,"massSeen":true},
 "oiltank_cargo":{"category":"Cargos","shape":"oiltank_cargo","rate":100,"role":"crate","name":{"fr":"Cuve d’huile","en":"Oil tank"},"sizeM":[4,2],"sizeKnown":false,"life":null,"massKg":2300,"massSeen":false},
 "iso_container_small":{"category":"Cargos","shape":"iso_container_small_cargo","rate":100,"role":"crate","name":{"fr":"Petit conteneur ISO","en":"Small ISO container"},"sizeM":[3,2.4],"sizeKnown":false,"life":null,"massKg":3000,"massSeen":true},
 "iso_container":{"category":"Cargos","shape":"iso_container_cargo","rate":100,"role":"crate","name":{"fr":"Conteneur ISO","en":"ISO container"},"sizeM":[6,2.4],"sizeKnown":false,"life":null,"massKg":3800,"massSeen":false},

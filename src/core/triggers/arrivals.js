@@ -108,7 +108,9 @@ function putOne(ctx, state, source, old, { to, from, stays }, taken, fan) {
  * @param {{ x: number, y: number }} from  the middle of the pick-up: the men get off ahead of the aircraft that comes from there
  * @param {number[]} moved  those that the operation has already moved by itself
  */
-export function putArrivals(ctx, state, { troops, to }, old, from, moved = []) {
+export function putArrivals(ctx, state, { troops, to, from: chosen }, old, from, moved = []) {
+  // where the men wait is on land; a place that somebody chose for an aircraft may not be
+  if (chosen) requireGround(ctx.terrain, 'static', chosen, { aircraft: true }, { field: 'values.from' });
   requireGround(ctx.terrain, 'static', to, { aircraft: true }, { field: 'values.to' });
   const wasOf = new Map((old?.values.troops ?? []).map((id, j) => [id, old.made.groupIds[j]])),
     taken = [],

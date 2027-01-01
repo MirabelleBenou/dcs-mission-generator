@@ -301,6 +301,19 @@ test('the men get off on dry land only: the lake is refused, its shore makes the
   assert.ok(places.every(({ y }) => y > 53000));
 });
 
+test('a pick-up that is dragged into the lake is said, and goes back to the men when the sentence is written again', async () => {
+  const kit = await carrying({}, withTroops(await smallStore({ terrain: handMadeTerrain() }))),
+    { does, refuses, made, sentenceId, store } = kit,
+    lake = { x: -12000, y: 52500 };
+  refuses('set_trigger', { sentenceId, values: { from: lake } }, 'BAD_GROUND');
+  does('move_objects', { refs: [{ kind: 'zone', id: made.fromZoneId }], to: lake });
+  const problems = () => does('list_triggers', {}).sentences[0].problems.map(({ code }) => code);
+  assert.deepEqual(problems(), ['ZONE_APART']);
+  does('set_trigger', { sentenceId });
+  assert.deepEqual(problems(), []);
+  assert.ok(distance(zones(store.state).find(({ id }) => id === made.fromZoneId), groupById(store.state, FIRST)) < 300);
+});
+
 test('a broken note of this sentence is no sentence', async () => {
   const { store } = await carrying(),
     notes = store.state.files.find(({ name }) => name === 'mission_generator_triggers.json');

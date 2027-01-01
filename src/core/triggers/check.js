@@ -65,6 +65,12 @@ function exists(state, { kind, id }) {
   return kind === 'target' ? state.meta.targets.some((t) => t.id === id) : zones(state).some((zone) => zone.id === id);
 }
 
+const apart = (zone, wanted) => ({
+  code: 'ZONE_APART',
+  params: { distanceM: distance(zone, wanted) },
+  refs: [{ kind: 'zone', id: zone.id }],
+});
+
 function outOfStep(state, sentence) {
   const { values, made, recipe } = sentence,
     found = [],
@@ -77,7 +83,10 @@ function outOfStep(state, sentence) {
   if (zone && wanted.carrier && wanted.carrier.id !== zone.linkedTo)
     found.push({ code: 'ZONE_STAYS_BEHIND', params: {}, refs: [{ kind: 'zone', id: zone.id }] });
   else if (zone && (distance(zone, wanted) > NEAR_ENOUGH_M || Math.abs(zone.radiusM - wanted.radiusM) > NEAR_ENOUGH_M))
-    found.push({ code: 'ZONE_APART', params: { distanceM: distance(zone, wanted) }, refs: [{ kind: 'zone', id: zone.id }] });
+    found.push(apart(zone, wanted));
+  const from = made.fromZoneId && zones(state).find(({ id }) => id === made.fromZoneId),
+    waits = from && fromZoneOfValues(state, values);
+  if (from && distance(from, waits) > NEAR_ENOUGH_M) found.push(apart(from, waits));
   return found;
 }
 
