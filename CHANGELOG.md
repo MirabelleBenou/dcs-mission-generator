@@ -13,6 +13,55 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
+## MG-V0.10.0 — 2027-01-01
+
+**Prepare a mission from an event of a Squadron Ready Room.** When the page is served by a Ready Room, the address of an event fills in the
+name, the map and the length, and gives the players their flights, by aircraft type, four places to a flight and six flights at most, from
+what those present have ticked. Nothing is drawn by itself, and a work in progress is never replaced without asking. « Save… » then gives the Mission Plan work and the flight packages back to
+the mission, and the `.miz` to those in charge of it when the Ready Room takes it. Without a Ready Room nothing changes, and nothing is
+asked of the network for it.
+
+The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
+Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
+
+- **One year for each aircraft**, that of the very model, in the lists, on the cards and in the checks, which now name every aircraft that
+  is not of the year. In every list of an order, players and AI alike, the aircraft of the year come first, then the other ones by year, each
+  with one reason.
+- The date of the mission is at the top of the order, and changes the one of the settings. An order starts in 1944: the field refuses an
+  earlier date, and when the mission already has one, the order says so and dates the mission of the usual day of its period.
+- **A carrier that the draw puts stays near the objective**: 250 km at most. When none is found that near, it takes the nearest sea,
+  and the true distance is said. When no session holds the way of a flight, the draw says so as the checks do, whoever flies it.
+- The flight of a full base no longer goes to one next door to the objective.
+- A rescue helicopter or an escort that is not of the year says so on its card, and dragging a column says that only its start moves.
+- The year advises: the AI's aircraft list shows the other types with their reason, a role whose weapons come later can be chosen,
+  and so can a later fighter escort or rescue helicopter. A ship's rescue helicopter is now of its own camp first.
+- **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator
+  starts from any base, and its columns drive anywhere. On Germany, one road in five that we had was none for DCS: they are gone, with 281
+  bridges that stood on them.
+- **The way of a column is the one that DCS will take.** Of ten ways that DCS found by itself, eight are the same as ours to 1 %; six of
+  them were before. On the two others, in Germany, DCS leaves out a turn and drives 6 % further than we say.
+- One-way roads are only driven one way. Columns start, meet the players and end on roads; they go by tracks when nothing else leads there.
+- 730 viaducts of the game are bridges, with their true length: they can be the objective of a strike. None has been destroyed in DCS yet.
+- Buildings are looked for around the towns where some are known: on Syria, those around Homs. When a building or a bridge is asked and no
+  base is, one from where there is one is looked for among all the airfields, and no longer among twelve.
+- On Syria, the woods, the villages and the buildings are still those of 150 × 180 km around Homs: further away the generator knows the
+  roads, the slope and the water, and may put a group in a village that it does not see. Look at the places in DCS.
+- Looking for the way of a column stops at the longest one that will do: a strike in the north of Germany took two seconds and a half.
+
+What the new roads brought to light in the generator, on every map:
+
+- **Planes keep clear of the helicopters at the hour when they do come.** An attack of the AI that somebody makes start later met the
+  helicopters on their way home, once in ten: its way was drawn for the usual hour.
+- A flight whose route is yours sets the hour of the others: a patrol that is a minute short no longer puts all of them back, and more than
+  a minute between them is said. It was three.
+- From a base that is very far (780 km for a helicopter), or from a runway, the hours of a flight follow each change: they stopped at the
+  first one, and were up to a quarter of a minute wrong.
+- A column that you kept is met as soon as the way that was drawn allows: the players could wait for ten minutes on the ground, and have
+  12 minutes left to stop it instead of 21.
+- In the files, the take-off of a flight whose route is told elsewhere was a minute too late from a large airfield.
+- On a phone, the letter of a flight no longer covers the number of flights of its base.
+- An arrow that is being turned stays in hand when the ground of the map arrives at that moment: it stopped where it was.
+
 ## MG-V0.9.0 — 2026-12-31
 
 Leave from a ship, choose your stand on the plan, and put any aircraft of DCS on the map.

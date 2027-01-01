@@ -166,6 +166,20 @@ class Mission:
         self.page.wait_for_function('missionGenerator.store')
         return self
 
+    def draw_until(self, has, among=12):
+        """The first of the draws TIR-1, TIR-2… that has the situation that a test starts from. `has(mission)` says that situation, and
+        never what the test checks."""
+        self.draw('TIR-1')
+        for i in range(2, among + 2):
+            if has(self):
+                return self
+            self.unfold()
+            self.button('list.changeOrder').click()
+            self.order(f'TIR-{i}')
+            self.button('order.generate').click()
+            self.page.wait_for_function('seed => missionGenerator.store.state.meta.generator.order.seed === seed', arg=f'TIR-{i}')
+        raise AssertionError('no draw has what the test starts from')
+
     def order(self, seed, **ticks):
         self.unfold()
         self.fill('order.seed', seed)
@@ -197,10 +211,12 @@ def drag_line(mission, start, end):
 
 def open_miz(mission, path):
     """Opens a file as a user does, with the button of the bar."""
+    before = mission.page.evaluate_handle('missionGenerator.store ?? null')
     with mission.page.expect_file_chooser() as chooser:
         mission.page.locator('#btn-open').click()
     chooser.value.set_files(path)
-    mission.page.wait_for_function('missionGenerator.store?.state.archive')
+    # the mission that was open has its archive too: the file is there once it is another one
+    mission.page.wait_for_function('before => missionGenerator.store !== before && missionGenerator.store?.state.archive', arg=before)
 
 
 # ---- several flights that work together

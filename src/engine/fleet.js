@@ -44,8 +44,11 @@ const FROM_AIRFIELD_M = 40000;
 /** With a front line, the whole group stays on our side of it. */
 const BEHIND_LINE_M = 7000;
 const TRIES = 6000;
+/** When no sea is near enough, planes are put on the nearest that is: looked for in rings around the objective, up to so far. */
+const NEAREST = { stepM: 10000, mostM: 900000, ways: 72 };
 /** So many places are given to the draw, one after the other, until one of them has an objective. */
 const PLACES = 4;
+const CELL_M = 20000;
 const GUARD_NAME = { fr: 'Secours en mer', en: 'Plane guard' };
 
 /**
@@ -170,20 +173,83 @@ function* begin(order, cleared, context, { random, worldOf }) {
   const north = fleetInput(world, chosenOne, { x: 0, y: 0, headingDeg: 0, route: [] });
   const [{ pos: middle }, ...others] = north.groups.flatMap(({ units }) => units), around = others.map(({ pos }) => (
     { x: pos.x - middle.x, y: pos.y - middle.y }));
-  for (const place of seaPlaces(world, random, sort, around)) {
+  const berth = (place, withinM, said) => {
     const operation = { op: 'place_template', input: fleetInput(world, chosenOne, place) };
     const put = attempt(() => run(cleared.state, operation));
-    if (!put) continue;
+    if (!put) return null;
     const [unitId] = put.unitIds, { country } = operation.input;
     const guard = wish.rescue && rescueTypes(tables, country, year).length > 0 && { op: 'set_rescue', input: { on: true,
       name: GUARD_NAME[order.lang], byDraw: true } };
     const guarded = guard && attempt(() => run(put.state, { ...guard, input: { ...guard.input, unitId } }));
-    yield { order: from(unitId, reachM), cleared: { ...cleared, state: (guarded || put).state }, refused, place,
+    return { order: from(unitId, withinM), cleared: { ...cleared, state: (guarded || put).state }, refused: said, place,
       operations: [operation, ...(guarded ? [guard] : [])] };
+  };
+  for (const place of seaPlaces(world, random, sort, around)) {
+    const one = berth(place, reachM, refused);
+    if (one) yield one;
   }
   const [least, most] = reachM;
-  aboard.forEach((one) => say(flightOf(one), 'NO_SEA_NEAR', { ship: lead, leastM: least, mostM: most }));
-  yield { ...plain, refused };
+  const saying = (code, params) => [...aboard].map((one) => {
+    const { type, count } = flightOf(one);
+    return { role: 'flight', code, params: { type, count, ship: lead, ...params } };
+  });
+  const shipNear = (goal) => {
+    const place = nearestPlace(world, goal, sort, around);
+    if (!place) return null;
+    const put = berth(place, [least, Math.max(most, Math.round(distance(place, goal)) + MARGIN_M)], refused);
+    // told from the ship that leads, which is not quite the middle of its group
+    const metresTo = (point) => Math.round(distance(put.operations[0].input.groups[0].units[0].pos, point));
+    const toldFrom = (objective) => [...refused,
+      ...(metresTo(objective) > most ? saying('SHIP_FAR', { distanceM: metresTo(objective), mostM: most }) : [])];
+    return put && { ...put, toldFrom };
+  };
+  const shipReaches = seaWithin(world, sort, around, reachM);
+  // helicopters are no use from far out: they start from land, as the planes do when no sea at all will hold the ship
+  yield { ...plain, refused: [...refused, ...saying('NO_SEA_NEAR', { leastM: least, mostM: most })],
+    ...(sort === 'plane' && { shipNear, shipReaches }) };
+}
+
+/**
+ * Does the sea hold a ship near enough to a point? Told from one place in each cell of a grid, looked at once: it is asked of every point
+ * that an objective could be.
+ */
+function seaWithin(world, sort, around, [leastM, mostM]) {
+  const { line, order } = world, cells = new Map(), span = Math.ceil(mostM / CELL_M);
+  const steps = Array.from({ length: 2 * span + 1 }, (_, i) => i - span);
+  const ring = steps.flatMap((i) => steps.map((j) => [i, j, Math.hypot(i, j) * CELL_M]))
+    .filter(([, , metres]) => metres >= leastM && metres <= mostM - CELL_M).toSorted((a, b) => a[2] - b[2]);
+  const holds = (i, j) => {
+    const key = `${i} ${j}`;
+    if (!cells.has(key)) {
+      const at = { x: i * CELL_M, y: j * CELL_M };
+      cells.set(key, Boolean(isOurs(line, at, order.side) && isOutOfFire(world, at) && looksOpen(world.terrain, at)
+        && berthAt(world, at, { sort, around })));
+    }
+    return cells.get(key);
+  };
+  return ({ x, y }) => ring.some(([i, j]) => holds(Math.round(x / CELL_M) + i, Math.round(y / CELL_M) + j));
+}
+
+/** The place at sea that is the nearest to an objective, out of fire, with room for the way of the ship; or null. */
+function nearestPlace(world, goal, sort, around) {
+  const { line, order } = world;
+  for (let metres = REACH_M[sort][0]; metres <= NEAREST.mostM; metres += NEAREST.stepM) {
+    for (let i = 0; i < NEAREST.ways; i++) {
+      const at = travel(goal, i * 360 / NEAREST.ways, metres);
+      const place = isOurs(line, at, order.side) && isOutOfFire(world, at) && looksOpen(world.terrain, at)
+        && berthAt(world, at, { sort, around });
+      if (place) return place;
+    }
+  }
+  return null;
+}
+
+const isOutOfFire = ({ mission }, p) => !mission.threats.some((t) => t.rangeM > 0 && covers(circleOf(t), p, BASE_MARGIN_M));
+
+/** A place at sea with the way that a ship sails from it, or null when the sea has no room for any. */
+function berthAt(world, at, { sort, around }) {
+  const coast = coastOf(world.terrain).nearest(at, SEEN_FROM_M), way = sailingFrom(world, at, coast, { sort, around });
+  return way && { ...at, ...way, shoreM: coast && coast.metres, sessionMin: world.order.sessionMin };
 }
 
 const withFlights = (order, flights, more) => ({ ...order, ...more, players: { ...order.players, flights } });
@@ -217,7 +283,6 @@ const looksOpen = (terrain, point) => terrain.ground(point) === 'water' && LOOKS
 function* seaPlaces(world, random, sort, around) {
   const { terrain, mission, line, players: { reach }, order } = world, [least, most] = REACH_M[sort], given = goalOf(world);
   const farM = Math.max(least + 2 * MARGIN_M, Math.min(most, reach.maxM)) - MARGIN_M;
-  const isSafe = (p) => !mission.threats.some((t) => t.rangeM > 0 && covers(circleOf(t), p, BASE_MARGIN_M));
   const isGoal = (goal, from) => terrain.ground(goal) !== 'water' && isKnown(world, goal) && isOnEnemySide(world, goal, from);
   // a fight is on the line; anything else may be around any airfield
   const isFight = Boolean(line) && order.genre === 'support';
@@ -227,11 +292,10 @@ function* seaPlaces(world, random, sort, around) {
     const goal = given ?? travel(near[Math.floor(random() * near.length)], random() * 360, random() * withinM);
     const at = travel(goal, random() * 360, between(random, least + MARGIN_M, farM));
     if (terrain.ground(at) !== 'water' || !isOurs(line, at, order.side) || !(given || isGoal(goal, at))) continue;
-    if (!isSafe(at) || !looksOpen(terrain, at)) continue;
-    const coast = coastOf(terrain).nearest(at, SEEN_FROM_M), way = sailingFrom(world, at, coast, { sort, around });
-    if (!way) continue;
+    const place = isOutOfFire(world, at) && looksOpen(terrain, at) && berthAt(world, at, { sort, around });
+    if (!place) continue;
     found += 1;
-    yield { ...at, ...way, shoreM: coast && coast.metres, sessionMin: order.sessionMin };
+    yield place;
   }
 }
 

@@ -126,7 +126,8 @@ test('a flight that nobody can fly, or whose base is not there or not ours, is r
 test('nothing is forced: what has no place is not placed, and the refusal says why', () => {
   const drawn = (order, terrain) => draw(order, { terrain, state: blank(), tables });
   assert.deepEqual(codes(drawn(orderWith(), null)), ['NO_TERRAIN']);
-  const wooded = { ...flatland, ground: () => 'forest' };
+  // woods as far as the map goes: a line of another country than this one is only known by what is outside
+  const wooded = { ...flatland, ground: (p) => (flatland.ground(p) === 'outside' ? 'outside' : 'forest') };
   assert.deepEqual(codes(drawn(orderWith({ objective: { kind: 'depot' } }), wooded)), ['NO_PLACE']);
   assert.deepEqual(codes(drawn(orderWith({ objective: { kind: 'bridge' } }), { ...flatland, bridges: [] })), ['NO_BRIDGE']);
   assert.deepEqual(codes(drawn(orderWith(), { ...flatland, airfields: [] })), ['NO_BASE']);

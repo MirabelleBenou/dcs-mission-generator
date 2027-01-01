@@ -34,7 +34,7 @@ import { SESSION_MIN, isInPeriod, readOrder } from './order.js';
 import { createRandom } from './random.js';
 import { placeColumn } from './roads.js';
 import { followHours } from './sentences.js';
-import { expectedS, firstOver, meetFurther, settleStory, timeFlights, waitForFlights } from './story.js';
+import { expectedS, firstOver, meetFurther, meetSooner, settleStory, timeFlights, waitForFlights } from './story.js';
 import { filledAtM } from '../core/refuel-point.js';
 import { strikesGround, withSomebodyToLead } from './team.js';
 import { oneAfterTheOther, overPlace, ownTarget, pastTheHunters, routeOthers, withoutTheirFlight } from './together.js';
@@ -99,6 +99,7 @@ function compose(order, context, isAdvising) {
   const ground = createGround(terrain, world.mission, tables);
   let planned = settleStory({ ...world, ground }, withApproach(placed));
   if (!planned) return nothing('objective', { code: 'NO_ROAD' }, bare.players.refused);
+  const firstMeetingS = planned.story.meeting?.atS;
   // the place where a column of the user is met, before anything is placed around it
   for (let i = 0; i < MEETINGS_TO_TRY; i++) {
     const further = meetFurther(world, planned, [{ overS: expectedS(world, planned) }]);
@@ -114,10 +115,17 @@ function compose(order, context, isAdvising) {
       if (!further) break;
       [met, routed] = [further, routeTo(further)];
     }
-    if (world.players.isTeam) routed = roomier(world, met, routed, routeTo) ?? routed;
+    if (world.players.isTeam) {
+      const { goal: roomy, routed: wide } = roomier(world, met, routed, routeTo) ?? { goal: met, routed };
+      routed = clearAtTheirHour(world, roomy, wide, routeTo) ?? wide;
+    }
     return { forces, met, routed };
   };
-  const { forces, met, routed } = onTheWayIn(planned, defended);
+  const drawn = onTheWayIn(planned, defended);
+  // everything is placed again around a place that is another one
+  const sooner = meetSooner(world, drawn.met, drawn.routed.flights, firstMeetingS);
+  const again = sooner && onTheWayIn(withApproach(sooner), defended);
+  const { forces, met, routed } = again && again.met.story.meeting.atS < drawn.met.story.meeting.atS ? again : drawn;
   // the players' routes are known: what is on its way is set by them, around what stands there now
   [...forces.groups, ...forces.groups.flatMap((plan) => plan.guard || [])].forEach((plan) => ground.occupy(plan));
   const scene = waitForFlights({ ...world, ground }, met, timeFlights(world, met, routed.flights));
@@ -136,8 +144,7 @@ function compose(order, context, isAdvising) {
   const written = writeOperations(world, flown, {
     ...forces, posts, front, removals: begun.cleared.removals, fleet: begun, before: state, namesFrom: context.namesFrom,
   }, flights);
-  const far = tooFar(empty, scene, main);
-  const late = far.length ? far : tooShort(world, flights);
+  const late = whyLong(empty, world, { scene, main, flights });
   // the session that is advised is only looked at: nobody will write that one
   const kept = isAdvising ? caught(written.operations, written.owners, { state, terrain, tables }, servedIn(written.notes))
     : { operations: written.operations, refused: [], moved: (value) => value, noted: (value) => value };
@@ -176,7 +183,20 @@ function firstThatHolds(order, { state, terrain, tables, random }) {
     tried = { bare, empty, begun, chosen: sceneOf(empty, random('objective')) };
     if (!tried.chosen.code) break;
   }
-  return tried;
+  const { begun, chosen } = tried;
+  if (chosen.code || !begun.shipNear) return tried;
+  // no place at sea held: the objective is one that the sea comes close to, if any holds, and the ship goes as near to it as the sea does
+  const { near, groupId, targetId } = begun.order.objective;
+  // a target that was given stays, and no objective near a place that the sea does not come to is any closer to it
+  const isOpen = groupId === undefined && targetId === undefined && !begun.shipReaches(chosen.objective)
+    && (!near || begun.shipReaches(near));
+  const close = isOpen ? sceneOf({ ...tried.empty, shipReaches: begun.shipReaches }, random('objective')) : chosen;
+  const nearer = begun.shipNear((close.code ? chosen : close).objective);
+  if (!nearer) return tried;
+  const bare = worldOf(nearer.order, nearer.cleared), empty = { ...bare, ground: createGround(terrain, bare.mission, tables) };
+  const again = sceneOf(empty, random('objective'));
+  // how far the ship stands is told from the objective that is kept
+  return again.code ? tried : { bare, empty, begun: { ...nearer, refused: nearer.toldFrom(again.objective) }, chosen: again };
 }
 
 /** The name of the flight that each support is there for. */
@@ -214,17 +234,36 @@ function routeAll(random, world, goal, forces) {
 /**
  * The ways again, once H is known, when those who go over the objective were short of room for a way back of their own, or are home late
  * for a way with detours: null when they are neither, or when H would come later for it, or somebody home.
+ * @returns {{ goal: object, routed: object } | null} `goal`: what these ways were asked for
  */
 function roomier(world, goal, { flights }, routeTo) {
   const { sessionMin } = world.order, timed = timeFlights(world, goal, flights), given = withRealRoom(timed, sessionMin);
   const roomOf = ({ slot }) => given.find((f) => f.slot === slot).longestM;
   if (given.every((f, i) => f.longestM === flights[i].longestM)) return null;
-  const next = routeTo({ ...goal, flights: goal.flights.map((f) => ({ ...f, longestM: roomOf(f) })) });
+  const roomy = { ...goal, flights: goal.flights.map((f) => ({ ...f, longestM: roomOf(f) })) }, next = routeTo(roomy);
   const isLater = timeFlights(world, goal, next.flights).some(({ slot, part, hours }) => {
     const was = timed.find((f) => f.slot === slot).hours;
     return hours.objectiveS > was.objectiveS || (part === 'main' && hours.endS > Math.max(was.endS, sessionMin * 60));
   });
-  return isLater ? null : next;
+  return isLater ? null : { goal: roomy, routed: next };
+}
+
+/**
+ * The ways again, once H is known, when planes that open the way or helicopters over the objective do not come at the hour that the
+ * others count on, because they start later or because their hour is an author's: the way of the planes keeps clear of the helicopters at
+ * the hours when both are there. Null when everybody comes at his usual hour.
+ */
+function clearAtTheirHour(world, goal, { flights }, routeTo) {
+  const timed = timeFlights(world, goal, flights), isApart = (s) => Math.abs(s) > APART_S;
+  const known = new Map(timed.flatMap(({ slot, part, isBehind, hours, afterS = 0 }) => {
+    const late = part === 'main' ? hours.onStationS - hours.objectiveS - afterS : 0;
+    if (isApart(late)) return [[slot, { apartS: late }]];
+    return part === 'attack' && isBehind ? [[slot, { leavesS: hours.takeOffS - hours.objectiveS }]] : [];
+  }));
+  const hasRotors = timed.some((f) => f.part === 'main' && f.category === 'helicopter');
+  if (!known.size || !hasRotors || !timed.some((f) => f.part === 'attack' && !f.fixed)) return null;
+  const at = (list) => list.map((f) => ({ ...f, ...known.get(f.slot) }));
+  return routeTo({ ...goal, flights: at(goal.flights), others: at(goal.others) });
 }
 
 /** The fighters that come for a team: around H, and nobody waits for them all the mission long. Without any flight, there is no H. */
@@ -389,6 +428,19 @@ function withSession(said, order, context) {
  * A way that the session does not hold, which only happens when the user asked for both ends of it: said before anything else, once, for
  * the flight that lacks the most time, with the session that it takes and the nearest base that would do.
  */
+/**
+ * What is said of ways that the session does not hold. One that no session holds goes first, whoever flies it: the checks say so of every
+ * flight.
+ */
+function whyLong(empty, world, { scene, main, flights }) {
+  const isEndless = ([first]) => first?.params.neededMin === null;
+  const far = tooFar(empty, scene, main);
+  if (isEndless(far)) return far;
+  const any = tooFar(empty, scene, flights);
+  if (isEndless(any)) return any;
+  return far.length ? far : tooShort(world, flights);
+}
+
 function tooFar(world, { objective }, flights) {
   const { sessionMin } = world.order;
   const late = flights.map((flight) => ({ flight, lengthM: flownM(flight) }))
@@ -445,9 +497,10 @@ function beyondFuel({ tables, state }, flights) {
     .map(({ type, lengthM, rangeM }) => ({ role: 'flight', code: 'BEYOND_FUEL', params: { type, lengthM, rangeM } }));
 }
 
-const APART_MIN = 3;
+/** H is a full minute, the first one when the others can be there: only more than that is too much. */
+const APART_S = 60;
 /** Who has the route of his author is not where the others count on him, by so much: nobody else can move his hours. */
-const keptApart = (flights) => flights.filter((f) => f.fixed?.isOver && Math.abs(f.hours?.apartS ?? 0) >= APART_MIN * 60)
+const keptApart = (flights) => flights.filter((f) => f.fixed?.isOver && Math.abs(f.hours?.apartS ?? 0) > APART_S)
   .map(({ type, hours }) => ({ role: 'flight', code: 'KEPT_APART', params: { type, minutes: Math.round(Math.abs(hours.apartS) / 60) } }));
 
 /** Whoever is to strike, and whose author sends him elsewhere: the draw has its own objective. */

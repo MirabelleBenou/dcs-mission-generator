@@ -15,6 +15,8 @@ const AFTER_HUNTERS_S = 6 * 60;
 /** Later than this, what is on its way has gone too far. */
 const LATE_S = 90;
 const LOOK_EVERY_S = 20;
+/** Nobody waits longer than this on the ground for a column that he could meet before. */
+const SOONER_S = 3 * 60;
 
 /**
  * @typedef {object} Story every hour is in seconds from the start of the mission
@@ -56,10 +58,27 @@ const isLate = ({ story: { meeting } }, flights) => Boolean(meeting) && flights.
 export function meetFurther({ terrain }, scene, flights) {
   const { objective, story } = scene;
   if (!objective.given || !objective.march || !isLate(scene, flights)) return null;
-  const drive = driveOf(terrain, objective.group);
-  const atS = firstOver(flights);
-  const met = metOnTheWay(objective, drive, { ...drive.at(atS), atS });
+  return metAt(terrain, scene, firstOver(flights));
+}
+
+/** The same scene with the column of the user met at another hour, and so at another place. */
+function metAt(terrain, { objective, story, ...scene }, atS) {
+  const drive = driveOf(terrain, objective.group), met = metOnTheWay(objective, drive, { ...drive.at(atS), atS });
   return { ...scene, objective: met, story: { ...story, ...met.march } };
+}
+
+/**
+ * The hour of the meeting was reckoned before anybody had his way: when the players take a shorter one, they meet the column of the user as
+ * soon as they can, which leaves them the time to stop it.
+ * @param {number} leastS the hour that was wanted first
+ * @returns {object|null} the scene at that place, whose routes are to be drawn again; null when they would hardly win anything
+ */
+export function meetSooner(world, scene, flights, leastS) {
+  const { objective, story } = scene;
+  if (!objective.given || !objective.march || !flights.length) return null;
+  const readyS = firstOver(timeFlights(world, { ...scene, story: { ...story, meeting: undefined } }, flights));
+  const atS = Math.max(leastS, Math.round(readyS));
+  return story.meeting.atS - atS >= SOONER_S ? metAt(world.terrain, scene, atS) : null;
 }
 
 /** When the last flight is there, by the way that it would take today; a team waits for each of its own to be in his place. */

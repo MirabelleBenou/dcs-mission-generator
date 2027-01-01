@@ -9,6 +9,7 @@ const KNOWN = [
   [/^DCS World (\S+) mission editor \(Eagle Dynamics\): airfields, runways, tower radios, beacons and parking stands; non-commercial use$/,
     'editor', ['version']],
   [/^DCS World taxiway files \(\.rn5\)$/, 'taxiways', []],
+  [/^DCS World road file (\S+\.rn4), sha256 ([0-9a-f]+)$/, 'gameRoads', ['file', 'sha256']],
   [/^DCS F10 map tiles, zoom (\d+)$/, 'tiles', ['zoom']],
   [/^DCS F10 map tiles, zooms (\d+) and (\d+)$/, 'tilesOfTwo', ['one', 'two']],
   [/^DCS relief tiles, zoom (\d+)$/, 'relief', ['zoom']],

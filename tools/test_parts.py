@@ -23,12 +23,14 @@ PARTS = ['''
     panels/test_search.py
     panels/test_shared_frequency.py
     panels/test_stand_plan.py
+    panels/test_year_advice.py
     panels/test_tasks.py
     panels/test_theatres.py
     panels/test_training.py
     test_hand_over.py
     test_offline.py
     test_open_in_mission_plan.py
+    test_prepare.py
     test_parts.py
     view3d/test_flotilla.py view3d/test_preview.py view3d/test_slide.py
 ''', '''

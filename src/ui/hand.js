@@ -19,9 +19,10 @@ const isHalfDone = target => target.matches('[type=checkbox], [type=radio]') || 
   && !target.matches('input, button'));
 
 /**
- * @returns {{ whenFree: (run: () => void, isElsewhere?: boolean) => void, isDone: () => void }}  `whenFree` runs now, or once the user has
- *   reached what he goes to, or has finished what he types; `isElsewhere`: what he types is on its way out; `isDone`: it was run by
- *   another way
+ * @returns {{ whenFree: (run: () => void, how?: { isElsewhere?: boolean, isByItself?: boolean }) => void, isDone: () => void }}
+ *   `whenFree` runs now, or once the user has reached what he goes to, or has finished what he types; `isElsewhere`: what he types is on
+ *   its way out; `isByItself`: nothing that he did asks for it, so it also waits for him to let go of what he holds, an arrow that he
+ *   turns; `isDone`: it was run by another way
  */
 export function lookAfter() {
   let isDown = false, isLeaving = false, typing = null, waiting = null, limit = 0;
@@ -72,8 +73,8 @@ export function lookAfter() {
     typing = null;
     if (target !== window && isTyped(target)) leave();
   }, true);
-  return { isDone, whenFree(run, isElsewhere = false) {
-    if (!isLeaving && (isElsewhere || !isTyping())) return run();
+  return { isDone, whenFree(run, { isElsewhere = false, isByItself = false } = {}) {
+    if (!isLeaving && !(isByItself && isDown) && (isElsewhere || !isTyping())) return run();
     clearTimeout(limit);
     waiting = run;
     if (isDown) limit = setTimeout(() => {

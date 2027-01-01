@@ -70,8 +70,14 @@ def test_while_several_are_being_chosen_a_line_of_the_list_adds_its_group_or_tak
     for wanted in (3, 2):
         three.page.locator(f'.mg-panel [name="pick.{first}"]').click()
         assert len(many(three)) == wanted - 1
-    line = three.page.locator(f'.mg-panel [name="pick.{first}"]')
-    outer, box = line.bounding_box(), line.locator('.mg-tickbox').bounding_box()
+    # both at one moment, found and measured together: the list is written again when the terrain comes
+    outer, box = three.page.evaluate("""name => {
+      const line = document.querySelector(`.mg-panel [name="${name}"]`);
+      return [line, line.querySelector('.mg-tickbox')].map(one => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        return { x, y, width, height };
+      });
+    }""", f'pick.{first}')
     assert outer['x'] < box['x'] < outer['x'] + outer['width'] and outer['y'] < box['y'] < outer['y'] + outer['height']
     click(three, 'several.stop')
     assert many(three) == []

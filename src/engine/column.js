@@ -8,6 +8,8 @@ import { isNearRail } from './rails.js';
 
 const SNAP_M = 2500;
 const ON_ROAD_M = 30;
+/** The game goes the shortest way, by the tracks as by the roads: a way with more tracks than this is only taken for want of another. */
+const MOST_ON_TRACKS = 0.25;
 const CLEAR_START_M = 60;
 /** Two vehicles, from middle to middle. */
 const APART_M = 8;
@@ -23,7 +25,10 @@ export function columnOf({ units }) {
   return { behindM, lengthM: Math.max(...behindM) };
 }
 
-/** The vehicles on a path, the first one at a distance along it; null when somebody is in the way, the water, or a railway. */
+/**
+ * The vehicles on a path, the first one at a distance along it; null when somebody is in the way, the water, a railway, or one of them:
+ * on a road with two carriageways, a path may turn back from one to the other.
+ */
 export function unitsOnPath({ terrain, ground }, template, points, headM) {
   const { behindM } = columnOf(template);
   const units = template.units.map((unit, i) => {
@@ -58,10 +63,17 @@ export function unitsBeside({ ground }, template, { points, lengthM }) {
   return null;
 }
 
-/** The path with points close enough to miss nothing along it; null when it is too long or leaves the roads. */
-export function readPath(path, longestM) {
+/** Are they mostly roads, all these parts of a way? */
+export const isByRoad = (...paths) => {
+  const [trackM, lengthM] = ['trackM', 'lengthM'].map((key) => paths.reduce((sum, path) => sum + path[key], 0));
+  return trackM <= MOST_ON_TRACKS * lengthM;
+};
+
+/** The way by road between two places, with points close enough to miss nothing along it; null when it is too long or leaves the roads. */
+export function roadPath({ roads }, from, to, longestM) {
+  const path = roads.path(from, to, { longestM });
   if (!path || path.lengthM > longestM || path.offRoadM.some((m) => m > ON_ROAD_M)) return null;
-  return { points: path.points, lengthM: path.lengthM, milestones: milestonesOf(path) };
+  return { points: path.points, lengthM: path.lengthM, trackM: path.trackM ?? 0, milestones: milestonesOf(path) };
 }
 
 function milestonesOf({ points, lengthM }) {
@@ -70,8 +82,11 @@ function milestonesOf({ points, lengthM }) {
   return Array.from({ length: count + 1 }, (_, i) => alongPath(points, i * lengthM / count, lengths));
 }
 
+/** The nearest road; a track only where there is nothing else. */
+export const roadOf = ({ roads }, point) => roads.nearest(point, SNAP_M, { tracks: false }) ?? roads.nearest(point, SNAP_M);
+
 /** The road nearest to a point drawn in a ring, or in a sector of it. */
 export function roadPoint(random, terrain, around, [minM, maxM], { headingDeg = 180, spreadDeg = 180 } = {}) {
   const heading = headingDeg + between(random, -spreadDeg, spreadDeg);
-  return terrain.roads.nearest(travel(around, heading, between(random, minM, maxM)), SNAP_M);
+  return roadOf(terrain, travel(around, heading, between(random, minM, maxM)));
 }

@@ -37,6 +37,15 @@ def spot_of(mission, id, index, north=0, east=0):
     return mission.page.evaluate(SPOT, mission.page.evaluate(SHIFTED, [id, index, north, east]))
 
 
+def aside(page, id, index, metres):
+    """How far to the north and to the east a point goes so many metres aside, on the side where that makes the way the longest."""
+    before, at, after = page.evaluate("""([id, index]) => missionGenerator.store.run('get_object', { ref: { kind: 'group', id },
+      parts: ['route'] }).object.route.slice(index - 1, index + 2).map(({ x, y }) => [x, y])""", [id, index])
+    shifts = [(metres * math.cos(i * math.pi / 4), metres * math.sin(i * math.pi / 4)) for i in range(8)]
+    way = lambda shift: sum(math.dist((at[0] + shift[0], at[1] + shift[1]), end) for end in (before, after))
+    return max(shifts, key=way)
+
+
 def test_the_bars_follow_a_point_that_the_mouse_drags(online):
     mission = online(1440, 900).with_terrain()
     page = mission.page
@@ -48,7 +57,7 @@ def test_the_bars_follow_a_point_that_the_mouse_drags(online):
     page.evaluate("ref => missionGenerator.session.show({ kind: 'group', id: ref, way: true })", id)
     mission.select('group', id)
     page.locator('.mg-mark[data-grip="point 1"]').wait_for()
-    (x, y), (to_x, to_y) = spot_of(mission, id, 1), spot_of(mission, id, 1, 8000, 0)       # across its way, that is longer for it
+    (x, y), (to_x, to_y) = spot_of(mission, id, 1), spot_of(mission, id, 1, *aside(page, id, 1, 8000))
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move((x + to_x) / 2, (y + to_y) / 2)

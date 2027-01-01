@@ -6,6 +6,8 @@ import { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } from '../core/limits.js';
 import { RAIL_CLEARANCE_M, isNearRail } from './rails.js';
 
 const CELL_M = 1000;
+/** Airfields are few, and asked about from far: small cells would mean hundreds of empty ones to look in. */
+const AIRFIELD_CELL_M = 10000;
 const ROAD_CLEARANCE_M = 12;
 const KERB_M = 5;
 const GAP_M = 30;
@@ -28,7 +30,7 @@ const MAX_SLOPE_DEG = { static: 6, site: 8, radar: 8, support: 12, guard: 12 };
 export function createGround(terrain, { airfields, helicopterBases, standing, keptSites }, tables) {
   const points = createPointIndex();
   const sites = [...keptSites];
-  const airfieldIndex = createPointIndex();
+  const airfieldIndex = createPointIndex(AIRFIELD_CELL_M);
   airfields.forEach((a) => airfieldIndex.add(a, 0, a));
   standing.forEach((u) => points.add(u, u.category === 'static' ? STATIC_EXTRA_M : 0));
 
@@ -82,19 +84,19 @@ export function placeUnits(units, origin, headingDeg) {
   });
 }
 
-/** Points kept by square kilometre, so that a mission of thousands of units costs nothing to ask. */
-function createPointIndex() {
+/** Points kept by square, a kilometre wide usually, so that a mission of thousands of units costs nothing to ask. */
+function createPointIndex(cellM = CELL_M) {
   const cells = new Map();
   const key = (i, j) => i * 100003 + j;
   return {
     add(p, extraM, tag) {
-      const k = key(Math.floor(p.x / CELL_M), Math.floor(p.y / CELL_M));
+      const k = key(Math.floor(p.x / cellM), Math.floor(p.y / cellM));
       if (!cells.has(k)) cells.set(k, []);
       cells.get(k).push({ x: p.x, y: p.y, extraM, tag });
     },
     anyWithin(p, radiusM, wanted = () => true) {
-      const reach = Math.ceil((radiusM + STATIC_EXTRA_M) / CELL_M);
-      const [ci, cj] = [Math.floor(p.x / CELL_M), Math.floor(p.y / CELL_M)];
+      const reach = Math.ceil((radiusM + STATIC_EXTRA_M) / cellM);
+      const [ci, cj] = [Math.floor(p.x / cellM), Math.floor(p.y / cellM)];
       for (let i = ci - reach; i <= ci + reach; i++) {
         for (let j = cj - reach; j <= cj + reach; j++) {
           const cell = cells.get(key(i, j));

@@ -6,7 +6,7 @@ import { calledAs } from '../../core/support.js';
 import { createStore } from '../../core/store.js';
 import { hasGround } from '../../core/ground.js';
 import { loadTables } from '../../core/tables.js';
-import { groupById, groups } from '../../core/views.js';
+import { clock, groupById, groups } from '../../core/views.js';
 import { t } from '../i18n.js';
 import { button, message, relabel } from '../kit.js';
 import { localName } from '../names.js';
@@ -14,7 +14,8 @@ import { groupOfRef, titleOf } from '../titles.js';
 import { refusalText } from '../refusals.js';
 import { theatreName } from '../rp.js';
 import { drawnText } from '../why.js';
-import { engineOrder, flightsThere, freshOrder, isDrawn, lastForm, newSeed, orderFor, redrawnIn, withPad, withPlaces,
+import { engineOrder, flightsThere, freshOrder, isDrawn, lastForm, newSeed, orderFor, periodOfDate,
+  redrawnIn, withPad, withPlaces,
   withoutPlaces } from './asked.js';
 import { watchDraw } from './drawn.js';
 import { freshMission } from './fresh.js';
@@ -32,6 +33,8 @@ const BUTTON = 'generate';
  * @property {(app: import('../app.js').App) => Node} render
  * @property {(app: import('../app.js').App) => HTMLElement[]} foot
  * @property {() => void} open
+ * @property {() => string} period  that of the order as the form shows it
+ * @property {(changes: Object) => void} prepare  shows the order of the open mission, with this said; nothing is drawn
  * @property {(groupId: number) => void} another   draws one group of the last draw again
  * @property {() => void} fromPad   draws the last order again, its helicopters leaving from a forward pad
  * @property {() => void} withTanker   the same draw with a tanker: nothing else moves
@@ -75,10 +78,20 @@ export function createGenerator(app, terrain) {
   app.onChange(what => {
     if (what === 'selection' && app.session?.selection.get()) isOpen = false;
     // « Fermer » leaves no mission: what was composed for the flights is still there for the next one
-    if (what === 'mission') [order, isOpen, wish, training] = [app.store ? freshOrder() : composed(order), false, null, null];
+    if (what !== 'mission') return;
+    seenDate = null;
+    [order, isOpen, wish, training] = [app.store ? freshOrder() : composed(order), false, null, null];
   });
 
   // ---- the terrain may still be on its way: the draw then waits for it, and the button says how far it is
+
+  // a day that was changed in the mission, here, in « Réglages » or by « Annuler », takes the period of the order with it
+  let seenDate = null;
+  function followDate() {
+    const date = app.store ? clock(app.store.state).date : null;
+    if (date && seenDate && date !== seenDate) order = { ...order, period: periodOfDate(date) };
+    seenDate = date;
+  }
 
   /** Why nothing can be drawn here, or ''. */
   function whyNot() {
@@ -162,7 +175,16 @@ export function createGenerator(app, terrain) {
       // a training does not say what was asked: there is nothing to draw again
       inFoot: ({ store }) => store && lastForm(store.state) && { label: labelOf(t('order.again')), onClick: again } },
     open,
-    render: () => orderForm(app, whole(), set, whyNot(), { asked: training, ask }),
+    period: () => whole().period,
+    prepare(changes) {
+      open();
+      order = { ...order, ...changes };
+      refresh();
+    },
+    render: () => {
+      followDate();
+      return orderForm(app, whole(), set, whyNot(), { asked: training, ask });
+    },
     foot: () => [
       button({ label: t('order.back'), onClick: close }),
       button({ label: labelOf(t(training ? 'training.draw' : 'order.generate')), icon: 'dice', primary: true, name: BUTTON,
@@ -202,7 +224,7 @@ function placed(...asked) {
 /** @returns {string} why nothing was placed, or '' */
 function place(app, form, tries = {}) {
   const tables = loadTables(), { terrain } = app;
-  const state = app.store?.state ?? freshMission(form.period);
+  const state = app.store?.state ?? freshMission(form.period, form.date);
   const asked = engineOrder(form, state), drawn = draw(asked, { terrain, state, tables, tries });
   if (!drawn.operations.length) return drawnText(drawn.refused[0]);
   const isAsked = !flightsThere(state, form.side).length;
@@ -217,8 +239,8 @@ function place(app, form, tries = {}) {
   return '';
 }
 
-const composed = ({ side, period, sessionMin, flights, expected, kind }) =>
-  ({ ...freshOrder(), side, period, sessionMin, flights, expected, kind });
+const composed = ({ side, period, date, sessionMin, flights, expected, kind }) =>
+  ({ ...freshOrder(), side, period, date, sessionMin, flights, expected, kind });
 
 /** The slot of the last draw that a group fills, if it can be drawn again: undefined once somebody touched its site. */
 export function slotOf(state, groupId) {

@@ -156,9 +156,18 @@ test('an airfield that was only lent goes back with the draw, and nobody leaves 
   }
 });
 
+const isAttack = ({ op, input }) => op === 'add_task' && input.task === 'attackGroup';
+/** The operations of the first mission where a flight is told to attack a group: in some, all of them have a place to bomb. */
+function withAnAttack(context) {
+  for (let i = 0; i < 20; i++) {
+    const { operations } = draw(with4({ seed: i ? `F1x${i}` : 'F1' }), context);
+    if (operations.some(isAttack)) return operations;
+  }
+  throw new Error('no mission of these has a flight that attacks a group');
+}
+
 test('the net: an operation made impossible costs what it brings to its flight, and never the draw', () => {
-  const order = with4({ seed: 'F1' }), context = { state: blank(), terrain: syria, tables };
-  const { operations } = draw(order, context);
+  const context = { state: blank(), terrain: syria, tables }, operations = withAnAttack(context);
   const owner = (op) => (op.op === 'add_flight' ? op.input.name : null);
   const spoil = (pick, change) => {
     const at = operations.findIndex(pick);
@@ -173,7 +182,6 @@ test('the net: an operation made impossible costs what it brings to its flight, 
   assert.deepEqual(said(tooSoon), [['FLIGHT_WITHOUT', 'FLT-01', 'hours']]);
   assert.equal(groups(run(tooSoon)).filter((g) => g.side === 'blue').length, 4);
   // an attack on nobody: it goes without
-  const isAttack = ({ op, input }) => op === 'add_task' && input.task === 'attackGroup';
   const onNobody = spoil(isAttack, (input) => ({ ...input, params: { targetId: 9999 } }));
   assert.deepEqual(said(onNobody), [['FLIGHT_WITHOUT', 'FLT-02', 'task']]);
   // a type that nobody has: the flight is left out with all that was for it, and the others keep their tasks
@@ -188,7 +196,7 @@ test('the net: an operation made impossible costs what it brings to its flight, 
 });
 
 test('the net: whoever was to attack a group that is not there is told so, and what is nobody\'s has its own words', () => {
-  const order = with4({ seed: 'F1' }), context = { state: blank(), terrain: syria, tables }, { operations } = draw(order, context);
+  const context = { state: blank(), terrain: syria, tables }, operations = withAnAttack(context);
   const nameAt = Object.fromEntries(operations.flatMap(({ op, input }, i) => (op === 'add_flight' && input.side === 'blue'
     ? [[`$${i}.groupId`, input.name]] : [])));
   const owners = operations.map(({ input }, i) => nameAt[`$${i}.groupId`] ?? nameAt[input.groupId] ?? null);

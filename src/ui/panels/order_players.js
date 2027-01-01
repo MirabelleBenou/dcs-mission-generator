@@ -63,10 +63,10 @@ function flightCard(app, order, { index, n, setting, set, change, held }) {
   };
   return section({ id: foldOf(n), title: flightTitle(flights, index), summary: pilotedText(flights, index, setting),
     open: all <= OPEN_AT_FIRST, body: () => {
-      const { type, count, tooRecent, role, base } = flightFields(app, card, { index, setting, change: changeIt });
+      const { type, count, tooRecent, role, early, base } = flightFields(app, card, { index, setting, change: changeIt });
       const isHeld = Boolean(held[index]);
       return [...heldNote(app, held[index]), ...heldFields(isHeld, el('div', { class: 'mg-two' }, type, count), tooRecent,
-        !card.type && note(t('order.type.any')), role), supports(app, flights, { index, setting, set, held }),
+        !card.type && note(t('order.type.any')), role, early), supports(app, flights, { index, setting, set, held }),
         section({ id: `${foldOf(n)}.base`, title: t('order.base'), open: false,
           summary: baseNameOf(app, card) ?? t('order.any'), body: heldFields(isHeld, base) }),
         button({ label: t('order.removeFlight'), icon: 'trash', quiet: true, name: `order.removeFlight.${index}`, onClick: remove }),
@@ -117,9 +117,9 @@ function support(app, flights, { role, index, setting, set, held }) {
 export function aiFields(app, flights, { index, setting, set, held, isSupport = false }) {
   const card = flights[index], tables = loadTables();
   const change = changes => set({ flights: flights.with(index, aiChosen(card, changes, setting, tables)) });
-  const { type, count, role, base } = flightFields(isSupport ? {} : app, card, { index, setting, change });
+  const { type, count, tooRecent, role, base } = flightFields(isSupport ? {} : app, card, { index, setting, change });
   return [...heldNote(app, held[index]), ...heldFields(Boolean(held[index]), !isSupport && role,
-    el('div', { class: 'mg-two' }, type, count), !isSupport && base).filter(Boolean)];
+    el('div', { class: 'mg-two' }, type, count), tooRecent, !isSupport && base).filter(Boolean)];
 }
 
 /** An aircraft that is given back to the draw, or that cannot do what is asked now, is cast at once: the card says in what it comes. */

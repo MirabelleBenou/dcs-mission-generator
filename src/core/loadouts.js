@@ -57,14 +57,14 @@ export function defaultLoadout(tables, type, role, year) {
  * @param {{ category: string, type: string, role: string | undefined, year: number }} flight  no role: the usual one of the type
  * @returns {{ role: string | null, task: string, loadout: Loadout | null }}
  */
-export function assignment(tables, { category, type, role, year }) {
+export function assignment(tables, { category, type, role, year, anyYear = false }) {
   const [usualTask] = typeInfo(tables, category, type).tasks,
     usual = { role: roleOf(usualTask), task: usualTask };
   const wanted = { role, task: role === undefined ? null : taskOf(tables, category, type, role) };
   const weapons = (it) => (WEAPONS_OF_ROLE[it.role] ? forRole(tables, type, it.role, year) : []),
     armedNow = (it) => inYear(weapons(it), year).length > 0,
     neverArmed = tables.loadouts.unarmed.includes(type) || (loadoutsOf(tables, type).length > 0 && !weapons(wanted).length);
-  const givesWay = WEAPONS_OF_ROLE[role] && !armedNow(wanted) && (neverArmed || armedNow(usual)),
+  const givesWay = WEAPONS_OF_ROLE[role] && !armedNow(wanted) && (neverArmed || (!anyYear && armedNow(usual))),
     chosen = wanted.task === null || givesWay ? usual : wanted;
   return { ...chosen, loadout: defaultLoadout(tables, type, chosen.role, year) };
 }

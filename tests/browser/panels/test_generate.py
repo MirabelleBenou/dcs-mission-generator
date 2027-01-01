@@ -413,9 +413,25 @@ def test_taking_a_piece_away_offers_the_whole_site_first(with_sets, whole):
     assert {group['name'] for group in groups(mission)} == before
 
 
+def come_closer(mission):
+    """As close to the piece that is chosen as it takes for nothing else to be under its symbol: from further, a finger has to choose."""
+    page, chosen = mission.page, mission.group(mission.chosen()['id'])
+    for _ in range(6):
+        if not page.locator('#map .mg-tag', has_text=re.compile(r'\+ ?\d')).count():
+            return
+        page.evaluate("""({ x, y }) => {
+          const { lat, lon } = RPMM.dcsToLl('Syria', x, y), map = RPMM.map();
+          map.setView([lat, lon], map.getZoom() + 1, { animate: false });
+        }""", {'x': chosen['x'], 'y': chosen['y']})
+        page.wait_for_timeout(100)
+    raise AssertionError('two groups stand on one another')
+
+
 def test_dragging_a_piece_takes_the_whole_site_unless_told_otherwise(with_sets):
     mission, page = with_sets, with_sets.page
     names, places = choose_in_set(mission), lambda: {group['name']: (group['x'], group['y']) for group in groups(mission)}
+    come_closer(mission)
+
 
     def drag():
         before, mark = places(), page.locator(f'.mg-mark[data-grip="group {mission.chosen()["id"]}"]').bounding_box()

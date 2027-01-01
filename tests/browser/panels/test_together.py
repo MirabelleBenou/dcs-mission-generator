@@ -257,14 +257,17 @@ def names_on(mission):
 
 
 def come_closer(mission):
-    """One step closer to the base: from so far that the fighters of the enemy are in view too, a flight only says its letter."""
+    """Closer to the base of the players, step by step: from so far that the fighters of the enemy are in view too, a flight only says its
+    letter."""
     page = mission.page
     page.wait_for_timeout(400)
-    base = page.locator('#map .mg-tag', has_text='+ 3 groupes').bounding_box()
-    page.mouse.move(base['x'] - 20, base['y'] + base['height'] / 2)
-    page.mouse.wheel(0, -120)
-    page.locator('#map .mg-tag > span', has_text=' · FLT-01').wait_for()
-    page.wait_for_timeout(400)
+    for _ in range(4):
+        if page.locator('#map .mg-tag > span', has_text=' · FLT-01').count():
+            return
+        page.mouse.move(*page.evaluate(SEEN)['spots']['FLT-01'][0])
+        page.mouse.wheel(0, -120)
+        page.wait_for_timeout(800)
+    raise AssertionError('no step brings the names')
 
 
 def test_the_letter_of_a_flight_is_the_same_everywhere(online):

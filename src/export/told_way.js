@@ -63,8 +63,11 @@ export function memberTold(member, { route, told, startS }) {
     hour = member.atS ?? member.onStationS,
     overS = key === null ? minute(hour) : told[key].etaS,
     onStationS = overS + toMinutes(member.onStationS - hour);
-  const leavesS = ([start, first]) => (first ? first.etaS - fliesS(start, first) : start.etaS),
-    waitedS = toMinutes(takeOffS - leavesS(route)),
+  const leavesS = ([start, first], from = start) => (first ? first.etaS - fliesS(from, first) : start.etaS),
+    home = route.at(-1),
+    middle = route[0].leavesId !== undefined && route[0].leavesId === home.baseId ? home : route[0],
+    // the mission counts from the middle of an airfield that he comes back to, and the files from the stand that they give: that is no wait
+    waitedS = toMinutes(takeOffS - leavesS(route, middle)),
     offS = Math.min(onStationS, Math.max(0, Math.round(leavesS(told) + waitedS)));
   const left = route.findIndex(({ etaS }, i) => i >= (key ?? Infinity) && Math.abs(etaS - member.untilS) <= SAME_S);
   return {

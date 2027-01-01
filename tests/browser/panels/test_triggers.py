@@ -445,6 +445,7 @@ def test_the_sentence_that_is_open_is_forgotten_with_its_mission(online, small_m
             add(mission, 'messageAtStart')
         else:
             mission.run('add_trigger', {'recipe': 'messageAtStart', 'name': 'x', 'values': values_kept})
+        mission.page.locator('.mg-said').first.wait_for()
         assert mission.page.locator('.mg-said').count() == 1
         assert mission.page.locator('.mg-said[data-open]').count() == sentences_open
         values_kept = values(mission, 'messageAtStart')

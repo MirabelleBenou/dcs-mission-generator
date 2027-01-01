@@ -59,6 +59,12 @@ export function isInWindow({ order: { fleet } }, point, airfield) {
   return metres >= least && metres <= most;
 }
 
+/** The ship of the draw is there for those who leave from it: no objective is further from it than it was put for, whoever starts where. */
+export function isByShip({ order: { fleet }, mission }, point) {
+  const deck = fleet && mission.decks.find(({ unitId }) => unitId === fleet.unitId);
+  return !deck || distance(deck, point) <= fleet.reachM[1];
+}
+
 /** The airfields of the mission, and the decks that the draw offers to one at least of these flights. */
 export const fieldsFor = (world, flights) => [...world.mission.airfields,
   ...world.mission.decks.filter((deck) => flights.some((flight) => isOffered(world, deck, flight)))];

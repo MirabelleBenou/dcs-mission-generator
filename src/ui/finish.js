@@ -35,16 +35,18 @@ import { toldChoice, toldWith, warningsList } from './told.js';
 
 /**
  * @param {import('./app.js').App} app
- * @param {{ build: Object, outputs: Output[] }} page
+ * @param {{ build: Object, outputs: Output[], handIn?: (app: import('./app.js').App) => HTMLElement }} page
  */
-export function openFinish(app, { build, outputs }) {
+export function openFinish(app, { build, outputs, handIn }) {
   const body = el('div', { class: 'mg-finish' });
   const at = place => outputs.filter(output => output.place === place), [mission] = at('mission');
   const cards = place => el('div', { class: 'mg-cards mg-cards-wide' }, ...at(place).map(output => outputCard(app, output)));
+  // drawn once: what it has read and said stays when the rest of the window is drawn again
+  const toMission = handIn?.(app);
   const draw = () => body.replaceChildren(...[
     el('p', {}, countsText(app.store.state)), checksLine(app), triedInDcs(build),
     toldChoice(app, draw), briefingChoice(app), warningsList(warningsOf(app)), drawingsLine(app, () => close()),
-    note(t('output.miz.text')),
+    note(t('output.miz.text')), toMission,
     el('h3', {}, t('finish.files')), cards(undefined),
     el('h3', {}, t('finish.training')), cards('training'),
     section({ id: 'finish.more', title: t('finish.more'), open: false, body: [cards('more')] })]
@@ -171,6 +173,7 @@ function outputCard(app, output) {
 // ---- the files
 
 const nameOf = app => datedName({ title: titleOf(app), opened: app.work.fileName }, new Date());
+export const flightPackages = app => exportPackages(app.store.state, options(app)).files;
 const options = app => ({ ...toldWith(app), seed: app.work.id, createdAt: new Date().toISOString(),
   version: globalThis.MG_BUILD?.version });
 export const withoutProjection = app => (hasProjection(app.store.state.theatre) ? undefined : 'output.noProjection');
@@ -203,23 +206,30 @@ export const mizOutput = {
   icon: 'file',
   place: 'mission',
   async run(app) {
-    const name = `${nameOf(app)}.miz`;
-    try {
-      const written = await missionWithMaps(app);
-      if (!written.ok) {
-        sayRefusal(written.error);
-        return '';
-      }
-      giveFile(name, await saveMiz(written.state));
-      if (written.lacksMaps) message(t('briefingMap.failed'));
-      return name;
-    } catch (error) {
-      if (typeof error.code !== 'string') throw error;
-      sayRefusal(error);
-      return '';
-    }
+    const name = `${nameOf(app)}.miz`, bytes = await mizOf(app);
+    if (!bytes) return '';
+    giveFile(name, bytes);
+    return name;
   },
 };
+
+/** The .miz as it is given, or null once the reason why not is said. @param {import('./app.js').App} app */
+export async function mizOf(app) {
+  try {
+    const written = await missionWithMaps(app);
+    if (!written.ok) {
+      sayRefusal(written.error);
+      return null;
+    }
+    const bytes = await saveMiz(written.state);
+    if (written.lacksMaps) message(t('briefingMap.failed'));
+    return bytes;
+  } catch (error) {
+    if (typeof error.code !== 'string') throw error;
+    sayRefusal(error);
+    return null;
+  }
+}
 
 /** @type {Output} */
 export const missionPlanOutput = {
@@ -229,7 +239,7 @@ export const missionPlanOutput = {
   run: saveWork,
 };
 
-const withoutFlights = app => withoutProjection(app)
+export const withoutFlights = app => withoutProjection(app)
   ?? (groups(app.store.state).some(({ players }) => players) ? undefined : 'output.packages.none');
 
 /** All the flights of players in one file. @type {Output} */

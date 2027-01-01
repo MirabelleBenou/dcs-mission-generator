@@ -70,9 +70,9 @@ function buildFlight(ctx, flight, places) {
  * What a flight is for: `{ role, task, loadout, warnings }`. Without a `role`, the `usual` one, else that of the type. Said: a role that
  * the type cannot take, and a type for which we have no weapon.
  */
-export function missionOf({ state, tables }, { category, type, role, usual }, ref) {
+export function missionOf({ state, tables }, { category, type, role, usual, anyYear }, ref) {
   const year = Number(clock(state).date.slice(0, 4)),
-    given = assignment(tables, { category, type, role: role ?? usual, year });
+    given = assignment(tables, { category, type, role: role ?? usual, year, anyYear });
   const say = (code, params) => ({ code, params: { type, ...params }, refs: [ref] });
   return {
     ...given,
@@ -102,6 +102,7 @@ export const addFlight = defineOp({
     'startS?': SECONDS,
     'route?': { type: 'array', items: WAYPOINT },
     'role?': { enum: ROLES },
+    'anyYear?': YES_NO, // the role stands although its weapons are of a later year
     'name?': NAME,
     'callsign?': NAME,
     'livery?': TEXT,
@@ -147,7 +148,7 @@ export const addFlight = defineOp({
     const base = airbaseId === undefined ? { state, joined: false } : befriend(state, airbaseId, side);
     const ref = { kind: 'group', id: nextIds(state).group },
       usual = player ? 'strike' : undefined,
-      { role, task, loadout, warnings } = missionOf(ctx, { category, type, role: input.role, usual }, ref);
+      { role, task, loadout, warnings } = missionOf(ctx, { category, type, role: input.role, usual, anyYear: input.anyYear }, ref);
     const headingDeg = input.headingDeg ?? (route.length && pos ? headingTo(pos, route[0].pos) : 0),
       ready = { ...flight, headingDeg, task, loadout },
       { name, units, start: first } = buildFlight(ctx, ready, placesOf(ctx, ready)),

@@ -74,7 +74,7 @@ export function deedOf({ tables, state, mission, order }, flight) {
   const role = roleOfAi(tables, flight);
   const drawn = group ? null : {
     category, type, country: mission.countryOf(order.side),
-    task: assignment(tables, { category, type, role, year: Number(order.date.slice(0, 4)) }).task,
+    task: assignment(tables, { category, type, role, year: Number(order.date.slice(0, 4)), anyYear: flight.isEarly }).task,
   };
   const serving = ({ job, kind }) => {
     if (job === null) return undefined;

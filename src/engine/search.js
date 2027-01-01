@@ -2,7 +2,7 @@
 
 import { distance } from '../core/geo.js';
 import { isInSession } from './bases.js';
-import { isInWindow, isNearEnough } from './decks.js';
+import { isByShip, isInWindow, isNearEnough } from './decks.js';
 import { travel } from './geometry.js';
 import { drawPointAtLine, drawPointOfFight, furtherToLineM, isBeyondLine, isFoughtOnLine } from './line.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';
@@ -30,7 +30,8 @@ export const inReach = (world, p, base) => {
  * A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. `isForTeam`, while it is looked
  * for: one for which the others of a team have an airfield of their own at hand.
  */
-export const isPossible = (world, p, base) => isWithinShip(world, p, base) && isInWindow(world, p, base.airfield)
+export const isPossible = (world, p, base) => isByShip(world, p) && (world.shipReaches?.(p) ?? true)
+  && isWithinShip(world, p, base) && isInWindow(world, p, base.airfield)
   && (world.isTooFar || (isInSession(world, p, base) && (world.isForTeam?.(base, p) ?? true)));
 /** From a ship that nobody chose, helicopters only go to what is near. */
 const isWithinShip = ({ players: { flights, category } }, p, { airfield }) => !airfield || flights.some((f) => f.base)
@@ -62,10 +63,13 @@ export function drawPoint(random, progress, world, base) {
   return travel(base, random() * 360, between(random, reach.minM, reach.maxM + (isTooFar ? progress * FURTHER_M : 0)));
 }
 
+/** Every 45 degrees, a metre away: asked for at every place that is tried. */
+const AROUND = Array.from({ length: 8 }, (_, i) => travel({ x: 0, y: 0 }, i * 45, 1));
+
 /** Does a ring around a point, up to a radius, touch this sort of ground? */
 export function ringTouches(terrain, point, radiusM, ground) {
   for (let d = Math.min(500, radiusM); d <= radiusM; d += 500) {
-    for (let a = 0; a < 360; a += 45) if (terrain.ground(travel(point, a, d)) === ground) return true;
+    for (const one of AROUND) if (terrain.ground({ x: point.x + d * one.x, y: point.y + d * one.y }) === ground) return true;
   }
   return false;
 }

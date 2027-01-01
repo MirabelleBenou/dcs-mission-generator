@@ -79,6 +79,13 @@ test('a label takes the first place that is free, and one that is needed is alwa
   assert.equal(placeLabels([{ key: 'out', spots: spots(395, 100, 'right') }], [], { x: 400, y: 300 }).size, 0);
 });
 
+test('the badge « +3 » of a symbol covers what it draws, below the symbol too: no letter goes there', () => {
+  const symbol = [85, 85, 115, 115], badge = { key: 'base', needed: true, spots: [{ x: 100, y: 100, text: '+3', align: 'corner' }] };
+  // it is drawn from 3 to 19 px under the middle of the symbol, and this letter is 24 px high
+  const letter = { key: 'way', spots: [{ x: 100, y: 128, text: 'D', align: 'centre' }, { x: 100, y: 134, text: 'D', align: 'centre' }] };
+  assert.equal(placeLabels([badge, letter], [symbol], { x: 400, y: 300 }).get('way').y, 134);
+});
+
 test('the name of a flight goes on the longest leg that no other flight takes', () => {
   const at = (x, y) => ({ x, y }), route = [at(0, 0), at(300, 0), at(300, 100)];
   assert.deepEqual(placesOnRoute(route, [])[0], at(150, 0));

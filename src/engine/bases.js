@@ -19,6 +19,8 @@ const NEAREST_MAX_M = { helicopter: 45000, plane: 80000 };
 /** Closer to the place that was asked, an airfield is on the front line, and the flight is over before it began. */
 export const NEAREST_BASE_M = { helicopter: 15000, plane: 40000 };
 const BASES_TO_TRY = 12;
+/** What the map alone has, and only somewhere: when one of these is asked, a base with one within reach is looked for among all. */
+const ONLY_SOMEWHERE = new Set(['building', 'bridge']);
 /** With fewer airfields than this that have the front line in reach, helicopters leave from their own fields as well. */
 const FEW_BASES = 3;
 /** Closer to the line, a field is within range of the guns across it: another goes before it. */
@@ -77,7 +79,7 @@ export function candidateBases(world, random, given) {
   const target = given || order.objective.near;
   if (!target && world.line) return basesAtLine(world, random);
   const ranked = target ? nearestFirst(world, target, given) : anyOf(world, random);
-  const most = target ? BASES_NEAR_A_PLACE : BASES_TO_TRY;
+  const most = target ? BASES_NEAR_A_PLACE : ONLY_SOMEWHERE.has(order.objective.kind) ? Infinity : BASES_TO_TRY;
   const usableBy = (guests) => {
     const usable = [];
     for (const { place, tier } of ranked) {
@@ -189,8 +191,11 @@ export function neighboursOf(world, base, objective, flight) {
   const { order } = world;
   // when even this base is too far, the user wants it so, and it is said: no further, then
   const mostM = Math.max(flight.farthestM, distance(base, objective));
+  // nor does it go next door to the objective: no nearer than a base that is asked for a place, unless the base itself is nearer
+  const leastM = Math.min(NEAREST_BASE_M[flight.category], distance(base, objective));
+  const isFar = (a) => distance(a, objective) >= leastM && distance(a, objective) <= mostM;
   return fieldsFor(world, [flight]).filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
-    && distance(a, objective) <= mostM && !isAttacked(a, objective) && isNearEnough(a, flight, objective))
+    && isFar(a) && !isAttacked(a, objective) && isNearEnough(a, flight, objective))
     .sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base));
 }
 

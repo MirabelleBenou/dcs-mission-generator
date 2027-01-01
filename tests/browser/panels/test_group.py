@@ -57,7 +57,7 @@ def test_the_number_and_the_place_of_the_units(tanks):
 
 
 def test_the_heading_by_number_by_arrow_and_by_key(parked):
-    tanks = parked
+    tanks = parked.with_terrain()                 # once it is there, nothing writes the card again between two looks at the arrow
     page, heading = tanks.page, lambda: tanks.group(tanks.id)['units'][0]['headingDeg']
     tanks.step(lambda: tanks.fill('group.heading', 90), 'op.turn')
     assert heading() == pytest.approx(90, abs=.1)
@@ -75,6 +75,20 @@ def test_the_heading_by_number_by_arrow_and_by_key(parked):
     tanks.field('group.dial').focus()
     page.keyboard.press('ArrowRight')
     assert heading() > 180
+
+
+def test_the_arrow_stays_in_the_hand_that_turns_it_when_the_terrain_comes(parked):
+    tanks = parked.with_terrain()
+    page, dial = tanks.page, tanks.field('group.dial')
+    box = dial.bounding_box()
+    right, bottom = box['x'] + box['width'] - 4, box['y'] + box['height'] - 2
+    page.mouse.move(right, box['y'] + box['height'] / 2)
+    page.mouse.down()
+    page.mouse.move(right, bottom)
+    page.evaluate('missionGenerator.setTerrain(missionGenerator.terrain)')       # as when it has just been read
+    page.mouse.move(box['x'] + box['width'] / 2, bottom, steps=4)
+    page.mouse.up()
+    assert tanks.group(tanks.id)['units'][0]['headingDeg'] == pytest.approx(180, abs=6)
 
 
 def test_the_route(tanks):

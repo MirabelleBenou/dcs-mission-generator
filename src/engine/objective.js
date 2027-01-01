@@ -31,6 +31,7 @@ const ROAD_TO_BUILDINGS_M = 400;
 const TOWN_CLEARANCE_M = 1500;
 const TOWN_NEAR_M = 6000;
 const TOWN_RADIUS_M = 1800;
+const TOWNS_TO_LOOK_AT = 12;
 const BUILDING = { minLengthM: 30, maxLengthM: 160, minWidthM: 14 };
 /** These want to see far: a height is worth more to them than a road or a town. */
 const WANT_A_VIEW = new Set(['earlyWarning', 'radioRelay']);
@@ -127,7 +128,8 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   const layout = random() < 0.5 && findTemplate(group.templateId, means.tables).layouts.length > 1 ? 'B' : 'A';
   const template = means.resolve(group.templateId, group.level, layout);
   const reachesBase = (p) => isLongArm(template.rangeM) && covers(circleOf({ ...template, ...p }), base, BASE_MARGIN_M);
-  const accept = (p) => isAllowed(world, p, base) && !reachesBase(p);
+  // each point was found possible before a group is tried there
+  const accept = (p) => isOnEnemySide(world, p, base) && isKnown(world, p) && !reachesBase(p);
   const rules = { side: world.enemy, face: base, roadWithinM: template.family === 'any' ? ROAD_TO_BUILDINGS_M : ROAD_WITHIN_M, accept };
   const isOnLine = world.order.genre === 'support' && isFoughtOnLine(world);
   const wanted = SITES_TO_COMPARE[isOnLine ? 'onLine' : WANT_A_VIEW.has(kind) && terrain.altitudeM ? 'forAView' : 'usual'];
@@ -137,7 +139,8 @@ function searchPlace(world, random, { kind, group, base, complete }) {
   let tried = 0;
   for (let i = 0; i < tries.points && tried < tries.sites && seen < wanted; i++) {
     const point = drawPoint(random, Math.max(i / tries.points, tried / tries.sites), world, base);
-    if (!isPossible(world, point, base) || terrain.ground(point) !== 'free') continue;
+    // the ground first: what the players can reach takes much longer to say
+    if (terrain.ground(point) !== 'free' || !isPossible(world, point, base)) continue;
     if ((world.line && !isOnEnemySide(world, point, base)) || ringTouches(terrain, point, TOWN_CLEARANCE_M, 'town')) continue;
     if (isOnLine && !seesAcross(world, point)) continue;
     if (++tried > tries.sites / 2 && !best) rules.roadWithinM = ROAD_WITHIN_M;
@@ -182,16 +185,20 @@ function searchBridge(world, random, kind, base) {
   return { x, y, radiusM: lengthM / 2, target: { kind, x, y, headingDeg, lengthM, ...(measured && { widthM: DECK_WIDTH_M }) } };
 }
 
-/** Large buildings are only known where the map was read closely: look around the towns there. */
+/** Large buildings are only known where the map was read closely: look around the towns that have some. */
 function searchBuilding(world, random, kind, base) {
   const { terrain } = world;
   const { near } = world.order.objective;
-  const isRead = (town) => inReach(world, town, base) && isAcross(world, town, base) && terrain.roads.coverage(town) === 'fine';
-  const towns = near ? [] : shuffle(random, terrain.towns.filter(isRead));
+  const isOffered = (town) => inReach(world, town, base) && isAcross(world, town, base);
+  const towns = near ? [] : shuffle(random, terrain.towns.filter(isOffered));
   const centres = near ? [near] : world.line && world.isTooFar ? towns.sort((a, b) => distance(a, base) - distance(b, base)) : towns;
-  for (const centre of centres.slice(0, 12)) {
+  let looked = 0;
+  for (const centre of centres) {
+    if (looked === TOWNS_TO_LOOK_AT) break;
     for (const radius of near ? SEARCH_RINGS_M : [TOWN_RADIUS_M]) {
-      const large = terrain.buildings.near(centre, radius).filter((b) => b.lengthM >= BUILDING.minLengthM
+      const there = terrain.buildings.near(centre, radius);
+      if (there.length) looked++;
+      const large = there.filter((b) => b.lengthM >= BUILDING.minLengthM
         && b.lengthM <= BUILDING.maxLengthM && b.widthM >= BUILDING.minWidthM && isAllowed(world, b, base));
       if (!large.length) continue;
       const b = near ? large[0] : pick(random, large);

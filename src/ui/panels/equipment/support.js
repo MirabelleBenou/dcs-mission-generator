@@ -3,15 +3,16 @@ import { clientsOf } from '../../../core/refuelling.js';
 import { indicatedKt, postOf, supportOf, supportTypes, trueKmh } from '../../../core/support.js';
 import { freeTacan } from '../../../core/support-place.js';
 import { escortTypes } from '../../../core/ops/support.js';
+import { modelYear, roleOptions } from '../../../core/roles.js';
 import { loadTables } from '../../../core/tables.js';
-import { groupById } from '../../../core/views.js';
+import { clock, groupById } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
 import { button, field, note, numberField, section, segmented, select, tick } from '../../kit.js';
 import { typeName } from '../../names.js';
 import { groupTitle } from '../../titles.js';
 import { distanceText, heightField, heightText, wayField } from '../../units.js';
-import { bearing, bothWays, number } from '../../words.js';
+import { anyTypeName, bearing, bothWays, number } from '../../words.js';
 import { act, tryTo } from '../run.js';
 import { callsignFields } from './callsign.js';
 
@@ -124,12 +125,33 @@ function tacanFields(state, { kind, tacan, hasTacan, type }, set, now) {
 /** Who goes with it, or the button that puts two fighters behind it. */
 function escortFields(app, group, { escortIds }) {
   const { state } = app.store;
-  if (escortIds.length)
-    return [el('p', { class: 'mg-note' }, t('support.escort'), ' ', ...escortIds.map(id => link(app, groupById(state, id))))];
-  const [fighter] = escortTypes({ state, tables: loadTables() }, group);
-  if (!fighter) return [note(t('support.escort.none'))];
-  return [button({ label: t('support.escort.add'), icon: 'escort', name: 'support.escort',
-    onClick: () => act(app, 'add_escort', { groupId: group.id, name: t('support.escort.name', { name: group.name }) }, 'op.addEscort') })];
+  const tables = loadTables(), year = Number(clock(state).date.slice(0, 4));
+  // why a fighter is not of the year: it did not exist yet, it was gone, or it had no weapon for that
+  const reason = one => {
+    const [, , until] = tables.serviceYears.aircraft[one];
+    if (modelYear(tables, one) > year) return t('order.ship.why.since', { from: modelYear(tables, one) });
+    if (until !== null && until < year) return t('order.ship.why.until', { until });
+    const why = roleOptions(one, year, tables).find(option => option.role === 'escort').why;
+    return why?.code === 'NOT_YET' ? t('order.role.NOT_YET', why.params) : null;
+  };
+  if (escortIds.length) {
+    const dated = [...new Set(escortIds.map(id => groupById(state, id).units[0].type))]
+      .filter(type => Object.hasOwn(tables.serviceYears.aircraft, type) && reason(type));
+    return [el('p', { class: 'mg-note' }, t('support.escort'), ' ', ...escortIds.map(id => link(app, groupById(state, id)))),
+      ...dated.map(type => note(t('aircraft.dated', { type: anyTypeName(type), why: reason(type), year: String(year) })))];
+  }
+  const usual = escortTypes({ state, tables }, group).map(one => one.type);
+  const others = escortTypes({ state, tables }, group, { anyYear: true }).map(one => one.type).filter(one => !usual.includes(one));
+  let [type] = [...usual, ...others];
+  if (!type) return [note(t('support.escort.none'))];
+  const some = (key, options) => options.length > 0 && { group: t(key), options };
+  const dated = value => t('order.ship.dated', { ship: anyTypeName(value), why: reason(value) });
+  const lists = [some('order.planes', usual.map(value => ({ value, label: anyTypeName(value) }))),
+    some('order.type.others', others.map(value => ({ value, label: dated(value) })))];
+  return [select({ label: t('flight.type'), name: 'support.escort.type', value: type, options: lists.filter(Boolean),
+    onChange: value => { type = value; } }),
+  button({ label: t('support.escort.add'), icon: 'escort', name: 'support.escort', onClick: () =>
+    act(app, 'add_escort', { groupId: group.id, type, name: t('support.escort.name', { name: group.name }) }, 'op.addEscort') })];
 }
 
 const link = ({ session }, group) => el('button', { type: 'button', class: 'mg-link',
