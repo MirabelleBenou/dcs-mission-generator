@@ -16,8 +16,8 @@ const isThere = (state) => (id) => groupById(state, id) !== undefined;
 const bySentence = (state, tables) =>
   sentencesOf(state, tables)
     .filter(({ recipe, values }) => recipe === 'troopsCarried' && [values.flightId, ...values.troops].every(isThere(state)))
-    .map(({ id, values }) => {
-      const { x, y } = fromZoneOfValues(state, values);
+    .map(({ id, values, made }) => {
+      const { x, y } = fromZoneOfValues(state, values, made);
       return { how: 'sentence', sentenceId: id, flightId: values.flightId, troops: values.troops, from: { x, y }, to: values.to };
     });
 

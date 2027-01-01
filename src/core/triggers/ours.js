@@ -8,6 +8,7 @@
 import { asRead, assign, fromJS, get, list } from '../lua.js';
 import { asUntouched, freeName, mission, putZone, saveGroup, usedNames } from '../edit.js';
 import { heldAt, linkedTo } from '../links.js';
+import { stepBeside } from '../landing.js';
 import { groupById } from '../views.js';
 import { indexOf, zoneTables } from '../walk.js';
 import { isCited } from '../references.js';
@@ -17,7 +18,7 @@ import { meaningOf } from './compile.js';
 import { putRules, rulesOf } from './lists.js';
 import { notesOf, withNotes } from './notes.js';
 import { putArrivals, withoutArrivals } from './arrivals.js';
-import { fromZoneOfValues, middleOf, namedBy, schemaOfValues, textsOf, zoneOfValues } from './recipes.js';
+import { fromZoneOfValues, menOfValues, middleOf, namedBy, schemaOfValues, textsOf, zoneOfValues } from './recipes.js';
 import { LOAD_AT, SCRIPTS, rulesOfSentence } from './sentences.js';
 import { putText } from './texts.js';
 
@@ -48,6 +49,7 @@ const SENTENCE = {
         unitIds: { type: 'array', items: ID, minItems: 1 },
         groupIds: { type: 'array', items: ID, minItems: 1 },
         men: ID,
+        beside: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] },
         late: { type: 'boolean' },
       },
       required: ['keys'],
@@ -130,10 +132,11 @@ export function writeSentence(ctx, state, { id, recipe, name, values, made }, ol
     [worded, keys] = recipe === SCRIPTS ? [state, {}] : putTexts(state, texts, old?.made.keys);
   const stays = old && !afresh && !values.to && isSamePlace(middleOf(old.values), middleOf(values)),
     [zoned, zoneId] = putCircle(ctx, worded, { id: old?.made.zoneId, stays }, name, zoneOfValues(state, { recipe, values }));
-  const from = fromZoneOfValues(state, values),
+  const beside = values.troops && !values.from && stepBeside(ctx, state, menOfValues(state, values), values.to, old?.made.beside),
+    from = fromZoneOfValues(state, values, { beside: beside || undefined }),
     [ready, fromZoneId] = putCircle(ctx, zoned, { id: old?.made.fromZoneId }, name, from),
     { state: peopled, groupIds } = from ? putArrivals(ctx, ready, values, old, from, moved) : { state: ready };
-  const own = { ...(zoneId && { zoneId }), ...(fromZoneId && { fromZoneId }), ...(groupIds && { groupIds }) },
+  const own = { ...(zoneId && { zoneId }), ...(fromZoneId && { fromZoneId }), ...(groupIds && { groupIds }), ...(beside && { beside }) },
     sentence = { id, recipe, name, values, made: { keys: { ...made?.keys, ...keys }, ...own, ...named } };
   const next = putRules(peopled, ctx.tables.triggerCatalog, old?.places ?? [], rulesOfSentence(sentence));
   return holdGroup(old ? release(next, old) : next, sentence, old);

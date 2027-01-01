@@ -196,7 +196,8 @@ function finished(ensemble, at, { laid, moved, bad, side, country, countryOf, la
   let halted = 0, isOff = [...bad.keys()].includes('outside');
   const groups = laid.map((group, i) => {
     const { by = { x: 0, y: 0 }, farM = 0 } = moved.get(group.site) ?? {};
-    const { category, name, site, of, orders, late, settings, radio } = group;
+    const { category, name, site, of, orders, late, settings, radio } = group, told = group.told && toldThere(group.told, at);
+    isOff ||= Boolean(told?.tasks?.some(({ params: { pos } }) => pos && ctx.terrain?.ground(pos) === 'outside'));
     if (farM) aside.push(i);
     const route = group.route && routeAt(ctx.terrain, group, at, by), own = sideFor(of, side);
     if (group.route && !route) halted += 1;
@@ -206,7 +207,8 @@ function finished(ensemble, at, { laid, moved, bad, side, country, countryOf, la
     const isWrong = group.units.some(({ why }) => why && !['taken', 'building'].includes(why));
     return { category, side: own, country: given, name, site, units: group.units.map((unit) => unitInput(unit, by, Boolean(route))),
       ...(route && { route }), ...(orders && { orders }), ...(late && { lateActivation: true }), ...(settings && { settings }),
-      ...(radio && { radio }), ...(group.template && { template: group.template }), ...(isWrong && { evenIfBadGround: true }) };
+      ...(radio && { radio }), ...(told && { told }), ...(group.template && { template: group.template }),
+      ...(isWrong && { evenIfBadGround: true }) };
   });
   const zones = ensemble.zones.map(({ name, radiusM, corners, color, hidden, properties, ...spot }) => ({ name,
     ...(corners ? { corners: corners.map((corner) => placeAt(at, corner)) } : { pos: placeAt(at, spot), radiusM: Math.max(1, radiusM) }),
@@ -222,6 +224,10 @@ function finished(ensemble, at, { laid, moved, bad, side, country, countryOf, la
     asideM: Math.max(0, ...[...moved.values()].map(({ farM }) => farM)), bad, halted, elsewhere, isOff,
     foeM: foeOfPads(ctx, groups, laid) };
 }
+
+/** What a group is told at its start, with the places of the map: one to fire on turns with the ensemble, and does not go aside. */
+const toldThere = (told, at) => ({ ...told, ...(told.tasks && { tasks: told.tasks.map(({ spot, ...task }) => (
+  spot ? { ...task, params: { ...task.params, pos: placeAt(at, spot) } } : task)) }) });
 
 /** How far the closest enemy of a pad stands, in the mission or in the ensemble itself. */
 function foeOfPads({ state, tables }, groups, laid) {

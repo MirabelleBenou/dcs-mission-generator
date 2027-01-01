@@ -3,10 +3,11 @@
  * and changes there. Each is a plain function of its values and of what was made for it, so that writing it twice gives the same.
  *
  * @typedef {{ keys: Record<string, string>, zoneId?: number, fromZoneId?: number, unitIds?: number[], groupIds?: number[], men?: number,
- *   targetZoneId?: number, late?: boolean }} Made
+ *   targetZoneId?: number, late?: boolean, beside?: { x: number, y: number } }} Made
  *   `keys`: the keys of its texts, by the name of the blank; `zoneId`: the zone that is its own; `fromZoneId`: the other one, for a
  *   sentence that has two; `unitIds`: the units it names one by one; `groupIds`: the groups that are its own; `men`: how many an aircraft
- *   takes at most; `targetZoneId`: the zone of a target of the map; `late`: it is the one that made its group wait
+ *   takes at most; `targetZoneId`: the zone of a target of the map; `late`: it is the one that made its group wait; `beside`: from the
+ *   middle of the men to where one lands for them
  * @typedef {{ id: number, recipe: string, name: string, values: object, made: Made }} Sentence
  */
 import { carryingRules, landedIn, marking } from './carried.js';
