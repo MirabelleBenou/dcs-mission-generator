@@ -27,6 +27,8 @@ function orderOf(genre, random, i) {
   const side = pick(random, ['blue', 'red']);
   const flights = Array.from({ length: 1 + Math.floor(random() * 4) }, () => (
     { type: random() < 0.6 ? 'Mi-24P' : JETS[period], count: 1 + Math.floor(random() * 4) }));
+  // men are taken by a helicopter; one that somebody placed keeps its load, so it is one that has the strength for them as well
+  if (genre === 'transport') flights[0].type = 'Mi-24P';
   const order = orderWith({
     genre, period, side, difficulty: pick(random, LEVELS), seed: `T${i}`, sessionMin: pick(random, [60, 90, 120, 180]),
     objective: { kind: pick(random, ['any', ...GENRES[genre].kinds]) }, players: { flights },
@@ -34,7 +36,7 @@ function orderOf(genre, random, i) {
   });
   if (random() < 0.7) return { order, before: blank() };
   const country = side === 'blue' ? 'CJTF Blue' : 'CJTF Red';
-  const flight = { side, country, type: 'Mi-24P', count: 2, player: true, start: 'parkingCold' };
+  const flight = { side, country, type: genre === 'transport' ? 'Mi-8MT' : 'Mi-24P', count: 2, player: true, start: 'parkingCold' };
   const before = apply(blank(), [{ op: 'add_flight', input: { ...flight, airbaseId: pick(random, largeBases).id } }], syria);
   return { order: { ...order, players: { flights: [{ groupId: groups(before)[0].id }] } }, before };
 }

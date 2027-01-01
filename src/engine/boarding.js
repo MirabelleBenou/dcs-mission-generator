@@ -41,7 +41,8 @@ export const shortOf = (place, from) => ({ altM: LOW.altM, altRef: LOW.altRef,
  */
 export function writeMen({ world, scene, push, nameFor }, flights) {
   const { pickup } = scene.objective, { side } = world.order, country = world.mission.countryOf(side);
-  const site = pickup.isKept ? null : nameFor('pickup');
+  const isNew = pickup.zones.some(({ squads }) => squads.some(({ groupId }) => groupId === undefined));
+  const site = isNew ? nameFor('pickup') : null;
   let n = 0;
   return new Map(flights.filter(isCarrying).map((flight) => {
     const { squads } = pickup.zones.find(({ slot }) => slot === flight.slot);

@@ -85,7 +85,9 @@ export function judgeFront({ before, after }, order, result, { terrain, tables }
   const across = drawn.filter((g) => g.side === order.side && !isFlight(g) && deepest(g, order.side) < -FORMATION_M);
   // who holds the place is no further ahead than the men who are taken there
   const isAhead = (g) => isHome && g.meta.slot === 'objective' && deepest(g, order.side) >= Math.min(0, -objectiveM) - FORMATION_M;
-  across.filter((g) => !(isTold && g.meta.slot === 'friends') && !isAhead(g))
+  // the men wait near the base: across the line too, when somebody chose one there, and that is said
+  const isNearBase = (g) => isHome && g.meta.slot === 'pickup' && told.includes('BASE_ACROSS_THE_LINE');
+  across.filter((g) => !(isTold && g.meta.slot === 'friends') && !isAhead(g) && !isNearBase(g))
     .forEach((g) => say('F4 ours across the line', g.name, deepest(g, order.side)));
   const isAnyAcross = drawn.some((g) => g.meta.slot === 'friends' && deepest(g, order.side) < FORMATION_M);
   if (told.includes('FRIENDS_ACROSS_THE_LINE') && !isAnyAcross) say('F4 told, and nobody is across', 'friends', 0);

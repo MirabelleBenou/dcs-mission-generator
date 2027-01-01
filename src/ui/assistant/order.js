@@ -38,9 +38,9 @@ for an interdiction, both ends of the way of the column, by the roads ("between 
 Hama); without them the draw chooses the road and the direction, and the answer says where it goes.
 - flights: 1 to 4 aircraft each. aircraft: a type ("F-16C_50"), a name ("F-16"), "helicopter", "plane"; left out, the draw chooses. \
 crew: players (the usual) or ai. role: strike, support, sead, cap, escort, and transport in a mission of transport. from: an airfield \
-(list_airbases with near and radiusM gives those at a distance, and their stands). ship: a flotilla that is put at sea, for who starts from a deck. serves: the place in this \
-list, from 0, of the flight that it covers (role cap, sead or escort): only the AI serves another flight. An empty list: no flight, \
-then give expected_players.
+(list_airbases with near and radiusM gives those at a distance, and their stands). ship: a flotilla that is put at sea, for who starts \
+from a deck. serves: the place in this list, from 0, of the flight that it covers (role cap, sead or escort): only the AI serves \
+another flight. An empty list: no flight, then give expected_players.
 - patrols (on the roads), fighters (of the enemy), friendly (troops of ours), awacs, tanker (of ours), forward_pad (a pad near the \
 front for helicopters): true or false.
 - same_dice: true keeps the numbers of the last draw, so that what you do not change stays as alike as it can, for instance with \

@@ -190,7 +190,7 @@ function ownPrey(world, { group }, { radars }) {
   return radars.find(({ groupId }) => groupId === prey.id) ?? { groupId: prey.id, slot: prey.meta?.slot, x: prey.x, y: prey.y };
 }
 
-/** Whom an escort goes with, the attack first. `readTeam` leaves no escort without somebody of its pace, but that one may strike nothing. */
+/** Whom an escort goes with, the attack first. `readTeam` leaves it somebody of its pace, who may find nothing to strike later on. */
 function ledBy(flight, { done, main }) {
   const led = [...done.filter((f) => f.part === 'attack'), ...main].filter((f) => canFollow(flight, f));
   return led.find((f) => f.slot === flight.serves) ?? led[flight.rank % led.length];

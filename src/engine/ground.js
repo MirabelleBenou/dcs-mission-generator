@@ -5,6 +5,8 @@ import { roundDeg, roundM, samplesOf } from './geometry.js';
 import { FOREIGN_AIRFIELD_M, HELICOPTER_BASE_M } from '../core/limits.js';
 import { RAIL_CLEARANCE_M, isNearRail } from '../core/rails.js';
 
+/** For whoever keeps off every airfield, his own ones too. */
+export const NOBODY = 'nobody';
 const CELL_M = 1000;
 /** Airfields are few, and asked about from far: small cells would mean hundreds of empty ones to look in. */
 const AIRFIELD_CELL_M = 10000;

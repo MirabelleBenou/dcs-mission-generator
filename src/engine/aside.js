@@ -4,6 +4,7 @@ import { distance } from '../core/geo.js';
 import { BASE_MARGIN_M, COLUMN_EXTRA_M, HELD_SHARE } from '../core/limits.js';
 import { columnOf, roadOf, roadPath, roadPoint, unitsOnPath } from './column.js';
 import { distanceToPath, startOfPath } from './geometry.js';
+import { NOBODY } from './ground.js';
 import { DEFENCES } from './kinds.js';
 import { ACROSS_M } from './line.js';
 import { findSite } from './place.js';
@@ -50,7 +51,9 @@ export function placeAside(random, world, scene, group) {
   for (const [isOnTheWay, furtherM] of looks) for (const layout of layouts) {
     const template = world.means.resolve(group.templateId, group.level, layout), reachM = template.rangeM + template.radiusM;
     if (template.moving || (isOnTheWay && !template.rangeM)) continue;
-    const accept = (p) => isEnemys(p) && marks.every((mark) => distance(p, mark) >= reachM + OUT_OF_RANGE_M)
+    // an airfield that the line gives them is nobody's in the mission as long as nobody flies from it: they stand off that one too
+    const isOffBases = (p) => !world.ground.tooCloseToBase(p, NOBODY, { marginM: template.radiusM });
+    const accept = (p) => isEnemys(p) && isOffBases(p) && marks.every((mark) => distance(p, mark) >= reachM + OUT_OF_RANGE_M)
       && bases.every((base) => distance(p, base) >= reachM + BASE_MARGIN_M)
       && (!isOnTheWay || distanceToPath(p, way) < reachM * BITES) && isOff(p, reachM);
     const minM = Math.max(leastM, reachM + OUT_OF_RANGE_M);

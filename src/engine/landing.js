@@ -5,8 +5,9 @@ import { FAR_FROM_ASKED_M } from '../core/limits.js';
 import { isNearRail } from '../core/rails.js';
 import { circleOf, covers } from '../core/threats.js';
 import { roundDeg, roundM, travel } from './geometry.js';
+import { NOBODY } from './ground.js';
 import { DEFENCES, FAMILY_OF } from './kinds.js';
-import { STOP_S, inTrips } from './lift.js';
+import { MOST_GROUPS, STOP_S, inTrips } from './lift.js';
 import { JUST_AHEAD_M, isBetween } from './line.js';
 import { findSite } from './place.js';
 import { between } from './random.js';
@@ -24,6 +25,9 @@ const MARKS_APART_M = 330;
 const MARKS = [0, ...[200, 340, 500, 700, 900].flatMap((metres) => LOOK.deg.map((deg) => ({ metres, deg })))];
 /** What the sentence calls « there »: a circle of this radius around a mark. */
 export const MARK_RADIUS_M = 150;
+/** Where one lands for men who were there already: so far from the middle of them, and no further than this from any of them. */
+const BESIDE_MEN = { around: [80, 110, 140, 170, 200].flatMap((metres) => (
+  Array.from({ length: 12 }, (_, i) => ({ metres, deg: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 30 })))), mostM: 240 };
 /** Men wait this far from the aircraft that come for them, in squads side by side: two rows, so far from one another. */
 const MEN = { behindM: 80, leastM: 50, squadsM: 28, stepM: 8, turns: [180, 90, -90, 135, -135, 0] };
 
@@ -79,10 +83,10 @@ const hasRoomFor = (world, flight, spot, axisDeg) => world.terrain.slopeDeg(spot
  * A mark for each flight, the first one in the middle, the others beside it.
  * @returns {{ slot: string, x: number, y: number }[]|null}
  */
-function marksAround(world, flights, middle, axisDeg, isGood = () => true) {
+function marksAround(world, flights, middle, axisDeg, isGood = () => true, around = MARKS) {
   const taken = [];
   for (const flight of flights) {
-    const wanted = MARKS.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle))
+    const wanted = around.map((at) => (at ? travel(middle, axisDeg + at.deg, at.metres) : middle))
       .map(({ x, y }) => ({ x: roundM(x), y: roundM(y) }));
     const spot = wanted.find((p) => taken.every((other) => distance(other, p) >= MARKS_APART_M) && isGood(p)
       && hasRoomFor(world, flight, p, axisDeg));
@@ -96,13 +100,12 @@ function marksAround(world, flights, middle, axisDeg, isGood = () => true) {
 const isQuiet = ({ mission, enemy }, p) => !mission.threats.some((t) => covers(circleOf(t), p, QUIET_M))
   && !mission.groups.some((g) => g.side === enemy && g.category === 'vehicle' && !g.dead && distance(g, p) < NO_TROOPS_M);
 
-/** Is it ours, or just in front? */
-function isOurEnd(world, p) {
+/** Is it ours, or just in front? Around a base across the line, that somebody gave to the players, what is no further ahead than it is. */
+function isOurEnd(world, p, base) {
   const { line, enemy, order: { side, objective: { near, behindM } }, mission } = world;
   if (line) {
     if (behindM) return isBetween(behindM, line.depthM(p, enemy));
-    const depthM = line.depthM(p, side), least = near ? Math.min(DROP_DEPTH_M[0], line.depthM(near, side)) : DROP_DEPTH_M[0];
-    return depthM >= least;
+    return line.depthM(p, side) >= Math.min(DROP_DEPTH_M[0], line.depthM(near ?? base, side));
   }
   if (near || !hasSide(mission, enemy) || !hasSide(mission, side)) return true;
   const nearestM = (of) => Math.min(...mission.airfields.filter((a) => a.side === of).map((a) => distance(a, p)));
@@ -131,11 +134,14 @@ function outwards({ line, order: { side } }, drop, base) {
     : line.depthM(drop, side) >= 0 ? headingTo(drop, nearest) : headingTo(nearest, drop);
 }
 
-/** The most trips that the session leaves each flight between these places, one at least; 0 when it does not leave even one. */
-function tripsIn({ players: { flights, kmh } }, base, pickup, drop) {
+/**
+ * The most trips that the session leaves each flight between these places, one at least; 0 when it does not leave even one, unless what
+ * was asked is out of reach from everywhere: they go once, and the draw says that the session is short.
+ */
+function tripsIn({ isTooFar, players: { flights, kmh } }, base, pickup, drop) {
   const [there, onward, home] = [distance(base, pickup), DETOUR * distance(pickup, drop), DETOUR * distance(drop, base)];
   const againM = 2 * onward + 2 * STOP_S * (kmh / 3.6);
-  return Math.min(...flights.map(({ longestM }) => (longestM < there + onward + home ? 0
+  return Math.min(...flights.map(({ longestM }) => (longestM < there + onward + home ? Number(Boolean(isTooFar))
     : 1 + Math.floor((longestM - there - onward - home) / againM))));
 }
 
@@ -158,17 +164,34 @@ function menBeside(world, flight, mark, axisDeg, type) {
   return null;
 }
 
-/** The men who were there stay: each flight takes its share of them, where one lands beside them. */
+/** Takes so many squads out of a list: the first one, and those that stand closest to it. */
+function takeClosest(left, count) {
+  const [first] = left, from = centre(first.units);
+  const taken = left.toSorted((a, b) => distance(centre(a.units), from) - distance(centre(b.units), from)).slice(0, count);
+  taken.forEach((one) => left.splice(left.indexOf(one), 1));
+  return taken;
+}
+
+/**
+ * The men who were there stay: each flight takes those of them who stand together, and lands beside them. Once there is nobody left, other
+ * squads wait a little further for the flights that come after.
+ */
 function keptPickup(world, drop) {
-  const { mission: { keptMen }, players: { flights } } = world;
-  const middle = centre(keptMen.flatMap((g) => g.units)), axisDeg = headingTo(middle, drop);
-  // their own places count as taken: an aircraft comes down beside them
-  const marks = marksAround(world, flights, travel(middle, axisDeg, MEN.behindM), axisDeg);
-  if (!marks) return null;
-  const left = [...keptMen];
-  const zones = marks.map((mark, i) => ({ ...mark,
-    squads: left.splice(0, i === marks.length - 1 ? left.length : flights[i].lift.groups)
-      .map(({ id, units }) => ({ groupId: id, units })) }));
+  const { mission: { keptMen }, players: { flights } } = world, left = [...keptMen], zones = [];
+  const middle = centre(keptMen.flatMap((g) => g.units));
+  for (const [i, flight] of flights.entries()) {
+    const kept = left.length ? takeClosest(left, i === flights.length - 1 ? MOST_GROUPS : flight.lift.groups) : null;
+    const at = kept ? centre(kept.flatMap((g) => g.units)) : middle, axisDeg = headingTo(at, drop);
+    const isApart = (p) => zones.every((other) => distance(other, p) >= MARKS_APART_M);
+    // their own places count as taken: an aircraft comes down beside them
+    const isBeside = (p) => kept.every(({ units }) => units.every((u) => distance(u, p) <= BESIDE_MEN.mostM));
+    const isGood = (p) => isApart(p) && (kept ? isBeside(p) : world.ground.apart(p, MARK_RADIUS_M));
+    const [mark] = marksAround(world, [flight], at, axisDeg, isGood, kept ? BESIDE_MEN.around : MARKS) ?? [];
+    const squads = mark && (kept?.map(({ id, units }) => ({ groupId: id, units }))
+      ?? menBeside(world, flight, mark, axisDeg, typesForSquad(world)));
+    if (!squads) return null;
+    zones.push({ ...mark, squads });
+  }
   return { ...middle, isKept: true, zones, trips: Infinity };
 }
 
@@ -217,7 +240,9 @@ function searchHolder(random, world, drop, marks, outDeg) {
   // at home, unless the men themselves are taken just in front
   const leastM = line ? Math.min(AT_HOME_M, line.depthM(drop, order.side)) : 0;
   const isHome = (p) => !line || line.depthM(p, order.side) >= leastM;
-  const accept = (p) => isHome(p) && marks.every((mark) => distance(p, mark) >= template.radiusM + HOLDS.offMarksM) && isQuiet(world, p);
+  const isOffBases = (p) => !world.ground.tooCloseToBase(p, NOBODY, { marginM: template.radiusM });
+  const isOffMarks = (p) => marks.every((mark) => distance(p, mark) >= template.radiusM + HOLDS.offMarksM);
+  const accept = (p) => isHome(p) && isOffBases(p) && isOffMarks(p) && isQuiet(world, p);
   const area = { centre: drop, minM: HOLDS.minM, maxM: HOLDS.maxM, headingDeg: outDeg, spreadDeg: HOLDS.spreadDeg };
   const site = findSite(random, world, template, area, { side: order.side, face: travel(drop, outDeg, 5000), nearOwn: true, accept });
   return site && { ...site, template };
@@ -245,15 +270,19 @@ function complete(random, world, base, middle, given = null) {
 
 /** The search of the genre: a drop-off, with all that goes with it. */
 export function searchLanding(world, random, kind, base) {
-  const { terrain, order: { objective: { near } } } = world;
+  const { terrain, ground, order: { objective: { near } } } = world;
+  // men on the ground take the airfield that they are beside: only where somebody asked for that
+  const isBesideField = (p) => ground.tooCloseToBase(p, NOBODY, { marginM: 2 * MARK_RADIUS_M });
+  const isAnywhere = Boolean(near) && isBesideField(near);
   const found = [];
   let tried = 0;
   for (let i = 0; i < TRIES.points && tried < TRIES.sites && found.length < TRIES.drops; i++) {
     const p = drawDrop(random, Math.max(i / TRIES.points, tried / TRIES.sites), world, base);
     if (terrain.ground(p) !== 'free' || distance(p, base) < NEAREST_DROP_M || !isPossible(world, p, base)) continue;
-    if (!isKnown(world, p) || !isOurEnd(world, p)) continue;
+    if (!isKnown(world, p) || !isOurEnd(world, p, base) || !tripsIn(world, base, base, p)) continue;
     tried++;
-    if (!isQuiet(world, p) || LOOK.deg.some((deg) => terrain.ground(travel(p, deg, TOWN_M)) === 'town')) continue;
+    if (!isQuiet(world, p) || (!isAnywhere && isBesideField(p))) continue;
+    if (LOOK.deg.some((deg) => terrain.ground(travel(p, deg, TOWN_M)) === 'town')) continue;
     if (!marksAround(world, world.players.flights, p, headingTo(base, p))) continue;
     found.push({ p, score: near ? distance(p, near) / FAR_FROM_ASKED_M : random() });
   }

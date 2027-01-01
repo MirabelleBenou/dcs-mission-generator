@@ -20,8 +20,10 @@ const ALONE = 2;
 export const STOP_S = 3 * 60;
 /** Of the groups that one sentence takes, the share that makes a success; below three groups, all of them. */
 const SHARE = { enough: 0.75, from: 3 };
+/** All the flights together take about so many men, for the server has to move them: with many aircraft, the squads are smaller. */
+const MOST_MEN = 80;
 /** The most groups that one sentence takes. */
-const MOST_GROUPS = 12;
+export const MOST_GROUPS = 12;
 
 /**
  * @typedef {object} Lift
@@ -75,9 +77,11 @@ export function squadOf({ tables, state }, flight, { year, longestM = 0 }) {
  */
 export function withLift(world, flights, order) {
   const seats = flights.filter((f) => f.crew !== 'ai').reduce((sum, f) => sum + f.count, 0);
-  const share = Math.min(1, (order.players.expected ?? seats) / (seats || 1));
-  return flights.map((flight) => {
-    const squad = squadOf(world, flight, { year: Number(order.date.slice(0, 4)), longestM: longestWayM(flight, order.sessionMin) });
+  const share = Math.min(1, (order.players.expected ?? seats) / (seats || 1)), year = Number(order.date.slice(0, 4));
+  const squads = flights.map((flight) => squadOf(world, flight, { year, longestM: longestWayM(flight, order.sessionMin) }));
+  const most = Math.max(LEAST_MEN, Math.floor(MOST_MEN / flights.reduce((sum, { count }, i) => sum + (squads[i] ? count : 0), 0)));
+  return flights.map((flight, i) => {
+    const squad = squads[i] && { ...squads[i], men: Math.min(squads[i].men, most) };
     if (!squad) return flight;
     const { count, crew } = flight, isAi = crew === 'ai';
     const come = isAi ? count : Math.max(1, Math.round(count * share));

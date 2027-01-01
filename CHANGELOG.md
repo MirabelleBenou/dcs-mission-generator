@@ -34,6 +34,23 @@ T-72 by T-55 and make it rain », « further from the town ».
   prepares a text for the assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
 
+**A fifth kind of mission: « Transport ».** Squads wait, helicopters take them to troops of ours, before a given hour.
+
+- The draw chooses a pick-up 5 to 15 km from the base, or beside the airfield in an easy mission, and a drop-off on our side or just in front,
+  held by our troops. Each aircraft has 60 m of open ground, without a wood, a house, a road or a railway. Nothing that fires reaches either
+  place; the guns and the short missiles are beside the way, and the route goes round them. In a hard mission, a patrol gets there after the hour.
+- One squad for each aircraft, and never more men than it takes: eight at most, fewer when the flights are many or the aircraft is heavy. One
+  aircraft alone goes twice. Say how many aircraft will have a crew, and the others go back for the rest: the session and the hour count it.
+- The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. Two groups: both have to be
+  there in time; from three on, three in four are enough.
+- The result and the briefing say who waits, where, how many, by what hour, and what may come after it. A training, a new draw of one group,
+  the notes of whoever runs the mission and the assistant know this kind of mission.
+- Other flights open the way, cover or look for the enemy. An order where nobody has a cabin says so, and offers a flight of the AI that has one.
+- **Not tried in DCS yet.** The exact slope and the power lines cannot be seen here: look at both places before you fly.
+
+**« Carry troops » can have a time limit**, among its settings, with a text when it has passed. One end is told: in time, too late, or no longer
+possible. Men who get off no longer stand on a railway.
+
 **Nevada and Normandy have their ground**: slopes, woods, villages, buildings, roads and railways, read on the DCS map tiles that the DCS
 Olympus team shares. The generator works there, and the two maps leave the list of those without their ground. Their files are downloaded
 once (4 and 5 MB), and each has its offline page.

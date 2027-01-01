@@ -251,7 +251,9 @@ function checkFighters({ before, all, order, team: { atS: H }, members, told, sa
   const count = foes.reduce((sum, g) => sum + g.units.length, 0);
   if (count && !order.extras.fighters && foes.some((g) => g.meta.source === 'generated')) say('J11 somebody comes unasked', '', count);
   if (!cover) return;
-  if (!count && order.extras.fighters && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE')) say('J11 nobody comes');
+  // in a mission of transport, who finds nothing to strike keeps the sky in the end: the enemy had no fighters left for him, and it is said
+  const isSpent = order.genre === 'transport' && told.has('BUDGET_SPENT');
+  if (!count && order.extras.fighters && !told.has('NO_PLACE') && !told.has('NOT_IN_SERVICE') && !isSpent) say('J11 nobody comes');
   if (foes.some((g) => groups(before).some(({ id }) => id === g.id))) return;
   if (order.difficulty !== 'hard' && count > cover) say('J11 more than one for one', '', `${count} ${cover}`);
   foes.filter((g) => g.meta.source === 'generated').forEach((g) => {
