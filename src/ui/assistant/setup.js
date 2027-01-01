@@ -5,6 +5,7 @@ import { button, message, note, segmented, select, tick } from '../kit.js';
 import { spoken } from '../words.js';
 import { LIMITS, MOST_TOKENS, WAYS } from './choices.js';
 import { KEY_PAGE, MODELS, modelOf } from './claude.js';
+import { leastLimit } from './purse.js';
 import { MOST_TURNS } from './talk.js';
 import { dollarsText } from './thread.js';
 
@@ -43,7 +44,8 @@ const priceText = ({ price }) => (price ? [pricesText('assistant.model.price', p
 const limitOf = ({ model, limit }, set) => (modelOf(model).price ? [
   select({ label: t('assistant.limit'), name: 'assistant.limit', value: String(limit), onChange: (value) => set({ limit: Number(value) }),
     options: LIMITS.map((dollars) => ({ value: String(dollars), label: t('assistant.limit.dollars', { dollars: amount(dollars) }) })) }),
-  note(t('assistant.limit.text', { turns: MOST_TURNS }))]
+  note(t('assistant.limit.text', { turns: MOST_TURNS })),
+  limit < leastLimit(model) && el('p', { class: 'mg-a-short' }, t('assistant.limit.low', { dollars: amount(leastLimit(model)) }))]
   : [note(t('assistant.limit.tokens', { n: MOST_TOKENS, turns: MOST_TURNS }))]);
 
 const keyInPlace = (keyring, onChange) => el('div', { class: 'mg-a-key' },

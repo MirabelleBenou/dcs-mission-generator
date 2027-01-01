@@ -3377,6 +3377,8 @@
  "assistant.limit": "Limit of a request",
  "assistant.limit.dollars": "${dollars}",
  "assistant.limit.tokens": "Stops at {n} tokens a request, {turns} exchanges at most.",
+ "assistant.limit.low": "Too low for this model: it would not have enough to work, then to answer. It takes at least ${dollars}.",
+ "assistant.error.LIMIT_TOO_LOW": "The limit of a request is too low for this model: nothing went out. It takes at least ${dollars}, or another model.",
  "assistant.limit.text": "Beyond this sum, or {turns} exchanges, it concludes with what it has.",
  "assistant.spent": "This request: at most ${dollars}, {tokens} tokens.",
  "assistant.spent.noPrice": "This request: {tokens} tokens.",

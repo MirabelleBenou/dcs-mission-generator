@@ -26,10 +26,15 @@ export function entryView(entry, actions) {
 const askView = ({ text }) => el('p', { class: 'mg-a-ask' }, text);
 
 /** What one puts right in the settings: another key, another model. */
-const OF_THE_SETTINGS = ['NO_KEY', 'BAD_KEY', 'NOT_ALLOWED', 'NO_MODEL', 'BAD_REQUEST'];
+const OF_THE_SETTINGS = ['NO_KEY', 'BAD_KEY', 'NOT_ALLOWED', 'NO_MODEL', 'BAD_REQUEST', 'LIMIT_TOO_LOW'];
+
+function errorText({ code, params }) {
+  if (code !== 'LIMIT_TOO_LOW') return t(`assistant.error.${code}`);
+  return params.dollars ? t('assistant.error.LIMIT_TOO_LOW', { dollars: dollarsText(params.dollars) }) : t('assistant.error.TOO_LONG');
+}
 
 const errorView = (entry, { retry, setup }) => el('div', { class: 'mg-a-error', role: 'alert' },
-  el('p', {}, t(`assistant.error.${entry.code}`), ' ', t('assistant.error.same')), entry.spent && spentNote(entry.spent),
+  el('p', {}, errorText(entry), ' ', t('assistant.error.same')), entry.spent && spentNote(entry.spent),
   el('div', { class: 'mg-a-actions' }, OF_THE_SETTINGS.includes(entry.code)
     && button({ label: t('assistant.settings'), name: 'assistant.setup', onClick: setup }),
   entry.request && button({ label: t('assistant.retry'), name: 'assistant.retry', onClick: () => retry(entry) })));

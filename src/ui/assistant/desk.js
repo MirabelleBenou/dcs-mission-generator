@@ -12,6 +12,7 @@
  * @property {string | null} [short]
  * @property {{ dollars: number | null, tokens: number } | null} [spent]  of an answer, or of an error that came after turns were paid
  * @property {string} [code]      of an error
+ * @property {object} [params]    what its sentence needs
  * @property {string} [request]   what to ask again
  * @property {import('./draft.js').Draft} [from]  what a text to paste was prepared on
  */
@@ -125,16 +126,17 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
       news = '';
     } catch (error) {
       if (!(error instanceof ServiceError)) console.error(error);
-      add({ kind: 'error', code: error instanceof ServiceError ? error.code : 'BROKE', request, spent: error.spent });
+      const { code = 'BROKE', params } = error instanceof ServiceError ? error : {};
+      add({ kind: 'error', code, params, request, spent: error.spent });
     }
     working = null;
     return tell();
   }
 
   const ask = (request) => work(request, async (signal) => {
-    const purse = createPurse(choices.get());
+    const { model, limit } = choices.get(), purse = createPurse({ model, limit });
     try {
-      const answer = await talk.ask({ request, draft: now(), env: env(), news, signal, pause, purse,
+      const answer = await talk.ask({ request, draft: now(), env: env(), news, signal, pause, purse, model,
         onDoing: ({ key, params }) => doing(key, params) });
       // the last word may come back as he is told to stop
       if (signal.aborted) throw new ServiceError('STOPPED');

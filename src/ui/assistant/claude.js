@@ -10,20 +10,23 @@
 export const ADDRESS = 'https://api.anthropic.com/v1/messages';
 export const KEY_PAGE = 'https://platform.claude.com/settings/keys';
 const VERSION = '2023-06-01';
-/** What one answer may hold. */
-export const MOST_TOKENS = 8000;
+/** What one answer may hold, with what the model thinks before it speaks. */
+export const MOST_TOKENS = 16000;
 const PER_MILLION = 1e6;
 /** What is put in the cache costs a quarter more than what is read. */
 const TO_WRITE = 1.25;
 /** An answer is a few lists one in the other: past that, it is none. */
 const DEEPEST = 60;
 
-/** Dollars for a million tokens; `beyond`: those of a call that reads more than so many. */
+/**
+ * Dollars for a million tokens; `beyond`: those of a call that reads more than so many. `price: null` is for a model whose price is not
+ * known: tokens are then the limit.
+ */
 export const MODELS = [
   { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', price: { input: 2, output: 10 } },
   { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', price: { input: 0.1, output: 0.5,
     beyond: { tokens: 100000, input: 0.5, output: 2.5 } } },
-  { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', price: null },
+  { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', price: { input: 4, output: 20 } },
 ];
 export const modelOf = (id) => MODELS.find((model) => model.id === id) ?? MODELS[0];
 
@@ -46,15 +49,16 @@ const LONGEST_WAIT_S = 60;
 /**
  * @param {{ fetch: typeof fetch, keyOf: () => string | null, modelId: () => string,
  *   wait: (ms: number, signal?: AbortSignal) => Promise<void>, onWait?: (seconds: number) => void }} parts
- * @returns {{ send: (request: { system: string, tools: object[], messages: object[], isLast: boolean, most?: number,
+ * @returns {{ send: (request: { system: string, tools: object[], messages: object[], isLast: boolean, model?: string, most?: number,
  *   signal?: AbortSignal })
- *   => Promise<{ content: object[], stopReason: string, usage: Spent }> }}
+ *   => Promise<{ content: object[], stopReason: string, usage: Spent }> }}  `model`: that of the whole request, whatever is chosen
+ *   meanwhile; `content` as it came, for what the model thought goes back to it untouched
  */
 export function claudeService({ fetch: call, keyOf, modelId, wait, onWait = () => {} }) {
-  async function once({ system, tools, messages, isLast, most = MOST_TOKENS, signal }) {
+  async function once({ system, tools, messages, isLast, model = modelId(), most = MOST_TOKENS, signal }) {
     const key = keyOf();
     if (!key) throw new ServiceError('NO_KEY');
-    const body = JSON.stringify({ model: modelId(), max_tokens: most, system: [{ type: 'text', text: system, ...KEPT }], tools,
+    const body = JSON.stringify({ model, max_tokens: most, system: [{ type: 'text', text: system, ...KEPT }], tools,
       tool_choice: { type: isLast ? 'none' : 'auto' }, messages: withMark(messages) });
     let response;
     try {
@@ -124,10 +128,10 @@ function read(answer) {
       written: count('cache_creation_input_tokens') } };
 }
 
-/** What one call costs at most, in dollars; null when the page does not know the price. @param {string} modelId @param {Spent} usage */
-export function dollarsOf(modelId, { input, output, written = 0 }) {
-  const { price } = modelOf(modelId);
+/** What one call costs at most, in dollars; null when the price is not known. @param {object | null} price @param {Spent} usage */
+export function dollarsAt(price, { input, output, written = 0 }) {
   if (!price) return null;
   const { input: read, output: said } = price.beyond && input > price.beyond.tokens ? price.beyond : price;
   return ((input + written * (TO_WRITE - 1)) * read + output * said) / PER_MILLION;
 }
+export const dollarsOf = (modelId, usage) => dollarsAt(modelOf(modelId).price, usage);

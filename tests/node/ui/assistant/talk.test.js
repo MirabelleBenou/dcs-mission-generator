@@ -2,17 +2,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groups } from '../../../../src/core/views.js';
-import { ADDRESS, claudeService, dollarsOf } from '../../../../src/ui/assistant/claude.js';
-import { createPurse } from '../../../../src/ui/assistant/purse.js';
+import { ADDRESS, MODELS, claudeService, dollarsAt, dollarsOf } from '../../../../src/ui/assistant/claude.js';
+import { LIMITS } from '../../../../src/ui/assistant/choices.js';
+import { createPurse, leastLimit } from '../../../../src/ui/assistant/purse.js';
 import { MOST_TURNS, createTalk } from '../../../../src/ui/assistant/talk.js';
-import { KEY, TANKS, answer, blankDraft, env, fakeFetch, use, words } from './kit.js';
+import { KEY, TANKS, answer, blankDraft, env, fakeFetch, tables, use, words } from './kit.js';
 
 
 /** A talk over a fake network, with the seconds that it waited. */
 function talkWith(...answers) {
   const fetch = fakeFetch(...answers), waited = [], wait = async (ms) => { waited.push(ms / 1000); };
   const service = claudeService({ fetch, keyOf: () => KEY, modelId: () => 'claude-sonnet-5-6', wait });
-  return { talk: createTalk(service), sent: fetch.sent, waited };
+  return { talk: createTalk(service), sent: fetch.sent, wrong: fetch.wrong, waited };
 }
 const ask = (talk, more = {}) => talk.ask({ request: 'Pose des chars près de Homs.', draft: blankDraft(), env, ...more });
 const codeOf = async (promise) => promise.then(() => null, ({ code }) => code);
@@ -60,6 +61,55 @@ test('he remembers what was said, and a second request comes after the first', a
   assert.equal(messages.length, 5);
   assert.match(messages[4].content[0].text, /^\[The person dropped it\.\]\n[^]*T-55[^]*Plus loin\.$/);
   talk.forget();
+});
+
+test('what he thinks goes back as it came as long as the request lasts, and no further', async () => {
+  const looks = Array.from({ length: 5 }, (_, i) => answer(use('find_place', { name: 'Homs', km: i + 0.5, towards: 'N' })));
+  const { talk, sent, wrong } = talkWith(...looks, answer(use('change_mission', { operations: [TANKS] })), answer(words('Posés.')),
+    answer(use('read_mission', { question: 'describe_mission' })), answer(words('Voilà.')));
+  const blocksOf = (i) => sent[i].json.messages.flatMap(({ content }) => content), { draft } = await ask(talk);
+  const thoughtsIn = (i) => blocksOf(i).filter(({ type }) => /thinking/.test(type)).length;
+  assert.deepEqual([wrong, sent.length], [[], 7]);
+  assert.ok(thoughtsIn(6) >= 5, 'several turns of thoughts are sent again');
+  // another language, other tools: what comes before holds no thought that they would spoil
+  await ask(talk, { draft, env: { ...env, tables: { ...tables, flotillas: { ...tables.flotillas, templates: [] } } } });
+  assert.deepEqual([wrong, thoughtsIn(7)], [[], 0]);
+  assertWhole(sent.at(-1).json.messages);
+});
+
+test('a request that only thought, or that ends on a call, leaves a conversation that goes on', async () => {
+  const thought = { status: 200, body: { content: [{ type: 'thinking', thinking: '', signature: 'x' }], stop_reason: 'max_tokens' } };
+  const calls = answer(use('find_place', { name: 'Homs' }));
+  const { talk, sent, wrong } = talkWith(thought, ...Array.from({ length: MOST_TURNS }, () => calls), answer(words('Voilà.')));
+  assert.deepEqual([(await ask(talk)).short, (await ask(talk)).short], ['cut', 'turns']);
+  await ask(talk);
+  const { messages } = sent.at(-1).json;
+  assert.deepEqual([wrong, messages[1].content, messages.at(-2).role], [[], [{ type: 'text', text: '…' }], 'assistant']);
+  assertWhole(messages);
+});
+
+test('the model is that of the whole request, whatever is chosen meanwhile', async () => {
+  const fetch = fakeFetch(answer(use('find_place', { name: 'Homs' })), answer(words('Voilà.')));
+  let chosen = 'claude-sonnet-5-6';
+  const talk = createTalk(claudeService({ fetch, keyOf: () => KEY, modelId: () => chosen, wait: async () => {} }));
+  await ask(talk, { model: chosen, pause: async () => { chosen = 'claude-haiku-5-5'; } });
+  assert.deepEqual([fetch.sent.map(({ json }) => json.model), fetch.wrong], [['claude-sonnet-5-6', 'claude-sonnet-5-6'], []]);
+});
+
+test('the service of these tests refuses what the real one refuses', async () => {
+  const spoil = { tools: (body) => body.tools.pop(), system: (body) => { body.system[0].text += ' '; },
+    model: (body) => { body.model = 'x'; },
+    signature: (body) => { body.messages[1].content[0].signature += 'x'; }, thought: (body) => body.messages[1].content.shift(),
+    beginning: (body) => { body.messages[0].content[0].text += ' '; } };
+  for (const [what, change] of Object.entries(spoil)) {
+    const fetch = fakeFetch(answer(use('find_place', { name: 'Homs' })), answer(words('Voilà.'))), passing = async (address, options) => {
+      const body = JSON.parse(options.body);
+      if (body.messages.length > 1) change(body);
+      return fetch(address, { ...options, body: JSON.stringify(body) });
+    };
+    const talk = createTalk(claudeService({ fetch: passing, keyOf: () => KEY, modelId: () => SONNET, wait: async () => {} }));
+    assert.equal(await codeOf(ask(talk)), 'BAD_REQUEST', what);
+  }
 });
 
 test('what the service refuses is told apart, and nothing is left of the request', async () => {
@@ -156,11 +206,12 @@ test('the price of a call is at most what the service bills: the cache that is w
   assert.equal(dollarsOf(SONNET, { input: 1e6, output: 0, written: 1e6 }), 2.5);
   assert.ok(Math.abs(dollarsOf(HAIKU, { input: 1e5, output: 1000 }) - 0.0105) < 1e-9);
   assert.ok(Math.abs(dollarsOf(HAIKU, { input: 2e5, output: 1000 }) - 0.1025) < 1e-9);
-  assert.equal(dollarsOf(OPUS, { input: 1, output: 1 }), null);
+  assert.equal(dollarsOf(OPUS, { input: 1e6, output: 1e6, written: 1e6 }), 25);
+  assert.equal(dollarsAt(null, { input: 1, output: 1 }), null, 'a model to come, whose price is not known');
 });
 
 test('a request never costs more than its limit, whatever grows: the end of it is counted before it is asked for', async () => {
-  for (const [model, limit] of [[SONNET, 0.1], [SONNET, 0.5], [SONNET, 2], [HAIKU, 0.1], [HAIKU, 0.25]]) {
+  for (const [model, limit] of [[SONNET, 0.25], [SONNET, 0.5], [SONNET, 2], [HAIKU, 0.1], [HAIKU, 0.25], [OPUS, 0.5], [OPUS, 2]]) {
     const purse = createPurse({ model, limit }), paid = { dollars: 0 };
     // a service that says all that it may, over messages that grow, and that counts three letters in a token
     const fetch = async (_, { body }) => {
@@ -178,14 +229,37 @@ test('a request never costs more than its limit, whatever grows: the end of it i
 });
 
 test('when there is no room for one more answer, it ends with what was done, and says why', async () => {
-  const { talk, sent } = talkWith(costing({ input_tokens: 9000, output_tokens: 300 }, use('change_mission', { operations: [TANKS] })),
-    costing({ input_tokens: 39000, output_tokens: 100 }, words('Trop tard.')));
-  const { short, draft } = await ask(talk, { purse: createPurse({ model: SONNET, limit: 0.05 }) });
-  assert.deepEqual([short, groups(draft.state).length <= 1, sent.length <= 2], ['cost', true, true]);
-  const tokens = createPurse({ model: OPUS, limit: 2 });
+  const dear = costing({ input_tokens: 110000, output_tokens: 300 }, use('change_mission', { operations: [TANKS] }));
+  const { talk, sent } = talkWith(dear, answer(words('Trop tard.')));
+  const { short, draft } = await ask(talk, { purse: createPurse({ model: SONNET, limit: 0.25 }) });
+  assert.deepEqual([short, groups(draft.state).length, sent.length], ['cost', 1, 1]);
+  const tokens = createPurse({ model: 'to come', limit: 2, price: null });
   const many = talkWith(looks({ input_tokens: 195000, output_tokens: 100 }), answer(words('x')));
   await ask(many.talk, { purse: tokens });
   assert.ok(tokens.spent.tokens <= 200000 && tokens.spent.dollars === null, 'of a model without a price, tokens are the limit');
+});
+
+test('a limit that would not let him do anything is said before anything goes out', async () => {
+  for (const { id: model } of MODELS) {
+    const least = leastLimit(model), { talk, sent } = talkWith(answer(words('Voilà.')), answer(words('Voilà.')));
+    assert.ok(LIMITS.includes(least), model);
+    for (const limit of LIMITS) {
+      const before = sent.length, code = await codeOf(ask(talk, { purse: createPurse({ model, limit }), model }));
+      if (code) assert.deepEqual([code, sent.length, limit < least], ['LIMIT_TOO_LOW', before, true], `${model} ${limit}`);
+      else break;
+    }
+  }
+  assert.deepEqual([leastLimit(HAIKU), leastLimit(SONNET) <= 0.25, leastLimit(OPUS) <= 0.5], [0.1, true, true]);
+});
+
+test('the oldest requests give way before the limit does, and the last one stays', async () => {
+  const long = 'Un long récit. '.repeat(3000), some = Array.from({ length: 5 }, () => answer(words(long)));
+  const { talk, sent, wrong } = talkWith(...some, answer(words('Voilà.')));
+  for (let i = 0; i < 5; i++) await ask(talk);
+  await ask(talk, { purse: createPurse({ model: SONNET, limit: 0.25 }), model: SONNET });
+  const { messages } = sent.at(-1).json;
+  assert.ok(messages.length >= 3 && messages.length < 11, String(messages.length));
+  assert.deepEqual(wrong, []);
 });
 
 test('what was paid counts, even when nothing comes of the request', async () => {

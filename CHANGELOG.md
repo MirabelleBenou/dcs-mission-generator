@@ -30,7 +30,7 @@ T-72 by T-55 and make it rain », « further from the town ».
   group that another draw changed are on the card.
 - **With a key of the Claude API**, pasted in the page: it stays there until the page closes, or on the device if you ask, and it only goes to
   api.anthropic.com. Erasing it erases it in every window of the page. You choose the model and the limit of a request, which is not passed;
-  each answer says what it cost at most. **Without a key**, the page
+  each answer says what it cost at most. A limit that is too low for the model is said before anything goes out. **Without a key**, the page
   prepares a text for the assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
 

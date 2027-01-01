@@ -3377,6 +3377,8 @@
  "assistant.limit": "Limite d’une demande",
  "assistant.limit.dollars": "{dollars} $",
  "assistant.limit.tokens": "Arrêt à {n} jetons par demande, au plus {turns} échanges.",
+ "assistant.limit.low": "Trop bas pour ce modèle : il n’aurait pas de quoi travailler puis répondre. Il faut au moins {dollars} $.",
+ "assistant.error.LIMIT_TOO_LOW": "La limite d’une demande est trop basse pour ce modèle : rien n’est parti. Il faut au moins {dollars} $, ou un autre modèle.",
  "assistant.limit.text": "Passé cette somme, ou {turns} échanges, il conclut avec ce qu’il a.",
  "assistant.spent": "Cette demande : au plus {dollars} $, {tokens} jetons.",
  "assistant.spent.noPrice": "Cette demande : {tokens} jetons.",

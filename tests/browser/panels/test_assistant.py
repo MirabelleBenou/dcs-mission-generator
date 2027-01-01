@@ -27,11 +27,18 @@ RAIN, OVERCAST = [calls(('change_mission', {'operations': [{'op': 'set_weather',
                   for sky in ('rain', 'overcast')]
 
 
+def thoughts(turn):
+    """What the model thinks before it speaks: one block, none, two; signed, and often empty."""
+    signed = [{'type': 'thinking', 'thinking': text, 'signature': f'EqQB+/={turn}{i}'} for i, text in enumerate(('', 'Regardons.'))]
+    return (signed[:1], [], signed)[turn % 3]
+
+
 class Service:
-    """Answers what it is told to, in turn, and keeps what it was asked. A status in the place of an answer is an error of the service."""
+    """Answers what it is told to, in turn, and keeps what it was asked. A status in the place of an answer is an error of the service. As
+    the real one, it thinks first, and refuses what does not give its thoughts back as they came, with the same tools."""
 
     def __init__(self, context):
-        self.answers, self.asked = [], []
+        self.answers, self.asked, self.last = [], [], None
         context.route(SERVICE, self.answer)
 
     def answer(self, route):
@@ -39,11 +46,22 @@ class Service:
         if request.method == 'OPTIONS':
             return route.fulfill(status=204, headers={**ANY_ORIGIN, 'Access-Control-Allow-Headers': '*'})
         self.asked.append({'headers': request.all_headers(), 'body': request.post_data})
-        answer = self.answers.pop(0)
+        now = json.loads(request.post_data)
+        answer = self.answers.pop(0) if self.takes(now) else 400
         if isinstance(answer, int):
             body = {'error': {'type': 'error', 'message': f'what is wrong with {KEY}'}}
             return route.fulfill(status=answer, headers=ANY_ORIGIN, json=body)
+        answer = {**answer, 'content': thoughts(len(self.asked)) + answer['content']}
+        self.last = now, answer['content']
         return route.fulfill(headers=ANY_ORIGIN, json={**answer, 'usage': {'input_tokens': 9000, 'output_tokens': 300}})
+
+    def takes(self, now):
+        messages = now['messages']
+        if messages[-1]['content'][0]['type'] != 'tool_result':
+            return not any('thinking' in block['type'] for message in messages for block in message['content'])
+        before, content = self.last
+        return [now[key] for key in ('model', 'system', 'tools')] == [before[key] for key in ('model', 'system', 'tools')] \
+            and messages[-2]['content'] == content
 
 
 @pytest.fixture
@@ -233,6 +251,19 @@ def test_the_key_stays_on_the_device_when_it_is_asked_and_goes_at_a_touch(assist
     other.page.click('[name="assistant.settings"]')
     other.page.click('[name="assistant.key.forget"]')
     assert KEY not in page.evaluate(kept) and other.page.locator('[name="assistant.key"]').is_visible()
+
+
+def test_a_limit_that_is_too_low_is_said_before_anything_goes_out(assisted):
+    mission = assisted()
+    page = mission.page
+    page.click('[name="assistant.settings"]')
+    mission.choose('assistant.limit', '0.1')
+    assert '0,25' in page.locator('.mg-a-setup .mg-a-short').inner_text()
+    ask(mission)
+    error = page.locator('.mg-a-error')
+    error.wait_for()
+    assert 'rien n’est parti' in error.inner_text() and '0,25' in error.inner_text()
+    assert mission.service.asked == [] and page.locator('[name="assistant.setup"]').is_visible()
 
 
 def test_the_key_does_not_follow_a_service_that_sends_elsewhere(assisted):
