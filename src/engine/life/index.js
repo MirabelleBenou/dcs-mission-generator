@@ -8,6 +8,7 @@ import { clock } from '../../core/views.js';
 import { createRandom } from '../random.js';
 import { basesFor } from './bases.js';
 import { battlesLife } from './battles.js';
+import { MOST_IN_SIGHT, withoutCrowd } from './crowd.js';
 import { decksLife } from './decks.js';
 import { padsLife } from './pads.js';
 import { standsLife } from './stands.js';
@@ -61,7 +62,7 @@ export function lifeFor(asked, { state, terrain, tables }) {
   const level = tables.life.levels[asked.level], { bases, told } = basesFor(asked, { state: bare, terrain, tables, level });
   const world = { state: bare, terrain, tables, year: Number(clock(bare).date.slice(0, 4)), level, bases,
     room: { statics: level.statics } };
-  const { sites, countOf, ...names } = putter(bare, bases);
+  const { sites, siteOf, countOf, ...names } = putter(bare, bases);
   Object.assign(world, names);
   let life = { operations: [], told, count: NOTHING };
   for (const kind of [...FIRST, ...KINDS_USUAL].filter((one) => asked.kinds.includes(one))) {
@@ -74,9 +75,17 @@ export function lifeFor(asked, { state, terrain, tables }) {
         { label: kind, operations: made.operations }).state;
     }
   }
-  const said = { asked, count: life.count, told: life.told, sites };
-  return { ...life, operations: [{ op: 'set_life', input: { ...said, operations: life.operations } }],
-    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side, pieces: countOf(base) })) };
+  const { operations, left } = withoutCrowd(life.operations, bare), leftAt = (base) => left.get(siteOf(base)) ?? 0;
+  const crowded = bases.filter((base) => leftAt(base) > 0), isBare = (base) => countOf(base) === leftAt(base);
+  const emptied = (isShip) => crowded.filter((base) => isBare(base) && (base.kind === 'ship') === isShip).length;
+  const count = { ...life.count, statics: life.count.statics - [...left.values()].reduce((sum, n) => sum + n, 0),
+    bases: life.count.bases - emptied(false),
+    ships: life.count.ships - emptied(true) };
+  const said = { asked, count, sites, told: [...life.told, ...crowded.map((base) => ({ code: 'CROWDED',
+    params: { base: base.name, n: leftAt(base), most: MOST_IN_SIGHT } }))] };
+  return { told: said.told, count, operations: [{ op: 'set_life', input: { ...said, operations } }],
+    bases: bases.map((base) => ({ kind: base.kind, id: base.id, name: base.name, side: base.side,
+      pieces: countOf(base) - leftAt(base) })) };
 }
 
 const EARLIER = /^\$(\d+)\./;
@@ -93,7 +102,7 @@ function shifted(operations, by) {
 /**
  * Names the pieces base by base, around those that stay from before.
  * @returns {{ put: LifeWorld['put'], named: LifeWorld['named'], found: LifeWorld['found'], sites: Object<string, string>,
- *   countOf: (base: object) => number }}
+ *   siteOf: (base: object) => string, countOf: (base: object) => number }}
  */
 function putter(state, bases) {
   const { held, touched } = sortLife(state), names = new Set([...held, ...touched].map(({ name }) => name));
@@ -114,5 +123,5 @@ function putter(state, bases) {
     sites.set(place, lifeSite(n));
   };
   return { put, named, found, sites: Object.fromEntries(bases.map((base) => [sites.get(base), base.name])),
-    countOf: (base) => last.get(sites.get(base)) ?? 0 };
+    siteOf: (base) => sites.get(base), countOf: (base) => last.get(sites.get(base)) ?? 0 };
 }
