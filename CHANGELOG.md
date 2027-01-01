@@ -20,9 +20,10 @@ played it with flights of the AI**: eight came down and four left between sixtee
 yet; the page says so.
 
 - **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway or
-  the way of a column, nor against what you put there yourself, nor under a shelter or in a building that the map knows. The stands for
-  planes alone, which may be in a hangar, are left alone where the airfield has more of the others. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the
-  rest is taken; half as many aircraft, far from the runway, where the AI lands. Everything is a static: nothing shoots, nothing sees,
+  the way of a column, nor under a shelter or in a building that the map knows. Beside a large building that you put by hand, look: its
+  size is not always known. The stands for planes alone, which may be in a hangar, are left alone where the airfield has more of the
+  others. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the rest is taken;
+  half as many aircraft, far from the runway, where the AI lands. Everything is a static: nothing shoots, nothing sees,
   nothing moves, and the draw, the threat and the briefing stay the same.
 - **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
   clusters with gaps, and the trucks of its side. Nearly ninety countries have a line of their own, among the aircraft that DCS gives them,
@@ -41,12 +42,12 @@ yet; the page says so.
 
 **The decks of the ships come alive too.** « Give life » has a box for them, and the sheet of a ship has « Give life to this deck »:
 parked aircraft of the ship, of its flights and of the year, tractors, a fire truck and the men of the deck beside the island. They are
-tied to the ship: they move and turn with it. Seen in DCS on nine decks: every flight left and came back, and nothing slid.
+tied to the ship: they move and turn with it. Played in DCS on eight ships: everyone who left came back, and nothing slid.
 
 - **No flight is hindered.** Nothing of it is within twelve metres of a place where an aircraft of the mission is expected to leave or to
-  come back, more for a big one, nor on a lift, a catapult or the landing area.
+  come back, more for a big one, nor on a catapult or the landing area; on a lift, only where DCS was seen to go around it.
 - Open today: every ship with a known deck that no flight uses; with helicopters alone aboard, the Tarawa and the Invincible; with planes,
-  the Nimitz class, the Forrestal and the Kuznetsov, which then have aircraft alone, on the very places where DCS was seen to go around
+  the Nimitz class, the Forrestal and the Kuznetsov of 2017, which then have aircraft alone, on the very places where DCS was seen to go around
   them. The others, and helicopters alone on those three, wait for a trial, and the page says so. Where players may appear during the game,
   nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
 - **No more than a hundred things in one place**, those that the mission had included: in DCS, 100 in one view cost 12 % of the pictures
@@ -66,7 +67,7 @@ tied to the ship: they move and turn with it. Seen in DCS on nine decks: every f
   aircraft alone goes twice. The cabin is that of DCS: three men in a Ka-27, four in a SH-60B. Say how many aircraft will have a crew, and
   the others go back for the rest: the session and the hour count it, with the time that the AI was seen to stay on the ground.
 - The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. The flights of players are one
-  success: three groups in four of all of them, so that an aircraft lost is no failure; of one or two groups, all. Each message says which
+  success: three groups in four of all of them, so that one lost aircraft among four is no failure; of one or two groups, all. Each message says which
   drop-off it is about.
 - Put the hour H back, and the time limit and the late patrol go with it. A check says when the routes bring the men down after the limit,
   when the way of a flight no longer goes by the men or the drop-off, and when the AI would come where nobody waits. A flight that you moved
@@ -97,13 +98,17 @@ of those without their ground. Each file is downloaded once (less than 1 MB), an
 
 - The generator draws strikes, air defence and transports there, and ships at sea for the flights that are to leave from one. It does not offer
   a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An interdiction of today finds its
-  road most often when you ask for a place.
+  road in the south of Guam, hardly anywhere else.
 - The roads are those of the game on the map of today, tracks included; in 1944, those of its F10 map.
 - The relief is that of the real world, and not that of DCS: often to twenty metres, sometimes to thirty-five and more.
 - An island as small as 25 m is seen by the ships that the draw puts. Nothing was seen in DCS yet.
 
 **What DCS has shown since.**
 
+- **The ground of the Persian Gulf and of Normandy was asked to DCS**: of 6,000 places where the generator puts something, none is in the
+  water, and the stands and the tower frequencies are all right. **Their roads are not quite those of the game**: read on the F10 map, they
+  cross where the game does not. On the Gulf, a column that an interdiction was after turned back half way. The roads of the game itself,
+  as Syria, Germany, the Caucasus and the Marianas have them, come next; until then, look at the way of a column in DCS.
 - **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says.
 - A cold start is longer on a large airfield (14 minutes) and shorter on a ship (6). With its engines running, a helicopter is in the air in a
   minute, and a plane in three.
