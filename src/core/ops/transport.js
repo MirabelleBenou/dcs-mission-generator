@@ -8,7 +8,7 @@ import { LANDS, pointsOf } from '../route.js';
 import { placeOf } from '../kinds.js';
 import { Refusal } from '../refusal.js';
 import { roleFor } from '../job-roles.js';
-import { isInfantry } from '../transport.js';
+import { isInfantry, squadSizes } from '../transport.js';
 import { groupById, tasksAt } from '../views.js';
 import { recipeOf, startValues } from '../triggers/recipes.js';
 import { massOf } from './add.js';
@@ -33,12 +33,14 @@ const groupRef = (id) => ({ kind: 'group', id });
 
 // ---------------------------------------------------------------- the squads
 
-/** The state where a group has no more than `most` men: the others are in groups of their own, where they stand. */
+/** The state where a group has no more than `most` men: the others are in groups of their own, where they stand, as even as can be. */
 function inSquads(ctx, state, groupId, most) {
   const placement = findGroup(state, groupId),
     { table, side, country, category } = placement,
     units = list(get(table, 'units')),
-    parts = Array.from({ length: Math.ceil(units.length / most) }, (_, i) => units.slice(i * most, (i + 1) * most));
+    sizes = squadSizes(units.length, most),
+    firsts = sizes.map((_, i) => sizes.slice(0, i).reduce((sum, size) => sum + size, 0)),
+    parts = sizes.map((size, i) => units.slice(firsts[i], firsts[i] + size));
   if (parts.length < 2) return { state, ids: [groupId] };
   const { name } = groupById(state, groupId),
     notes = state.meta.groups[groupId],

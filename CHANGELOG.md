@@ -16,6 +16,16 @@ Between two releases, the page shows its build number at the foot of the panel â
 The roads are those of DCS World itself, on Syria, Germany and the Caucasus. The terrain files are new ones, downloaded once: 12.8 MB for
 Syria (7.4 before), 13.5 for Germany, 4.5 for the Caucasus. An older page keeps its own.
 
+- **Transport.** In the settings of a group of infantry, "Transport" has it taken somewhere: choose a flight of players, one of the AI or a
+  new one, then touch the drop-off on the map. A flight of the AI gets its points and its orders; for players, a sentence of the triggers does
+  it, with no script and no menu: one lands at the pick-up, waits twenty seconds, and the same men appear at the drop-off. Any aircraft of
+  the flight takes the next group, an empty seat stops nothing, and the men of an aircraft that is lost are lost. Squads of eight, 100 kg a
+  man: both can be changed, and the page says what fuel or weapons must come off. **Nobody has seen this play in DCS yet.**
+- **Crates to sling**, twenty-four of them, in the "Building" tool, with the mass that you want. "Deliver thereâ€¦" writes the sentence "A load
+  is delivered"; the page says which helicopters can lift it, and that the limits of DCS are not known.
+- Only infantry can be told to wait for a helicopter: the DCS editor takes that away from a tank. For an aircraft in which nobody saw men
+  climb aboard, "Pick some troops up" says so.
+- In a new mission, the stocks let their goods out as crates, as the DCS editor sets them. A mission that you open keeps its own.
 - The year advises: the AI's aircraft list shows the other types with their reason, a role whose weapons come later can be chosen,
   and so can a later fighter escort or rescue helicopter. A ship's rescue helicopter is now of its own camp first.
 - **On Syria every road is known**, and not only those around Homs: 396,000 km instead of 49,000, of which 280,000 of tracks. The generator

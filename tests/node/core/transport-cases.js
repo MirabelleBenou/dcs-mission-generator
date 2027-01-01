@@ -1,4 +1,4 @@
-/** The cases of the operations that carry troops and weigh crates: they go into the lists of cases.js. */
+/** The cases of the operations that carry troops and weigh crates: they go into the lists of triggers/cases.js. */
 import { CARRIED } from '../triggers/helpers.js';
 
 const at = (x, y) => ({ x, y });

@@ -6,7 +6,6 @@
 import { WEATHER_REFUSED } from './weather-cases.js';
 import { TRIGGER_BEFORE, TRIGGER_REFUSED, TRIGGER_WORKS } from '../triggers/cases.js';
 import { EQUIPMENT_REFUSED, EQUIPMENT_WORKS } from './equipment-cases.js';
-import { TRANSPORT_BEFORE, TRANSPORT_REFUSED, TRANSPORT_WORKS } from './transport-cases.js';
 import { RED_DOT as DOT } from './dots.js';
 
 const at = (x, y) => ({ x, y });
@@ -154,7 +153,6 @@ export const WORKS = {
   },
   ...EQUIPMENT_WORKS,
   ...TRIGGER_WORKS,
-  ...TRANSPORT_WORKS,
 };
 
 /** What must be done first on a mission for some of the inputs. */
@@ -183,7 +181,6 @@ export const BEFORE = {
   show_drawings: [['set_drawings', { layers: [{ id: 'l1', name: 'Drawn', items: [] }] }]],
   restore_group: [['set_waypoint', { groupId: 3, index: 1, name: 'Halt' }]],
   ...TRIGGER_BEFORE,
-  ...TRANSPORT_BEFORE,
 };
 
 /** `[operation, code, input, operations to run first]`. The terrain is there, unless the code says that it is not. */
@@ -587,7 +584,6 @@ export const REFUSED = [
   ['apply_batch', 'NOT_IN_A_BATCH', { label: 'x', operations: [{ op: 'new_mission', input: { theatre: 'Syria' } }] }],
   ...EQUIPMENT_REFUSED,
   ...TRIGGER_REFUSED,
-  ...TRANSPORT_REFUSED,
 ];
 
 /** The refusals that every operation on a route has in common. */

@@ -36,9 +36,9 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
  * ALREADY_THERE: it comes true as soon as the mission starts, for somebody who is `distanceM` away; at less than `fitsM` it would wait.
  * NO_ROUTE: the convoy has nowhere to go. THERE_AT_ONCE: the group that it makes appear no longer waits for it. FLIGHT_OF_OTHER_SIDE and
  * OWN_SIDE: a group has changed sides since; the message goes to the enemy of the flight, or an ambush waits for its own side; `side` is
- * the one to give the sentence. NAME_TOLD: it names to the players what they must not know. Of « Carry troops »: MEN_CHANGED, its own groups
- * are no longer those that get off, and writing it again puts that right; TOO_HEAVY_WITH_MEN, what must come off, `fuelPct` being the fuel
- * with which it would do. The others: what DCS does, or what nobody has measured in it.
+ * the one to give the sentence. NAME_TOLD: it names to the players what they must not know. Of « Carry troops »: MEN_CHANGED, its own
+ * groups are no longer those that get off, and writing it again puts that right; TOO_HEAVY_WITH_MEN, what must come off, `fuelPct` being
+ * the fuel with which it would do. The others: what DCS does, or what nobody has measured in it.
  * @param {object} state
  * @param {import('./sentences.js').Sentence} sentence
  * @param {Untold | null} [untold]

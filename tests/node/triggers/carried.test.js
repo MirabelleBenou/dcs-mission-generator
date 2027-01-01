@@ -19,7 +19,8 @@ async function carrying(values = {}, kit = null) {
     { sentenceId } = does('add_trigger', { recipe: 'troopsCarried', values: { ...EXAMPLES.troopsCarried, ...values } });
   const now = () => sentencesOf(store.state, tables).find(({ id }) => id === sentenceId);
   const { made } = now();
-  return { store, does, refuses, sentenceId, now, one: made.unitIds[0], two: made.unitIds[1], PICK: made.fromZoneId, DROP: made.zoneId, made };
+  const [one, two] = made.unitIds;
+  return { store, does, refuses, sentenceId, now, made, one, two, PICK: made.fromZoneId, DROP: made.zoneId };
 }
 
 const SEEN = /^a_(activate|deactivate|inc_flag|set_internal|out_text)/;
@@ -64,14 +65,15 @@ test('two aircraft, two groups: each takes the next one, and both get off where 
 test('an empty seat stops nothing: the other aircraft goes twice', { skip: noLua }, async () => {
   const kit = await carrying(),
     { one, PICK, DROP, made } = kit;
-  const seats = seat([one, [onGround(5, PICK), away(40), onGround(100, DROP), away(130), onGround(200, PICK), away(230), onGround(300, DROP)]]);
+  const [first, second] = [0, 200].map((later) => [onGround(5 + later, PICK), away(40 + later), onGround(100 + later, DROP)]),
+    seats = seat([one, [...first, away(130), ...second]]);
   const log = playTold(kit, { until: 400, seats });
   assert.deepEqual(
     log.filter(([, name]) => /activate/.test(name)),
     [
       [25, 'deactivate_group', FIRST],
       [115, 'activate_group', made.groupIds[0]],
-      [220, 'deactivate_group', SECOND],
+      [225, 'deactivate_group', SECOND],
       [315, 'activate_group', made.groupIds[1]],
     ],
   );
@@ -169,7 +171,7 @@ test('a load is delivered when DCS says so, and its place is on the map of the c
 // ---------------------------------------------------------------- what it owns
 
 test('it counts five triggers for an aircraft, two for a group, and the ends; its groups wait, away from the aircraft', async () => {
-  const { store, made, does, sentenceId } = await carrying({ fromMark: 'Pick-up', failed: 'Failed.' }, withTroops(await storeWithTriggers([]))),
+  const { store, made, does, sentenceId } = await carrying({ fromMark: 'Pick-up', failed: 'Failed.' }),
     { to } = EXAMPLES.troopsCarried;
   assert.equal(rulesOf(store.state).length, 1 + 5 * 2 + 2 * 2 + 2);
   const arrivals = made.groupIds.map((id) => groupById(store.state, id));
@@ -208,7 +210,7 @@ test('the men who join a group get off too, an aircraft that joins the flight ta
   assert.deepEqual(does('list_triggers', {}).fromFile, []);
 });
 
-test('the drop-off goes where its zone is dragged, its groups with it; the pick-up goes with the men, until somebody takes it', async () => {
+test('the drop-off goes where its zone is dragged, its groups too; the pick-up goes with the men, until somebody takes it', async () => {
   const { store, does, now, made } = await carrying();
   const placeOf = (id) => groupById(store.state, id),
     zoneOf = (id) => zones(store.state).find((zone) => zone.id === id);
@@ -261,7 +263,7 @@ test('a group of its own that somebody takes away comes back, and a copy of it w
   assert.deepEqual([groups(store.state).length, copy.lateActivation], [before + 1, false]);
 });
 
-test('what does not go well is said: two zones that touch, men far away, men of two sizes, a flight in the pick-up, orders of the AI', async () => {
+test('what does not go well is said: zones that touch, men far away, squads of two sizes, a flight in the pick-up', async () => {
   const kit = withTroops(await storeWithTriggers([])),
     { does } = kit;
   const problems = (values) => {

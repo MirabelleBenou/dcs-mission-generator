@@ -1,4 +1,4 @@
-/** « Nouveau déclencheur… »: the twelve sentences by what one wants to happen, each as it would read in this mission. One touch puts it. */
+/** « Nouveau déclencheur… »: our sentences by what one wants to happen, each as it would read in this mission. One touch puts it. */
 import { CALLING } from '../../../core/triggers/starts.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
@@ -12,6 +12,7 @@ const INTENTS = {
   surprise: ['ambush', 'playerNear'],
   arrive: ['reinforceAtTime', 'reinforceMaybe', 'convoyLeaves'],
   react: ['reactToLosses', 'groupDestroyed', 'threatSwitchedOff'],
+  carry: ['troopsCarried', 'loadDelivered'],
   say: ['messageAtStart', 'radioCommand', 'flightLanded'],
   end: ['endMission'],
 };

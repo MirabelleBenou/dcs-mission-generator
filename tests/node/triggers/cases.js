@@ -1,4 +1,5 @@
 /** The part of `tests/node/core/cases.js` that is about triggers: an input that works for each operation, one for each refusal. */
+import { TRANSPORT_BEFORE, TRANSPORT_REFUSED, TRANSPORT_WORKS } from '../core/transport-cases.js';
 import { CONVOY, DEPOT, EXAMPLES, TARGET } from './helpers.js';
 
 const add = (recipe, values = {}) => ['add_trigger', { recipe, values: { ...EXAMPLES[recipe], ...values } }];
@@ -15,6 +16,7 @@ export const TRIGGER_WORKS = {
   set_file: { name: 'a.lua', text: 'y = 2', loadAt: 'afterLibraries' },
   remove_file: { name: 'a.lua' },
   reorder_files: { names: ['b.lua', 'a.lua'] },
+  ...TRANSPORT_WORKS,
 };
 
 const called = add('reinforceAtTime', { spawnId: CONVOY });
@@ -24,6 +26,7 @@ export const TRIGGER_BEFORE = {
   set_file: [file('a.lua')],
   remove_file: [file('a.lua')],
   reorder_files: [file('a.lua'), file('b.lua')],
+  ...TRANSPORT_BEFORE,
 };
 
 const values = (recipe, changes) => add(recipe, changes)[1],
@@ -53,4 +56,5 @@ export const TRIGGER_REFUSED = [
   ['remove_file', 'NOT_FOUND', { name: 'script.lua' }],
   ['reorder_files', 'NOT_FOUND', { names: ['script.lua'] }],
   ['reorder_files', 'BAD_VALUE', { names: [] }, [file('a.lua')]],
+  ...TRANSPORT_REFUSED,
 ];

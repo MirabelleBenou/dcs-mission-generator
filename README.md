@@ -32,6 +32,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Open a `.miz`**, edit it, save it: triggers, scripts and what the tool cannot edit are kept, and listed.
 - **38 templates** (SAM sites, columns, depots, flotillas…), with three levels and several layouts: see one from above or in 3D before you place it, or start your own from it.
 - **Triggers in sentences**: an ambush, a reaction to losses, the end of the mission. Touch an underlined word to change it; some are suggested for the mission at hand, a zone shows on the map and can be dragged, and each one opens in the DCS editor.
+- **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. None of what players do has been seen in DCS yet.
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.

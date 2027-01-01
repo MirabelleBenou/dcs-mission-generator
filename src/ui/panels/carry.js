@@ -1,0 +1,164 @@
+/**
+ * « Transport », in the settings of a group of infantry: who takes it, and where. One touch on the map writes the whole of it: the orders
+ * of a flight of the AI, or the sentence of the triggers for one of players. In those of a flight: whom it takes.
+ */
+import { carriageOf, carriedBy } from '../../core/carriage.js';
+import { distance } from '../../core/geo.js';
+import { loadTables } from '../../core/tables.js';
+import { hasCabin, isInfantry, squadSizes } from '../../core/transport.js';
+import { ownerOf } from '../../core/triggers/ours.js';
+import { tooRecent } from '../../core/roles.js';
+import { clock, groupById, groups } from '../../core/views.js';
+import { countryFor } from '../countries.js';
+import { el } from '../dom.js';
+import { language, t } from '../i18n.js';
+import { button, note, numberField, section, select } from '../kit.js';
+import { refusalText } from '../refusals.js';
+import { distanceText } from '../units.js';
+import { anyTypeName, listText, number } from '../words.js';
+import { pickOnMap } from './equipment/pick.js';
+import { typeChoices } from './order_card.js';
+import { act, sayWarnings } from './run.js';
+import { openById, problems } from './triggers/sentence.js';
+import { showSentence } from './triggers/on_map.js';
+import { change, listed } from './triggers/write.js';
+import { fullName, nameOf } from './triggers/words.js';
+
+const NEW = { players: 'new players', ai: 'new ai' };
+const SQUAD = 8, MOST_AIRCRAFT = 4, WHOLE = 99;
+/** What was chosen the last time stays for the next group. `who`: the id of a flight, or one of `NEW`. */
+const chosen = { work: null, who: null, type: null, count: 1, menEach: SQUAD, manKg: null };
+
+const isHelicopter = ({ category }) => category === 'helicopter';
+const countText = ({ units: [{ type }, ...others] }) => `${others.length + 1}\u00a0×\u00a0${anyTypeName(type)}`;
+const whoText = flight => t(flight.players ? 'carry.flight.players' : 'carry.flight.ai',
+  { name: fullName(flight), what: countText(flight) });
+
+/** @param {import('../app.js').App} app @param {import('../../core/views.js').GroupView} group  one on the ground */
+export function carrySection(app, group) {
+  const { state } = app.store, tables = loadTables();
+  if (!isInfantry(tables, group) || ownerOf(state, tables, group.id)) return null;
+  const carriage = carriageOf(state, tables, group.id);
+  return section({ id: 'group.carry', title: t('carry.title'), open: Boolean(carriage),
+    summary: carriage ? nameOf(state, { kind: 'group', id: carriage.flightId }) : t('carry.onFoot'),
+    body: () => (carriage ? carried(app, group, carriage) : asking(app, group)) });
+}
+
+// ---- who, and where
+
+function asking(app, group) {
+  const { state } = app.store, flights = groups(state).filter(one => isHelicopter(one) && one.side === group.side);
+  if (chosen.work !== app.work.id) Object.assign(chosen, { work: app.work.id, who: null });
+  const isKnown = Object.values(NEW).includes(chosen.who) || flights.some(({ id }) => id === chosen.who);
+  if (!isKnown) chosen.who = (flights.find(({ players }) => players) ?? flights[0])?.id ?? NEW.players;
+  const isNew = typeof chosen.who === 'string', again = changes => {
+    Object.assign(chosen, changes);
+    app.show(app.panel);
+  };
+  const there = flights.map(flight => ({ value: String(flight.id), label: whoText(flight) })),
+    fresh = Object.entries(NEW).map(([who, value]) => ({ value, label: t(`carry.new.${who}`) }));
+  const who = select({ label: t('carry.who'), name: 'carry.who', value: String(chosen.who),
+    options: [...(there.length ? [{ group: t('carry.there'), options: there }] : []), { group: t('carry.new'), options: fresh }],
+    onChange: value => again({ who: Object.values(NEW).includes(value) ? value : Number(value) }) });
+  const count = group.units.length, squads = squadSizes(count, chosen.menEach);
+  return [
+    who,
+    isNew && newFlight(app, group, again),
+    el('div', { class: 'mg-two' },
+      numberField({ label: t('carry.menEach'), name: 'carry.menEach', value: chosen.menEach, min: 1, max: WHOLE,
+        onChange: menEach => again({ menEach }) }),
+      numberField({ label: t('carry.manKg'), name: 'carry.manKg', unit: 'kg', value: manKg(), min: 50, max: 200, step: 5,
+        onChange: value => again({ manKg: value }) })),
+    note(t(squads.length > 1 ? 'carry.squads' : 'carry.oneSquad', { men: count, squads: squads.length, kg: number(squads[0] * manKg()) })),
+    unknownCabin(isNew ? typeOf(app, group) : groupById(state, chosen.who).units[0].type, isNew ? chosen.who === NEW.ai
+      : !groupById(state, chosen.who).players),
+    button({ label: t('carry.pick'), icon: 'map', primary: true, name: 'carry.pick',
+      onClick: () => pickDrop(app, pos => take(app, group, pos)) }),
+  ].filter(Boolean);
+}
+
+const manKg = () => chosen.manKg ?? loadTables().transports.manKg;
+/** The AI climbs aboard what has a cabin; the triggers do it for any helicopter. */
+const unknownCabin = (type, isAi) => isAi && !hasCabin(loadTables(), type) && note(t('task.cabin.unknown'));
+
+const isFlown = type => loadTables().aircraft.types[type]?.helicopter;
+/** The type that was chosen, or the first transport that the country of the men has. */
+function typeOf({ store: { state } }, group) {
+  const { types } = loadTables().aircraft, all = chosen.who === NEW.ai, isOffered = type => isFlown(type) && (all || types[type].task);
+  if (chosen.type && isOffered(chosen.type)) return chosen.type;
+  const year = Number(clock(state).date.slice(0, 4)), tables = loadTables(), isLate = type => Boolean(tooRecent(type, year, tables));
+  // of that year first, and among them those that DCS was seen to let men climb aboard
+  const wanted = Object.keys(types).filter(type => isOffered(type) && types[type].task === 'Transport')
+    .sort((a, b) => isLate(a) - isLate(b) || Boolean(hasCabin(tables, b)) - Boolean(hasCabin(tables, a)));
+  return wanted.find(type => countryOfType(state, group, type) === group.country) ?? wanted.find(type => countryOfType(state, group, type))
+    ?? wanted[0];
+}
+
+const countryOfType = (state, { side }, type) => countryFor(state, loadTables(), { side, category: 'helicopter', types: [type] });
+
+const newFlight = (app, group, again) => el('div', { class: 'mg-two' },
+  select({ label: t('flight.type'), name: 'carry.type', search: true, value: typeOf(app, group),
+    options: typeChoices(isFlown, { all: chosen.who === NEW.ai }), onChange: type => again({ type }) }),
+  numberField({ label: t('flight.count'), name: 'carry.count', value: chosen.count, min: 1, max: MOST_AIRCRAFT,
+    onChange: count => again({ count }) }));
+
+/** The finger shows where they get off. `onPick` returns the reason of a refusal, or ''. */
+const pickDrop = (app, onPick) => pickOnMap(app, { text: t('carry.where'),
+  onTouch: ({ point: { x, y } }) => onPick({ x: Math.round(x), y: Math.round(y) }) });
+
+/** Writes it all in one step. @returns {string} the reason of a refusal, or '' */
+function take(app, group, to) {
+  const { state } = app.store, isNew = typeof chosen.who === 'string', type = isNew && typeOf(app, group);
+  const country = isNew && countryOfType(state, group, type);
+  if (isNew && !country) return t('tool.noCountry', { side: t(`side.${group.side}`) });
+  const flight = isNew ? { flight: { type, count: chosen.count, player: chosen.who === NEW.players, country } } : { flightId: chosen.who };
+  return carry(app, { groupIds: [group.id], ...flight, to, menEach: chosen.menEach, manKg: manKg() });
+}
+
+function carry(app, input) {
+  const result = app.store.run('carry_troops', { ...input, language: language() }, 'op.carry');
+  if (!result.ok) return refusalText(result.error);
+  sayWarnings(result.warnings.filter(({ code }) => code === 'MORE_SQUADS_THAN_AIRCRAFT'));
+  return '';
+}
+
+// ---- who takes them now
+
+/** « FLT-01 emmène HOM-1 et HOM-2 à 24 km. » */
+function saidOf(state, { flightId, troops, from, to }) {
+  const name = id => nameOf(state, { kind: 'group', id });
+  return t(to ? 'carry.said' : 'carry.said.nowhere', { flight: name(flightId), troops: listText(troops.map(name)),
+    distance: to && from ? distanceText(distance(from, to)) : '' });
+}
+
+function carried(app, group, carriage) {
+  const { state } = app.store, { how, sentenceId, flightId, troops } = carriage, flight = groupById(state, flightId);
+  const sentence = how === 'sentence' && listed(app).sentences.find(({ id }) => id === sentenceId);
+  const elsewhere = pos => (sentence ? change(app, sentence, 'to', pos)
+    : carry(app, { groupIds: troops, flightId, to: pos, menEach: WHOLE }));
+  const trips = Math.ceil(troops.length / flight.units.length);
+  return [
+    el('p', {}, saidOf(state, carriage)),
+    trips > 1 && note(t(sentence ? 'carry.trips' : 'carry.trips.ai', { squads: troops.length, n: flight.units.length })),
+    sentence ? note(t('carry.unseen')) : unknownCabin(flight.units[0].type, true),
+    sentence && problems(app, sentence),
+    el('div', { class: 'mg-row' },
+      sentence && button({ label: t('carry.open'), icon: 'triggers', name: 'carry.open', onClick: () => openById(app, sentenceId) }),
+      sentence && button({ label: t('triggers.show'), icon: 'map', name: 'carry.show', onClick: () => showSentence(app, sentence) }),
+      button({ label: t('carry.elsewhere'), icon: 'target', name: 'carry.elsewhere', onClick: () => pickDrop(app, elsewhere) }),
+      button({ label: t('carry.leave'), icon: 'trash', name: 'carry.leave',
+        onClick: () => act(app, 'leave_troops', { groupIds: [group.id] }, 'op.leave') })),
+  ].filter(Boolean);
+}
+
+/** Whom a flight takes, each with the way to it; nothing when it takes nobody. */
+export function carriedSection(app, flight) {
+  if (!isHelicopter(flight)) return null;
+  const { state } = app.store, all = carriedBy(state, loadTables(), flight.id);
+  if (!all.length) return null;
+  const names = all.flatMap(({ troops }) => troops).map(id => nameOf(state, { kind: 'group', id }));
+  return section({ id: 'flight.carry', title: t('carry.title'), summary: t('carry.takes', { troops: listText(names) }), body: () =>
+    all.flatMap(one => [el('p', {}, saidOf(state, one)), el('div', { class: 'mg-row' }, ...one.troops.map(id =>
+      button({ label: nameOf(state, { kind: 'group', id }), icon: 'target', name: `carry.group.${id}`,
+        onClick: () => app.session.selection.set({ kind: 'group', id }) })))]) });
+}

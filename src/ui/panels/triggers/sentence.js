@@ -6,9 +6,11 @@ import { language, t } from '../../i18n.js';
 import { button, note } from '../../kit.js';
 import { written } from '../../refusals.js';
 import { groupTitle } from '../../titles.js';
+import { act } from '../run.js';
 import { distanceText } from '../../units.js';
 import { firstText, sideName } from '../../words.js';
-import { blankField, sideField } from './blank.js';
+import { blankField, settingField, sideField } from './blank.js';
+import { settingsOf } from './settings.js';
 import { frameSentence, showSentence, showZone } from './on_map.js';
 import { nameOf, partsOf, recipeOf, titleOfRecipe } from './words.js';
 import { change, changeAll, holdAgain, listed, opened, removeSentence, setOpen, start, writeAgain } from './write.js';
@@ -83,13 +85,16 @@ function details(app, sentence) {
     ...traps.map(trap => note(all[trap][language()])),
     (unseen || Object.keys(sentence.values).some(name => fields[name]?.unseen)) && note(t('triggers.unseen')),
     sentence.zoneId && note(aboutZone(app.store, sentence)),
+    ...settingsOf(sentence, (field, blank) => settingField(app, { sentence, field, blank, done: () => {},
+      set: value => change(app, sentence, field, value) })),
     el('div', { class: 'mg-row' }, button({ label: t('triggers.show'), icon: 'map', name: `trigger.${sentence.id}.show`,
       onClick: () => showSentence(app, sentence) })),
   ].filter(Boolean);
 }
 
 /** Its zone is the user's to move, unless it goes with a group: then it is said, and that nobody has seen it in DCS yet. */
-function aboutZone({ state }, { zoneId }) {
+function aboutZone({ state }, { zoneId, fromZoneId }) {
+  if (fromZoneId) return t('triggers.zonesMove');
   const { linkedTo } = zones(state).find(({ id }) => id === zoneId);
   return linkedTo === null ? t('triggers.zoneMoves') : t('triggers.zoneRolls', { name: groupTitle(groupOfUnit(state, linkedTo)) });
 }
@@ -101,6 +106,10 @@ const REPAIRS = {
   ZONE_APART: (app, sentence) => [t('triggers.fix.recentre'), () => writeAgain(app, sentence)],
   ZONE_STAYS_BEHIND: (app, sentence) => [t('triggers.fix.follow'), () => writeAgain(app, sentence)],
   FLIGHT_CHANGED: (app, sentence) => [t('triggers.fix.again'), () => writeAgain(app, sentence)],
+  MEN_CHANGED: (app, sentence) => [t('triggers.fix.men'), () => writeAgain(app, sentence)],
+  TOO_HEAVY_WITH_MEN: (app, { values: { flightId } }, { params: { fuelPct } }) => (fuelPct === undefined ? null
+    : [t('triggers.fix.fuel', { percent: fuelPct }), () => act(app, 'set_payload', { groupId: flightId, fuelShare: fuelPct / 100 },
+      'op.payload')]),
   THERE_AT_ONCE: (app, sentence) => [t('triggers.fix.wait'), () => holdAgain(app, sentence)],
   FLIGHT_OF_OTHER_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
   OWN_SIDE: (app, sentence, { params: { side } }) => otherSide(app, sentence, side),
@@ -127,7 +136,8 @@ const REPAIRS = {
 const otherSide = (app, sentence, side) => [t('triggers.fix.side', { side: sideName(side).toLowerCase() }),
   () => change(app, sentence, 'side', side)];
 
-function problems(app, sentence) {
+/** What is wrong with a sentence, each with the gesture that puts it right; null when nothing is. */
+export function problems(app, sentence) {
   if (!sentence.problems.length) return null;
   return el('ul', { class: 'mg-warnings' }, ...sentence.problems.map(problem => {
     const { code, params } = problem, repair = REPAIRS[code]?.(app, sentence, problem);

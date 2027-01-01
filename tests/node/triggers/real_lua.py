@@ -4,8 +4,8 @@ not in the catalogue fails. Reads JSON on its standard input, writes JSON on its
 such Lua. It also reads a table, or says whether a script loads.
 With `tracks`, who is in a zone is worked out from where everybody is: a group follows its points, unless it is told to stop; one that waits
 for a trigger is nowhere; a zone that is linked to a unit goes with it. The smoke is then logged with the place where it falls.
-With `seats`, each aircraft has its own story: where it is from a second on, `{at, zone, down}`; a place without a story is an empty seat, in
-no zone, whose height and speed are those of something that stands on the ground."""
+With `seats`, each aircraft has its own story: where it is from a second on, `{at, zone, down}`; a place without a story is an empty
+seat, in no zone, whose height and speed are those of something that stands on the ground."""
 import json
 import sys
 

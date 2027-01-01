@@ -34,6 +34,12 @@ export function menRoom(tables, type, manKg = tables.transports.manKg) {
   return roomKg === undefined ? null : Math.floor(roomKg / manKg);
 }
 
+/** The squads that some men make, no more than `most` in each: as few as can be, and as even. @returns {number[]} */
+export function squadSizes(men, most) {
+  const squads = Math.ceil(men / most);
+  return Array.from({ length: squads }, (_, i) => Math.floor(men / squads) + (i < men % squads ? 1 : 0));
+}
+
 /**
  * Which groups go in which aircraft. Where the room of each is known, the largest takes the aircraft with the most room left; else one
  * after the other. A group that fits nowhere goes in the roomiest all the same: DCS has the last word.
