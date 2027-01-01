@@ -225,14 +225,11 @@ export const REFUSED = [
   ['add_flight', 'HEADING_FROM_ROUTE', { ...inTheAir, headingDeg: 5, route: [waypoint] }],
 
   ['add_static', 'UNKNOWN_SHAPE', { ...depot, type: 'Eiffel tower' }],
-  ['add_static', 'UNKNOWN_COUNTRY', { ...depot, country: 'Atlantis' }],
-  ['add_static', 'COUNTRY_ON_OTHER_SIDE', { ...depot, side: 'blue' }],
-  ['add_static', 'BAD_GROUND', { ...depot, pos: WOOD }],
-  ['add_static', 'OUTSIDE_THEATRE', { ...depot, pos: NOWHERE }],
+  ['add_static', 'UNKNOWN_COUNTRY', { ...depot, country: 'Atlantis' }], ['add_static', 'COUNTRY_ON_OTHER_SIDE', { ...depot, side: 'blue' }],
+  ['add_static', 'BAD_GROUND', { ...depot, pos: WOOD }], ['add_static', 'OUTSIDE_THEATRE', { ...depot, pos: NOWHERE }],
   ['add_static', 'NAME_TAKEN', { ...depot, name: 'Depot' }],
   ['add_static', 'NEED_ONE_TARGET', { ...depot, onShip: { shipId: 142, aheadM: 45, rightM: 14 } }, [AFLOAT]],
-  ['add_static', 'NO_DECK_THERE', { side: 'blue', country: 'USA', type: 'UH-1H', onShip: { shipId: 142, aheadM: 45, rightM: 60 } },
-    [AFLOAT]],
+  ['add_static', 'NO_DECK_THERE', { side: 'red', country: 'USSR', type: 'Warehouse', onShip: { shipId: 13, aheadM: 0, rightM: 0 } }],
 
   ['place_template', 'UNKNOWN_TYPE', withPiece({ type: 'T-1000' })],
   ['place_template', 'UNKNOWN_COUNTRY', { ...site, country: 'Atlantis' }],
