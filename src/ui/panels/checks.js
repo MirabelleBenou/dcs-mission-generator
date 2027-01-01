@@ -41,10 +41,14 @@ export const whyNotLooked = (why, params = {}, code = '') =>
 /** What a check found wrong: the first thing, and how many others. @param {{ code: string, params: Object }} check */
 export function wrongText({ code, params }) {
   const [first = {}, ...others] = params.found ?? [];
-  const keys = [`check.${code}.${first.why ?? first.code}`, `check.${code}.wrong`, 'check.other.wrong'];
-  return [firstText(keys, { n: first.points, ...written(first) }), others.length > 0 && t('check.others', { n: others.length })]
-    .filter(Boolean).join(' ');
+  const textOf = one => firstText([`check.${code}.${one.why ?? one.code}`, `check.${code}.wrong`, 'check.other.wrong'],
+    { n: one.points, ...written(one) });
+  // what is not of its year is named, every one of it: « and one other » would hide which
+  if (NAMES_ALL.has(code)) return [...new Set([first, ...others].map(textOf))].join(' ');
+  return [textOf(first), others.length > 0 && t('check.others', { n: others.length })].filter(Boolean).join(' ');
 }
+
+const NAMES_ALL = new Set(['TOO_RECENT']);
 
 const sign = (state, mark) => el('i', { role: 'img', 'aria-label': t(`check.${state}`) }, mark);
 
@@ -57,13 +61,16 @@ function line(app, { code, state, why, params, refs }) {
   }
   const [first = {}] = params.found ?? [];
   return el('li', { class: 'mg-wrong' }, sign('wrong', '⚠'), title, el('span', {}, wrongText({ code, params })),
-    el('span', { class: 'mg-links' }, ...distinctGroups(app.store.state, refs).slice(0, 4).map(group => el('button', { type: 'button',
-      class: 'mg-link', onclick: () => goTo(app, group) }, groupTitle(group))),
+    el('span', { class: 'mg-links' }, ...linked(app, code, refs).map(group => el('button', { type: 'button', class: 'mg-link',
+      onclick: () => goTo(app, group) }, groupTitle(group))),
       first.fix && el('button', { type: 'button', class: 'mg-link', name: `check.fix.${code}`,
         onclick: () => act(app, first.fix.op, first.fix.input, 'op.fix') }, t(`check.${code}.fix`, written(first))),
       first.sentenceId && el('button', { type: 'button', class: 'mg-link', name: 'check.sentence',
         onclick: () => openById(app, first.sentenceId) }, t('check.sentence'))));
 }
+
+/** The groups that a check leads to: the first few, or all of them when all are named. */
+const linked = (app, code, refs) => distinctGroups(app.store.state, refs).slice(0, NAMES_ALL.has(code) ? refs.length : 4);
 
 function goTo({ session }, { id }) {
   session.selection.set({ kind: 'group', id });

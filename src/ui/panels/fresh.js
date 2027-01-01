@@ -2,17 +2,17 @@
 import { blankMission } from '../../core/blank.js';
 import { loadTables } from '../../core/tables.js';
 import { theatre } from '../rp.js';
-import { USUAL_DATES } from './asked.js';
+import { dateFor } from './asked.js';
 
 const DAWN_S = 5 * 3600 + 40 * 60;
 const partsOf = date => Object.fromEntries(date.split('-').map((part, i) => [['Year', 'Month', 'Day'][i], Number(part)]));
 let last = null;
 
-/** @param {'coldWar' | 'modern'} period */
-export function freshMission(period) {
-  const key = `${theatre()} ${period}`;
+/** @param {'coldWar' | 'modern'} period @param {string} [wanted]  the day that the order gives */
+export function freshMission(period, wanted) {
+  const date = dateFor(null, period, wanted), key = `${theatre()} ${period} ${date}`;
   // a state never changes: the form asks for it each time that it is drawn
-  if (last?.key !== key) last = { key, state: blankMission(loadTables(), { theatre: theatre(), date: partsOf(USUAL_DATES[period]),
+  if (last?.key !== key) last = { key, state: blankMission(loadTables(), { theatre: theatre(), date: partsOf(date),
     startS: DAWN_S, sides: period }) };
   return last.state;
 }

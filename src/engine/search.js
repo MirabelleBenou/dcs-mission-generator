@@ -2,7 +2,7 @@
 
 import { distance } from '../core/geo.js';
 import { isInSession } from './bases.js';
-import { isInWindow, isNearEnough } from './decks.js';
+import { isByShip, isInWindow, isNearEnough } from './decks.js';
 import { travel } from './geometry.js';
 import { drawPointAtLine, drawPointOfFight, furtherToLineM, isBeyondLine, isFoughtOnLine } from './line.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';
@@ -30,7 +30,7 @@ export const inReach = (world, p, base) => {
  * A place that the players reach in the session, unless they asked for one that they do not: `isTooFar`. `isForTeam`, while it is looked
  * for: one for which the others of a team have an airfield of their own at hand.
  */
-export const isPossible = (world, p, base) => isWithinShip(world, p, base) && isInWindow(world, p, base.airfield)
+export const isPossible = (world, p, base) => isByShip(world, p) && isWithinShip(world, p, base) && isInWindow(world, p, base.airfield)
   && (world.isTooFar || (isInSession(world, p, base) && (world.isForTeam?.(base, p) ?? true)));
 /** From a ship that nobody chose, helicopters only go to what is near. */
 const isWithinShip = ({ players: { flights, category } }, p, { airfield }) => !airfield || flights.some((f) => f.base)

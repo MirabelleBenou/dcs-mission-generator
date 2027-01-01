@@ -3,7 +3,7 @@ import { clientsOf } from '../../../core/refuelling.js';
 import { indicatedKt, postOf, supportOf, supportTypes, trueKmh } from '../../../core/support.js';
 import { freeTacan } from '../../../core/support-place.js';
 import { escortTypes } from '../../../core/ops/support.js';
-import { roleOptions } from '../../../core/roles.js';
+import { modelYear, roleOptions } from '../../../core/roles.js';
 import { loadTables } from '../../../core/tables.js';
 import { clock, groupById } from '../../../core/views.js';
 import { el } from '../../dom.js';
@@ -125,19 +125,25 @@ function tacanFields(state, { kind, tacan, hasTacan, type }, set, now) {
 /** Who goes with it, or the button that puts two fighters behind it. */
 function escortFields(app, group, { escortIds }) {
   const { state } = app.store;
-  if (escortIds.length)
-    return [el('p', { class: 'mg-note' }, t('support.escort'), ' ', ...escortIds.map(id => link(app, groupById(state, id))))];
-  const tables = loadTables(), usual = escortTypes({ state, tables }, group).map(one => one.type);
+  const tables = loadTables(), year = Number(clock(state).date.slice(0, 4));
+  // why a fighter is not of the year: it did not exist yet, it was gone, or it had no weapon for that
+  const reason = one => {
+    const [, , until] = tables.serviceYears.aircraft[one];
+    if (modelYear(tables, one) > year) return t('order.ship.why.since', { from: modelYear(tables, one) });
+    if (until !== null && until < year) return t('order.ship.why.until', { until });
+    const why = roleOptions(one, year, tables).find(option => option.role === 'escort').why;
+    return why?.code === 'NOT_YET' ? t('order.role.NOT_YET', why.params) : null;
+  };
+  if (escortIds.length) {
+    const dated = [...new Set(escortIds.map(id => groupById(state, id).units[0].type))]
+      .filter(type => Object.hasOwn(tables.serviceYears.aircraft, type) && reason(type));
+    return [el('p', { class: 'mg-note' }, t('support.escort'), ' ', ...escortIds.map(id => link(app, groupById(state, id)))),
+      ...dated.map(type => note(t('aircraft.dated', { type: anyTypeName(type), why: reason(type), year: String(year) })))];
+  }
+  const usual = escortTypes({ state, tables }, group).map(one => one.type);
   const others = escortTypes({ state, tables }, group, { anyYear: true }).map(one => one.type).filter(one => !usual.includes(one));
   let [type] = [...usual, ...others];
   if (!type) return [note(t('support.escort.none'))];
-  const year = Number(clock(state).date.slice(0, 4));
-  const reason = one => {
-    const [, model, until] = tables.serviceYears.aircraft[one];
-    if (model > year) return t('order.ship.why.since', { from: model });
-    if (until !== null && until < year) return t('order.ship.why.until', { until });
-    return t('order.role.NOT_YET', roleOptions(one, year, tables).find(option => option.role === 'escort').why.params);
-  };
   const some = (key, options) => options.length > 0 && { group: t(key), options };
   const dated = value => t('order.ship.dated', { ship: anyTypeName(value), why: reason(value) });
   const lists = [some('order.planes', usual.map(value => ({ value, label: anyTypeName(value) }))),

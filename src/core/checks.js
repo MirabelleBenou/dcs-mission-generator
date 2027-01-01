@@ -2,6 +2,7 @@
  * What is worth a look before the mission goes to DCS. Run after every operation, so it reads only what was put or touched here: a mission
  * that was opened is never judged on what nobody touched.
  */
+import { modelYear } from './roles.js';
 import { distance } from './geo.js';
 import { groundProblem, waterOnLeg, hasGround } from './ground.js';
 import { roadLegs } from './route.js';
@@ -47,7 +48,6 @@ import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.
 import { ON_ROAD, isAircraft } from './kinds.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
-import { postOf } from './support.js';
 
 /**
  * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
@@ -325,22 +325,27 @@ function goneSince({ state }) {
 
 /** Types that were not in service yet in the year of the mission, and those whose year nobody knows. A building has no year. */
 function tooRecent({ state, tables, ours }) {
-  const { vehicles = {}, aircraft = {} } = tables.serviceYears,
+  const { vehicles = {} } = tables.serviceYears,
     year = Number(clock(state).date.slice(0, 4));
   const atSea = Object.entries(tables.ships?.types ?? {}).map(([type, { years }]) => [type, years]),
     ships = Object.fromEntries(atSea);
-  const yearsOf = (group, { kind, type }) => {
-    const isFlying = isAircraft(group.category) || isAircraftStatic(kind),
-      table = isFlying ? aircraft : group.category === 'ship' ? ships : vehicles;
-    // radar aircraft and tankers have their years with what else we know of them
-    return Object.hasOwn(table, type) ? table[type] : (isFlying && postOf(tables, type)?.years) || null;
+  // of an aircraft that somebody chose, the year of the very model; of what stands or sails, and of the aircraft that a draw puts there to
+  // stand for their family (parked, enemy patrols, plane guard), the first year of that family
+  const standsIn = ({ category, meta }) => meta?.source === 'generated'
+    && (category === 'static' || meta.role === 'fighters' || Boolean(meta.rescueOf));
+  const firstYearOf = (group, { kind, type }) => {
+    if (isAircraft(group.category) || isAircraftStatic(kind)) {
+      return (standsIn(group) && tables.serviceYears.aircraft?.[type]?.[0]) || modelYear(tables, type);
+    }
+    const table = group.category === 'ship' ? ships : vehicles;
+    return Object.hasOwn(table, type) ? table[type][0] : undefined;
   };
   return ours.flatMap((group) => {
     const dated = group.category === 'static' ? group.units.filter(({ kind }) => isAircraftStatic(kind)) : group.units,
-      byType = new Map(dated.map((unit) => [unit.type, yearsOf(group, unit)]));
-    return [...byType].flatMap(([type, years]) => {
-      if (!years) return [{ unknown: [type], refs: [groupRef(group)] }];
-      return years[0] > year ? [{ params: { type, from: years[0], year }, refs: [groupRef(group)] }] : [];
+      byType = new Map(dated.map((unit) => [unit.type, firstYearOf(group, unit)]));
+    return [...byType].flatMap(([type, from]) => {
+      if (from === undefined) return [{ unknown: [type], refs: [groupRef(group)] }];
+      return from > year ? [{ params: { type, from, year }, refs: [groupRef(group)] }] : [];
     });
   });
 }

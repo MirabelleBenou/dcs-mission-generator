@@ -42,6 +42,18 @@ export const mayHave = (type, role, year, tables) => roleOptions(type, year, tab
 /** The role that was chosen for a flight, as long as DCS lets its type have it; null leaves it to the generator. */
 export const flightRole = ({ type, role }, year, tables) => (role && mayHave(type, role, year, tables) ? role : null);
 
+/**
+ * The first year of this very model: the one year that the lists, the cards and the checks tell of an aircraft. Radar aircraft, tankers and
+ * rescue helicopters that our table of service years does not have take it from what else we know of them; undefined when nobody knows.
+ * @param {Object} tables
+ * @param {string} type
+ * @returns {number | undefined}
+ */
+export function modelYear({ serviceYears, airSupport, ships }, type) {
+  const own = (table) => (table && Object.hasOwn(table, type) ? table[type] : null);
+  return own(serviceYears?.aircraft)?.[1] ?? own(airSupport?.posts)?.years?.[0] ?? own(ships?.rescue) ?? undefined;
+}
+
 /** The first year of this very model, when it comes after the year of the mission; or null. */
 export function tooRecent(type, year, { serviceYears }) {
   const [, model] = serviceYears.aircraft[type] ?? [];

@@ -30,8 +30,8 @@ export function postFields(app, order, change) {
 
 /** The aircraft that the draw would take, and what it would say. */
 function comesAs(state, order, kind) {
-  const tables = loadTables(), { side, period } = order, ctx = { state: state ?? freshMission(period), tables };
-  const { types, lacks, years } = typesNearest(ctx, { side, kind, year: yearFor(state, period) });
+  const tables = loadTables(), { side, period } = order, ctx = { state: state ?? freshMission(period, order.date), tables };
+  const { types, lacks, years } = typesNearest(ctx, { side, kind, year: yearFor(state, period, order.date) });
   const said = why => drawnText({ role: kind, ...why });
   if (lacks) return said({ code: lacks });
   const named = some => some.map(({ type }) => typeName(tables, 'plane', type)).join(', ');

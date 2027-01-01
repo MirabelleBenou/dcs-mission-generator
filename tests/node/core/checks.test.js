@@ -84,6 +84,7 @@ test('what still names a thing that we took away is said, and what was already b
 
 test('a target that a task lost is with the tasks, by the name of its flight and its point: no trigger is to blame', async () => {
   const { store, does } = await smallStore();
+  does('set_date_time', { date: '2015-06-01' }); // the A-10C II of this mission is of 2012
   does('add_task', { groupId: 13, index: 1, task: 'attackGroup', params: { targetId: 14 } });
   does('delete_objects', { refs: [{ kind: 'group', id: 14 }], evenIfReferenced: true });
   const [{ code, params, refs }, ...others] = toSee(store.state);
@@ -94,6 +95,7 @@ test('a target that a task lost is with the tasks, by the name of its flight and
 
 test('two flights on one stand, a base of the other side, a country without a side: DCS would spoil the mission', async () => {
   const { store, does } = await smallStore({ terrain });
+  does('set_date_time', { date: '2015-06-01' }); // the A-10C II of this mission is of 2012
   does('set_group', { groupId: 11, uncontrolled: true });
   const units = ['coalition', 'blue', 'country', 1, 'plane', 'group', 1, 'units'],
     root = () => store.state.docs.mission.root;
@@ -123,7 +125,7 @@ test('an aircraft has its time too, on a stand or as a static; a type whose year
   does('set_date_time', { date: '1965-06-01' });
   const said = () => check(store.state, { terrain, tables }).find(({ code }) => code === 'TOO_RECENT');
   const { groupId } = does('add_flight', { ...FLIGHT, type: 'F-16C_50' });
-  assert.deepEqual([said().state, said().params.found], ['toSee', [{ type: 'F-16C_50', from: 1984, year: 1965 }]]);
+  assert.deepEqual([said().state, said().params.found], ['toSee', [{ type: 'F-16C_50', from: 1991, year: 1965 }]]);
   does('delete_objects', { refs: [{ kind: 'group', id: groupId }] });
   const put = does('add_static', { side: 'blue', country: 'USA', type: 'F-16C_50', pos: at(60000, 0) }).groupId;
   assert.deepEqual([said().state, said().refs], ['toSee', [{ kind: 'group', id: put }]]);
@@ -208,6 +210,7 @@ test('what cannot be put is found when it is there: a seat for nobody, a stand t
 
 test('a static aircraft on the stand of a player is found, whichever came first; one on a pad is where it should be', async () => {
   const { store, does } = await smallStore({ terrain });
+  does('set_date_time', { date: '2015-06-01' }); // the A-10C II of this mission is of 2012
   const { groupId } = does('add_flight', PARKED),
     [{ x, y }] = groupById(store.state, groupId).units;
   does('add_static', { side: 'blue', country: 'USA', type: 'F-16C_50', pos: at(x + 3, y) });

@@ -184,7 +184,12 @@ function firstThatHolds(order, { state, terrain, tables, random }) {
     tried = { bare, empty, begun, chosen: sceneOf(empty, random('objective')) };
     if (!tried.chosen.code) break;
   }
-  return tried;
+  // no place at sea held: the ship goes as near as the sea goes to the objective that was found without it
+  const { begun, chosen } = tried, nearer = !chosen.code && begun.shipNear?.(chosen.objective);
+  if (!nearer) return tried;
+  const bare = worldOf(nearer.order, nearer.cleared), empty = { ...bare, ground: createGround(terrain, bare.mission, tables) };
+  const again = sceneOf(empty, random('objective'));
+  return again.code ? tried : { bare, empty, begun: nearer, chosen: again };
 }
 
 /** The name of the flight that each support is there for. */
@@ -486,6 +491,9 @@ const keptElsewhere = (flights) => flights.filter((f) => f.fixed && !f.fixed.isO
 function tooShort({ order: { sessionMin } }, flights) {
   const ours = flights.filter((f) => f.crew === 'players' && isHomeLate(f, sessionMin));
   if (!ours.length) return [];
+  // a way that is longer than anybody flies is told as the checks tell it: no session holds it, and none is advised
+  const endless = ours.find((f) => neededMin(f, flownM(f)) === null);
+  if (endless) return [{ role: 'flight', code: 'TOO_FAR_FOR_SESSION', params: { lengthM: flownM(endless), sessionMin, neededMin: null } }];
   const last = ours.reduce((worst, f) => (f.hours.endS > worst.hours.endS ? f : worst));
   const needed = Math.ceil(last.hours.endS / 60 / SESSION_STEP_MIN) * SESSION_STEP_MIN;
   return [{ role: 'flight', code: 'TOO_SHORT_TOGETHER', params: { type: last.type, sessionMin, neededMin: needed } }];

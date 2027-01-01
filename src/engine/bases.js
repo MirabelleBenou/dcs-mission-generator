@@ -191,8 +191,11 @@ export function neighboursOf(world, base, objective, flight) {
   const { order } = world;
   // when even this base is too far, the user wants it so, and it is said: no further, then
   const mostM = Math.max(flight.farthestM, distance(base, objective));
+  // nor does it go next door to the objective: no nearer than a base that is asked for a place, unless the base itself is nearer
+  const leastM = Math.min(NEAREST_BASE_M[flight.category], distance(base, objective));
+  const isFar = (a) => distance(a, objective) >= leastM && distance(a, objective) <= mostM;
   return fieldsFor(world, [flight]).filter((a) => isOpenTo(order.side, a) && a !== base.airfield && distance(a, base) <= NEIGHBOUR_M
-    && distance(a, objective) <= mostM && !isAttacked(a, objective) && isNearEnough(a, flight, objective))
+    && isFar(a) && !isAttacked(a, objective) && isNearEnough(a, flight, objective))
     .sort((a, b) => ownFirst(a, b) || distance(a, base) - distance(b, base));
 }
 
