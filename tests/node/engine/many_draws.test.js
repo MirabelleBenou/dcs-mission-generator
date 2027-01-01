@@ -30,15 +30,16 @@ const FELT_MS = 250;
  * 1.05 to 1.09 for the one, 0.54 to 0.56, 1.19 to 1.32, 0.83 to 0.87 and 0.51 to 0.55 for the other. Those of the Persian Gulf are taken
  * in the same way: 0.48 to 0.55, 1.61 to 1.66, 0.73 to 0.78 and 0.45 to 0.49; and those of Nevada and of Normandy, on 1 January 2027:
  * 0.42 to 0.43, 1.00 to 1.08, 0.60 to 0.62 and 0.35 to 0.41; 0.39, 2.96 to 3.00, 0.84 to 0.93 and 0.40 to 0.43. With the front line of
- * Germany, a close support looks for two forces at home on each side of it that see each other: there are few such places.
+ * Germany, a close support looks for two forces at home on each side of it that see each other: there are few such places. A transport was
+ * timed once on each map, on 1 January 2027: 0.80 to 1.50, and 3.03 in Germany, where the men may be asked for far across the line.
  */
 const USUAL_COST = {
-  Syria: { strike: 0.6, support: 1.3, interdiction: 0.65, airDefence: 0.6 },
-  GermanyCW: { strike: 0.74, support: 3, interdiction: 1.13, airDefence: 1.08 },
-  Caucasus: { strike: 0.55, support: 1.23, interdiction: 0.85, airDefence: 0.52 },
-  PersianGulf: { strike: 0.54, support: 1.65, interdiction: 0.75, airDefence: 0.48 },
-  Normandy: { strike: 0.39, support: 3, interdiction: 0.89, airDefence: 0.42 },
-  Nevada: { strike: 0.43, support: 1.04, interdiction: 0.61, airDefence: 0.38 },
+  Syria: { strike: 0.6, support: 1.3, interdiction: 0.65, airDefence: 0.6, transport: 1 },
+  GermanyCW: { strike: 0.74, support: 3, interdiction: 1.13, airDefence: 1.08, transport: 3 },
+  Caucasus: { strike: 0.55, support: 1.23, interdiction: 0.85, airDefence: 0.52, transport: 1 },
+  PersianGulf: { strike: 0.54, support: 1.65, interdiction: 0.75, airDefence: 0.48, transport: 0.9 },
+  Normandy: { strike: 0.39, support: 3, interdiction: 0.89, airDefence: 0.42, transport: 1 },
+  Nevada: { strike: 0.43, support: 1.04, interdiction: 0.61, airDefence: 0.38, transport: 0.8 },
 }[THEATRE];
 const TOO_MUCH = 2;
 const HAS_LINE = Boolean(tables.theatres.theatres[THEATRE].front);
@@ -59,10 +60,15 @@ const YEARS = { coldWar: [1961, 1991], modern: [1992, 2012] };
 /** Before that year, some of the equipment of the lists did not exist. */
 const ALL_IN_SERVICE_FROM = 1971;
 
+/** Men are taken by a flight that is there, whose cabin is known; there is only one kind of place for them, so it is drawn more often. */
+const isLift = (genre) => genre === 'transport';
+const LIFTS = 4;
+
 function* cases(genre) {
+  const [flown, times] = isLift(genre) ? [[true], LIFTS] : [[true, false], 1];
   for (const kind of GENRES[genre].kinds) for (const side of ['blue', 'red']) for (const period of Object.keys(DATES)) {
-    for (const difficulty of LEVELS) for (const flying of [true, false]) {
-      for (let i = 0; i < PER_CASE; i++) yield { genre, kind, side, period, difficulty, flying, i };
+    for (const difficulty of LEVELS) for (const flying of flown) {
+      for (let i = 0; i < times * PER_CASE; i++) yield { genre, kind, side, period, difficulty, flying, i };
     }
   }
 }
@@ -71,7 +77,8 @@ function orderOf({ genre, kind, side, period, difficulty, flying, i }) {
   const seed = [...(genre === 'strike' ? [] : [genre]), kind, side, period, difficulty, flying, i].join('.');
   const random = createRandom('case', seed);
   const where = pick(random, ['anywhere', 'base', 'near']);
-  const type = random() < 0.5 ? 'Mi-24P' : { coldWar: 'F-4E-45MC', modern: 'F-16C_50' }[period];
+  const other = isLift(genre) ? 'UH-1H' : { coldWar: 'F-4E-45MC', modern: 'F-16C_50' }[period];
+  const type = random() < 0.5 ? 'Mi-24P' : other;
   const flight = { type, count: 1 + Math.floor(random() * 4), ...(where === 'base' && { airfieldId: pick(random, bases).id }) };
   const expected = { expected: 2 + Math.floor(random() * 14), kind: pick(random, ['plane', 'helicopter']) };
   const year = YEARS[period][0] + Math.floor(random() * (YEARS[period][1] - YEARS[period][0] + 1));
@@ -176,7 +183,7 @@ test('around real missions, nothing that they hold moves', { skip: !PRIVATE && '
     const before = await openMiz(new Uint8Array(readFileSync(join(PRIVATE, file))));
     if (before.theatre !== 'Syria') continue;
     for (let i = 0; i < 24; i++) {
-      const genre = Object.keys(GENRES)[i % 4];
+      const genre = ['strike', 'support', 'interdiction', 'airDefence'][i % 4];
       const order = orderWith({ genre, side: i % 8 < 4 ? 'red' : 'blue', difficulty: LEVELS[i % 3], seed: `P${i}` });
       const { after } = play(order, terrain, before);
       assert.equal(unchanged(before, after).size, groups(before).length, 'a group of the file changed');

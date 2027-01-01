@@ -7,7 +7,7 @@ import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { note, section } from '../../kit.js';
 import { act } from '../run.js';
-import { kilos, loadsOf, massOf, readyMade, weaponsText } from './carried.js';
+import { kilos, loadsOf, massOf, notAboardText, readyMade, weaponsText } from './carried.js';
 import { frontView } from './craft.js';
 import { countFields, fuelField, giver, isTooHeavy, massScale, percent } from './load_fields.js';
 import { openLoad } from './load_window.js';
@@ -74,7 +74,7 @@ function readyFields(app, group, { type, info, load, same, give }) {
     const mass = massOf(type, { ...load, pylons: one.pylons, fuelKg: fuelFor(info, one.fuelShare) });
     return line(one.name[language()], [one.roles.map(name => t(`load.role.${name}`)).join(', '),
       one.from > year ? t('load.from', { year: String(one.from) }) : null,
-      mass && `${isTooHeavy(mass) ? '⚠ ' : ''}${kilos(mass.massKg)}`].filter(Boolean).join(' · '), { loadout: one.id },
+      mass && `${isTooHeavy(mass) ? '⚠ ' : ''}${kilos(mass.massKg)}`, notAboardText(one)].filter(Boolean).join(' · '), { loadout: one.id },
         one === now, one.id);
   };
   const fits = one => one === now || (one.from <= year && suited.includes(one)), first = all.filter(fits).toReversed();

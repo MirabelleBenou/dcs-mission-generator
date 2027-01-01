@@ -1,9 +1,11 @@
 /** Why each group is where it is: codes and values, never a sentence. The screen writes the sentence, in its language. */
 
 import { distance, headingTo } from '../core/geo.js';
+import { OUT_OF_RANGE_M } from './aside.js';
 import { angleBetween } from './geometry.js';
 import { heightAbove } from './heights.js';
 import { ARRIVAL_SPREAD_DEG, BRUSH_M, MEDIUM_RANGE_M } from '../core/limits.js';
+import { OPEN_GROUND_M } from './landing.js';
 import { kindOfSlot } from './names.js';
 import { nearestPlace } from './place.js';
 import { isLongArm } from '../core/threats.js';
@@ -46,7 +48,7 @@ export const REASONS = {
   FACES_OURS: ['distanceM', 'headingDeg'],
   STRONGER: ['percent'],
   COMES_TO_OURS: ['minutes'],
-  HOLDS_ALONE: ['minutes'],
+  WAITS_FOR_PLAYERS: ['distanceM', 'minutes'],
   COMES_TO_THEM: ['minutes'],
   ROAD_BETWEEN: [],
   WATER_BETWEEN: [],
@@ -68,6 +70,16 @@ export const REASONS = {
   FAR_FROM_ENEMY: ['distanceM'],
   OUT_OF_THEIR_REACH: [],
   ALONG_THE_FRONT: [],
+  MEN_GET_OFF: ['men', 'groups'],
+  MEN_IN_TIME: ['atS'],
+  MEN_WAIT: ['men', 'type'],
+  MEN_AT_THE_BASE: ['base', 'distanceM'],
+  OPEN_GROUND: ['clearM'],
+  OUT_OF_RANGE_THERE: ['distanceM'],
+  BESIDE_THE_WAY: [],
+  COMES_TOO_LATE: ['atS'],
+  TRIPS: ['trips', 'groups'],
+  LANDS_AT: ['minutes'],
 };
 
 /** Why something was not placed, or what the players should know before they fly. */
@@ -87,6 +99,7 @@ export const REFUSALS = [
   'KEPT_APART', 'KEPT_ELSEWHERE', 'BEYOND_FUEL', 'NOBODY_HAS_ONE', 'NO_SAFE_CIRCUIT', 'NO_TANKER_FOR', 'NOBODY_REFUELS',
   'AI_CANNOT_STRIKE', 'AI_CANNOT_ATTACK', 'UNARMED',
   'WEAPONS_TOO_RECENT', 'OTHER_PACE', 'FARP_POSSIBLE', 'OTHER_KIND', 'OF_OTHER_YEARS', 'SHIP_OF_OTHER_YEARS', 'SHIP_OF_OTHER_SIDE',
+  'NOBODY_CARRIES', 'TOO_LOADED_FOR_MEN', 'DROP_ACROSS_THE_LINE', 'NOTHING_TO_OPEN',
 ];
 
 /** Why points are left: `summary.unspent.code`. */
@@ -119,6 +132,7 @@ function onHeight(terrain, point) {
 
 export function whyObjective(world, scene) {
   const { objective, bases } = scene;
+  if (objective.pickup) return whyLanding(world, scene);
   const base = bases[0];
   const metres = distance(base, objective);
   const { isKept, sam } = world.order.objective;
@@ -146,6 +160,37 @@ export function whyObjective(world, scene) {
 
 const minutesOf = (seconds) => round(seconds / 60);
 
+/** The place where men are taken: how many, by what hour, and what keeps it safe. */
+function whyLanding(world, { objective, bases: [base], story: { byS } }) {
+  const { pickup, given } = objective, squads = pickup.zones.flatMap((zone) => zone.squads), metres = distance(base, objective);
+  return [
+    ...(given ? [because(world.order.objective.isKept ? 'KEPT_FROM_LAST_DRAW' : 'CHOSEN_BY_YOU')] : []),
+    because('MEN_GET_OFF', { men: squads.reduce((sum, { units }) => sum + units.length, 0), groups: squads.length }),
+    ...(byS === undefined ? [] : [because('MEN_IN_TIME', { atS: world.order.startS + byS })]),
+    ...nearPlace(world.terrain, objective),
+    because('FLIGHT_FROM_BASE', { base: nameOf(base), distanceM: round(metres), minutes: round(metres / 1000 / world.players.kmh * 60) }),
+    because('OPEN_GROUND', { clearM: OPEN_GROUND_M }), because('OUT_OF_RANGE_THERE', { distanceM: OUT_OF_RANGE_M }),
+  ];
+}
+
+/** The men who wait for a flight. */
+export function whyMen(world, { objective: { pickup }, bases: [base] }, { type, lift }) {
+  return [
+    ...(pickup.isKept ? [because('KEPT_FROM_LAST_DRAW')] : []), because('MEN_WAIT', { men: lift.men, type }),
+    pickup.isBeside ? because('MEN_AT_THE_BASE', { base: nameOf(base), distanceM: round(distance(base, pickup)) })
+      : because('FLIGHT_FROM_BASE', { base: nameOf(base), distanceM: round(distance(base, pickup)),
+        minutes: round(distance(base, pickup) / 1000 / world.players.kmh * 60) }),
+    ...nearPlace(world.terrain, pickup),
+  ];
+}
+
+/** The patrol that reaches the drop-off once the men have had their time. */
+export const whyLate = (world, { objective }, plan) => [
+  because('COMES_TOO_LATE', { atS: world.order.startS + plan.comesS }),
+  because('ON_THE_ROAD', { lengthM: round(plan.lengthM), network: world.terrain.roads.coverage(plan) }),
+  ...nearPlace(world.terrain, plan), fromObjective(objective, plan),
+];
+
 /** What the enemy does there: it faces our troops, or drives to the front. */
 function whyInStory({ objective, story: { meeting, contact, end } }) {
   if (contact) {
@@ -162,9 +207,10 @@ function whyInStory({ objective, story: { meeting, contact, end } }) {
 
 /** The force that the players help. */
 export function whyContact(world, { objective, story: { contact } }) {
-  const { stance, line, holdsMin, atS } = contact;
+  const { stance, line, waits, atS } = contact;
   return [
-    ...nearPlace(world.terrain, contact), fromObjective(objective, contact), because('HOLDS_ALONE', { minutes: holdsMin }),
+    ...nearPlace(world.terrain, contact), fromObjective(objective, contact),
+    ...(waits ? [because('WAITS_FOR_PLAYERS', { distanceM: waits.distanceM, minutes: minutesOf(waits.drivesS) })] : []),
     ...(stance === 'advances' ? [because('COMES_TO_THEM', { minutes: minutesOf(atS) })] : []),
     ...(line ? [because(line === 'water' ? 'WATER_BETWEEN' : 'ROAD_BETWEEN')] : []),
   ];
@@ -197,7 +243,7 @@ export function whyDefence(world, scene, plan) {
   const away = angleBetween(headingTo(objective, plan), approach.arrivalDeg);
   const why = plan.ring
     ? [because('AROUND_OBJECTIVE')]
-    : [fromObjective(objective, plan)];
+    : [fromObjective(objective, plan), ...(objective.pickup ? [because('BESIDE_THE_WAY')] : [])];
   if (!plan.ring && away < ARRIVAL_SPREAD_DEG) why.push(because('ON_ARRIVAL_AXIS'));
   if (!plan.ring && away > 180 - ARRIVAL_SPREAD_DEG) why.push(because('BEHIND_OBJECTIVE'));
   const { rangeM } = plan.template;
@@ -252,7 +298,8 @@ export function whyRoute(flight, objective, startS) {
       : ['cap', 'sead'].includes(flight.part) || route.silencedM ? [] : [because('ROUTE_AVOIDS_FIRE')]),
     ...(hiddenDeg >= HIDDEN_FROM_DEG ? [because('HIDDEN_BY_GROUND', { horizonDeg: round(hiddenDeg) })] : []),
     ...(role === 'sead' ? [because('HUNTS_FIRST')] : []),
-    ...(overS === undefined ? [] : [because('OVER_AT', { minutes: minutesOf(overS) })]),
+    ...(flight.lift ? [because('TRIPS', { trips: flight.lift.trips, groups: flight.lift.groups })] : []),
+    ...(overS === undefined ? [] : [because(flight.lift ? 'LANDS_AT' : 'OVER_AT', { minutes: minutesOf(overS) })]),
     ...whyInTeam(flight, objective, startS),
   ];
 }

@@ -1,15 +1,15 @@
 /** What is asked of the generator: what the form holds, and the order that the generator reads. */
-import { flightRole } from '../../core/roles.js';
 import { heldSites, siteOf } from '../../engine/clean.js';
 import { seedFrom } from '../../engine/random.js';
 import { partIn } from '../../engine/tuning.js';
 import { loadTables } from '../../core/tables.js';
+import { lifeOf } from '../../core/life.js';
 import { withMeta } from '../../core/state.js';
 import { clock, groupById, groups } from '../../core/views.js';
 import { language } from '../i18n.js';
 import { objectiveOf } from '../titles.js';
 import { SUPPORTS, isPiloted, isSupport, onlyThose } from './cards.js';
-import { roleFor, supportsFor, withAircraft } from './cast.js';
+import { chosenRole, roleFor, supportsFor, withAircraft } from './cast.js';
 
 const MODERN_FROM = 1992;
 /** The first year in which both sides have an aircraft in our tables: before it, the aircraft of the cards are cast among those of it. */
@@ -23,11 +23,11 @@ export const newSeed = () => seedFrom(Math.random);
 
 /**
  * An order of which nothing has been said. What is null comes from the device: `withUsual`. A flight without a type is left to the draw,
- * and what helicopters can reach is within the reach of everybody.
+ * and what helicopters can reach is within the reach of everybody. `crews`: in a transport, how many aircraft have one; null, all of them.
  */
 export function freshOrder() {
   return { genre: null, period: null, sessionMin: null, side: null,
-    flights: [{ type: null, count: 2, airfieldId: null }], expected: 6,
+    flights: [{ type: null, count: 2, airfieldId: null }], expected: 6, crews: null,
     kind: 'helicopter', objective: 'any', near: null, mediumRange: false, difficulty: 'normal',
     fighters: false, patrols: true, friendly: false, seed: newSeed() };
 }
@@ -36,9 +36,12 @@ export function freshOrder() {
 export function lastForm(state) {
   const form = state.meta.generator?.order?.form;
   if (!form) return null;
-  const today = ofToday(state, { genre: 'strike', ...form });
-  return { ...today, flights: cardsLeft(state, today.flights).map(card => asItIs(state, card)) };
+  const { life, ...today } = ofToday(state, { genre: 'strike', ...form });
+  return { ...today, ...lifeThere(state), flights: cardsLeft(state, today.flights).map(card => asItIs(state, card)) };
 }
+
+/** The life of the bases is asked as it is in the mission, whoever put it there. */
+const lifeThere = state => (lifeOf(state) ? { life: lifeOf(state).asked } : {});
 
 /** Is it an order of before the 0.6.0? One flight was the main one, all the others came with it, and a box said whether there were any. */
 const isOfBefore = form => 'withFlights' in form || 'preset' in form;
@@ -156,7 +159,8 @@ export function withPlaces(operations, asked, state) {
 /** With a mission open, its year says the period, and its last draw the rest; before the first one, the flights of players say the side. */
 export function orderFor(state, order) {
   const sides = ['blue', 'red'].filter(side => flightsThere(state, side).length);
-  return { ...order, side: order.side ?? (sides.length === 1 ? sides[0] : null), ...(lastForm(state) ?? formFrom(state)),
+  const last = lastForm(state) ?? { ...formFrom(state), ...lifeThere(state) };
+  return { ...order, side: order.side ?? (sides.length === 1 ? sides[0] : null), ...last,
     period: periodOf(state) };
 }
 
@@ -250,7 +254,7 @@ export const worksTogether = cards => cards.length > 1 && (cards.some(({ role, c
 function rolesAsked(cards, setting) {
   const tables = loadTables(), isTold = worksTogether(cards);
   return card => {
-    const can = flightRole(card, setting.year, tables);
+    const can = chosenRole(card, setting, tables);
     return can ?? (isPiloted(card) && (card.cast || isTold) ? roleFor(card, setting, tables) : null);
   };
 }
@@ -293,6 +297,10 @@ function askedOf({ type, count, airfieldId, padId, ship, crew }, role) {
   return { type, count, ...base, ...(role && { role }), ...(crew === 'ai' && { crew }) };
 }
 
+/** How many the order is for. Of a transport, how many aircraft have a crew: all of them, unless somebody said less. */
+const comingIn = ({ genre, flights, expected, crews }, there) => (genre === 'transport' && (flights.length || there.length)
+  ? crews ?? undefined : expected);
+
 /**
  * The order of ARCHITECTURE.md, section 8. `form` goes along: the notes of the draw keep it for the next one, with the aircraft that were
  * left to the draw.
@@ -300,18 +308,20 @@ function askedOf({ type, count, airfieldId, padId, ship, crew }, role) {
 export function engineOrder(asked, state) {
   const { startS } = clock(state), chosen = chosenObjective(state);
   const there = flightsThere(state, asked.side).map(({ id }) => ({ groupId: id })), isAsked = !there.length;
-  const { awacs, tanker, ...rest } = asked, posts = { ...(awacs && { awacs }), ...(tanker && { tanker }) };
-  const form = { ...rest, ...posts,
+  const { awacs, tanker, life, ...rest } = asked, posts = { ...(awacs && { awacs }), ...(tanker && { tanker }) };
+  const form = { ...rest, ...posts, ...(life && { life }),
     ...(isAsked && { flights: withAircraft(asked.flights, settingOf(state, asked), loadTables()) }) };
   return {
     genre: form.genre, lang: language(), period: form.period, date: dateFor(state, form.period), startS, side: form.side,
     sessionMin: form.sessionMin, difficulty: form.difficulty, seed: form.seed,
-    players: { flights: there.length ? there : flightsOf(form, state), expected: form.expected, kind: form.kind,
+    players: { flights: there.length ? there : flightsOf(form, state), expected: comingIn(form, there), kind: form.kind,
       ...(wantsPad(form) && { farp: true, ...(form.farpTrucks && { farpTrucks: form.farpTrucks }) }) },
     objective: chosen ? { [`${chosen.ref.kind}Id`]: chosen.ref.id } : { kind: form.objective, ...(form.near && { near: form.near }),
       ...(form.objective === 'samSite' && form.mediumRange && { sam: 'medium' }) },
     // in close support, our troops are the matter itself
     extras: { fighters: form.fighters, patrols: form.patrols, friendly: form.friendly && form.genre !== 'support', ...posts },
+    // without a word of it, the draw gives back the life that the mission had
+    ...(life ? { life } : lifeOf(state) && { life: null }),
     // what each card becomes is noted once it is drawn: `withPlaces`
     form: { ...form, flights: form.flights.map(({ placed, ...card }) => card) },
   };

@@ -1,13 +1,13 @@
 /**
- * Where a flight goes round while it waits or covers the others: an oval between two points of its route, or a ring around one. DCS does
- * not say how tight its pilots turn: the width is that of an easy turn at the speed of the task. It shows the place, not the track.
+ * Where a flight goes round while it waits or covers the others: an oval between two points of its route, or a ring around one. In DCS, an
+ * E-3A and three tankers went straight from the one to the other, turned to the left in 123 s whatever their speed, and came back beside
+ * their way: 12 to 15 km wide, and 7 km past each end. Behind a flight that took fuel, one went 19 km past it.
  */
 import { KMH, isAircraft } from '../../core/kinds.js';
 import { distance, headingTo, offset } from '../../core/geo.js';
+import { TURN_S } from '../../core/refuel-point.js';
 import { tasksAt } from '../../core/views.js';
 
-const G = 9.81;
-const EASY_TURN = Math.tan(30 * Math.PI / 180);
 const STEP_DEG = 10;
 
 /**
@@ -22,9 +22,10 @@ export function orbitsOf(state, { id, category, route }) {
     .map(({ params }) => around(point, (params.pattern === 'raceTrack' && route[index + 1]) || point, params.speedKmh ?? point.speedKmh)));
 }
 
-/** Half a turn around each end; with one end only, the two halves make a ring. */
+/** Half a turn to the left at each end; with one end only, the two halves make a ring around it. */
 function around(from, to, speedKmh) {
-  const radiusM = (speedKmh / KMH) ** 2 / (G * EASY_TURN), heading = distance(from, to) ? headingTo(from, to) : 0;
+  const radiusM = speedKmh / KMH * TURN_S / Math.PI, isRing = !distance(from, to), heading = isRing ? 0 : headingTo(from, to);
+  const beside = end => (isRing ? end : offset(end, heading - 90, radiusM));
   const half = (centre, startDeg) => Array.from({ length: 180 / STEP_DEG + 1 }, (_, i) => offset(centre, startDeg + i * STEP_DEG, radiusM));
-  return [...half(to, heading - 90), ...half(from, heading + 90)];
+  return [...half(beside(to), heading - 90), ...half(beside(from), heading + 90)];
 }

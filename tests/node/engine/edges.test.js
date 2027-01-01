@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { GENRES } from '../../../src/engine/genres.js';
-import { RAIL_CLEARANCE_M, isNearRail } from '../../../src/engine/rails.js';
+import { RAIL_CLEARANCE_M, isNearRail } from '../../../src/core/rails.js';
 import { flatland } from './flatland.js';
 import { EVERYTHING, blank, orderWith, play, tables } from './mission_kit.js';
 import { terrain } from './theatre.js';

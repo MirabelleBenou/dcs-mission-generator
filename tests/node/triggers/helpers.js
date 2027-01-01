@@ -32,6 +32,7 @@ export const EXAMPLES = {
   reinforceMaybe: { spawnId: CONVOY },
   reactToLosses: { groupId: TARGET, spawnId: CONVOY },
   convoyLeaves: { groupId: CONVOY },
+  fightWaits: { groupId: HAWK, otherId: TARGET, side: 'blue' },
   flightLanded: { flightId: VIPER, around: { kind: 'group', id: HAWK }, text: 'Aboard.' },
   radioCommand: { menuText: 'Smoke', at: { kind: 'group', id: TARGET } },
   threatSwitchedOff: { menuText: 'Cut it', groupId: TARGET },
@@ -39,6 +40,7 @@ export const EXAMPLES = {
   endMission: { target: { kind: 'group', id: TARGET }, text: 'Over.' },
   troopsCarried: { flightId: 17, troops: [15, 16], to: { x: 30000, y: 20000 }, text: 'All down.' },
   loadDelivered: { loadId: 18, to: { x: 30000, y: 20000 }, text: 'Delivered.' },
+  troopsArrived: { troops: [15, 16], to: { x: 30000, y: 20000 }, text: 'In place.' },
 };
 
 const BLUE = { side: 'blue', country: 'CJTF Blue' };

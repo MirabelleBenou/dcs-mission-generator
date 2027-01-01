@@ -55,6 +55,9 @@ function near({ flightId, side, aircraft }, { zoneId: zone }) {
   return types.map((unitType) => [{ predicate: 'c_part_of_coalition_in_zone', coalitionlist: side, zone, unitType }]);
 }
 
+/** The same for several flights that one waits for: the first of them is enough. */
+const nearOne = ({ flights, side }, made) => (flights ? flights.flatMap((flightId) => near({ flightId }, made)) : near({ side }, made));
+
 function menuItem(side, key, flag) {
   const item = { predicate: 'a_add_radio_item_for_coalition', coalitionlist: side, radiotext: key, KeyDict_radiotext: key };
   return once([after(1)], [{ ...item, flag, value: CHOSEN }]);
@@ -74,6 +77,20 @@ const WRITERS = {
     ...marking(id, side, [[zone, keys.toMark]]),
     once([{ predicate: 'c_cargo_unhooked_in_zone', cargo, zone }], [...message(side, keys.text), ...counted(points)]),
   ],
+  // men whom the AI puts down are the same as those who climbed aboard: a group counts once all of it is there
+  troopsArrived: ({ troops, enough = troops.length, points, side, beforeS }, { zoneId: zone, keys }, flag, id) => {
+    const there = `${flag}_THERE`,
+      oneMore = { predicate: 'a_inc_flag', flag: there, value: 1 },
+      isEnough = { predicate: 'c_flag_more', flag: there, value: enough - 1 },
+      isLate = { predicate: 'c_flag_less', flag: there, value: enough },
+      inTime = beforeS ? [{ predicate: 'c_time_before', seconds: beforeS }] : [];
+    return [
+      ...marking(id, side, [[zone, keys.toMark]]),
+      ...troops.map((group) => once([{ predicate: 'c_all_of_group_in_zone', group, zone }], [oneMore])),
+      once([isEnough, ...inTime], [...message(side, keys.text), ...counted(points)]),
+      ...(beforeS && keys.late ? [once([after(beforeS), isLate], message(side, keys.late))] : []),
+    ];
+  },
   playerNear: (values, made) => [once(anyOf(near(values, made)), [activate(values.spawnId)])],
   ambush: (values, made) => [
     once([after(1)], [{ predicate: 'a_group_off', group: values.groupId }]),
@@ -92,6 +109,11 @@ const WRITERS = {
     once([after(1)], [{ predicate: 'a_group_stop', group: values.groupId }]),
     once(anyOf([...fromSecond2(near(values, made)), [after(values.afterS)]]), [{ predicate: 'a_group_resume', group: values.groupId }]),
   ],
+  fightWaits: (values, made) => {
+    const both = [values.groupId, values.otherId],
+      switched = (predicate) => both.map((group) => ({ predicate, group }));
+    return [once([after(1)], switched('a_group_off')), once(anyOf(fromSecond2(nearOne(values, made))), switched('a_group_on'))];
+  },
   flightLanded: ({ side }, { unitIds = [], zoneId, keys }) => [
     once(anyOf(unitIds.map((unit) => landedIn(unit, zoneId))), message(side, keys.text)),
   ],

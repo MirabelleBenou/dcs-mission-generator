@@ -96,12 +96,16 @@ test('fighters that answer to losses are offered as long as somebody is still th
   assert.deepEqual([answers(60), answers(1200)], [true, false]);
 });
 
+/** The fight of a close support wakes two groups of its own. */
+const withoutItsFight = (state) => run(state, 'list_triggers', {}).sentences.filter(({ recipe }) => recipe === 'fightWaits')
+  .reduce((from, { id }) => run(from, 'delete_trigger', { sentenceId: id }).state, state);
+
 test('a surprise is for the players that the planes open the way for, not for the planes', { skip: noLua }, () => {
   const DONE = { ambush: 'a_group_on', playerNear: 'a_activate_group' };
   let spoiled = 0;
   for (const genre of ['strike', 'support', 'interdiction', 'airDefence'])
     for (const seed of ['T0', 'T1', 'T2']) {
-      const state = together(genre, seed),
+      const state = withoutItsFight(together(genre, seed)),
         lead = trackOf(leadIn(state));
       for (const { recipe, values } of offered(state).filter(({ recipe }) => DONE[recipe])) {
         const about = values.around ?? { kind: 'group', id: values.groupId },

@@ -1,0 +1,360 @@
+{
+ "note": [
+  "What gives life to a base. Kept by hand.",
+  "levels: by level, the ceiling of the mission (statics) and the number of bases; then, by base, how many aircraft, how many things around them, how many camps beside it, and how many helicopters in the grass around a pad. They wait for a measure in DCS.",
+  "hosts: by map, then by side, the countries whose base it is when nobody of a real country flies from there, the first that the mission has on that side; from, until: in which years. joint: the task forces, that fly everything.",
+  "families: what a country was equipped with; the others, in the west.",
+  "aircraft: by country, then `west` and `east` for the others: type, sort, first and last year in which it was common there (null: still in 2020). From public histories of the air forces; a type stands for its family.",
+  "gear: what stands beside an aircraft, by sort: types, of which side (`west`, `east`, or any), first year, how far it goes around its middle in metres. trucks and men: the same, by what they are for.",
+  "camps in the open, `yards` that hold on a stand, and around a pad `posts`: pieces as [sort, ahead, right, heading], in metres from the middle; the heading in degrees, from that of the camp."
+ ],
+ "levels": {
+  "light": {"statics": 40, "bases": 1, "aircraft": 4, "objects": 8, "camps": 0, "helicopters": 2},
+  "normal": {"statics": 100, "bases": 2, "aircraft": 8, "objects": 20, "camps": 1, "helicopters": 4},
+  "rich": {"statics": 200, "bases": 4, "aircraft": 16, "objects": 45, "camps": 2, "helicopters": 6}
+ },
+ "joint": ["CJTF Blue", "CJTF Red"],
+ "hosts": {
+  "any": {"blue": [{"country": "USA"}], "red": [{"country": "USSR", "until": 1991}, {"country": "Russia"}, {"country": "USSR"}]},
+  "Syria": {"red": [{"country": "Syria"}]},
+  "GermanyCW": {"blue": [{"country": "USA"}, {"country": "Germany"}]},
+  "PersianGulf": {"red": [{"country": "Iran"}]},
+  "Iraq": {"red": [{"country": "Iraq"}]},
+  "Falklands": {"blue": [{"country": "UK"}], "red": [{"country": "Argentina"}]},
+  "Normandy": {"blue": [{"country": "USA"}, {"country": "UK"}], "red": [{"country": "Third Reich"}]},
+  "TheChannel": {"blue": [{"country": "UK"}], "red": [{"country": "Third Reich"}]},
+  "SinaiMap": {"blue": [{"country": "Israel"}], "red": [{"country": "Egypt", "until": 1978}]}
+ },
+ "families": {
+  "east": ["USSR", "Russia", "GDR", "Syria", "Iraq", "Poland", "Czech Republic", "Slovakia", "Hungary", "Bulgaria", "Romania", "Cuba", "Vietnam", "North Korea", "Libya", "Insurgents", "Belarus", "Ukraine", "Georgia", "Abkhazia", "South Ossetia", "Egypt", "Yugoslavia", "Serbia", "Algeria", "China", "Kazakhstan", "Yemen", "CJTF Red"],
+  "axis": ["Third Reich", "Italian Social Republic"]
+ },
+ "aircraft": {
+  "USA": [
+   ["P-51D", "fighter", 1943, 1950],
+   ["P-47D-30", "attack", 1943, 1949],
+   ["C-47", "transport", 1942, 1960],
+   ["F-86F Sabre", "fighter", 1949, 1958],
+   ["F-100D", "attack", 1956, 1972],
+   ["C-130", "transport", 1957, null],
+   ["UH-1H", "helicopter", 1963, 1990],
+   ["F-4E-45MC", "fighter", 1967, 1990],
+   ["A-10A", "attack", 1977, 2006],
+   ["F-15C", "fighter", 1979, null],
+   ["F-16A", "fighter", 1979, 1992],
+   ["OH58D", "helicopter", 1985, 2014],
+   ["CH-47D", "helicopter", 1982, null],
+   ["UH-60A", "helicopter", 1980, null],
+   ["AH-1W", "helicopter", 1986, 2012],
+   ["AH-64A", "helicopter", 1986, 2004],
+   ["F-15E", "attack", 1989, null],
+   ["F-16C_50", "fighter", 1991, null],
+   ["AH-64D_BLK_II", "helicopter", 2003, null],
+   ["A-10C", "attack", 2007, null],
+   ["C-17A", "transport", 1995, null],
+   ["KC-135", "transport", 1957, null]
+  ],
+  "UK": [
+   ["SpitfireLFMkIX", "fighter", 1942, 1950],
+   ["MosquitoFBMkVI", "attack", 1943, 1950],
+   ["C-47", "transport", 1942, 1950],
+   ["C-130", "transport", 1967, null],
+   ["Hawk", "trainer", 1976, null],
+   ["CH-47D", "helicopter", 1981, null],
+   ["Tornado GR4", "attack", 1982, 2019],
+   ["AV8BNA", "attack", 1989, 2010],
+   ["AH-64D", "helicopter", 2004, null]
+  ],
+  "France": [
+   ["P-47D-30", "attack", 1944, 1949],
+   ["C-47", "transport", 1945, 1970],
+   ["F-100D", "attack", 1958, 1977],
+   ["SA342M", "helicopter", 1977, null],
+   ["SA342L", "helicopter", 1973, null],
+   ["Mirage-F1C", "fighter", 1973, 2003],
+   ["M-2000C", "fighter", 1984, null],
+   ["Mirage-F1CR", "attack", 1983, 2014],
+   ["C-130", "transport", 1987, null]
+  ],
+  "Germany": [
+   ["F-86F Sabre", "fighter", 1957, 1966],
+   ["C-47", "transport", 1956, 1976],
+   ["UH-1H", "helicopter", 1967, 2015],
+   ["F-4E-45MC", "fighter", 1973, 2013],
+   ["Tornado IDS", "attack", 1982, null],
+   ["MiG-29G", "fighter", 1991, 2004]
+  ],
+  "Israel": [
+   ["P-51D", "fighter", 1948, 1957],
+   ["C-47", "transport", 1948, 1990],
+   ["F-4E-45MC", "attack", 1969, 2004],
+   ["UH-1H", "helicopter", 1968, 2002],
+   ["C-130", "transport", 1971, null],
+   ["F-15C", "fighter", 1976, null],
+   ["F-16A", "fighter", 1980, 2016],
+   ["F-16C bl.50", "fighter", 1987, null],
+   ["AH-64A", "helicopter", 1990, null],
+   ["UH-60A", "helicopter", 1994, null],
+   ["F-15E", "attack", 1998, null]
+  ],
+  "Turkey": [
+   ["F-86F Sabre", "fighter", 1954, 1968],
+   ["C-47", "transport", 1948, 1998],
+   ["F-100D", "attack", 1958, 1987],
+   ["C-130", "transport", 1964, null],
+   ["F-5E-3", "fighter", 1966, 2013],
+   ["UH-1H", "helicopter", 1966, null],
+   ["F-4E-45MC", "attack", 1974, null],
+   ["F-16C bl.50", "fighter", 1987, null],
+   ["AH-1W", "helicopter", 1990, null],
+   ["UH-60A", "helicopter", 1988, null]
+  ],
+  "Italy": [
+   ["P-51D", "fighter", 1947, 1958],
+   ["F-86F Sabre", "fighter", 1956, 1964],
+   ["C-130", "transport", 1972, null],
+   ["CH-47D", "helicopter", 1973, null],
+   ["UH-1H", "helicopter", 1964, null],
+   ["MB-339A", "trainer", 1979, null],
+   ["Tornado IDS", "attack", 1982, null],
+   ["F-16A", "fighter", 2003, 2012]
+  ],
+  "Spain": [
+   ["F-86F Sabre", "fighter", 1955, 1972],
+   ["Mirage-F1CE", "fighter", 1975, 2013],
+   ["C-130", "transport", 1973, null],
+   ["C-101EB", "trainer", 1980, null],
+   ["CH-47D", "helicopter", 1973, null],
+   ["UH-1H", "helicopter", 1966, null],
+   ["F/A-18A", "fighter", 1986, null]
+  ],
+  "The Netherlands": [
+   ["F-16A", "fighter", 1979, null],
+   ["CH-47D", "helicopter", 1995, null],
+   ["AH-64D", "helicopter", 1998, null],
+   ["C-130", "transport", 1994, null]
+  ],
+  "Jordan": [
+   ["F-5E-3", "fighter", 1975, 2015],
+   ["C-130", "transport", 1972, null],
+   ["Mirage-F1CJ", "fighter", 1981, 2010],
+   ["UH-1H", "helicopter", 1974, null],
+   ["AH-1W", "helicopter", 1985, null],
+   ["UH-60A", "helicopter", 1987, null],
+   ["F-16A", "fighter", 1997, null]
+  ],
+  "Saudi Arabia": [
+   ["F-5E-3", "fighter", 1974, 2012],
+   ["C-130", "transport", 1965, null],
+   ["F-15C", "fighter", 1981, null],
+   ["Tornado IDS", "attack", 1986, null],
+   ["UH-60A", "helicopter", 1990, null],
+   ["AH-64A", "helicopter", 1993, null]
+  ],
+  "United Arab Emirates": [
+   ["SA342L", "helicopter", 1977, null],
+   ["C-130", "transport", 1976, null],
+   ["Hawk", "trainer", 1984, null],
+   ["M-2000C", "fighter", 1989, null],
+   ["AH-64A", "helicopter", 1993, null],
+   ["F-16C bl.52d", "fighter", 2005, null]
+  ],
+  "Egypt": [
+   ["MiG-15bis", "fighter", 1955, 1970],
+   ["MiG-21Bis", "fighter", 1964, null],
+   ["Mi-8MT", "helicopter", 1970, null],
+   ["C-130", "transport", 1977, null],
+   ["SA342L", "helicopter", 1975, null],
+   ["F-4E-45MC", "attack", 1979, null],
+   ["F-16A", "fighter", 1982, null],
+   ["CH-47D", "helicopter", 1981, null],
+   ["AH-64A", "helicopter", 1995, null]
+  ],
+  "Argentina": [
+   ["UH-1H", "helicopter", 1968, null],
+   ["C-130", "transport", 1968, null],
+   ["SA342L", "helicopter", 1979, null]
+  ],
+  "USSR": [
+   ["La-7", "fighter", 1944, 1948],
+   ["MiG-15bis", "fighter", 1950, 1965],
+   ["MiG-19P", "fighter", 1955, 1972],
+   ["MiG-21Bis", "fighter", 1960, 1991],
+   ["Mi-8MT", "helicopter", 1967, null],
+   ["An-26B", "transport", 1970, null],
+   ["MiG-23MLD", "fighter", 1974, 1994],
+   ["Su-17M4", "attack", 1976, 1994],
+   ["IL-76MD", "transport", 1976, null],
+   ["Mi-24V", "helicopter", 1976, null],
+   ["MiG-25PD", "fighter", 1972, 1994],
+   ["Su-24M", "attack", 1976, null],
+   ["Su-25", "attack", 1981, null],
+   ["Mi-24P", "helicopter", 1981, null],
+   ["MiG-29A", "fighter", 1983, null],
+   ["Mi-26", "helicopter", 1984, null],
+   ["Su-27", "fighter", 1986, null]
+  ],
+  "Russia": [
+   ["Su-24M", "attack", 1992, null],
+   ["Su-25", "attack", 1992, null],
+   ["Su-27", "fighter", 1992, null],
+   ["MiG-29S", "fighter", 1992, null],
+   ["MiG-31", "fighter", 1992, null],
+   ["An-26B", "transport", 1992, null],
+   ["IL-76MD", "transport", 1992, null],
+   ["Mi-8MT", "helicopter", 1992, null],
+   ["Mi-24V", "helicopter", 1992, 2014],
+   ["Mi-24P", "helicopter", 1992, null],
+   ["Mi-26", "helicopter", 1992, null],
+   ["Su-30", "fighter", 2012, null],
+   ["Su-34", "attack", 2012, null],
+   ["Mi-28N", "helicopter", 2010, null]
+  ],
+  "GDR": [
+   ["MiG-15bis", "fighter", 1953, 1966],
+   ["MiG-19P", "fighter", 1959, 1969],
+   ["MiG-21Bis", "fighter", 1962, 1990],
+   ["Mi-8MT", "helicopter", 1968, 1990],
+   ["L-39C", "trainer", 1977, 1990],
+   ["Mi-24V", "helicopter", 1978, 1990],
+   ["MiG-23MLD", "fighter", 1979, 1990],
+   ["An-26B", "transport", 1980, 1990],
+   ["Su-17M4", "attack", 1984, 1990],
+   ["Mi-24P", "helicopter", 1986, 1990],
+   ["MiG-29A", "fighter", 1988, 1990]
+  ],
+  "Syria": [
+   ["MiG-15bis", "fighter", 1956, 1973],
+   ["MiG-21Bis", "fighter", 1967, null],
+   ["Mi-8MT", "helicopter", 1971, null],
+   ["MiG-23MLD", "fighter", 1974, null],
+   ["SA342M", "helicopter", 1977, null],
+   ["MiG-25PD", "fighter", 1979, 2012],
+   ["An-26B", "transport", 1979, null],
+   ["L-39ZA", "trainer", 1979, null],
+   ["Mi-24P", "helicopter", 1981, null],
+   ["Su-17M4", "attack", 1982, null],
+   ["MiG-29A", "fighter", 1987, null],
+   ["Su-24M", "attack", 1990, null]
+  ],
+  "Iran": [
+   ["F-86F Sabre", "fighter", 1960, 1974],
+   ["C-130", "transport", 1963, null],
+   ["UH-1H", "helicopter", 1969, null],
+   ["F-4E-45MC", "attack", 1971, null],
+   ["CH-47D", "helicopter", 1972, null],
+   ["F-5E-3", "fighter", 1974, null],
+   ["AH-1W", "helicopter", 1974, null],
+   ["F-14A-135-GR", "fighter", 1976, null],
+   ["MiG-29A", "fighter", 1990, null],
+   ["Su-24M", "attack", 1991, null],
+   ["IL-76MD", "transport", 1991, null],
+   ["Mirage-F1EQ", "fighter", 1992, null]
+  ],
+  "Iraq": [
+   ["MiG-15bis", "fighter", 1958, 1970],
+   ["MiG-21Bis", "fighter", 1964, 2003],
+   ["Mi-8MT", "helicopter", 1970, null],
+   ["An-26B", "transport", 1974, 2003],
+   ["MiG-23MLD", "fighter", 1974, 2003],
+   ["IL-76MD", "transport", 1978, 2003],
+   ["SA342L", "helicopter", 1977, 2003],
+   ["MiG-25PD", "fighter", 1980, 2003],
+   ["Mirage-F1EQ", "fighter", 1981, 2003],
+   ["Su-25", "attack", 1986, 2003],
+   ["MiG-29A", "fighter", 1987, 2003],
+   ["C-130", "transport", 2005, null],
+   ["F-16C bl.52d", "fighter", 2015, null],
+   ["Mi-28N", "helicopter", 2014, null]
+  ],
+  "Poland": [
+   ["MiG-15bis", "fighter", 1952, 1970],
+   ["MiG-19P", "fighter", 1958, 1974],
+   ["MiG-21Bis", "fighter", 1963, 2003],
+   ["Mi-8MT", "helicopter", 1968, null],
+   ["An-26B", "transport", 1972, 2009],
+   ["Su-17M4", "attack", 1984, 2022],
+   ["MiG-29A", "fighter", 1989, null],
+   ["F-16C bl.52d", "fighter", 2006, null]
+  ],
+  "Georgia": [
+   ["Su-25", "attack", 1992, null],
+   ["L-39C", "trainer", 1992, null],
+   ["An-26B", "transport", 1992, null],
+   ["Mi-8MT", "helicopter", 1992, null],
+   ["Mi-24V", "helicopter", 1992, null],
+   ["UH-1H", "helicopter", 2001, null]
+  ],
+  "Ukraine": [
+   ["Su-24M", "attack", 1992, null],
+   ["Su-25", "attack", 1992, null],
+   ["Su-27", "fighter", 1992, null],
+   ["MiG-29A", "fighter", 1992, null],
+   ["L-39C", "trainer", 1992, null],
+   ["An-26B", "transport", 1992, null],
+   ["IL-76MD", "transport", 1992, null],
+   ["Mi-8MT", "helicopter", 1992, null],
+   ["Mi-24P", "helicopter", 1992, null]
+  ],
+  "Third Reich": [
+   ["Bf-109K-4", "fighter", 1943, 1945],
+   ["FW-190A8", "fighter", 1943, 1945],
+   ["FW-190D9", "fighter", 1944, 1945],
+   ["Ju-88A4", "attack", 1940, 1945]
+  ],
+  "west": [
+   ["P-51D", "fighter", 1943, 1955],
+   ["C-47", "transport", 1942, 1970],
+   ["F-86F Sabre", "fighter", 1951, 1970],
+   ["C-130", "transport", 1960, null],
+   ["UH-1H", "helicopter", 1964, null],
+   ["F-4E-45MC", "fighter", 1968, 2005],
+   ["F-5E-3", "fighter", 1973, null],
+   ["F/A-18A", "fighter", 1984, 2010],
+   ["F/A-18C", "fighter", 1988, null]
+  ],
+  "east": [
+   ["La-7", "fighter", 1944, 1950],
+   ["MiG-15bis", "fighter", 1950, 1970],
+   ["MiG-19P", "fighter", 1956, 1975],
+   ["MiG-21Bis", "fighter", 1962, null],
+   ["Mi-8MT", "helicopter", 1968, null],
+   ["L-39C", "trainer", 1974, null],
+   ["An-26B", "transport", 1972, null]
+  ]
+ },
+ "gear": {
+  "extinguisher": [["FireExtinguisher03", null, 1960, 0.6], ["FireExtinguisher01", null, 1960, 0.6], ["FireExtinguisher02", null, 1960, 0.6]],
+  "ladder": [["Ladder", null, 1950, 0.8]],
+  "cone": [["Cone01", null, 1960, 0.3], ["Cone02", null, 1960, 0.3]],
+  "tools": [["Toolbox01", null, 1950, 0.5], ["Toolbox02", null, 1950, 0.5]],
+  "light": [["NF-2_LightOff01", "west", 1965, 1.8], ["NF-2_LightOff02", "west", 1965, 1.8], ["GeneratorF", null, 1950, 2.2]],
+  "tug": [["TugHarlan", "west", 1968, 2.1], ["UAZ-469", "east", 1971, 2.4], ["Ural-375", "east", 1961, 4.4]],
+  "drums": [["Oil Barrel", null, 1940, 0.5]],
+  "pallet": [["Cargo01", null, 1960, 1.1], ["Cargo03", null, 1960, 1.1]],
+  "tent": [["FARP Tent", null, 1940, 10]],
+  "box": [["Container_10ft", null, 1965, 1.9], ["Container brown", null, 1965, 4.9], ["Container_20ft", null, 1965, 3.3]],
+  "windsock": [["Windsock", null, 1940, 1.5]],
+  "fuelTruck": [["M978 HEMTT Tanker", "west", 1982, 5.2], ["M 818", "west", 1951, 4.5], ["ATZ-10", "east", 1977, 5], ["ATMZ-5", "east", 1960, 4.2], ["Land_Rover_101_FC", null, 1972, 2.5]],
+  "truck": [["M 818", "west", 1951, 4.5], ["Ural-4320T", "east", 1977, 4.5], ["Ural-375", "east", 1961, 4.5], ["KAMAZ Truck", "east", 1981, 4.5], ["KrAZ6322", null, 1994, 5], ["Bedford_MWD", "west", 1939, 2.5], ["Blitz_36-6700A", "axis", 1939, 3.5]],
+  "car": [["Hummer", "west", 1985, 2.4], ["Land_Rover_109_S3", "west", 1958, 2.3], ["UAZ-469", "east", 1971, 2.3], ["Bedford_MWD", "west", 1939, 2.5]],
+  "fireTruck": [["HEMTT TFFT", "west", 1995, 5.6], ["Ural ATsP-6", "east", 1977, 4.6], ["AA8", "east", 1977, 5.3]],
+  "power": [["ZiL-131 APA-80", "east", 1966, 3.8], ["Ural-4320 APA-5D", "east", 1977, 4.6], ["GeneratorF", null, 1950, 2.2]],
+  "man": [["Soldier M4", "west", 1964, 0.5], ["Infantry AK", "east", 1949, 0.5], ["Soldier AK", "east", 1949, 0.5]]
+ },
+ "camps": [
+  {"id": "crews", "pieces": [["tent", 0, -10, 90], ["tent", 0, 10, 90], ["truck", 26, -12, 0], ["truck", 26, -6, 0], ["car", 25, 2, 10], ["box", -20, -12, 90], ["box", -20, -6, 90], ["pallet", -18, 2, 0], ["pallet", -18, 5, 15], ["drums", -17, 9, 0], ["drums", -16.2, 9.9, 0], ["man", 13, -3, 200], ["man", 14, -2, 20], ["man", 12, 7, 110], ["light", 16, 14, 45]]},
+  {"id": "stores", "pieces": [["box", 0, -15, 0], ["box", 0, -9, 0], ["box", 0, -3, 0], ["box", 12, -15, 0], ["tent", 2, 14, 0], ["pallet", 13, -8, 0], ["pallet", 13, -5, 0], ["pallet", 15.5, -6.5, 20], ["fuelTruck", -16, -10, 90], ["truck", -16, 4, 90], ["truck", 24, -4, 85], ["man", 18, -3, 150], ["man", 19, -5, 330], ["man", -9, -6, 60], ["drums", 8, 3, 0], ["drums", 8.9, 3.4, 0], ["drums", 8.2, 4.5, 0]]},
+  {"id": "fire", "pieces": [["fireTruck", 0, -8, 0], ["fireTruck", 0, -1, 0], ["car", -1, 6, 0], ["tent", -20, -4, 90], ["box", -19, 11, 0], ["extinguisher", 6, -12, 0], ["extinguisher", 6, -10.5, 0], ["man", 8, -5, 30], ["man", 8.5, -3.5, 240], ["man", -8, 2, 180], ["power", -6, 17, 0], ["drums", -10, 16, 0]]}
+ ],
+ "yards": [
+  {"id": "motors", "pieces": [["truck", 4, -5.4, 180], ["truck", 4, -1.5, 180], ["fuelTruck", 3.6, 2.4, 180], ["car", 5.5, 5.7, 180], ["pallet", -5.5, -4.6, 0], ["pallet", -5.5, -2.4, 10], ["drums", -6, 0.6, 0], ["drums", -5.9, 1.5, 0], ["drums", -5.2, 1, 0], ["man", -2.6, -0.6, 190], ["man", -2.9, 0.7, 300], ["extinguisher", -6.4, 4.6, 0]]},
+  {"id": "stores", "pieces": [["box", 6, -5, 90], ["box", 2.6, -5, 90], ["box", -0.8, -5, 90], ["pallet", 5.8, -1.6, 0], ["pallet", 3.9, -1.6, 0], ["pallet", 5.7, 0.4, 15], ["truck", -3.6, 2.8, 0], ["man", 1.2, 0.6, 90], ["man", 1.3, 2, 260], ["drums", -6.6, -4.8, 0], ["drums", -6.6, -3.9, 0], ["light", 6, 4.6, 200]]},
+  {"id": "works", "pieces": [["power", 5.6, -4, 90], ["tug", 3, -0.6, 10], ["tools", 1.6, 2.6, 0], ["tools", 0.7, 3.1, 80], ["ladder", -1.6, 4.4, 90], ["ladder", -3.4, 4.4, 90], ["cone", 7.2, 0.6, 0], ["cone", 7.2, 2, 0], ["box", -5.6, -4.4, 0], ["pallet", -5.6, -0.9, 5], ["car", -5.2, 4.2, 180], ["man", 1.2, 1.2, 160], ["man", 2.8, 2.1, 250]]}
+ ],
+ "posts": [
+  {"id": "tents", "pieces": [["tent", 0, -10, 90], ["tent", 0, 10, 90], ["extinguisher", 11, -1, 0], ["man", 13, 2, 10], ["man", 14, 3.2, 200], ["man", -11, 0, 180], ["man", 12, -9, 300]]},
+  {"id": "fuel", "pieces": [["box", 0, 0, 0], ["box", 0, 6, 0], ["pallet", 7, 0, 0], ["pallet", 7, 3, 10], ["drums", 6.5, 8, 0], ["drums", 7.3, 8.7, 0], ["drums", 7, 9.8, 0], ["car", -9, 3, 90], ["man", 10, 5, 160], ["man", 3, 12, 80]]},
+  {"id": "wind", "pieces": [["windsock", 0, 0, 0]]}
+ ]
+}

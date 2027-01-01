@@ -85,6 +85,8 @@ export function completeValues({ state, tables }, recipeName, values) {
     if (field.type === 'place') requireStill(state, complete[name]);
   }
   if (complete.flightId) delete complete.aircraft; // one flight, or a kind of aircraft: the flight says more
+  if (complete.flights) complete.flights = [...new Set(complete.flights)];
+  if (complete.otherId) requireFoes(state, complete);
   if (complete.troops) requireTroops({ state, tables }, complete);
   if (complete.loadId) requireLoad(state, complete.loadId);
   if (recipe.fields.side && !complete.side) complete.side = sideOf(state, complete);
@@ -95,6 +97,12 @@ function requireCategory(state, field, { categories }, id) {
   const { kind } = resolveRef(state, { kind: 'group', id }),
     { category } = groupById(state, id);
   if (!categories.includes(category)) throw new Refusal('NOT_FOR_CATEGORY', { kind, id, field, category, allowed: categories });
+}
+
+/** Refuses two forces of one side for a fight: BAD_VALUE. */
+function requireFoes(state, { groupId, otherId }) {
+  const [side, other] = [groupId, otherId].map((id) => groupById(state, id).side);
+  if (side === other) throw new Refusal('BAD_VALUE', { field: 'values.otherId', side });
 }
 
 /** The men that a sentence carries, each group once; as many as there are is « all of them ». Refused: NOT_ON_FOOT. */
@@ -112,11 +120,11 @@ function requireLoad(state, id) {
 }
 
 /**
- * Whose sentence it is: that of the flight it watches or of the load, else that of the only side with players, else the one that faces what
- * it names.
+ * Whose sentence it is: that of the flight it watches, of the load or of the men, else that of the only side with players, else the one
+ * that faces what it names.
  */
-function sideOf(state, { flightId, loadId, groupId, target, around, at, spawnId }) {
-  const own = flightId ?? loadId;
+function sideOf(state, { flightId, flights, loadId, troops, groupId, target, around, at, spawnId }) {
+  const own = flightId ?? flights?.[0] ?? loadId ?? troops?.[0];
   const facing = (id) => ({ blue: 'red', red: 'blue' })[groupById(state, id)?.side];
   const withPlayers = SIDES.filter((side) => groups(state).some((group) => group.side === side && group.players));
   const named = [groupId, ...[target, around, at].map((ref) => (ref?.kind === 'group' ? ref.id : undefined)), spawnId].find(Boolean);
@@ -129,7 +137,7 @@ function sideOf(state, { flightId, loadId, groupId, target, around, at, spawnId 
 export function refsOfValues(values) {
   return Object.entries(values).flatMap(([field, value]) => {
     if (field.endsWith('Id')) return [{ field, kind: 'group', id: value }];
-    if (field === 'troops') return value.map((id) => ({ field, kind: 'group', id }));
+    if (Array.isArray(value)) return value.map((id) => ({ field, kind: 'group', id }));
     return value?.kind ? [{ field, kind: value.kind, id: value.id }] : [];
   });
 }
@@ -166,8 +174,8 @@ export function middleOf({ around, at, distanceM, groupId }) {
 }
 
 /** What one must know of a sentence as it is filled in: with a flight or a kind of aircraft, it no longer watches the whole side. */
-export function trapsOf(tables, { recipe, values: { flightId, aircraft } }) {
-  const watches = flightId ? 'WATCHES_ONE_FLIGHT' : aircraft ? 'WATCHES_HELICOPTERS' : 'WATCHES_THE_SIDE';
+export function trapsOf(tables, { recipe, values: { flightId, flights, aircraft } }) {
+  const watches = flightId || flights ? 'WATCHES_ONE_FLIGHT' : aircraft ? 'WATCHES_HELICOPTERS' : 'WATCHES_THE_SIDE';
   return recipeOf(tables, recipe).traps.map((trap) => (trap === 'WATCHES_THE_SIDE' ? watches : trap));
 }
 
@@ -197,8 +205,8 @@ export const menOfValues = (state, { troops }) => troops.flatMap((id) => groupBy
  * middle is where the crews have a mark on their map: nobody is to land on the men.
  */
 export function fromZoneOfValues(state, values, { beside } = {}) {
-  const { from, troops, radiusM } = values;
-  if (!troops) return null;
+  const { from, troops, flightId, radiusM } = values;
+  if (!troops || !flightId) return null; // whom the AI takes, it finds by itself
   const { x, y } = from ?? centre(menOfValues(state, values)),
     step = from ? undefined : beside;
   return { x: x + (step?.x ?? 0), y: y + (step?.y ?? 0), radiusM, carrier: null };
@@ -217,7 +225,7 @@ export function namedBy(state, { target, flightId, loadId, troops }, recipe) {
   const units = (id) => ({ unitIds: groupById(state, id).units.map((unit) => unit.id) });
   if (target) return groupById(state, target.id).category === 'static' ? units(target.id) : {}; // DCS names a static by its unit
   if (loadId) return units(loadId);
-  if (troops) return { ...units(flightId), men: Math.max(...troops.map((id) => groupById(state, id).units.length)) };
+  if (troops && flightId) return { ...units(flightId), men: Math.max(...troops.map((id) => groupById(state, id).units.length)) };
   return recipe === 'flightLanded' ? units(flightId) : {};
 }
 

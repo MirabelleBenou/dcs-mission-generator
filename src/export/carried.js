@@ -4,10 +4,12 @@
  *
  * @typedef {import('./picture.js').Place} Place
  * @typedef {{ key: string, flightId: number, flight: string, byPlayers: boolean, men: number, groups: number, each: number,
- *   aircraft: number, trips: number, from: Place | null, to: Place | null, atS: number | null, toS: number | null, kg: number | null,
- *   enough: number | null, marks: { from?: string, to?: string }, waitS: { from: number, to: number } | null }} Transport  `each`: how
- *   many an aircraft takes at most, and `kg` what they weigh; `enough`: how many groups make a success, null for all of them; `atS` and
- *   `toS`: when the AI lands for them, and to put them down; what only a sentence of the triggers says is null for a flight of the AI
+ *   aircraft: number, crews: number, trips: number, byS?: number | null, from: Place | null, to: Place | null, atS: number | null,
+ *   toS: number | null, kg: number | null, enough: number | null, marks: { from?: string, to?: string },
+ *   waitS: { from: number, to: number } | null }} Transport  `each`: how many an aircraft takes at most, and `kg` what they weigh;
+ *   `crews`: how many of its aircraft go; `byS`: the hour by which the men have to be on the ground; `enough`: how many groups make a
+ *   success, null for all of them; `atS` and `toS`: when the AI lands for them, and to put them down; what only a sentence of the triggers
+ *   says is null for a flight of the AI
  * @typedef {{ key: string, name: { fr: string, en: string }, massKg: number, from: Place, to: Place, radiusM: number,
  *   mark: string | null }} Load
  */
@@ -23,6 +25,12 @@ export function hourAt(route, place) {
   return near.toSorted((a, b) => distance(a, place) - distance(b, place))[0]?.etaS || null;
 }
 
+/** How many aircraft of a flight go: all of them, or those that the order of the draw expected, while it still takes as many groups. */
+function crewsOf({ meta }, { id, units }, groups) {
+  const load = [meta.generator?.summary?.lift?.loads ?? []].flat().find((one) => one?.groupId === id && one.groups === groups);
+  return Number.isInteger(load?.come) && load.come > 0 ? Math.min(load.come, units.length) : units.length;
+}
+
 /** @param {(point: { x: number, y: number }) => Place} placeOf @returns {Transport[]} */
 export function transportsOf({ state, tables }, side, placeOf) {
   const sentences = new Map(sentencesOf(state, tables).map((one) => [one.id, one]));
@@ -31,16 +39,18 @@ export function transportsOf({ state, tables }, side, placeOf) {
       sizes = troops.map((id) => groupById(state, id).units.length);
     if (flight.side !== side || !sizes.length) return [];
     const { values, made } = sentences.get(sentenceId) ?? {},
-      each = Math.max(...sizes);
+      each = Math.max(...sizes),
+      crews = crewsOf(state, flight, sizes.length);
     const told = values && {
       ...{ kg: made.men * values.manKg, enough: values.enough ?? null, waitS: { from: values.boardS, to: values.leaveS } },
+      byS: values.beforeS ?? null,
       marks: { from: values.fromMark, to: values.toMark },
     };
     return [
       {
         ...{ key: values ? String(sentenceId) : `ai.${flightId}.${i}`, flightId, flight: flight.name, byPlayers: Boolean(values) },
         ...{ men: sizes.reduce((sum, n) => sum + n, 0), groups: sizes.length, each, aircraft: flight.units.length },
-        ...{ trips: Math.ceil(sizes.length / flight.units.length), from: from && placeOf(from), to: to && placeOf(to) },
+        ...{ crews, trips: Math.ceil(sizes.length / crews), from: from && placeOf(from), to: to && placeOf(to) },
         ...{ atS: hours?.fromS ?? null, toS: hours?.toS ?? null },
         ...(told ?? { kg: null, enough: null, waitS: null, marks: {} }),
       },

@@ -5,6 +5,7 @@ import { canSuppress, countAircraft, cruiseKmh, threatBudget } from '../core/bud
 import { readFlights } from './flights.js';
 import { withLine } from './front.js';
 import { FAMILY_OF } from './kinds.js';
+import { withLift } from './lift.js';
 import { lineOf } from './line.js';
 import { longestWayM, paceKmh, startUpMinOf } from '../core/session.js';
 import { soonestTogetherMin } from './hours.js';
@@ -40,7 +41,8 @@ const ROOM = 1.3;
  * @property {'plane'|'helicopter'} category
  * @property {number} kmh the pace of the slowest: see `paceKmh`
  * @property {{ minM: number, maxM: number, mostM: number, longestM: number }} reach see `reachOf`
- * @property {number} startUpMin until the last of them is in the air
+ * @property {number} startUpMin until the last of them is in the air, as long as nobody knows from where
+ * @property {(base: object) => number} leavingFrom the same, from a base
  * @property {boolean} canSuppress somebody can hunt a radar
  */
 
@@ -57,9 +59,13 @@ export function createWorld(order, cleared, { terrain, tables }) {
   const owner = { year: Number(order.date.slice(0, 4)), side: enemy, country: mission.countryOf(enemy) };
   const { flights: read, refused } = readFlights(order, mission, tables);
   const team = readTeam(order, read, tables);
-  const leaders = team.flights.filter((f) => f.part === 'main');
+  // whoever is loaded too heavily to take a squad stays out of it, and that is said
+  const isCarrying = order.genre === 'transport', mayLead = team.flights.filter((f) => f.part === 'main');
+  const lifted = isCarrying ? withLift({ tables, state: cleared.state }, mayLead, order) : [];
+  const leaders = isCarrying ? lifted.filter((f) => f.lift) : mayLead;
+  const tooLoaded = lifted.filter((f) => !leaders.includes(f));
   // when nobody goes over the objective, the first one decides where the mission is
-  const first = leaders.length ? leaders : team.flights.slice(0, 1);
+  const first = leaders.length ? leaders : isCarrying ? [] : team.flights.slice(0, 1);
   const soonestMin = team.isTeam ? soonestTogetherMin(order.sessionMin) : 0;
   const waitsUntilMin = isRoomLeft(first, order.sessionMin, soonestMin) ? soonestMin : 0;
   const flights = first.map((f) => {
@@ -83,17 +89,21 @@ export function createWorld(order, cleared, { terrain, tables }) {
     },
     players: {
       flights, category, kmh: Math.min(...paces.map(paceKmh)), isTeam: team.isTeam,
-      others: team.flights.filter((f) => !first.includes(f)), refused: [...refused, ...team.refused],
+      others: team.flights.filter((f) => !(isCarrying ? mayLead : first).includes(f)),
+      refused: [...refused, ...team.refused,
+        ...tooLoaded.map(({ type }) => ({ role: 'flight', code: 'TOO_LOADED_FOR_MEN', params: { type } }))],
       aircraft: countAircraft(strikers.length ? strikers : flights, order.players),
       huntsOnly: team.flights.some((f) => f.part === 'sead'),
       reach: withinFleet(order, reachOf(paces, leftMin, category, waitsUntilMin)),
-      startUpMin: Math.max(...paces.map((f) => startUpMinOf(f) + (f.opensS ?? 0) / 60)),
+      startUpMin: leaveMin(paces, null), leavingFrom: ({ airfield = null }) => leaveMin(paces, airfield),
       canSuppress: (team.isTeam || order.genre === 'airDefence') && flights.length ? team.flights.some((f) => f.role === 'sead')
         : canSuppress(flights, order.players, tables),
     },
     budgetAt: (point) => Math.max(0, budget - mission.threatPointsAround(point)),
   };
 }
+
+const leaveMin = (paces, airfield) => Math.max(...paces.map((f) => startUpMinOf(f, airfield) + (f.opensS ?? 0) / 60));
 
 /** From a ship of the draw, the objective is no further than the ship was placed for. */
 const withinFleet = ({ fleet }, reach) => (fleet ? { ...reach, minM: Math.max(reach.minM, fleet.reachM[0]),

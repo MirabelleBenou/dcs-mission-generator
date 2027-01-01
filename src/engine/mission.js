@@ -37,6 +37,8 @@ export function readMission({ state, kept, last, fromSunk = [], heldSides, signa
     threats,
     standing: all.flatMap((g) => g.units.map((u) => ({ x: u.x, y: u.y, category: g.category }))),
     keptSites: circlesOfSites(kept),
+    /** The men of the last draw who wait to be taken, and that somebody holds where they are. */
+    keptMen: kept.filter((g) => g.meta.slot === 'pickup' && g.category === 'vehicle' && !g.dead),
     keptUnits: kept.filter((g) => ['vehicle', 'static'].includes(g.category)).reduce((sum, g) => sum + g.units.length, 0),
     pads: all.filter(isPad).map((g) => (
       { id: g.units.find(({ kind }) => kind === 'Heliports').id, x: g.x, y: g.y, side: g.side, name: g.name })),

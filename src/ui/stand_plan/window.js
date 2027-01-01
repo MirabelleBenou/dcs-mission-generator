@@ -26,6 +26,7 @@ function holderText(store, id) {
 
 /** A stand in words: its name, what it is, who has it. On a deck, whoever is there is only expected. */
 function standText(store, category, isDeck, { stand, kind, n, holders }) {
+  if (kind === 'static') return t('onDeck.there', { name: holders.map(id => holderText(store, id)).join(', ') });
   const why = kind === 'small' && t(stand[category] ? 'standPlan.small' : `standPlan.not.${category}`);
   return [t(isDeck && kind !== 'next' ? 'deckPlan.spot' : 'standPlan.stand', { stand: stand.name }),
     stand.sheltered && t('standPlan.sheltered'),
@@ -53,7 +54,7 @@ function legend(category, isDeck, seen) {
   const word = name => t(isDeck ? `deckPlan.key.${name}` : `standPlan.key.${name}`);
   return [has('own') && item(of('own'), word('own')), has('flight') && item(of('flight', 2), t('standPlan.key.flight')),
     has('free') && item(of('free'), t('standPlan.key.free')), has('taken') && item(of('taken'), word('taken')),
-    has('next') && item(of('next'), t('deckPlan.empty')),
+    has('next') && item(of('next'), t('deckPlan.empty')), has('static') && item(of('static'), t('onDeck.key.static')),
     has('small') && item(of('small'), t(`standPlan.key.small.${category}`)),
     seen.some(({ stand }) => stand.sheltered) && item(of('free', null, true), t('standPlan.sheltered'))];
 }

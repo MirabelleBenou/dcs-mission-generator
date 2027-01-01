@@ -26,7 +26,7 @@ export function placeFriends(random, world, scene) {
   const template = resolverFor(owner, means.tables)(id, 'easy');
   const enemies = world.mission.groups.filter((g) => g.side === enemy && g.category === 'vehicle');
   // a column of an earlier draw that somebody kept is on its way too
-  const roads = [...scene.roads, ...enemies.map((g) => driveOf(world.terrain, g)?.points).filter(Boolean)];
+  const roads = [...scene.roads, ...enemies.map((g) => driveOf(world.terrain, g, world.tables)?.points).filter(Boolean)];
   const { objective, bases: [base] } = scene;
   const area = { centre: objective, headingDeg: headingTo(objective, base), ...AREA, ...(roads.length && { spreadDeg: BESIDE_DEG }) };
   const isOurs = ourGround(world);

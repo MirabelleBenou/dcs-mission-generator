@@ -61,6 +61,7 @@ WEAPONS = {
     'SD-10': (2007, r'SD-10A?'),
     # guided, against the ground
     'AGM-45A': (1965, r'AGM-45A\b'),
+    'AGM-45B': (1972, r'AGM-45B\b'),
     'AGM-65B': (1975, r'AGM-65B\b'),
     'AGM-65D': (1986, r'AGM-65D\b'),
     'AGM-65F': (1991, r'AGM-65F\b'),
@@ -263,6 +264,7 @@ strike 1992 | 3,11 2xGBU-12; 6 Pave Spike; 5,8,9 AIM-7M; 7 tank 600; 14 ALE-40
 cas 1969 | 3,11 3xMk 82 Snakeye; 7 6xRockeye; 5,8,9 AIM-7E-2; 1,13 tank 370
 cas 1977 | 3,11 3xAGM-65B; 7 6xRockeye; 5,8,9 AIM-7F; 1,13 tank 370; 14 ALE-40
 sead 1969 | 3,11 AGM-45A; 7 6xRockeye; 5,8,9 AIM-7E-2; 1,13 tank 370
+sead 1972 | 3,11 AGM-45B; 7 6xRockeye; 5,8,9 AIM-7E-2; 1,13 tank 370
 F-5E-3, F-5E-3_FC
 cap 1973 | 1,7 AIM-9B; 4 tank 275
 cap 1978 | 1,7 AIM-9P; 4 tank 275

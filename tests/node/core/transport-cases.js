@@ -43,6 +43,7 @@ export const TRANSPORT_REFUSED = [
   ['carry_troops', 'CARRIED_COUNTS_AS_DEAD', byNew(huey), watched],
   ['add_task', 'NO_CABIN', { groupId: LIFT, index: 0, task: 'pickUp', params: { groupIds: [FIRST] } }, CARRIED, gazelles],
   ['set_flight_type', 'NO_CABIN', { groupId: LIFT, type: 'SA342L' }, ordered],
+  ['set_unit', 'NO_CABIN', { unitId: 158, type: 'SA342L' }, ordered],
   ['duplicate_objects', 'NO_CABIN', { refs: [{ kind: 'group', id: LIFT }], to: at(25000, 15000) }, ordered, gazelles],
   ['carry_troops', 'NEVER_REACHED', carry(), [...CARRIED, ['add_task', orbit]]],
   ['carry_troops', 'UNKNOWN_TYPE', byNew({ ...huey, type: 'Biplane' }), CARRIED],

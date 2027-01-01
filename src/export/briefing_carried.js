@@ -61,18 +61,20 @@ const orderText = (picture, words, one) =>
 const markText = (words, mark, where) => (mark ? words.say('men.mark', { mark }) : words.say(`men.noMark.${where}`));
 
 function menLines(picture, words, one) {
-  const { key, each, kg, waitS, marks, groups, aircraft, trips } = one,
+  const { key, each, kg, waitS, marks, groups, crews, aircraft, trips, byS } = one,
     name = `objective.men.${key}`;
   const how = {
     ...{ atPickUp: markText(words, marks.from, 'from'), board: waitS.from, each: words.count('infantry', each), kg: words.number(kg) },
     ...{ atDrop: markText(words, marks.to, 'to'), leave: waitS.to },
   };
-  const tripsText = () => words.say('objective.men.trips', { groups, aircraft: words.count('aircraft', aircraft), trips });
+  const tripsText = () => words.say(crews < aircraft ? 'objective.men.crews' : 'objective.men.trips',
+    { groups, aircraft: words.count('aircraft', crews), trips });
   return [
     [name, orderText(picture, words, one)],
     [`${name}.how`, words.say('objective.men.how', how)],
     ...(trips > 1 ? [[`${name}.trips`, tripsText()]] : []),
     [`${name}.success`, successText(words, one)],
+    ...(byS ? [[`${name}.before`, words.say('success.men.before', { time: words.time(picture.startS + byS) })]] : []),
   ];
 }
 

@@ -14,6 +14,7 @@ import { SESSION_MIN } from '../../engine/order.js';
 import { isColumn, withColumn, withoutColumn } from './column.js';
 import { attempt, draftOn, withBatch } from './draft.js';
 import { cardsOf, flightSchema, ofTheirTime } from './flights.js';
+import { LEVEL, lifeInOrder } from './life.js';
 import { PLACE_HELP, SAID_PLACE, pointOf } from './places.js';
 
 export const ORDER_HELP = `Draws a whole mission with the generator of the page: an objective with its defences, the flights with \
@@ -22,7 +23,8 @@ mission. What you leave out is that of the last draw, or the usual. A new draw t
 the bases, the defences and the places may change, and \`sinceLastDraw\` says what did; what the user put, opened or touched stays. For \
 one setting, prefer change_mission.
 - genre: strike (destroy something), support (help our troops in a fight), interdiction (stop a column on its way), airDefence \
-(silence a site of missiles or a radar).
+(silence a site of missiles or a radar), transport (helicopters take soldiers from near their base to troops of ours, before a given \
+hour: objective.near is then where they get off, objective.kind is left out, and a flight needs a helicopter with room for men).
 - side: that of the players. The enemy is the other one.
 - period, date, start: the year chooses the equipment of both sides; start is "HH:MM", in the time of the map. For a night mission \
 give start.
@@ -36,12 +38,13 @@ a battery such as the SA-6. group_id or target_id: something of the mission that
 for an interdiction, both ends of the way of the column, by the roads ("between Homs and Hama, before it reaches Hama": from Homs, to \
 Hama); without them the draw chooses the road and the direction, and the answer says where it goes.
 - flights: 1 to 4 aircraft each. aircraft: a type ("F-16C_50"), a name ("F-16"), "helicopter", "plane"; left out, the draw chooses. \
-crew: players (the usual) or ai. role: strike, support, sead, cap, escort. from: an airfield (list_airbases with near and radiusM gives \
-those at a distance, and their stands). ship: a flotilla that is put at sea, for who starts from a deck. serves: the place in this \
-list, from 0, of the flight that it covers (role cap, sead or escort): only the AI serves another flight. An empty list: no flight, \
-then give expected_players.
+crew: players (the usual) or ai. role: strike, support, sead, cap, escort, and transport in a mission of transport. from: an airfield \
+(list_airbases with near and radiusM gives those at a distance, and their stands). ship: a flotilla that is put at sea, for who starts \
+from a deck. serves: the place in this list, from 0, of the flight that it covers (role cap, sead or escort): only the AI serves \
+another flight. An empty list: no flight, then give expected_players.
 - patrols (on the roads), fighters (of the enemy), friendly (troops of ours), awacs, tanker (of ours), forward_pad (a pad near the \
 front for helicopters): true or false.
+- life: how lived in the bases of the players look, for the eye alone: none, light, normal, rich.
 - same_dice: true keeps the numbers of the last draw, so that what you do not change stays as alike as it can, for instance with \
 another difficulty.`;
 
@@ -67,6 +70,7 @@ export const orderSchema = (tables) => fields({
   'awacs?': YES_NO,
   'tanker?': YES_NO,
   'forward_pad?': YES_NO,
+  'life?': LEVEL,
   'same_dice?': YES_NO,
 });
 
@@ -166,6 +170,7 @@ function formOf(state, asked, env, kept) {
   const start = withUsual({ ...freshOrder(), seed: env.newSeed() }), { objective } = asked, base = orderFor(state, start);
   const own = Object.entries(PLAIN).filter(([name]) => asked[name] !== undefined).map(([name, field]) => [field, asked[name]]);
   const form = { ...base, ...last, period: asked.date ? base.period : asked.period ?? base.period, ...Object.fromEntries(own),
+    ...lifeInOrder(asked.life, base),
     ...((!last || !asked.same_dice) && { seed: start.seed }) };
   // a column whose ends are said is stopped on its way
   if (isColumn(objective) && !asked.genre) Object.assign(form, { genre: 'interdiction' });

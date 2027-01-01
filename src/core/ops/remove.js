@@ -3,6 +3,7 @@ import { assign, get, list, relist, removeIn, renumber, setIn } from '../lua.js'
 import { findUnit, findZone, locate, putZone, saveGroup, takeOutGroup } from '../edit.js';
 import { pointsOf, putRoute } from '../route.js';
 import { leaveDecks } from '../decks.js';
+import { lifeAboard } from '../life-aboard.js';
 import { citationsOfStocks, referencesTo } from '../references.js';
 import { withMeta, withRoot } from '../state.js';
 import { withZonesHeld } from '../links.js';
@@ -28,6 +29,10 @@ const shipsAmong = (state, found) => found.flatMap(({ kind, id }) => {
   if (category !== 'ship') return [];
   return kind === 'unit' ? [id] : list(get(table, 'units')).map((unit) => get(unit, 'unitId'));
 });
+
+/** What gave life to the decks of these ships, but for what goes away already: it goes with them, and nobody is asked. */
+const withThem = (state, found) => lifeAboard(state, shipsAmong(state, found))
+  .filter((id) => !found.some((ref) => ref.kind === 'group' && ref.id === id)).map((id) => ({ kind: 'group', id }));
 
 function dropGroup(state, id) {
   const placement = locate(state, 'group', id),
@@ -112,7 +117,8 @@ export const deleteObjects = defineOp({
   },
   run(ctx, { refs: wanted, evenIfReferenced = false }) {
     const asked = resolveRefs(ctx.state, wanted),
-      found = withEmptiedGroups(ctx.state, asked);
+      some = withEmptiedGroups(ctx.state, asked),
+      found = [...some, ...withThem(ctx.state, some)];
     const zonesOfTargets = found
       .filter((r) => r.kind === 'target')
       .map((r) => ctx.state.meta.targets.find((t) => t.id === r.id).zoneId)

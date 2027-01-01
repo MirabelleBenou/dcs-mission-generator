@@ -18,6 +18,7 @@ PARTS = ['''
     map/test_way.py
     panels/test_bare_maps.py panels/test_decks.py panels/test_deck_plan.py
     panels/test_finds.py
+    panels/test_life_decks.py
     panels/test_looks.py
     panels/test_mission_tabs.py
     panels/test_search.py
@@ -58,6 +59,7 @@ PARTS = ['''
     map/test_air_support.py map/test_folded.py
     map/test_in_the_way.py
     panels/test_about.py
+    panels/test_life.py
     panels/test_briefing.py
     panels/test_drawing_and_list.py
     panels/test_dress.py
@@ -69,6 +71,7 @@ PARTS = ['''
     panels/test_several_panel.py
     panels/test_together.py
     panels/test_transport.py
+    panels/test_transport_drawn.py
     panels/test_triggers.py
     panels/test_weather.py
     panels/test_whole_way.py

@@ -4,7 +4,7 @@ import { check } from '../../../src/core/checks.js';
 import { groupById, zones } from '../../../src/core/views.js';
 import { scriptProblems, sentenceProblems, sentencesNaming } from '../../../src/core/triggers/check.js';
 import { smallStore, tables } from '../core/helpers.js';
-import { CONVOY, EXAMPLES, HAWK, RESERVE, TARGET, storeWithTriggers } from './helpers.js';
+import { CONVOY, EXAMPLES, HAWK, RESERVE, TARGET, storeWithTriggers, withTroops } from './helpers.js';
 
 const group = (id) => ({ kind: 'group', id });
 const codesOf = (problems) => problems.map(({ params }) => params.code);
@@ -176,4 +176,20 @@ test('what the core answers takes our sentences into account', async () => {
   assert.ok(warnings.some(({ code }) => code === 'SENTENCE_NAMES_IT'));
   const seen = check(store.state, { terrain: null, tables }).find(({ code }) => code === 'TRIGGER_TO_SEE');
   assert.deepEqual([seen.ok, seen.severity, seen.params.found[0].code], [false, 'warning', 'REFERENCE_GONE']);
+});
+
+test('men whose arrival is counted: nobody brings them, they are put down elsewhere, or they are there already', async () => {
+  const { store, does } = withTroops(await storeWithTriggers([])),
+    FIRST = 15,
+    { to } = EXAMPLES.troopsArrived;
+  const { sentenceId } = does('add_trigger', { recipe: 'troopsArrived', values: { troops: [FIRST], to } }),
+    codes = () => codesOf(sentenceProblems({ state: store.state, tables }));
+  assert.deepEqual(codes(), ['NOBODY_BRINGS_THEM']);
+  does('carry_troops', { groupIds: [FIRST], flight: { type: 'UH-1H', count: 1, player: false }, to });
+  assert.deepEqual(codes(), []);
+  does('set_trigger', { sentenceId, values: { to: { x: to.x + 3000, y: to.y } } });
+  assert.deepEqual(codes(), ['ARRIVES_ELSEWHERE']);
+  const { x, y } = groupById(store.state, FIRST);
+  does('set_trigger', { sentenceId, values: { to: { x, y } } });
+  assert.deepEqual(codes(), ['ALREADY_THERE']);
 });

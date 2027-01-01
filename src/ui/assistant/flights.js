@@ -1,6 +1,6 @@
 /** The flights of an order, as somebody says them: « F-16 », « helicopters », « from Hama », « covers the first one ». No DOM. */
 import { isFlyable } from '../../core/fitness.js';
-import { FLIGHT_ROLES } from '../../core/roles.js';
+import { CARRIES, TEAM_ROLES } from '../../core/roles.js';
 import { Refusal } from '../../core/refusal.js';
 import { fields } from '../../core/ops/define.js';
 import { t } from '../i18n.js';
@@ -17,7 +17,7 @@ export const flightSchema = ({ flotillas }) => fields({
   'aircraft?': { type: 'string', minLength: 1 },
   'count?': { type: 'integer', minimum: 1, maximum: 4 },
   'crew?': { enum: ['players', 'ai'] },
-  'role?': { enum: FLIGHT_ROLES },
+  'role?': { enum: TEAM_ROLES },
   'from?': { type: 'string', minLength: 1 },
   'ship?': { enum: flotillas.templates.map(({ id }) => id) },
   'serves?': { type: 'integer', minimum: 0 },
@@ -72,7 +72,7 @@ function aircraftFor(wanted, role, isAi, setting, env) {
   const sort = SORTS.find((one) => wanted?.toLowerCase().replace(/s$/, '') === one);
   if (!wanted && !isAi) return { type: null };
   if (wanted && !sort) return { type: aircraftNamed(wanted, { year: setting.year, side: setting.side, isAi }, env) };
-  const type = castOfSort(sort ?? 'plane', role, setting, env.tables);
+  const type = castOfSort(sort ?? (role === CARRIES ? 'helicopter' : 'plane'), role, setting, env.tables);
   if (type) return { type, isCast: true };
   throw new Refusal('NOBODY_HAS_ONE', { aircraft: wanted ?? 'plane', side: setting.side, year: setting.year });
 }

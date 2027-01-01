@@ -1,6 +1,6 @@
 /** A plane and the tanker of its side: the way out when a flight goes beyond its fuel, and the box that sends one by the tanker. */
 import { castTankers, fitOf, isRefuelled } from '../../core/refuelling.js';
-import { bestTanker, refuelIndex, tankerOf } from '../../core/refuel-point.js';
+import { bestTanker, isMetThere, refuelIndex, tankerOf } from '../../core/refuel-point.js';
 import { calledAs, supportKind, supports, typesNearest } from '../../core/support.js';
 import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
@@ -66,6 +66,10 @@ export function fuelAtCheck(app, { why }, groupId) {
     onclick: () => act(app, 'set_refuelling', { groupId, tankerId: best.tanker.id }, 'op.refuel') }, t('route.refuel')) } : none;
 }
 
+/** Is the tanker there as the flight comes, or how much later than its hours will it be? */
+const metText = ({ store: { state }, terrain }, group) => (
+  t(isMetThere({ state, terrain }, group) ? 'route.refuel.met' : 'route.refuel.chased'));
+
 /** The box in the route of a plane that a tanker of its side serves; out of it, the button that adds one to a flight that lacks fuel. */
 export function refuelPart(app, group, generator) {
   const { state } = app.store, tables = loadTables(), { id: groupId, side, units: [{ type } = {}] } = group;
@@ -76,7 +80,7 @@ export function refuelPart(app, group, generator) {
     return isShort && canAdd(state, side, type) ? [addButton(generator)] : [];
   }
   const tanker = isOn ? tankerOf(state, group) : best.tanker;
-  const text = !tanker ? t('route.refuel.gone') : isOn ? t('route.refuel.on', { tanker: calledAs(tanker) })
+  const text = !tanker ? t('route.refuel.gone') : isOn ? [t('route.refuel.on', { tanker: calledAs(tanker) }), metText(app, group)].join(' ')
     : t('route.refuel.off', { tanker: calledAs(tanker), length: distanceText(best.detourM) });
   return [tick({ label: t('route.refuel'), name: 'route.refuel', value: isOn, onChange: on => act(app, 'set_refuelling',
     { groupId, tankerId: on ? tanker.id : null }, 'op.refuel') || app.show(app.panel) }), note(text)];

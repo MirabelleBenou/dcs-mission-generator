@@ -1,6 +1,7 @@
 /** What is in the mission: by role for what was put here, by side and by kind for what came with the file. */
 import { distance } from '../../core/geo.js';
 import { loadTables } from '../../core/tables.js';
+import { isLife } from '../../core/life.js';
 import { inRanks, teamOf } from '../../core/team.js';
 import { standsFor } from '../../core/triggers/arrivals.js';
 import { clock, groups } from '../../core/views.js';
@@ -32,6 +33,7 @@ import { farNotice, isPad, stillTooFar } from './far.js';
 import { fuelHelp, fuelTold } from './fuel.js';
 import { drawnText, reasonsNow, whyList } from '../why.js';
 import { levelRow, levelSummary } from './level.js';
+import { lifePart } from './life.js';
 import { timelineSection } from './timeline.js';
 import { asFlown, toldBy, wayThere, whereMet } from '../way_there.js';
 
@@ -51,8 +53,10 @@ export const fromFile = group => !group.meta?.source;
  *   `search` and `unfolded`, the keys of the sets that show their pieces, are kept from one drawing to the next
  */
 export function missionList(app, { search, unfolded, generator, onClose }) {
-  const { state } = app.store, all = groups(state), objective = objectiveOf(state), story = toldBy(state, all);
+  const { state } = app.store, all = groups(state).filter(group => !isLife(group));
+  const objective = objectiveOf(state), story = toldBy(state, all);
   const theirs = all.filter(fromFile), met = whereMet(state, all, story), way = wayThere(state, all, met);
+  const life = lifePart(app, { unfolded, redraw: () => app.show('mission') });
   const checks = checksOf(app), far = stillTooFar(state, () => checks), isEmpty = !all.length && !state.meta.targets.length;
   return el('div', { class: 'mg-list' },
     heading(app, { all, theirs, objective, onClose }),
@@ -60,11 +64,13 @@ export function missionList(app, { search, unfolded, generator, onClose }) {
     state.archive && strangeThings(app.store),
     all.length > 0 && facts(state, all, way),
     isEmpty && firstSteps(app),
+    !state.meta.generator && life,
     timelineSection(app),
     far && farNotice(state, far, generator),
     !isEmpty && checksSection(app, checks),
     state.meta.generator && drawSection(app, { story, way, far }, generator),
-    ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator })));
+    // what the draw says of itself comes before: the life is then under the head of the list, which stays high
+    ...(isEmpty ? [] : allGroups(app, { search, unfolded, met, generator, life: state.meta.generator && life })));
 }
 
 /** An empty map: three things to put on it, each with its tool in hand. */
@@ -81,15 +87,16 @@ const firstSteps = app => el('div', { class: 'mg-cards' }, ...FIRST.map(({ id, i
  * a touch on a line adds its groups or takes them out.
  * @param {import('../app.js').App} app
  * @param {{ search: { text: string }, unfolded: Set<string>, met?: Object | null, generator?: Object }} options  `search` and `unfolded`
- *   are kept from one drawing to the next; `met`: see whereMet()
+ *   are kept from one drawing to the next; `met`: see whereMet(); `life`: what goes under the head
  */
-export function allGroups(app, { search, unfolded, met, generator }) {
-  const { state } = app.store, all = groups(state), ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
+export function allGroups(app, { search, unfolded, met, generator, life }) {
+  const { state } = app.store, all = groups(state).filter(group => !isLife(group));
+  const ours = all.filter(group => !fromFile(group)), theirs = all.filter(fromFile);
   const context = { objective: met === undefined ? whereMet(state, all) : met, unfolded, redraw: () => app.show('mission'),
     several: isSeveral(app.session) };
   const row = group => groupRow(app, group, context);
   const unposed = generator ? unposedRows(app, generator) : [];
-  return [all.length > 1 && listHead(app, all), flights(app, ours, theirs, row, unposed), ...ROLES.map(role => rolePart(app,
+  return [all.length > 1 && listHead(app, all), life, flights(app, ours, theirs, row, unposed), ...ROLES.map(role => rolePart(app,
     role, ours, context)),
     theirs.length > 0 && filePart(app, theirs, search, row)].filter(Boolean);
 }
@@ -131,12 +138,16 @@ function heading(app, { all, theirs, objective, onClose }) {
   const file = theirs.length > 0 && [t('list.read', { n: theirs.length }), touched ? t('list.touched', { n: touched })
     : t('list.untouched')];
   const toCarry = app.store.run('list_triggers', {}).sentences.filter(({ recipe }) => CARRYING.includes(recipe)).length;
-  const about = file ? file.join(' ') : !all.length ? t('mission.empty') : objective ? t('list.objective', { objective: objective.title })
-    : toCarry ? t('list.toCarry', { n: toCarry }) : t('list.noObjective');
+  const about = file ? file.join(' ') : !all.length ? t('mission.empty')
+    : objective ? t(isLift(app.store.state) ? 'list.drop' : 'list.objective', { objective: objective.title })
+      : toCarry ? t('list.toCarry', { n: toCarry }) : t('list.noObjective');
   return el('header', { class: 'mg-heading' },
     el('div', {}, el('h2', { tabindex: -1 }, titleOf(app) || t('mission.unnamed')), el('p', {}, about)),
     button({ label: t('mission.close'), quiet: true, onClick: onClose }));
 }
+
+/** What was drawn carries men: they are put down where the objective of another mission would be. */
+const isLift = ({ meta: { generator } }) => generator?.summary?.genre === 'transport';
 
 /** The sentences that give the crews something to do, without an objective. */
 const CARRYING = ['troopsCarried', 'loadDelivered'];
@@ -157,6 +168,7 @@ function outcome({ store: { state }, work: { intel } }, story) {
   const hour = seconds => hourText(startS + seconds), told = seconds => hour(toldHour(story, seconds, { startS, intel }));
   const flown = startUpMin ? (summary.flights ?? []).flatMap(({ overS }) => overS ?? []) : [];
   const over = flown.length ? hour(summary.package?.atS ?? Math.min(...flown)) : '';
+  if (genre === 'transport') return carriedOutcome(summary, { story, hour, over });
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: told(end.atS) } : {})];
@@ -165,6 +177,16 @@ function outcome({ store: { state }, work: { intel } }, story) {
   if (genre === 'airDefence' && over) said.push(t('hours.airDefence', { over }));
   if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
   return notice({ title: t('success.title'), text: said.join(' ') });
+}
+
+/** The same for men who are taken somewhere: how many groups have to be there, by what hour, and what may come after it. */
+function carriedOutcome({ lift }, { story: { byS, lateS }, hour, over }) {
+  const { loads = [] } = lift ?? {}, sum = field => loads.reduce((total, load) => total + load[field], 0), all = sum('groups');
+  const enough = sum('enough'), trips = Math.max(1, ...loads.map(load => load.trips));
+  const key = all === 1 ? '.single' : enough === all ? '.all' : '';
+  const said = [t(`success.transport${key}`, { enough, all, hour: hour(byS) }), over && t('hours.transport', { over }),
+    trips > 1 && t('hours.transport.trips', { trips }), lateS && t('hours.transport.late', { hour: hour(lateS) })];
+  return el('div', {}, notice({ title: t('success.title'), text: said.filter(Boolean).join(' ') }), note(t('genre.transport.untried')));
 }
 
 /** What the draw says of the mission and that is nothing missing: a note, not a warning. */
@@ -249,7 +271,7 @@ function facts(state, groupsThere, way) {
     const seats = players.reduce((sum, group) => sum + group.players, 0);
     return factsRow([[number(all.length), t('list.groups', { n: all.length })], [number(seats), t('list.seats', { n: seats })], last]);
   }
-  return factsRow([[distanceText(way.distanceM), t('list.toObjective')],
+  return factsRow([[distanceText(way.distanceM), t(isLift(state) ? 'list.toDrop' : 'list.toObjective')],
     [way.minutes === null ? '–' : `${way.minutes} min`, t(way.isZone ? 'list.zoneTime' : 'list.flightTime')], last]);
 }
 
@@ -289,9 +311,15 @@ const inFlights = group => isFlight(group) && (group.players > 0 || isAiOfDraw(g
 const isAiOfDraw = group => isFlight(group) && !group.players && group.meta?.role === 'flight';
 
 const roleOf = ({ meta }) => (ROLES.includes(meta?.role) ? meta.role : 'placed');
-/** The group whose part a group is listed in: the helicopter that the draw put beside a ship goes with the ship. */
-const listedWith = (state, group) => (group.meta?.rescueOf && group.meta.touched === false
-  ? groups(state).find(({ units }) => units.some(({ id }) => id === group.meta.rescueOf)) ?? group : group);
+/**
+ * The group whose part a group is listed in: the helicopter that the draw put beside a ship goes with the ship, and men who get off with
+ * those who climbed aboard.
+ */
+function listedWith(state, group) {
+  const { rescueOf, touched } = group.meta ?? {}, source = standsFor(group);
+  if (source) return groups(state).find(({ name }) => name === source) ?? group;
+  return (rescueOf && touched === false && groups(state).find(({ units }) => units.some(({ id }) => id === rescueOf))) || group;
+}
 const targetRole = ({ meta }, { id }) => (meta.objective?.target === id ? 'objective' : 'placed');
 
 /** A kind of group: its name, all of them at one touch, and the padlock of them all. */

@@ -341,3 +341,14 @@ test('who can lift a load is told by what each can still take, and what nobody k
   assert.deepEqual(lifts(500), [[false, null, false], [true, 5000, true]]);
   assert.deepEqual(lifts(5500), [[false, null, false], [true, 5000, false]]);
 });
+
+test('set_unit refuses a type without a cabin as set_flight_type does, and neither holds a flight that already has one', async () => {
+  const { does, refuses, store } = await placed();
+  const flight = does('add_flight', { ...BLUE, type: 'UH-1H', count: 1, player: false, start: 'groundCold', pos: at(21500, 10000) });
+  const [{ id: unitId }] = groupById(store.state, flight.groupId).units;
+  does('carry_troops', { groupIds: [FIRST], flightId: flight.groupId, to: DROP });
+  assert.equal(refuses('set_unit', { unitId, type: 'Ka-50' }, 'NO_CABIN').type, 'Ka-50');
+  store.replace(withAircraft(store.state, flight.groupId, 'SA342L'), 'opened');
+  does('set_unit', { unitId, type: 'Ka-50' });
+  does('set_flight_type', { groupId: flight.groupId, type: 'SA342L' });
+});

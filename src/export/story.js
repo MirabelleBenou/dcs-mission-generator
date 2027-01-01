@@ -2,19 +2,23 @@
  * What the last draw says of the mission, as long as it is still true: who marches on whom, where a column goes, who flies first. Somebody
  * may have moved a group or changed a route since; the briefing then says what it sees in the mission, and nothing of this.
  *
- * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence', place: { x: number, y: number } | null,
+ * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence' | 'transport', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
- *   holdsMin: number | null, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
- *   stops: boolean, waves: { ids: number[], afterS: number }[], startUpMin: number | null }} Story  `place`: where the players find the
- *   objective, when it is on its way; `atS`: the first shots, or the hour of the column at that place, in seconds from the start of the
- *   mission; `waves`: the flights that do not go over the objective together, the first ones first; `stops`: the column has reached the end
- *   of its way, at that hour, before the players can stop it: it is to be destroyed there, and nobody is told that it must not reach it
+ *   isUrgent: boolean, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
+ *   byS?: number, lateS?: number | null, stops: boolean, waves: { ids: number[], afterS: number }[],
+ *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
+ *   the hour of the column at that place, in seconds from the start of the mission; `waves`: the flights that do not go over the objective
+ *   together, the first ones first; `stops`: the column has reached the end of its way, at that hour, before the players can stop it: it
+ *   is to be destroyed there, and nobody is told that it must not reach it; of a transport, `place` is where the men get off, `byS` the
+ *   hour by which they have to, `lateS` that of the patrol that comes after it
  */
 import { distance } from '../core/geo.js';
 
 const SAME_PLACE_M = 400;
 const SAME_HOUR_S = 60;
-const GENRES = ['strike', 'support', 'interdiction', 'airDefence'];
+const GENRES = ['strike', 'support', 'interdiction', 'airDefence', 'transport'];
+/** Who holds the place where men get off stands that close to it. */
+const HOLDS_WITHIN_M = 2000;
 
 /** The hour of a column is an estimate: it is told to five minutes, unless everything is told as it is. */
 const HOUR_STEP_S = 60,
@@ -69,10 +73,17 @@ function isSomethingThere({ meta }, all, side) {
     && g.units.some((unit) => distance(unit, aim) <= reachM));
 }
 
-const NOTHING = { place: null, friends: null, stance: null, atS: null, holdsMin: null, end: null, signal: null, stops: false };
+const NOTHING = { place: null, friends: null, stance: null, atS: null, isUrgent: false, end: null, signal: null, stops: false };
 
 const TOLD = {
   strike: () => ({}),
+  transport({ lift }, group, all, side) {
+    // it is told from the side that the men are of
+    if (!group || group.side !== side || !isPlace(lift?.drop) || !Number.isFinite(lift.byS)) return null;
+    if (distance(group, lift.drop) > HOLDS_WITHIN_M) return null;
+    const isComing = all.some((g) => g.meta?.slot === 'late' && !g.dead && g.route.length > 1);
+    return { place: { x: lift.drop.x, y: lift.drop.y }, byS: lift.byS, lateS: isComing && Number.isFinite(lift.lateS) ? lift.lateS : null };
+  },
   airDefence: () => ({}),
   support(summary, group, all, side) {
     const { contact, objective, start } = summary,
@@ -84,7 +95,7 @@ const TOLD = {
       friends,
       stance: contact.stance === 'advances' ? 'advances' : 'holds',
       atS: Number.isFinite(contact.atS) ? contact.atS : null,
-      holdsMin: Number.isFinite(contact.holdsMin) ? contact.holdsMin : null,
+      isUrgent: true,
       signal: signalOf(summary),
     };
   },
@@ -97,7 +108,7 @@ const TOLD = {
 };
 
 function signalOf({ signals }) {
-  const [signal] = Array.isArray(signals) ? signals : [];
+  const signal = Array.isArray(signals) ? signals.find((one) => one?.menuText) : undefined;
   return typeof signal?.menuText === 'string' && ['green', 'red'].includes(signal.colour) ? signal : null;
 }
 

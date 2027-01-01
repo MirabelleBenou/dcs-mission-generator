@@ -319,6 +319,38 @@ function tent(shape, { sizeM: [length, width, height] }) {
   shape.block(SIDE_LIGHT, upTo(length / 2 + 0.2), [height * 0.5, height], width / 2 + 0.2, { sides: width * 0.42 });
 }
 
+function cone(shape, { sizeM: [length, , height] }) {
+  shape.block(RUBBER, upTo(length / 2), [0, 0.05], length / 2);
+  shape.post(SAND, 0, 0, [0.05, height], [length * 0.36, length * 0.08], { sides: 8 });
+  shape.post(WHITE, 0, 0, [height * 0.45, height * 0.62], [length * 0.27, length * 0.22], { sides: 8, open: true });
+}
+
+/** Steps on two wheels, that lean on an aircraft. */
+function ladder(shape, { sizeM: [length, width, height] }) {
+  for (const side of [width / 2, -width / 2]) {
+    shape.bars(SAND, [-length / 2, 0, side], [length / 2, height, side], [0.05], { sides: 4 });
+    shape.bars(SAND, [length * 0.4, 0, side], [length * 0.4, height * 0.9, side], [0.04], { sides: 4 });
+  }
+  for (const at of [0.2, 0.45, 0.7, 0.95]) {
+    shape.block(METAL, upTo(0.14).map((value) => value + length * (at - 0.5)), [height * at - 0.05, height * at], width / 2);
+  }
+}
+
+/** A cart with its motor and a mast that holds two lamps. */
+function lamp(shape, { sizeM: [length, width, height] }) {
+  shape.block(SAND, upTo(length * 0.4), [0.45, height * 0.5], width * 0.42);
+  for (const ahead of [0.25, -0.25]) {
+    shape.bars(RUBBER, [ahead * length, 0.28, width / 2 - 0.2], [ahead * length, 0.28, width / 2], [0.28], { sides: 8 });
+  }
+  shape.post(METAL, -length * 0.3, 0, [height * 0.5, height], [0.05, 0.05], { sides: 4 });
+  shape.block(WHITE, upTo(0.1).map((value) => value - length * 0.3), [height * 0.92, height], width * 0.4);
+}
+
+function sock(shape, { sizeM: [length, , height] }) {
+  shape.post(WHITE, 0, 0, [0, height], [0.09, 0.06], { sides: 6 });
+  shape.bar(SAND, [0, height - 0.3, 0], [-length, height - 0.9, 0], [0.45, 0.2], { sides: 8, open: true });
+}
+
 function bunker(shape, { sizeM: [length, width, height] }) {
   shape.block(SAND, upTo(length / 2), [0, height], width / 2, { front: 0.5, back: 0.5, sides: 0.5 });
   shape.block(SIDE, upTo(length * 0.32), [height, height + 0.35], width * 0.32, { front: 0.2, back: 0.2, sides: 0.2 });
@@ -384,4 +416,4 @@ function flatTop(shape, { sizeM: [length, width, height] }) {
 }
 
 export const GROUND_MODELS = { tank, carrier, truck, car, howitzer, rockets, launcher, turret, tubes, radar, gun, tube, soldier, building,
-  works, container, tent, bunker, reservoir, dump, pad, mast, ship, flatTop };
+  works, container, tent, cone, ladder, lamp, sock, bunker, reservoir, dump, pad, mast, ship, flatTop };

@@ -3,7 +3,8 @@
  * from data/tables/pylons.json.
  *
  * @typedef {{ id: string, roles: string[], from: number, name: { fr: string, en: string }, pylons: Record<string, string>,
- *   fuelShare?: number, origin: 'ours' | 'mission' }} Loadout  `pylons`: the CLSID of the weapon by station; `from`: the first year
+ *   fuelShare?: number, origin: 'ours' | 'mission', notAboard?: { weapon: string, type: string } }} Loadout  `pylons`: the CLSID of the
+ *   weapon by station; `from`: the first year; `notAboard`: what it has on paper, and that DCS did not count aboard when we tried it
  */
 import { roleOf, taskOf } from './tasks.js';
 import { typeInfo } from './tables.js';
@@ -41,14 +42,16 @@ export const loadoutsFor = (tables, type, role) => (WEAPONS_OF_ROLE[role] ? forR
 const inYear = (loadouts, year) => loadouts.filter(({ from }) => from <= year);
 
 /**
- * What a type takes for a role in a year: the newest that was there already, else the oldest. Nothing for a role or a type that carries no
- * weapon; null when we have none to give, which has to be said.
+ * What a type takes for a role in a year: the newest that was there already, else the oldest; one whose weapon DCS did not count aboard
+ * comes after any other of the year. Nothing for a role or a type that carries no weapon; null when we have none to give, which has to be
+ * said.
  * @returns {Loadout | null}
  */
 export function defaultLoadout(tables, type, role, year) {
   if (!WEAPONS_OF_ROLE[role] || tables.loadouts.unarmed.includes(type)) return UNARMED;
   const byAge = [...forRole(tables, type, role, year)].sort((a, b) => a.from - b.from);
-  return inYear(byAge, year).at(-1) ?? byAge[0] ?? null;
+  const there = inYear(byAge, year);
+  return there.findLast(({ notAboard }) => !notAboard) ?? there.at(-1) ?? byAge[0] ?? null;
 }
 
 /**

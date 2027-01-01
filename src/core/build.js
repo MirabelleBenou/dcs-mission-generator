@@ -39,6 +39,12 @@ export function vehicleGroup({ id, name, units, action = 'Off Road', orders, lat
   };
 }
 
+/** How the DCS editor writes a truck or a man put as a static: without a shape, for it knows them by their type. Read in real missions. */
+const LOOK_OF_VEHICLES = Object.freeze({
+  truck: Object.freeze({ category: 'Unarmed', rate: 5 }),
+  infantry: Object.freeze({ category: 'Infantry', rate: 1 }),
+});
+
 /**
  * What DCS must know of a static to draw it, or UNKNOWN_SHAPE: without its shape the mission does not load.
  * @param {import('./looks.js').Look} [look]  what the mission that it comes from says of it, for a type that our tables do not know
@@ -52,6 +58,8 @@ export function staticLook(tables, type, look) {
   }
   if (typeInfo(tables, 'plane', type)) return { category: 'Planes', rate: 100 };
   if (typeInfo(tables, 'helicopter', type)) return { category: 'Helicopters', rate: 100 };
+  const drives = LOOK_OF_VEHICLES[typeInfo(tables, 'vehicle', type)?.family];
+  if (drives && !look) return drives;
   if (look) return { ...look, ...padFields(look.category) };
   throw new Refusal('UNKNOWN_SHAPE', { type });
 }
@@ -60,10 +68,14 @@ function padFields(category) {
   return category === 'Heliports' ? { heliport_callsign_id: 1, heliport_modulation: 0, heliport_frequency: '127.5', tasks: {} } : {};
 }
 
-/** A static: a group of one. Scripts know it by the name of its unit. */
-export function staticGroup({ id, unitId, name, unitName, type, look, x, y, headingDeg, livery, dead = false }) {
+/**
+ * A static: a group of one. Scripts know it by the name of its unit. `deck`: it stands on a ship and goes with it, as the DCS editor ties
+ * it: `{ shipId, aheadM, rightM, turnDeg }`, from the point and the heading of the ship.
+ */
+export function staticGroup({ id, unitId, name, unitName, type, look, x, y, headingDeg, livery, dead = false, deck }) {
   const heading = radians(headingDeg),
-    point = { alt: 0, type: '', action: '', name: '', speed: 0, formation_template: '', x, y };
+    point = { alt: 0, type: '', action: '', name: '', speed: 0, formation_template: '', x, y, ...(deck && { linkUnit: deck.shipId }) };
+  const offsets = deck && { x: deck.aheadM, y: deck.rightM, angle: radians(deck.turnDeg) };
   return {
     groupId: id,
     name,
@@ -72,8 +84,9 @@ export function staticGroup({ id, unitId, name, unitName, type, look, x, y, head
     heading,
     dead,
     hidden: false,
+    ...(deck && { linkOffset: true }),
     route: { points: [point] },
-    units: [{ unitId, name: unitName, type, ...look, x, y, heading, ...(livery && { livery_id: livery }) }],
+    units: [{ unitId, name: unitName, type, ...look, x, y, heading, ...(livery && { livery_id: livery }), ...(offsets && { offsets }) }],
   };
 }
 

@@ -6,6 +6,7 @@ import { candidateBases, isInSession } from './bases.js';
 import { rangeOf } from '../core/budget.js';
 import { compared, friendsFacing, lineBetween } from './contact.js';
 import { driveOf, firstHour } from './drive.js';
+import { landingBeside } from './landing.js';
 import { SESSION } from '../core/limits.js';
 import { comesInMin } from '../core/session.js';
 import { runwayObjective } from './objective.js';
@@ -22,7 +23,7 @@ const LOOK_EVERY_S = 20;
 const STOPPABLE_S = 5 * 60;
 
 /** What a genre asks of a group that was there: `(world, random, objective, base) => objective`, with a `base` of its own; or a refusal. */
-const OF_GENRE = { support: givenContact, interdiction: givenMarch, airDefence: givenDefence };
+const OF_GENRE = { support: givenContact, interdiction: givenMarch, airDefence: givenDefence, transport: landingBeside };
 
 /** @returns {import('./objective.js').Scene|{ code: string, params?: object }} */
 export function givenScene(world, random) {
@@ -41,7 +42,11 @@ export function givenScene(world, random) {
 function givenGroup({ mission, order }, id) {
   const group = mission.group(id);
   if (!group) return { code: 'NOT_FOUND', params: { groupId: id } };
-  if (group.side === order.side) return { code: 'TARGET_FRIENDLY', params: { groupId: id } };
+  const isOurs = group.side === order.side;
+  // men are taken to troops of ours; everything else goes for the enemy
+  if (order.genre === 'transport') {
+    if (!isOurs || group.category !== 'vehicle') return { code: 'NOT_FOR_GENRE', params: { groupId: id } };
+  } else if (isOurs) return { code: 'TARGET_FRIENDLY', params: { groupId: id } };
   if (FLIES.includes(group.category)) return { code: 'OBJECTIVE_FLIES', params: { groupId: id } };
   const radiusM = Math.max(POINT_RADIUS_M, ...group.units.map((u) => distance(u, group)));
   return { x: group.x, y: group.y, radiusM, given: { groupId: id }, group, isNeutral: group.side !== 'blue' && group.side !== 'red' };
@@ -85,10 +90,12 @@ function givenContact(world, random, objective, base) {
     const isComing = distance(facing, facing.group) > 1;
     const advance = isComing ? { by: 'friends' } : fights.isMoving ? { by: 'enemy' } : null;
     const friends = { ...facing, line: lineBetween(world.terrain, fights, facing) };
-    return { ...place, isThere: true, friends, advance, strength: compared(world, facing.units, group.units, level) };
+    // two forces of an earlier draw that stay still wait for the players; those of the user have their own hour
+    const isOurs = world.mission.last.waits.some(({ waits }) => [group, facing.group].every(({ id }) => waits.includes(id)));
+    return { ...place, isThere: true, hasOwnHour: !isOurs, friends, advance, strength: compared(world, facing.units, group.units, level) };
   }
   const placed = friendsFacing(world, random, fights, base);
-  return placed ? { ...place, ...placed } : { code: 'NO_PLACE' };
+  return placed ? { ...place, hasOwnHour: fights.isMoving, ...placed } : { code: 'NO_PLACE' };
 }
 
 /**
@@ -97,7 +104,7 @@ function givenContact(world, random, objective, base) {
  */
 function givenMarch(world, random, objective) {
   const { group, given } = objective;
-  const drive = driveOf(world.terrain, group);
+  const drive = driveOf(world.terrain, group, world.tables);
   if (group.category !== 'vehicle' || !drive) return notForGenre(objective);
   const metAt = (meeting, base) => (
     { ...metOnTheWay({ radiusM: objective.radiusM, given, group, road: drive.points }, drive, meeting), base });
@@ -135,7 +142,7 @@ export function metOnTheWay(objective, { end }, { x, y, atS }) {
 
 /** The first hour at which the players can be where the group is; the end of its way when it gets there first. */
 function meetSoonest({ players }, drive, base) {
-  const comesS = (place) => comesInMin(players, base, place) * 60;
+  const pace = { ...players, startUpMin: players.leavingFrom(base) }, comesS = (place) => comesInMin(pace, base, place) * 60;
   const atS = Math.round(firstHour(drive, LOOK_EVERY_S, (hour) => comesS(drive.at(hour)) <= hour) ?? comesS(drive.end));
   return { ...drive.at(atS), atS };
 }

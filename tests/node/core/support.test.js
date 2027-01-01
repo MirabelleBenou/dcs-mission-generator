@@ -4,6 +4,7 @@ import test from 'node:test';
 import { check } from '../../../src/core/checks.js';
 import { distance } from '../../../src/core/geo.js';
 import { openMiz, saveMiz } from '../../../src/core/miz.js';
+import { isMetThere, refuelIndex } from '../../../src/core/refuel-point.js';
 import { clientsOf, fitOf, outOfReach, takesWith } from '../../../src/core/refuelling.js';
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { indicatedKt, supportOf, supportTypes, supports, trueKmh } from '../../../src/core/support.js';
@@ -296,4 +297,54 @@ test('a flight told to take fuel wants a tanker that suits it, and that it can s
   assert.deepEqual([slow.why, slow.knots, slow.low], ['slow', 200, 240]);
   box.does('set_flight_type', { groupId: id, type: 'F-5E-3' });
   assert.equal(box.found('NO_TANKER').params.found[0].why, 'never');
+});
+
+/** On the ground, with its engines to start: what it says of its hours leaves them out. */
+const { pos: _, ...COLD_VIPERS } = { ...VIPERS, start: 'parkingCold', airbaseId: terrain.airfields[0].id };
+/** Where a tanker is so long after it started: along its circuit and back beside it, with the turns that DCS was seen to make. */
+function sinceEnd(box, tankerId, seconds) {
+  const { circuit: { from, to, speedKmh } } = box.support(tankerId), [start] = groupById(box.state, tankerId).route;
+  const perS = speedKmh / 3.6, roundS = 2 * (distance(from, to) / perS + 123);
+  const s = seconds - start.etaS - distance(start, from) / perS;
+  return { s, atFrom: ((s % roundS) + roundS) % roundS, atTo: (((s - roundS / 2) % roundS) + roundS) % roundS, roundS };
+}
+
+test('the tanker passes the point of a flight as this one comes; the second one is told that it has to catch it', async () => {
+  const box = await aMission(), { groupId: tankerId } = box.puts(TANKER), [start] = groupById(box.state, tankerId).route;
+  const { touched } = groupById(box.state, tankerId).meta;
+  assert.equal(start.etaS, 0);
+  const viper = box.does('add_flight', VIPERS).groupId;
+  const { changed } = box.does('set_refuelling', { groupId: viper, tankerId });
+  assert.deepEqual(changed.map(({ id }) => id), [viper, tankerId]);
+  const isMet = (id) => isMetThere(box.ctx(), groupById(box.state, id));
+  const offOf = (id) => {
+    const flight = groupById(box.state, id), point = flight.route[refuelIndex(box.state, flight)];
+    const { s, atFrom, atTo, roundS } = sinceEnd(box, tankerId, point.etaS), off = distance(point, TANKER.from) < 3000 ? atFrom : atTo;
+    return { s, off: Math.min(off, roundS - off) };
+  };
+  const { s, off } = offOf(viper);
+  assert.ok(isMet(viper) && s >= -1 && off < 2, `${off} s apart`);
+  assert.equal(groupById(box.state, tankerId).meta.touched, touched, 'that does not take the tanker in hand');
+  const startS = groupById(box.state, tankerId).route[0].etaS;
+  const other = box.does('add_flight', { ...VIPERS, pos: at(0, 40000) }).groupId;
+  box.does('set_refuelling', { groupId: other, tankerId });
+  assert.equal(groupById(box.state, tankerId).route[0].etaS, startS, 'the tanker of the first one keeps its hour');
+  assert.ok(isMet(viper) && isMet(other) === offOf(other).off <= 90);
+  box.does('set_refuelling', { groupId: other, tankerId: null });
+  box.does('set_refuelling', { groupId: viper, tankerId: null });
+  assert.equal(groupById(box.state, tankerId).route[0].etaS, 0, 'without anybody to meet, it starts with the mission again');
+});
+
+test('a tanker that somebody gave an hour keeps it; the engines of a flight count in the hour at which it is there', async () => {
+  const box = await aMission(), { groupId: tankerId } = box.puts(TANKER);
+  const viper = box.does('add_flight', COLD_VIPERS).groupId;
+  box.does('set_refuelling', { groupId: viper, tankerId });
+  const flight = groupById(box.state, viper), index = refuelIndex(box.state, flight);
+  const { off, roundS } = (({ atFrom, atTo, roundS: round }) => ({ roundS: round,
+    off: distance(flight.route[index], TANKER.from) < 3000 ? atFrom : atTo }))(sinceEnd(box, tankerId, flight.route[index].etaS + 15 * 60));
+  assert.ok(Math.min(off, roundS - off) < 2, `${off} s apart`);
+  const own = await aMission(), { groupId: late } = own.puts(TANKER);
+  own.does('set_start', { groupId: late, start: 'air', startS: 777 });
+  own.does('set_refuelling', { groupId: own.does('add_flight', VIPERS).groupId, tankerId: late });
+  assert.equal(groupById(own.state, late).route[0].etaS, 777);
 });

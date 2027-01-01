@@ -1,4 +1,4 @@
-/** What a mission is for. The four genres go through the same stages; here is what each one asks of them. */
+/** What a mission is for. The five genres go through the same stages; here is what each one asks of them. */
 
 import { OBJECTIVE_KINDS } from './kinds.js';
 
@@ -18,6 +18,7 @@ import { OBJECTIVE_KINDS } from './kinds.js';
  * @property {boolean} [covered] when it is hard, another system covers the objective before the fill
  * @property {boolean} [askedFirst] what the players ticked, fighters and patrols, has its share of the budget before all this
  * @property {boolean} [guns] the guns are part of the site: when there are none, it is said
+ * @property {boolean} [second] false: no second objective, however many they are
  */
 
 /** @type {Record<string, Genre>} */
@@ -35,6 +36,11 @@ export const GENRES = {
   airDefence: {
     kinds: ['samSite', 'earlyWarning'], roles: ['sead', 'strike'], keepsHours: true, success: 'SILENCE_SITE',
     defends: { close: true, covered: true, guns: true, askedFirst: true },
+  },
+  transport: {
+    // the men are ours, and the place too: the enemy is beside the way
+    kinds: ['troops'], roles: ['transport'], keepsHours: true, success: 'DELIVER',
+    defends: { close: false, medium: false, convoy: false, second: false },
   },
 };
 

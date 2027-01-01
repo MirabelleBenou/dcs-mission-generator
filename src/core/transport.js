@@ -47,6 +47,11 @@ export function menRoom(tables, type, manKg = tables.transports.manKg) {
 /** As many men as are asked, but no more than the cabin of a type takes; all of them where it has none, or where nobody knows its room. */
 export const menFor = (tables, type, men) => Math.min(men, menRoom(tables, type) || men);
 
+/** Three men are a squad: the smallest cabin of DCS has room for them. */
+export const LEAST_SQUAD = 3;
+/** Is it one that takes a squad somewhere? What the generator offers « Transport » to. */
+export const takesSquad = (tables, type) => hasCabin(tables, type) === true && menFor(tables, type, LEAST_SQUAD) >= LEAST_SQUAD;
+
 // ---------------------------------------------------------------- the time that the AI takes
 
 /** From the point where it comes for them to its wheels on the ground. */

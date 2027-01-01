@@ -57,10 +57,10 @@ const FIELDS = {
   place: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   target: (app, options) => [thingList(app, options, placeOptions(app, options)), onTheMap(app, options)],
   metres: (app, options) => [options.blank.shownIn === 'm' ? inUnits(heightField(), options, 50) : inUnits(wayField(), options, 1)],
-  seconds(app, { label, name, value, set, blank: { shownIn, min, max } }) {
-    const size = shownIn === 's' ? 1 : MINUTE_S, shown = Math.round(value / size * 10) / 10;
+  seconds(app, { label, name, value = null, set, blank: { shownIn, min, max, optional } }) {
+    const size = shownIn === 's' ? 1 : MINUTE_S, shown = value === null ? null : Math.round(value / size * 10) / 10;
     return [numberField({ label, name, unit: shownIn, value: shown, step: shown >= 10 ? 5 : 1, min: Math.max(shownIn === 's' ? min : .1, 0),
-      max: Math.floor(max / size), onChange: typed => set(Math.max(min, Math.round(typed * size))) })];
+      max: Math.floor(max / size), optional, onChange: typed => set(typed === null ? null : Math.max(min, Math.round(typed * size))) })];
   },
   percent: (app, { label, name, value, set, blank: { min, max } }) =>
     [slider({ label, name, value, min, max, says: percent => `${percent} %`, onChange: set })],

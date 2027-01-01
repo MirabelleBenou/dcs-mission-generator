@@ -73,10 +73,10 @@ test('the hour that somebody gave to a flight is his: the others wait for it, or
   assert.ok(waited > 5, `${waited} waited for, ${left} not`);
 });
 
-test('a flight of players that was placed with an hour of its own: four genres, 60 and 90 minutes, and always a mission', () => {
-  const said = [];
+test('a flight of players that was placed with an hour of its own: every genre, 60 and 90 minutes, and always a mission', () => {
+  const said = [], typesFor = (genre) => (genre === 'transport' ? ['Mi-8MT'] : ['Mi-24P', 'F-4E-45MC']);
   const cases = Object.keys(GENRES).flatMap((genre) => [60, 90].flatMap((sessionMin) => [0, 10, 20, 40].flatMap((minutes) => (
-    ['Mi-24P', 'F-4E-45MC'].map((type) => ({ genre, sessionMin, minutes, type }))))));
+    typesFor(genre).map((type) => ({ genre, sessionMin, minutes, type }))))));
   for (const { genre, sessionMin, minutes, type } of cases) {
     const start = { op: 'add_flight', input: { side: 'blue', country: 'CJTF Blue', type, count: 2, player: true, start: 'parkingCold',
       airbaseId: MIDDLE.id, startS: minutes * MIN } };
@@ -87,7 +87,7 @@ test('a flight of players that was placed with an hour of its own: four genres, 
     assert.equal(opens(after, id), minutes * MIN);
     const own = result.refused.find((r) => r.code === 'OWN_HOUR');
     if (own) said.push([sessionMin, minutes, Boolean(own.params.fits)].join());
-    const over = byId(after, id).route.find((p) => p.name === 'OBJ');
+    const over = byId(after, id).route.find((p) => p.name === (genre === 'transport' ? 'DÉPOSE' : 'OBJ'));
     assert.ok(over.etaS > minutes * MIN);
   }
   assert.ok(said.includes('60,40,false') && !said.includes('60,40,true'), 'forty minutes of an hour leave no time: it is said');

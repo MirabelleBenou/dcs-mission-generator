@@ -4,15 +4,14 @@
  */
 import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
-import { WAY, isSentThere, startMinOf, unchanged } from './judge.js';
+import { WAY, isSentThere, startMinAt, unchanged } from './judge.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const heading = (a, b) => (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 360) % 360;
 const between = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 const MEDIUM_RANGE_M = 13000;
-/** What a tank, a carrier and a man on foot are worth against vehicles, twice over; and what an even force loses every minute. */
+/** What a tank, a carrier and a man on foot are worth against vehicles, twice over. */
 const WORTH = { tank: 20, carrier: 10, infantry: 2 };
-const LOSS_PER_MIN = 0.05;
 const CREW = { Average: 1, Good: 1.2, High: 1.4 };
 /** The eyes of a crew, and how wrong the heights of the map may be. */
 const [EYES_M, HEIGHT_DOUBT_M] = [3, 0];
@@ -35,12 +34,13 @@ export function judgeGenre({ before, after }, order, result, { terrain, tables }
   };
   if (noted.genre !== order.genre) say('G0 another genre is noted', null, noted.genre);
   checkSuccess(context);
-  if (order.genre !== 'strike') checkHours(context);
+  checkHours(context);
   ({ support: checkSupport, interdiction: checkInterdiction, airDefence: checkAirDefence }[order.genre] || (() => {}))(context);
   return wrong;
 }
 
-const SUCCESS = { strike: 'DESTROY_OBJECTIVE', support: 'FRIENDS_HOLD', interdiction: 'STOP_BEFORE', airDefence: 'SILENCE_SITE' };
+const SUCCESS = { strike: 'DESTROY_OBJECTIVE', support: 'FRIENDS_HOLD', interdiction: 'STOP_BEFORE', airDefence: 'SILENCE_SITE',
+  transport: 'DELIVER' };
 
 /** The mission says what it is won with, and that thing is in it. */
 function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, say }) {
@@ -50,7 +50,9 @@ function checkSuccess({ noted: { success }, byId, after, order, enemy, isAsked, 
   const target = after.meta.targets.find((t) => t.id === success.targetId);
   const group = byId(success.groupId);
   if (!target && !group) say('G1 nothing to win with');
-  if (group && group.side !== enemy && !isAsked) say('G1 not an enemy', group);
+  // men are taken to troops of ours, who hold the place
+  const wanted = order.genre === 'transport' ? order.side : enemy;
+  if (group && group.side !== wanted && !isAsked) say('G1 not of the side that it should be', group);
   const { objective } = after.meta;
   if (objective.group !== success.groupId || objective.target !== success.targetId) say('G1 not the objective of the mission');
 }
@@ -61,19 +63,20 @@ const legS = (a, b) => distance(a, b) / 1000 / b.speedKmh * 3600;
 const flightsOf = (drawn) => drawn.filter((g) => (g.players || g.meta?.role === 'flight') && !g.meta?.rescueOf);
 
 /** The hour of a flight over the objective, from the one that its first point is locked at; DCS leaves the engines out of any other. */
-function hourOver(g) {
+function hourOver(g, context) {
   const over = g.route.findIndex((p) => p.name === 'OBJ');
-  const from = g.route[1].etaS + (g.route[1].timeLocked ? 0 : startMinOf(g) * 60);
+  const from = g.route[1].etaS + (g.route[1].timeLocked ? 0 : startMinAt(g, context) * 60);
   return g.route.slice(2, over + 1).reduce((s, p, i) => s + legS(g.route[i + 1], p), from);
 }
 
 /**
- * Ten minutes to start the engines of a helicopter, fifteen for a plane, then the way to the first point, give or take the taxiways; and
- * over the objective before the session ends, or it is said.
+ * The engines, longer on a large airfield and shorter on a ship, fifteen minutes for a plane, then the way to the first point, give or take
+ * the taxiways; and over the objective before the session ends, or it is said.
  */
-function checkHours({ drawn, order, told, tables, result, say }) {
+function checkHours(context) {
+  const { drawn, order, told, tables, result, say } = context;
   flightsOf(drawn).forEach((g) => {
-    const { kmh } = WAY[g.category], startMin = startMinOf(g);
+    const { kmh } = WAY[g.category], startMin = startMinAt(g, context);
     const [start, first] = g.route;
     // whoever has an hour of his own, that the session does not hold, has none at his points, and it is said
     if (!first.timeLocked && result.refused.some((r) => r.code === 'OWN_HOUR' && r.params.name === g.name)) return;
@@ -81,9 +84,11 @@ function checkHours({ drawn, order, told, tables, result, say }) {
     const pace = kmh(tables.threatWeights.aircraft[g.units[0].type].cruiseKmh);
     const left = first.etaS - startMin * 60 - distance(start, first) / 1000 / pace * 3600;
     if (left < -60) say('G2 too early to be there', g, Math.round(left));
-    const overMin = Math.round(hourOver(g) / 60);
+    const overMin = Math.round(hourOver(g, context) / 60);
     const isSaid = told.has('TOO_FAR_FOR_SESSION') || told.has('TOO_SHORT_TOGETHER');
-    if (overMin > order.sessionMin - 10 && !isSaid) say('G2 over the objective too late', g, overMin);
+    // whoever strikes at an hour of his own waits for nobody, and nobody for him
+    const isHis = order.genre === 'strike' && start.etaS > 0;
+    if (overMin > order.sessionMin - 10 && !isSaid && !isHis) say('G2 over the objective too late', g, overMin);
   });
 }
 
@@ -101,15 +106,6 @@ const middleOf = (units) => ({
   x: units.reduce((sum, u) => sum + u.x, 0) / units.length, y: units.reduce((sum, u) => sum + u.y, 0) / units.length,
 });
 
-/** Minutes until a force is down to a quarter, when both lose in proportion to the other (the square law of Lanchester). */
-function holdsFor(own, foe) {
-  for (let t = 0; t <= 60; t += 0.25) {
-    const a = LOSS_PER_MIN * t;
-    if (own * Math.cosh(a) - foe * Math.sinh(a) <= own / 4) return t;
-  }
-  return 60;
-}
-
 /** By how much the ground stands above the line from one place to another, in metres. */
 function hillOn(terrain, [a, b]) {
   const steps = Math.ceil(distance(a, b) / 40);
@@ -125,14 +121,21 @@ function crossesSomething(terrain, a, b) {
     .some((p) => terrain.ground(p) === 'water' || terrain.roads.nearest(p, 150));
 }
 
-const RANGE_M = 3000;
+/** How far a gun goes, and the missiles that are fired standing still; BMP-2 did it at 3.96 km in DCS, and no M-2 ever did. */
+const GUN_M = { tank: 3000, carrier: 2500 };
+const MISSILES_M = [[/^(T-72B3|T-80UD|T-90|ZTZ96B|CHAP_T84|CHAP_T90)/, 5000], [/^(BMP-[23]$|T-72B$|T-80B$|CHAP_T64|ZBD04A)/, 4000],
+  [/^(M-2 |M1045|M1134|VAB_M)/, 3800], [/^(BMP-1|BMD-1|BRDM-2_m)/, 3000]];
+const gunOf = ({ units }, { vehicles: { types } }) => Math.max(0, ...units.map(({ type }) => GUN_M[types[type]?.family] ?? 0));
+const missileOf = ({ units }) => Math.max(0, ...units.map(({ type }) => MISSILES_M.find(([name]) => name.test(type))?.[1] ?? 0));
 
-/** What DCS makes of a speed that is written: the columns that it drove held nine tenths of theirs, and tanks across the fields eight. */
-const HELD = { road: 0.9, fields: 0.8 };
+/** What DCS makes of a speed that is written: on the roads of each map, and across the fields, where light armour holds nearly all. */
+const HELD = { road: { Syria: 0.95, GermanyCW: 0.85 }, usualRoad: 0.9, fields: 0.8, light: 0.95 };
+const isLight = ({ units }, { vehicles: { types } }) => units.every(({ type }) => types[type]?.family === 'carrier');
+const heldBy = (g, tables) => (isLight(g, tables) ? HELD.light : HELD.fields);
 
 /** Where the units of a group are, so many seconds after the start: straight on, whatever the ground. */
-function placesAt(g, atS) {
-  let left = atS * HELD.fields;
+function placesAt(g, atS, tables) {
+  let left = atS * heldBy(g, tables);
   for (let i = 1; i < g.route.length; i++) {
     const [a, b] = [g.route[i - 1], g.route[i]];
     const share = left / legS(a, b);
@@ -146,13 +149,33 @@ const moveBy = (g, x, y) => g.units.map((u) => ({ ...u, x: u.x + x - g.x, y: u.y
 const shareOfPairs = (ours, theirs, test) => ours.flatMap((a) => theirs.map((b) => Number(test(a, b))))
   .reduce((sum, one) => sum + one, 0) / (ours.length * theirs.length);
 
-/** The hour at which half of the vehicles, pair by pair, are in range of one another. */
-function fightFrom(foe, ours) {
-  const lastS = Math.max(0, ...[foe, ours].map((g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0))) / HELD.fields;
-  for (let s = 0; s < lastS; s += 10) {
-    if (shareOfPairs(placesAt(foe, s), placesAt(ours, s), (a, b) => distance(a, b) < RANGE_M) >= 0.5) return s;
-  }
+const apartOf = (ours, theirs) => Math.min(...ours.flatMap((a) => theirs.map((b) => distance(a, b))));
+
+/** How long the one that comes drives before it is in range: of the guns of either, or of the missiles of the one that stands. */
+function drivesFor(foe, ours, tables) {
+  const stands = [foe, ours].find((g) => g.route.length < 2) ?? ours;
+  const isLaunched = !stands.units.some(({ type }) => type === 'M-2 Bradley');
+  const rangeM = Math.max(gunOf(foe, tables), gunOf(ours, tables), isLaunched ? missileOf(stands) : 0);
+  const lengthS = (g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0) / heldBy(g, tables);
+  const lastS = Math.max(...[foe, ours].map(lengthS));
+  for (let s = 0; s < lastS; s += 10) if (apartOf(placesAt(foe, s, tables), placesAt(ours, s, tables)) < rangeM) return s;
   return lastS;
+}
+
+/** When a flight is first so near to a place, by the hours of its points. */
+function entersAt(g, place, distanceM, context) {
+  const over = g.route.findIndex((p) => p.name === 'OBJ');
+  let hourS = hourOver(g, context);
+  for (let i = over; i > 1; i--) hourS -= legS(g.route[i - 1], g.route[i]);
+  for (let i = 1; i < over; i++) {
+    const [a, b] = [g.route[i], g.route[i + 1]];
+    for (let k = 0; k < 100; k++) {
+      const at = { x: a.x + (b.x - a.x) * k / 100, y: a.y + (b.y - a.y) * k / 100 };
+      if (distance(at, place) < distanceM) return hourS + legS(a, b) * k / 100;
+    }
+    hourS += legS(a, b);
+  }
+  return hourS;
 }
 
 /** Nothing but open ground between two vehicles, for all but the first and the last hundred metres. */
@@ -165,8 +188,12 @@ function isInTheOpen(terrain, a, b) {
 /** With a gun of tank or a missile against tanks; the others hardly reach two kilometres. */
 const REACHES = /^(BMP|BMD|M-2 |M1045|M1134|VAB_M|BRDM-2_m)/;
 
-/** Two forces that see each other at 1.5 to 3 km over free ground, with something between them; ours is weaker and holds ten minutes. */
-function checkSupport({ all, drawn, byId, noted, order, after, terrain, tables, say, rangeOf, enemy, isAsked, told }) {
+/**
+ * Two forces that end face to face at 1.5 to 3 km over free ground, with something between them; ours is the weaker. Until the players are
+ * near, both sleep, out of range of any weapon of the other.
+ */
+function checkSupport(context) {
+  const { all, drawn, byId, noted, order, after, terrain, tables, say, rangeOf, enemy, isAsked, told } = context;
   const [foe, ours] = [byId(noted.success.groupId), byId(noted.success.friendsId)];
   if (!ours || ours.side !== order.side) { say('S1 nobody to help'); return; }
   const [theirPlaces, ourPlaces] = [foe, ours].map(atTheEnd);
@@ -193,21 +220,13 @@ function checkSupport({ all, drawn, byId, noted, order, after, terrain, tables, 
   }
   const [own, against] = [ours, foe].map((g) => worthOf(g, tables));
   if (!isAsked && (against / own < 1.02 || against / own > 1.9)) say('S4 not a stronger enemy', foe, (against / own).toFixed(2));
-  if (!isAsked && holdsFor(own, against) < 10) say('S5 gone before ten minutes', ours, holdsFor(own, against));
 
   const moves = [foe, ours].filter((g) => g.route.length > 1);
-  const firstShots = fightFrom(foe, ours);
-  const isTooNear = (g) => g.meta?.source === 'generated' && distance(g.route[0], g.route.at(-1)) < 2200;
-  if (moves.some(isTooNear)) say('S6 too close at the start', ours);
-  const arrivals = flightsOf(drawn).map(hourOver);
-  const first = Math.min(...arrivals);
-  // from a base that is too far for the session, the fight does not wait for the players, and they are told
-  const isMissed = !arrivals.length || isAsked || told.has('FRIENDS_GONE') || told.has('TOO_FAR_FOR_SESSION');
-  // who has no hour at his points comes when he can, and is told the one that he is expected at
-  if (!isMissed && ((first < firstShots + 240 && !told.has('OWN_HOUR')) || first > firstShots + 9 * 60)) {
-    say('S6 the players miss the fight', null, `${Math.round(firstShots / 60)} ${Math.round(first / 60)}`);
-  }
-  if (!isMissed && first > firstShots + holdsFor(own, against) * 60 + 90) say('S6 they come too late', ours);
+  const { sentences } = runOperation({ state: after, terrain: null, tables }, 'list_triggers', {});
+  const waits = sentences.filter((s) => s.recipe === 'fightWaits');
+  const isOfBoth = ({ values: { groupId, otherId } }) => [foe.id, ours.id].every((id) => [groupId, otherId].includes(id));
+  if (!isAsked && (waits.length !== 1 || !isOfBoth(waits[0]))) { say('S5 they do not wait for the players', ours, waits.length); return; }
+  if (!isAsked) checkWaiting(context, { foe, ours, moves, sentence: waits[0] });
 
   // who comes drives over nobody, and least of all over his own guns
   moves.filter((g) => drawn.includes(g)).forEach((g) => {
@@ -227,7 +246,6 @@ function checkSupport({ all, drawn, byId, noted, order, after, terrain, tables, 
     const ahead = distance(g, theirEnd) * Math.cos(between(heading(theirEnd, g), heading(theirEnd, ourEnd)) * Math.PI / 180);
     if (ahead > 600) say('S10 in front of its own line', g, Math.round(ahead));
   });
-  const { sentences } = runOperation({ state: after, terrain: null, tables }, 'list_triggers', {});
   const smokes = sentences.filter((s) => s.recipe === 'radioCommand' && [foe.id, ours.id].includes(s.values.at.id));
   if (smokes.length !== 1) { say('S8 smoke', null, smokes.length); return; }
   const marked = byId(smokes[0].values.at.id);
@@ -242,6 +260,26 @@ function checkSupport({ all, drawn, byId, noted, order, after, terrain, tables, 
   });
 }
 
+/** They sleep out of range; whoever comes wakes them on his way in, and is there as they open fire: neither long before nor after. */
+function checkWaiting(context, { foe, ours, moves, sentence }) {
+  const { all, drawn, byId, order, noted, tables, say, told } = context, { values: { groupId, flights, distanceM }, problems } = sentence;
+  problems.forEach(({ code }) => say('S5 something is said against it', ours, code));
+  const stands = byId(groupId), rangeM = Math.max(...[foe, ours].flatMap((g) => [gunOf(g, tables), missileOf(g)]));
+  if (stands.route.length > 1) say('S5 they wake around one that goes away', stands);
+  if (apartOf(foe.units, ours.units) < rangeM) say('S6 in range from the start', ours, Math.round(apartOf(foe.units, ours.units)));
+  if (moves.length !== 1) say('S6 one of the two comes to the other', ours, moves.length);
+  const flying = all.filter((g) => g.side === order.side && ['plane', 'helicopter'].includes(g.category) && !g.lateActivation);
+  flying.filter((g) => distance(g, stands) < distanceM).forEach((g) => say('S6 awake from the start', g));
+  const comes = flightsOf(drawn).filter((g) => g.route.some((p) => p.name === 'OBJ') && (!flights || flights.includes(g.id)));
+  if (!comes.length) return;
+  const wakesS = Math.min(...comes.map((g) => entersAt(g, stands, distanceM, context))), drivesS = drivesFor(foe, ours, tables);
+  const firstS = Math.min(...comes.map((g) => hourOver(g, context))), shotS = wakesS + drivesS;
+  if (Math.abs(shotS - noted.contact.atS) > 90) say('S6 another hour is told', ours, Math.round(shotS - noted.contact.atS));
+  if (drivesS < 150 || drivesS > 12 * 60) say('S6 no time, or too much', ours, Math.round(drivesS));
+  const lateS = shotS - firstS;
+  if ((lateS < -30 || lateS > 8 * 60) && !told.has('OWN_HOUR')) say('S6 the players miss the fight', null, Math.round(lateS));
+}
+
 function distanceToLeg(p, a, b) {
   const [dx, dy] = [b.x - a.x, b.y - a.y];
   const share = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
@@ -251,7 +289,8 @@ const distanceToWay = (p, points) => Math.min(...points.slice(1).map((q, i) => d
 
 /** The whole way of a group on the roads: { points, lengthM, hourAt(metres) }. */
 function roadOf(g, terrain) {
-  const legs = g.route.slice(1).map((p, i) => ({ path: terrain.roads.path(g.route[i], p), speedKmh: p.speedKmh * HELD.road }));
+  const held = HELD.road[terrain.theatre] ?? HELD.usualRoad;
+  const legs = g.route.slice(1).map((p, i) => ({ path: terrain.roads.path(g.route[i], p), speedKmh: p.speedKmh * held }));
   if (legs.some(({ path }) => !path)) return null;
   const at = (atS) => {
     let left = atS;
@@ -280,18 +319,19 @@ function along(points, metres) {
 }
 
 /** A column on the roads, met by the players, with time left before it is through; short range at most rolls with it. */
-function checkInterdiction({ all, drawn, byId, noted, order, terrain, tables, say, rangeOf, isAsked, enemy, told, refused }) {
+function checkInterdiction(context) {
+  const { all, drawn, byId, noted, order, terrain, tables, say, rangeOf, isAsked, enemy, told, refused } = context;
   const column = byId(noted.success.groupId);
   const { objective, end, base } = noted;
   const road = column.followsRoads && roadOf(column, terrain);
   if (column.route.length < 2 || (!road && !isAsked)) { say('I1 not on the road', column); return; }
   if (!road) return;
   flightsOf(drawn).forEach((g) => {
-    const metres = distance(road.at(hourOver(g)), objective);
+    const metres = distance(road.at(hourOver(g, context)), objective);
     if (metres > 3500 && !told.has('ROUTE_KEPT') && !told.has('COLUMN_PASSED')) say('I2 the players miss it', g, Math.round(metres));
   });
   // nobody is asked to stop what is there already, nor told that it is late when it is not
-  const comes = flightsOf(drawn).map(hourOver);
+  const comes = flightsOf(drawn).map((g) => hourOver(g, context));
   const leftMin = comes.length ? (road.lastS - Math.min(...comes)) / 60 : (road.lastS - noted.meeting.atS) / 60;
   const isToStop = noted.success.code === 'STOP_BEFORE';
   if (isToStop && leftMin < 3) say('I9 to be stopped, and there already', column, Math.round(leftMin));
@@ -360,7 +400,8 @@ function checkRoad({ all, drawn, column, terrain, tables, order, say, told }) {
 }
 
 /** A whole site, with its guns and its guard, that somebody can silence; whoever hunts radars goes first. */
-function checkAirDefence({ drawn, all, byId, noted, order, tables, terrain, say, rangeOf, enemy, isAsked, told, refused }) {
+function checkAirDefence(context) {
+  const { drawn, all, byId, noted, order, tables, terrain, say, rangeOf, enemy, isAsked, told, refused } = context;
   const site = byId(noted.success.groupId);
   const weights = tables.threatWeights;
   if (!rangeOf(site) && !site.units.some((u) => weights.units[u.type]?.radarM)) say('D1 neither missiles nor radar', site);
@@ -397,9 +438,11 @@ function checkAirDefence({ drawn, all, byId, noted, order, tables, terrain, say,
   if (canDoIt && told.has('NOBODY_HUNTS_RADARS')) say('D4 told for nothing');
   // the hours of a team are in `judge_joint.js`
   if (hunters.length && !noted.package) {
-    const last = Math.max(...hunters.map(hourOver));
+    const last = Math.max(...hunters.map((g) => hourOver(g, context)));
     flights.filter((g) => !hunters.includes(g)).forEach((g) => {
-      if (hourOver(g) < last + 5 * 60 - 5) say('D5 before the hunters are done', g, Math.round((hourOver(g) - last) / 60));
+      if (hourOver(g, context) < last + 5 * 60 - 5) {
+        say('D5 before the hunters are done', g, Math.round((hourOver(g, context) - last) / 60));
+      }
     });
   }
   flightsOf(drawn).filter((g) => g.category === 'helicopter' && !told.has('ROUTE_KEPT')).forEach((g) => {

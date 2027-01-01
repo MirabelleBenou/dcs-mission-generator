@@ -13,14 +13,90 @@ Between two releases, the page shows its build number at the foot of the panel �
 
 ## Unreleased
 
-**On a ship, the place is no longer chosen: it is expected.** Tried in DCS, the number of a place written in a mission chooses nothing on a
-deck: the aircraft of a sort, helicopters or planes, take the places in an order of the ship, in the order of the mission file, group after
-group. That order is not that of the numbers: on a Nimitz the fifth and sixth planes go to A20 and A19. The page shows a place as far as DCS
-was seen to fill the ship, and says past it that the place is not verified. So the plan
-of the deck is only read: it shows the expected place of each aircraft of the flight and names the other flights with theirs. The sheet, the
-map and the view in 3D put the aircraft on those places. The page says what was never tried (aircraft of several countries, a late start,
-players on a network), and when a file holds other numbers, which it keeps as they are. Airfields and pads are as before. A package for
-Mission Plan gives no place on a deck. Gone: the choice of a place on a ship and the warning on numbered places left.
+**Give life to the bases, in one touch.** « Give life », in the list of the mission, fills the bases that the players leave from: parked
+aircraft, ladders, tugs, cones and extinguishers around them, trucks, stores, tents and men. Another touch takes all of it away. It works
+on a mission that the page has drawn, on a `.miz` that you open and on an empty map, without any script. **None of it has been seen in DCS
+yet**: how many objects, and where they stand, is still to be confirmed in the game; the page says so.
+
+- **It does not get in the way**: nothing on the stands of the flights, nor within 25 m of an aircraft that leaves, nor on a runway, under
+  a shelter or in a building that the map knows. Where the map knows no building beside the stands, those for planes alone, which may be
+  in a hangar, are left alone. A stand stays free for each aircraft that lands, with four more where players come, and no more than half of the
+  rest is taken; half as many aircraft, far from the runway, where the AI lands. Everything is a static: nothing shoots, nothing sees,
+  nothing moves, and the draw, the threat and the briefing stay the same.
+- **Of its time and of its country**: the aircraft that the country flew that year, those of the players among them, two or three types in
+  clusters with gaps, and the trucks of its side.
+- **Light, normal or rich**, with the number of objects before you put them and what there was no room for. « Settings… » chooses the bases
+  (those of the players, the whole side, or those that you show on the map) and how many stands are kept free.
+- **A pad in the field** gets helicopters in the grass, tents, stores and a windsock around it, never on it. On an empty map, the page
+  offers a helicopter base to put.
+- On the map, one sign for each base from afar, each thing from close; an eye hides them. In the list, one line. A parked aircraft and what
+  stands around it move together. On the F10 map of DCS, nothing of it shows.
+- A new draw takes the life away, draws the same mission as without it, and puts it back. A flight that you put on one of its stands takes
+  the stand, and the page says it. What you moved or locked stays when it is drawn again.
+- The order of « Generate… » has it too, and the assistant: « put some life on the base ».
+- By hand, the same equipment is in the list of the buildings, and any static can stand on a parking stand.
+
+**The decks of the ships come alive too.** « Give life » has a box for them, and the sheet of a ship has « Give life to this deck »:
+parked aircraft of the ship, of its flights and of the year, tractors, a fire truck and the men of the deck beside the island. They are
+tied to the ship: they move and turn with it. Never seen in DCS yet.
+
+- **No flight is hindered.** Nothing of it is within twelve metres of a place where an aircraft of the mission is expected to leave or to
+  come back, more for a big one, nor on a lift, a catapult or the landing area.
+- Open today: every ship with a known deck that no flight uses; with helicopters aboard, the Tarawa and the Invincible. The Nimitz class,
+  the Forrestal, the two Kuznetsov and the others wait for a trial in DCS as soon as a flight uses them, and the page says so. Where
+  players may appear during the game, nothing is put. No men on the Nimitz class: the Supercarrier module has its own.
+- A flight that is added afterwards, a ship that is changed or taken away: what was in the way leaves the deck, and it is said.
+- **By hand**: « Put on the deck », on the sheet of a ship, opens the plan of its deck. Choose an aircraft, a tractor or a man: a touch on
+  a free place puts it; the others say whose way it would be in, or what it touches, and take it all the same if you insist. A new check
+  says it too. The plan of the deck of a flight shows what stands there.
+- In 3D, a ship whose deck is known has its true outline, with its island and its lifts.
+
+**A fifth kind of mission: « Transport ».** Squads wait, helicopters take them to troops of ours, before a given hour.
+
+- The draw chooses a pick-up 5 to 15 km from the base, or beside the airfield in an easy mission, and a drop-off on our side or just in front,
+  held by our troops. Each aircraft has 60 m of open ground, without a wood, a house, a road or a railway. Nothing that fires reaches either
+  place; the guns and the short missiles are beside the way, and the route goes round them. In a hard mission, a patrol gets there after the hour.
+- One squad for each aircraft, and never more men than it takes: eight at most, fewer when the flights are many or the aircraft is heavy. One
+  aircraft alone goes twice. The cabin is that of DCS: three men in a Ka-27, four in a SH-60B. Say how many aircraft will have a crew, and
+  the others go back for the rest: the session and the hour count it, with the time that the AI was seen to stay on the ground.
+- The crews land, wait and leave with their men by the trigger « Carry troops », and the AI by its own orders. Two groups: both have to be
+  there in time; from three on, three in four are enough.
+- The result and the briefing say who waits, where, how many, by what hour, and what may come after it. A training, a new draw of one group,
+  the notes of whoever runs the mission and the assistant know this kind of mission.
+- Other flights open the way, cover or look for the enemy. An order where nobody has a cabin says so, and offers a flight of the AI that has one.
+- **Played in DCS by the AI, not by players yet.** The exact slope and the power lines cannot be seen here: look at both places before you fly.
+
+**« Troops are in place »**, a new trigger sentence: it counts the squads that a flight of the AI has put down at a place, with a share that
+is enough, a time limit and a mark on the F10 map. A drawn transport has one for each flight of the AI.
+
+**« Carry troops » can have a time limit**, among its settings, with a text when it has passed. One end is told: in time, too late, or no longer
+possible. Men who get off no longer stand on a railway.
+
+**In a close support, somebody is left to save.** In DCS, twice out of twice, our three vehicles were gone or all but one a minute and a
+half after the first shot, before the pilots came.
+
+- **The two forces wait for the players**, out of range of each other, and neither fires nor moves until a flight is near, whatever the hour:
+  one that is late finds no graveyard, and one that is early does not wait over an empty field. From then on the time counts: the enemy is
+  in range some five minutes later, two minutes after the flights are over the objective.
+- How far apart they wait and fight depends on their weapons, and ours never go to those that reach further than theirs.
+- The briefing and the page promise no number of minutes any more: nobody knows how long ours hold.
+- « A fight waits for the players » is a new sentence of the triggers, for two ground forces that you placed. Nobody has seen it in DCS yet.
+
+**What DCS has shown since.**
+
+- **The hours of a strike count the engines**, and the point `SHIP` is where the ship will be at the hour that it says.
+- A cold start is longer on a large airfield (14 minutes) and shorter on a ship (6). With its engines running, a helicopter is in the air in a
+  minute, and a plane in three.
+- Columns are reckoned at the speed that DCS gives them on each map, light armour across the fields too.
+- **A plane that takes fuel finds the tanker at its point**: the tanker starts a little later for it. When it cannot, for it serves another
+  flight or has an hour of its own, the page says that joining it and coming back takes 10 to 16 minutes more. The racetrack on the map is the
+  one that DCS flies.
+- **F-4E that hunt radars**: in our test, DCS counted no AGM-45A aboard, and the page says so where this loadout is chosen. From 1972 on, they
+  get the AGM-45B, which this aircraft has fired in DCS; the one that we write has not been seen yet.
+- A deck that has room for the planes and the helicopters of a mission is no longer said to be full.
+- The temperatures that DCS allows, by season, are known for Germany and the Caucasus.
+
+## MG-V0.12.0 — 2027-01-01
 
 **Describe the mission, and see it before you accept it.** The button « Assistant » of the bar opens a panel, a sheet at the bottom of a
 narrow screen. Write what you want, in French or in English: « a night strike on a depot, four helicopters, light defence », « replace the
@@ -81,14 +157,12 @@ once (4 and 5 MB), and each has its offline page.
   Bay, Lincoln County and Mina, nor the second one of Tonopah, nor at 22 airfields of grass of Normandy. Nothing was seen in DCS yet.
 - Eight airfields came to Normandy after the map tiles that were read, the Channel Islands among them: the generator sends nobody from
   there, and says so.
-- Neither map of sea nor ship on Nevada: the list of bases offers none that the draw would put, and an order that asks for one is refused at
+- No sea on Nevada, so no ship: the list of bases offers none that the draw would put, and an order that asks for one is refused at
   once.
 - A plane on an airfield of which no runway is known says so, in the list of bases and in the checks.
 - A mission dated before 1961 says once that the generator is made for that year and later (before, the enemy is scarce or from another
   time), and offers it, the day and the month kept. The form no longer
   moves an early mission to 1986 by itself. Placing by hand does not change.
-
-**A base without room is named.** « Not enough free stands at the chosen airfield » gives its name: it showed a key of the program.
 
 **Transport, as DCS was seen to do it.** The sentence "Carry troops", the flights of the AI that take men and the crates to sling were tried in
 DCS with helicopters of the AI: they work. Nobody has tried them with a player yet, and the page says so.
@@ -109,6 +183,18 @@ DCS with helicopters of the AI: they work. Nobody has tried them with a player y
   than before when you put them.
 - "Stays on the ground" is gone from "Pick some troops up": DCS does not heed it. In a file that says it, it stays.
 - "A flight lands" near a ship that is under way says that it will not go off.
+
+**On a ship, the place is no longer chosen: it is expected.** Tried in DCS, the aircraft of a sort, helicopters or planes, take the places
+of a deck in an order of the ship, in the order of the mission file, group after group. That order is not that of the numbers: on a Nimitz
+the fifth and sixth planes go to A20 and A19. That the number of a place written in a mission chooses nothing there was seen with
+helicopters; it was not tried with planes. The place of an aircraft that is ready for takeoff on a deck, and of those of its sort after it,
+is said not verified. The page shows a place as far as DCS was seen to fill the ship, and says past it that the place is not verified. So
+the plan of the deck is only read: it shows the expected place of each aircraft of the flight and names the other flights with theirs. The
+sheet, the map and the view in 3D put the aircraft on those places. The page says what was never tried (aircraft of several countries, a
+late start, players on a network), and when a file holds other numbers, which it keeps as they are. Airfields and pads are as before. A
+package for Mission Plan gives no place on a deck. Gone: the choice of a place on a ship and the warning on numbered places left.
+
+**A base without room is named.** « Not enough free stands at the chosen airfield » gives its name: it showed a key of the program.
 
 **A title of its time.** The title of a generated mission that names a moment of the day names that of the mission: no more « morning » at ten
 in the evening.

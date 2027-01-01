@@ -52,6 +52,8 @@ def test_the_bars_follow_a_point_that_the_mouse_drags(online):
     draw_together(mission)
     name, id = main_flight(mission)
     mission.edit()
+    # the first away leaves as the mission opens: five minutes later, it has the room to leave earlier
+    mission.run('set_waypoint', {'groupId': id, 'index': 1, 'etaS': hours_of_route(page, id)[1] + 300})
     mission.select('group', id)
     before = hours_of(mission, name)
     page.evaluate("ref => missionGenerator.session.show({ kind: 'group', id: ref, way: true })", id)

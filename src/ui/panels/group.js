@@ -1,6 +1,7 @@
 /** The chosen group: all its settings, none of them compulsory. */
 import { countriesOfSides } from '../../core/views.js';
 import { countryHas, loadTables } from '../../core/tables.js';
+import { isPad } from '../../engine/pads.js';
 import { canRestore } from '../../core/ops/restore.js';
 import { templateOfGroups } from '../../core/templates-own.js';
 import { duplicate, remove } from '../actions.js';
@@ -31,6 +32,7 @@ import { padSection } from './equipment/stock.js';
 import { tasksSection } from './equipment/tasks.js';
 import { farNotice, stillTooFar } from './far.js';
 import { flightSection } from './flight.js';
+import { lifeButton } from './life.js';
 import { slotOf } from './order.js';
 import { ordersSection } from './orders.js';
 import { routeSection } from './route.js';
@@ -67,6 +69,7 @@ export function groupPanel(app, generator) {
     triggersOfGroup(app, group),
     category === 'static' && truckSection(app, group),
     category === 'static' && padSection(app, group),
+    isPad(group) && el('div', { class: 'mg-pad' }, lifeButton(app, { padId: group.units.find(({ kind }) => kind === 'Heliports').id })),
     sideSection(app, group),
     actions(app, group, generator));
 }
@@ -95,7 +98,8 @@ function levelText({ source, level }, drawn) {
 
 /** `facts`: what the view in 3D knows of its place. */
 function about(group, { meta: { generator } }, facts) {
-  const source = { generated: 'group.source.generated', placed: 'group.source.placed' }[group.meta?.source] ?? 'group.source.file';
+  const source = { generated: 'group.source.generated', placed: 'group.source.placed',
+    life: 'group.source.life' }[group.meta?.source] ?? 'group.source.file';
   const template = group.meta?.template && templateName(group.meta.template);
   const level = group.meta?.level && levelText(group.meta, generator?.order?.difficulty);
   return el('p', { class: 'mg-about' }, sideLabel(group.side), el('span', {}, t(source)),

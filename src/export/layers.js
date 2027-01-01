@@ -8,7 +8,7 @@ import { supportItem } from './support.js';
 import { hasProjection, toLatLon } from './projection.js';
 import { symbolOf } from './things.js';
 import { membersText, theObjective } from './briefing.js';
-import { wordsOf } from './words.js';
+import { wordsFor } from './words.js';
 
 const FORMAT = 'dcs-layers-v1';
 const M_PER_NM = 1852;
@@ -37,7 +37,7 @@ export function latLonOf(theatre, point) {
 export function exportLayers(state, { lang = 'fr', seed = '', ...options } = {}) {
   requireProjection(state.theatre);
   const { picture, warnings } = pictureOf(state, options),
-    layer = layerOf(picture, wordsOf(lang), seed, { kind: 'combatflite', file: 'Mission Generator' });
+    layer = layerOf(picture, wordsFor(picture, lang), seed, { kind: 'combatflite', file: 'Mission Generator' });
   return { file: { format: FORMAT, layers: [layer, ...layersFor(state, picture.side)] }, warnings };
 }
 

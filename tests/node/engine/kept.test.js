@@ -5,6 +5,7 @@ import { groups, tasksAt } from '../../../src/core/views.js';
 import { writeBriefing } from '../../../src/export/briefing.js';
 import { teamOf } from '../../../src/core/team.js';
 import { THEATRE, apply, inSlot, orderWith, play } from './mission_kit.js';
+import { startMinAt } from './judge.js';
 import { terrain as syria } from './theatre.js';
 
 const DRAWS = Number(process.env.MG_DRAWS || 1);
@@ -69,7 +70,8 @@ test('whoever is to strike and goes elsewhere is told so; an hour that leaves th
   const { after, result } = play({ ...first, players: { flights: [{ groupId: id }, ...FOUR.slice(1)] } }, syria, own);
   assert.ok(codes(result).includes('KEPT_ELSEWHERE'));
   const [mine] = teamIn(after).flights;
-  assert.deepEqual([mine.startS, mine.takeOffS, mine.lateS, mine.atS], [0, 780, 780, undefined]);
+  const enginesS = startMinAt(groups(after).find((g) => g.id === id), { after, terrain: syria }) * 60;
+  assert.deepEqual([mine.startS, mine.takeOffS, mine.lateS, mine.atS], [0, enginesS, enginesS, undefined]);
   assert.equal(teamOf(after, groups(after)).members.find((m) => m.group.id === id).isOld, false);
 });
 

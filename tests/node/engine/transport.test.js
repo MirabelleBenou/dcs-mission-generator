@@ -1,0 +1,150 @@
+/** The genre « Transport »: who takes whom, what stays when somebody holds it, and a mission that DCS would play to its end. */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { carriages } from '../../../src/core/carriage.js';
+import { sentencesOf } from '../../../src/core/triggers/ours.js';
+import { groups, tasksAt } from '../../../src/core/views.js';
+import { draw } from '../../../src/engine/draw.js';
+import { flatland } from './flatland.js';
+import { apply, blank, contents, firstMission, inSlot, named, orderWith, play, tables } from './mission_kit.js';
+import { terrain } from './theatre.js';
+
+const HIPS = { type: 'Mi-8MT', count: 2 }, HUEYS = { type: 'UH-1H', count: 2 }, HOKUMS = { type: 'Ka-50', count: 2 };
+const byAi = (flight, role) => ({ ...flight, crew: 'ai', role });
+const liftOf = (flights, { players, ...changes } = {}) => orderWith({ genre: 'transport', players: { flights, ...players }, ...changes });
+const seeds = (count) => Array.from({ length: count }, (_, i) => `L${i}`);
+const metres = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const noted = ({ after }) => after.meta.generator.summary;
+const ofPlayers = (state) => sentencesOf(state, tables).filter(({ recipe }) => recipe === 'troopsCarried');
+const refusals = ({ result }) => result.refused.map(({ code }) => code);
+
+test('one group for each aircraft, one sentence for the flight, and its marks are the points of its route', () => {
+  seeds(6).forEach((seed) => {
+    const { after } = play(liftOf([{ ...HUEYS, count: 3 }], { seed, side: 'blue', lang: seed === 'L1' ? 'en' : 'fr' }), flatland);
+    const [sentence, ...others] = ofPlayers(after), flight = named(after, 'FLT-01');
+    assert.equal(others.length, 0);
+    assert.equal(sentence.values.troops.length, 3);
+    assert.equal(sentence.values.enough ?? 3, 3, 'three quarters of three, rounded up');
+    const names = flight.route.map(({ name }) => name);
+    assert.ok(names.includes(sentence.values.fromMark.toUpperCase()) && names.includes(sentence.values.toMark.toUpperCase()), names.join());
+    assert.equal(sentence.values.beforeS, noted({ after }).byS);
+    assert.ok(sentence.values.late.length > 10, 'the hour that passes is told');
+  });
+});
+
+test('the cabin of DCS has the last word: four men in a Seahawk, three in a Ka-27, a squad in all that has more room', () => {
+  const cabins = [['SH-60B', 'blue', 4], ['Ka-27', 'red', 3], ['UH-60A', 'blue', 8], ['CH-47Fbl1', 'blue', 8], ['Mi-26', 'red', 8]];
+  for (const [type, side, men] of cabins) {
+    // the draw only brings in what somebody can fly: the others are flights that are there already
+    const flight = { side, country: side === 'red' ? 'CJTF Red' : 'CJTF Blue', type, count: 2, player: false, start: 'parkingCold' };
+    const before = apply(blank(), [{ op: 'add_flight', input: { ...flight, airbaseId: flatland.airfields[0].id } }], flatland);
+    const flights = [{ groupId: groups(before)[0].id, role: 'transport', crew: 'ai' }, { type: 'Ka-50', count: 2 }];
+    const { operations } = draw(liftOf(flights, { side, sessionMin: 120 }), { terrain: flatland, state: before, tables });
+    const after = apply(before, operations, flatland);
+    assert.deepEqual(inSlot(after, 'pickup').map(({ units }) => units.length), [men, men], type);
+  }
+  const { refused } = draw(liftOf([{ type: 'Ka-50', count: 2 }]), { terrain: flatland, state: blank(), tables });
+  assert.equal(refused[0].code, 'NOBODY_CARRIES', 'no cabin at all');
+});
+
+test('the men never weigh more than the aircraft takes: a Hind leaves some of its fuel, a lone aircraft goes twice', () => {
+  const { after } = play(liftOf([{ type: 'Mi-24P', count: 2 }], { side: 'red' }), flatland);
+  assert.deepEqual(inSlot(after, 'pickup').map(({ units }) => units.length), [8, 8]);
+  const alone = firstMission((i) => liftOf([{ ...HUEYS, count: 1 }], { seed: `A${i}` }), flatland,
+    ({ after: one }) => noted({ after: one }).lift.loads[0].trips === 2);
+  assert.equal(inSlot(alone.after, 'pickup').length, 2);
+});
+
+test('when fewer come than there are seats, they go several times, and the hour counts it', () => {
+  const four = [{ ...HIPS, count: 4 }],
+    hourOf = (expected) => noted(play(liftOf(four, { sessionMin: 150, seed: 'L3', players: { expected } }), flatland));
+  const [all, two] = [hourOf(4), hourOf(2)];
+  assert.deepEqual([all.lift.loads[0].trips, two.lift.loads[0].trips], [1, 2]);
+  assert.deepEqual([all.lift.loads[0].groups, two.lift.loads[0].groups], [4, 4]);
+  assert.equal(two.lift.loads[0].enough, 3);
+});
+
+test('without anybody who takes men, nothing is drawn, and it is said', () => {
+  const said = (flights) => draw(liftOf(flights), { terrain: flatland, state: blank(), tables }).refused.map(({ code }) => code);
+  assert.ok(said([HOKUMS]).includes('NOBODY_CARRIES'));
+  assert.ok(said([{ type: 'F-16C_50', count: 2 }]).includes('NOBODY_CARRIES'));
+  assert.ok(said([]).includes('NOBODY_CARRIES'));
+});
+
+test('the AI takes its own men by its tasks, and the players theirs by the sentence', () => {
+  const { after } = play(liftOf([HIPS, byAi(HIPS, 'transport')], { side: 'red' }), flatland);
+  assert.deepEqual(carriages(after, tables).map(({ how, troops }) => [how, troops.length]), [['sentence', 2], ['ai', 2]]);
+  const jobs = named(after, 'FLT-02').route.flatMap((_, i) => tasksAt(after, named(after, 'FLT-02').id, i)).map(({ task }) => task);
+  assert.ok(jobs.includes('pickUp') && jobs.includes('dropOff'));
+});
+
+test('who takes nobody is told something else to do, and never strikes those who hold the place', () => {
+  const team = [HIPS, HOKUMS, byAi({ type: 'Su-25', count: 2 }, 'support'), byAi({ type: 'MiG-29A', count: 2 }, 'cap')];
+  seeds(4).forEach((seed) => {
+    const { after } = play(liftOf(team, { side: 'red', seed, sessionMin: 150 }), flatland);
+    const { flights } = noted({ after }).package, [hips, ...others] = flights;
+    assert.equal(hips.role, 'transport');
+    assert.ok(others.every(({ role }) => role !== 'transport'));
+    others.filter(({ targetId }) => targetId).forEach(({ targetId }) =>
+      assert.equal(groups(after).find(({ id }) => id === targetId).side, 'blue'));
+  });
+});
+
+test('in a hard mission, a patrol is at the drop-off after the hour that the men have, and not before', () => {
+  const late = seeds(8).map((seed) => play(liftOf([HIPS], { side: 'red', seed, difficulty: 'hard' }), flatland))
+    .map(({ after }) => [noted({ after }).lift, inSlot(after, 'late')]).filter(([, patrols]) => patrols.length);
+  assert.ok(late.length > 0);
+  late.forEach(([{ byS, lateS }]) => assert.ok(lateS > byS && lateS < byS + 16 * 60, `${lateS} ${byS}`));
+});
+
+test('the same order gives the same mission again, and the next draw leaves nothing of the last one', () => {
+  const order = liftOf([HIPS, HUEYS], { seed: 'L5' }), first = play(order, flatland), again = play(order, flatland, first.after);
+  assert.deepEqual(contents(again.after), contents(first.after));
+  const other = play({ ...order, genre: 'strike', players: { flights: [HIPS] } }, flatland, first.after);
+  assert.deepEqual([ofPlayers(other.after).length, inSlot(other.after, 'pickup').length], [0, 0]);
+  assert.ok(!groups(other.after).some(({ lateActivation }) => lateActivation), 'nobody waits to get off any more');
+});
+
+const lock = (g) => ({ op: 'set_group', input: { groupId: g.id, locked: true } });
+
+test('a padlock on the men, or on those who hold the place, keeps it there in another mission', () => {
+  const order = liftOf([HIPS], { seed: 'L6', side: 'red' }), first = play(order, terrain);
+  const men = inSlot(first.after, 'pickup'), [holder] = inSlot(first.after, 'objective');
+  const kept = play({ ...order, seed: 'other' }, terrain, apply(first.after, [lock(men[0])], terrain));
+  assert.deepEqual(inSlot(kept.after, 'pickup').map(({ x, y }) => [x, y]), men.map(({ x, y }) => [x, y]));
+  assert.equal(ofPlayers(kept.after)[0].values.troops.length, men.length);
+  assert.ok(metres(noted(kept).lift.drop, noted(first).lift.drop) > 0);
+  const held = play({ ...order, seed: 'other' }, terrain, apply(first.after, [lock(holder)], terrain));
+  assert.deepEqual(noted(held).lift.drop, noted(first).lift.drop);
+  assert.equal(inSlot(held.after, 'objective')[0].id, holder.id);
+});
+
+test('asked again, the men wait elsewhere and get off at the same place', () => {
+  const order = liftOf([HIPS], { seed: 'L7', side: 'red' }),
+    [first, again] = [{}, { pickup: 1 }].map((tries) => play(order, terrain, blank(), tries));
+  assert.ok(metres(noted(first).lift.pickup, noted(again).lift.pickup) > 100);
+  assert.ok(metres(noted(first).lift.drop, noted(again).lift.drop) < 1500);
+});
+
+test('troops of ours that somebody chose are those that the men join; the enemy is no place to take anybody', () => {
+  const at = { x: 60324, y: 90484 }, force = (side) => ({ op: 'add_group', input: { side,
+    country: side === 'red' ? 'CJTF Red' : 'CJTF Blue',
+    units: [{ type: side === 'red' ? 'BMP-2' : 'M-2 Bradley' }], pos: at } });
+  const withForce = (side) => { const state = apply(blank(), [force(side)], flatland); return [state, groups(state)[0].id]; };
+  const [ours, groupId] = withForce('blue'), mission = play(liftOf([HUEYS], { objective: { groupId } }), flatland, ours);
+  assert.ok(metres(noted(mission).lift.drop, at) < 1700);
+  const [theirs, enemyId] = withForce('red');
+  assert.deepEqual(refusals(play(liftOf([HUEYS], { objective: { groupId: enemyId } }), flatland, theirs)), ['NOT_FOR_GENRE']);
+});
+
+test('a flight of the AI that somebody holds keeps its men and its drop-off: nobody waits for one that does not come', () => {
+  const byAi = { type: 'Mi-8MT', count: 2, crew: 'ai', role: 'transport' }, mine = { type: 'Ka-50', count: 2 };
+  const order = liftOf([mine, byAi], { seed: 'L1', side: 'red', sessionMin: 120 });
+  const { after } = play(order, flatland), { id } = named(after, 'FLT-02'), menOf = (state) => inSlot(state, 'pickup').map((g) => g.id);
+  const held = apply(after, [{ op: 'set_group', input: { groupId: id, locked: true } }], flatland);
+  const players = { flights: [mine, { groupId: id, crew: 'ai', role: 'transport' }] };
+  const { after: again } = play({ ...order, seed: 'other', players }, flatland, held);
+  assert.deepEqual(menOf(again), menOf(after));
+  const counted = sentencesOf(again, tables).filter(({ recipe }) => recipe === 'troopsArrived');
+  assert.deepEqual(counted.map(({ values }) => values.troops), [menOf(after)]);
+});

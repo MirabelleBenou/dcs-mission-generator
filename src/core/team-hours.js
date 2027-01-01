@@ -11,7 +11,8 @@ import { ENTRIES, deedOf, entriesOf, withConditions } from './entries.js';
 import { distance } from './geo.js';
 import { KMH, isAircraft } from './kinds.js';
 import { LANDS, pointsOf, putRoute } from './route.js';
-import { HOT_START_MIN, fromMiddle, startUpMinOf } from './session.js';
+import { fromMiddle, hotStartMinOf, startUpMinOf } from './session.js';
+import { leftFrom } from './starts.js';
 import { withMeta } from './state.js';
 import { teamOf } from './team.js';
 import { groupById, groups, tasksAt } from './views.js';
@@ -36,9 +37,10 @@ const noteOf = (state, id) => {
   return Array.isArray(routes) ? routes.find((route) => route?.groupId === id && Array.isArray(route.points)) : undefined;
 };
 
-/** From the hour of its start to the wheels up. @param {import('./views.js').GroupView} flight */
-function enginesS({ category, units, route: [{ type }] }) {
-  return (COLD.includes(type) ? startUpMinOf({ category, type: units[0].type, count: units.length }) : (HOT_START_MIN[type] ?? 0)) * 60;
+/** From the hour of its start to the wheels up. @param {object} ctx @param {import('./views.js').GroupView} flight */
+function enginesS(ctx, { category, units, route: [start] }) {
+  const coldMin = () => startUpMinOf({ category, type: units[0].type, count: units.length }, leftFrom(ctx, start));
+  return (COLD.includes(start.type) ? coldMin() : (hotStartMinOf({ category }, start.type) ?? 0)) * 60;
 }
 
 /** The hours that we wrote at the points of a flight. */
@@ -126,7 +128,7 @@ function held(ctx, { before, after, id, member, asked = {}, isFree = false, isSt
   const { route } = is,
     speeds = speedsOf(was.route, route),
     flies = flyingOf(route, speeds),
-    engines = enginesS(is),
+    engines = enginesS({ ...ctx, state: after }, is),
     startedS = was.route[0].etaS,
     // one that somebody gives is his, even when it is what made us set the hours free
     isStartOurs = isStartFree(before, was) && (isFree ? isSame(asked.startS ?? startedS, startedS) : route[0].etaS === startedS),

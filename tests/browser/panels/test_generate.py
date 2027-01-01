@@ -154,8 +154,9 @@ def test_each_genre_is_drawn_as_it_comes_and_says_what_it_is_won_with_and_when(o
     assert re.search(r'\d\d:\d\d', said)
     assert page.locator('.mg-checks .mg-wrong').count() == 0
     if genre == 'support':
-        [smoke] = mission.ask('list_triggers')['sentences']
-        assert smoke['values']['menuText'] == {'fr': 'Demander le fumigène', 'en': 'Ask for smoke'}[language]
+        told = {sentence['recipe']: sentence for sentence in mission.ask('list_triggers')['sentences']}
+        assert set(told) == {'radioCommand', 'fightWaits'}                # he marks the enemy for who asks, and the fight waits for them
+        assert told['radioCommand']['values']['menuText'] == {'fr': 'Demander le fumigène', 'en': 'Ask for smoke'}[language]
 
 
 @pytest.mark.parametrize('genre', ['interdiction', 'support'])

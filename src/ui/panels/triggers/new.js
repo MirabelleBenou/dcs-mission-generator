@@ -10,9 +10,9 @@ import { add, listed, opened, start } from './write.js';
 /** What one wants to happen, and the sentences that do it. */
 const INTENTS = {
   surprise: ['ambush', 'playerNear'],
-  arrive: ['reinforceAtTime', 'reinforceMaybe', 'convoyLeaves'],
+  arrive: ['reinforceAtTime', 'reinforceMaybe', 'convoyLeaves', 'fightWaits'],
   react: ['reactToLosses', 'groupDestroyed', 'threatSwitchedOff'],
-  carry: ['troopsCarried', 'loadDelivered'],
+  carry: ['troopsCarried', 'loadDelivered', 'troopsArrived'],
   say: ['messageAtStart', 'radioCommand', 'flightLanded'],
   end: ['endMission'],
 };

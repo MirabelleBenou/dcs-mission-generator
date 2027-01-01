@@ -50,7 +50,7 @@ function findSentence({ state, tables }, id) {
 }
 
 /** Those that only speak and count. */
-const ONLY_SAY = ['groupDestroyed', 'loadDelivered'];
+const ONLY_SAY = ['groupDestroyed', 'loadDelivered', 'troopsArrived'];
 
 function requireSomethingToDo({ recipe, values }) {
   if (ONLY_SAY.includes(recipe) && !values.text && !values.points) throw new Refusal('NOTHING_TO_DO', { recipe });
