@@ -15,6 +15,9 @@
  * looks for a building, and none of the Caucasus.
  * The Persian Gulf, Nevada and Normandy have their prints since they have their ground. One close support of Syria changed that day (7):
  * the road that was between the places of the two forces was not between their vehicles. None of the Caucasus did.
+ * The Marianas took theirs again on 1 January 2027, when DCS showed 680 km2 of land in the sea that nobody had read: a draw there picks a
+ * place among those of the islands, and that list is another one. All the 36 air defences changed on both maps, 28 and 27 strikes, and 8
+ * interdictions of today. The others strike something that the map has, or find no mission.
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

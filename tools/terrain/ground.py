@@ -9,6 +9,7 @@ most of it. A cell that holds a building or a taxiway is never free.
 """
 import json
 
+import cv2
 import numpy as np
 
 from layers import edges_of, edition_of, polygon_edges
@@ -163,6 +164,16 @@ def sea_cells(cover, grid, finer=1):
     return out
 
 
+def unseen_cells(cover, grid):
+    """How many fine cells of the grid no tile of a cover shows: what nobody has read is not bare ground."""
+    drawn, north, west = cover
+    top, left = (north - grid.north) * FINE // CELL_M, (grid.west - west) * FINE // CELL_M
+    rows = slice(max(0, top), max(0, top + grid.rows * FINE))
+    columns = slice(max(0, left), max(0, left + grid.columns * FINE))
+    seen = sum(np.count_nonzero(drawn[rows][first:first + BAND, columns] != UNSEEN) for first in range(0, grid.rows * FINE, BAND))
+    return grid.rows * grid.columns * FINE ** 2 - seen
+
+
 def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_share=FREE_SHARE, sea=None, concrete_m=None):
     """The class of every cell of the grid; `sea`, the cells that are wholly under water, from sea_cells; `concrete_m`, how far from an
     airfield what has the colour of the concrete is some."""
@@ -191,9 +202,22 @@ def ground(theatre, grid, layers, airfields, taxiways, buildings, covers, free_s
     return out
 
 
+def without_words(drawn):
+    """The names that the map writes on the sea have the colour of the concrete: with no land within 500 m, it is one of them."""
+    far = 500 // (CELL_M // FINE)
+    for first in range(0, len(drawn), 10 * BAND):
+        top = max(0, first - far)
+        part = drawn[top:first + 10 * BAND + far]
+        concrete = part == AIRFIELD
+        if concrete.any():
+            land = np.uint8((part == FREE) | (part == FOREST) | (part == TOWN))
+            part[concrete & (cv2.dilate(land, np.ones((2 * far + 1,) * 2, np.uint8)) == 0)] = WATER
+    return drawn
+
+
 def read_cover(path):
     with np.load(path) as f:
-        return (f['cover'], int(f['north']), int(f['west'])), str(f['source'])
+        return (without_words(f['cover']), int(f['north']), int(f['west'])), str(f['source'])
 
 
 def main():

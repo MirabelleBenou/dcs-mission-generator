@@ -24,6 +24,9 @@ const KNOWN = [
   [/^Open sea: 1:10m coastline of Natural Earth \(public domain\)$/, 'coast', []],
 ];
 
+/** Is the relief that of the real world, and not the one of the game? @param {string[]} sources  those of a terrain */
+export const hasWorldRelief = sources => sources.some(source => KNOWN.find(([pattern]) => pattern.test(source))?.[1] === 'shadedRelief');
+
 /** @param {string} text @param {string} [tag] @returns {HTMLElement} */
 export function sourceLine(text, tag = 'p') {
   for (const [pattern, key, names] of KNOWN) {
