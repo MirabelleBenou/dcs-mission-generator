@@ -732,6 +732,7 @@
  "choose.unit": "Glissez-la ou tournez-la seule.",
  "choose.unit.onRoute": "Glissez-la seule. Son cap vient de la route du groupe.",
  "choose.unit.alone": "Glissez-la seule.",
+ "choose.startOnly": "Le glisser ne déplace que son départ : le reste de la route ne bouge pas.",
  "choose.onRoute": "Il suit sa route, son cap vient d’elle : tournez-le par le point 1.",
  "choose.onRoute.tied": "Il suit sa route, son cap vient d’elle.",
  "choose.parked": "Au parking de sa base : tirez-le sur une autre.",

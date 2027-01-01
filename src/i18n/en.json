@@ -732,6 +732,7 @@
  "choose.unit": "Drag it or turn it alone.",
  "choose.unit.onRoute": "Drag it alone. Its heading comes from the route of the group.",
  "choose.unit.alone": "Drag it alone.",
+ "choose.startOnly": "Dragging it moves its start only: the rest of the route stays.",
  "choose.onRoute": "Its heading comes from its route: turn it with point 1.",
  "choose.onRoute.tied": "Its heading comes from its route.",
  "choose.parked": "On the parking of its base: drag it to another one.",

@@ -211,10 +211,12 @@ def drag_line(mission, start, end):
 
 def open_miz(mission, path):
     """Opens a file as a user does, with the button of the bar."""
+    before = mission.page.evaluate_handle('missionGenerator.store ?? null')
     with mission.page.expect_file_chooser() as chooser:
         mission.page.locator('#btn-open').click()
     chooser.value.set_files(path)
-    mission.page.wait_for_function('missionGenerator.store?.state.archive')
+    # the mission that was open has its archive too: the file is there once it is another one
+    mission.page.wait_for_function('before => missionGenerator.store !== before && missionGenerator.store?.state.archive', arg=before)
 
 
 # ---- several flights that work together

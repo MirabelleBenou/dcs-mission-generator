@@ -1,6 +1,8 @@
 /** The tool that chooses, moves and turns; and, while its option `addPoints` is on, draws the route of the chosen group. */
 import { loadTables } from '../../../core/tables.js';
-import { ON_ROAD } from '../../../core/kinds.js';
+import { findGroup } from '../../../core/edit.js';
+import { ON_ROAD, isAircraft } from '../../../core/kinds.js';
+import { goesRound } from '../../../core/ops/place.js';
 import { groupById, groupOfUnit, groups } from '../../../core/views.js';
 import { changeCount, duplicate, remove } from '../../actions.js';
 import { endsOf, isOnBase } from '../../bases.js';
@@ -129,7 +131,9 @@ function textFor(state, { point }, { level, group }, addPoints) {
   }
   const drag = level === 'site' ? t('choose.dragSite') : units.length > 1 && t('choose.dragGroup');
   const turn = onRoute && t(isOnBase(route[1]) ? 'choose.onRoute.tied' : 'choose.onRoute');
-  return [drag, turn].filter(Boolean).join(' ') || t('choose.drag');
+  // a column that does not go round keeps its way: a drag moves where it sets off from, and nothing else
+  const startOnly = onRoute && !isAircraft(group.category) && !goesRound(state, findGroup(state, group.id)) && t('choose.startOnly');
+  return [drag, turn, startOnly].filter(Boolean).join(' ') || t('choose.drag');
 }
 
 /** « Base… »: where the flight starts and comes back, or, with its last point in hand, where it comes down. */
