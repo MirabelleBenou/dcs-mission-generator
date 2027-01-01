@@ -29,7 +29,8 @@ export const chooseTool = {
   id: 'choose',
   in3d: true,
   icon: 'choose',
-  wording: ({ addPoints, several, circle }) => `${addPoints} ${several} ${Boolean(circle)} ${circle?.radiusM}`,
+  wording: ({ addPoints, several, circle }, { session }) => `${addPoints} ${several} ${circle && several
+    ? `${circle.radiusM} ${inHandText(session)}` : ''}`,
   options(app) {
     const { session, store } = app, chosen = session.selection.get();
     if (isSeveral(session)) return severalOptions(app);
@@ -76,7 +77,7 @@ function circleOptions(app, circle) {
     el('b', { class: 'mg-tool-name', role: 'status' }, inHandText(session)),
     severalButton(session), circleButton(session),
     numberField({ label: t('ensemble.radius'), name: 'ensemble.radius', value: circle.radiusM, min: LEAST_RADIUS_M, max: MOST_RADIUS_M,
-      step: 50, unit: 'm', onChange: radiusM => setCircle(session, { ...circle, radiusM }) }),
+      step: 50, unit: 'm', onChange: radiusM => setCircle(session, { ...circleOf(session), radiusM }) }),
     tapText(t('ensemble.circle.text')), details(app), keepButton(app, 'choose-keep'),
   ];
 }

@@ -1,6 +1,7 @@
 /**
  * The options of a tool on one line, from 1024 px on. What has no room gives way: the sentence first, which the tooltip of the name then
- * says, and the buttons after it, the last first, under « … », but for the main one and those that say that they stay. When even that is not enough, the line wraps as on a phone.
+ * says, and the buttons after it, the last first, under « … »: the main one stays, and so does one with `mg-stays`. When even that is not
+ * enough, the line wraps as on a phone.
  */
 import { el } from './dom.js';
 import { t } from './i18n.js';

@@ -91,8 +91,7 @@ def test_what_a_circle_holds_is_kept_and_put_elsewhere_in_one_step(editor):
     press(editor, 'place')
     after = standing(editor)
     assert len(after) == len(before) + 3 and len(set(after)) == len(after)
-    by = {name: [(round(a - c), round(b - d)) for (a, b), (c, d) in zip(after[f'{name}-1'], before[name])] for name in ('Group 0', 'Group 1')}
-    moved = {shift for shifts in by.values() for shift in shifts}
+    moved = {(round(a - c), round(b - d)) for name in ('Group 0', 'Group 1') for (a, b), (c, d) in zip(after[f'{name}-1'], before[name])}
     assert len(moved) == 1, 'each thing keeps its place beside the others'
     assert editor.page.evaluate(f'{STORE}.state.meta.drawings.length') == 2
     assert abs(spot['x'] - AWAY[0]) < 30 and abs(spot['y'] - AWAY[1]) < 30
@@ -105,6 +104,7 @@ def test_the_circle_slides_and_widens(editor):
     fill(editor)
     circle(editor, zoom=14)
     now = 'missionGenerator.session.tool.get().options.circle'
+    editor.drag('circle', (FIELD[0] + 80, FIELD[1] + 20))             # it comes in the middle of what the bar leaves of the map
     widen(editor, 600)
     editor.look((FIELD[0] + 80, FIELD[1] + 20), 14)
     first = editor.page.evaluate(now)

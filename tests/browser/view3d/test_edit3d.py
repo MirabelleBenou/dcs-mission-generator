@@ -247,3 +247,26 @@ def test_the_arrows_on_the_screen_slide_the_ground_as_long_as_they_are_held(page
     view.view.locator('[name="view3d.up"]').focus()
     view.page.keyboard.press('Enter')
     assert view.still().foot()[1] > stopped[1] + 50
+
+
+def test_an_ensemble_stands_there_before_it_is_put(page_with):
+    view = page_with()
+    view.open()
+    view.page.evaluate("missionGenerator.session.tool.set('template', { template: 'east-base-camp', side: 'red', level: 'normal' })")
+    box, before = view.view.bounding_box(), len(view.groups())
+    middle = (box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    bar = view.page.locator('.mg-tools')
+
+    def picture():
+        """Under the middle of the table, where nothing stands: no bar, no command and no name."""
+        view.page.mouse.move(box['x'] + 5, box['y'] + 5)
+        return view.still().page.screenshot(clip={'x': middle[0] - 100, 'y': middle[1] - 20, 'width': 200, 'height': 80})
+    empty = picture()
+    view.page.mouse.click(*middle)
+    assert picture() != empty and len(view.groups()) == before, 'it is seen, and nothing is put'
+    assert bar.locator('.mg-ensemble-said').is_visible()
+    bar.locator('[name="ensemble.cancel"]').click()
+    assert picture() == empty, 'it goes away'
+    view.page.mouse.click(*middle)
+    bar.locator('[name="ensemble.place"]').click()
+    assert len(view.groups()) > before + 10
