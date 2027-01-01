@@ -366,3 +366,12 @@ test('a broken note of this sentence is no sentence', async () => {
   assert.deepEqual(sentencesOf(state, tables), []);
   assert.ok(list(get(state.docs.mission.root, 'trigrules')).length);
 });
+
+test('a crate that stands where it is to be delivered does not take the place of another one in a sentence', async () => {
+  const kit = withTroops(await storeWithTriggers([])),
+    { does, refuses, store } = kit,
+    { x, y, units: [{ type }] } = groupById(store.state, CRATE);
+  const { groupId: other } = does('add_static', { side: 'blue', country: 'CJTF Blue', type, pos: { x, y: y + 30 }, massKg: 500 });
+  const id = asWritten(kit, 'loadDelivered', 'Old', { ...EXAMPLES.loadDelivered, to: { x, y: y + 60 } });
+  refuses('set_trigger', { sentenceId: id, values: { loadId: other } }, 'LOAD_ALREADY_THERE');
+});

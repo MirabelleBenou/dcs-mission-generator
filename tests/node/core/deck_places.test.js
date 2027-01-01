@@ -141,9 +141,9 @@ test('planes have places of their own, a catapult takes none, and what was never
   does('add_flight', { ...HIND, type: 'FA-18C_hornet', count: 2, padId, player: false });
   const order = () => deckOrder(groups(store.state), { id: padId, type: 'Stennis' }, tables);
   assert.deepEqual(order().map(({ place }) => place?.spot ?? null), [null, 'A1', 'A2', 'H1']);
-  assert.deepEqual(unseen(order()), []);
+  assert.deepEqual(unseen(order()), ['planeNumbers']); // the plane of the catapult holds number 1
   does('add_flight', { ...HIND, country: 'USA', type: 'UH-1H', count: 1, padId, startS: 600 });
-  assert.deepEqual(unseen(order()), ['countries', 'late', 'players']);
+  assert.deepEqual(unseen(order()), ['countries', 'late', 'players', 'planeNumbers']);
 });
 
 test('the plan of a deck has each place once, on the ship', () => {
@@ -231,4 +231,22 @@ test('every place that is shown is the one where DCS was seen to put the aircraf
 test('past what was seen taken, no place is shown and it is said', () => {
   const planes = tried('Stennis', 'plane', 'FA-18C_hornet', Array(7).fill(null));
   assert.deepEqual(planes.map(({ place, isUnverified }) => place?.spot ?? isUnverified), ['A1', 'A2', 'A3', 'A4', 'A20', 'A19', true]);
+});
+
+test('no place is shown for an aircraft ready for takeoff on a deck, nor for those of its sort behind it', async () => {
+  const { store, does, padId } = await aboard('LHA_Tarawa');
+  const huey = { ...HIND, country: 'USA', type: 'UH-1H', count: 2, padId, player: false };
+  does('add_flight', { ...huey, count: 1 });
+  does('add_flight', { ...huey, start: 'runway' });
+  does('add_flight', huey);
+  const order = deckOrder(groups(store.state), { id: padId, type: 'LHA_Tarawa' }, tables);
+  assert.deepEqual(order.map(({ place, isUnverified }) => [place?.spot ?? null, isUnverified]),
+    [['H1', false], [null, true], [null, true], [null, true], [null, true]]);
+});
+
+test('a plane that holds another number than its expected place is named among what was never tried', async () => {
+  const numbers = (category, type, written) => unseen(tried('Stennis', category, type, written));
+  assert.deepEqual(numbers('plane', 'FA-18C_hornet', [3, 1]), ['planeNumbers']);
+  assert.deepEqual(numbers('plane', 'FA-18C_hornet', [1, 2]), []);
+  assert.deepEqual(numbers('helicopter', 'Mi-24P', [3, 1]), []);
 });
