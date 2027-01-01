@@ -55,7 +55,7 @@ mapReady().then(async () => {
   const event = followEvent(app, { room, keeper, generator });
   const shell = buildShell(app, {
     build,
-    status: [event, terrain, keeper],
+    status: [terrain, keeper, event],
     handIn: opened => handInSection(opened, room),
     panels: [missionPanel({ keeper, generator }), triggersPanel, settingsPanel, briefingPanel],
     starts: [generator.start, blankMap, openFile(keeper)],
