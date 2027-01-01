@@ -166,7 +166,8 @@ test('two flights of players are one success: three groups in four, whoever brin
     assert.deepEqual([values.countedIn, values.points, values.beforeS, values.failed], [team.id, 0, undefined, undefined]);
     for (const name of ['text', 'lost', 'nobodyLeft', 'fallen']) assert.ok(values[name].startsWith(values.toMark), name);
   });
-  assert.ok(!its.some(({ values }) => refsOfValues(values).some(({ field }) => field === 'countedIn')), 'the number of a sentence is no group');
+  const namesTeam = ({ values }) => refsOfValues(values).some(({ field }) => field === 'countedIn');
+  assert.ok(!its.some(namesTeam), 'the number of a sentence is no group');
   assert.deepEqual(problemsIn(after), []);
   const fewer = done(after, 'delete_trigger', { sentenceId: its[1].id });
   const { values } = sentencesOf(fewer, tables).find(({ id }) => id === team.id);
