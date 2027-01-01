@@ -33,8 +33,10 @@ export function drawnWords({ base, state }, env) {
   const others = all.filter((group) => !flights.includes(group)), isOurs = ({ side }) => side === form.side;
   const ours = sitesOf(others.filter(isOurs)), foes = sitesOf(others.filter((group) => !isOurs(group)));
   const fresh = all.filter((group) => isNew(group) && (group.id === column || redrawnIn(state)(group)));
-  const former = groups(base).filter((group) => isDrawn(group) && !groupById(state, group.id)), count = countText(fresh);
-  const level = `${t('order.enemy')} ${t(`level.${form.difficulty}`).toLowerCase()}`;
+  // what somebody touched or locked outlives a draw: when it goes away, it was taken away, and it has a name
+  const left = groups(base).filter((group) => isDrawn(group) && !groupById(state, group.id)), isFree = redrawnIn(base);
+  const former = left.filter(isFree), own = left.filter((group) => !isFree(group)), count = countText(fresh);
+  const level = says('enemy', { level: t(`level.${form.difficulty}`).toLowerCase() });
   const textOf = (group) => flightText(state, group, { form, isThere: Boolean(groupById(base, group.id)), ...env });
   const isAbout = (site) => site.some(({ id }) => objective?.kind === 'group' && objective.id === id);
   return {
@@ -42,6 +44,7 @@ export function drawnWords({ base, state }, env) {
       ...flights.map((group) => said(says('flights'), textOf(group))),
       ...ours.map((site) => said(t('list.role.friendly'), siteName(site))),
       ...foesText(state, foes, isAbout).map((text) => said(level, text)),
+      ...own.map((group) => said(t('op.delete'), `${groupTitle(group)}, ${composition(group)}`)),
       former.length > 0 && said(null, says('redrawn', { count: countText(former) || t('count.groups', { n: former.length }) })),
     ].filter(Boolean),
     long: [...[...foes, ...ours].map((site) => said(siteName(site), madeOf(site))).filter(({ label, detail }) => label !== detail),

@@ -1,7 +1,7 @@
 /** No script comes in, goes out or is copied by the assistant, by whatever way; and what it is given to read holds none. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { serialize, setIn } from '../../../../src/core/lua.js';
+import { get, serialize, setIn } from '../../../../src/core/lua.js';
 import { runOperation } from '../../../../src/core/ops/registry.js';
 import { withRoot } from '../../../../src/core/state.js';
 import { indexOf } from '../../../../src/core/walk.js';
@@ -122,4 +122,14 @@ test('what he reads of a trigger of the file says that it runs a script, and not
   assert.match(read, /a_do_script","text":"a script of \d+ characters, that is not shown"/);
   assert.match(read, /"text":"Bonjour\."/, 'a message is no script');
   assert.doesNotMatch(read, /NOT HIS|getByName/);
+});
+
+test('a script of the file that reads the same text as the briefing is not written again through the briefing', async () => {
+  const state = await smallMission(), root = state.docs.mission.root, key = get(root, 'descriptionText');
+  assert.match(key, /^DictKey_/);
+  const draft = draftOn(withRoot(state, 'mission', setIn(root, ['trigrules', 2, 'actions', 1, 'text'], key)));
+  const writes = ['set_briefing', { situation: 'NOT_HIS()' }], { draft: after, answer } = tries(draft, writes);
+  assert.deepEqual([after === draft, answer.refused, answer.params.why], [true, 'NOT_FOR_ASSISTANT', 'ofMission']);
+  assert.match(answer.says, /scripts of the mission/);
+  assert.equal(tries(draftOn(state), writes).isError, false, 'a briefing of its own is written as one wants');
 });

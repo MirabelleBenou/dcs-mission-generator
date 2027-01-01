@@ -67,6 +67,14 @@ test('a flight that another draw leaves as it is says so, and a draw without a g
   assert.match(changesOf(bare, env).map(({ text }) => text).join('\n'), /Adversaire facile\s: Dépôt [^;\n]+, sans arme antiaérienne posée/);
 });
 
+test('a group of the draw that somebody touched, and that goes away before another draw, is named', () => {
+  const first = draws(STRIKE), flight = groups(first.state).find(({ meta }) => meta.role === 'flight');
+  const own = draftOn(changed(first, ['set_group', { groupId: flight.id, name: 'HAWK' }]).state);
+  const without = changed(own, ['delete_objects', { refs: [{ kind: 'group', id: flight.id }] }]);
+  const { changes } = proposalOf(draws({ difficulty: 'hard' }, without), env);
+  assert.match(changes.join('\n'), /\nSupprimer\s: HAWK, 4 × OH-58D(\n|$)/);
+});
+
 // ---- what changes into what
 
 test('a type says what it was and what it is, and an hour that changes alone is no date', () => {

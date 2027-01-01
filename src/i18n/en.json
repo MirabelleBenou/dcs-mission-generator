@@ -3555,5 +3555,7 @@
  "assistant.limit.for.touch": "a small change",
  "assistant.limit.for.simple": "a simple mission, or a few changes",
  "assistant.limit.for.whole": "a mission and its settings",
- "assistant.limit.for.long": "a long request"
+ "assistant.limit.for.long": "a long request",
+ "assistant.says.enemy": "Enemy, {level}",
+ "refusal.NOT_FOR_ASSISTANT.ofMission": "The assistant changes nothing of what the scripts of the mission say or read."
 }

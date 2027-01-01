@@ -80,7 +80,7 @@ export function requireNoScript(before, after) {
   const files = ({ files: all }) => all.filter(({ name }) => name !== NOTES_FILE), [old, now] = [before, after].map(files);
   if (old.length !== now.length || old.some((file) => !now.includes(file))) no('file');
   for (const key of ['initScript', 'initScriptFile']) {
-    if (get(before.docs.mission.root, key) !== get(after.docs.mission.root, key)) no('script');
+    if (get(before.docs.mission.root, key) !== get(after.docs.mission.root, key)) no('ofMission');
   }
 }
 
@@ -88,13 +88,14 @@ const no = (why, name = '') => { throw new Refusal('NOT_FOR_ASSISTANT', { why, n
 
 /** A new trigger says what one of our sentences says; one that goes away was one of ours. Those that load a script are the user's. */
 function requireSameTriggers(before, after) {
-  const rulesIn = (state) => get(state.docs.mission.root, 'trigrules');
-  if (rulesIn(before) === rulesIn(after)) return;
+  const rulesIn = (state) => get(state.docs.mission.root, 'trigrules'), textsOf = (state) => state.docs.dictionary?.root;
+  // a file may have its briefing and a script read the same text: to write the one again would change the other
+  if (rulesIn(before) === rulesIn(after) && textsOf(before) === textsOf(after)) return;
   const others = [before, after].map((state) => {
     const ours = sentencesOf(state, loadTables()).filter(({ recipe }) => recipe !== SCRIPTS).flatMap(({ places }) => places);
     return list(rulesIn(state)).filter((_, i) => !ours.includes(i + 1)).map((rule) => read(state, rule)).sort();
   });
-  if (others[0].join('\n') !== others[1].join('\n')) no('script');
+  if (others[0].join('\n') !== others[1].join('\n')) no('ofMission');
 }
 
 /** A rule with its texts in full: their keys may change. */
