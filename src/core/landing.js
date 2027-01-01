@@ -2,6 +2,7 @@
 import { centre, distance, headingTo, offset } from './geo.js';
 import { groundProblem } from './ground.js';
 import { isAircraft } from './kinds.js';
+import { isNearLine } from './power-lines.js';
 import { groups } from './views.js';
 
 /** How far from the middle of the men, and how far round from the way that they will take. */
@@ -17,9 +18,10 @@ export function placesBeside(men, to) {
   return BESIDE_M.flatMap((farM) => TURNS_DEG.map((turn) => offset(middle, way + turn, farM)));
 }
 
-/** Does the ground take an aircraft there, as far as that from each of these units? */
+/** Does the ground take an aircraft there, as far as that from each of these units, and away from the power lines? */
 export const fitsAt = ({ terrain }, place, units, clearM) =>
-  !groundProblem(terrain, 'static', place, { aircraft: true }) && units.every((unit) => distance(unit, place) > clearM);
+  !groundProblem(terrain, 'static', place, { aircraft: true }) && units.every((unit) => distance(unit, place) > clearM)
+  && !isNearLine(terrain, place);
 
 /** What stands on the ground as the mission starts, or will once it appears, but for these groups. @param {number[]} [but] */
 export const onTheGround = (state, but = []) =>

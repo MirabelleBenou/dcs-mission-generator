@@ -19,6 +19,7 @@ import { groundProblem, hasGround, landOnLeg, waterOnLeg } from '../core/ground.
 import { ON_ROAD, isAircraft } from '../core/kinds.js';
 import { staysLike } from '../core/fitness.js';
 import { foeBeside, trucksIn } from '../core/ops/farp.js';
+import { isNearLine } from '../core/power-lines.js';
 import { NEAR_ROAD_M } from '../core/route.js';
 import { typeInfo } from '../core/tables.js';
 import { groups as allGroups } from '../core/views.js';
@@ -118,7 +119,11 @@ function kindOf(tables, { type, look }) {
   return typeInfo(tables, 'plane', type) || typeInfo(tables, 'helicopter', type) ? 'Planes' : look?.category;
 }
 
-/** What is wrong with a place for a unit, by the ground alone: 'water', 'forest', 'town', 'building', 'slope'…, or null. */
+/** A pad, or a helicopter that stands on the ground: one comes down there, or leaves from there. */
+const isForHelicopters = (tables, category, unit) => category === 'static'
+  && (kindOf(tables, unit) === 'Heliports' || Boolean(typeInfo(tables, 'helicopter', unit.type)));
+
+/** What is wrong with a place for a unit, by the ground alone: 'water', 'forest', 'town', 'building', 'slope', 'line'…, or null. */
 function wrongPlace({ terrain, tables }, category, unit, place, road) {
   if (!terrain) return null;
   if (category === 'ship') {
@@ -127,6 +132,7 @@ function wrongPlace({ terrain, tables }, category, unit, place, road) {
   }
   const how = category === 'static' ? staysLike(kindOf(tables, unit)) : { road }, why = groundProblem(terrain, category, place, how);
   if (why || !hasGround(terrain)) return why;
+  if (isForHelicopters(tables, category, unit) && isNearLine(terrain, place)) return 'line';
   return terrain.buildings.near(place, 0).length ? 'building' : null;
 }
 

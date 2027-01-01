@@ -4,6 +4,7 @@ import { distance } from '../core/geo.js';
 import { PAD_SERVICES } from '../core/pad-trucks.js';
 import { supportInput } from '../core/support-place.js';
 import { SESSION } from '../core/limits.js';
+import { LINE_M, isUnderLine } from '../core/power-lines.js';
 import { hasChannelFor } from '../core/radios.js';
 import { SHIP_POINT } from '../core/session.js';
 import { countryHas } from '../core/tables.js';
@@ -40,6 +41,8 @@ const SHIP_MOVED_M = 2000;
 const [AUTOMATIC, RED] = [0, 2];
 /** Between the initial point and the way out, helicopters stay under the radar of the site that they come for. */
 const UNDER_RADAR_M = 30;
+/** Where it passes under a power line that we know: high enough for the pylons, and still low. */
+const OVER_LINES_M = LINE_M.crossM;
 const ESCORT_WITHIN_KM = 60;
 /**
  * The AI that has a target written for it takes nothing else further from its way than this. In DCS, on 31 December 2026, two Mi-24P went
@@ -408,6 +411,9 @@ function pointsOf(world, flight, padId, words) {
   const [, ...ahead] = route.points;
   const isLow = (name, i) => world.order.genre === 'airDefence' && category === 'helicopter'
     && (['IP', 'OBJ'].includes(name) || ahead[i - 1]?.name === 'OBJ');
+  /** The leg on each side counts: between two points, DCS flies at the height of the next one. */
+  const hasLine = (i) => [[route.points[i], ahead[i]], [ahead[i], ahead[i + 1]]]
+    .some(([from, to]) => from && to && isUnderLine(world.terrain, from, to));
   const etaOf = (i) => {
     if (flight.isUnlocked) return undefined;
     if (i === 0 && hours) return Math.round(hours.onStationS - flyingS(flight, 1, route.key));
@@ -430,7 +436,7 @@ function pointsOf(world, flight, padId, words) {
       // an hour comes with the pace: whoever is early waits on the ground, or on his racetrack
       pos: placeOf(p), name: words ? nameOfStop(words, p, i + 1) : p.name, speedKmh: p.kmh ?? kmh, ...(etaS !== undefined && { etaS }),
       ...altitudeOf(flight), ...(p.waitS && flight.crew === 'ai' && shortOf(p, route.points[i])), ...(isOnSea(p) && { altRef: 'MSL' }),
-      ...(isLow(p.name, i) && { altM: UNDER_RADAR_M }),
+      ...(isLow(p.name, i) && { altM: hasLine(i) ? OVER_LINES_M : UNDER_RADAR_M }),
       ...(i === ahead.length - 1 && base.airfield && { type: 'land', ...tieTo(base.airfield) }),
       ...(i === ahead.length - 1 && base.isOnPad && { type: 'land', padId }),
     };

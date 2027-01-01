@@ -49,6 +49,8 @@ import { isOnlyLocked } from './locks.js';
 import { scriptProblems, sentenceProblems } from './triggers/check.js';
 import { airbaseSides, clock, countriesOfSides, groups, weather } from './views.js';
 import { ON_ROAD, isAircraft } from './kinds.js';
+import { fearsLines, powerLines } from './line-checks.js';
+import { linesOf } from './power-lines.js';
 import { indexOf } from './walk.js';
 import { typeInfo } from './tables.js';
 
@@ -56,8 +58,8 @@ import { typeInfo } from './tables.js';
  * @typedef {{ code: string, state: 'good' | 'toSee' | 'notLooked', ok: boolean, why: string | null, severity: 'blocking' | 'warning',
  *   params: { found: object[] }, refs: { kind: string, id: number }[] }} Check
  *   `notLooked`: nobody could look, and `why` says what lacked: `noTerrain`, `noGround`, `noTable`, `untouched` (a mission that was opened,
- *   where nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, `drawnHeights`, or `unknownType`: `params.types`
- *   then names the types that the tables do not know. `ok` is true for `good` alone.
+ *   where nothing was changed), `noPlayers`, `noObjective`, `noRoute`, `dynamicWeather`, `drawnHeights`, `noLines`, or `unknownType`:
+ *   `params.types` then names the types that the tables do not know. `ok` is true for `good` alone.
  *   `blocking`: DCS refuses the mission or spoils it; `warning`: it is for the user to decide
  */
 
@@ -110,6 +112,7 @@ const CHECKS = {
   BAD_GROUND: { needs: ['terrain'], sees: 'ground', find: badGround },
   WATER_ON_ROUTE: { needs: ['terrain'], sees: 'ground', find: waterOnRoute },
   NO_ROAD_PATH: { needs: ['terrain', 'ground'], find: noRoadPath },
+  POWER_LINES: { concerns: fearsLines, needs: ['terrain', 'ground', 'lines'], find: powerLines },
   FORCES_IN_SIGHT: { concerns: mayNotSee, needs: ['sureHeights'], find: () => [] },
   NEAR_AIRFIELD: { needs: ['terrain'], find: nearAirfield },
   SAME_PLACE: { find: samePlace },
@@ -125,6 +128,7 @@ const CHECKS = {
 const NEEDS = {
   terrain: { why: 'noTerrain', first: true, has: ({ terrain }) => Boolean(terrain) },
   ground: { why: 'noGround', first: true, has: ({ terrain }) => hasGround(terrain) },
+  lines: { why: 'noLines', has: ({ terrain }) => Boolean(linesOf(terrain)) },
   sureHeights: { why: 'drawnHeights', has: ({ terrain }) => !terrain.heightsWithinM },
   years: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.serviceYears) },
   ranges: { why: 'noTable', first: true, has: ({ tables }) => Boolean(tables.threatWeights && tables.templates) },
@@ -250,7 +254,7 @@ function noRoadPath({ terrain, ours }) {
     const detour = leg.kind === 'road' ? leg.lengthM / Math.max(1, distance(from, to)) : 0;
     if (leg.kind !== 'unknown' && detour <= DETOUR && !leg.isElsewhere) return [];
     const params = { from: leg.from, to: leg.to, detour: detour ? Math.round(detour * 10) / 10 : null };
-    return [{ ...(leg.isElsewhere && { why: 'notLinked' }), params, refs: [groupRef(group)] }];
+    return [{ params: { ...params, ...(leg.isElsewhere && { why: 'notLinked' }) }, refs: [groupRef(group)] }];
   });
 }
 

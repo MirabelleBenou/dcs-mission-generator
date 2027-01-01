@@ -33,6 +33,7 @@ class BareTerrain {
   towns = Object.freeze([]);
   bridges = Object.freeze([]);
   railways = Object.freeze([]);
+  powerLines = null;
   roads = NO_ROADS;
   buildings = NO_BUILDINGS;
   #sea;

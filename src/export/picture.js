@@ -46,6 +46,7 @@
  *   its lowest wind that of the sea; `onBase`: the same with the wind of the base of the players; `winds`: that of each base they leave
  */
 import { carriageOf } from '../core/carriage.js';
+import { linesToldOf } from './lines_told.js';
 import { isLife } from '../core/life.js';
 import { airbaseSides, briefing, clock, groupById, groups, rawGroup, tasksAt, weather } from '../core/views.js';
 import { weatherOnBase, windsAtStarts } from '../core/weather-base.js';
@@ -187,6 +188,7 @@ export function pictureOf(state, { intel = 'known', side: wanted, attackers, ter
     transports,
     loads: loadsOf(context, side, (point) => atMark(context, point)),
     flights: ways.flights,
+    powerLines: linesToldOf(terrain, ways.flights, transports),
     landmarks: (terrain?.towns ?? []).filter(isTown),
     bases: basesOf(state, terrain, side),
     airfields: knownAirfields(terrain, site),

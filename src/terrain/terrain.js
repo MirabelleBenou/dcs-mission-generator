@@ -2,6 +2,7 @@ import { Altitude } from './altitude.js';
 import { Buildings } from './buildings.js';
 import { readTerrainFile } from './format.js';
 import { BlockGrid } from './grid.js';
+import { PowerLines } from './power-lines.js';
 import { Roads } from './roads.js';
 import { SQUARES, readSquares } from './squares.js';
 import { byPieces, inSteps } from './steps.js';
@@ -35,6 +36,8 @@ function* partsOf(file) {
     yield* byPieces(all.length, (from, to) => all.slice(from, to).forEach(freeze));
     parts[name] = Object.freeze(all);
   }
+  const lines = file.has('lines') && file.section('lines');
+  parts.powerLines = lines && (yield* PowerLines.of(JSON.parse(new TextDecoder().decode(lines.data)), bounds, lines.meta.zones)) || null;
   return parts;
 }
 
@@ -46,7 +49,7 @@ class Terrain {
   #free;
   #sea;
 
-  constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns }, seas) {
+  constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns, powerLines }, seas) {
     const { header } = file, sea = seas?.[header.theatre];
     /** No sea at all, nowhere to put a ship: told by the tables, which name the maps that have one. */
     this.isLandlocked = seas !== undefined && !sea;
@@ -65,6 +68,8 @@ class Terrain {
     this.#free = this.groundClasses.indexOf('free');
     this.#sea = sea ? readSquares(sea) : null;
     Object.assign(this, { roads, buildings, railways, bridges, airfields, towns });
+    /** @type {PowerLines | null} Null where nobody knows the lines of the map: never that it has none. */
+    this.powerLines = powerLines;
   }
 
   /**

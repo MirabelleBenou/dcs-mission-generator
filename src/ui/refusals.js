@@ -44,7 +44,7 @@ function sentence(family, code, params) {
 }
 
 /** The measures that a sentence gives in the units of the user, under a name without a unit. */
-const MEASURES = { distanceM: ['distance', distanceText], lengthM: ['length', distanceText], rangeM: ['range', distanceText],
+const MEASURES = { distanceM: ['distance', distanceText], lengthM: ['length', distanceText], rangeM: ['range', distanceText], heightM: ['height', distanceText],
   speedKmh: ['speed', speedText] };
 
 /** The values of a sentence, as the user reads them. @param {Object} params */

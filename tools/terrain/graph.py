@@ -11,8 +11,9 @@ from lines import length
 SAME_NODE_M = 2.0
 
 
-def build(lines, flags):
+def build(lines, flags=None):
     """Nodes (n, 2) and edges [(a, b, line, flag)]; ends closer than SAME_NODE_M are one node, chains are joined."""
+    flags = [None] * len(lines) if flags is None else flags
     ends = np.array([p for line in lines for p in (line[0], line[-1])])
     pairs = cKDTree(ends).query_pairs(SAME_NODE_M, output_type='ndarray')
     label = groups(len(ends), pairs)

@@ -141,7 +141,7 @@ export const givenFor = (state, { side, country }) => ({ side, country, countryO
 export const laidAt = ({ state, terrain }, ensemble, spot, whose) => layOut(ensemble, spot, givenFor(state, whose),
   { state, terrain, tables: loadTables() });
 
-const WHY_ORDER = ['water', 'land', 'building', 'town', 'forest', 'slope', 'airfield', 'taken'];
+const WHY_ORDER = ['water', 'land', 'building', 'town', 'forest', 'slope', 'line', 'airfield', 'taken'];
 
 /** What the user must know before he puts it there: a list of sentences, the worst first. */
 export function laidTexts({ terrain }, laid, { country }) {

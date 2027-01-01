@@ -23,7 +23,7 @@ export class TerrainFileError extends Error {
 /**
  * Checks a file and unpacks it.
  * @param {Uint8Array} bytes
- * @returns {Promise<{ header: object, section: (name: string) => { meta: object, data: Uint8Array } }>}
+ * @returns {Promise<{ header: object, section: (name: string) => { meta: object, data: Uint8Array }, has: (name: string) => boolean }>}
  */
 export async function readTerrainFile(bytes) {
   const { header, start } = readHeader(bytes);
@@ -40,6 +40,7 @@ export async function readTerrainFile(bytes) {
       if (!found) throw new TerrainFileError('damaged', `no section ${name}`);
       return found;
     },
+    has: (name) => byName.has(name),
   };
 }
 

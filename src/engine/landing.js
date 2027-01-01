@@ -2,6 +2,7 @@
 
 import { centre, distance, headingTo, offset } from '../core/geo.js';
 import { FAR_FROM_ASKED_M } from '../core/limits.js';
+import { isNearLine } from '../core/power-lines.js';
 import { isNearRail } from '../core/rails.js';
 import { circleOf, covers } from '../core/threats.js';
 import { roundDeg, roundM, travel } from './geometry.js';
@@ -66,13 +67,13 @@ const SAME_PLACE_M = 1500;
 const marksOf = ({ count }, spot, axisDeg) => Array.from({ length: count }, (_, i) => (
   offset(spot, axisDeg, 0, (i - (count - 1) / 2) * ROOM.apartM)));
 
-/** Can a helicopter come down here: open and nearly flat, no road, no railway, no house, no wood and nobody around? */
+/** Can a helicopter come down here: open and nearly flat, no road, no railway, no power line, no house, no wood and nobody around? */
 function isOpenAround({ terrain, ground }, place) {
   const isFree = (p) => terrain.ground(p) === 'free';
   return isFree(place) && terrain.slopeDeg(place) <= ROOM.slopeDeg
     && LOOK.ringsM.every((metres) => LOOK.deg.every((deg) => isFree(travel(place, deg, metres))))
     && ground.isClear(place, ROOM.clearM) && !isNearRail(terrain, place, ROOM.clearM)
-    && !terrain.roads.nearest(place, ROOM.clearM);
+    && !terrain.roads.nearest(place, ROOM.clearM) && !isNearLine(terrain, place);
 }
 
 /** Do all the aircraft of a flight have their place side by side around a mark? */

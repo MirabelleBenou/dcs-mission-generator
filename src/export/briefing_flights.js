@@ -6,10 +6,11 @@ import { baseWindLines } from './briefing_weather.js';
 import { carriedByAi, stopHours, wayToStops } from './briefing_carried.js';
 import { supportFrequencies, supportLines } from './support.js';
 import { legsOf, together } from './legs.js';
+import { WIRES_M } from './lines_told.js';
+import { LINE_M } from '../core/power-lines.js';
 
 const NEAR_BASE_M = 300000;
 const LOW_M = 50;
-const WIRES_M = 150;
 const MOST_WING = 12;
 const ENGINES_OFF = ['parking', 'ground'];
 /** Less than this before the first leg is no time to start anything. */
@@ -73,8 +74,22 @@ export function targetText(words, { role, target, aim, atS, isOld }) {
 export function executionLines(picture, words) {
   const { flights } = picture;
   const ways = flights.length ? wayLines(picture, words) : withoutFlights(picture, words);
-  const wires = flights.some(({ route }) => route.some(isAmongWires)) ? [['execution.wires', words.say('execution.wires')]] : [];
-  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words), ...wires];
+  const wires = wiresText(picture, words);
+  return [...ways, ...(picture.team ? [] : waveLines(picture, words)), ...wingLines(picture, words), ...(wires ? [['execution.wires', wires]] : [])];
+}
+
+/** The power lines beside the places where one lands, and across the way; on a map whose lines nobody knows, only that DCS has some. */
+function wiresText({ flights, powerLines }, words) {
+  if (!powerLines) return flights.some(({ route }) => route.some(isAmongWires)) ? words.say('execution.wires') : null;
+  const far = (metres) => words.distance(metres < 1000 ? Math.max(100, Math.round(metres / 100) * 100) : Math.round(metres / 1000) * 1000);
+  const stops = powerLines.stops.map(({ stop, distanceM, towardsDeg }) => (
+    words.say(`execution.wires.${stop}`, { distance: far(distanceM), towards: words.towards(towardsDeg) })));
+  const legs = powerLines.legs.map(({ from, to, n, distanceM }) => (
+    words.say(`execution.wires.${n > 1 ? 'many' : 'one'}`, { n, from, to, distance: far(distanceM) })));
+  if (!stops.length && !legs.length) return null;
+  const [leastM, mostM] = LINE_M.pylons;
+  return [words.say('execution.wires.known', { places: [...stops, ...legs].join(words.say('execution.wires.and')), leastM, mostM }),
+    legs.length && words.say('execution.wires.above', { height: words.metres(LINE_M.crossM) })].filter(Boolean).join(' ');
 }
 
 function wayLines(picture, words) {

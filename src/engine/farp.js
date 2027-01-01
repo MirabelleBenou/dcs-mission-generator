@@ -1,6 +1,7 @@
 /** A forward pad, for helicopters whose airfields are all too far: behind our lines, with the trucks that refuel and arm them. */
 
 import { distance, headingTo } from '../core/geo.js';
+import { LINE_M, isNearLine } from '../core/power-lines.js';
 import { circleOf, covers } from '../core/threats.js';
 import { ourGround } from './line.js';
 import { createNamer } from './names.js';
@@ -25,6 +26,8 @@ const PIECES = [
   ...TRUCKS.acrossM.map((y) => ({ type: 'Ural-375', category: 'vehicle', part: 'support', x: TRUCKS.behindM, y, headingDeg: 0 })),
 ];
 const RADIUS_M = 130;
+/** From its middle to its furthest pad. */
+const PADS_REACH_M = Math.max(...PADS_M.map(([x, y]) => Math.hypot(x, y)));
 /** The places that a pad has for a flight: `add_flight` puts it there with `padId`. */
 export const PAD_PLACES = 4;
 
@@ -43,7 +46,7 @@ export function forwardPad(world, target, home) {
   const foes = mission.groups.filter((g) => g.side === enemy && g.category === 'vehicle' && !g.dead);
   const isOurs = ourGround(world);
   const accept = (p) => isOurs(p) && !foes.some((g) => distance(g, p) < ENEMY_M)
-    && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M));
+    && !mission.threats.some((t) => covers(circleOf(t), p, ENEMY_M)) && !isNearLine(world.terrain, p, LINE_M.clearM + PADS_REACH_M);
   const area = {
     centre: target, minM: Math.min(nearest, maxM * 0.8), maxM, ...(home && { headingDeg: headingTo(target, home), spreadDeg: SPREAD_DEG }),
   };

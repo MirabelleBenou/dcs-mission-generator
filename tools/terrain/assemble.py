@@ -25,7 +25,9 @@ from theatres import GRIDS, Grid
 
 MAGIC = b'DMGT'
 VERSION = 2
-SECTIONS = ['ground', 'slope', 'altitude', 'roads', 'railways', 'bridges', 'buildings', 'airfields', 'towns']
+SECTIONS = ['ground', 'slope', 'altitude', 'roads', 'railways', 'bridges', 'buildings', 'airfields', 'towns', 'lines']
+# what a file may not have: nobody knows where the power lines of its map are
+MAY_LACK = {'lines'}
 
 
 def deflate(data):
@@ -46,7 +48,8 @@ def read_sections(directory, wanted=SECTIONS):
 def assemble(directory, theatre, edition, onto=None):
     """The bytes of a terrain file, and the header alone. `onto`: the file that has the sections which the directory has not."""
     before, bodies = open_file(onto) if onto else ({'sections': [], 'sources': []}, {})
-    made = {name: rest for name, *rest in read_sections(directory, [s for s in SECTIONS if not onto or has(directory, s)])}
+    wanted = [s for s in SECTIONS if has(directory, s) or not onto and s not in MAY_LACK]
+    made = {name: rest for name, *rest in read_sections(directory, wanted)}
     sections, packed, sources = [], [], list(before['sources'])
     for name in SECTIONS:
         if name in made:
@@ -54,6 +57,8 @@ def assemble(directory, theatre, edition, onto=None):
             body = deflate(data)
             sources += [s for s in origin if s not in sources]
             sections.append({'name': name, 'bytes': len(body), 'rawBytes': len(data), 'crc32': zlib.crc32(body), **meta})
+        elif name in MAY_LACK and name not in bodies:
+            continue
         else:
             body = bodies[name]
             sections.append(next(s for s in before['sections'] if s['name'] == name))
@@ -99,7 +104,7 @@ def sea_faults(ground, slope, sea):
 
 def guard(directory, cover):
     """Stops before a file whose sea is not one, `cover` being that of zoom 11, whole."""
-    grids = {name: (unpack_grid(data, meta), meta) for name, data, meta, _ in read_sections(directory) if name in ('ground', 'slope')}
+    grids = {name: (unpack_grid(data, meta), meta) for name, data, meta, _ in read_sections(directory, ('ground', 'slope'))}
     meta = grids['ground'][1]
     grid = Grid(meta['north'], meta['west'], meta['rows'], meta['columns'])
     free, sloped = sea_faults(grids['ground'][0], grids['slope'][0], sea_cells(read_cover(cover)[0], grid))
