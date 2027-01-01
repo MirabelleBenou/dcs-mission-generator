@@ -52,6 +52,25 @@ def test_a_short_railway_is_kept_where_it_is_asked(monkeypatch, tmp_path, desert
             assert len(f['counts']) == count
 
 
+def test_a_railway_that_is_seen_by_pieces_is_one_and_the_houses_of_a_suburb_are_none(monkeypatch, tmp_path, desert):
+    sheet = Map()
+    sheet.image[:] = DESERT_GROUND
+    for x in range(0, 3200, 70):
+        sheet.road((x, 800), (x + 45, 800), colour=blend(DESERT_GROUND, TRACK, 0.6), width=1)
+        for y in range(1600, 2400, 50):
+            sheet.road((x, y), (x + 5, y), colour=TRACK, width=2)
+    options = ['--theatre', 'Syria', '--tiles', sheet.save(tmp_path / 'tiles'), '--source', 'made up', '--island', '800']
+    run(monkeypatch, extract_railways, *options, '--out', tmp_path / 'rails.npz')
+    with np.load(tmp_path / 'rails.npz') as f:
+        assert len(f['counts']) == 1 and abs(f['points'][:, 1] - WEST - 800).max() < 15 and np.ptp(f['points'][:, 0]) > 2900
+
+
+def test_a_shade_as_dark_as_half_a_railway_is_no_building():
+    image = np.full((60, 60, 4), (*DESERT_GROUND, 255), np.uint8)
+    image[20:24, 20:30, :3] = blend(DESERT_GROUND, TRACK, 0.5)
+    assert flat_map.DESERT.track(image)[21, 25] and not flat_map.DESERT.dark(image).any()
+
+
 @pytest.fixture
 def meadow(sand, monkeypatch):
     monkeypatch.setattr(flat_map, 'drawing_of', lambda theatre: flat_map.MEADOW)
@@ -83,6 +102,25 @@ def test_two_roads_that_stop_at_a_river_are_one_when_the_ends_of_a_bridge_are_dr
     run(monkeypatch, extract_bridges, *options, '--roads', tmp_path / 'roads.npz', '--rails', empty, '--out', tmp_path / 'bridges.npz')
     [(x, y, heading, length, kind)] = np.load(tmp_path / 'bridges.npz')['bridges']
     assert np.hypot(x - SOUTH - 600, y - WEST - 1500) < 15 and abs(heading - 90) < 5 and 120 <= length <= 200 and kind == 0
+
+
+def test_a_deck_in_black_joins_two_roads_and_a_mark_further_on_their_way_does(monkeypatch, tmp_path, meadow):
+    sheet = Map()
+    sheet.image[:] = MEADOW_GROUND
+    sheet.road((-900, 1500), (4100, 1500), colour=RIVER, width=5)
+    for x, stop in ((600, 1425), (1400, 1395), (2200, 1395)):
+        sheet.road((x, -900), (x, stop), colour=ROAD, width=3)
+        sheet.road((x, 1575), (x, 4000), colour=ROAD, width=3)
+    sheet.road((600, 1455), (600, 1545), colour=(30, 30, 30), width=2)
+    for y in (1470, 1550):                          # that of the near bank is ten pixels from the end of its road
+        sheet.road((1400, y), (1400, y), colour=PALE, width=1)
+    options = ['--theatre', 'Syria', '--tiles', sheet.save(tmp_path / 'tiles'), '--source', 'made up', '--out', tmp_path / 'roads.npz']
+    run(monkeypatch, extract_roads, *options)
+    with np.load(tmp_path / 'roads.npz') as f:
+        lines, spans = np.split(f['points'], np.cumsum(f['counts'])[:-1]), f['spans']
+    across = sorted(round(line[:, 0].mean() - SOUTH, -2) for line in lines if np.ptp(line[:, 1]) > 3000)
+    assert across == [600, 1400] and len(lines) == 4
+    assert [round(x - SOUTH, -2) for x in spans[:, :, 0].mean(1)] == [1400], 'the deck is read as the others are'
 
 
 def test_the_ground_of_the_stands_is_level_whatever_is_drawn_there(tmp_path, monkeypatch, desert):

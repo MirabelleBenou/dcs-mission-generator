@@ -33,6 +33,7 @@ DARK = 78                   # half of a blend of a building and the ground
 PALE = 104                  # the thinnest lines are nowhere pure
 BUILDING = 7                # pixels: no railway is that wide, even that of a tile made from zoom 13
 RAIL_LEAST = 60             # pixels from one end to the other: shorter, it is a bridge or a building
+DASH_LEAST, DASH_WIDE, BETWEEN_DASHES = 4, 2.2, 9       # pixels
 WIDEST_LINE = 13
 WIRE_LEAST = 14             # pixels, 120 m: a house as long is wider than two pixels
 COAST, COAST_LEAST = 3, 40    # pixels: across its pure colour, and from one end to the other
@@ -168,7 +169,8 @@ def _desert_track(image):
 
 
 def _desert_dark(image):
-    return _sand_dark(image) | _desert_track(image)
+    """Only the pure black: a blend may be that of a shade, and nobody lives there."""
+    return _sand_dark(image) | _pure_track(image)
 
 
 def _desert_deck(image):
@@ -265,6 +267,7 @@ class Drawing:
     decked: bool                # every bridge is drawn as a deck: a road between two waters without one is on a pier or a dike
     wires: bool                 # power lines as dark as the buildings
     contours: Callable          # the contour lines, where nothing is drawn over them
+    dashes: bool = False        # its railways are thinner than a pixel, and are seen by pieces
     abutments: Callable = None  # the ends of the bridges that have no deck, where the map has some
     ink: Callable = _nothing    # the names, where they have a colour that something else has
     heights: tuple = ()         # the colour of the bare ground by altitude: metres, red, green, blue
@@ -297,7 +300,7 @@ SAND = Drawing(village=np.array([218, 156, 70]), water=np.array([54, 129, 135]),
 MEADOW = replace(GREEN, roads=_meadow_roads, wet=_meadow_wet, ink=_meadow_ink, abutments=_meadow_abutments, coast=False,
                  heights=MEADOW_HEIGHTS)
 # its patches of shade have the colours of a higher ground
-DESERT = replace(SAND, wood=_desert_trees, dark=_desert_dark, deck=_desert_deck, track=_desert_track, heights=DESERT_HEIGHTS)
+DESERT = replace(SAND, wood=_desert_trees, dark=_desert_dark, deck=_desert_deck, track=_desert_track, dashes=True, heights=DESERT_HEIGHTS)
 DRAWINGS = {'Caucasus': GREEN, 'Nevada': DESERT, 'Normandy': MEADOW, 'PersianGulf': SAND}
 
 
@@ -332,10 +335,25 @@ def dark_mask(square, decks=False):
         every[y:y + TILE, x:x + TILE] = what(image)
         lines[y:y + TILE, x:x + TILE] = square.tiles.flat.track(image)
     lines &= ~cv2.morphologyEx(lines, cv2.MORPH_OPEN, np.ones((BUILDING, BUILDING), np.uint8))
-    count, label, stats, _ = cv2.connectedComponentsWithStats(lines, connectivity=8)
+    if square.tiles.flat.dashes:
+        lines, near = _dashes(lines)
+    else:
+        near = lines
+    count, label, stats, _ = cv2.connectedComponentsWithStats(near, connectivity=8)
     long = stats[:, 2:4].max(1) >= RAIL_LEAST
     long[0] = False
-    return every, long[label].astype(np.uint8)
+    return every, long[label].astype(np.uint8) & lines
+
+
+def _dashes(lines):
+    """Of a line thinner than a pixel, that is seen by pieces: the pieces, longer than wide as no house is, and the same with what parts
+    them filled."""
+    _, label, stats, _ = cv2.connectedComponentsWithStats(lines, connectivity=8)
+    length = stats[:, 2:4].max(1)
+    thin = (length >= RAIL_LEAST) | (length >= DASH_LEAST) & (stats[:, 4] <= DASH_WIDE * length)
+    thin[0] = False
+    kept = thin[label].astype(np.uint8)
+    return kept, cv2.dilate(kept, np.ones((BETWEEN_DASHES, BETWEEN_DASHES), np.uint8))
 
 
 def rail_mask(square):
