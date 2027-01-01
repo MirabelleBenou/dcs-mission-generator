@@ -56,9 +56,9 @@ export function buildAssistant(app, terrain) {
     send(typed.value);
   } });
   const head = el('header', { class: 'mg-a-head' });
-  const sheet = el('aside', { class: 'mg-assistant mg-window', hidden: true, onkeydown: ({ key }) => key === 'Escape' && close() },
-    head, el('div', { class: 'mg-window-body mg-a-body' }, thread), foot);
-  const band = el('div', { class: 'mg-draft-band mg-window', role: 'status', hidden: true });
+  const sheet = el('aside', { class: 'mg-assistant mg-aside', hidden: true, onkeydown: ({ key }) => key === 'Escape' && close() },
+    head, el('div', { class: 'mg-a-body' }, thread), foot);
+  const band = el('div', { class: 'mg-draft-band mg-aside', role: 'status', hidden: true });
   document.body.append(sheet);
   document.querySelector('.mapwrap').append(band);
   addBarButton(opener);

@@ -29,7 +29,7 @@ src/main.js                  entry point of the page
 data/tables/                 countries, unit types, statics, templates (small JSON files, embedded in the page)
 data/tables/bare_maps.json   the maps without a terrain file: airfields, stands and open sea; and the open sea of the others (tools/tables/build_bare_maps.py; section 7)
 data/terrain/                terrain files, <theatre>-<first 12 hex of sha256>.mgt, never embedded in dist/: only in the offline pages of a release, one a theatre
-tools/                       makers of data/, release and housekeeping scripts
+tools/                       makers of data/, release and housekeeping scripts; assistant/, a bench to play the model (section 13)
 tests/node/                  node --test: core, terrain, engine, export
 tests/browser/               pytest + Playwright: the built page
 ```
@@ -152,7 +152,7 @@ An operation that changes a group marks it `touched`. One that adds a group take
 
 | | operations |
 |---|---|
-| ask | `describe_mission`, `list_objects`, `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
+| ask | `describe_mission`, `list_objects` (groups, units, zones, targets, triggers, drawings, files), `get_object`, `find_references`, `list_types`, `list_airbases`, `list_stands`, `list_equipment`, `check_mission` |
 | put | `add_group`, `add_ships`, `add_flight`, `add_static`, `add_farp`, `place_template`, `place_ensemble`, `duplicate_objects` |
 | place | `move_objects`, `rotate_objects`, `arrange_units`, `delete_objects` |
 | ships | `set_ship`, `set_rescue`, `turn_into_wind` |
@@ -901,3 +901,26 @@ What the last draw noted (`meta.generator.summary`) gives the briefing its genre
 A map without a projection (Iraq, the Marianas of 1944) has a briefing, and a `Refusal('NO_PROJECTION')` for the three files.
 
 **The carriers** (`src/export/carriers.js`): the briefing of a side tells its own, in the situation and in the frequencies; the helicopter that guards one is told with it, and not among the flights of the AI.
+
+## 13 · The assistant — `src/ui/assistant/`
+
+Somebody says what he wants; a model answers by calling tools; they work on a **draft**; the user applies it or not. Only `panel.js`, `thread.js` and `setup.js` touch the DOM: the rest runs in Node.
+
+**The draft** (`draft.js`) is `{ base, isFresh, state, steps }`, frozen: each batch that goes through gives another one. `base` is the state that it starts from, `steps` the batches with what they returned. The store never hears of it. `app.draft = { base, store, session }` lends it to the map alone: `map.js` draws its scene from it, neither edited nor read, so that no hand can take anything, and `map/draft.js` marks what changes (`diffOf`). « Apply » is `store.replace(draft.state, 'op.assistant')`: one step of undo, and the very state that was shown. When the mission changes in the meantime, `onMission` runs the steps again on what it has become; a refusal ends the proposal.
+
+**The tools** (`tools.js`): `read_mission` (the operations of kind `read`, and `list_templates`), `find_place`, `measure_way`, `describe_operations`, `draw_mission`, `change_mission`, `start_again`. `runTool(draft, { name, input }, env)` gives `{ draft, answer, isError, doing, refused }` and never throws a refusal. `env` is `{ terrain, tables, language, freshState, newSeed }`.
+
+- A point may be said: `{ place: 'Aleppo', towards: 'N', km: 12 }`, in any input (`places.js`). A model that had to give metres would make them up.
+- `draw_mission` (`order.js`) fills the form of « Generate… », so that the next draw of the page starts from it; `batchOf` of `panels/batch.js` is what both run.
+- `change_mission` (`put.js`) is `apply_batch`, with the usual country of a side, `put_template` for a template that the page would work out, and the closest free ground within 3 km for what the ground refuses or what would stand on something else: `aside` says how far.
+- **What is not his**: `NOT_HIS` in `put.js` (files, scripts, padlocks, the notes of the generator and of the map), the fields `meta`, `touch` and `locked`, a task that runs a script, and all of a locked group, its settings included. A new operation of the core is his as soon as it is in the registry: put it in `NOT_HIS` if it should not be, and give it its name in `LABELS` of `changes.js` if it is (a test asks for it).
+
+**What the user reads** is never taken from the model: `proposalOf` (`changes.js`) reads the steps and the two states. The words of the model are shown as text, apart.
+
+**What the model reads**: `prompt.js` holds the rules and the names of the operations, a line each; `describe_operations` gives the input of those that it needs (`signature.js` writes a schema in one line; `HINTS` of `hints.js` says what a schema cannot). `summary.js` sums the mission up. What comes from a mission was written by other people: it goes between marks that say so, and whatever it says, the model only has these tools, on a draft that somebody looks at.
+
+**Who answers.** `talk.js` is the loop: twelve turns, the last one without tools; a limit of cost or of tokens; when it breaks or is stopped, neither the draft nor the conversation has moved. `claude.js` is the only file that knows the service, its address (`ADDRESS`), its errors and its prices: another service takes its place there. By copy and paste, `textToPaste` gives the same rules with the inputs written out, and `reply.js` reads calls, operations or an order in whatever surrounds them.
+
+**The key** lives in the closure of `key.js`, and on the device if the box is ticked. Only `claude.js` reads it, for one header to one address. It is never put in `app`, in the thread, in an error or in a log; `tests/browser/panels/test_assistant.py` looks for it in all that leaves the page.
+
+**The bench**: `node tools/assistant/bench.js start <folder> --request 2`, then `answer <folder> <file>`. It shows what the model would get, runs what it answers and goes on, without a network. `requests.json` holds twenty requests to try after a change of the texts.

@@ -102,7 +102,7 @@ export const drawOn = (draft, asked, env) => attempt(() => drawn(started(draft, 
 function started(draft, { period, date, start }, env) {
   const isBlank = draft.isFresh && !draft.steps.length, wanted = date ? periodOfDate(date) : period;
   const from = isBlank && wanted ? draftOn(env.freshState(wanted, date ?? null), true) : draft;
-  const input = { ...(date && !isBlank && { date }), ...(start && { startS: secondsOf(start) }) };
+  const input = { ...(date && { date }), ...(start && { startS: secondsOf(start) }) };
   if (!Object.keys(input).length) return from;
   const done = withBatch(from, env, [{ op: 'set_date_time', input }]);
   if (!done.ok) throw new Refusal(done.error.code, done.error.params);
@@ -136,6 +136,8 @@ function formOf(state, asked, env) {
   const form = { ...orderFor(state, start), ...Object.fromEntries(own), ...((!last || !asked.same_dice) && { seed: start.seed }) };
   // what it was about before goes with the kind of mission that it was
   if (last && asked.genre && asked.genre !== last.genre && !objective?.kind) Object.assign(form, { objective: 'any' });
+  // « further from the town »: the same sort of thing, elsewhere
+  else if (last && objective?.near) Object.assign(form, { objective: state.meta.generator.summary?.kind ?? last.objective });
   if (objective?.kind) Object.assign(form, { objective: objective.kind });
   if (objective?.near !== undefined) Object.assign(form, { near: objective.near && pointOf({ state, ...env }, objective.near) });
   if (objective?.medium_range !== undefined) Object.assign(form, { mediumRange: objective.medium_range });

@@ -14,7 +14,7 @@
 .mg-a-head h2:focus { outline: none; }
 .mg-assistant .mg-button.mg-quiet { border-color: transparent !important; color: var(--mg-text-2) !important; }
 .mg-assistant .mg-button.mg-quiet[aria-pressed="true"] { color: var(--mg-accent) !important; }
-.mg-assistant .mg-a-body { flex: 1 1 0; margin: 0; padding: 0; overscroll-behavior: contain; }
+.mg-a-body { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .mg-a-thread { display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; }
 .mg-a-thread > * { flex: none; }
 .mg-a-thread p { margin: 0; overflow-wrap: anywhere; }

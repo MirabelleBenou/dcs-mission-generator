@@ -18,6 +18,23 @@ name, the map and the length, and gives one flight of players for each aircraft 
 itself, and a work in progress is never replaced without asking. « Save… » then gives the Mission Plan work and the flight packages back to
 the mission, and the `.miz` to those in charge of it when the Ready Room takes it. Without a Ready Room nothing changes, and nothing is
 asked of the network for it.
+
+**Describe the mission, and see it before you accept it.** The button « Assistant » of the bar opens a panel, a sheet at the bottom of a
+narrow screen. Write what you want, in French or in English: « a night strike on a depot, four helicopters, light defence », « replace the
+T-72 by T-55 and make it rain », « further from the town ».
+
+- The assistant works on a **draft**. The map shows it in the place of the mission, with a band, a dashed frame, a ring around what is new and
+  a cross where something goes away. The card says what changes in the words of « Undo », what was refused and why, and the checks that it
+  gives rise to. What it takes out of a file that you opened is named apart.
+- **Nothing changes until « Apply »**, which is one step of undo. Answer to go on from there, or drop it. When you change the mission in the
+  meantime, the proposal follows, or says that it no longer holds.
+- It asks the generator for a whole mission, and retouches with the same operations and the same refusals as the page. It does not open or
+  save anything, does not touch scripts, and leaves locked groups alone.
+- **With a key of the Claude API**, pasted in the page: it stays there until the page closes, or on the device if you ask, and it only goes to
+  api.anthropic.com. You choose the model and the limit of a request; each answer says what it cost at most. **Without a key**, the page
+  prepares a text for the assistant that you have already, and reads its answer.
+- Nothing goes out as long as you have not sent anything.
+
 **Keep a whole base, and place it again elsewhere.**
 
 - Take several groups in hand, or draw a circle on the map, and keep what is there as a **set**: ground groups, ships, buildings, pads with

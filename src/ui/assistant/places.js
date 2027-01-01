@@ -113,9 +113,18 @@ export function withPoints(where, value) {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withPoints(where, item)]));
 }
 
+/** A town says more than a helipad that is nearer; past that, an airfield is better than nothing. */
+const TOWN_WITHIN_M = 20000;
+
+/** What one names to say where a point is: `{ name, distanceM, headingDeg }`, or null where no place is known. */
+export function landmarkOf(terrain, point) {
+  const { towns = [], airfields = [] } = terrain ?? {}, town = nearestPlace({ towns, airfields: [] }, point);
+  return town && town.distanceM <= TOWN_WITHIN_M ? town : nearestPlace({ towns, airfields }, point);
+}
+
 /** « 12 km NE of Aleppo », or nothing where no place is known. */
 export function whereabouts(terrain, point) {
-  const near = terrain?.towns?.length || terrain?.airfields?.length ? nearestPlace(terrain, point) : null;
+  const near = landmarkOf(terrain, point);
   if (!near) return undefined;
   const km = Math.round(near.distanceM / 100) / 10;
   return km < 1 ? `at ${near.name}` : `${km} km ${compass(near.headingDeg)} of ${near.name}`;

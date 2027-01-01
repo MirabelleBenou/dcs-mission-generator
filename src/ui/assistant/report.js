@@ -8,7 +8,7 @@ import { objectiveOf } from '../titles.js';
 import { drawnText } from '../why.js';
 import { hourOf, startOf } from './order.js';
 import { whereabouts } from './places.js';
-import { groupLine, newFindings } from './summary.js';
+import { baseNameOf, groupLine, newFindings } from './summary.js';
 
 const LEFT_OUT = ['route', 'roadLegs', 'stock', 'summary', 'values', 'unit', 'weather'];
 const MOST_NAMED = 12;
@@ -24,12 +24,11 @@ const newChecks = (before, after, env) => newFindings({ state: before.state, ...
 /** What the mission is about, who flies, who is against, and what the draw could not do. */
 export function drawReport(before, draft, env) {
   const { state } = draft, where = { state, ...env }, objective = objectiveOf(state), { summary } = state.meta.generator;
-  const { airports = {} } = env.tables.theatres.theatres[state.theatre] ?? {}, { date, startS } = clock(state);
-  const { draw } = draft.steps.at(-1);
+  const { date, startS } = clock(state), { draw } = draft.steps.at(-1);
   const near = lastForm(state)?.near;
   const drawn = groups(state).filter(({ meta }) => meta?.source === 'generated'), isFlight = ({ meta }) => meta.role === 'flight';
   const overOf = ({ meta }) => summary.flights.find(({ slot }) => slot === meta.slot)?.overS;
-  const flightLine = (group) => ({ ...groupLine(where, group), where: undefined, base: airports[group.route[0]?.airbaseId],
+  const flightLine = (group) => ({ ...groupLine(where, group), where: undefined, base: baseNameOf(state, env.tables, group),
     ...(overOf(group) !== undefined && { overObjectiveAt: hourOf(startS + overOf(group)) }) });
   return { drawn: true, map: state.theatre, date, start: startOf(state), genre: summary.genre,
     objective: objective && { ...objective.ref, kind: summary.kind, title: objective.title, where: whereabouts(env.terrain, objective),

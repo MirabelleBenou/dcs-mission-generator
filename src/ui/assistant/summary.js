@@ -5,7 +5,7 @@
 import { check } from '../../core/checks.js';
 import { heldGroups } from '../../core/locks.js';
 import { runOperation } from '../../core/ops/registry.js';
-import { briefing, clock, groups, weather } from '../../core/views.js';
+import { briefing, clock, groupOfUnit, groups, weather } from '../../core/views.js';
 import { lastForm } from '../panels/asked.js';
 import { kindOfSlot } from '../../engine/names.js';
 import { objectiveOf } from '../titles.js';
@@ -34,12 +34,19 @@ export function groupLine({ state, terrain, held = heldGroups(state) }, group) {
     ...(route?.length > 1 && { waypoints: route.length - 1 }) };
 }
 
+/** Where a flight starts from: an airfield, or the ship or the pad that it stands on. Undefined in the air, and in the open. */
+export function baseNameOf(state, { theatres: { theatres } }, { route }) {
+  const [start = {}] = route, pad = start.padUnitId && groupOfUnit(state, start.padUnitId);
+  return pad ? pad.name : theatres[state.theatre]?.airports?.[start.airbaseId];
+}
+
 /** What the last draw was asked, in the words of `draw_mission`. */
 function lastOrder(state) {
   const form = lastForm(state);
   if (!form) return undefined;
   const { genre, side, sessionMin, difficulty, objective, near, flights, patrols, fighters, friendly } = form;
-  return { genre, side, session_min: sessionMin, difficulty, objective: { kind: objective, ...(near && { near }) },
+  const { kind = objective } = state.meta.generator.summary ?? {};
+  return { genre, side, session_min: sessionMin, difficulty, objective: { kind, ...(near && { near }) },
     patrols, fighters, friendly, flights: flights.map(({ type, count, role, crew, for: serves }) => ({ aircraft: type, count,
       ...(role && { role }), ...(crew && { crew }), ...(serves !== undefined && { serves }) })) };
 }

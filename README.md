@@ -36,6 +36,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Transport**: have infantry taken from one place to another, by the AI or by players, and put down crates to sling. None of what players do has been seen in DCS yet.
 - **Place** ground groups, buildings and player flights, on a stand or in the air.
 - **Edit on the map**: drag, turn, duplicate or remove one or several; routes follow the roads.
+- **Say what you want, in French or in English**: an assistant prepares it, the map shows it, and nothing changes until you apply it, in one step of undo. With your own key of the Claude API, or without one, by copy and paste with an assistant that you have already.
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
@@ -83,7 +84,7 @@ The briefing written from the mission, and a mission on a phone.
 
 ## 🔒 Local-first & non-destructive
 
-- **100% local** — your missions are read and written in the browser; nothing leaves your device
+- **100% local** — your missions are read and written in the browser; nothing leaves your device, unless you write to the assistant: then your request, a summary of the mission and the names in it go to the service whose key you gave, or in the text that you copy
 - **Kept on the device** — your work stays in the browser storage
 - **Non-destructive** — what you did not touch comes out as it was; the generator adds to a mission and never moves what you placed
 - **Undo and redo** everything

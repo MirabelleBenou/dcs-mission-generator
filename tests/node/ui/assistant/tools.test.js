@@ -37,6 +37,22 @@ test('a second draw keeps what was not said again, and takes the place of the fi
   assert.equal(groups(draft.state).filter(({ meta }) => meta.role === 'flight').length, 1);
 });
 
+test('the objective goes elsewhere and stays of the same sort, unless another one is asked', () => {
+  const near = (towards) => ({ place: 'Homs', towards, km: 30 }), { draft } = run(blankDraft(), 'draw_mission', { genre: 'strike' });
+  const { kind } = draft.state.meta.generator.summary;
+  const again = run(draft, 'draw_mission', { objective: { near: near('E') } });
+  assert.equal(again.draft.state.meta.generator.summary.kind, kind, JSON.stringify(again.answer.objective));
+  const other = run(draft, 'draw_mission', { genre: 'interdiction', objective: { near: near('E') } });
+  assert.equal(other.draft.state.meta.generator.summary?.genre, 'interdiction', JSON.stringify(other.answer));
+});
+
+test('who starts from a ship has it for a base', () => {
+  const { answer, draft } = run(blankDraft(), 'draw_mission', { date: '2006-05-12', objective: { kind: 'runway', near: { place: 'Hama' } },
+    flights: [{ aircraft: 'F/A-18C', count: 4, ship: 'nato-carrier-group' }] });
+  assert.ok(groups(draft.state).some(({ category, name }) => category === 'ship' && name === answer.flights[0].base));
+  assert.match(proposalOf(draft, env).changes.join(), /12 mai 2006/);
+});
+
 test('the year that is asked makes the countries, the day and the equipment of an empty mission', () => {
   const { draft } = run(blankDraft(), 'draw_mission', { date: '2006-03-04', start: '07:30' });
   assert.deepEqual(clock(draft.state), { date: '2006-03-04', startS: 7.5 * 3600 });

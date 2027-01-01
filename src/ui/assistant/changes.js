@@ -10,7 +10,6 @@
 import { loadTables } from '../../core/tables.js';
 import { sentencesOf } from '../../core/triggers/ours.js';
 import { clock, groupById, groupOfUnit, groups } from '../../core/views.js';
-import { nearestPlace } from '../../engine/place.js';
 import { isDrawn, redrawnIn } from '../panels/asked.js';
 import { wrongText } from '../panels/checks.js';
 import { countText } from '../panels/counted.js';
@@ -21,11 +20,13 @@ import { hasText, t } from '../i18n.js';
 import { distanceText } from '../units.js';
 import { anyTypeName, composition, hourText, spoken } from '../words.js';
 import { drawnText, whyText } from '../why.js';
-import { newFindings, sourceOf } from './summary.js';
+import { landmarkOf } from './places.js';
+import { baseNameOf, newFindings, sourceOf } from './summary.js';
 
 const MOST_NAMES = 5;
 /** Closer than that, it is where it was asked. */
 const ASIDE_FROM_M = 300;
+const NEXT_TO_M = 1000;
 
 /** The name of each operation in the list of « Undo »; one that depends on what is given says which field goes with which. */
 const LABELS = {
@@ -63,10 +64,13 @@ export function labelOf(op, input = {}) {
 /** @param {import('./draft.js').Draft} draft @param {import('./order.js').Env} env @param {{ op: string, error: object }[]} [refused] */
 export function proposalOf(draft, env, refused = []) {
   const { steps, base, state } = draft, last = steps.findLastIndex((step) => step.draw);
+  const isDated = steps.some(({ operations }) => operations.some(({ op }) => op === 'set_date_time')), { date, startS } = clock(state);
+  // a mission that begins has a day and an hour that nobody may have asked for
+  const day = draft.isFresh && !isDated ? [said(t('op.date'), `${spoken().date(date)}, ${hourText(startS)}`)] : [];
   const lines = steps.flatMap((step, i) => (step.draw ? (i === last ? drawLines(draft, env) : []) : changeLines(step, draft)));
   const draw = steps[last]?.draw, aside = steps.flatMap((step) => step.aside ?? []);
   return {
-    changes: together(lines),
+    changes: together([...day, ...lines]),
     fromFile: takenFromFile(base, state),
     notDone: [...(draw?.refused ?? []).map((one) => drawnText(one)),
       ...aside.filter(({ metres }) => metres >= ASIDE_FROM_M)
@@ -88,14 +92,15 @@ const said = (label, detail) => ({ label, detail });
 
 /** A draw: what it is about and where, where the players leave from, and how much it puts. */
 function drawLines({ base, state }, env) {
-  const objective = objectiveOf(state), near = objective && env.terrain && nearestPlace(env.terrain, objective);
-  const { airports = {} } = env.tables.theatres.theatres[state.theatre] ?? {}, fresh = groups(state).filter((group) => isDrawn(group)
+  const objective = objectiveOf(state), near = objective && landmarkOf(env.terrain, objective);
+  const fresh = groups(state).filter((group) => isDrawn(group)
     && redrawnIn(state)(group) && groupById(base, group.id)?.units !== group.units);
-  const bases = [...new Set(fresh.filter(({ players }) => players).map(({ route }) => airports[route[0]?.airbaseId]).filter(Boolean))];
-  const count = countText(fresh), { place, ...way } = near ? { place: near.name, ...near } : {};
+  const bases = [...new Set(fresh.filter(({ players }) => players).map((group) => baseNameOf(state, env.tables, group))
+    .filter(Boolean))];
+  const count = countText(fresh), { name: place, ...way } = near ?? {};
   return [
     objective && said(t('op.generate'), [t(`genre.${state.meta.generator.summary.genre}`), objective.title,
-      near && lowered(whyText({ code: 'NEAR_PLACE', params: { place, ...way } }))].filter(Boolean).join(', ')),
+      near?.distanceM >= NEXT_TO_M && lowered(whyText({ code: 'NEAR_PLACE', params: { place, ...way } }))].filter(Boolean).join(', ')),
     bases.length && { label: null, detail: t('assistant.base', { base: bases.join(', ') }) },
     count && { label: null, detail: t('order.placed', { count }) },
   ].filter(Boolean);
