@@ -13,6 +13,8 @@ Between two releases, the page shows its build number at the foot of the panel â
 
 ## Unreleased
 
+## MG-V0.11.0 â€” 2027-01-01
+
 **Keep a whole base, and place it again elsewhere.**
 
 - Take several groups in hand, or draw a circle on the map, and keep what is there as a **set**: ground groups, ships, buildings, pads with
