@@ -104,8 +104,12 @@ of those without their ground. Each file is downloaded once (less than 1 MB), an
   a close support, nor an interdiction in 1944: no place of these islands holds one, and the form says so. An interdiction of today finds its
   road in the south of Guam, hardly anywhere else.
 - The roads are those of the game on the map of today, tracks included; in 1944, those of its F10 map.
-- The relief is that of the real world, and not that of DCS: often to twenty metres, sometimes to thirty-five and more.
-- An island as small as 25 m is seen by the ships that the draw puts. Nothing was seen in DCS yet.
+- The relief is that of the real world, and not that of DCS: often to fifteen metres, sometimes to seventy and more. The ground of the game may
+  be steeper: one place in ten of a draw was steeper in DCS than its limit, one building in four. The page says it: look before the flight.
+- An island as small as 25 m is seen by the ships that the draw puts.
+- DCS was asked about 19,000 points of the map of today: no bare ground of the page is in its sea, and one point of its land in fifty is water
+  for the page. The map of 1944 was not asked.
+- On a map of 1944, Normandy too, the form says that the mission is of another year, and why no date of 1944 is proposed.
 
 **What DCS has shown since.**
 

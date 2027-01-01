@@ -31,6 +31,34 @@ test('the sea goes from an island to the next, and is flat', () => {
   }
 });
 
+test('the sea is where DCS has its own, and so is the land', () => {
+  // one point in twenty of those asked to `land.getSurfaceType`, in DCS World 2.9.32, on 1 January 2027: north, east, 1 for water
+  const { MarianaIslands: points } = JSON.parse(new TextDecoder().decode(bytesOf('tests/fixtures/terrain/ground_of_dcs.json')));
+  const wrong = { sea: 0, land: 0 };
+  for (const [x, y, isWater] of points) {
+    const said = today.ground({ x, y });
+    if (isWater && said === 'free') wrong.sea += 1;
+    if (!isWater && said === 'water') wrong.land += 1;
+  }
+  assert.ok(points.length > 900 && wrong.sea === 0 && wrong.land <= 16, JSON.stringify(wrong));
+});
+
+test('no bare ground is made up where nobody has read the tiles', () => {
+  for (const terrain of [today, then]) {
+    const { minX, maxX, minY, maxY } = terrain.bounds, unknown = [];
+    for (let x = minX + 500; x < maxX; x += 1000) for (let y = minY + 500; y < maxY; y += 1000) {
+      if (terrain.ground({ x, y }) === 'free' && terrain.altitudeM({ x, y }) === null) unknown.push({ x, y });
+    }
+    // the basemap has no relief on 4 km2 of Agrihan, and nothing else is unknown
+    assert.ok(unknown.length <= 5 && unknown.every((p) => distance(p, at(18.77, 145.67)) < 6000), JSON.stringify(unknown));
+  }
+  // Sarigan, that a cut in the tiles had hidden, and Anatahan beside it: no airfield is near
+  for (const terrain of [today, then]) for (const place of [at(16.708, 145.78), at(16.35, 145.67)]) {
+    const here = terrain.islands.middles.filter((p) => distance(p, place) < 6000);
+    assert.ok(here.length > 20, JSON.stringify(place));
+  }
+});
+
 test('the clearings of a jungle are seen: a cell of the ground is 25 m wide there', () => {
   const wide = (terrain, { x, y }) => {
     const said = terrain.ground({ x, y });

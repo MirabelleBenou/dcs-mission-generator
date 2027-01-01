@@ -17,6 +17,8 @@ export const CAST_FROM = 1944;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'];
 export const SESSIONS = [60, 90, 120];
 export const USUAL_DATES = { coldWar: '1986-05-12', modern: '2008-05-12' };
+/** The maps that show their country as it was in another time. */
+export const YEAR_OF_MAP = { MarianaIslandsWWII: 1944, Normandy: 1944 };
 
 /** A seed that can be read aloud. */
 export const newSeed = () => seedFrom(Math.random);

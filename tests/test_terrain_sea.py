@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'terra
 
 import extract_cover  # noqa: E402
 from assemble import SECTIONS, guard, sea_faults  # noqa: E402
-from ground import FREE, TOWN, WATER, sea_cells  # noqa: E402
+from ground import AIRFIELD, FREE, TOWN, UNSEEN, WATER, sea_cells, unseen_cells, without_words  # noqa: E402
 from packing import pack_grid, unpack_grid  # noqa: E402
 from theatres import Grid  # noqa: E402
 
@@ -57,3 +57,22 @@ def test_a_cell_of_the_sea_is_not_free_and_has_no_slope(tmp_path):
             (tmp_path / f'{name}.json').write_text(json.dumps({'meta': {}, 'sources': []}))
     with pytest.raises(SystemExit, match='1 cells left free, 1 with a slope'):
         guard(str(tmp_path), str(tmp_path / 'sea.npz'))
+
+    # a tile that was never read is no bare ground, whether it is missing in the cover or beyond its edge
+    fine[40:44, 60:64] = UNSEEN
+    np.savez(tmp_path / 'sea.npz', cover=fine, north=1600, west=0, source='made up')
+    with pytest.raises(SystemExit, match='16 cells of 25 m are on no tile'):
+        guard(str(tmp_path), str(tmp_path / 'sea.npz'))
+    with pytest.raises(SystemExit, match='1 cells left free, 1 with a slope'):
+        guard(str(tmp_path), str(tmp_path / 'sea.npz'), some_unread=True)
+    assert unseen_cells((fine[4:, 8:], 1500, 200), grid) == 16 + 4 * 64 + 60 * 8
+    assert unseen_cells((np.pad(fine, 12), 1900, -300), grid) == 16
+
+
+def test_a_name_written_on_the_sea_is_no_airfield():
+    drawn = np.full((200, 200), WATER, np.uint8)
+    drawn[20:30, 20:80] = AIRFIELD                                  # a name
+    drawn[120:160, 100:180], drawn[130:134, 110:170] = FREE, AIRFIELD      # an island and its runway
+    drawn[165:168, 140:150] = AIRFIELD                              # a quay
+    read = without_words(drawn.copy())
+    assert (read[:60] == WATER).all() and np.array_equal(read[60:], drawn[60:])

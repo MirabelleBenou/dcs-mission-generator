@@ -13,7 +13,7 @@ import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
 import { sideName, spoken } from '../words.js';
 import {
-  DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn,
+  DIFFICULTIES, SESSIONS, USUAL_DATES, YEAR_OF_MAP, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn, yearFor,
 } from './asked.js';
 import { withCast } from './cover.js';
 import { othersPart } from './order_flights.js';
@@ -107,6 +107,12 @@ function tooEarly(app, order, change) {
     el('div', { class: 'mg-row' }, button({ label: t('order.tooEarly.move', first), name: 'order.tooEarly', onClick: move })));
 }
 
+/** The bases and the towns of a map of 1944 under the aircraft of today: that is said, and why no date of 1944 is proposed. */
+function mapOfBefore(app, { period, date }, theatre) {
+  const map = YEAR_OF_MAP[theatre], year = yearFor(app.store?.state, period, date);
+  return map && year >= FIRST_YEAR && note(t('order.mapOfBefore', { map: String(map), year: String(year), first: String(FIRST_YEAR) }));
+}
+
 function missionPart(app, order, change, training) {
   const { genre, side, period, sessionMin } = order, { state } = app.store ?? {};
   // the flights are cast for what these say
@@ -117,6 +123,7 @@ function missionPart(app, order, change, training) {
   return section({ id: 'order.mission', title: t('order.mission'), summary: summary.join(', '), body: [
     dateChoice(app, order, change),
     tooEarly(app, order, change),
+    mapOfBefore(app, order, training.theatre),
     genreChoice(app, order, set, training),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
     choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
