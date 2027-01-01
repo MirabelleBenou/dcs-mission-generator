@@ -3706,7 +3706,7 @@
  "life.where": "Where",
  "life.where.players": "Bases of the players",
  "life.where.side": "The whole side",
- "life.where.side.help.one": "{n} base at this level: the nearest to the players.",
+ "life.where.side.help.one": "{n} base only at this level: that of the players first.",
  "life.where.side.help.other": "{n} bases at most at this level: those of the players, those in use, then the nearest.",
  "life.where.chosen": "To choose",
  "life.add": "Add a base",

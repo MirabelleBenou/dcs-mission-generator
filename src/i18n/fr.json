@@ -3706,7 +3706,7 @@
  "life.where": "Où",
  "life.where.players": "Bases des joueurs",
  "life.where.side": "Tout le camp",
- "life.where.side.help.one": "{n} base à ce niveau : la plus proche des joueurs.",
+ "life.where.side.help.one": "{n} seule base à ce niveau : celle des joueurs d’abord.",
  "life.where.side.help.other": "{n} bases au plus à ce niveau : celles des joueurs, celles qui servent, puis les plus proches.",
  "life.where.chosen": "À choisir",
  "life.add": "Ajouter une base",
