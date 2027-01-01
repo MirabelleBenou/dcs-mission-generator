@@ -75139,10 +75139,12 @@ function pointsOf(world, flight, padId) {
 
 /** Where the ship of a flight is when that one is back, and at what hour that is; null when it has hardly moved. */
 function shipAtReturn(flight) {
-  const { base: { airfield: deck }, category, crew, hours, overS, route: { minutes, minutesToObjective } } = flight;
-  // the AI leaves as soon as it has fired; the players have their time over the objective
-  const stayMin = crew === 'ai' ? 0 : SESSION[category].overMin;
-  const atS = Math.round(hours?.endS ?? overS + (stayMin + minutes - minutesToObjective) * 60), place = whereAt(deck, atS);
+  const { base: { airfield: deck }, category, crew, hours, part, overS, route: { minutes, minutesToObjective } } = flight;
+  // the AI leaves as soon as it has fired; the players have their time over the objective, which the hours of a team count for everyone
+  const stayS = SESSION[category].overMin * 60, isGone = crew === 'ai';
+  const backS = hours ? hours.endS - (isGone && part === 'main' ? stayS : 0)
+    : overS + (isGone ? 0 : stayS) + (minutes - minutesToObjective) * 60;
+  const atS = Math.round(backS), place = whereAt(deck, atS);
   return distance(place, deck) < SHIP_MOVED_M ? null : { ...place, atS };
 }
 
@@ -76638,11 +76640,11 @@ const ownHours = (flights) => flights.filter((f) => f.isUnlocked).map(({ group: 
   { role: 'flight', code: 'OWN_HOUR', params: { name, minutes: Math.round(opensS / 60), ...(isHomeInTime && { fits: true }) } }));
 
 /** At the end of the route of somebody else, no session is too short: he drew it. */
-const isHomeLate = ({ hours, fixed, isUnlocked }, sessionMin, flights) => Boolean(hours) && !fixed && !isUnlocked
-  && hours.endS > sessionMin * 60 + lateHomeS(flights);
+const isHomeLate = ({ hours, fixed, isUnlocked }, sessionMin, allowedS) => Boolean(hours) && !fixed && !isUnlocked
+  && hours.endS > sessionMin * 60 + allowedS;
 
 /** The AI has all its time, but the mission may be closed before it is home. */
-const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.crew === 'ai' && isHomeLate(f, sessionMin, flights))
+const lateAi = ({ order: { sessionMin } }, flights) => flights.filter((f) => f.crew === 'ai' && isHomeLate(f, sessionMin, lateHomeS([])))
   .map(({ type, hours }) => ({ role: 'flight', code: 'AI_HOME_LATE', params: { type, minutes: Math.ceil(hours.endS / 60 - sessionMin) } }));
 
 /**
@@ -76675,7 +76677,7 @@ const keptElsewhere = (flights) => flights.filter((f) => f.fixed && !f.fixed.isO
 
 /** A flight of players that has to wait for the others, or that they wait for, and that is not home when the session ends. */
 function tooShort({ order: { sessionMin } }, flights) {
-  const ours = flights.filter((f) => f.crew === 'players' && isHomeLate(f, sessionMin, flights));
+  const ours = flights.filter((f) => f.crew === 'players' && isHomeLate(f, sessionMin, lateHomeS(flights)));
   if (!ours.length) return [];
   const last = ours.reduce((worst, f) => (f.hours.endS > worst.hours.endS ? f : worst));
   const needed = Math.ceil(last.hours.endS / 60 / SESSION_STEP_MIN) * SESSION_STEP_MIN;

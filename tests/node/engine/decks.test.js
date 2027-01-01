@@ -91,6 +91,17 @@ seaTest('four helicopters leave from the ship that is chosen for them, to the la
   }
 });
 
+seaTest('helicopters that the AI flies leave as soon as they have fired: the hour at the ship is the one of their pace', () => {
+  const { state, ship } = shipOf('LHA_Tarawa', 40000);
+  const { after, result } = play(orderBy([{ ...HINDS, crew: 'ai', airfieldId: deckId(ship) }], 'helo0'), terrain, state);
+  assert.ok(result.summary, JSON.stringify(result.refused));
+  const { route } = groups(after).find((g) => g.route[0].padUnitId === ship), at = route.findIndex(({ name }) => name === 'SHIP');
+  const over = route.findIndex(({ name }) => name === 'OBJ');
+  const flownS = route.slice(over, at).reduce((sum, p, i) => sum + awayM(p, route[over + i + 1]) / (route[over + i + 1].speedKmh / 3.6), 0);
+  const wayS = route[at].etaS - route[over].etaS;
+  assert.ok(Math.abs(wayS - flownS) < 0.1 * flownS, `${wayS} s home, ${Math.round(flownS)} at its pace`);
+});
+
 seaTest('a deck with one place takes one helicopter: two of them go elsewhere, and it is said', () => {
   const { state, ship } = shipOf('PERRY');
   const from = (count) => play(orderBy([{ type: 'UH-1H', count, airfieldId: deckId(ship) }], `perry${count}`), terrain, state);

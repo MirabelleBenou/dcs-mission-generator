@@ -417,10 +417,12 @@ function pointsOf(world, flight, padId) {
 
 /** Where the ship of a flight is when that one is back, and at what hour that is; null when it has hardly moved. */
 function shipAtReturn(flight) {
-  const { base: { airfield: deck }, category, crew, hours, overS, route: { minutes, minutesToObjective } } = flight;
-  // the AI leaves as soon as it has fired; the players have their time over the objective
-  const stayMin = crew === 'ai' ? 0 : SESSION[category].overMin;
-  const atS = Math.round(hours?.endS ?? overS + (stayMin + minutes - minutesToObjective) * 60), place = whereAt(deck, atS);
+  const { base: { airfield: deck }, category, crew, hours, part, overS, route: { minutes, minutesToObjective } } = flight;
+  // the AI leaves as soon as it has fired; the players have their time over the objective, which the hours of a team count for everyone
+  const stayS = SESSION[category].overMin * 60, isGone = crew === 'ai';
+  const backS = hours ? hours.endS - (isGone && part === 'main' ? stayS : 0)
+    : overS + (isGone ? 0 : stayS) + (minutes - minutesToObjective) * 60;
+  const atS = Math.round(backS), place = whereAt(deck, atS);
   return distance(place, deck) < SHIP_MOVED_M ? null : { ...place, atS };
 }
 
