@@ -15,33 +15,51 @@ import { groupById } from '../../core/views.js';
 import { indexOf } from '../../core/walk.js';
 
 const SCRIPT = 'runScript';
-/** What a group may be told, by the names of DCS: our jobs but the script, what wraps them, the options, what its editor puts itself. */
-const WRAPS = ['ComboTask', 'ControlledTask', 'WrappedAction', 'Option', 'EPLRS', 'EWR', 'SetInvisible', 'SetImmortal', 'NoTask'];
-const MAY = new Set([...WRAPS, ...JOB_NAMES.filter((job) => job !== SCRIPT)
+/**
+ * What a group may be told, by the names of DCS: our jobs but the script, what wraps them, and what only its editor writes. None of them
+ * runs a text. Whatever is not here stays where it is, and goes nowhere else.
+ */
+const WRAPS = ['ComboTask', 'ControlledTask', 'WrappedAction', 'Option', 'NoTask'];
+const OF_THE_EDITOR = ['EPLRS', 'EWR', 'SetInvisible', 'SetImmortal', 'SetUnlimitedFuel', 'SetFrequencyForUnit', 'StopRoute',
+  'StopTransmission', 'DeactivateBeacon', 'DeactivateICLS', 'DeactivateLink4', 'DeactivateACLS', 'CarpetBombing', 'Strafing',
+  'EngageUnit', 'FAC_EngageGroup', 'GroundEscort', 'FollowBigFormation', 'DisembarkFromTransport', 'CargoTransportation', 'Paratroopers'];
+const SCRIPTED = ['Script', 'ScriptFile'];
+const MAY = new Set([...WRAPS, ...OF_THE_EDITOR, ...JOB_NAMES.filter((job) => job !== SCRIPT)
   .flatMap((job) => CATEGORIES.map((category) => dcsNameOf(job, category))).filter(Boolean)]);
 /** A Lua text that DCS runs to know whether a task begins or ends. */
 const CONDITION = 'condition';
 
 
-/** All that a group holds and that the list does not know: scripts, and what nobody here can vouch for. Each as a text. */
+/** All that a group holds and that the list does not know, each as a text: `{ said, isScript }`. */
 function strangeIn(table, found = []) {
   if (!isTable(table)) return found;
   const id = get(table, 'id'), lua = get(table, CONDITION);
-  if (typeof id === 'string' && isTable(get(table, 'params')) && !MAY.has(id)) found.push(JSON.stringify(toJS(table)));
-  if (typeof lua === 'string' && lua.trim()) found.push(lua);
+  if (typeof id === 'string' && isTable(get(table, 'params')) && !MAY.has(id))
+    found.push({ said: JSON.stringify(toJS(table)), isScript: SCRIPTED.includes(id) });
+  if (typeof lua === 'string' && lua.trim()) found.push({ said: lua, isScript: true });
   for (const key of keys(table)) strangeIn(get(table, key), found);
   return found;
 }
 const known = new WeakMap();
 function strangeOf(table) {
-  if (!known.has(table)) known.set(table, strangeIn(table).sort());
+  if (!known.has(table)) known.set(table, strangeIn(table));
   return known.get(table);
 }
 
-/** Does this group of a mission hold a script, or something that we cannot read? */
+/** The first of a list that the other has not as many times, or undefined. */
+function lacking(list, others) {
+  const rest = others.map(({ said }) => said);
+  return list.find(({ said }) => {
+    const at = rest.indexOf(said);
+    if (at >= 0) rest.splice(at, 1);
+    return at < 0;
+  });
+}
+
+/** Does this group of a mission hold a script? */
 export const hasScript = ({ docs }, groupId) => {
   const placement = indexOf(docs.mission.root).groups.get(groupId);
-  return Boolean(placement && strangeOf(placement.table).length);
+  return Boolean(placement && strangeOf(placement.table).some(({ isScript }) => isScript));
 };
 
 /**
@@ -54,7 +72,9 @@ export function requireNoScript(before, after) {
   for (const { id, table } of is.all) {
     const old = was.groups.get(id)?.table;
     if (old === table) continue;
-    if (strangeOf(table).join('\n') !== (old ? strangeOf(old).join('\n') : '')) no('script', groupById(after, id).name);
+    const [had, has] = [old ? strangeOf(old) : [], strangeOf(table)], fresh = lacking(has, had);
+    const isGone = lacking(had.filter(({ isScript }) => isScript), has);
+    if (isGone || fresh) no(isGone || fresh.isScript ? 'script' : 'unknown', groupById(after, id).name);
   }
   requireSameTriggers(before, after);
   const files = ({ files: all }) => all.filter(({ name }) => name !== NOTES_FILE), [old, now] = [before, after].map(files);

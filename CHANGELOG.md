@@ -18,18 +18,19 @@ narrow screen. Write what you want, in French or in English: « a night strike o
 T-72 by T-55 and make it rain », « further from the town ».
 
 - The assistant works on a **draft**. The map shows it in the place of the mission, with a band, a dashed frame, a ring around what is new and
-  a cross where something goes away. The card says what changes in the words of « Undo », what was refused and why, and the checks that it
-  gives rise to. What it takes out of a file that you opened is named apart.
+  a cross where something goes away. The card says all that changes, with its value, in the words of « Undo »: it compares the two missions.
+  What was refused and why, and the checks that it gives rise to, come with it. What it takes out of a file that you opened is named apart.
 - **Nothing changes until « Apply »**, which is one step of undo. Answer to go on from there, or drop it. When you change the mission in the
-  meantime, the proposal follows, or says that it no longer holds.
+  meantime, the proposal follows, or says that it no longer holds and what changed: it never touches what you put by hand.
 - It asks the generator for a whole mission, and retouches with the same operations and the same refusals as the page. It does not open or
-  save anything, does not touch scripts, and leaves locked groups alone.
+  save anything, and leaves locked groups alone. No script comes in, goes out or is copied by it.
 - **Say where a column leaves from and where it goes**: « stop a convoy between Homs and Hama ». The card says where it really goes, and when
   it gets there by the road.
 - **Nothing goes by in silence**: a flight given to the AI because it serves another one, a flight that has no place, a base, an aircraft or a
   group that another draw changed are on the card.
 - **With a key of the Claude API**, pasted in the page: it stays there until the page closes, or on the device if you ask, and it only goes to
-  api.anthropic.com. You choose the model and the limit of a request; each answer says what it cost at most. **Without a key**, the page
+  api.anthropic.com. Erasing it erases it in every window of the page. You choose the model and the limit of a request, which is not passed;
+  each answer says what it cost at most. **Without a key**, the page
   prepares a text for the assistant that you have already, and reads its answer.
 - Nothing goes out as long as you have not sent anything.
 

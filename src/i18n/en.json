@@ -3496,6 +3496,7 @@
  "assistant.says.the.sentence": "a trigger",
  "assistant.says.the.rule": "a trigger",
  "refusal.NOT_FOR_ASSISTANT.script": "The assistant does not add, copy, change or take out any script: {name}.",
+ "refusal.NOT_FOR_ASSISTANT.unknown": "This group has a task that this page does not know: the assistant neither copies nor changes it. {name}.",
  "refusal.NOT_FOR_ASSISTANT.file": "The assistant does not touch the files of the mission.",
  "assistant.sends.short": "What goes to api.anthropic.com each time: your request, a summary of the mission and the exchanges before it.",
  "assistant.again": "Ask again",

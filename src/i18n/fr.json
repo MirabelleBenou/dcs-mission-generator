@@ -3496,6 +3496,7 @@
  "assistant.says.the.sentence": "un déclencheur",
  "assistant.says.the.rule": "un déclencheur",
  "refusal.NOT_FOR_ASSISTANT.script": "L’assistant n’ajoute, ne copie, ne change et ne retire aucun script : {name}.",
+ "refusal.NOT_FOR_ASSISTANT.unknown": "Ce groupe porte une tâche que cette page ne connaît pas : l’assistant ne la copie ni ne la change. {name}.",
  "refusal.NOT_FOR_ASSISTANT.file": "L’assistant ne touche pas aux fichiers de la mission.",
  "assistant.sends.short": "Partent vers api.anthropic.com, à chaque envoi : votre demande, un résumé de la mission et les échanges d’avant.",
  "assistant.again": "Redemander",

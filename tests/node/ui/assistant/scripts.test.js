@@ -1,8 +1,10 @@
 /** No script comes in, goes out or is copied by the assistant, by whatever way; and what it is given to read holds none. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { serialize } from '../../../../src/core/lua.js';
+import { serialize, setIn } from '../../../../src/core/lua.js';
 import { runOperation } from '../../../../src/core/ops/registry.js';
+import { withRoot } from '../../../../src/core/state.js';
+import { indexOf } from '../../../../src/core/walk.js';
 import { groupById, groups, tasksAt } from '../../../../src/core/views.js';
 import { proposalOf } from '../../../../src/ui/assistant/changes.js';
 import { draftOn, withBatch } from '../../../../src/ui/assistant/draft.js';
@@ -58,6 +60,18 @@ test('a script that the user took away does not come back with the group as it w
   const state = await withScript(), index = { groupId: 4, index: 0, taskIndex: placeOf(state) };
   const without = runOperation({ state, ...ctx }, 'remove_task', index).state;
   assert.equal(count(tries(draftOn(without), ['restore_group', { groupId: 4 }]).draft.state, 'THE FILE'), 0);
+});
+
+test('a task that nobody here knows is not copied; it may go away, and the card names it', async () => {
+  const state = await smallMission(), { path } = indexOf(state.docs.mission.root).groups.get(3);
+  const tasks = [...path, 'route', 'points', 1, 'task', 'params', 'tasks'];
+  const strange = { id: 'DanceInTheSky', number: 1, enabled: true, params: { a: 1 } };
+  const start = draftOn(withRoot(state, 'mission', setIn(state.docs.mission.root, [...tasks, 1], strange)));
+  const { answer } = tries(start, ['duplicate_objects', { refs: [{ kind: 'group', id: 3 }], to: { x: 1000, y: 2000 } }]);
+  assert.deepEqual([answer.refused, answer.params.why], ['NOT_FOR_ASSISTANT', 'unknown']);
+  const gone = tries(start, ['remove_task', { groupId: 3, index: 0, taskIndex: 0 }]);
+  assert.equal(gone.isError, false, JSON.stringify(gone.answer));
+  assert.match(proposalOf(gone.draft, env).changes.join(), /Retirer une tâche.*DanceInTheSky/);
 });
 
 test('a group that goes away whole takes its script, and the card says it', async () => {
