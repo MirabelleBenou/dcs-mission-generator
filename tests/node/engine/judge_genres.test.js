@@ -21,8 +21,8 @@ function goodOne(genre, changes = {}) {
     const spoiled = { ...state, meta: { ...state.meta, generator: { ...generator, summary } } };
     return judgeGenre({ before, after: spoiled }, order, told, { terrain, tables });
   };
-  const moved = (group, by) => apply(after, [{ op: 'move_objects', input: {
-    refs: [{ kind: 'group', id: group.id }], to: { x: group.x + by, y: group.y } } }], ANYWHERE);
+  const moved = (group, by, { x, y } = group) => apply(after, [{ op: 'move_objects', input: {
+    refs: [{ kind: 'group', id: group.id }], to: { x: x + by, y } } }], ANYWHERE);
   const asInput = ({ x, y, speedKmh, altM, altRef, etaS, formation, name, timeLocked }) => ({
     pos: { x, y }, ...(timeLocked ? { etaS } : { speedKmh }), ...(formation && { formation }), ...(name && { altM, altRef, name }),
   });
@@ -61,10 +61,10 @@ test('close support: too far, behind a hill, too weak, awake too soon or too lat
   says(verdict({ state: wakesAt(90000) }), 'S6 awake from the start');
   says(verdict({ state: wakesAt(40000) }), 'S6 another hour is told');
   const [near, contact] = [comes.route[1], after.meta.generator.summary.contact];
-  const beside = apply(after, [{ op: 'move_objects', input: { refs: [{ kind: 'group', id: comes.id }], to: { x: near.x, y: near.y } } }], ANYWHERE);
-  says(verdict({ state: beside }), 'S6 in range from the start');
+  says(verdict({ state: moved(comes, 0, near) }), 'S6 in range from the start');
   says(verdict({ state: rerouted(comes, (p) => ({ ...p, speedKmh: 90 })) }), 'S6 no time');
-  says(verdict({ state: rerouted(comes, (p) => ({ ...p, speedKmh: 2 })), noted: { contact: { ...contact, atS: 9000 } } }), 'S6 the players miss');
+  const slow = rerouted(comes, (p) => ({ ...p, speedKmh: 2 }));
+  says(verdict({ state: slow, noted: { contact: { ...contact, atS: 9000 } } }), 'S6 the players miss');
   says(verdict({ state: apply(after, [{ op: 'delete_trigger', input: { sentenceId: 1 } }], ANYWHERE) }), 'S8 smoke');
 });
 

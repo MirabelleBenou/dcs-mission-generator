@@ -1,7 +1,7 @@
 /**
- * DCS brings the temperature of a mission back within bounds that depend on the map and on the season. These were read in DCS 2.9.32.30490 at
- * the end of 2026, and tried: in summer in Germany, 45 °C set and 39.9 read; in winter in the Caucasus, -20 set and -12.5 read. Those of the
- * other maps have not been read.
+ * DCS brings the temperature of a mission back within bounds that depend on the map and on the season. These were read in DCS
+ * 2.9.32.30490 at the end of 2026, and tried: in summer in Germany, 45 °C set and 39.9 read; in winter in the Caucasus, -20 set and -12.5
+ * read. Those of the other maps have not been read.
  */
 const SEASONS = {
   Syria: { winter: [5, 30], spring: [10, 40], summer: [20, 50], autumn: [10, 40] },

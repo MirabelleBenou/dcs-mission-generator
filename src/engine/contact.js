@@ -1,7 +1,7 @@
 /**
- * Close support: a friendly force and a stronger enemy, and the players who come to its help. Both wait for the players, out of range of each
- * other, and the fight begins as these come near (`waiting.js`): in DCS, a force that is under fire is gone in a minute and a half. One of
- * the two then goes to the other, to a place from where they see each other.
+ * Close support: a friendly force and a stronger enemy, and the players who come to its help. Both wait for the players, out of range of
+ * each other, and the fight begins as these come near (`waiting.js`): in DCS, a force that is under fire is gone in a minute and a half.
+ * One of the two then goes to the other, to a place from where they see each other.
  */
 
 import { threatPoints } from '../core/budget.js';

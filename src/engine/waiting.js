@@ -11,8 +11,11 @@ import { samplesOf } from './geometry.js';
 const THERE_BEFORE_S = 2 * 60;
 /** Two forces that are in range of each other as they wake leave no more than this to whoever comes. */
 const LEAST_LEAD_S = 60;
-/** The distance at which they wake: a round number, never so near that one is over them already, nor so far that it is our own base. */
-const WAKE_M = { least: 4000, step: 500, shareOfWay: 0.8 };
+/**
+ * The distance at which they wake: a round number, never so near that one is over them already, nor so far that it is our own base, or a
+ * tanker that is at home.
+ */
+const WAKE_M = { least: 4000, most: 60000, step: 500, shareOfWay: 0.8 };
 const LOOK_EVERY_M = 250;
 const AIRCRAFT = ['plane', 'helicopter'];
 
@@ -35,7 +38,7 @@ export function withWake(world, scene, flights) {
   const ways = guests.map((flight) => wayBefore(flight, leadS)).filter(Boolean);
   const wantedM = ways.length ? Math.min(...ways.map((way) => nearestM(way, stands))) : leadS * world.players.kmh / 3.6;
   const homeM = Math.min(distance(scene.base, stands), ...ways.map(([start]) => distance(start, stands))) * WAKE_M.shareOfWay;
-  const distanceM = Math.max(WAKE_M.least, Math.floor(Math.min(wantedM, homeM) / WAKE_M.step) * WAKE_M.step);
+  const distanceM = Math.max(WAKE_M.least, Math.floor(Math.min(wantedM, homeM, WAKE_M.most) / WAKE_M.step) * WAKE_M.step);
   const comesS = ways.length ? Math.min(...guests.map((flight) => entersS(flight, stands, distanceM))) : contact.atS - drivesS;
   const waits = { drivesS, distanceM, slots: isAlone(world, flights, guests) ? null : guests.map(({ slot }) => slot) };
   return { ...scene, story: { ...scene.story, contact: { ...contact, atS: Math.round(comesS + drivesS), waits } } };

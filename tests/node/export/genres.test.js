@@ -31,7 +31,7 @@ function support({ start = near(4000, 1000), friends = near(-1500, -1500), foeAt
     genre,
     objective: { x: foeAt.x, y: foeAt.y },
     start: near(4000, 1000),
-    contact: { stance: 'holds', ...near(-1500, -1500), atS: 720, holdsMin: 17 },
+    contact: { stance: 'holds', ...near(-1500, -1500), atS: 720 },
     signals: [{ sentenceId: 1, on: 'friends', colour: 'green', menuText: 'Demander le fumigène' }],
     success: { code: 'FRIENDS_HOLD', groupId: foe, friendsId: ours },
     flights: [{ slot: 'flight1', overS: 1020 }],
@@ -87,7 +87,7 @@ test('close support, in both languages', () => {
   assert.deepEqual(read(support(), 'situation'), [
     'L’adversaire marche sur nos troupes à 25 km au nord-est de Homs. Le contact est attendu vers 5 h 42.',
     'Elles tiennent une ligne à 2 km au sud-ouest de l’objectif, en 37S CV 440 564 : 3 chars.',
-    'Sans appui, elles tiendraient environ 17 min : c’est une estimation.',
+    'Sans appui, elles ne tiendront pas longtemps.',
   ]);
   assert.deepEqual(read(support(), 'objective').slice(0, 3), [
     'Appuyer nos troupes contre les chars, en 37S CV 45 57.',

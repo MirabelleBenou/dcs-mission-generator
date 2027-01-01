@@ -6,7 +6,7 @@ import { runOperation } from '../../../src/core/ops/registry.js';
 import { groups } from '../../../src/core/views.js';
 import { draw } from '../../../src/engine/draw.js';
 import { sees } from '../../../src/engine/heights.js';
-import { opensAtM, reachM, standsAgainst, strengthOf } from '../../../src/engine/strength.js';
+import { opensAtM, reachM, shortestOnTheMoveM, standsAgainst, strengthOf } from '../../../src/engine/strength.js';
 import { flatland } from './flatland.js';
 import { EVERYTHING, apply, blank, contents, inSlot, named, orderWith, play, tables } from './mission_kit.js';
 
@@ -92,7 +92,7 @@ test('ours never go to weapons that reach further than theirs', () => {
     const { result: { summary }, after } = play(genreOf('support', { seed, side }), flatland);
     const [foe, ours] = [named(after, 'OBJ-01'), named(after, 'FRD-01')];
     if (summary.contact.stance === 'holds') return 'holds';
-    assert.ok(reachM(foe.units, tables) <= Math.min(...ours.units.map((u) => reachM([u], tables))), `${seed} ${side}`);
+    assert.ok(reachM(foe.units, tables) <= shortestOnTheMoveM(ours.units, tables), `${seed} ${side}`);
     return 'advances';
   }));
   assert.ok(stances.includes('holds'));
@@ -271,7 +271,7 @@ test('the hours of a strike count the engines, each flight for itself: nobody wa
   assert.equal(result.summary.success.code, 'DESTROY_OBJECTIVE');
 });
 
-test('ours are a site of their own; locked, they keep the enemy, the smoke and the place, and wait for the flights of the new draw; let go, all of it goes', () => {
+test('ours are a site of their own; locked, they keep the enemy, the smoke and the place; let go, all of it goes', () => {
   const order = genreOf('support', { extras: EVERYTHING });
   const { after, result } = play(order, flatland);
   const locked = apply(after, [lock(named(after, 'FRD-01'))], flatland);

@@ -329,7 +329,10 @@ function sailingFrom({ terrain, state, line, order }, at, coast, { sort, around 
   }
   return null;
 }
-/** The ways of the ships of a group along a lap: the others keep their bearing, or turn with the first one; nobody has seen it in DCS. */
+/**
+ * The ways of the ships of a group along a lap. In DCS the others turn with the first one: ten minutes after its turn, they were back in
+ * their places around it, to 2 m. The way that they would take on their own bearing is kept clear all the same.
+ */
 function waysOf(lap, around, headingDeg) {
   const round = [...lap, lap[0]], at = (deg, { x, y }) => turn({ x, y }, { x: 0, y: 0 }, deg);
   const shifted = (places, by) => places.map(({ x, y }) => ({ x: x + by.x, y: y + by.y }));

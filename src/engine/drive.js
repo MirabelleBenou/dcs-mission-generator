@@ -36,8 +36,10 @@ export function driveOf({ roads, theatre }, { route, followsRoads, units = [] },
 }
 
 /** Across the fields, a force goes at the pace of its tanks when it has some. @param {{ type: string }[]} units */
-export const heldOnFields = (units, tables) => (
-  units.length && units.every(({ type }) => tables?.vehicles.types[type]?.family === 'carrier') ? HELD_SHARE.lightOnFields : HELD_SHARE.fields);
+export function heldOnFields(units, tables) {
+  const isLight = units.length > 0 && units.every(({ type }) => tables?.vehicles.types[type]?.family === 'carrier');
+  return isLight ? HELD_SHARE.lightOnFields : HELD_SHARE.fields;
+}
 
 /** The first hour, looked at every so many seconds until the end of a drive, at which something is true; or null. */
 export function firstHour({ end }, stepS, isTrue) {

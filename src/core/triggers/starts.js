@@ -64,7 +64,8 @@ function sceneOf({ state, tables, terrain = null }, { side, spare = [] }) {
     target = targets.find(({ id }) => id === objective?.target) ?? null;
   const enemies = all.filter((group) => group.side === OTHER[side]),
     players = all.filter((group) => group.side === side && group.players);
-  const taken = new Set([...spare, ...sentencesOf(state, tables).flatMap(({ values }) => [values.spawnId, values.groupId, values.otherId])]);
+  const named = ({ values: { spawnId, groupId, otherId } }) => [spawnId, groupId, otherId],
+    taken = new Set([...spare, ...sentencesOf(state, tables).flatMap(named)]);
   const middle = main ?? target ?? enemies.find(({ category }) => category === 'vehicle') ?? enemies[0] ?? players[0] ?? all[0] ?? null;
   const team = teamFor(state, all, side),
     lead = team?.members.find(({ isMain, crew, isOld }) => isMain && crew === 'players' && !isOld)?.group ?? null;
@@ -136,10 +137,11 @@ function clearOf({ all, side }, middle, usualM) {
 }
 
 /** The hours of a flight that somebody put may leave no time to start the engines; those of a draw do. This is what they lack. */
-const missingS = (ctx, { category, units, route }) =>
-  route[0].type === 'parkingCold' && route.length > 1
-    ? Math.max(0, startUpMinOf({ category, type: units[0].type, count: units.length }, leftFrom(ctx, route[0])) * 60 - flownWay(route)[0].etaS)
-    : 0;
+function missingS(ctx, { category, units, route }) {
+  if (route[0].type !== 'parkingCold' || route.length < 2) return 0;
+  const startUpMin = startUpMinOf({ category, type: units[0].type, count: units.length }, leftFrom(ctx, route[0]));
+  return Math.max(0, startUpMin * 60 - flownWay(route)[0].etaS);
+}
 
 /** When the first players are over the objective, in seconds from the start; undefined when nobody goes there. */
 function arrivalS({ players, team, metAt, startUpS }) {
@@ -294,7 +296,8 @@ const STARTS = {
   fightWaits(scene) {
     const fights = (side) => scene.all.filter((group) => group.category === 'vehicle' && group.side === side && !group.lateActivation
       && !scene.taken.has(group.id) && group.units.length > 1);
-    const pairs = fights(scene.side).flatMap((ours) => fights(OTHER[scene.side]).map((theirs) => ({ ours, theirs, metres: distance(ours, theirs) })));
+    const foes = fights(OTHER[scene.side]),
+      pairs = fights(scene.side).flatMap((ours) => foes.map((theirs) => ({ ours, theirs, metres: distance(ours, theirs) })));
     const { ours, theirs } = pairs.filter(({ metres }) => metres < FACING_M).sort((a, b) => a.metres - b.metres)[0] ?? {};
     return ours ? { groupId: ours.id, otherId: theirs.id, distanceM: clearOf(scene, ours, 9000) } : 'facing';
   },

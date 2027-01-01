@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore } from '../../../src/core/store.js';
 import { NOTES_FILE } from '../../../src/core/triggers/notes.js';
+import { surprisesOf } from '../../../src/core/triggers/surprises.js';
 import { FROM_THE_MAP } from '../../../src/core/triggers/starts.js';
 import { startValues } from '../../../src/core/triggers/recipes.js';
 import { groups } from '../../../src/core/views.js';
@@ -71,7 +72,16 @@ function mission(kind, recipe, more = []) {
 
 test('the sentences of this test are those of the table', () => {
   const ours = Object.keys(tables.triggerRecipes.recipes).filter((recipe) => recipe !== 'loadScripts');
-  assert.deepEqual([...Object.keys(SAID), ...Object.keys(FROM_THE_MAP)].toSorted(), ours.toSorted());
+  assert.deepEqual([...Object.keys(SAID), ...Object.keys(FROM_THE_MAP), 'fightWaits'].toSorted(), ours.toSorted());
+});
+
+test('two forces that wait for the players are what these come for: they are told as they are without the sentence', () => {
+  const store = mission('site', null, [(m) => m.vehicles('blue', near(3210.5, -9170.5), ['M-60', 'M-60'], { name: 'Lion' })]);
+  const [groupId, otherId] = ['Lion', 'Zorro'].map((name) => idOf(store.state, name)), without = surprisesOf(store.state).size;
+  assert.ok(store.run('add_trigger', { recipe: 'fightWaits', values: { groupId, otherId, distanceM: 5000, side: 'blue' } }).ok);
+  assert.equal(surprisesOf(store.state).size, without);
+  const wrong = { groupId: idOf(store.state, 'Hornet nest'), otherId, distanceM: 5000 };
+  assert.equal(store.run('add_trigger', { recipe: 'fightWaits', values: wrong }).error.code, 'BAD_VALUE');
 });
 
 test('the men that the enemy carries, where they will get off and what hangs under its helicopters are told to nobody', () => {

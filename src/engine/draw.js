@@ -51,7 +51,7 @@ const PLACERS = { patrol: placeColumn, convoy: placeColumn, decoy: placeDecoy, f
 const ON_ROADS = new Set(['patrol', 'convoy', 'decoy']);
 /** At its usual pace, a column is then further than one looks around a waypoint. */
 const COLUMN_PASSED_MIN = 4;
-/** Two minutes after the first shot, the weaker force is gone: 97 s, twice out of twice in DCS. */
+/** So long after the first shot, the weaker force is gone. */
 const GONE_MIN = 2;
 /** Nobody of the enemy stands on the road of his own column. */
 const ROAD_SIDE_M = 40;
@@ -444,11 +444,8 @@ function withSession(said, order, context) {
 
 /**
  * A way that the session does not hold, which only happens when the user asked for both ends of it: said before anything else, once, for
- * the flight that lacks the most time, with the session that it takes and the nearest base that would do.
- */
-/**
- * What is said of ways that the session does not hold. One that no session holds goes first, whoever flies it: the checks say so of every
- * flight.
+ * the flight that lacks the most time, with the session that it takes and the nearest base that would do. One that no session holds goes
+ * first, whoever flies it: the checks say so of every flight.
  */
 function whyLong(empty, world, { scene, main, flights }) {
   const isEndless = ([first]) => first?.params.neededMin === null;

@@ -52,10 +52,11 @@ export function meetingAt({ state, terrain = null }, flight, tanker) {
   const perS = circuit.speedKmh / KMH,
     legS = circuit.lengthM / perS,
     isAtEnd = distance(flight.route[index], circuit.to) < distance(flight.route[index], circuit.from);
-  const engines = COLD.includes(start.type)
-    ? startUpMinOf({ category: flight.category, type: flight.units[0].type, count: flight.units.length }, leftFrom({ state, terrain }, start)) * 60
-    : 0;
-  const leavesS = first.timeLocked ? Math.max(start.etaS, first.etaS - (distance(start, first) / Math.max(1, first.speedKmh)) * KMH) : start.etaS,
+  const { category, units } = flight,
+    who = { category, type: units[0].type, count: units.length },
+    engines = COLD.includes(start.type) ? startUpMinOf(who, leftFrom({ state, terrain }, start)) * 60 : 0;
+  const wayS = (distance(start, first) / Math.max(1, first.speedKmh)) * KMH,
+    leavesS = first.timeLocked ? Math.max(start.etaS, first.etaS - wayS) : start.etaS,
     lackS = Math.max(0, start.etaS + engines - leavesS);
   return {
     comesS: flight.route[index].etaS + lackS,

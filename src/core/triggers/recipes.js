@@ -86,6 +86,7 @@ export function completeValues({ state, tables }, recipeName, values) {
   }
   if (complete.flightId) delete complete.aircraft; // one flight, or a kind of aircraft: the flight says more
   if (complete.flights) complete.flights = [...new Set(complete.flights)];
+  if (complete.otherId) requireFoes(state, complete);
   if (complete.troops) requireTroops({ state, tables }, complete);
   if (complete.loadId) requireLoad(state, complete.loadId);
   if (recipe.fields.side && !complete.side) complete.side = sideOf(state, complete);
@@ -96,6 +97,12 @@ function requireCategory(state, field, { categories }, id) {
   const { kind } = resolveRef(state, { kind: 'group', id }),
     { category } = groupById(state, id);
   if (!categories.includes(category)) throw new Refusal('NOT_FOR_CATEGORY', { kind, id, field, category, allowed: categories });
+}
+
+/** Refuses two forces of one side for a fight: BAD_VALUE. */
+function requireFoes(state, { groupId, otherId }) {
+  const [side, other] = [groupId, otherId].map((id) => groupById(state, id).side);
+  if (side === other) throw new Refusal('BAD_VALUE', { field: 'values.otherId', side });
 }
 
 /** The men that a sentence carries, each group once; as many as there are is « all of them ». Refused: NOT_ON_FOOT. */

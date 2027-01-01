@@ -17,8 +17,8 @@ export const setRefuelling = defineOp({
   touches: true,
   summary:
     'Sends a plane by the circuit of a tanker of its side before it does its part, with the task of taking fuel there: two points, ' +
-    'one at each end. Without a tanker, takes them away. The hours follow, as for any other way. A tanker in the air that serves nobody else, ' +
-    'and that nobody gave an hour, starts a little later so as to pass there when the flight comes: it is then in `changed`.',
+    'one at each end. Without a tanker, takes them away. The hours follow, as for any other way. A tanker in the air that serves ' +
+    'nobody else, and that nobody gave an hour, starts a little later so as to pass there when the flight comes: it is then in `changed`.',
   input: fields({ groupId: ID, tankerId: { ...ID, type: ['integer', 'null'] } }),
   refuses: [
     REFUSALS.notFound,
@@ -43,9 +43,10 @@ export const setRefuelling = defineOp({
     if (shifted !== null) startAt(ctx, said, shifted, 0);
     const index = tankerId === null ? null : putPoints(ctx, does, { flight: flightNow(), tankerId, state: said.state });
     if (index !== null) meetThere(ctx, said, flightNow());
-    const moved = groups(said.state).filter((group) => group.id !== groupId && group.route[0]?.etaS !== groupById(ctx.state, group.id)?.route[0]?.etaS);
-    return { state: said.state, changed: said.state === ctx.state ? [] : [groupId, ...moved.map(({ id }) => id)].map((id) => ({ kind: 'group', id })), warnings: said.warnings, index,
-      route: flightNow().route };
+    const startOf = (state, id) => groupById(state, id)?.route[0]?.etaS,
+      moved = groups(said.state).map(({ id }) => id).filter((id) => id !== groupId && startOf(said.state, id) !== startOf(ctx.state, id)),
+      changed = said.state === ctx.state ? [] : [groupId, ...moved].map((id) => ({ kind: 'group', id }));
+    return { state: said.state, changed, warnings: said.warnings, index, route: flightNow().route };
   },
 });
 

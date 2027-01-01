@@ -67,7 +67,8 @@ export function fuelAtCheck(app, { why }, groupId) {
 }
 
 /** Is the tanker there as the flight comes, or how much later than its hours will it be? */
-const metText = ({ store: { state }, terrain }, group) => t(isMetThere({ state, terrain }, group) ? 'route.refuel.met' : 'route.refuel.chased');
+const metText = ({ store: { state }, terrain }, group) => (
+  t(isMetThere({ state, terrain }, group) ? 'route.refuel.met' : 'route.refuel.chased'));
 
 /** The box in the route of a plane that a tanker of its side serves; out of it, the button that adds one to a flight that lacks fuel. */
 export function refuelPart(app, group, generator) {

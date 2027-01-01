@@ -1,7 +1,7 @@
 /**
  * Two forces face to face: how strong each is, and how far its weapons go. What each vehicle is worth is assumed: a tank is worth two
- * armoured carriers, crews weigh as they do in the threat budget. How long the weaker one holds is told by nobody here: in DCS, on 1 January
- * 2027, three M-2 were gone 97 s after the first shot, twice out of twice.
+ * armoured carriers, crews weigh as they do in the threat budget. How long the weaker one holds is told by nobody here: in DCS, on
+ * 1 January 2027, three M-2 were gone, or all but one, 97 s after the first shot, twice out of twice.
  */
 
 const WORTH = { tank: 1, carrier: 0.5, infantry: 0.1 };

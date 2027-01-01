@@ -125,9 +125,10 @@ const MISSILES_M = [[/^(T-72B3|T-80UD|T-90|ZTZ96B|CHAP_T84|CHAP_T90)/, 5000], [/
 const gunOf = ({ units }, { vehicles: { types } }) => Math.max(0, ...units.map(({ type }) => GUN_M[types[type]?.family] ?? 0));
 const missileOf = ({ units }) => Math.max(0, ...units.map(({ type }) => MISSILES_M.find(([name]) => name.test(type))?.[1] ?? 0));
 
-/** What DCS makes of a speed that is written: on the roads of each map, and across the fields, where light armour holds nearly all of it. */
+/** What DCS makes of a speed that is written: on the roads of each map, and across the fields, where light armour holds nearly all. */
 const HELD = { road: { Syria: 0.95, GermanyCW: 0.85 }, usualRoad: 0.9, fields: 0.8, light: 0.95 };
-const heldBy = ({ units }, { vehicles: { types } }) => (units.every(({ type }) => types[type]?.family === 'carrier') ? HELD.light : HELD.fields);
+const isLight = ({ units }, { vehicles: { types } }) => units.every(({ type }) => types[type]?.family === 'carrier');
+const heldBy = (g, tables) => (isLight(g, tables) ? HELD.light : HELD.fields);
 
 /** Where the units of a group are, so many seconds after the start: straight on, whatever the ground. */
 function placesAt(g, atS, tables) {
@@ -152,7 +153,8 @@ function drivesFor(foe, ours, tables) {
   const stands = [foe, ours].find((g) => g.route.length < 2) ?? ours;
   const isLaunched = !stands.units.some(({ type }) => type === 'M-2 Bradley');
   const rangeM = Math.max(gunOf(foe, tables), gunOf(ours, tables), isLaunched ? missileOf(stands) : 0);
-  const lastS = Math.max(0, ...[foe, ours].map((g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0) / heldBy(g, tables)));
+  const lengthS = (g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0) / heldBy(g, tables);
+  const lastS = Math.max(...[foe, ours].map(lengthS));
   for (let s = 0; s < lastS; s += 10) if (apartOf(placesAt(foe, s, tables), placesAt(ours, s, tables)) < rangeM) return s;
   return lastS;
 }
@@ -165,7 +167,8 @@ function entersAt(g, place, distanceM, context) {
   for (let i = 1; i < over; i++) {
     const [a, b] = [g.route[i], g.route[i + 1]];
     for (let k = 0; k < 100; k++) {
-      if (distance({ x: a.x + (b.x - a.x) * k / 100, y: a.y + (b.y - a.y) * k / 100 }, place) < distanceM) return hourS + legS(a, b) * k / 100;
+      const at = { x: a.x + (b.x - a.x) * k / 100, y: a.y + (b.y - a.y) * k / 100 };
+      if (distance(at, place) < distanceM) return hourS + legS(a, b) * k / 100;
     }
     hourS += legS(a, b);
   }
@@ -283,7 +286,8 @@ const distanceToWay = (p, points) => Math.min(...points.slice(1).map((q, i) => d
 
 /** The whole way of a group on the roads: { points, lengthM, hourAt(metres) }. */
 function roadOf(g, terrain) {
-  const legs = g.route.slice(1).map((p, i) => ({ path: terrain.roads.path(g.route[i], p), speedKmh: p.speedKmh * (HELD.road[terrain.theatre] ?? HELD.usualRoad) }));
+  const held = HELD.road[terrain.theatre] ?? HELD.usualRoad;
+  const legs = g.route.slice(1).map((p, i) => ({ path: terrain.roads.path(g.route[i], p), speedKmh: p.speedKmh * held }));
   if (legs.some(({ path }) => !path)) return null;
   const at = (atS) => {
     let left = atS;

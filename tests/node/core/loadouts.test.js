@@ -241,6 +241,7 @@ test('a loadout whose weapon DCS did not count aboard comes after any other of i
   assert.deepEqual([1970, 1972, 1985].map(sead), ['sead-1969', 'sead-1972', 'sead-1972']);
   const all = loadoutsOf(tables, 'F-4E-45MC').filter(({ roles }) => roles.includes('sead'));
   assert.deepEqual(all.map(({ notAboard }) => notAboard?.weapon), ['Shrike', undefined]);
-  const only = { ...tables, loadouts: { ...tables.loadouts, types: { 'F-4E-45MC': all.toReversed().map((one) => ({ ...one, from: 1969 })) } } };
+  const types = { 'F-4E-45MC': all.toReversed().map((one) => ({ ...one, from: 1969 })) },
+    only = { ...tables, loadouts: { ...tables.loadouts, types } };
   assert.equal(defaultLoadout(only, 'F-4E-45MC', 'sead', 1970).id, 'sead-1972', 'of two of the same year, the one that DCS carries');
 });
