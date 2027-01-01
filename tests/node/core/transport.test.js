@@ -135,6 +135,18 @@ test('how long a flight is to wait for the men is no setting: DCS does not heed 
   assert.deepEqual(['durationFlag', 'duration', 'x'].map((name) => get(entry(), 'params', name)), [true, 180, 25000]);
 });
 
+test('an hour that somebody fixed after a stop is the one that the flight keeps: what it waited before is in it', async () => {
+  const { does, store } = await placed();
+  does('carry_troops', { groupIds: [FIRST], flight: { type: 'UH-1H', count: 1, player: false }, to: DROP });
+  const { flightId, hours } = carriageOf(store.state, tables, FIRST),
+    drop = () => groupById(store.state, flightId).route[2];
+  assert.equal(Math.round(hours.toS - drop().etaS), 60 + 56 + 60);
+  does('set_waypoint', { groupId: flightId, index: 2, etaS: Math.round(drop().etaS) + 180 });
+  const now = carriageOf(store.state, tables, FIRST).hours;
+  assert.ok(drop().timeLocked);
+  assert.deepEqual([now.fromS, Math.round(now.toS - drop().etaS)], [hours.fromS, 60]);
+});
+
 test('the hours of a flight of the AI count its approach and its time on the ground, near those that were measured in DCS', async () => {
   // men, aircraft; then, in seconds after the hour of the point: the wheels down for them, and the wheels down to put them off
   const MEASURED = [['UH-1H', 1, 6, 65, 165], ['UH-1H', 1, 11, 65, 177], ['UH-1H', 1, 14, 65, 226], ['Mi-24P', 1, 8, 58, 157],

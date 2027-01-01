@@ -47765,13 +47765,15 @@ const AT_STOP_M = 1000;
 
 /**
  * The stops of a flight of the AI for the men that it takes, each with the hour at which its wheels touch the ground. The hours of its
- * route count neither its approach nor its time on the ground: every stop makes the next ones later by so much. No hour where it starts,
- * nor for a place that is far from the point: nobody knows how long it takes from there.
+ * route count neither its approach nor its time on the ground: every stop makes the next ones later by so much, up to a point whose hour is
+ * fixed, which is the one that the flight keeps. No hour where it starts, nor for a place that is far from the point: nobody knows how long
+ * it takes from there.
  */
 function stopsOf(state, { id, route }) {
   let lateS = 0;
-  return route.flatMap((point, index) =>
-    tasksAt(state, id, index)
+  return route.flatMap((point, index) => {
+    if (point.timeLocked) lateS = 0;
+    return tasksAt(state, id, index)
       .filter(({ task }) => task === 'pickUp' || task === 'dropOff')
       .map(({ task, params }) => {
         const men = params.groupIds.flatMap((group) => groupById(state, group)?.units ?? []).length,
@@ -47780,8 +47782,8 @@ function stopsOf(state, { id, route }) {
           atS = isKnown ? point.etaS + lateS + approachS : null;
         lateS += approachS + groundS;
         return { task, params, atS };
-      }),
-  );
+      });
+  });
 }
 
 /** What the flights of the AI are told. */
