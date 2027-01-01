@@ -71,6 +71,7 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
   if (seats.length > MAX_UNITS)
     warnings.push({ code: 'TOO_MANY_UNITS', params: { flight: group.name, kept: MAX_UNITS, left: seats.length - MAX_UNITS }, refs });
   const route = routeOf(group, nameOfBase),
+    deck = deckUnder(state, tables, group),
     base = (id) => (id === null ? null : { id, name: nameOfBase(id) });
   return {
     id: group.id,
@@ -83,11 +84,12 @@ function flightOf(state, group, { tables, nameOfBase, padAt }, warnings) {
     start: STARTS[first?.type] ?? 'air',
     onPad: Boolean(first?.padUnitId),
     pad: isOnGround(group) ? padAt(group, first) : null,
-    deck: deckUnder(state, tables, group),
+    deck,
     base: base(first?.airbaseId ?? null),
     landsAt: base(route.at(-1)?.baseId ?? null),
     landsOnPad: route.length > 1 ? padAt(group, group.route.at(-1)) : null,
-    units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables)),
+    // on a deck no number of the file holds: DCS puts the aircraft in the order of the file
+    units: seats.slice(0, MAX_UNITS).map(([unit, table]) => unitOf(unit, table, tables, Boolean(deck))),
     ownChannels: channelsOf(state, tables, group.id),
     sets: setsOf(state, tables, group.id),
     route,
@@ -138,8 +140,8 @@ function setsOf(state, tables, id) {
   });
 }
 
-function unitOf(unit, raw, tables) {
-  const number = Number(raw.parking ?? NaN);
+function unitOf(unit, raw, tables, isOnDeck) {
+  const number = Number((isOnDeck ? null : raw.parking) ?? NaN);
   return {
     name: unit.name,
     type: unit.type,

@@ -1,5 +1,5 @@
 /** The units of the mission in the view: which ones, where, how high, and what each looks like. No DOM. */
-import { planOfDeck } from '../../core/deck-places.js';
+import { deckOrder } from '../../core/deck-order.js';
 import { distance, headingTo, offset } from '../../core/geo.js';
 import { isAircraft } from '../../core/kinds.js';
 import { groups } from '../../core/views.js';
@@ -68,7 +68,8 @@ export function unitsOf(some, tables, centre, ground, ships = new Map(), ranks =
     const groundY = ground.heightAt(x, z), flying = startsInTheAir(group), ship = flying ? undefined : ships.get(view.linkedTo);
     const deckM = ship ? deckOf(tables, ship) : 0, y = flying ? heightInAir(group, groundY, ground.baseM) : groundY + deckM;
     const aboard = ranks.get(view.id), place = Array.isArray(aboard) ? aboard : null;
-    const turn = headingOf(group, view, flying) * RADIANS, shape = shapeOf(tables, group.category, view);
+    const parkedDeg = place?.[2] == null ? headingOf(group, view, flying) : ship.headingDeg + place[2];
+    const turn = parkedDeg * RADIANS, shape = shapeOf(tables, group.category, view);
     const spot = !ship ? { x, z } : place ? toView(centre, offset(ship, ship.headingDeg, place[0], place[1]))
       : clearOfTheBridge(tables, centre, ship, { x, z }, aboard ?? rank);
     return [{ id: view.id, group, view, ...spot, y, groundY, deckM, flying, turn, shape }];
@@ -87,37 +88,31 @@ export const footOf = ({ y, deckM = 0 }, stretch) => y * stretch - deckM * (stre
 const isAmidships = (unit, ship) => distance(unit, ship) < 1;
 
 /**
- * Which place of the deck each unit takes, of all those that DCS writes at the middle of one ship: two flights share no place. On a ship
- * whose deck has a plan, a helicopter takes the place of its number, else the next free one, in the order of the plan: `[ahead, right]`.
- * The others take a rank, or a place that no helicopter of the plan stands near. Planes are not put on their places of the plan, which
- * are closer to one another than the models can be told apart.
+ * Which place of the deck each unit takes, of all those that DCS writes at the middle of one ship: two flights share no place. An aircraft
+ * that starts from a ship with a plan is on the place where DCS is expected to put it: `[ahead, right, heading from that of the ship]`.
+ * The others take a rank, or a place that none of these stands near.
  */
 function ranksAboard(all, ships, tables) {
-  const ranks = new Map(), aboard = new Map();
+  const ranks = new Map(), aboard = new Map(), spots = new Map();
+  for (const ship of ships.values()) {
+    for (const { unit, place } of deckOrder(all, ship, tables)) {
+      if (!place) continue;
+      ranks.set(unit.id, [place.x, place.y, place.headingDeg]);
+      spots.set(ship.id, [...(spots.get(ship.id) ?? []), [place.x, place.y]]);
+    }
+  }
   for (const group of all.filter(one => !startsInTheAir(one))) {
     for (const unit of group.units) {
       const ship = ships.get(unit.linkedTo);
-      if (!ship || !isAmidships(unit, ship)) continue;
-      if (!aboard.has(ship.id)) aboard.set(ship.id, []);
-      aboard.get(ship.id).push({ unit, category: group.category });
+      if (!ship || ranks.has(unit.id) || !isAmidships(unit, ship)) continue;
+      aboard.set(ship.id, [...(aboard.get(ship.id) ?? []), unit]);
     }
   }
   for (const [shipId, there] of aboard) {
-    const ship = ships.get(shipId), left = [...planOfDeck(tables, ship.type)?.helicopter ?? []], numbered = new Map(), spots = [];
-    const rotors = there.filter(one => one.category === 'helicopter');
-    for (const { unit } of rotors.filter(one => one.unit.stand !== null)) {
-      const i = left.findIndex(([, , , number]) => number !== null && String(number) === unit.stand);
-      if (i >= 0) numbered.set(unit.id, left.splice(i, 1)[0]);
-    }
-    for (const { unit } of rotors) {
-      const place = numbered.get(unit.id) ?? left.shift();
-      if (!place) continue;
-      spots.push([place[1], place[2]]);
-      ranks.set(unit.id, spots.at(-1));
-    }
-    const isClear = ([ahead, right]) => spots.every(([x, y]) => Math.hypot(ahead - x, right - y) > APART_M - 2);
-    const open = spots.length ? deckPlaces(tables, ship).filter(isClear) : [];
-    there.filter(one => !ranks.has(one.unit.id)).forEach(({ unit }, i) => ranks.set(unit.id, open.length ? open[i % open.length] : i));
+    const taken = spots.get(shipId) ?? [];
+    const isClear = ([ahead, right]) => taken.every(([x, y]) => Math.hypot(ahead - x, right - y) > APART_M - 2);
+    const open = taken.length ? deckPlaces(tables, ships.get(shipId)).filter(isClear) : [];
+    there.forEach((unit, i) => ranks.set(unit.id, open.length ? open[i % open.length] : i));
   }
   return ranks;
 }

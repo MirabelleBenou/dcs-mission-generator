@@ -7,7 +7,7 @@ import { distance } from './geo.js';
 import { followers, isSameMhz, misheard, radiosOfFlight } from './radios.js';
 import { hasFrequency, isAircraftStatic, isFlyable } from './fitness.js';
 import { isAircraft } from './kinds.js';
-import { hasStood, neverStood, placesOnDeck, triedOn } from './deck-places.js';
+import { neverStood, triedOn } from './deck-places.js';
 import { deckTakes, shipInfo } from './hulls.js';
 import { LANDS } from './route.js';
 import { isRunwayUnknown, shortRunwayM } from './runways.js';
@@ -116,8 +116,8 @@ const shipsOf = (state) => new Map(groups(state).filter(({ category }) => catego
   .flatMap(({ units }) => units.map(({ id, type }) => [id, type])));
 
 /**
- * A flight on a deck, or coming down on one, that does not take it, or where DCS put none of its type when it was tried (`never`); or one
- * with a number that DCS knows no place for (`number`). A type that our tables do not know may be one that the deck takes.
+ * A flight on a deck, or coming down on one, that does not take it, or where DCS put none of its type when it was tried (`never`). A type
+ * that our tables do not know may be one that the deck takes.
  */
 export function wrongDeck({ state, tables }) {
   const ships = shipsOf(state);
@@ -126,18 +126,10 @@ export function wrongDeck({ state, tables }) {
     const decks = [...new Set(group.route.map(({ padUnitId }) => ships.get(padUnitId)))].filter((ship) => shipInfo(tables, ship)),
       types = [...new Set(group.units.map(({ type }) => type))].filter((type) => typeInfo(tables, group.category, type));
     const refusing = (type) => decks.filter((ship) => !deckTakes(tables, ship, group.category, type)),
-      wrong = types.flatMap((type) =>
-        refusing(type).map((ship) => ({ type, ship, ...(neverStood(tables, ship, type) && { why: 'never' }) }))),
-      [first] = wrong.length ? wrong : wrongNumbers(tables, group, ships.get(group.route[0]?.padUnitId));
+      [first] = types.flatMap((type) =>
+        refusing(type).map((ship) => ({ type, ship, ...(neverStood(tables, ship, type) && { why: 'never' }) })));
     return first ? [{ params: { name: group.name, ...first }, refs: [groupRef(group)] }] : [];
   });
-}
-
-/** The aircraft whose number is that of no place of the deck, for a type that was seen there: DCS left those out. */
-function wrongNumbers(tables, { category, units }, ship) {
-  const { numbers } = ship ? placesOnDeck(tables, ship, category) : {};
-  return units.filter(({ type, stand }) => numbers && stand !== null && hasStood(tables, ship, type) && !numbers.includes(stand))
-    .map(({ type, stand }) => ({ type, ship, stand, why: 'number' }));
 }
 
 /** Helicopters that somebody put on a deck where nobody saw their type stand: a larger one was left out of some of them. */

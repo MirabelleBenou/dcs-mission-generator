@@ -5,8 +5,8 @@ import { hasStood, neverStood, placesOnDeck, planOfDeck, triedOn } from '../../.
 import { deckTakes } from '../../../src/core/hulls.js';
 import { check } from '../../../src/core/checks.js';
 import { mapUnits, findGroup, saveGroup } from '../../../src/core/edit.js';
-import { NO_NUMBER } from '../../../src/core/starts.js';
-import { groupById } from '../../../src/core/views.js';
+import { deckOrder, unseen } from '../../../src/core/deck-order.js';
+import { groupById, groups } from '../../../src/core/views.js';
 import { handMadeTerrain, smallStore, tables } from './helpers.js';
 
 const SEA = { x: -340000, y: 0 }, terrain = handMadeTerrain();
@@ -57,25 +57,18 @@ test('the numbers of helicopters and those of planes are not the same places: bo
   assert.deepEqual([stands(hinds), stands(harriers.groupId)], [['1', '2', '3', '4'], ['1', '2', '3', '4']]);
   const two = does('add_flight', { ...HIND, count: 2, padId });
   assert.deepEqual(stands(two.groupId), [null, null], 'nothing is written where DCS counts itself');
-  assert.deepEqual(two.warnings.map(({ code }) => code), ['DECK_CROWDED']);
+  assert.deepEqual(two.warnings, []);
   const [full] = does('add_flight', { ...HIND, count: 1, padId }).warnings;
   assert.deepEqual([full.code, full.params], ['DECK_FULL', { padId, aboard: 7, most: 6, why: 'untried' }]);
 });
 
-test('a number is chosen, once, for one aircraft or another; the others may have none', async () => {
-  const { store, does, refused, padId, stands } = await aboard('LHA_Tarawa');
-  const { groupId } = does('add_flight', { ...HIND, padId, stands: ['3', NO_NUMBER, '1', NO_NUMBER] });
-  assert.deepEqual(stands(groupId), ['3', null, '1', null]);
-  does('set_start', { groupId, start: 'parkingCold', padId, stands: ['3', '4', '1', NO_NUMBER] });
-  assert.deepEqual(stands(groupId), ['3', '4', '1', null]);
-  const ask = (stands) => ({ groupId, start: 'parkingCold', padId, stands });
-  refused('set_start', ask(['3', '3', '1', '2']), 'STAND_TAKEN', { stand: '3' });
-  refused('set_start', ask(['3', '5', '1', '2']), 'STAND_TAKEN', { stand: '5' });
-  refused('set_start', ask(['3']), 'BAD_VALUE');
-  const { groupId: other } = does('add_flight', { ...HIND, count: 1, padId });
-  assert.deepEqual(stands(other), ['2']);
-  refused('set_start', ask(['2', '4', '1', NO_NUMBER]), 'STAND_TAKEN', { stand: '2' });
-  assert.equal(found(store, 'DECK_UNTRIED').state, 'good');
+test('no place is chosen on a ship, by add_flight or by set_start', async () => {
+  const { does, refused, padId, stands } = await aboard('LHA_Tarawa');
+  refused('add_flight', { ...HIND, padId, stands: ['3', '4', '1', '2'] }, 'BAD_VALUE', { field: 'stands' });
+  const { groupId } = does('add_flight', { ...HIND, padId });
+  refused('set_start', { groupId, start: 'parkingCold', padId, stands: ['4', '3', '2', '1'] }, 'BAD_VALUE', { field: 'stands' });
+  does('set_start', { groupId, start: 'parkingHot', padId });
+  assert.deepEqual(stands(groupId), ['1', '2', '3', '4']);
 });
 
 test('where DCS never put a type it is refused by hand, and said of a mission that was opened', async () => {
@@ -90,14 +83,64 @@ test('where DCS never put a type it is refused by hand, and said of a mission th
   assert.equal(check(hind, { terrain, tables }).find(({ code }) => code === 'WRONG_DECK').params.found[0].why, 'never');
 });
 
-test('a number that DCS knows no place for is said: nothing is written again', async () => {
+test('a number of the file that the deck does not have says nothing: DCS reads none', async () => {
   const { store, does, padId } = await aboard('ara_vdm');
   const { groupId } = does('add_flight', { ...HIND, count: 1, padId }), placement = findGroup(store.state, groupId);
-  const numbered = (stand) => saveGroup(store.state, placement, mapUnits(placement.table, () => ({ parking: stand, parking_id: stand })));
-  const wrong = (state) => check(state, { terrain, tables }).find(({ code }) => code === 'WRONG_DECK');
-  assert.equal(wrong(numbered('4')).state, 'good');
-  const { why, stand } = wrong(numbered('5')).params.found[0];
-  assert.deepEqual([why, stand], ['number', '5']);
+  const numbered = saveGroup(store.state, placement, mapUnits(placement.table, () => ({ parking: '5', parking_id: '5' })));
+  assert.equal(check(numbered, { terrain, tables }).find(({ code }) => code === 'WRONG_DECK').state, 'good');
+});
+
+/** What DCS 2.9.32 was seen to do with six and with one aircraft of two decks: metres ahead of the ship, then to starboard. */
+async function seenInDcs(flights) {
+  const box = await smallStore({ terrain }), ships = {};
+  for (const [i, type] of ['LHA_Tarawa', 'Stennis'].entries()) {
+    const { unitIds: [id] } = box.does('add_ships', { side: 'blue', country: 'CJTF Blue', pos: { x: SEA.x, y: i * 3000 },
+      units: [{ type }] });
+    ships[type] = id;
+  }
+  const seen = [], numbers = [];
+  for (const { ship, start, places, written } of flights) {
+    const { groupId } = box.does('add_flight', { ...HIND, count: places.length, start, padId: ships[ship] });
+    numbers.push({ groupId, written });
+    seen.push(...groupById(box.store.state, groupId).units.map(({ id }, i) => ({ id, ship, at: places[i] })));
+  }
+  // the numbers that the file of the try held
+  let state = box.store.state;
+  for (const { groupId, written } of numbers) {
+    const placement = findGroup(state, groupId);
+    state = saveGroup(state, placement, mapUnits(placement.table, (unit, i) => (
+      { parking: written[i] ?? undefined, parking_id: written[i] ?? undefined })));
+  }
+  const all = groups(state);
+  for (const { id, ship, at: [ahead, right] } of seen) {
+    const unit = all.flatMap(({ units }) => units).find((one) => one.id === ships[ship]);
+    const { place } = deckOrder(all, unit, tables).find((one) => one.unit.id === id);
+    assert.ok(Math.hypot(place.x - ahead, place.y - right) < 1.5, `${ship}: ${place.spot} for ${ahead}, ${right}`);
+  }
+  return seen.length;
+}
+
+test('the expected places are those where DCS put the seven aircraft that were measured, whatever their numbers', async () => {
+  const ai = await seenInDcs([
+    { ship: 'Stennis', start: 'parkingCold', places: [[148.01, -0.18]], written: [null] },
+    { ship: 'LHA_Tarawa', start: 'parkingCold', places: [[103.31, 0.5], [79.21, 13.65]], written: ['2', '3'] },
+    { ship: 'LHA_Tarawa', start: 'parkingHot', places: [[79.21, -14]], written: [null] },
+    { ship: 'Stennis', start: 'parkingHot', places: [[114.01, -10.3], [56.01, -31.45]], written: ['1', '3'] },
+  ]);
+  const player = await seenInDcs([{ ship: 'LHA_Tarawa', start: 'parkingCold', places: [[103.25, 0.51]], written: ['3'] }]);
+  assert.equal(ai + player, 7);
+});
+
+test('planes have places of their own, a catapult takes none, and what was never tried is named', async () => {
+  const { store, does, padId } = await aboard('Stennis');
+  does('add_flight', { ...HIND, count: 1, padId, player: false });
+  does('add_flight', { ...HIND, type: 'FA-18C_hornet', count: 1, start: 'runway', padId, player: false });
+  does('add_flight', { ...HIND, type: 'FA-18C_hornet', count: 2, padId, player: false });
+  const order = () => deckOrder(groups(store.state), { id: padId, type: 'Stennis' }, tables);
+  assert.deepEqual(order().map(({ place }) => place?.spot ?? null), [null, 'A1', 'A2', 'H1']);
+  assert.deepEqual(unseen(order()), []);
+  does('add_flight', { ...HIND, country: 'USA', type: 'UH-1H', count: 1, padId, startS: 600 });
+  assert.deepEqual(unseen(order()), ['countries', 'late', 'players']);
 });
 
 test('the plan of a deck has each place once, on the ship', () => {

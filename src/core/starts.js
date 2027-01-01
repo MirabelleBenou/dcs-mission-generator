@@ -23,8 +23,6 @@ export const STARTS = {
 };
 /** The fields of an aircraft that has left its stand. */
 export const NOT_ON_STAND = { parking: undefined, parking_id: undefined };
-/** In `stands`, on a deck: this aircraft has no number, and DCS puts it on the next place. */
-export const NO_NUMBER = 'none';
 const FROM_BASE = ['parkingCold', 'parkingHot', 'runway'],
   FROM_GROUND = ['groundCold', 'groundHot'];
 const ON_THE_GROUND = { alt: 0, alt_type: 'BARO', speed: 0 };
@@ -119,19 +117,18 @@ export function roomOnPad(ctx, padId, flight) {
 
 /**
  * The places on a pad: DCS numbers them from 1, puts every helicopter in its middle and spreads them itself. Those that another flight has
- * are left out. A deck takes more aircraft than it has numbers: as in the DCS editor, those that come after have none, and DCS puts them on
- * the next places. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, STAND_TAKEN, and BAD_VALUE for a pad, that has no runway and no number to
- * choose.
+ * are left out. On a deck DCS reads no number and fills the places in the order of the file (deck-order.js); the free numbers are written as
+ * the DCS editor does, those that come after the last one have none. Refused: NOT_FOUND, WRONG_PAD, NO_ROOM_ON_PAD, and BAD_VALUE for
+ * `stands`, since no place is chosen there, and for a runway on a pad.
  */
 function placesOnPad(ctx, { padId, count, groupId, start, stands, ...flight }) {
   const unit = requirePad(ctx, padId, flight),
     free = freeOnPad(ctx, padId, { ...flight, groupId });
+  if (stands) throw new Refusal('BAD_VALUE', { field: 'stands', with: 'padId' });
   if (isShip(ctx.state, padId)) {
     requireRoomOnPlatform(ctx, padId, count, { ...flight, groupId });
-    const numbers = stands ? chosenOnDeck(stands, free, padId) : free;
-    return Array.from({ length: count }, (_, i) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...(numbers[i] && placed(numbers[i])) }));
+    return Array.from({ length: count }, (_, i) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...(free[i] && placed(free[i])) }));
   }
-  if (stands) throw new Refusal('BAD_VALUE', { field: 'stands', with: 'padId' });
   if (start === 'runway') throw new Refusal('BAD_VALUE', { field: 'padId', start });
   if (free.length < count) throw new Refusal('NO_ROOM_ON_PAD', { padId, wanted: count, room: free.length });
   return free.slice(0, count).map((place) => ({ ...placeOf(unit), ...ON_THE_GROUND, ...placed(place) }));
@@ -149,29 +146,19 @@ function requireRoomOnPlatform(ctx, padId, count, flight) {
 }
 const placed = (place) => ({ parking: place, parking_id: place });
 
-/** The numbers that somebody chose, each once and free; null for an aircraft without one. */
-function chosenOnDeck(stands, free, padId) {
-  const numbers = stands.map((stand) => (stand === NO_NUMBER ? null : stand));
-  const lost = numbers.find((one, i) => one !== null && (!free.includes(one) || numbers.indexOf(one) !== i));
-  if (lost !== undefined) throw new Refusal('STAND_TAKEN', { padId, stand: lost });
-  return numbers;
-}
-
 /** Is this unit a ship of the mission? */
 export const isShip = (state, unitId) => indexOf(state.docs.mission.root).units.get(unitId)?.category === 'ship';
 
 /**
- * What there is to say of a flight on a deck: more aircraft than it has numbers left, or more than DCS put there when it was tried. `most`:
- * how many that was, `aboard`: with those of the other flights; `why`: DCS left the others out (`seen`), or nobody tried more (`untried`).
+ * What there is to say of a flight on a deck: more aircraft than DCS put there when it was tried. `most`: how many that was, `aboard`: with
+ * those of the other flights; `why`: DCS left the others out (`seen`), or nobody tried more (`untried`).
  */
 export function deckWarnings(ctx, { padId, count, groupId, category }, ref) {
   if (padId === undefined || !isShip(ctx.state, padId)) return [];
   const flight = { category, groupId },
     { most, isAtLeast } = placesOnDeck(ctx.tables, typeOf(ctx.state, padId), category),
-    all = count + aboard(ctx.state, padId, flight).length,
-    room = freeOnPad(ctx, padId, flight).length;
-  if (all > most) return [{ code: 'DECK_FULL', params: { padId, aboard: all, most, why: isAtLeast ? 'untried' : 'seen' }, refs: [ref] }];
-  return room < count ? [{ code: 'DECK_CROWDED', params: { padId, wanted: count, room }, refs: [ref] }] : [];
+    all = count + aboard(ctx.state, padId, flight).length;
+  return all > most ? [{ code: 'DECK_FULL', params: { padId, aboard: all, most, why: isAtLeast ? 'untried' : 'seen' }, refs: [ref] }] : [];
 }
 
 /**

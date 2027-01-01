@@ -40,7 +40,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Generate** a strike, close support, an interdiction or an air defence hunt, cold war or modern, three difficulty levels.
 - **Flights of players**, all of the same rank: one card each, with any plane or helicopter a player can fly, and its role.
 - **AI support** for each flight: air cover, radar hunters, escort. It follows its flight, on one timeline.
-- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, on the place chosen on the plan of its deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
+- **At sea**: ships and flotillas, planes and helicopters that leave a ship and land on it, each on the place where DCS is expected to put it, shown on the plan of the deck, its beacons and a rescue helicopter. The generator can put the ship at sea itself.
 - **Loadout window**: the aircraft seen from the front; touch a pylon, choose what DCS takes there, and the mass follows.
 - **Set up a flight**: livery, radio channels, settings of the type, start; copy them to the other aircraft in one touch.
 - **Work in 3D**: drag, turn and place units on the ground, with undo and redo.

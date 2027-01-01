@@ -1,8 +1,10 @@
 /** The units of a group: how many, how they stand, and each of them alone. */
 import { AI_SKILLS } from '../../core/ops/define.js';
+import { deckOrder } from '../../core/deck-order.js';
 import { LAYOUT_NAMES, MIN_SPACING_M, USUAL_SPACING_M, placesOf } from '../../core/layout.js';
 import { USUAL_SHIP_SPACING_M } from '../../core/ships.js';
 import { countryHas, loadTables, vehicleTypes } from '../../core/tables.js';
+import { groupOfUnit, groups } from '../../core/views.js';
 import { remove } from '../actions.js';
 import { copyAllButton, inSight } from './equipment/scope.js';
 import { act, tryTo } from './run.js';
@@ -180,6 +182,16 @@ function staticOptions(current) {
   return current in types ? all : [line(current), ...all];
 }
 
+/** The stand of an aircraft; on a ship, where it is expected. */
+function standNote(app, group, unit) {
+  const { padUnitId } = group.route[0] ?? {};
+  const ship = padUnitId && groupOfUnit(app.store.state, padUnitId);
+  if (ship?.category !== 'ship') return unit.stand && note(t('units.stand', { stand: unit.stand }));
+  const order = deckOrder(groups(app.store.state), ship.units.find(({ id }) => id === padUnitId), loadTables());
+  const place = order.find(one => one.unit.id === unit.id)?.place;
+  return place && note(t('units.deck', { stand: place.spot }));
+}
+
 function unitSettings(app, group, unit) {
   const { category, units } = group, ref = { kind: 'unit', id: unit.id };
   const set = (changes, label) => tryTo(app, 'set_unit', { unitId: unit.id, ...changes }, label, error => offerBase(app, error));
@@ -191,7 +203,7 @@ function unitSettings(app, group, unit) {
       categories: category === 'static' ? buildingCategories() : unitCategories(), onChange: type => set({ type }, 'op.type') }),
     !flies && headingIsFree(group) && headingField(app, unit, ref, t('units.heading')),
     category === 'vehicle' && skillList(unit, skill => set({ skill }, 'op.skill')),
-    flies && unit.stand && note(t('units.stand', { stand: unit.stand })),
+    flies && standNote(app, group, unit),
     flies && units.length > 1 && copyAllButton(app, group, unit),
     units.length > 1 && button({ label: t('units.remove'), icon: 'trash', onClick: () => remove(app.session, ref) }),
   ].filter(Boolean);

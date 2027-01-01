@@ -38,16 +38,19 @@ async function atSea(type) {
   return { run, padId, shown: () => unitsOnTable(state, tables, pos, flat, known) };
 }
 
-test('two flights on one ship do not stand in each other, whichever comes first, and none hangs over the sea', async () => {
-  const { run, padId, shown } = await atSea('Stennis'), ids = [];
+test('two flights on one ship have places of their own, those where DCS is expected to put them, and none hangs over the sea', async () => {
+  const { run, padId, shown } = await atSea('Stennis'), ids = [], { plane } = tables.decks.plans.find(one => one.types[0] === 'Stennis');
   const flight = { side: 'blue', country: 'USA', type: 'FA-18C_hornet', count: 4, start: 'parkingCold', padId, player: false };
   for (let i = 1; i <= 4; i++) {
     ids.push(run('add_flight', { ...flight, start: i > 1 ? 'runway' : flight.start }).groupId);
     const seen = shown(), deck = seen.filter(one => ids.includes(one.group.id)), { x, z, shape } = seen.find(one => one.id === padId);
     assert.equal(deck.length, 4 * i);
-    for (const [k, one] of deck.entries()) {
-      const near = deck.slice(k + 1).filter(other => Math.hypot(one.x - other.x, one.z - other.z) <= 20);
-      assert.deepEqual(near.map(({ id }) => id), [], `${i} flights: ${one.id}`);
+    assert.equal(new Set(deck.map(one => `${Math.round(one.x)} ${Math.round(one.z)}`)).size, 4 * i, `${i} flights`);
+    for (const [k, one] of deck.filter(({ group }) => group.route[0].type === 'parkingCold').entries()) {
+      const [, ahead, right] = plane[k], from = Math.hypot(one.x - x, one.z - z);
+      assert.ok(Math.abs(from - Math.hypot(ahead, right)) < 0.01, `${plane[k][0]}: ${from}`);
+    }
+    for (const one of deck) {
       assert.ok(Math.hypot(one.x - x, one.z - z) < 0.45 * 2 * shape.radiusM, `${one.id} is over the sea`);
     }
   }

@@ -96,14 +96,13 @@ test('four aircraft start from the four places of the deck, tied to the ship; a 
   const { box, carrier } = await atSea();
   const { groupId, stands, warnings } = box.does('add_flight', hornets(carrier));
   assert.deepEqual(stands, ['1', '2', '3', '4']);
-  assert.ok(!warnings.some(({ code }) => code === 'DECK_CROWDED'));
+  assert.ok(!warnings.some(({ code }) => code === 'DECK_FULL'));
   const { route, units } = toJS(table(box.state, groupId));
   for (const { linkUnit, helipadId, airdromeId } of [route.points[0], route.points[2]])
     assert.deepEqual([linkUnit, helipadId, airdromeId], [carrier, carrier, undefined]);
   assert.deepEqual([route.points[0].type, route.points[2].type], ['TakeOffParking', 'Land']);
   units.forEach((unit) => near(unit, SEA));
   const late = box.does('add_flight', hornets(carrier, { count: 1, start: 'runway' }));
-  assert.deepEqual(late.warnings.find(({ code }) => code === 'DECK_CROWDED').params, { padId: carrier, wanted: 1, room: 0 });
   const { route: way, units: [only] } = toJS(table(box.state, late.groupId));
   assert.deepEqual([way.points[0].type, way.points[0].action, way.points[0].helipadId], ['TakeOff', 'From Runway', carrier]);
   assert.equal(only.parking, undefined);
