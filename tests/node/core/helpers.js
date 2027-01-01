@@ -91,7 +91,7 @@ export function handMadeTerrain() {
         name: 'North field',
         x: 221470,
         y: -33250,
-        runways: [],
+        runways: [{ ends: ['09', '27'], headingDeg: 90, lengthM: 3000, widthM: 45 }],
         stands: [
           stand(7, 221469.5, -33253.5, ['plane'], 30),
           stand(8, 221520.5, -33260.5, ['plane'], 30),

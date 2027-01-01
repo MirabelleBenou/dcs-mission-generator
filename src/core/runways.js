@@ -16,3 +16,6 @@ export function shortRunwayM(airfield, flight, tables) {
   const metres = airfield ? Math.round(longestRunwayM(airfield)) : 0;
   return metres > 0 && !hasRunwayFor(airfield, flight, tables) ? metres : null;
 }
+
+/** A plane on an airfield of which no runway is known: nobody can tell whether it is long enough. */
+export const isRunwayUnknown = (airfield, { category }) => category === 'plane' && airfield?.runways.length === 0;

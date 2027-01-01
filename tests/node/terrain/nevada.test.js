@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { distance } from '../../../src/core/geo.js';
+import { loadTables } from '../../../src/core/tables.js';
 import { longestRunwayM } from '../../../src/core/runways.js';
 import { fromLatLon } from '../../../src/export/projection.js';
 import { openTerrain } from '../../../src/terrain/terrain.js';
@@ -57,4 +58,9 @@ test('its roads are known on the whole of its detailed part, and lead from an ai
   assert.deepEqual(everywhere.map((name) => terrain.roads.coverage(named(name))), everywhere.map(() => 'fine'));
   const { lengthM } = terrain.roads.path(named('Creech'), named('Nellis'));
   assert.ok(lengthM > 60000 && lengthM < 110000, String(lengthM));
+});
+
+test('it has no sea, and is said to have none when it is opened with the tables', async () => {
+  assert.equal((await openTerrain(bytesOf(`data/terrain/${file}`), loadTables())).isLandlocked, true);
+  assert.equal(terrain.isLandlocked, false, 'without them, nobody can tell');
 });

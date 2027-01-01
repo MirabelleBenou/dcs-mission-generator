@@ -111,7 +111,7 @@ test('without a ship that we know, or for that aircraft, or without the sea, the
   assert.deepEqual([codes(eagle.result).includes('SHIP_REFUSES'), shipsIn(eagle.after).length], [true, 0]);
   const inland = terrain.airfields.map(({ x, y }) => ({ x, y, metres: seaM({ x, y }) })).sort((a, b) => b.metres - a.metres)[0];
   const far = play(orderOf([HINDS], 'inland', { objective: { kind: 'any', near: { x: inland.x, y: inland.y } } }), terrain, blank());
-  assert.ok(codes(far.result).includes('NO_SEA_NEAR'), `${codes(far.result)}`);
+  assert.ok(codes(far.result).includes(terrain.isLandlocked ? 'NO_SEA' : 'NO_SEA_NEAR'), `${codes(far.result)}`);
 });
 
 /** How far the first water of the open sea is, looked at every ten kilometres. */

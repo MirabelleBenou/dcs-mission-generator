@@ -195,20 +195,28 @@ def test_the_map_is_not_said_to_come_from_an_event_that_has_none(wing):
     assert mission.text('ready.filled.noMap', minutes=150) in said and ours not in said
 
 
-def test_a_date_before_the_first_year_is_refused_by_the_order_and_said_when_the_mission_has_it(wing):
+def test_a_date_before_the_generator_starts_stays_and_is_told_once(wing):
     run, _ = wing
     mission = run(PAGE)
     mission.start('generate', None)
     mission.unfold()
-    mission.fill('order.date', '1942-06-01')
-    assert mission.text('order.date.early', year='1944') in mission.page.locator('.mg-panel').inner_text()
+    told = mission.page.locator('.mg-panel').get_by_text(mission.text('order.tooEarly.text', year=1961))
+    # '0019' and '0194' are what the field holds while a year is being typed
+    for date in ('0019-06-01', '0194-06-01', '1900-06-01', '1942-06-01', '1944-06-01'):
+        mission.fill('order.date', date)
+        mission.unfold()
+        assert mission.field('order.date').input_value() == date
+        assert told.count() == 1 and mission.field('order.tooEarly').count() == 1
     mission = run(PAGE, width=1440, height=1000)
     mission.start('blank')
     mission.run('set_date_time', {'date': '1942-06-01'})
     mission.page.locator('.mg-panel button, .mg-foot button').filter(has_text='Générer').locator('visible=true').first.click()
     mission.unfold()
-    assert mission.field('order.date').input_value() == '1986-05-12'
-    assert mission.text('order.firstYear', year='1944', date='').split(':')[0] in mission.page.locator('.mg-panel').inner_text()
+    assert mission.field('order.date').input_value() == '1942-06-01'
+    assert mission.page.locator('.mg-panel').get_by_text(mission.text('order.tooEarly.text', year=1961)).count() == 1
+    mission.field('order.tooEarly').click()
+    mission.page.wait_for_function("missionGenerator.store.run('get_mission_info', {}, 'x') && true")
+    assert mission.field('order.date').input_value() == '1961-06-01'
 
 
 @pytest.mark.parametrize('status, key', [(401, 'auth'), (403, 'denied'), (404, 'gone'), (422, 'refused'), (500, 'net'), (200, 'read')])

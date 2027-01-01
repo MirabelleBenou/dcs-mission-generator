@@ -56,7 +56,7 @@ Developed with the help of Claude AI (I'm not a dev!)
 - **Served by a Squadron Ready Room**, prepare the mission of an event (name, map, length and seats are filled in) and give the files back to it.
 - French and English, eight themes.
 
-**The relief of Nevada and of Normandy** is read on the F10 map of DCS, whose contour lines give it to about twenty metres: a slope or a line of sight may be wrong there. The altitude of an airfield was found 110 m out at worst on Nevada, 70 m on Normandy. The close support is offered all the same, and the page says that the two forces may not see each other at the start: look at their places in DCS.
+**The relief of Nevada and of Normandy** is read on the F10 map of DCS, whose contour lines often give it to twenty metres, sometimes to sixty and more: a slope or a line of sight may be wrong there. The altitude of an airfield was found 110 m out at worst on Nevada, 70 m on Normandy. The close support is offered all the same, and the page says that the two forces may not see each other at the start: look at their places in DCS.
 
 **Normandy is a map of 1944, and the generator starts in 1961**: it has no unit that is older, and fields those of the Cold War. Eight airfields came to this map after the tiles that were read (Guernsey, Jersey, Alderney, Headcorn, Saint-Pol-Bryas, Northolt, Holmsley South, Bembridge): the generator sends nobody from there, and you place there by hand as anywhere.
 
@@ -98,11 +98,11 @@ The briefing written from the mission, and a mission on a phone.
 **Option A — online (nothing to download)**
 
 1. Open **[the hosted version](https://mirabellebenou.github.io/dcs-mission-generator/)**
-2. The terrain of the map that the bar shows, Syria (7 MB), Cold War Germany (13 MB), the Caucasus (5 MB), the Persian Gulf (6 MB), Normandy (5 MB) or Nevada (4 MB), is downloaded once, then kept on the device
+2. The terrain of the map that the bar shows, Syria (13 MB), Cold War Germany (13 MB), the Caucasus (5 MB), the Persian Gulf (6 MB), Normandy (5 MB) or Nevada (4 MB), is downloaded once, then kept on the device
 
 **Option B — offline file**
 
-1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (20 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB), `dcs_mission_generator_offline_persiangulf.html` (18 MB), `dcs_mission_generator_offline_normandy.html` (16 MB), `dcs_mission_generator_offline_nevada.html` (15 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
+1. Download the page of your map from the [Releases](https://github.com/MirabelleBenou/dcs-mission-generator/releases) page: `dcs_mission_generator_offline_syria.html` (28 MB), `dcs_mission_generator_offline_germanycw.html` (28 MB), `dcs_mission_generator_offline_persiangulf.html` (18 MB), `dcs_mission_generator_offline_normandy.html` (16 MB), `dcs_mission_generator_offline_nevada.html` (15 MB) or `dcs_mission_generator_offline_caucasus.html` (16 MB)
 2. Open it in your browser. The terrain is inside, and everything works without a network except the map backgrounds: the map then shows its grid, its airfields and the coast
 
 `dcs_mission_generator.html` is the online page; it asks for the terrain the first time. Each release gives the SHA-256 of its files. A browser of 2023 or later is needed: Chrome or Edge 110, Firefox 115, Safari 16.4.

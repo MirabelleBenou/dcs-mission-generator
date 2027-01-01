@@ -5,7 +5,7 @@
  */
 import { placesOnDeck } from '../../core/deck-places.js';
 import { shipInfo } from '../../core/hulls.js';
-import { shortRunwayM } from '../../core/runways.js';
+import { isRunwayUnknown, shortRunwayM } from '../../core/runways.js';
 import { loadTables } from '../../core/tables.js';
 import { groups } from '../../core/views.js';
 import { canUse, decksIn } from '../../engine/decks.js';
@@ -74,8 +74,9 @@ const kindOf = value => (value.startsWith(FLEET) || Number(value) < 0 ? 'deck' :
  */
 function fieldOption(airfield, type) {
   if (airfield.isUnseen) return { value: String(airfield.id), label: t('base.unseen', { base: airfield.name }), disabled: true };
-  const lengthM = type && shortRunwayM(airfield, { type, category: categoryOf(type) }, loadTables());
+  const flight = type && { type, category: categoryOf(type) }, lengthM = flight && shortRunwayM(airfield, flight, loadTables());
   const { label, ...rest } = baseOption(String(airfield.id), airfield.name);
+  if (flight && isRunwayUnknown(airfield, flight)) return { ...rest, label: t('base.noRunway', { base: label }) };
   return { ...rest, label: lengthM ? t('base.runway', { base: label, length: distanceText(lengthM), type: anyTypeName(type) }) : label };
 }
 
@@ -137,10 +138,13 @@ export function baseField(app, card, { index, setting, change }) {
     .map(deck => deckOption(app, deck, type, count)).sort(byLabel);
   const pads = isRotor ? padsOf(app).filter(({ group }) => group.side === setting.side)
     .map(({ id, group }) => ({ value: `${PAD} ${id}`, label: groupTitle(group) })).sort(byLabel) : [];
-  const value = valueOf(card), others = otherOptions(setting, type), chosen = others.find(one => one.value === value);
+  // the draw puts no ship where there is no sea: one that the card still asks for shows as gone
+  const isAtSea = !app.terrain?.isLandlocked;
+  const value = valueOf(card), others = isAtSea ? otherOptions(setting, type) : [], chosen = others.find(one => one.value === value);
+  const fleets = isAtSea ? fleetOptions(setting, type) : [];
   const rest = others.map(({ why, ...one }) => one);
   const lists = [some('order.base.fields', fields), some('order.base.decks', decks),
-    some('order.base.fleets', fleetOptions(setting, type)), some('order.base.otherFleets', rest), some('order.base.pads', pads)]
+    some('order.base.fleets', fleets), some('order.base.otherFleets', rest), some('order.base.pads', pads)]
     .filter(Boolean);
   const isThere = !value || lists.some(({ options }) => options.some(one => one.value === value));
   const lost = isThere ? [] : [{ value, label: t('order.base.lost', { base: baseNameOf(app, card) ?? '?' }) }];
@@ -148,7 +152,7 @@ export function baseField(app, card, { index, setting, change }) {
     categories: { key: 'bases', list: ['field', 'deck', 'pad'].map(id => ({ id, label: t(`cats.bases.${id}`) })), of: kindOf },
     options: [{ value: '', label: t('order.any') }, ...lost, ...lists],
     onChange: next => change(chosenBase(next, ship ? Boolean(ship.rescue) : true)) });
-  if (!ship) return element;
+  if (!ship || !isAtSea) return element;
   const [least, most] = MOST_SEA_KM[isRotor ? 'helicopter' : 'plane'].map(km => distanceText(km * 1000));
   return el('div', { class: 'mg-shipbase' }, element,
     tick({ label: t('ship.rescue'), name: `order.rescue.${index}`, value: Boolean(ship.rescue),

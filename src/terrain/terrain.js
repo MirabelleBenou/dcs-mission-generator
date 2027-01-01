@@ -20,7 +20,7 @@ const STEEPEST_DEG = 90;
  */
 export async function openTerrain(bytes, tables) {
   const file = await readTerrainFile(bytes);
-  return new Terrain(file, await inSteps(partsOf(file)), tables?.bareMaps.seas[file.header.theatre]);
+  return new Terrain(file, await inSteps(partsOf(file)), tables?.bareMaps.seas);
 }
 
 /** What takes time in a file. */
@@ -46,8 +46,10 @@ class Terrain {
   #free;
   #sea;
 
-  constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns }, sea) {
-    const { header } = file;
+  constructor(file, { altitude, roads, buildings, railways, bridges, airfields, towns }, seas) {
+    const { header } = file, sea = seas?.[header.theatre];
+    /** No sea at all, nowhere to put a ship: told by the tables, which name the maps that have one. */
+    this.isLandlocked = seas !== undefined && !sea;
     this.theatre = header.theatre;
     this.edition = header.edition;
     this.credits = header.credits;

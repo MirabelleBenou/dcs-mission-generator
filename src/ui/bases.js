@@ -3,7 +3,7 @@ import { distance } from '../core/geo.js';
 import { placesOnDeck } from '../core/deck-places.js';
 import { deckTakes } from '../core/hulls.js';
 import { isAircraft } from '../core/kinds.js';
-import { shortRunwayM } from '../core/runways.js';
+import { isRunwayUnknown, shortRunwayM } from '../core/runways.js';
 import { roomOnPad } from '../core/starts.js';
 import { loadTables } from '../core/tables.js';
 import { groups } from '../core/views.js';
@@ -53,7 +53,9 @@ export function basesFor(store, flight, end) {
   const judged = base => ({ ...base, isNow: base.id === (base.isPad ? now.padUnitId : now.airbaseId),
     why: ![side, 'neutrals'].includes(base.side) ? 'side' : base.free !== null && base.free < n ? 'full' : null });
   const shortFor = airbaseId => {
-    const lengthM = shortRunwayM(store.terrain?.airfields.find(airfield => airfield.id === airbaseId), { type, category }, loadTables());
+    const airfield = store.terrain?.airfields.find(one => one.id === airbaseId);
+    if (isRunwayUnknown(airfield, { category })) return { short: {} };
+    const lengthM = shortRunwayM(airfield, { type, category }, loadTables());
     return lengthM === null ? {} : { short: { lengthM, type } };
   };
   const fields = store.run('list_airbases', { limit: 1000 }).airbases.filter(({ x }) => x !== undefined)
@@ -92,7 +94,9 @@ export function baseText({ name, free, why, short, isDeck, places, isAtLeast }, 
   if (isDeck) return deckText({ name, places, isAtLeast }, count);
   if (free === 0) return t('base.full', { base: name });
   const text = free === null ? name : t(why ? 'base.short' : 'base.free', { base: name, n: free, count });
-  return short && !why ? t('base.runway', { base: text, length: distanceText(short.lengthM), type: anyTypeName(short.type) }) : text;
+  if (!short || why) return text;
+  if (!short.type) return t('base.noRunway', { base: text });
+  return t('base.runway', { base: text, length: distanceText(short.lengthM), type: anyTypeName(short.type) });
 }
 
 /** « CVN-74 : au moins 6 places libres »: how many DCS was seen to put there, which nobody may have tried to pass. */

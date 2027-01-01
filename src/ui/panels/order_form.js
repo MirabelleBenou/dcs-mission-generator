@@ -11,7 +11,7 @@ import { setOf, setTitle } from '../sets.js';
 import { sideLabel } from '../side.js';
 import { sideName, spoken } from '../words.js';
 import {
-  DIFFICULTIES, OLDEST_YEAR, SESSIONS, USUAL_DATES, isTooEarly, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn,
+  DIFFICULTIES, SESSIONS, USUAL_DATES, chosenObjective, dateFor, newSeed, periodOfDate, redrawnIn,
 } from './asked.js';
 import { withCast } from './cover.js';
 import { othersPart } from './order_flights.js';
@@ -84,15 +84,14 @@ function dateChoice(app, order, change) {
   const control = el('input', { type: 'date', name: 'order.date', required: true });
   control.value = dateFor(app.store?.state, order.period, order.date);
   const cell = field({ label: t('order.date'), control });
-  const give = date => (isTooEarly(date) ? t('order.date.early', { year: String(OLDEST_YEAR) }) : moveTo(app, order, change, date));
-  whenTyped(control, isWhole => cell.refuse(isWhole && control.value ? give(control.value)
+  whenTyped(control, isWhole => cell.refuse(isWhole && control.value ? moveTo(app, order, change, control.value)
     : t(isWhole ? 'settings.empty' : 'settings.incomplete')));
   return cell;
 }
 
 /** A mission dated before anything that the generator can field: the year that it starts from is one touch away. */
 function tooEarly(app, order, change) {
-  const [year, ...day] = dateFor(app.store?.state, order.period, order.date).split('-'), first = { first: FIRST_YEAR };
+  const [year, ...day] = dateFor(app.store?.state, order.period, order.date).split('-'), first = { year: FIRST_YEAR };
   if (Number(year) >= FIRST_YEAR) return null;
   const move = () => moveTo(app, order, change, `${FIRST_YEAR}-${day.join('-').replace('02-29', '02-28')}`);
   return el('div', {}, notice({ title: t('order.tooEarly', { year }), text: t('order.tooEarly.text', first) }),
@@ -112,8 +111,7 @@ function missionPart(app, order, change, training) {
     genreChoice(app, order, set, training),
     choice('side', side, ['blue', 'red'].map(value => ({ value, label: sideLabel(value) }))),
     choice('period', period, ['coldWar', 'modern'].map(value => ({ value, label: t(`period.${value}`) }))),
-    state && dateFor(state, period) !== clock(state).date && note(t(isTooEarly(clock(state).date) ? 'order.firstYear' : 'order.newDate',
-      { year: String(OLDEST_YEAR), date: spoken().date(USUAL_DATES[period]) })),
+    state && dateFor(state, period) !== clock(state).date && note(t('order.newDate', { date: spoken().date(USUAL_DATES[period]) })),
     segmented({ label: t('order.session'), name: 'order.session', value: String(sessionMin), onChange: value =>
       change({ sessionMin: Number(value) }),
       options: sessionsWith(sessionMin).map(value => ({ value: String(value), label: `${value} min` })) }),
