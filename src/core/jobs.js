@@ -8,6 +8,7 @@ import { optionOf } from './options.js';
 import { kindsOf } from './contacts.js';
 import { degrees, normalDeg } from './geo.js';
 import { KMH, isAircraft } from './kinds.js';
+import { neverAboard } from './transport.js';
 import { weaponKindOf } from './weapons.js';
 
 const PLANE = ['plane'],
@@ -22,7 +23,8 @@ const HUNTERS = ['CAS', 'SEAD', 'Antiship Strike', 'AFAC', 'Intercept'],
 
 /**
  * By name: `id` and `key` of DCS; `for`, the categories; `tasks`, those of DCS that a flight must have, any if it is not said. `takesTime`:
- * the next thing waits until it is done; `endless`: it never is, unless it is told when to stop. `once`: a point has one at most.
+ * the next thing waits until it is done; `endless`: it never is, unless it is told when to stop. `once`: a point has one at most. `onFoot`:
+ * the DCS editor takes it from a group that has anything else than infantry.
  */
 export const JOBS = {
   attackGroup: { id: 'AttackGroup', for: AIR, tasks: HUNTERS, takesTime: true },
@@ -37,7 +39,7 @@ export const JOBS = {
   refuel: { id: 'Refueling', for: PLANE, takesTime: true },
   pickUp: { id: 'Embarking', for: ['helicopter'], tasks: CARRIERS, takesTime: true },
   dropOff: { id: 'Disembarking', for: ['helicopter'], tasks: CARRIERS, takesTime: true },
-  waitForTransport: { id: 'EmbarkToTransport', for: VEHICLE, takesTime: true, endless: true },
+  waitForTransport: { id: 'EmbarkToTransport', for: VEHICLE, takesTime: true, endless: true, onFoot: true },
   fireAtPoint: { id: 'FireAtPoint', for: GROUND, takesTime: true },
   hold: { id: { vehicle: 'Hold', ship: 'ShipHoldPoint' }, for: GROUND, takesTime: true, endless: true },
   engageGroup: { id: 'EngageGroup', for: AIR, tasks: SEEKERS },
@@ -82,6 +84,9 @@ export function mayDo(job, category, task) {
   if (!who.includes(category)) return false;
   return !tasks || !isAircraft(category) || tasks.includes(task) || (category === 'helicopter' && task === 'Escort' && tasks === SEEKERS);
 }
+
+/** The first type of a group that may not be told this, whatever its category, or undefined. */
+export const strangeTo = (tables, job, types) => (JOBS[job].onFoot ? neverAboard(tables, types) : undefined);
 
 /** Everything that such a group can be told to do, for a screen: the names, in the order of this file. */
 export const jobsFor = (category, task) => JOB_NAMES.filter((job) => mayDo(job, category, task));

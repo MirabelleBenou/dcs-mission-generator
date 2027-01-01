@@ -94,7 +94,7 @@ export function newStock(coalition) {
     unlimitedFuel: true,
     allowHotStart: false,
     dynamicSpawn: false,
-    dynamicCargo: false,
+    dynamicCargo: true, // as the DCS editor: what is in stock can be taken out as crates
     aircrafts: {},
     weapons: {},
     suppliers: {},

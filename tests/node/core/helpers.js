@@ -38,6 +38,9 @@ export async function smallMission(changes) {
   return openMiz(await mizOf(missionFiles(changes)));
 }
 
+/** Makes infantry of the reserve and of the convoy of the small mission: nobody else waits for a helicopter. */
+export const ON_FOOT = [51, 31, 32, 33].map((unitId) => ['set_unit', { unitId, type: 'Infantry AK' }]);
+
 /** The text of every document of a state. */
 export function textsOf({ docs }) {
   return Object.fromEntries(Object.entries(docs).map(([name, doc]) => [name, doc && serialize(doc)]));

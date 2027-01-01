@@ -1,5 +1,7 @@
 /** One thing that a group is told: its sentence, and, once touched, all that can be set of it. */
 import { COMMANDS, JOBS } from '../../../core/jobs.js';
+import { loadTables } from '../../../core/tables.js';
+import { hasCabin } from '../../../core/transport.js';
 import { tasksAt } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { t } from '../../i18n.js';
@@ -53,6 +55,7 @@ function settings(app, group, place) {
     // only a file has tasks that are switched off: one that is not to be done is otherwise taken away
     !entry.enabled && tick({ label: t('task.enabled'), name: 'task.enabled', value: false, onChange: on => { again({ enabled: on }); } }),
     !isSeen(task) && note(t(task === 'bombRunway' ? 'task.unseen.runway.text' : 'task.unseen.text')),
+    task === 'pickUp' && !group.units.every(({ type }) => hasCabin(loadTables(), type)) && note(t('task.cabin.unknown')),
     order, remove,
   ];
 }

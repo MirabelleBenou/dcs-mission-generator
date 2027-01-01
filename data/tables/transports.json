@@ -1,0 +1,14 @@
+{
+"note":"What DCS lets an aircraft carry, and whom. Only what somebody read or saw: a field that is not there is « nobody knows », never « no ». aircraft: `hook`, the DCS editor gives it a rope to sling a load, read in missions that it saved; `cabin`, the AI was seen to take men aboard in DCS, or its database says so; `roomKg`, the mass of men that its cabin takes; `hookKg`, the heaviest load that its hook takes. onFoot: men on foot who are no infantry in our tables, and nobody knows whether DCS lets them aboard. manKg: the mass of a man with his arms, a choice of ours. crateKg: the least and the most that a crate weighs, a choice of ours, for the types of `statics` that have no `rangeKg` of DCS.",
+"manKg":100,
+"crateKg":[100,10000],
+"aircraft":{
+"CH-47D":{"hook":true},
+"Mi-24P":{"hook":true},
+"Mi-8MT":{"hook":true},
+"SH-60B":{"hook":true},
+"UH-1H":{"hook":true,"cabin":true},
+"UH-60A":{"hook":true}
+},
+"onFoot":["Igla manpad INS","SA-18 Igla comm","SA-18 Igla manpad","SA-18 Igla-S comm","SA-18 Igla-S manpad","Soldier stinger","Stinger comm","Stinger comm dsr"]
+}

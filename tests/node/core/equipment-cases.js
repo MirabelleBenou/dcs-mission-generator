@@ -1,4 +1,6 @@
 /** The cases of the operations that set what a flight does, carries and starts from: they go into the lists of cases.js. */
+import { ON_FOOT } from './helpers.js';
+
 const at = (x, y) => ({ x, y });
 const NOWHERE = at(0, 900000),
   LAKE = at(-12000, 52500),
@@ -57,7 +59,8 @@ export const EQUIPMENT_REFUSED = [
   ['add_task', 'NO_BEACON', { groupId: 13, index: 0, task: 'tacan', params: { channel: 5, band: 'X' } }],
   ['add_task', 'BAD_FREQUENCY', { groupId: 13, index: 0, task: 'setFrequency', params: { mhz: 5, modulation: 'AM' } }],
   ['add_task', 'NOT_FOR_COUNTRY', { groupId: 15, index: 0, task: 'fac' }, [['add_flight', { ...hind, role: 'afac' }]]],
-  ['add_task', 'UNKNOWN_TYPE', { groupId: 5, index: 0, task: 'waitForTransport', params: { carrier: 'T-55' } }],
+  ['add_task', 'UNKNOWN_TYPE', { groupId: 5, index: 0, task: 'waitForTransport', params: { carrier: 'T-55' } }, ON_FOOT],
+  ['add_task', 'NOT_ON_FOOT', { groupId: 5, index: 0, task: 'waitForTransport' }],
 
   ['change_task', 'NOT_FOUND', { ...TOLD, params: { targetId: 999 } }],
   ['change_task', 'NOT_FOR_CATEGORY', { groupId: 6, index: 0, taskIndex: 0 }],
@@ -106,7 +109,7 @@ export const EQUIPMENT_REFUSED = [
     'change_task',
     'UNKNOWN_TYPE',
     { groupId: 5, index: 0, taskIndex: 0, params: { carrier: 'T-55' } },
-    [['add_task', { groupId: 5, index: 0, task: 'waitForTransport' }]],
+    [...ON_FOOT, ['add_task', { groupId: 5, index: 0, task: 'waitForTransport' }]],
   ],
 
   ['remove_task', 'NOT_FOUND', { groupId: 999, index: 0 }],
