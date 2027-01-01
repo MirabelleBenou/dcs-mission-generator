@@ -18,7 +18,7 @@ const HELICOPTER_BASE = /FARP|HELIPAD|PAD_|GG_TOP/i;
  * @param {object} tables
  * @param {string} enemy the side that the players fight
  */
-export function readMission({ state, kept, last, fromSunk = [], heldSides, signals, lifts = [] }, terrain, tables, enemy) {
+export function readMission({ state, kept, last, fromSunk = [], heldSides, signals, fights = [], lifts = [] }, terrain, tables, enemy) {
   const all = groups(state);
   const owners = airbaseSides(state);
   const airfields = terrain.airfields.map((a) => ({ ...a, side: sideOf(owners[a.id]), isKnown: a.id in owners }));
@@ -47,7 +47,7 @@ export function readMission({ state, kept, last, fromSunk = [], heldSides, signa
     /** The same as it was before the draw took its ship away. */
     groupBefore: (id) => fromSunk.find((g) => g.id === id) ?? all.find((g) => g.id === id),
     countryOf: (side) => countryOf(side, countriesOfSides(state), tables),
-    last, heldSides, signals,
+    last, heldSides, signals, fights,
     /** Whom a flight that keeps its way takes, and where: `{ troops, from, to }`, or null. */
     liftOf: ({ group }) => {
       const lift = group && lifts.find(({ flightId }) => flightId === group.id);

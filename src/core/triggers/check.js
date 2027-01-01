@@ -17,6 +17,7 @@ import { isInfantry, toShed } from '../transport.js';
 import { groupById, groups, zones } from '../views.js';
 import { indexOf } from '../walk.js';
 import { arrivalsInStep } from './arrivals.js';
+import { ofFight } from './fight-check.js';
 import { sentencesOf } from './ours.js';
 import { fromZoneOfValues, middleOf, placeOf, refsOfValues, rolls, shortOf, zoneOfValues } from './recipes.js';
 import { SCRIPTS } from './sentences.js';
@@ -46,7 +47,8 @@ const ABOUT_AN_ENEMY = { ambush: 'groupId', threatSwitchedOff: 'groupId', endMis
  * the one to give the sentence. NAME_TOLD: it names to the players what they must not know. Of « Carry troops »: MEN_CHANGED, its own
  * groups are no longer those that get off, and writing it again puts that right; CARRIED_TWICE, another sentence takes the same men;
  * TOO_HEAVY_WITH_MEN, what must come off: `fuelPct`, the fuel with which it would do; `barePct`, the same without its weapons; `most`, the
- * men that it could take when neither is enough. The others: what DCS does, or what nobody has measured in it.
+ * men that it could take when neither is enough. Those of a fight that waits are in `fight-check.js`. The others: what DCS
+ * does, or what nobody has measured in it.
  * @param {object} state
  * @param {import('./sentences.js').Sentence} sentence
  * @param {Untold | null} [untold]
@@ -62,6 +64,7 @@ export function problemsOf(state, sentence, untold = null, tables = loadTables()
     ...ofSides(state, sentence),
     ...ofZone(state, sentence),
     ...ofGroups(state, sentence, tables),
+    ...ofFight(state, sentence, tables),
     ...ofTroops(state, sentence, tables),
     ...ofArrivals(state, sentence, tables),
     ...ofLimit(state, sentence, tables),

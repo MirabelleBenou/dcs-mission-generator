@@ -172,11 +172,19 @@ function outcome({ store: { state }, work: { intel } }, story) {
   const site = summary.kind === 'earlyWarning' ? 'radar' : 'site';
   const variant = { support: stance, interdiction: stops && 'stops', airDefence: site }[genre];
   const said = [t(['success', genre, variant].filter(Boolean).join('.'), end ? { hour: told(end.atS) } : {})];
-  if (genre === 'support' && atS) said.push(t(over ? 'hours.support' : 'hours.support.alone', { hour: told(atS), over }));
+  if (genre === 'support' && story.waits) said.push(...waitingSaid(story, { hour, told }));
+  else if (genre === 'support' && atS) said.push(t(over ? 'hours.support' : 'hours.support.alone', { hour: told(atS), over }));
   if (genre === 'interdiction') said.push(t(stops ? 'hours.interdiction.stops' : 'hours.interdiction', { hour: told(atS) }));
   if (genre === 'airDefence' && over) said.push(t('hours.airDefence', { over }));
   if (waves.length > 1) said.push(t('hours.later', { minutes: Math.round(waves[1].afterS / 60) }));
   return notice({ title: t('success.title'), text: said.join(' ') });
+}
+
+/** Two forces that wait for a flight: that first, then the first shots, which have an hour only as long as the flights are on time. */
+function waitingSaid({ atS, waits: { afterS, overS, isInRange } }, { hour, told }) {
+  const minutes = Math.max(1, Math.round(afterS / 60)), shots = afterS === null ? '' : isInRange ? '.inRange' : '.shots';
+  return [t(`hours.support.waits${shots}`, { minutes }),
+    atS !== null && t(`hours.support.onTime${isInRange ? '.inRange' : ''}`, { hour: told(atS), over: hour(overS) })].filter(Boolean);
 }
 
 /** The same for men who are taken somewhere: how many groups have to be there, by what hour, and what may come after it. */

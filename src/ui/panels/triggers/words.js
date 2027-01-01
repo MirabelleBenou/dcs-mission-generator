@@ -82,8 +82,8 @@ export const choicesIn = (fields, field) => Object.entries(fields).filter(([, ro
  * @returns {Part[]}
  */
 export function partsOf(state, { recipe, values }) {
-  const row = recipeOf(recipe);
-  const parts = row[language()].split(/(\{\w+\})/).filter(Boolean).map(part => {
+  const row = recipeOf(recipe), { more } = row;
+  const parts = (row[language()] + (values[more?.field] ? more[language()] : '')).split(/(\{\w+\})/).filter(Boolean).map(part => {
     const field = /^\{(\w+)\}$/.exec(part)?.[1], blank = row.fields[field], value = values[field];
     if (!field) return { text: part };
     if (value === undefined) return { field, text: emptyText(field, row, values) };

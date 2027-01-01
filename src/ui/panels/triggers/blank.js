@@ -1,7 +1,7 @@
 /** The choice that opens under a sentence when one of its blanks is touched, and the fields of its settings. */
 import { distance } from '../../../core/geo.js';
 import { isLife } from '../../../core/life.js';
-import { groups, zones } from '../../../core/views.js';
+import { groupById, groups, zones } from '../../../core/views.js';
 import { el } from '../../dom.js';
 import { language, t } from '../../i18n.js';
 import { button, numberField, segmented, select, slider, textField } from '../../kit.js';
@@ -15,7 +15,7 @@ import { pickBlank } from './spot.js';
 import { choicesIn, fullName, recipeOf } from './words.js';
 import { changeAll, listed } from './write.js';
 
-const SIDES = ['red', 'blue', 'neutrals'];
+const SIDES = ['red', 'blue', 'neutrals'], SIDES_THAT_FIGHT = ['red', 'blue'];
 const MINUTE_S = 60;
 const NOBODY = '';
 
@@ -130,11 +130,18 @@ const withGone = (lines, value) => {
   return all.some(line => line.value === valueOf(value)) ? lines : [{ value: valueOf(value), label: t('triggers.goneThing') }, ...lines];
 };
 
-function groupOptions({ store: { state } }, { blank: { categories, none }, value, sentence }) {
+/** Is a group on the side that faces that of the group of another blank? There is no fight between two forces of one side. */
+function facesIt(state, { blank: { facing }, sentence }) {
+  const side = facing && groupById(state, sentence.values[facing])?.side;
+  return group => !side || (SIDES_THAT_FIGHT.includes(group.side) && group.side !== side);
+}
+
+function groupOptions({ store: { state } }, { blank, value, sentence }) {
+  const { categories, none } = blank, isFoe = facesIt(state, { blank, sentence });
   const others = Object.entries(sentence.values).filter(([field, id]) => field.endsWith('Id') && id !== value).map(([, id]) => id);
   // what is there for the eye has nothing to do in a sentence, but where a file says it already
   const lines = bySide(state, group => categories.includes(group.category) && !others.includes(group.id)
-    && (!isLife(group) || group.id === value));
+    && (!isLife(group) || group.id === value) && (isFoe(group) || group.id === value));
   return withGone(none ? [{ value: NOBODY, label: none[language()] }, ...lines] : lines, value);
 }
 

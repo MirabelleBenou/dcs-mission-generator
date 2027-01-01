@@ -49,6 +49,9 @@ export const REASONS = {
   STRONGER: ['percent'],
   COMES_TO_OURS: ['minutes'],
   WAITS_FOR_PLAYERS: ['distanceM', 'minutes'],
+  WAITS_IN_RANGE: ['distanceM'],
+  THEN_COMES_TO_OURS: [],
+  THEN_GOES_TO_THEM: [],
   COMES_TO_THEM: ['minutes'],
   ROAD_BETWEEN: [],
   WATER_BETWEEN: [],
@@ -194,15 +197,22 @@ export const whyLate = (world, { objective }, plan) => [
 /** What the enemy does there: it faces our troops, or drives to the front. */
 function whyInStory({ objective, story: { meeting, contact, end } }) {
   if (contact) {
-    const { x, y, stance, ratio, atS } = contact;
+    const { x, y, stance, ratio, atS, waits } = contact, comes = stance === 'holds';
     const { distanceM, headingDeg } = fromObjective(objective, { x, y }).params;
     const percent = round((ratio - 1) * 100);
     return [
       because('FACES_OURS', { distanceM, headingDeg }), ...(percent > 0 ? [because('STRONGER', { percent })] : []),
-      ...(stance === 'holds' && atS ? [because('COMES_TO_OURS', { minutes: minutesOf(atS) })] : []),
+      ...(waits ? whyWaiting(waits, comes && 'THEN_COMES_TO_OURS') : []),
+      ...(!waits && comes && atS ? [because('COMES_TO_OURS', { minutes: minutesOf(atS) })] : []),
     ];
   }
   return end ? [because('ON_ITS_WAY', { minutes: minutesOf(end.atS - meeting.atS), lengthM: round(distance(meeting, end)) })] : [];
+}
+
+/** Of a force that waits for a flight: until when, and what it does `then`, when it is the one that goes to the other. It has no hour. */
+function whyWaiting({ distanceM, drivesS, isInRange }, then) {
+  const [until, minutes] = isInRange ? ['WAITS_IN_RANGE'] : ['WAITS_FOR_PLAYERS', minutesOf(drivesS)];
+  return [because(until, { distanceM, ...(minutes && { minutes }) }), ...(then ? [because(then)] : [])];
 }
 
 /** The force that the players help. */
@@ -210,8 +220,8 @@ export function whyContact(world, { objective, story: { contact } }) {
   const { stance, line, waits, atS } = contact;
   return [
     ...nearPlace(world.terrain, contact), fromObjective(objective, contact),
-    ...(waits ? [because('WAITS_FOR_PLAYERS', { distanceM: waits.distanceM, minutes: minutesOf(waits.drivesS) })] : []),
-    ...(stance === 'advances' ? [because('COMES_TO_THEM', { minutes: minutesOf(atS) })] : []),
+    ...(waits ? whyWaiting(waits, stance === 'advances' && 'THEN_GOES_TO_THEM') : []),
+    ...(!waits && stance === 'advances' ? [because('COMES_TO_THEM', { minutes: minutesOf(atS) })] : []),
     ...(line ? [because(line === 'water' ? 'WATER_BETWEEN' : 'ROAD_BETWEEN')] : []),
   ];
 }

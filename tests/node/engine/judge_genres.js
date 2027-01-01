@@ -121,12 +121,11 @@ function crossesSomething(terrain, a, b) {
     .some((p) => terrain.ground(p) === 'water' || terrain.roads.nearest(p, 150));
 }
 
-/** How far a gun goes, and the missiles that are fired standing still; BMP-2 did it at 3.96 km in DCS, and no M-2 ever did. */
-const GUN_M = { tank: 3000, carrier: 2500 };
-const MISSILES_M = [[/^(T-72B3|T-80UD|T-90|ZTZ96B|CHAP_T84|CHAP_T90)/, 5000], [/^(BMP-[23]$|T-72B$|T-80B$|CHAP_T64|ZBD04A)/, 4000],
-  [/^(M-2 |M1045|M1134|VAB_M)/, 3800], [/^(BMP-1|BMD-1|BRDM-2_m)/, 3000]];
-const gunOf = ({ units }, { vehicles: { types } }) => Math.max(0, ...units.map(({ type }) => GUN_M[types[type]?.family] ?? 0));
-const missileOf = ({ units }) => Math.max(0, ...units.map(({ type }) => MISSILES_M.find(([name]) => name.test(type))?.[1] ?? 0));
+/** How far a gun goes, and the missiles that are fired standing still, as the table says: what DCS shows is written there alone. */
+const rangeIn = (kind, { type }, { vehicles: { types }, groundRanges }) => (
+  (groundRanges.types[type]?.[kind] ?? groundRanges.usual[types[type]?.family]?.[kind])?.m ?? 0);
+const gunOf = ({ units }, tables) => Math.max(0, ...units.map((u) => rangeIn('gun', u, tables)));
+const missileOf = ({ units }, tables) => Math.max(0, ...units.map((u) => rangeIn('missile', u, tables)));
 
 /** What DCS makes of a speed that is written: on the roads of each map, and across the fields, where light armour holds nearly all. */
 const HELD = { road: { Syria: 0.95, GermanyCW: 0.85 }, usualRoad: 0.9, fields: 0.8, light: 0.95 };
@@ -154,8 +153,8 @@ const apartOf = (ours, theirs) => Math.min(...ours.flatMap((a) => theirs.map((b)
 /** How long the one that comes drives before it is in range: of the guns of either, or of the missiles of the one that stands. */
 function drivesFor(foe, ours, tables) {
   const stands = [foe, ours].find((g) => g.route.length < 2) ?? ours;
-  const isLaunched = !stands.units.some(({ type }) => type === 'M-2 Bradley');
-  const rangeM = Math.max(gunOf(foe, tables), gunOf(ours, tables), isLaunched ? missileOf(stands) : 0);
+  const isLaunched = !stands.units.some(({ type }) => tables.groundRanges.types[type]?.missile?.neverLaunched);
+  const rangeM = Math.max(gunOf(foe, tables), gunOf(ours, tables), isLaunched ? missileOf(stands, tables) : 0);
   const lengthS = (g) => g.route.slice(1).reduce((s, p, i) => s + legS(g.route[i], p), 0) / heldBy(g, tables);
   const lastS = Math.max(...[foe, ours].map(lengthS));
   for (let s = 0; s < lastS; s += 10) if (apartOf(placesAt(foe, s, tables), placesAt(ours, s, tables)) < rangeM) return s;
@@ -264,7 +263,7 @@ function checkSupport(context) {
 function checkWaiting(context, { foe, ours, moves, sentence }) {
   const { all, drawn, byId, order, noted, tables, say, told } = context, { values: { groupId, flights, distanceM }, problems } = sentence;
   problems.forEach(({ code }) => say('S5 something is said against it', ours, code));
-  const stands = byId(groupId), rangeM = Math.max(...[foe, ours].flatMap((g) => [gunOf(g, tables), missileOf(g)]));
+  const stands = byId(groupId), rangeM = Math.max(...[foe, ours].flatMap((g) => [gunOf(g, tables), missileOf(g, tables)]));
   if (stands.route.length > 1) say('S5 they wake around one that goes away', stands);
   if (apartOf(foe.units, ours.units) < rangeM) say('S6 in range from the start', ours, Math.round(apartOf(foe.units, ours.units)));
   if (moves.length !== 1) say('S6 one of the two comes to the other', ours, moves.length);

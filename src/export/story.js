@@ -5,9 +5,12 @@
  * @typedef {{ genre: 'strike' | 'support' | 'interdiction' | 'airDefence' | 'transport', place: { x: number, y: number } | null,
  *   friends: import('../core/views.js').GroupView | null, stance: 'holds' | 'advances' | null, atS: number | null,
  *   isUrgent: boolean, end: { x: number, y: number, atS: number } | null, signal: { colour: string, menuText: string } | null,
- *   byS?: number, lateS?: number | null, stops: boolean, waves: { ids: number[], afterS: number }[],
+ *   waits?: { afterS: number | null, overS: number | null, isInRange: boolean }, byS?: number, lateS?: number | null, stops: boolean,
+ *   waves: { ids: number[], afterS: number }[],
  *   startUpMin: number | null }} Story  `place`: where the players find the objective, when it is on its way; `atS`: the first shots, or
- *   the hour of the column at that place, in seconds from the start of the mission; `waves`: the flights that do not go over the objective
+ *   the hour of the column at that place, in seconds from the start of the mission; `waits`: the two forces wait for a flight, and `atS` is
+ *   only the hour if it is on time: `afterS`, how long after it the first shots come, `overS`, its hour over the objective as it is now;
+ *   `waves`: the flights that do not go over the objective
  *   together, the first ones first; `stops`: the column has reached the end of its way, at that hour, before the players can stop it: it
  *   is to be destroyed there, and nobody is told that it must not reach it; of a transport, `place` is where the men get off, `byS` the
  *   hour by which they have to, `lateS` that of the patrol that comes after it
@@ -88,7 +91,7 @@ const TOLD = {
     return { place: { x, y }, byS: lift.byS, lateS: isComing && Number.isFinite(lift.lateS) ? lift.lateS : null };
   },
   airDefence: () => ({}),
-  support(summary, group, all, side) {
+  support(summary, group, all, side, state) {
     const { contact, objective, start } = summary,
       friends = all.find((g) => g.id === summary.success.friendsId && g.side === side && !g.dead);
     if (!group || !friends || !isPlace(contact) || !isAt(lastOf(group), objective) || !isAt(lastOf(friends), contact)) return null;
@@ -97,9 +100,9 @@ const TOLD = {
       place: { x: objective.x, y: objective.y },
       friends,
       stance: contact.stance === 'advances' ? 'advances' : 'holds',
-      atS: Number.isFinite(contact.atS) ? contact.atS : null,
       isUrgent: true,
       signal: signalOf(summary),
+      ...hourOfContact(contact, { state, all, side, pair: [group.id, friends.id] }),
     };
   },
   interdiction({ meeting, end, start, success }, group) {
@@ -109,6 +112,27 @@ const TOLD = {
     return { place: { x: meeting.x, y: meeting.y }, atS: meeting.atS, end: { x: end.x, y: end.y, atS: end.atS } };
   },
 };
+
+/**
+ * When two forces fight: at the hour of the draw; or, when they wait for a flight, so long after this one, whose hour may have changed.
+ * Without the sentence that holds them, they set off as the mission starts. With another distance, nobody knows how long it takes.
+ */
+function hourOfContact({ atS, waits }, { state, all, side, pair }) {
+  const hour = Number.isFinite(atS) ? atS : null;
+  if (!waits) return { atS: hour };
+  const isOfBoth = ({ recipe, values }) => recipe === 'fightWaits' && pair.every((id) => [values?.groupId, values?.otherId].includes(id));
+  const sentence = notesOf(state).find(isOfBoth);
+  if (!sentence) return { atS: Number.isFinite(waits.drivesS) ? waits.drivesS : null };
+  const { flights, distanceM } = sentence.values, isOurs = (g) => g.side === side && !g.dead && !g.lateActivation;
+  const awaited = all.filter((g) => isOurs(g) && (flights ? flights.includes(g.id) : isForIt(g)));
+  const hours = awaited.map((g) => g.route.find(({ name }) => name === 'OBJ')?.etaS).filter((s) => s > 0);
+  const overS = hours.length ? Math.min(...hours) : null;
+  const afterS = Number.isFinite(waits.shotsAfterS) && distanceM === waits.distanceM ? waits.shotsAfterS : null;
+  return { atS: overS === null || afterS === null ? null : overS + afterS, waits: { afterS, overS, isInRange: Boolean(waits.isInRange) } };
+}
+
+/** Does this one go over the objective, whoever flies it? */
+const isForIt = ({ category, route }) => ['plane', 'helicopter'].includes(category) && route.some(({ name }) => name === 'OBJ');
 
 function signalOf({ signals }) {
   const signal = Array.isArray(signals) ? signals.find((one) => one?.menuText) : undefined;

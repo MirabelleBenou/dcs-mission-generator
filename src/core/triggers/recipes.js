@@ -85,7 +85,10 @@ export function completeValues({ state, tables }, recipeName, values) {
     if (field.type === 'place') requireStill(state, complete[name]);
   }
   if (complete.flightId) delete complete.aircraft; // one flight, or a kind of aircraft: the flight says more
-  if (complete.flights) complete.flights = [...new Set(complete.flights)];
+  for (const field of ['flights', 'others']) if (complete[field]) complete[field] = [...new Set(complete[field])];
+  // those who count later are beside some who count at once, and have their hour
+  const hasOthers = complete.flights && OF_OTHERS.every((field) => complete[field]);
+  if (!hasOthers) for (const field of OF_OTHERS) delete complete[field];
   if (complete.otherId) requireFoes(state, complete);
   if (complete.troops) requireTroops({ state, tables }, complete);
   if (complete.loadId) requireLoad(state, complete.loadId);
@@ -93,16 +96,19 @@ export function completeValues({ state, tables }, recipeName, values) {
   return complete;
 }
 
+/** Those who wake a fight from an hour on, that hour, and how near they come. */
+const OF_OTHERS = ['others', 'othersAfterS', 'othersM'];
+
 function requireCategory(state, field, { categories }, id) {
   const { kind } = resolveRef(state, { kind: 'group', id }),
     { category } = groupById(state, id);
   if (!categories.includes(category)) throw new Refusal('NOT_FOR_CATEGORY', { kind, id, field, category, allowed: categories });
 }
 
-/** Refuses two forces of one side for a fight: BAD_VALUE. */
+/** Refuses two forces of one side for a fight: BAD_VALUE, with `why`. */
 function requireFoes(state, { groupId, otherId }) {
   const [side, other] = [groupId, otherId].map((id) => groupById(state, id).side);
-  if (side === other) throw new Refusal('BAD_VALUE', { field: 'values.otherId', side });
+  if (side === other) throw new Refusal('BAD_VALUE', { field: 'values.otherId', side, why: 'sameSide' });
 }
 
 /** The men that a sentence carries, each group once; as many as there are is « all of them ». Refused: NOT_ON_FOOT. */
@@ -201,11 +207,13 @@ export function zoneOfValues(state, { recipe, values }) {
 export const menOfValues = (state, { troops }) => troops.flatMap((id) => groupById(state, id).units);
 
 /**
- * The other zone of a sentence that carries troops, or null: beside the men who wait (`made.beside`), unless somebody says where. Its
- * middle is where the crews have a mark on their map: nobody is to land on the men.
+ * The other zone of a sentence that has two, or null. That of a fight that also counts `others` is a wider one around the same force: they
+ * pass further away. Of one that carries troops, it is beside the men who wait (`made.beside`), unless somebody says where: its middle is
+ * where the crews have a mark on their map, and nobody is to land on the men.
  */
 export function fromZoneOfValues(state, values, { beside } = {}) {
-  const { from, troops, flightId, radiusM } = values;
+  const { from, troops, flightId, radiusM, others, othersM } = values;
+  if (others) return zoneOfValues(state, { values: { ...values, distanceM: othersM } });
   if (!troops || !flightId) return null; // whom the AI takes, it finds by itself
   const { x, y } = from ?? centre(menOfValues(state, values)),
     step = from ? undefined : beside;
