@@ -198,7 +198,7 @@ export function requireNotDoneYet(ctx, sentence, old) {
   const { state } = ctx;
   const distanceM = deliveredAtM(state, sentence),
     stands = sentence.values.loadId;
-  if (distanceM !== null && !(old && deliveredAtM(state, old) !== null))
+  if (distanceM !== null && !(old?.values.loadId === stands && deliveredAtM(state, old) !== null))
     throw new Refusal('LOAD_ALREADY_THERE', { id: stands, distanceM });
   const were = old ? mistaken(ctx, old).map(({ group }) => group) : [],
     wrong = mistaken(ctx, sentence).find(({ group }) => !were.includes(group));

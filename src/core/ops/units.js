@@ -113,6 +113,14 @@ function onboardWarnings(state, { country }, unitId, onboard) {
   return refs.length ? [{ code: 'ONBOARD_TAKEN', params: { onboard, country, name: others[0].name }, refs }] : [];
 }
 
+const NO_CABIN = { code: 'NO_CABIN', when: 'the flight takes men aboard, and DCS lets nobody climb aboard this type' };
+
+/** A flight that already has such an aircraft may take another: nothing gets worse, and the check says it. */
+function requireCabin({ tables }, placement, type) {
+  const [cramped] = withoutRoom(tables, placement, [type]);
+  if (cramped && !withoutRoom(tables, placement).length) throw new Refusal('NO_CABIN', { type, task: cramped.task });
+}
+
 const WRONG_DECK = { code: 'WRONG_PAD', when: 'a deck that does not take this type, of a flight or of the ship: `why` says which' };
 
 export const setUnit = defineOp({
@@ -134,6 +142,7 @@ export const setUnit = defineOp({
     REFUSALS.unknownType,
     REFUSALS.notInCountry,
     WRONG_DECK,
+    NO_CABIN,
     REFUSALS.nameTaken,
     REFUSALS.notForCategory,
     REFUSALS.notFlyable,
@@ -153,7 +162,10 @@ export const setUnit = defineOp({
     const at = ['units', list(get(table, 'units')).indexOf(unit) + 1],
       { type = get(unit, 'type') } = wanted,
       isNew = type !== get(unit, 'type');
-    if (isNew && isAircraft(placement.category)) requireDecks(ctx, placement, type);
+    if (isNew && isAircraft(placement.category)) {
+      requireCabin(ctx, placement, type);
+      requireDecks(ctx, placement, type);
+    }
     if (isNew && placement.category === 'ship') requireAboard(ctx, unitId, get(unit, 'type'), type);
     const changes = fieldsOf(ctx, placement, unit, { ...wanted, callsign, type, isNew });
     const { table: made, warnings } = withUnit(ctx, placement, at, changes),
@@ -214,7 +226,7 @@ export const setFlightType = defineOp({
     REFUSALS.notFlyable,
     REFUSALS.wrongStand,
     WRONG_DECK,
-    { code: 'NO_CABIN', when: 'the flight takes men aboard, and DCS lets nobody climb aboard this type' },
+    NO_CABIN,
   ],
   returns: { group: 'the flight now, as in `groups(state)`' },
   run(ctx, { groupId, type }) {
@@ -225,8 +237,7 @@ export const setFlightType = defineOp({
       from = typesOf(table).find((one) => one !== type),
       places = units.map((_, i) => ['units', i + 1]);
     if (!from) return { state: ctx.state, changed: [], warnings: [], group: groupById(ctx.state, groupId) };
-    const [cramped] = withoutRoom(ctx.tables, placement, [type]);
-    if (cramped) throw new Refusal('NO_CABIN', { type, task: cramped.task });
+    requireCabin(ctx, placement, type);
     requireDecks(ctx, placement, type);
     const given = (unit) => ({ type, skill: get(unit, 'skill'), isWhole: true });
     const next = mapUnits(table, (unit) => ({
