@@ -112,6 +112,17 @@ test('a thing of the proposal says what becomes of it', () => {
 
 // ---- what was refused, and what the checks find
 
+test('men for a helicopter without a cabin, and the end of a group that is carried away, are refused with their reason', () => {
+  const carried = { why: 'carried', id: 4, group: 'HOM-1', sentence: 'Transport' }, lines = proposalOf(blankDraft(), env, [
+    { op: 'carry_troops', error: { code: 'NO_CABIN', params: { type: 'Ka-50' } } },
+    { op: 'add_trigger', error: { code: 'CARRIED_COUNTS_AS_DEAD', params: carried } },
+    { op: 'add_trigger', error: { code: 'LOAD_ALREADY_THERE', params: { id: 5, distanceM: 20 } } },
+  ]).refused;
+  assert.match(lines[0], /Ka-50 n’a pas de soute pour des hommes/);
+  assert.match(lines[1], /emmène HOM-1\s: il disparaît en montant à bord/);
+  assert.match(lines[2], /déjà à 20 m de ce lieu/);
+});
+
 test('what was refused is said in words: no field, no code, and « refused » only once', () => {
   const draft = blankDraft(), refused = [
     ['move_objects', 'MISSING_FIELD', { field: 'refs' }], ['move_objects', 'UNKNOWN_FIELD', { field: 'byKm' }],
