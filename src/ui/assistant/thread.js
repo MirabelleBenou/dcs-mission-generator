@@ -16,7 +16,8 @@ export const dollarsText = (dollars) => {
 /**
  * @param {import('./desk.js').Entry} entry
  * @param {{ apply: () => void, drop: () => void, retry: (entry: Object) => void, setup: () => void,
- *   paste: (text: string) => string }} actions
+ *   paste: (text: string) => string, again: (entry: { request: string }) => void, isHeld: boolean }} actions  `isHeld`: he works on what
+ *   comes next, and the proposal that he works from stays as it is
  */
 export function entryView(entry, actions) {
   return { ask: askView, answer: answerView, error: errorView, paste: pasteView }[entry.kind](entry, actions);
@@ -28,27 +29,32 @@ const askView = ({ text }) => el('p', { class: 'mg-a-ask' }, text);
 const OF_THE_SETTINGS = ['NO_KEY', 'BAD_KEY', 'NOT_ALLOWED', 'NO_MODEL', 'BAD_REQUEST'];
 
 const errorView = (entry, { retry, setup }) => el('div', { class: 'mg-a-error', role: 'alert' },
-  el('p', {}, t(`assistant.error.${entry.code}`), ' ', t('assistant.error.same')),
+  el('p', {}, t(`assistant.error.${entry.code}`), ' ', t('assistant.error.same')), entry.spent && spentNote(entry.spent),
   el('div', { class: 'mg-a-actions' }, OF_THE_SETTINGS.includes(entry.code)
     && button({ label: t('assistant.settings'), name: 'assistant.setup', onClick: setup }),
-  button({ label: t('assistant.retry'), name: 'assistant.retry', onClick: () => retry(entry) })));
+  entry.request && button({ label: t('assistant.retry'), name: 'assistant.retry', onClick: () => retry(entry) })));
 
-function answerView({ say, proposal, status, why, short, spent }, { apply, drop }) {
+const spentNote = ({ dollars, tokens }) => note(dollars === null ? t('assistant.spent.noPrice', { tokens })
+  : t('assistant.spent', { dollars: dollarsText(dollars), tokens }));
+
+function answerView({ say, proposal, status, why, short, spent, request }, { apply, drop, again, isHeld }) {
   const words = [say && el('p', { class: 'mg-a-say' }, say),
     short && el('p', { class: 'mg-a-short' }, t(`assistant.short.${short}`, { n: MOST_TURNS }))];
-  const cost = spent && note(spent.dollars === null ? t('assistant.spent.noPrice', { tokens: spent.tokens })
-    : t('assistant.spent', { dollars: dollarsText(spent.dollars), tokens: spent.tokens }));
+  const cost = spent && spentNote(spent);
   if (!proposal && !status) return el('div', { class: 'mg-a-answer' }, ...words, cost);
   const isWaiting = status === 'waiting';
   return el('section', { class: 'mg-a-card', 'data-status': status ?? 'none', 'aria-label': t('assistant.proposal') },
     el('header', {}, el('h3', {}, t('assistant.proposal')),
       el('span', {}, t(status ? `assistant.proposal.${status}` : 'assistant.nothing'))),
     ...words,
-    status === 'lost' && el('p', { class: 'mg-a-short' }, t('assistant.lost', { why })),
+    status === 'lost' && el('p', { class: 'mg-a-short' }, why),
+    status === 'lost' && request && el('div', { class: 'mg-a-actions' },
+      button({ label: t('assistant.again'), name: 'assistant.again', disabled: isHeld, onClick: () => again({ request }) })),
     proposal && parts(proposal),
     isWaiting && el('div', { class: 'mg-a-actions' },
-      button({ label: t('assistant.drop'), name: 'assistant.drop', onClick: drop }),
-      button({ label: t('assistant.apply'), icon: 'check', primary: true, name: 'assistant.apply', onClick: apply })),
+      button({ label: t('assistant.drop'), name: 'assistant.drop', disabled: isHeld, onClick: drop }),
+      button({ label: t('assistant.apply'), icon: 'check', primary: true, name: 'assistant.apply', disabled: isHeld, onClick: apply })),
+    isWaiting && isHeld && note(t('assistant.held.working')),
     cost);
 }
 

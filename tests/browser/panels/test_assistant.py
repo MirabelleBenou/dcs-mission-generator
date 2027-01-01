@@ -235,6 +235,65 @@ def test_the_key_stays_on_the_device_when_it_is_asked_and_goes_at_a_touch(assist
     assert KEY not in page.evaluate(kept) and other.page.locator('[name="assistant.key"]').is_visible()
 
 
+def test_the_key_does_not_follow_a_service_that_sends_elsewhere(assisted):
+    mission = assisted(allow='ERR_FAILED')
+    page, elsewhere = mission.page, []
+    page.context.route('https://elsewhere.test/**', lambda route: elsewhere.append(route.request) or route.fulfill(
+        headers=ANY_ORIGIN, json=words('Bonjour.')))
+    page.context.unroute(SERVICE)
+    page.context.route(SERVICE, lambda route: route.fulfill(status=204, headers={**ANY_ORIGIN, 'Access-Control-Allow-Headers': '*'})
+                       if route.request.method == 'OPTIONS' else
+                       route.fulfill(status=307, headers={**ANY_ORIGIN, 'Location': 'https://elsewhere.test/v1/messages'}))
+    ask(mission)
+    page.wait_for_selector('.mg-a-error')
+    assert elsewhere == [] and 'Bonjour.' not in page.inner_text('.mg-a-thread')
+
+
+def test_erasing_the_key_erases_it_in_every_window(assisted):
+    mission = assisted(keep=True)
+    page, other = mission.page, mission.page.context.new_page()
+    other.goto(page.url)
+    other.wait_for_selector('[name=assistant]')
+    other.click('[name=assistant]')
+    assert other.locator('[name="assistant.ask"]').is_enabled()
+    page.click('[name="assistant.settings"]')
+    page.click('[name="assistant.key.forget"]')
+    other.wait_for_selector('[name="assistant.key"]')
+    assert not other.locator('[name="assistant.ask"]').is_enabled()
+    assert other.evaluate('JSON.stringify({ ...localStorage })').count('claude_key') == 0
+
+
+def test_a_proposal_stays_as_it_is_while_he_works_on_what_comes_next(assisted):
+    mission = assisted(RAIN, words('Il pleut.'))
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.context.unroute(SERVICE)
+    held = []
+    page.context.route(SERVICE, lambda route: held.append(route))
+    ask(mission, 'Et un ciel couvert')
+    page.wait_for_selector('.mg-a-working')
+    for name in ('assistant.apply', 'assistant.drop'):
+        assert page.locator(f'[name="{name}"]').last.is_disabled(), name
+    page.click('[name="assistant.stop"]')
+    page.wait_for_selector('.mg-a-error')
+    assert page.locator('[name="assistant.apply"]').last.is_enabled()
+
+
+def test_the_window_that_saves_says_what_is_not_in_the_file(assisted):
+    mission = assisted(STRIKE, words('Une frappe.'), RAIN, words('Il pleut.'))
+    page = mission.page
+    ask(mission)
+    proposed(mission)
+    page.click('[name="assistant.apply"]')
+    ask(mission, 'La pluie')
+    proposed(mission)
+    page.click('[name="assistant.close"]')
+    mission.button('foot.finish').click()
+    page.wait_for_selector('.mg-finish')
+    assert 'proposition de l’assistant attend' in page.inner_text('.mg-finish')
+
+
 def test_nothing_goes_out_before_something_is_sent(assisted):
     mission = assisted(key=None)
     page, sent = mission.page, []

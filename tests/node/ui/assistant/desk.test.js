@@ -9,7 +9,7 @@ import { createApp } from '../../../../src/ui/app.js';
 import { createChoices } from '../../../../src/ui/assistant/choices.js';
 import { createDesk } from '../../../../src/ui/assistant/desk.js';
 import { createKeyring } from '../../../../src/ui/assistant/key.js';
-import { KEY, TANKS, answer, change, blankDraft, fakeFetch, freshState, syria, tables, use, words } from './kit.js';
+import { KEY, TANKS, answer, change, blankDraft, fakeFetch, freshState, run, syria, tables, use, words } from './kit.js';
 
 const RAIN = { op: 'set_weather', input: { mode: 'simple', sky: 'rain' } };
 const proposes = (...operations) => [answer(use('change_mission', { operations })), answer(words('C’est fait.'))];
@@ -21,11 +21,12 @@ function storage(kept = {}) {
 }
 
 /** A desk on a mission that has a group of tanks, with a service that gives these answers. */
-function deskOn(answers, { state = change(blankDraft(), [TANKS.op, TANKS.input]).draft.state, kept = storage() } = {}) {
+function deskOn(answers, { state = change(blankDraft(), [TANKS.op, TANKS.input]).draft.state, kept = storage(),
+  pause = async () => {} } = {}) {
   const app = createApp(), fetch = fakeFetch(...answers), keyring = createKeyring(kept), shown = [], applied = [];
   app.setTerrain(syria);
   if (state) app.openMission(createStore(state, { terrain: syria, tables }));
-  const desk = createDesk(app, { keyring, choices: createChoices(kept), fetch, terrainReady: async () => {}, pause: async () => {},
+  const desk = createDesk(app, { keyring, choices: createChoices(kept), fetch, terrainReady: async () => {}, pause,
     wait: async () => {}, freshState, show: (draft) => shown.push(draft), onApplied: (before) => applied.push(before) });
   keyring.take(KEY, false);
   return { app, desk, keyring, kept, sent: fetch.sent, shown, applied };
@@ -131,7 +132,150 @@ test('nothing goes out as long as nothing is sent', async () => {
   assert.equal(sent.length, 0);
 });
 
+// ---- a mission that changes meanwhile
+
+const handMade = { side: 'red', country: 'USSR', pos: { x: -30000, y: 60000 }, units: [{ type: 'T-72B', count: 4 }], name: 'À LA MAIN' };
+const madeIn = ({ sent }, turn) => JSON.parse(sent[turn].json.messages.at(-1).content[0].content.replace(/^[^{]*/, '')).returned;
+
+test('what was put by hand is never taken for what the proposal put', async () => {
+  const { app, desk, sent } = deskOn([...proposes(TANKS)]);
+  await desk.ask('Quatre T-55.');
+  const [{ groupId }] = madeIn({ sent }, 1);
+  const follow = [{ op: 'move_objects', input: { refs: [{ kind: 'group', id: groupId }], byBearingDeg: 0, byDistanceM: 5000 } },
+    { op: 'set_group_type', input: { groupId, type: 'T-72B' } },
+    { op: 'delete_objects', input: { refs: [{ kind: 'group', id: groupId }] } }];
+  for (const operation of follow) {
+    const more = deskOn([...proposes(TANKS), ...proposes(operation)]), { store } = more.app;
+    await more.desk.ask('Quatre T-55.');
+    await more.desk.ask('Et ceci.');
+    const mine = store.run('add_group', handMade), before = groupById(store.state, mine.groupId);
+    assert.ok(mine.ok && mine.groupId !== groupId);
+    if (more.app.draft) assert.deepEqual(groupById(more.app.draft.store.state, mine.groupId).units, before.units, operation.op);
+    more.desk.apply();
+    assert.deepEqual(groupById(store.state, mine.groupId).units, before.units, operation.op);
+  }
+  assert.ok(app.draft);
+});
+
+test('a group that the proposal changes and that a hand moved meanwhile: it no longer holds, says so, and can be asked again', async () => {
+  const move = { op: 'move_objects', input: { refs: [{ kind: 'group', id: 1 }], byBearingDeg: 0, byDistanceM: 5000 } };
+  const { app, desk } = deskOn([...proposes(move), ...proposes(move)]), { store } = app;
+  await desk.ask('Plus au nord.');
+  assert.ok(store.run('move_objects', { refs: [{ kind: 'group', id: 1 }], byBearingDeg: 90, byDistanceM: 3000, nearbyM: 2000 }).ok);
+  const { status, why, request } = desk.thread.at(-1);
+  assert.deepEqual([desk.isWaiting, status, request], [false, 'lost', 'Plus au nord.']);
+  assert.match(why, /T-55/, 'what changed has its name');
+  await desk.again(desk.thread.at(-1));
+  assert.ok(desk.isWaiting);
+});
+
+test('a group of a draw that a hand moved is not taken away by the next draw that waits', async () => {
+  const first = run(blankDraft(), 'draw_mission', { genre: 'strike', objective: { kind: 'depot' } }).draft.state;
+  const mine = groups(first).find(({ category, meta }) => category === 'vehicle' && meta.slot !== 'objective');
+  const draws = answer(use('draw_mission', { difficulty: 'hard' }));
+  const { app, desk } = deskOn([draws, answer(words('Plus dur.'))], { state: first });
+  await desk.ask('Plus dur.');
+  const by = { byBearingDeg: 90, byDistanceM: 60, nearbyM: 500 };
+  assert.ok(app.store.run('move_objects', { refs: [{ kind: 'group', id: mine.id }], ...by }).ok);
+  assert.deepEqual([desk.isWaiting, desk.thread.at(-1).status], [false, 'lost']);
+});
+
+test('a draw that waits follows what has nothing to do with it, and does the very same thing', async () => {
+  const draws = answer(use('draw_mission', { genre: 'strike', objective: { kind: 'depot', near: { place: 'Homs' } } }));
+  const { app, desk } = deskOn([draws, answer(words('Voilà.'))]);
+  await desk.ask('Une frappe.');
+  const isDrawn = ({ meta }) => meta.source === 'generated';
+  const placesIn = (state) => groups(state).filter(isDrawn).map(({ id, name, x, y }) => [id, name, x, y]);
+  const before = placesIn(app.draft.store.state), far = { ...handMade, pos: { x: 150000, y: 100000 } };
+  const mine = app.store.run('add_group', far);
+  assert.ok(mine.ok, JSON.stringify(mine.error));
+  assert.deepEqual([desk.isWaiting, placesIn(app.draft.store.state)], [true, before], desk.thread.at(-1).why);
+  desk.apply();
+  assert.equal(groupById(app.store.state, mine.groupId).units[0].type, 'T-72B');
+});
+
+test('what is put where the proposal puts something, or what it measures from and that moves, takes it away', async () => {
+  const { app, desk } = deskOn(proposes(TANKS)), { store } = app;
+  await desk.ask('Quatre T-55.');
+  const [{ x, y }] = groups(app.draft.store.state).at(-1).units;
+  store.run('add_group', { ...handMade, pos: { x: x + 3, y } });
+  assert.deepEqual([desk.isWaiting, /À LA MAIN/.test(desk.thread.at(-1).why)], [false, true]);
+  const near = { op: 'add_zone', input: { name: 'Z', shape: 'circle', pos: { place: 'group 1', towards: 'N', km: 5 }, radiusM: 500 } };
+  const other = deskOn(proposes(near));
+  await other.desk.ask('Une zone à 5 km au nord des chars.');
+  const by = { byBearingDeg: 90, byDistanceM: 9000, nearbyM: 2000 };
+  assert.ok(other.app.store.run('move_objects', { refs: [{ kind: 'group', id: 1 }], ...by }).ok);
+  assert.equal(other.desk.thread.at(-1).status, 'lost');
+});
+
+test('while he works on what comes next, neither « Apply » nor « Drop »: nothing is doubled, nothing comes back', async () => {
+  for (const deed of ['apply', 'drop']) {
+    let does = null;
+    const { app, desk } = deskOn([...proposes(TANKS), ...proposes(RAIN)], { pause: async () => does?.() }), { state } = app.store;
+    await desk.ask('Quatre chars.');
+    does = () => desk[deed]();
+    await desk.ask('Et la pluie.');
+    does = null;
+    assert.equal(app.store.state, state, deed);
+    assert.equal(groups(app.draft.store.state).length, 2);
+    desk[deed]();
+    assert.equal(groups(app.store.state).length, deed === 'apply' ? 2 : 1);
+    assert.equal(desk.isWaiting, false);
+  }
+});
+
+test('the card keeps what it had to say when something else changes by hand', async () => {
+  const { app, desk } = deskOn([answer(use('draw_mission', { genre: 'interdiction', difficulty: 'hard' })),
+    ...proposes({ op: 'lock_groups', input: {} })], { state: run(blankDraft(), 'draw_mission', {}).draft.state });
+  await desk.ask('Une interdiction.');
+  const { notDone, refused } = desk.thread.at(-1).proposal;
+  app.store.run('set_briefing', { title: 'À la main' });
+  assert.deepEqual([desk.thread.at(-1).proposal.notDone, desk.thread.at(-1).proposal.refused], [notDone, refused]);
+  assert.ok(refused.length === 1 && !/lock_groups/.test(refused[0]), refused.join());
+});
+
+test('an answer that comes back by copy and paste is read on the mission that its text was about', async () => {
+  const { app, desk } = deskOn([]), { store } = app, type = { op: 'set_group_type', input: { groupId: 1, type: 'T-72B' } };
+  await desk.prepare('Des T-72.');
+  store.run('delete_objects', { refs: [{ kind: 'group', id: 1 }] });
+  const mine = store.run('add_group', { ...handMade, units: [{ type: 'T-55', count: 1 }] });
+  assert.equal(desk.paste(JSON.stringify({ say: 'Voilà.', operations: [type] })), '');
+  assert.deepEqual([desk.isWaiting, desk.thread.at(-1).status], [false, 'lost']);
+  assert.equal(groupById(store.state, mine.groupId).units[0].type, 'T-55');
+  await desk.prepare('La pluie.');
+  const before = desk.thread.at(-1).text;
+  assert.equal(desk.paste(JSON.stringify({ operations: [RAIN] })), '');
+  await desk.prepare('Et autre chose.');
+  desk.drop();
+  assert.ok(desk.paste(JSON.stringify({ operations: [RAIN] })).length > 20, 'what it was about was dropped');
+  assert.ok(desk.paste(before).length > 20, 'the text of the page is no answer');
+  assert.equal(desk.isWaiting, false);
+});
+
 // ---- the key
+
+test('a key that is pasted in a request goes nowhere', async () => {
+  const { desk, sent } = deskOn([]);
+  await desk.ask(`Voici ma clé : ${KEY}`);
+  await desk.prepare(KEY);
+  assert.equal(sent.length, 0);
+  assert.ok(!JSON.stringify(desk.thread).includes(KEY) && desk.thread.every(({ code }) => code === 'KEY_IN_REQUEST'));
+});
+
+test('« Erase the key » erases it in every window of the page, kept or not', () => {
+  const kept = storage(), windows = [], set = kept.setItem;
+  kept.setItem = (key, value) => {
+    set(key, value);
+    windows.forEach((hear) => hear({ key, newValue: String(value) }));
+  };
+  const told = [], open = () => createKeyring(kept, { hear: (listener) => windows.push(listener), onForgotten: () => told.push(1) });
+  const first = open(), second = open();
+  first.take(KEY, false);
+  second.take(KEY, false);
+  first.forget();
+  assert.deepEqual([first.has(), second.has(), second.read(), told.length], [false, false, null, 1]);
+  assert.ok(!JSON.stringify(kept.kept).includes('forgotten') && !JSON.stringify(kept.kept).includes(KEY));
+});
 
 test('the key is in the header of the service, and nowhere else', async () => {
   const errors = ['BAD_REQUEST'], { app, desk, kept, sent } = deskOn([...proposes(TANKS, RAIN),

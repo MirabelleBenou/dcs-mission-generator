@@ -7,10 +7,11 @@
  * @property {string} say        its words, as plain text
  * @property {{ op: string, error: { code: string, params: object } }[]} refused   what the core would not do on the way
  * @property {'turns' | 'cost' | 'cut' | null} short   why it ends before its time
- * @property {import('./claude.js').Spent & { turns: number, largest: number }} spent
+ * @property {{ input: number, output: number, turns: number }} spent
  */
 import { ServiceError } from './claude.js';
 import { requestText, resultText, systemText } from './prompt.js';
+import { openPurse } from './purse.js';
 import { missionSummary } from './summary.js';
 import { isChanged } from './draft.js';
 import { runTool, toolList } from './tools.js';
@@ -29,26 +30,35 @@ export function createTalk(service) {
 
   /**
    * @param {{ request: string, draft: import('./draft.js').Draft, env: import('./order.js').Env, news?: string, signal?: AbortSignal,
-   *   isTooMuch?: (spent: object) => boolean, onDoing?: (doing: object) => void, pause?: () => Promise<void> }} asked
+   *   purse?: ReturnType<typeof import('./purse.js').createPurse>, onDoing?: (doing: object) => void, pause?: () => Promise<void> }} asked
+   *   `purse`: what it may cost; it knows what was spent, even when nothing comes of the request
    *   `pause`: gives the page its turn between two calls, for a draw takes a while
    */
-  async function ask({ request, draft, env, news = '', signal, isTooMuch = () => false, onDoing = () => {}, pause = async () => {} }) {
+  async function ask({ request, draft, env, news = '', signal, purse = openPurse, onDoing = () => {}, pause = async () => {} }) {
     const summary = missionSummary({ state: draft.state, ...env }, { isFresh: draft.isFresh && !isChanged(draft) });
     const own = [{ role: 'user', content: [{ type: 'text', text: requestText(request, summary, { news }) }] }];
-    const system = systemText(), tools = toolList(env), refused = [], spent = { input: 0, output: 0, turns: 0, largest: 0 };
+    const system = systemText(), tools = toolList(env), refused = [], spent = { input: 0, output: 0, turns: 0 };
     let now = draft, short = null;
     const done = (say) => {
       exchanges = kept([...exchanges, own]);
       return { draft: now, say, refused, short, spent };
     };
     for (let turn = 1; ; turn++) {
-      const isLast = turn === MOST_TURNS || isTooMuch(spent);
+      const messages = [...exchanges.flat(), ...own];
+      const room = purse.next(JSON.stringify([system, tools, messages]).length, turn === MOST_TURNS);
+      // not even a last word is left: it ends there, with what was done so far
+      if (!room) {
+        short = 'cost';
+        own.push({ role: 'assistant', content: [{ type: 'text', text: '…' }] });
+        return done('');
+      }
+      const { most, isLast } = room;
       if (isLast) short = turn === MOST_TURNS ? 'turns' : 'cost';
-      const { content, stopReason, usage } = await service.send({ system, tools, messages: [...exchanges.flat(), ...own], isLast, signal });
+      const { content, stopReason, usage } = await paid(service.send({ system, tools, messages, isLast, most, signal }), purse);
+      if (signal?.aborted) throw new ServiceError('STOPPED');
       spent.input += usage.input;
       spent.output += usage.output;
       spent.turns = turn;
-      spent.largest = Math.max(spent.largest, usage.input);
       if (stopReason === 'refusal') throw new ServiceError('REFUSED');
       const calls = content.filter(({ type }) => type === 'tool_use'), say = wordsIn(content), isCut = stopReason === 'max_tokens';
       own.push({ role: 'assistant', content: content.length ? content : [{ type: 'text', text: '…' }] });
@@ -79,6 +89,18 @@ export function createTalk(service) {
   }
 
   return { ask, forget() { exchanges = []; } };
+}
+
+/** What is known to be billed, and what may be: an answer that was on its way when the line went dead. */
+async function paid(sending, purse) {
+  try {
+    const answer = await sending;
+    purse.pay(answer.usage);
+    return answer;
+  } catch (error) {
+    if (['STOPPED', 'NETWORK', 'NOT_READ'].includes(error.code)) purse.payInFull();
+    throw error;
+  }
 }
 
 const CUT = { refused: 'CUT', says: 'Your answer was too long and was cut: this call did not run. Do less at a time.' };

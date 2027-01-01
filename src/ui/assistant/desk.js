@@ -10,9 +10,10 @@
  * @property {'waiting' | 'old' | 'applied' | 'dropped' | 'lost'} [status]  of the proposal
  * @property {string} [why]       why it no longer holds
  * @property {string | null} [short]
- * @property {{ dollars: number | null, tokens: number } | null} [spent]
+ * @property {{ dollars: number | null, tokens: number } | null} [spent]  of an answer, or of an error that came after turns were paid
  * @property {string} [code]      of an error
  * @property {string} [request]   what to ask again
+ * @property {import('./draft.js').Draft} [from]  what a text to paste was prepared on
  */
 import { createStore } from '../../core/store.js';
 import { loadTables } from '../../core/tables.js';
@@ -21,11 +22,12 @@ import { withUsual } from '../panels/usual.js';
 import { refusalText } from '../refusals.js';
 import { createSession } from '../session.js';
 import { embeddedTexts, language, t } from '../i18n.js';
-import { isTooMuch } from './choices.js';
-import { ServiceError, claudeService, dollarsOf } from './claude.js';
-import { proposalOf } from './changes.js';
+import { ServiceError, claudeService } from './claude.js';
+import { lostText, proposalOf } from './changes.js';
 import { attempt, draftOn, isChanged, onMission } from './draft.js';
+import { holdsKey } from './key.js';
 import { NEWS, textToPaste } from './prompt.js';
+import { createPurse } from './purse.js';
 import { readReply, runReply } from './reply.js';
 import { missionSummary } from './summary.js';
 import { createTalk } from './talk.js';
@@ -47,7 +49,11 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
   /** @type {{ lines: { key: string, params: object }[], stop: () => void } | null} */
   let working = null;
   /** @type {import('./draft.js').Draft | null} the proposal that waits */
-  let draft = null, news = '', spentInAll = 0, isApplying = false;
+  let draft = null, news = '', spentInAll = 0, unpriced = 0, isApplying = false;
+  /** What the card of that proposal says besides what changes, and the request that it answers. */
+  let about = { refused: [], seen: undefined, request: '' };
+  /** What became of each proposal: 'applied', 'dropped', or the one that took its place. A text may come back long afterwards. */
+  const fates = new WeakMap();
 
   const env = () => ({ terrain: app.terrain, tables: loadTables(), language: language(), newSeed, freshState,
     english: embeddedTexts('en') });
@@ -71,18 +77,20 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
 
   /** The proposal is what the map shows, and nothing but that: the mission is still that of the store. */
   function propose(next) {
+    if (next && draft) fates.set(draft, next);
     draft = next;
     if (!next) return app.setDraft(null);
     const store = createStore(next.state, { terrain: app.terrain, tables: loadTables() });
     return app.setDraft({ base: next.base, store, session: createSession({ store }) });
   }
 
-  function answered({ draft: made, say, refused, short, spent }, { back = '' } = {}) {
+  function answered({ draft: made, say, refused, short, spent }, { back = '', request = '' } = {}) {
     // the user may have changed the mission in the meantime
     const held = app.store && made.base !== app.store.state ? onMission(made, app.store.state, env()) : { ok: true, draft: made };
     if (!held.ok) {
-      drop('lost', refusalText(held.error));
-      return add({ kind: 'answer', say, short, spent, proposal: null, status: 'lost', why: refusalText(held.error) });
+      const why = lostText(made, app.store.state, held);
+      drop('lost', why);
+      return add({ kind: 'answer', say, short, spent, proposal: null, status: 'lost', why, request });
     }
     const next = held.draft, seen = now();
     const isProposal = isChanged(next) && next !== draft;
@@ -91,8 +99,9 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
       propose(isChanged(next) ? next : null);
     }
     const proposal = isProposal || refused.length ? proposalOf(next, env(), refused, seen) : null;
-    add({ kind: 'answer', say, short, spent, ...(proposal && { proposal }), ...(isProposal && { status: 'waiting' }) });
-    if (back) add({ kind: 'paste', text: back, isBack: true });
+    if (isProposal) about = { refused, seen, request };
+    add({ kind: 'answer', say, short, spent, request, ...(proposal && { proposal }), ...(isProposal && { status: 'waiting' }) });
+    if (back) add({ kind: 'paste', text: back, isBack: true, from: next, request });
     if (isProposal) queueMicrotask(() => draft === next && show(next));         // once the panel and the band have their size
     return undefined;
   }
@@ -100,6 +109,10 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
   /** Whoever asks, and whatever breaks: the mission is not touched, and what waited still waits. */
   async function work(request, run) {
     if (working) return;
+    if (holdsKey(request)) {
+      add({ kind: 'error', code: 'KEY_IN_REQUEST', request: '' });
+      return tell();
+    }
     const stopper = new AbortController();
     working = { lines: [], stop: () => stopper.abort() };
     add({ kind: 'ask', text: request });
@@ -112,34 +125,55 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
       news = '';
     } catch (error) {
       if (!(error instanceof ServiceError)) console.error(error);
-      add({ kind: 'error', code: error instanceof ServiceError ? error.code : 'BROKE', request });
+      add({ kind: 'error', code: error instanceof ServiceError ? error.code : 'BROKE', request, spent: error.spent });
     }
     working = null;
-    tell();
+    return tell();
   }
 
   const ask = (request) => work(request, async (signal) => {
-    const answer = await talk.ask({ request, draft: now(), env: env(), news, signal, pause,
-      onDoing: ({ key, params }) => doing(key, params),
-      isTooMuch: (spent) => isTooMuch(choices.get(), spent) });
-    const dollars = dollarsOf(choices.get().model, answer.spent, answer.spent.largest);
-    spentInAll += dollars ?? 0;
-    answered({ ...answer, spent: { dollars, tokens: answer.spent.input + answer.spent.output } });
+    const purse = createPurse(choices.get());
+    try {
+      const answer = await talk.ask({ request, draft: now(), env: env(), news, signal, pause, purse,
+        onDoing: ({ key, params }) => doing(key, params) });
+      // the last word may come back as he is told to stop
+      if (signal.aborted) throw new ServiceError('STOPPED');
+      answered({ ...answer, spent: purse.spent }, { request });
+    } catch (error) {
+      throw purse.spent.tokens ? Object.assign(error, { spent: purse.spent }) : error;
+    } finally {
+      const { dollars, tokens } = purse.spent;
+      spentInAll += dollars ?? 0;
+      unpriced += dollars === null ? tokens : 0;
+    }
   });
 
   const prepare = (request) => work(request, async () => {
-    const start = now(), summary = missionSummary({ state: start.state, ...env() }, { isFresh: start.isFresh && !isChanged(start) });
-    add({ kind: 'paste', text: textToPaste(request, summary, env(), { news }) });
+    const from = now(), summary = missionSummary({ state: from.state, ...env() }, { isFresh: from.isFresh && !isChanged(from) });
+    add({ kind: 'paste', text: textToPaste(request, summary, env(), { news }), from, request });
   });
+
+  /**
+   * What an answer that comes back is about: the draft that its text was prepared on, for the numbers in it are those of then. Once that
+   * was applied, it is the mission that came out of it. Null when it was dropped since: nobody knows what the numbers are.
+   */
+  function stillOf(from) {
+    if (!isChanged(from)) return from;
+    let last = from;
+    while (typeof fates.get(last) === 'object') last = fates.get(last);
+    return fates.get(last) === 'applied' ? draftOn(from.state) : last === draft ? from : null;
+  }
 
   /** @returns {string} why the text cannot be read, or '' */
   function paste(text) {
-    const reply = attempt(() => readReply(text));
+    const { from, request } = thread.findLast((entry) => entry.kind === 'paste'), reply = attempt(() => readReply(text));
     if (reply.error) return refusalText(reply.error);
+    const start = stillOf(from);
+    if (!start) return t('assistant.paste.gone');
     try {
-      const answer = runReply(reply, { draft: now(), env: env() });
+      const answer = runReply(reply, { draft: start, env: env() });
       thread = thread.filter((entry) => entry.kind !== 'paste');
-      answered(answer, answer);
+      answered(answer, { back: answer.back, request });
       news = '';
     } catch (error) {
       console.error(error);
@@ -149,10 +183,12 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     return '';
   }
 
+  /** While he works on what comes next, the proposal that he works from stays as it is: neither applied twice, nor back once dropped. */
   function apply() {
-    if (!draft) return;
+    if (!draft || working) return;
     const { state, base } = draft, before = app.store?.state ?? null;
     isApplying = true;
+    fates.set(draft, 'applied');
     mark('applied');
     news = NEWS.applied;
     propose(null);
@@ -165,6 +201,7 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
 
   function drop(status = 'dropped', why = '') {
     if (!draft) return;
+    fates.set(draft, 'dropped');
     mark(status, why);
     news = status === 'dropped' ? NEWS.dropped : NEWS.changed;
     propose(null);
@@ -189,9 +226,10 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     if (!draft) return void (news = thread.length ? NEWS.changed : '');
     if (app.store.state === draft.base) return;
     const again = onMission(draft, app.store.state, env());
-    if (!again.ok) return drop('lost', refusalText(again.error));
+    if (!again.ok) return drop('lost', lostText(draft, app.store.state, again));
     propose(again.draft);
-    thread = thread.map((entry) => (entry.status === 'waiting' ? { ...entry, proposal: proposalOf(again.draft, env(), []) } : entry));
+    const proposal = proposalOf(again.draft, env(), about.refused, about.seen);
+    thread = thread.map((entry) => (entry.status === 'waiting' ? { ...entry, proposal } : entry));
     tell();
   });
 
@@ -206,13 +244,16 @@ export function createDesk(app, { keyring, choices, fetch, terrainReady, pause, 
     get thread() { return thread; },
     get working() { return working; },
     get isWaiting() { return draft !== null; },
-    get spentInAll() { return spentInAll; },
+    /** What the requests of this page cost at most, whatever came of them; `tokens`: those of a model without a known price. */
+    get spentInAll() { return { dollars: spentInAll, tokens: unpriced }; },
     ask,
     retry,
     prepare,
     paste,
     apply,
-    drop: () => drop(),
+    drop: () => !working && drop(),
+    /** The same thing asked once more, on what the mission has become. */
+    again: ({ request }) => (choices.get().way === 'paste' ? prepare(request) : ask(request)),
     stop: () => working?.stop(),
     /** Takes the map to the proposal again: it has more room, or less. */
     showAgain: () => draft && show(draft),

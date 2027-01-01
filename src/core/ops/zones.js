@@ -163,7 +163,7 @@ export const addTarget = defineOp({
     requireInside(ctx.terrain, pos);
     const used = usedNames(ctx.state);
     if (name !== undefined) checkName('zone', name, used);
-    const id = Math.max(0, ...ctx.state.meta.targets.map((t) => t.id), ...targetsNamed(ctx.state)) + 1,
+    const id = Math.max(ctx.state.floor ?? 0, ...ctx.state.meta.targets.map((t) => t.id), ...targetsNamed(ctx.state)) + 1,
       place = { kind, ...pos, headingDeg, lengthM, widthM },
       around = zoneAround(place);
     const zoned = around

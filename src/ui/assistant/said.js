@@ -36,14 +36,21 @@ const LISTS = { findings: checkSaid, notLooked: notLookedSaid, warnings: warning
   why: whyText };
 const isCoded = (item) => typeof item === 'object' && item !== null && typeof item.code === 'string';
 
+/** The text of a script goes nowhere: that there is one is all there is to know. */
+const SCRIPT_KEYS = ['lua', 'script', 'command'];
+const notShown = (text) => `a script of ${text.length} characters, that is not shown`;
+
 /** The same value with a sentence wherever there was a code. @param {*} value @param {object} tables */
 export function withSentences(value, tables) {
   if (Array.isArray(value)) return value.map((item) => withSentences(item, tables));
   if (typeof value !== 'object' || value === null) return value;
+  // that of a trigger of the file is the value of a blank
+  if (value.type === 'script' && typeof value.start === 'string') return { ...value, start: notShown(value.start) };
   return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, listSaid(name, item, tables)]));
 }
 
 function listSaid(name, item, tables) {
+  if (SCRIPT_KEYS.includes(name) && typeof item === 'string') return notShown(item);
   const isFull = Array.isArray(item) && item.length > 0;
   if (isFull && name === 'traps') return item.map((code) => tables.triggerRecipes.traps[code].en);
   if (isFull && LISTS[name] && item.every(isCoded)) return item.map((one) => LISTS[name](one));

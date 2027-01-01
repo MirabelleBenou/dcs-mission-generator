@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { groups } from '../../../../src/core/views.js';
 import { ADDRESS, claudeService, dollarsOf } from '../../../../src/ui/assistant/claude.js';
-import { isTooMuch } from '../../../../src/ui/assistant/choices.js';
+import { createPurse } from '../../../../src/ui/assistant/purse.js';
 import { MOST_TURNS, createTalk } from '../../../../src/ui/assistant/talk.js';
 import { KEY, TANKS, answer, blankDraft, env, fakeFetch, use, words } from './kit.js';
 
@@ -141,14 +141,77 @@ test('he has twelve turns: the last one has no tool, and he concludes', async ()
   assert.deepEqual(sent.map(({ json }) => json.tool_choice.type), [...Array(11).fill('auto'), 'none']);
 });
 
-test('a request has a cost that it does not go beyond, as the answers count it', async () => {
-  const choices = { model: 'claude-sonnet-5-6', limit: 0.1 }, dear = answer(use('find_place', { name: 'Homs' }));
-  dear.body.usage = { input_tokens: 1000, cache_read_input_tokens: 40000, cache_creation_input_tokens: 9000, output_tokens: 100 };
-  const { talk, sent } = talkWith(dear, answer(words('Je conclus.')));
-  const { short, spent } = await ask(talk, { isTooMuch: (so) => isTooMuch(choices, so) });
-  assert.deepEqual([short, sent.length, spent.input], ['cost', 2, 51000]);
-  assert.equal(dollarsOf('claude-sonnet-5-6', { input: 1e6, output: 1e6 }), 12);
-  assert.equal(dollarsOf('claude-haiku-5-5', { input: 2e5, output: 0 }, 150000), null, 'past what the page knows the price of');
-  assert.equal(dollarsOf('claude-opus-5-6', { input: 1, output: 1 }), null);
-  assert.ok(isTooMuch({ model: 'claude-opus-5-6', limit: 2 }, { input: 200000, output: 0, largest: 9 }), 'then tokens are the limit');
+// ---- what it costs
+
+const SONNET = 'claude-sonnet-5-6', HAIKU = 'claude-haiku-5-5', OPUS = 'claude-opus-5-6';
+const costing = (usage, ...content) => {
+  const one = answer(...content);
+  one.body.usage = usage;
+  return one;
+};
+const looks = (usage) => costing(usage, use('find_place', { name: 'Homs' }));
+
+test('the price of a call is at most what the service bills: the cache that is written, and the price of a long call', () => {
+  assert.equal(dollarsOf(SONNET, { input: 1e6, output: 1e6 }), 12);
+  assert.equal(dollarsOf(SONNET, { input: 1e6, output: 0, written: 1e6 }), 2.5);
+  assert.ok(Math.abs(dollarsOf(HAIKU, { input: 1e5, output: 1000 }) - 0.0105) < 1e-9);
+  assert.ok(Math.abs(dollarsOf(HAIKU, { input: 2e5, output: 1000 }) - 0.1025) < 1e-9);
+  assert.equal(dollarsOf(OPUS, { input: 1, output: 1 }), null);
+});
+
+test('a request never costs more than its limit, whatever grows: the end of it is counted before it is asked for', async () => {
+  for (const [model, limit] of [[SONNET, 0.1], [SONNET, 0.5], [SONNET, 2], [HAIKU, 0.1], [HAIKU, 0.25]]) {
+    const purse = createPurse({ model, limit }), paid = { dollars: 0 };
+    // a service that says all that it may, over messages that grow, and that counts three letters in a token
+    const fetch = async (_, { body }) => {
+      const { max_tokens: most, tool_choice: { type } } = JSON.parse(body), input = Math.ceil(body.length / 3);
+      const usage = { input_tokens: 100, cache_creation_input_tokens: input - 100, output_tokens: most };
+      paid.dollars += dollarsOf(model, { input, written: input - 100, output: most });
+      const content = type === 'none' ? [words('Je conclus.')] : [use('find_place', { name: 'Homs', around_km: 100 })];
+      return new Response(JSON.stringify({ content, stop_reason: type === 'none' ? 'end_turn' : 'tool_use', usage }));
+    };
+    const talk = createTalk(claudeService({ fetch, keyOf: () => KEY, modelId: () => model, wait: async () => {} }));
+    const { spent } = await ask(talk, { purse });
+    assert.ok(paid.dollars <= limit, `${model} ${limit}: ${paid.dollars}`);
+    assert.ok(Math.abs(purse.spent.dollars - paid.dollars) < 1e-9 && spent.turns > 0);
+  }
+});
+
+test('when there is no room for one more answer, it ends with what was done, and says why', async () => {
+  const { talk, sent } = talkWith(costing({ input_tokens: 9000, output_tokens: 300 }, use('change_mission', { operations: [TANKS] })),
+    costing({ input_tokens: 39000, output_tokens: 100 }, words('Trop tard.')));
+  const { short, draft } = await ask(talk, { purse: createPurse({ model: SONNET, limit: 0.05 }) });
+  assert.deepEqual([short, groups(draft.state).length <= 1, sent.length <= 2], ['cost', true, true]);
+  const tokens = createPurse({ model: OPUS, limit: 2 });
+  const many = talkWith(looks({ input_tokens: 195000, output_tokens: 100 }), answer(words('x')));
+  await ask(many.talk, { purse: tokens });
+  assert.ok(tokens.spent.tokens <= 200000 && tokens.spent.dollars === null, 'of a model without a price, tokens are the limit');
+});
+
+test('what was paid counts, even when nothing comes of the request', async () => {
+  const purse = createPurse({ model: SONNET, limit: 2 }), down = { status: 500 };
+  const first = looks({ input_tokens: 10000, output_tokens: 100 });
+  const { talk } = talkWith(first, down, down, down, down);
+  assert.equal(await codeOf(ask(talk, { purse })), 'BUSY');
+  assert.ok(Math.abs(purse.spent.dollars - 0.021) < 1e-9);
+  const cut = createPurse({ model: SONNET, limit: 2 }), gone = talkWith(first, new TypeError('gone'));
+  assert.equal(await codeOf(ask(gone.talk, { purse: cut })), 'NETWORK');
+  assert.ok(cut.spent.dollars > 0.1, 'nobody knows what became of the last one: it counts in full');
+});
+
+test('what the service gives is checked before anything is made of it', async () => {
+  const deep = [];
+  for (let i = 0, at = deep; i < 200; i++) at.push(at = []);
+  const wrong = [null, [], { content: 3 }, { content: [3] }, { content: [{ type: 'text' }] }, { content: [{ type: 'tool_use', name: 7 }] },
+    { content: [{ type: 'tool_use', id: 'a', name: 'find_place', input: { name: deep } }] }];
+  for (const body of wrong) {
+    const { talk } = talkWith({ status: 200, body: JSON.stringify(body) });
+    assert.equal(await codeOf(ask(talk)), 'NOT_READ', String(body));
+  }
+});
+
+test('the key goes to one address: a service that sends elsewhere is not followed', async () => {
+  const { talk, sent } = talkWith(answer(words('Bonjour.')));
+  await ask(talk);
+  assert.deepEqual([sent[0].redirect, sent[0].address], ['error', ADDRESS]);
 });

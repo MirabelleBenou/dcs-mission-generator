@@ -113,7 +113,7 @@ export function nextSentenceId(state, tables) {
   const flags = rulesOf(state)
     .flatMap((rule) => [...list(get(rule, 'rules')), ...list(get(rule, 'actions'))])
     .map((item) => Number(RE_OUR_FLAG.exec(get(item, 'flag'))?.[1] ?? 0));
-  return 1 + Math.max(0, ...flags, ...wellFormed(tables, notesOf(state)).map(({ id }) => id));
+  return 1 + Math.max(state.floor ?? 0, ...flags, ...wellFormed(tables, notesOf(state)).map(({ id }) => id));
 }
 
 /**
