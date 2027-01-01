@@ -3050,5 +3050,6 @@
   "truck.why.country": "this country does not have it",
   "truck.other": "This truck is not a usual one here: {why}.",
   "op.trucks": "Trucks",
-  "refusal.NOT_A_PAD": "This group is not a pad for helicopters."
+  "refusal.NOT_A_PAD": "This group is not a pad for helicopters.",
+  "check.TOO_FAR.byTanker": "It goes by the tanker."
 }

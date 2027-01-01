@@ -3050,5 +3050,6 @@
   "truck.why.country": "ce pays ne l’a pas",
   "truck.other": "Ce camion n’est pas d’usage ici : {why}.",
   "op.trucks": "Camions",
-  "refusal.NOT_A_PAD": "Ce groupe n’est pas un plot d’hélicoptère."
+  "refusal.NOT_A_PAD": "Ce groupe n’est pas un plot d’hélicoptère.",
+  "check.TOO_FAR.byTanker": "Il passe au ravitailleur."
 }

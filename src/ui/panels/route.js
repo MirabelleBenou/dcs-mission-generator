@@ -21,11 +21,12 @@ export function routeSection(app, group, generator) {
   const { route, category } = group, legs = roadLegs(route, app.terrain), long = legs.reduce((sum, { lengthM }) => sum + lengthM, 0);
   const ground = category === 'vehicle', moves = route.length > 1;
   return section({ id: 'group.route', title: t('route.title'), summary: moves ? distanceText(long) : t('route.stays'), body: [
+    // where the fuel is spoken of first: the tanker is there for the whole way
+    ...refuelPart(app, group, generator),
     ground && moves && tick({ label: t('route.followRoads'), value: group.followsRoads, name: 'route.roads',
       onChange: follow => act(app, 'set_road_mode', { groupId: group.id, follow }, 'op.roads') }),
     moves && pointsTable(app, group, legs),
     addButton(app, moves),
-    ...refuelPart(app, group, generator),
     ...roadNotes(legs, app.terrain),
     note(t(adding(app) ? 'route.adding' : moves ? 'route.help' : 'route.none')),
   ].filter(Boolean) });
